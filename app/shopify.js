@@ -231,7 +231,7 @@
     return c;
   }
 
-  A.register({id:'shopify', name:'Shopify live sync', what:'Sales and stock from Shopify every 15 minutes, top sellers, what to reorder, stock value, and cost and vendor changes that go to Shopify after the owner approves.', tiers:['manager','owner'],
+  A.register({id:'shopify', name:'Shopify live sync', what:'Sales and stock from Shopify every 15 minutes, top sellers, what to reorder, stock value, and price, cost, barcode and vendor changes that go to Shopify after the owner approves.', tiers:['manager','owner'],
     views:{shopify:{t:'Shopify', ic:'🛍️', render, min:'manager'}}});
   A.ownerHooks.push(v => { if (A.demo || !A.sb) return; const c = h('div',{class:'card'}, h('h2',null,'Shopify'), h('p',{class:'muted small'},'Checking…')); v.append(c);
     A.sb.rpc('shopify_status').then(({data:s}) => { c.lastChild.remove();
