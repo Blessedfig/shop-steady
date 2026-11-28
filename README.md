@@ -18,6 +18,7 @@ Live test version: https://blessedfig.github.io/shop-steady/app/ (made-up sample
 - **Events and community impact:** log events, partners and giving; a quarterly or yearly impact report to copy into a letter or grant form.
 - **Good-practice nudges:** two weeks' schedule notice, 10 hours' rest between shifts, checklists of 9 steps or fewer, vendor claim dates for short or damaged shipments.
 - **Your data is yours:** the owner can download everything in one file under Setup, with a monthly reminder. See security.html for how data is protected.
+- **Payroll (owner only):** pay runs from the time clock with overtime per workweek, a file for Gusto or QuickBooks Payroll (they withhold federal and Wisconsin taxes, pay staff and file 941, WT-6, W-2s), the employer's cost, paid runs added to Expenses, and new-hire paperwork and deadlines. Turn on with `supabase/payroll.sql`.
 - Installable on phones (PWA), Android test build, accessibility and security checks on every change.
 
 ## Coming next
