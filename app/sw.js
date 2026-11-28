@@ -1,8 +1,8 @@
 // Service worker for the installed app. Network first (revalidating with the server every time), so staff always get the latest version;
 // the cached copy is used only when the device is offline. Sign-in and data calls (other origins) are never cached.
 // Bump CACHE every release, and list every file the app needs offline in SHELL.
-const CACHE = 'shop-steady-v39';
-const SHELL = ['./', './index.html', './styles.css', './config.js', './shell.js', './data.js', './inventory.js', './setup.js', './shifts.js', './voice.js', './count.js', './people.js', './notes.js', './taxlog.js', './receive.js', './till.js', './inbox.js', './shopify.js', './ask.js', './hr.js', './decide.js', './weekly.js', './frontdesk.js', './training.js', './books.js', './events.js', './sync.js', './sw-register.js', './payroll.js', './lib/ripple.js', './lib/ripple.css', './ripple.js', './opps-data.js', './opportunities.js', './yearend.js', './records.js',
+const CACHE = 'shop-steady-v40';
+const SHELL = ['./', './index.html', './styles.css', './config.js', './shell.js', './data.js', './inventory.js', './setup.js', './shifts.js', './voice.js', './count.js', './people.js', './notes.js', './taxlog.js', './receive.js', './till.js', './inbox.js', './shopify.js', './ask.js', './hr.js', './decide.js', './weekly.js', './frontdesk.js', './training.js', './books.js', './events.js', './sync.js', './sw-register.js', './payroll.js', './lib/ripple.js', './lib/ripple.css', './ripple.js', './opps-data.js', './opportunities.js', './yearend.js', './records.js', './fix.js',
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()));

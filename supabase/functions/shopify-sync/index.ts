@@ -7,8 +7,10 @@
 //            2. Sales: orders changed since the last run (Shopify allows the last 60 days), line by line.
 //            3. Shopify Capital repayments from Shopify Payments balance transactions (books.sql), when the
 //               payments scopes were granted.
-//   apply  (owner only): sends pending cost and vendor changes from shopify_changes to Shopify, one by one,
-//          and records what happened.
+//   apply  (owner only): sends pending changes (cost, vendor, barcode, price, product type, stock tracking) from
+//          shopify_changes to Shopify, one by one, and records what happened.
+//   apply-auto (the product-fix timer, header x-sync-key): sends only changes made by a product-fix rule the owner
+//          switched to automatic (see supabase/product-fix.sql).
 //   online (owner only): switches products on or off for the Online Store channel to match the owner's rules
 //          (online-store.sql); online-undo reverses chosen changes. With the rules on "Run on its own", each
 //          product export is followed by the same step.
@@ -84,11 +86,21 @@ Deno.serve(async (req) => {
   }
 
   // ---------- apply approved changes (owner) ----------
-  if (action === "apply") {
-    if (role !== "owner") return json({ error: "owner-only" }, 403);
-    const ids: number[] = Array.isArray(body.ids) ? body.ids.map(Number).filter(Boolean).slice(0, 200) : [];
-    let q = admin.from("shopify_changes").select("*").eq("status", "pending").in("kind", ["cost", "vendor"]).order("id").limit(200);
-    if (ids.length) q = q.in("id", ids);
+  if (action === "apply" || action === "apply-auto") {
+    const KINDS = ["cost", "vendor", "barcode", "price", "type", "tracked"];
+    let q = admin.from("shopify_changes").select("*").eq("status", "pending").in("kind", KINDS).order("id").limit(200);
+    if (action === "apply") {
+      if (role !== "owner") return json({ error: "owner-only" }, 403);
+      const ids: number[] = Array.isArray(body.ids) ? body.ids.map(Number).filter(Boolean).slice(0, 200) : [];
+      if (ids.length) q = q.in("id", ids);
+    } else {
+      if (who !== "timer") return json({ error: "timer-only" }, 403);
+      const { data: on } = await admin.from("product_fix_rules").select("rule").eq("auto", true);
+      const rules = (on ?? []).map((r) => r.rule);
+      if (!rules.length) return json({ applied: 0, failed: 0 });
+      q = q.in("auto_rule", rules);
+      who = "automatic rule";
+    }
     const { data: list } = await q;
     let done = 0, failed = 0;
     for (const c of list ?? []) {
@@ -96,7 +108,29 @@ Deno.serve(async (req) => {
       let err = "";
       try {
         if (!v) err = "That item is not in the synced product list.";
-        else if (c.kind === "cost") {
+        else if (c.kind === "barcode" || c.kind === "price") {
+          const val = String(c.new_value).trim();
+          if (c.kind === "price" && !(Number(val) > 0)) err = "Price must be more than 0.";
+          else if (c.kind === "barcode" && !/^[0-9A-Za-z-]{0,40}$/.test(val)) err = "That is not a barcode.";
+          else {
+            const d = await gql(`mutation($p: ID!, $v: [ProductVariantsBulkInput!]!) { productVariantsBulkUpdate(productId: $p, variants: $v) { userErrors { message } } }`,
+              { p: "gid://shopify/Product/" + v.product_id, v: [c.kind === "price" ? { id: "gid://shopify/ProductVariant/" + c.variant_id, price: Number(val).toFixed(2) } : { id: "gid://shopify/ProductVariant/" + c.variant_id, barcode: val }] });
+            err = (d.productVariantsBulkUpdate.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
+            if (!err) await admin.from("shopify_variants").update(c.kind === "price" ? { price: Number(val) } : { barcode: val }).eq("variant_id", c.variant_id);
+          }
+        } else if (c.kind === "type") {
+          const productType = String(c.new_value).trim().slice(0, 255);
+          const d = await gql(`mutation($p: ProductUpdateInput!) { productUpdate(product: $p) { userErrors { message } } }`,
+            { p: { id: "gid://shopify/Product/" + v.product_id, productType } });
+          err = (d.productUpdate.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
+          if (!err) await admin.from("shopify_variants").update({ product_type: productType }).eq("product_id", v.product_id);
+        } else if (c.kind === "tracked") {
+          const tracked = String(c.new_value) === "true";
+          const d = await gql(`mutation($id: ID!, $t: Boolean) { inventoryItemUpdate(id: $id, input: { tracked: $t }) { userErrors { message } } }`,
+            { id: "gid://shopify/InventoryItem/" + v.inventory_item_id, t: tracked });
+          err = (d.inventoryItemUpdate.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
+          if (!err) await admin.from("shopify_variants").update({ tracked }).eq("variant_id", c.variant_id);
+        } else if (c.kind === "cost") {
           const cost = Number(c.new_value);
           if (!(cost >= 0)) err = "Cost must be a number.";
           else {
@@ -116,7 +150,7 @@ Deno.serve(async (req) => {
       await admin.from("shopify_changes").update(err ? { status: "failed", error: err.slice(0, 300) } : { status: "applied", applied_by: who, applied_at: new Date().toISOString(), error: null }).eq("id", c.id);
       err ? failed++ : done++;
     }
-    await log("apply", failed === 0, `${done} applied, ${failed} failed, by ${who}`);
+    if (done || failed || action === "apply") await log(action, failed === 0, `${done} applied, ${failed} failed, by ${who}`);
     return json({ applied: done, failed });
   }
 
