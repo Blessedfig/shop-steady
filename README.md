@@ -13,6 +13,7 @@ Live test version: https://blessedfig.github.io/shop-steady/app/ (made-up sample
 - **Sign-in and roles:** invite-only sign-in (password or emailed code), stays signed in. Four role tiers (staff, shift lead, manager, owner); the owner switches each module on or off per role.
 - **Business types:** each location picks a type (bookstore, retail shop, café, services or rentals) under **Setup**. The type sets the role names and which modules start on. The owner can rename any role.
 - **Inventory and reorders:** stock by ISBN or SKU, low-stock flags, suggested orders grouped by supplier (CSV download), consignment and used copies.
+- **Quick notes ("a customer wants…"):** one box, type or talk, opens first on your phone until you switch it off (work mode). Store mode has a no-PIN button that only adds a note, and owners can make a private add-only link (`app/jot.html`, no sign-in, `supabase/jot.sql`). Leads sort them into special orders or the reorder list.
 - **Expenses:** receipt log by category and an owner spending card on Home.
 - Installable on phones (PWA), Android test build, accessibility and security checks on every change.
 
