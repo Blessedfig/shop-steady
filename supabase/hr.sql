@@ -1,6 +1,7 @@
 -- HR files and decision planners for Downtown Stube (Supabase project "shop-steady").
 -- Run after staff-safety.sql: Supabase > SQL Editor > New query > paste > Run. Running it again is safe.
 -- If private-areas.sql or staff-safety.sql is run again later, run this file again after them (all define save_doc).
+-- payroll.sql and opportunities.sql also define these, so run them again after this file if this file is run again.
 --
 --   hr        : each person's file: start date, paperwork checklist, reviews, coaching and write-ups.
 --               Store manager and owner only.
@@ -10,7 +11,7 @@
 -- ever saved where staff could read it.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','opps') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 drop policy if exists "members read app data" on public.app_docs;
