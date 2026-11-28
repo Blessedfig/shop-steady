@@ -189,6 +189,7 @@ create or replace function public.special_order_price(p_cost numeric, p_ship num
 language plpgsql stable security definer set search_path = public as $$
 declare base numeric := coalesce(p_cost,0) + coalesce(p_ship,0); tiers jsonb; t jsonb; m numeric; raw numeric; nice numeric;
 begin
+  if not public.is_desk_member() then raise exception 'not-member'; end if;
   if p_cost is null then return null; end if;
   select data->'margin'->'tiers' into tiers from public.app_docs where key = 'people';
   if tiers is null or jsonb_typeof(tiers) <> 'array' or jsonb_array_length(tiers) = 0 then

@@ -78,7 +78,7 @@
       h('form',null, ta, h('div',{class:'row'}, go), msg));
     f.querySelector('form').addEventListener('submit', async e => {
       e.preventDefault(); if (!ta.value.trim()) return; go.disabled = true; msg.textContent = 'Reading…';
-      const {data, error} = await A.sb.functions.invoke('shipments', {body:{action:'paste', text:ta.value}});
+      const {data, error} = await A.sb.functions.invoke('mailbox', {body:{action:'paste', text:ta.value}});
       let err = data && data.error; if (error && !err){ try { err = (await error.context.json()).error; } catch(_){ err = error.message; } }
       go.disabled = false;
       if (err){ msg.textContent = err === 'no-tracking' ? 'No tracking number found in that text.' : 'Could not read it: ' + err; return; }

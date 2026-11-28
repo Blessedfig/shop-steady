@@ -36,7 +36,10 @@ create table if not exists public.owner_records (
   created_by  text not null default lower(coalesce(auth.jwt() ->> 'email',''))
 );
 create index if not exists owner_records_kind on public.owner_records (kind);
-create unique index if not exists owner_records_file_key on public.owner_records (file_key) where file_key is not null;
+-- A full unique index (not partial): the app saves with upsert onConflict file_key, and Postgres ON CONFLICT never
+-- matches a partial index. Several rows may still have no file_key, because NULLs never clash.
+drop index if exists public.owner_records_file_key;
+create unique index owner_records_file_key on public.owner_records (file_key);
 
 create table if not exists public.records_ai (
   id          int primary key default 1 check (id = 1),  -- one row per store database
