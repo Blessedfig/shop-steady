@@ -69,7 +69,7 @@
   const listed = v => viewOn(v) && !VIEWS[v].hidden;
 
   // The first level (Front desk) gets a simple app: a few big buttons, no side menu, no level switcher.
-  const SIMPLE = [['checklists','✅','Today\'s checklist'],['till','💵','Cash drawer'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
+  const SIMPLE = [['jot','✍️','Customer wants a book'],['checklists','✅','Today\'s checklist'],['till','💵','Cash drawer'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
                   ['out','📝','We\'re out of…'],['custvoice','🗣️','A customer asked'],['teamvoice','💬','Message the owner'],['schedule','📅','My schedule and pay'],
                   ['ask','🙋','Ask a question'],['training','🎓','Training']];
   const simple = () => S.tier === 'staff';
