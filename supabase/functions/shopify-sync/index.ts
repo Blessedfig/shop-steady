@@ -5,6 +5,7 @@
 //            1. Products and stock: a Shopify bulk export of every variant (title, codes, vendor, price, cost,
 //               available, on hand). It runs on Shopify's side; a later run collects it. Repeats hourly.
 //            2. Sales: orders changed since the last run (Shopify allows the last 60 days), line by line.
+//               Orders also feed store rewards (rewards.sql): points for members, reward codes marked used.
 //            3. Shopify Capital repayments from Shopify Payments balance transactions (books.sql), when the
 //               payments scopes were granted.
 //   apply  (owner only): sends pending cost and vendor changes from shopify_changes to Shopify, one by one,
@@ -31,7 +32,8 @@ const BULK = `{ productVariants { edges { node { id title sku barcode price
     inventoryLevels { edges { node { location { id } quantities(names: ["available", "on_hand"]) { name quantity } } } } } } } } }`;
 const ORDERS = `query($q: String, $after: String) { shop { ianaTimezone }
   orders(first: 25, after: $after, query: $q, sortKey: UPDATED_AT) { pageInfo { hasNextPage endCursor }
-    edges { node { id name createdAt updatedAt cancelledAt sourceName paymentGatewayNames
+    edges { node { id name createdAt updatedAt cancelledAt sourceName paymentGatewayNames email phone discountCodes
+      customer { id } currentSubtotalPriceSet { shopMoney { amount } }
       lineItems(first: 40) { edges { node { id title currentQuantity variant { id }
         originalTotalSet { shopMoney { amount } } discountedTotalSet { shopMoney { amount } } } } } } } } }`;
 
@@ -137,15 +139,20 @@ Deno.serve(async (req) => {
 
     // 2. sales since the last run
     const since = conn.orders_at ?? new Date(Date.now() - 59 * 864e5).toISOString();
-    let after: string | null = null, pages = 0, lines = 0, newest = since;
+    let after: string | null = null, pages = 0, lines = 0, newest = since, rewarded = 0, rewardsOn = true;
     const t0 = Date.now();
     do {
       const d = await gql(ORDERS, { q: `updated_at:>'${since}'`, after });
       const tz = d.shop.ianaTimezone || "America/Chicago";
       const dayOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
-      const rows = [];
+      const rows = [], earn = [];
       for (const e of d.orders.edges) {
-        const o = e.node, cash = (o.paymentGatewayNames ?? []).some((g: string) => /cash/i.test(g));
+        const o = e.node;
+        // store rewards (rewards.sql): who bought it and the net after discounts and refunds, before tax
+        earn.push({ order_id: num(o.id), order_name: o.name, at: o.createdAt, email: o.email ?? "", phone: o.phone ?? "",
+          customer_id: num(o.customer?.id), net: Number(o.currentSubtotalPriceSet?.shopMoney?.amount ?? 0),
+          cancelled: !!o.cancelledAt, used_codes: o.discountCodes ?? [] });
+        const cash = (o.paymentGatewayNames ?? []).some((g: string) => /cash/i.test(g));
         if (o.updatedAt > newest) newest = o.updatedAt;
         for (const le of o.lineItems.edges) {
           const l = le.node, qty = l.currentQuantity ?? 0;
@@ -156,11 +163,15 @@ Deno.serve(async (req) => {
         }
       }
       if (rows.length) { const { error } = await admin.from("shopify_order_lines").upsert(rows); if (error) throw new Error(error.message); }
+      if (earn.length && rewardsOn) {
+        const { data: n, error } = await admin.rpc("rewards_earn", { orders: earn });
+        if (error) { rewardsOn = false; if (!/rewards_earn/.test(error.message)) notes.push("Rewards: " + error.message); } else rewarded += n ?? 0;
+      }
       lines += rows.length; pages++;
       after = d.orders.pageInfo.hasNextPage ? d.orders.pageInfo.endCursor : null;
     } while (after && pages < 40 && Date.now() - t0 < 60000);
     await admin.from("shopify_conn").update({ orders_at: newest }).eq("id", 1);
-    notes.push(`${lines} sales lines` + (after ? " (more next run)" : ""));
+    notes.push(`${lines} sales lines` + (after ? " (more next run)" : "") + (rewarded ? `, ${rewarded} rewards orders` : ""));
 
     // 3. Shopify Capital repayments out of Shopify Payments (needs the payments scopes; reconnect to grant them).
     //    Stored in shopify_capital_txns; books_capital_from_shopify() adds new ones to the owner's loan records.
