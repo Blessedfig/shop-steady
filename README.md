@@ -14,6 +14,7 @@ Live test version: https://blessedfig.github.io/shop-steady/app/ (made-up sample
 - **Business types:** each location picks a type (bookstore, retail shop, café, services or rentals) under **Setup**. The type sets the role names and which modules start on. The owner can rename any role.
 - **Inventory and reorders:** stock by ISBN or SKU, low-stock flags, suggested orders grouped by supplier (CSV download), consignment and used copies.
 - **Expenses:** receipt log by category and an owner spending card on Home.
+- **Store rewards (customer app):** `app/rewards.html` is a rewards app customers add to their home screen, like the big chains have. It has points on every Shopify sale, levels, single-use reward codes for Shopify POS, member deals and "hold a book" requests. Staff and owners manage it under **Store rewards**. Setup is in `supabase/REWARDS-SETUP.md`.
 - Installable on phones (PWA), Android test build, accessibility and security checks on every change.
 
 ## Coming next
