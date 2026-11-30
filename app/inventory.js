@@ -65,23 +65,81 @@
     v.append(h('p',{class:'small muted'},'Consignment example: selling "Local History Sampler" at '+money(20)+' means the consignor is owed '+money(owed(list.find(i=>i.src==='consign')||{split:0.6},20))+' at the next payout.'));
   }
 
+  // Meals: who the food was for decides how much counts (2026 federal rules). The app applies the share in Tax year.
+  const MEALS = [
+    {k:'contact', t:'With a customer, vendor, author or other business contact', share:0.5, line:'24b', need:'Who was there and what business you talked about.'},
+    {k:'travel', t:'While traveling overnight for the business', share:0.5, line:'24b', need:'Where you went and why.'},
+    {k:'party', t:'A party or treat for the whole staff (holiday party, team celebration)', share:1, line:'27a', need:'What it was for. It must be open to all staff, not just managers.'},
+    {k:'public', t:'Food for customers or the public at a store event (signing, story time, open house)', share:1, line:'8', need:'The event and that the food was free to anyone who came.'},
+    {k:'meeting', t:'Food at a staff meeting or training', share:0.5, line:'24b', need:'The meeting, who came and what it covered.'},
+    {k:'staff', t:'Meals for staff at work, for the store\'s convenience (working through lunch)', share:0, line:'—', need:'Since 2026 these no longer count.'},
+    {k:'self', t:'Just me, on a regular work day', share:0, line:'—', need:'Your own meals do not count.'}];
+  const mealOf = x => MEALS.find(m => m.k === x.meal) || null;
+  // What proof an expense still needs: shown on each line so it can be fixed on the spot.
+  const missing = x => { const out = []; if (!x.receipt && (+x.amt || 0) >= 0) out.push('receipt photo');
+    if (x.cat === 'Meals (business)'){ if (!x.meal) out.push('who the meal was for'); else if (mealOf(x).share > 0){ if (!x.who) out.push('who was there'); if (!x.why) out.push('business reason'); } }
+    return out; };
+
+  function shrink(file, max){ return new Promise(res => { const img = new Image();
+    img.onload = () => { const sc = Math.min(1, (max || 1100) / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(img.src); res(cv.toDataURL('image/jpeg', 0.7)); };
+    img.onerror = () => res(null); img.src = URL.createObjectURL(file); }); }
+  const R = {
+    async save(x, data){ if (A.demo || !A.sb){ S().receiptsLocal = S().receiptsLocal || {}; S().receiptsLocal[x.id] = data; return; }
+      const r = await A.sb.from('receipts').upsert({exp_id:x.id, site:x.site, image:data}); if (r.error) throw new Error(/relation|receipts/.test(r.error.message) ? 'Receipt photos need supabase/receipts.sql run once in Supabase.' : r.error.message); },
+    async get(x){ if (A.demo || !A.sb) return (S().receiptsLocal || {})[x.id] || null;
+      const r = await A.sb.from('receipts').select('image').eq('exp_id', x.id).maybeSingle(); if (r.error) throw r.error; return r.data && r.data.image; }};
+  async function addReceipt(x, file){ const data = await shrink(file); if (!data) return toast('That photo could not be opened.');
+    try { await R.save(x, data); x.receipt = true; A.save(); toast('Receipt saved'); } catch(e){ toast(e.message || String(e)); } }
+
   function expenses(v){
     v.append(head('Money · '+A.site().name, 'Expenses', 'Log receipts the week you spend. Owners see totals by category on Home.'));
     const D = A.D, ex = S().exp;
+    const cat = h('select',{name:'cat'}, D.EXP_CATS.map(c => h('option',null,c)));
+    const amt = h('input',{type:'number',name:'amt',step:'0.01',min:'0',required:true});
+    const meal = h('select',{name:'meal'}, h('option',{value:''},'Pick one'), MEALS.map(m => h('option',{value:m.k}, m.t)));
+    const share = h('p',{class:'small'});
+    const mealBox = h('div',{class:'grid',hidden:true},
+      h('label',{class:'f'},'Who was the food for?', meal), share,
+      h('label',{class:'f'},'Who was there', h('input',{type:'text',name:'who',maxlength:'160',placeholder:'Names, or "all 6 staff"'})),
+      h('label',{class:'f'},'Business reason', h('input',{type:'text',name:'why',maxlength:'160',placeholder:'e.g. planning the holiday window with the author'})));
+    const photo = h('input',{type:'file',name:'photo',accept:'image/*',capture:'environment','aria-label':'Receipt photo'});
+    const upd = () => { const isMeal = cat.value === 'Meals (business)'; mealBox.hidden = !isMeal; meal.required = isMeal;
+      const m = MEALS.find(o => o.k === meal.value), a = +amt.value || 0;
+      share.textContent = !m ? 'Pick who it was for: it decides how much counts.' : (m.share === 1 ? 'All of it counts' : m.share ? 'Half counts' : 'None of it counts') +
+        (a ? ' (' + money(a * m.share) + ' of ' + money(a) + ').' : '.') + ' ' + m.need; };
+    [cat, meal, amt].forEach(el => el.addEventListener('input', upd));
     const form = h('form',{class:'card grid'},
       h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',value:isoDay(new Date()),required:true})),
-      h('label',{class:'f'},'Category', h('select',{name:'cat'}, D.EXP_CATS.map(c => h('option',null,c)))),
-      h('label',{class:'f'},'Amount ($)', h('input',{type:'number',name:'amt',step:'0.01',min:'0',required:true})),
+      h('label',{class:'f'},'Category', cat),
+      h('label',{class:'f'},'Amount ($)', amt),
+      mealBox,
       h('label',{class:'f'},'Paid to (optional)', h('input',{type:'text',name:'payee',maxlength:'80',placeholder:'Store, company or person'})),
       h('label',{class:'f'},'Note', h('input',{type:'text',name:'note',maxlength:'120'})),
+      h('label',{class:'f'},'Receipt photo (keep it for the IRS)', photo),
       h('button',{class:'btn',type:'submit'},'Add expense'));
-    form.addEventListener('submit', e => { e.preventDefault(); const f = new FormData(form);
-      ex.push({id:A.uid(), site:S().site, date:f.get('date'), cat:f.get('cat'), amt:+f.get('amt'), payee:String(f.get('payee')||'').trim(), note:String(f.get('note')||'')}); A.save(); toast('Saved'); A.route(); });
-    v.append(form);
+    form.addEventListener('submit', async e => { e.preventDefault(); const f = new FormData(form), isMeal = f.get('cat') === 'Meals (business)';
+      const x = {id:A.uid(), site:S().site, date:f.get('date'), cat:f.get('cat'), amt:+f.get('amt'), payee:String(f.get('payee')||'').trim(), note:String(f.get('note')||'')};
+      if (isMeal){ x.meal = String(f.get('meal')||''); x.who = String(f.get('who')||'').trim(); x.why = String(f.get('why')||'').trim(); }
+      ex.push(x); A.save();
+      if (photo.files[0]) await addReceipt(x, photo.files[0]);
+      const need = missing(x); toast(need.length ? 'Saved. Still needed: ' + need.join(', ') : 'Saved with everything the IRS asks for');
+      A.route(); });
+    upd(); v.append(form);
     const mine = ex.filter(x => x.site === S().site).sort((a,b) => b.date.localeCompare(a.date));
-    v.append(h('div',{class:'card'}, h('h2',null,'Recent'), h('div',{class:'list'}, mine.map(x => h('div',{class:'item'}, h('b',null,money(x.amt)+' · '+x.cat), h('span',{class:'small muted'}, A.fmtDate(x.date)+(x.note?' · '+x.note:'')))))),
-      h('button',{class:'btn quiet sm',type:'button',onclick:()=>download('expenses-'+isoDay(new Date())+'.csv','text/csv',toCsv([['Date','Store','Category','Amount','Note'], ...ex.map(x=>[x.date,x.site,x.cat,x.amt.toFixed(2),x.note])]))},'Download all expenses (.csv)'));
+    const line = x => { const m = mealOf(x), need = missing(x), fi = h('input',{type:'file',accept:'image/*',capture:'environment','aria-label':'Add receipt photo for '+x.cat+' '+money(x.amt),style:'display:none'});
+      fi.addEventListener('change', async () => { if (fi.files[0]){ await addReceipt(x, fi.files[0]); A.route(); } });
+      const view = async () => { try { const img = await R.get(x); if (!img) return toast('No photo found'); const w = window.open(''); if (w){ w.document.title = 'Receipt'; const i = w.document.createElement('img'); i.src = img; i.style.maxWidth = '100%'; w.document.body.append(i); } } catch(e){ toast(e.message || String(e)); } };
+      return h('div',{class:'item'}, h('b',null,money(x.amt)+' · '+x.cat), h('span',{class:'small muted'}, A.fmtDate(x.date)+(x.payee?' · '+x.payee:'')+(x.note?' · '+x.note:'')),
+        m ? h('div',{class:'small'}, (m.share === 1 ? 'All counts' : m.share ? 'Half counts' : 'Does not count') + ' (' + money((+x.amt||0) * m.share) + ') · ' + m.t + (x.who ? ' · ' + x.who : '') + (x.why ? ' · ' + x.why : '')) : null,
+        need.length ? h('div',{class:'small'}, h('span',{class:'chip warnc'},'Missing'), ' ' + need.join(', ')) : h('div',{class:'small'}, h('span',{class:'chip calm'},'Proof complete')),
+        h('div',{class:'row'}, x.receipt ? h('button',{class:'btn quiet sm',type:'button',onclick:view},'See receipt') : null, fi,
+          h('button',{class:'btn quiet sm',type:'button',onclick:()=>fi.click()}, x.receipt ? 'Replace receipt photo' : 'Add receipt photo'))); };
+    v.append(h('div',{class:'card'}, h('h2',null,'Recent'), h('div',{class:'list'}, mine.slice(0, 60).map(line)),
+      h('button',{class:'btn quiet sm',type:'button',onclick:()=>download('expenses-'+isoDay(new Date())+'.csv','text/csv',toCsv([['Date','Store','Category','Amount','Paid to','Meal type','Who','Business reason','Receipt','Note'], ...ex.map(x=>[x.date,x.site,x.cat,(+x.amt||0).toFixed(2),x.payee||'',(mealOf(x)||{}).t||'',x.who||'',x.why||'',x.receipt?'yes':'no',x.note])]))},'Download all expenses (.csv)')));
   }
+  A.MEALS = MEALS; A.expMissing = missing;
 
   A.register({id:'inventory', name:'Inventory and reorders', what:'Stock by ISBN or SKU, low-stock flags, suggested orders per vendor, consignment and used copies.', tiers:['lead','manager','owner'],
     views:{inventory:{t:'Inventory', ic:'📚', render:inventory}}});
