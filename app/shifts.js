@@ -344,6 +344,8 @@
           if (!p) return toast(msg);
           S().kioskWho = {n:p.n, at:Date.now()}; A.save(); A.route();
         }, 'Enter your PIN')));
+        // No PIN needed: it can only add a quick note (jot.js), then it comes straight back here.
+        if (A.VIEWS.jot && A.viewOn('jot')) v.append(h('a',{class:'btn ghost kioskcard',href:'#/jot',style:'display:block;text-align:center;min-height:3rem;font-size:1.1rem'},'✍️ A customer wants a book'));
         if (A.demo) v.append(h('p',{class:'small muted'},'Sample PINs: 1111 or 2222 staff, 3333 manager, 9999 owner.'));
         // Ways out: a manager taps in with their PIN. If no manager or owner has a PIN yet, leave right here.
         // Anyone can sign the device out, which also ends store mode (getting back in needs the email sign-in).

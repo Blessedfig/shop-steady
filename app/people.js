@@ -48,6 +48,8 @@
     return {m, price:+nice.toFixed(2), profit:+(nice - base).toFixed(2)};
   }
 
+  A.specialQuote = quote; A.peopleData = P; // used by quick notes (jot.js)
+
   function vendorsView(v){
     v.append(head('Buying · '+A.site().name, 'Vendors', 'Who you buy from, how to order, terms and lead times. Keep account numbers and passwords out of here: use your password manager.'));
     const list = vendors();
