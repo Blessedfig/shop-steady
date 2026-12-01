@@ -1,0 +1,239 @@
+// Phone orders: the store's "order anything" phone line, answered by a cheerful robot that says it's a robot.
+// Callers ask for a book (or anything), the robot looks it up, reads back the price, fee and deposit, and saves the
+// request here. Deposit paid by the texted link (or at the counter) + under your limit = it goes on the vendor's open
+// order by itself. When receiving checks it in, the caller gets a text, or a short robo-call if they have no texts.
+//   #/phone  owner and store managers: Requests, Try the robot (by typing), Callers it remembers, Settings.
+// Data and rules: supabase/phone.sql. The robot: supabase/functions/phone-line. Setup and costs: docs/PHONE-LINE.md.
+(function(){
+  const A = window.SSApp; if (!A) return;
+  const {h, head, toast, money} = A;
+  const S = () => A.state();
+  const MGR = ['manager','owner'];
+  const live = () => !A.demo && A.sb;
+  const ST = {new:['Needs you','amber'], quoted:['Priced','sky'], awaiting_deposit:['Deposit link sent','sky'], paid:['Deposit paid','calm'],
+    ordered:['Ordered','calm'], arrived:['Arrived, told them','calm'], set_aside:['Set aside on the shelf','calm'], picked_up:['Picked up','grey'],
+    declined:['Can\'t get it','grey'], done:['Done','grey']};
+  const OPEN = ['new','quoted','awaiting_deposit','paid','ordered','arrived','set_aside'];
+  const m$ = n => n == null ? '' : money(Number(n));
+  const tel = p => p ? h('a',{href:'tel:'+p}, p.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3')) : null;
+
+  // ---------- demo data (sample store) ----------
+  const DEMO = {
+    settings:{site:'main', line_on:true, line_number:'+17155550100', store_name:'Sample Books', owner_name:'Sam', service_name:'the order-anything line', spice:'medium',
+      fee_rule:'greater', fee_flat:5, fee_pct:0.15, deposit_pct:0.5, deposit_min:10, auto_order:true, auto_limit:75, texts_on:true, callback_when:'within one business day', pickup_note:'Pick it up at the counter.'},
+    reqs:[
+      {id:'d1', kind:'order', name:'Abby Yoder', phone:'+17155550111', item:'Little House in the Big Woods, the hardcover one', qty:2, title:'Little House in the Big Woods (Hardcover)', vendor:'Sample Distributor',
+        unit_cost:11.40, price:20.49, fee:6.15, total:47.13, deposit:23.57, status:'ordered', paid_how:'link', po_number:'PO-1042', text_ok:true, created_at:new Date(Date.now()-2*864e5).toISOString(),
+        auto_note:'Ordered by itself: deposit paid, $22.80 is under your $75 limit, on Sample Distributor\'s open order.',
+        call:[{role:'robot',text:'Howdy! You\'ve reached Sample Books\'s order line. Fair warning: I\'m a robot. Sam built me so somebody could answer the phone while the humans ring up books. I can\'t lift a box, but I take a mean order. What can I track down for you?'},
+          {role:'caller',text:'I need two of Little House in the Big Woods for my granddaughters. The hardcover.'},
+          {role:'robot',text:'Lovely choice. I found the hardcover. It\'s $20.49 each, so $40.98 for two, plus a $6.15 ordering fee. The deposit is $23.57 and the rest at pickup. Shall I order two?'},
+          {role:'caller',text:'Yes please. This is Abby Yoder.'},
+          {role:'robot',text:'Thank you, Abby. Does your phone get text messages? I can text a link to pay the deposit, or you can pay at the counter.'},
+          {role:'caller',text:'Texting is fine.'},
+          {role:'robot',text:'Done. Two hardcover copies, deposit link on its way. Anything else I can find for you?'},
+          {role:'caller',text:'No that\'s all.'},
+          {role:'robot',text:'Thanks for calling, Abby. I\'ll go back to sitting by the phone. Literally. I\'m plugged into it. Goodbye!'}]},
+      {id:'d2', kind:'order', name:'Eli', phone:'+17155550122', item:'A large print book of Psalms, under 30 dollars', qty:1, budget:30, status:'new', text_ok:false, created_at:new Date(Date.now()-3600e3).toISOString(),
+        auto_note:'No catalog match: find it and call back with a price.'},
+      {id:'d3', kind:'voicemail', name:'', phone:'+17155550133', item:'Hi, this is Ruth, I wanted to ask if you can get canning lids, the wide mouth ones, a whole case. Call me back please.', qty:1, status:'new', created_at:new Date(Date.now()-5400e3).toISOString()}
+    ],
+    callers:[{id:'c1', name:'Abby Yoder', nickname:'', phone:'+17155550111', calls:4, last_call:new Date(Date.now()-2*864e5).toISOString(), text_ok:true, notes:''},
+      {id:'c2', name:'Eli', nickname:'', phone:'+17155550122', calls:1, last_call:new Date(Date.now()-3600e3).toISOString(), text_ok:false, notes:'Landline at the shop. Calls back after 4.'}]
+  };
+  let tab = 'requests', cache = null, chat = [];
+
+  async function load(){
+    if (!live()) return {settings:DEMO.settings, reqs:DEMO.reqs, callers:DEMO.callers, demo:true};
+    const site = S().site;
+    const [st, rq, cl] = await Promise.all([A.sb.rpc('phone_settings_get', {p_site:site}), A.sb.rpc('phone_requests_list', {p_site:site}), A.sb.rpc('phone_callers_list', {p_site:site})]);
+    if (st.error) return {error:st.error.message};
+    return {settings:st.data, reqs:rq.data || [], callers:cl.data || []};
+  }
+  async function act(r, action, p){
+    if (!live()){ toast('Demo: in the live app this would '+action.replace('_',' ')); return; }
+    const res = await A.sb.rpc('phone_request_act', {p_id:r.id, p_action:action, p:p || {}});
+    if (res.error) return toast(res.error.message);
+    toast({order:'On the vendor\'s open order', paid:'Deposit marked paid', arrived:'Marked arrived. They\'ll hear from the robot.', picked_up:'Picked up. Nice.', declined:'Marked can\'t get it', set_aside:'Set aside', match:'Matched and priced', note:'Saved'}[action] || 'Saved');
+    cache = null; A.route();
+  }
+
+  function transcript(lines){
+    if (!Array.isArray(lines) || !lines.length) return null;
+    return h('details',{class:'small'}, h('summary',null,'Read the call'),
+      h('div',{class:'list'}, lines.filter(l => l.role !== 'lookup').map(l => h('p',null, h('b',null, l.role === 'robot' ? '🤖 Robot: ' : l.role === 'caller' ? '🗣️ Caller: ' : ''), l.role === 'note' ? h('i',null,l.text) : l.text))));
+  }
+
+  function matchBox(r){
+    const q = h('input',{type:'search',value:r.title || r.item,'aria-label':'Search titles'});
+    const out = h('div',{class:'list'});
+    const go = async () => {
+      if (!live()) { out.replaceChildren(h('p',{class:'small muted'},'Title search works in the live app.')); return; }
+      const {data, error} = await A.sb.rpc('search_titles', {p_q:q.value, p_limit:6, p_qty:r.qty || 1});
+      if (error) return out.replaceChildren(h('p',{class:'small'}, error.message));
+      out.replaceChildren(...(data.length ? data.map(t => h('div',{class:'item'}, h('b',null,t.title), t.contributors ? ' · '+t.contributors : '', t.format ? ' · '+t.format : '',
+        h('div',{class:'row'}, (t.offers || []).slice(0, 3).map(o => h('button',{class:'btn quiet sm',type:'button',onclick:()=>act(r,'match',{item_key:t.item_key, vendor_id:o.vendor_id})},
+          o.vendor+(o.cost != null ? ' · cost '+m$(o.cost) : '')+(o.status !== 'Active' ? ' ('+o.status+')' : ''))),
+          !(t.offers || []).length ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>act(r,'match',{item_key:t.item_key})},'Use this title (no vendor yet)') : null)))
+        : [h('p',{class:'small muted'},'Nothing in the title catalog. Add it under Stock › Titles, then match it here.')]));
+    };
+    return h('details',null, h('summary',null, r.item_key ? 'Change the title or vendor' : 'Find the title and price it'),
+      h('div',{class:'row'}, q, h('button',{class:'btn sm',type:'button',onclick:go},'Search')), out);
+  }
+
+  function reqCard(r, s){
+    const [label, color] = ST[r.status] || [r.status, 'grey'];
+    const b = (t, fn, cls) => h('button',{class:'btn sm '+(cls||''),type:'button',onclick:fn}, t);
+    const btns = [];
+    if (r.kind === 'order' && ['new','quoted'].includes(r.status) && r.deposit > 0)
+      btns.push(b(r.text_ok ? '📱 Text deposit link' : '🔗 Make deposit link', async () => {
+        if (!live()) return toast('Demo: the live app texts a payment link');
+        const {data, error} = await A.sb.functions.invoke('phone-line?step=send-link', {body:{site:S().site, id:r.id}});
+        if (error){ let code = ''; try { code = (await error.context.json()).error; } catch(_){}
+          return toast(code === 'no-stripe' ? 'Add the store\'s Stripe key first (docs/PHONE-LINE.md)' : 'Could not make the link'); }
+        if (data.texted) toast('Texted'); else A.copy(data.url);
+        cache = null; A.route(); }));
+    if (['new','quoted','awaiting_deposit'].includes(r.status) && r.kind === 'order' && r.deposit > 0) btns.push(b('💵 Paid at the counter', () => act(r, 'paid'), 'quiet'));
+    if (['quoted','awaiting_deposit','paid'].includes(r.status) && !r.po_number) btns.push(b('🛒 Order it', () => act(r, 'order')));
+    if (r.status === 'ordered') btns.push(b('📦 It arrived (tell them)', () => act(r, 'arrived')));
+    if (r.in_store > 0 && ['new','quoted'].includes(r.status)) btns.push(b('🙌 Set aside from the shelf', () => act(r, 'set_aside')));
+    if (['arrived','set_aside'].includes(r.status)) btns.push(b('✅ Picked up', () => act(r, 'picked_up')));
+    if (OPEN.includes(r.status)) btns.push(b(r.kind === 'voicemail' ? 'Done' : 'Can\'t get it', () => act(r, r.kind === 'voicemail' ? 'done' : 'declined'), 'ghost'));
+    else btns.push(b('Put back', () => act(r, 'reopen'), 'ghost'));
+    return h('div',{class:'card'},
+      h('div',{class:'row'}, h('span',{class:'chip '+color}, label), r.kind === 'voicemail' ? h('span',{class:'chip grey'},'📼 Voicemail') : null,
+        h('span',{class:'small muted'}, A.fmtTime(r.created_at))),
+      h('p',{style:'font-size:1.1rem;margin:.4rem 0'}, h('b',null, r.title || r.item), r.qty > 1 ? ' × '+r.qty : ''),
+      r.title && r.title !== r.item ? h('p',{class:'small muted'},'They said: "'+r.item+'"') : null,
+      h('p',{class:'small'}, [r.name || 'No name', ' · ', tel(r.phone) || 'no number', r.text_ok ? ' · texts OK' : ' · call, no texts', r.budget ? ' · budget '+m$(r.budget) : '', r.need_by ? ' · needs it by '+r.need_by : '']),
+      r.notes ? h('p',{class:'small'}, r.notes) : null,
+      r.price != null ? h('p',{class:'small'}, h('b',null, m$(r.price)+' each'), ' + fee '+m$(r.fee)+' = '+m$(r.total)+' · deposit '+m$(r.deposit)+(r.paid_at || r.paid_how ? ' (paid'+(r.paid_how === 'counter' ? ' at the counter' : '')+')' : '')+
+        (r.unit_cost != null ? ' · your cost '+m$(r.unit_cost * (r.qty || 1)) : '')+(r.vendor ? ' · '+r.vendor : '')+(r.po_number ? ' · on '+r.po_number : '')) : null,
+      r.in_store > 0 ? h('p',{class:'small'},'📚 '+r.in_store+' on the shelf when they called.') : null,
+      r.auto_note ? h('p',{class:'small muted'}, '🤖 '+r.auto_note) : null,
+      r.kind === 'order' && OPEN.includes(r.status) && !r.po_number ? matchBox(r) : null,
+      transcript(r.call),
+      h('div',{class:'row'}, btns));
+  }
+
+  function requests(v, d){
+    const open = d.reqs.filter(r => OPEN.includes(r.status)), past = d.reqs.filter(r => !OPEN.includes(r.status));
+    const need = open.filter(r => r.status === 'new' || (r.status === 'paid' && !r.po_number));
+    v.append(h('div',{class:'card soft'}, h('p',null, need.length ? h('b',null, need.length+' need you. ') : 'Nothing needs you. ', open.length+' open, '+past.length+' finished in the last 30 days.'),
+      d.settings.auto_order ? h('p',{class:'small muted'},'Auto-order is on: a paid deposit under '+m$(d.settings.auto_limit)+' goes on the vendor\'s open order by itself.') : h('p',{class:'small muted'},'Auto-order is off: you tap Order it on each one.')));
+    if (!open.length) v.append(h('div',{class:'card'}, h('p',{class:'muted'},'No phone orders waiting. The robot is sitting by the phone. (It has no choice. It\'s plugged in.)')));
+    [...need, ...open.filter(r => !need.includes(r))].forEach(r => v.append(reqCard(r, d.settings)));
+    if (past.length) v.append(h('details',{class:'card'}, h('summary',null,'Finished ('+past.length+')'), past.map(r => reqCard(r, d.settings))));
+  }
+
+  // ---------- try the robot by typing ----------
+  function tryIt(v, d){
+    const box = h('div',{class:'list','aria-live':'polite'});
+    const draw = () => box.replaceChildren(...chat.filter(l => l.role !== 'lookup').map(l => h('p',null, h('b',null, l.role === 'robot' ? '🤖 ' : l.role === 'caller' ? '🗣️ You: ' : ''), l.role === 'note' ? h('i',null,l.text) : l.text)));
+    const as = h('input',{type:'text',maxlength:'40',placeholder:'Pretend to be a repeat caller named… (optional)','aria-label':'Repeat caller name'});
+    const say = h('input',{type:'text',maxlength:'300',placeholder:'Say something, e.g. "Do you have Where the Red Fern Grows?"','aria-label':'What you say'});
+    const send = async (start) => {
+      if (!live()) { chat = [{role:'robot', text:'(Demo) '+DEMO.reqs[0].call[0].text}, {role:'note', text:'The live robot runs once the AI key and supabase/phone.sql are in. Read a whole sample call under Requests.'}]; draw(); return; }
+      if (!start){ const t = say.value.trim(); if (!t) return; chat.push({role:'caller', text:t}); say.value = ''; draw(); }
+      const {data, error} = await A.sb.functions.invoke('phone-line?step=test', {body:{site:S().site, lines:start ? [] : chat, as_name:as.value.trim() || undefined}});
+      if (error){ let code = ''; try { code = (await error.context.json()).error; } catch(_){} chat.push({role:'note', text: code === 'no-key' ? 'The AI key isn\'t set up yet.' : code === 'manager-only' ? 'Only a store manager or the owner can try it.' : 'The robot didn\'t answer. Is the phone-line function deployed?'}); return draw(); }
+      chat = data.lines || chat; if (data.action === 'goodbye') chat.push({role:'note', text:'(The robot hung up.)'}); draw(); say.focus();
+    };
+    v.append(h('div',{class:'card grid'}, h('h2',null,'Try the robot'),
+      h('p',{class:'small muted'},'Same robot, same rules, typed instead of spoken. Look-ups are real. Nothing is saved or ordered.'),
+      as, h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:()=>{ chat = []; send(true); }},'📞 Start a call')),
+      box, h('form',{class:'row',onsubmit:e=>{ e.preventDefault(); send(false); }}, say, h('button',{class:'btn sm',type:'submit'},'Say it'))));
+    draw();
+  }
+
+  // ---------- callers it remembers ----------
+  function callers(v, d){
+    v.append(h('p',{class:'small muted'},'The robot greets these callers by name and knows their last few orders. Notes here are read to the robot (for example "landline, no texts"). Forget removes the person and their number.'));
+    if (!d.callers.length) v.append(h('div',{class:'card'}, h('p',{class:'muted'},'Nobody has called yet.')));
+    d.callers.forEach(c => {
+      const nm = h('input',{type:'text',value:c.name || '',maxlength:'80','aria-label':'Name'}), nick = h('input',{type:'text',value:c.nickname || '',maxlength:'40',placeholder:'Goes by (optional)','aria-label':'Goes by'});
+      const notes = h('input',{type:'text',value:c.notes || '',maxlength:'400',placeholder:'Note for the robot','aria-label':'Note for the robot'});
+      const txt = h('select',{'aria-label':'Texts'}, [['','Texts: not asked'],['true','Texts OK'],['false','No texts (call)']].map(([val,t]) => h('option',{value:val, selected:String(c.text_ok ?? '') === val}, t)));
+      v.append(h('div',{class:'card grid'}, h('div',{class:'row'}, tel(c.phone), h('span',{class:'small muted'}, c.calls+' calls · last '+(c.last_call ? A.fmtTime(c.last_call) : 'never'))),
+        h('div',{class:'grid g2'}, nm, nick), notes, txt,
+        h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:async()=>{ if (!live()) return toast('Demo: saved');
+            const r = await A.sb.rpc('phone_caller_save', {p_id:c.id, p_name:nm.value, p_nickname:nick.value, p_notes:notes.value, p_text_ok:txt.value === '' ? null : txt.value === 'true'});
+            toast(r.error ? r.error.message : 'Saved'); cache = null; }},'Save'),
+          h('button',{class:'btn ghost sm',type:'button',onclick:async()=>{ if (!confirm('Forget this caller? Their name, number and notes are removed. Their past orders stay, without the link to them.')) return;
+            if (!live()) return toast('Demo: forgotten'); const r = await A.sb.rpc('phone_caller_forget', {p_id:c.id}); toast(r.error ? r.error.message : 'Forgotten'); cache = null; A.route(); }},'Forget'))));
+    });
+  }
+
+  // ---------- settings ----------
+  function settings(v, d){
+    const s = d.settings, owner = S().tier === 'owner';
+    const f = h('form',{class:'card grid'});
+    const inp = (name, label, attrs, help) => h('label',{class:'f'}, label, h('input',Object.assign({name, type:'text', value:s[name] ?? ''}, attrs || {})), help ? h('span',{class:'small muted'},help) : null);
+    const pctIn = (name, label, help) => h('label',{class:'f'}, label, h('input',{name, type:'number', min:'0', max:'100', step:'1', value:Math.round((s[name] ?? 0)*100)}), help ? h('span',{class:'small muted'},help) : null);
+    const preview = h('p',{class:'small','aria-live':'polite'});
+    f.append(h('h2',null,'The line'),
+      h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'line_on',checked:!!s.line_on}),'The robot answers the order line'),
+      inp('line_number','Order line number (from Twilio)',{type:'tel',placeholder:'+17155550100'},'The number callers dial. Twilio sends its calls to the robot (docs/PHONE-LINE.md).'),
+      inp('store_name','Store name, as the robot says it',{maxlength:'80'}),
+      inp('owner_name','Who follows up',{maxlength:'40'},'Used like this: "Sam will call you back."'),
+      inp('service_name','What the service is called',{maxlength:'60'}),
+      h('label',{class:'f'},'How cheeky is the robot?', h('select',{name:'spice'}, [['mild','Mild: polite, a light joke now and then'],['medium','Medium: playful, jokes about being a robot'],['spicy','Spicy: sarcastic robot with a big ego (only about itself)']].map(([k,t]) => h('option',{value:k, selected:s.spice === k}, t)))),
+      h('p',{class:'small muted'},'Whatever the setting, the robot says it\'s a robot in its first sentence and never pretends to be a person. The jokes are only about itself, never the caller.'),
+      h('h2',null,'Fee and deposit'),
+      h('label',{class:'f'},'Ordering fee', h('select',{name:'fee_rule'}, [['greater','A percent or a flat fee, whichever is more'],['pct','A percent of the price'],['flat','A flat fee per order']].map(([k,t]) => h('option',{value:k, selected:s.fee_rule === k}, t)))),
+      h('div',{class:'grid g2'}, inp('fee_flat','Flat fee ($)',{type:'number',min:'0',step:'0.5'}), pctIn('fee_pct','Percent fee (%)')),
+      h('div',{class:'grid g2'}, pctIn('deposit_pct','Deposit up front (%)'), inp('deposit_min','Smallest deposit ($)',{type:'number',min:'0',step:'1'})),
+      preview,
+      h('p',{class:'small muted'},'Sales tax: in Wisconsin a fee charged as part of selling taxable goods is usually taxable too. Ring the fee up in Shopify with the book. Check with your accountant.'),
+      h('h2',null,'Ordering by itself'),
+      h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'auto_order',checked:!!s.auto_order, disabled:!owner}),'Once the deposit is paid, put it on the vendor\'s open order without asking me'),
+      inp('auto_limit','Only when my cost is at or under ($)',{type:'number',min:'0',max:'5000',step:'5', disabled:!owner},'And only for a title matched in the catalog from an Active vendor. Everything else waits for your tap. Owner only.'),
+      h('h2',null,'Talking to callers'),
+      h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'texts_on',checked:s.texts_on !== false}),'Text deposit links and "it\'s here" (only to callers who say texts are OK; everyone else gets a short robo-call)'),
+      inp('callback_when','When you call back about prices',{maxlength:'80'},'Used like this: "…will call you back with a price within one business day."'),
+      inp('pickup_note','Pickup line in the "it\'s here" message',{maxlength:'200'}),
+      h('button',{class:'btn',type:'submit'},'Save'));
+    const calc = () => { const d2 = new FormData(f), cfg = {fee_rule:d2.get('fee_rule'), fee_flat:+d2.get('fee_flat'), fee_pct:+d2.get('fee_pct')/100, deposit_pct:+d2.get('deposit_pct')/100, deposit_min:+d2.get('deposit_min')};
+      const ex = p => { const sub = p, fee = cfg.fee_rule === 'flat' ? cfg.fee_flat : cfg.fee_rule === 'pct' ? Math.round(sub*cfg.fee_pct*100)/100 : Math.max(cfg.fee_flat, Math.round(sub*cfg.fee_pct*100)/100);
+        const tot = sub + fee, dep = Math.min(tot, Math.max(cfg.deposit_min, Math.round(tot*cfg.deposit_pct*100)/100)); return m$(p)+' book: fee '+m$(fee)+', total '+m$(tot)+', deposit '+m$(dep); };
+      preview.textContent = 'Examples: '+ex(18.99)+'. '+ex(64.99)+'.'; };
+    f.addEventListener('input', calc); calc();
+    f.addEventListener('submit', async e => { e.preventDefault(); const d2 = new FormData(f);
+      const p = {line_on:!!d2.get('line_on'), line_number:String(d2.get('line_number')||''), store_name:d2.get('store_name'), owner_name:d2.get('owner_name'), service_name:d2.get('service_name'),
+        spice:d2.get('spice'), fee_rule:d2.get('fee_rule'), fee_flat:+d2.get('fee_flat'), fee_pct:+d2.get('fee_pct')/100, deposit_pct:+d2.get('deposit_pct')/100, deposit_min:+d2.get('deposit_min'),
+        texts_on:!!d2.get('texts_on'), callback_when:d2.get('callback_when'), pickup_note:d2.get('pickup_note')};
+      if (owner){ p.auto_order = !!d2.get('auto_order'); p.auto_limit = +d2.get('auto_limit'); }
+      const dg = p.line_number.replace(/\D/g,''); if (dg && !(dg.length === 10 || (dg.length === 11 && dg[0] === '1'))) return toast('Order line number: a US number with area code');
+      if (!live()) return toast('Demo: saved');
+      const r = await A.sb.rpc('phone_settings_save', {p_site:S().site, p});
+      toast(r.error ? r.error.message : 'Saved'); cache = null; });
+    v.append(f);
+  }
+
+  async function view(v){
+    v.append(head('Customers · '+A.site().name, 'Phone orders', 'Your order line\'s robot takes the call, prices it and saves it here. Deposit paid and under your limit: it orders by itself.'));
+    const tabs = [['requests','📋 Requests'],['try','🤖 Try the robot'],['callers','👋 Callers'],['settings','⚙️ Settings']];
+    v.append(h('div',{class:'tabs',role:'tablist'}, tabs.map(([k,t]) => h('button',{type:'button',role:'tab','aria-selected':String(tab === k),onclick:()=>{ tab = k; A.route(); }}, t))));
+    const body = h('div',{class:'grid'}, h('p',{class:'muted'},'Loading…')); v.append(body);
+    const d = cache || (cache = await load());
+    body.replaceChildren();
+    if (d.error){ body.append(h('div',{class:'card'}, h('p',null,'The phone line isn\'t set up in the database yet. Run supabase/phone.sql (or the go-live file), then reload.'), h('p',{class:'small muted'}, d.error))); cache = null; return; }
+    if (d.demo) body.append(h('p',{class:'small muted'},'Sample data. In the live app this shows real calls.'));
+    ({requests, try:tryIt, callers, settings})[tab](body, d);
+    setTimeout(() => { cache = null; }, 60e3); // fresh on the next visit after a minute
+  }
+
+  // Home: a card for managers while phone orders need them (live only; one quick call per visit).
+  A.homeHooks.push(v => {
+    if (!MGR.includes(S().tier) || !A.viewOn || !A.viewOn('phone') || !live()) return;
+    const slot = h('div'); v.append(slot);
+    A.sb.rpc('phone_requests_list', {p_site:S().site}).then(r => {
+      const need = (r.data || []).filter(x => x.status === 'new' || (x.status === 'paid' && !x.po_number)); if (!need.length) return;
+      slot.replaceChildren(h('div',{class:'card'}, h('h2',null,'📞 Phone orders ('+need.length+')'),
+        h('ul',null, need.slice(0, 4).map(x => h('li',null, (x.title || x.item)+(x.name ? ' · '+x.name : '')))), h('a',{class:'btn sm',href:'#/phone'},'Look at them')));
+    });
+  });
+
+  A.register({id:'phone', name:'Phone orders', what:'An order line answered by a cheerful robot that says it\'s a robot: callers ask for anything, it prices it, texts a deposit link, and orders it once paid (under your limit).', tiers:MGR,
+    views:{phone:{t:'Phone orders', ic:'📞', render:view, min:'manager'}}});
+})();
