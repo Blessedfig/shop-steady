@@ -29,7 +29,7 @@
   ];
   // Group order inside each area. Screens listed here that are not built yet (open pull requests) are simply skipped.
   const GROUPS = {
-    home:   {'Run the shift':['checklists','kiosk','till','pickup','checkin','out'], 'Write it down':['notes','ask']},
+    home:   {'Run the shift':['checklists','kiosk','till','pickup','checkin','out'], 'Write it down':['notes','ask'], 'This device':['alerts']},
     money:  {'How it\'s going':['week','yearend'], 'Books and taxes':['books','taxsum','taxlog','expenses','mileage','equipment','records','importrec'],
              'Loans and owner pay':['loans','ownerpay'], 'Cash':['safe']},
     people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payroll','payrollpaid','payrollsetup'],
@@ -79,16 +79,22 @@
     return out.filter(x => !x.href || A.listed((x.href.match(/^#\/([a-z]+)/) || [])[1]));
   }
   HEAD.home = () => { const n = needsList().length; return {n:String(n), label: n === 1 ? 'thing needs you' : 'things need you', sub: n ? 'Tap one to go straight there.' : 'Nothing waiting. Have a good shift.'}; };
-  HEAD.money = () => { const ex = (S().exp || []).filter(x => x.site === site() && String(x.date).startsWith(thisMonth())).reduce((t,x) => t + (+x.amt || 0), 0);
-    return {n:'$'+Math.round(ex).toLocaleString(), label:'spent this month', sub:'From the expenses logged for this store.'}; };
+  // Money: weekly.js replaces this with "left over so far this month" once Shopify sales come in.
+  HEAD.money = () => { const list = (S().exp || []).filter(x => x.site === site() && String(x.date).startsWith(thisMonth())), ex = list.reduce((t,x) => t + (+x.amt || 0), 0);
+    return {n:'$'+Math.round(ex).toLocaleString(), label:'spent this month', sub:list.length ? 'From the expenses logged for this store.' : 'Nothing logged this month yet.',
+      act:list.length ? null : {t:'Log an expense', href:'#/expenses'}}; };
   HEAD.people = () => { const x = S().shifts || {}, on = ((x.punches && x.punches[site()]) || []).filter(p => !p.out).length;
     let hrs = 0; try { const d = new Date(); const wk = addDays(isoDay(d), -d.getDay()); const by = window.SSShifts ? window.SSShifts.weekHours(site(), wk) : {}; hrs = Object.values(by).reduce((t,v) => t + (+v || 0), 0); } catch(e){}
+    const people = ((x.team && x.team[site()]) || []).filter(p => p.tier !== 'owner').length;
+    if (!people) return {n:'0', label:'people on the team yet', sub:'Add each person with a PIN for the store tablet, and their schedule and pay follow.', act:{t:'Add your team', href:'#/team'}};
     return {n:String(on), label: on === 1 ? 'person on the clock' : 'people on the clock', sub: Math.round(hrs*10)/10+' hours worked this week so far.'}; };
   HEAD.stock = () => { const low = inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length, val = inv().reduce((t,i) => t + (i.have||0) * (i.cost||0), 0);
+    if (!inv().length) return {n:'0', label:'items in the app yet', sub:'Bring your products and stock in from Shopify, or count the shelves.', act:{t:'Connect Shopify', href:'#/shopify'}};
     return {n:String(low), label: low === 1 ? 'item to reorder' : 'items to reorder', sub:'Stock on hand is worth '+money(val)+' at cost.'}; };
   HEAD.grow = () => { const ds = (S().decisions || []).filter(x => x.site === site()), open = ds.filter(x => x.status !== 'decided' && x.status !== 'done').length;
     const asked = ((S().voice && S().voice.cust) || []).filter(x => x.site === site() && x.kind === 'asked' && x.at >= addDays(isoDay(new Date()), -30)).length;
-    return {n:String(open), label: open === 1 ? 'decision in the works' : 'decisions in the works', sub: asked+' customer request'+(asked === 1 ? '' : 's')+' for things we don\'t carry in the last 30 days.'}; };
+    return {n:String(open), label: open === 1 ? 'decision in the works' : 'decisions in the works', sub: asked+' customer request'+(asked === 1 ? '' : 's')+' for things we don\'t carry in the last 30 days.',
+      act:ds.length ? null : {t:'Plan your first decision', href:'#/decide'}}; };
   HEAD.settings = () => ({n:A.site().name, label:'', sub:A.btype().name});
 
   // ---------- things that need you (Today) ----------
@@ -104,10 +110,24 @@
     return n ? [{t:n+' team post'+(n>1?'s':'')+' waiting for an answer', href:'#/teamvoice', area:'people'}] : []; });
 
   // ---------- drawing ----------
-  function headline(area){
+  // A headline can come back later (a Promise, e.g. sales from Shopify): the default shows until then.
+  function headData(area, draw){
     let x = null; try { x = (SSAreas.heads[area] || HEAD[area])(); } catch(e){ console.error(e); }
+    if (x && typeof x.then === 'function'){ const p = x; x = SSAreas.heads[area] && HEAD[area] ? HEAD[area]() : null;
+      p.then(y => { if (y) draw(y); }).catch(() => {}); }
+    if (!x && SSAreas.heads[area] && HEAD[area]) try { x = HEAD[area](); } catch(e){ console.error(e); }
+    return x;
+  }
+  function headEl(x){
+    const act = x.act && A.listed((x.act.href.match(/^#\/([a-z]+)/) || [])[1]) ? x.act : null;
+    return h('div',{class:'headline'}, h('span',{class:'bignum'}, x.n), x.label ? h('span',{class:'biglabel'}, x.label) : null, x.sub ? h('p',{class:'small muted'}, x.sub) : null,
+      act ? h('a',{class:'btn sm act',href:act.href}, act.t) : null);
+  }
+  function headline(area){
+    let el = null;
+    const x = headData(area, y => { const n = headEl(y); if (el && el.isConnected) el.replaceWith(n); el = n; });
     if (!x) return null;
-    return h('div',{class:'headline'}, h('span',{class:'bignum'}, x.n), x.label ? h('span',{class:'biglabel'}, x.label) : null, x.sub ? h('p',{class:'small muted'}, x.sub) : null);
+    el = headEl(x); return el;
   }
   function tiles(area){
     const sc = screens(area), wrap = h('div',{class:'areagroups'});
@@ -125,17 +145,57 @@
   function today(v){
     const a = AREAS[0];
     v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'}, A.site().name+' · Today'), headline('home')));
+    if (A.quickJot){ const q = A.quickJot(); if (q) v.append(q); }
     const list = needsList();
     if (list.length) v.append(h('div',{class:'card needs'}, h('h2',null,'Needs you'),
       h('ul',{class:'needlist'}, list.map(x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)))))));
+    if (isOwner()) setupCard(v);
     v.append(tiles('home'));
     cards(v, 'home');
     v.append(h('nav',{class:'areadoors','aria-label':'Areas'}, visibleAreas().filter(x => x.id !== 'home' && !x.owner).map(x => door(x))));
   }
+  // ---------- getting started (owner, Today) ----------
+  // A short list for a new store, ticked off by itself as things get done. Hidden for good once done or dismissed.
+  const HIDE = 'shop-steady-setup-hidden';
+  const hidden = () => { try { return localStorage.getItem(HIDE) === S().site; } catch(e){ return false; } };
+  let remote = null; // {shopify, logins} from the database, checked once per page load
+  function setupSteps(){
+    const x = S().shifts || {}, team = ((x.team && x.team[site()]) || []).filter(p => p.tier !== 'owner');
+    const st = S().setup && S().setup[site()];
+    return [
+      {t:'Name your store and pick its type', href:'#/setup', done:!!(st && (st.name || st.type))},
+      {t:'Connect Shopify for sales and stock', href:'#/shopify', done:!!(remote && remote.shopify)},
+      {t:'Add your team, each with a PIN', href:'#/team', done:team.length > 0},
+      {t:'Give your team their sign-ins', href:'#/logins', done:!!(remote && remote.logins)},
+      {t:'Make the opening and closing checklist yours', href:'#/checklists', done:!!(x.lists && x.lists[site()])},
+      {t:'Set up the store tablet: open the app there and tap Store mode', done:!!((x.punches && x.punches[site()]) || []).length},
+      {t:'Download your first backup', href:'#/setup', done:!!S().lastExport}
+    ];
+  }
+  function setupCard(v){
+    if (hidden()) return;
+    const card = h('div',{class:'card'});
+    const draw = () => {
+      const steps = setupSteps(), left = steps.filter(s => !s.done).length;
+      if (!left){ card.remove(); return; }
+      card.replaceChildren(h('h2',null,'Get set up'), h('p',{class:'small muted'}, (steps.length - left)+' of '+steps.length+' done. Each one ticks itself off.'),
+        h('ul',{class:'setuplist'}, steps.map(s => h('li',null, s.done || !s.href || !A.listed(s.href.slice(2))
+          ? h('span',{class:'done'+(s.done ? '' : ' todo')}, h('span',{class:'tick','aria-hidden':'true'}, s.done ? '✓' : ''), s.t, s.done ? h('span',{class:'sr'},' (done)') : null)
+          : h('a',{href:s.href}, h('span',{class:'tick','aria-hidden':'true'}), s.t)))),
+        h('button',{class:'linkbtn',type:'button',onclick:()=>{ try { localStorage.setItem(HIDE, S().site); } catch(e){} card.remove(); }},'Hide this list'));
+    };
+    draw(); v.append(card);
+    if (!remote && A.sb && !A.demo){ remote = {};
+      Promise.all([A.sb.rpc('shopify_status').then(r => !!(r.data && r.data.connected), () => false), A.sb.rpc('list_members').then(r => ((r.data || []).length > 1), () => false)])
+        .then(([shopify, logins]) => { remote = {shopify, logins}; if (card.isConnected) draw(); }); }
+  }
+
   function door(x){
-    let hd = null; try { hd = (SSAreas.heads[x.id] || HEAD[x.id])(); } catch(e){}
-    return h('a',{class:'tile door',href:'#/'+x.id}, h('span',{class:'ic','aria-hidden':'true'},x.ic), h('b',null,x.t),
-      hd ? h('span',null, h('strong',null,hd.n), ' '+hd.label) : h('span',null,x.what));
+    const line = hd => hd ? h('span',null, h('strong',null,hd.n), ' '+hd.label) : h('span',null,x.what);
+    let sp = null;
+    const hd = headData(x.id, y => { const n = line(y); if (sp && sp.isConnected) sp.replaceWith(n); sp = n; });
+    sp = line(hd);
+    return h('a',{class:'tile door',href:'#/'+x.id}, h('span',{class:'ic','aria-hidden':'true'},x.ic), h('b',null,x.t), sp);
   }
   function areaView(id){
     return v => {
@@ -158,5 +218,5 @@
     v.append(h('a',{class:'crumb',href:'#/'+a.id}, '← '+a.t));
   }
 
-  const SSAreas = window.SSAreas = {AREAS, GROUPS, AREA_OF, areaOf, today, nav, crumb, needs, heads:{}, headline:(area, f) => { SSAreas.heads[area] = f; }};
+  const SSAreas = window.SSAreas = {AREAS, GROUPS, AREA_OF, areaOf, today, nav, crumb, needs, needsList, heads:{}, headline:(area, f) => { SSAreas.heads[area] = f; }};
 })();

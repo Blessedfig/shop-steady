@@ -15,7 +15,8 @@
   const W = () => { const s = S(); if (!s.wants || !Array.isArray(s.wants.list)) s.wants = {list:[]}; return s.wants.list; };
   const here = () => W().filter(x => x.site === S().site);
   const FIRST = 'shop-steady-jot-first';
-  const firstOn = () => { try { return localStorage.getItem(FIRST) !== 'off'; } catch(e){ return true; } };
+  // Dec 2026: off unless someone turns it on for this device. Leads and up have a note box on Today instead.
+  const firstOn = () => { try { return localStorage.getItem(FIRST) === 'on'; } catch(e){ return false; } };
   const setFirst = on => { try { localStorage.setItem(FIRST, on ? 'on' : 'off'); } catch(e){} };
   const kiosk = () => document.body.classList.contains('kiosk');
 
@@ -31,16 +32,29 @@
   }
 
   // ---------- one-box capture ----------
+  function add(text, name, contact){
+    const s = split(text, name, contact); if (!s.text) return null;
+    W().unshift({id:uid(), site:S().site, at:new Date().toISOString(), by:A.me(), via:kiosk() ? 'store tablet' : 'app', text:s.text, name:s.name, contact:s.contact, status:'new'});
+    if (W().length > 1000){ const keep = W().filter(x => x.status === 'new'); S().wants.list = keep.concat(W().filter(x => x.status !== 'new').slice(0, Math.max(0, 1000 - keep.length))); }
+    A.save(); toast('Saved'+(s.name ? ' for '+s.name : '')+'. Sort it later.'); return s;
+  }
+  // The one-line box at the top of Today (areas.js): type and Enter, or open the full screen to talk or scan.
+  A.quickJot = () => {
+    if (!A.viewOn('jot')) return null;
+    const box = h('input',{type:'text',maxlength:'400',autocomplete:'off',placeholder:'A customer wants… (title, author, their name)','aria-label':'A customer wants'});
+    const go = () => { if (add(box.value)){ box.value = ''; A.route(); } else box.focus(); };
+    box.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); go(); } });
+    const n = here().filter(x => x.status === 'new').length;
+    return h('div',{class:'card soft'}, h('div',{class:'quickjot'}, box, h('button',{class:'btn sm',type:'button',onclick:go},'Save')),
+      h('p',{class:'small muted'}, h('a',{href:'#/jot'},'Talk or scan instead'), n && A.viewOn('wants') ? [' · ', h('a',{href:'#/wants'}, n+' waiting to sort')] : null));
+  };
   function jot(v){
     v.append(head('Quick note · '+A.site().name, 'A customer wants…', 'Type or talk. Title, author, anything you caught. The rest can wait.'));
     const what = h('textarea',{rows:'3',maxlength:'400',autocomplete:'off','aria-label':'What do they want','placeholder':'e.g. Abby wants I Have No Mouth and I Must Scream, Harlan Ellison',style:'font-size:1.25rem'});
     const name = h('input',{type:'text',maxlength:'80',autocomplete:'off',placeholder:'Their name (optional)','aria-label':'Customer name (optional)'});
     const contact = h('input',{type:'text',maxlength:'120',autocomplete:'off',inputmode:'tel',placeholder:'Phone or email (optional)','aria-label':'Phone or email (optional)'});
     const save = () => {
-      const s = split(what.value, name.value, contact.value); if (!s.text) { toast('Type what they want first'); what.focus(); return; }
-      W().unshift({id:uid(), site:S().site, at:new Date().toISOString(), by:A.me(), via:kiosk() ? 'store tablet' : 'app', text:s.text, name:s.name, contact:s.contact, status:'new'});
-      if (W().length > 1000){ const keep = W().filter(x => x.status === 'new'); S().wants.list = keep.concat(W().filter(x => x.status !== 'new').slice(0, Math.max(0, 1000 - keep.length))); }
-      A.save(); toast('Saved'+(s.name ? ' for '+s.name : '')+'. Sort it later.');
+      const s = add(what.value, name.value, contact.value); if (!s) { toast('Type what they want first'); what.focus(); return; }
       what.value = name.value = contact.value = '';
       if (kiosk()) { location.hash = '#/kiosk'; return; }
       A.route();
@@ -70,8 +84,8 @@
       LEAD.includes(S().tier) ? h('a',{class:'btn quiet sm',href:'#/wants'},'Sort them now') : null));
     if (kiosk()) v.append(h('a',{class:'btn ghost',href:'#/kiosk'},'← Back to the PIN pad'));
     else v.append(h('div',{class:'card soft'},
-      h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:firstOn(),onchange:e=>{ setFirst(e.target.checked); toast(e.target.checked ? 'The app will open here on this device' : 'Work mode: the app opens on Home'); }}),
-        'Open the app on this screen (this device). Untick for work mode.'),
+      h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:firstOn(),onchange:e=>{ setFirst(e.target.checked); toast(e.target.checked ? 'The app will open here on this device' : 'The app opens on Home'); }}),
+        'Open the app on this screen on this device (for a phone kept at the counter).'),
       h('a',{class:'small',href:'#/home'},'Go to Home')));
     setTimeout(() => what.focus(), 50);
   }

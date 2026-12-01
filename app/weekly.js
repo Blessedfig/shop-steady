@@ -16,9 +16,9 @@
   const weekStart = iso => { const d = new Date(iso+'T12:00:00'); return addDays(iso, -d.getDay()); }; // Sunday, like the timesheets
   const pct = (a, b) => b ? Math.round(1000*a/b)/10+'%' : '—';
 
-  async function sales(wk){
+  async function sales(wk, end){
     if (A.demo || !A.sb) return null;
-    const end = addDays(wk, 7);
+    end = end || addDays(wk, 7);
     const r = await A.sb.from('shopify_order_lines').select('order_id,variant_id,qty,net').gte('day', wk).lt('day', end).eq('cancelled', false).limit(5000);
     if (r.error) throw r.error;
     const lines = r.data || [], ids = [...new Set(lines.map(l => l.variant_id).filter(Boolean))];
@@ -93,6 +93,24 @@
 
   A.register({id:'weekly', name:'Weekly money summary', what:'Every Monday: last week\'s sales, item costs, gross margin, labor % and what was left over, next to the week before.', tiers:['manager','owner'],
     views:{week:{t:'Weekly summary', ic:'📈', render:v => { view(v); }, min:'manager'}}});
+  // Money's headline: what is left over so far this month (sales minus item costs, labor and other spending),
+  // the same sum as the weekly summary. Until Shopify sales come in, Money keeps showing what was spent.
+  let monthCache = null;
+  async function month(){
+    const today = isoDay(new Date()), start = today.slice(0,7)+'-01', key = S().site+':'+today;
+    if (monthCache && monthCache.key === key && Date.now() - monthCache.at < 5*60000) return monthCache.x;
+    const s = await sales(start, addDays(today, 1));
+    if (!s || !s.lines) return null;
+    let lab = 0; // whole weeks from the time clock; the week the month starts in counts only its days in this month
+    for (let wk = weekStart(start); wk <= today; wk = addDays(wk, 7)){ const share = wk < start ? (7 - Math.round((new Date(start+'T12:00:00') - new Date(wk+'T12:00:00'))/864e5))/7 : 1; lab += labor(wk).cost * share; }
+    const o = (S().exp || []).filter(x => x.site === S().site && x.date >= start && x.date <= today && !SKIP_EXP.includes(x.cat)).reduce((a, x) => a + (+x.amt || 0), 0);
+    const left = s.net - s.cogs - lab - o;
+    const x = {n:money(left).replace(/\.\d\d$/,''), label:left >= 0 ? 'left over so far this month' : 'short so far this month',
+      sub:'Sales '+money(s.net)+' minus item costs '+money(s.cogs)+', labor about '+money(lab)+' and other spending '+money(o)+'.'+(s.missing ? ' '+s.missing+' sales lines have no cost yet.' : '')};
+    monthCache = {key, at:Date.now(), x}; return x;
+  }
+  if (window.SSAreas) window.SSAreas.headline('money', () => { if (A.demo || !A.sb || !isMgr()) return null; return month(); });
+
   A.ownerHooks.push(v => { if (A.demo || !A.sb) return;
     const wk = addDays(weekStart(isoDay(new Date())), -7), c = h('div',{class:'card'}, h('h2',null,'Last week'), h('p',{class:'muted small'},'Adding it up…')); v.append(c);
     week(wk).then(a => { c.lastChild.remove(); if (!a.s || !a.s.lines){ c.append(h('p',{class:'small muted'},'No Shopify sales synced for last week yet. ', h('a',{href:'#/shopify'},'Shopify'))); return; }
