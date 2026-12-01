@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'none'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>Fig Rewards</title>
+<meta name="description" content="Points on every purchase, rewards you can use at the counter, and deals from the store.">
+<link rel="manifest" href="rewards.webmanifest">
+<meta name="theme-color" content="#1B4332">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fig Rewards">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Work+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="rewards.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="bar">
+  <div class="in">
+    <span class="logo"><span class="mark" aria-hidden="true"></span><span id="progName">Fig Rewards</span></span>
+    <span class="store" id="storeName"></span>
+  </div>
+</header>
+<main id="main" tabindex="-1"></main>
+<nav class="tabs" id="tabs" aria-label="Rewards sections" hidden>
+  <a href="#/home" data-t="home"><span aria-hidden="true">🏠</span>Home</a>
+  <a href="#/rewards" data-t="rewards"><span aria-hidden="true">🎁</span>Rewards</a>
+  <a href="#/card" data-t="card" class="scan"><span aria-hidden="true">▦</span>Scan</a>
+  <a href="#/hold" data-t="hold"><span aria-hidden="true">📚</span>Hold a book</a>
+  <a href="#/me" data-t="me"><span aria-hidden="true">🙂</span>Me</a>
+</nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="vendor/supabase-js-2.118.0.js"></script>
+<script src="config.js"></script>
+<script src="lib/code128.js"></script>
+<script src="rewards-app.js"></script>
+</body>
+</html>

@@ -214,7 +214,10 @@
     const wo = (S().writeoffs || []).filter(x => x.date && x.date.startsWith(ys) && counted(x) && inSite(x));
     const woCost = g => wo.filter(x => WO[x.why] === g).reduce((a,x) => a + (x.qty||1) * (+x.cost||0), 0);
     const promo = woCost('promo'), charity = woCost('charity'), loss = woCost('loss');
-    const purchases = rows.filter(r => r.how === 'cogs').reduce((a,r) => a + +r.x.amt, 0) - promo - charity;
+    // Donated stock stays in cost of goods sold (it is simply not on the shelf at year end). For a one-owner LLC that
+    // saves more than moving it to Schedule A: it also lowers self-employment tax, and Schedule A helps only if you
+    // itemize. There is no second deduction for it. Accountant to confirm.
+    const purchases = rows.filter(r => r.how === 'cogs').reduce((a,r) => a + +r.x.amt, 0) - promo;
     const shopCogs = months.reduce((a,m) => a + m.cost, 0), shopCovered = months.reduce((a,m) => a + m.netWithCost, 0), shopSynced = months.reduce((a,m) => a + (m.synced||0), 0);
     let cogs, cogsSrc;
     if (beg && end){ cogs = beg.v + purchases - end.v; cogsSrc = 'books'; }
@@ -251,7 +254,7 @@
       h('label',{class:'f'},'Tax year', h('select',{onchange:e=>{ S().booksYear = +e.target.value; A.save(true); A.route(); }}, years.map(y => h('option',{value:String(y),selected:y===curYear()},String(y))))),
       h('label',{class:'f'},'Location', h('select',{onchange:e=>{ S().booksSite = e.target.value; A.save(true); A.route(); }},
         h('option',{value:'all',selected:siteSel()==='all'},'All locations'), A.D.SITES.map(s => h('option',{value:s.id,selected:siteSel()===s.id}, A.setupOf(s.id).name)))),
-      h('nav',{class:'row small'}, h('a',{href:'#/books'},'Tax year'), h('a',{href:'#/purchases'},'Each purchase'), h('a',{href:'#/equipment'},'Equipment'), h('a',{href:'#/loans'},'Loans and capital'), h('a',{href:'#/taxsum'},'Tax records')));
+      h('nav',{class:'row small'}, h('a',{href:'#/books'},'Tax year'), h('a',{href:'#/purchases'},'Each purchase'), h('a',{href:'#/equipment'},'Equipment'), h('a',{href:'#/loans'},'Loans and capital'), h('a',{href:'#/yearend'},'Year-end plan'), h('a',{href:'#/taxsum'},'Tax records')));
   }
   async function guarded(v, title, lede, body){
     v.append(head('Owner only', title, lede));
@@ -261,7 +264,10 @@
     try { const c = await compute(curYear()); box.replaceChildren(); await body(box, c); box.append(NOTADVICE); }
     catch(e){ box.replaceChildren(card('Could not load the books', h('p',null, String(e.message || e)), /books_|relation|function/.test(e.message||'') ? h('p',{class:'small'},'Run supabase/books.sql once in the Supabase SQL editor (owner).') : null)); }
   }
-  async function saveY(c, f){ f(c.Y); delete c.Y.linked; await DB.saveYear(c.y, c.Y); A.route(); }
+  // Saves the year; on a failure it says why and redraws from the server copy. True when saved.
+  async function saveY(c, f){ f(c.Y); delete c.Y.linked;
+    try { await DB.saveYear(c.y, c.Y); } catch(e){ toast('Could not save: ' + ((e && e.message) || e)); A.route(); return false; }
+    A.route(); return true; }
 
   // ---------- Tax year ----------
   function overview(box, c){
@@ -269,8 +275,9 @@
     box.append(card(y+' at a glance',
       h('div',{class:'grid g3'}, stat(money(c.salesTotal), 'Sales (before sales tax)'), stat(money(c.cogs), 'Cost of goods sold'), stat(money(c.deductions), 'Other write-offs'),
         stat(money(c.profit), 'Estimated profit', c.profit >= 0 ? 'good' : 'warnc'), stat(money(c.deductions * c.rate), 'Tax the write-offs save (about)'), stat(money(set), 'Set aside for tax (about)')),
-      h('p',{class:'small muted'},'Tax figures use '+Math.round(c.rate*100)+'% for self-employment, federal and Wisconsin tax together. Ask your accountant for your own rate and change it here:'),
-      h('form',{class:'row',onsubmit:async e=>{ e.preventDefault(); const r = +new FormData(e.target).get('r'); if (!(r >= 0 && r <= 60)) return toast('Use a percent between 0 and 60'); await saveY(c, Y => Y.rate = r/100); toast('Saved'); }},
+      h('p',{class:'small'}, h('a',{href:'#/yearend'},'Year-end plan'),': what you will owe at this pace, a monthly savings goal for the IRS, and which moves before Dec 31 really pay off.'),
+      h('p',{class:'small muted'},'Tax figures use '+Math.round(c.rate*100)+'% for '+(A.payroll && A.payroll.mode() === 'salary' ? 'federal and Wisconsin income tax on the profit after your salary (you are paid through payroll, so no self-employment tax)' : 'self-employment, federal and Wisconsin tax together')+'. Ask your accountant for your own rate and change it here:'),
+      h('form',{class:'row',onsubmit:async e=>{ e.preventDefault(); const r = +new FormData(e.target).get('r'); if (!(r >= 0 && r <= 60)) return toast('Use a percent between 0 and 60'); if (await saveY(c, Y => Y.rate = r/100)) toast('Saved'); }},
         h('label',{class:'f'},'Combined tax rate (%)', h('input',{type:'number',name:'r',min:'0',max:'60',step:'0.5',value:String(Math.round(c.rate*1000)/10)})), h('button',{class:'btn sm',type:'submit'},'Save')),
       c.monthsMissing.length ? h('p',{class:'small'},'⚠ No sales yet for '+c.monthsMissing.map(m => m.n).join(', ')+'. Type or import them under Sales by month.') : null,
       c.salesErr ? h('p',{class:'small'},'⚠ Shopify sales could not be read: '+c.salesErr) : null,
@@ -286,7 +293,7 @@
     const fi = h('input',{type:'file',accept:'.csv,text/csv','aria-label':'Shopify sales report CSV'});
     fi.addEventListener('change', async () => { const f = fi.files[0]; if (!f) return;
       try { const got = shopifyMonths(await f.text(), ys); const n = Object.keys(got).length; if (!n) throw new Error('No '+ys+' months with a Net sales column found in that file.');
-        await saveY(c, Y => { Y.salesTyped = Object.assign(Y.salesTyped || {}, got); }); toast(n+' months imported'); } catch(e){ toast(e.message); } });
+        if (await saveY(c, Y => { Y.salesTyped = Object.assign(Y.salesTyped || {}, got); })) toast(n+' months imported'); } catch(e){ toast(e.message); } });
     box.append(card('Sales by month (from your POS)',
       h('p',{class:'small muted'},'Synced: Shopify sales after discounts, before sales tax, since the sync started. Typed: your own number for a month, which wins. For months before the sync, or to match Shopify exactly with returns, use Shopify Analytics > Reports > "Sales over time" by month, export it, and import it here.'),
       tbl(['Month','Synced','Typed (wins)','Stock bought','Other costs','Loan payments','Cash left'], rows),
@@ -312,14 +319,14 @@
     const y = c.y;
     const inp = (name, val, label) => h('label',{class:'f'}, label, h('input',{type:'number',name,step:'0.01',min:'0',value:val != null ? String(val) : ''}));
     const f = h('form',{class:'row',onsubmit:async e=>{ e.preventDefault(); const d = new FormData(f), b = d.get('beg'), en = d.get('end');
-      await saveY(c, Y => { Y.begInv = b === '' ? null : +b; Y.endInv = en === '' ? null : +en; }); toast('Saved'); }},
+      if (await saveY(c, Y => { Y.begInv = b === '' ? null : +b; Y.endInv = en === '' ? null : +en; })) toast('Saved'); }},
       inp('beg', c.Y.begInv, 'Inventory Jan 1 (blank = automatic)'), inp('end', c.Y.endInv, 'Inventory Dec 31 (blank = automatic)'), h('button',{class:'btn sm',type:'submit'},'Save'));
     const row = (l, v, note) => h('tr',null, h('td',null,l), h('td',null, v == null ? '—' : money(v)), h('td',{class:'small muted'}, note || ''));
     box.append(card('Cost of goods sold (inventory)',
       h('p',{class:'small muted'},'Books and other stock you resell are not written off when you buy them. They count when they sell. The tax return figures it as: inventory at the start of the year, plus what you bought, minus what is left at the end.'),
       tbl(['', y, 'Where it comes from'], [
         row('Inventory Jan 1', c.beg && c.beg.v, c.beg ? c.beg.src : 'Not recorded yet. Type last Dec 31\'s value, or it fills itself from now on.'),
-        row('+ Inventory bought', c.purchases, 'Expenses marked Inventory purchases (Receiving adds these)'+(c.promo + c.charity ? ', minus '+money(c.promo + c.charity)+' of stock given away (counted below instead)' : '')),
+        row('+ Inventory bought', c.purchases, 'Expenses marked Inventory purchases (Receiving adds these)'+(c.promo ? ', minus '+money(c.promo)+' of stock given away to promote the store (counted as advertising instead)' : '')),
         row('− Inventory Dec 31', c.end && c.end.v, c.end ? c.end.src : 'Recorded automatically on Dec 31 from Shopify'),
         h('tr',null, h('td',null, h('b',null,'= Cost of goods sold')), h('td',null, h('b',null, money(c.cogs))), h('td',{class:'small muted'},
           c.cogsSrc === 'books' ? (c.end.soFar ? 'So far: the year is not over' : 'Schedule C, Part III, line 42') : c.cogsSrc === 'shopify' ? 'Estimate from Shopify costs of what sold, until both inventory values are in' : 'Only purchases so far: add the inventory values'))]),
@@ -346,7 +353,7 @@
         c.mile ? h('li',null,'Line 9 includes '+c.miles.toFixed(1)+' business miles at '+(yr(c.y).mile*100).toFixed(1)+'¢ (IRS rate for '+c.y+').') : null,
         c.office ? h('li',null,'Line 30: home office, simplified method, '+Math.min(c.sq,300)+' sq ft × $5.') : null,
         c.promo ? h('li',null,'Line 8 includes '+money(c.promo)+' of stock given away to promote the store (at cost).') : null,
-        c.charity ? h('li',null, money(c.charity)+' of stock donated to charities is not here: for a one-owner LLC it goes on your personal return.') : null,
+        c.charity ? h('li',null, money(c.charity)+' of stock donated to charities is counted in cost of goods sold, not as a separate charity gift. For a one-owner LLC that usually saves the most: it lowers self-employment tax too (about 14% more than a personal deduction), and a personal charity deduction only helps if you itemize. You can\'t count it both ways. Keep the charity\'s letter for gifts of $250 or more. Your accountant should confirm.') : null,
         h('li',null,'Your own pay (owner draws) and personal spending never count. If the LLC has more than one owner or is taxed as an S corporation, the lines differ; your accountant maps them.')),
       c.vehicleBoth ? h('p',{class:'small'},'⚠ You have both mileage and actual vehicle costs. For one vehicle you use one or the other, not both.') : null));
   }
@@ -376,7 +383,7 @@
         stat(money(left), 'Cash left per month'+(draws ? ' after '+money(draws)+' owner draws' : ''), left >= 0 ? 'good' : 'warnc'),
         margin != null ? stat(money(fixed / Math.max(margin, 0.01)), 'Sales needed to break even (at '+pct(margin,1)+' margin)') : null,
         cashIn != null && left < 0 ? stat((cashIn / -left).toFixed(1)+' months', 'Until '+money(cashIn)+' runs out at this rate', 'warnc') : null),
-      h('form',{class:'row',onsubmit:async e=>{ e.preventDefault(); const v = new FormData(e.target).get('c'); await saveY(c, Y => Y.cash = v === '' ? null : +v); toast('Saved'); }},
+      h('form',{class:'row',onsubmit:async e=>{ e.preventDefault(); const v = new FormData(e.target).get('c'); if (await saveY(c, Y => Y.cash = v === '' ? null : +v)) toast('Saved'); }},
         h('label',{class:'f'},'Cash in the business account now (optional, for runway)', h('input',{type:'number',name:'c',step:'0.01',min:'0',value:cashIn != null ? String(cashIn) : ''})), h('button',{class:'btn sm',type:'submit'},'Save'))));
   }
   function limits(box, c){
@@ -414,7 +421,7 @@
       ['Loans','',c.capitalIn.toFixed(2),'New loans, advances and owner money in this year (not income)'],
       ['Expenses','28',c.deductions.toFixed(2),'Total expenses'],
       ['Profit','31',c.profit.toFixed(2),'Estimate'],
-      ['Personal return','Sch. A',c.charity.toFixed(2)+'', 'Stock donated to charities at cost'],
+      ['Cost of goods sold','in 42',c.charity.toFixed(2), 'Stock donated to charities at cost: kept in cost of goods sold, not deducted again on Schedule A (please confirm)'],
       ['Personal return','Sch. A',c.exp.filter(x => x.cat === 'Donations (charity)').reduce((a,x) => a + +x.amt, 0).toFixed(2),'Cash donations'],
       ['Depreciation','Form 4562',c.depFed.toFixed(2),'Federal (incl. Section 179 '+c.used179.toFixed(2)+')'],
       ['Depreciation','Wisconsin',c.depWi.toFixed(2),'Wisconsin (no bonus depreciation)'],
@@ -433,8 +440,15 @@
       h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:summary},'Year summary (.csv)'), h('button',{class:'btn ghost',type:'button',onclick:detail},'Every purchase (.csv)'),
         h('button',{class:'btn ghost',type:'button',onclick:assets},'Equipment and depreciation (.csv)'), h('button',{class:'btn ghost',type:'button',onclick:je},'QuickBooks depreciation entry (.csv)'))));
   }
+  // ---------- hidden effects of a decision, in place (app/ripple.js) ----------
+  function rippleCard(box, title, kind, values){
+    if (!A.ripplePanel) return;
+    const pane = h('div'); box.append(card(title, pane)); A.ripplePanel(pane, kind, values, null, 'Move the sliders');
+  }
   async function yearView(v){ await guarded(v, 'Tax year and write-offs', 'Sales from your POS, cost of goods sold, every write-off on its tax line, and what to set aside. Pick the year above.', (box, c) => {
-    overview(box, c); monthly(box, c); cogsCard(box, c); linesCard(box, c); building(box, c); burn(box, c); limits(box, c); exportsCard(box, c); }); }
+    overview(box, c); monthly(box, c); cogsCard(box, c); linesCard(box, c); building(box, c); burn(box, c); limits(box, c);
+    rippleCard(box, 'Spending before December 31 to save tax?', 'purchase', {price:2000, saves:0});
+    exportsCard(box, c); }); }
 
   // ---------- Each purchase ----------
   async function purchasesView(v){ await guarded(v, 'Each purchase and how it counts', 'Every expense this year: whether it is written off now, half, through cost of goods sold, over several years, or not at all. Change any line that is wrong.', (box, c) => {
@@ -481,6 +495,7 @@
       try { await DB.saveAsset(a); if (from) await saveY(c, Y => { Y.over = Y.over || {}; Y.over[key(from)] = {how:'asset'}; });
         S().booksEdit = null; toast('Saved'); if (from) A.go('equipment'); else A.route(); } catch(err){ toast(err.message || String(err)); } });
     box.append(card(edit ? 'Change '+edit.name : from ? 'Add this purchase to Equipment' : 'Add equipment or building work', f));
+    rippleCard(box, 'What it really costs', 'purchase', {price:+a0.cost || 1200, biz:+a0.business_pct || 100, life:({computer:5, vehicle:5, improvement:15, systems:39, building:39, software:3})[a0.class] || 7});
     const rows = c.dep.map(d => h('tr',null, h('td',null, h('b',null,d.a.name), h('div',{class:'small muted'}, (CLASSES[d.a.class]||{}).l)), h('td',null, A.fmtDate(d.a.in_service)), h('td',null, money(+d.a.cost)+(+d.a.business_pct < 100 ? ' · '+d.a.business_pct+'%' : '')),
       h('td',{class:'small'}, METHODS[d.a.method]), h('td',null, money(d.fed)), h('td',null, money(d.wi)), h('td',{class:'small muted'}, d.note || ''),
       h('td',null, h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ S().booksEdit = d.a.id; A.save(true); A.go('equipment'); }},'Change'),
@@ -528,6 +543,9 @@
       h('button',{class:'btn',type:'submit'},'Add'));
     f.addEventListener('submit', async e => { e.preventDefault(); const d = new FormData(f);
       try { await DB.saveLoan({kind:String(d.get('kind')), lender:String(d.get('lender')).trim(), started:String(d.get('started')), amount:+d.get('amount'), fee:+d.get('fee')||0, rate:+d.get('rate')||0, holdback:d.get('hold') ? +d.get('hold') : null, use_for:String(d.get('use')||'').trim() || null}); toast('Added'); A.route(); } catch(err){ toast(err.message); } });
+    const lastLoan = c.loans.map(x => x.l).filter(l => l.kind !== 'owner').sort((a,b) => String(b.started).localeCompare(String(a.started)))[0];
+    rippleCard(box, lastLoan ? 'What '+lastLoan.lender+' really costs' : 'What a loan really costs', 'loan',
+      lastLoan ? {amount:+lastLoan.amount, fee:+lastLoan.fee || 0, hold:+lastLoan.holdback || 0} : {});
     box.append(card('Add a loan, advance or money you put in', f));
     box.append(card('How it counts', h('ul',{class:'small'},
       h('li',null,'Money you borrow is not income, and paying it back is not a write-off. Only the fee or interest counts, in the year you pay it (Schedule C line 16b).'),
@@ -553,7 +571,7 @@
       equipment:{t:'Equipment', ic:'🪑', render:v => { equipmentView(v); }, min:'owner', hidden:true},
       loans:{t:'Loans and capital', ic:'🏦', render:v => { loansView(v); }, min:'owner', hidden:true}}});
   A.ownerHooks.push(v => { if (!isOwner()) return; const c0 = h('div',{class:'card'}, h('h2',null,'Tax year '+new Date().getFullYear()), h('p',{class:'small muted'},'Adding it up…')); v.append(c0);
-    compute(new Date().getFullYear(), 'all').then(c => { c0.lastChild.remove(); c0.append(h('p',null,'Profit so far about '+money(c.profit)+' · write-offs '+money(c.deductions + c.cogs)+' · set aside about '+money(Math.max(0, c.profit) * c.rate)+' for tax. ', h('a',{href:'#/books'},'Open'))); })
+    compute(new Date().getFullYear(), 'all').then(c => { c0.lastChild.remove(); c0.append(h('p',null,'Profit so far about '+money(c.profit)+' · write-offs '+money(c.deductions + c.cogs)+' · set aside about '+money(Math.max(0, c.profit) * c.rate)+' for tax (estimate, not tax advice). ', h('a',{href:'#/books'},'Open'))); })
       .catch(() => { c0.lastChild.remove(); c0.append(h('p',{class:'small muted'},'Run supabase/books.sql to turn on the tax year. ', h('a',{href:'#/books'},'Open'))); }); });
-  A.books = {loanMath, payCsv, depFor, regular, treat, shopifyMonths, compute, CLASSES, RULES, YEARLY};
+  A.books = {loanMath, payCsv, depFor, regular, treat, shopifyMonths, compute, guarded, card, stat, tbl, usd, DB, isOwner, CLASSES, RULES, YEARLY};
 })();

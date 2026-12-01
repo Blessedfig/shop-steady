@@ -13,7 +13,17 @@ Live test version: https://blessedfig.github.io/shop-steady/app/ (made-up sample
 - **Sign-in and roles:** invite-only sign-in (password or emailed code), stays signed in. Four role tiers (staff, shift lead, manager, owner); the owner switches each module on or off per role.
 - **Business types:** each location picks a type (bookstore, retail shop, café, services or rentals) under **Setup**. The type sets the role names and which modules start on. The owner can rename any role.
 - **Inventory and reorders:** stock by ISBN or SKU, low-stock flags, suggested orders grouped by supplier (CSV download), consignment and used copies.
+- **Product fixer:** every hour it checks every Shopify product and lines up fixes: missing ISBNs and barcodes (from the SKU, the title, a Faire order, or a Google Books / Open Library lookup), a Faire case or order total saved as the cost of one item, a missing or case-sized retail price, product type and stock tracking. Upload Faire order exports for exact costs. The owner approves fixes (or lets a rule fix on its own) before anything changes in Shopify; every fix can be undone. Setup: `supabase/PRODUCT-FIX.md`.
+- **Orders to vendors:** one order per publisher or distributor built from Title search, stock per line, order file / paste list / email / ordering link, then it waits in Receiving.
+- **Title search and catalogs:** one search across every vendor's title list with stock at each vendor, cost, margin and special-order price; managers load ONIX feeds, CSV title lists, Faire exports and stock files (see `supabase/CATALOG.md`).
+- **Quick notes ("a customer wants…"):** one box, type or talk, opens first on your phone until you switch it off (work mode). Store mode has a no-PIN button that only adds a note, and owners can make a private add-only link (`app/jot.html`, no sign-in, `supabase/jot.sql`). Leads sort them into special orders or the reorder list.
 - **Expenses:** receipt log by category and an owner spending card on Home.
+- **Special orders:** deposits (full prepayment when the vendor won't take it back), a pickup message to copy, email or text, a contact log, and a waiting-for-pickup list with weekly reminders and a 30-day hold.
+- **Events and community impact:** log events, partners and giving; a quarterly or yearly impact report to copy into a letter or grant form.
+- **Good-practice nudges:** two weeks' schedule notice, 10 hours' rest between shifts, checklists of 9 steps or fewer, vendor claim dates for short or damaged shipments.
+- **Your data is yours:** the owner can download everything in one file under Setup, with a monthly reminder. See security.html for how data is protected.
+- **Payroll (owner only):** pay runs from the time clock with overtime per workweek, a file for Gusto or QuickBooks Payroll (they withhold federal and Wisconsin taxes, pay staff and file 941, WT-6, W-2s), the employer's cost, paid runs added to Expenses, and new-hire paperwork and deadlines. Turn on with `supabase/payroll.sql`.
+- **Store rewards (customer app):** `app/rewards.html` is a rewards app customers add to their home screen, like the big chains have. It has points on every Shopify sale, levels, single-use reward codes for Shopify POS, member deals and "hold a book" requests. Staff and owners manage it under **Store rewards**. Setup is in `supabase/REWARDS-SETUP.md`.
 - Installable on phones (PWA), Android test build, accessibility and security checks on every change.
 
 ## Coming next

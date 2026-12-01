@@ -40,7 +40,12 @@
 
   // ---------- saved state (this browser only; move to Supabase tables when ready) ----------
   const KEY = 'shop-steady-v1';
-  const fresh = () => Object.assign(JSON.parse(JSON.stringify(D.SEED)), {tier:'owner', site:D.SITES[0].id, mods:{}, setup:{}});
+  // Demo mode: no Supabase set up yet, or someone chose "Try the demo" (?demo in the address). Sample data only.
+  // Signed in, a device starts empty and fills from the shared copy: sample records must never reach real data.
+  const cfg = window.DESK_CONFIG || {};
+  let demo = /[?&]demo\b/.test(location.search); try { demo = demo || sessionStorage.getItem('shop-steady-demo') === '1'; } catch(e){}
+  demo = demo || !cfg.supabaseUrl || !window.supabase || /YOUR-PROJECT-REF/.test(cfg.supabaseUrl);
+  const fresh = () => Object.assign(demo ? JSON.parse(JSON.stringify(D.SEED)) : {inv:{}, exp:[]}, {tier:'owner', site:D.SITES[0].id, mods:{}, setup:{}});
   let S; try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch(e){ S = fresh(); }
   S.setup = S.setup || {};
   // save(true) stores on this device only; a plain save() also tells sync.js to send the change to the server.
@@ -56,20 +61,30 @@
   // ---------- views, modules and role tiers ----------
   // VIEWS: id -> {t:title, ic:icon, mod:module id}. Modules switch on/off per store and per role (owner decides).
   const VIEWS = {home:{t:'Home', ic:'🏠'}}, R = {}, homeHooks = [], ownerHooks = [];
+  // Each Home card remembers which module added it (the one registered just before), so areas.js can show it in that module's area.
+  let lastMod = null;
+  [homeHooks, ownerHooks].forEach(arr => { arr.push = function(...fs){ fs.forEach(f => { if (typeof f === 'function' && !f.mod) f.mod = lastMod; }); return Array.prototype.push.apply(this, fs); }; });
   // A view can also say min:'manager' (that role and up, whatever the module allows) and hidden:true (reached by link only).
-  function register(mod){ // mod: {id, name, what, tiers:[...], views:{id:{t,ic,render,min,hidden}}}
+  // area:'money' (with group:'Books and taxes') puts it in one of the five owner areas; see areas.js.
+  function register(mod){ // mod: {id, name, what, tiers:[...], views:{id:{t,ic,render,min,hidden,area,group}}}
     D.MODULES[mod.id] = D.MODULES[mod.id] || {name:mod.name, what:mod.what, tiers:mod.tiers};
-    for (const v in mod.views){ const x = mod.views[v]; VIEWS[v] = {t:x.t, ic:x.ic, mod:mod.id, min:x.min, hidden:!!x.hidden}; R[v] = x.render; }
+    lastMod = mod.id;
+    for (const v in mod.views){ const x = mod.views[v];
+      if (VIEWS[v] && VIEWS[v].mod && VIEWS[v].mod !== mod.id) console.warn('View "'+v+'" from '+mod.id+' replaces the one from '+VIEWS[v].mod);
+      VIEWS[v] = {t:x.t, ic:x.ic, mod:mod.id, min:x.min, hidden:!!x.hidden, area:x.area, group:x.group}; R[v] = x.render; }
   }
   // A module starts on when the location's business type lists it (or lists no modules at all); the owner can change it.
   const modState = m => ((S.mods[S.site]||{})[m]) || {on:!btype().modules || btype().modules.includes(m), tiers:(D.MODULES[m]||{}).tiers || D.TIERS.map(t=>t.id)};
   const RANK = {staff:1, lead:2, manager:3, owner:4};
+  // Signed in, "View as" offers only your own level and below (the database says which level you have).
+  const myRank = () => window.SSApp && window.SSApp.myRole ? (RANK[window.SSApp.myRole] || 1) : 4;
+  const clampTier = () => { if ((RANK[S.tier] || 1) > myRank()){ S.tier = window.SSApp.myRole; save(true); } };
   const viewOn = v => { const m = VIEWS[v] && VIEWS[v].mod; if (!m) return true; if (VIEWS[v].min && (RANK[S.tier]||1) < RANK[VIEWS[v].min]) return false;
     const st = modState(m); return st.on && st.tiers.includes(S.tier); };
   const listed = v => viewOn(v) && !VIEWS[v].hidden;
 
   // The first level (Front desk) gets a simple app: a few big buttons, no side menu, no level switcher.
-  const SIMPLE = [['checklists','✅','Today\'s checklist'],['till','💵','Cash drawer'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
+  const SIMPLE = [['jot','✍️','Customer wants a book'],['checklists','✅','Today\'s checklist'],['till','💵','Cash drawer'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
                   ['out','📝','We\'re out of…'],['custvoice','🗣️','A customer asked'],['teamvoice','💬','Message the owner'],['schedule','📅','My schedule and pay'],
                   ['ask','🙋','Ask a question'],['training','🎓','Training']];
   const simple = () => S.tier === 'staff';
@@ -81,6 +96,7 @@
   }
   R.home = v => {
     if (simple()) return simpleHome(v);
+    if (window.SSAreas) return window.SSAreas.today(v);
     v.append(head(site().name+' · '+btype().name, 'Good to see you', 'Pick what you need. Owners can turn modules on or off for each role under Modules.'));
     const g = h('div',{class:'grid g3'});
     Object.keys(VIEWS).filter(k => k !== 'home' && listed(k)).forEach(k => g.append(h('a',{class:'tile',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},VIEWS[k].ic), h('b',null,VIEWS[k].t))));
@@ -104,15 +120,17 @@
 
   function renderNav(view){
     const nav = $('nav'); nav.textContent = '';
+    if (window.SSAreas && !simple()) return window.SSAreas.nav(nav, view);
     Object.keys(VIEWS).filter(listed).filter(k => k !== 'modules' || S.tier === 'owner')
       .forEach(k => nav.append(h('a',{href:'#/'+k,'aria-current':k===view?'page':null}, h('span',{class:'ic','aria-hidden':'true'},VIEWS[k].ic), VIEWS[k].t)));
   }
   function fillSwitchers(){
     const ts = $('tierSel'), ss = $('siteSel'); ts.textContent = ''; ss.textContent = '';
-    D.TIERS.forEach(t => ts.append(h('option',{value:t.id,selected:t.id===S.tier},tierName(t.id))));
+    clampTier();
+    D.TIERS.forEach(t => ts.append(h('option',{value:t.id,selected:t.id===S.tier,hidden:RANK[t.id] > myRank(),disabled:RANK[t.id] > myRank()},tierName(t.id))));
     D.SITES.forEach(s => ss.append(h('option',{value:s.id,selected:s.id===S.site},setupOf(s.id).name)));
   }
-  $('tierSel').addEventListener('change', e => { S.tier = e.target.value; save(); go('home'); });
+  $('tierSel').addEventListener('change', e => { S.tier = e.target.value; clampTier(); save(true); fillSwitchers(); go('home'); });
   $('siteSel').addEventListener('change', e => { S.site = e.target.value; save(); fillSwitchers(); route(); });
   let current = 'home', param = '';
   function go(v){ if (location.hash === '#/'+v) route(); else location.hash = '#/'+v; }
@@ -126,6 +144,7 @@
     S.mods._basic2 = true; save();
   }
   function route(){
+    clampTier();
     basicTier();
     const m = (location.hash||'').match(/^#\/([a-z]+)(?:\/(.*))?/);
     current = m && VIEWS[m[1]] && viewOn(m[1]) ? m[1] : 'home';
@@ -136,6 +155,7 @@
     document.body.classList.toggle('stafflogin', window.SSApp.myRole === 'staff');
     const view = h('div',{class:'view'});
     if (simple() && current !== 'home') view.append(h('a',{class:'btn ghost sm backhome',href:'#/home'},'← Home'));
+    else if (window.SSAreas) window.SSAreas.crumb(view, current);
     (R[current] || R.home)(view); main.append(view);
     window.scrollTo(0,0);
   }
@@ -186,14 +206,11 @@
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
   window.SSApp = {D, h, me, state:()=>S, save, toast, copy, site, tier, btype, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
-    teamsPayload, chatPayload, R, VIEWS, register, viewOn, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, param:()=>param, homeHooks, ownerHooks};
+    teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, param:()=>param, homeHooks, ownerHooks};
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------
   function gate(msg, err){ $('app').hidden = true; $('gate').hidden = false; const m = $('gateMsg'); m.textContent = msg||''; m.hidden = !msg; m.className = 'msg'+(err?' err':''); }
-  const cfg = window.DESK_CONFIG || {};
-  // Demo mode: no Supabase set up yet, or someone chose "Try the demo" (?demo in the address). Sample data only.
-  let demo = /[?&]demo\b/.test(location.search); try { demo = demo || sessionStorage.getItem('shop-steady-demo') === '1'; } catch(e){}
-  window.SSApp.demo = demo || !cfg.supabaseUrl || !window.supabase || /YOUR-PROJECT-REF/.test(cfg.supabaseUrl);
+  window.SSApp.demo = demo;
   $('demoBtn') && $('demoBtn').addEventListener('click', () => { try { sessionStorage.setItem('shop-steady-demo','1'); } catch(e){} location.reload(); });
   if (window.SSApp.demo){
     $('gate').hidden = true; $('app').hidden = false; $('whoEmail').textContent = 'Demo with sample data';
@@ -234,8 +251,11 @@
     fillSwitchers(); route();
     if (window.SSPw) SSPw.afterSignIn(sb, user, how);
   }
-  (window.SSIdle ? SSIdle.guard(sb) : Promise.resolve()).then(() => {
+  // Start once every module script has run: a quick sign-in check could otherwise finish before sync.js loads,
+  // leaving the device unsynced and at whatever level it last showed.
+  const boot = () => (window.SSIdle ? SSIdle.guard(sb) : Promise.resolve()).then(() => {
     sb.auth.onAuthStateChange((_e, session) => setTimeout(() => onSession(session), 0));
     sb.auth.getSession().then(({data}) => onSession(data.session));
   });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
