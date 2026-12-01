@@ -17,7 +17,7 @@
   const OPEN = ['To order','Ordered','Arrived, customer told'];
   const big = (t, onclick, cls) => h('button',{class:'btn '+(cls||''),type:'button',style:'min-height:3rem;font-size:1.05rem',onclick}, t);
   const tip = t => h('p',{class:'small muted'}, t);
-  const titleOf = code => { const c = norm(code); const inv = (S().inv && S().inv.items) || S().inv || []; const it = Array.isArray(inv) ? inv.find(x => norm(x.isbn || x.sku || x.code) === c) : null; return it ? (it.title || it.t || '') : ''; };
+  const titleOf = code => { const c = norm(code); const inv = (S().inv && (S().inv[S().site] || S().inv.items)) || []; const it = Array.isArray(inv) ? inv.find(x => norm(x.isbn || x.sku || x.code) === c) : null; return it ? (it.title || it.t || '') : ''; };
 
   // ---------- customer pickup ----------
   function pickup(v){
@@ -47,8 +47,13 @@
   function checkin(v){
     const id = A.param();
     if (!id){
-      v.append(head('Front desk', 'Check in a delivery', 'Pick the shipment that matches the box (look at the packing slip).'));
       const open = ships().filter(x => x.status !== 'done');
+      // scan any item from the box and the app opens the delivery it belongs to
+      const findShip = code => { const c = norm(code), hit = open.find(x => x.lines.some(l => norm(l.code) === c));
+        if (hit) A.scanner.open('checkin/'+hit.id, code); else toast(open.length === 1 ? 'Not on that slip. Open the delivery and scan it there.' : 'That item is not on any expected delivery. Pick the shipment below.'); };
+      const carried = A.scanner.take(); if (carried){ const c = norm(carried), hit = open.find(x => x.lines.some(l => norm(l.code) === c)); if (hit){ A.scanner.open('checkin/'+hit.id, carried); return; } }
+      v.append(head('Front desk', 'Check in a delivery', 'Pick the shipment that matches the box (look at the packing slip), or scan any item from the box.'));
+      A.scanner.listen(v, findShip);
       v.append(h('div',{class:'card'}, open.length ? h('div',{class:'list'}, open.map(x => { const exp = x.lines.reduce((a,l) => a + (l.qty||0), 0), got = x.lines.reduce((a,l) => a + (l.got||0), 0);
         return h('a',{class:'item',href:'#/checkin/'+x.id,style:'display:block;text-decoration:none;color:inherit;padding:.8rem'}, h('b',{style:'font-size:1.1rem'}, x.ven+(x.ref ? ' · '+x.ref : '')),
           h('div',{class:'small muted'}, got+' of '+exp+' checked in'+(x.desk ? ' · done by '+x.desk.by : ''))); }))
@@ -60,7 +65,7 @@
     if (!x){ v.append(h('div',{class:'card'},'That delivery was not found.')); return; }
     v.append(head('Front desk', x.ven+(x.ref ? ' · '+x.ref : ''), 'Scan each item. If it is damaged, tap + damaged on its line.'));
     const last = h('div',{class:'msg big','aria-live':'assertive'},'Ready to scan');
-    const scan = h('input',{type:'text',inputmode:'numeric',autocomplete:'off',placeholder:'Scan or type the barcode, then Enter','aria-label':'Barcode',style:'font-size:1.3rem'});
+    const sf = A.scanner.field(code => checkIn(code), {style:'font-size:1.3rem'}), scan = sf.input;
     const box = h('div',{class:'list'});
     const so = (code, title) => { const c = norm(code), t = (title || titleOf(c) || '').toLowerCase(); const hits = [];
       custs().forEach(cu => (cu.orders||[]).forEach(o => { if (!OPEN.slice(0,2).includes(o.status)) return; const it = String(o.item||'').toLowerCase();
@@ -71,8 +76,14 @@
         h('div',{class:'row'},
           h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ l.got = (l.got||0) + 1; A.save(); draw(); }},'+1'),
           h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ l.bad = (l.bad||0) + 1; A.save(); toast('Marked damaged. Set it aside for the manager.'); draw(); }},'+ damaged'),
-          (l.got||0) > 0 ? h('button',{class:'linkbtn small',type:'button',onclick:()=>{ l.got = Math.max(0, (l.got||0) - 1); A.save(); draw(); }},'undo') : null)); }));
-    scan.addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); const code = norm(scan.value); scan.value = ''; if (!code) return;
+          l.bad ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>damagePhoto(l)},'📸 Photo of damage') : null,
+          (l.got||0) > 0 ? h('button',{class:'linkbtn small',type:'button',onclick:()=>{ l.got = Math.max(0, (l.got||0) - 1); A.save(); draw(); }},'undo') : null),
+        (l.badPhotos||[]).length ? h('p',{class:'small muted'}, '📸 '+l.badPhotos.length+' damage photo'+(l.badPhotos.length > 1 ? 's' : '')+' for the vendor claim') : null); }));
+    // Damage photos go to this device's photo store (with the receipts), and the line keeps their ids for the vendor claim.
+    async function damagePhoto(l){ const d = await A.scanner.photo({max:1400}); if (!d) return;
+      const pid = uid(); try { if (!A.photos) throw 0; await A.photos.put(pid, d); } catch(e){ return toast('The photo could not be saved on this device'); }
+      (l.badPhotos = l.badPhotos || []).push(pid); A.save(); toast('Photo saved for the claim'); draw(); }
+    function checkIn(raw){ const code = norm(raw); if (!code) return;
       let l = x.lines.find(y => norm(y.code) === code);
       if (!l){ l = {id:uid(), code, t:titleOf(code) || '', a:'', qty:0, cost:null, price:null, got:0, bad:0, quote:'', check:'Not on the order'}; x.lines.push(l); }
       l.got = (l.got||0) + 1; if (x.status === 'ordered') x.status = 'arrived'; A.save();
@@ -82,9 +93,10 @@
       if (hits.length){ const {cu, o} = hits[0];
         last.append(h('div',{style:'margin-top:.5rem'}, h('b',null,'Special order for '+cu.n+'. '), 'Put it on the hold shelf. ',
           h('button',{class:'btn sm',type:'button',onclick:()=>{ o.status = 'Arrived, customer told'; o.arrivedAt = new Date().toISOString(); A.save(); toast('On hold for '+cu.n+(cu.phone ? '. Call or text '+cu.phone : '')); }},'On the hold shelf'))); }
-      draw(); });
+      draw(); }
     draw();
-    v.append(h('div',{class:'card'}, last, scan,
+    const carried = A.scanner.take(); if (carried) checkIn(carried);
+    v.append(h('div',{class:'card'}, last, scan, h('div',{class:'row'}, sf.cam), sf.box,
       h('div',{class:'row'}, big('Everything on the slip is here', () => { x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost'))),
       h('div',{class:'card'}, box),
       h('div',{class:'row'}, big(x.desk ? 'Checked in ✓ (tap to redo)' : 'Done checking in', () => {
@@ -99,16 +111,24 @@
   function out(v){
     v.append(head('Front desk', 'We\'re out of…', 'Scan it or type the title. Tap Out or Running low.'));
     const code = h('input',{type:'text',autocomplete:'off',placeholder:'Scan, or type a title','aria-label':'Item',style:'font-size:1.2rem'});
+    const found = h('p',{class:'small','aria-live':'polite'});
+    // a scan (scanner anywhere on this screen, or the camera) fills the box and shows what it is
+    let hit = null;
+    const fill = async c => { code.value = c; found.textContent = 'Looking it up…'; const r = await A.scanner.lookup(c); if (code.value !== c) return; hit = r;
+      found.textContent = r.title ? A.scanner.label(r)+(r.onhand != null ? ' · '+r.onhand+' on hand' : '') : 'Not in your lists. It is still added by its code.'; };
+    A.scanner.listen(code, fill);
+    const camBox = h('div',{class:'camwrap'});
     const asked = h('input',{type:'checkbox'});
     const add = kind => { const val = code.value.trim(); if (!val) return toast('Scan or type the item first');
-      const c = /^[\dXx -]{8,}$/.test(val) ? norm(val) : '', t = c ? (titleOf(c) || '') : val;
+      const c = /^[\dXx -]{8,}$/.test(val) ? norm(val) : '', t = c ? (titleOf(c) || (hit && hit.code === c && hit.title) || '') : val;
       REQ().unshift({id:uid(), site:S().site, at:new Date().toISOString(), by:A.me(), code:c, t, kind, asked:asked.checked, status:'open'});
       if (REQ().length > 300) REQ().length = 300; A.save(); code.value = ''; asked.checked = false; toast('Added. Thanks!'); A.route(); };
     code.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); add('out'); } });
-    v.append(h('div',{class:'card'}, code, h('label',{class:'checkrow'}, asked, 'A customer asked for it'),
+    v.append(h('div',{class:'card'}, code, found, h('div',{class:'row'}, A.scanner.camButton(fill, camBox, {once:true})), camBox, h('label',{class:'checkrow'}, asked, 'A customer asked for it'),
       h('div',{class:'row'}, big('Out', () => add('out')), big('Running low', () => add('low'), 'quiet'))));
     const mine = REQ().filter(r => r.site === S().site && r.status === 'open').slice(0, 15);
     if (mine.length) v.append(h('div',{class:'card'}, h('h2',null,'Already on the list'), h('ul',null, mine.map(r => h('li',null, (r.t || r.code)+' · '+(r.kind === 'out' ? 'out' : 'low')+(r.asked ? ' · customer asked' : ''))))));
+    const carried = A.scanner.take(); if (carried) fill(carried);
     setTimeout(() => code.focus(), 50);
   }
 

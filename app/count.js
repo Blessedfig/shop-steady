@@ -163,31 +163,7 @@
     download('shopify-inventory-counted-'+isoDay(new Date())+'.csv', 'text/csv', [hdr, ...out].map(r => r.map(esc).join(',')).join('\r\n')+'\r\n');
   }
 
-  // Camera scanning. Chrome on Android has a built-in barcode reader. iPhones and others load the open-source
-  // reader in vendor/ (barcode-detector 3.2.5 + zxing-wasm 3.1.8, served from this site, about 1 MB, only when needed).
-  let poly = null;
-  function loadPoly(){ return poly || (poly = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'vendor/barcode-detector.js';
-    sc.onload = () => { const m = window.BarcodeDetectionAPI; if (!m) return no(new Error('reader missing'));
-      m.setZXingModuleOverrides({locateFile:(path, prefix) => /\.wasm$/.test(path) ? new URL('vendor/zxing_reader.wasm', location.href).href : prefix + path}); ok(m); };
-    sc.onerror = () => { poly = null; no(new Error('reader did not load')); }; document.head.append(sc); })); }
-  async function detector(){
-    const F = ['ean_13','ean_8','upc_a','upc_e','code_128','code_39'];
-    if ('BarcodeDetector' in window){ try { const ok = await window.BarcodeDetector.getSupportedFormats(); if (ok.includes('ean_13')) return new window.BarcodeDetector({formats:F}); } catch(e){} }
-    try { const m = await loadPoly(); return new m.BarcodeDetector({formats:F}); } catch(e){ return null; }
-  }
-  async function cameraScan(onCode, box){
-    box.textContent = 'Starting the camera…';
-    const det = await detector();
-    if (!det){ box.textContent = ''; return toast('The camera scanner could not load. Use a barcode scanner or type the code.'); }
-    let stream; try { stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment', width:{ideal:1280}}}); } catch(e){ box.textContent = ''; return toast('Camera permission was not given'); }
-    const vid = h('video',{playsinline:true,muted:true,class:'camview'}); vid.setAttribute('playsinline',''); vid.srcObject = stream; await vid.play();
-    const stop = h('button',{class:'btn ghost sm',type:'button'},'Stop camera'); box.textContent = ''; box.append(vid, h('p',{class:'small muted'},'Hold each barcode in the middle. It beeps once per copy; wait for the beep before the next copy of the same book.'), stop);
-    let on = true, lastCode = '', lastAt = 0;
-    stop.onclick = () => { on = false; stream.getTracks().forEach(t => t.stop()); box.textContent = ''; };
-    (async function loop(){ while (on && document.body.contains(vid)){ try { const found = await det.detect(vid);
-      if (found[0]){ const v = found[0].rawValue; if (v !== lastCode || Date.now() - lastAt > 2000){ lastCode = v; lastAt = Date.now(); onCode(v); } } } catch(e){} await new Promise(r => setTimeout(r, 150)); }
-      stream.getTracks().forEach(t => t.stop()); })();
-  }
+  // Camera scanning lives in scan.js (A.scanner), shared with every screen.
 
   const SOURCES = ['Publisher (direct)','Faire','Amazon','Distributor','Local maker or consignor','Used buyback','Other'];
 
@@ -212,8 +188,8 @@
       CAT.inv ? h('label',{class:'f'},'Location being counted', h('select',{onchange:async e=>{ CAT.location = e.target.value; setOnhand(); await saveCat(); A.route(); }},
         [...new Set(CAT.inv.rows.map(r => r[col(CAT.inv.hdr,'Location')]).filter(Boolean))].map(l => h('option',{value:l,selected:l===CAT.location},l)))) : null));
     // step 2: scan
-    const inp = h('input',{type:'text',inputmode:'numeric',autocomplete:'off',enterkeyhint:'done',placeholder:'Scan or type a barcode, ISBN or SKU, then Enter','aria-label':'Barcode'});
-    const camBox = h('div');
+    // a paired scanner counts here even when the box doesn't have focus; the camera button uses scan.js
+    const scanF = A.scanner.field(code => doScan(code), {placeholder:'Scan or type a barcode, ISBN or SKU, then Enter', inputmode:'text'}), inp = scanF.input, camBox = scanF.box;
     const title = code => { const k = code.startsWith('KEY:') ? code.slice(4) : CAT.codes[code], it = k && CAT.items[k]; return it ? it.t : null; };
     const lastLine = () => { const l = c.last; if (!l) return 'Ready to scan.'; const t = title(l.code);
       if (t) return '✓ '+t+' · '+c.raw[l.code]+' scanned'; return nItems ? '⚠ '+l.code+' is not in Shopify. Set it aside to add later.' : '✓ '+l.code+' · '+c.raw[l.code]+' scanned'; };
@@ -222,15 +198,15 @@
       return (shared() ? 'You: '+mine.toLocaleString()+' · everyone: '+all.toLocaleString()+' items scanned on '+nd+' device'+(nd===1?'':'s') : mine.toLocaleString()+' items scanned · '+Object.keys(c.raw).length.toLocaleString()+' different codes'+(c.merged.length ? ' · includes '+c.merged.length+' other device'+(c.merged.length>1?'s':'') : '')); };
     const totals = h('p',{class:'small muted'}, summaryText());
     const doScan = raw => { const known = scan(raw); status.textContent = lastLine(); status.className = 'msg big'+(known === false ? ' err' : ''); totals.textContent = summaryText(); };
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Tab'){ e.preventDefault(); doScan(inp.value); inp.value = ''; } });
     const area = h('input',{type:'text',maxlength:'40',value:c.area||'',placeholder:'e.g. Manga wall, back room shelf 3','aria-label':'Section you are scanning',onchange:e=>{ c.area = e.target.value.trim(); A.save(); }});
     v.append(h('div',{class:'card'}, h('h2',null,'2. Scan'),
       h('p',{class:'small muted'},'Fastest: a Bluetooth or USB barcode scanner (about $30 to $60) types into this box by itself. Scan every copy once. The count saves as you go.'),
       h('label',{class:'f'},'Section you are scanning (optional)', area),
       inp, status, totals,
-      h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>cameraScan(doScan, camBox)},'Scan with camera'),
+      h('div',{class:'row'}, scanF.cam,
         h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ const l = c.last; if (!l || !c.raw[l.code]) return toast('Nothing to undo'); c.raw[l.code]--; if (c.raw[l.code] <= 0) delete c.raw[l.code]; c.last = null; publish(); A.save(); A.route(); }},'Undo last scan')),
       camBox));
+    const carried = A.scanner.take(); if (carried) doScan(carried); // "Count it" from a scan on another screen
     // items with no barcode (food, pens, statues...): find by name and tap +1 per item
     const q = h('input',{type:'search',autocomplete:'off',placeholder:nItems ? 'Type part of the name, e.g. mug, fig jam, pen' : 'Load the Shopify files first','aria-label':'Find an item by name',disabled:!nItems});
     const hits = h('div',{class:'list'});

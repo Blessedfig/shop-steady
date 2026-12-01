@@ -293,17 +293,8 @@
   }
   function today(){ return isoDay(new Date()); }
   // Photos: taken with the device camera, shrunk to about 100 KB, kept with the checklist record as evidence.
-  function takePhoto(){
-    return new Promise(res => {
-      const inp = h('input',{type:'file',accept:'image/*',capture:'environment',style:'display:none'}); document.body.append(inp);
-      inp.addEventListener('change', () => { const f = inp.files[0]; inp.remove(); if (!f) return res(null);
-        const img = new Image(); img.onload = () => { const sc = Math.min(1, 900/Math.max(img.width, img.height)), cv = document.createElement('canvas');
-          cv.width = Math.round(img.width*sc); cv.height = Math.round(img.height*sc); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-          URL.revokeObjectURL(img.src); res(cv.toDataURL('image/jpeg', 0.7)); };
-        img.onerror = () => res(null); img.src = URL.createObjectURL(f); });
-      inp.click();
-    });
-  }
+  // camera on a phone or tablet, photo picker on a computer; null if cancelled (scan.js)
+  function takePhoto(){ return A.scanner.photo({max:900, quality:0.7}); }
   // A report that a step wasn't done: a photo keeps it from becoming one person's word against another's.
   async function reportNotDone(task, who){
     const photo = await takePhoto();

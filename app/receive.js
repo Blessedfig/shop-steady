@@ -97,29 +97,33 @@
     // add lines
     const fi = h('input',{type:'file',accept:'.pdf,.docx,.txt,.csv,image/*','aria-label':'Invoice, packing slip, order CSV or photo'});
     const msg = h('p',{class:'small muted','aria-live':'polite'},'');
-    fi.addEventListener('change', async () => { const file = fi.files[0]; if (!file) return; msg.textContent = 'Reading '+file.name+'…';
+    const readFile = async file => { if (!file) return; msg.textContent = 'Reading '+(file.name || 'the photo')+'…';
       try {
         let got;
         if (/csv$/i.test(file.name) || file.type === 'text/csv'){ const lines = csvLines(await file.text()); if (!lines) throw new Error('No product columns found in that CSV.'); got = {lines, charges:[]}; }
         else got = await aiRead(file, x.ven);
         x.lines.push(...got.lines); x.charges.push(...got.charges); if (got.date && !x.docDate) x.docDate = got.date; x.file = file.name; A.save();
         toast(got.lines.length+' lines added. Check them below.'); A.route();
-      } catch(e){ msg.textContent = e.message; } });
+      } catch(e){ msg.textContent = e.message; } };
+    fi.addEventListener('change', () => readFile(fi.files[0]));
+    // the paper packing slip: straight from the camera on a phone or tablet
+    const slipPhoto = async () => { const p = await A.scanner.photo({max:2000, quality:0.85, file:true}); if (p) readFile(p.file); };
     if (x.status !== 'done') v.append(h('div',{class:'card grid'}, h('h2',null,'1. What was ordered'),
-      h('label',{class:'f'},'Add the invoice, packing slip or order file (PDF, Word, CSV or a photo)', fi), msg,
+      h('label',{class:'f'},'Add the invoice, packing slip or order file (PDF, Word, CSV or a photo)', fi),
+      h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:slipPhoto},'📸 Photo of the packing slip')), msg,
       h('p',{class:'small muted'},'The reader lists each line with a short quote so you can check it. Nothing is final until you check it in.')));
     // check in by scanning
     const cat = await (A.countCatalog ? A.countCatalog().catch(() => null) : null);
     const titleOf = code => { if (!cat) return ''; const k = cat.codes[code]; return k && cat.items[k] ? cat.items[k].t : ''; };
-    const inp = h('input',{type:'text',inputmode:'numeric',autocomplete:'off',placeholder:'Scan or type each item as you unpack, then Enter','aria-label':'Barcode'});
+    const sf = A.scanner.field(raw => checkIn(raw), {placeholder:'Scan or type each item as you unpack, then Enter'}), inp = sf.input;
     const last = h('p',{class:'msg big','aria-live':'polite'},'Ready.');
-    inp.addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); const code = norm(inp.value); inp.value = ''; if (!code) return;
+    function checkIn(raw){ if (x.status === 'done') return toast('This shipment is already checked in'); const code = norm(raw); if (!code) return;
       let l = x.lines.find(l => norm(l.code) === code);
       if (!l){ l = {id:uid(), code, t:titleOf(code) || '', a:'', qty:0, cost:null, price:null, got:0, bad:0, quote:'', check:'Not on the order'}; x.lines.push(l); }
       l.got = (l.got||0) + 1; if (x.status === 'ordered') x.status = 'arrived'; A.save();
       last.textContent = (!l.qty ? '⚠ Not on the order: ' : l.got > l.qty ? '⚠ Extra: ' : '✓ ')+(l.t || code)+' · '+l.got+(l.qty ? ' of '+l.qty : '');
-      last.className = 'msg big'+(l.qty && l.got > l.qty || !l.qty ? ' err' : ''); draw(); });
-    if (x.status !== 'done') v.append(h('div',{class:'card grid'}, h('h2',null,'2. Check in what arrived'), inp, last,
+      last.className = 'msg big'+(l.qty && l.got > l.qty || !l.qty ? ' err' : ''); draw(); }
+    if (x.status !== 'done') v.append(h('div',{class:'card grid'}, h('h2',null,'2. Check in what arrived'), inp, last, h('div',{class:'row'}, sf.cam), sf.box,
       h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }},'Everything on the list arrived'))));
     // lines table
     const box = h('div',{class:'tablewrap',tabindex:'0',role:'region','aria-label':'Shipment lines'});
@@ -171,6 +175,10 @@
       f.addEventListener('submit', e => { e.preventDefault(); x.claimed = {at:new Date().toISOString(), by:A.me(), note:String(new FormData(f).get('n')||'').trim()}; A.save(); toast('Claim marked as sent'); A.route(); });
       card.append(f, h('p',{class:'small muted'},'Include the order number, the lines, and your photos. Credit usually comes on a later invoice.'));
     }
+    // damage photos taken at check-in (kept on the device that took them, like receipt photos)
+    const ids = x.lines.flatMap(l => l.badPhotos || []);
+    if (ids.length && A.photos){ const strip = h('div',{class:'damagephotos'}); card.append(h('p',{class:'small'}, ids.length+' damage photo'+(ids.length > 1 ? 's' : '')+':'), strip);
+      ids.forEach(async id => { const d = await A.photos.get(id).catch(() => null); strip.append(d ? h('a',{href:d, download:'damage-'+(x.ref || x.ven).replace(/\W+/g,'-')+'-'+id+'.jpg'}, h('img',{src:d, alt:'Damage photo, tap to save'})) : h('span',{class:'small muted'},'(on another device)')); }); }
     return card;
   }
 

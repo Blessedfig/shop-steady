@@ -316,3 +316,13 @@ nav.side a.settings{margin-top:1rem;border-top:1px solid var(--line);border-radi
   body:not(.simple) nav.side a{flex-direction:column;gap:.15rem;padding:.4rem .1rem;font-size:.78rem;text-align:center;white-space:nowrap;min-height:56px;justify-content:center}
   body:not(.simple) nav.side .ic{font-size:1.2rem}
 }
+/* scanners and camera (scan.js) */
+.camwrap:empty{display:none}
+.camwrap{margin-top:.6rem;display:grid;gap:.5rem;justify-items:start}
+.camframe{position:relative;width:100%;max-width:420px;overflow:hidden;border-radius:12px}
+.camframe .camview{display:block}
+.camaim{position:absolute;left:12%;right:12%;top:32%;bottom:32%;border:3px solid var(--mustard);border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.25);pointer-events:none}
+.scanpanel{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(560px,calc(100% - 32px));background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:16px;box-shadow:0 18px 40px -18px rgba(0,0,0,.5);padding:.9rem 1rem;z-index:45}
+.scanpanel .row{flex-wrap:wrap;gap:.4rem}
+.damagephotos{display:flex;flex-wrap:wrap;gap:.4rem}
+.damagephotos img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}

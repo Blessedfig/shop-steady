@@ -277,7 +277,12 @@
     const out = h('div',{class:'grid'});
     const f = h('form',{class:'card row', role:'search'}, inp, h('button',{class:'btn', type:'submit'}, 'Search'));
     f.addEventListener('submit', e => { e.preventDefault(); run(inp.value); });
+    // a scanned book searches right away (scanner anywhere on this screen, or the camera)
+    const byScan = code => { inp.value = code; run(code); };
+    const camBox = h('div',{class:'camwrap'});
+    if (A.scanner){ inp.setAttribute('data-scan', ''); A.scanner.listen(f, byScan); f.append(A.scanner.camButton(byScan, camBox, {once:true}), camBox); }
     v.append(f, out);
+    { const carried = A.scanner && A.scanner.take(); if (carried) byScan(carried); }
     async function run(q){
       lastQ = q.trim(); if (lastQ.length < 2) return;
       out.replaceChildren(h('p',{class:'muted'},'Searching…'));
