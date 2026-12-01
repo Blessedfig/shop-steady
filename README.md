@@ -23,6 +23,7 @@ Live test version: https://blessedfig.github.io/shop-steady/app/ (made-up sample
 - **Good-practice nudges:** two weeks' schedule notice, 10 hours' rest between shifts, checklists of 9 steps or fewer, vendor claim dates for short or damaged shipments.
 - **Your data is yours:** the owner can download everything in one file under Setup, with a monthly reminder. See security.html for how data is protected.
 - **Payroll (owner only):** pay runs from the time clock with overtime per workweek, a file for Gusto or QuickBooks Payroll (they withhold federal and Wisconsin taxes, pay staff and file 941, WT-6, W-2s), the employer's cost, paid runs added to Expenses, and new-hire paperwork and deadlines. Turn on with `supabase/payroll.sql`.
+- **Store rewards (customer app):** `app/rewards.html` is a rewards app customers add to their home screen, like the big chains have. It has points on every Shopify sale, levels, single-use reward codes for Shopify POS, member deals and "hold a book" requests. Staff and owners manage it under **Store rewards**. Setup is in `supabase/REWARDS-SETUP.md`.
 - Installable on phones (PWA), Android test build, accessibility and security checks on every change.
 
 ## Coming next
