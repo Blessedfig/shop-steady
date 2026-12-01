@@ -54,9 +54,16 @@
       r.onresult = e => { const said = e.results[0][0].transcript; what.value = (what.value ? what.value+' ' : '')+said; };
       r.onend = r.onerror = () => { mic.textContent = '🎙️ Talk'; mic.disabled = false; what.focus(); };
       try { r.start(); } catch(e){ r.onend(); } }},'🎙️ Talk') : null;
+    // a scanned book (scanner anywhere on this screen, or the camera) goes into the box as its title and ISBN
+    const scanned = async code => { const r = await A.scanner.lookup(code); const t = (r.title ? A.scanner.label(r)+' ' : '')+(r.isbn ? 'ISBN '+r.isbn : r.code);
+      what.value = what.value.trim() ? what.value.trim()+', '+t : t; what.focus(); toast(r.title ? 'Added '+r.title : 'Added the code. Add the title if you know it.'); };
+    A.scanner.listen(what, scanned);
+    const camBox = h('div',{class:'camwrap'});
     v.append(h('div',{class:'card'}, what, h('div',{class:'grid g2'}, name, contact),
-      h('div',{class:'row'}, h('button',{class:'btn',type:'button',style:'min-height:3rem;font-size:1.1rem;flex:1',onclick:save},'Save'), mic),
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',style:'min-height:3rem;font-size:1.1rem;flex:1',onclick:save},'Save'), mic,
+        A.scanner.camButton(scanned, camBox, {once:true, camText:'📷 Scan the book'})), camBox,
       h('p',{class:'small muted'}, Rec ? 'Talk fills the box. You can also say "Abby wants…" and the name is picked out for you.' : 'Tip: tap the microphone on your keyboard to talk instead of typing.')));
+    { const carried = A.scanner.take(); if (carried) scanned(carried); }
     const mine = here().filter(x => x.status === 'new').slice(0, 8);
     if (mine.length && !kiosk()) v.append(h('div',{class:'card'}, h('h2',null,'Waiting to be sorted ('+here().filter(x => x.status === 'new').length+')'),
       h('ul',null, mine.map(x => h('li',null, x.text, x.name ? ' · '+x.name : '', h('span',{class:'small muted'},' · '+A.fmtTime(x.at))))),

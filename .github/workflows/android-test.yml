@@ -36,6 +36,11 @@ jobs:
         run: npm ci
       - name: Create the Android project
         run: npx cap add android
+      - name: Camera permission (barcode scanning and photos in the app)
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />#' "$M"
+          grep -q 'android.permission.CAMERA' "$M"
       - name: App icons and splash (pre-rendered in mobile/resources)
         run: |
           RES=android/app/src/main/res

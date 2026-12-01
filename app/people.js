@@ -91,10 +91,16 @@
   function customersView(v){
     v.append(head('Customers · '+A.site().name, 'Customers and special orders', 'Regulars, what they like, birthdays, and special orders priced with your margin rules.'));
     const list = customers();
+    // a scan (scanner anywhere on this screen, or the camera) fills in the item; cost comes from the last delivery if there was one
+    const soCam = h('div',{class:'camwrap'});
+    async function soScan(code){ const r = await A.scanner.lookup(code), it = qf.querySelector('[name=item]'), cost = qf.querySelector('[name=cost]'), k = r.isbn || r.code, seen = (S().costs || {})[k];
+      it.value = ((r.title ? A.scanner.label(r) : '')+' '+k).trim().slice(0, 120); if (seen && !cost.value){ cost.value = (+seen.cost).toFixed(2); qf.dispatchEvent(new Event('input')); }
+      toast(r.title ? 'Item filled in: '+r.title : 'Code filled in. Add the title.'); it.focus(); }
     // special order quote
     const qf = h('form',{class:'card grid'}, h('h2',null,'Special order'),
       h('label',{class:'f'},'Customer', h('select',{name:'c'}, list.map(c => h('option',{value:c.id},c.n)))),
       h('label',{class:'f'},'Item (title, ISBN or product)', h('input',{type:'text',name:'item',required:true,maxlength:'120'})),
+      h('div',{class:'row'}, A.scanner.camButton(code => soScan(code), soCam, {once:true, camText:'📷 Scan the book'}), h('span',{class:'small muted'},'or scan it with the barcode scanner')), soCam,
       h('label',{class:'f'},'Vendor', h('select',{name:'ven'}, vendors().filter(x => x.status !== 'Not using').map(x => h('option',null,x.name)))),
       h('label',{class:'f'},'Your cost ($)', h('input',{type:'number',name:'cost',step:'0.01',min:'0',required:true})),
       h('label',{class:'f'},'Shipping for this item ($)', h('input',{type:'number',name:'ship',step:'0.01',min:'0',value:'0'})),
@@ -110,6 +116,7 @@
       c.orders.push({id:uid(), at:isoDay(new Date()), item:String(d.get('item')).trim(), ven:d.get('ven'), cost:+d.get('cost'), ship:+d.get('ship')||0, price:q.price, status:'To order',
         noret:!!d.get('noret'), paid:Math.round((+d.get('paid')||0)*100)/100, when:{'To order':isoDay(new Date())}, contacts:[]}); A.save(); toast('Special order saved for '+c.n); A.route(); });
     v.append(waitingCard(list), qf);
+    A.scanner.listen(qf, soScan); { const carried = A.scanner.take(); if (carried) soScan(carried); }
     // customer cards
     const soon = c => { if (!c.bday) return false; const d = isoDay(new Date()).slice(5), e = addDays(isoDay(new Date()),14).slice(5); return d <= e ? (c.bday >= d && c.bday <= e) : (c.bday >= d || c.bday <= e); };
     list.forEach(c => {

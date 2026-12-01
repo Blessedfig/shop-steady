@@ -37,7 +37,7 @@
     stock:  {'Shelves':['inventory','count','shopify','productfix','onlinestore'], 'Ordering':['titles','orders','catalogs','pricing','receiving'],
              'Vendors':['vendors','vendorsetup']},
     grow:   {'Customers and community':['customers','custvoice','events','impact'], 'Plans':['decide','ripple','opps'], 'More':[]},
-    settings: {'This store':['setup','modules','logins']}
+    settings: {'This store':['setup','modules','logins','scanner']}
   };
   // Screens reached by link only, so the right area lights up and the back link goes there.
   const HIDDEN_AREA = {shipment:'stock', decision:'grow', hrfile:'people', purchases:'money', course:'people', courseedit:'people', cashtrain:'home', opp:'grow'};
