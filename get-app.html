@@ -5,7 +5,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Get the Downtown Stube App</title>
-<meta name="description" content="Put the Downtown Stube app on your Android phone, iPhone or computer.">
+<meta name="description" content="Set up Downtown Stube on your phone, computer and store tablet in about ten minutes. Sign in with the same email on each and they stay in sync.">
+<meta name="theme-color" content="#1B4332">
 <link rel="icon" type="image/png" sizes="32x32" href="app/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="app/icons/favicon-16.png">
 <link rel="icon" type="image/png" sizes="192x192" href="app/icons/icon-192.png">
@@ -14,234 +15,539 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Work+Sans:wght@400;500;600;700;800&display=swap">
 <style>
-/* Same tokens as the main site (Core Design Workbook): sky on white, rounded type, color held back for meaning. */
+/* Supper Club tokens, same as site.css: pine, mustard, brandy on sage. Shrikhand only for the wordmark and h1. */
 :root{
-  --bg:#F2F5F0; --surface:#FFFFFF; --ink:#1A2A22; --muted:#56675E; --line:#D8E0DA; --line-strong:#7D9187;
-  --pine:#1B4332; --pine-soft:#E4EEE7; --night:#E4EEE7;
-  --calm:#2E7D5B; --calm-soft:#E6F2EC; --amber:#9A5B0F; --amber-soft:#FBF1E2; --sun:#F2C14E;
-  --display:"Work Sans","Segoe UI",system-ui,sans-serif;
-  --body:"Work Sans","Segoe UI",system-ui,sans-serif;
+  --bg:#F2F5F0; --surface:#FFFFFF; --ink:#1A2A22; --muted:#4F6157; --line:#D8E0DA; --line-strong:#7D9187;
+  --pine:#1B4332; --pine-2:#24573F; --pine-soft:#E4EEE7; --mustard:#F2C14E; --mustard-soft:#FBF1D6;
+  --brandy:#A8461A; --brandy-soft:#F8E8DF; --on-pine:#F2F5F0; --on-pine-muted:#C9DACF;
+  --link:#1B4332; --shadow:0 18px 40px -30px rgba(27,67,50,.55);
+  --body:"Work Sans","Segoe UI",system-ui,sans-serif; --script:"Shrikhand",Georgia,serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#121915; --surface:#1A231E; --ink:#E8EEEA; --muted:#A7B5AD; --line:#2E3A33; --line-strong:#73897D;
-  --pine:#9FD3B5; --pine-soft:#1E3027; --night:#1B2A22;
-  --calm:#7CC9A3; --calm-soft:#1B3129; --amber:#F2C14E; --amber-soft:#2E2414; color-scheme:dark}}
+  --bg:#101713; --surface:#18221C; --ink:#E8EEEA; --muted:#A9B8AF; --line:#2C3A32; --line-strong:#6F857A;
+  --pine-soft:#1C2C23; --mustard-soft:#2E2614; --brandy-soft:#33201A; --link:#F2C14E;
+  --shadow:0 18px 40px -30px rgba(0,0,0,.8); color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#121915; --surface:#1A231E; --ink:#E8EEEA; --muted:#A7B5AD; --line:#2E3A33; --line-strong:#73897D;
-  --pine:#9FD3B5; --pine-soft:#1E3027; --night:#1B2A22;
-  --calm:#7CC9A3; --calm-soft:#1B3129; --amber:#F2C14E; --amber-soft:#2E2414; color-scheme:dark}
+  --bg:#101713; --surface:#18221C; --ink:#E8EEEA; --muted:#A9B8AF; --line:#2C3A32; --line-strong:#6F857A;
+  --pine-soft:#1C2C23; --mustard-soft:#2E2614; --brandy-soft:#33201A; --link:#F2C14E;
+  --shadow:0 18px 40px -30px rgba(0,0,0,.8); color-scheme:dark}
 *,*::before,*::after{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.5 var(--body)}
+html{scroll-behavior:smooth;scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.55 var(--body)}
 img,svg{max-width:100%}
-.wrap{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-h1,h2,h3{font-family:var(--display);line-height:1.12;text-wrap:balance;margin:0}
-h1{font-size:clamp(2rem,5vw,3rem);font-weight:800;letter-spacing:-.02em}
-h2{font-size:clamp(1.45rem,3vw,1.9rem);font-weight:800}
-h3{font-size:1.15rem;font-weight:800}
-p{margin:0;max-width:65ch}
-a{color:var(--pine)}
-:focus-visible{outline:3px solid var(--pine);outline-offset:2px}
-.eyebrow{font:700 1rem/1.2 var(--display);color:var(--pine)}
-.lede{font-size:1.15rem;color:var(--muted)}
+.wrap{max-width:1100px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{line-height:1.12;text-wrap:balance;margin:0}
+h1{font:400 clamp(2.3rem,6.4vw,4rem)/1.04 var(--script);letter-spacing:0}
+h2{font-size:clamp(1.5rem,3.2vw,2.1rem);font-weight:800;letter-spacing:-.015em}
+h3{font-size:1.15rem;font-weight:700}
+p{margin:0;max-width:62ch}
+a{color:var(--link);text-underline-offset:.18em}
+b,strong{font-weight:700}
+:focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
 .muted{color:var(--muted)}
-.small{font-size:.93rem}
+.small{font-size:.94rem}
+.skip{position:absolute;left:-999px;top:0;z-index:2000;background:var(--pine);color:#fff;padding:.7rem 1rem;border-radius:0 0 12px 0;font-weight:700}.skip:focus{left:0}
 
-.top{border-bottom:1px solid var(--line);background:var(--surface)}
-.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding-block:.8rem}
-.brand{min-height:48px;font:700 1.15rem/1 var(--display);display:flex;align-items:center;gap:.6rem;color:var(--ink);text-decoration:none}
-.brand-mark{width:22px;height:22px;border-radius:50%;background:conic-gradient(var(--night) 0 50%,var(--sun) 50% 100%);box-shadow:0 0 0 1px var(--line);flex:none}
-.top nav{display:flex;gap:1.1rem;flex-wrap:wrap;font-size:.95rem}
-.top nav a{color:var(--muted);text-decoration:none;min-height:48px;display:inline-flex;align-items:center}
-.top nav a:hover{color:var(--ink)}
+/* header */
+.top{background:var(--pine);border-bottom:4px solid var(--mustard)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:.5rem 1.2rem;flex-wrap:wrap;padding-block:.5rem}
+.brand{min-height:48px;display:flex;align-items:center;gap:.6rem;color:var(--mustard);text-decoration:none;font:400 1.35rem/1 var(--script)}
+.brand img{width:32px;height:32px;border-radius:8px;box-shadow:0 0 0 1px rgba(242,193,78,.55)}
+.top nav{display:flex;gap:.2rem 1.1rem;flex-wrap:wrap;align-items:center;font-size:.98rem}
+.top nav a{color:#DCE8E0;text-decoration:none;min-height:48px;display:inline-flex;align-items:center}
+.top nav a:hover{color:#fff}
+.top nav a[aria-current="page"]{color:#fff;box-shadow:inset 0 -3px 0 var(--mustard)}
+.top nav a.cta{background:var(--mustard);color:var(--pine);padding:0 1em;border-radius:12px;font-weight:800;box-shadow:none}
 
-.hero{padding-block:clamp(2.2rem,6vw,4rem) 1.5rem;background:linear-gradient(180deg,var(--night),var(--bg))}
-.hero .wrap{display:grid;gap:1rem}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:48px;font:800 1.05rem/1.1 var(--display);padding:.75em 1.3em;border-radius:12px;text-decoration:none;border:1px solid var(--pine);cursor:pointer}
-.btn.primary{background:var(--pine);color:var(--bg)}
-.btn.ghost{color:var(--pine);background:var(--surface)}
-.row{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center}
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:52px;font:800 1.05rem/1.1 var(--body);padding:.8em 1.35em;border-radius:14px;text-decoration:none;border:2px solid transparent;cursor:pointer}
+.btn.main{background:var(--mustard);color:var(--pine);border-color:var(--mustard)}
+.btn.main:hover{background:#F6CF6E}
+.btn.line{background:transparent;color:var(--on-pine);border-color:rgba(242,245,240,.55)}
+.btn.line:hover{border-color:var(--on-pine)}
+.btn.solid{background:var(--pine);color:#fff;border-color:var(--pine)}
+.btn.ghost{background:var(--surface);color:var(--ink);border-color:var(--line-strong)}
+.btn.sm{min-height:48px;font-size:.98rem;padding:.6em 1.05em}
+.row{display:flex;gap:.75rem;flex-wrap:wrap;align-items:center}
 
-.picker{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem}
-.picker button{font:700 .98rem/1 var(--display);min-height:48px;padding:.6rem 1.1rem;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
-.picker button[aria-pressed="true"]{background:var(--pine);border-color:var(--pine);color:var(--bg)}
-.guess{font-size:.93rem;color:var(--muted)}
+/* hero */
+.hero{background:var(--pine);color:var(--on-pine);padding-block:clamp(2.2rem,6vw,4.2rem) clamp(2.4rem,6vw,4.5rem);position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;inset:auto -10% -60% auto;width:70vw;max-width:780px;aspect-ratio:1;border-radius:50%;background:radial-gradient(closest-side,rgba(242,193,78,.16),transparent);pointer-events:none}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:2rem;align-items:center;position:relative;z-index:1}
+.hero h1{color:var(--mustard)}
+.eyebrow{font:700 .95rem/1.2 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--mustard)}
+.hero .lede{font-size:clamp(1.1rem,2.2vw,1.28rem);color:var(--on-pine);margin-top:.9rem}
+.hero .row{margin-top:1.5rem}
+.detect{display:inline-flex;align-items:center;gap:.5rem;margin-top:1.1rem;font-size:.95rem;color:var(--on-pine-muted)}
+.detect .dot{width:10px;height:10px;border-radius:50%;background:var(--mustard);box-shadow:0 0 0 4px rgba(242,193,78,.25)}
+.devices{width:100%;height:auto}
 
-main{padding-block:1.5rem 4rem}
-.panel{display:grid;gap:1.25rem}
-.panel[hidden]{display:none}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:clamp(1.1rem,3vw,1.6rem);display:grid;gap:.8rem;min-width:0;box-shadow:0 16px 36px -28px rgba(30,70,110,.45)}
+/* overview plan */
+.plan{margin-top:-1.8rem;position:relative;z-index:2}
+.plan ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.75rem}
+.plan li a{display:grid;gap:.35rem;height:100%;align-content:start;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:1rem;text-decoration:none;color:var(--ink);box-shadow:var(--shadow);min-height:48px}
+.plan li a:hover{border-color:var(--line-strong)}
+.plan .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--pine);color:#fff;font-weight:800;font-size:.95rem}
+.plan b{font-size:1rem;line-height:1.25}
+.plan .t{font-size:.86rem;color:var(--muted)}
+
+section.block{padding-block:clamp(2.4rem,6vw,4rem) 0}
+.sec-head{display:grid;gap:.5rem;margin-bottom:1.4rem}
+.step-label{display:inline-flex;align-items:center;gap:.5rem;font-weight:700;color:var(--brandy);font-size:.98rem}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .step-label{color:#F0A57F}}
+:root[data-theme="dark"] .step-label{color:#F0A57F}
+.step-label .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--brandy);color:#fff;font-size:.9rem}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:clamp(1.1rem,3vw,1.7rem);display:grid;gap:.9rem;min-width:0;box-shadow:var(--shadow)}
 .card.soft{background:var(--pine-soft);box-shadow:none}
-.tag{display:inline-block;font:700 .78rem/1 var(--display);padding:.4em .7em;border-radius:99px;background:var(--calm-soft);color:var(--calm);justify-self:start}
-.tag.alt{background:var(--amber-soft);color:var(--amber)}
-ol.plain{margin:0;padding-left:1.25rem;display:grid;gap:.45rem}
+.card.warm{background:var(--mustard-soft);border-color:#E8D49A;box-shadow:none}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .card.warm{border-color:#5A4A22}}
+:root[data-theme="dark"] .card.warm{border-color:#5A4A22}
+.tag{display:inline-block;font:700 .8rem/1 var(--body);padding:.45em .75em;border-radius:99px;background:var(--pine-soft);color:var(--ink);justify-self:start}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.25rem;align-items:start}
+ol.num{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:.85rem}
+ol.num>li{counter-increment:s;display:grid;grid-template-columns:34px 1fr;gap:.75rem;align-items:start}
+ol.num>li::before{content:counter(s);width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--pine-soft);color:var(--ink);font-weight:800;border:1px solid var(--line)}
+ol.num p{max-width:none}
+ul.ticks{margin:0;padding:0;list-style:none;display:grid;gap:.55rem}
+ul.ticks li{padding-left:1.7rem;position:relative}
+ul.ticks li::before{content:"";position:absolute;left:0;top:.35em;width:1.05rem;height:1.05rem;border-radius:50%;background:var(--pine) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%23F2C14E' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
 
-.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}
-.step{display:grid;gap:.6rem;align-content:start;min-width:0}
-.step .num{font:800 .85rem/1 var(--display);color:var(--pine)}
-.step p{font-size:.95rem}
-.screen{background:var(--bg);border:1px solid var(--line);border-radius:22px;aspect-ratio:9/13;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden}
-.screen .bar{height:22px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:center;font:600 .62rem/1 var(--body);color:var(--muted)}
-.screen .body{display:grid;place-items:center;padding:.6rem;text-align:center;font-size:.8rem;color:var(--muted);gap:.4rem}
-.screen .dock{height:38px;background:var(--surface);border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-around;color:var(--line-strong)}
-.hl{color:var(--pine);background:var(--pine-soft);border-radius:8px;padding:2px 4px;box-shadow:0 0 0 2px var(--pine)}
-.sheet{background:var(--surface);border:1px solid var(--line);border-radius:12px;width:92%;display:grid;font-size:.72rem;text-align:left}
-.sheet span{padding:.45rem .55rem;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;color:var(--ink)}
+/* device picker */
+.picker{display:flex;gap:.5rem;flex-wrap:wrap}
+.picker button{font:700 1rem/1 var(--body);min-height:48px;padding:.6rem 1.15rem;border-radius:99px;border:1.5px solid var(--line-strong);background:var(--surface);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:.5rem}
+.picker button[aria-selected="true"]{background:var(--pine);border-color:var(--pine);color:#fff}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .picker button[aria-selected="true"]{background:var(--mustard);border-color:var(--mustard);color:#1B4332}}
+:root[data-theme="dark"] .picker button[aria-selected="true"]{background:var(--mustard);border-color:var(--mustard);color:#1B4332}
+.picker .you{font-size:.75rem;font-weight:700;background:var(--mustard);color:var(--pine);border-radius:99px;padding:.2em .55em}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .picker [aria-selected="true"] .you{background:var(--pine);color:var(--mustard)}}
+:root[data-theme="dark"] .picker [aria-selected="true"] .you{background:var(--pine);color:var(--mustard)}
+.panel{display:grid;gap:1.1rem;margin-top:1.1rem}
+.panel[hidden]{display:none}
+.alert{border-left:5px solid var(--brandy);background:var(--brandy-soft);border-radius:12px;padding:.9rem 1rem}
+.alert[hidden]{display:none}
+
+/* phone mockups for install steps */
+.shots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}
+.shots.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.shot{display:grid;gap:.6rem;align-content:start;min-width:0}
+.shot .k{font-weight:800;font-size:.85rem;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.shot p{font-size:.98rem}
+.screen{background:var(--bg);border:1px solid var(--line-strong);border-radius:24px;aspect-ratio:9/14;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden;max-width:220px;width:100%}
+.screen.wide{aspect-ratio:16/10;border-radius:12px;max-width:none}
+.screen .bar{min-height:26px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:.4rem;font:600 .66rem/1 var(--body);color:var(--muted);padding:0 .5rem}
+.screen .body{display:grid;place-items:center;padding:.6rem;text-align:center;font-size:.8rem;color:var(--muted);gap:.4rem;align-content:center}
+.screen .dock{min-height:38px;background:var(--surface);border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-around;color:var(--muted);font-size:.85rem}
+.hl{color:var(--ink);background:var(--mustard-soft);border-radius:8px;padding:2px 5px;box-shadow:0 0 0 2px var(--brandy)}
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:12px;width:94%;display:grid;font-size:.72rem;text-align:left}
+.sheet span{padding:.48rem .6rem;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;color:var(--ink);gap:.3rem}
 .sheet span:last-child{border-bottom:0}
-.sheet .hl{border-radius:6px;box-shadow:0 0 0 2px var(--pine) inset}
-.appicon{width:44px;height:44px;border-radius:11px;background:#1B4332 url(app/icons/icon-192.png) center/cover no-repeat}
+.sheet .hl{border-radius:6px;box-shadow:0 0 0 2px var(--brandy) inset}
+.appicon{width:46px;height:46px;border-radius:12px;background:#1B4332 url(app/icons/icon-192.png) center/cover no-repeat;flex:none}
+.urlbar{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:.25rem .6rem;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:.4rem;color:var(--muted)}
 
-.qrbox{display:grid;grid-template-columns:auto 1fr;gap:1.5rem;align-items:center}
-.qr{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;width:220px;height:220px}
-.qr img{width:100%;height:100%;display:block}
-.note{font-size:.93rem;color:var(--muted)}
+/* QR */
+.qrgrid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1.6rem;align-items:center}
+.qr{background:#fff;border:1px solid var(--line);border-radius:18px;padding:12px;width:208px}
+.qr img{width:100%;height:auto;display:block}
+.linkbox{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.linkbox code{font:600 .95rem/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--pine-soft);border:1px solid var(--line);border-radius:10px;padding:.7rem .8rem;overflow-wrap:anywhere;flex:1 1 260px}
 
-footer{border-top:1px solid var(--line);padding-block:1.5rem;font-size:.9rem;color:var(--muted)}
-@media (max-width:820px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.qrbox{grid-template-columns:1fr;justify-items:start}}
-@media (max-width:380px){.steps{grid-template-columns:1fr}}
-.skip{position:absolute;left:-999px;top:0;z-index:2000;background:#1B4332;color:#fff;padding:.7rem 1rem;border-radius:0 0 12px 0;font-weight:700}.skip:focus{left:0}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+/* sync diagram + tablet */
+.sync{width:100%;height:auto;display:block}
+.pinpad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:66%;margin-inline:auto}
+.pinpad i{aspect-ratio:1;border-radius:50%;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;font-style:normal;font-weight:700;color:var(--ink);font-size:.8rem}
 
-/* Supper Club header and wordmark (same as site.css) */
-.top{background:#1B4332;border-bottom:4px solid #F2C14E}
-.top .brand{color:#F2C14E}
-.brand{font:400 1.35rem/1 "Shrikhand",Georgia,serif;letter-spacing:.01em}
-.top nav a{color:#DCE8E0}
-.top nav a:hover{color:#FFFFFF}
-.brand-mark{background:#F2C14E;box-shadow:inset 0 0 0 4px #1B4332,0 0 0 2px #F2C14E}
-h1{font-family:"Shrikhand",Georgia,serif;font-weight:400;letter-spacing:0}
+/* FAQ */
+details{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:0 1.1rem}
+details+details{margin-top:.6rem}
+summary{cursor:pointer;font-weight:700;min-height:56px;display:flex;align-items:center;list-style:none;gap:.6rem}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";font-weight:800;color:var(--brandy);width:1rem;flex:none}
+details[open] summary::before{content:"–"}
+details p{padding-bottom:1rem}
+
+.done{margin-block:clamp(2.6rem,6vw,4rem) 3rem;background:var(--pine);color:var(--on-pine);border-radius:24px;padding:clamp(1.5rem,4vw,2.4rem);display:grid;gap:1rem;justify-items:start}
+.done h2{color:var(--mustard)}
+footer{border-top:1px solid var(--line);padding-block:1.5rem 2rem;font-size:.92rem;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--pine);color:#fff;padding:.7rem 1.1rem;border-radius:12px;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:50}
+.toast[hidden]{display:none}
+
+@media (max-width:960px){.plan ol{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:860px){
+  .hero .wrap,.split{grid-template-columns:1fr}
+  .hero .art{max-width:460px}
+  .shots{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .qrgrid{grid-template-columns:1fr;justify-items:start}
+}
+@media (max-width:560px){
+  .plan ol{grid-template-columns:1fr}
+  .plan li a{grid-template-columns:30px 1fr;align-items:center;column-gap:.75rem;padding:.8rem 1rem}
+  .plan li a .t{grid-column:2}
+  .shots.three{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hero .row .btn{flex:1 1 100%}
+  .top nav{gap:0 .9rem;font-size:.95rem}
+  .top nav a.home{display:none}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}html{scroll-behavior:auto}}
+@media (prefers-reduced-motion:no-preference){.pulse{animation:pulse 2.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Downtown Stube</a>
-    <nav aria-label="Sections"><a href="./">Home</a><a href="features.html">Features</a><a href="app/">Open the app</a></nav>
+    <a class="brand" href="./"><img src="app/icons/icon-192.png" alt="" width="32" height="32">Downtown Stube</a>
+    <nav aria-label="Main"><a class="home" href="./">Home</a><a href="features.html">Features</a><a href="get-app.html" aria-current="page">Get the app</a><a href="app/#/home">Sign in</a><a class="cta" href="app/?demo#/home">Try the demo</a></nav>
   </div>
 </header>
 
 <main id="main" tabindex="-1">
 <section class="hero">
   <div class="wrap">
-    <span class="eyebrow">Get the app</span>
-    <h1>Put Downtown Stube on your phone</h1>
-    <p class="lede">The app is in private testing. Sign in with the email you were invited with. It works on Android phones, iPhones and computers, and it updates on its own.</p>
-    <div class="picker" role="group" aria-label="Pick your device">
-      <button type="button" data-for="iphone" aria-pressed="false">iPhone or iPad</button>
-      <button type="button" data-for="android" aria-pressed="false">Android</button>
-      <button type="button" data-for="computer" aria-pressed="false">Computer</button>
+    <div>
+      <p class="eyebrow">Get the app</p>
+      <h1>One store, every device</h1>
+      <p class="lede">Put Downtown Stube on your phone, your computer and the store tablet. Sign in with the same email on each one, and they stay in step on their own. About ten minutes, start to finish.</p>
+      <div class="row">
+        <a class="btn main" href="#install">Start on this device</a>
+        <a class="btn line" href="app/#/home">Open the app</a>
+      </div>
+      <p class="detect" id="detect" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="detectText">Works on iPhone, iPad, Android and any computer.</span></p>
     </div>
-    <p class="guess" id="guess" aria-live="polite"></p>
+    <div class="art" aria-hidden="true">
+      <svg class="devices" viewBox="0 0 520 360" fill="none">
+        <!-- sync arcs -->
+        <path d="M128 96 C200 20 330 20 392 92" stroke="#F2C14E" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round" class="pulse"/>
+        <path d="M150 306 C210 350 300 350 352 316" stroke="#F2C14E" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round" class="pulse"/>
+        <!-- laptop -->
+        <rect x="150" y="86" width="250" height="160" rx="12" fill="#F2F5F0"/>
+        <rect x="162" y="98" width="226" height="136" rx="4" fill="#FFFFFF"/>
+        <rect x="162" y="98" width="226" height="22" rx="4" fill="#1B4332"/>
+        <rect x="172" y="105" width="60" height="8" rx="4" fill="#F2C14E"/>
+        <rect x="174" y="130" width="96" height="44" rx="6" fill="#E4EEE7"/><rect x="182" y="140" width="46" height="7" rx="3.5" fill="#1B4332"/><rect x="182" y="153" width="70" height="12" rx="3" fill="#A8461A"/>
+        <rect x="278" y="130" width="98" height="44" rx="6" fill="#E4EEE7"/><rect x="286" y="140" width="40" height="7" rx="3.5" fill="#1B4332"/><path d="M288 166 l14 -8 l12 4 l14 -10 l14 6 l12 -8" stroke="#1B4332" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="174" y="182" width="202" height="10" rx="5" fill="#D8E0DA"/><rect x="174" y="198" width="160" height="10" rx="5" fill="#D8E0DA"/><rect x="174" y="214" width="120" height="10" rx="5" fill="#D8E0DA"/>
+        <path d="M120 246 h310 l-16 18 h-278z" fill="#C9DACF"/>
+        <!-- tablet -->
+        <rect x="24" y="150" width="150" height="196" rx="16" fill="#0F2A1F" stroke="#F2C14E" stroke-width="2"/>
+        <rect x="34" y="162" width="130" height="172" rx="6" fill="#F2F5F0"/>
+        <rect x="58" y="172" width="82" height="8" rx="4" fill="#1B4332"/>
+        <g fill="#FFFFFF" stroke="#C9DACF"><circle cx="72" cy="206" r="12"/><circle cx="99" cy="206" r="12"/><circle cx="126" cy="206" r="12"/><circle cx="72" cy="236" r="12"/><circle cx="99" cy="236" r="12"/><circle cx="126" cy="236" r="12"/><circle cx="72" cy="266" r="12"/><circle cx="99" cy="266" r="12"/><circle cx="126" cy="266" r="12"/></g>
+        <rect x="58" y="292" width="82" height="26" rx="8" fill="#F2C14E"/>
+        <!-- phone -->
+        <rect x="376" y="132" width="112" height="214" rx="20" fill="#0F2A1F" stroke="#F2C14E" stroke-width="2"/>
+        <rect x="385" y="146" width="94" height="188" rx="10" fill="#F2F5F0"/>
+        <rect x="395" y="158" width="50" height="8" rx="4" fill="#1B4332"/>
+        <rect x="395" y="176" width="74" height="34" rx="6" fill="#E4EEE7"/><rect x="402" y="184" width="30" height="6" rx="3" fill="#1B4332"/><rect x="402" y="195" width="50" height="8" rx="3" fill="#A8461A"/>
+        <rect x="395" y="218" width="74" height="10" rx="5" fill="#D8E0DA"/><rect x="395" y="234" width="60" height="10" rx="5" fill="#D8E0DA"/><rect x="395" y="250" width="68" height="10" rx="5" fill="#D8E0DA"/>
+        <rect x="385" y="306" width="94" height="28" fill="#FFFFFF"/><g fill="#1B4332"><circle cx="402" cy="320" r="4"/><circle cx="422" cy="320" r="4"/><circle cx="442" cy="320" r="4"/><circle cx="462" cy="320" r="4"/></g>
+        <!-- check badges -->
+        <g><circle cx="400" cy="86" r="16" fill="#F2C14E"/><path d="M392 86 l6 6 l10 -12" stroke="#1B4332" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+      </svg>
+    </div>
   </div>
 </section>
 
+<nav class="plan wrap" aria-label="Setup steps">
+  <ol>
+    <li><a href="#install"><span class="n">1</span><b>Install it on this device</b><span class="t">About 1 minute</span></a></li>
+    <li><a href="#signin"><span class="n">2</span><b>Sign in with your owner email</b><span class="t">About 1 minute</span></a></li>
+    <li><a href="#others"><span class="n">3</span><b>Add your other devices</b><span class="t">Scan a code, 2 minutes each</span></a></li>
+    <li><a href="#tablet"><span class="n">4</span><b>Turn the tablet into a time clock</b><span class="t">About 5 minutes</span></a></li>
+    <li><a href="#shopify"><span class="n">5</span><b>Connect Shopify once</b><span class="t">About 2 minutes, from the computer</span></a></li>
+  </ol>
+</nav>
+
 <div class="wrap">
 
-  <!-- iPhone -->
-  <section class="panel" id="p-iphone" aria-label="iPhone and iPad" hidden>
+<!-- 1. Install -->
+<section class="block" id="install" aria-labelledby="h-install">
+  <div class="sec-head">
+    <span class="step-label"><span class="n">1</span> Step one</span>
+    <h2 id="h-install">Install it on this device</h2>
+    <p class="muted">There's no app store step. You add it straight from the browser, and then it opens from its own icon, full screen, like any other app. It updates itself.</p>
+  </div>
+  <div class="picker" role="tablist" aria-label="Pick your device">
+    <button type="button" role="tab" id="t-iphone" aria-controls="p-iphone" data-for="iphone" aria-selected="false">iPhone or iPad</button>
+    <button type="button" role="tab" id="t-android" aria-controls="p-android" data-for="android" aria-selected="false">Android phone or tablet</button>
+    <button type="button" role="tab" id="t-computer" aria-controls="p-computer" data-for="computer" aria-selected="false">Computer</button>
+  </div>
+  <p class="alert" id="inapp" hidden><b>Open this page in your main browser first.</b> It looks like you opened it from inside another app, like email or Facebook. Tap that app's menu and choose <b>Open in Safari</b> or <b>Open in Chrome</b>. Apps can't be added to the home screen from in there.</p>
+
+  <!-- iPhone / iPad -->
+  <div class="panel" id="p-iphone" role="tabpanel" aria-labelledby="t-iphone" hidden>
     <div class="card">
-      <span class="tag">About 1 minute</span>
-      <h2>Add it to your Home Screen</h2>
-      <p class="muted">On iPhone, the app is added from Safari. It then opens full screen from its own icon, like any other app.</p>
-      <div class="steps">
-        <div class="step">
-          <span class="num">Step 1</span>
-          <div class="screen" aria-hidden="true"><div class="bar">Safari</div><div class="body"><span class="brand-mark" style="width:34px;height:34px"></span><b style="color:var(--ink)">Downtown Stube</b><span>Sign in</span></div><div class="dock"><span>‹</span><span>›</span><span class="hl"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg></span><span>▢</span><span>▤</span></div></div>
-          <p>Open the app in <b>Safari</b>, then tap the <b>Share</b> button (the square with an arrow).</p>
-          <a class="btn primary" href="app/">Open the app</a>
+      <span class="tag">iPhone and iPad · Safari</span>
+      <div class="shots">
+        <div class="shot">
+          <span class="k">Tap 1</span>
+          <div class="screen" aria-hidden="true"><div class="bar">blessedfig.github.io</div><div class="body"><span class="appicon"></span><b style="color:var(--ink)">Downtown Stube</b><span>Sign in</span></div><div class="dock"><span>‹</span><span>›</span><span class="hl"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg></span><span>▢</span><span>▤</span></div></div>
+          <p>Open the app in <b>Safari</b>, then tap <b>Share</b> (the square with an arrow). On iPad it's at the top.</p>
         </div>
-        <div class="step">
-          <span class="num">Step 2</span>
-          <div class="screen" aria-hidden="true"><div class="bar">Safari</div><div class="body"><div class="sheet"><span>Copy</span><span>Add to Reading List</span><span class="hl">Add to Home Screen <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg></span><span>Print</span></div></div><div class="dock"></div></div>
-          <p>Scroll down the list and tap <b>Add to Home Screen</b>.</p>
+        <div class="shot">
+          <span class="k">Tap 2</span>
+          <div class="screen" aria-hidden="true"><div class="bar">Share</div><div class="body"><div class="sheet"><span>Copy</span><span>Add to Reading List</span><span>Add Bookmark</span><span class="hl">Add to Home Screen <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg></span><span>Print</span></div></div><div class="dock"></div></div>
+          <p>Scroll down and tap <b>Add to Home Screen</b>.</p>
         </div>
-        <div class="step">
-          <span class="num">Step 3</span>
-          <div class="screen" aria-hidden="true"><div class="bar"><span style="flex:1;padding-left:8px;text-align:left">Cancel</span><span style="flex:1">Add to Home</span><span style="flex:1;text-align:right;padding-right:8px" class="hl">Add</span></div><div class="body"><div class="appicon"></div><b style="color:var(--ink)">Downtown Stube</b></div><div class="dock"></div></div>
-          <p>Tap <b>Add</b> in the top corner.</p>
+        <div class="shot">
+          <span class="k">Tap 3</span>
+          <div class="screen" aria-hidden="true"><div class="bar"><span style="flex:1;text-align:left">Cancel</span><span style="flex:1">Add to Home</span><span style="flex:1;text-align:right"><span class="hl">Add</span></span></div><div class="body"><span class="appicon"></span><b style="color:var(--ink)">Downtown Stube</b></div><div class="dock"></div></div>
+          <p>Leave <b>Open as Web App</b> on if you see it, and tap <b>Add</b>.</p>
         </div>
-        <div class="step">
-          <span class="num">Step 4</span>
-          <div class="screen" aria-hidden="true"><div class="bar">9:41</div><div class="body" style="grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;justify-items:center;padding-top:1rem"><span style="width:30px;height:30px;border-radius:8px;background:var(--line)"></span><span style="width:30px;height:30px;border-radius:8px;background:var(--line)"></span><div class="appicon hl" style="width:30px;height:30px;border-radius:8px"></div></div><div class="dock"></div></div>
-          <p>Open <b>Downtown Stube</b> from your Home Screen and sign in once. It stays signed in.</p>
+        <div class="shot">
+          <span class="k">Done</span>
+          <div class="screen" aria-hidden="true"><div class="bar">9:41</div><div class="body" style="grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;justify-items:center;padding-top:1.1rem;gap:.8rem"><span style="width:34px;height:34px;border-radius:9px;background:var(--line)"></span><span style="width:34px;height:34px;border-radius:9px;background:var(--line)"></span><span class="appicon hl" style="width:34px;height:34px;border-radius:9px;padding:0"></span><span style="width:34px;height:34px;border-radius:9px;background:var(--line)"></span></div><div class="dock"></div></div>
+          <p>Open <b>Downtown Stube</b> from your Home Screen. Then go to <a href="#signin">step two</a>.</p>
         </div>
       </div>
+      <div class="row"><a class="btn solid" href="app/#/home">Open the app in Safari</a></div>
     </div>
-    <div class="card soft">
-      <h3>Good to know</h3>
-      <ul class="plain small" style="margin:0;padding-left:1.1rem;display:grid;gap:.35rem">
-        <li>If you opened this page from an email or text app, tap its menu and choose <b>Open in Safari</b> first. Other browsers can't add it to the Home Screen.</li>
-        <li>First time signing in? Tap <b>Email me a sign-in code</b>, type the code, then choose your password.</li>
-        <li>It isn't in the App Store yet. That comes later, after testing.</li>
-      </ul>
-    </div>
-  </section>
+    <p class="small muted">Chrome on iPhone works too: tap <b>Share</b> at the top right, then <b>Add to Home Screen</b>. Safari is the most reliable.</p>
+  </div>
 
   <!-- Android -->
-  <section class="panel" id="p-android" aria-label="Android" hidden>
+  <div class="panel" id="p-android" role="tabpanel" aria-labelledby="t-android" hidden>
     <div class="card">
-      <span class="tag">Easiest</span>
-      <h2>Install from Chrome</h2>
-      <ol class="plain">
-        <li>Tap <b>Open the app</b> below. It opens in Chrome.</li>
-        <li>Tap <b>Install</b> on the "Put Downtown Stube on your home screen" card. Or open the Chrome menu (⋮) and choose <b>Install app</b> or <b>Add to Home screen</b>.</li>
-        <li>Open <b>Downtown Stube</b> from your home screen and sign in once. It stays signed in.</li>
-      </ol>
-      <div class="row"><a class="btn primary" href="app/">Open the app</a></div>
-    </div>
-    <div class="card">
-      <span class="tag alt">Or download the app file</span>
-      <h2>Android app download</h2>
-      <p class="muted">A test version of the Android app. Your phone will ask you to allow installing it, because it doesn't come from Google Play yet.</p>
-      <ol class="plain">
-        <li>Tap <b>Download for Android</b>.</li>
-        <li>Open the downloaded file. If Android asks, allow your browser to <b>install unknown apps</b>, then tap <b>Install</b>.</li>
-        <li>Open <b>Shop Steady Test</b> and sign in once.</li>
-      </ol>
-      <div class="row"><a class="btn ghost" id="apk" href="https://github.com/Blessedfig/shop-steady/releases/download/android-test/shop-steady-test.apk" rel="noopener">Download for Android (about 4 MB)</a></div>
-    </div>
-  </section>
-
-  <!-- Computer -->
-  <section class="panel" id="p-computer" aria-label="Computer" hidden>
-    <div class="card">
-      <h2>On your phone? Scan this</h2>
-      <div class="qrbox">
-        <div class="qr"><img src="images/get-app-qr.svg" alt="QR code that opens this page on your phone" width="196" height="196"></div>
-        <div class="stack" style="display:grid;gap:.8rem">
-          <p>Point your phone's camera at the code and tap the link. This page opens on your phone with the right steps for it.</p>
-          <p class="muted small">Or type this address on your phone: <b>blessedfig.github.io/shop-steady/get-app.html</b></p>
+      <span class="tag">Android · Chrome</span>
+      <div class="shots three">
+        <div class="shot">
+          <span class="k">Tap 1</span>
+          <div class="screen" aria-hidden="true"><div class="bar"><span class="urlbar"><span>blessedfig.github.io</span></span><span class="hl" style="font-size:.9rem;line-height:1">⋮</span></div><div class="body"><span class="appicon"></span><b style="color:var(--ink)">Downtown Stube</b><span>Sign in</span></div><div class="dock"></div></div>
+          <p>Open the app in <b>Chrome</b> and tap the <b>⋮</b> menu at the top right.</p>
+        </div>
+        <div class="shot">
+          <span class="k">Tap 2</span>
+          <div class="screen" aria-hidden="true"><div class="bar"><span class="urlbar"><span>blessedfig.github.io</span></span><span>⋮</span></div><div class="body" style="align-content:start;justify-items:end;padding-top:.3rem"><div class="sheet" style="width:80%"><span>New tab</span><span>Bookmarks</span><span>History</span><span class="hl">Install app</span><span>Settings</span></div></div><div class="dock"></div></div>
+          <p>Tap <b>Install app</b>. Some phones say <b>Add to Home screen</b>, then <b>Install</b>.</p>
+        </div>
+        <div class="shot">
+          <span class="k">Done</span>
+          <div class="screen" aria-hidden="true"><div class="bar">9:41</div><div class="body" style="grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;justify-items:center;padding-top:1.1rem;gap:.8rem"><span style="width:34px;height:34px;border-radius:50%;background:var(--line)"></span><span class="appicon hl" style="width:34px;height:34px;border-radius:50%;padding:0"></span><span style="width:34px;height:34px;border-radius:50%;background:var(--line)"></span></div><div class="dock"></div></div>
+          <p>Open <b>Downtown Stube</b> from your home screen or app drawer. Then go to <a href="#signin">step two</a>.</p>
         </div>
       </div>
+      <div class="row"><a class="btn solid" href="app/#/home">Open the app in Chrome</a></div>
     </div>
-    <div class="card">
-      <h2>Use it on this computer</h2>
-      <p class="muted">The app also works in any up-to-date browser. In Chrome or Edge, you can install it from the address bar's install icon so it opens in its own window.</p>
-      <div class="row"><a class="btn primary" href="app/">Open the app</a></div>
-    </div>
-  </section>
+    <p class="small muted">Samsung Internet works too: tap the menu (☰), then <b>Add page to</b> › <b>Home screen</b>.</p>
+  </div>
 
+  <!-- Computer -->
+  <div class="panel" id="p-computer" role="tabpanel" aria-labelledby="t-computer" hidden>
+    <div class="split">
+      <div class="card">
+        <span class="tag">Windows, Mac or Chromebook · Chrome or Edge</span>
+        <div class="screen wide" aria-hidden="true"><div class="bar" style="min-height:34px;justify-content:flex-start;gap:.5rem"><span style="display:flex;gap:4px"><i style="width:8px;height:8px;border-radius:50%;background:#E0A39A"></i><i style="width:8px;height:8px;border-radius:50%;background:#EBD08B"></i><i style="width:8px;height:8px;border-radius:50%;background:#A9CDB4"></i></span><span class="urlbar" style="font-size:.7rem"><span>blessedfig.github.io/shop-steady/app/</span><span class="hl" title=""><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 8v6M9 11l3 3 3-3"/><path d="M8 21h8"/></svg></span></span></div><div class="body" style="grid-template-columns:auto auto;gap:.7rem"><span class="appicon"></span><b style="color:var(--ink);font-size:.95rem">Install Downtown Stube?</b></div><div class="dock" style="min-height:30px"></div></div>
+        <ol class="num">
+          <li><p>Open the app in <b>Chrome</b> or <b>Edge</b>.</p></li>
+          <li><p>Click the <b>install icon</b> at the right end of the address bar (a screen with a down arrow). No icon? Open the <b>⋮</b> or <b>…</b> menu and choose <b>Install Downtown Stube</b> (in Chrome it can be under <b>Cast, save and share</b>).</p></li>
+          <li><p>Click <b>Install</b>. It opens in its own window and gets a spot in your Start menu, Dock or shelf.</p></li>
+        </ol>
+        <div class="row"><a class="btn solid" href="app/#/home">Open the app</a></div>
+      </div>
+      <div class="card soft">
+        <h3>Mac with Safari</h3>
+        <p>Open the app, then choose <b>File</b> › <b>Add to Dock</b> (macOS Sonoma or newer).</p>
+        <h3>Firefox, or just want a tab?</h3>
+        <p>That works too. Open the app and bookmark it. Everything is the same, it just lives in a browser tab.</p>
+        <h3>Setting up a phone or tablet from here?</h3>
+        <p>Skip to <a href="#others">step three</a> and scan the code with it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Sign in -->
+<section class="block" id="signin" aria-labelledby="h-signin">
+  <div class="sec-head">
+    <span class="step-label"><span class="n">2</span> Step two</span>
+    <h2 id="h-signin">Sign in with the same owner email everywhere</h2>
+    <p class="muted">That one email is what ties your devices together. Your store lives in its own online database, not on any one device, so each one shows the same store.</p>
+  </div>
+  <div class="split">
+    <div class="card">
+      <ol class="num">
+        <li><p>Open <b>Downtown Stube</b> and type your owner email.</p></li>
+        <li><p>First time on this device, or forgot your password? Tap <b>Email me a sign-in code</b>, type the code from your inbox, then choose a password.</p></li>
+        <li><p>That's it. The device <b>stays signed in</b>, so you won't be asked again unless you tap Sign out.</p></li>
+      </ol>
+      <div class="row"><a class="btn solid" href="app/#/home">Sign in now</a></div>
+    </div>
+    <div class="card soft">
+      <svg class="sync" viewBox="0 0 420 200" role="img" aria-labelledby="syncT">
+        <title id="syncT">Phone, computer and tablet each connect to one shared store database</title>
+        <g fill="none" stroke="#A8461A" stroke-width="2.5" stroke-dasharray="3 7" stroke-linecap="round"><path d="M80 150 L190 80"/><path d="M210 150 L210 96"/><path d="M340 150 L230 80"/></g>
+        <g><ellipse cx="210" cy="44" rx="58" ry="14" fill="#1B4332"/><rect x="152" y="44" width="116" height="38" fill="#1B4332"/><ellipse cx="210" cy="82" rx="58" ry="14" fill="#24573F"/><ellipse cx="210" cy="44" rx="58" ry="14" fill="#2E6B4E" stroke="#F2C14E" stroke-width="2"/></g>
+        <text x="210" y="70" text-anchor="middle" font-family="Work Sans,system-ui,sans-serif" font-size="13" font-weight="700" fill="#F2C14E">Your store</text>
+        <g font-family="Work Sans,system-ui,sans-serif" font-size="13" font-weight="600" text-anchor="middle">
+          <rect x="44" y="150" width="72" height="40" rx="10" fill="#FFFFFF" stroke="#7D9187"/><text x="80" y="175" fill="#1A2A22">Phone</text>
+          <rect x="166" y="150" width="88" height="40" rx="10" fill="#FFFFFF" stroke="#7D9187"/><text x="210" y="175" fill="#1A2A22">Computer</text>
+          <rect x="304" y="150" width="72" height="40" rx="10" fill="#FFFFFF" stroke="#7D9187"/><text x="340" y="175" fill="#1A2A22">Tablet</text>
+        </g>
+      </svg>
+      <ul class="ticks">
+        <li>A change on one device shows on the others within about 30 seconds, and right away when you switch back to the app.</li>
+        <li>No internet for a bit? Changes wait on the device and catch up when it reconnects.</li>
+        <li>Staff get their own logins from the <b>Team logins</b> screen, so they never need yours.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Other devices -->
+<section class="block" id="others" aria-labelledby="h-others">
+  <div class="sec-head">
+    <span class="step-label"><span class="n">3</span> Step three</span>
+    <h2 id="h-others">Now add your other devices</h2>
+    <p class="muted">Point the other phone or tablet's camera at this code and tap the link. This page opens there with the right steps for that device. Then repeat steps one and two.</p>
+  </div>
+  <div class="card">
+    <div class="qrgrid">
+      <div class="qr"><img src="assets/get-app/get-app-qr.svg" alt="QR code that opens this setup page on another device" width="184" height="184"></div>
+      <div style="display:grid;gap:1rem;min-width:0">
+        <p><b>No camera handy?</b> Send yourself the link, or type it in.</p>
+        <div class="linkbox"><code id="pageUrl">blessedfig.github.io/shop-steady/get-app.html</code></div>
+        <div class="row">
+          <button class="btn solid sm" type="button" id="copyBtn">Copy link</button>
+          <a class="btn ghost sm" id="mailBtn" href="mailto:?subject=Set%20up%20Downtown%20Stube&amp;body=Open%20this%20on%20the%20device%20you%20want%20to%20set%20up%3A%20https%3A%2F%2Fblessedfig.github.io%2Fshop-steady%2Fget-app.html">Email it to myself</a>
+          <a class="btn ghost sm" id="smsBtn" href="sms:?&amp;body=Set%20up%20Downtown%20Stube%3A%20https%3A%2F%2Fblessedfig.github.io%2Fshop-steady%2Fget-app.html">Text it</a>
+        </div>
+        <p class="small muted">Already know the steps? <a href="assets/get-app/app-qr.svg">This code</a> opens the app itself instead.</p>
+      </div>
+    </div>
+  </div>
+  <div class="split" style="margin-top:1.1rem">
+    <div class="card soft"><h3>Your phone and computer</h3><p>Sign in with <b>your owner email</b>. These are your devices: they show money, the team and settings.</p></div>
+    <div class="card soft"><h3>The store tablet</h3><p>Sign in with your owner email once, then switch it to <b>Store mode</b> in step four. Staff use only their PIN from then on.</p></div>
+  </div>
+</section>
+
+<!-- 4. Store tablet -->
+<section class="block" id="tablet" aria-labelledby="h-tablet">
+  <div class="sec-head">
+    <span class="step-label"><span class="n">4</span> Step four</span>
+    <h2 id="h-tablet">Turn the store tablet into a time clock</h2>
+    <p class="muted">Store mode turns the counter tablet into a shared screen. Staff tap their PIN to clock in or out and see today's checklist. Nobody else's info is on it, and no one needs your login.</p>
+  </div>
+  <div class="split">
+    <div class="card">
+      <ol class="num">
+        <li><p>On the tablet, do steps one and two: install it and sign in with your owner email.</p></li>
+        <li><p>Open <b>Team</b> and give each person a PIN of 4 to 6 digits. <b>Give yourself one too</b>, because a manager or owner PIN is what lets you leave Store mode later.</p></li>
+        <li><p>Open <b>Store mode</b>. The tablet stays on the PIN pad, and goes back to it after a restart.</p></li>
+        <li><p>Staff tap their PIN to clock in or out. After two minutes it returns to the PIN pad on its own, so the next person starts clean.</p></li>
+      </ol>
+      <div class="row">
+        <a class="btn solid sm" href="app/#/team">Open Team</a>
+        <a class="btn ghost sm" href="app/#/kiosk">Open Store mode</a>
+      </div>
+    </div>
+    <div class="card soft" style="justify-items:center">
+      <div class="screen wide" aria-hidden="true" style="max-width:340px;aspect-ratio:4/3;border-radius:18px;border-width:6px;border-color:#0F2A1F">
+        <div class="bar" style="background:#1B4332;color:#F2C14E;border:0">Store mode · Tap in with your PIN</div>
+        <div class="body"><div class="pinpad"><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i><i>6</i><i>7</i><i>8</i><i>9</i></div></div>
+        <div class="dock" style="min-height:32px">Clock in · Clock out · Today's checklist</div>
+      </div>
+      <p class="small">Shopify POS stays signed in on the tablet just like it is today. Nothing about ringing up changes.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Shopify -->
+<section class="block" id="shopify" aria-labelledby="h-shopify">
+  <div class="sec-head">
+    <span class="step-label"><span class="n">5</span> Step five</span>
+    <h2 id="h-shopify">Connect Shopify once, from your computer</h2>
+    <p class="muted">The connection lives on the store's server, not on a device. Connect it one time and every device gets sales, stock and products, with no extra logins.</p>
+  </div>
+  <div class="split">
+    <div class="card">
+      <ol class="num">
+        <li><p>On your computer, open the app and go to the <b>Shopify</b> screen.</p></li>
+        <li><p>Click <b>Connect Shopify</b>. Shopify asks you to approve the app. Click <b>Install</b>.</p></li>
+        <li><p>You come back to Downtown Stube. The first sync starts right away. Products can take a few minutes.</p></li>
+      </ol>
+      <div class="row"><a class="btn solid sm" href="app/#/shopify">Open the Shopify screen</a></div>
+    </div>
+    <div class="card warm">
+      <h3>Connected before December?</h3>
+      <p>The December update asks Shopify for a few more permissions (customers, discounts and online store listings). Click <b>Connect Shopify</b> one more time so it can use them. After that you're done.</p>
+      <p class="small">Faire already feeds into Shopify, so it comes along with this. There's nothing extra to sign in to.</p>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="block" aria-labelledby="h-faq">
+  <div class="sec-head"><h2 id="h-faq">Good to know</h2></div>
+  <details><summary>Will I keep having to log into other apps?</summary><p>No. You sign in to Downtown Stube once per device and it stays signed in. Shopify and Faire connect once on the server, so no device logs in to them for syncing. Shopify POS stays signed in on the tablet as it does today, and staff only ever use their PIN.</p></details>
+  <details><summary>How do updates work?</summary><p>All devices get the new version from the same place, at the same time. If the app is open when an update comes out, a bar says <b>A new version of the app is ready</b>. Tap <b>Reload</b>. Nothing to download.</p></details>
+  <details><summary>Is it in the App Store or Google Play?</summary><p>Not yet. The home screen app is the real app, with the same features. Store listings come after testing, and you won't need to set anything up again.</p></details>
+  <details><summary>Can staff use it on their own phones?</summary><p>Yes. Add them on the <b>Team logins</b> screen and they get an email invite. They only see what their job level allows. Money, pay and HR stay with managers and the owner.</p></details>
+  <details><summary>What if I want to take the tablet out of Store mode?</summary><p>Tap in with a manager or owner PIN, then choose <b>Leave store mode on this device</b>. To hand the tablet to someone else entirely, choose <b>Sign out and leave store mode</b>. Getting back in then needs the email sign-in.</p></details>
+</section>
+
+<div class="done">
+  <h2>That's the whole setup</h2>
+  <p>Your phone, your computer and the store tablet now share one store. Open the app on any of them and pick up where you left off.</p>
+  <a class="btn main" href="app/#/home">Open Downtown Stube</a>
 </div>
 
+</div>
 </main>
+
 <footer><div class="wrap">Downtown Stube is in private testing. The demo uses made-up sample data; please don't type real people's details into it. <a href="./">Back to the home page</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="security.html">Security</a> · <a href="accessibility.html">Accessibility</a></div></footer>
+<div class="toast" id="toast" role="status" hidden></div>
 
 <script>
 (function(){
   var ua = navigator.userAgent || '';
-  var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var ipad = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  var ios = /iPhone|iPad|iPod/.test(ua) || ipad;
   var android = /Android/.test(ua);
-  var guess = ios ? 'iphone' : android ? 'android' : 'computer';
-  var label = {iphone:'an iPhone or iPad', android:'an Android phone', computer:'a computer'};
-  var buttons = document.querySelectorAll('.picker button');
-  function show(which, auto){
-    buttons.forEach(function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-for') === which)); });
-    ['iphone','android','computer'].forEach(function(k){ document.getElementById('p-'+k).hidden = k !== which; });
-    if (auto) document.getElementById('guess').textContent = 'It looks like you\'re on ' + label[which] + '. Not right? Pick your device above.';
+  var inApp = /FBAN|FBAV|Instagram|Line\/|Twitter|LinkedInApp|Snapchat|GSA\/|; wv\)/.test(ua);
+  var kind = ios ? 'iphone' : android ? 'android' : 'computer';
+  var names = {iphone: ipad || /iPad/.test(ua) ? 'an iPad' : 'an iPhone', android: /Mobile/.test(ua) ? 'an Android phone' : 'an Android tablet', computer: 'a computer'};
+
+  // Device tabs (arrow keys move between them, like any tab list)
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.picker [role="tab"]'));
+  function show(which, focus){
+    tabs.forEach(function(t){
+      var on = t.getAttribute('data-for') === which;
+      t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
+      document.getElementById('p-' + t.getAttribute('data-for')).hidden = !on;
+      if (on && focus) t.focus();
+    });
   }
-  buttons.forEach(function(b){ b.addEventListener('click', function(){ show(b.getAttribute('data-for')); document.getElementById('guess').textContent = ''; }); });
-  var fromHash = (location.hash || '').replace('#','');
-  show(label[fromHash] ? fromHash : guess, !label[fromHash]);
+  tabs.forEach(function(t, i){
+    if (t.getAttribute('data-for') === kind){ var y = document.createElement('span'); y.className = 'you'; y.textContent = 'You'; t.appendChild(y); }
+    t.addEventListener('click', function(){ show(t.getAttribute('data-for')); });
+    t.addEventListener('keydown', function(e){
+      var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return;
+      e.preventDefault(); show(tabs[(i + d + tabs.length) % tabs.length].getAttribute('data-for'), true);
+    });
+  });
+  var pick = (location.hash.match(/^#(iphone|android|computer)$/) || [])[1];
+  show(pick || kind);
+  document.getElementById('detectText').textContent = 'You’re on ' + names[kind] + '. The steps below are set for it.';
+  if (inApp && kind !== 'computer') document.getElementById('inapp').hidden = false;
+
+  // Share this page with another device
+  var url = new URL('get-app.html', location.href);
+  if (!/^https?:$/.test(url.protocol)) url = new URL('https://blessedfig.github.io/shop-steady/get-app.html');
+  var pretty = url.host + url.pathname;
+  document.getElementById('pageUrl').textContent = pretty;
+  var enc = encodeURIComponent(url.href);
+  document.getElementById('mailBtn').href = 'mailto:?subject=' + encodeURIComponent('Set up Downtown Stube') + '&body=' + encodeURIComponent('Open this on the device you want to set up: ') + enc;
+  document.getElementById('smsBtn').href = 'sms:' + (ios ? '&' : '?') + 'body=' + encodeURIComponent('Set up Downtown Stube: ') + enc;
+  if (kind === 'computer') document.getElementById('smsBtn').hidden = true;
+  var toast = document.getElementById('toast'), tt;
+  function say(m){ toast.textContent = m; toast.hidden = false; clearTimeout(tt); tt = setTimeout(function(){ toast.hidden = true; }, 2600); }
+  document.getElementById('copyBtn').addEventListener('click', function(){
+    var done = function(){ say('Link copied. Paste it on your other device.'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url.href).then(done, fallback); else fallback();
+    function fallback(){ var r = document.createRange(); r.selectNodeContents(document.getElementById('pageUrl')); var s = getSelection(); s.removeAllRanges(); s.addRange(r); say('Link selected. Copy it from the box.'); }
+  });
 })();
 </script>
 </body>
