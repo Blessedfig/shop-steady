@@ -51,9 +51,12 @@
     return Math.round(amt * (1 + R.ss + R.med + R.futa + sui) * 100) / 100; }
 
   // Record a quest as done (social.js calls this when a post is sent for OK).
+  // o.by: who did it, taken when they opened the form (on the store tablet a PIN tap only lasts two minutes).
+  // The owner's own quests count for points but never put a bonus on a pay run.
   function submit(qid, o){ const q = byId(qid); if (!q) return null;
-    const rec = {id:uid(), site:site(), qid, by:A.me(), at:new Date().toISOString(), date:today(), note:o.note || '', photo:o.photo || null, postId:o.postId || null, calId:o.calId || null,
+    const rec = {id:uid(), site:site(), qid, by:o.by || A.me(), at:new Date().toISOString(), date:today(), note:o.note || '', photo:o.photo || null, postId:o.postId || null, calId:o.calId || null,
       status:'waiting', pts:+q.pts || 0, bonus:+q.bonus || 0};
+    if (isOwner()) rec.bonusSkip = true;
     Q().done.push(rec); A.save(); return rec; }
   // Mark a record checked (OK or not). Owner OK with a bonus also offers to add it to pay.
   function check(rec, ok, why){ rec.status = ok ? 'ok' : 'no'; rec.checkedBy = A.me(); rec.checkedAt = new Date().toISOString(); if (why) rec.why = why; A.save(); }
@@ -100,13 +103,13 @@
       n > 0 ? go : h('span',{class:'small muted'},'Done for now. Nice work.'));
   }
   function doneForm(q){
-    let photo = null; const prev = h('div');
+    let photo = null; const prev = h('div'), who = A.me();
     const f = h('form',{class:'grid'},
       h('label',{class:'f'},'What did you do?', h('input',{type:'text',name:'note',maxlength:'200',required:true,placeholder:q.cat === 'learn' ? 'Which course' : 'A line about it'})),
       q.photo && A.scanner ? h('button',{class:'btn ghost sm',type:'button',onclick:async()=>{ const d = await A.scanner.photo({max:900, quality:0.7}); if (d){ photo = d; prev.replaceChildren(h('img',{src:d,alt:'Your photo',class:'questphoto'})); } }},'📷 Add a photo') : null,
       prev, h('button',{class:'btn sm',type:'submit'},'Send it in'));
     f.addEventListener('submit', e => { e.preventDefault(); if (q.photo && !photo && !confirm('Send it without a photo?')) return;
-      submit(q.id, {note:String(new FormData(f).get('note')).trim(), photo}); toast('Sent in. A manager will check it.'); A.route(); });
+      submit(q.id, {note:String(new FormData(f).get('note')).trim(), photo, by:who}); toast('Sent in. A manager will check it.'); A.route(); });
     return f;
   }
   function recLine(x, opts){
@@ -195,7 +198,7 @@
     if (editing && isOwner()){ v.append(editForm(editing === 'new' ? null : byId(editing))); return; }
     const me = A.me(), m = monthOf(today()), mine = done().filter(x => x.by === me);
     const pts = mine.filter(x => x.status === 'ok' && monthOf(x.date) === m).reduce((t,x) => t + (x.pts || 0), 0);
-    const bon = mine.filter(x => x.status === 'ok' && monthOf(x.date) === m && x.bonus).reduce((t,x) => t + (x.bonusPaid || x.bonus), 0);
+    const bon = mine.filter(x => x.status === 'ok' && monthOf(x.date) === m && x.bonus && !x.bonusSkip).reduce((t,x) => t + (x.bonusPaid || x.bonus), 0);
     const wait = mine.filter(x => x.status === 'waiting').length;
     v.append(h('div',{class:'card'}, h('h2',null,'Your month'), h('p',null, h('b',null, pts+' points'), bon ? ' · '+money(bon)+' in bonuses' : '', wait ? ' · '+wait+' waiting for a check' : ''),
       h('p',{class:'small muted'},'Bonuses are paid with your regular pay once the owner OKs them, and taxed like the rest of your pay.')));

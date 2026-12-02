@@ -46,6 +46,7 @@
   // ---------- make a post ----------
   function prm(){ const out = {}; String(A.param() || '').split('&').forEach(kv => { const [k, v] = kv.split('='); if (k) out[k] = decodeURIComponent(v || ''); }); return out; }
   function composer(v){
+    const who = A.me(); // taken now: on the store tablet a PIN tap only lasts two minutes, and writing a post takes longer
     const p0 = prm(), editing = p0.edit ? byId(p0.edit) : null, q = A.quests && A.quests.byId(p0.q || (editing && editing.qid));
     const cal = p0.cal && window.SSCalendar ? window.SSCalendar.items(addDays(isoDay(new Date()), -1), addDays(isoDay(new Date()), 60)).find(x => x.id === p0.cal) : null;
     v.append(head('Get the word out · '+A.site().name, editing ? 'Fix the post' : 'Make a post', q ? 'Quest: '+q.t+' ('+A.quests.reward(q)+')' : 'A photo and a few lines. '+(isOwner() ? 'You' : 'The owner')+' will look it over before it goes out.'));
@@ -74,15 +75,15 @@
       const rec = {kind:d.get('kind'), item:String(d.get('item') || '').trim(), caption:String(d.get('caption')).trim(), photo, nets};
       let p = editing;
       if (p){ Object.assign(p, rec, {status:isOwner() ? 'approved' : 'waiting', note:'', at:new Date().toISOString()}); }
-      else { p = {id:uid(), site:site(), by:A.me(), at:new Date().toISOString(), status:isOwner() ? 'approved' : 'waiting', qid:q ? q.id : null, calId:cal ? cal.id : null, ...rec}; X().posts.push(p); }
+      else { p = {id:uid(), site:site(), by:who, at:new Date().toISOString(), status:isOwner() ? 'approved' : 'waiting', qid:q ? q.id : null, calId:cal ? cal.id : null, ...rec}; X().posts.push(p); }
       if (isOwner()){ p.okBy = A.me(); p.okAt = new Date().toISOString(); }
-      if (q && !A.quests.recFor(p.id)) A.quests.submit(q.id, {postId:p.id, calId:p.calId, note:p.item || KINDS[p.kind]});
+      if (q && !A.quests.recFor(p.id)) A.quests.submit(q.id, {postId:p.id, calId:p.calId, note:p.item || KINDS[p.kind], by:p.by});
       const rq = A.quests && A.quests.recFor(p.id); if (rq && isOwner()) A.quests.check(rq, true);
       A.save(); toast(isOwner() ? 'Ready to go out' : 'Sent for OK. You\'ll see it under Quests.');
       A.go(isOwner() ? 'social' : (A.viewOn('quests') ? 'quests' : 'post'));
     });
     v.append(f);
-    const mine = posts().filter(p => p.by === A.me() && p.id !== (editing && editing.id)).sort((a,b) => b.at.localeCompare(a.at)).slice(0, 6);
+    const mine = posts().filter(p => p.by === who && p.id !== (editing && editing.id)).sort((a,b) => b.at.localeCompare(a.at)).slice(0, 6);
     if (!editing && mine.length) v.append(h('div',{class:'card'}, h('h2',null,'Your posts'), h('div',{class:'list'}, mine.map(p => postLine(p, {mine:true})))));
   }
 
