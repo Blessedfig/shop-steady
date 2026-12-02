@@ -77,8 +77,8 @@
 
   function list(v){
     v.append(head('Store manager and owner', 'Decision planner', 'Think it through, run the numbers, decide, and check back later whether it worked.'));
-    if (!isMgr()){ v.append(h('div',{class:'card'},'Only a store manager or the owner can use the decision planner.')); return; }
-    if (!A.demo && A.sync && A.sync.gateOk && !A.sync.gateOk()) v.append(h('div',{class:'msg'},'Decisions are saved on this device only until the owner runs supabase/hr.sql. After that they sync privately to managers and the owner.'));
+    if (!isMgr()){ v.append(A.needLevel('manager','The decision planner')); return; }
+    if (!A.demo && A.sync && A.sync.gateOk && !A.sync.gateOk()) v.append(h('div',{class:'msg'},'Decisions are saved on this device only until the owner runs supabase/hr.sql. After that they sync privately to managers and the owner.', A.sqlLinks('hr.sql')));
     v.append(h('div',{class:'grid g3'}, Object.entries(KINDS).map(([k,kd]) => h('button',{class:'tile',type:'button',onclick:()=>{
       const x = {id:uid(), site:S().site, at:isoDay(new Date()), by:A.me(), kind:k, title:kd.t, nums:{}, options:'', pros:'', cons:'', status:'open'};
       (kd.fields || []).forEach(([f,,d]) => x.nums[f] = d); if (k === 'hire' || k === 'hours'){ const r = avgRate(); if (r) x.nums.rate = r; }
@@ -94,7 +94,7 @@
   function one(v){
     const x = D().find(d => d.id === A.param());
     v.append(h('a',{class:'small',href:'#/decide'},'← All decisions'));
-    if (!isMgr()){ v.append(h('div',{class:'card'},'Only a store manager or the owner can use the decision planner.')); return; }
+    if (!isMgr()){ v.append(A.needLevel('manager','The decision planner')); return; }
     if (!x){ v.append(h('div',{class:'card'},'That decision was not found.')); return; }
     const kd = KINDS[x.kind] || KINDS.other;
     const title = h('input',{type:'text',value:x.title,maxlength:'100','aria-label':'Title',style:'font-size:1.3rem;font-weight:600',onchange:e=>{ x.title = e.target.value.trim() || kd.t; A.save(); }});

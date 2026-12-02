@@ -39,7 +39,7 @@
     else { const buf = await file.arrayBuffer(); const text = /pdf$/i.test(file.name) || file.type === 'application/pdf' ? await pdfText(buf) : /docx$/i.test(file.name) ? await docxText(buf) : new TextDecoder().decode(buf);
       if (!text.trim()) throw new Error('No text found in that file. If it is a scan, take a photo of it instead.'); body = {text:scrub(text), source:vendor}; }
     const {data, error} = await A.sb.functions.invoke('doc-import', {body});
-    if (error){ let code = ''; try { code = (await error.context.json()).error; } catch(e){} throw new Error(code === 'not-configured' ? 'AI reading is not switched on yet.' : code === 'busy' ? 'The reader is busy. Try again in a minute.' : 'The document could not be read ('+(code||'error')+').'); }
+    if (error) await A.fnThrow('doc-import', error, null, {busy:'The reader is busy. Try again in a minute.'});
     return {lines:(data.items||[]).map(it => ({id:uid(), code:it.isbn || '', t:it.title || '', a:it.author || '', qty:it.quantity || 0, cost:it.unit_cost, price:it.list_price, got:0, bad:0, quote:it.quote || '', check:it.isbn ? (it.isbn_valid ? '' : 'Check the ISBN') : ''})),
       charges:data.other_charges || [], date:data.document_date || ''};
   }

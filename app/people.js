@@ -216,7 +216,7 @@
 
   function marginView(v){
     v.append(head('Owner · '+A.site().name, 'Special order pricing', 'Set your margin by order size. Bigger orders can take a smaller margin and still be worth the time.'));
-    if (S().tier !== 'owner'){ v.append(h('div',{class:'card'},'Only the owner sets pricing.')); return; }
+    if (S().tier !== 'owner'){ v.append(A.needLevel('owner','Setting prices')); return; }
     const T = P().margin.tiers, f = h('form',{class:'card grid'});
     T.forEach(([upTo,m],i) => f.append(h('label',{class:'f'}, (i === T.length-1 ? 'Orders over '+money(T[i-1][0]) : 'Orders up to '+money(upTo))+': margin %',
       h('input',{type:'number',name:'m'+i,min:'0',max:'80',value:String(Math.round(m*100))}))));

@@ -258,11 +258,11 @@
   }
   async function guarded(v, title, lede, body){
     v.append(head('Owner only', title, lede));
-    if (!isOwner()){ v.append(card('Owner only', h('p',null,'Only the owner can see the books.'))); return; }
+    if (!isOwner()){ v.append(A.needLevel('owner','The books')); return; }
     v.append(controls());
     const box = h('div',{class:'grid'}, h('p',{class:'muted'},'Adding it up…')); v.append(box);
     try { const c = await compute(curYear()); box.replaceChildren(); await body(box, c); box.append(NOTADVICE); }
-    catch(e){ box.replaceChildren(card('Could not load the books', h('p',null, String(e.message || e)), /books_|relation|function/.test(e.message||'') ? h('p',{class:'small'},'Run supabase/books.sql once in the Supabase SQL editor (owner).') : null)); }
+    catch(e){ box.replaceChildren(card('Could not load the books', h('p',null, String(e.message || e)), /books_|relation|function/.test(e.message||'') ? h('p',{class:'small'},'Run supabase/books.sql once in the Supabase SQL editor (owner).', A.sqlLinks('books.sql')) : null)); }
   }
   // Saves the year; on a failure it says why and redraws from the server copy. True when saved.
   async function saveY(c, f){ f(c.Y); delete c.Y.linked;
@@ -508,7 +508,7 @@
 
   // ---------- Loans and capital ----------
   async function loansView(v){ await guarded(v, 'Loans, Shopify Capital and money put in', 'What you borrowed, what you have paid back, and which part of each payment is a write-off. The fee or interest counts as you pay it; paying back what you borrowed does not.', async (box, c) => {
-    if (c.loanErr) box.append(card('Loans are not set up yet', h('p',null, c.loanErr), h('p',{class:'small'},'Run supabase/books.sql again in the Supabase SQL editor.')));
+    if (c.loanErr) box.append(card('Loans are not set up yet', h('p',null, c.loanErr), h('p',{class:'small'},'Run supabase/books.sql again in the Supabase SQL editor.', A.sqlLinks('books.sql'))));
     const y = c.y;
     box.append(h('div',{class:'grid g3'}, stat(money(c.loanInt), 'Fees and interest paid in '+y+' (write-off)', 'good'), stat(money(c.loanInt * c.rate), 'Tax that saves, about'),
       stat(money(c.loanPrin), 'Principal paid back (not a write-off)'), stat(money(c.loans.filter(x => x.l.kind !== 'owner').reduce((a,x) => a + x.owed, 0)), 'Still owed, all loans'), stat(money(c.capitalIn), 'New money in during '+y+' (not income)')));
@@ -572,6 +572,6 @@
       loans:{t:'Loans and capital', ic:'🏦', render:v => { loansView(v); }, min:'owner', hidden:true}}});
   A.ownerHooks.push(v => { if (!isOwner()) return; const c0 = h('div',{class:'card'}, h('h2',null,'Tax year '+new Date().getFullYear()), h('p',{class:'small muted'},'Adding it up…')); v.append(c0);
     compute(new Date().getFullYear(), 'all').then(c => { c0.lastChild.remove(); c0.append(h('p',null,'Profit so far about '+money(c.profit)+' · write-offs '+money(c.deductions + c.cogs)+' · set aside about '+money(Math.max(0, c.profit) * c.rate)+' for tax (estimate, not tax advice). ', h('a',{href:'#/books'},'Open'))); })
-      .catch(() => { c0.lastChild.remove(); c0.append(h('p',{class:'small muted'},'Run supabase/books.sql to turn on the tax year. ', h('a',{href:'#/books'},'Open'))); }); });
+      .catch(() => { c0.lastChild.remove(); c0.append(h('p',{class:'small muted'},'Run supabase/books.sql to turn on the tax year. ', h('a',{href:'#/books'},'Open'), A.sqlLinks('books.sql'))); }); });
   A.books = {loanMath, payCsv, depFor, regular, treat, shopifyMonths, compute, guarded, card, stat, tbl, usd, DB, isOwner, CLASSES, RULES, YEARLY};
 })();

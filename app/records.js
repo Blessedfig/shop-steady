@@ -192,8 +192,9 @@
       else throw new Error('No words found in this file'); }
     const {data, error} = await A.sb.functions.invoke('records-import', {body});
     if (error){ let code = ''; try { code = (await error.context.json()).error; } catch(e){}
-      const e = new Error(code === 'no-allowance' ? 'AI onboarding has no files left' : code === 'busy' ? 'The reader is busy' : code === 'not-configured' ? 'AI reading is not switched on yet' : code === 'not-set-up' ? 'Run supabase/records.sql first' : 'Could not read it ('+(code||'error')+')');
-      e.stop = ['no-allowance','not-configured','not-set-up','owner-only'].includes(code); throw e; }
+      const e = new Error(code === 'no-allowance' ? 'AI onboarding has no files left' : code === 'busy' ? 'The reader is busy' : code === 'not-configured' ? 'AI reading is not switched on yet: the AI key (Supabase secret ANTHROPIC_API_KEY) is missing' : code === 'not-set-up' ? 'Run supabase/records.sql first' : 'Could not read it ('+(code||'error')+')');
+      e.stop = ['no-allowance','not-configured','not-set-up','owner-only'].includes(code);
+      if (code === 'not-configured' || code === 'bad-key') e.fix = A.SUPA.secrets(); else if (code === 'not-set-up') e.fix = A.SUPA.sql(); throw e; }
     if (typeof data.files_left === 'number' && data.files_left >= 0) aiLeft = data.files_left;
     const f = r.f; r.dest = data.dest; r.conf = data.confidence; r.why = data.why || ''; r.by = 'ai';
     if (data.dest === 'medical'){ r.f = {}; return; }
@@ -207,7 +208,7 @@
   async function runAI(list){
     stopAI = false; let done = 0, failed = 0; busy = 'ai';
     const queue = list.slice(), work = async () => { while (queue.length && !stopAI){ const r = queue.shift(); r.status = 'Reading…'; paint();
-      try { await aiOne(r); r.status = ''; done++; } catch(e){ r.status = e.message; failed++; if (e.stop) stopAI = true; } paint(); } };
+      try { await aiOne(r); r.status = ''; done++; } catch(e){ r.status = e.message; failed++; if (e.stop){ if (!stopAI && e.fix) A.errToast(e); stopAI = true; } } paint(); } };
     await Promise.all([work(), work(), work()]);
     busy = ''; toast('AI sorted '+done+' files'+(failed ? ', '+failed+' could not be read' : '')); A.route(); }
   async function readAll(){
@@ -309,7 +310,7 @@
     return d; }
   function importView(v){
     v.append(head('Owner', 'Import business records', 'Bring in a folder of papers from your computer: receipts, invoices, statements, vendor papers, employee forms, leases, loans, insurance, tax forms. Every file gets a suggested place, and nothing is saved until you check it and tap Save.'));
-    if (!isOwner()){ v.append(h('div',{class:'card'},'Only the owner can import business records.')); return; }
+    if (!isOwner()){ v.append(A.needLevel('owner','Importing business records')); return; }
     if (!aiChecked) aiStatus().then(() => { if (A.VIEWS && location.hash.startsWith('#/importrec')) paint(); });
     const pickDir = h('input',{type:'file', multiple:true, webkitdirectory:true, style:'display:none', 'aria-label':'Pick a folder', onchange:e => { addFiles([...e.target.files]); e.target.value = ''; }});
     const pickFiles = h('input',{type:'file', multiple:true, style:'display:none', 'aria-label':'Pick files', onchange:e => { addFiles([...e.target.files].map(f => ({file:f, path:''}))); e.target.value = ''; }});
@@ -325,7 +326,7 @@
       h('div',{class:'card'}, h('h2',null,'AI onboarding: the app sorts for you'),
         h('p',{class:'small'},'The AI reads each file and fills in the details: totals, payees, vendor terms, lease and loan dates. You still check before anything is saved. Social Security, tax id, card and bank numbers are removed first, and medical papers are never sent.'),
         h('p',{class:'small muted'}, local() ? 'Sign in to use it (not in the demo). '+AI_OFFER.price+' for up to '+AI_OFFER.files.toLocaleString()+' files.'
-          : aiLeft == null ? (aiChecked ? 'Not set up yet: run supabase/records.sql.' : 'Checking…') : aiLeft > 0 ? aiLeft.toLocaleString()+' files left in your AI onboarding.' : 'Not on for this store yet: '+AI_OFFER.price+' for up to '+AI_OFFER.files.toLocaleString()+' files.'),
+          : aiLeft == null ? (aiChecked ? ['Not set up yet: run supabase/records.sql.', A.sqlLinks('records.sql')] : 'Checking…') : aiLeft > 0 ? aiLeft.toLocaleString()+' files left in your AI onboarding.' : 'Not on for this store yet: '+AI_OFFER.price+' for up to '+AI_OFFER.files.toLocaleString()+' files.'),
         (() => { const list = rows.filter(r => !r.done && r.by !== 'owner' && r.by !== 'ai' && r.dest !== 'medical' && (readable(r) || isImg(r)));
           return busy === 'ai' ? h('button',{class:'btn ghost',type:'button',onclick:() => { stopAI = true; }},'Stop')
             : h('button',{class:'btn', type:'button', disabled:local() || !aiLeft || !list.length || !!busy, onclick:() => { const n = Math.min(list.length, aiLeft || 0); if (!confirm('Let the AI read '+n+' files? This uses '+n+' of your '+aiLeft+' AI files. You check everything before it is saved.')) return; runAI(list.slice(0, n)); }},
@@ -365,7 +366,7 @@
   const soon = x => [['renews_on','renews'],['ends_on','ends']].map(([k,w]) => x[k] && x[k] >= today() && x[k] <= A.addDays(today(), 60) ? KINDS[x.kind]+': '+x.title+' '+w+' '+A.fmtDate(x[k]) : null).filter(Boolean);
   function recordsView(v){
     v.append(head('Owner', 'Business records', 'Leases, loans, insurance, licenses, tax forms, statements and contracts: the key facts and dates, and where each original file is. Only the owner sees these.'));
-    if (!isOwner()){ v.append(h('div',{class:'card'},'Only the owner can see business records.')); return; }
+    if (!isOwner()){ v.append(A.needLevel('owner','Business records')); return; }
     v.append(h('div',{class:'row'}, h('a',{class:'btn',href:'#/importrec'},'📁 Import a folder'), h('button',{class:'btn ghost',type:'button',onclick:() => { addForm.style.display = addForm.style.display === 'none' ? '' : 'none'; }},'Add one by hand')));
     const addForm = h('form',{class:'card grid g2', style:'display:none'},
       h('label',{class:'f'},'Kind', h('select',{name:'kind'}, Object.entries(KINDS).map(([k,t]) => h('option',{value:k},t)))),
@@ -396,7 +397,7 @@
           h('div',{class:'row'}, x.sorted_by === 'ai' ? h('span',{class:'chip grey'},'Sorted by AI') : null, h('button',{class:'btn quiet sm', type:'button', onclick:() => { if (confirm('Remove "'+x.title+'" from business records? The file itself is not touched.')) delRec(x); }},'Remove')))))));
       });
       box.replaceChildren(...out);
-    }).catch(e => box.replaceChildren(h('div',{class:'msg err'}, /owner_records|schema cache|relation/.test(e.message||'') ? 'Business records are not set up yet: run supabase/records.sql once in Supabase.' : 'Could not load: '+e.message)));
+    }).catch(e => box.replaceChildren(h('div',{class:'msg err'}, /owner_records|schema cache|relation/.test(e.message||'') ? 'Business records are not set up yet: run supabase/records.sql once in Supabase.' : 'Could not load: '+e.message, /owner_records|schema cache|relation/.test(e.message||'') ? A.sqlLinks('records.sql') : null)));
   }
 
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('records')) t.modules.push('records'); });

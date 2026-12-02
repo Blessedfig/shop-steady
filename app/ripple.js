@@ -60,7 +60,7 @@
 
   function view(v){
     v.append(head('Learn the business', 'Ripple effects', 'Move a slider and see how one change ripples out: cost each week, month and year, payroll taxes, write-offs, the real cost after tax, the risk, and the proof to keep.'));
-    if (!isMgr()){ v.append(h('div',{class:'card'},'Only a store manager or the owner can open this.')); return; }
+    if (!isMgr()){ v.append(A.needLevel('manager','This screen')); return; }
     const box = h('div',null, h('p',{class:'muted'},'Loading your numbers…'));
     v.append(box,
       h('p',{class:'small muted'},'Estimates for learning and planning, not tax advice. Uses '+Ripple.RATES.year+' federal and Wisconsin figures. Deciding for real? ', h('a',{href:'#/decide'},'Plan it in Decisions'), ' and check the final numbers with your accountant.'));

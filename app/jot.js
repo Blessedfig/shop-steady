@@ -160,7 +160,7 @@
     const box = h('div',{class:'list'}), made = h('div');
     const base = location.origin + location.pathname.replace(/[^/]*$/,'') + 'jot.html#k=';
     const load = async () => { const r = await A.sb.rpc('jot_links_list', {p_site:S().site});
-      if (r.error){ box.replaceChildren(h('p',{class:'small muted'},'Run supabase/jot.sql in Supabase first, then reload.')); return; }
+      if (r.error){ box.replaceChildren(h('p',{class:'small muted'},'Run supabase/jot.sql in Supabase first, then reload.', A.sqlLinks('jot.sql'))); return; }
       box.replaceChildren(...(r.data.length ? r.data.map(l => h('div',{class:'item'}, h('b',null,l.label), h('span',{class:'small muted'},' · made '+A.fmtDate(l.made_at)+' · used '+l.uses+' times'+(l.last_used ? ', last '+A.fmtTime(l.last_used) : '')),
         l.stopped ? h('span',{class:'chip grey'},'Stopped') : h('button',{class:'btn ghost sm',type:'button',onclick:async()=>{ if (!confirm('Stop this link? Anyone using it will no longer be able to add notes.')) return; await A.sb.rpc('jot_link_stop',{p_id:l.id}); toast('Stopped'); load(); }},'Stop this link')))
         : [h('p',{class:'small muted'},'No links yet.')])); };
