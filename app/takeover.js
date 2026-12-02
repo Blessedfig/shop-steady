@@ -107,7 +107,7 @@
       h('h1',null, h('span',{'aria-hidden':'true'}, ICONS[step]+' '), TITLES[step])));
     // Where you are: every step at once, so it is plain how short this is. Each one can be opened in any order.
     if (step !== 'start') v.append(h('ol',{class:'hosteps','aria-label':'Hand-over steps'}, steps.map((s, k) =>
-      h('li',null, h('a',{href:'#/handover/'+s,'aria-current':s === step ? 'step' : null,class:filled(s) ? 'done' : null},
+      h('li',null, h('a',{href:'#/handover/'+s,'aria-current':s === step ? 'step' : null,class:filled(s) ? 'done' : null,'aria-label':'Step '+(k+1)+': '+TITLES[s]+(filled(s) ? ' (done)' : '')},
         h('span',{class:'dot','aria-hidden':'true'}, filled(s) ? '✓' : String(k+1)), h('span',{class:'lbl'}, TITLES[s].split(',')[0]))))));
     const body = h('div',{class:'grid'}); v.append(body);
     const foot = (label, onNext, o) => h('div',{class:'row hofoot'},

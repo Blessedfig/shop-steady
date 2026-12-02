@@ -339,9 +339,13 @@
   // A step-by-step guide that fits the screen (guides.js), when this build has it.
   const GUIDE_OF = {shopify:'shopify', productfix:'shopify', bizinfo:'ein', social:'facebook', phone:'twilio', books:'quickbooks', records:'quickbooks', importrec:'quickbooks', payroll:'quickbooks', inbox:'mailbox', orders:'orderin'};
   const BASICS_OF = {vendors:'#/vendorbasics', vendorsetup:'#/vendorbasics'};
+  // Other modules add their own one-liners (basics.js: a lesson link on Loans, Expenses...). One tip system, so a screen never gets two.
+  const tipText = x => typeof x === 'string' ? x : x && x.t;
+  A.addScreenTips = map => { for (const k in map) HELP[k] = typeof HELP[k] === 'string' && typeof map[k] !== 'string' && !map[k].t ? HELP[k] : map[k]; };
   function explain(id){
-    const VI = A.VIEWS[id] || {}, mod = VI.mod && A.D.MODULES[VI.mod];
-    const box = h('div',{class:'card helpbox',role:'note'}, h('p',null, HELP[id] || (mod && mod.what) || 'This screen is part of '+(VI.t || 'the app')+'.'));
+    const VI = A.VIEWS[id] || {}, mod = VI.mod && A.D.MODULES[VI.mod], x = HELP[id];
+    const box = h('div',{class:'card helpbox',role:'note'}, h('p',null, tipText(x) || (mod && mod.what) || 'This screen is part of '+(VI.t || 'the app')+'.'));
+    if (x && x.href) box.append(h('div',{class:'row'}, h('a',{class:'btn sm',href:x.href}, x.label || 'Learn more')));
     const g = GUIDE_OF[id] ? (() => { try { return A.guideLink ? A.guideLink(GUIDE_OF[id], 'Step-by-step guide') : A.guide ? A.guide(GUIDE_OF[id], 'Step-by-step guide') : null; } catch(e){ return null; } })() : null;
     const row = h('div',{class:'row'});
     if (g) box.append(g);
@@ -365,9 +369,9 @@
     let hit = null;
     if (p){ const st = status(p); st.days.some((x, i) => x.left.some(t => { if (t.href && t.href !== '#/home' && (here === t.href || here.startsWith(t.href+'/'))){ hit = {t, i, st}; return true; } return false; })); }
     const k = hit ? p.id+':'+hit.t.id : 'screen:'+id, s0 = seen(); if (s0[k]) return;
-    const tip = hit ? (hit.t.tip || TIPS[hit.t.href] || hit.t.why) : (id !== 'home' ? HELP[id] : null); if (!tip) return;
+    const hx = id !== 'home' ? HELP[id] : null, tip = hit ? (hit.t.tip || TIPS[hit.t.href] || hit.t.why) : tipText(hx); if (!tip) return;
     const el = h('aside',{class:'coach',role:'note','aria-label':'Tip'}, h('span',{class:'coachface','aria-hidden':'true'},'J'),
-      h('div',null, h('span',{class:'coachwho'}, hit ? 'June · '+hit.st.tr.unit+' '+(hit.i+1)+': '+hit.t.t : 'June · first time here'), h('p',null, tip)),
+      h('div',null, h('span',{class:'coachwho'}, hit ? 'June · '+hit.st.tr.unit+' '+(hit.i+1)+': '+hit.t.t : 'June · first time here'), h('p',null, tip, !hit && hx && hx.href ? [' ', h('a',{href:hx.href}, hx.label || 'Learn more')] : null)),
       h('button',{class:'linkbtn small',type:'button',onclick:() => { const s1 = seen(); s1[k] = 1; try { localStorage.setItem(TIPKEY, JSON.stringify(s1)); } catch(e){} el.remove(); }},'Got it'));
     const after = view.querySelector('.crumb, .backhome, .viewbar'); if (after) after.after(el); else view.prepend(el);
   }

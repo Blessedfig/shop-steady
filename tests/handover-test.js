@@ -182,6 +182,19 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await shot(fp, 'c5-founder-plan-phone');
   ok(!f.errs.length && !fp.errs.length, 'C: no page errors ' + f.errs.concat(fp.errs).join(' | '));
 
+  // ---------- D. Expert: basics skipped, no tips, "?" explains any screen ----------
+  const e = await mk({ width: 1280, height: 900 });
+  await e.evaluate(() => { SSRamp.add({ who: 'Owner', tier: 'owner', track: 'staff', start: SSApp.isoDay(new Date()), mode: 'expert' }); location.hash = '#/ramp'; });
+  await e.waitForTimeout(200);
+  t = await txt(e);
+  ok(!/Front desk basics/.test(t) && /0 of 10 done/.test(t) && /Cash handling/.test(t), 'D: expert plan skips the basics, keeps the store\'s own steps');
+  await e.evaluate(() => location.hash = '#/orders'); await e.waitForTimeout(200);
+  ok(await e.locator('.coach').count() === 0, 'D: expert sees no tips');
+  await e.getByRole('button', { name: 'Explain this screen' }).click(); await e.waitForTimeout(100);
+  ok(/Nothing goes to the vendor until you press Send/.test(await txt(e)), 'D: "?" explains the screen');
+  await shot(e, 'd1-expert-explain');
+  ok(!e.errs.length, 'D: no page errors ' + e.errs.join(' | '));
+
   await b.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   process.exit(fails ? 1 : 0);
