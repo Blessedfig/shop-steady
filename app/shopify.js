@@ -54,9 +54,15 @@
       if (isOwner()) c.append(h('details',null, h('summary',{class:'small'},'Reconnect'), connectForm(st.shop)));
     } else {
       c.append(h('p',null,'Not connected yet.'));
-      c.append(isOwner() ? connectForm(st && st.shop) : h('p',{class:'small muted'},'The owner connects Shopify here.'));
+      c.append(isOwner() ? connectForm(st && st.shop) : whyNoConnect());
     }
     return c;
+  }
+  // Say exactly why the Connect button is hidden: the "View as" switch, or this login's level in the database.
+  function whyNoConnect(){
+    if (A.myRole === 'owner') return h('p',{class:'small'},'You are viewing as '+(A.tierName ? A.tierName(S().tier) : S().tier)+'. Set "View as" at the top to Owner to see the Connect button.');
+    return h('p',{class:'small muted'},'Only an owner login can connect Shopify. This login is set as '+(A.myRole || 'staff')+' in the database. '
+      +'If you are the owner, run this once in Supabase > SQL Editor with your sign-in email: update public.desk_members set role = \'owner\' where email = \'you@example.com\'; then reload the app.');
   }
   function connectForm(shop){
     const inp = h('input',{type:'text',value:shop || '',placeholder:'yourstore.myshopify.com','aria-label':'Shopify store address',autocomplete:'off'});
