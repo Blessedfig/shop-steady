@@ -4,7 +4,8 @@
     "Run `node tools/art-prompt.js <id>` to print the exact message. Never retype or shorten the style or character lines.",
     "Open a brand-new ChatGPT chat for each picture. Never reuse a chat.",
     "Download the picture, save it as app/art/guides/<id>.webp, and add the id to ART in app/guides-data.js.",
-    "Check it: same look as the cast sheet and mentors sheet, no words or numbers, screens face the person using them."
+    "Check it: same look as the cast sheet and mentors sheet, no words or numbers, screens face the person using them.",
+    "Replacing a mentor-<id> picture? The lesson badges zoom onto the face using face:[x,y] (720x480 pixels) per mentor in app/basics-data.js; update that point if the face moves."
   ],
   "style": "Soft, warm hand-drawn storybook illustration: fine dark line work, gentle textured shading like colored pencil and gouache, realistic friendly proportions, expressive kind faces, soft warm natural light. Color palette leans on the Supper Club colors: deep pine green #1B4332, mid pine #2D6A4F, mustard #F2C14E, brandy orange #A8461A, warm brick #9C4A2F, walnut wood #7A4A2A, cream #FBF3E4 and pale sage #F2F5F0, with natural skin and wood tones. Calm and uncluttered. Absolutely no words, letters, numbers or signage text anywhere, including on screens, papers, book spines and boxes (use simple blank bars instead). No logos, brand names or trademarks. No real or recognizable people or places; every character is original and made up. Devices are used realistically: the screen always faces the person using it, and when a screen matters the viewpoint is over the shoulders of the people using it. Every character is drawn warmly and respectfully, never as a caricature, and professional, never sexualized.",
   "cast": {
