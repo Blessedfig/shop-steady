@@ -261,3 +261,8 @@ footer .fine{font-size:.85rem;border-top:1px solid var(--line);padding-top:1rem;
 @media (max-width:760px){.foot-grid{grid-template-columns:1fr 1fr}.foot-grid > .stack{grid-column:1 / -1}}
 @media (min-width:761px){.proof ul{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;font-size:.92rem}}
 footer nav a{min-height:40px}
+/* Extras grid: picture cards */
+.extras .card{display:grid;gap:.5rem;align-content:start}
+.extras .art{aspect-ratio:3/2;margin-bottom:.25rem}
+.extras .tag{justify-self:start}
+.eyebrow .tag{margin-left:.4rem;vertical-align:middle;text-transform:none;letter-spacing:0}
