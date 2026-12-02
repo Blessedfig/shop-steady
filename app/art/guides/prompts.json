@@ -134,7 +134,7 @@
       "id": "group-retail",
       "size": "1536x1024",
       "where": "Retail vendors and marketplaces",
-      "prompt": "June arranges a small gift table near the front window: candles, mugs, notebooks, a little plush fox, greeting cards (all plain, no text). Walt looks on approvingly with his coffee.",
+      "prompt": "June arranges a small gift table near the front window: candles, mugs, notebooks, a little plush fox, greeting cards (all plain, no text). She is deep in concentration, tongue poking out of the corner of her mouth, setting one candle just so. Walt looks on approvingly with his coffee.",
       "setting": "shop",
       "cast": [
         "walt",
@@ -145,7 +145,7 @@
       "id": "group-connect",
       "size": "1536x1024",
       "where": "Connect the app to your services",
-      "prompt": "The store counter seen from the side, with a tablet on a stand, a card reader, a barcode scanner and a phone; the tablet and phone screens are seen edge-on in profile, turned toward June, Walt and Sam behind the counter. Gentle mustard dotted lines link the devices to small round icons floating above (a phone, an envelope, a camera, a ledger book), all without any text. June explains it to Walt and Sam, who look curious and pleased.",
+      "prompt": "The store counter seen from the side, with a tablet on a stand, a card reader, a barcode scanner and a phone; the tablet and phone screens are seen edge-on in profile, turned toward June, Walt and Sam behind the counter. Gentle mustard dotted lines link the devices to small round icons floating above (a phone, an envelope, a camera, a ledger book), all without any text. June explains it with a playful, teasing grin and an affectionate eye-roll at how baffled Walt looks; Sam is curious.",
       "setting": "shop",
       "cast": [
         "walt",
@@ -169,7 +169,7 @@
       "id": "step-terms",
       "size": "1536x1024",
       "where": "Prepay or terms",
-      "prompt": "A wall calendar (no numbers, just a grid with one square circled in brandy orange) beside the counter. Walt pins an invoice (blank lines) to it while June points at the circled day.",
+      "prompt": "A wall calendar (no numbers, just a grid with one square circled in brandy orange) beside the counter. Walt pins an invoice (blank lines) to it, looking relieved, while June taps the circled day with a sly, knowing half-smile and one eyebrow raised, her tablet tucked under her other arm.",
       "setting": "shop",
       "cast": [
         "walt",
@@ -180,7 +180,7 @@
       "id": "step-returns",
       "size": "1536x1024",
       "where": "Returns",
-      "prompt": "Sam packs unsold books back into a box marked only with a simple return arrow shape (no text), while June checks them off on her tablet, held up so its screen faces her and its back faces us. Walt tapes the box shut, looking satisfied.",
+      "prompt": "Sam packs unsold books back into a box marked only with a simple return arrow shape (no text). June holds up a bent, water-stained book with both hands (her tablet lies on the counter beside her), frowning at it with a skeptical side-eye and pursed lips. Walt tapes the box shut, looking a little sheepish. Each person has exactly two hands.",
       "setting": "shop",
       "cast": [
         "walt",
