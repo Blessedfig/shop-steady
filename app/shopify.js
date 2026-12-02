@@ -28,7 +28,7 @@
   const render = v => draw(v).catch(e => v.append(h('div',{class:'card'}, h('p',null,'Could not load Shopify data: '+e.message))));
   async function draw(v){
     v.append(head('Store manager and owner', 'Shopify', 'Sales and stock come in from Shopify every 15 minutes. Changes to Shopify wait for the owner.'));
-    if (A.demo || !A.sb){ v.append(h('div',{class:'card'}, h('p',null,'Shopify works in the signed-in app, not the demo.'))); return; }
+    if (A.demo || !A.sb){ v.append(h('div',{class:'card'}, h('p',null,'Shopify works in the signed-in app, not the demo.')), ...[A.guide && A.guide('shopify')].filter(Boolean)); return; }
     const p = A.param(); if (p){ v.append(p === 'not-configured' ? A.whyCard('Shopify keys are missing', MSG[p], [['Open Supabase secrets', A.SUPA.secrets()]]) : h('div',{class:'card'}, h('p',null, MSG[p] || p))); history.replaceState(null,'',location.pathname+'#/shopify'); }
     const box = h('div',null, h('p',{class:'muted'},'Loading…')); v.append(box);
     const sr = await A.sb.rpc('shopify_status'), st = sr.data;
@@ -62,6 +62,7 @@
     } else {
       c.append(h('p',null,'Not connected yet.'));
       c.append(isOwner() ? connectForm(st && st.shop) : A.needLevel('owner','Connecting Shopify',{inline:true, open:true}));
+      if (!isOwner() && A.guide) c.append(A.guide('shopify')); // anyone can read the steps and gather the answers ahead of time
     }
     return c;
   }

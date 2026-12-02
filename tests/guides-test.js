@@ -1,4 +1,4 @@
-// Run: node tests/guides-test.js [screenshot folder]. Demo-mode check of the how-to guides: every guide renders for every role, ticking steps shows progress, helpers show on their screens, no page errors.
+// Run: node tests/guides-test.js [screenshot folder]. Demo-mode check of the how-to guides: every guide renders for every role, ticking steps shows progress, New/Expert, the last-checked line and "looks different" notes, helpers show on their screens, no page errors.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
@@ -47,7 +47,7 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
   await p.evaluate(() => document.querySelectorAll('main details').forEach(d => d.open = true));
   await p.screenshot({path: OUT + '/basics.png', fullPage:true});
   // helpers on their screens
-  const where = {vendors:'How to open this account', customers:'How ordering a book in works', phone:'Where to find this info', social:'', bizinfo:'Where to find it', taxsum:'QuickBooks', training:'How vendor accounts work'};
+  const where = {vendors:'How to open this account', customers:'How ordering a book in works', phone:'Where to find this info', social:'', bizinfo:'Where to find it', taxsum:'QuickBooks', training:'How vendor accounts work', shopify:'Where to find this info'};
   for (const [v, want] of Object.entries(where)){
     await p.evaluate(v => { location.hash = '#/' + v; }, v); await p.waitForTimeout(400);
     if (v === 'phone'){ await p.evaluate(() => { const t = [...document.querySelectorAll('main [role=tab]')].find(x => /Settings/.test(x.textContent)); t && t.click(); }); await p.waitForTimeout(400); }
@@ -55,6 +55,18 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
     if (want && !txt.includes(want)) errs.push('#/' + v + ': missing "' + want + '"');
     if (v === 'phone') await p.screenshot({path: OUT + '/phone-settings.png', fullPage:true});
   }
+  // New / Expert (the switch itself lives in ramp.js; stand in for it here), last-checked line, "looks different" note
+  await setTier('owner');
+  await p.evaluate(() => { let lv = 'new'; SSApp.helpLevel = () => lv; SSApp.setHelpLevel = l => { lv = l; }; SSApp.guideData.guides.faire.checked = '2026-01-01'; });
+  await p.evaluate(() => { location.hash = '#/guide/faire'; }); await p.waitForTimeout(200);
+  if (!(await p.evaluate(() => document.querySelector('main .gfresh.old')))) errs.push('faire: no out-of-date line');
+  await p.click('main .gseg:nth-child(2)'); await p.waitForTimeout(150);
+  if (!(await p.evaluate(() => document.querySelector('main .gsteps.compact')))) errs.push('expert: no quick steps');
+  await p.screenshot({path: OUT + '/faire-expert.png', fullPage:true});
+  await p.click('main .gfresh button'); await p.fill('main .gfresh input', 'Resale moved under Account'); await p.click('main .gfresh .btn.sm:not(.quiet)'); await p.waitForTimeout(100);
+  await p.evaluate(() => { location.hash = '#/guides'; }); await p.waitForTimeout(200);
+  if (!(await p.evaluate(() => document.querySelector('main').innerText)).includes('Resale moved')) errs.push('looks-different note not listed for the owner');
+  if (!(await p.evaluate(() => SSApp.guideLink('stripe') && !SSApp.guideLink('nope')))) errs.push('guideLink');
   console.log(ids.length + ' guides x 4 roles checked');
   console.log(errs.length ? errs.join('\n') : 'no errors');
   await b.close();
