@@ -615,3 +615,4 @@ details.card.needs summary{cursor:pointer;min-height:44px;display:flex;align-ite
 .bas-nextup>div{display:grid;gap:.2rem}
 .bas-nextup-t{font-size:1.1rem}
 .bas-ch>summary{min-height:48px}
+.rampadd{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}

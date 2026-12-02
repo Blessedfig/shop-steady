@@ -230,16 +230,17 @@
       if (others.length) v.append(h('div',{class:'card grid'}, h('h2',null, p ? 'Everyone\'s plans' : 'Plans in progress'), h('div',{class:'list'}, others.map(x => { const st = status(x);
         return h('a',{class:'item rampitem',href:'#/ramp/'+x.id}, h('b',null, x.who), h('span',{class:'small muted'}, st.tr.t+' · '+(st.finished ? 'finished' : st.tr.unit+' '+(st.cur+1)+' of '+st.days.length)),
           h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+Math.round(100*st.done/st.all)+'%'})), h('span',{class:'small'}, st.done+' of '+st.all)); }))));
-      addForm(v);
+      addForm(v, !!p);
     }
   }
-  function addForm(v){
+  function addForm(v, fold){
     const team = ((S().shifts && S().shifts.team && S().shifts.team[S().site]) || []).map(p => p.n.replace(' (sample)',''));
     const n = h('input',{type:'text',maxlength:'60',placeholder:'Their first name',list:'rampteam',required:true});
     const tr = h('select',null, [['staff','New hire (3 days)'],['manager','New manager (4 days)'],['owner','Taking over as owner (5 days)'],['founder','Opening a new store (6 stages)']].map(([k, t]) => h('option',{value:k}, t)));
     const d = h('input',{type:'date',value:isoDay(new Date())});
     const md = h('select',null, h('option',{value:'new'},'New to this: show them around'), h('option',{value:'expert'},'Has done this job before: skip the basics'));
-    v.append(h('form',{class:'card grid',onsubmit:e => { e.preventDefault(); const who = n.value.trim(); if (!who) return;
+    const out = fold ? h('details',{class:'card'}, h('summary',{class:'rampadd'},'Someone new starting? Make them a plan')) : null;
+    (out ? (v.append(out), out) : v).append(h('form',{class:fold ? 'grid' : 'card grid',onsubmit:e => { e.preventDefault(); const who = n.value.trim(); if (!who) return;
       const tier = tr.value === 'founder' || tr.value === 'owner' ? 'owner' : tr.value; const p = add({who, tier, track:tr.value, start:d.value, mode:md.value});
       toast(who+'\'s plan is ready'); A.go('ramp/'+p.id); }},
       h('h2',null,'Someone new starting?'), h('p',{class:'small muted'},'Taking over a whole store? Use the ', h('a',{href:'#/handover'},'hand-over'), ' first: it writes down how the store runs, then makes the plan.'),
