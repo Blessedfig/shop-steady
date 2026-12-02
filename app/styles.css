@@ -393,3 +393,84 @@ code.sqlfix{display:block;font:600 .85rem/1.4 ui-monospace,Menlo,Consolas,monosp
 .viewbar{display:flex;flex-wrap:wrap;gap:.25rem .75rem;align-items:center;background:var(--amber-soft);color:var(--ink);border-radius:12px;padding:.5rem .8rem;font-size:.9rem;margin-bottom:.75rem}
 .toast.long{pointer-events:auto;font-weight:500}
 .toast.long a{color:#fff;text-decoration:underline;font-weight:700}
+/* How-to guides (guides.js): click-path pictures, form pictures, diagrams, "your part" boxes */
+.gbox>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
+.gbody{display:grid;gap:.6rem}
+.gbody h3{font-size:1rem;margin-top:.4rem}
+.gsteps{display:grid;gap:.55rem;padding-left:1.3rem;margin:0}
+.gsteps li{font-size:.95rem;line-height:1.45}
+.gneeds .chip{text-decoration:none;white-space:normal}
+.gpath{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem;margin:.4rem 0 .1rem;padding:.55rem;border-radius:12px;background:var(--pine)}
+.gpath-step{background:#FBF3E4;color:var(--pine);font:600 .82rem/1.2 var(--body);padding:.4rem .6rem;border-radius:8px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.gpath-step.last{background:var(--mustard)}
+.gpath-arrow{color:var(--mustard);font-weight:700}
+.gform{border:2px solid var(--pine);border-radius:12px;overflow:hidden;margin:.4rem 0;background:#FBF3E4;max-width:34rem}
+.gform-title{background:var(--pine);color:#FBF3E4;font:700 .85rem/1 var(--body);padding:.55rem .7rem}
+.gform-row{display:grid;grid-template-columns:minmax(7rem,38%) 1fr;gap:.5rem;align-items:center;padding:.4rem .7rem;border-top:1px solid var(--line);font-size:.85rem}
+.gform-row.hot{background:#FFF6DA}
+.gform-box{border:1.5px solid var(--line-strong);border-radius:6px;min-height:1.7rem;padding:.25rem .45rem;background:#fff;font-weight:600;color:var(--brandy)}
+.gform-tag{display:none}
+.gpart{display:flex;gap:.8rem;align-items:flex-start;background:#FFF6DA;border-left:5px solid var(--mustard);border-radius:12px;padding:.75rem .85rem}
+.gpart img{width:84px;height:84px;object-fit:cover;border-radius:10px;flex:none}
+.gpart p{margin:.25rem 0 0}
+.gpart-line{background:#FFF6DA;border-radius:10px;padding:.5rem .7rem}
+.gbook{background:var(--sky-soft);border-radius:10px;padding:.5rem .7rem}
+.gunsure{background:var(--amber-soft);border-radius:10px;padding:.5rem .75rem}
+.gunsure ul{margin:.3rem 0 0;padding-left:1.1rem}
+.gcode{display:block;word-break:break-all;background:var(--sky-soft);padding:.35rem .5rem;border-radius:8px;margin-top:.3rem;font-size:.82rem}
+.gart{width:100%;max-height:260px;object-fit:cover;border-radius:16px}
+.gfields td:first-child{font-weight:600;width:38%}
+.gfull>summary{cursor:pointer;min-height:40px;display:flex;align-items:center}
+.gbody,.gbody>*{min-width:0}
+.gbody a{overflow-wrap:anywhere}
+.gfields{table-layout:fixed;width:100%}
+.gfields td{overflow-wrap:anywhere;vertical-align:top}
+.gbox>summary::before,.gfull>summary::before{content:'▸';color:var(--brandy);font-weight:700;margin-right:.35rem;transition:transform .15s}
+.gbox[open]>summary::before,.gfull[open]>summary::before{transform:rotate(90deg)}
+.gbox>summary::-webkit-details-marker,.gfull>summary::-webkit-details-marker{display:none}
+.gfull>summary{font-weight:600;color:var(--pine)}
+/* guide diagrams (guides-data.js pictures) */
+.gd{margin:.3rem 0;display:grid;gap:.5rem;background:#FBF3E4;border:2px solid var(--pine);border-radius:14px;padding:.75rem}
+.gd-row{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem}
+.gd-node{background:#fff;border:2px solid var(--pine);border-radius:10px;padding:.35rem .55rem;display:grid;font-size:.85rem;line-height:1.25}
+.gd-node.hot{background:var(--mustard)}
+.gd-node span{font-size:.75rem;color:var(--muted)}
+.gd-arrow{display:flex;flex-direction:column;align-items:center;color:var(--brandy);font-size:.7rem;line-height:1}
+.gd-arrow i{font-style:normal;font-size:1.1rem}
+.gd-line{display:grid;grid-template-columns:4.2rem 1fr;align-items:center;gap:.4rem}
+.gd-lab{font-size:.85rem;color:var(--pine)}
+.gd-track{display:flex;justify-content:space-between;gap:.3rem;border-top:3px solid var(--pine);padding-top:.35rem;position:relative}
+.gd-dot{font-size:.75rem;text-align:center;flex:1;position:relative}
+.gd-dot::before{content:'';position:absolute;top:-.68rem;left:50%;width:.7rem;height:.7rem;margin-left:-.35rem;border-radius:50%;background:var(--pine)}
+.gd-dot.hot::before{background:var(--brandy)}
+.gd-cap{font-size:.8rem;margin:0;color:var(--muted)}
+.gd-bar{display:flex;border-radius:10px;overflow:hidden;border:2px solid var(--pine);font-size:.8rem;font-weight:700}
+.gd-pay{flex:54;background:#fff;padding:.5rem}
+.gd-keep{flex:46;background:var(--mustard);padding:.5rem}
+/* guide steps you tick off, and the progress bar (small wins you can see) */
+.gsteps{list-style:none;padding-left:0;counter-reset:gs}
+.gsteps>li{counter-increment:gs;display:grid;gap:.35rem;padding:.55rem .65rem;border-radius:12px;background:#fff;border:1px solid var(--line);transition:background .2s}
+.gsteps>li.done{background:var(--calm-soft);border-color:#BFDCCB}
+.gsteps>li.done .gstep span{color:var(--muted)}
+.gstep{display:flex;gap:.65rem;align-items:flex-start;cursor:pointer}
+.gstep span::before{content:counter(gs) '. ';font-weight:700;color:var(--brandy)}
+.gtick{width:1.5rem;height:1.5rem;flex:none;margin:.05rem 0 0;accent-color:var(--calm)}
+.gcode-row{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
+.gcode-row .gcode{flex:1 1 14rem;margin:0}
+.gprog{display:grid;gap:.3rem;background:var(--sky-soft);border-radius:12px;padding:.6rem .75rem}
+.gprog.all{background:var(--calm-soft)}
+.gprog-bar{height:.55rem;border-radius:99px;background:#fff;overflow:hidden}
+.gprog-bar span{display:block;height:100%;background:var(--mustard);border-radius:99px;transition:width .3s}
+.gprog.all .gprog-bar span{background:var(--calm)}
+.gd-node.hot span{color:var(--ink)}
+.gsteps{min-width:0}.gsteps>li{min-width:0}.gstep span{min-width:0;overflow-wrap:anywhere}
+.gbody ul{padding-left:1.1rem;margin:0}.gbody li{overflow-wrap:anywhere}
+/* guides: last-checked line, New/Expert toggle, compact steps, small How-to links */
+.gfresh{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;padding:.4rem .6rem;border-radius:10px;background:var(--bg);margin:.25rem 0 .5rem}
+.gfresh.old{background:#FFF4D6;color:#1A2A22;border:1px solid var(--mustard, #F2C14E)}
+.gfresh input{flex:1 1 12rem;min-width:0}
+.gsegs{display:inline-flex;border:1px solid var(--line, #d8d2c4);border-radius:999px;overflow:hidden}
+.gseg{min-height:40px;padding:0 .8rem;border:0;background:transparent;color:inherit;font:inherit;font-size:.9rem;cursor:pointer}
+.gseg.on{background:var(--pine);color:#fff;font-weight:600}
+.gsteps.compact li{margin:.15rem 0}
+.glink{white-space:nowrap;text-decoration:none;font-weight:600}

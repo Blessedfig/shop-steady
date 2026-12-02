@@ -75,7 +75,7 @@
     const go = h('button',{class:'btn sm', type:'submit'}, 'Add tracking'), msg = h('p',{class:'small'});
     const f = h('details',{class:'card'}, h('summary',null, h('b',null,'Add tracking from a shipping email')),
       h('p',{class:'small muted'},'Once the store mailbox is connected this happens by itself every 30 minutes. Until then, paste a vendor’s shipping email here.'),
-      h('form',null, ta, h('div',{class:'row'}, go), msg));
+      h('form',null, ta, h('div',{class:'row'}, go), msg), A.guide ? A.guide('mailbox', 'Connect the store mailbox') : null);
     f.querySelector('form').addEventListener('submit', async e => {
       e.preventDefault(); if (!ta.value.trim()) return; go.disabled = true; msg.textContent = 'Reading…';
       const {data, error} = await A.sb.functions.invoke('mailbox', {body:{action:'paste', text:ta.value}});

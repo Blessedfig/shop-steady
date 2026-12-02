@@ -175,6 +175,7 @@
           h('label',{class:'f'}, H.id, h('input',{type:'text',name:'acct',required:true,maxlength:'64',value:a ? a.account_id || '' : '',pattern:'[0-9A-Za-z_\\-]+'}), h('span',{class:'small muted'}, H.idHelp)),
           h('label',{class:'f'},'Name to show here', h('input',{type:'text',name:'name',maxlength:'80',value:a ? a.account_name || '' : '',placeholder:A.site().name})),
           h('label',{class:'f'}, H.token+(a ? ' (leave empty to keep the one you saved)' : ''), h('input',{type:'password',name:'token',autocomplete:'off',required:!a,maxlength:'1000'})),
+          A.guide ? A.guide(n) : null,
           h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'}, a ? 'Save' : 'Connect'),
             a ? h('button',{class:'linkbtn',type:'button',onclick:async()=>{ if (!confirm('Disconnect '+NETS[n][0]+'? The saved token is deleted.')) return;
               const r = await A.sb.rpc('social_account_remove', {p_site:site(), p_network:n}); toast(r.error ? r.error.message : 'Disconnected'); A.route(); }},'Disconnect') : null));
