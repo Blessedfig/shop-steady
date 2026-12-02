@@ -6,7 +6,8 @@
 //                     proof to keep, when to get a professional, then optional "go deeper" parts and sources.
 //   #/checkup         "What am I missing?": one tap-to-answer question at a time, then what to look at first.
 //   Tips: the first time someone opens a screen in SSBasicsData.tipAt (Loans, Expenses, Till...), one line from the
-//   matching lesson shows at the top, once, with "Show me (N min)" and "Got it". Tips can be turned off on #/basics.
+//   matching lesson shows at the top, once, with "Show me (N min)" and "Got it". When ramp.js's coach is in the build
+//   (A.addScreenTips), the coach shows them instead, so a screen never gets two tips. Tips can be turned off on #/basics.
 // For other screens and the new-owner plans (ramp.js):
 //   A.basicsLesson(id)   -> {id, t, ic, now, min} or null
 //   A.basicsProgress(id) -> {done, total} (core steps only; "go deeper" never counts)
@@ -285,9 +286,16 @@
     const card = A.basicsTip(id); if (!card) return;
     const hd = at.querySelector('.head'); if (hd) hd.after(card); else at.prepend(card);
   }
+  // One tip system for the whole app: when the new-owner coach (ramp.js) is loaded it shows these, once per screen,
+  // in "Show me around" mode, never stacked with a plan step, and always in that screen's "?" box. Our own card is only
+  // the fallback for builds without it. Registered after every script has loaded, since ramp.js may load after this one.
+  const coach = () => typeof A.addScreenTips === 'function';
+  setTimeout(() => { if (!coach()) return; const map = {};
+    Object.entries(D.tipAt).forEach(([view, id]) => { const l = L[id]; if (l) map[view] = {t:l.tip, href:'#/lesson/'+id, label:'The '+l.min+'-minute lesson'}; });
+    A.addScreenTips(map); }, 0);
   // after the screen has drawn (shell.js routes on the same event, and registered first)
-  window.addEventListener('hashchange', () => setTimeout(maybeTip, 0));
-  setTimeout(maybeTip, 600);
+  window.addEventListener('hashchange', () => setTimeout(() => { if (!coach()) maybeTip(); }, 0));
+  setTimeout(() => { if (!coach()) maybeTip(); }, 600);
 
   // ---------- for other screens and the new-owner plans ----------
   A.basicsLesson = id => { const l = L[id]; return l ? {id:l.id, t:l.t, ic:l.ic, now:l.now, min:l.min} : null; };
