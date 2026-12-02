@@ -390,7 +390,7 @@
   Object.entries({ein:15, permit:20, s211:10, san:10, refs:20, storefront:10, prh:20, prhss:5, ss:25, hachette:20, harper:20, macmillan:25, scholastic:25, bookazine:5, lunar:15, faire:15, amazon:15, shopify:15, quickbooks:15, twilio:30, stripe:15, facebook:20, instagram:15, pinterest:30, mailbox:15, helper:5, orderin:3}).forEach(([k, m]) => { if (guides[k]) guides[k].min = m; });
 
   // Pictures made in ChatGPT (art/guides/prompts.json). List an id here once its file is saved as art/guides/<id>.webp.
-  const ART = ['cast', 'step-apply', 'role-staff'];
+  const ART = ['cast', 'step-apply', 'role-staff', 'mentors', 'mentor-margot', 'mentor-augustus', 'mentor-roscoe'];
   const art = id => ART.includes(id) ? 'art/guides/' + id + '.webp' : null;
 
   // ---------- pictures for "How vendor accounts work" (plain HTML boxes, so they stay readable on a phone) ----------
