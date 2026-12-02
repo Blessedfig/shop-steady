@@ -462,3 +462,6 @@ code.sqlfix{display:block;font:600 .85rem/1.4 ui-monospace,Menlo,Consolas,monosp
 .gprog-bar{height:.55rem;border-radius:99px;background:#fff;overflow:hidden}
 .gprog-bar span{display:block;height:100%;background:var(--mustard);border-radius:99px;transition:width .3s}
 .gprog.all .gprog-bar span{background:var(--calm)}
+.gd-node.hot span{color:var(--ink)}
+.gsteps{min-width:0}.gsteps>li{min-width:0}.gstep span{min-width:0;overflow-wrap:anywhere}
+.gbody ul{padding-left:1.1rem;margin:0}.gbody li{overflow-wrap:anywhere}

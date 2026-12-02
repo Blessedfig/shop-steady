@@ -115,6 +115,7 @@
   A.guideFor = name => { const n = String(name || '').toLowerCase(); if (!n) return null;
     const g = Object.values(G).find(x => x.match && new RegExp(x.match, 'i').test(n)); return g ? A.guide(g.id, 'How to open this account') : null; };
   A.guideData = D;
+  A.guideProgress = id => G[id] ? {done:Math.min(doneCount(G[id]), stepCount(G[id])), total:stepCount(G[id])} : null; // for ramp plans and checklists
 
   // ---------- the list of every guide ----------
   const GROUPS = [['customers','Helping customers'],['docs','Papers every vendor asks for'],['books','Book vendors'],['retail','Retail vendors and marketplaces'],['connect','Connect the app to your services']];
