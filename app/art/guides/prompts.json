@@ -4,23 +4,47 @@
     "Run `node tools/art-prompt.js <id>` to print the exact message. Never retype or shorten the style or character lines.",
     "Open a brand-new ChatGPT chat for each picture. Never reuse a chat.",
     "Download the picture, save it as app/art/guides/<id>.webp, and add the id to ART in app/guides-data.js.",
-    "Check it: same look as the cast sheet and mentors sheet, no words or numbers, screens face the person using them."
+    "Check it: same look as the cast sheet and mentors sheet, no words or numbers, screens face the person using them.",
+    "Replacing a mentor-<id> picture? The lesson badges zoom onto the face using face:[x,y] (720x480 pixels) per mentor in app/basics-data.js; update that point if the face moves."
   ],
-  "style": "Soft, warm hand-drawn storybook illustration: fine dark line work, gentle textured shading like colored pencil and gouache, realistic friendly proportions, expressive kind faces, soft warm natural light. Color palette leans on the Supper Club colors: deep pine green #1B4332, mid pine #2D6A4F, mustard #F2C14E, brandy orange #A8461A, warm brick #9C4A2F, walnut wood #7A4A2A, cream #FBF3E4 and pale sage #F2F5F0, with natural skin and wood tones. Calm and uncluttered. Absolutely no words, letters, numbers or signage text anywhere, including on screens, papers, book spines and boxes (use simple blank bars instead). No logos, brand names or trademarks. No real or recognizable people or places; every character is original and made up. Devices are used realistically: the screen always faces the person using it, and when a screen matters the viewpoint is over the shoulders of the people using it. Every character is drawn warmly and respectfully, never as a caricature, and professional, never sexualized.",
+  "style": "Lighthearted, slightly cartoonish children's picture-book illustration in hand-painted gouache: simplified rounded shapes, gently exaggerated friendly proportions (slightly larger heads and hands). Faces are the most important part and must be full of emotion: real drawn eyes with whites, colored irises, dark pupils and a small light highlight, expressive eyebrows that clearly show the feeling, eyelids and smile lines, and expressive mouths with lips, teeth showing in big smiles and open mouths when talking or laughing. Never solid black dot eyes and never a single-line mouth. Every face shows a clear, readable emotion that fits the moment (delight, worry, concentration, pride, skepticism). Rendering: visible hand-drawn ink outlines with a little natural wobble, mostly flat color areas with soft limited shading and visible paper grain. Simple uncluttered backgrounds with only a few key props. Not photorealistic, no glossy or airbrushed rendering, no fine hyper-detail, no dramatic cinematic lighting, no digital-painting sheen: it should look hand-made by an illustrator, warm and funny. Color palette leans on the Supper Club colors: deep pine green #1B4332, mid pine #2D6A4F, mustard #F2C14E, brandy orange #A8461A, warm brick #9C4A2F, walnut wood #7A4A2A, cream #FBF3E4 and pale sage #F2F5F0, with natural skin and wood tones. Absolutely no words, letters, numbers or signage text anywhere, including on screens, papers, book spines and boxes (use simple blank bars instead). No logos, brand names or trademarks. No real or recognizable people or places; every character is original and made up. Devices are used realistically: the screen always faces the person using it, and when a screen matters the camera is behind the people using it, looking over their shoulders at the screen; never draw people facing the viewer from behind a screen that also faces the viewer. Every character is drawn warmly and respectfully, never mean-spirited, and professional, never sexualized: modest workplace clothing, normal poses and framing, no cleavage, no suggestive poses, no body-focused shots.",
   "cast": {
-    "walt": "WALT, the owner: a small-town Wisconsin man in his mid-fifties, a little heavyset with a soft round middle, fair skin with ruddy cheeks, short graying brown hair thinning on top, a gray mustache, reading glasses pushed up on his head, a brandy-orange and pine-green plaid flannel shirt with dark green suspenders, often holding a coffee mug; kind, patient, a bit unsure about paperwork.",
-    "sam": "SAM, the new hire: a white Midwestern kid of about eighteen or nineteen, slim, fair freckled skin, shaggy sandy-blond hair, a pine-green store hoodie, a mustard lanyard with a blank cream name badge, often holding a barcode scanner; eager, a little nervous, learning fast.",
-    "june": "JUNE, the guide: a young woman entrepreneur in her late twenties with spunk, warm brown skin, big curly dark-brown hair in a high puffy bun, a pine-green scarf headband, a mustard cardigan over a cream top, a pencil tucked behind her ear; a confident bright smile, cheerful, cute and warm.",
-    "margot": "MARGOT VANCE, the MBA strategist: early forties, shoulder-length glossy brunette waves, tortoiseshell glasses, a sharply tailored pine-green blazer over a cream silk blouse, slim trousers, a slim gold watch, often with a leather portfolio; poised and precise, a knowing half-smile, one eyebrow a touch raised; by-the-book and quietly warm.",
-    "augustus": "AUGUSTUS HARLAN, the old entrepreneur: mid-eighties, tall and lean, peppered silver hair swept back, a neatly trimmed peppered beard, deep-set sharp gray eyes, a navy double-breasted blazer with a brandy-orange pocket square, a plain gold signet ring, a walking cane with a brass knob; stoic, calm and reflective, the faintest warm glint in his eyes.",
-    "roscoe": "ROSCOE PELL, the small-town lawyer: late forties, wiry and animated, a quick wide grin, dark hair combed back with gray at the temples, a loud mustard-and-brandy houndstooth sport coat, a pine-green knit tie, a battered briefcase stuffed with blank papers; fast-talking, scrappy, likable, knows every loophole."
+    "walt": "WALT (owner, 56): short, heavyset and pear-shaped with a round belly. Round face, rosy round cheeks, a round rosy nose, kind light-blue eyes with crinkly smile lines, bushy expressive gray eyebrows. Short gray-brown hair on the sides and back only, bald pink crown. Thick gray walrus mustache, clean-shaven chin. Black rectangular reading glasses pushed up on top of his head. ALWAYS wears: a brandy-orange and pine-green plaid flannel shirt with sleeves rolled to the forearms, dark pine-green suspenders, a brown belt with a brass buckle, olive-brown work trousers, brown leather work boots. Prop: a cream enamel mug with a pine-green rim. Kind, a little unsure. Proportions: 5 ft 3 in to the top of his bald crown (his pushed-up glasses reach about 5 ft 4 in), the shortest man; about 4.5 heads tall; big round head; shoulders about 1.6 head-widths wide, belly wider than his shoulders; short thick legs (legs are about 40% of his height); medium-sized eyes set halfway down the face, close to his big round nose.",
+    "sam": "SAM (new hire, 19): the tallest of the shop crew, slim with long arms and legs. Oval face, slightly big ears, freckles across his nose and cheeks, bright green eyes, an easy lopsided shy grin. Messy shaggy golden-blond hair sticking up in tufts. ALWAYS wears: a pine-green pullover hoodie with a front pocket and drawstrings, a mustard lanyard with a blank cream badge, light-blue jeans cuffed at the ankle, cream sneakers with green trim. Prop: a dark gray handheld barcode scanner with a mustard trigger. Eager, a little nervous. Proportions: 6 ft 2 in, the tallest standing character; about 6 heads tall; narrow shoulders about 1.4 head-widths wide; long legs (about 52% of his height); slightly large eyes set halfway down the face.",
+    "june": "JUNE (guide, 28): petite and slim. Round face, warm medium-brown skin, rosy cheeks, big warm dark-brown eyes with long lashes, a big bright toothy smile. Big voluminous dark-brown curls piled in a high puff bun, a pine-green scarf headband tied in a bow on top, small gold hoop earrings, a yellow pencil tucked behind her right ear. ALWAYS wears: a chunky mustard knit cardigan with brown buttons over a cream crew-neck top, a brown belt, wide pine-green trousers cuffed at the ankle, brown ankle boots. Prop: a dark gray tablet. Spunky, cheerful, warm. Proportions: 5 ft 1 in, petite (her bun and scarf bow add about 3 in, so the top of her bow is level with Walt's glasses); about 5 heads tall; shoulders about 1.4 head-widths wide; legs about 47% of her height; the largest eyes of the cast, set just below halfway down her round face.",
+    "margot": "MARGOT VANCE (the MBA, 42): tall, with a curvy, full hourglass figure (fuller bust and hips, a defined waist, soft rounded arms), upright confident posture, always drawn modestly and professionally: blazer buttoned, blouse closed to just below the collarbone, nothing tight, short or revealing, normal everyday poses, never a body-focused view. A warm, polished 'favorite professor' presence. Oval face with defined cheekbones, fair skin, light blush, sharp green eyes behind her glasses, a small knowing smile, one eyebrow often raised. Shoulder-length wavy chestnut-brunette hair with a side part. Large tortoiseshell round-square glasses, small gold stud earrings. ALWAYS wears: a tailored pine-green blazer with matching slim cropped trousers, a cream silk blouse with an open collar, a gold wristwatch, brown leather loafers. Prop: a brown leather portfolio. Poised, precise, nurturing and quietly warm. Proportions: 6 ft 0 in in loafers, clearly taller than Roscoe, level with stooped Augustus, a little shorter than Sam; about 6.5 heads tall; shoulders about 1.5 head-widths wide, hips as wide as her shoulders, defined waist; legs about 50% of her height; medium almond eyes set halfway down the face behind her glasses.",
+    "augustus": "AUGUSTUS HARLAN (the old entrepreneur, 86): very tall, thin and slightly stooped. Long deeply lined face, large ears, a long nose, bright twinkling pale-blue eyes under heavy lids. Wispy swept-back white hair, bushy white eyebrows, a short white beard and mustache. Small round gold wire spectacles. ALWAYS wears: a navy double-breasted blazer with gold buttons, a brandy-orange pocket square, a cream shirt with a rust-brown tie, gray trousers, brown oxford shoes, a gold signet ring on his right hand. Prop: a walnut cane with a brass knob. Calm, stoic, kind eyes. Proportions: 6 ft 3 in if he stood straight, about 6 ft 0 in with his stoop (his head is level with Sam's eyebrows); about 6.5 heads tall; narrow bony shoulders about 1.3 head-widths wide; long thin legs (about 50% of his height); smallish deep-set eyes under heavy brows, set halfway down a long face.",
+    "roscoe": "ROSCOE PELL (the lawyer, 48): average height, wiry, always in a lively pose. Long face, a big toothy grin, a strong chin, lively hazel eyes. Dark brown hair swept back with gray streaks at the temples and one stray curl. ALWAYS wears: a loud mustard-and-brandy houndstooth sport coat, a cream shirt, a pine-green knit tie, brown trousers, brown lace-up shoes. Prop: a battered brown leather briefcase spilling blank papers. Often pointing mid-sentence. Fast-talking, scrappy, likable. Proportions: 5 ft 8 in, between June and Margot; about 5.5 heads tall; wiry with shoulders about 1.4 head-widths wide; legs about 50% of his height; medium eyes set a little above halfway down his long face, under very mobile eyebrows."
   },
   "images": [
+    {
+      "id": "lineup",
+      "size": "1536x1024",
+      "setting": "lineup",
+      "cast": [
+        "augustus",
+        "margot",
+        "walt",
+        "june",
+        "sam",
+        "roscoe"
+      ],
+      "ref_for": [
+        "walt",
+        "sam",
+        "june",
+        "margot",
+        "augustus",
+        "roscoe"
+      ],
+      "where": "Master reference sheet: attach to every prompt",
+      "prompt": "A character lineup model sheet: all six characters standing side by side in one row, full body, facing forward at a slight three-quarter angle, same scale so their heights compare correctly (Sam tallest, then stooped Augustus and Margot about level, then Roscoe, then Walt and June the shortest, their heads about level). From left to right: Augustus, Margot, Walt, June, Sam, Roscoe. Each holds their usual item. All six are drawn in exactly the same art style, line weight, paint texture and level of cartooning, as if by the same illustrator on the same day. Heights from shortest to tallest exactly as given in each character's proportions. Each face shows a clear, lively emotion: Augustus a wise, amused smile with twinkling eyes, Margot a confident knowing half-smile with one eyebrow raised, Walt a proud warm smile, June mid-laugh, Sam an excited but nervous toothy grin, Roscoe a huge eager toothy grin while pointing."
+    },
     {
       "id": "cast",
       "size": "1536x1024",
       "where": "Top of the How-to guides list",
-      "prompt": "A character sheet: Walt, Sam and June standing side by side in front of the store's wooden shelves, full body, each in their usual outfit and holding their usual item (Walt a coffee mug, Sam a barcode scanner, June a tablet). Soft cream wall behind them so all three are easy to see.",
+      "prompt": "A character sheet: Walt, Sam and June standing side by side in front of the store's wooden shelves, full body, each in their usual outfit and holding their usual item (Walt a coffee mug, Sam a barcode scanner, June a tablet). Soft cream wall behind them so all three are easy to see. Each face shows a clear, lively emotion: Walt a proud, warm smile with his eyebrows raised, Sam an excited but nervous toothy grin, June mid-laugh with her mouth open and eyes sparkling.",
       "setting": "shop",
       "cast": [
         "walt",
@@ -43,7 +67,7 @@
       "id": "role-staff",
       "size": "1024x1024",
       "where": "'Your part' box for part-timers and front desk",
-      "prompt": "Seen from behind the front counter, over the shoulders of Sam and June: a tablet on a small stand faces them (and us), and June, leaning in beside Sam, points at one big mustard button on its screen. Sam, smiling and a little nervous, looks at the screen. A customer's stack of books sits beside the register; beyond the counter the shop floor and front window. Bright daytime, friendly and calm.",
+      "prompt": "Over-the-shoulder view from behind Sam and June at the front counter: the camera is behind them, so in the foreground we see the backs of their shoulders and heads in three-quarter back view, their faces turned just enough to show their profiles and expressions. Just beyond them, a tablet on a small stand faces them and us, so we can see its screen with one big mustard button. June, leaning in beside Sam, points at the button with an encouraging smile; Sam, a little nervous but smiling, looks at it. A customer's stack of books sits beside the register; beyond the counter, the shop floor and front window. Bright daytime, friendly and calm.",
       "setting": "shop",
       "cast": [
         "sam",
@@ -121,7 +145,7 @@
       "id": "group-connect",
       "size": "1536x1024",
       "where": "Connect the app to your services",
-      "prompt": "The store counter with a tablet on a stand, a card reader, a barcode scanner and a phone, linked by gentle mustard dotted lines to small round icons floating above (a phone, an envelope, a camera, a ledger book), all without any text. June explains it to Walt and Sam.",
+      "prompt": "The store counter seen from the side, with a tablet on a stand, a card reader, a barcode scanner and a phone; the tablet and phone screens are seen edge-on in profile, turned toward June, Walt and Sam behind the counter. Gentle mustard dotted lines link the devices to small round icons floating above (a phone, an envelope, a camera, a ledger book), all without any text. June explains it to Walt and Sam, who look curious and pleased.",
       "setting": "shop",
       "cast": [
         "walt",
@@ -133,7 +157,7 @@
       "id": "step-apply",
       "size": "1536x1024",
       "where": "Opening an account (the application)",
-      "prompt": "Seen from behind the walnut counter, over the shoulders of Walt and June sitting side by side: a tablet on a stand faces them (and us), its screen showing only blank bars and one highlighted mustard box. June points at the mustard box; Walt, coffee in hand, leans in following along. Sam stands just beside them holding the scanner, watching. Beyond the counter the shop and a snowy main street through the window.",
+      "prompt": "Over-the-shoulder view from behind Walt and June: the camera is behind them, so in the foreground we see the backs of their shoulders and heads in three-quarter back view, their faces turned just enough to show their profiles and expressions. Just beyond them, a tablet on a stand on the walnut counter faces them and us, so we can see its screen: only blank bars and one highlighted mustard box. June points at the mustard box, delighted; Walt, coffee in hand, leans in following along, concentrating. Sam stands just to the side holding the scanner, watching with an eager grin. Beyond the tablet, the shop and a snowy main street through the window.",
       "setting": "shop",
       "cast": [
         "walt",
@@ -156,7 +180,7 @@
       "id": "step-returns",
       "size": "1536x1024",
       "where": "Returns",
-      "prompt": "Sam packs unsold books back into a box marked only with a simple return arrow shape (no text), while June checks them off on her tablet. Walt tapes the box shut.",
+      "prompt": "Sam packs unsold books back into a box marked only with a simple return arrow shape (no text), while June checks them off on her tablet, held up so its screen faces her and its back faces us. Walt tapes the box shut, looking satisfied.",
       "setting": "shop",
       "cast": [
         "walt",
@@ -186,7 +210,7 @@
         "roscoe"
       ],
       "where": "Top of the lessons; the story page",
-      "prompt": "A character sheet: Margot, Augustus and Roscoe standing side by side, full body, each in their usual outfit and holding their usual item (Margot a leather portfolio, Augustus his cane, Roscoe his briefcase), Roscoe pointing mid-sentence. Room enough around them that all three are easy to see."
+      "prompt": "A character sheet: Margot, Augustus and Roscoe standing side by side, full body, each in their usual outfit and holding their usual item (Margot a leather portfolio, Augustus his cane, Roscoe his briefcase), Roscoe pointing mid-sentence. Room enough around them that all three are easy to see. Each face shows a clear, lively emotion: Margot a confident knowing half-smile with one eyebrow raised over her glasses, Augustus a wise, amused smile with twinkling eyes, Roscoe a huge eager toothy grin with raised eyebrows."
     },
     {
       "id": "mentor-margot",
@@ -223,6 +247,86 @@
     "shop": "A small-town Midwest (northern Wisconsin) brick-and-mortar shop: wood floors and counters, full wooden shelves, potted plants, a front window looking onto a little brick main street.",
     "margot": "Margot's corner office high in a downtown Midwest high-rise: a sleek walnut desk, floor-to-ceiling windows onto a river city skyline, or the glass-walled meeting room next door with a long table.",
     "augustus": "Augustus's wood-paneled den in an old Wisconsin lake house: a stone fireplace with a low fire, oxblood leather wingback chairs, walls of old books, a globe, a decanter and crystal glasses, a window onto a northern lake with pines.",
-    "roscoe": "Roscoe's small, slightly tacky strip-mall law office: wood-look paneling, a big glossy faux-mahogany desk, an oversized American flag on a pole, a faux-marble column, framed diplomas, a plastic potted palm, a water cooler, venetian blinds onto a small-town parking lot."
-  }
+    "roscoe": "Roscoe's small, slightly tacky strip-mall law office: wood-look paneling, a big glossy faux-mahogany desk, an oversized American flag on a pole, a faux-marble column, framed diplomas, a plastic potted palm, a water cooler, venetian blinds onto a small-town parking lot.",
+    "lineup": "A plain soft cream backdrop with a faint painted floor shadow, nothing else, like a character model sheet."
+  },
+  "reference_line": "A reference image is attached: a lineup sheet of the exact characters in the exact art style. Match it precisely: the same faces, eyes, hair, glasses, body shapes, heights relative to each other, outfits, colors and props, and the same line, paint texture, level of cartooning and expressive faces. Only the characters named below appear in this picture; leave everyone else in the lineup out. Change only the pose, expression and scene.",
+  "refs": {
+    "walt": "lineup",
+    "sam": "lineup",
+    "june": "lineup",
+    "margot": "lineup",
+    "augustus": "lineup",
+    "roscoe": "lineup"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "sam"
+      ],
+      "prompt": "In the back room, Walt and Sam unpack a cardboard box of books together; Sam scans a book with his scanner while Walt holds a packing slip (blank lines only) and laughs."
+    },
+    {
+      "id": "t2",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "june",
+        "walt"
+      ],
+      "prompt": "Seen from behind the counter over their shoulders: June and Walt look at a tablet on a stand; June points at a mustard button on its screen and Walt raises his mug in triumph."
+    },
+    {
+      "id": "t3",
+      "size": "1024x1024",
+      "setting": "shop",
+      "cast": [
+        "sam"
+      ],
+      "prompt": "Sam alone at the front counter on a snowy morning, waving hello to someone off-picture, a small stack of books beside him."
+    },
+    {
+      "id": "t4",
+      "size": "1536x1024",
+      "setting": "margot",
+      "cast": [
+        "margot",
+        "walt"
+      ],
+      "prompt": "In the glass-walled meeting room, Margot stands at a whiteboard with a simple blank bar chart and taps it with her pen while Walt sits at the long table, eyebrows raised, holding his mug."
+    },
+    {
+      "id": "t5",
+      "size": "1536x1024",
+      "setting": "roscoe",
+      "cast": [
+        "roscoe",
+        "walt"
+      ],
+      "prompt": "Roscoe leans over his glossy desk, pointing at a blank form, while Walt sits in the client chair looking worried."
+    },
+    {
+      "id": "t6",
+      "size": "1536x1024",
+      "setting": "augustus",
+      "cast": [
+        "augustus",
+        "walt"
+      ],
+      "prompt": "By the fire in the den, Augustus sits in a wingback chair and tells a story with one raised hand while Walt listens from the other chair, leaning forward."
+    }
+  ],
+  "proportions": {
+    "walt": "Proportions: 5 ft 3 in to the top of his bald crown (his pushed-up glasses reach about 5 ft 4 in), the shortest man; about 4.5 heads tall; big round head; shoulders about 1.6 head-widths wide, belly wider than his shoulders; short thick legs (legs are about 40% of his height); medium-sized eyes set halfway down the face, close to his big round nose.",
+    "sam": "Proportions: 6 ft 2 in, the tallest standing character; about 6 heads tall; narrow shoulders about 1.4 head-widths wide; long legs (about 52% of his height); slightly large eyes set halfway down the face.",
+    "june": "Proportions: 5 ft 1 in, petite (her bun and scarf bow add about 3 in, so the top of her bow is level with Walt's glasses); about 5 heads tall; shoulders about 1.4 head-widths wide; legs about 47% of her height; the largest eyes of the cast, set just below halfway down her round face.",
+    "margot": "Proportions: 6 ft 0 in in loafers, clearly taller than Roscoe, level with stooped Augustus, a little shorter than Sam; about 6.5 heads tall; shoulders about 1.5 head-widths wide, hips as wide as her shoulders, defined waist; legs about 50% of her height; medium almond eyes set halfway down the face behind her glasses.",
+    "augustus": "Proportions: 6 ft 3 in if he stood straight, about 6 ft 0 in with his stoop (his head is level with Sam's eyebrows); about 6.5 heads tall; narrow bony shoulders about 1.3 head-widths wide; long thin legs (about 50% of his height); smallish deep-set eyes under heavy brows, set halfway down a long face.",
+    "roscoe": "Proportions: 5 ft 8 in, between June and Margot; about 5.5 heads tall; wiry with shoulders about 1.4 head-widths wide; legs about 50% of his height; medium eyes set a little above halfway down his long face, under very mobile eyebrows."
+  },
+  "height_order": "Shortest to tallest: June (5'1\", bun to about 5'4\"), Walt (5'3\", glasses to 5'4\"), Roscoe (5'8\"), Margot (6'0\"), Augustus (6'0\" stooped, 6'3\" straight), Sam (6'2\")."
 }
