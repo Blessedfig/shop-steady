@@ -82,12 +82,14 @@
           'It never changes, even if your shop has its own web address.']),
       h('h3',null,'If Connect says "Shopify keys are not saved"'),
       h('p',{class:'small muted'},'One-time setup: Downtown Stube talks to your store through a private Shopify app that only your store uses.'),
-      ol(['Go to dev.shopify.com/dashboard (same Shopify login) and click Create app. Name it Downtown Stube.',
-          h('span',null,'In the app\'s version settings, set the App URL and the Redirect URL to: ', h('code',{style:'word-break:break-all'},fn), ' Then release the version.'),
-          'Open the app\'s Settings and copy the Client ID and the Secret.',
-          'In Supabase, go to Edge Functions > Secrets. Add SHOPIFY_CLIENT_ID (the Client ID) and SHOPIFY_CLIENT_SECRET (the Secret), then save.',
-          'Back in the Dev Dashboard, choose Distribution > Custom distribution, enter your .myshopify.com address, and open the install link it gives you.',
-          'Come back here, type the address and tap Connect Shopify. When Shopify asks, tap Install.']),
+      ol(['Go to dev.shopify.com/dashboard (same Shopify login). Under Apps, open Downtown Stube, or click Create app and name it that.',
+          h('span',null,'Open Versions, then the Active version. application_url and redirect_urls must both be: ', h('code',{style:'word-break:break-all'},fn), ' If not, click Create version, fix them and release it.'),
+          'On the app\'s Overview (Credentials box), copy the Client ID and the Client secret.',
+          'In Supabase, go to Edge Functions > Secrets. Add SHOPIFY_CLIENT_ID (the Client ID) and SHOPIFY_CLIENT_SECRET (the Client secret), then Save.',
+          'In the Dev Dashboard, open the app\'s Settings and click Enable bulk queries (products and stock use them). Shopify may ask you to verify with your passkey.',
+          'Come back here, type the address and tap Connect Shopify. Shopify shows Install app (with a "hasn\'t been reviewed" note, normal for your own app). Tap Install.']),
+      h('h3',null,'If it comes back "took too long or was started twice"'),
+      h('p',{class:'small muted'},'The server could not save the sign-in check. Run supabase/server-access.sql once in Supabase > SQL Editor, then tap Connect again.'),
       h('p',{class:'small muted'},'Never paste the Secret into the app, an email or a chat. It only goes in Supabase Secrets.'));
   }
 

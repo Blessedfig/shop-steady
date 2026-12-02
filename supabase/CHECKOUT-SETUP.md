@@ -3,7 +3,7 @@
 Checkout shows every Shopify POS and online sale in Downtown Stube: money taken, sales tax, discounts, refunds,
 cash vs card, sales by hour and each receipt with its items. Payments stay in Shopify POS.
 
-Needs Shopify already connected (app > Shopify > Connect). Then:
+Needs Shopify already connected (app > Shopify > Connect). If Connect comes back "expired", run `supabase/server-access.sql` first. Then:
 
 1. **Database**: Supabase > SQL Editor > New query > paste all of `supabase/checkout.sql` > Run.
 2. **Sync function**: Supabase > Edge Functions > `shopify-sync` > replace its code with
