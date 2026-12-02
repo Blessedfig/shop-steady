@@ -4,7 +4,10 @@
 //          "Sync now"):
 //            1. Products and stock: a Shopify bulk export of every variant (title, codes, vendor, price, cost,
 //               available, on hand). It runs on Shopify's side; a later run collects it. Repeats hourly.
-//            2. Sales: orders changed since the last run (Shopify allows the last 60 days), line by line.
+//            2. Sales: orders changed since the last run (Shopify allows the last 60 days), line by line, and
+//               each order as a receipt for the Checkout screen (checkout.sql): tax, discounts, tips, refunds
+//               and how it was paid.
+//   orders (a manager or owner, from the Checkout screen): step 2 only, so the screen is near live.
 //            3. Shopify Capital repayments from Shopify Payments balance transactions (books.sql), when the
 //               payments scopes were granted.
 //   apply  (owner only): sends pending cost and vendor changes from shopify_changes to Shopify, one by one,
@@ -29,11 +32,27 @@ const BULK = `{ productVariants { edges { node { id title sku barcode price
   product { id title vendor productType status }
   inventoryItem { id tracked unitCost { amount }
     inventoryLevels { edges { node { location { id } quantities(names: ["available", "on_hand"]) { name quantity } } } } } } } } }`;
-const ORDERS = `query($q: String, $after: String) { shop { ianaTimezone }
-  orders(first: 25, after: $after, query: $q, sortKey: UPDATED_AT) { pageInfo { hasNextPage endCursor }
+// Shopify refuses a query that could cost over 1,000 points, and every money field and line item counts, so a page
+// is 5 orders of up to 20 lines each. Actual cost is charged on what comes back, which is far less.
+const M = "{ shopMoney { amount } }";
+const ORDERS = (customer: boolean) => `query($q: String, $after: String) { shop { ianaTimezone }
+  orders(first: 5, after: $after, query: $q, sortKey: UPDATED_AT) { pageInfo { hasNextPage endCursor }
     edges { node { id name createdAt updatedAt cancelledAt sourceName paymentGatewayNames
-      lineItems(first: 40) { edges { node { id title currentQuantity variant { id }
-        originalTotalSet { shopMoney { amount } } discountedTotalSet { shopMoney { amount } } } } } } } } }`;
+      discountCodes displayFinancialStatus currentSubtotalLineItemsQuantity retailLocation { name }${customer ? " customer { displayName }" : ""}
+      currentSubtotalPriceSet ${M} currentTotalDiscountsSet ${M} currentTotalTaxSet ${M} currentTotalPriceSet ${M}
+      totalTipReceivedSet ${M} totalRefundedSet ${M} currentShippingPriceSet ${M}
+      transactions(first: 5) { kind status gateway formattedGateway amountSet ${M} }
+      lineItems(first: 20) { edges { node { id title currentQuantity variant { id }
+        originalTotalSet ${M} discountedTotalSet ${M} } } } } } } }`;
+// How it was paid, in words people use at the counter.
+const payName = (t: { gateway?: string; formattedGateway?: string }) => {
+  const g = String(t.gateway ?? "").toLowerCase();
+  if (/cash/.test(g)) return "Cash";
+  if (g === "shopify_payments" || /card|stripe|square/.test(g)) return "Card";
+  if (/gift/.test(g)) return "Gift card";
+  if (/store.?credit/.test(g)) return "Store credit";
+  return t.formattedGateway || t.gateway || "Other";
+};
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -63,7 +82,7 @@ Deno.serve(async (req) => {
   const log = (kind: string, ok: boolean, note: string) => admin.from("shopify_sync_log").insert({ kind, ok, note: note.slice(0, 500) });
 
   // deno-lint-ignore no-explicit-any
-  async function gql(query: string, variables: Record<string, unknown> = {}): Promise<any> {
+  async function gql(query: string, variables: Record<string, unknown> = {}, tries = 0): Promise<any> {
     const r = await fetch(`https://${conn.shop}/admin/api/${API}/graphql.json`, {
       method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": conn.access_token },
       body: JSON.stringify({ query, variables }),
@@ -71,7 +90,11 @@ Deno.serve(async (req) => {
     if (r.status === 401 || r.status === 403) throw new Error("Shopify refused the connection (" + r.status + "). Connect the store again.");
     if (!r.ok) throw new Error("Shopify answered " + r.status);
     const j = await r.json();
-    if (j.errors) throw new Error(JSON.stringify(j.errors).slice(0, 300));
+    if (j.errors) {
+      // Shopify's cost bucket ran low: wait a moment and ask again (up to 3 times).
+      if (JSON.stringify(j.errors).includes("THROTTLED") && tries < 3) { await new Promise((r) => setTimeout(r, 2000 * (tries + 1))); return gql(query, variables, tries + 1); }
+      throw new Error(JSON.stringify(j.errors).slice(0, 300));
+    }
     return j.data;
   }
 
@@ -116,8 +139,9 @@ Deno.serve(async (req) => {
   const notes: string[] = [];
   let ok = true;
   try {
-    // 1. products and stock through a bulk export
-    if (conn.bulk_id) {
+    // 1. products and stock through a bulk export (not for the Checkout screen's quick "orders" run)
+    if (action === "orders") { /* sales only */ }
+    else if (conn.bulk_id) {
       const d = await gql(`query($id: ID!) { node(id: $id) { ... on BulkOperation { status url errorCode objectCount } } }`, { id: conn.bulk_id });
       const b = d.node;
       if (b?.status === "COMPLETED") {
@@ -136,17 +160,43 @@ Deno.serve(async (req) => {
     }
 
     // 2. sales since the last run
-    const since = conn.orders_at ?? new Date(Date.now() - 59 * 864e5).toISOString();
-    let after: string | null = null, pages = 0, lines = 0, newest = since;
+    // Receipts (checkout.sql) start empty: the first run after it goes back 59 days once to fill them in.
+    const back59 = new Date(Date.now() - 59 * 864e5).toISOString();
+    const receiptsOn = "checkout_from" in conn, backfill = receiptsOn && !conn.checkout_from;
+    const since = backfill ? back59 : (conn.orders_at ?? back59);
+    let after: string | null = null, pages = 0, lines = 0, receipts = 0, newest = since;
+    let withCustomer = /read_customers/.test(conn.scope ?? "");
     const t0 = Date.now();
     do {
-      const d = await gql(ORDERS, { q: `updated_at:>'${since}'`, after });
+      // deno-lint-ignore no-explicit-any
+      let d: any;
+      try { d = await gql(ORDERS(withCustomer), { q: `updated_at:>'${since}'`, after }); }
+      catch (e) { // customer names need Shopify's protected-data approval; carry on without them
+        if (!withCustomer || !/customer/i.test((e as Error).message)) throw e;
+        withCustomer = false; d = await gql(ORDERS(false), { q: `updated_at:>'${since}'`, after });
+      }
       const tz = d.shop.ianaTimezone || "America/Chicago";
       const dayOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
-      const rows = [];
+      const rows = [], orders = [];
+      const amt = (x: { shopMoney?: { amount?: string } } | null | undefined) => Number(x?.shopMoney?.amount ?? 0);
       for (const e of d.orders.edges) {
         const o = e.node, cash = (o.paymentGatewayNames ?? []).some((g: string) => /cash/i.test(g));
         if (o.updatedAt > newest) newest = o.updatedAt;
+        // how it was paid: sales and captures in, change given and refunds out
+        const pay: Record<string, number> = {};
+        for (const t of o.transactions ?? []) {
+          if (t.status !== "SUCCESS") continue;
+          const sign = t.kind === "SALE" || t.kind === "CAPTURE" ? 1 : t.kind === "CHANGE" || t.kind === "REFUND" ? -1 : 0;
+          if (!sign) continue;
+          const k = payName(t); pay[k] = Math.round(((pay[k] ?? 0) + sign * amt(t.amountSet)) * 100) / 100;
+        }
+        orders.push({ order_id: num(o.id), name: o.name, day: dayOf(o.createdAt), at: o.createdAt, updated_at: o.updatedAt,
+          source: o.sourceName ?? "", location: o.retailLocation?.name ?? null, customer: o.customer?.displayName ?? null,
+          items: o.currentSubtotalLineItemsQuantity ?? 0, sales: amt(o.currentSubtotalPriceSet), discounts: amt(o.currentTotalDiscountsSet),
+          tax: amt(o.currentTotalTaxSet), tips: amt(o.totalTipReceivedSet), shipping: amt(o.currentShippingPriceSet),
+          total: amt(o.currentTotalPriceSet), refunded: amt(o.totalRefundedSet), status: o.displayFinancialStatus ?? null,
+          cancelled: !!o.cancelledAt, codes: o.discountCodes ?? [],
+          payments: Object.entries(pay).filter(([, a]) => a !== 0).map(([method, amount]) => ({ method, amount })) });
         for (const le of o.lineItems.edges) {
           const l = le.node, qty = l.currentQuantity ?? 0;
           const gross = Number(l.originalTotalSet?.shopMoney?.amount ?? 0), net = Number(l.discountedTotalSet?.shopMoney?.amount ?? 0);
@@ -156,15 +206,17 @@ Deno.serve(async (req) => {
         }
       }
       if (rows.length) { const { error } = await admin.from("shopify_order_lines").upsert(rows); if (error) throw new Error(error.message); }
-      lines += rows.length; pages++;
+      if (orders.length && receiptsOn) { const { error } = await admin.from("shopify_orders").upsert(orders); if (error) throw new Error(error.message); }
+      lines += rows.length; receipts += orders.length; pages++;
       after = d.orders.pageInfo.hasNextPage ? d.orders.pageInfo.endCursor : null;
-    } while (after && pages < 40 && Date.now() - t0 < 60000);
-    await admin.from("shopify_conn").update({ orders_at: newest }).eq("id", 1);
-    notes.push(`${lines} sales lines` + (after ? " (more next run)" : ""));
+    } while (after && pages < 150 && Date.now() - t0 < 60000);
+    // orders come oldest change first, so "newest" is where the next run picks up, even mid-backfill
+    await admin.from("shopify_conn").update(backfill ? { orders_at: newest, checkout_from: back59 } : { orders_at: newest }).eq("id", 1);
+    notes.push(`${lines} sales lines` + (receiptsOn ? `, ${receipts} receipts` : "") + (after ? " (more next run)" : ""));
 
     // 3. Shopify Capital repayments out of Shopify Payments (needs the payments scopes; reconnect to grant them).
     //    Stored in shopify_capital_txns; books_capital_from_shopify() adds new ones to the owner's loan records.
-    if (/read_shopify_payments/.test(conn.scope ?? "")) {
+    if (action !== "orders" && /read_shopify_payments/.test(conn.scope ?? "")) {
       try {
         const csince = conn.capital_at ?? "2025-01-01T00:00:00Z";
         let cafter: string | null = null, cpages = 0, cn = 0, cnewest = csince;
