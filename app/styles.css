@@ -655,3 +655,4 @@ details.card.needs summary{cursor:pointer;min-height:44px;display:flex;align-ite
 .junein{align-items:center}
 .junein input{flex:1 1 auto;min-width:0;width:auto}
 .junein .btn{flex:none;width:auto}
+body:has(.junefab:not([hidden])) main{padding-bottom:96px}
