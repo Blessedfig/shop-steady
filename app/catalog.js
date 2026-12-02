@@ -459,6 +459,7 @@
     v.append(head('Buying · ' + A.site().name, 'Vendor setup', 'Open accounts with new suppliers. Upload your notes or an application and the app fills in the vendor and the steps left. No passwords, account numbers, tax ids or signatures here.'));
     if (!live()) return notLive(v);
     if (rank() < 3){ v.append(h('div',{class:'card'}, h('p',null,'Managers and the owner set up vendors.'))); return; }
+    v.append(h('div',{class:'row'}, h('a',{class:'btn ghost sm', href:'#/vendorbasics'},'🤝 How vendor accounts work'), h('a',{class:'btn ghost sm', href:'#/guides'},'🧭 Step-by-step guide for each vendor')));
     // 1. upload
     const fi = h('input',{type:'file', accept:'.pdf,.docx,.md,.txt,.csv,.html', required:true, 'aria-label':'Document about suppliers'});
     const go = h('button',{class:'btn', type:'submit'}, 'Read it');
@@ -562,7 +563,7 @@
       h('div',{class:'row'}, h('b',null, x.name), sel, x.applied_on ? h('span',{class:'small muted'}, 'applied ' + A.fmtDate(x.applied_on)) : null),
       x.covers ? h('p',{class:'small'}, 'Covers: ' + x.covers) : null,
       x.needs ? h('p',{class:'small'}, 'The application asks for: ' + x.needs) : null,
-      list, add, links,
+      list, add, links, A.guideFor ? A.guideFor(x.name) : null,
       mails.length ? h('details',null, h('summary',{class:'small'}, 'Mail from ' + x.name + ' (' + mails.length + ')'), ...mails.map(m => mailRow(m))) : null);
   }
 

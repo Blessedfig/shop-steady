@@ -51,7 +51,8 @@
         f.append(h('label',{class:'checkrow'}, h('input',{type:'checkbox', name:'ship_same', checked:p.ship_same !== false, onchange:e => ship.classList.toggle('hide', e.target.checked)}), 'Ship to the same address'), ship);
       }
     });
-    f.append(h('p',{class:'small muted'},'Never put passwords, bank or card numbers, or Social Security numbers here. The helper never fills those boxes.'),
+    f.append(h('div',{class:'grid'}, h('b',{class:'small'},'Where to find these numbers'), ...['ein','permit','s211','san'].map(id => A.guide ? A.guide(id, 'Where to find it') : null)),
+      h('p',{class:'small muted'},'Never put passwords, bank or card numbers, or Social Security numbers here. The helper never fills those boxes.'),
       h('button',{class:'btn',type:'submit'},'Save'));
     f.addEventListener('submit', async e => {
       e.preventDefault(); const d = new FormData(f), out = {};
@@ -69,7 +70,7 @@
 
     body.append(h('div',{class:'card grid'}, h('h2',null,'The browser helper'),
       h('p',null,'Downtown Stube Helper sits beside vendor sites (Faire, Amazon, PRH Self-Service, Macmillan, Lunar, S&S, Scholastic, Bookazine and more) in Chrome, Edge or Firefox. It shows your shelf count, sales, cost and margin, open orders and who is waiting next to each book, adds items to your open orders, reads order confirmations into the app with AI after you check them, and fills these details into vendor forms when you click.'),
-      h('p',{class:'small muted'},'Install steps are in extension/README.md in the app\'s code. Staff can use it too: they see stock and orders, not cost, sales or these details.')));
+      h('p',{class:'small muted'},'Staff can use it too: they see stock and orders, not cost, sales or these details.'), A.guide ? A.guide('helper', 'How to install it') : null));
     body.append(h('div',{class:'card grid'}, h('h2',null,'Where your details were used'),
       log.length ? h('ul',null, log.map(x => h('li',null, new Date(x.at).toLocaleString() + ' · ' + x.site + ' · ' + (x.purpose === 'autofill' ? 'filled a form' : x.purpose === 'copy' ? 'opened to copy' : x.purpose)))) : h('p',{class:'small muted'}, live() ? 'Not used on any website yet.' : 'Sample data: this lists each website the helper filled your details into.')));
   }

@@ -438,7 +438,7 @@
     box.append(card('For your accountant and QuickBooks',
       h('p',{class:'small muted'},'The summary lists each Schedule C line with where it came from. The purchases file has every expense with its tax line and the usual QuickBooks account name. The journal file posts the year\'s depreciation in QuickBooks Online (Settings > Import data > Journal entries).'),
       h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:summary},'Year summary (.csv)'), h('button',{class:'btn ghost',type:'button',onclick:detail},'Every purchase (.csv)'),
-        h('button',{class:'btn ghost',type:'button',onclick:assets},'Equipment and depreciation (.csv)'), h('button',{class:'btn ghost',type:'button',onclick:je},'QuickBooks depreciation entry (.csv)'))));
+        h('button',{class:'btn ghost',type:'button',onclick:assets},'Equipment and depreciation (.csv)'), h('button',{class:'btn ghost',type:'button',onclick:je},'QuickBooks depreciation entry (.csv)')), A.guide ? A.guide('quickbooks', 'How to bring this into QuickBooks') : null));
   }
   // ---------- hidden effects of a decision, in place (app/ripple.js) ----------
   function rippleCard(box, title, kind, values){

@@ -221,7 +221,7 @@
       ...(sq ? [['Home office', y+'-12-31', sq+' sq ft (simplified)', office.toFixed(2), '', '']] : [])]));
     v.append(h('div',{class:'card'}, h('h2',null,'Send to your accountant or QuickBooks'),
       h('p',{class:'small muted'},'The QuickBooks file lists each expense with its account, ready to map in QuickBooks\' import. The full records file has everything above in one sheet. Receipt photos stay on the device that took them for now.'),
-      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:qb},'QuickBooks expenses (.csv)'), h('button',{class:'btn ghost',type:'button',onclick:pack},'Full tax records (.csv)'))));
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:qb},'QuickBooks expenses (.csv)'), h('button',{class:'btn ghost',type:'button',onclick:pack},'Full tax records (.csv)')), A.guide ? A.guide('quickbooks', 'How to bring this into QuickBooks') : null));
   }
 
   A.register({id:'taxlog', name:'Tax records', what:'Mileage log (managers and owner), receipt photos, stock write-offs and notes for the books, logged during shifts. Year-end summary and QuickBooks-ready export.', tiers:['lead','manager','owner'],

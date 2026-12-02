@@ -69,7 +69,7 @@
     const inp = h('input',{type:'text',value:shop || '',placeholder:'yourstore.myshopify.com','aria-label':'Shopify store address',autocomplete:'off'});
     const b = h('button',{class:'btn',type:'button'},'Connect Shopify');
     b.onclick = () => busy(b, 'Opening Shopify…', async () => { const r = await call('shopify-auth',{action:'start', shop:inp.value}); if (!r.url) throw new Error(r.hint || r.error || 'no link'); location.href = r.url; });
-    return h('div',null, h('p',{class:'small muted'},'Type the store\'s .myshopify.com address (Shopify admin > Settings > Domains). Shopify asks you to approve; then you come back here.'), h('div',{class:'row'}, inp, b));
+    return h('div',null, h('p',{class:'small muted'},'Type the store\'s .myshopify.com address (Shopify admin > Settings > Domains). Shopify asks you to approve; then you come back here.'), h('div',{class:'row'}, inp, b), A.guide ? A.guide('shopify') : null);
   }
 
   function salesCard(days){

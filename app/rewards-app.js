@@ -217,6 +217,10 @@
     const go = h('button',{class:'btn wide', type:'submit'}, 'Ask the store');
     main.append(h('section',{class:'card'}, h('h1',null,'Hold a book for me'),
       h('p',{class:'small muted'}, 'We\'ll check the shelf or order it in, then let you know when it\'s ready to pick up.'),
+      h('ol',{class:'small', style:'margin:0;padding-left:1.2rem;display:grid;gap:.25rem'},
+        h('li',null,'Tell us the title, author or ISBN, and anything that matters (paperback or hardcover, how many, when you need it).'),
+        h('li',null,'We check our shelves first. If we don\'t have it, we order it in from the publisher or a wholesaler, usually within a week or two.'),
+        h('li',null,'We text or email you when it\'s on the hold shelf. Some special orders ask for a small deposit.')),
       h('form',{style:'display:grid;gap:.8rem', onsubmit:e => { e.preventDefault(); busy(go, 'Sending…', async () => {
         if (DEMO) me.holds.unshift({id:Date.now(), title:t.value, note:n.value, status:'new', at:new Date().toISOString()});
         else { await rpc('rewards_request_hold', {p_title:t.value, p_note:n.value}); await load(); }

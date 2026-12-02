@@ -174,7 +174,8 @@
     const preview = h('p',{class:'small','aria-live':'polite'});
     f.append(h('h2',null,'The line'),
       h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'line_on',checked:!!s.line_on}),'The robot answers the order line'),
-      inp('line_number','Order line number (from Twilio)',{type:'tel',placeholder:'+17155550100'},'The number callers dial. Twilio sends its calls to the robot (docs/PHONE-LINE.md).'),
+      inp('line_number','Order line number (from Twilio)',{type:'tel',placeholder:'+17155550100'},'The number callers dial. Twilio sends its calls to the robot.'),
+      A.guide ? A.guide('twilio') : null,
       inp('store_name','Store name, as the robot says it',{maxlength:'80'}),
       inp('owner_name','Who follows up',{maxlength:'40'},'Used like this: "Sam will call you back."'),
       inp('service_name','What the service is called',{maxlength:'60'}),
@@ -184,7 +185,7 @@
       h('label',{class:'f'},'Ordering fee', h('select',{name:'fee_rule'}, [['greater','A percent or a flat fee, whichever is more'],['pct','A percent of the price'],['flat','A flat fee per order']].map(([k,t]) => h('option',{value:k, selected:s.fee_rule === k}, t)))),
       h('div',{class:'grid g2'}, inp('fee_flat','Flat fee ($)',{type:'number',min:'0',step:'0.5'}), pctIn('fee_pct','Percent fee (%)')),
       h('div',{class:'grid g2'}, pctIn('deposit_pct','Deposit up front (%)'), inp('deposit_min','Smallest deposit ($)',{type:'number',min:'0',step:'1'})),
-      preview,
+      preview, A.guide ? A.guide('stripe', 'Where to find this info: deposit links') : null,
       h('p',{class:'small muted'},'Sales tax: in Wisconsin a fee charged as part of selling taxable goods is usually taxable too. Ring the fee up in Shopify with the book. Check with your accountant.'),
       h('h2',null,'Ordering by itself'),
       owner ? null : A.needLevel('owner','Ordering by itself',{inline:true}),
