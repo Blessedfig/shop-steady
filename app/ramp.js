@@ -426,6 +426,6 @@
   A.badges.ramp = () => { const p = myPlan(); if (!p) return null; const st = status(p); return st.finished ? null : {t:st.tr.unit+' '+(st.cur+1)+' of '+st.days.length, hot:true}; };
 
   A.helpLevel = mode; A.setHelpLevel = setMode; // guides.js reads this: full steps (new) or a short checklist (expert)
-  window.SSRamp = {TRACKS, plans, add, myPlan, status, nextUp, card, mark, visit, focus, focusing, simpleLater, showAll, recap, decorate, explain, mode, setMode, askMode};
+  window.SSRamp = {TRACKS, plans, add, myPlan, status, nextUp, card, mark, visit, focus, focusing, simpleLater, showAll, recap, decorate, explain, mode, setMode, askMode, tick, helpLines:() => HELP};
   A.register({id:'handover', views:{ramp:{t:'First days', ic:'🧭', render:rampView, area:'home', group:'Start here'}}});
 })();
