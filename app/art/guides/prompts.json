@@ -50,11 +50,6 @@
         "walt",
         "sam",
         "june"
-      ],
-      "ref_for": [
-        "walt",
-        "sam",
-        "june"
       ]
     },
     {
@@ -215,12 +210,7 @@
         "roscoe"
       ],
       "where": "Top of the lessons; the story page",
-      "prompt": "A character sheet: Margot, Augustus and Roscoe standing side by side, full body, each in their usual outfit and holding their usual item (Margot a leather portfolio, Augustus his cane, Roscoe his briefcase), Roscoe pointing mid-sentence. Room enough around them that all three are easy to see. Each face shows a clear, lively emotion: Margot a confident knowing half-smile with one eyebrow raised over her glasses, Augustus a wise, amused smile with twinkling eyes, Roscoe a huge eager toothy grin with raised eyebrows.",
-      "ref_for": [
-        "margot",
-        "augustus",
-        "roscoe"
-      ]
+      "prompt": "A character sheet: Margot, Augustus and Roscoe standing side by side, full body, each in their usual outfit and holding their usual item (Margot a leather portfolio, Augustus his cane, Roscoe his briefcase), Roscoe pointing mid-sentence. Room enough around them that all three are easy to see. Each face shows a clear, lively emotion: Margot a confident knowing half-smile with one eyebrow raised over her glasses, Augustus a wise, amused smile with twinkling eyes, Roscoe a huge eager toothy grin with raised eyebrows."
     },
     {
       "id": "mentor-margot",
