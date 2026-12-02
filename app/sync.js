@@ -10,17 +10,17 @@
 (function(){
   const A = window.SSApp; if (!A) return;
   const {h, head, toast} = A;
-  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal']; // 'catalog' is shared separately by count.js
+  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney']; // 'catalog' is shared separately by count.js
   // Only a store manager or the owner can read or save these (supabase/private-areas.sql): staff phones never get them.
-  const PRIVATE = ['writeoffs','trips','pay','costs','safe','staffnotes','hr','decisions','payroll','opps'];
+  const PRIVATE = ['writeoffs','trips','pay','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney'];
   // Only the owner can read or save these (supabase/payroll.sql). Shared only once the database says so.
   const OWNER_ONLY = ['payroll'];
   let ownerGateOk = false;
   // Newer private areas are shared only after the database confirms it keeps them private (supabase/hr.sql has run);
   // until then they stay on this device, so a manager's notes can never land somewhere staff could read them.
   const GATED = ['hr','decisions'];
-  let gateOk = false, oppsOk = false; // 'opps' waits for supabase/opportunities.sql
-  const shareable = k => k === 'opps' ? oppsOk : ((!GATED.includes(k) || gateOk) && (!OWNER_ONLY.includes(k) || ownerGateOk));
+  let gateOk = false, oppsOk = false, hmOk = false; // 'opps' waits for supabase/opportunities.sql, 'handmoney' for supabase/handover.sql
+  const shareable = k => k === 'opps' ? oppsOk : k === 'handmoney' ? hmOk : ((!GATED.includes(k) || gateOk) && (!OWNER_ONLY.includes(k) || ownerGateOk));
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const VKEY = 'shop-steady-sync';
   let sb = null, ver = {}, base = {}, busy = false, again = false, timer = null, statusEl = null, lastErr = '';
@@ -149,6 +149,7 @@
     try { const g = await sb.rpc('private_doc', {k:'hr'}), g2 = await sb.rpc('private_doc', {k:'decisions'}); gateOk = !g.error && g.data === true && !g2.error && g2.data === true; } catch(e){ gateOk = false; }
     try { const g = await sb.rpc('owner_doc', {k:'payroll'}); ownerGateOk = !g.error && g.data === true; } catch(e){ ownerGateOk = false; }
     try { const g3 = await sb.rpc('private_doc', {k:'opps'}); oppsOk = !g3.error && g3.data === true; } catch(e){ oppsOk = false; }
+    try { const g4 = await sb.rpc('private_doc', {k:'handmoney'}); hmOk = !g4.error && g4.data === true; } catch(e){ hmOk = false; }
     applyRole();
     try { base = await IDB.all(); } catch(e){ base = {}; }
     try { status('Loading…'); await pull(true); await push(); status('Saved'); }

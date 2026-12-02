@@ -100,8 +100,8 @@ Deno.serve(async (req) => {
   const { data: name } = await db.rpc("my_name");
   const site = String(body.site ?? "main").replace(/[^a-z0-9_-]/gi, "").slice(0, 30) || "main";
   const keys = rank >= 3
-    ? ["shifts", "till", "inv", "people", "notes", "staffnotes", "receiving", "voice", "exp", "tax", "costs", "safe", "trips", "writeoffs"]
-    : rank === 2 ? ["shifts", "till", "inv", "people", "notes", "receiving", "voice"] : ["shifts", "till", "inv"];
+    ? ["shifts", "till", "inv", "people", "notes", "staffnotes", "receiving", "voice", "exp", "tax", "costs", "safe", "trips", "writeoffs", "handbook", "handmoney"]
+    : rank === 2 ? ["shifts", "till", "inv", "people", "notes", "receiving", "voice", "handbook"] : ["shifts", "till", "inv", "handbook"];
   const { data: docs } = await db.from("app_docs").select("key,data").in("key", [...keys, "setup"]);
   const parts: string[] = [];
   // deno-lint-ignore no-explicit-any
@@ -123,6 +123,8 @@ Deno.serve(async (req) => {
     } else if (k === "voice") {
       // deno-lint-ignore no-explicit-any
       d = { ...d, staff: (d.staff ?? []).map((x: any) => x.anon ? { ...x, by: "Anonymous" } : x) };
+    } else if (k === "handbook" || k === "handmoney") {
+      d = here(d); // "How this store runs" and (managers+) the money picture, for this store only
     } else if (k === "notes" && rank < 3) {
       // deno-lint-ignore no-explicit-any
       d = (Array.isArray(d) ? d : []).filter((x: any) => x.kind !== "staff");
