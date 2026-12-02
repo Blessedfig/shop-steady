@@ -35,7 +35,7 @@
   const P = () => { const s = S(); s.payroll = s.payroll || {}; const p = s.payroll;
     p.settings = p.settings || {provider:'gusto', freq:'biweekly', anchor:'', lag:5, sui:RATES.suiNew};
     if (!p.settings.ownerMode) p.settings.ownerMode = 'draws'; // 'draws' (sole owner, partner) or 'salary' (S-corp or C-corp owner on payroll)
-    p.runs = p.runs || []; p.people = p.people || {}; p.check = p.check || {}; p.est = p.est || []; return p; };
+    p.runs = p.runs || []; p.bonuses = p.bonuses || []; p.people = p.people || {}; p.check = p.check || {}; p.est = p.est || []; return p; };
   const site = () => S().site;
   const team = () => ((S().shifts || {}).team || {})[site()] || [];
   const staff = () => team().filter(p => p.tier !== 'owner');
@@ -97,6 +97,12 @@
       const reg = wks.reduce((a,w) => a + w.reg, 0), ot = wks.reduce((a,w) => a + w.ot, 0), gross = r2(wks.reduce((a,w) => a + w.gross, 0));
       rows.push({id:p.id, n:p.n, name:payName(p), rate, reg, ot, gross, weeks:wks});
     });
+    // Quest bonuses the owner OK'd (quests.js) are paid in the period they were OK'd, on top of the hours.
+    (P().bonuses || []).filter(b => b.site === site() && b.date >= per.start && b.date <= per.end).forEach(b => {
+      let row = rows.find(x => x.id === b.pid);
+      if (!row){ const p = staff().find(x => x.id === b.pid); if (!p) return; row = {id:p.id, n:p.n, name:payName(p), rate:rateOf(p), reg:0, ot:0, gross:0, weeks:[]}; rows.push(row); }
+      row.bonus = r2((row.bonus || 0) + b.amt); row.gross = r2(row.gross + b.amt); (row.bonusWhy = row.bonusWhy || []).push(b.why);
+    });
     // An owner on salary is paid like any other worker: a set amount each pay period, not from the time clock.
     if (salaryMode()) owners().forEach(p => { const g = r2(+P().settings.ownerSalary || 0); if (g > 0) rows.push({id:p.id, n:p.n, name:payName(p), rate:0, reg:0, ot:0, gross:g, weeks:[], salaried:true}); });
     return {weeks, rows, open};
@@ -121,11 +127,12 @@
   const wkLabel = wk => wk+' to '+addDays(wk, 6);
   function byWeekCsv(run){ // Gusto reads a workweek column to check overtime per week
     return toCsv([['Employee','Workweek','Regular hours','Overtime hours','Hourly rate','Gross pay'],
-      ...run.rows.flatMap(x => x.salaried ? [[x.name, 'Salary '+run.start+' to '+run.end, '', '', '', x.gross.toFixed(2)]] : x.weeks.map(w => [x.name, wkLabel(w.wk), hrs(w.reg), hrs(w.ot), x.rate.toFixed(2), w.gross.toFixed(2)]))]);
+      ...run.rows.flatMap(x => x.salaried ? [[x.name, 'Salary '+run.start+' to '+run.end, '', '', '', x.gross.toFixed(2)]] : x.weeks.map(w => [x.name, wkLabel(w.wk), hrs(w.reg), hrs(w.ot), x.rate.toFixed(2), w.gross.toFixed(2)])
+        .concat(x.bonus ? [[x.name, 'Bonus '+run.start+' to '+run.end, '', '', '', x.bonus.toFixed(2)]] : []))]);
   }
   function totalsCsv(run){
-    return toCsv([['Employee','Pay period start','Pay period end','Pay date','Regular hours','Overtime hours','Hourly rate','Gross pay'],
-      ...run.rows.map(x => [x.name, run.start, run.end, run.payday, x.salaried ? 'salary' : hrs(x.reg), x.salaried ? '' : hrs(x.ot), x.salaried ? '' : x.rate.toFixed(2), x.gross.toFixed(2)])]);
+    return toCsv([['Employee','Pay period start','Pay period end','Pay date','Regular hours','Overtime hours','Hourly rate','Bonus','Gross pay'],
+      ...run.rows.map(x => [x.name, run.start, run.end, run.payday, x.salaried ? 'salary' : hrs(x.reg), x.salaried ? '' : hrs(x.ot), x.salaried ? '' : x.rate.toFixed(2), (x.bonus || 0).toFixed(2), x.gross.toFixed(2)])]);
   }
 
   // ---------- screens ----------
@@ -165,7 +172,7 @@
 
   function table(run){
     const tb = h('tbody'); run.rows.forEach(x => tb.append(h('tr',null, h('td',null,x.name), h('td',null,hrs(x.reg)+' h'),
-      h('td',null, x.ot ? h('span',{class:'chip amber'}, hrs(x.ot)+' h') : '0'), h('td',null, x.salaried ? 'Salary' : money(x.rate)), h('td',null,money(x.gross)))));
+      h('td',null, x.ot ? h('span',{class:'chip amber'}, hrs(x.ot)+' h') : '0'), h('td',null, x.salaried ? 'Salary' : money(x.rate)), h('td',null,money(x.gross), x.bonus ? h('span',{class:'small muted',title:(x.bonusWhy || []).join(', ')},' incl. '+money(x.bonus)+' bonus') : null))));
     const total = r2(run.rows.reduce((a,x) => a + x.gross, 0));
     return card('Hours and gross pay',
       run.rows.length ? h('div',{class:'tablewrap',tabindex:'0',role:'region','aria-label':'Pay run'},
