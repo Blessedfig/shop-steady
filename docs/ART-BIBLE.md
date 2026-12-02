@@ -12,6 +12,21 @@ The guides, lessons and story use one cast in one style. These rules make pictur
 | Master reference | `app/art/guides/ref-lineup.png` | The approved six-character lineup. Attach it to every prompt. |
 | Template | `node tools/art-prompt.js <id>` | Builds the whole message. Only the scene line differs between pictures. |
 
+## Proportion sheet
+
+Measured from the approved lineup (see `app/art/guides/height-chart.png`). The same text is part of every character's sheet in `prompts.json`, so it goes out with every prompt.
+
+| Character | Height | Heads tall | Build | Eyes |
+|---|---|---|---|---|
+| Sam | 6'2", tallest | 6 | slim, shoulders 1.4 heads wide, legs 52% | slightly large, green, halfway down |
+| Augustus | 6'0" stooped (6'3" straight), head at Sam's brows | 6.5 | bony, shoulders 1.3 heads, legs 50% | smallish, pale blue, deep-set under heavy brows |
+| Margot | 6'0" in loafers | 6.5 | curvy hourglass, shoulders 1.5 heads, hips as wide as shoulders, legs 50%; always modest professional clothes and poses | medium almond, green, behind glasses |
+| Roscoe | 5'8" | 5.5 | wiry, shoulders 1.4 heads, legs 50% | medium hazel, a bit above halfway, mobile brows |
+| Walt | 5'3" (glasses to 5'4") | 4.5 | pear-shaped, belly wider than his 1.6-head shoulders, legs 40% | medium, light blue, close to his round nose |
+| June | 5'1" (bun and bow to 5'4") | 5 | petite, shoulders 1.4 heads, legs 47% | the largest of the cast, dark brown, long lashes |
+
+Order, shortest to tallest: June, Walt (heads about level), Roscoe, Margot and stooped Augustus (about level), Sam. Image generators hold this order reliably but not exact inches, so the QA check is the order and the rough gaps, not a ruler.
+
 ## Making a picture
 
 1. Add the picture to `images` in `prompts.json`: `id`, `size`, `setting`, `cast`, `where`, and a one or two sentence `prompt` (the scene line). Say what each face feels.
@@ -37,7 +52,8 @@ Characters (compare against the lineup)
 - [ ] Margot: chestnut waves, tortoiseshell glasses, pine blazer and cropped trousers, cream blouse, portfolio.
 - [ ] Augustus: 86, very tall, stooped, white wispy hair and short beard, round gold specs, navy double-breasted blazer, walnut cane.
 - [ ] Roscoe: wiry, toothy grin, gray temples and a stray curl, mustard/brandy houndstooth coat, pine knit tie, spilling briefcase.
-- [ ] Heights match the lineup; nobody gained or lost an accessory.
+- [ ] Height order matches the proportion sheet (June, Walt, Roscoe, Margot and Augustus, Sam); nobody gained or lost an accessory.
+- [ ] Margot: curvy figure but modest, professional clothes and framing.
 
 Content
 - [ ] No words, letters or numbers anywhere (screens, papers, spines, signs).
