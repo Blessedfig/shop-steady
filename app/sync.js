@@ -66,7 +66,16 @@
       l.forEach(x => { if (!ids.has(String(x.id)) && !sample(x)) out.push(clone(x)); }); return out; }
     return clone(r);
   }
-  function status(t, err){ lastErr = err ? t : ''; if (statusEl){ statusEl.textContent = t; statusEl.className = 'syncst'+(err ? ' err' : ''); } }
+  function status(t, err){ lastErr = err ? t : ''; if (statusEl){ statusEl.textContent = t; statusEl.className = 'syncst'+(err ? ' err' : ''); }
+    try { document.dispatchEvent(new Event('ss-sync')); } catch(e){} } // the offline banner in shell.js listens
+  // Parts of the app with changes this device has not sent yet (for the offline banner).
+  function mine(k){ const S = A.state();
+    if (S[k] === undefined || same(S[k], base[k])) return false;
+    if ((k === 'setup' || k === 'mods') && A.myRole !== 'owner') return false;
+    if (PRIVATE.includes(k) && !(A.myRole === 'owner' || A.myRole === 'manager')) return false;
+    if (OWNER_ONLY.includes(k) && A.myRole !== 'owner') return false;
+    return shareable(k); }
+  const waiting = () => sb ? SHARED.filter(mine).length : 0;
   const typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button'; };
   let rerender = false;
   function refresh(){ if (typing()){ rerender = true; return; } rerender = false; A.fillSwitchers(); A.route(); }
@@ -94,11 +103,7 @@
     try {
       const S = A.state();
       for (const k of SHARED){
-        if (S[k] === undefined || same(S[k], base[k])) continue;
-        if ((k === 'setup' || k === 'mods') && A.myRole !== 'owner') continue;
-        if (PRIVATE.includes(k) && !(A.myRole === 'owner' || A.myRole === 'manager')) continue;
-        if (OWNER_ONLY.includes(k) && A.myRole !== 'owner') continue;
-        if (!shareable(k)) continue;
+        if (!mine(k)) continue;
         for (let tries = 0; tries < 4; tries++){
           status('Saving…');
           const snap = clone(S[k]);
@@ -158,7 +163,8 @@
   function onServer(k, id){ const b = base[k]; if (!b) return false;
     if (!seenCache[k] || seenCache[k].v !== ver[k]) seenCache[k] = {v:ver[k], s:JSON.stringify(b)};
     return seenCache[k].s.includes('"id":"'+id+'"'); }
-  A.sync = {gateOk:()=>gateOk, oppsOk:()=>oppsOk, start, merge, mergeFirst, pull:() => pull(), push, onServer};
+  window.addEventListener('offline', () => status('Offline: changes are kept here and sync later', true));
+  A.sync = {waiting, failing:() => !!lastErr, gateOk:()=>gateOk, oppsOk:()=>oppsOk, start, merge, mergeFirst, pull:() => pull(), push, onServer};
 
   // ---------- owner: Team logins ----------
   const NAMES = () => ({staff:A.tierName('staff'), lead:A.tierName('lead'), manager:A.tierName('manager'), owner:A.tierName('owner')});

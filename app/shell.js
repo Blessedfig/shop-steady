@@ -88,11 +88,26 @@
                   ['out','📝','We\'re out of…'],['custvoice','🗣️','A customer asked'],['teamvoice','💬','Message the owner'],['schedule','📅','My schedule and pay'],
                   ['ask','🙋','Ask a question'],['training','🎓','Training']];
   const simple = () => S.tier === 'staff';
+  // Front desk tiles show what is waiting behind them ("2 on hold", "3 of 5 done"). A module adds one with
+  // SSApp.badges.pickup = () => ({t:'2 on hold', hot:true}); hot ones stand out. Empty or null shows nothing.
+  const badges = {};
+  const badgeOf = k => { try { const b = badges[k] && badges[k](); return b && b.t ? b : null; } catch(e){ console.error(e); return null; } };
+  const WEEKDAY = {weekday:'long', month:'long', day:'numeric'};
   function simpleHome(v){
     const name = (window.SSApp.myName || '').split(/[ @]/)[0];
-    v.append(h('h1',{class:'simplehi'}, name ? 'Hi, '+name : 'Hi!'));
-    v.append(h('div',{class:'bigtiles'}, SIMPLE.filter(([k]) => VIEWS[k] && viewOn(k)).map(([k,ic,t]) => h('a',{class:'tile big',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},ic), h('b',null,t)))));
-    if (VIEWS.kiosk && viewOn('kiosk')) v.append(h('p',{class:'small muted'},'Clock in and out on the store tablet.'));
+    const line = badges._today ? (() => { try { return badges._today(); } catch(e){ return ''; } })() : '';
+    v.append(h('div',{class:'simplehead'}, h('h1',{class:'simplehi'}, name ? 'Hi, '+name : 'Hi!'),
+      h('p',{class:'muted'}, new Date().toLocaleDateString(undefined, WEEKDAY) + (line ? ' · '+line : ''))));
+    const tile = (k, ic, t, href, cls) => { const b = badgeOf(k);
+      return h('a',{class:'tile big'+(cls ? ' '+cls : ''),href:href || '#/'+k,'aria-label':b ? t+', '+b.t : null}, h('span',{class:'ic','aria-hidden':'true'},ic), h('b',null,t),
+        b ? h('span',{class:'badge'+(b.hot ? ' hot' : ''),'aria-hidden':'true'}, b.t) : null); };
+    const tiles = SIMPLE.filter(([k]) => VIEWS[k] && viewOn(k)).map(([k,ic,t]) => tile(k, ic, t));
+    // Clock in right here on a tablet; phones keep the store tablet as the time clock.
+    const tablet = Math.min(screen.width, screen.height) >= 600 && (navigator.maxTouchPoints > 0 || matchMedia('(any-pointer:coarse)').matches);
+    const clock = VIEWS.clock && viewOn('kiosk');
+    if (clock && tablet) tiles.unshift(tile('clock', '⏱️', 'Clock in or out', '#/clock'));
+    v.append(h('div',{class:'bigtiles'}, tiles));
+    if (clock && !tablet) v.append(h('p',{class:'small muted'},'Clock in and out on the store tablet.'));
   }
   R.home = v => {
     if (simple()) return simpleHome(v);
@@ -149,7 +164,7 @@
     const m = (location.hash||'').match(/^#\/([a-z]+)(?:\/(.*))?/);
     current = m && VIEWS[m[1]] && viewOn(m[1]) ? m[1] : 'home';
     param = m && m[2] ? decodeURIComponent(m[2]) : '';
-    renderNav(current);
+    renderNav(current); netbar();
     const main = $('main'); main.textContent = '';
     document.body.classList.toggle('simple', simple());
     document.body.classList.toggle('stafflogin', window.SSApp.myRole === 'staff');
@@ -160,6 +175,24 @@
     window.scrollTo(0,0);
   }
   window.addEventListener('hashchange', () => { if (!$('app').hidden) route(); });
+
+  // Front desk gets a slim header: the level and store switchers, Password and Sign out sit behind one Menu button.
+  { const mb = $('menuBtn'), top = document.querySelector('header.top');
+    if (mb && top){ mb.addEventListener('click', () => { const open = !top.classList.contains('open'); top.classList.toggle('open', open); mb.setAttribute('aria-expanded', String(open)); });
+      window.addEventListener('hashchange', () => { top.classList.remove('open'); mb.setAttribute('aria-expanded','false'); }); } }
+
+  // Offline: a plain banner says the work is safe on this device and how much is waiting to send (sync.js tells us).
+  function netbar(){
+    const bar = $('netbar'); if (!bar) return;
+    const sy = window.SSApp && window.SSApp.sync, off = navigator.onLine === false, failing = !!(sy && sy.failing && sy.failing());
+    if (!off && !failing){ bar.hidden = true; return; }
+    const w = sy && sy.waiting ? sy.waiting() : 0, stuck = !off && w > 0;
+    bar.hidden = !(off || stuck);
+    if (bar.hidden) return;
+    bar.textContent = (off ? 'You\'re offline. Keep working: everything is saved on this device' : 'Can\'t reach the server right now. Your work is saved on this device')
+      + (w ? ' and '+w+' change'+(w === 1 ? ' is' : 's are')+' waiting to send.' : '.') + (off ? ' It sends by itself when the internet is back.' : ' It will try again.');
+  }
+  window.addEventListener('online', netbar); window.addEventListener('offline', netbar); document.addEventListener('ss-sync', netbar);
 
   // ---------- calendar, spreadsheet and chat helpers (no customer details leave the app: title, role, link) ----------
   const TZ = D.TIMEZONE || 'America/Chicago';
@@ -206,7 +239,7 @@
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
   window.SSApp = {D, h, me, state:()=>S, save, toast, copy, site, tier, btype, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
-    teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, param:()=>param, homeHooks, ownerHooks};
+    teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges};
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------
   function gate(msg, err){ $('app').hidden = true; $('gate').hidden = false; const m = $('gateMsg'); m.textContent = msg||''; m.hidden = !msg; m.className = 'msg'+(err?' err':''); }

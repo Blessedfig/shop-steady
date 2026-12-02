@@ -2,7 +2,7 @@
    Tokens live in :root. Swap --sky for your store color and re-check contrast (WCAG AA 4.5:1 for text). */
 /* Workbook visual system: sky on white, rounded type, color held back for meaning. Red is held back for real problems only. */
 :root{
-  --bg:#F2F5F0; --surface:#FFFFFF; --ink:#1A2A22; --muted:#56675E; --line:#D8E0DA; --line-strong:#7D9187;
+  --bg:#F2F5F0; --surface:#FFFFFF; --ink:#1A2A22; --muted:#4B5C53; --line:#D8E0DA; --line-strong:#7D9187;
   --sky:#1B4332; --sky-soft:#E4EEE7; --sky-deep:#CFE0D4;
   --calm:#276B4E; --calm-soft:#E6F2EC; --amber:#9A5B0F; --amber-soft:#FBF1E2;
   --red:#B3261E; --red-soft:#FBE9E7;
@@ -326,3 +326,49 @@ nav.side a.settings{margin-top:1rem;border-top:1px solid var(--line);border-radi
 .scanpanel .row{flex-wrap:wrap;gap:.4rem}
 .damagephotos{display:flex;flex-wrap:wrap;gap:.4rem}
 .damagephotos img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+
+/* ---------- Dec 2026 ease-of-use pass ---------- */
+/* Front desk: slim header, everything else behind one Menu button */
+.menubtn{display:none}
+.topmore{display:contents}
+body.simple .menubtn{display:inline-flex;align-items:center;gap:.35rem;min-height:48px;padding:.4rem 1rem;border-radius:99px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font-weight:700;cursor:pointer}
+body.simple .top:not(.open) .topmore{display:none}
+body.simple .top.open .topmore{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.5rem .75rem;flex-basis:100%}
+/* Front desk home: date and today's shift under the greeting, counts on the tiles */
+.simplehead{margin:.25rem 0 1rem}
+.simplehead .simplehi{margin:0}
+.simplehead p{margin:.2rem 0 0}
+.tile.big{position:relative}
+.tile .badge{display:inline-block;justify-self:center;margin-top:.15rem;padding:.15rem .6rem;border-radius:99px;background:var(--bg);border:1px solid var(--line);color:var(--ink);font-size:.88rem;font-weight:700}
+.tile .badge.hot{background:var(--mustard);border-color:var(--mustard);color:var(--ink)}
+/* offline banner */
+.netbar{position:sticky;top:0;z-index:30;background:var(--amber-soft);border-bottom:2px solid var(--amber);color:var(--ink);font-weight:600;padding:.65rem max(16px,env(safe-area-inset-left));text-align:center}
+/* checklist: one part at a time, progress, whole row to tap */
+.cl-progress{display:flex;align-items:center;gap:.75rem;margin:.2rem 0 .6rem}
+.cl-progress .bar{flex:1;height:10px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.cl-progress .bar i{display:block;height:100%;background:var(--pine)}
+.cl-steps{display:grid;gap:.4rem;margin:.4rem 0 .8rem}
+.cl-steps .checkrow{padding:.55rem .75rem;border-radius:12px;background:var(--bg);align-items:center}
+.cl-steps .checkrow input{width:28px;height:28px;flex:none}
+.cl-steps .checkrow.done{opacity:.75}
+.cl-steps .checkrow.done > span > span:first-child{text-decoration:line-through}
+.wrongbox{display:grid;gap:.6rem;border-top:1px solid var(--line);padding-top:.8rem}
+/* schedule for staff: next shift first, only days with shifts */
+.nextshift{border-left:6px solid var(--mustard)}
+.weeknav{display:flex;align-items:center;gap:.5rem;flex-wrap:nowrap}
+.weeknav b{flex:1;text-align:center}
+.weeknav .btn{min-width:48px}
+/* owner setup list */
+.setuplist{list-style:none;margin:0;padding:0;display:grid;gap:.35rem}
+.setuplist a,.setuplist .done{display:flex;gap:.6rem;align-items:center;min-height:48px;padding:.45rem .75rem;border-radius:12px;background:var(--bg);text-decoration:none;color:var(--ink);font-weight:600}
+.setuplist .done{color:var(--muted);font-weight:500}
+.setuplist .tick{flex:none;width:1.6rem;height:1.6rem;border-radius:99px;border:2px solid var(--line-strong);display:grid;place-items:center;font-size:.9rem}
+.setuplist .done .tick{background:var(--pine);border-color:var(--pine);color:#fff}
+.headline .act{flex-basis:100%;margin-top:.3rem}
+.quickjot{display:flex;gap:.5rem;align-items:stretch}
+.quickjot input{flex:1;min-width:0}
+/* easier to read and tap */
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+p.small a,span.small a,li a,.muted a{display:inline-block;padding:.35rem 0;min-height:32px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+.setuplist .todo{color:var(--ink);font-weight:600}

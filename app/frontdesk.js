@@ -143,4 +143,11 @@
 
   A.register({id:'frontdesk', name:'Front desk', what:'The everyday counter jobs in a few taps: customer pickups, checking in deliveries, and telling managers what ran out.', tiers:['staff','lead','manager','owner'],
     views:{pickup:{t:'Customer pickup', ic:'🛍️', render:pickup}, checkin:{t:'Check in a delivery', ic:'📦', render:checkin}, out:{t:'We\'re out of…', ic:'📝', render:out}}});
+
+  // Counts on the Front desk tiles (shell.js): what is waiting behind each button.
+  const plural = (n, one, many) => n+' '+(n === 1 ? one : many);
+  A.badges.pickup = () => { const n = custs().reduce((t,c) => t + (c.orders||[]).filter(o => o.status === 'Arrived, customer told').length, 0);
+    return n ? {t:plural(n, 'on the hold shelf', 'on the hold shelf'), hot:true} : null; };
+  A.badges.checkin = () => { const n = ships().filter(x => x.status !== 'done' && !x.desk).length; return n ? {t:plural(n, 'delivery due', 'deliveries due'), hot:true} : null; };
+  A.badges.out = () => { const n = REQ().filter(r => r.site === S().site && r.status === 'open').length; return n ? {t:plural(n, 'on the list', 'on the list')} : null; };
 })();

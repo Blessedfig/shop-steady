@@ -13,6 +13,8 @@
   const shiftMin = s => { let d = tmin(s.end) - tmin(s.start); if (d <= 0) d += 1440; return d; };
   const hrs = m => Math.round(m/6)/10;
   const weekStart = iso => { const d = new Date(iso+'T12:00:00'); return addDays(iso, -d.getDay()); }; // workweek Sunday to Saturday
+  const dayName = d => { const t = isoDay(new Date()); return d === t ? 'Today' : d === addDays(t,1) ? 'Tomorrow' : DOW[new Date(d+'T12:00:00').getDay()]+' '+A.fmtDate(d).replace(/, \d{4}$/,''); };
+  const shiftText = s => dayName(s.date)+', '+tShort(s.start)+' to '+tShort(s.end);
   const OT_WEEK = 40; // federal FLSA and Wisconsin: 1.5x pay after 40 hours in a workweek
   // A punch is stored as a UTC time. Its day (and so its workweek) is the store's local day, not the UTC day,
   // or an evening clock-in after 6 PM in Wisconsin would land in the next day or the next week's overtime.
@@ -119,6 +121,8 @@
   const whoAmI = () => { // in the test version, "View as" picks a sample person of that tier
     const t = team().find(p => p.tier === S().tier) || team()[0]; return t ? t.n : '';
   };
+  // The signed-in person's own name on the team list (linked on the Team screen), else the sample person for this level.
+  const meName = () => { const me = A.myRole && A.myPay && team().find(p => p.id === A.myPay.id); return me ? me.n : whoAmI(); };
   const openPunch = n => punches().find(p => p.who === n && !p.out);
 
   // ---------- workers under 16 (federal child labor rules, which Wisconsin follows) ----------
@@ -189,12 +193,23 @@
     ensure().then(() => {
       const wk = S().schedWeek || weekStart(isoDay(new Date()));
       const days = [...Array(7)].map((_,i) => addDays(wk, i));
-      const nav = h('div',{class:'row'},
-        h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ S().schedWeek = addDays(wk,-7); A.save(); A.route(); }},'‹ Last week'),
-        h('b',null,'Week of '+A.fmtDate(wk)),
-        h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ S().schedWeek = addDays(wk,7); A.save(); A.route(); }},'Next week ›'));
+      const nav = h('div',{class:'weeknav'},
+        h('button',{class:'btn quiet sm',type:'button','aria-label':'Last week',onclick:()=>{ S().schedWeek = addDays(wk,-7); A.save(); A.route(); }},'‹'),
+        h('b',null,'Week of '+A.fmtDate(wk).replace(/, \d{4}$/,'')),
+        h('button',{class:'btn quiet sm',type:'button','aria-label':'Next week',onclick:()=>{ S().schedWeek = addDays(wk,7); A.save(); A.route(); }},'›'));
+      const mine = isMgr() ? null : meName();
+      if (mine){ // staff: the next shift first, then only the days they work
+        const up = sched().filter(s => s.who === mine && s.date >= today()).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start));
+        v.append(h('div',{class:'card nextshift'}, h('h2',null,'Your next shift'),
+          up.length ? h('p',{style:'font-size:1.25rem;font-weight:700;margin:.2rem 0'}, shiftText(up[0])) : h('p',null,'Nothing scheduled yet. Your manager adds shifts here.'),
+          up.length > 1 ? h('p',{class:'small muted'}, 'After that: '+up.slice(1,4).map(shiftText).join(' · ')) : null));
+        v.append(nav);
+        const wkList = sched().filter(s => s.who === mine && s.date >= wk && s.date < addDays(wk,7)).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start));
+        v.append(h('div',{class:'card'}, wkList.length ? h('div',{class:'list'}, wkList.map(s => h('div',{class:'item'}, h('b',null, dayName(s.date)),
+          h('span',{class:'small muted'}, tShort(s.start)+' to '+tShort(s.end)+' · '+hrs(shiftMin(s))+' h')))) : h('p',{class:'muted'},'No shifts this week.')));
+        v.append(myWeek(wk)); return;
+      }
       v.append(nav);
-      const mine = isMgr() ? null : whoAmI();
       const grid = h('div',{class:'grid g3'});
       days.forEach(d => {
         const list = sched().filter(s => s.date === d && (!mine || s.who === mine)).sort((a,b) => a.start.localeCompare(b.start));
@@ -296,37 +311,60 @@
   // camera on a phone or tablet, photo picker on a computer; null if cancelled (scan.js)
   function takePhoto(){ return A.scanner.photo({max:900, quality:0.7}); }
   // A report that a step wasn't done: a photo keeps it from becoming one person's word against another's.
-  async function reportNotDone(task, who){
+  async function reportNotDone(task, who, note){
     const photo = await takePhoto();
     if (!photo) return toast('A report needs a photo of what wasn\'t done');
-    const note = (prompt('What wasn\'t done? (optional)') || '').slice(0,300);
+    note = String(note || '').slice(0,300);
     X().reports = X().reports || [];
     X().reports.unshift({id:uid(), site:S().site, date:today(), task, by:who || A.me(), at:new Date().toISOString(), photo, note, status:'open'});
     if (X().reports.length > 60) X().reports.length = 60; // keeps this browser's storage small until photos move to the database
     A.save(); toast('Report sent to managers'); A.route();
   }
+  // Today's checklist, one part at a time: opening until 2 PM, then closing (the other part is one tap away).
+  // Each step is one big row to tap. Anything wrong goes through one "Something's wrong" button, with a photo.
+  const partNow = () => new Date().getHours() < 14 ? 'open' : 'close';
+  let partPick = null; // this screen only, never saved
+  const PARTS = {open:'Opening', close:'Closing'};
+  function checkCount(part){ const done = (X().checks[S().site+':'+today()]) || {}, L = lists()[part] || [];
+    return {done:L.filter((_,i) => done[part+i]).length, total:L.length}; }
   function checklistCard(who){
     const d = today(), key = S().site+':'+d, done = (X().checks[key] = X().checks[key] || {});
-    const L = lists(), card = h('div',{class:'card'}, h('h2',null,'Today\'s checklist'));
+    const L = lists(), part = partPick || partNow(), steps = L[part] || [];
+    const card = h('div',{class:'card'}, h('h2',null,'Today\'s checklist'));
     const needPhoto = !!(person(who) || {}).photoProof; // on only for someone with a documented performance issue
+    card.append(h('div',{class:'seg',role:'group','aria-label':'Which checklist'}, Object.keys(PARTS).map(k => { const c = checkCount(k);
+      return h('button',{type:'button','aria-pressed':String(k === part),class:k === part ? 'on' : null,onclick:()=>{ partPick = k; A.route(); }}, PARTS[k]+' '+c.done+'/'+c.total); })));
+    const c = checkCount(part);
+    card.append(h('div',{class:'cl-progress'}, h('b',null, c.total && c.done === c.total ? 'All '+c.total+' done. Thank you!' : c.done+' of '+c.total+' done'),
+      h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+(c.total ? Math.round(100*c.done/c.total) : 0)+'%'}))));
     if (needPhoto) card.append(h('p',{class:'small muted'},'A photo is needed when you tick a step off.'));
-    [['open','Opening'],['close','Closing']].forEach(([k,name]) => {
-      card.append(h('h3',null,name));
-      L[k].forEach((task,i) => { const id = k+i, c = done[id];
-        const tick = h('input',{type:'checkbox',checked:!!c,onchange:async e=>{
-          if (!e.target.checked){ delete done[id]; A.save(); return A.route(); }
-          let photo = null;
-          if (needPhoto){ photo = await takePhoto(); if (!photo){ e.target.checked = false; return toast('Add a photo to tick this off'); } }
-          done[id] = {by:who, at:new Date().toISOString(), photo}; A.save(); A.route(); }});
-        card.append(h('div',{class:'checkline'}, h('label',{class:'checkrow'}, tick,
-          h('span',null, task, c ? h('span',{class:'small muted'},' · '+c.by.replace(' (sample)','')+' '+A.fmtTime(c.at)+(c.photo ? ' · photo' : '')) : null)),
-          h('button',{class:'linkbtn small',type:'button',onclick:()=>reportNotDone(task, who)},'Report not done'))); });
-    });
+    const list = h('div',{class:'cl-steps'});
+    steps.forEach((task,i) => { const id = part+i, x = done[id];
+      const tick = h('input',{type:'checkbox',checked:!!x,onchange:async e=>{
+        if (!e.target.checked){ delete done[id]; A.save(); return A.route(); }
+        let photo = null;
+        if (needPhoto){ photo = await takePhoto(); if (!photo){ e.target.checked = false; return toast('Add a photo to tick this off'); } }
+        done[id] = {by:who, at:new Date().toISOString(), photo}; A.save(); A.route(); }});
+      list.append(h('label',{class:'checkrow'+(x ? ' done' : '')}, tick,
+        h('span',null, h('span',null,task), x ? h('span',{class:'small muted'},' · '+x.by.replace(' (sample)','')+' '+A.fmtTime(x.at)+(x.photo ? ' · photo' : '')) : null))); });
+    card.append(list);
+    // one way to say something is wrong, instead of a link under every step
+    const box = h('div',{class:'wrongbox',hidden:true});
+    const pick = h('select',{'aria-label':'Which step'}, steps.map(t => h('option',{value:t},t)), h('option',{value:'Something else'},'Something else'));
+    const note = h('input',{type:'text',maxlength:'300',placeholder:'What happened? (optional)','aria-label':'What happened (optional)'});
+    box.append(h('label',{class:'f'},'Which step?', pick), note,
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:()=>reportNotDone(pick.value === 'Something else' ? (note.value.trim() || 'Something else') : pick.value, who, note.value)},'📷 Take a photo and send'),
+        h('button',{class:'btn quiet',type:'button',onclick:()=>{ box.hidden = true; wrong.hidden = false; }},'Cancel')),
+      h('p',{class:'small muted'},'Managers get it with the photo, so it is a record, not one person\'s word.'));
+    const wrong = h('button',{class:'btn quiet',type:'button',onclick:()=>{ box.hidden = false; wrong.hidden = true; pick.focus(); }},'Something\'s wrong');
+    card.append(wrong, box);
     return card;
   }
-  function kiosk(v){
-    setKiosk(true);
-    v.append(head('Store mode · '+A.site().name, 'Tap in with your PIN', 'Clock in or out and see today\'s checklist. This screen stays open, and reopens here after a restart.'));
+  // once: the Front desk "Clock in or out" tile on a tablet. Same PIN pad, but the device does not stay in store mode.
+  function kiosk(v, once){
+    if (!once) setKiosk(true);
+    v.append(once ? head('Time clock · '+A.site().name, 'Clock in or out', 'Tap your PIN. You come back to Home after.')
+      : head('Store mode · '+A.site().name, 'Tap in with your PIN', 'Clock in or out and see today\'s checklist. This screen stays open, and reopens here after a restart.'));
     ensure().then(() => {
       const who = S().kioskWho && Date.now() - S().kioskWho.at < 120000 ? S().kioskWho.n : null; // a tapped-in person stays for 2 minutes
       if (!who){
@@ -335,6 +373,7 @@
           if (!p) return toast(msg);
           S().kioskWho = {n:p.n, at:Date.now()}; A.save(); A.route();
         }, 'Enter your PIN')));
+        if (once){ if (A.demo) v.append(h('p',{class:'small muted'},'Sample PINs: 1111 or 2222 staff, 3333 manager, 9999 owner.')); return; }
         // No PIN needed: it can only add a quick note (jot.js), then it comes straight back here.
         if (A.VIEWS.jot && A.viewOn('jot')) v.append(h('a',{class:'btn ghost kioskcard',href:'#/jot',style:'display:block;text-align:center;min-height:3rem;font-size:1.1rem'},'✍️ A customer wants a book'));
         if (A.demo) v.append(h('p',{class:'small muted'},'Sample PINs: 1111 or 2222 staff, 3333 manager, 9999 owner.'));
@@ -354,7 +393,7 @@
         else if (!team().some(p => MGR.includes(p.tier) && p.pinHash)) exits.prepend(h('button',{class:'btn ghost',type:'button',onclick:leave},'Leave store mode (no manager PIN set yet)'));
         return;
       }
-      setTimeout(() => { if (/^#\/kiosk/.test(location.hash)) A.route(); }, 121000); // back to the PIN pad
+      setTimeout(() => { if (/^#\/(kiosk|clock)/.test(location.hash)) A.route(); }, 121000); // back to the PIN pad
       const p = person(who), open = openPunch(who);
       const sch = sched().filter(s => s.date === today() && s.who === who);
       const card = h('div',{class:'card kioskcard'}, h('h2',null,'Hi, '+who.replace(' (sample)','')),
@@ -363,16 +402,16 @@
         sch.length ? h('p',{class:'small muted'},'Scheduled today: '+sch.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ')) : null,
         h('div',{class:'row'},
           open ? h('button',{class:'btn',type:'button',onclick:()=>{ if (A.tillHolds && A.tillHolds(who) && !(p && p.tier === 'owner')) return toast('Count the cash drawer out first, then clock out.');
-            const now = new Date().toISOString(), b = onBreak(open); if (b) b.e = now; open.out = now; A.save(); toast('Clocked out. Thanks!'); S().kioskWho = null; A.save(); A.route(); }},'Clock out')
+            const now = new Date().toISOString(), b = onBreak(open); if (b) b.e = now; open.out = now; A.save(); toast('Clocked out. Thanks!'); S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); }},'Clock out')
                : h('button',{class:'btn',type:'button',onclick:()=>{ punches().push({id:uid(), who, in:new Date().toISOString(), out:null, brk:0}); A.save(); toast('Clocked in'); A.route(); }},'Clock in'),
           open ? (onBreak(open)
             ? h('button',{class:'btn ghost',type:'button',onclick:()=>{ const b = onBreak(open); b.e = new Date().toISOString(); A.save();
                 toast(brkMin(b) >= 30 ? 'Welcome back. '+brkMin(b)+'-minute unpaid break recorded.' : 'Welcome back. That break was under 30 minutes, so it stays paid.'); A.route(); }},'End break')
             : h('button',{class:'btn ghost',type:'button',onclick:()=>{ (open.breaks = open.breaks || []).push({s:new Date().toISOString(), e:null}); A.save(); toast('Break started. Tap End break when you are back. 30 minutes or more is unpaid; shorter breaks stay paid.'); A.route(); }},'Start meal break')) : null,
-          h('button',{class:'btn quiet',type:'button',onclick:()=>{ S().kioskWho = null; A.save(); A.route(); }},'Done')));
+          h('button',{class:'btn quiet',type:'button',onclick:()=>{ S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); }},'Done')));
       v.append(card); if (A.tillCard) v.append(A.tillCard(who)); v.append(checklistCard(who));
       if (A.quickLog) v.append(A.quickLog());
-      if (p && MGR.includes(p.tier)) v.append(h('div',{class:'card soft'}, h('b',null,'Manager options'),
+      if (p && MGR.includes(p.tier) && !once) v.append(h('div',{class:'card soft'}, h('b',null,'Manager options'),
         h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ setKiosk(false); S().kioskWho = null; A.save(); A.go('home'); }},'Leave store mode on this device'))));
     });
   }
@@ -423,7 +462,7 @@
 
   // ---------- checklists editor (managers) ----------
   function checklists(v){
-    v.append(head('Daily · '+A.site().name, 'Checklists', 'Opening and closing steps your team ticks off in store mode. One step per line.'));
+    v.append(head('Daily · '+A.site().name, 'Checklists', isMgr() ? 'Opening and closing steps your team ticks off each day. One step per line.' : 'Tap each step when it\'s done.'));
     ensure().then(() => {
       if (!isMgr()){ v.append(checklistCard(whoAmI())); return; }
       const L = lists();
@@ -447,7 +486,7 @@
   }
 
   A.register({id:'shifts', name:'Shifts and time clock', what:'Weekly schedule, store-mode tablet with PINs, clock in and out, timesheets with overtime and a payroll export.', tiers:['staff','lead','manager','owner'],
-    views:{schedule:{t:'Schedule', ic:'📅', render:schedule}, kiosk:{t:'Store mode', ic:'🔢', render:kiosk},
+    views:{schedule:{t:'Schedule', ic:'📅', render:schedule}, kiosk:{t:'Store mode', ic:'🔢', render:v => kiosk(v)}, clock:{t:'Clock in or out', ic:'⏱️', render:v => kiosk(v, true), hidden:true},
            checklists:{t:'Checklists', ic:'✅', render:checklists}, team:{t:'Team', ic:'👥', render:teamView, min:'manager'}, timesheets:{t:'Timesheets', ic:'⏱️', render:timesheets, min:'manager'}}});
   // Owner card on Home: who is clocked in right now and this week's labor estimate
   A.ownerHooks.push(v => { ensure().then(() => {
@@ -460,5 +499,17 @@
   // A device left in store mode opens straight to the PIN pad, even after a restart.
   if (kioskOn()){ try { const ks = localStorage.getItem('shop-steady-kiosk'); if (A.D.SITES.some(x => x.id === ks)){ S().site = ks; A.save(); } } catch(e){}
     document.body.classList.add('kiosk'); if (!/^#\/kiosk/.test(location.hash)) location.replace('#/kiosk'); }
-  window.SSShifts = {ensure, weekHours, payFor, hashPin};
+  window.SSShifts = {ensure, weekHours, payFor, hashPin, checkCount:p => checkCount(p || partNow())};
+
+  // Front desk tiles: checklist progress, the next shift, who is on the clock (shell.js badges).
+  const ready2 = () => S().shifts && S().shifts.v === 1;
+  A.badges.checklists = () => { if (!ready2()) return null; const c = checkCount(partNow()); if (!c.total) return null;
+    return c.done === c.total ? {t:'All done ✓'} : {t:PARTS[partNow()]+': '+c.done+' of '+c.total, hot:true}; };
+  A.badges.schedule = () => { if (!ready2()) return null; const me = meName();
+    const nx = sched().filter(s => s.who === me && s.date >= today()).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start))[0];
+    return nx ? {t:dayName(nx.date)+' '+tShort(nx.start)} : null; };
+  A.badges.clock = () => { if (!ready2()) return null; const n = punches().filter(p => !p.out).length; return {t:n ? n+' on the clock' : 'Nobody on yet'}; };
+  A.badges._today = () => { if (!ready2()) return ''; const me = meName(), sh = sched().filter(s => s.who === me && s.date === today());
+    return sh.length ? 'Your shift today: '+sh.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ') : 'No shift for you today'; };
+  if (A.demo && !ready2()) ensure().then(() => { if (A.simple() && /^#\/(home)?$|^$/.test(location.hash)) A.route(); });
 })();

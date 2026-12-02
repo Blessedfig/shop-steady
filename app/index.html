@@ -52,11 +52,15 @@
   <header class="top">
     <div class="in">
       <a class="brand" href="#/home"><span class="mark" aria-hidden="true"></span>Downtown Stube</a>
+      <button class="menubtn" id="menuBtn" type="button" aria-expanded="false" aria-controls="topMore">☰ Menu</button>
+      <div class="topmore" id="topMore">
       <label class="switch">View as<select id="tierSel" aria-label="View the app as"></select></label>
       <label class="switch">Store<select id="siteSel" aria-label="Which store"></select></label>
       <div class="who"><span id="whoEmail"></span><button class="linkbtn" id="pwChange" type="button">Password</button><button class="linkbtn" id="signOut" type="button">Sign out</button></div>
+      </div>
     </div>
   </header>
+  <div class="netbar" id="netbar" role="status" aria-live="polite" hidden></div>
   <div class="shell">
     <nav class="side" id="nav" aria-label="App sections"></nav>
     <main id="main" tabindex="-1"></main>
@@ -104,6 +108,7 @@
 <script src="opportunities.js"></script>
 <script src="yearend.js"></script>
 <script src="records.js"></script>
+<script src="notify.js"></script>
 <script src="sync.js"></script>
 <script src="sw-register.js"></script>
 </body>

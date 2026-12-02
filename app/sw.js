@@ -1,9 +1,9 @@
 // Service worker for the installed app. Network first (revalidating with the server every time), so staff always get the latest version;
 // the cached copy is used only when the device is offline. Sign-in and data calls (other origins) are never cached.
 // Bump CACHE every release, and list every file the app needs offline in SHELL.
-const CACHE = 'shop-steady-v46';
-const SHELL = ['./', './index.html', './styles.css', './config.js', './shell.js', './areas.js', './scan.js', './data.js', './inventory.js', './setup.js', './shifts.js', './voice.js', './count.js', './people.js', './notes.js', './taxlog.js', './receive.js', './till.js', './inbox.js', './shopify.js', './ask.js', './hr.js', './decide.js', './weekly.js', './frontdesk.js', './training.js', './books.js', './events.js', './sync.js', './sw-register.js', './payroll.js', './ripple.js', './opps-data.js', './opportunities.js', './yearend.js', './records.js', './fix.js', './catalog.js', './orders.js', './jot.js', './jot.html', './jot-link.js', './rewards.js', './rewards.html', './rewards-app.js', './rewards.css', './rewards.webmanifest',
-  './lib/ripple.js', './lib/ripple.css', './lib/pw.js', './lib/fixrules.js', './lib/idle.js', './vendor/supabase-js-2.118.0.js', './manifest.webmanifest', './icons/icon-192.png', './icons/favicon-32.png', './icons/apple-touch-icon.png', './lib/code128.js'];
+const CACHE = 'shop-steady-v47';
+const SHELL = ['./', './index.html', './styles.css', './config.js', './shell.js', './areas.js', './scan.js', './data.js', './inventory.js', './setup.js', './shifts.js', './voice.js', './count.js', './people.js', './notes.js', './taxlog.js', './receive.js', './till.js', './inbox.js', './shopify.js', './ask.js', './hr.js', './decide.js', './weekly.js', './frontdesk.js', './training.js', './books.js', './events.js', './sync.js', './sw-register.js', './payroll.js', './ripple.js', './opps-data.js', './opportunities.js', './yearend.js', './records.js', './fix.js', './catalog.js', './orders.js', './jot.js', './notify.js', './jot.html', './jot-link.js', './rewards.js', './rewards.html', './rewards-app.js', './rewards.css', './rewards.webmanifest',
+  './lib/ripple.js', './lib/ripple.css', './lib/pw.js', './lib/fixrules.js', './lib/idle.js', './vendor/supabase-js-2.118.0.js', './manifest.webmanifest', './icons/icon-192.png', './icons/favicon-32.png', './icons/favicon-16.png', './icons/apple-touch-icon.png', './lib/code128.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()));
@@ -23,4 +23,16 @@ self.addEventListener('fetch', e => {
       return res;
     }).catch(() => caches.match(req, {ignoreSearch: true}).then(r => r || caches.match('./index.html')))
   );
+});
+
+// Alerts (notify.js): tapping one opens the app, or brings it forward, on the right screen.
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const href = (e.notification.data && e.notification.data.href) || '#/home';
+  const url = new URL(self.registration.scope).href.replace(/#.*$/, '') + href;
+  e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(list => {
+    const win = list.find(c => c.url.startsWith(self.registration.scope));
+    if (win) { win.navigate ? win.navigate(url).catch(() => {}) : null; return win.focus(); }
+    return self.clients.openWindow(url);
+  }));
 });
