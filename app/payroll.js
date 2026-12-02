@@ -74,14 +74,17 @@
     return out;
   }
 
-  // minutes worked by person in the workweek starting wk; open punches are left out and reported
+  // minutes worked by person in the workweek starting wk; open punches are left out and reported.
+  // The time clock's own rules (shifts.js): the store's local day, each timed meal break of 30+ minutes unpaid,
+  // and the person by their team id, so phone and tablet punches add up for the same person.
   function weekMinutes(wk){
-    const end = addDays(wk, 7), by = {}, open = [];
+    const end = addDays(wk, 7), by = {}, open = [], T = window.SSShifts || {};
+    const dayOf = T.dayOf || (iso => iso.slice(0,10)), whoOf = T.whoOf || ((s, p) => p.who);
+    const mins = T.minutesOf || (p => Math.max(0, Math.round((new Date(p.out) - new Date(p.in))/60000) - ((p.brk||0) >= 30 ? p.brk : 0)));
     (((S().shifts || {}).punches || {})[site()] || []).forEach(p => {
-      const d = p.in.slice(0,10); if (d < wk || d >= end) return;
+      const d = dayOf(p.in); if (d < wk || d >= end) return;
       if (!p.out){ open.push(p); return; }
-      const m = Math.max(0, Math.round((new Date(p.out) - new Date(p.in))/60000) - ((p.brk||0) >= 30 ? p.brk : 0)); // breaks under 30 minutes are paid (Wisconsin)
-      by[p.who] = (by[p.who]||0) + m;
+      const n = whoOf(site(), p); by[n] = (by[n]||0) + mins(p);
     });
     return {by, open};
   }

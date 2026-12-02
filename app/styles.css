@@ -666,3 +666,15 @@ details.card.needs summary{cursor:pointer;min-height:44px;display:flex;align-ite
 .trnudge{border:2px dashed var(--mustard);border-radius:12px;margin:.6rem 0}
 .stvs{margin:.6rem 0}
 .ststory{border-left:5px solid var(--brandy)}
+/* Your own time clock (shifts.js): where you stand and one big button, on Today and the Clock screen */
+.myclock{display:grid;gap:.7rem;border-left:6px solid var(--mustard)}
+.myclock.on{border-left-color:var(--calm);background:var(--calm-soft)}
+.myclock-top{display:flex;gap:.75rem;align-items:center}
+.myclock-top .ic{font-size:1.8rem;line-height:1}
+.myclock-top b{font:800 1.15rem/1.2 var(--display)}
+.myclock-btns .btn{flex:1 1 9rem}
+.myclock .btn.big{min-height:64px;font-size:1.2rem}
+.myclock .linkbtn{justify-self:start}
+.loginline{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
+.linkbox{display:grid;gap:.5rem;margin:.4rem 0}
+.clocksetup .grid{gap:.6rem}

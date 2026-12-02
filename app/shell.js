@@ -98,6 +98,8 @@
     const line = badges._today ? (() => { try { return badges._today(); } catch(e){ return ''; } })() : '';
     v.append(h('div',{class:'simplehead'}, h('h1',{class:'simplehi'}, name ? 'Hi, '+name : 'Hi!'),
       h('p',{class:'muted'}, new Date().toLocaleDateString(undefined, WEEKDAY) + (line ? ' · '+line : ''))));
+    // Your own phone, linked on Team: clock in or out right here, one tap (shifts.js).
+    const mc = window.SSApp.myClock ? window.SSApp.myClock() : null; if (mc) v.append(mc);
     const tile = (k, ic, t, href, cls) => { const b = badgeOf(k);
       return h('a',{class:'tile big'+(cls ? ' '+cls : ''),href:href || '#/'+k,'aria-label':b ? t+', '+b.t : null}, h('span',{class:'ic','aria-hidden':'true'},ic), h('b',null,t),
         b ? h('span',{class:'badge'+(b.hot ? ' hot' : ''),'aria-hidden':'true'}, b.t) : null); };
@@ -111,11 +113,12 @@
     // Clock in right here on a tablet; phones keep the store tablet as the time clock.
     const tablet = Math.min(screen.width, screen.height) >= 600 && (navigator.maxTouchPoints > 0 || matchMedia('(any-pointer:coarse)').matches);
     const clock = VIEWS.clock && viewOn('kiosk');
-    if (clock && tablet) tiles.unshift(tile('clock', '⏱️', 'Clock in or out', '#/clock'));
+    if (clock && (tablet || (window.SSApp.clockShared && window.SSApp.clockShared())) && !mc) tiles.unshift(tile('clock', '⏱️', 'Clock in or out', '#/clock'));
     v.append(h('div',{class:'bigtiles'}, tiles));
     if (waiting.length) v.append(h('details',{class:'card later'}, h('summary',null, waiting.length+' more buttons open up as your first days go'),
       h('div',{class:'bigtiles'}, waiting), h('button',{class:'linkbtn small',type:'button',onclick:()=>window.SSRamp.showAll()},'Show them all now')));
-    if (clock && !tablet) v.append(h('p',{class:'small muted'},'Clock in and out on the store tablet.'));
+    const hint = clock && !tablet && !mc && window.SSApp.clockHint ? window.SSApp.clockHint() : null;
+    if (hint) v.append(h('p',{class:'small muted'}, hint));
   }
   R.home = v => {
     if (simple()) return simpleHome(v);

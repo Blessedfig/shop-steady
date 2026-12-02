@@ -148,6 +148,7 @@
     // One thing at a time: the end-of-day recap, then "Do this next" (ramp.js).
     let nx = null;
     if (window.SSRamp){ const m = SSRamp.askMode && SSRamp.askMode(); if (m) v.append(m); const r = SSRamp.recap(); if (r) v.append(r); try { nx = SSRamp.nextUp(); } catch(e){} const c = window.SSJune ? SSJune.home() : SSRamp.card(); if (c) v.append(c); }
+    if (A.myClock){ const mc = A.myClock(); if (mc) v.append(mc); } // shift leads and managers: clock in from their own phone
     if (A.quickJot){ const q = A.quickJot(); if (q) v.append(q); }
     let list = needsList();
     if (nx && nx.kind === 'need') list = list.slice(1); // already the big card above

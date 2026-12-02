@@ -123,7 +123,83 @@
   };
   // The signed-in person's own name on the team list (linked on the Team screen), else the sample person for this level.
   const meName = () => { const me = A.myRole && A.myPay && team().find(p => p.id === A.myPay.id); return me ? me.n : whoAmI(); };
-  const openPunch = n => punches().find(p => p.who === n && !p.out);
+  const mine = (pu, per) => per && (pu.pid ? pu.pid === per.id : pu.who === per.n);
+  const openPunch = per => punches().find(pu => !pu.out && mine(pu, per));
+
+  // ---------- clocking in and out, the same for the store tablet (PIN) and a person's own phone ----------
+  // via: 'tablet' (PIN on a shared device) or 'phone' (their own signed-in login, no PIN). Both are kept on the
+  // punch with the login's email, so timesheets show how each time was recorded.
+  const clockT = iso => new Date(iso).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+  const stamp = via => ({via, by:(!A.demo && A.myEmail) || null});
+  function clockIn(per, via){
+    if (openPunch(per)) return 'You are already clocked in.';
+    punches().push(Object.assign({id:uid(), pid:per.id, who:per.n, in:new Date().toISOString(), out:null, brk:0}, stamp(via))); A.save(); return '';
+  }
+  function clockOut(per, via){
+    const open = openPunch(per); if (!open) return 'You are not clocked in.';
+    if (A.tillHolds && A.tillHolds(per.n) && per.tier !== 'owner') return 'Count the cash drawer out first, then clock out.';
+    const now = new Date().toISOString(), b = onBreak(open); if (b) b.e = now;
+    open.out = now; open.outVia = via; if (!A.demo && A.myEmail) open.outBy = A.myEmail; A.save(); return '';
+  }
+  function breakToggle(per){ // returns the message to show
+    const open = openPunch(per); if (!open) return '';
+    const b = onBreak(open);
+    if (b){ b.e = new Date().toISOString(); A.save(); return brkMin(b) >= 30 ? 'Welcome back. '+brkMin(b)+'-minute unpaid break recorded.' : 'Welcome back. That break was under 30 minutes, so it stays paid.'; }
+    (open.breaks = open.breaks || []).push({s:new Date().toISOString(), e:null}); A.save();
+    return 'Break started. Tap End break when you are back. 30 minutes or more is unpaid; shorter breaks stay paid.';
+  }
+
+  // ---------- your own phone: one tap, no PIN ----------
+  // A person whose login is linked to their name on Team clocks in from Today on their own phone. A shared device
+  // (store mode, or marked shared on this screen) always asks for a PIN, so nobody clocks in as whoever signed it in.
+  const SHAREDKEY = 'shop-steady-shared';
+  const markedShared = () => { try { return localStorage.getItem(SHAREDKEY) === '1'; } catch(e){ return false; } };
+  const setShared = on => { try { on ? localStorage.setItem(SHAREDKEY, '1') : localStorage.removeItem(SHAREDKEY); } catch(e){} };
+  const sharedDevice = () => kioskOn() || markedShared();
+  const opts = () => { const x = X(); x.opts = x.opts || {}; return (x.opts[S().site] = x.opts[S().site] || {}); };
+  const phoneAllowed = () => opts().phone !== false; // on unless a manager turns it off on Team
+  // The person this login is: linked on Team (the database matches the sign-in email). The test version uses
+  // the sample person for the "View as" level.
+  function mePerson(){
+    if (A.demo || !A.sb) return person(whoAmI()) || null;
+    const id = A.myPay && A.myPay.id; return id ? team().find(p => p.id === id) || null : null;
+  }
+  const myClockOn = () => !!(S().shifts && S().shifts.v === 1 && A.VIEWS.clock && A.viewOn('kiosk') && !sharedDevice() && phoneAllowed() && (mePerson() || {}).tier && mePerson().tier !== 'owner');
+  const helpNew = () => !(A.helpLevel && A.helpLevel() === 'expert');
+  const WHY_CLOCK = 'The clock is your pay. Every minute you tap in is a minute you get paid for, with nobody\'s memory involved.';
+  // The card: where you stand and one big button. big = the Clock screen; otherwise the compact card on Today.
+  function myClockCard(big){
+    if (!myClockOn()) return null;
+    const per = mePerson(), open = openPunch(per), br = open && onBreak(open);
+    const todayMin = punches().filter(pu => mine(pu, per) && dayOf(pu.in) === today()).reduce((a, pu) => a + minutesOf(pu), 0);
+    const sch = sched().filter(s => s.date === today() && s.who === per.n);
+    const act = (fn, msg) => () => { const err = fn(); if (err) return toast(err); toast(msg); A.route(); };
+    const status = open ? (br ? 'On break since '+clockT(br.s) : 'Clocked in since '+clockT(open.in)) : 'You are clocked out';
+    const sub = [todayMin ? hrs(todayMin)+' h today' : '', sch.length ? 'Your shift: '+sch.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ') : ''].filter(Boolean).join(' · ');
+    const btns = h('div',{class:'row myclock-btns'},
+      open ? h('button',{class:'btn'+(big ? ' big' : ''),type:'button',onclick:act(() => clockOut(per, 'phone'), 'Clocked out. Thanks, '+per.n.split(' ')[0]+'!')},'Clock out')
+           : h('button',{class:'btn'+(big ? ' big' : ''),type:'button',onclick:act(() => clockIn(per, 'phone'), 'Clocked in at '+clockT(new Date().toISOString()))},'Clock in'),
+      open ? h('button',{class:'btn ghost',type:'button',onclick:()=>{ toast(breakToggle(per)); A.route(); }}, br ? 'End break' : 'Start meal break') : null);
+    const card = h('section',{class:'card myclock'+(open ? ' on' : ''),'aria-label':'Your time clock'},
+      h('div',{class:'myclock-top'}, h('span',{class:'ic','aria-hidden':'true'}, open ? (br ? '☕' : '🟢') : '⏱️'),
+        h('div',null, h('b',null, status), h('div',{class:'small muted'}, sub || per.n.replace(' (sample)','')+' · on your own phone'))),
+      btns);
+    if (helpNew()) card.append(h('p',{class:'small muted'}, WHY_CLOCK+' Tap when you start working, not when you walk in.'));
+    else card.append(h('details',{class:'small'}, h('summary',null,'Why this matters'), h('p',{class:'muted'}, WHY_CLOCK)));
+    card.append(h('button',{class:'linkbtn small',type:'button',onclick:()=>{
+      if (!confirm('Is this a shared tablet or someone else\'s phone? It will ask for a PIN from now on, on this device only.')) return;
+      setShared(true); toast('This device now asks for a PIN'); A.route(); }}, 'Not your phone? Use PINs on this device'));
+    return card;
+  }
+  A.myClock = () => myClockCard(false);
+  A.clockShared = () => sharedDevice();
+  // One line on Front desk when there is no card: why, and how to get one tap.
+  A.clockHint = () => {
+    if (!A.VIEWS.clock || !A.viewOn('kiosk') || myClockOn() || !(S().shifts && S().shifts.v === 1)) return null;
+    if (sharedDevice()) return null;
+    if (!phoneAllowed()) return 'Clock in and out on the store tablet.';
+    return 'Clock in on the store tablet with your PIN. Want one tap on your own phone? Ask a manager to link your login on the Team screen.';
+  };
 
   // ---------- workers under 16 (federal child labor rules, which Wisconsin follows) ----------
   // Outside 7 AM to 7 PM (9 PM from June 1 to Labor Day); at most 3 hours on a school day and 18 in a school week;
@@ -150,12 +226,15 @@
     const end = addDays(wk, 7), byWho = {};
     (X().punches[site]||[]).forEach(p => {
       const d = dayOf(p.in); if (d < wk || d >= end) return;
-      const outAt = p.out ? new Date(p.out) : new Date();
-      const m = Math.max(0, Math.round((outAt - new Date(p.in))/60000) - unpaidMin(p)); // breaks under 30 minutes are paid time (Wisconsin)
-      byWho[p.who] = (byWho[p.who]||0) + m;
+      const n = whoOf(site, p); byWho[n] = (byWho[n]||0) + minutesOf(p);
     });
     return byWho;
   }
+  // Worked minutes on one punch: breaks under 30 minutes are paid time (Wisconsin); an open punch counts up to now.
+  const minutesOf = p => Math.max(0, Math.round(((p.out ? new Date(p.out) : new Date()) - new Date(p.in))/60000) - unpaidMin(p));
+  // Every punch belongs to one person by their team id (pid), so a renamed person or two people with the same
+  // first name never mix up hours. Punches from before ids were kept fall back to the name.
+  function whoOf(site, p){ if (p.pid){ const t = ((X().team || {})[site] || []).find(x => x.id === p.pid); if (t) return t.n; } return p.who; }
   function payFor(rate, minutes){
     const reg = Math.min(minutes, OT_WEEK*60), ot = Math.max(0, minutes - OT_WEEK*60);
     return {reg, ot, pay:+(rate*reg/60 + rate*1.5*ot/60).toFixed(2)};
@@ -256,15 +335,69 @@
     });
   }
 
-  // ---------- team: people, pay rates, PINs ----------
+  // ---------- team: people, logins, pay rates, PINs ----------
+  // A person's login link is the email they sign in with, kept with their pay (managers only). The database
+  // matches it (my_pay in supabase/private-areas.sql), so a phone learns whose it is without seeing anyone else's.
+  const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  const linkedTo = em => em && team().find(p => (payOf(p).email || '').toLowerCase() === String(em).toLowerCase());
+  const first = n => String(n || '').replace(' (sample)','').trim().split(/[\s@.]/)[0].toLowerCase();
+  function linkLogin(p, em){
+    em = String(em || '').trim().toLowerCase();
+    if (em && !EMAIL.test(em)) return toast('That does not look like an email');
+    const other = em && linkedTo(em); if (other && other !== p) return toast(em+' is already linked to '+other.n);
+    setPay(p, 'email', em || null); A.save();
+    toast(em ? p.n.split(' ')[0]+' is linked. They clock in with one tap on their phone after they sign in.' : 'Login unlinked'); A.route();
+  }
+  // One line per person: linked or not, with the likely login one tap away when the names match.
+  function loginLine(p, logins){
+    const em = payOf(p).email;
+    if (em) return h('div',{class:'small loginline'}, h('span',{class:'chip calm'},'📱 Clocks in on own phone'), ' ', em, ' ',
+      h('button',{class:'linkbtn small',type:'button',onclick:()=>pickLogin(p, logins)},'Change'));
+    const free = (logins || []).filter(m => !linkedTo(m.email) && m.role !== 'owner');
+    const guess = free.filter(m => first(m.name || m.email) === first(p.n));
+    return h('div',{class:'small loginline'}, h('span',{class:'chip amber'},'No login linked'), ' ',
+      guess.length === 1 ? h('button',{class:'btn sm',type:'button',onclick:()=>linkLogin(p, guess[0].email)},'Link '+guess[0].email) : null, ' ',
+      h('button',{class:'linkbtn small',type:'button',onclick:()=>pickLogin(p, logins)}, guess.length === 1 ? 'Someone else' : 'Link their login'));
+  }
+  function pickLogin(p, logins){
+    const free = (logins || []).filter(m => !linkedTo(m.email) || linkedTo(m.email) === p);
+    const sel = free.length ? h('select',{'aria-label':'Login'}, h('option',{value:''},'Pick a login…'), free.map(m => h('option',{value:m.email, selected:m.email === payOf(p).email}, (m.name ? m.name+' · ' : '')+m.email+' ('+A.tierName(m.role)+')'))) : null;
+    const typed = h('input',{type:'email',maxlength:'120',placeholder:'or type their email','aria-label':'Their login email',value:sel ? '' : payOf(p).email || ''});
+    const box = h('div',{class:'card soft linkbox',role:'dialog','aria-label':'Link '+p.n+'\'s login'},
+      h('h3',null,'Which login is '+p.n.replace(' (sample)','')+'?'),
+      h('p',{class:'small muted'}, 'The email they sign in to this app with. ', logins ? 'Not listed? The owner adds it under Logins first.' : ''),
+      sel, typed,
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:()=>linkLogin(p, typed.value.trim() || (sel && sel.value))},'Link'),
+        payOf(p).email ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>linkLogin(p, '')},'Unlink') : null,
+        h('button',{class:'btn quiet sm',type:'button',onclick:()=>box.remove()},'Cancel')));
+    document.querySelectorAll('.linkbox').forEach(x => x.remove());
+    const row = [...document.querySelectorAll('.loginline')].find(x => x.closest('.item') && x.closest('.item').querySelector('b').textContent === p.n);
+    (row || document.querySelector('.view h1') || document.body).after(box); const f = sel || typed; f.focus();
+  }
+  // How people clock in at this store: one card, top of Team.
+  function clockSetup(logins){
+    const ppl = team().filter(p => p.tier !== 'owner'), linked = ppl.filter(p => payOf(p).email).length, on = phoneAllowed();
+    const c = h('section',{class:'card clocksetup','aria-label':'How people clock in'}, h('h2',null,'How people clock in'),
+      h('div',{class:'grid g2'},
+        h('div',null, h('b',null,'📱 Their own phone'), h('p',{class:'small'}, on ? 'One tap on Today, no PIN. For anyone whose login is linked below.' : 'Off: everyone uses the store tablet.')),
+        h('div',null, h('b',null,'🔢 The store tablet'), h('p',{class:'small'},'Their PIN, always. Works for everyone, signed in or not.'))),
+      h('p',{class:'small'}, ppl.length ? linked+' of '+ppl.length+' people linked to a login.' : 'Add your team below.'),
+      h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(on),onclick:()=>{ opts().phone = !on; A.save(); toast(on ? 'Phone clock-in is off: people use the store tablet' : 'Phone clock-in is on'); A.route(); }}, on ? 'Phone clock-in: on' : 'Phone clock-in: off')));
+    if (helpNew()) c.append(h('p',{class:'small muted'},'Why both: phones mean nobody waits in line at the tablet or forgets their PIN, and each punch is tied to one login. The tablet covers anyone without a phone. Timesheets show which way each time came in.'));
+    if (onServer() && logins === null) c.append(h('p',{class:'small muted'},'Could not load the login list right now. You can still type an email.'));
+    return c;
+  }
   function teamView(v){
-    v.append(head('People · '+A.site().name, 'Team, pay and PINs', 'Each person gets a 4 to 6 digit PIN for the store tablet. Only managers and owners see pay; each person can see their own on their Schedule. Photo proof stays off unless someone is not doing their checklist: then their ticks need a photo.'));
+    v.append(head('People · '+A.site().name, 'Team, pay and PINs', 'Link each person to their login so they clock in with one tap on their own phone, and give them a 4 to 6 digit PIN for the store tablet. Only managers and owners see pay; each person sees their own. Photo proof stays off unless someone is not doing their checklist: then their ticks need a photo.'));
     if (!isMgr()){ v.append(A.needLevel('manager','Changing the team')); return; }
     ensure().then(async () => {
-      let pins = null;
+      let pins = null, logins = null;
       if (onServer()) try { const r = await A.sb.rpc('pins_set', {p_site:S().site}); pins = r.error ? null : r.data || []; } catch(e){}
+      if (onServer()) try { const r = await A.sb.rpc('list_members'); logins = r.error ? null : r.data || []; } catch(e){}
+      v.append(clockSetup(logins));
       v.append(h('div',{class:'card'}, h('h2',null,'Team'), h('div',{class:'list'}, team().map(p => h('div',{class:'item'},
-        h('b',null,p.n), h('span',{class:'small muted'}, A.tierName(p.tier)+(rateOf(p) ? ' · '+money(rateOf(p))+'/h' : '')+(payOf(p).email ? ' · sees own pay as '+payOf(p).email : '')),
+        h('b',null,p.n), h('span',{class:'small muted'}, A.tierName(p.tier)+(rateOf(p) ? ' · '+money(rateOf(p))+'/h' : '')),
+        p.tier !== 'owner' ? loginLine(p, logins) : null,
         h('div',{class:'row'},
           h('button',{class:'btn quiet sm',type:'button',onclick:async ()=>{ const pin = prompt('New PIN for '+p.n+' (4 to 6 digits)'); if (!pin) return;
             const r = await setPin(p, pin.trim()); if (r !== 'ok') return toast(r === 'taken' ? 'Someone already has that PIN' : r);
@@ -272,21 +405,24 @@
           onServer() && pins && !pins.includes(p.id) ? h('span',{class:'chip amber'},'No PIN yet') : null,
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.under16),onclick:()=>{ p.under16 = !p.under16; A.save(); toast(p.under16 ? p.n+' is marked under 16: the schedule keeps to the hour limits' : 'Under-16 limits off for '+p.n); A.route(); }}, p.under16 ? 'Under 16: yes' : 'Under 16: no') : null,
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.photoProof),onclick:()=>{ p.photoProof = !p.photoProof; A.save(); toast(p.photoProof ? 'Photo proof is on for '+p.n : 'Photo proof is off'); A.route(); }}, p.photoProof ? 'Photo proof: on' : 'Photo proof: off') : null,
-          p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ const r = prompt('Hourly pay for '+p.n, String(rateOf(p)||'')); if (r == null) return; const n = parseFloat(r); if (!(n >= 0)) return toast('Type a number'); setPay(p, 'rate', n); A.save(); A.route(); }},'Change pay') : null,
-          p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ const r = prompt('The email '+p.n+' signs in with, so they can see their own hours and pay (leave empty to unlink)', payOf(p).email||''); if (r == null) return; const em = r.trim().toLowerCase();
-            if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return toast('That does not look like an email'); setPay(p, 'email', em || null); A.save(); A.route(); }}, payOf(p).email ? 'Change sign-in link' : 'Link their sign-in') : null))))));
+          p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ const r = prompt('Hourly pay for '+p.n, String(rateOf(p)||'')); if (r == null) return; const n = parseFloat(r); if (!(n >= 0)) return toast('Type a number'); setPay(p, 'rate', n); A.save(); A.route(); }},'Change pay') : null))))));
       const f = h('form',{class:'card grid'}, h('h2',null,'Add someone'),
         h('label',{class:'f'},'Name', h('input',{type:'text',name:'n',maxlength:'40',required:true})),
         h('label',{class:'f'},'Role', h('select',{name:'tier'}, A.D.TIERS.map(t => h('option',{value:t.id},A.tierName(t.id))))),
         h('label',{class:'f'},'Hourly pay ($)', h('input',{type:'number',name:'rate',step:'0.25',min:'0'})),
-        h('label',{class:'f'},'Their sign-in email (optional: lets them see their own hours and pay)', h('input',{type:'email',name:'em',maxlength:'120',autocomplete:'off'})),
+        h('label',{class:'f'},'Their login email (lets them clock in with one tap on their own phone, and see their own hours and pay)', h('input',{type:'email',name:'em',maxlength:'120',autocomplete:'off',list:'teamLogins'})),
+        logins && logins.length ? h('datalist',{id:'teamLogins'}, logins.filter(m => !linkedTo(m.email)).map(m => h('option',{value:m.email}, m.name || ''))) : null,
         h('label',{class:'f'},'PIN (4 to 6 digits)', h('input',{type:'password',name:'pin',inputmode:'numeric',pattern:'\\d{4,6}',autocomplete:'off',required:true})),
         h('button',{class:'btn',type:'submit'},'Add to team'));
       f.addEventListener('submit', async e => { e.preventDefault(); const d = new FormData(f);
         const np = {id:uid(), n:String(d.get('n')).trim(), tier:d.get('tier')};
+        const em = String(d.get('em')||'').trim().toLowerCase();
+        if (em && !EMAIL.test(em)) return toast('That login email does not look right');
+        if (em && linkedTo(em)) return toast(em+' is already linked to '+linkedTo(em).n);
         const r = await setPin(np, String(d.get('pin'))); if (r !== 'ok') return toast(r === 'taken' ? 'Someone already has that PIN' : r);
         team().push(np);
-        setPay(np, 'rate', +d.get('rate')||0); if (String(d.get('em')||'').trim()) setPay(np, 'email', String(d.get('em')).trim().toLowerCase()); A.save(); toast('Added'); A.route(); });
+        setPay(np, 'rate', +d.get('rate')||0); if (em) setPay(np, 'email', em); A.save();
+        toast(em ? 'Added. '+np.n.split(' ')[0]+' can clock in from their own phone once they sign in.' : 'Added'); A.route(); });
       v.append(f);
       if (onServer()) v.append(h('div',{class:'card'}, h('h2',null,'Store tablet locked?'),
         h('p',{class:'small muted'},'After 5 wrong PINs the tablet waits a few minutes, longer each time. PINs are checked by the server and nobody can read them, not even you.'),
@@ -366,14 +502,26 @@
     v.append(once ? head('Time clock · '+A.site().name, 'Clock in or out', 'Tap your PIN. You come back to Home after.')
       : head('Store mode · '+A.site().name, 'Tap in with your PIN', 'Clock in or out and see today\'s checklist. This screen stays open, and reopens here after a restart.'));
     ensure().then(() => {
-      const who = S().kioskWho && Date.now() - S().kioskWho.at < 120000 ? S().kioskWho.n : null; // a tapped-in person stays for 2 minutes
+      // Your own phone, linked to your name: no PIN, straight to your clock (the Clock in or out screen only).
+      if (once && myClockOn()){
+        const me = mePerson();
+        v.append(myClockCard(true)); if (A.tillCard) v.append(A.tillCard(me.n)); v.append(checklistCard(me.n));
+        return;
+      }
+      const tapped = S().kioskWho && Date.now() - S().kioskWho.at < 120000 ? S().kioskWho : null; // a tapped-in person stays for 2 minutes
+      const tp = tapped && (tapped.id ? team().find(x => x.id === tapped.id) : person(tapped.n));
+      const who = tp ? tp.n : null;
       if (!who){
         v.append(h('div',{class:'card kioskcard'}, pinPad(async pin => {
           const {p, msg} = await findByPin(pin);
           if (!p) return toast(msg);
-          S().kioskWho = {n:p.n, at:Date.now()}; A.save(); A.route();
+          S().kioskWho = {n:p.n, id:p.id, at:Date.now()}; A.save(); A.route();
         }, 'Enter your PIN')));
-        if (once){ if (A.demo) v.append(h('p',{class:'small muted'},'Sample PINs: 1111 or 2222 staff, 3333 manager, 9999 owner.')); return; }
+        if (once){ if (A.demo) v.append(h('p',{class:'small muted'},'Sample PINs: 1111 or 2222 staff, 3333 manager, 9999 owner.'));
+          if (markedShared() && !kioskOn()) v.append(h('p',{class:'small muted'},'This device asks for a PIN because it was marked as shared. ',
+            h('button',{class:'linkbtn small',type:'button',onclick:()=>{ if (!confirm('Only do this on your own phone: anyone holding it could clock in as you.')) return; setShared(false); A.route(); }},'This is my own phone')));
+          else { const hint = A.clockHint(); if (hint) v.append(h('p',{class:'small muted'}, hint)); }
+          return; }
         // No PIN needed: it can only add a quick note (jot.js), then it comes straight back here.
         if (A.VIEWS.jot && A.viewOn('jot')) v.append(h('a',{class:'btn ghost kioskcard',href:'#/jot',style:'display:block;text-align:center;min-height:3rem;font-size:1.1rem'},'✍️ A customer wants a book'));
         if (A.demo) v.append(h('p',{class:'small muted'},'Sample PINs: 1111 or 2222 staff, 3333 manager, 9999 owner.'));
@@ -394,20 +542,17 @@
         return;
       }
       setTimeout(() => { if (/^#\/(kiosk|clock)/.test(location.hash)) A.route(); }, 121000); // back to the PIN pad
-      const p = person(who), open = openPunch(who);
+      const p = tp, open = openPunch(tp);
       const sch = sched().filter(s => s.date === today() && s.who === who);
       const card = h('div',{class:'card kioskcard'}, h('h2',null,'Hi, '+who.replace(' (sample)','')),
         h('p',null, open ? (onBreak(open) ? 'On break since '+A.fmtTime(onBreak(open).s)+'.' : 'Clocked in since '+A.fmtTime(open.in)+'.') : 'You are clocked out.'),
         h('p',{class:'small muted'},'This week so far: '+hrs(weekHours(S().site, weekStart(today()))[who] || 0)+' h'),
         sch.length ? h('p',{class:'small muted'},'Scheduled today: '+sch.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ')) : null,
         h('div',{class:'row'},
-          open ? h('button',{class:'btn',type:'button',onclick:()=>{ if (A.tillHolds && A.tillHolds(who) && !(p && p.tier === 'owner')) return toast('Count the cash drawer out first, then clock out.');
-            const now = new Date().toISOString(), b = onBreak(open); if (b) b.e = now; open.out = now; A.save(); toast('Clocked out. Thanks!'); S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); }},'Clock out')
-               : h('button',{class:'btn',type:'button',onclick:()=>{ punches().push({id:uid(), who, in:new Date().toISOString(), out:null, brk:0}); A.save(); toast('Clocked in'); A.route(); }},'Clock in'),
-          open ? (onBreak(open)
-            ? h('button',{class:'btn ghost',type:'button',onclick:()=>{ const b = onBreak(open); b.e = new Date().toISOString(); A.save();
-                toast(brkMin(b) >= 30 ? 'Welcome back. '+brkMin(b)+'-minute unpaid break recorded.' : 'Welcome back. That break was under 30 minutes, so it stays paid.'); A.route(); }},'End break')
-            : h('button',{class:'btn ghost',type:'button',onclick:()=>{ (open.breaks = open.breaks || []).push({s:new Date().toISOString(), e:null}); A.save(); toast('Break started. Tap End break when you are back. 30 minutes or more is unpaid; shorter breaks stay paid.'); A.route(); }},'Start meal break')) : null,
+          open ? h('button',{class:'btn',type:'button',onclick:()=>{ const err = clockOut(p, 'tablet'); if (err) return toast(err);
+            toast('Clocked out. Thanks!'); S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); }},'Clock out')
+               : h('button',{class:'btn',type:'button',onclick:()=>{ const err = clockIn(p, 'tablet'); if (err) return toast(err); toast('Clocked in'); A.route(); }},'Clock in'),
+          open ? h('button',{class:'btn ghost',type:'button',onclick:()=>{ toast(breakToggle(p)); A.route(); }}, onBreak(open) ? 'End break' : 'Start meal break') : null,
           h('button',{class:'btn quiet',type:'button',onclick:()=>{ S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); }},'Done')));
       v.append(card); if (A.tillCard) v.append(A.tillCard(who)); v.append(checklistCard(who));
       if (A.quickLog) v.append(A.quickLog());
@@ -439,7 +584,7 @@
           toCsv([['Week starting','Name','Regular hours','Overtime hours','Rate','Gross pay'], ...rows.map(r => [wk, r.p.n, hrs(r.x.reg), hrs(r.x.ot), rateOf(r.p).toFixed(2), r.x.pay.toFixed(2)])]))},'Download for payroll (.csv)'))));
       const recent = punches().filter(p => dayOf(p.in) >= wk && dayOf(p.in) < addDays(wk,7)).sort((a,b) => b.in.localeCompare(a.in));
       const stale = recent.filter(p => !p.out && (Date.now() - new Date(p.in)) > 14*3600000);
-      if (stale.length) v.append(h('div',{class:'msg'}, h('b',null,'Check before payroll: '), stale.map(p => p.who).join(', ')+' still show as clocked in from '+(stale.length > 1 ? 'earlier shifts' : 'an earlier shift')+'. Those hours keep counting until you fix the clock-out time below.'));
+      if (stale.length) v.append(h('div',{class:'msg'}, h('b',null,'Check before payroll: '), stale.map(p => whoOf(S().site, p)).join(', ')+' still show as clocked in from '+(stale.length > 1 ? 'earlier shifts' : 'an earlier shift')+'. Those hours keep counting until you fix the clock-out time below.'));
       // Fixing a punch keeps the original times, who changed it, when and why (federal and Wisconsin time records).
       const local = iso => { if (!iso) return ''; const d = new Date(iso); return isoDay(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes()); };
       const fixForm = p => { const f = h('form',{class:'grid g2'},
@@ -453,10 +598,12 @@
           p.in = ni.toISOString(); p.out = no ? no.toISOString() : null; const b = onBreak(p); if (b && p.out) b.e = p.out; A.save(); toast('Saved. The original times are kept with the fix.'); A.route(); });
         return h('details',null, h('summary',null,'Fix times'), f); };
       const brkText = p => { const u = unpaidMin(p), n = (p.breaks||[]).length + (p.brk ? 1 : 0); return n ? ' · '+(u ? u+' min unpaid break' : 'paid break only') : ''; };
+      const VIA = {phone:'📱 own phone', tablet:'🔢 tablet PIN'};
+      const viaText = p => { const a = VIA[p.via], b = p.out && VIA[p.outVia]; return a || b ? ' · '+(a || '?')+(b && b !== a ? ', out by '+b : '') : ''; };
       v.append(h('div',{class:'card'}, h('h2',null,'Clock-ins this week'),
-        h('p',{class:'small muted'},'Keep these for at least 3 years (federal and Wisconsin rules). Fixes keep the original times and the reason.'),
-        recent.length ? h('div',{class:'list'}, recent.map(p => h('div',{class:'item'}, h('b',null,p.who), h('span',{class:'small muted'}, A.fmtTime(p.in)+' to '+(p.out ? A.fmtTime(p.out) : 'still clocked in')+brkText(p)+(p.edits && p.edits.length ? ' · fixed '+p.edits.length+'×: '+p.edits[p.edits.length-1].why : '')),
-          fixForm(p)))) : h('p',{class:'muted'},'No one has clocked in this week. Try Store mode.')));
+        h('p',{class:'small muted'},'Keep these for at least 3 years (federal and Wisconsin rules). Fixes keep the original times and the reason. Each time shows how it was recorded: on the person\'s own phone (their login) or with their PIN on the store tablet.'),
+        recent.length ? h('div',{class:'list'}, recent.map(p => h('div',{class:'item'}, h('b',null,whoOf(S().site, p)), h('span',{class:'small muted'}, A.fmtTime(p.in)+' to '+(p.out ? A.fmtTime(p.out) : 'still clocked in')+brkText(p)+viaText(p)+(p.edits && p.edits.length ? ' · fixed '+p.edits.length+'×: '+p.edits[p.edits.length-1].why : '')),
+          fixForm(p)))) : h('p',{class:'muted'},'No one has clocked in this week. People clock in on Today on their own phone once their login is linked on Team, or with their PIN in Store mode.')));
     });
   }
 
@@ -493,13 +640,13 @@
     const on = punches().filter(p => !p.out), wk = weekStart(today()), byWho = weekHours(S().site, wk);
     const cost = team().reduce((t,p) => t + payFor(rateOf(p), byWho[p.n]||0).pay, 0);
     v.append(h('div',{class:'card'}, h('h2',null,'Staff right now'),
-      h('p',null, on.length ? 'Clocked in: '+on.map(p => p.who).join(', ') : 'Nobody is clocked in.'),
+      h('p',null, on.length ? 'Clocked in: '+on.map(p => whoOf(S().site, p)).join(', ') : 'Nobody is clocked in.'),
       h('p',{class:'small muted'},'Labor so far this week: '+money(cost)+' before taxes.')));
   }); });
   // A device left in store mode opens straight to the PIN pad, even after a restart.
   if (kioskOn()){ try { const ks = localStorage.getItem('shop-steady-kiosk'); if (A.D.SITES.some(x => x.id === ks)){ S().site = ks; A.save(); } } catch(e){}
     document.body.classList.add('kiosk'); if (!/^#\/kiosk/.test(location.hash)) location.replace('#/kiosk'); }
-  window.SSShifts = {ensure, weekHours, payFor, hashPin, lists:() => lists(), checkCount:p => checkCount(p || partNow())};
+  window.SSShifts = {ensure, weekHours, payFor, hashPin, minutesOf, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow())};
 
   // Front desk tiles: checklist progress, the next shift, who is on the clock (shell.js badges).
   const ready2 = () => S().shifts && S().shifts.v === 1;
@@ -508,7 +655,9 @@
   A.badges.schedule = () => { if (!ready2()) return null; const me = meName();
     const nx = sched().filter(s => s.who === me && s.date >= today()).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start))[0];
     return nx ? {t:dayName(nx.date)+' '+tShort(nx.start)} : null; };
-  A.badges.clock = () => { if (!ready2()) return null; const n = punches().filter(p => !p.out).length; return {t:n ? n+' on the clock' : 'Nobody on yet'}; };
+  A.badges.clock = () => { if (!ready2()) return null;
+    if (myClockOn()){ const o = openPunch(mePerson()); return o ? {t:'You: in since '+clockT(o.in)} : {t:'Tap to clock in', hot:true}; }
+    const n = punches().filter(p => !p.out).length; return {t:n ? n+' on the clock' : 'Nobody on yet'}; };
   A.badges._today = () => { if (!ready2()) return ''; const me = meName(), sh = sched().filter(s => s.who === me && s.date === today());
     return sh.length ? 'Your shift today: '+sh.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ') : 'No shift for you today'; };
   if (A.demo && !ready2()) ensure().then(() => { if (A.simple() && /^#\/(home)?$|^$/.test(location.hash)) A.route(); });

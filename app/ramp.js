@@ -127,7 +127,7 @@
       {t:'Your team', intro:'Hiring is the biggest money decision a small store makes. Take it slowly.', tasks:[
         T('hire','Think through your first hire','The real cost of a part-timer, with taxes, and the sales it takes to cover it.','#/decide',15,{auto:decided}),
         L('hiring','What the law asks of a first hire','Workers\' comp, unemployment insurance and the paperwork, in order.',5),
-        T('team','Add your team, each with a PIN','They clock in and open their checklists on the store tablet.','#/team',10,{auto:teamAdded}),
+        T('team','Add your team: link each login and set a PIN','Linked people clock in with one tap on their own phone; the PIN works on the store tablet.','#/team',10,{auto:teamAdded}),
         T('payroll','Set up payroll','Gusto or QuickBooks Payroll does the withholding and filing. This connects it.','#/payrollsetup',15,{visit:true})]},
       {t:'Open the doors', intro:'You are ready. These make the first weeks feel good.', tasks:[
         T('rewards','Turn on store rewards','Points from day one turn first visits into regulars.','#/rewards',10,{visit:true}),
@@ -328,7 +328,7 @@
     rewards:'Points on every sale, rewards customers use at the register.', events:'Log events and partners; the impact report builds itself.',
     opps:'Grants, loans and credits that fit this store, with deadlines.', ripple:'Move a slider and see every effect a money decision has.',
     quests:'Small jobs worth points and sometimes a bonus.', calendar:'Everything coming up, on Today and in one list.',
-    team:'Add each person with a PIN for the store tablet.', timesheets:'Fix missed punches, then export for payroll.',
+    team:'Add each person, link their login so they clock in with one tap on their phone, and give them a PIN for the store tablet.', clock:'Tap Clock in when you start working. Your pay comes from these times.', timesheets:'Fix missed punches, then export for payroll.',
     logins:'Who can sign in, and at what level.', setup:'The store\'s name, type and role names, and a download of all your data.',
     bizinfo:'Your business numbers, saved once, filled into vendor forms when you click.', records:'Leases, loans, insurance and tax papers, sorted.',
     importrec:'Drop a folder of papers; each file is sorted for you to check.', notes:'Write it your way; the app makes it professional.',
