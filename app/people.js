@@ -58,7 +58,7 @@
         h('p',{class:'small'}, x.covers), x.terms ? h('p',{class:'small muted'}, 'Terms: '+x.terms) : null,
         h('p',{class:'small muted'}, 'How to order: '+(x.how||'—')+(x.lead ? ' · usual lead time '+x.lead+' days' : '')+(x.min ? ' · minimum '+x.min : '')),
         (x.contact || x.email || x.phone) ? h('p',{class:'small'}, 'Contact: '+[x.contact,x.email,x.phone].filter(Boolean).join(' · ')) : null,
-        x.notes ? h('p',{class:'small'}, x.notes) : null);
+        x.notes ? h('p',{class:'small'}, x.notes) : null, A.guideFor ? A.guideFor(x.name) : null);
       if (canEdit()){
         const vn = h('textarea',{name:'notes',rows:'2',maxlength:'600'}, x.notes);
         const f = h('form',{class:'grid g2'},
@@ -90,6 +90,7 @@
 
   function customersView(v){
     v.append(head('Customers · '+A.site().name, 'Customers and special orders', 'Regulars, what they like, birthdays, and special orders priced with your margin rules.'));
+    if (A.guide) v.append(A.guide('orderin', 'How ordering a book in works'));
     const list = customers();
     // a scan (scanner anywhere on this screen, or the camera) fills in the item; cost comes from the last delivery if there was one
     const soCam = h('div',{class:'camwrap'});

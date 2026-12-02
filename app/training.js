@@ -80,9 +80,11 @@
       quiz:[]}
   ];
   const CASH = {id:'cash', ic:'💵', t:'Cash handling', for:'staff', min:5, link:'#/cashtrain'};
+  // Read-only guide in the How-to area (guides.js): how buying wholesale works, with an "At the counter" line for new staff.
+  const VENDORS = {id:'vendorbasics', ic:'🤝', t:'How vendor accounts work', for:'staff', min:8, link:'#/vendorbasics'};
 
   const courses = () => { const t = TR(), type = A.btype && A.btype().id;
-    return [CASH, ...BUILT.map(c => t.edits[c.id] ? {...c, ...t.edits[c.id], edited:true} : c), ...t.custom]
+    return [CASH, ...(A.guideData ? [VENDORS] : []), ...BUILT.map(c => t.edits[c.id] ? {...c, ...t.edits[c.id], edited:true} : c), ...t.custom]
       .filter(c => !c.types || !type || c.types.includes(type)); };
   const visible = c => !TR().hidden[c.id] && RANK[S().tier] >= RANK[c.for || 'staff'] && !(c.ownerFirst && !c.edited && !isOwner());
   const passed = (c, n) => c.id === 'cash' ? (S().till && S().till.trained && S().till.trained[n]) : (TR().done[c.id] || {})[n];
