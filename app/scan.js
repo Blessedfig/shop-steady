@@ -178,6 +178,7 @@
   let pane = null;
   function closePanel(){ if (pane){ pane.remove(); pane = null; } }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && pane) closePanel(); });
+  window.addEventListener('hashchange', closePanel); // it belongs to the screen it was scanned on
   async function panel(code){
     closePanel();
     const body = h('div',{class:'scanbody'}, h('p',{class:'muted'}, 'Looking up ' + code + '…'));
