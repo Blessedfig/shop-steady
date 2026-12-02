@@ -616,3 +616,11 @@ details.card.needs summary{cursor:pointer;min-height:44px;display:flex;align-ite
 .bas-nextup-t{font-size:1.1rem}
 .bas-ch>summary{min-height:48px}
 .rampadd{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+/* mentors who voice the business lessons */
+.bas-mentors{display:grid;gap:.5rem}
+.bas-say{display:flex;gap:.75rem;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:14px;padding:.7rem .8rem}
+.bas-say p{margin:.15rem 0 0;font-style:italic;line-height:1.5}
+.bas-say.add{margin-left:1.5rem;background:var(--bg)}
+.bas-say.add p{font-size:.9rem}
+.bas-face{width:52px;height:52px;border-radius:50%;object-fit:cover;flex:none;display:grid;place-items:center;font-size:1.5rem;background:#FBF3E4;border:2px solid var(--pine)}
+.bas-say.add .bas-face{width:40px;height:40px;font-size:1.1rem}
