@@ -53,6 +53,7 @@ Characters (compare against the lineup)
 - [ ] Augustus: 86, very tall, stooped, white wispy hair and short beard, round gold specs, navy double-breasted blazer, walnut cane.
 - [ ] Roscoe: wiry, toothy grin, gray temples and a stray curl, mustard/brandy houndstooth coat, pine knit tie, spilling briefcase.
 - [ ] Height order matches the proportion sheet (June, Walt, Roscoe, Margot and Augustus, Sam); nobody gained or lost an accessory.
+- [ ] Count hands and arms: every person has exactly two arms and two hands (and five fingers on each visible hand); no extra or floating hands.
 - [ ] Margot: curvy figure but modest, professional clothes and framing.
 
 Content
