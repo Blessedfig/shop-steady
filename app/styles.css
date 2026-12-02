@@ -465,6 +465,15 @@ code.sqlfix{display:block;font:600 .85rem/1.4 ui-monospace,Menlo,Consolas,monosp
 .gd-node.hot span{color:var(--ink)}
 .gsteps{min-width:0}.gsteps>li{min-width:0}.gstep span{min-width:0;overflow-wrap:anywhere}
 .gbody ul{padding-left:1.1rem;margin:0}.gbody li{overflow-wrap:anywhere}
+/* guides: last-checked line, New/Expert toggle, compact steps, small How-to links */
+.gfresh{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;padding:.4rem .6rem;border-radius:10px;background:var(--bg);margin:.25rem 0 .5rem}
+.gfresh.old{background:#FFF4D6;color:#1A2A22;border:1px solid var(--mustard, #F2C14E)}
+.gfresh input{flex:1 1 12rem;min-width:0}
+.gsegs{display:inline-flex;border:1px solid var(--line, #d8d2c4);border-radius:999px;overflow:hidden}
+.gseg{min-height:40px;padding:0 .8rem;border:0;background:transparent;color:inherit;font:inherit;font-size:.9rem;cursor:pointer}
+.gseg.on{background:var(--pine);color:#fff;font-weight:600}
+.gsteps.compact li{margin:.15rem 0}
+.glink{white-space:nowrap;text-decoration:none;font-weight:600}
 /* How business works (basics.js): lessons, sandboxes, the checkup, and one-line tips */
 .bas-now{display:flex;gap:.8rem;align-items:flex-start;background:#FFF6DA;border-left:5px solid var(--mustard);border-radius:14px;padding:.8rem .95rem}
 .bas-now p{margin:.2rem 0 0}

@@ -13,6 +13,38 @@
   const S = () => A.state();
   const G = D.guides; Object.keys(G).forEach(k => { G[k].id = k; });
   const fmtChecked = d => { try { return new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short', day:'numeric', year:'numeric'}); } catch(_){ return d; } };
+  // New or Expert: everyone picks how much help they want, at any role. New = every step with pictures, open.
+  // Expert = the short checklist and where each answer is; the full walkthrough stays one tap away.
+  // The setting itself lives with each person's first-days plan (ramp.js: A.helpLevel / A.setHelpLevel); 'new' until it loads.
+  const level = () => A.helpLevel && A.helpLevel() === 'expert' ? 'expert' : 'new';
+  function levelSwitch(onChange){
+    if (!A.setHelpLevel) return null;
+    const mk = (l, t) => h('button',{type:'button', class:'gseg'+(level() === l ? ' on' : ''), 'aria-pressed':String(level() === l),
+      onclick:e => { e.preventDefault(); A.setHelpLevel(l); onChange && onChange(); }}, t);
+    return h('div',{class:'gsegs', role:'group', 'aria-label':'How much help'}, mk('new','🌱 New to this'), mk('expert','⚡ I know this'));
+  }
+  // A small "How-to" link to drop next to any button or heading anywhere in the app.
+  A.guideLink = (id, label) => { const g = G[id] || (id === 'vendorbasics' ? {name:'How vendor accounts work'} : null); if (!g) return null;
+    return h('a',{class:'glink small', href:id === 'vendorbasics' ? '#/vendorbasics' : '#/guide/'+id, title:g.name}, '🧭 '+(label || 'How-to')); };
+  // Vendor sites move their buttons. Each guide shows when it was last checked; past STALE_DAYS it says so plainly.
+  const STALE_DAYS = 60;
+  const ageDays = d => { const t = Date.parse(d+'T12:00:00'); return isNaN(t) ? 0 : Math.floor((Date.now() - t) / 864e5); };
+  const R = () => { const s = S(); return s.guideReports = s.guideReports || []; };
+  function freshLine(g){
+    if (!g.checked) return null;
+    const old = ageDays(g.checked) > STALE_DAYS, open = R().filter(x => x.id === g.id && !x.done).length;
+    // "This looks different now": one line of what moved, saved for the owner and the next monthly check.
+    const btn = h('button',{type:'button', class:'btn quiet sm', onclick:() => {
+      const inp = h('input',{type:'text', placeholder:'What looks different? e.g. "Resale is now under Account"', 'aria-label':'What looks different'});
+      const send = h('button',{type:'button', class:'btn sm', onclick:() => {
+        R().push({id:g.id, at:new Date().toISOString().slice(0,10), note:inp.value.trim(), by:A.me ? String(A.me() || '') : ''});
+        A.save(true); A.toast('Thanks! The owner will see it, and the next monthly check fixes this guide.');
+        form.replaceWith(h('span',{class:'small'},'✓ Noted. Thank you.')); }}, 'Send');
+      const form = h('div',{class:'row'}, inp, send); btn.replaceWith(form); inp.focus(); }}, 'This looks different now');
+    return h('div',{class:'gfresh small'+(old ? ' old' : '')},
+      h('span',null, old ? '⚠️ Last checked '+fmtChecked(g.checked)+'. Sites change often, so a button may have moved.' : '✓ Checked '+fmtChecked(g.checked)+' against their live site.'),
+      open ? h('span',{class:'muted'}, ' '+open+' note'+(open > 1 ? 's' : '')+' waiting.') : null, ' ', btn);
+  }
   const ext = (url, t, cls) => h('a',{href:url, target:'_blank', rel:'noopener', class:cls || ''}, t || url.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''));
 
   // ---------- pictures ----------
@@ -58,9 +90,9 @@
       h('span',{class:'small'}, all ? '🎉 All done. Nice work: that one is off your list for good.' : d ? d+' of '+n+' steps done. Pick up right where you left off.' : n+' short steps'+(g.min ? ', about '+g.min+' minutes' : '')+'. Tick each one as you go.'));
   }
   // Each step: a big tick box, the words, and a Copy button for anything you'd otherwise type out.
-  function stepList(steps, g, base){
+  function stepList(steps, g, base, compact){
     const done = g ? doneOf(g.id) : {};
-    return h('ol',{class:'gsteps'}, steps.map((st, i) => {
+    return h('ol',{class:'gsteps'+(compact ? ' compact' : '')}, steps.map((st, i) => {
       const k = (base || 's') + i, o = typeof st === 'string' ? {t:st} : st;
       const code = o.code ? (typeof o.code === 'function' ? o.code() : o.code) : null;
       const li = h('li',{class:done[k] ? 'done' : ''});
@@ -70,7 +102,7 @@
         if (cb.checked && doneCount(g) === stepCount(g)) A.toast('🎉 '+g.name+': all done!'); });
       li.append(...[h('label',{class:'gstep'}, cb, h('span',null, o.t)),
         code ? h('div',{class:'gcode-row'}, h('code',{class:'gcode'}, code), h('button',{class:'btn quiet sm', type:'button', onclick:e => A.copy ? A.copy(code, e.target) : navigator.clipboard && navigator.clipboard.writeText(code)}, 'Copy')) : null,
-        o.url ? ext(o.url) : null, pic(o)].filter(Boolean));
+        o.url && !compact ? ext(o.url) : null, compact ? null : pic(o)].filter(Boolean));
       return li; }));
   }
 
@@ -81,10 +113,10 @@
   }
   function body(g, opts){
     opts = opts || {};
-    const r = opts.role || myRole(), fullBox = h('div',{class:'gbody'}), full = {append:(...xs) => fullBox.append(...xs.flat(9).filter(x => x != null && x !== false))};
+    const r = opts.role || myRole(), expert = level() === 'expert', fullBox = h('div',{class:'gbody'}), full = {append:(...xs) => fullBox.append(...xs.flat(9).filter(x => x != null && x !== false))};
     const out = h('div',{class:'gbody gbody-root'});
-    if (g.what) out.append(h('p',{class:'small'}, g.what));
-    const part = yourPart(g, r);
+    if (g.what && !expert) out.append(h('p',{class:'small'}, g.what));
+    const part = expert && r !== 'customer' ? (partFor(g, r) ? h('p',{class:'small'}, h('b',null,'Your part: '), partFor(g, r)) : null) : yourPart(g, r);
     if (part) out.append(part);
     if (r === 'customer') return out; // customers see their part only
     // online form first; email only as the fallback (the store's rule for every vendor)
@@ -92,17 +124,21 @@
     if (g.apply) links.append(ext(g.apply.url, g.apply.t || 'Open the online sign-up form', 'btn sm'));
     if (g.site && !g.apply) links.append(ext(g.site.url, g.site.t || 'Open their site', 'btn sm'));
     if (g.email) links.append(h('a',{class:'btn quiet sm', href:'mailto:'+g.email.to}, (g.apply ? 'Only if the form fails: email ' : 'No online form: email ')+g.email.to));
-    full.append(progressBar(g));
+    full.append(freshLine(g), progressBar(g));
     if (links.childNodes.length) full.append(links);
     if (g.needs && g.needs.length) full.append(h('p',{class:'small'}, h('b',null,'Have these ready: ')), docChips(g.needs));
+    const extra = expert ? h('div') : null, more = expert ? {append:(...xs) => extra.append(...xs.flat(9).filter(x => x != null && x !== false))} : full;
     if (g.fields && g.fields.length) full.append(h('h3',null,'Where each answer is'),
       h('table',{class:'tbl small gfields'}, h('thead',null, h('tr',null, h('th',null,'The box asks for'), h('th',null,'Where to find it'))),
         h('tbody',null, g.fields.map(([f, w]) => h('tr',null, h('td',null, f), h('td',null, w))))));
-    if (g.steps && g.steps.length) full.append(h('h3',null, g.stepsTitle || 'Step by step'), stepList(g.steps, g, 's'));
-    (g.more || []).forEach((m, j) => full.append(h('h3',null, m.t), m.steps ? stepList(m.steps, g, 'm'+j+'-') : null, m.p ? h('p',{class:'small'}, m.p) : null, pic(m)));
-    if (g.expect && g.expect.length) full.append(h('h3',null,'What to expect'), h('ul',{class:'small'}, g.expect.map(x => h('li',null, x))));
+    if (g.steps && g.steps.length) full.append(h('h3',null, expert ? 'Quick steps' : g.stepsTitle || 'Step by step'), stepList(g.steps, g, 's', expert));
+    (g.more || []).forEach((m, j) => full.append(h('h3',null, m.t), m.steps ? stepList(m.steps, g, 'm'+j+'-', expert) : null, m.p && !expert ? h('p',{class:'small'}, m.p) : null, expert ? null : pic(m)));
+    if (expert){ (g.steps || []).concat(...(g.more || []).map(m => m.steps || [])).forEach(st => { if (st && (st.path || st.form || st.svg)) more.append(h('p',{class:'small'}, st.t), pic(st)); });
+      (g.more || []).forEach(m => { if (m.p) more.append(h('p',{class:'small'}, h('b',null, m.t+': '), m.p)); if (m.svg) more.append(pic(m)); }); }
+    if (g.expect && g.expect.length) more.append(h('h3',null,'What to expect'), h('ul',{class:'small'}, g.expect.map(x => h('li',null, x))));
     if (g.keep) full.append(h('p',{class:'small msg'}, '🔒 '+g.keep));
-    if (g.unsure && g.unsure.length) full.append(h('div',{class:'gunsure small'}, h('b',null,'Couldn\'t confirm (ask them): '), h('ul',null, g.unsure.map(x => h('li',null, x)))));
+    if (g.unsure && g.unsure.length) more.append(h('div',{class:'gunsure small'}, h('b',null,'Couldn\'t confirm (ask them): '), h('ul',null, g.unsure.map(x => h('li',null, x)))));
+    if (extra && extra.childNodes.length) full.append(h('details',{class:'gfull'}, h('summary',{class:'small'}, 'Pictures, what to expect and the fine print'), extra));
     if (g.checked) full.append(h('p',{class:'small muted'}, 'Steps checked '+fmtChecked(g.checked)+' against ', ...(g.sources || []).map((u, i) => [i ? ', ' : '', ext(u)]).flat(), '. Sites change: if a button has moved, the steps above still tell you what it does.'));
     // the owner (and anyone with no part of their own) sees every step open; everyone else can still open them
     if (part && r !== 'owner') out.append(h('details',{class:'gfull'}, h('summary',{class:'small'}, 'The full steps (the owner does these)'), fullBox));
@@ -123,7 +159,12 @@
   function listView(v){
     viewRole = null;
     v.append(head('How-to', 'How-to guides', 'Every vendor and every connection, step by step: where each answer is, what papers to have ready, and what to expect. Each guide starts with your part for your job ('+roleName(myRole())+').'));
-    const cast = artImg('cast', 'Walt, Sam and June, the people in these guides'); if (cast) v.append(cast);
+    const cast = level() === 'new' && artImg('cast', 'Walt, Sam and June, the people in these guides'); if (cast) v.append(cast);
+    const notes = R().filter(x => !x.done);
+    if (notes.length && S().tier === 'owner') v.append(h('div',{class:'card'}, h('h2',null,'📝 Staff say these look different now'),
+      h('p',{class:'small muted'},'The monthly check re-verifies every guide against the live sites. These notes help it find what moved. Tick one off when it is fixed.'),
+      h('div',{class:'list'}, notes.map(x => { const g = G[x.id]; return h('div',{class:'item'}, h('a',{href:'#/guide/'+x.id}, g ? g.name : x.id), h('div',{class:'small'}, (x.note || '(no details)')+' · '+x.at+(x.by ? ' · '+x.by : '')),
+        h('button',{class:'btn quiet sm', type:'button', onclick:e => { x.done = true; A.save(true); e.target.closest('.item').remove(); }}, 'Fixed')); }))));
     v.append(h('a',{class:'card', href:'#/vendorbasics', style:'display:block;text-decoration:none;color:inherit'},
       h('h2',null,'🤝 How vendor accounts work'), h('p',{class:'small'}, 'The basics in plain words: applications, prepay or terms, references, resale certificates, who sells what, discounts, returns and co-op. Read this first.')));
     const q = h('input',{type:'search', placeholder:'Search guides (Faire, resale, Twilio…)', 'aria-label':'Search guides'});
@@ -154,7 +195,8 @@
     sel.addEventListener('change', () => { viewRole = sel.value; draw(); });
     const card = h('div',{class:'card'});
     const draw = () => card.replaceChildren(body(g, {page:true, role:myRole()}));
-    v.append(h('label',{class:'row small'}, 'Show the version for ', sel), card); draw();
+    const sw = h('span'), drawSw = () => sw.replaceChildren(...[levelSwitch(() => { drawSw(); draw(); })].filter(Boolean)); drawSw();
+    v.append(h('div',{class:'row'}, h('label',{class:'row small'}, 'Show the version for ', sel), sw), card); draw();
   }
 
   // ---------- how vendor accounts work ----------
