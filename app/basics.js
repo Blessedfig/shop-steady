@@ -148,6 +148,7 @@
     if (l.numbers && l.numbers.length) out.append(fold('bas-numcard', '📊 The real numbers', l.numbers.length+' facts', h('div',{class:'bas-nums'}, l.numbers.map(([k, v]) => row(k, v)))));
     if (l.proof && l.proof.length) out.append(fold('bas-proof', '🔒 Proof to keep', l.proof.length+' things', h('ul',{class:'small'}, l.proof.map(x => h('li',null,x))), h('p',{class:'small muted'},'Why: if insurance, a lender or the IRS ever asks, this is what makes the answer "yes". Snap it into Business records or Expenses.')));
     if (l.pro) out.append(fold('bas-pro', '🧑‍⚖️ When to get a professional', 'and free help', h('p',{class:'small'}, l.pro), h('a',{class:'small', href:'#/lesson/help'},'Free and low-cost help in Wisconsin →')));
+    const st = A.storyCard && A.storyCard({lesson:l.id}); if (st) out.append(st);
     if (l.deep && l.deep.length){
       out.append(h('h2',{class:'bas-deep-h'},'Go deeper (optional)'));
       l.deep.forEach(d => out.append(h('details',{class:'card gbox'}, h('summary',null, h('b',null, d.t)),

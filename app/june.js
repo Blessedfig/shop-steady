@@ -53,6 +53,12 @@
     // guides and lessons
     const G = window.SSGuideData && SSGuideData.guides; if (G && VI.guide) for (const id in G) add(G[id].name, G[id].what, '#/guide/'+id, 'Open the guide');
     const L = window.SSBasicsData && SSBasicsData.lessons; if (L && VI.lesson) for (const id in L) add(L[id].t, L[id].now, '#/lesson/'+id, 'The '+(L[id].min || 5)+'-minute lesson', id);
+    // training steps, with why they help the person doing it and the owner's own reason
+    const TC = A.trainingCourse, TRN = S().training || {};
+    if (TC && VI.course) ['frontdesk','specialorders','service','openclose','safety','pos','ordering','policies'].map(TC).filter(Boolean).forEach(c => (c.lessons || []).forEach(([t, b, why]) => {
+      const r = (TRN.reasons || {})[c.id+'|'+t]; add(t, b+(why ? '\nWhy it helps you: '+why : '')+(r && r.t ? '\nWhy we do it this way: '+r.t : ''), '#/course/'+c.id, 'The '+c.t+' course'); }));
+    // owners who lived it: textbook vs owners vs the research
+    const SS = window.SSStories && SSStories.stories; if (SS && VI.story) for (const id in SS){ add(SS[id].t, SS[id].forYou, '#/story/'+id, 'Read the story'); const x = out[out.length - 1]; words(SS[id].tags).forEach(w => { x.w.add(w); x.tw.add(w); }); }
     return out;
   }
   function search(q){

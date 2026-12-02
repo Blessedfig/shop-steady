@@ -655,3 +655,14 @@ details.card.needs summary{cursor:pointer;min-height:44px;display:flex;align-ite
 .junein{align-items:center}
 .junein input{flex:1 1 auto;min-width:0;width:auto}
 .junein .btn{flex:none;width:auto}
+
+/* ---- the why behind each training step (training.js) and owner stories (stories.js) ---- */
+.trwhy{margin-top:.4rem;padding:.55rem .7rem;border-left:4px solid var(--mustard);background:#FFF9E8;border-radius:10px;display:grid;gap:.25rem}
+.trwhy p{margin:0;line-height:1.45}
+.trwhy .trmine{color:var(--pine)}
+.trbar{height:10px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden;margin:.3rem 0}
+.trbar span{display:block;height:100%;background:var(--pine);border-radius:99px;transition:width .3s}
+.trask textarea{font-size:1.05rem;min-height:6rem}
+.trnudge{border:2px dashed var(--mustard);border-radius:12px;margin:.6rem 0}
+.stvs{margin:.6rem 0}
+.ststory{border-left:5px solid var(--brandy)}
