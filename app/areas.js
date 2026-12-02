@@ -29,7 +29,7 @@
   ];
   // Group order inside each area. Screens listed here that are not built yet (open pull requests) are simply skipped.
   const GROUPS = {
-    home:   {'Run the shift':['checklists','kiosk','till','pickup','checkin','out'], 'Coming up':['calendar'], 'Write it down':['notes','ask'], 'This device':['alerts']},
+    home:   {'Start here':['ramp','handbook','handover'], 'Run the shift':['checklists','kiosk','till','pickup','checkin','out'], 'Coming up':['calendar'], 'Write it down':['notes','ask'], 'This device':['alerts']},
     money:  {'How it\'s going':['week','yearend'], 'Books and taxes':['books','taxsum','taxlog','expenses','mileage','equipment','records','importrec'],
              'Loans and owner pay':['loans','ownerpay'], 'Cash':['safe']},
     people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payroll','payrollpaid','payrollsetup'],
@@ -145,11 +145,20 @@
   function today(v){
     const a = AREAS[0];
     v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'}, A.site().name+' · Today'), headline('home')));
+    // One thing at a time: the end-of-day recap, then "Do this next" (ramp.js).
+    let nx = null;
+    if (window.SSRamp){ const m = SSRamp.askMode && SSRamp.askMode(); if (m) v.append(m); const r = SSRamp.recap(); if (r) v.append(r); try { nx = SSRamp.nextUp(); } catch(e){} const c = window.SSJune ? SSJune.home() : SSRamp.card(); if (c) v.append(c); }
     if (A.quickJot){ const q = A.quickJot(); if (q) v.append(q); }
-    const list = needsList();
-    if (list.length) v.append(h('div',{class:'card needs'}, h('h2',null,'Needs you'),
-      h('ul',{class:'needlist'}, list.map(x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)))))));
-    if (isOwner()) setupCard(v);
+    let list = needsList();
+    if (nx && nx.kind === 'need') list = list.slice(1); // already the big card above
+    // On someone's first days (guided), the plan leads: the rest of the list and the setup list fold away, one tap to open.
+    const focusing = !!(window.SSRamp && SSRamp.focusing && SSRamp.focusing());
+    const ul = () => h('ul',{class:'needlist'}, list.map(x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)))));
+    if (list.length) v.append(focusing ? h('details',{class:'card needs'}, h('summary',null, h('b',null, list.length+' more thing'+(list.length > 1 ? 's' : '')+' waiting'), h('span',{class:'small muted'},' when you have a minute')), ul())
+      : h('div',{class:'card needs'}, h('h2',null,'Needs you'), ul()));
+    if (isOwner() && !focusing) setupCard(v);
+    // Someone on their first-days plan sees only the tools the plan has reached (ramp.js); the rest is one tap away.
+    if (window.SSRamp && SSRamp.focus(v)) return;
     v.append(tiles('home'));
     cards(v, 'home');
     v.append(h('nav',{class:'areadoors','aria-label':'Areas'}, visibleAreas().filter(x => x.id !== 'home' && !x.owner).map(x => door(x))));
@@ -162,7 +171,9 @@
   function setupSteps(){
     const x = S().shifts || {}, team = ((x.team && x.team[site()]) || []).filter(p => p.tier !== 'owner');
     const st = S().setup && S().setup[site()];
+    const hb = A.handbook ? A.handbook.HB() : {};
     return [
+      {t:'Hand the store over, or plan a new one', href:'#/handover', done:!!hb.who},
       {t:'Name your store and pick its type', href:'#/setup', done:!!(st && (st.name || st.type))},
       {t:'Connect Shopify for sales and stock', href:'#/shopify', done:!!(remote && remote.shopify)},
       {t:'Add your team, each with a PIN', href:'#/team', done:team.length > 0},

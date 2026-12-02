@@ -86,7 +86,7 @@
   // The first level (Front desk) gets a simple app: a few big buttons, no side menu, no level switcher.
   const SIMPLE = [['jot','✍️','Customer wants a book'],['checklists','✅','Today\'s checklist'],['till','💵','Cash drawer'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
                   ['out','📝','We\'re out of…'],['custvoice','🗣️','A customer asked'],['teamvoice','💬','Message the owner'],['schedule','📅','My schedule and pay'],
-                  ['quests','⭐','Quests and bonuses'],['ask','🙋','Ask a question'],['training','🎓','Training']];
+                  ['quests','⭐','Quests and bonuses'],['ask','🙋','Ask a question'],['training','🎓','Training'],['handbook','📖','How this store runs']];
   const simple = () => S.tier === 'staff';
   // Front desk tiles show what is waiting behind them ("2 on hold", "3 of 5 done"). A module adds one with
   // SSApp.badges.pickup = () => ({t:'2 on hold', hot:true}); hot ones stand out. Empty or null shows nothing.
@@ -101,12 +101,20 @@
     const tile = (k, ic, t, href, cls) => { const b = badgeOf(k);
       return h('a',{class:'tile big'+(cls ? ' '+cls : ''),href:href || '#/'+k,'aria-label':b ? t+', '+b.t : null}, h('span',{class:'ic','aria-hidden':'true'},ic), h('b',null,t),
         b ? h('span',{class:'badge'+(b.hot ? ' hot' : ''),'aria-hidden':'true'}, b.t) : null); };
-    const tiles = SIMPLE.filter(([k]) => VIEWS[k] && viewOn(k)).map(([k,ic,t]) => tile(k, ic, t));
+    // One thing at a time: the end-of-day recap and "Do this next" (ramp.js) sit above the buttons.
+    if (window.SSRamp){ const m = SSRamp.askMode && SSRamp.askMode(); if (m) v.append(m); const r = SSRamp.recap(); if (r) v.append(r); const c = window.SSJune ? SSJune.home() : SSRamp.card(); if (c) v.append(c); }
+    // On a new person's first days, buttons their plan hasn't reached yet wait under "More" (never locked).
+    const later = window.SSRamp && SSRamp.simpleLater ? SSRamp.simpleLater() : null;
+    const keys = SIMPLE.filter(([k]) => VIEWS[k] && viewOn(k));
+    const tiles = keys.filter(([k]) => !later || !later.has(k)).map(([k,ic,t]) => tile(k, ic, t));
+    const waiting = later ? keys.filter(([k]) => later.has(k)).map(([k,ic,t]) => tile(k, ic, t)) : [];
     // Clock in right here on a tablet; phones keep the store tablet as the time clock.
     const tablet = Math.min(screen.width, screen.height) >= 600 && (navigator.maxTouchPoints > 0 || matchMedia('(any-pointer:coarse)').matches);
     const clock = VIEWS.clock && viewOn('kiosk');
     if (clock && tablet) tiles.unshift(tile('clock', '⏱️', 'Clock in or out', '#/clock'));
     v.append(h('div',{class:'bigtiles'}, tiles));
+    if (waiting.length) v.append(h('details',{class:'card later'}, h('summary',null, waiting.length+' more buttons open up as your first days go'),
+      h('div',{class:'bigtiles'}, waiting), h('button',{class:'linkbtn small',type:'button',onclick:()=>window.SSRamp.showAll()},'Show them all now')));
     if (clock && !tablet) v.append(h('p',{class:'small muted'},'Clock in and out on the store tablet.'));
   }
   R.home = v => {
@@ -180,6 +188,8 @@
       view.append(h('div',{class:'viewbar',role:'note'}, h('span',null,'You are viewing as '+tier().name+'. Some '+tierName(A.myRole)+' tools are hidden.'),
         h('button',{class:'linkbtn',type:'button',onclick:()=>{ S.tier = A.myRole; save(true); A.fillSwitchers(); route(); }},'Back to '+tierName(A.myRole)+' view')));
     if (blocked) cantOpen(view, blocked); else (R[current] || R.home)(view);
+    // "?" explain-this on every title, and (guided mode) a first-time tip (ramp.js)
+    if (!blocked && window.SSRamp && window.SSRamp.decorate) try { window.SSRamp.decorate(view, current); } catch(e){ console.error(e); }
     main.append(view);
     window.scrollTo(0,0);
   }

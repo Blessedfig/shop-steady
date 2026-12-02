@@ -18,6 +18,7 @@
 --  12. phone.sql         phone order line: the order robot's callers, requests, deposits and auto-order (off until set up)
 --  13. extension.sql     browser helper: owner-only business details for vendor forms, page lookups, AI page reads (capped daily)
 --  14. social.sql        social posts: the owner's Facebook/Instagram/Pinterest connections (tokens never leave the database)
+--  15. handover.sql      hand-over: the money picture (handmoney) is store manager and owner only
 -- Timers it sets (pg_cron): shopify-sync every 15 min, catalog-from-shopify hourly, auto-receive every 15 min,
 -- mailbox every 30 min, product-fix hourly, phone-line every 5 min (only when texts are waiting). They do nothing until Shopify is connected.
 begin;
@@ -2109,7 +2110,7 @@ select public.is_owner() as you_are_owner, (select files_left from public.record
 -- ever saved where staff could read it.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 drop policy if exists "members read app data" on public.app_docs;
@@ -2153,7 +2154,7 @@ select public.private_doc('hr') as hr_private, public.private_doc('decisions') a
 -- owner's device.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 create or replace function public.owner_doc(k text) returns boolean language sql immutable as $$
@@ -2201,7 +2202,7 @@ select public.owner_doc('payroll') as payroll_owner_only;
 -- The app keeps 'opps' on the device until this has run (it asks private_doc('opps') first).
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 select public.private_doc('opps') as opps_private, public.private_doc('decisions') as decisions_private;
@@ -3776,5 +3777,24 @@ grant execute on function public.social_accounts_list(text), public.social_accou
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('social-photos', 'social-photos', true, 5242880, array['image/jpeg','image/png'])
 on conflict (id) do nothing;
+
+-- ======================================================================
+-- handover.sql
+-- ======================================================================
+-- Hand-over and first days (app/takeover.js, app/ramp.js). Run after hr.sql and opportunities.sql:
+-- Supabase > SQL Editor > New query > paste > Run. Running it again is safe. (Also part 15 of go-live.sql.)
+--
+-- Shared areas this adds (no table changes, they live in app_docs like the rest):
+--   handbook  : "How this store runs": hours, the weekly rhythm, who to call, what only the old manager knew. Everyone reads it.
+--   ramp      : each new person's first-days plan and what they have ticked off. Everyone reads it.
+--   handmoney : the money picture (sales, rent, payroll, bills, cash, loans). STORE MANAGER AND OWNER ONLY.
+-- The app keeps 'handmoney' on the device until this file has run (it asks private_doc('handmoney') first).
+-- Every file that defines private_doc lists 'handmoney' too, so running an older file again keeps it private.
+
+create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney') $$;
+grant execute on function public.private_doc(text) to authenticated;
+
+select public.private_doc('handmoney') as handmoney_private;
 
 commit;

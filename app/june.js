@@ -1,0 +1,202 @@
+// June: the app's help, as a conversation. Like texting someone who knows the store.
+// - On Today and the Front desk home, June opens the day: a greeting, the one next step (ramp.js nextUp), and
+//   tap-to-reply prompts ("What's next?", "A customer is asking…", "Something's broken"), plus "Ask June anything".
+// - On every other screen, an "Ask June" button opens the same conversation with prompts for that screen.
+// - Answers come instantly from what the app already knows (no internet or AI needed): the person's plan, "How this
+//   store runs" (hours, who to call, what the old manager knew), each screen's how-to, the guides and the lessons.
+//   When none of that fits and the person is signed in, June hands the question to the Ask assistant (store data, AI).
+// The conversation lives on this device for the session only; nothing is saved to the shared data.
+(function(){
+  const A = window.SSApp; if (!A) return;
+  const {h, toast} = A;
+  const S = () => A.state();
+  const log = []; // {who:'june'|'me', t, acts:[[label, href | fn]]}
+  let busy = false;
+
+  // ---------- the cast ----------
+  // June is the guide. The mentors from "How business works" (basics-data.js) chime in on their topics, each with a face.
+  const MENT = () => (window.SSBasicsData && SSBasicsData.mentors) || {};
+  const LESS = () => (window.SSBasicsData && SSBasicsData.lessons) || {};
+  const ABOUT = {margot:'money: prices, cash, loans and the numbers', augustus:'forty years of running stores: what actually happens', roscoe:'the legal side: contracts, leases, insurance and rules'};
+  function faceOf(id){
+    const m = MENT()[id];
+    if (!m) return h('span',{class:'coachface','aria-hidden':'true'},'J');
+    const badge = h('span',{class:'coachface juneface','aria-hidden':'true'}, m.ic);
+    if (m.art){ const [fx, fy] = m.face || [360, 120], Z = 4.8, u = fx/720, v = fy/480, img = new Image();
+      img.onload = () => { badge.textContent = ''; badge.style.cssText = 'background-image:url("'+m.art+'");background-size:'+(Z*100)+'% auto;background-position:'
+        +Math.max(0, Math.min(100, (Z*u - .5)/(Z - 1)*100)).toFixed(1)+'% '+Math.max(0, Math.min(100, (Z*2/3*v - .5)/(Z*2/3 - 1)*100)).toFixed(1)+'%'; };
+      img.src = m.art; }
+    return badge; }
+  const nameOf = id => { const m = MENT()[id]; return m ? m.name.split(' ')[0]+' · '+m.role : 'June'; };
+  // A mentor's line for a lesson that came up, as its own bubble.
+  function mentorFor(lessonId){ const l = LESS()[lessonId], x = l && l.mentor; if (!x || !MENT()[x.lead] || !A.VIEWS.lesson) return null;
+    return {who:'june', as:x.lead, t:'“'+x.say+'”', acts:[['The '+(l.min || 5)+'-minute lesson', '#/lesson/'+lessonId]]}; }
+  function mentorIntro(id){ const m = MENT()[id]; if (!m) return {t:'I don\'t know who that is.'};
+    const mine = Object.entries(LESS()).filter(([, l]) => l.mentor && l.mentor.lead === id).slice(0, 4);
+    return {as:id, t:'Hi, I\'m '+m.name.split(' ')[0]+'. I can help with '+(ABOUT[id] || 'what I know')+'. What\'s on your mind?',
+      acts:A.VIEWS.lesson ? mine.map(([lid, l]) => [l.t.replace(/\s*\(.*\)$/,''), '#/lesson/'+lid]) : []}; }
+
+  // ---------- what June knows ----------
+  const STOP = new Set('a an the to of and or for in on at is are do does did i me my we our you your it this that how what when where who why can could should would will with be am was get got have has there here about from up out please just any some need want know tell'.split(' '));
+  const words = s => String(s || '').toLowerCase().replace(/[^a-z0-9' ]/g,' ').split(/\s+/).map(w => w.replace(/'s$/,'').replace(/s$/,'')).filter(w => w.length > 2 && !STOP.has(w));
+  function corpus(){
+    const out = [], VI = A.VIEWS;
+    const add = (t, body, href, label, lesson) => out.push({t, body:body || '', href, label, lesson, w:new Set(words(t+' '+(body||''))), tw:new Set(words(t))});
+    // each screen's how-to
+    const R = window.SSRamp, help = R && R.helpLines ? R.helpLines() : {};
+    for (const k in help){ if (!VI[k] || !A.viewOn(k)) continue; const x = help[k]; add(VI[k].t, typeof x === 'string' ? x : x.t, '#/'+k, 'Open '+VI[k].t); }
+    // the person's plan
+    const p = R && R.myPlan(); if (p){ const st = R.status(p); st.days.forEach(d => d.ts.forEach(t => add(t.t, t.why, t.href || '#/ramp', 'Go'))); }
+    // the store's own ways
+    const hb = A.handbook && A.handbook.HB();
+    if (hb){ hb.know.filter(k => k.a).forEach(k => add(k.q, k.a, null)); hb.contacts.filter(c => c.name).forEach(c => add('Call the '+c.role, c.role+': '+c.name, null)); }
+    // guides and lessons
+    const G = window.SSGuideData && SSGuideData.guides; if (G && VI.guide) for (const id in G) add(G[id].name, G[id].what, '#/guide/'+id, 'Open the guide');
+    const L = window.SSBasicsData && SSBasicsData.lessons; if (L && VI.lesson) for (const id in L) add(L[id].t, L[id].now, '#/lesson/'+id, 'The '+(L[id].min || 5)+'-minute lesson', id);
+    return out;
+  }
+  function search(q){
+    const qw = words(q); if (!qw.length) return [];
+    return corpus().map(x => { let s = 0; qw.forEach(w => { if (x.tw.has(w)) s += 3; else if (x.w.has(w)) s += 2; else if ([...x.w].some(y => y.startsWith(w) || w.startsWith(y))) s += 1; }); return {x, s: s / Math.sqrt(qw.length)}; })
+      .filter(r => r.s >= 1.4).sort((a, b) => b.s - a.s).slice(0, 3).map(r => r.x);
+  }
+  const DAYN = d => (A.handbook ? A.handbook.DAYS : []).find(x => x[0] === d);
+  function hoursReply(){
+    const hb = A.handbook && A.handbook.HB(); if (!hb || !hb.hours) return {t:'Nobody has written the hours down yet.', acts:A.RANK[S().tier] >= 3 ? [['Add the hours','#/handover/hours']] : []};
+    const today = A.handbook.DAYKEY[new Date().getDay()], x = hb.hours[today], t12 = s => { const [hh, mm] = s.split(':').map(Number); return ((hh % 12) || 12)+(mm ? ':'+String(mm).padStart(2,'0') : '')+(hh < 12 ? ' AM' : ' PM'); };
+    return {t: x ? 'Today we\'re open '+t12(x[0])+' to '+t12(x[1])+'.' : 'We\'re closed today.', acts:[['All the hours','#/handbook']]};
+  }
+  // The answer to one message: instant when the app knows it, else the Ask assistant (signed in), else an honest "don't know".
+  async function answer(q){
+    const s = q.toLowerCase(), here = A.VIEWS[curView()] ? curView() : 'home';
+    if (/\b(what'?s next|what (do|should) i do|what now|next step|where do i start|i'?m lost)\b/.test(s)) return nextReply();
+    if (/\b(this screen|what is this|what'?s this|where am i)\b/.test(s)) return screenReply(here);
+    if (/\b(hours|open today|close today|when (do|are) we (open|close))\b/.test(s)) return hoursReply();
+    if (/\b(broke|broken|leak|alarm|lock|power|internet|wifi|wi-fi|flood|emergency)\b/.test(s)) return brokenReply(q);
+    if (/^a customer (is asking|wants)/.test(s)) return customerReply();
+    if (/^ask a mentor/.test(s)) return {t:'Who would you like? Each one has a different angle.', acts:Object.keys(MENT()).map(id => [MENT()[id].name.split(' ')[0]+' ('+MENT()[id].role.replace(/^The /,'')+')', {say:'Ask '+MENT()[id].name.split(' ')[0]}])};
+    const who = Object.keys(MENT()).find(id => s === 'ask '+MENT()[id].name.split(' ')[0].toLowerCase()); if (who) return mentorIntro(who);
+    const hits = search(q);
+    if (hits.length){ const r = {t: hits.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:hits};
+      const les = hits.find(x => x.lesson), m = les && mentorFor(les.lesson); if (m) r.more = [m]; return r; }
+    if (!A.demo && A.sb && A.viewOn('ask')) return askAI(q);
+    return {t:'I don\'t know that one yet. '+(A.demo ? 'Once you\'re signed in, I can look it up in the store\'s own records.' : 'A manager will, and if it\'s something people ask a lot, it belongs in "How this store runs".'),
+      acts:[['Ask a manager','#/teamvoice'], ['How this store runs','#/handbook']]};
+  }
+  function nextReply(){ const R = window.SSRamp, x = R && R.nextUp(); if (!x) return {t:'Nothing waiting. Nice.'};
+    return {t:(x.kicker ? x.kicker+': ' : '')+x.t+(x.why ? '\n'+x.why : ''), acts:x.href && x.href !== '#/home' ? [['Go', x.href]] : []}; }
+  function screenReply(id){ const R = window.SSRamp, line = R && R.helpLines ? R.helpLines()[id] : null, VI = A.VIEWS[id] || {};
+    const t = typeof line === 'string' ? line : line && line.t; if (!t) return {t:'This is '+(VI.t || 'the app')+'. Tap the ? next to the title for more.'};
+    return {t:(VI.t ? VI.t+': ' : '')+t, acts:line && line.href ? [[line.label || 'Learn more', line.href]] : []}; }
+  function brokenReply(q){
+    const hb = A.handbook && A.handbook.HB(), rest = q.replace(/\b(something'?s?|is|broken?|broke)\b/gi,' ').trim(), hits = rest ? search(rest) : [];
+    const calls = hb ? hb.contacts.filter(c => c.name) : [];
+    const lines = ['If anyone could get hurt, or there\'s fire, gas or water near power: call 911 first.'];
+    if (calls.length) lines.push('Who to call: '+calls.map(c => c.role+' '+c.name).join(' · '));
+    return {t:lines.join('\n'), list:hits, acts:[['Tell the owner','#/teamvoice']]};
+  }
+  function customerReply(){
+    const acts = [['They want a book we don\'t have','#/jot'], ['They\'re picking up an order','#/pickup'], ['They asked for something we don\'t carry','#/custvoice']];
+    return {t:'Happy to help. What are they asking for?', acts:acts.filter(([, href]) => A.viewOn(href.slice(2)))};
+  }
+  async function askAI(q){
+    const msgs = log.filter(m => m.who !== 'june' || m.ai).slice(-8).map(m => ({role:m.who === 'me' ? 'user' : 'assistant', content:m.t}));
+    msgs.push({role:'user', content:q});
+    try {
+      const now = new Date();
+      const {data, error} = await A.sb.functions.invoke('ask', {body:{messages:msgs, site:S().site, today:now.toDateString()+' '+now.toTimeString().slice(0,5)}});
+      if (error){ const r = await A.fnErr('ask', error, {}); return {t:'I couldn\'t look that up just now ('+r.msg+').', acts:[['Ask a manager','#/teamvoice']]}; }
+      return {t:data.answer, ai:true};
+    } catch(e){ return {t:'I couldn\'t reach the store\'s records. Try again in a minute.'}; }
+  }
+
+  // ---------- prompts (tap to reply) ----------
+  function curView(){ const m = (location.hash || '').match(/^#\/([a-z]+)/); return m ? m[1] : 'home'; }
+  function prompts(where){
+    const p = [];
+    if (where === 'home'){ p.push('What\'s next?');
+      if (A.simple()) p.push('A customer is asking…', 'Something\'s broken', 'When do we close?');
+      else p.push('A customer is asking…', 'Something\'s broken', 'How do I place an order?');
+      if (Object.keys(MENT()).length && A.RANK[S().tier] >= A.RANK.manager) p.push('Ask a mentor');
+    } else p.push('What is this screen for?', 'What\'s next?', 'Something\'s broken');
+    return p;
+  }
+
+  // ---------- drawing ----------
+  function bubble(m){
+    if (m.who === 'me') return h('div',{class:'bub me'}, m.t);
+    const b = h('div',{class:'bub bot'+(m.as ? ' mentor' : '')}, m.t);
+    const row = h('div',{class:'junerow'}, faceOf(m.as), h('div',{class:'junebody'}, m.as || m.named ? h('span',{class:'junewho'}, nameOf(m.as)) : null, b));
+    const body = row.lastChild;
+    (m.list || []).forEach(x => body.append(h('div',{class:'junehit'}, h('b',null,x.t), x.body ? h('span',{class:'small'}, x.body) : null, x.href ? h('a',{class:'btn ghost sm',href:x.href}, x.label || 'Go') : null)));
+    if (m.acts && m.acts.length) body.append(h('div',{class:'row'}, m.acts.map(([label, act, cls], i) => typeof act === 'function'
+      ? h('button',{class:'btn sm'+(i ? ' quiet' : ''),type:'button',onclick:act}, label)
+      : act && act.say ? h('button',{class:'btn ghost sm',type:'button',onclick:() => m.say && m.say(act.say)}, label)
+      : h('a',{class:'btn sm'+(i ? ' ghost' : '')+(cls ? ' '+cls : ''),href:act}, label))));
+    return row;
+  }
+  // A conversation panel (used inline on Home and in the sheet). opener: the first messages June says here.
+  function panel(where, opener){
+    const box = h('div',{class:'junelog',role:'log','aria-live':'polite','aria-label':'Conversation with June'});
+    const chips = h('div',{class:'chat-chips'});
+    const input = h('input',{type:'text',maxlength:'500',placeholder:'Ask June anything…','aria-label':'Ask June anything',enterkeyhint:'send',autocomplete:'off'});
+    const send = h('button',{class:'btn sm',type:'submit'},'Send');
+    const draw = () => { box.replaceChildren(...opener().map(bubble), ...log.map(m => bubble(Object.assign(m, {say})))); chips.replaceChildren(...prompts(where).map(t => h('button',{type:'button',onclick:() => say(t)}, t))); };
+    async function say(t){
+      t = String(t || '').trim(); if (!t || busy) return; busy = true; input.value = '';
+      log.push({who:'me', t}); const think = {who:'june', t:'…'}; log.push(think); draw(); box.lastChild && box.lastChild.scrollIntoView({block:'nearest'});
+      try { const r = await answer(t); Object.assign(think, {t:r.t, acts:r.acts, list:r.list, ai:r.ai, as:r.as}); (r.more || []).forEach(x => log.push(x)); }
+      catch(e){ console.error(e); think.t = 'Something went wrong on my side. Try again?'; }
+      busy = false; draw(); const last = box.lastChild; if (last) last.scrollIntoView({block:'nearest'});
+    }
+    draw();
+    const form = h('form',{class:'chat-input junein',onsubmit:e => { e.preventDefault(); say(input.value); }}, input, send);
+    return {el:h('div',{class:'junepanel'}, box, chips, form), say};
+  }
+
+  // Home: June opens the day with the one next step.
+  function greet(){ const hr = new Date().getHours(), n = (A.myName || '').split(/[ @]/)[0] || ((window.SSRamp && SSRamp.myPlan()) || {}).who || '';
+    return (hr < 12 ? 'Good morning' : hr < 17 ? 'Hi' : 'Good evening')+(n && !/^(owner|front desk)$/i.test(n) ? ', '+n : '')+'!'; }
+  function home(){
+    const R = window.SSRamp; let x = null; try { x = R && R.nextUp(); } catch(e){}
+    const opener = () => {
+      const out = [{who:'june', t:greet()}];
+      if (x){ const acts = [];
+        if (x.href && x.href !== '#/home') acts.push([x.kind === 'clear' ? 'How this store runs' : 'Go', x.href, 'nextgo']);
+        if (x.kind === 'plan') acts.push([x.task.href === '#/home' ? 'Done for today' : 'I did this', () => { R.tick(x.plan, x.task.id, true); toast('Ticked off. On to the next one.'); A.route(); }]);
+        if (x.kind === 'rhythm') acts.push(['Done', () => { A.handbook.HB().rhythmDone[x.rhythm.id] = A.isoDay(new Date()); A.save(); A.route(); }]);
+        out.push({who:'june', t:(x.kind === 'clear' ? 'You\'re all caught up. ' : (x.kicker ? x.kicker+'. ' : ''))+(x.kind === 'clear' ? x.why : 'Next: '+x.t+(x.why ? '\n'+x.why : '')+(x.min ? '\nAbout '+x.min+' minutes.' : '')+(x.more ? ' Then '+x.more+' more after this.' : '')), acts});
+      }
+      return out; };
+    const pn = panel('home', opener);
+    const prog = x && x.progress ? h('a',{class:'juneprog',href:'#/ramp'}, h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+Math.round(100*x.progress.done/x.progress.all)+'%'})), h('span',{class:'small'}, x.progress.done+' of '+x.progress.all+' done · your plan')) : null;
+    return h('section',{class:'card june','aria-label':'June'}, h('div',{class:'junehead'}, h('b',null,'June'), h('span',{class:'small muted'},'Here to help. Tap a question or type your own.')), prog, pn.el);
+  }
+
+  // Every other screen: "Ask June" opens the same conversation in a sheet.
+  let sheet = null, fab = null;
+  function openSheet(){
+    if (!sheet){
+      sheet = h('div',{class:'chat junesheet',role:'dialog','aria-label':'Ask June',hidden:true});
+      document.body.append(sheet);
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet && !sheet.hidden) closeSheet(); });
+    }
+    const where = curView(), VI = A.VIEWS[where] || {};
+    const pn = panel(where === 'home' ? 'home' : 'screen', () => [{who:'june', t:'Hi! '+(VI.t && where !== 'home' ? 'You\'re on '+VI.t+'. ' : '')+'What can I help with?'}]);
+    sheet.replaceChildren(h('div',{class:'chat-head'}, h('div',null, h('b',null,'June'), h('span',{class:'small muted'},'Your guide to the store and the app')),
+      h('button',{class:'btn quiet sm',type:'button',onclick:closeSheet,'aria-label':'Close'},'Close')), pn.el);
+    sheet.hidden = false; if (fab) fab.hidden = true;
+    const inp = sheet.querySelector('input'); if (inp && matchMedia('(pointer:fine)').matches) inp.focus();
+  }
+  function closeSheet(){ if (sheet) sheet.hidden = true; placeFab(); if (fab && !fab.hidden) fab.focus(); }
+  function placeFab(){
+    if (!fab){ fab = h('button',{class:'btn fab junefab',type:'button','aria-label':'Ask June',onclick:openSheet}, h('span',{class:'coachface','aria-hidden':'true'},'J'), 'Ask June'); document.body.append(fab); }
+    const app = document.getElementById('app');
+    fab.hidden = !app || app.hidden || curView() === 'home' || !!(sheet && !sheet.hidden);
+  }
+  window.addEventListener('hashchange', () => { if (sheet && !sheet.hidden) sheet.hidden = true; setTimeout(placeFab, 0); });
+  document.addEventListener('DOMContentLoaded', () => setTimeout(placeFab, 300));
+  setTimeout(placeFab, 600);
+
+  window.SSJune = {home, openSheet, answer, search};
+})();

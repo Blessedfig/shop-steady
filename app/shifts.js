@@ -499,7 +499,7 @@
   // A device left in store mode opens straight to the PIN pad, even after a restart.
   if (kioskOn()){ try { const ks = localStorage.getItem('shop-steady-kiosk'); if (A.D.SITES.some(x => x.id === ks)){ S().site = ks; A.save(); } } catch(e){}
     document.body.classList.add('kiosk'); if (!/^#\/kiosk/.test(location.hash)) location.replace('#/kiosk'); }
-  window.SSShifts = {ensure, weekHours, payFor, hashPin, checkCount:p => checkCount(p || partNow())};
+  window.SSShifts = {ensure, weekHours, payFor, hashPin, lists:() => lists(), checkCount:p => checkCount(p || partNow())};
 
   // Front desk tiles: checklist progress, the next shift, who is on the clock (shell.js badges).
   const ready2 = () => S().shifts && S().shifts.v === 1;
