@@ -568,3 +568,50 @@ details.card.needs summary{cursor:pointer;min-height:44px;display:flex;align-ite
 .gseg.on{background:var(--pine);color:#fff;font-weight:600}
 .gsteps.compact li{margin:.15rem 0}
 .glink{white-space:nowrap;text-decoration:none;font-weight:600}
+/* How business works (basics.js): lessons, sandboxes, the checkup, and one-line tips */
+.bas-now{display:flex;gap:.8rem;align-items:flex-start;background:#FFF6DA;border-left:5px solid var(--mustard);border-radius:14px;padding:.8rem .95rem}
+.bas-now p{margin:.2rem 0 0}
+.bas-now-ic{font-size:1.7rem;line-height:1;flex:none}
+.bas-short p{font-size:1.02rem;line-height:1.6;margin:.35rem 0}
+.bas-go{display:inline-block;margin-left:2.15rem;color:var(--brandy);font-weight:600}
+.bas-calc{background:#FBF3E4;border:2px solid var(--pine)}
+.bas-sliders{display:grid;gap:.8rem}
+.bas-slider{display:grid;gap:.25rem}
+.bas-slider input[type=range]{width:100%;accent-color:var(--brandy);min-height:32px}
+.bas-lab{font-size:.9rem}
+.bas-val{color:var(--brandy)}
+.bas-out{display:grid;gap:.35rem;margin-top:.6rem;padding-top:.6rem;border-top:2px dashed var(--line-strong)}
+.bas-row{display:flex;justify-content:space-between;gap:.8rem;align-items:baseline;font-size:.92rem;padding:.3rem .5rem;border-radius:8px}
+.bas-row b{white-space:nowrap}
+.bas-nums .bas-row b{white-space:normal;text-align:right}
+.bas-nums .bas-row:nth-child(odd){background:var(--bg)}
+.bas-row.good b{color:var(--calm)}
+.bas-row.bad b{color:var(--red)}
+.bas-row.total{background:var(--mustard);font-weight:700}
+.bas-proof{border-left:5px solid var(--calm)}
+.bas-pro{border-left:5px solid var(--sky)}
+.bas-deep-h{font-size:1.05rem;margin:.4rem 0 0;color:var(--pine)}
+.bas-links{flex-wrap:wrap}.bas-links .chip{text-decoration:none}
+.bas-next{display:grid;gap:.15rem;text-decoration:none;color:inherit;border:2px dashed var(--line-strong)}
+.bas-item{display:flex!important;gap:.7rem;align-items:center;text-decoration:none;color:inherit}
+.bas-item>div{flex:1;min-width:0}
+.bas-ic{font-size:1.4rem;flex:none;width:2rem;text-align:center}
+.bas-checkcard{display:flex;gap:.8rem;align-items:center;text-decoration:none;color:inherit;background:linear-gradient(135deg,#FFF6DA,#FBF3E4);border:2px solid var(--mustard)}
+.bas-q h2{font-size:1.2rem;line-height:1.35}
+.bas-opts{display:flex;flex-wrap:wrap;gap:.5rem}
+.bas-opts .btn{min-width:6.5rem;min-height:48px}
+.bas-gaps.urgent{border-left:5px solid var(--brandy)}
+.bas-gaps.soon{border-left:5px solid var(--mustard)}
+.bas-gaps.later{border-left:5px solid var(--sky)}
+.bas-gap{display:grid!important;gap:.45rem}
+.bas-allgood{background:var(--calm-soft)}
+.bas-tip{display:flex;gap:.7rem;align-items:flex-start;background:#FFF6DA;border:1.5px solid var(--mustard);border-radius:14px;padding:.7rem .85rem;margin:.2rem 0 .6rem;animation:bas-in .35s ease-out}
+.bas-tip p{margin:0 0 .45rem;font-size:.95rem}
+.bas-tip-ic{font-size:1.3rem;line-height:1.2}
+@keyframes bas-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.bas-tip{animation:none}}
+.bas-lesson,.bas-lesson>*{min-width:0}
+.bas-nextup{display:flex;gap:.8rem;align-items:flex-start;text-decoration:none;color:inherit;border:2px solid var(--pine)}
+.bas-nextup>div{display:grid;gap:.2rem}
+.bas-nextup-t{font-size:1.1rem}
+.bas-ch>summary{min-height:48px}
