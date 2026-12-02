@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "Downtown Stube Helper",
+  "short_name": "Stube Helper",
+  "version": "0.1.0",
+  "description": "Your store's stock, sales and special orders beside any vendor ordering site. Add items to your open orders and fill vendor forms with your business details, only when you click.",
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "action": {
+    "default_title": "Open the Downtown Stube Helper",
+    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["background.js"]
+  },
+  "side_panel": { "default_path": "panel.html" },
+  "sidebar_action": {
+    "default_panel": "panel.html",
+    "default_title": "Stube Helper",
+    "default_icon": "icons/icon-32.png",
+    "open_at_install": false
+  },
+  "permissions": ["sidePanel", "storage", "scripting", "activeTab"],
+  "host_permissions": [
+    "https://*.supabase.co/*",
+    "https://*.faire.com/*",
+    "https://*.amazon.com/*",
+    "https://*.penguinrandomhouse.biz/*",
+    "https://*.penguinrandomhouse.com/*",
+    "https://*.macmillan.com/*",
+    "https://*.lunardistribution.com/*",
+    "https://*.simonandschuster.com/*",
+    "https://*.simonandschuster.biz/*",
+    "https://*.scholastic.com/*",
+    "https://*.bookazine.com/*",
+    "https://*.hachettebookgroup.com/*",
+    "https://*.harpercollins.com/*",
+    "https://*.edelweiss.plus/*",
+    "https://*.sourcebooks.com/*",
+    "https://*.ipgbook.com/*",
+    "https://*.wwnorton.com/*",
+    "https://*.formstack.com/*"
+  ],
+  "optional_host_permissions": ["https://*/*"],
+  "browser_specific_settings": {
+    "gecko": { "id": "helper@downtownstube.app", "strict_min_version": "128.0" }
+  }
+}
