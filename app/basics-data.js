@@ -361,12 +361,13 @@
   //   augustus the old entrepreneur: wisdom and relationships (vendors, customers, hiring, growth, borrowing, walking away)
   //   roscoe   the lawyer: the limits (entity, sales tax, insurance, contracts, leases, employment rules, what is risky)
   const MENTORS = {
-    margot:{name:'Margot Vance', role:'The MBA', ic:'📈'},
-    augustus:{name:'Augustus Harlan', role:'The old entrepreneur', ic:'🧭'},
-    roscoe:{name:'Roscoe Pell', role:'The lawyer', ic:'⚖️'}
+    margot:{name:'Margot Vance', role:'The MBA', ic:'📈', face:[310,100]},
+    augustus:{name:'Augustus Harlan', role:'The old entrepreneur', ic:'🧭', face:[420,90]},
+    roscoe:{name:'Roscoe Pell', role:'The lawyer', ic:'⚖️', face:[352,78]}
   };
+  // face: where the face is in the 720x480 picture, so the round badge zooms in on it.
   // List a mentor's id here once art/guides/mentor-<id>.webp is in the build; until then a badge shows (no 404s).
-  const MENTOR_ART = [];
+  const MENTOR_ART = ['margot','augustus','roscoe'];
   MENTOR_ART.forEach(id => { if (MENTORS[id]) MENTORS[id].art = 'art/guides/mentor-' + id + '.webp'; });
   // Per lesson: the lead mentor's one line, and an optional add-on from a second one.
   const VOICE = {
