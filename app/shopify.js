@@ -68,7 +68,27 @@
     const inp = h('input',{type:'text',value:shop || '',placeholder:'yourstore.myshopify.com','aria-label':'Shopify store address',autocomplete:'off'});
     const b = h('button',{class:'btn',type:'button'},'Connect Shopify');
     b.onclick = () => busy(b, 'Opening Shopify…', async () => { const r = await call('shopify-auth',{action:'start', shop:inp.value}); if (!r.url) throw new Error(r.hint || r.error || 'no link'); location.href = r.url; });
-    return h('div',null, h('p',{class:'small muted'},'Type the store\'s .myshopify.com address (Shopify admin > Settings > Domains). Shopify asks you to approve; then you come back here.'), h('div',{class:'row'}, inp, b));
+    return h('div',null, h('p',{class:'small muted'},'Type the store\'s .myshopify.com address (Shopify admin > Settings > Domains). Shopify asks you to approve; then you come back here.'), h('div',{class:'row'}, inp, b), whereToFind());
+  }
+  // "Where to find this info": the store address, and (one time) the app keys Supabase needs before Connect works.
+  function whereToFind(){
+    const fn = ((window.DESK_CONFIG || {}).supabaseUrl || 'https://YOUR-PROJECT.supabase.co').replace(/\/$/,'') + '/functions/v1/shopify-auth';
+    const ol = items => h('ol',{class:'small'}, items.map(x => h('li',null,x)));
+    return h('details',{class:'card',style:'margin-top:.75rem'}, h('summary',null, h('b',null,'Where to find this info')),
+      h('h3',null,'Your .myshopify.com address'),
+      ol(['Sign in to Shopify admin (admin.shopify.com) on a computer.',
+          'Click Settings at the bottom left, then Domains.',
+          'Find the address that ends in .myshopify.com (for example yourstore.myshopify.com) and copy it into the box above.',
+          'It never changes, even if your shop has its own web address.']),
+      h('h3',null,'If Connect says "Shopify keys are not saved"'),
+      h('p',{class:'small muted'},'One-time setup: Downtown Stube talks to your store through a private Shopify app that only your store uses.'),
+      ol(['Go to dev.shopify.com/dashboard (same Shopify login) and click Create app. Name it Downtown Stube.',
+          h('span',null,'In the app\'s version settings, set the App URL and the Redirect URL to: ', h('code',{style:'word-break:break-all'},fn), ' Then release the version.'),
+          'Open the app\'s Settings and copy the Client ID and the Secret.',
+          'In Supabase, go to Edge Functions > Secrets. Add SHOPIFY_CLIENT_ID (the Client ID) and SHOPIFY_CLIENT_SECRET (the Secret), then save.',
+          'Back in the Dev Dashboard, choose Distribution > Custom distribution, enter your .myshopify.com address, and open the install link it gives you.',
+          'Come back here, type the address and tap Connect Shopify. When Shopify asks, tap Install.']),
+      h('p',{class:'small muted'},'Never paste the Secret into the app, an email or a chat. It only goes in Supabase Secrets.'));
   }
 
   function salesCard(days){
