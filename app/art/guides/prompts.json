@@ -1,97 +1,228 @@
 {
-  "about": "ChatGPT image prompts for the how-to guides. One picture per slot, saved as app/art/guides/<id>.webp (or .png), then listed in ART in app/guides-data.js so the guide shows it. RULE: start a NEW ChatGPT chat for every prompt (it gets confused otherwise). Paste the style line, then the cast line, then the one prompt. Style reference: the ChatGPT art in Blessedfig/steady-shift images/ (care-together, handoff, night-shift).",
+  "about": "ChatGPT image prompts for the app's pictures (how-to guides, lessons, story). ONE LOCKED STYLE for every picture: never edit the style or a character line for a single picture. Build each message with `node tools/art-prompt.js <id>` (size + style + setting + the characters in it, verbatim + the picture), then paste it into a NEW ChatGPT chat. Save as app/art/guides/<id>.webp and list the id in ART in app/guides-data.js.",
   "how": [
-    "Open a brand-new ChatGPT chat (New chat) for each picture. Never reuse a chat.",
-    "Paste: style + cast + the picture's prompt, as one message.",
-    "Download the picture, save it as app/art/guides/<id>.webp (or .png), and add the id to ART in app/guides-data.js.",
-    "Check it: no words or numbers in the picture, the cast looks like the cast sheet, colors are the palette."
+    "Run `node tools/art-prompt.js <id>` to print the exact message. Never retype or shorten the style or character lines.",
+    "Open a brand-new ChatGPT chat for each picture. Never reuse a chat.",
+    "Download the picture, save it as app/art/guides/<id>.webp, and add the id to ART in app/guides-data.js.",
+    "Check it: same look as the cast sheet and mentors sheet, no words or numbers, screens face the person using them."
   ],
-  "style": "Soft, warm hand-drawn storybook illustration, the same look as the Steady Shift app art: fine dark line work, gentle textured shading like colored pencil and gouache, realistic friendly proportions, expressive kind faces, cozy natural light. A small-town Midwest (northern Wisconsin) brick-and-mortar shop: wood floors and counters, full wooden shelves, potted plants, a front window looking onto a little brick main street, or farmland with a red barn and silo in the distance. Color palette leans on the Supper Club colors: deep pine green #1B4332, mid pine #2D6A4F, mustard #F2C14E, brandy orange #A8461A, warm brick #9C4A2F, walnut wood #7A4A2A, cream #FBF3E4 and pale sage #F2F5F0, with natural skin and wood tones. Calm and uncluttered. Absolutely no words, letters, numbers or signage text anywhere, including on screens, papers and boxes (use simple blank bars instead). No logos, brand names or trademarks. No real or recognizable people or places.",
-  "cast": "The same three made-up people appear in every picture, drawn warmly and respectfully, never as caricatures. WALT, the owner: a small-town Wisconsin man in his mid-fifties, a little heavyset with a soft round middle, fair skin with ruddy cheeks, short graying brown hair thinning on top, a gray mustache, reading glasses pushed up on his head, a brandy-orange and pine-green plaid flannel shirt with dark green suspenders, often holding a coffee mug; kind, patient, a bit unsure about paperwork. SAM, the new hire: a white Midwestern kid of about eighteen or nineteen, slim, fair freckled skin, shaggy sandy-blond hair, a pine-green store hoodie, a mustard lanyard with a blank cream name badge, often holding a barcode scanner; eager, a little nervous, learning fast. JUNE, the guide: a young woman entrepreneur in her late twenties with spunk, warm brown skin, big curly dark-brown hair in a high puffy bun, a pine-green scarf headband, a mustard cardigan over a cream top, a pencil tucked behind her ear, usually holding a tablet; a confident bright smile, cheerful, cute and warm.",
+  "style": "Soft, warm hand-drawn storybook illustration: fine dark line work, gentle textured shading like colored pencil and gouache, realistic friendly proportions, expressive kind faces, soft warm natural light. Color palette leans on the Supper Club colors: deep pine green #1B4332, mid pine #2D6A4F, mustard #F2C14E, brandy orange #A8461A, warm brick #9C4A2F, walnut wood #7A4A2A, cream #FBF3E4 and pale sage #F2F5F0, with natural skin and wood tones. Calm and uncluttered. Absolutely no words, letters, numbers or signage text anywhere, including on screens, papers, book spines and boxes (use simple blank bars instead). No logos, brand names or trademarks. No real or recognizable people or places; every character is original and made up. Devices are used realistically: the screen always faces the person using it, and when a screen matters the viewpoint is over the shoulders of the people using it. Every character is drawn warmly and respectfully, never as a caricature, and professional, never sexualized.",
+  "cast": {
+    "walt": "WALT, the owner: a small-town Wisconsin man in his mid-fifties, a little heavyset with a soft round middle, fair skin with ruddy cheeks, short graying brown hair thinning on top, a gray mustache, reading glasses pushed up on his head, a brandy-orange and pine-green plaid flannel shirt with dark green suspenders, often holding a coffee mug; kind, patient, a bit unsure about paperwork.",
+    "sam": "SAM, the new hire: a white Midwestern kid of about eighteen or nineteen, slim, fair freckled skin, shaggy sandy-blond hair, a pine-green store hoodie, a mustard lanyard with a blank cream name badge, often holding a barcode scanner; eager, a little nervous, learning fast.",
+    "june": "JUNE, the guide: a young woman entrepreneur in her late twenties with spunk, warm brown skin, big curly dark-brown hair in a high puffy bun, a pine-green scarf headband, a mustard cardigan over a cream top, a pencil tucked behind her ear; a confident bright smile, cheerful, cute and warm.",
+    "margot": "MARGOT VANCE, the MBA strategist: early forties, shoulder-length glossy brunette waves, tortoiseshell glasses, a sharply tailored pine-green blazer over a cream silk blouse, slim trousers, a slim gold watch, often with a leather portfolio; poised and precise, a knowing half-smile, one eyebrow a touch raised; by-the-book and quietly warm.",
+    "augustus": "AUGUSTUS HARLAN, the old entrepreneur: mid-eighties, tall and lean, peppered silver hair swept back, a neatly trimmed peppered beard, deep-set sharp gray eyes, a navy double-breasted blazer with a brandy-orange pocket square, a plain gold signet ring, a walking cane with a brass knob; stoic, calm and reflective, the faintest warm glint in his eyes.",
+    "roscoe": "ROSCOE PELL, the small-town lawyer: late forties, wiry and animated, a quick wide grin, dark hair combed back with gray at the temples, a loud mustard-and-brandy houndstooth sport coat, a pine-green knit tie, a battered briefcase stuffed with blank papers; fast-talking, scrappy, likable, knows every loophole."
+  },
   "images": [
     {
       "id": "cast",
       "size": "1536x1024",
       "where": "Top of the How-to guides list",
-      "prompt": "A character sheet: Walt, Sam and June standing side by side in front of the store's wooden shelves, full body, each in their usual outfit and holding their usual item (Walt a coffee mug, Sam a barcode scanner, June a tablet). Soft cream wall behind them so all three are easy to see."
+      "prompt": "A character sheet: Walt, Sam and June standing side by side in front of the store's wooden shelves, full body, each in their usual outfit and holding their usual item (Walt a coffee mug, Sam a barcode scanner, June a tablet). Soft cream wall behind them so all three are easy to see.",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "sam",
+        "june"
+      ]
     },
     {
       "id": "basics",
       "size": "1536x1024",
       "where": "Top of How vendor accounts work",
-      "prompt": "June sits with Walt at the store's walnut counter after closing, a lamp glowing, and draws a simple diagram on a cream notepad: three boxes with arrows (maker, distributor, store) made only of shapes and lines. Walt leans in with his coffee, nodding. Snowy main street through the front window."
+      "prompt": "June sits with Walt at the store's walnut counter after closing, a lamp glowing, and draws a simple diagram on a cream notepad: three boxes with arrows (maker, distributor, store) made only of shapes and lines. Walt leans in with his coffee, nodding. Snowy main street through the front window.",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june"
+      ]
     },
     {
       "id": "role-staff",
       "size": "1024x1024",
       "where": "'Your part' box for part-timers and front desk",
-      "prompt": "Sam at the front counter on their first week, a customer's stack of books beside the register, looking at a tablet where June (standing beside Sam) points at one big button. Bright daytime, friendly and calm."
+      "prompt": "Seen from behind the front counter, over the shoulders of Sam and June: a tablet on a small stand faces them (and us), and June, leaning in beside Sam, points at one big mustard button on its screen. Sam, smiling and a little nervous, looks at the screen. A customer's stack of books sits beside the register; beyond the counter the shop floor and front window. Bright daytime, friendly and calm.",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "june"
+      ]
     },
     {
       "id": "role-manager",
       "size": "1024x1024",
       "where": "'Your part' box for shift leads and managers",
-      "prompt": "June and Sam in the back room unpacking a cardboard shipment box of books, June holding a packing slip (blank lines only) and Sam scanning a book with the barcode scanner. Shelving and a hand truck behind them."
+      "prompt": "June and Sam in the back room unpacking a cardboard shipment box of books, June holding a packing slip (blank lines only) and Sam scanning a book with the barcode scanner. Shelving and a hand truck behind them.",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "june"
+      ]
     },
     {
       "id": "role-owner",
       "size": "1024x1024",
       "where": "'Your part' box for the owner",
-      "prompt": "Walt at a small desk in the back room with a laptop and a short neat stack of papers, signing one with a pen while June stands behind him pointing at the laptop screen (blank bars only). A mug of coffee, a desk lamp, warm evening light."
+      "prompt": "Walt at a small desk in the back room with a laptop and a short neat stack of papers, signing one with a pen while June stands behind him pointing at the laptop screen (blank bars only). A mug of coffee, a desk lamp, warm evening light.",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june"
+      ]
     },
     {
       "id": "role-customer",
       "size": "1024x1024",
       "where": "Customer version: ordering a book in",
-      "prompt": "A customer (an older woman with a knit hat and a tote bag, seen from the side) at the counter asking for a book, while Sam smiles and types the request on the tablet. June is in the background shelving books. Through the window, a light snowfall on main street."
+      "prompt": "A customer (an older woman with a knit hat and a tote bag, seen from the side) at the counter asking for a book, while Sam smiles and types the request on the tablet. June is in the background shelving books. Through the window, a light snowfall on main street.",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "june"
+      ]
     },
     {
       "id": "group-docs",
       "size": "1536x1024",
       "where": "Papers every vendor asks for",
-      "prompt": "Walt at the counter with a tidy folder open: a few cream forms (only blank lines and boxes, one with a big checkmark), a rubber stamp and a pen. June hands him one more paper with a smile."
+      "prompt": "Walt at the counter with a tidy folder open: a few cream forms (only blank lines and boxes, one with a big checkmark), a rubber stamp and a pen. June hands him one more paper with a smile.",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june"
+      ]
     },
     {
       "id": "group-books",
       "size": "1536x1024",
       "where": "Book vendors",
-      "prompt": "A delivery morning: brown boxes of books stacked by the front door, one open showing colorful spines. Sam lifts a book out and June checks it on her tablet. Walt holds the door with his coffee."
+      "prompt": "A delivery morning: brown boxes of books stacked by the front door, one open showing colorful spines. Sam lifts a book out and June checks it on her tablet. Walt holds the door with his coffee.",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "sam",
+        "june"
+      ]
     },
     {
       "id": "group-retail",
       "size": "1536x1024",
       "where": "Retail vendors and marketplaces",
-      "prompt": "June arranges a small gift table near the front window: candles, mugs, notebooks, a little plush fox, greeting cards (all plain, no text). Walt looks on approvingly with his coffee."
+      "prompt": "June arranges a small gift table near the front window: candles, mugs, notebooks, a little plush fox, greeting cards (all plain, no text). Walt looks on approvingly with his coffee.",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june"
+      ]
     },
     {
       "id": "group-connect",
       "size": "1536x1024",
       "where": "Connect the app to your services",
-      "prompt": "The store counter with a tablet on a stand, a card reader, a barcode scanner and a phone, linked by gentle mustard dotted lines to small round icons floating above (a phone, an envelope, a camera, a ledger book), all without any text. June explains it to Walt and Sam."
+      "prompt": "The store counter with a tablet on a stand, a card reader, a barcode scanner and a phone, linked by gentle mustard dotted lines to small round icons floating above (a phone, an envelope, a camera, a ledger book), all without any text. June explains it to Walt and Sam.",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "sam",
+        "june"
+      ]
     },
     {
       "id": "step-apply",
       "size": "1536x1024",
       "where": "Opening an account (the application)",
-      "prompt": "June walks Walt through an online application on the tablet at the counter (the screen shows only blank bars and one highlighted mustard box), while Sam watches from the side holding the scanner. Snowy main street in the window, full shelves behind."
+      "prompt": "Seen from behind the walnut counter, over the shoulders of Walt and June sitting side by side: a tablet on a stand faces them (and us), its screen showing only blank bars and one highlighted mustard box. June points at the mustard box; Walt, coffee in hand, leans in following along. Sam stands just beside them holding the scanner, watching. Beyond the counter the shop and a snowy main street through the window.",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "sam",
+        "june"
+      ]
     },
     {
       "id": "step-terms",
       "size": "1536x1024",
       "where": "Prepay or terms",
-      "prompt": "A wall calendar (no numbers, just a grid with one square circled in brandy orange) beside the counter. Walt pins an invoice (blank lines) to it while June points at the circled day."
+      "prompt": "A wall calendar (no numbers, just a grid with one square circled in brandy orange) beside the counter. Walt pins an invoice (blank lines) to it while June points at the circled day.",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june"
+      ]
     },
     {
       "id": "step-returns",
       "size": "1536x1024",
       "where": "Returns",
-      "prompt": "Sam packs unsold books back into a box marked only with a simple return arrow shape (no text), while June checks them off on her tablet. Walt tapes the box shut."
+      "prompt": "Sam packs unsold books back into a box marked only with a simple return arrow shape (no text), while June checks them off on her tablet. Walt tapes the box shut.",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "sam",
+        "june"
+      ]
     },
     {
       "id": "step-coop",
       "size": "1536x1024",
       "where": "Co-op money",
-      "prompt": "June photographs a cheerful front-window book display with her phone while Walt and Sam finish putting up paper bunting. Passers-by on the sidewalk glance in."
+      "prompt": "June photographs a cheerful front-window book display with her phone while Walt and Sam finish putting up paper bunting. Passers-by on the sidewalk glance in.",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "sam",
+        "june"
+      ]
+    },
+    {
+      "id": "mentors",
+      "size": "1536x1024",
+      "setting": "augustus",
+      "cast": [
+        "margot",
+        "augustus",
+        "roscoe"
+      ],
+      "where": "Top of the lessons; the story page",
+      "prompt": "A character sheet: Margot, Augustus and Roscoe standing side by side, full body, each in their usual outfit and holding their usual item (Margot a leather portfolio, Augustus his cane, Roscoe his briefcase), Roscoe pointing mid-sentence. Room enough around them that all three are easy to see."
+    },
+    {
+      "id": "mentor-margot",
+      "size": "1536x1024",
+      "setting": "margot",
+      "cast": [
+        "margot"
+      ],
+      "where": "Lessons Margot leads (pricing, margin, cash flow, budgets)",
+      "prompt": "Margot seated behind her walnut desk, the skyline behind her at golden hour. On the desk an open leather portfolio, a fountain pen, a tidy stack of reports with simple blank bar charts, a cup of black coffee. She leans back with fingertips together, looking at the viewer over her glasses."
+    },
+    {
+      "id": "mentor-augustus",
+      "size": "1536x1024",
+      "setting": "augustus",
+      "cast": [
+        "augustus"
+      ],
+      "where": "Lessons Augustus leads (relationships, negotiating, growth, borrowing)",
+      "prompt": "Augustus seated in a wingback chair by the fire, a short crystal glass of a classic amber old fashioned with an orange peel in his hand, his cane leaning on the chair, dusk over the lake through the window. He gazes thoughtfully toward the viewer."
+    },
+    {
+      "id": "mentor-roscoe",
+      "size": "1536x1024",
+      "setting": "roscoe",
+      "cast": [
+        "roscoe"
+      ],
+      "where": "Lessons Roscoe leads (permits, sales tax, insurance, contracts, leases)",
+      "prompt": "Roscoe perched on the front edge of his big glossy desk, phone cord stretched in one hand, the other hand pointing at the viewer mid-sentence with a wide grin, the flag behind him and the blinds half open onto the parking lot."
     }
-  ]
+  ],
+  "settings": {
+    "shop": "A small-town Midwest (northern Wisconsin) brick-and-mortar shop: wood floors and counters, full wooden shelves, potted plants, a front window looking onto a little brick main street.",
+    "margot": "Margot's corner office high in a downtown Midwest high-rise: a sleek walnut desk, floor-to-ceiling windows onto a river city skyline, or the glass-walled meeting room next door with a long table.",
+    "augustus": "Augustus's wood-paneled den in an old Wisconsin lake house: a stone fireplace with a low fire, oxblood leather wingback chairs, walls of old books, a globe, a decanter and crystal glasses, a window onto a northern lake with pines.",
+    "roscoe": "Roscoe's small, slightly tacky strip-mall law office: wood-look paneling, a big glossy faux-mahogany desk, an oversized American flag on a pole, a faux-marble column, framed diplomas, a plastic potted palm, a water cooler, venetian blinds onto a small-town parking lot."
+  }
 }

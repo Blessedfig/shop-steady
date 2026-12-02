@@ -121,8 +121,12 @@
   const M = D.mentors || {};
   function face(id){ const m = M[id]; if (!m) return null;
     const badge = h('span',{class:'bas-face bas-face-'+id, 'aria-hidden':'true'}, m.ic);
-    if (m.art){ const img = h('img',{class:'bas-face', src:m.art, alt:'', loading:'lazy', onerror:() => img.replaceWith(badge)}); return img; }
-    return badge; }
+    if (!m.art) return badge;
+    // The pictures are wide scenes (720x480): zoom the round badge onto the face. Until it loads, the emoji shows.
+    const [fx, fy] = m.face || [360, 120], Z = 4.8, u = fx/720, v = fy/480;
+    const img = new Image(); img.onload = () => { badge.textContent = ''; badge.style.cssText = 'background-image:url("'+m.art+'");background-size:'+(Z*100)+'% auto;background-position:'
+      +Math.max(0, Math.min(100, (Z*u - .5)/(Z - 1)*100)).toFixed(1)+'% '+Math.max(0, Math.min(100, (Z*2/3*v - .5)/(Z*2/3 - 1)*100)).toFixed(1)+'%'; };
+    img.src = m.art; return badge; }
   function mentorSays(l){ const x = l.mentor, m = x && M[x.lead]; if (!m) return null;
     const line = (id, t, small) => h('div',{class:'bas-say'+(small ? ' add' : '')}, face(id), h('div',null, h('b',{class:'small'}, M[id].name+' · '+M[id].role), h('p',null, '“'+t+'”')));
     return h('div',{class:'bas-mentors'}, line(x.lead, x.say), x.add && M[x.add.id] ? line(x.add.id, x.add.say, true) : null); }
