@@ -145,7 +145,7 @@
       "id": "group-connect",
       "size": "1536x1024",
       "where": "Connect the app to your services",
-      "prompt": "The store counter with a tablet on a stand, a card reader, a barcode scanner and a phone, linked by gentle mustard dotted lines to small round icons floating above (a phone, an envelope, a camera, a ledger book), all without any text. June explains it to Walt and Sam.",
+      "prompt": "The store counter seen from the side, with a tablet on a stand, a card reader, a barcode scanner and a phone; the tablet and phone screens are seen edge-on in profile, turned toward June, Walt and Sam behind the counter. Gentle mustard dotted lines link the devices to small round icons floating above (a phone, an envelope, a camera, a ledger book), all without any text. June explains it to Walt and Sam, who look curious and pleased.",
       "setting": "shop",
       "cast": [
         "walt",
@@ -180,7 +180,7 @@
       "id": "step-returns",
       "size": "1536x1024",
       "where": "Returns",
-      "prompt": "Sam packs unsold books back into a box marked only with a simple return arrow shape (no text), while June checks them off on her tablet. Walt tapes the box shut.",
+      "prompt": "Sam packs unsold books back into a box marked only with a simple return arrow shape (no text), while June checks them off on her tablet, held up so its screen faces her and its back faces us. Walt tapes the box shut, looking satisfied.",
       "setting": "shop",
       "cast": [
         "walt",
