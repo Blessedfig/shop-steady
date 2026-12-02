@@ -58,7 +58,7 @@ Characters (compare against the lineup)
 Content
 - [ ] No words, letters or numbers anywhere (screens, papers, spines, signs).
 - [ ] No logos or real places or people. Roscoe looks original, nothing borrowed from a TV lawyer.
-- [ ] Screens face the person using them; when the screen matters we look over their shoulder.
+- [ ] Screens face the person using them; when the screen matters the camera is behind them looking over their shoulders. Reject any picture where people sit behind a screen that faces us.
 - [ ] Everyone is drawn warmly and professionally; mentors are never sexualized.
 
 ## Changing the look
