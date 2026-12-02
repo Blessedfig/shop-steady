@@ -521,3 +521,11 @@ code.sqlfix{display:block;font:600 .85rem/1.4 ui-monospace,Menlo,Consolas,monosp
 .bas-nextup>div{display:grid;gap:.2rem}
 .bas-nextup-t{font-size:1.1rem}
 .bas-ch>summary{min-height:48px}
+/* mentors who voice the business lessons */
+.bas-mentors{display:grid;gap:.5rem}
+.bas-say{display:flex;gap:.75rem;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:14px;padding:.7rem .8rem}
+.bas-say p{margin:.15rem 0 0;font-style:italic;line-height:1.5}
+.bas-say.add{margin-left:1.5rem;background:var(--bg)}
+.bas-say.add p{font-size:.9rem}
+.bas-face{width:52px;height:52px;border-radius:50%;object-fit:cover;flex:none;display:grid;place-items:center;font-size:1.5rem;background:#FBF3E4;border:2px solid var(--pine)}
+.bas-say.add .bas-face{width:40px;height:40px;font-size:1.1rem}

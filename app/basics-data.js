@@ -354,6 +354,41 @@
     sources:['https://wisconsinsbdc.org/','https://www.score.org/','https://www.wwbic.com/lending/','https://oci.wi.gov/Pages/Consumers/PI-085.aspx']}
   };
 
+
+  // Mentors who voice the lessons (from the guides thread's story outline, not yet approved by Christian, so keyed by id
+  // and names can change). Pictures: art/guides/mentor-<id>.webp on PR #41's branch; until they exist, a lettered badge shows.
+  //   margot   the MBA: the by-the-book view (pricing, margin, cash flow, budgets, break-even, reports, payroll costs)
+  //   augustus the old entrepreneur: wisdom and relationships (vendors, customers, hiring, growth, borrowing, walking away)
+  //   roscoe   the lawyer: the limits (entity, sales tax, insurance, contracts, leases, employment rules, what is risky)
+  const MENTORS = {
+    margot:{name:'Margot Vance', role:'The MBA', ic:'📈'},
+    augustus:{name:'Augustus Harlan', role:'The old entrepreneur', ic:'🧭'},
+    roscoe:{name:'Roscoe Pell', role:'The lawyer', ic:'⚖️'}
+  };
+  // List a mentor's id here once art/guides/mentor-<id>.webp is in the build; until then a badge shows (no 404s).
+  const MENTOR_ART = [];
+  MENTOR_ART.forEach(id => { if (MENTORS[id]) MENTORS[id].art = 'art/guides/mentor-' + id + '.webp'; });
+  // Per lesson: the lead mentor's one line, and an optional add-on from a second one.
+  const VOICE = {
+    structure:['roscoe','An LLC is a wall between the store and your house. Walls only hold if you don\'t keep walking through them with the store\'s money.', 'margot','Keep the books separate from day one. Untangling a mixed account later costs more than the accountant who would have prevented it.'],
+    licenses:['roscoe','Ask the clerk before you hang the sign, not after the letter arrives. Get the answer in writing.'],
+    salestax:['roscoe','Sales tax is the state\'s money passing through your hands. Spend it and you\'ve borrowed from the one lender that never forgets.', 'margot','Sweep it into its own account every week. Then the return is a transfer, not a scramble.'],
+    insurance:['roscoe','Read the exclusions first. A policy is defined by what it won\'t pay for.', 'augustus','I\'ve seen two stores burn. The one with business income coverage reopened. Call your agent every year and ask what changed.'],
+    property:['roscoe','A lease is the biggest contract most small owners ever sign. Pay a lawyer an hour to read it; it\'s the cheapest rent you\'ll ever pay.', 'augustus','Own the building if it lets you sleep. Rent it if the store still needs the cash. Pride isn\'t a reason either way.'],
+    cash:['margot','Profit is an opinion; cash is a fact. Watch the bank balance every week, not just the report at year-end.', 'augustus','Winters are long up here. The owners who made it put something away every December.'],
+    loans:['augustus','Borrow to grow something that will pay you back, never to cover a hole you haven\'t found yet.', 'margot','Turn every fee into a yearly rate before you sign. The number changes how the offer feels.'],
+    writeoffs:['margot','A write-off is a discount, not a gift. You still spend the dollar; the government just hands back a share of it.', 'roscoe','If it was personal, it isn\'t a write-off. That line is where audits start.'],
+    incometax:['margot','Nobody withholds for the owner. Pay yourself, then pay the IRS four times a year, and April becomes a non-event.', 'roscoe','Behind? Call before the letters pile up. Payment plans exist for people who ask early.'],
+    ownerpay:['augustus','A store that can\'t pay its owner is a hobby with a lease. Pay yourself something, on a schedule, from the start.', 'margot','Retirement contributions lower this year\'s tax, so even a small one is a raise you give yourself.'],
+    theft:['roscoe','Police report, photos, insurance call, in that order. The paperwork you make that day decides what you get back.', 'margot','Count it at your cost, not the price tag, and only once: either through cost of goods or as a theft loss.'],
+    shrink:['margot','Shrink is a number before it\'s a crime. Measure it by section and the cause usually shows itself.', 'augustus','Greet everyone who walks in. A friendly hello does more than a camera.'],
+    disaster:['augustus','Make the plan on a calm Tuesday. Nobody thinks clearly at 2 a.m. with the alarm going.', 'roscoe','Records kept somewhere else are what turn a claim into a payment.'],
+    contracts:['roscoe','Read how it ends before you read how it starts. Renewal, cancellation and who pays when it goes wrong: that\'s the whole contract.', 'augustus','A handshake is a fine start. Then write it down, so you both stay friends.'],
+    records:['roscoe','An audit is only a request for proof. Keep the proof and it\'s a dull afternoon.', 'margot','Snap the receipt the day you pay. Recreating a year of records in March costs more than any software.'],
+    hiring:['augustus','Hire for kindness and reliability; you can teach the register. Then treat them so they stay.', 'roscoe','Workers\' comp starts before the first shift, not after the first injury.'],
+    help:['augustus','I didn\'t know half of this when I started. Nobody does. Ask for help early; it\'s the most profitable habit there is.']
+  };
+
   // Which lesson's one-line tip shows on which screen (once per person, the first time they open it).
   const TIP_AT = {loans:'loans', expenses:'writeoffs', books:'writeoffs', equipment:'writeoffs', taxlog:'theft', yearend:'incometax', ownerpay:'ownerpay',
     payroll:'hiring', payrollsetup:'hiring', team:'hiring', till:'shrink', count:'shrink', receiving:'shrink', week:'cash', safe:'cash',
@@ -364,5 +399,6 @@
   const art = id => ART.includes(id) ? 'art/basics/' + id + '.webp' : null;
 
   Object.keys(L).forEach(k => { L[k].id = k; L[k].checked = L[k].checked || CHECKED; });
-  window.SSBasicsData = {lessons:L, chapters:CHAPTERS, tipAt:TIP_AT, art, checked:CHECKED};
+  Object.entries(VOICE).forEach(([k, v]) => { if (L[k]) L[k].mentor = {lead:v[0], say:v[1], add:v[2] ? {id:v[2], say:v[3]} : null}; });
+  window.SSBasicsData = {lessons:L, chapters:CHAPTERS, tipAt:TIP_AT, art, mentors:MENTORS, checked:CHECKED};
 })();

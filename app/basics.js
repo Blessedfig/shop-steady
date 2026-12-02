@@ -117,11 +117,22 @@
     return CALCS[kind] ? CALCS[kind]() : null;
   }
 
+  // ---------- the mentors: one line in the lead mentor's voice, plus an optional add-on from a second ----------
+  const M = D.mentors || {};
+  function face(id){ const m = M[id]; if (!m) return null;
+    const badge = h('span',{class:'bas-face bas-face-'+id, 'aria-hidden':'true'}, m.ic);
+    if (m.art){ const img = h('img',{class:'bas-face', src:m.art, alt:'', loading:'lazy', onerror:() => img.replaceWith(badge)}); return img; }
+    return badge; }
+  function mentorSays(l){ const x = l.mentor, m = x && M[x.lead]; if (!m) return null;
+    const line = (id, t, small) => h('div',{class:'bas-say'+(small ? ' add' : '')}, face(id), h('div',null, h('b',{class:'small'}, M[id].name+' · '+M[id].role), h('p',null, '“'+t+'”')));
+    return h('div',{class:'bas-mentors'}, line(x.lead, x.say), x.add && M[x.add.id] ? line(x.add.id, x.add.say, true) : null); }
+
   // ---------- one lesson ----------
   function table(t){ return h('div',{style:'overflow-x:auto'}, h('table',{class:'tbl small'}, h('thead',null, h('tr',null, t[0].map(c => h('th',null,c)))), h('tbody',null, t.slice(1).map(r => h('tr',null, r.map(c => h('td',null,c))))))); }
   function lessonBody(l){
     const out = h('div',{class:'bas-lesson grid'});
     out.append(h('div',{class:'bas-now'}, h('span',{class:'bas-now-ic','aria-hidden':'true'}, l.ic), h('div',null, h('b',null,'Why it matters now'), h('p',null, l.now))));
+    const say = mentorSays(l); if (say) out.append(say);
     const part = l.roles && l.roles[S().tier];
     if (part) out.append(h('div',{class:'gpart'}, h('div',null, h('b',null,'Your part'), h('p',{class:'small'}, part))));
     if (myRank() < (RANK[l.who] || 3)) { out.append(h('p',{class:'small muted'},'The rest of this lesson is for the owner and managers.')); return out; }
