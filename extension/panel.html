@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stube Helper</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header class="top">
+  <img src="icons/icon-32.png" alt="" width="24" height="24">
+  <div class="brand"><b>Stube Helper</b><span id="who" class="small muted"></span></div>
+  <button id="refresh" class="icon" type="button" title="Read the page again" aria-label="Read the page again">↻</button>
+  <button id="gear" class="icon" type="button" title="Settings" aria-label="Settings">⚙</button>
+</header>
+<main id="main" aria-live="polite"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="page.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>
