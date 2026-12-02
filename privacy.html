@@ -40,6 +40,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
 <li><b>HR files (managers and the owner only):</b> start date, emergency contact, which new-hire forms are done, reviews and write-ups. The app is designed to keep out Social Security numbers, bank numbers, ID copies and medical papers. Please don't type them in.</li>
 <li><b>Customers:</b> name, email or phone, birthday (month and day), what they like, special orders, notes, and whether they said yes to offers by email.</li>
 <li><b>Business records:</b> stock, suppliers, costs, expenses, receipts, mileage and tax-year estimates (the owner only).</li>
+<li><b>Phone order line (if the store turns it on):</b> the caller's phone number, name, what they asked for, a written transcript of the call (the call itself is not recorded), voicemail recordings and their text, and whether they said yes to texts. The automated helper says it is automated at the start of every call. Texts go only to callers who said yes on the call. The store can make the line forget a caller.</li>
 <li><b>Photos:</b> a photo is taken only when someone chooses to attach one, for example to a "not done" report or a receipt.</li>
 </ul>
 
@@ -49,6 +50,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
 <li><b>GitHub Pages</b> hosts this website and the app's files. Like any web host, it sees visitors' IP addresses.</li>
 <li><b>Google Fonts</b> supplies the typefaces on some pages, so your browser asks Google for them.</li>
 <li><b>Anthropic (Claude)</b> powers the optional AI helpers: the Ask assistant, tidying a note, and reading a supplier invoice. When someone uses one, the question or document, plus the store data that person is allowed to see, is sent to Anthropic to get the answer. Anthropic's commercial terms say it does not train its models on this data. Questions and answers are not stored by the app. The owner can leave these helpers switched off.</li>
+<li><b>Twilio</b>, if the store turns on the phone order line, carries the calls and texts, turns callers' speech into text and keeps voicemail recordings. What callers say on the line is sent to Anthropic to work out the reply. <b>Stripe</b> takes deposit payments by card; the app never sees card numbers.</li>
 <li><b>Shopify</b>, if the owner connects the store, sends sales, stock and product data into the app, and the app can update products and stock there.</li>
 </ul>
 <p>We don't use advertising or tracking cookies. The app keeps a copy of your store's data in your own browser so it works when the internet drops.</p>
