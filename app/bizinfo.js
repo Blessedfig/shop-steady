@@ -32,7 +32,7 @@
     if (!live()) { p = DEMO; }
     else {
       const r = await A.sb.rpc('business_profile_get', {p_site:'app', p_purpose:'view'});
-      if (r.error){ body.replaceChildren(h('div',{class:'card'}, h('p',null,/owner-only/.test(r.error.message) ? 'Only the owner can see business details.' : 'Business details aren\'t set up in the database yet. Run supabase/extension.sql (or the go-live file), then reload.'), h('p',{class:'small muted'}, r.error.message))); return; }
+      if (r.error){ body.replaceChildren(h('div',{class:'card'}, /owner-only/.test(r.error.message) ? A.needLevel('owner','Business details') : h('p',null,'Business details aren\'t set up in the database yet. Run supabase/extension.sql (or the go-live file), then reload.', A.sqlLinks('extension.sql')), h('p',{class:'small muted'}, r.error.message))); return; }
       p = r.data || {};
       const l = await A.sb.rpc('business_profile_log', {p_limit:30}); log = (l.data || []).filter(x => x.site !== 'app');
     }

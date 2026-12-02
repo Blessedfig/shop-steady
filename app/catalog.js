@@ -259,7 +259,7 @@
           vendor:shopVendor.value.trim(), vendor_id:ven.value || null, pos_only:!web.checked, status:draft.checked ? 'DRAFT' : 'ACTIVE', special_order:so.checked}});
         let msg = data && data.error;
         if (error && !msg){ try { msg = (await error.context.json()).error; } catch(_){ msg = error.message; } }
-        if (msg){ go.disabled = false; go.textContent = 'Create product'; toast(msg === 'not-connected' ? 'Connect Shopify first (Shopify screen).' : msg); return; }
+        if (msg){ go.disabled = false; go.textContent = 'Create product'; if (msg === 'not-connected') A.fixToast({msg:'Shopify is not connected yet.', fix:'#/shopify', fixText:'Connect Shopify'}); else A.fnToast('shopify-sync', error, {error:msg}); return; }
         t.store = {available:0, on_hand:0, price:+price.value};
         wrap.replaceChildren(h('p',{class:'small'}, 'In Shopify now' + (data.channels ? ' (' + data.channels + ')' : '') + '. ',
           h('a',{href:data.admin_url, target:'_blank', rel:'noopener'}, 'Open in Shopify')));
@@ -287,7 +287,7 @@
       lastQ = q.trim(); if (lastQ.length < 2) return;
       out.replaceChildren(h('p',{class:'muted'},'Searching…'));
       const {data, error} = await A.sb.rpc('search_titles', {p_q:lastQ, p_limit:25, p_qty:1});
-      if (error){ out.replaceChildren(h('p',{class:'msg err'}, /search_titles|schema cache/.test(error.message) ? 'The catalog is not set up yet. The owner needs to run supabase/catalog.sql in Supabase.' : 'Search failed: ' + error.message)); return; }
+      if (error){ out.replaceChildren(h('p',{class:'msg err'}, /search_titles|schema cache/.test(error.message) ? 'The catalog is not set up yet. The owner needs to run supabase/catalog.sql in Supabase.' : 'Search failed: ' + error.message, /search_titles|schema cache/.test(error.message) ? A.sqlLinks('catalog.sql') : null)); return; }
       lastRes = data; show(data);
     }
     function show(data){
@@ -328,7 +328,7 @@
     if (rank() < 3){ v.append(h('div',{class:'card'}, h('p',null,'Managers and the owner load catalogs.'))); return; }
     const box = h('div'); v.append(box);
     let {data:vendors, error} = await A.sb.from('vendors').select('*').order('name');
-    if (error){ box.append(h('p',{class:'msg err'}, /vendors|schema cache/.test(error.message) ? 'The catalog is not set up yet. Run supabase/catalog.sql in Supabase first.' : error.message)); return; }
+    if (error){ box.append(h('p',{class:'msg err'}, /vendors|schema cache/.test(error.message) ? 'The catalog is not set up yet. Run supabase/catalog.sql in Supabase first.' : error.message, /vendors|schema cache/.test(error.message) ? A.sqlLinks('catalog.sql') : null)); return; }
     if (A.state().tier === 'owner'){
       box.append(h('div',{class:'card'}, h('h2',null,'Vendor list'), h('p',{class:'small muted'}, vendors.length + ' vendors in the database. Copy any new ones from the Vendors screen (matched by name; nothing is overwritten).'),
         h('button',{class:'btn quiet sm', type:'button', onclick:async () => { const r = await A.sb.rpc('copy_app_vendors'); toast(r.error ? r.error.message : r.data + ' vendors copied'); A.route(); }}, 'Copy vendors from the Vendors screen')));
@@ -475,9 +475,9 @@
         const {data, error} = await A.sb.functions.invoke('doc-import', {body:{mode:'vendors', text:text.slice(0, 200000), source:file.name}});
         let msg = data && data.error;
         if (error && !msg){ try { msg = (await error.context.json()).error; } catch(_){ msg = error.message; } }
-        if (msg) throw new Error({'not-configured':'The reading assistant is not set up yet (Supabase secret ANTHROPIC_API_KEY).', 'too-long':'That document is too long. Split it in parts.', 'manager-only':'Managers and the owner set up vendors.'}[msg] || 'Could not read it: ' + msg);
+        if (msg){ const r = await A.fnErr('doc-import', error, {error:msg}); const e = new Error({'too-long':'That document is too long. Split it in parts.'}[msg] || (r.code === msg && !r.fix && !/-only$/.test(msg) ? 'Could not read it: ' + msg : r.msg)); e.fix = r.fix; throw e; }
         review(data.vendors || [], file.name, text);
-      } catch(err){ out.replaceChildren(h('p',{class:'msg err'}, err.message)); }
+      } catch(err){ out.replaceChildren(h('p',{class:'msg err'}, err.message, err.fix ? [' ', h('a',{href:err.fix,target:'_blank',rel:'noopener'},'Fix it in Supabase')] : null)); }
       go.disabled = false;
     });
     v.append(f);
@@ -509,7 +509,7 @@
     }
     // 2. tracker
     const {data:vendors, error} = await A.sb.from('vendors').select('*').order('name');
-    if (error){ v.append(h('p',{class:'msg err'}, /schema cache|column/.test(error.message) ? 'Run the latest supabase/catalog.sql in Supabase first.' : error.message)); return; }
+    if (error){ v.append(h('p',{class:'msg err'}, /schema cache|column/.test(error.message) ? 'Run the latest supabase/catalog.sql in Supabase first.' : error.message, /schema cache|column/.test(error.message) ? A.sqlLinks('catalog.sql') : null)); return; }
     const {data:docs} = await A.sb.from('vendor_docs').select('id,name,vendor_ids,uploaded_at').order('uploaded_at', {ascending:false}).limit(200);
     const {data:mail} = await A.sb.from('vendor_mail').select('*').order('received_at', {ascending:false}).limit(300);
     const byVendor = id => (mail || []).filter(m => m.vendor_id === id);

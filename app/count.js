@@ -253,6 +253,7 @@
       h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:c.zeroMissing,onchange:e=>{ c.zeroMissing = e.target.checked; A.save(); }}), 'Set anything nobody scanned to 0 at this location'),
       h('div',{class:'row'},
         h('button',{class:'btn',type:'button',disabled:!CAT.inv || !counted,onclick:exportInventory},'Download file for Shopify'),
+        !CAT.inv ? h('span',{class:'small muted'},'Needs the Shopify inventory file from step 1.') : !counted ? h('span',{class:'small muted'},'Scan or count something first.') : null,
         Object.keys(unknown).length ? h('button',{class:'btn ghost sm',type:'button',onclick:()=>download('not-in-shopify-'+isoDay(new Date())+'.csv','text/csv',toCsv([['Barcode or code','Copies found'], ...Object.entries(unknown)])) },'Download '+Object.keys(unknown).length+' unknown codes') : null),
       h('p',{class:'small muted'},'Then in Shopify: Products > Inventory > Import, choose this file, review, and confirm. Only the location above changes. Add every phone\'s scans first, and avoid selling during the count, or recount what sold.'),
       h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ if (!confirm(shared() ? 'Start a new count for everyone? All phones\' scans for this count are cleared.' : 'Clear all scans on this device, including added phones?')) return; c.raw = {}; c.merged = []; c.last = null; c.n = 0;

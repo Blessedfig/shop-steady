@@ -139,7 +139,7 @@
   const card = (t, ...kids) => h('div',{class:'card'}, h('h2',null,t), ...kids);
   const tabs = cur => h('div',{class:'row'}, [['ownerpay','Owner pay'],['payroll','Pay run'],['payrollpaid','Paid'],['payrollsetup','Setup and the law']].map(([id,t]) =>
     h('a',{class:'btn '+(cur === id ? '' : 'quiet ')+'sm', href:'#/'+id, 'aria-current':cur === id ? 'page' : null}, t)));
-  const ownerOnly = v => { if (isOwner()) return false; v.append(card('Owner only', h('p',null,'Only the owner can see payroll.'))); return true; };
+  const ownerOnly = v => { if (isOwner()) return false; v.append(A.needLevel('owner','Payroll')); return true; };
   const providerName = () => PROVIDERS[P().settings.provider] || 'your payroll service';
   const ready = () => (window.SSShifts ? window.SSShifts.ensure() : Promise.resolve());
 
@@ -165,7 +165,8 @@
       v.append(table(run), costCard(run));
       const go = h('div',{class:'row'},
         h('button',{class:'btn',type:'button',disabled:!f.rows.length || !!f.open.length || per.end >= today(),onclick:()=>{
-          P().runs.push({id:uid(), site:site(), start:per.start, end:per.end, payday:pd, rows:f.rows, status:'ready', made:new Date().toISOString(), provider:st.provider}); A.save(); toast('Pay run saved'); A.route(); }},'Save this pay run'));
+          P().runs.push({id:uid(), site:site(), start:per.start, end:per.end, payday:pd, rows:f.rows, status:'ready', made:new Date().toISOString(), provider:st.provider}); A.save(); toast('Pay run saved'); A.route(); }},'Save this pay run'),
+        !f.rows.length ? h('span',{class:'small muted'},'No hours in this pay period yet: people clock in on the store tablet, or add punches on ', h('a',{href:'#/timesheets'},'Timesheets'),'.') : null);
       v.append(card('Next', h('p',{class:'small muted'},'Saving keeps a copy of these hours even if a punch is changed later. Then download the file for '+providerName()+'.'), go));
     });
   }

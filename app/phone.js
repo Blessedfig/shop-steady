@@ -90,7 +90,7 @@
         if (!live()) return toast('Demo: the live app texts a payment link');
         const {data, error} = await A.sb.functions.invoke('phone-line?step=send-link', {body:{site:S().site, id:r.id}});
         if (error){ let code = ''; try { code = (await error.context.json()).error; } catch(_){}
-          return toast(code === 'no-stripe' ? 'Add the store\'s Stripe key first (docs/PHONE-LINE.md)' : 'Could not make the link'); }
+          return A.fnToast('phone-line', error, {error:code}); }
         if (data.texted) toast('Texted'); else A.copy(data.url);
         cache = null; A.route(); }));
     if (['new','quoted','awaiting_deposit'].includes(r.status) && r.kind === 'order' && r.deposit > 0) btns.push(b('💵 Paid at the counter', () => act(r, 'paid'), 'quiet'));
@@ -136,7 +136,8 @@
       if (!live()) { chat = [{role:'robot', text:'(Demo) '+DEMO.reqs[0].call[0].text}, {role:'note', text:'The live robot runs once the AI key and supabase/phone.sql are in. Read a whole sample call under Requests.'}]; draw(); return; }
       if (!start){ const t = say.value.trim(); if (!t) return; chat.push({role:'caller', text:t}); say.value = ''; draw(); }
       const {data, error} = await A.sb.functions.invoke('phone-line?step=test', {body:{site:S().site, lines:start ? [] : chat, as_name:as.value.trim() || undefined}});
-      if (error){ let code = ''; try { code = (await error.context.json()).error; } catch(_){} chat.push({role:'note', text: code === 'no-key' ? 'The AI key isn\'t set up yet.' : code === 'manager-only' ? 'Only a store manager or the owner can try it.' : 'The robot didn\'t answer. Is the phone-line function deployed?'}); return draw(); }
+      if (error){ let code = ''; try { code = (await error.context.json()).error; } catch(_){} const r = await A.fnErr('phone-line', error, {error:code});
+        chat.push({role:'note', text: code || r.fix ? r.msg : 'The robot didn\'t answer ('+r.msg+').'}); if (r.fix) A.fixToast(r); return draw(); }
       chat = data.lines || chat; if (data.action === 'goodbye') chat.push({role:'note', text:'(The robot hung up.)'}); draw(); say.focus();
     };
     v.append(h('div',{class:'card grid'}, h('h2',null,'Try the robot'),
@@ -186,6 +187,7 @@
       preview,
       h('p',{class:'small muted'},'Sales tax: in Wisconsin a fee charged as part of selling taxable goods is usually taxable too. Ring the fee up in Shopify with the book. Check with your accountant.'),
       h('h2',null,'Ordering by itself'),
+      owner ? null : A.needLevel('owner','Ordering by itself',{inline:true}),
       h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'auto_order',checked:!!s.auto_order, disabled:!owner}),'Once the deposit is paid, put it on the vendor\'s open order without asking me'),
       inp('auto_limit','Only when my cost is at or under ($)',{type:'number',min:'0',max:'5000',step:'5', disabled:!owner},'And only for a title matched in the catalog from an Active vendor. Everything else waits for your tap. Owner only.'),
       h('h2',null,'Talking to callers'),
@@ -217,7 +219,7 @@
     const body = h('div',{class:'grid'}, h('p',{class:'muted'},'Loading…')); v.append(body);
     const d = cache || (cache = await load());
     body.replaceChildren();
-    if (d.error){ body.append(h('div',{class:'card'}, h('p',null,'The phone line isn\'t set up in the database yet. Run supabase/phone.sql (or the go-live file), then reload.'), h('p',{class:'small muted'}, d.error))); cache = null; return; }
+    if (d.error){ body.append(h('div',{class:'card'}, h('p',null,'The phone line isn\'t set up in the database yet. Run supabase/phone.sql (or the go-live file), then reload.', A.sqlLinks('phone.sql')), h('p',{class:'small muted'}, d.error))); cache = null; return; }
     if (d.demo) body.append(h('p',{class:'small muted'},'Sample data. In the live app this shows real calls.'));
     ({requests, try:tryIt, callers, settings})[tab](body, d);
     setTimeout(() => { cache = null; }, 60e3); // fresh on the next visit after a minute

@@ -134,7 +134,7 @@
     btn.disabled = true; btn.textContent = 'Posting…';
     const r = await A.sb.functions.invoke('social-post', {body:{site:site(), post_id:p.id, nets, caption:full(p), title:(p.item || KINDS[p.kind] || '').slice(0, 100), link:st().link || '', image:p.photo}});
     btn.disabled = false; btn.textContent = 'Post now';
-    if (r.error) return toast('Couldn\'t post: '+(r.error.message || r.error));
+    if (r.error) return A.fnToast('social-post', r.error);
     const res = (r.data && r.data.results) || {}, bad = [];
     Object.entries(res).forEach(([n, x]) => { if (x.ok) markPosted(p, n, x.url); else bad.push((NETS[n] ? NETS[n][0] : n)+': '+(x.error || 'failed')); });
     A.save(); toast(bad.length ? 'Some didn\'t post. '+bad.join(' · ') : 'Posted'); A.route();
@@ -163,7 +163,7 @@
       help:'In developers.pinterest.com, make an app on your business account and get an access token with boards:read and pins:write.'}
   };
   function accountsTab(body){
-    if (!isOwner()){ body.append(h('div',{class:'card'}, h('p',null,'The owner connects the store\'s accounts. Until then, use Share or Save the photo.'))); return; }
+    if (!isOwner()){ body.append(A.needLevel('owner','Connecting the store\'s accounts'), h('p',{class:'small muted'},'Until then, use Share or Save the photo.')); return; }
     if (!live()){ body.append(h('div',{class:'card'}, h('p',null,'Connecting accounts works in the live app. In the meantime, "Share to an app" posts from a phone in two taps.'))); return; }
     const box = h('div',{class:'grid'}, h('p',{class:'muted'},'Loading…')); body.append(box);
     loadAccounts().then(list => {
@@ -190,6 +190,7 @@
   function settingsTab(body){
     const s = st(), own = isOwner();
     const f = h('form',{class:'card grid'}, h('h2',null,'Where this store posts'),
+      own ? null : A.needLevel('owner','Changing networks, photo checks and who says OK',{inline:true}),
       Object.entries(NETS).map(([n, [t, ic]]) => h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'net_'+n,checked:!!s.nets[n],disabled:!own}), ic+' '+t)),
       h('h2',null,'Added to every post'),
       h('label',{class:'f'},'Sign-off (optional)', h('input',{type:'text',name:'signoff',maxlength:'200',value:s.signoff || '',placeholder:A.site().name+' · open till 6 today'})),

@@ -53,7 +53,7 @@
     f.addEventListener('submit', async e => {
       e.preventDefault(); if (inp.value.trim().length < 2) return;
       out.replaceChildren(h('p',{class:'muted'},'Looking…'));
-      let rows; try { rows = await rpc('lookup_orders', {p_q:inp.value.trim()}); } catch(err){ out.replaceChildren(h('p',{class:'msg err'}, /lookup_orders|schema cache/.test(err.message) ? 'Run the latest supabase/catalog.sql in Supabase first.' : err.message)); return; }
+      let rows; try { rows = await rpc('lookup_orders', {p_q:inp.value.trim()}); } catch(err){ out.replaceChildren(h('p',{class:'msg err'}, /lookup_orders|schema cache/.test(err.message) ? 'Run the latest supabase/catalog.sql in Supabase first.' : err.message, /lookup_orders|schema cache/.test(err.message) ? A.sqlLinks('catalog.sql') : null)); return; }
       out.replaceChildren();
       if (!rows.length){ out.append(h('p',{class:'small'},'No order found. Check the spelling, or search by the book’s title.')); return; }
       rows.forEach(r => {
@@ -108,7 +108,8 @@
       if (!error && data && data.ok){ toast('Sent to ' + data.to); btn.textContent = 'Emailed ✓'; return; }
       const me = (await A.sb.auth.getUser()).data.user?.email || '';
       if (me) location.href = 'mailto:' + encodeURIComponent(me) + '?subject=' + encodeURIComponent('Order ' + o.po_number + ' for ' + o.vendor.name + ' (not sent yet)') + '&body=' + encodeURIComponent(emailBody(o) + '\n\nPaste list:\n' + pasteText(o));
-      toast('Opening your email app (automatic email is not set up yet)');
+      if (error){ const r = await A.fnErr('send-order', error, data); A.fixToast({msg:'Opening your email app instead. '+r.msg, fix:r.fix}); }
+      else toast('Opening your email app (automatic email is not set up yet)');
     } finally { btn.disabled = false; }
   }
 
@@ -203,7 +204,7 @@
     const box = h('div',{class:'grid'}, h('p',{class:'muted'},'Loading…')); v.append(box);
     let orders;
     try { orders = await rpc('list_orders', {p_status:null}); }
-    catch(e){ box.replaceChildren(h('p',{class:'msg err'}, /list_orders|schema cache/.test(e.message) ? 'Ordering is not set up yet. The owner needs to run the latest supabase/catalog.sql in Supabase.' : e.message)); return; }
+    catch(e){ box.replaceChildren(h('p',{class:'msg err'}, /list_orders|schema cache/.test(e.message) ? 'Ordering is not set up yet. The owner needs to run the latest supabase/catalog.sql in Supabase.' : e.message, /list_orders|schema cache/.test(e.message) ? A.sqlLinks('catalog.sql') : null)); return; }
     box.replaceChildren(lookupCard());
     if (isMgr()) box.append(pasteCard(), restockCard());
     syncReceiving(orders);
@@ -230,7 +231,7 @@
       out.replaceChildren(h('p',{class:'muted'},'Loading…'));
       let groups;
       try { groups = await rpc('restock_sold', {p_from:from.value, p_to:to.value, p_q:q.value.trim() || null, p_cover:+cover.value}); }
-      catch(e){ out.replaceChildren(h('p',{class:'msg err'}, /restock_sold|schema cache/.test(e.message) ? 'Needs the latest supabase/catalog.sql (section 16) and the Shopify link.' : e.message)); return; }
+      catch(e){ out.replaceChildren(h('p',{class:'msg err'}, /restock_sold|schema cache/.test(e.message) ? 'Needs the latest supabase/catalog.sql (section 16) and the Shopify link.' : e.message, /restock_sold|schema cache/.test(e.message) ? A.sqlLinks('catalog.sql') : null)); return; }
       if (!groups.length){ out.replaceChildren(h('p',{class:'small muted'},'Nothing matching sold in those dates.')); return; }
       // one row per title; the vendor can be changed, so rows are regrouped when building
       const rows = [];
@@ -290,7 +291,7 @@
   async function historyView(v){
     v.append(head('Buying · ' + A.site().name, 'Purchase history', 'Every title you bought: vendor, date, quantity, cost, list and shelf price, and margin. Orders from Faire, Amazon or the PRH portal are added when the shipment is checked in under Receiving.'));
     if (!live()) return v.append(h('div',{class:'card'}, h('p',null,'Purchase history uses the shared database.')));
-    if (!isMgr()) return v.append(h('div',{class:'card'}, h('p',null,'Managers and the owner see purchase history.')));
+    if (!isMgr()) return v.append(A.needLevel('manager','Purchase history'));
     const inp = h('input',{type:'search', placeholder:'ISBN, title or vendor', 'aria-label':'Search purchase history'}), days = h('select',{'aria-label':'Period'}, [[90,'Last 90 days'],[365,'Last year'],[1095,'Last 3 years']].map(([d,t]) => h('option',{value:String(d), selected:d === 365}, t)));
     const out = h('div',{class:'grid'}), f = h('form',{class:'card row', role:'search'}, inp, days, h('button',{class:'btn', type:'submit'}, 'Show'));
     v.append(f, out);

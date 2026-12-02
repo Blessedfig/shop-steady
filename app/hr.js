@@ -35,12 +35,12 @@
   function paperDone(p){ const f = file(p.id); return PAPER.filter(([k]) => k === 'cash' ? !!(S().till && S().till.trained && S().till.trained[p.n]) : !!(f.paper[k] && f.paper[k].done)).length; }
   function shareNote(){
     if (A.demo || !A.sync || !A.sync.gateOk || A.sync.gateOk()) return null;
-    return h('div',{class:'msg'},'HR files are saved on this device only until the owner runs supabase/hr.sql. After that they sync privately to managers and the owner.');
+    return h('div',{class:'msg'},'HR files are saved on this device only until the owner runs supabase/hr.sql. After that they sync privately to managers and the owner.', A.sqlLinks('hr.sql'));
   }
 
   function list(v){
     v.append(head('Store manager and owner', 'HR files', 'One file per person: paperwork, reviews, coaching and write-ups. Papers with ID or bank numbers stay in your locked file, not here.'));
-    if (!isMgr()){ v.append(h('div',{class:'card'},'Only a store manager or the owner can open HR files.')); return; }
+    if (!isMgr()){ v.append(A.needLevel('manager','HR files')); return; }
     const n = shareNote(); if (n) v.append(n);
     const ppl = team();
     if (!ppl.length){ v.append(h('div',{class:'card'}, h('p',null,'No one on the team yet. Add people on the Team screen first.'), h('a',{href:'#/team'},'Open Team'))); return; }
@@ -59,7 +59,7 @@
   function person(v){
     const id = A.param(), p = team().find(x => x.id === id) || ((S().shifts && S().shifts.team && S().shifts.team[S().site]) || []).find(x => x.id === id);
     v.append(h('a',{class:'small',href:'#/hr'},'← All HR files'));
-    if (!isMgr()){ v.append(h('div',{class:'card'},'Only a store manager or the owner can open HR files.')); return; }
+    if (!isMgr()){ v.append(A.needLevel('manager','HR files')); return; }
     if (!p){ v.append(h('div',{class:'card'},'That person is not on this location\'s team.')); return; }
     const f = file(p.id);
     v.append(head('HR file', p.n, A.tierName(p.tier)));

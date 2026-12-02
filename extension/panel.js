@@ -314,7 +314,7 @@
         const r = await api('/functions/v1/page-assist', { method: 'POST', body: JSON.stringify({ ...t, vendor: look && look.vendor ? look.vendor.name : '' }) });
         ai = { ...r, rows: (r.items || []).map(i => ({ ...i, on: true, qty: i.qty || 1 })) };
       } catch (e) {
-        const m = { 'daily-limit': 'Today\'s page reads are used up. More tomorrow.', 'lead-only': 'Shift leads and up can use this.', 'not-configured': 'The AI key is not set up yet (see extension/README.md).', 'not-set-up': 'Run supabase/extension.sql first.' };
+        const m = { 'daily-limit': 'Today\'s page reads are used up. More tomorrow.', 'lead-only': 'Shift leads and up can use this.', 'not-configured': 'The AI key is not set up yet: add ANTHROPIC_API_KEY under Supabase > Edge Functions > Secrets (see extension/README.md).', 'not-set-up': 'Run supabase/extension.sql first.' };
         toast(m[e.message] || e.message); ai = null;
       }
       draw();
@@ -328,7 +328,7 @@
     if (ai.tips && ai.tips.length) card.append(h('ul', { class: 'list' }, ai.tips.map(t => h('li', { class: 'small' }, '💡 ' + t))));
     body.append(card);
 
-    if (ai.kind === 'form') { body.append(h('div', { class: 'note' }, me.role === 'owner' ? 'Use the Business details tab to fill this form.' : 'Only the owner fills business forms.')); return; }
+    if (ai.kind === 'form') { body.append(h('div', { class: 'note' }, me.role === 'owner' ? 'Use the Business details tab to fill this form.' : 'Only the owner fills business forms. This login (' + me.email + ') is set as ' + me.role + '. If you are the owner, open the app\'s Business details screen: it shows the one-line fix.')); return; }
     if (ai.kind === 'vendor') {
       const T = ai.terms || {};
       body.append(h('div', { class: 'card' }, h('h3', null, 'Terms on this page'), h('ul', { class: 'list' },
@@ -421,7 +421,7 @@
   const mask = v => String(v).replace(/\d(?=[\d-]{4})/g, '•');
 
   function bizView(body) {
-    if (me.role !== 'owner') return body.append(h('p', { class: 'muted' }, 'Only the owner can use business details.'));
+    if (me.role !== 'owner') return body.append(h('p', { class: 'muted' }, 'Only the owner can use business details. This login (' + me.email + ') is set as ' + me.role + '. If you are the owner, open the app\'s Business details screen: it shows the one-line fix.'));
     const can = tabInfo && !tabInfo.unreadable;
     const fillBtn = h('button', { class: 'btn gold', type: 'button', disabled: !can }, 'Fill this form with my business details');
     const undoBtn = h('button', { class: 'btn alt', type: 'button', disabled: !filled }, 'Undo');

@@ -18,11 +18,11 @@
 
   async function call(fn, body){
     const {data, error} = await A.sb.functions.invoke(fn, {body});
-    if (error){ let m = error.message; try { const j = await error.context.json(); m = j.error || m; } catch(e){} throw new Error(m); }
+    if (error) await A.fnThrow(fn, error);
     return data;
   }
   const busy = async (btn, label, work) => { const t = btn.textContent; btn.disabled = true; btn.textContent = label;
-    try { await work(); } catch(e){ toast('Did not work: '+e.message); } finally { btn.disabled = false; btn.textContent = t; } };
+    try { await work(); } catch(e){ A.errToast(e, 'Did not work: '); } finally { btn.disabled = false; btn.textContent = t; } };
   const ago = at => { if (!at) return 'never'; const m = Math.round((Date.now() - new Date(at))/60000);
     return m < 1 ? 'just now' : m < 60 ? m+' min ago' : m < 1440 ? Math.round(m/60)+' h ago' : A.fmtDate(at); };
 
@@ -103,7 +103,7 @@
     if (isOwner() && sure.length){ const b = h('button',{class:'btn',type:'button'},'Approve all '+sure.length+' sure fixes'); b.onclick = () => busy(b, 'Sending to Shopify…', () => approve(sure)); row.append(b); }
     if (!A.demo && A.sb){ const b = h('button',{class:'btn quiet sm',type:'button'},'Check now'); b.onclick = () => busy(b, 'Checking every product…', async () => { const r = await call('product-fix',{action:'scan'}); toast((r.notes||[]).join(' · ')); A.route(); }); row.append(b); }
     c.append(row);
-    if (!isOwner()) c.append(h('p',{class:'small muted'},'The owner approves fixes. You can dismiss ones that are wrong.'));
+    if (!isOwner()) c.append(h('p',{class:'small muted'},'The owner approves fixes. You can dismiss ones that are wrong.'), A.myRole === 'owner' || A.demo ? A.needLevel('owner','Approving fixes',{inline:true}) : null);
     return c;
   }
 
@@ -208,7 +208,7 @@
   function rulesCard(d){
     const c = h('div',{class:'card'}, h('h2',null,'Fix on its own'));
     c.append(h('p',{class:'small muted'}, 'Turn a rule on and its fixes go to Shopify at the next hourly check without waiting for you. Estimates and edition picks always wait for you. Every change is listed below and can be undone.'));
-    if (!isOwner()){ c.append(h('p',{class:'small'}, 'On now: '+(Object.keys(d.rules).filter(k => d.rules[k]).map(k => (R.RULES[k] || {}).label || k).join(', ') || 'none')+'. The owner decides.')); return c; }
+    if (!isOwner()){ c.append(h('p',{class:'small'}, 'On now: '+(Object.keys(d.rules).filter(k => d.rules[k]).map(k => (R.RULES[k] || {}).label || k).join(', ') || 'none')+'. The owner decides.'), A.myRole === 'owner' || (A.demo && !isOwner()) ? A.needLevel('owner','Turning rules on or off',{inline:true}) : null); return c; }
     for (const [rule, info] of Object.entries(R.RULES)){
       if (info.kind === 'check' || rule === 'cost-estimate' || rule === 'price-keystone') continue;
       c.append(h('label',{class:'checkrow'}, h('input',{type:'checkbox', checked:!!d.rules[rule], onchange:async e=>{

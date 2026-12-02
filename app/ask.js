@@ -22,10 +22,12 @@
       const {data, error} = await A.sb.functions.invoke('ask', {body:{messages:chat, site:S().site, today:now.toDateString()+' '+now.toTimeString().slice(0,5)}});
       if (error){ let j = {}; try { j = await error.context.json(); } catch(e){}
         chat.pop();
-        const m = j.error === 'limit' ? 'You\'ve used today\'s '+j.limit+' questions. It resets tomorrow; the owner can raise the limit.'
-          : j.error === 'not-configured' ? 'The assistant isn\'t switched on yet (the owner adds the AI key in Supabase).'
-          : j.error === 'busy' ? 'The assistant is busy. Try again in a minute.' : 'Could not reach the assistant. Check your internet and try again.';
-        toast(m); input.value = q; return; }
+        input.value = q;
+        if (j.error === 'limit') return toast('You\'ve used today\'s '+j.limit+' questions. It resets tomorrow; the owner can raise the limit.');
+        if (j.error === 'busy') return toast('The assistant is busy. Try again in a minute.');
+        const r = await A.fnErr('ask', error, j);
+        if (r.fix || /not-configured|bad-key/.test(r.code || '')) return A.fixToast(r);
+        toast(navigator.onLine === false ? 'You look offline. Try again when the internet is back.' : 'Could not reach the assistant: '+r.msg); return; }
       chat.push({role:'assistant', content:data.answer}); left = data.limit - data.used;
     } finally { btn.disabled = false; draw(box); }
   }

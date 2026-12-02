@@ -259,7 +259,7 @@
   // ---------- team: people, pay rates, PINs ----------
   function teamView(v){
     v.append(head('People · '+A.site().name, 'Team, pay and PINs', 'Each person gets a 4 to 6 digit PIN for the store tablet. Only managers and owners see pay; each person can see their own on their Schedule. Photo proof stays off unless someone is not doing their checklist: then their ticks need a photo.'));
-    if (!isMgr()){ v.append(h('div',{class:'card'},'Only managers and owners can change the team.')); return; }
+    if (!isMgr()){ v.append(A.needLevel('manager','Changing the team')); return; }
     ensure().then(async () => {
       let pins = null;
       if (onServer()) try { const r = await A.sb.rpc('pins_set', {p_site:S().site}); pins = r.error ? null : r.data || []; } catch(e){}
@@ -419,7 +419,7 @@
   // ---------- timesheets (managers): hours, overtime, pay estimate, payroll CSV ----------
   function timesheets(v){
     v.append(head('Pay · '+A.site().name, 'Timesheets', 'Hours from the time clock, overtime after 40 hours a week, and a pay estimate before taxes.'));
-    if (!isMgr()){ v.append(h('div',{class:'card'},'Only managers and owners see timesheets.')); return; }
+    if (!isMgr()){ v.append(A.needLevel('manager','Timesheets')); return; }
     ensure().then(() => {
       const wk = S().tsWeek || weekStart(today()), byWho = weekHours(S().site, wk);
       v.append(h('div',{class:'row'},

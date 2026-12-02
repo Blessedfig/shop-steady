@@ -143,7 +143,7 @@
 
   function edit(v){
     v.append(h('a',{class:'small',href:'#/training'},'← All training'));
-    if (!isOwner()){ v.append(h('div',{class:'card'},'Only the owner can change training.')); return; }
+    if (!isOwner()){ v.append(A.needLevel('owner','Changing training')); return; }
     const id = A.param(), t = TR(), isNew = id === 'new';
     const c = isNew ? {id:'c'+uid(), ic:'🎓', t:'', for:'staff', min:3, lessons:[], quiz:[]} : courses().find(x => x.id === id);
     if (!c || c.link){ v.append(h('div',{class:'card'},'That course can\'t be edited here.')); return; }

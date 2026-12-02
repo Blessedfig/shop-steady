@@ -167,8 +167,8 @@
   let filter = 'all', showNo = false;
   function list(v){
     v.append(head('Store manager and owner', 'Opportunities', 'Grants, loans, tax credits, rebates and free help matched to this store, with deadlines and what each one really leaves you.'));
-    if (!isMgr()){ v.append(h('div',{class:'card'},'Only a store manager or the owner can see opportunities.')); return; }
-    if (!A.demo && A.sync && A.sync.oppsOk && !A.sync.oppsOk()) v.append(h('div',{class:'msg'},'Saved on this device only until the owner runs supabase/opportunities.sql.'));
+    if (!isMgr()){ v.append(A.needLevel('manager','Opportunities')); return; }
+    if (!A.demo && A.sync && A.sync.oppsOk && !A.sync.oppsOk()) v.append(h('div',{class:'msg'},'Saved on this device only until the owner runs supabase/opportunities.sql.', A.sqlLinks('opportunities.sql')));
     const p = profile();
 
     // about your store
@@ -243,7 +243,7 @@
   // ---------- one opportunity ----------
   function one(v){
     v.append(h('a',{class:'small',href:'#/opps'},'← All opportunities'));
-    if (!isMgr()){ v.append(h('div',{class:'card'},'Only a store manager or the owner can see opportunities.')); return; }
+    if (!isMgr()){ v.append(A.needLevel('manager','Opportunities')); return; }
     const o = catalog().find(x => x.id === A.param()) || (window.OPPS_CATALOG||[]).find(x => x.id === A.param());
     if (!o){ v.append(h('div',{class:'card'},'That opportunity was not found for this store.')); return; }
     const f = fit(o), t = trackOf(o.id);

@@ -73,7 +73,7 @@
   // Summary for owners and managers: patterns, not single complaints.
   function summary(v){
     v.append(head('Voice · '+A.site().name, 'Summary for decisions', 'What customers and staff keep telling you, counted. Use it for ordering, pricing, scheduling and reviews.'));
-    if (!isMgr()){ v.append(h('div',{class:'card'},'Only managers and owners see the summary.')); return; }
+    if (!isMgr()){ v.append(A.needLevel('manager','The summary')); return; }
     const since = addDays(isoDay(new Date()), -30), cust = here(V().cust).filter(x => x.at >= since), st = here(V().staff).filter(x => x.at >= since), ci = here(V().checkins).filter(x => x.at >= since);
     const count = (arr, key) => { const m = {}; arr.forEach(x => { const k = key(x); if (k) m[k] = (m[k]||0)+1; }); return Object.entries(m).sort((a,b) => b[1]-a[1]); };
     const asked = count(cust.filter(x => x.kind==='asked'), x => x.what.replace(/\s*\(sample\)$/,'').replace(/, different customer$/,'').replace(/ again$/,'').toLowerCase());

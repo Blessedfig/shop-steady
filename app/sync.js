@@ -171,7 +171,7 @@
   function logins(v){
     v.append(head('Access · all locations', 'Team logins', 'Who can sign in, and at what level. Each person sees their own level and below. PINs for store mode are set under Team.'));
     if (A.demo || !sb){ v.append(h('div',{class:'card'}, h('p',null,'In the demo there are no real logins. Once you sign in, the owner adds people here and the app emails them an invite.'))); return; }
-    if (A.myRole !== 'owner'){ v.append(h('div',{class:'card'},'Only the owner manages logins.')); return; }
+    if (A.myRole !== 'owner'){ v.append(A.needLevel('owner','Managing logins')); return; }
     const list = h('div',{class:'list'}, h('p',{class:'muted'},'Loading…'));
     const f = h('form',{class:'card grid'}, h('h2',null,'Add someone'),
       h('label',{class:'f'},'Name', h('input',{type:'text',name:'name',maxlength:'60'})),
@@ -183,7 +183,8 @@
       const {error} = await sb.rpc('set_member', {p_email:email, p_role:String(d.get('role')), p_name:String(d.get('name')||'')});
       if (error) return toast(error.message);
       if (d.get('invite')){ const r = await sb.functions.invoke('invite-member', {body:{email}});
-        toast(r.error ? 'Added. The invite email could not be sent from here; send it from Supabase > Authentication > Users.' : (r.data && r.data.existed ? 'Added. They already have a login and can sign in now.' : 'Added and invited')); }
+        if (r.error) A.fixToast({msg:'Added. The invite email could not be sent from here; send it from Supabase > Authentication > Users (Invite user).', fix:A.SUPA.users(), fixText:'Open Users in Supabase'});
+        else toast(r.data && r.data.existed ? 'Added. They already have a login and can sign in now.' : 'Added and invited'); }
       else toast('Added'); A.route(); });
     v.append(f, h('div',{class:'card'}, h('h2',null,'People with access'), list));
     sb.rpc('list_members').then(({data, error}) => {

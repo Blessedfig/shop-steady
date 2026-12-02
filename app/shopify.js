@@ -13,15 +13,15 @@
   const isOwner = () => S().tier === 'owner' && (A.demo || A.myRole === 'owner');
   const MSG = {connected:'Shopify is connected. The first sync starts now; products can take a few minutes.',
     'bad-signature':'Shopify\'s answer could not be verified. Try Connect again.', expired:'That approval took too long or was started twice. Tap Connect again.',
-    'token-failed':'Shopify did not hand over access. Check the app\'s settings and try again.', 'not-configured':'The app\'s Shopify keys are not saved in Supabase yet.'};
+    'token-failed':'Shopify did not hand over access. Check the app\'s settings and try again.', 'not-configured':'The app\'s Shopify keys are not saved in Supabase yet (secrets SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET, from the Shopify app\'s settings).'};
 
   async function call(fn, body){
     const {data, error} = await A.sb.functions.invoke(fn, {body});
-    if (error){ let m = error.message; try { const j = await error.context.json(); m = j.error || m; } catch(e){} throw new Error(m); }
+    if (error) await A.fnThrow(fn, error, null, MSG);
     return data;
   }
   const busy = async (btn, label, work) => { const t = btn.textContent; btn.disabled = true; btn.textContent = label;
-    try { await work(); } catch(e){ toast('Did not work: '+e.message); } finally { btn.disabled = false; btn.textContent = t; } };
+    try { await work(); } catch(e){ A.errToast(e, 'Did not work: '); } finally { btn.disabled = false; btn.textContent = t; } };
   const ago = at => { if (!at) return 'never'; const m = Math.round((Date.now() - new Date(at))/60000);
     return m < 1 ? 'just now' : m < 60 ? m+' min ago' : m < 1440 ? Math.round(m/60)+' h ago' : A.fmtDate(at); };
 
@@ -29,10 +29,12 @@
   async function draw(v){
     v.append(head('Store manager and owner', 'Shopify', 'Sales and stock come in from Shopify every 15 minutes. Changes to Shopify wait for the owner.'));
     if (A.demo || !A.sb){ v.append(h('div',{class:'card'}, h('p',null,'Shopify works in the signed-in app, not the demo.'))); return; }
-    const p = A.param(); if (p){ v.append(h('div',{class:'card'}, h('p',null, MSG[p] || p))); history.replaceState(null,'',location.pathname+'#/shopify'); }
+    const p = A.param(); if (p){ v.append(p === 'not-configured' ? A.whyCard('Shopify keys are missing', MSG[p], [['Open Supabase secrets', A.SUPA.secrets()]]) : h('div',{class:'card'}, h('p',null, MSG[p] || p))); history.replaceState(null,'',location.pathname+'#/shopify'); }
     const box = h('div',null, h('p',{class:'muted'},'Loading…')); v.append(box);
-    const st = (await A.sb.rpc('shopify_status')).data;
+    const sr = await A.sb.rpc('shopify_status'), st = sr.data;
     box.textContent = '';
+    if (sr.error){ box.append(h('div',{class:'card warn why'}, h('h2',null,'Shopify isn\'t set up in the database yet'),
+      h('p',null,'Run supabase/go-live.sql (or shopify.sql) once in Supabase, then reload.', A.sqlLinks('go-live.sql')), h('p',{class:'small muted'}, sr.error.message))); return; }
     box.append(statusCard(st));
     if (!st || !st.connected) return;
     const [days, sellers, sum, changes, online, recent] = await Promise.all([
@@ -59,7 +61,7 @@
       if (isOwner()) c.append(h('details',null, h('summary',{class:'small'},'Reconnect'), connectForm(st.shop)));
     } else {
       c.append(h('p',null,'Not connected yet.'));
-      c.append(isOwner() ? connectForm(st && st.shop) : h('p',{class:'small muted'},'The owner connects Shopify here.'));
+      c.append(isOwner() ? connectForm(st && st.shop) : A.needLevel('owner','Connecting Shopify',{inline:true, open:true}));
     }
     return c;
   }
