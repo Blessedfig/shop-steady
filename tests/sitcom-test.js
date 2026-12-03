@@ -42,6 +42,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
         say.forEach(l => { if (l[1].length > 80) bad.push(k + ' #' + (i+1) + ': balloon too long'); if (/(\.\.\.|…)$/.test(l[1])) bad.push(k + ' #' + (i+1) + ': balloon trails off'); });
         if (s.after && s.after.length) bad.push(k + ' #' + (i+1) + ': the gag must land in the picture (no lines under it)');
         if (kind === 'lesson' && s.step && !L[id].steps[s.step-1]) bad.push(k + ' #' + (i+1) + ': no step ' + s.step); });
+      if (kind === 'lesson' && !ep.scenes.some(s => s.numbers && s.numbers.head && s.numbers.rows.length)) bad.push(k + ': needs the numbers (what doing it right saves)');
       if (!ep.ep || !ep.trope) bad.push(k + ': needs an episode title and a classic setup (trope)'); });
     Object.keys(L).forEach(id => { if (!D.SCENES['lesson:' + id]) bad.push('lesson ' + id + ' has no episode'); });
     return bad; });

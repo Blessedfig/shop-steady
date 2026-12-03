@@ -170,9 +170,9 @@
     unsure:['The SBA pages we read don\'t state a personal guarantee rule for 7(a) loans; lenders usually require one from owners.']},
 
   writeoffs: {ch:'money', ic:'✂️', t:'Write-offs: what they really save', min:4, who:'manager',
-    now:'A write-off is not free money. It saves your tax rate on the cost, so a $100 expense still costs you about $70.',
+    now:'A write-off is not free money. It saves your tax rate on the cost, so a $100 expense still costs you about $60.',
     tip:'"It\'s a write-off" means it lowers your taxable profit. It still costs money: you save only your tax rate on it.',
-    short:['A business expense ("write-off" or deduction) is any ordinary and necessary cost of running the store. It lowers your profit, and your tax is figured on profit. So a $100 expense saves you roughly $25-$35 in tax, not $100.',
+    short:['A business expense ("write-off" or deduction) is any ordinary and necessary cost of running the store. It lowers your profit, and your tax is figured on profit. So a $100 expense saves you roughly $30-$45 in tax (income tax plus self-employment tax for most owners), not $100.',
       'Some costs count right away (supplies, rent, insurance). Stock counts only when it sells (cost of goods sold). Big equipment is spread over years, unless you use the $2,500 de minimis rule or Section 179.'],
     steps:[{t:'Log every business expense with a photo of the receipt, the day you pay it.', href:'#/expenses'},
       'Write the business reason on anything that could look personal (meals, travel, phone).',

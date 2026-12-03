@@ -29,6 +29,32 @@
             ]
           ],
           "laugh": "OOOOOH!",
+          "numbers": {
+            "head": "Keeping the LLC alive costs $25 a year. One customer injury claim averages $45,000.",
+            "rows": [
+              [
+                "good",
+                "Wisconsin LLC annual report, filed online",
+                25
+              ],
+              [
+                "bad",
+                "Average customer slip-and-fall claim, which can reach your house if the LLC wall fails",
+                45000
+              ]
+            ],
+            "note": "The LLC wall only holds if the business has its own bank account and its own records, and its annual report is filed.",
+            "src": [
+              [
+                "The Hartford small-business claims study, Dec 2025",
+                "https://www.insurancejournal.com/news/national/2025/12/10/850545.htm"
+              ],
+              [
+                "Wisconsin DFI: LLC annual reports",
+                "https://www.wdfi.org/corporations/"
+              ]
+            ]
+          },
           "learn": "Keep one bank account that only the business uses. Mixing money is how owners lose the protection their LLC gives them.",
           "step": 2
         },
@@ -99,6 +125,22 @@
             ]
           ],
           "laugh": "LAUGHTER",
+          "numbers": {
+            "head": "A phone call to the city costs nothing. Redoing work they never approved can cost thousands.",
+            "rows": [
+              [
+                "good",
+                "Calling the city clerk first",
+                0
+              ],
+              [
+                "bad",
+                "Taking down and remaking a $1,500 sign the city never approved",
+                1500
+              ]
+            ],
+            "note": "Example. Fees and fines differ by city: ask your clerk what your shop needs before any sign, remodel or sidewalk sale."
+          },
           "learn": "Before any sign, remodel or sidewalk sale, ask the city first. It's a phone call now, or a fine and a ladder later.",
           "step": 3
         },
@@ -164,6 +206,33 @@
             ]
           ],
           "laugh": "LAUGHTER",
+          "numbers": {
+            "head": "A shop selling $200,000 a year holds about $11,000 of the state's money. Paying one quarter late costs over $400.",
+            "rows": [
+              [
+                "plain",
+                "Sales tax collected in a year (5.5% on $200,000 of sales)",
+                11000
+              ],
+              [
+                "bad",
+                "One quarter ($2,750) paid 6 months late: 18% interest plus the 6.5% collection fee",
+                427
+              ],
+              [
+                "good",
+                "A weekly transfer to a tax-only account",
+                0
+              ]
+            ],
+            "note": "Example using Wisconsin's 5% state rate plus a 0.5% county tax. Interest and the collection fee are from the Wisconsin DOR.",
+            "src": [
+              [
+                "Wisconsin DOR: interest and fees on late tax",
+                "https://revenue.wi.gov/pages/faqs/ise-delinq.aspx"
+              ]
+            ]
+          },
           "learn": "Sales tax is never your money: you only hold it for the state. Spend it and you've borrowed from the one lender that never forgets.",
           "step": 3
         },
@@ -229,6 +298,22 @@
             ]
           ],
           "laugh": "LAUGHTER",
+          "numbers": {
+            "head": "Under a triple-net lease, a dead furnace can be your $7,000 bill.",
+            "rows": [
+              [
+                "bad",
+                "Replacing the furnace yourself under a triple-net lease",
+                7000
+              ],
+              [
+                "good",
+                "Asking for a repair cap or landlord-paid furnace before you sign",
+                0
+              ]
+            ],
+            "note": "Example. Your lease decides who pays for the roof, heat and plumbing. Find that section before you sign or renew."
+          },
           "learn": "Find four things in your lease: the rent type, the end date, the renewal rule, and who repairs the roof, heat and plumbing.",
           "step": 1
         },
@@ -281,6 +366,27 @@
             ]
           ],
           "laugh": "LAUGHTER",
+          "numbers": {
+            "head": "Saving $155 a week builds a month of breathing room in a year. Borrowing it instead costs about $1,200.",
+            "rows": [
+              [
+                "plain",
+                "One month of fixed costs for an example shop",
+                8000
+              ],
+              [
+                "good",
+                "Saved in a year at $155 a week",
+                8060
+              ],
+              [
+                "bad",
+                "Interest to borrow $8,000 for 3 months at 60% a year",
+                1200
+              ]
+            ],
+            "note": "Example. Fixed costs are rent, utilities, insurance and loan payments: what you owe even in a month with no sales."
+          },
           "learn": "Stores close from running out of cash, not from being unprofitable. A cushion of one month's fixed costs buys time.",
           "step": 3
         },
@@ -332,6 +438,28 @@
             ]
           ],
           "laugh": "OOOOOH!",
+          "numbers": {
+            "head": "Same $30,000, same 6 months: a cash advance can cost 12 times what a microloan does.",
+            "rows": [
+              [
+                "bad",
+                "Cash advance, paid back at 1.35 times what you borrowed",
+                10500
+              ],
+              [
+                "good",
+                "Microloan at 10% a year, paid back over the same 6 months",
+                880
+              ]
+            ],
+            "note": "Example. SBA microloans usually run 8% to 13% a year. A cash advance shows a fee instead of a rate, so turn it into a yearly rate before you sign.",
+            "src": [
+              [
+                "SBA: microloans",
+                "https://www.sba.gov/funding-programs/loans/microloans"
+              ]
+            ]
+          },
           "learn": "The yearly rate, not the payment, tells you what money costs. Work it out with the slider before you sign.",
           "step": 2
         },
@@ -373,7 +501,7 @@
             ],
             [
               "june",
-              "A $100 write-off still costs you about $70.",
+              "A $100 write-off still costs you about $60.",
               70
             ],
             [
@@ -383,7 +511,29 @@
             ]
           ],
           "laugh": "LAUGHTER",
-          "learn": "A write-off saves your tax rate on the cost: a $100 expense still costs about $70. Only spend because the store needs it.",
+          "numbers": {
+            "head": "A $100 write-off saves you about $41. The other $59 is still yours to pay.",
+            "rows": [
+              [
+                "good",
+                "Tax saved on a $100 business expense",
+                41
+              ],
+              [
+                "bad",
+                "What the $100 still costs you",
+                59
+              ]
+            ],
+            "note": "Example for a single-member LLC owner: 22% federal income tax, about 5.3% Wisconsin and the 15.3% self-employment tax. Your rates may differ.",
+            "src": [
+              [
+                "IRS: self-employment tax",
+                "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+              ]
+            ]
+          },
+          "learn": "A write-off saves your tax rate on the cost, not the cost: a $100 expense still costs about $60. Only spend because the store needs it.",
           "step": 3
         },
         {
@@ -448,6 +598,28 @@
             ]
           ],
           "laugh": "OOOOOH!",
+          "numbers": {
+            "head": "Paying a $15,000 tax bill all in April instead of four times a year can add a penalty of about $450.",
+            "rows": [
+              [
+                "plain",
+                "Each of four quarterly payments",
+                3750
+              ],
+              [
+                "bad",
+                "Underpayment penalty if it is all paid in April",
+                450
+              ]
+            ],
+            "note": "Example. The IRS charges interest-style penalties on late estimated tax, about 7% a year in recent years.",
+            "src": [
+              [
+                "IRS: estimated taxes",
+                "https://www.irs.gov/businesses/small-businesses-self-employed/estimated-taxes"
+              ]
+            ]
+          },
           "learn": "Nobody withholds tax from an owner. Pay four times a year, or April brings a big bill plus a penalty.",
           "step": 3
         },
@@ -508,6 +680,33 @@
             ]
           ],
           "laugh": "AWWW",
+          "numbers": {
+            "head": "$5,000 into a SEP-IRA saves about $1,350 in tax now and can grow to about $19,000.",
+            "rows": [
+              [
+                "plain",
+                "Put in this year",
+                5000
+              ],
+              [
+                "good",
+                "Income tax saved this year",
+                1350
+              ],
+              [
+                "good",
+                "What it can grow to in 20 years at 7% a year",
+                19348
+              ]
+            ],
+            "note": "Example at a 27% income tax rate. Growth is not guaranteed.",
+            "src": [
+              [
+                "IRS: SEP plans",
+                "https://www.irs.gov/retirement-plans/plan-sponsor/simplified-employee-pension-plan-sep"
+              ]
+            ]
+          },
           "learn": "Owners who never pay themselves burn out. Pick a draw amount and a day, like every other Friday.",
           "step": 1
         },
@@ -554,6 +753,22 @@
             ]
           ],
           "laugh": "LAUGHTER",
+          "numbers": {
+            "head": "Same theft, same $3,000 of stock: the police report decides whether insurance pays.",
+            "rows": [
+              [
+                "good",
+                "Insurance pays, with a police report and a list at cost",
+                2500
+              ],
+              [
+                "bad",
+                "Insurance pays, with no report and no list",
+                0
+              ]
+            ],
+            "note": "Example with a $500 deductible. Most policies need a police report for theft; check yours."
+          },
           "learn": "Police report first, then photos and a list at cost, then your agent the same day. The order decides what insurance and taxes count.",
           "step": 1
         }
@@ -599,6 +814,44 @@
             ]
           ],
           "laugh": "LAUGHTER",
+          "numbers": {
+            "head": "Over a quarter of missing stock is paperwork and vendor mistakes, not thieves.",
+            "unit": "%",
+            "rows": [
+              [
+                "plain",
+                "Shoplifting and outside theft",
+                36.5
+              ],
+              [
+                "plain",
+                "Employee theft",
+                30.0
+              ],
+              [
+                "plain",
+                "Paperwork and counting errors",
+                21.3
+              ],
+              [
+                "plain",
+                "Vendor fraud or mistakes",
+                5.4
+              ],
+              [
+                "plain",
+                "Unknown",
+                6.8
+              ]
+            ],
+            "note": "Share of retail inventory loss by cause, from the National Retail Federation's 2017 survey.",
+            "src": [
+              [
+                "NRF National Retail Security Survey 2017",
+                "https://cdn.nrf.com/sites/default/files/2018-10/NRSS-Industry-Research-Survey-2017.pdf"
+              ]
+            ]
+          },
           "learn": "Most shrink is small mistakes, not thieves. Check every delivery against the packing slip before shelving.",
           "step": 1
         },
@@ -650,6 +903,22 @@
             ]
           ],
           "laugh": "OOOOOH!",
+          "numbers": {
+            "head": "A 20-minute shelf video can be worth $30,000 at claim time.",
+            "rows": [
+              [
+                "good",
+                "Claim with a video of every shelf ($60,000 of stock)",
+                59500
+              ],
+              [
+                "bad",
+                "Claim if you can only list half of it from memory",
+                29500
+              ]
+            ],
+            "note": "Example with a $500 deductible. Insurance pays for what you can show you had."
+          },
           "learn": "Show everyone the exits, the fire extinguisher, and the power and water shut-offs, before the night you need them.",
           "step": 4
         },
@@ -701,6 +970,22 @@
             ]
           ],
           "laugh": "OOOOOH!",
+          "numbers": {
+            "head": "Miss the cancel date on a $89-a-month lease and it can cost you four extra years.",
+            "rows": [
+              [
+                "good",
+                "Cancelled on time after year one",
+                1068
+              ],
+              [
+                "bad",
+                "Auto-renewed for five years",
+                5340
+              ]
+            ],
+            "note": "Example. Find the cancel and renewal section first and put the cancel-by date on the calendar."
+          },
           "learn": "Read the cancel and renewal section first, put the cancel-by date in the calendar, and cross out a personal guarantee you don't want.",
           "step": 1
         }
@@ -746,6 +1031,28 @@
             ]
           ],
           "laugh": "LAUGHTER",
+          "numbers": {
+            "head": "If $4,000 of expenses can't be proven, you can owe about $1,900.",
+            "rows": [
+              [
+                "bad",
+                "Tax plus the 20% accuracy penalty on $4,000 you can't prove",
+                1920
+              ],
+              [
+                "good",
+                "Snapping each receipt the day you pay",
+                0
+              ]
+            ],
+            "note": "Example at a combined 40% tax rate. Interest can be added on top.",
+            "src": [
+              [
+                "IRS: accuracy-related penalty",
+                "https://www.irs.gov/payments/accuracy-related-penalty"
+              ]
+            ]
+          },
           "learn": "An audit is just a request for proof. With receipts it's a boring afternoon; without them it's tax plus a 20% penalty.",
           "step": 1
         },
@@ -797,6 +1104,33 @@
             ]
           ],
           "laugh": "AWWW",
+          "numbers": {
+            "head": "A $19,500-a-year part-timer costs about $2,200 more than the wage. Skipping workers' comp can cost far more.",
+            "rows": [
+              [
+                "plain",
+                "Wages: $15 an hour, 25 hours a week",
+                19500
+              ],
+              [
+                "plain",
+                "Employer taxes and workers' comp on top",
+                2156
+              ],
+              [
+                "bad",
+                "Average workers' comp claim, which you pay yourself if uninsured",
+                47316
+              ]
+            ],
+            "note": "Example: 7.65% Social Security and Medicare, federal and Wisconsin unemployment tax, and workers' comp at about $1 per $100 of pay.",
+            "src": [
+              [
+                "National Safety Council: workers' comp costs",
+                "https://injuryfacts.nsc.org/work/costs/workers-compensation-costs/"
+              ]
+            ]
+          },
           "learn": "The day you hire, you take on workers' comp, unemployment insurance and payroll taxes. Get workers' comp before the first shift.",
           "step": 1
         }
@@ -842,6 +1176,28 @@
             ]
           ],
           "laugh": "LAUGHTER",
+          "numbers": {
+            "head": "Five hours with a business consultant can run $750. The same help from the SBDC is free.",
+            "rows": [
+              [
+                "bad",
+                "5 hours with a private consultant at $150 an hour",
+                750
+              ],
+              [
+                "good",
+                "5 hours with the Wisconsin SBDC",
+                0
+              ]
+            ],
+            "note": "Example consultant rate. The Wisconsin Small Business Development Center offers no-cost one-on-one advising.",
+            "src": [
+              [
+                "Wisconsin SBDC",
+                "https://wisconsinsbdc.org/"
+              ]
+            ]
+          },
           "learn": "Wisconsin has free business help most owners never use. Book a free session with the SBDC and bring your numbers from this app.",
           "step": 1
         }

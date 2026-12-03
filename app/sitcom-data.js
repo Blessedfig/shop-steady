@@ -32,7 +32,7 @@
 //          band above the picture (they never cover the art) and their tails point down at x.
 //   laugh  the studio audience sign: LAUGHTER, APPLAUSE, OOOOH!, AWWW, CHEERS
 //   numbers  optional chart beside the picture: what doing it right saves you, in dollars:
-//          {head (the one-line headline), rows:[[kind 'good'|'bad'|'plain', label, dollars]], note, src:[[title, url]]}
+//          {head (the one-line headline), rows:[[kind 'good'|'bad'|'plain', label, dollars]], unit ('%' for shares), note, src:[[title, url]]}
 //          The picture shows what happens; the numbers show what it costs or saves. Label examples as examples.
 //   learn  the takeaway, one or two sentences;  step  which "Do this" step it sets up (1-based), optional
 // Per topic: ep (episode title), trope (the classic sitcom setup it is built on, shown on the first slate), and optionally:

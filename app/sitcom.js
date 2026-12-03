@@ -37,14 +37,15 @@
   // The numbers next to the picture: one headline, then one bar per row, every bar labeled with its words and its dollars
   // (so the colors are never the only clue). 'good' = what doing it right costs or pays you, 'bad' = what skipping it costs.
   function numbers(n){
+    const fmt = n.unit === '%' ? v => v + '%' : money;
     const max = Math.max(...n.rows.map(r => r[2])) || 1;
     const legend = [['good','Doing it right'], ['bad','Skipping it']].filter(([k]) => n.rows.some(r => r[0] === k));
     return h('div',{class:'sc-nums'},
       h('p',{class:'sc-nums-head'}, n.head),
       h('div',{class:'sc-nums-key small', 'aria-hidden':'true'}, legend.map(([k, t]) => h('span',null, h('i',{class:'sc-sw sc-'+k}), t))),
-      h('ul',{class:'sc-bars'}, n.rows.map(([k, t, v]) => h('li',{class:'sc-row sc-'+k, tabindex:'0', title:t+': '+money(v), 'aria-label':(k === 'good' ? 'Doing it right. ' : k === 'bad' ? 'Skipping it. ' : '')+t+': '+money(v)},
+      h('ul',{class:'sc-bars'}, n.rows.map(([k, t, v]) => h('li',{class:'sc-row sc-'+k, tabindex:'0', title:t+': '+fmt(v), 'aria-label':(k === 'good' ? 'Doing it right. ' : k === 'bad' ? 'Skipping it. ' : '')+t+': '+fmt(v)},
         h('span',{class:'sc-row-t'}, t),
-        h('span',{class:'sc-track'}, h('span',{class:'sc-lane'}, h('span',{class:'sc-fill', style:'width:'+Math.max(2, v / max * 100).toFixed(1)+'%'})), h('b',{class:'sc-val'}, money(v)))))),
+        h('span',{class:'sc-track'}, h('span',{class:'sc-lane'}, h('span',{class:'sc-fill', style:'width:'+Math.max(2, v / max * 100).toFixed(1)+'%'})), h('b',{class:'sc-val'}, fmt(v)))))),
       n.note ? h('p',{class:'small muted sc-nums-note'}, n.note) : null,
       n.src && n.src.length ? h('p',{class:'small muted sc-nums-src'}, 'Sources: ', n.src.map(([t, u]) => h('a',{href:u, target:'_blank', rel:'noopener'}, t))) : null);
   }
