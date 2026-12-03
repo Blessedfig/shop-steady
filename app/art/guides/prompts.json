@@ -276,6 +276,324 @@
       ],
       "where": "Insurance lesson, after the steps (Augustus tells a story)",
       "prompt": "Augustus sits in one wingback chair by the fire like a wise, respectable 1990s sitcom dad giving a heart-to-heart, a short crystal glass in one hand, telling a story with a perfectly straight deadpan face, eyes half-lidded and dry but kind, the faintest twinkle. Across from him Walt sits on the front edge of the other wingback chair, leaning in, mug forgotten in his hands, mouth open in a puzzled, earnest frown, completely missing the joke. Staged like a 1980s TV sitcom shot: a wide, evenly lit set seen straight on from the front, both fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-structure-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "roscoe"
+      ],
+      "where": "Structure lesson, scene 1 (Cold open)",
+      "prompt": "Behind the shop counter Walt is happily tipping coins from a pine-green piggy bank into a brandy-orange piggy bank, pleased with himself. Roscoe leans over the counter, eyebrows shot up, pointing at the two piggy banks in mock horror. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-structure-2",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june",
+        "sam"
+      ],
+      "where": "Structure lesson, scene 2 (The bet)",
+      "prompt": "June sits on the counter swinging her boots, tablet in her lap, with a playful challenging grin at Walt. Walt stands with his chest puffed out, finger raised, very sure of himself. Sam stands beside him wincing, unsure, scratching the back of his head. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-licenses-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "roscoe"
+      ],
+      "where": "Licenses lesson, scene 1 (Cold open)",
+      "prompt": "Outside the shop front on the brick sidewalk, Walt stands on a wobbly stepladder proudly hanging a big blank wooden sign over the door, beaming. Roscoe stands below with his arms crossed and one eyebrow raised, looking up at Walt with a knowing, worried grin. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-licenses-2",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "june"
+      ],
+      "where": "Licenses lesson, scene 2 (Sam makes a call)",
+      "prompt": "Sam stands at the shop counter on an old landline phone, concentrating hard, tongue poking out, carefully writing on a notepad with blank lines. June leans on the counter beside him with her tablet, watching him with proud, delighted surprise and a little thumbs up. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-salestax-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "margot"
+      ],
+      "where": "Salestax lesson, scene 1 (Cold open)",
+      "prompt": "At the shop counter Walt happily fans a thick cream envelope of cash like a winning hand of cards, grinning. Margot stands beside him, gently but firmly taking the envelope from his hand with two fingers, giving him a fond, no-nonsense sitcom-mom look over her glasses. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-salestax-2",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "margot",
+        "sam"
+      ],
+      "where": "Salestax lesson, scene 2 (The chore chart)",
+      "prompt": "Seen from behind and slightly over their shoulders, Sam and Margot look together at a tablet that Sam holds, its screen facing them. Margot leans in, pointing at the screen like a patient teacher; Sam's face, turned toward her in profile, lights up with an earnest 'I get it' grin. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-property-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "roscoe",
+        "sam"
+      ],
+      "where": "Property lesson, scene 1 (Cold open)",
+      "prompt": "A ridiculously long paper lease unrolls from Roscoe's hands across the shop floor like a scroll, the pages covered only in blank gray lines. Walt kneels on it peering at a page through his reading glasses, puzzled. Sam is tangled in the far end of the paper, trying politely to free himself. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-property-2",
+      "size": "1536x1024",
+      "setting": "augustus",
+      "cast": [
+        "augustus",
+        "walt"
+      ],
+      "where": "Property lesson, scene 2 (The den)",
+      "prompt": "Augustus sits in his wingback chair by the fire, telling a story with a dry, deadpan face and a faint kind twinkle, glass in hand. Walt sits on the edge of the other chair, chin on his fist, listening earnestly, waiting for the point. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-cash-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june",
+        "sam"
+      ],
+      "where": "Cash lesson, scene 1 (Cold open)",
+      "prompt": "A blizzard outside the shop window; the shop is cozy and empty. Walt, June and Sam sit on the floor around an upturned crate playing cards by lamplight. Walt looks worried, June looks smug and relaxed, and Sam happily hugs a big fluffy throw pillow. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-cash-2",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "margot",
+        "walt"
+      ],
+      "where": "Cash lesson, scene 2 (The gauge)",
+      "prompt": "Margot stands at a small whiteboard on an easel with a simple painted fuel gauge drawing on it (no numbers or letters), tapping the needle with her marker, commanding and warm. Walt sits on a stool with his mug, frowning thoughtfully up at the gauge, finally getting it. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-loans-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "margot"
+      ],
+      "where": "Loans lesson, scene 1 (Cold open)",
+      "prompt": "Walt waves a glossy blank flyer in the air, bouncing with excitement like a kid. Margot stands beside him, one hand on her hip, the other calmly sliding the flyer out of his hand, looking at him over her glasses with patient, knowing amusement. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-loans-2",
+      "size": "1536x1024",
+      "setting": "augustus",
+      "cast": [
+        "augustus",
+        "walt"
+      ],
+      "where": "Loans lesson, scene 2 (The den)",
+      "prompt": "Augustus leans back in his wingback chair by the fire, deadpan and dry, gesturing slowly with one hand as if describing something long ago. Walt, across from him, holds his mug in both hands with a guilty, sheepish look, like he has done exactly this. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-writeoffs-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june",
+        "sam"
+      ],
+      "where": "Writeoffs lesson, scene 1 (Cold open)",
+      "prompt": "Walt proudly presents a giant boxed flat-screen TV (blank box) like a game-show prize, arms spread wide. June stands with her arms folded and one eyebrow up, unimpressed. Sam looks back and forth between them, hopeful and confused. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-writeoffs-2",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "june"
+      ],
+      "where": "Writeoffs lesson, scene 2 (Snap it)",
+      "prompt": "Sam carefully photographs a receipt laid flat on the counter with his phone, concentrating, tongue out. June watches over his shoulder with a delighted proud grin, about to high-five him. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-incometax-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june"
+      ],
+      "where": "Incometax lesson, scene 1 (Cold open)",
+      "prompt": "Spring rain outside. Walt holds a blank envelope at arm's length with both hands, face frozen in horror, glasses fallen to his nose. June leans in beside him, calm, giving him a pitying little smile with a raised eyebrow. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-incometax-2",
+      "size": "1536x1024",
+      "setting": "margot",
+      "cast": [
+        "margot",
+        "walt"
+      ],
+      "where": "Incometax lesson, scene 2 (The monster)",
+      "prompt": "In Margot's high-rise office, Margot sits at her walnut desk with a calculator and a blank notepad, dividing something with a flourish, poised and confident. Walt sits across from her, leaning in, eyes wide with dawning relief. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-ownerpay-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "sam",
+        "june"
+      ],
+      "where": "Ownerpay lesson, scene 1 (Cold open)",
+      "prompt": "Late night in the shop, lamplight. Walt has fallen asleep sitting at the counter, head on his folded arms beside his mug. Sam gently lays a blanket over Walt's shoulders with great tenderness, whispering to June. June stands nearby with her tablet, determined, eyes narrowed with a plan. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-ownerpay-2",
+      "size": "1536x1024",
+      "setting": "augustus",
+      "cast": [
+        "augustus",
+        "walt"
+      ],
+      "where": "Ownerpay lesson, scene 2 (The den)",
+      "prompt": "Augustus, in his wingback chair by the fire, leans forward toward Walt with a warm fatherly hand on Walt's shoulder, sincere for once, a gentle smile under the beard. Walt looks back at him, touched and a little teary. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-theft-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "june",
+        "walt"
+      ],
+      "where": "Theft lesson, scene 1 (Cold open)",
+      "prompt": "Morning in the shop, a broken back-door latch. Sam crouches dramatically at an empty gap on a shelf, peering through a big magnifying glass like a storybook detective. June calmly photographs the gap with her phone. Walt wrings his hands behind them, anxious. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-shrink-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "walt",
+        "june"
+      ],
+      "where": "Shrink lesson, scene 1 (Cold open)",
+      "prompt": "In the back room among cardboard boxes, Sam holds up a blank packing slip in shock, mouth wide open, pointing at a gap where a box should be. Walt scratches his head, skeptical. June leans in the doorway with her tablet and a sly told-you-so smile. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-shrink-2",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "june",
+        "walt"
+      ],
+      "where": "Shrink lesson, scene 2 (Hi, welcome in!)",
+      "prompt": "The shop door has just opened with a little bell. Sam, behind the counter facing the door, waves a huge warm welcome. June, coming in through the door, laughs and rolls her eyes affectionately. Walt, by a shelf, nods approvingly with his mug. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-disaster-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "margot",
+        "roscoe",
+        "walt"
+      ],
+      "where": "Disaster lesson, scene 1 (Cold open)",
+      "prompt": "The shop in the dark, lit only by one flashlight beam. Margot and Roscoe stand close in the beam, caught in a slightly awkward near-moment, Margot composed with a raised eyebrow, Roscoe grinning nervously. Walt holds the flashlight under his own chin, looking between them with spooky delight. Warm, playful, completely professional. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-disaster-2",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "june"
+      ],
+      "where": "Disaster lesson, scene 2 (Press play)",
+      "prompt": "Lights back on in the shop. Sam walks slowly along the shelves filming them carefully with his phone held up, very serious, like a nature documentary filmmaker. June walks beside him with her tablet, nodding approval. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-contracts-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "roscoe"
+      ],
+      "where": "Contracts lesson, scene 1 (Cold open)",
+      "prompt": "Walt, at the shop counter, pen hovering over a blank contract, mid-signature. Roscoe lunges in from the side in dramatic slow-motion sitcom style, one hand grabbing the pen, briefcase flying, papers spilling. Walt looks up startled. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-records-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "margot",
+        "walt"
+      ],
+      "where": "Records lesson, scene 1 (Cold open)",
+      "prompt": "At a small table in the shop, Margot plays a stern pretend auditor, sitting very upright with a blank clipboard, peering over her glasses. Across from her Walt, sweating, has just dumped an overflowing shoebox of crumpled receipts onto the table. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-records-2",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "june",
+        "walt"
+      ],
+      "where": "Records lesson, scene 2 (The shoebox retires)",
+      "prompt": "Seen from behind and slightly over their shoulders, June shows Walt something on her tablet, its screen facing them. Walt, holding the empty shoebox under one arm, looks at the screen with dawning relief. June grins at him sideways. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-hiring-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "sam",
+        "june"
+      ],
+      "where": "Hiring lesson, scene 1 (Cold open)",
+      "prompt": "Morning sun in the shop. Walt pumps Sam's hand in an enthusiastic handshake, beaming. June stands between them holding up a thick stack of blank forms with a pen on top, eyebrows raised. Sam looks at the stack, nervous but game. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-help-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "june",
+        "walt"
+      ],
+      "where": "Help lesson, scene 1 (Cold open)",
+      "prompt": "At the shop's front door June tugs Walt by the arm toward the street with both hands, leaning back with effort and laughing. Walt digs his heels in, arms folded, pouting like a stubborn kid. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons."
     }
   ],
   "settings": {

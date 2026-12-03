@@ -31,7 +31,7 @@
 //   after  optional script lines under the picture (the beat after the still): [who, text]
 //   laugh  the studio audience sign: LAUGHTER, APPLAUSE, OOOOH!, AWWW, CHEERS
 //   learn  the takeaway, one or two sentences;  step  which "Do this" step it sets up (1-based), optional
-// Per topic, optionally:
+// Per topic: ep (episode title), trope (the classic sitcom setup it is built on, shown on the first slate), and optionally:
 //   roscoe  Roscoe's "two shops" card (Goofus and Gallant): {q, cut:{t, gain, cost}, keep:{t, gain, cost}, speech}.
 //           Both sides told honestly from the owner's own point of view, landing on why by-the-book wins.
 //           Never a how-to for cutting corners.
@@ -42,7 +42,7 @@
 
   // Keyed by where they're used: lesson:<id> (How business works), guide:<id>, course:<id>, plan:<id>
   const SCENES = {
-    'lesson:insurance': {ep:'The Drip', scenes:[
+    'lesson:insurance': {ep:'The Drip', trope:'The disaster episode', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-insurance-1',
         say:[['walt','Caught it! Who needs insurance?', 30], ['sam','I saved the poetry shelf!', 52], ['june','Walt. That was your coffee.', 75]],
         laugh:'LAUGHTER',

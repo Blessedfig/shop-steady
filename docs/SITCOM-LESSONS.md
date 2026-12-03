@@ -31,3 +31,16 @@ comedian's rhythm, never their material. Everything stays workplace-appropriate,
 3. Make it with the art bible pipeline (`docs/ART-BIBLE.md`): fresh ChatGPT chat, lineup attached, QA list
    (count hands, June's bun, Walt's hair, height order). Save 720x480 `.webp` to `app/art/guides/` and list the id
    in `ART` in `sitcom-data.js`. Until then the scene shows as a script card.
+
+## Episode setups (Christian, Dec 3 2026)
+
+Every lesson is one short episode built on a comedic setup from the highest-rated sitcom episodes of the classic
+peak seasons: the bet, the surprise inspection, the secret everybody already knows, the bottle episode, the
+get-rich-quick scheme, the whodunit, the blackout, racing to stop it, the intervention, the new kid's first day, and
+so on. Only the shape is borrowed; every story, joke and line is original. The setup shows on the first slate
+("A classic: The bet"). The slow-burn Margot and Roscoe will-they-won't-they runs lightly in the background across
+lessons (a near-moment, an interruption, a step apart), never the main joke of a lesson, and always PG.
+
+The other lessons live in `app/sitcom-episodes.js` (same fields as `sitcom-data.js`). Their art prompts are in
+`app/art/guides/prompts.json` (ids `sitcom-<lesson>-<n>`); until a picture is drawn and listed in `ART`, the scene
+shows as a script card ("Picture on the way. Here's the script.").

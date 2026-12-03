@@ -22,9 +22,10 @@
     const alt = 'Comic still: ' + (sc.say || []).map(([who, t]) => name(who)+' says "'+t+'"').join(' ');
     const pic = src ? h('div',{class:'sc-frame'}, h('img',{src, alt, loading:'lazy', onerror:e => e.target.closest('.sc-frame').classList.add('sc-noart')}),
         sc.laugh ? h('div',{class:'sc-laugh', 'aria-label':'Studio audience: '+sc.laugh}, h('i',{'aria-hidden':'true'}), sc.laugh) : null)
-      : h('div',{class:'sc-frame sc-noart'}, sc.laugh ? h('div',{class:'sc-laugh'}, h('i',{'aria-hidden':'true'}), sc.laugh) : null);
+      : h('div',{class:'sc-frame sc-noart'}, h('span',{class:'sc-soon'}, '🎬 Picture on the way. Here\'s the script.'), sc.laugh ? h('div',{class:'sc-laugh'}, h('i',{'aria-hidden':'true'}), sc.laugh) : null);
     return h('figure',{class:'sc-still'},
-      h('div',{class:'sc-slate'}, h('span',{class:'sc-ep'}, (n.ep ? '“'+n.ep+'” · ' : '') + 'Scene ' + n.i), h('b',null, sc.title)),
+      h('div',{class:'sc-slate'}, h('span',{class:'sc-ep'}, (n.ep ? '“'+n.ep+'” · ' : '') + 'Scene ' + n.i), h('b',null, sc.title),
+        n.trope && n.i === 1 ? h('span',{class:'sc-trope', title:'The classic sitcom setup this episode is built on'}, 'A classic: ' + n.trope) : null),
       balloons(sc.say, sc.cap), pic,
       sc.after && sc.after.length ? h('div',{class:'sc-after'}, sc.after.map(([who, t]) => h('p',null, h('b',{class:'sc-'+who}, name(who)+': '), t))) : null,
       sc.learn ? h('figcaption',{class:'sc-learn'}, h('span',{class:'sc-learn-ic','aria-hidden':'true'}, '💡'),
@@ -36,7 +37,7 @@
     const ep = D.SCENES[key]; if (!ep) return null;
     if (off()) return at === 'now' ? h('p',{class:'small muted sc-toggle'}, '🎬 Comic scenes are hidden. ', h('button',{class:'linkbtn small',type:'button',onclick:() => { S().sitcomOff = false; A.save(true); A.route(); }}, 'Show them')) : null;
     const list = ep.scenes.map((sc, i) => [sc, i+1]).filter(([sc]) => sc.at === at); if (!list.length) return null;
-    const box = h('div',{class:'sc-wrap'}, list.map(([sc, i]) => still(sc, {ep:ep.ep, i})));
+    const box = h('div',{class:'sc-wrap'}, list.map(([sc, i]) => still(sc, {ep:ep.ep, trope:ep.trope, i})));
     if (at === 'now') box.append(h('p',{class:'small muted sc-toggle'}, h('button',{class:'linkbtn small',type:'button',onclick:() => { S().sitcomOff = true; A.save(true); A.route(); }}, 'Hide comic scenes')));
     return box;
   };

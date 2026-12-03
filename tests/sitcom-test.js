@@ -38,9 +38,15 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       ep.scenes.forEach((s, i) => { if (!['now','short','steps','end'].includes(s.at)) bad.push(k + ' #' + (i+1) + ': bad at');
         (s.say || []).concat(s.after || []).forEach(l => { if (!D.WHO[l[0]]) bad.push(k + ' #' + (i+1) + ': unknown speaker ' + l[0]); });
         if (!s.learn) bad.push(k + ' #' + (i+1) + ': no takeaway');
-        if (kind === 'lesson' && s.step && !L[id].steps[s.step-1]) bad.push(k + ' #' + (i+1) + ': no step ' + s.step); }); });
+        if (kind === 'lesson' && s.step && !L[id].steps[s.step-1]) bad.push(k + ' #' + (i+1) + ': no step ' + s.step); });
+      if (!ep.ep || !ep.trope) bad.push(k + ': needs an episode title and a classic setup (trope)'); });
+    Object.keys(L).forEach(id => { if (!D.SCENES['lesson:' + id]) bad.push('lesson ' + id + ' has no episode'); });
     return bad; });
   ok(!data.length, 'scene data is well formed' + (data.length ? ': ' + data.join('; ') : ''));
+  const P = JSON.parse(fs.readFileSync(path.join(ROOT, 'app/art/guides/prompts.json'), 'utf8')), pid = new Set(P.images.map(i => i.id));
+  const arts = await (await mk({ width: 800, height: 600 })).evaluate(() => ({ ids: Object.values(window.SSSitcomData.SCENES).flatMap(e => e.scenes.map(s => s.art)), ART: window.SSSitcomData.ART }));
+  const noPrompt = arts.ids.filter(id => !pid.has(id)); ok(!noPrompt.length, 'every scene has an art prompt' + (noPrompt.length ? ': ' + noPrompt.join(', ') : ''));
+  const noFile = arts.ART.filter(id => !fs.existsSync(path.join(ROOT, 'app/art/guides/' + id + '.webp'))); ok(!noFile.length, 'every listed picture is in the build' + (noFile.length ? ': ' + noFile.join(', ') : ''));
   for (const id of ['sitcom-insurance-1','sitcom-insurance-2','sitcom-insurance-3']) ok(fs.existsSync(path.join(ROOT, 'app/art/guides/' + id + '.webp')), id + '.webp is in the build');
 
   for (const [vp, tag] of [[{ width: 1280, height: 900 }, 'desktop'], [{ width: 390, height: 844 }, 'phone']]) {
@@ -71,6 +77,15 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       ok(await page.locator('.sc-still').count() === 1, 'staff: only the cold open (the rest of the lesson is for managers)'); }
     ok(!page.errs.length, tag + ': no page errors' + (page.errs.length ? ': ' + page.errs.join(' | ') : ''));
   }
+  // a lesson whose pictures aren't drawn yet shows script cards, with the episode's classic setup on the slate
+  { const page = await mk({ width: 390, height: 844 }); const pick = await page.evaluate(() => { const D = window.SSSitcomData;
+      return Object.keys(D.SCENES).map(k => k.split(':')[1]).find(id => D.SCENES['lesson:' + id].scenes.every(s => !D.art(s.art))); });
+    if (pick) { await view(page, 'owner', '#/lesson/' + pick); await page.waitForTimeout(400);
+      ok(await page.locator('.sc-soon').count() >= 1, 'no-art lesson (' + pick + '): shows script cards');
+      ok(/A classic:/.test(await page.locator('.sc-trope').first().textContent()), 'no-art lesson: classic setup on the slate');
+      ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no-art lesson: no sideways scroll');
+      await page.screenshot({ path: path.join(OUT, 'lesson-' + pick + '-script-phone.png'), fullPage: true }); }
+    ok(!page.errs.length, 'script cards: no page errors' + (page.errs.length ? ': ' + page.errs.join(' | ') : '')); }
   await b.close();
   console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);
 })();
