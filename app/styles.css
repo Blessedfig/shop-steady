@@ -737,7 +737,38 @@ details.card.needs summary{cursor:pointer;min-height:44px;display:flex;align-ite
 .sc-speech p{font-style:italic;line-height:1.55}
 .sc-speech cite{display:block;margin-top:.3rem;font-style:normal;color:var(--muted)}
 @media (max-width:520px){
-  .sc-bals .sc-bal{max-width:88%}
+  .sc-bals .sc-msg{max-width:100%}
   .sc-shops{grid-template-columns:1fr}
 }
 .bas-lesson a{overflow-wrap:anywhere}
+
+/* The numbers beside each sitcom still (sitcom.js numbers()): headline, then labeled bars. Colors checked with the
+   dataviz palette validator (CVD 7.6, so every bar also carries its words, its dollars and, for costs, a hatch). */
+.sc-nums{background:#fff;padding:.8rem .9rem .75rem;display:grid;gap:.55rem;border-top:2px solid rgba(26,42,34,.08)}
+.sc-nums-head{font:800 1.08rem/1.3 var(--display);color:var(--ink);max-width:none}
+.sc-nums-key{display:flex;flex-wrap:wrap;gap:.25rem 1rem;color:var(--muted)}
+.sc-nums-key span{display:inline-flex;align-items:center;gap:.35rem}
+.sc-sw{display:inline-block;width:.85rem;height:.85rem;border-radius:3px}
+.sc-bars{list-style:none;margin:0;padding:0;display:grid;gap:.55rem}
+.sc-row{display:grid;gap:.15rem;border-radius:8px;outline-offset:3px}
+.sc-row-t{font-size:.9rem;color:var(--ink)}
+.sc-track{display:flex;align-items:center;gap:.45rem;min-height:1.2rem}
+.sc-lane{flex:1 1 auto;min-width:0}
+.sc-fill{display:block;height:.9rem;border-radius:0 4px 4px 0}
+.sc-val{min-width:4.6rem}
+.sc-val{font-size:.92rem;color:var(--ink);white-space:nowrap}
+.sc-good .sc-fill,.sc-sw.sc-good{background:#1A8A5A}
+.sc-bad .sc-fill,.sc-sw.sc-bad{background:#C0461C repeating-linear-gradient(135deg,rgba(255,255,255,.28) 0 3px,transparent 3px 7px)}
+.sc-plain .sc-fill{background:#8A9A91}
+.sc-row:hover .sc-row-t,.sc-row:focus .sc-row-t{text-decoration:underline}
+.sc-nums-note,.sc-nums-src{max-width:none}
+
+/* Messenger-style dialogue (Christian, Dec 3): each line is the speaker's face plus a chat bubble, stacked in speaking
+   order; left-side speakers on the left, right-side speakers on the right (their face on the outside). */
+.sc-bals .sc-msg{display:flex;align-items:flex-end;gap:.5rem;max-width:min(88%,32rem)}
+.sc-bals .sc-msg.sc-r{align-self:flex-end;flex-direction:row-reverse}
+.sc-face{width:40px;height:40px;border-radius:50%;object-fit:cover;flex:none;border:2px solid var(--ink);background:#FBF3E4}
+.sc-bals .sc-msg .sc-bal{max-width:none;flex:0 1 auto;min-width:0;border-radius:18px 18px 18px 4px}
+.sc-bals .sc-msg.sc-r .sc-bal{border-radius:18px 18px 4px 18px}
+.sc-bals .sc-msg .sc-bal::after,.sc-bals .sc-msg .sc-bal::before{display:none}
+.sc-nums-src a{display:block;margin-top:.15rem}
