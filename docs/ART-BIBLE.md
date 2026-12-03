@@ -33,8 +33,20 @@ Order, shortest to tallest: June, Walt (heads about level), Roscoe, Margot and s
 2. Run `node tools/art-prompt.js <id>`. It prints the message and names the file to attach.
 3. Open a **brand-new ChatGPT chat**. Never reuse one; it drifts.
 4. Attach `ref-lineup.png`, paste the message exactly, send.
-5. Run the QA check below. Reject and regenerate in a new chat if anything fails. Do not "fix it" by chatting in the same thread.
+5. Run the QA check below. If the picture is wrong overall, reject and regenerate in a new chat. If one spot is wrong (a hollow book, a loose bun, a third hand), fix just that spot (next section).
 6. Save as `app/art/guides/<id>.webp` (720x480 landscape, 600x600 square) and add the id to `ART` in `app/guides-data.js`.
+
+## Fixing one spot without changing the rest
+
+Don't re-prompt the whole picture to fix one thing: a new prompt redraws everything and the scene drifts. Use the image viewer's **Comment** tool (click a spot, type the fix). In our test (Dec 3, June's bun) it changed only 0.2% of the picture outside the fixed spot. The patch step below takes that to zero:
+
+1. Open the picture in its own ChatGPT chat, click **Comment**, click the spot, and type the fix plus "keep everything else exactly the same". Send.
+2. Save ChatGPT's result, then patch only the fixed area into the approved original:
+   `python3 tools/art-patch.py original.png edited.png fixed.png --box x0,y0,x1,y1 --report diff.png`
+   Everything outside the box stays pixel-for-pixel the original; the report shows (in red) and measures what ChatGPT changed elsewhere.
+3. Run the QA list on the fixed picture, especially the seam around the box.
+
+A change that moves a whole body (making someone shorter) cannot be patched cleanly; regenerate that picture in a new chat instead.
 
 ## QA: reject on any of these
 
@@ -52,7 +64,8 @@ Characters (compare against the lineup)
 - [ ] Margot: chestnut waves, tortoiseshell glasses, pine blazer and cropped trousers, cream blouse, portfolio.
 - [ ] Augustus: 86, very tall, stooped, white wispy hair and short beard, round gold specs, navy double-breasted blazer, walnut cane.
 - [ ] Roscoe: wiry, toothy grin, gray temples and a stray curl, mustard/brandy houndstooth coat, pine knit tie, spilling briefcase.
-- [ ] Height order matches the proportion sheet (June, Walt, Roscoe, Margot and Augustus, Sam); nobody gained or lost an accessory.
+- [ ] Sizes match the proportion sheet in EVERY picture (Christian, Dec 3: "we want consistent sizes"): order June, Walt, Roscoe, Margot and Augustus, Sam, with the gaps visible (Roscoe a clear 4 inches under Margot, Sam the tallest). Drift fails.
+- [ ] Styles match the lineup ("and styles"): hairstyles (June's HIGH PUFF BUN with the bow on top, not loose curls; Walt bald on top with gray sides), outfits, colors and the art style itself. Drift fails; nobody gained or lost an accessory.
 - [ ] Margot: curvy figure but modest, professional clothes and framing.
 
 AI errors (zoom in to 100% and check every object, not just faces; Christian caught a hollow book, Dec 3)
