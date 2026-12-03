@@ -116,6 +116,10 @@ Deno.serve(async (req) => {
   const img = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(body.image ?? ""));
   if (!text.trim() && !img) return json({ error: "no-input" }, 400);
   if (text.length > 200000) return json({ error: "too-long", hint: "Split the document and send it in parts." }, 413);
+  // daily limit per person (supabase/secure.sql): a stolen or runaway login can't run up the AI bill
+  const { data: take, error: takeErr } = await db.rpc("ai_take", { p_kind: "doc-import" });
+  if (takeErr) return json({ error: "not-set-up", hint: "Run supabase/secure.sql in Supabase once." }, 503);
+  if (!take?.ok) return json({ error: "limit", limit: take?.limit ?? 0, hint: "That's today's limit for this login. It resets tomorrow." }, 429);
   if (img && img[2].length > 6_000_000) return json({ error: "too-long", hint: "Take the photo again a little farther away." }, 413);
 
   const client = new Anthropic({ apiKey });

@@ -48,7 +48,7 @@
 
     // Demo only. Signed in, this would replace the shop's shared records (customers, schedule, expenses) for everyone.
     if (A.demo) v.append(h('div',{class:'card'}, h('h2',null,'Sample data'),
-      h('p',{class:'small muted'},'This test version keeps everything in this browser only. Starting over puts the made-up sample data back.'),
+      h('p',{class:'small muted'},'The demo keeps everything in this browser only. Starting over puts the made-up sample data back.'),
       h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>{
         const keep = {site:S().site};
         Object.keys(S()).forEach(k => delete S()[k]); Object.assign(S(), A.fresh(), keep);

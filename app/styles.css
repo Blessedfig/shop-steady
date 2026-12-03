@@ -678,3 +678,17 @@ details.card.needs summary{cursor:pointer;min-height:44px;display:flex;align-ite
 .loginline{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
 .linkbox{display:grid;gap:.5rem;margin:.4rem 0}
 .clocksetup .grid{gap:.6rem}
+
+/* Sign-in safety (safety.js) */
+.qr{background:#fff;padding:10px;border-radius:12px;border:1px solid var(--line);justify-self:start}
+.card ol.mfasteps{margin:0;padding-left:1.3rem;display:grid;gap:.35rem}
+#mfaForm h2{margin:0;font-size:1.15rem}
+
+/* Phone width: nothing pushes the page sideways (June's chat, wide tables inside grid cards) */
+.june{grid-template-columns:minmax(0,1fr)}
+.june>*,.card>*,.grid>*{min-width:0}
+.tablewrap{max-width:100%;min-width:0}
+.card ol.rp-chain{padding:0}
+.top .who{flex-wrap:wrap;row-gap:0}
+.top a.linkbtn{display:inline-flex;align-items:center}
+.top .syncst{color:#C9DACF}.top .syncst.err{color:#F2C14E}

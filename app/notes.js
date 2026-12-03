@@ -37,11 +37,11 @@
     try {
       const {data, error} = await A.sb.functions.invoke('note-polish', {body:{text, kind:ctx.kind||'update', about:ctx.about||'', when:ctx.when||'', by:ctx.by||A.me(), business:A.site().name}});
       if (error){ let code = ''; try { code = (await error.context.json()).error; } catch(_){}
-        return {note:tidy(text), missing:[], basic:true, why: code === 'not-configured' ? 'nokey' : 'error'}; }
+        return {note:tidy(text), missing:[], basic:true, why: code === 'not-configured' ? 'nokey' : code === 'limit' ? 'limit' : code === 'not-set-up' ? 'setup' : 'error'}; }
       return data;
     } catch(e){ return {note:tidy(text), missing:[], basic:true, why:'offline'}; }
   }
-  const WHY = {demo:'This is a basic tidy. Full rewriting turns on once you sign in and the owner connects AI writing help.', nokey:'This is a basic tidy. The owner can turn on full rewriting by adding the AI key (ANTHROPIC_API_KEY) in Supabase secrets.', error:'Couldn\'t reach the writing helper, so this is a basic tidy.', offline:'You look offline, so this is a basic tidy.'};
+  const WHY = {demo:'This is a basic tidy. Full rewriting turns on once you sign in and the owner connects AI writing help.', nokey:'This is a basic tidy. The owner can turn on full rewriting by adding the AI key (ANTHROPIC_API_KEY) in Supabase secrets.', error:'Couldn\'t reach the writing helper, so this is a basic tidy.', offline:'You look offline, so this is a basic tidy.', limit:'That\'s today\'s limit for full rewrites on this login, so this is a basic tidy. It resets tomorrow.', setup:'This is a basic tidy. Full rewriting needs one database step from the owner (supabase/secure.sql).'};
 
   // Adds "Make it professional" under a text box. The suggestion is editable. "Use this" swaps it in and remembers
   // the original words on field.dataset.original, so the saving code can keep both.

@@ -7,6 +7,9 @@
   const $ = id => document.getElementById(id);
 
   // ---------- tiny element builder (never sets innerHTML from user text) ----------
+  // Only web, mail, phone, in-app (#) and relative links, plus image data: a vendor website saved as "javascript:..." is dropped.
+  const safeUrl = v => { const t = String(v).replace(/[\u0000-\u0020]/g, '').toLowerCase();
+    return !/^[a-z][a-z0-9+.-]*:/.test(t) || /^(https?|mailto|tel|sms|blob):/.test(t) || /^data:image\/(png|jpe?g|gif|webp|svg\+xml);/.test(t); };
   function h(tag, attrs, ...kids){
     const e = document.createElement(tag);
     if (attrs) for (const k in attrs){
@@ -16,6 +19,7 @@
       else if (k === 'text') e.textContent = v;
       else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
       else if (v === true) e.setAttribute(k, '');
+      else if ((k === 'href' || k === 'src' || k === 'action') && !safeUrl(v)) e.setAttribute(k, '#'); // links typed into records can't run code
       else e.setAttribute(k, v);
     }
     for (const c of kids.flat(9)){
@@ -31,7 +35,23 @@
   const fmtTime = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}); };
   const money = n => (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2);
   const uid = () => Math.random().toString(36).slice(2,9);
-  function toast(msg){ const t = h('div',{class:'toast',role:'status'},msg); document.body.append(t); setTimeout(()=>t.remove(),2600); }
+  // Database and network messages in plain words, so nobody sees "JWT expired" or "violates check constraint".
+  const PLAIN = [
+    [/failed to fetch|networkerror|load failed|network request failed/i, 'No connection right now. Your change is kept on this device and goes through when you\'re back online.'],
+    [/jwt expired|invalid jwt|refresh token|session.*(missing|expired)/i, 'Your sign-in ran out. Sign out and back in, then try again.'],
+    [/\bnot-member\b/, 'This login is not on the store\'s team list. Ask the owner to add you under Team logins.'],
+    [/\bbig-removal\b/, 'That would remove most of a shared list, so it was not saved. A store manager can make big clean-ups.'],
+    [/\bpunch-(changed|removed)\b/, 'Finished clock times can only be fixed by a store manager (Timesheets). Nothing was changed.'],
+    [/\bpunch-time\b/, 'Clock times have to be for right now. Ask a store manager to fix an earlier time on Timesheets.'],
+    [/\bmfa-first\b/, 'Turn on two-step sign-in for your own login first (Sign-in safety), then sign in again with your code.'],
+    [/could not find the function|schema cache|(function|relation) .* does not exist/i, 'This part isn\'t set up in the database yet. The owner runs the setup file for it once in Supabase.'],
+    [/permission denied|row-level security|violates row/i, 'Your login can\'t change that. Ask a store manager or the owner.'],
+    [/duplicate key value/i, 'That one is already there.'],
+    [/violates (check|not-null|foreign key)|invalid input syntax/i, 'Something in that entry doesn\'t fit. Check the numbers and dates and try again.'],
+    [/rate limit|too many requests|\b429\b/i, 'Too many tries in a short time. Wait a minute and try again.']];
+  const plain = msg => { const m = String(msg == null ? '' : msg); const hit = PLAIN.find(([re]) => re.test(m)); return hit ? hit[1] : m; };
+  function toast(msg){ const text = plain(msg), t = h('div',{class:'toast'+(text.length > 70 ? ' long' : ''),role:'status'},text); document.body.append(t);
+    setTimeout(()=>t.remove(), Math.min(9000, Math.max(2600, text.length * 55))); } // long messages stay long enough to read
   function copy(text, btn){
     const done = () => { if(btn){ const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(()=>btn.textContent=o,1500);} else toast('Copied'); };
     try { navigator.clipboard.writeText(text).then(done, ()=>toast('Select the text and copy it')); } catch(e){ toast('Select the text and copy it'); }
@@ -318,6 +338,8 @@
     let msg = code || (error && error.message) || 'Something went wrong', fix = null;
     if (/not-configured|no-key/.test(code || '')) { msg = 'This needs a key that is not saved in Supabase yet ('+(SECRET[name] || 'see the setup notes')+').'+(owner ? '' : ask); fix = SUPA.secrets(); }
     else if (code === 'bad-key') { msg = 'Supabase has a key for this, but the provider turned it down ('+(SECRET[name] || 'key')+'). Paste a fresh one.'+(owner ? '' : ask); fix = SUPA.secrets(); }
+    else if (code === 'limit') msg = 'That\'s today\'s limit for this login. It resets tomorrow.';
+    else if (code === 'not-set-up') { msg = 'This needs one database step first (a setup file run once in Supabase).'+(owner ? '' : ask); fix = SUPA.sql(); }
     else if (code === 'no-stripe') { msg = 'The store\'s Stripe key is not saved yet (Supabase secret PHONE_STRIPE_KEY).'+(owner ? '' : ask); fix = SUPA.secrets(); }
     else if (code === 'owner-only') msg = 'Only the '+tierName('owner')+' can do this. Your login is set as '+tierName(A.myRole || S.tier)+'.';
     else if (code === 'manager-only') msg = 'Only a '+tierName('manager')+' or the '+tierName('owner')+' can do this. Your login is set as '+tierName(A.myRole || S.tier)+'.';
@@ -327,6 +349,7 @@
   // fnErr as a toast with a way to fix it: the message, then (for the owner) the Supabase page that fixes it.
   function fixToast(r){
     if (!r.fix) return toast(r.msg);
+    r = Object.assign({}, r, {msg:plain(r.msg)});
     const web = /^https?:/.test(r.fix);
     const t = h('div',{class:'toast long',role:'status'}, r.msg+' ', h('a',{href:r.fix,target:web ? '_blank' : null,rel:web ? 'noopener' : null,onclick:()=>t.remove()}, r.fixText || (web ? 'Fix it in Supabase' : 'Fix it')));
     document.body.append(t); setTimeout(()=>t.remove(), 9000);
@@ -358,11 +381,16 @@
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
   window.SSApp = {D, h, me, state:()=>S, save, toast, copy, site, tier, btype, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
-    teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges,
+    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges,
     needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks};
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------
   function gate(msg, err){ $('app').hidden = true; $('gate').hidden = false; const m = $('gateMsg'); m.textContent = msg||''; m.hidden = !msg; m.className = 'msg'+(err?' err':''); }
+  // The second step of two-step sign-in: only the code form shows until it is done (see safety.js).
+  function mfaStep(on){ ['pwForm','codeForm'].forEach(id => { if ($(id)) $(id).hidden = on || (id === 'codeForm'); });
+    const soft = $('sendBtn') && $('sendBtn').closest('.card'); if (soft) soft.hidden = on;
+    if ($('demoBtn')) $('demoBtn').hidden = on;
+    $('mfaForm').hidden = !on; if (on) setTimeout(() => $('mfaCode').focus(), 50); }
   window.SSApp.demo = demo;
   $('demoBtn') && $('demoBtn').addEventListener('click', () => { try { sessionStorage.setItem('shop-steady-demo','1'); } catch(e){} location.reload(); });
   if (window.SSApp.demo){
@@ -390,13 +418,28 @@
     const {error} = await sb.auth.verifyOtp({email:emailVal(), token:$('code').value.replace(/\D/g,''), type:'email'});
     if (error) gate('That code did not work or has expired. Send a new one.', true);
   });
+  $('mfaForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const code = $('mfaCode').value.replace(/\D/g,''); if (code.length !== 6){ gate('The code is 6 digits.', true); return; }
+    try {
+      const {data:f, error:e1} = await sb.auth.mfa.listFactors(); if (e1) throw e1;
+      const t = (f.totp || []).find(x => x.status === 'verified'); if (!t) throw new Error('no-factor');
+      const {error} = await sb.auth.mfa.challengeAndVerify({factorId:t.id, code}); if (error) throw error;
+      $('mfaCode').value = ''; gate('');  // the signed-in event that follows opens the app
+    } catch(err){ gate(/invalid|expired|code/i.test(err.message||'') ? 'That code did not match. Codes change every 30 seconds: type the one showing now.' : 'Could not check the code. Try again in a moment.', true); $('mfaCode').select(); }
+  });
+  $('mfaCancel').addEventListener('click', () => { mfaStep(false); sb.auth.signOut(); });
   $('signOut').addEventListener('click', () => sb.auth.signOut());
   $('pwChange').addEventListener('click', () => { if (window.SSPw && user) SSPw.change(sb, user); });
   async function onSession(session){
-    if (!session){ user = null; gate(''); return; }
+    if (!session){ user = null; mfaStep(false); gate(''); return; }
     if (user && user.id === session.user.id) return;
     const r = await sb.rpc('is_desk_member');
     if (r.error || !r.data){ gate(r.error ? 'Could not check access. Try reloading.' : 'This email is not on the staff list yet. Ask the owner to add you.', true); await sb.auth.signOut(); return; }
+    // Two-step sign-in: a login with an authenticator app set up types its code before the app opens.
+    try { const {data:al} = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (al && al.nextLevel === 'aal2' && al.currentLevel !== 'aal2'){ gate(''); mfaStep(true); return; } } catch(e){}
+    mfaStep(false);
     user = session.user;
     if (location.hash && /access_token|error/.test(location.hash)) history.replaceState(null,'',location.pathname+'#/home');
     window.SSApp.myEmail = (user.email || '').toLowerCase();
