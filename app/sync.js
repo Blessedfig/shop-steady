@@ -22,6 +22,7 @@
   let gateOk = false, oppsOk = false, hmOk = false; // 'opps' waits for supabase/opportunities.sql, 'handmoney' for supabase/handover.sql
   const shareable = k => k === 'opps' ? oppsOk : k === 'handmoney' ? hmOk : ((!GATED.includes(k) || gateOk) && (!OWNER_ONLY.includes(k) || ownerGateOk));
   const RANK = {staff:1, lead:2, manager:3, owner:4};
+  const REFUSED = /\b(big-removal|punch-changed|punch-removed|punch-time)\b/; // saves the database turns down for staff (secure.sql)
   const VKEY = 'shop-steady-sync';
   let sb = null, ver = {}, base = {}, busy = false, again = false, timer = null, statusEl = null, lastErr = '';
   try { ver = JSON.parse(localStorage.getItem(VKEY)) || {}; } catch(e){ ver = {}; }
@@ -108,6 +109,14 @@
           status('Saving…');
           const snap = clone(S[k]);
           const {data:nv, error} = await sb.rpc('save_doc', {p_key:k, p_data:snap, p_base:ver[k] || 0});
+          if (error && REFUSED.test(error.message || '')){
+            // the database said no to this change (supabase/secure.sql): put the shared copy back on this device so it
+            // doesn't keep trying, and say why in plain words
+            const {data:row, error:e3} = await sb.from('app_docs').select('data,version').eq('key', k).single();
+            if (e3) throw error;
+            S[k] = clone(row.data); base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
+            toast(error.message); sentAny = true; break;
+          }
           if (error) throw error;
           if (nv > 0){ ver[k] = nv; base[k] = snap; IDB.put(k, snap); sentAny = true; break; }
           // someone else saved first: get theirs, merge, try again
@@ -117,7 +126,7 @@
         }
       }
       saveVer(); A.save(true); status('Saved'); if (sentAny) refresh(); // shows the ✓ Sent marks
-    } catch(e){ status(navigator.onLine === false ? 'Offline: changes are kept here and sync later' : 'Not synced yet: '+(e.message||'error'), true); }
+    } catch(e){ status(navigator.onLine === false ? 'Offline: changes are kept here and sync later' : 'Not synced yet: '+A.plain(e.message||'try again in a moment'), true); }
     finally { busy = false; if (again){ again = false; schedule(); } }
   }
   function schedule(){ clearTimeout(timer); timer = setTimeout(push, 1200); }
@@ -144,6 +153,10 @@
     if (!r.error && !(A.myRole === 'owner' || A.myRole === 'manager')){ const S = A.state(); PRIVATE.forEach(k => { delete S[k]; delete ver[k]; }); A.save(true); }
     if (!r.error && A.myRole !== 'owner'){ const S = A.state(); OWNER_ONLY.forEach(k => { delete S[k]; delete ver[k]; }); A.save(true); }
     try { const n = await sb.rpc('my_name'); A.myName = n.error ? null : n.data; } catch(e){ A.myName = null; }
+    // Two-step sign-in required (supabase/secure.sql) but not finished on this login: the database treats it as staff.
+    try { const m = await sb.rpc('mfa_status'); A.mfa = m.error ? null : m.data; } catch(e){ A.mfa = null; }
+    if (A.mfa && A.mfa.required && !A.mfa.done && (A.mfa.listed_role === 'owner' || A.mfa.listed_role === 'manager'))
+      A.fixToast({msg:'Your '+A.tierName(A.mfa.listed_role)+' screens are locked until you turn on two-step sign-in for this login. It takes about 2 minutes.', fix:'#/safety', fixText:'Set it up'});
     // this person's own pay rate, if a manager linked their sign-in on the Team screen
     try { const p = await sb.rpc('my_pay'); A.myPay = p.error ? null : p.data; } catch(e){ A.myPay = null; }
     try { const g = await sb.rpc('private_doc', {k:'hr'}), g2 = await sb.rpc('private_doc', {k:'decisions'}); gateOk = !g.error && g.data === true && !g2.error && g2.data === true; } catch(e){ gateOk = false; }

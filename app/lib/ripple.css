@@ -97,3 +97,5 @@
 .rp-cmp li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:.6rem;align-items:center;font-size:.88rem}
 .rp-cmp .track{height:18px;border-radius:6px;background:var(--rp-soft);border:1px solid var(--rp-line);overflow:hidden;display:block}
 .rp-cmp .part{display:block;height:100%}
+.rp-sliders>*,.rp-body>*{min-width:0}
+.rp-head select{min-width:0;max-width:100%;flex:1 1 12rem}

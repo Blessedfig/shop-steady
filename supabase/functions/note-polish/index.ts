@@ -64,6 +64,10 @@ Deno.serve(async (req) => {
   if (!apiKey) return json({ error: "not-configured" }, 503);
   const text = String(body.text ?? "").trim();
   if (!text) return json({ error: "no-input" }, 400);
+  // daily limit per person (supabase/secure.sql): a stolen or runaway login can't run up the AI bill
+  const { data: take, error: takeErr } = await db.rpc("ai_take", { p_kind: "note-polish" });
+  if (takeErr) return json({ error: "not-set-up", hint: "Run supabase/secure.sql in Supabase once." }, 503);
+  if (!take?.ok) return json({ error: "limit", limit: take?.limit ?? 0, hint: "That's today's limit for this login. It resets tomorrow." }, 429);
   if (text.length > 4000) return json({ error: "too-long", hint: "Keep a note under 4,000 characters." }, 413);
   const kind = KINDS[String(body.kind)] ? String(body.kind) : "update";
   const ctx = [
