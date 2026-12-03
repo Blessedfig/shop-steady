@@ -14,6 +14,8 @@
 //   augustus  a respectable '90s sitcom dad who sits you down for the lesson, with deadpan on top: long shaggy-dog
 //             setups, a dry anti-climax, then one sincere line. Jokes are original, never borrowed.
 //
+// Staging (Christian, Dec 3): the interactions between characters are the main dynamic. Nobody talks to the reader
+// except as a deliberate fourth-wall break for a direct lesson.
 // Rules: no words in the art (balloons, caption boxes and the laugh-track sign are drawn here, over the picture, so
 // they stay readable, translatable and screen-reader friendly). Art: app/art/guides/prompts.json ids sitcom-<topic>-<n>,
 // made with the art bible pipeline (docs/ART-BIBLE.md); list the id in ART below once the .webp is in the build.
@@ -42,12 +44,12 @@
   const SCENES = {
     'lesson:insurance': {ep:'The Drip', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-insurance-1',
-        say:[['sam','I saved the poetry shelf!', 25], ['walt','Caught it! Who needs insurance?', 43], ['june','Walt. That was your coffee.', 79]],
+        say:[['walt','Caught it! Who needs insurance?', 30], ['sam','I saved the poetry shelf!', 52], ['june','Walt. That was your coffee.', 75]],
         laugh:'LAUGHTER',
         learn:'A mug is not a plan. One leak, fire or slip-and-fall can close a shop; insurance turns it into a bad month instead.', step:1},
       {at:'short', title:'Act one: three little words', art:'sitcom-insurance-2',
         say:[['margot','Three words decide what you get back: the limit, the deductible, and...', 20], ['roscoe','Ooh! Replacement cost versus actual cash val...', 82]],
-        after:[['margot','Hand up first, Roscoe. ...Yes. Very good. Gold star.'], ['walt','(to the audience) Eleven years they\'ve been doing this.']],
+        after:[['margot','Hand up first, Roscoe. ...Yes. Very good. Gold star.'], ['walt','(under his breath) Eleven years they\'ve been doing this.']],
         laugh:'OOOOOH!',
         learn:'Limit: the most they will pay. Deductible: what you pay first. Replacement cost pays new-for-old; actual cash value pays old-minus-wear. Ask for replacement cost.', step:3},
       {at:'steps', title:'The den', art:'sitcom-insurance-3',

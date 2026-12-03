@@ -55,6 +55,17 @@ Characters (compare against the lineup)
 - [ ] Height order matches the proportion sheet (June, Walt, Roscoe, Margot and Augustus, Sam); nobody gained or lost an accessory.
 - [ ] Margot: curvy figure but modest, professional clothes and framing.
 
+AI errors (zoom in to 100% and check every object, not just faces; Christian caught a hollow book, Dec 3)
+- [ ] Solid objects are solid: books closed and whole (no hollow or open-box books), mugs and glasses have a bottom and a handle that joins, chairs and stools have the right number of legs touching the floor.
+- [ ] Nothing melts, fuses or floats: props held in a hand actually touch the fingers, no object merges into a body or the furniture, no doubled or half-drawn items.
+- [ ] Pairs match: both shoes, both earrings, both lenses of glasses, both suspender straps.
+- [ ] Faces: two eyes looking the same way, teeth and pupils clean, no smeared or extra features; glasses sit on the face or the head, not both.
+- [ ] Hands: five fingers, no fused or bent-backward fingers, no third hand behind a prop.
+- [ ] Background: shelves, windows and door frames line up; no warped perspective, no gibberish marks that read as text.
+
+Staging (sitcom stills)
+- [ ] The characters play to each other. Nobody looks at the viewer unless the scene is a deliberate fourth-wall break for a direct lesson.
+
 Content
 - [ ] No words, letters or numbers anywhere (screens, papers, spines, signs).
 - [ ] No logos or real places or people. Roscoe looks original, nothing borrowed from a TV lawyer.
