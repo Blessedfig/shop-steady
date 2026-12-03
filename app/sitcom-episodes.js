@@ -14,17 +14,17 @@
           "say": [
             [
               "roscoe",
-              "Walt. What are you doing?",
+              "Walt, if a customer sued the shop tomorrow, could they take your house?",
               30
             ],
             [
               "walt",
-              "Moving money from my pocket to my pocket.",
+              "I'm an LLC. I'm safe.",
               70
             ],
             [
               "roscoe",
-              "One of those pockets is an LLC, Walt.",
+              "Not if you keep doing that with the money, you're not.",
               30
             ]
           ],
@@ -39,7 +39,7 @@
           "say": [
             [
               "june",
-              "Five bucks says you can't name your business type.",
+              "Five bucks: what kind of business are you, on paper?",
               35
             ],
             [
@@ -49,7 +49,7 @@
             ],
             [
               "sam",
-              "Is... Wisconsin a type?",
+              "Wait... does it change what we pay in taxes?",
               50
             ]
           ],
@@ -84,17 +84,17 @@
           "say": [
             [
               "roscoe",
-              "Walt, did the city say yes to that sign?",
+              "Did the city say yes to that sign, Walt?",
               35
             ],
             [
               "walt",
-              "The city loves me.",
+              "There's a yes for signs?",
               62
             ],
             [
               "roscoe",
-              "The city loves permits. It tolerates you.",
+              "For signs, sales, remodels... and a fine for each one you skip.",
               35
             ]
           ],
@@ -109,12 +109,12 @@
           "say": [
             [
               "sam",
-              "And who am I speaking with? Can you spell that?",
+              "Hi! What licenses does a shop on Main Street need?",
               35
             ],
             [
               "june",
-              "He's writing down the name. This kid is going places.",
+              "He called the clerk himself. One call can save a fine.",
               70
             ]
           ],
@@ -149,17 +149,17 @@
           "say": [
             [
               "walt",
-              "Found money!",
+              "Found money! A whole envelope of it.",
               30
             ],
             [
               "margot",
-              "Walt, that's the state's.",
+              "That's not yours, Walt. You just collected it.",
               68
             ],
             [
               "walt",
-              "But it was in MY drawer.",
+              "Then whose is it? And when do they want it?",
               30
             ]
           ],
@@ -174,12 +174,12 @@
           "say": [
             [
               "margot",
-              "Every Friday, the state's share moves to its own account.",
+              "Most shops that owe the state never meant to. They just spent it.",
               30
             ],
             [
               "sam",
-              "Oh! Like a chore chart. For money!",
+              "How do you stop spending money that's right there?",
               68
             ]
           ],
@@ -214,17 +214,17 @@
           "say": [
             [
               "roscoe",
-              "Page forty. Who fixes the furnace?",
+              "Page forty. Who pays when the furnace dies?",
               30
             ],
             [
               "walt",
-              "Obviously the landlord.",
+              "The landlord. Obviously.",
               50
             ],
             [
               "roscoe",
-              "Obviously you. Welcome to triple net.",
+              "Read page forty again. It might be you.",
               30
             ]
           ],
@@ -240,18 +240,13 @@
           "say": [
             [
               "augustus",
-              "My first building, 1962. Beautiful brick. The roof leaked eleven years.",
+              "I bought my first building in 1962. Best and worst thing I ever did.",
               30
             ],
             [
               "walt",
-              "Why didn't you fix it?",
+              "Should I buy mine, or keep renting?",
               70
-            ],
-            [
-              "augustus",
-              "I was busy being proud of it.",
-              30
             ]
           ],
           "laugh": "LAUGHTER",
@@ -271,17 +266,17 @@
           "say": [
             [
               "walt",
-              "Snowed in three days. Good thing we have a cushion... right?",
+              "Three days snowed in. Can we still make rent?",
               25
             ],
             [
               "june",
-              "We do. I've been saving a little every week.",
+              "Only because of a little habit I started in June.",
               72
             ],
             [
               "sam",
-              "I brought a cushion too!",
+              "What habit? Can I have one?",
               50
             ]
           ],
@@ -296,18 +291,13 @@
           "say": [
             [
               "margot",
-              "Profit is an opinion. Cash is a fact.",
+              "You can be profitable and still run out of money. Happens every winter.",
               25
             ],
             [
               "walt",
-              "So I check the gauge.",
+              "How? We made money this year!",
               65
-            ],
-            [
-              "margot",
-              "Every week. Not when the engine stops.",
-              25
             ]
           ],
           "laugh": "APPLAUSE",
@@ -332,12 +322,12 @@
             ],
             [
               "margot",
-              "Walt. Work out the yearly rate first.",
+              "Walt, that \"little\" might cost you 60% a year.",
               70
             ],
             [
               "walt",
-              "...Oh. Oh, no.",
+              "Sixty? How do I tell?",
               30
             ]
           ],
@@ -352,18 +342,13 @@
           "say": [
             [
               "augustus",
-              "I borrowed once to cover a hole. Took me a year to find the hole.",
+              "My best loan, I almost refused. My worst, I said yes to in a minute.",
               30
             ],
             [
               "walt",
-              "Where was it?",
+              "How do you tell them apart?",
               70
-            ],
-            [
-              "augustus",
-              "In my head. Cost me twelve percent.",
-              30
             ]
           ],
           "laugh": "LAUGHTER",
@@ -388,12 +373,12 @@
             ],
             [
               "june",
-              "It saves your tax rate, Walt. Not the price.",
+              "A $100 write-off still costs you about $70.",
               70
             ],
             [
               "sam",
-              "So we still pay for the TV?",
+              "Then what does a write-off actually save?",
               50
             ]
           ],
@@ -408,18 +393,13 @@
           "say": [
             [
               "june",
-              "The day you pay for something, you snap the receipt.",
+              "A lost receipt can turn a write-off into a bill.",
               30
             ],
             [
               "sam",
-              "I'm going to snap EVERYTHING.",
+              "So what do I keep? Everything? My lunch?",
               65
-            ],
-            [
-              "june",
-              "Not your lunch, Sam.",
-              30
             ]
           ],
           "laugh": "LAUGHTER",
@@ -458,8 +438,13 @@
             ],
             [
               "june",
-              "Nobody. That's why you get four due dates.",
+              "Nobody. And April remembers.",
               70
+            ],
+            [
+              "walt",
+              "So what happens in April?",
+              30
             ]
           ],
           "laugh": "OOOOOH!",
@@ -473,18 +458,13 @@
           "say": [
             [
               "margot",
-              "Last year's tax, divided by four. That's the whole monster.",
+              "Four dates a year, and April stops being scary.",
               35
             ],
             [
               "walt",
-              "That's IT?",
+              "Which four? And how much each time?",
               72
-            ],
-            [
-              "margot",
-              "Don't tell anyone. They'll stop paying me.",
-              35
             ]
           ],
           "laugh": "LAUGHTER",
@@ -523,13 +503,8 @@
             ],
             [
               "june",
-              "Then this is an intervention.",
+              "Owners who never pay themselves burn out. Time for an intervention.",
               72
-            ],
-            [
-              "sam",
-              "I'll make cocoa. Interventions need cocoa.",
-              35
             ]
           ],
           "laugh": "AWWW",
@@ -548,13 +523,8 @@
             ],
             [
               "walt",
-              "Mine's just hungry?",
+              "So how much do I take? And when?",
               70
-            ],
-            [
-              "augustus",
-              "They're all hungry. Feed yourself first.",
-              35
             ]
           ],
           "laugh": "AWWW",
@@ -574,12 +544,12 @@
           "say": [
             [
               "sam",
-              "The culprit... was HERE.",
+              "The whole shelf. Gone. The culprit... was HERE.",
               30
             ],
             [
               "june",
-              "Step one, detective: the police report number.",
+              "Then do the next hour in the right order, or insurance won't pay.",
               72
             ]
           ],
@@ -614,17 +584,17 @@
           "say": [
             [
               "sam",
-              "We've been ROBBED!",
+              "We've been ROBBED! Forty books, gone!",
               28
             ],
             [
               "walt",
-              "Or the box never came.",
+              "Or the box never came. Most missing stock isn't stolen.",
               52
             ],
             [
               "sam",
-              "...I'll check the packing slip.",
+              "Then where does it go?",
               28
             ]
           ],
@@ -644,13 +614,8 @@
             ],
             [
               "june",
-              "I work here, Sam.",
+              "One hello at the door stops a lot of shoplifting. Want to know why?",
               62
-            ],
-            [
-              "sam",
-              "Welcome in anyway!",
-              30
             ]
           ],
           "laugh": "AWWW",
@@ -670,17 +635,17 @@
           "say": [
             [
               "roscoe",
-              "So... come to blackouts often?",
+              "Lights out, and nobody knows where the breaker is.",
               32
             ],
             [
               "margot",
-              "Roscoe. Where's the breaker?",
+              "Or the water shut-off. Or the extinguisher.",
               62
             ],
             [
               "walt",
-              "Good question. Where IS the breaker?",
+              "Okay... where ARE they?",
               50
             ]
           ],
@@ -695,18 +660,13 @@
           "say": [
             [
               "june",
-              "A video of every shelf, every year.",
+              "After a fire, insurance asks for a list of everything you owned.",
               30
             ],
             [
               "sam",
-              "With narration?",
+              "From memory? I can't remember lunch!",
               65
-            ],
-            [
-              "june",
-              "No narration, Sam.",
-              30
             ]
           ],
           "laugh": "LAUGHTER",
@@ -736,7 +696,7 @@
             ],
             [
               "roscoe",
-              "Five years, auto-renew. That coffee will outlive you.",
+              "Five years, auto-renew, and your house on the line. Find the way out first.",
               30
             ]
           ],
@@ -771,7 +731,7 @@
           "say": [
             [
               "margot",
-              "Receipts for March, please.",
+              "If the state asked for March's receipts today, could you find them?",
               30
             ],
             [
@@ -781,7 +741,7 @@
             ],
             [
               "margot",
-              "Walt. A shoebox is not a system. It's a pet.",
+              "No receipt can mean the tax plus a 20% penalty.",
               30
             ]
           ],
@@ -796,18 +756,13 @@
           "say": [
             [
               "june",
-              "Snap receipts the day you pay. Old papers get scanned once.",
+              "Ten seconds a receipt now, or a lost weekend at tax time.",
               35
             ],
             [
               "walt",
-              "And the shoebox?",
+              "Ten seconds? Show me.",
               72
-            ],
-            [
-              "june",
-              "It retires. We'll get it a little watch.",
-              35
             ]
           ],
           "laugh": "AWWW",
@@ -832,12 +787,12 @@
             ],
             [
               "june",
-              "Not yet. Paperwork and insurance first.",
+              "Not yet. A hire costs more than the wage. Forms first.",
               55
             ],
             [
               "sam",
-              "I've never been hired with homework before!",
+              "More than the wage? How much more?",
               50
             ]
           ],
@@ -877,12 +832,12 @@
             ],
             [
               "june",
-              "It's free, Walt.",
+              "Wisconsin pays experts to help shops like yours. For free.",
               68
             ],
             [
               "walt",
-              "...What time?",
+              "...Free? What's the catch?",
               30
             ]
           ],
