@@ -15,12 +15,12 @@
             [
               "roscoe",
               "Walt. What are you doing?",
-              70
+              30
             ],
             [
               "walt",
               "Moving money from my pocket to my pocket.",
-              30
+              70
             ]
           ],
           "after": [
@@ -41,12 +41,12 @@
             [
               "june",
               "Five bucks says you can't name your business type.",
-              65
+              35
             ],
             [
               "walt",
               "Easy. Wisconsin!",
-              35
+              65
             ]
           ],
           "after": [
@@ -468,12 +468,12 @@
             [
               "june",
               "The day you pay, you snap it.",
-              65
+              30
             ],
             [
               "sam",
               "I'm going to snap EVERYTHING.",
-              30
+              65
             ]
           ],
           "after": [
@@ -744,12 +744,12 @@
             [
               "roscoe",
               "So... come to blackouts often?",
-              62
+              32
             ],
             [
               "margot",
               "Roscoe. Where's the breaker?",
-              32
+              62
             ]
           ],
           "after": [
@@ -774,12 +774,12 @@
             [
               "june",
               "A shelf video every year before the holidays.",
-              65
+              30
             ],
             [
               "sam",
               "And a little narration?",
-              30
+              65
             ]
           ],
           "after": [
@@ -810,12 +810,12 @@
             [
               "roscoe",
               "Don't. Sign. That.",
-              60
+              30
             ],
             [
               "walt",
               "It's a coffee machine lease.",
-              30
+              60
             ]
           ],
           "after": [

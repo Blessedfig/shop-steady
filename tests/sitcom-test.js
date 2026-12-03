@@ -38,6 +38,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       ep.scenes.forEach((s, i) => { if (!['now','short','steps','end'].includes(s.at)) bad.push(k + ' #' + (i+1) + ': bad at');
         (s.say || []).concat(s.after || []).forEach(l => { if (!D.WHO[l[0]]) bad.push(k + ' #' + (i+1) + ': unknown speaker ' + l[0]); });
         if (!s.learn) bad.push(k + ' #' + (i+1) + ': no takeaway');
+        const xs = (s.say || []).map(l => l[2]); if (xs.some((x, j) => j && x < xs[j-1])) bad.push(k + ' #' + (i+1) + ': balloons must read left to right in speaking order');
         if (kind === 'lesson' && s.step && !L[id].steps[s.step-1]) bad.push(k + ' #' + (i+1) + ': no step ' + s.step); });
       if (!ep.ep || !ep.trope) bad.push(k + ': needs an episode title and a classic setup (trope)'); });
     Object.keys(L).forEach(id => { if (!D.SCENES['lesson:' + id]) bad.push('lesson ' + id + ' has no episode'); });

@@ -13,7 +13,7 @@
   const name = who => D.WHO[who] || who;
 
   function balloons(say, cap){
-    const list = (say || []).slice().sort((a, b) => (a[2] || 0) - (b[2] || 0));
+    const list = say || [];  // speaking order; the data keeps the first speaker on the left (comics read left to right)
     return h('div',{class:'sc-band'}, cap ? h('div',{class:'sc-cap'}, cap) : null, h('div',{class:'sc-bals'}, list.map(([who, t, x]) => h('div',{class:'sc-bal sc-'+who, style:'--x:'+(x || 50)},
       h('b',{class:'sc-who'}, name(who)), h('span',null, t)))));
   }
