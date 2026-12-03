@@ -588,6 +588,16 @@
               72
             ]
           ],
+          "after": [
+            [
+              "walt",
+              "(waking up, groggy) I just didn't want to take it from the store."
+            ],
+            [
+              "sam",
+              "Walt. You ARE the store."
+            ]
+          ],
           "laugh": "AWWW",
           "learn": "Owners who never pay themselves burn out. Pick a draw amount and a day, like every other Friday.",
           "step": 1
@@ -822,6 +832,14 @@
             [
               "roscoe",
               "With a personal guarantee and a five-year auto-renew. That coffee will outlive you."
+            ],
+            [
+              "margot",
+              "(walking in, impressed despite herself) You read the whole thing?"
+            ],
+            [
+              "roscoe",
+              "(very casually, straightening his tie) Every page. Twice. It's a thing I do now."
             ]
           ],
           "laugh": "OOOOOH!",
@@ -930,6 +948,10 @@
             [
               "june",
               "Workers' comp before your first shift, then I-9, W-4 and WT-4. Then you're hired."
+            ],
+            [
+              "walt",
+              "(to a customer, beaming) That's my new guy. He asked for homework."
             ]
           ],
           "laugh": "AWWW",
@@ -976,6 +998,14 @@
             [
               "walt",
               "...What time?"
+            ],
+            [
+              "june",
+              "Two o'clock. Sam already booked it."
+            ],
+            [
+              "walt",
+              "(quietly, a little proud) ...Of course he did."
             ]
           ],
           "laugh": "LAUGHTER",

@@ -44,3 +44,31 @@ lessons (a near-moment, an interruption, a step apart), never the main joke of a
 The other lessons live in `app/sitcom-episodes.js` (same fields as `sitcom-data.js`). Their art prompts are in
 `app/art/guides/prompts.json` (ids `sitcom-<lesson>-<n>`); until a picture is drawn and listed in `ART`, the scene
 shows as a script card ("Picture on the way. Here's the script.").
+
+## What makes people care about the cast (Christian, Dec 3 2026)
+
+Christian asked for the cast to feel more human, so people get invested in their stories and lives. The ideas below
+come from research on what makes people attach to someone (only the PG, non-romantic-mechanics parts, applied openly).
+Everything stays fit for required staff training: nothing suggestive, nothing coded in the art.
+
+1. **Layers.** People attach to characters with complexity. Each character has a contradiction the reader slowly learns:
+   Roscoe the rule breaker teaching the rules; Margot, who runs every room and secretly enjoys being surprised; Walt, big
+   and loud and too proud to ask for help; Augustus, deadpan, who lets one sincere line slip per scene; June, the tease
+   who is always the first to champion someone; Sam, who fumbles and keeps showing up.
+2. **Time.** The more often people spend time with someone, the more they care. Threads run across lessons and pay off:
+   Sam's growth (asks for homework in Hiring, writes down the clerk's name in Licenses, books Walt's help session in
+   Help), Walt's pride softening, Roscoe slowly becoming the guy who reads every page.
+3. **Support when someone is low.** The strongest bond comes from being helped in a vulnerable moment. Give most
+   episodes one: Sam lays a blanket over a worn-out Walt; "Walt. You ARE the store."; Margot backing Sam after a fumble.
+4. **Wanting to impress someone.** Love shows up as trying to impress, protect and brag. Sam wants to impress Walt and
+   Augustus; Walt brags about Sam to customers; Roscoe tries to impress Margot by doing things by the book, which is
+   his inner conflict and the slow burn in one beat.
+5. **The team.** People love a group with its own identity that wins and loses together. The shop crew is a team:
+   applause beats for shared wins, and the friendly rivalry with the big-box store out by the highway.
+6. **Eyes.** People read eye contact as connection. In the art, characters look at each other (never at the viewer
+   unless it's a deliberate fourth-wall lesson).
+
+**The relationships and their classic shapes:** Walt and Sam, the mentor who sees himself in the new kid; Walt and
+Augustus, the father figure with stories; June and Sam, sibling-style teasing with fierce loyalty; June and Walt, the
+young one managing up; Margot and Roscoe, opposites with banter and a slow burn that never lands in a lesson (near
+moments get interrupted, they step apart, PG always); the whole crew, the workplace family.

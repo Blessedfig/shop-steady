@@ -36,6 +36,13 @@ Order, shortest to tallest: June, Walt (heads about level), Roscoe, Margot and s
 5. Run the QA check below. If the picture is wrong overall, reject and regenerate in a new chat. If one spot is wrong (a hollow book, a loose bun, a third hand), fix just that spot (next section).
 6. Save as `app/art/guides/<id>.webp` (720x480 landscape, 600x600 square) and add the id to `ART` in `app/guides-data.js`.
 
+## Warmth in the staging (sitcom stills)
+
+Characters look at each other, with readable feelings: pride, worry, support, admiration. Show care through plain
+actions (a hand on a shoulder, a blanket over a sleeping Walt, a thumbs up). Margot and Roscoe: professional distance,
+banter, at most a near moment that gets interrupted. Nothing suggestive, no flirt poses, nothing coded. If it would look
+odd in a required staff training video, it fails QA.
+
 ## Fixing one spot without changing the rest
 
 Don't re-prompt the whole picture to fix one thing: a new prompt redraws everything and the scene drifts. Use the image viewer's **Comment** tool (click a spot, type the fix). In our test (Dec 3, June's bun) it changed only 0.2% of the picture outside the fixed spot. The patch step below takes that to zero:
