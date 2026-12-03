@@ -137,18 +137,25 @@
     const out = h('div',{class:'bas-lesson grid'});
     out.append(h('div',{class:'bas-now'}, h('span',{class:'bas-now-ic','aria-hidden':'true'}, l.ic), h('div',null, h('b',null,'Why it matters now'), h('p',null, l.now))));
     const say = mentorSays(l); if (say) out.append(say);
+    // sitcom stills (sitcom.js) sit between the sections: one after "why", one after the 30-second version, one after the steps
+    const scene = at => A.sitcomAt && A.sitcomAt('lesson:'+l.id, at), put = at => { const n = scene(at); if (n) out.append(n); };
+    put('now');
     const part = l.roles && l.roles[S().tier];
     if (part) out.append(h('div',{class:'gpart'}, h('div',null, h('b',null,'Your part'), h('p',{class:'small'}, part))));
     if (myRank() < (RANK[l.who] || 3)) { out.append(h('p',{class:'small muted'},'The rest of this lesson is for the owner and managers.')); return out; }
     out.append(h('div',{class:'card bas-short'}, h('h2',null,'The 30-second version'), ...l.short.map(p => h('p',null,p))));
+    put('short');
     out.append(h('div',{class:'card'}, h('h2',null,'Do this'), progressBar(l), stepList(l)));
+    put('steps');
     const c = calcFor(l.calc); if (c) out.append(c);
+    const two = A.sitcomRoscoe && A.sitcomRoscoe('lesson:'+l.id); if (two) out.append(two);
     // the reference parts stay folded: one tap each, so the page never turns into a wall
     const fold = (cls, title, sub, ...kids) => h('details',{class:'card gbox '+cls}, h('summary',null, h('b',null, title), h('span',{class:'small muted'}, ' · '+sub)), ...kids);
     if (l.numbers && l.numbers.length) out.append(fold('bas-numcard', '📊 The real numbers', l.numbers.length+' facts', h('div',{class:'bas-nums'}, l.numbers.map(([k, v]) => row(k, v)))));
     if (l.proof && l.proof.length) out.append(fold('bas-proof', '🔒 Proof to keep', l.proof.length+' things', h('ul',{class:'small'}, l.proof.map(x => h('li',null,x))), h('p',{class:'small muted'},'Why: if insurance, a lender or the IRS ever asks, this is what makes the answer "yes". Snap it into Business records or Expenses.')));
     if (l.pro) out.append(fold('bas-pro', '🧑‍⚖️ When to get a professional', 'and free help', h('p',{class:'small'}, l.pro), h('a',{class:'small', href:'#/lesson/help'},'Free and low-cost help in Wisconsin →')));
     const st = A.storyCard && A.storyCard({lesson:l.id}); if (st) out.append(st);
+    put('end');
     if (l.deep && l.deep.length){
       out.append(h('h2',{class:'bas-deep-h'},'Go deeper (optional)'));
       l.deep.forEach(d => out.append(h('details',{class:'card gbox'}, h('summary',null, h('b',null, d.t)),

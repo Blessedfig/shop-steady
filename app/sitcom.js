@@ -1,0 +1,52 @@
+// Sitcom stills: draws the scenes in sitcom-data.js between a lesson's sections.
+//   A.sitcomAt(key, at)  -> a node with that spot's scene(s), or null.  key: 'lesson:insurance', at: 'now' | 'short' | 'steps' | 'end'
+//   A.sitcomRoscoe(key)  -> Roscoe's "two shops" card for that topic, or null
+//   A.sitcomTopics()     -> keys that have scenes (for tests and the scene list)
+// Balloons sit in a band above the picture with tails pointing down at the speaker, so they never cover the art and
+// stay readable on a phone. The laugh-track sign lights up on the picture's corner. A scene with no picture yet shows
+// as a script card. Anyone can hide the scenes ("Hide comic scenes", kept on this device) and bring them back.
+(function(){
+  const A = window.SSApp, D = window.SSSitcomData; if (!A || !D) return;
+  const {h} = A;
+  const S = () => A.state();
+  const off = () => !!S().sitcomOff;
+  const name = who => D.WHO[who] || who;
+
+  function balloons(say, cap){
+    const list = (say || []).slice().sort((a, b) => (a[2] || 0) - (b[2] || 0));
+    return h('div',{class:'sc-band'}, cap ? h('div',{class:'sc-cap'}, cap) : null, h('div',{class:'sc-bals'}, list.map(([who, t, x]) => h('div',{class:'sc-bal sc-'+who, style:'--x:'+(x || 50)},
+      h('b',{class:'sc-who'}, name(who)), h('span',null, t)))));
+  }
+  function still(sc, n){
+    const src = D.art(sc.art);
+    const alt = 'Comic still: ' + (sc.say || []).map(([who, t]) => name(who)+' says "'+t+'"').join(' ');
+    const pic = src ? h('div',{class:'sc-frame'}, h('img',{src, alt, loading:'lazy', onerror:e => e.target.closest('.sc-frame').classList.add('sc-noart')}),
+        sc.laugh ? h('div',{class:'sc-laugh', 'aria-label':'Studio audience: '+sc.laugh}, h('i',{'aria-hidden':'true'}), sc.laugh) : null)
+      : h('div',{class:'sc-frame sc-noart'}, sc.laugh ? h('div',{class:'sc-laugh'}, h('i',{'aria-hidden':'true'}), sc.laugh) : null);
+    return h('figure',{class:'sc-still'},
+      h('div',{class:'sc-slate'}, h('span',{class:'sc-ep'}, (n.ep ? '“'+n.ep+'” · ' : '') + 'Scene ' + n.i), h('b',null, sc.title)),
+      balloons(sc.say, sc.cap), pic,
+      sc.after && sc.after.length ? h('div',{class:'sc-after'}, sc.after.map(([who, t]) => h('p',null, h('b',{class:'sc-'+who}, name(who)+': '), t))) : null,
+      sc.learn ? h('figcaption',{class:'sc-learn'}, h('span',{class:'sc-learn-ic','aria-hidden':'true'}, '💡'),
+        h('div',null, h('b',null,'What this means for you'), h('p',null, sc.learn), sc.step ? h('a',{class:'small', href:'#sc-step-'+sc.step, onclick:e => { e.preventDefault(); goStep(sc.step); }}, 'Go to step '+sc.step+' →') : null)) : null);
+  }
+  function goStep(i){ const el = document.querySelectorAll('.bas-lesson .gsteps li, .bas-lesson ol li, .bas-lesson .gstep')[i-1]; if (el){ el.scrollIntoView({behavior:'smooth', block:'center'}); el.classList.add('sc-flash'); setTimeout(() => el.classList.remove('sc-flash'), 1600); } }
+
+  A.sitcomAt = (key, at) => {
+    const ep = D.SCENES[key]; if (!ep) return null;
+    if (off()) return at === 'now' ? h('p',{class:'small muted sc-toggle'}, '🎬 Comic scenes are hidden. ', h('button',{class:'linkbtn small',type:'button',onclick:() => { S().sitcomOff = false; A.save(true); A.route(); }}, 'Show them')) : null;
+    const list = ep.scenes.map((sc, i) => [sc, i+1]).filter(([sc]) => sc.at === at); if (!list.length) return null;
+    const box = h('div',{class:'sc-wrap'}, list.map(([sc, i]) => still(sc, {ep:ep.ep, i})));
+    if (at === 'now') box.append(h('p',{class:'small muted sc-toggle'}, h('button',{class:'linkbtn small',type:'button',onclick:() => { S().sitcomOff = true; A.save(true); A.route(); }}, 'Hide comic scenes')));
+    return box;
+  };
+  A.sitcomRoscoe = key => {
+    const ep = D.SCENES[key], r = ep && ep.roscoe; if (!r || off()) return null;
+    const side = (cls, x) => h('div',{class:'sc-shop '+cls}, h('b',null, x.t), h('p',{class:'small'}, h('span',{class:'sc-k'},'Gains: '), x.gain), h('p',{class:'small'}, h('span',{class:'sc-k'},'Costs: '), x.cost));
+    return h('div',{class:'card sc-twoshops'},
+      h('div',{class:'sc-twoshops-h'}, h('span',{class:'bas-face bas-face-roscoe','aria-hidden':'true'}, '⚖️'), h('div',null, h('span',{class:'small muted'},'Roscoe\'s two shops'), h('h2',null, r.q))),
+      h('div',{class:'sc-shops'}, side('cut', r.cut), side('keep', r.keep)),
+      r.speech ? h('blockquote',{class:'sc-speech'}, h('p',null, '“'+r.speech+'”'), h('cite',{class:'small'}, '— Roscoe Pell, attorney at law')) : null);
+  };
+  A.sitcomTopics = () => Object.keys(D.SCENES);
+})();

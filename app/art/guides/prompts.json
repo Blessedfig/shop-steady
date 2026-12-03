@@ -241,6 +241,41 @@
       ],
       "where": "Lessons Roscoe leads (permits, sales tax, insurance, contracts, leases)",
       "prompt": "Roscoe perched on the front edge of his big glossy desk, phone cord stretched in one hand, the other hand pointing at the viewer mid-sentence with a wide grin, the flag behind him and the blinds half open onto the parking lot."
+    },
+    {
+      "id": "sitcom-insurance-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "sam",
+        "june"
+      ],
+      "where": "Insurance lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "A rainy evening, rain streaking the front window. A single drip falls from a small water stain on the ceiling straight into Walt's cream mug, which he holds up high with both hands, beaming with silly pride like he just solved everything. Sam stands behind him holding a stack of books protectively over his head, eyes wide with alarm. June leans on the counter with her tablet hugged to her chest, giving Walt a deadpan side-eye with one eyebrow raised and her lips pressed in a suppressed smirk. Staged like a 1980s TV sitcom shot: a wide, evenly lit set seen straight on from the front, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-insurance-2",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "margot",
+        "roscoe"
+      ],
+      "where": "Insurance lesson, between the 30-second version and the steps",
+      "prompt": "Margot stands in command beside a small whiteboard on an easel that shows three blank colored bars, one hand on her hip and the other holding a marker toward Roscoe like a warm but firm sitcom mom running the room, giving him a fond, knowing look over her glasses with a small amused smile. Roscoe, by the shop doorway with his briefcase, has one hand raised high like a schoolboy waiting to be called on, grinning sheepishly. Walt sits on a stool between them holding his mug, his head turned to look straight at the viewer with raised eyebrows and an amused grin, as if sharing a joke with the audience. Warm, playful, completely professional. Staged like a 1980s TV sitcom shot: a wide, evenly lit set seen straight on from the front, everyone fully in frame, room at the top of the picture for speech balloons."
+    },
+    {
+      "id": "sitcom-insurance-3",
+      "size": "1536x1024",
+      "setting": "augustus",
+      "cast": [
+        "augustus",
+        "walt"
+      ],
+      "where": "Insurance lesson, after the steps (Augustus tells a story)",
+      "prompt": "Augustus sits in one wingback chair by the fire like a wise, respectable 1990s sitcom dad giving a heart-to-heart, a short crystal glass in one hand, telling a story with a perfectly straight deadpan face, eyes half-lidded and dry but kind, the faintest twinkle. Across from him Walt sits on the front edge of the other wingback chair, leaning in, mug forgotten in his hands, mouth open in a puzzled, earnest frown, completely missing the joke. Staged like a 1980s TV sitcom shot: a wide, evenly lit set seen straight on from the front, both fully in frame, room at the top of the picture for speech balloons."
     }
   ],
   "settings": {
