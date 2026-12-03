@@ -2,7 +2,7 @@
 //   A.sitcomAt(key, at)  -> a node with that spot's scene(s), or null.  key: 'lesson:insurance', at: 'now' | 'short' | 'steps' | 'end'
 //   A.sitcomRoscoe(key)  -> Roscoe's "two shops" card for that topic, or null
 //   A.sitcomTopics()     -> keys that have scenes (for tests and the scene list)
-// Balloons sit in a band above the picture with tails pointing down at the speaker, so they never cover the art and
+// Balloons stack in a band above the picture in speaking order, each leaning toward its speaker, so they never cover the art and
 // stay readable on a phone. The laugh-track sign lights up on the picture's corner. A scene with no picture yet shows
 // as a script card. Anyone can hide the scenes ("Hide comic scenes", kept on this device) and bring them back.
 (function(){
@@ -13,8 +13,8 @@
   const name = who => D.WHO[who] || who;
 
   function balloons(say, cap){
-    const list = say || [];  // speaking order; the data keeps the first speaker on the left (comics read left to right)
-    return h('div',{class:'sc-band'}, cap ? h('div',{class:'sc-cap'}, cap) : null, h('div',{class:'sc-bals'}, list.map(([who, t, x]) => h('div',{class:'sc-bal sc-'+who, style:'--x:'+(x || 50)},
+    const list = say || [];  // speaking order, top to bottom; each balloon leans toward its speaker's side of the picture
+    return h('div',{class:'sc-band'}, cap ? h('div',{class:'sc-cap'}, cap) : null, h('div',{class:'sc-bals'}, list.map(([who, t, x]) => h('div',{class:'sc-bal sc-'+who+' '+((x || 50) < 45 ? 'sc-l' : (x || 50) > 55 ? 'sc-r' : 'sc-c')},
       h('b',{class:'sc-who'}, name(who)), h('span',null, t)))));
   }
   function still(sc, n){

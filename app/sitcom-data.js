@@ -14,6 +14,8 @@
 //   augustus  a respectable '90s sitcom dad who sits you down for the lesson, with deadpan on top: long shaggy-dog
 //             setups, a dry anti-climax, then one sincere line. Jokes are original, never borrowed.
 //
+// Each still is a standalone gag (Christian, Dec 3): setup and punchline in 2 or 3 short balloons, punchline last,
+// nothing trailing off and nothing spilling under the picture. It frames the lesson; the tutorial below teaches it.
 // Staging (Christian, Dec 3): the interactions between characters are the main dynamic. Nobody talks to the reader
 // except as a deliberate fourth-wall break for a direct lesson.
 // Rules: no words in the art (balloons, caption boxes and the laugh-track sign are drawn here, over the picture, so
@@ -28,7 +30,6 @@
 //   art    picture id;  cap  optional caption box (narration, top left)
 //   say    balloons: [who, text, x]  x = where the speaker's head is, in % across the picture. Balloons sit in a
 //          band above the picture (they never cover the art) and their tails point down at x.
-//   after  optional script lines under the picture (the beat after the still): [who, text]
 //   laugh  the studio audience sign: LAUGHTER, APPLAUSE, OOOOH!, AWWW, CHEERS
 //   learn  the takeaway, one or two sentences;  step  which "Do this" step it sets up (1-based), optional
 // Per topic: ep (episode title), trope (the classic sitcom setup it is built on, shown on the first slate), and optionally:
@@ -48,14 +49,11 @@
         laugh:'LAUGHTER',
         learn:'A mug is not a plan. One leak, fire or slip-and-fall can close a shop; insurance turns it into a bad month instead.', step:1},
       {at:'short', title:'Act one: three little words', art:'sitcom-insurance-2',
-        say:[['margot','Three words decide what you get back: the limit, the deductible, and...', 20], ['roscoe','Ooh! Replacement cost versus actual cash val...', 82]],
-        after:[['margot','Hand up first, Roscoe. ...Yes. Very good. Gold star.'], ['walt','(under his breath) Eleven years they\'ve been doing this.']],
+        say:[['margot','Three words decide what insurance pays you. Anyone?', 20], ['roscoe','Limit! Deductible! Replacement cost! Do I get a gold star?', 82]],
         laugh:'OOOOOH!',
         learn:'Limit: the most they will pay. Deductible: what you pay first. Replacement cost pays new-for-old; actual cash value pays old-minus-wear. Ask for replacement cost.', step:3},
       {at:'steps', title:'The den', art:'sitcom-insurance-3',
-        cap:'Augustus has a story. It is going somewhere. Eventually.',
-        say:[['augustus','1958. Hardware store. Burned to the ground. Insurance man asks, "Do you have a copy of your policy?" I said, "I did. It was in the store."', 28], ['walt','...So what happened?', 66]],
-        after:[['augustus','Walt. It was in the store.'], ['augustus','Keep a copy somewhere that isn\'t the thing you\'re insuring, and call your agent every year. That\'s the whole lesson. The rest is just fire.']],
+        say:[['augustus','1958, my store burned down. The insurance man asked for my copy of the policy.', 28], ['walt','Did you have one?', 66], ['augustus','I did. It was in the store.', 28]],
         laugh:'LAUGHTER',
         learn:'Save your policy in Business records today, and put the renewal date on the calendar.', step:1}
     ],
