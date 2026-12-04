@@ -162,6 +162,24 @@
     out.push(body);
     main.replaceChildren(...out);
     if (tab === 'item') itemView(body); else if (tab === 'ai') aiView(body); else if (tab === 'order') orderView(body); else bizView(body);
+    if (RANK[me.role] >= 2 && tabInfo && !tabInfo.unreadable) main.append(claimCard());
+  }
+
+  // ---------- Damage claim: put the app's claim text into the vendor's Report issue box ----------
+  function claimCard() {
+    const ta = h('textarea', { rows: '4', 'aria-label': 'Claim text', placeholder: 'In the app: Receiving > Report damage > Copy the claim text. Paste it here.' });
+    const faire = /faire\.com$/.test(hostOf(tabInfo.url));
+    return h('details', { class: 'card' }, h('summary', null, h('b', null, '🩹 Damaged or missing items?')),
+      h('p', { class: 'small muted' }, faire ? 'On Faire: Orders > the order > Report issue > Issues with items > Damaged in transit. Add your photos there, then click in the description box.' : 'Open the vendor\'s claim or contact form and click in its message box.'),
+      ta,
+      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: async () => {
+        if (!ta.value.trim()) return toast('Paste the claim text first');
+        try {
+          const [res] = await B.scripting.executeScript({ target: { tabId: tabInfo.id }, func: StubePage.fillClaim, args: [ta.value] });
+          toast(res && res.result && res.result.filled ? 'Filled. Check it, add photos, then press Submit yourself.' : 'No message box found. Click in the description box and try again.');
+        } catch (e) { toast('Could not reach the page: ' + e.message); }
+      } }, 'Fill the description box')),
+      h('p', { class: 'small muted' }, 'The helper never presses Submit and can\'t add photos for you: attach them on the vendor\'s form.'));
   }
 
   function siteBar() {

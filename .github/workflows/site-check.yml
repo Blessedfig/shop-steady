@@ -48,3 +48,5 @@ jobs:
           NODE_PATH="$PWD/node_modules" node shop-steady/tests/a11y.js
       - name: Every screen, every level, phone and computer
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/e2e-smoke.js
+      - name: Report a damaged shipment
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/damage-test.js
