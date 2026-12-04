@@ -788,3 +788,5 @@ details.card.needs summary{cursor:pointer;min-height:44px;display:flex;align-ite
 .cfadd{margin-top:.8rem;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));align-items:end}
 .cfchart .cfmark{font-weight:700;fill:var(--ink)}
 .cftiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin:.6rem 0}.cftiles .stat{padding:.6rem;min-height:0}.cftiles .stat b{font-size:1.1rem}
+.indepbig{font:800 1.6rem/1.2 var(--display);margin:0}.meter{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:.6rem 0 .3rem}.meter i{display:block;height:100%;background:var(--calm);border-radius:6px}
+.indeparea summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;min-height:44px}
