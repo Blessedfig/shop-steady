@@ -681,6 +681,363 @@
      "feel": "fond amusement: head tilt, one eyebrow raised, gentle closed-mouth grin, relaxed shoulders"
     }
    ]
+  },
+  {
+   "id": "sitcom-salestax-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Sales tax: the envelope",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      480,
+      120
+     ],
+     "face": 0,
+     "does": "customer side of the counter, standing tall, one hand gently taking a thick cream envelope of cash from Walt with two fingers, leather folio under her other arm",
+     "screen": [
+      0.38,
+      0.86,
+      0.62
+     ],
+     "feel": "fond, no-nonsense sitcom-mom look over her glasses, closed-mouth smile"
+    },
+    {
+     "name": "walt",
+     "at": [
+      552,
+      140
+     ],
+     "face": 180,
+     "does": "behind the counter, fanning the cream envelope of cash like a winning hand of cards, his mug on the counter by the register tablet",
+     "screen": [
+      0.6,
+      0.74,
+      0.42
+     ],
+     "feel": "delighted grin, caught out, starting to sheepishly let go"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-salestax-2",
+   "set": "shop",
+   "cam": "C",
+   "title": "Sales tax: the separate account",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      495,
+      125
+     ],
+     "face": 20,
+     "does": "customer side of the counter, leaning in over the countertop, tapping the screen of the tablet with one fingertip, leather folio under her other arm",
+     "screen": [
+      0.42,
+      0.86,
+      0.62
+     ],
+     "feel": "patient teacher, warm and sure, closed-mouth smile"
+    },
+    {
+     "name": "sam",
+     "at": [
+      552,
+      140
+     ],
+     "face": 190,
+     "does": "behind the counter, holding a tablet in both hands angled so both of them can see the screen",
+     "screen": [
+      0.6,
+      0.74,
+      0.42
+     ],
+     "feel": "earnest 'I get it' grin, eyebrows up"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-property-1",
+   "set": "shop",
+   "cam": "A",
+   "title": "Property: the endless lease",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "roscoe",
+     "at": [
+      150,
+      250
+     ],
+     "face": 90,
+     "does": "in the middle of the shop floor near the reading nook, unrolling a ridiculously long paper lease from both hands across the floor like a scroll, pages covered only in blank gray lines; his briefcase at his feet",
+     "screen": [
+      0.24,
+      0.84,
+      0.6
+     ],
+     "feel": "theatrical delight, eyebrows up, grinning"
+    },
+    {
+     "name": "walt",
+     "at": [
+      245,
+      285
+     ],
+     "face": 0,
+     "does": "kneeling on the paper in the middle of the floor, reading glasses on, peering at one page, one hand flat on the paper; his cream mug set down on the floor beside him",
+     "screen": [
+      0.48,
+      0.9,
+      0.36
+     ],
+     "feel": "puzzled squint, mouth pursed under his mustache"
+    },
+    {
+     "name": "sam",
+     "at": [
+      355,
+      255
+     ],
+     "face": 200,
+     "does": "at the far end of the paper by the display table, one leg tangled in the loops of paper, politely trying to free himself with both hands",
+     "screen": [
+      0.72,
+      0.84,
+      0.6
+     ],
+     "feel": "sheepish, cheerful, a little stuck"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-cash-2",
+   "set": "shop",
+   "cam": "A",
+   "title": "Cash: the fuel gauge",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      190,
+      235
+     ],
+     "face": 60,
+     "does": "in the reading nook beside a small whiteboard on an easel with a simple painted fuel gauge (no numbers or letters), touching the needle with a marker cap, leather folio under her other arm",
+     "screen": [
+      0.32,
+      0.84,
+      0.62
+     ],
+     "feel": "commanding and warm, chin up, closed-mouth smile"
+    },
+    {
+     "name": "walt",
+     "at": [
+      290,
+      265
+     ],
+     "face": 300,
+     "does": "sitting on a stool a few steps away, his cream mug in one hand, the other hand rubbing his chin, looking up at the gauge",
+     "screen": [
+      0.56,
+      0.86,
+      0.42
+     ],
+     "feel": "understanding dawns: shoulders loosening, hand on chin, eyes on the gauge"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-writeoffs-1",
+   "set": "shop",
+   "cam": "A",
+   "title": "Write-offs: the TV",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      170,
+      255
+     ],
+     "face": 80,
+     "does": "by the new releases table, standing beside a giant plain cardboard box for a flat-screen TV (blank box), presenting it with both arms spread like a game-show prize; his cream mug on the new releases table behind him",
+     "screen": [
+      0.28,
+      0.86,
+      0.52
+     ],
+     "feel": "beaming, proud, hopeful"
+    },
+    {
+     "name": "june",
+     "at": [
+      290,
+      245
+     ],
+     "face": 250,
+     "does": "a few steps away, arms folded, tablet tucked under one arm",
+     "screen": [
+      0.56,
+      0.84,
+      0.56
+     ],
+     "feel": "doubtful: one eyebrow up, mouth closed, unconvinced but fond"
+    },
+    {
+     "name": "sam",
+     "at": [
+      370,
+      235
+     ],
+     "face": 230,
+     "does": "behind June near the display table, scanner in one hand, looking back and forth between them",
+     "screen": [
+      0.74,
+      0.82,
+      0.6
+     ],
+     "feel": "hopeful and confused, half smile"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-writeoffs-2",
+   "set": "shop",
+   "cam": "C",
+   "title": "Write-offs: snap the receipt",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "june",
+     "at": [
+      500,
+      165
+     ],
+     "face": 330,
+     "does": "customer side of the counter, leaning on the countertop with her forearm, tablet tucked under her other arm, giving a small thumbs up",
+     "screen": [
+      0.66,
+      0.86,
+      0.56
+     ],
+     "feel": "proud, closed-mouth smile"
+    },
+    {
+     "name": "sam",
+     "at": [
+      552,
+      125
+     ],
+     "face": 190,
+     "does": "behind the counter, bent over a paper receipt lying flat on the countertop, holding his phone flat in both hands above it to take a photo",
+     "screen": [
+      0.46,
+      0.74,
+      0.42
+     ],
+     "feel": "concentrating, lips pressed together"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-incometax-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Income tax: the April envelope",
+   "when": "spring rain, April",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      552,
+      130
+     ],
+     "face": 200,
+     "does": "behind the counter, holding a blank envelope at arm's length in both hands, glasses slipped down his nose; his cream mug on the counter beside the register tablet",
+     "screen": [
+      0.48,
+      0.74,
+      0.42
+     ],
+     "feel": "frozen in comic horror, mouth open"
+    },
+    {
+     "name": "june",
+     "at": [
+      505,
+      175
+     ],
+     "face": 320,
+     "does": "customer side of the counter, tablet held against her chest with both hands",
+     "screen": [
+      0.68,
+      0.86,
+      0.56
+     ],
+     "feel": "calm, pitying little closed-mouth smile, one eyebrow raised"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-theft-1",
+   "set": "shop",
+   "cam": "D",
+   "title": "Theft: the back-door latch",
+   "when": "winter morning",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      405,
+      700
+     ],
+     "face": 90,
+     "does": "back room, crouched at an empty gap on the metal stock shelving, peering through a big magnifying glass like a storybook detective",
+     "screen": [
+      0.2,
+      0.82,
+      0.4
+     ],
+     "feel": "dramatic squint, very serious"
+    },
+    {
+     "name": "june",
+     "at": [
+      380,
+      728
+     ],
+     "face": 80,
+     "does": "standing just behind Sam, past the end of the receiving table, photographing the gap on the shelf with her phone held in both hands",
+     "screen": [
+      0.36,
+      0.8,
+      0.44
+     ],
+     "feel": "calm and focused, mouth closed"
+    },
+    {
+     "name": "walt",
+     "at": [
+      290,
+      615
+     ],
+     "face": 60,
+     "does": "in the foreground just inside the swing door, closest to the camera, wringing his hands, his cream mug left on the receiving table",
+     "screen": [
+      0.62,
+      0.98,
+      0.6
+     ],
+     "feel": "anxious: brows up, lips pressed"
+    }
+   ]
   }
  ]
 }
