@@ -1,0 +1,65 @@
+# Every night: a locked (encrypted) copy of the store's records, kept for 35 days.
+# Setup once, under the repo's Settings > Secrets and variables > Actions:
+#   SUPABASE_URL          https://<project>.supabase.co
+#   SUPABASE_SERVICE_KEY  Supabase > Project settings > API > service_role key
+#   BACKUP_PASSPHRASE     a long passphrase you keep in your password manager (needed to open a backup)
+#   FIG_BACKUP_TOKEN      optional: a GitHub token that can write to Blessedfig/fig-backup, for a second copy there
+# Until the secrets are set, the job says so and stops. How to restore: docs/BACKUPS.md.
+name: Nightly backup
+
+on:
+  schedule:
+    - cron: '17 8 * * *'   # about 2 AM in Wisconsin
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the secrets are set
+        id: ready
+        env:
+          U: ${{ secrets.SUPABASE_URL }}
+          K: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          P: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$U" ] || [ -z "$K" ] || [ -z "$P" ]; then echo "::notice::Backups are not set up yet: add SUPABASE_URL, SUPABASE_SERVICE_KEY and BACKUP_PASSPHRASE (see docs/BACKUPS.md)."; echo "ok=no" >> "$GITHUB_OUTPUT"; else echo "ok=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.ok == 'yes'
+        with:
+          node-version: 22
+      - name: Copy every table
+        if: steps.ready.outputs.ok == 'yes'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: node tools/backup-db.mjs
+      - name: Lock it
+        if: steps.ready.outputs.ok == 'yes'
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          name="stube-db-$(date -u +%F).tar.gz.enc"
+          tar -czf - db-backup | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BACKUP_PASSPHRASE -out "$name"
+          rm -rf db-backup
+          echo "NAME=$name" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        if: steps.ready.outputs.ok == 'yes'
+        with:
+          name: ${{ env.NAME }}
+          path: ${{ env.NAME }}
+          retention-days: 35
+      - name: Second copy in fig-backup (optional)
+        if: steps.ready.outputs.ok == 'yes'
+        env:
+          T: ${{ secrets.FIG_BACKUP_TOKEN }}
+        run: |
+          [ -n "$T" ] || { echo "No FIG_BACKUP_TOKEN, skipping the second copy."; exit 0; }
+          git clone -q --depth 1 "https://x-access-token:${T}@github.com/Blessedfig/fig-backup.git" fb
+          mkdir -p fb/db && cp "$NAME" fb/db/ && ls -1t fb/db/*.enc | tail -n +61 | xargs -r rm
+          cd fb && git add -A db && git -c user.name="Stube backup" -c user.email="backup@users.noreply.github.com" commit -qm "Nightly database backup" && git push -q

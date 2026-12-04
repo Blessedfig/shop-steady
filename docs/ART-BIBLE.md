@@ -92,6 +92,7 @@ Characters (compare against the lineup)
 - [ ] Roscoe: wiry, toothy grin, gray temples and a stray curl, mustard/brandy houndstooth coat, pine knit tie, spilling briefcase.
 - [ ] Sizes match the proportion sheet in EVERY picture (Christian, Dec 3: "we want consistent sizes"): order June, Walt, Roscoe, Margot and Augustus, Sam, with the gaps visible (Roscoe a clear 4 inches under Margot, Sam the tallest). Drift fails.
 - [ ] Styles match the lineup ("and styles"): hairstyles (June's HIGH PUFF BUN with the bow on top, not loose curls; Walt bald on top with gray sides), outfits, colors and the art style itself. Drift fails; nobody gained or lost an accessory.
+- [ ] Count hands and arms: every person has exactly two arms and two hands (and five fingers on each visible hand); no extra or floating hands.
 - [ ] Margot: curvy figure but modest, professional clothes and framing.
 
 AI errors (zoom in to 100% and check every object, not just faces; Christian caught a hollow book, Dec 3)

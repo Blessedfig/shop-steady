@@ -366,6 +366,7 @@
       h1.append(' ', q); }
     const hs = document.getElementById('helpSel'); if (hs){ hs.value = mode(); if (!hs.dataset.on){ hs.dataset.on = '1'; hs.addEventListener('change', e => setMode(e.target.value)); } }
     if (mode() !== 'new') return;
+    if (A.skills && A.skills.knows(id)) return; // they can already do this job alone (skills.js)
     const p = myPlan(), here = location.hash || '#/home';
     let hit = null;
     if (p){ const st = status(p); st.days.some((x, i) => x.left.some(t => { if (t.href && t.href !== '#/home' && (here === t.href || here.startsWith(t.href+'/'))){ hit = {t, i, st}; return true; } return false; })); }

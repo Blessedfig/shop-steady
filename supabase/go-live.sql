@@ -19,7 +19,10 @@
 --  13. extension.sql     browser helper: owner-only business details for vendor forms, page lookups, AI page reads (capped daily)
 --  14. social.sql        social posts: the owner's Facebook/Instagram/Pinterest connections (tokens never leave the database)
 --  15. handover.sql      hand-over: the money picture (handmoney) is store manager and owner only
--- Timers it sets (pg_cron): shopify-sync every 15 min, catalog-from-shopify hourly, auto-receive every 15 min,
+--  16. checkout.sql      Checkout screen: every Shopify sale as a receipt
+--  17. receipts.sql      receipt photos for Expenses (store manager and owner)
+--  18. server-access.sql the server functions (Shopify connect/sync, invites, Ask) can read and write the app's tables
+-- Timers it sets (pg_cron): shopify-sync every 5 min, catalog-from-shopify hourly, auto-receive every 15 min,
 -- mailbox every 30 min, product-fix hourly, phone-line every 5 min (only when texts are waiting). They do nothing until Shopify is connected.
 begin;
 
@@ -2110,7 +2113,7 @@ select public.is_owner() as you_are_owner, (select files_left from public.record
 -- ever saved where staff could read it.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 drop policy if exists "members read app data" on public.app_docs;
@@ -2154,7 +2157,7 @@ select public.private_doc('hr') as hr_private, public.private_doc('decisions') a
 -- owner's device.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 create or replace function public.owner_doc(k text) returns boolean language sql immutable as $$
@@ -2202,7 +2205,7 @@ select public.owner_doc('payroll') as payroll_owner_only;
 -- The app keeps 'opps' on the device until this has run (it asks private_doc('opps') first).
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 select public.private_doc('opps') as opps_private, public.private_doc('decisions') as decisions_private;
@@ -3792,9 +3795,106 @@ on conflict (id) do nothing;
 -- Every file that defines private_doc lists 'handmoney' too, so running an older file again keeps it private.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 select public.private_doc('handmoney') as handmoney_private;
+-- ======================================================================
+-- checkout.sql
+-- ======================================================================
+-- Checkout: every Shopify POS (and online) sale as a receipt, for the Checkout screen in Downtown Stube.
+-- Run after shopify.sql: Supabase > SQL Editor > New query > paste > Run. Running it again is safe.
+--
+--   shopify_orders : one row per order: when, where (POS location), customer (when the app may read customers),
+--                    items, sales after discounts, discounts, tax, tips, total, refunds, and how it was paid
+--                    (cash, card, gift card, ...) net of change given and refunds. Store manager and owner only.
+--   The line items stay in shopify_order_lines (shopify.sql), joined by order_id.
+-- Payments stay in Shopify. This is a read-only copy; nothing here charges a card or changes an order.
+-- The first sync after this runs goes back 59 days (Shopify's limit) to fill in receipts, a few hundred orders a run.
+-- It also moves the Shopify timer from every 15 to every 5 minutes, so the screen is never far behind.
+
+create table if not exists public.shopify_orders (
+  order_id   bigint primary key,
+  name       text,                         -- #1234
+  day        date not null,                -- the store's local day
+  at         timestamptz not null,
+  updated_at timestamptz,
+  source     text,                         -- pos, web, shopify_draft_order, ...
+  location   text,                         -- the POS location
+  customer   text,
+  items      int not null default 0,
+  sales      numeric not null default 0,   -- after discounts, before tax and tips (current, after returns)
+  discounts  numeric not null default 0,
+  tax        numeric not null default 0,
+  tips       numeric not null default 0,
+  shipping   numeric not null default 0,
+  total      numeric not null default 0,   -- what the customer paid in the end
+  refunded   numeric not null default 0,
+  status     text,                         -- PAID, REFUNDED, PARTIALLY_REFUNDED, PENDING, ...
+  cancelled  boolean not null default false,
+  payments   jsonb not null default '[]',  -- [{"method":"Cash","amount":12.50}, ...] after change and refunds
+  codes      text[] not null default '{}'  -- discount codes used
+);
+create index if not exists shopify_orders_day on public.shopify_orders (day);
+create index if not exists shopify_orders_at on public.shopify_orders (at desc);
+
+alter table public.shopify_orders enable row level security;
+revoke all on public.shopify_orders from anon;
+revoke insert, update, delete on public.shopify_orders from authenticated;
+grant select on public.shopify_orders to authenticated;
+drop policy if exists "managers read orders" on public.shopify_orders;
+create policy "managers read orders" on public.shopify_orders for select to authenticated using (public.role_rank(public.my_role()) >= 3);
+
+-- null = receipts not filled in yet: the next sync goes back 59 days once, then sets this.
+alter table public.shopify_conn add column if not exists checkout_from timestamptz;
+
+-- Every 5 minutes (was 15). Products still refresh hourly; only sales are checked this often.
+select cron.unschedule(jobid) from cron.job where jobname = 'shopify-sync';
+select cron.schedule('shopify-sync', '*/5 * * * *', 'select public.shopify_tick()');
+
+
+-- ======================================================================
+-- receipts.sql
+-- ======================================================================
+-- Receipt photos for Expenses (store managers and the owner). Run once in Supabase > SQL Editor, after sync.sql.
+-- Safe to run again. A photo is shrunk on the phone to about 100 KB before it is saved here, one per expense.
+-- Kept out of the shared 'exp' area so the expense list stays small and quick to sync.
+create table if not exists public.receipts (
+  exp_id     text primary key,
+  site       text,
+  image      text not null check (image like 'data:image/%' and length(image) < 600000),
+  taken_by   text not null default lower(coalesce(auth.jwt() ->> 'email', '')),
+  created_at timestamptz not null default now()
+);
+alter table public.receipts enable row level security;
+revoke all on public.receipts from anon;
+grant select, insert, update, delete on public.receipts to authenticated;
+drop policy if exists "managers and owner read receipts" on public.receipts;
+create policy "managers and owner read receipts" on public.receipts for select to authenticated
+  using (public.is_desk_member() and public.role_rank(public.my_role()) >= 3);
+drop policy if exists "managers and owner add receipts" on public.receipts;
+create policy "managers and owner add receipts" on public.receipts for insert to authenticated
+  with check (public.is_desk_member() and public.role_rank(public.my_role()) >= 3);
+drop policy if exists "managers and owner replace receipts" on public.receipts;
+create policy "managers and owner replace receipts" on public.receipts for update to authenticated
+  using (public.is_desk_member() and public.role_rank(public.my_role()) >= 3)
+  with check (public.is_desk_member() and public.role_rank(public.my_role()) >= 3);
+drop policy if exists "owner removes receipts" on public.receipts;
+create policy "owner removes receipts" on public.receipts for delete to authenticated
+  using (public.is_desk_member() and public.my_role() = 'owner');
+
+select count(*) as receipts_saved from public.receipts;
+
+-- ======================================================================
+-- server-access.sql
+-- ======================================================================
+-- Let the server functions (Shopify connect and sync, invites, Ask) read and write the app's tables.
+-- Found Dec 2 2026: the server key had no rights on any public table, so "Connect Shopify" lost its sign-in
+-- check and came back "expired". Only the server key gets these rights; nothing changes for the web app.
+-- Supabase > SQL Editor > New query > paste > Run. Running it again is safe.
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
 
 commit;

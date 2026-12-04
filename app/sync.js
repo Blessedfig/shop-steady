@@ -10,9 +10,9 @@
 (function(){
   const A = window.SSApp; if (!A) return;
   const {h, head, toast} = A;
-  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney']; // 'catalog' is shared separately by count.js
+  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow']; // 'catalog' is shared separately by count.js
   // Only a store manager or the owner can read or save these (supabase/private-areas.sql): staff phones never get them.
-  const PRIVATE = ['writeoffs','trips','pay','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney'];
+  const PRIVATE = ['writeoffs','trips','pay','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow'];
   // Only the owner can read or save these (supabase/payroll.sql). Shared only once the database says so.
   const OWNER_ONLY = ['payroll'];
   let ownerGateOk = false;
@@ -82,8 +82,21 @@
   function refresh(){ if (typing()){ rerender = true; return; } rerender = false; A.fillSwitchers(); A.route(); }
   document.addEventListener('focusout', () => setTimeout(() => { if (rerender && !typing()) refresh(); }, 300));
 
+  // Reads go through read_docs() (supabase/secure.sql part 6): a Front desk login gets its areas without item costs or
+  // other people's finished clock hours. Before that file has run, the plain table read is used.
+  let maskedRead = null;
+  async function readDocs(keys){
+    if (maskedRead !== false){
+      const r = await sb.rpc('read_docs', {p_keys:keys});
+      if (!r.error){ maskedRead = true; return r; }
+      if (!/could not find the function|schema cache|does not exist/i.test(r.error.message || '')) return r;
+      maskedRead = false;
+    }
+    return sb.from('app_docs').select('key,data,version').in('key', keys);
+  }
+  async function readOne(k){ const r = await readDocs([k]); if (r.error) return r; const row = (r.data || [])[0]; return row ? {data:row} : {error:{message:'not found'}}; }
   async function pull(first){
-    const {data, error} = await sb.from('app_docs').select('key,data,version').in('key', SHARED);
+    const {data, error} = await readDocs(SHARED);
     if (error) throw error;
     const S = A.state(); let changed = false; const remote = {};
     (data || []).forEach(row => remote[row.key] = row);
@@ -112,7 +125,7 @@
           if (error && REFUSED.test(error.message || '')){
             // the database said no to this change (supabase/secure.sql): put the shared copy back on this device so it
             // doesn't keep trying, and say why in plain words
-            const {data:row, error:e3} = await sb.from('app_docs').select('data,version').eq('key', k).single();
+            const {data:row, error:e3} = await readOne(k);
             if (e3) throw error;
             S[k] = clone(row.data); base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
             toast(error.message); sentAny = true; break;
@@ -120,7 +133,7 @@
           if (error) throw error;
           if (nv > 0){ ver[k] = nv; base[k] = snap; IDB.put(k, snap); sentAny = true; break; }
           // someone else saved first: get theirs, merge, try again
-          const {data:row, error:e2} = await sb.from('app_docs').select('data,version').eq('key', k).single();
+          const {data:row, error:e2} = await readOne(k);
           if (e2) throw e2;
           S[k] = merge(base[k], S[k], row.data); base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
         }

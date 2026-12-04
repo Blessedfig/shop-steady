@@ -48,6 +48,8 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
   await p.screenshot({path: OUT + '/basics.png', fullPage:true});
   // helpers on their screens
   const where = {vendors:'How to open this account', customers:'How ordering a book in works', phone:'Where to find this info', social:'', bizinfo:'Where to find it', taxsum:'QuickBooks', training:'How vendor accounts work', shopify:'Where to find this info'};
+  // the phone line is paused by default (data.js D.PAUSED): turn it on for this store, as an owner would in Settings
+  await p.evaluate(() => { const s = SSApp.state(); s.mods[s.site] = s.mods[s.site] || {}; s.mods[s.site].phone = {on:true, tiers:['manager','owner']}; SSApp.save(true); });
   for (const [v, want] of Object.entries(where)){
     await p.evaluate(v => { location.hash = '#/' + v; }, v); await p.waitForTimeout(400);
     if (v === 'phone'){ await p.evaluate(() => { const t = [...document.querySelectorAll('main [role=tab]')].find(x => /Settings/.test(x.textContent)); t && t.click(); }); await p.waitForTimeout(400); }

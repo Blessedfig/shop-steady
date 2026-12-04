@@ -191,6 +191,17 @@
       setShared(true); toast('This device now asks for a PIN'); A.route(); }}, 'Not your phone? Use PINs on this device'));
     return card;
   }
+  // Quick start (start.js): add a person in one step, PIN and own-phone link included. Returns 'ok' or what to fix.
+  A.teamAdd = async ({n, tier, pin, email, rate}) => {
+    await ensure();
+    const np = {id:uid(), n:String(n || '').trim().slice(0, 40), tier:tier || 'staff'}, em = String(email || '').trim().toLowerCase();
+    if (!np.n) return 'Type a name';
+    if (em && !EMAIL.test(em)) return 'That email does not look right';
+    if (em && linkedTo(em)) return em+' is already on the team';
+    const r = await setPin(np, String(pin || '')); if (r !== 'ok') return r === 'taken' ? 'Someone already has that PIN' : r;
+    team().push(np); setPay(np, 'rate', +rate || 0); if (em) setPay(np, 'email', em); A.save(); return 'ok';
+  };
+  A.teamNow = () => (S().shifts && S().shifts.team && S().shifts.team[S().site]) || [];
   A.myClock = () => myClockCard(false);
   A.clockShared = () => sharedDevice();
   // One line on Front desk when there is no card: why, and how to get one tap.
@@ -472,6 +483,7 @@
       return h('button',{type:'button','aria-pressed':String(k === part),class:k === part ? 'on' : null,onclick:()=>{ partPick = k; A.route(); }}, PARTS[k]+' '+c.done+'/'+c.total); })));
     const c = checkCount(part);
     card.append(h('div',{class:'cl-progress'}, h('b',null, c.total && c.done === c.total ? 'All '+c.total+' done. Thank you!' : c.done+' of '+c.total+' done'),
+      part === 'close' && A.VIEWS.handoff && A.viewOn('handoff') ? h('a',{class:'btn ghost sm',href:'#/handoff'},'🔁 Note for the next shift') : null,
       h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+(c.total ? Math.round(100*c.done/c.total) : 0)+'%'}))));
     if (needPhoto) card.append(h('p',{class:'small muted'},'A photo is needed when you tick a step off.'));
     const list = h('div',{class:'cl-steps'});
