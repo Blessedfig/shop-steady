@@ -118,6 +118,8 @@
     if (g.what && !expert) out.append(h('p',{class:'small'}, g.what));
     const part = expert && r !== 'customer' ? (partFor(g, r) ? h('p',{class:'small'}, h('b',null,'Your part: '), partFor(g, r)) : null) : yourPart(g, r);
     if (part) out.append(part);
+    // the guide's comic still (sitcom-guides.js), on the guide's own page only
+    const still = opts.page && A.sitcomAt ? A.sitcomAt('guide:'+g.id, 'now') : null; if (still) out.append(still);
     if (r === 'customer') return out; // customers see their part only
     // online form first; email only as the fallback (the store's rule for every vendor)
     const links = h('div',{class:'row'});
