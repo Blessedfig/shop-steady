@@ -426,6 +426,129 @@
      "feel": "proud surprise: leaning on the counter toward him, eyebrows up, soft smile, small thumbs up"
     }
    ]
+  },
+  {
+   "id": "sitcom-greet-1",
+   "set": "shop",
+   "cam": "A",
+   "title": "The Inspector (cold open)",
+   "when": "winter morning",
+   "who": [
+    {
+     "name": "carrier",
+     "at": [
+      300,
+      30
+     ],
+     "face": 90,
+     "does": "mail carrier just inside the green front door, plain uniform with no logos, holding a small stack of letters, puzzled",
+     "feel": "puzzled: head tilted back slightly, eyebrows pulled together, half smile, letters held close",
+     "screen": [
+      0.49,
+      0.56,
+      0.3
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      300,
+      110
+     ],
+     "face": 270,
+     "does": "mid-bow toward the mail carrier, too formal, arms stiff at his sides",
+     "feel": "over-eager nerves: deep stiff bow, shoulders up near his ears, eyes squeezed tight",
+     "screen": [
+      0.45,
+      0.68,
+      0.36
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      440,
+      135
+     ],
+     "face": 215,
+     "does": "in front of the counter, gripping his coffee mug in both hands, watching the door",
+     "feel": "nervous: shoulders raised, mug held tight against his chest like a shield, wide eyes, tight lips",
+     "screen": [
+      0.72,
+      0.8,
+      0.52
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      350,
+      240
+     ],
+     "face": 235,
+     "does": "a few steps back, tablet held down at her side, watching Sam",
+     "feel": "amused: one eyebrow raised, head tilt, closed-mouth smile, relaxed shoulders",
+     "screen": [
+      0.28,
+      0.86,
+      0.58
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-greet-2",
+   "set": "shop",
+   "cam": "C",
+   "title": "Greeting: look up and turn",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      540,
+      140
+     ],
+     "face": 200,
+     "does": "behind the counter, looking up from the handheld scanner, torso turning toward the customer, both hands visible on the counter",
+     "feel": "warm welcome: eyebrows up, real smile reaching his eyes, chin up, hands open and visible",
+     "screen": [
+      0.58,
+      0.6,
+      0.43
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      540,
+      95
+     ],
+     "face": 200,
+     "does": "behind the counter beside Sam, coaching: open palm gesturing toward the door and the customer",
+     "feel": "encouraging coach: relaxed open palm (not pointing), closed-mouth smile, leaning slightly toward Sam",
+     "screen": [
+      0.4,
+      0.6,
+      0.42
+     ]
+    },
+    {
+     "name": "customer",
+     "at": [
+      360,
+      80
+     ],
+     "face": 10,
+     "does": "a customer in a winter coat, just walked in, stepping toward the counter",
+     "feel": "pleasantly surprised: small smile, relaxed",
+     "screen": [
+      0.14,
+      0.96,
+      0.66
+     ]
+    }
+   ]
   }
  ]
 }

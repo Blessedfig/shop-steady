@@ -23,7 +23,7 @@ SETS = {
   'den':  {'plan': 'den-plan.png', 'origin': (120, 130), 'crop': (100, 110, 780, 750),
            'cams': {'A': ((320, 560), (320, 0), 66), 'B': ((40, 330), (640, 200), 62), 'C': ((600, 320), (0, 330), 62)}},
 }
-COL = {'walt': '#b4553b', 'sam': '#3f7a4a', 'june': '#d1a21a', 'margot': '#2f5a43', 'augustus': '#22305a', 'roscoe': '#8a5a1a'}
+COL = {'walt': '#b4553b', 'sam': '#3f7a4a', 'june': '#d1a21a', 'margot': '#2f5a43', 'augustus': '#22305a', 'roscoe': '#8a5a1a', 'carrier': '#5a6470', 'customer': '#6a4a7a'}
 
 def unit(v):
     l = math.hypot(*v) or 1; return (v[0]/l, v[1]/l)
@@ -48,7 +48,7 @@ def frame(fr, out):
     d.polygon(cone, fill=(180, 85, 59, 40)); d.ellipse([P(cx-14, cy-14), P(cx+14, cy+14)], fill='#b4553b'); d.text(P(cx-6, cy-9), fr['cam'], fill='white', font=F(16, True))
     # people: dot, facing arrow, initial, what they do
     for w in fr['who']:
-        x, y = w['at']; c = COL.get(w['name'], '#444'); fa = math.radians(w.get('face', 0))
+        x, y = w['at']; c = COL.get(w['name'], '#444444'); fa = math.radians(w.get('face', 0))
         d.line([P(x, y), P(x+34*math.cos(fa), y+34*math.sin(fa))], fill=c, width=5)
         d.ellipse([P(x-16, y-16), P(x+16, y+16)], fill=c, outline='white', width=2)
         d.text(P(x-6, y-10), w['name'][0].upper(), fill='white', font=F(17, True))
@@ -65,7 +65,7 @@ def frame(fr, out):
             pr = project(cam, w['at'], 1080, 720)
             if not pr: continue
             x, y, dep = pr; hgt = min(560, 300*120/dep*1.9) * (0.62 if w.get('pose') == 'sit' else 1)
-        wid = hgt*0.36; c = COL.get(w['name'], '#444')
+        wid = hgt*0.36; c = COL.get(w['name'], '#444444')
         t.rounded_rectangle([x-wid/2, y-hgt, x+wid/2, y], radius=int(wid/2), fill=c+'66', outline='white', width=4)
         t.text((x-wid/2+4, y-hgt+6), w['name'].capitalize(), fill='white', font=F(20, True))
     W = plan.width + 1080 + 30; out_im = Image.new('RGB', (W, 720+70+42*len(fr['who'])), '#f6efe2'); out_im.paste(plan, (0, 0)); out_im.paste(th, (plan.width+30, 0))
