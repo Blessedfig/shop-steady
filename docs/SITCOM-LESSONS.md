@@ -24,18 +24,20 @@ comedian's rhythm, never their material. Everything stays workplace-appropriate,
 
 ## Big Five profiles (proposed Dec 4 2026, awaiting Christian's OK)
 
-Scores run 0 to 100: O openness, C conscientiousness, E extraversion, A agreeableness, N neuroticism (how easily stressed). They keep each person's choices, lines and body language the same from lesson to lesson. Each character is either an **ideal fit** for their role (the Gallant who shows how it's done) or a **deliberate mismatch** the app eases (the Goofus whose weak spot a feature covers). Sam's scores move on purpose, because the story is his growth.
+Scores run 0 to 100: O openness, C conscientiousness, E extraversion, A agreeableness, N neuroticism (how easily stressed). They keep each person's choices, lines and body language the same from lesson to lesson. Sam's scores move on purpose, because the story is his growth.
 
 **Rule (Christian, Dec 4 2026): their flaws are what the app solves.** Every character has one main flaw that comes from their scores. Lessons show that flaw causing trouble and then the app easing it, so the reader sees their own weak spot and the fix.
 
-| Who (role) | O | C | E | A | N | Role fit | Main flaw | App feature that fixes it |
-|---|---|---|---|---|---|---|---|---|
-| Walt (owner) | 55 | 35 | 75 | 85 | 65 | Mismatch | Disorganized, and avoids money until it scares him. | Daily checklists, Do this next, live money view, cash forecast, ripple sliders that show hidden costs first. |
-| Sam (new hire, future owner) | 70 | 30 → 75 | 50 | 90 | 70 → 35 | Mismatch that grows into a fit | Scattered and nervous, afraid to ask. | New mode with step-by-step guides, the "?" on every screen, skill levels, shift note. He graduates to Expert mode. |
-| June (front desk, app champion) | 85 | 70 | 80 | 60 | 25 | Ideal fit | Moves too fast and assumes everyone gets tech, leaving people behind. | Super-simple literal-steps version, New/Expert modes, "explain this", Show me overlays. |
-| Margot (MBA mentor) | 50 | 95 | 70 | 60 | 20 | Ideal fit | Rigid textbook answers that don't always fit a small shop. | Owner-stories flags where MBA advice and small-owner reality differ; the why with checked evidence. |
-| Augustus (old entrepreneur) | 75 | 70 | 40 | 80 | 10 | Ideal fit | Everything he knows lives in his head and his relationships, so it walks out the door with him. | Hand-over plan, "what only the old manager knew", vendor and regular notes, the why behind each task. |
-| Roscoe (lawyer) | 85 | 40 | 90 | 50 | 60 | Deliberate conflict (Goofus and Gallant) | Tempted by shortcuts. | Legal check, the fixed labor-law poster board, hiring-you-can-trust steps, risk sliders that show what a shortcut really costs. |
+No one is an ideal workhorse (Christian): an ideal worker wouldn't need the app. Every character, the mentors included, has a real clash between their personality and their role.
+
+| Who (role) | O | C | E | A | N | Clash with the role | App feature that eases it |
+|---|---|---|---|---|---|---|---|
+| Walt (owner) | 55 | 35 | 75 | 85 | 65 | Owning means planning and facing the money; he's disorganized and dodges numbers until they scare him. | Daily checklists, Do this next, live money view, cash forecast, ripple sliders that show hidden costs first. |
+| Sam (new hire, future owner) | 70 | 30 → 75 | 50 | 90 | 70 → 35 | The job needs steady, careful work; he's scattered, nervous and afraid to ask. | New mode with step-by-step guides, the "?" on every screen, skill levels, shift note. He graduates to Expert mode. |
+| June (front desk, app champion) | 85 | 55 | 80 | 55 | 25 | Teaching tech takes patience and follow-through; she races ahead, starts five things, and gets snippy when people lag. | Super-simple literal-steps version, New/Expert modes, "explain this", quick-start progress that keeps a setup going until it's done. |
+| Margot (MBA mentor) | 40 | 95 | 70 | 50 | 20 | She advises scrappy small shops, but she's rigid and blunt and wants the textbook way every time. | Owner-stories flags where MBA advice and small-owner reality differ; the Light/Standard/Full formality dial. |
+| Augustus (old entrepreneur) | 75 | 45 | 35 | 80 | 10 | A mentor has to pass things on; he never writes anything down and keeps it all in his head and his relationships. | Hand-over plan, "what only the old manager knew", vendor and regular notes, the why behind each task. |
+| Roscoe (lawyer) | 85 | 40 | 90 | 50 | 60 | He teaches the rules but is a rule breaker at heart (the Goofus and Gallant engine). | Legal check, the fixed labor-law poster board, hiring-you-can-trust steps, risk sliders that show what a shortcut really costs. |
 
 Worldviews: Walt, a handshake should be enough and the store is family. Sam, wants to do right by everyone and fears he isn't enough yet. June, good tools make work feel lighter and people use what's fun. Margot, process and numbers protect people. Augustus, relationships are the real balance sheet. Roscoe, every rule exists because someone got burned, and he knows the shortcuts too well.
 
