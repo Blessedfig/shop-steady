@@ -94,6 +94,8 @@
   const passed = (c, n) => c.id === 'cash' ? (S().till && S().till.trained && S().till.trained[n]) : (TR().done[c.id] || {})[n];
 
   // ---------- the why behind each step ----------
+  // Each course's evidence theme in why-data.js (the deep layer: reasoning, research, sources).
+  const COURSE_WHY = {frontdesk:'regulars', specialorders:'regulars', service:'regulars', openclose:'checklists', pos:'shrink', ordering:'outofstock'};
   const rkey = (c, t) => c.id+'|'+t;
   const ownerName = () => { const o = teamHere().find(p => p.tier === 'owner'); return (o && o.n) || 'the owner'; };
   function whyBox(c, t, why, store){
@@ -106,7 +108,12 @@
       isOwner() && !(r && (r.t || r.ok)) ? h('a',{class:'small',href:'#/reasons/'+encodeURIComponent(rkey(c, t))},'✍️ Add your own reason') : null);
   }
   // Every step the owner can explain, in course order.
-  const steps = () => courses().filter(c => !c.link && !TR().hidden[c.id] && !(c.ownerFirst && !c.edited)).flatMap(c => (c.lessons||[]).filter(l => l[0]).map(l => ({c, t:l[0], b:l[1], why:l[2], store:l[3], k:rkey(c, l[0])})));
+  // Training steps first, then every screen in the app (why.js), so the owner's reasoning covers the whole store.
+  const SCREENC = {id:'screen', ic:'🧭', t:'Screens in the app'};
+  const screenSteps = () => { const W = window.SSWhy, VI = A.VIEWS, help = (window.SSRamp && SSRamp.helpLines && SSRamp.helpLines()) || {};
+    return W ? Object.keys(W.screens).filter(k => VI[k] && A.viewOn(k)).map(k => ({c:SCREENC, t:VI[k].t, b:(typeof help[k] === 'string' ? help[k] : help[k] && help[k].t) || '', why:W.screens[k][0], k:'screen|'+k})) : []; };
+  const steps = () => courses().filter(c => !c.link && !TR().hidden[c.id] && !(c.ownerFirst && !c.edited)).flatMap(c => (c.lessons||[]).filter(l => l[0]).map(l => ({c, t:l[0], b:l[1], why:l[2], store:l[3], k:rkey(c, l[0])}))).concat(screenSteps());
+  A.ownerReason = k => TR().reasons[k] || null;
   const answered = x => { const r = TR().reasons[x.k]; return !!(r && (r.t || r.ok)); };
   A.trainingCourse = id => courses().find(c => c.id === id && visible(c));
   A.trainingReasons = () => { const all = steps(); return {done:all.filter(answered).length, total:all.length}; };
@@ -174,6 +181,7 @@
     v.append(head('Training', c.t, (c.quiz||[]).length ? 'Read it through, then answer '+c.quiz.length+' question'+(c.quiz.length > 1 ? 's' : '')+'.' : 'Read it through, then tap I\'ve read it.'));
     if (p) v.append(h('div',{class:'msg'}, '✓ '+me.n+' finished this on '+A.fmtDate(String(p).slice(0,10))+'. You can read it again any time.'));
     v.append(h('div',{class:'card'}, h('ol',{class:'grid'}, (c.lessons||[]).map(([t,b,why,store]) => h('li',null, h('b',null,t), h('p',{class:'small'},b), whyBox(c, t, why, store))))));
+    const th = A.whyDeep && A.whyDeep(COURSE_WHY[c.id], '🔬 The research behind this course'); if (th) v.append(th);
     const st = A.storyCard && A.storyCard({course:c.id}); if (st) v.append(st);
     const pass = () => { TR().done[c.id] = TR().done[c.id] || {}; TR().done[c.id][me.n] = new Date().toISOString(); A.save(); toast('Done. Nice work!'); A.go('training'); };
     if (!(c.quiz||[]).length){ v.append(h('button',{class:'btn',type:'button',onclick:pass},'I\'ve read it')); }

@@ -346,6 +346,7 @@
   function explain(id){
     const VI = A.VIEWS[id] || {}, mod = VI.mod && A.D.MODULES[VI.mod], x = HELP[id];
     const box = h('div',{class:'card helpbox',role:'note'}, h('p',null, tipText(x) || (mod && mod.what) || 'This screen is part of '+(VI.t || 'the app')+'.'));
+    const why = A.whyBlock && A.whyBlock(id); if (why) box.append(why);
     if (x && x.href) box.append(h('div',{class:'row'}, h('a',{class:'btn sm',href:x.href}, x.label || 'Learn more')));
     const g = GUIDE_OF[id] ? (() => { try { return A.guideLink ? A.guideLink(GUIDE_OF[id], 'Step-by-step guide') : A.guide ? A.guide(GUIDE_OF[id], 'Step-by-step guide') : null; } catch(e){ return null; } })() : null;
     const row = h('div',{class:'row'});
