@@ -104,6 +104,7 @@
   // Each screen: [one-line why, for the person on it; the theme that backs it (optional)].
   const SCREENS = {
     count:['A shelf count makes the reorder list, the website and your costs true again.', 'counts'],
+    shelf:['Counting from photos takes minutes instead of an afternoon of scanning, so you can check a section every month and catch miscounts before they turn into double orders or empty shelves.', 'counts'],
     inventory:['What\'s really on the shelves, so you order what sold and not what\'s sitting.', 'counts'],
     receiving:['Checking each box against the slip is the only chance to get credit for what\'s short or damaged.', 'counts'],
     allin:['Every box you paid for, matched to what came in, so nothing slips past the claim date.', 'counts'],

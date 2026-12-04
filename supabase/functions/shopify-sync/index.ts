@@ -10,6 +10,8 @@
 //   orders (a manager or owner, from the Checkout screen): step 2 only, so the screen is near live.
 //            3. Shopify Capital repayments from Shopify Payments balance transactions (books.sql), when the
 //               payments scopes were granted.
+//   count  (manager or owner, from Shelf count): sets the on-hand count of each ticked title to what was counted on the
+//          shelf. Skips a title whose Shopify count moved since the photo (a sale), logged once per count in stock_counts.
 //   create (manager or owner): makes a Shopify product from a catalog title (Title search > Create in Shopify).
 //   apply  (owner only): sends pending changes (cost, vendor, barcode, price, product type, stock tracking) from
 //          shopify_changes to Shopify, one by one, and records what happened.
@@ -152,6 +154,58 @@ Deno.serve(async (req) => {
       out.push({ ...l, ok, note: ok ? `${before} → ${before! + l.qty}` : note });
     }
     await log("receive", out.every((x) => x.ok), `${out.filter((x) => x.ok).length} of ${out.length} titles added to ${loc.name} from ${ref || box}, by ${who}`);
+    return json({ location: loc.name, lines: out });
+  }
+
+  // ---------- set counted stock from a shelf count (manager or owner, after they review the list) ----------
+  // body: { action:"count", count:"<shelf count id>", section:"Manga", lines:[{code:"978...", qty:2, was:4}] }
+  // qty is what was on the shelf; was is the Shopify on-hand number the person saw when they ticked it. If Shopify
+  // no longer says that (a sale or a delivery since), the title is skipped and flagged: recount it rather than guess.
+  // Logged once per count and title in stock_counts, so a second press or a retry never changes a count twice.
+  if (action === "count") {
+    if (who === "timer") return json({ error: "manager-only" }, 403);
+    const cid = String(body.count ?? "").replace(/[^\w-]/g, "").slice(0, 60), section = String(body.section ?? "").slice(0, 80);
+    // deno-lint-ignore no-explicit-any
+    const lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, 300).map((l: any) => ({ code: String(l.code ?? "").replace(/[\s-]/g, "").slice(0, 60), qty: Math.round(Number(l.qty)), was: Math.round(Number(l.was)) }))
+      .filter((l: { code: string; qty: number; was: number }) => /^[A-Za-z0-9._]{1,60}$/.test(l.code) && l.qty >= 0 && l.qty < 10000 && Number.isFinite(l.was));
+    if (!cid || !lines.length) return json({ error: "nothing-to-set" }, 400);
+    const locs = await gql(`{ locations(first: 10, includeInactive: false) { nodes { id name } } }`);
+    const loc = (locs.locations.nodes ?? []).find((l: { id: string }) => body.location && l.id.endsWith("/" + String(body.location))) ?? locs.locations.nodes?.[0];
+    if (!loc) return json({ error: "No Shopify location found." }, 409);
+    const out: { code: string; qty: number; ok: boolean; note: string }[] = [];
+    for (const l of lines) {
+      const key = ("shelf:" + cid + ":" + l.code).slice(0, 200);
+      const { data: done } = await admin.from("stock_counts").select("ok").eq("key", key).maybeSingle();
+      if (done?.ok) { out.push({ code: l.code, qty: l.qty, ok: true, note: "already set" }); continue; }
+      const { data: v } = await admin.from("shopify_variants").select("variant_id,inventory_item_id").or(`barcode.eq.${l.code},sku.eq.${l.code}`).limit(1).maybeSingle();
+      if (!v?.inventory_item_id) { out.push({ code: l.code, qty: l.qty, ok: false, note: "not in Shopify" }); continue; }
+      let note = "", ok = false, onHand: number | null = null;
+      try {
+        const item = "gid://shopify/InventoryItem/" + v.inventory_item_id;
+        const q = await gql(`query($id: ID!, $loc: ID!) { inventoryItem(id: $id) { tracked inventoryLevel(locationId: $loc) { quantities(names: ["available", "on_hand"]) { name quantity } } } }`, { id: item, loc: loc.id });
+        if (q.inventoryItem && q.inventoryItem.tracked === false) throw new Error("Shopify isn't tracking this item's stock");
+        const qs = q.inventoryItem?.inventoryLevel?.quantities ?? [];
+        const avail = qs.find((x: { name: string }) => x.name === "available")?.quantity ?? null;
+        onHand = qs.find((x: { name: string }) => x.name === "on_hand")?.quantity ?? avail;
+        if (avail === null || onHand === null) throw new Error("not stocked at " + loc.name);
+        if (onHand !== l.was) throw new Error(`Shopify now says ${onHand}, not ${l.was} (a sale or delivery since the photo): recount this one`);
+        const delta = l.qty - onHand;
+        if (delta === 0) { ok = true; note = "already right"; }
+        else {
+          // moving "available" by the difference moves on hand to the counted number; copies held for orders stay held
+          const d = await gql(`mutation($input: InventoryAdjustQuantitiesInput!, $key: String!) {
+            inventoryAdjustQuantities(input: $input) @idempotent(key: $key) { inventoryAdjustmentGroup { id } userErrors { code field message } } }`,
+            { key, input: { name: "available", reason: "correction", referenceDocumentUri: "downtown-stube://shelf-count/" + encodeURIComponent(cid) + (section ? "?section=" + encodeURIComponent(section) : ""),
+              changes: [{ delta, inventoryItemId: item, locationId: loc.id, changeFromQuantity: avail }] } });
+          note = (d.inventoryAdjustQuantities.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
+          ok = !note;
+          if (ok) await admin.from("shopify_variants").update({ available: avail + delta, on_hand: l.qty }).eq("variant_id", v.variant_id);
+        }
+      } catch (e) { note = (e as Error).message; }
+      await admin.from("stock_counts").upsert({ key, item_key: l.code, section, counted: l.qty, before_qty: onHand, variant_id: v.variant_id, ok, note: note.slice(0, 300), by_email: who });
+      out.push({ code: l.code, qty: l.qty, ok, note: ok ? (note || `${onHand} → ${l.qty}`) : note });
+    }
+    await log("count", out.every((x) => x.ok), `${out.filter((x) => x.ok).length} of ${out.length} shelf counts set at ${loc.name}${section ? " (" + section + ")" : ""}, by ${who}`);
     return json({ location: loc.name, lines: out });
   }
 

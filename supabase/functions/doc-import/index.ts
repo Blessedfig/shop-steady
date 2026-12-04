@@ -1,4 +1,5 @@
-// Supabase Edge Function "doc-import": (mode "vendors": supplier notes or applications -> vendor records, managers only)
+// Supabase Edge Function "doc-import": (mode "vendors": supplier notes or applications -> vendor records, managers only;
+// mode "shelf": a photo of one store shelf -> the spines on it, left to right, for app/shelf.js)
 // turn a document's text (distributor invoice, packing slip,
 // publisher catalog, consignment agreement list, vendor price sheet) into structured inventory rows.
 // Pattern reused from Steady Shift's procedure import:
@@ -83,6 +84,33 @@ const VENDOR_SCHEMA = {
       notes: { type: "string" }, quote: { type: "string" },
     } } } },
 };
+// mode "shelf": one photo of one shelf -> every spine on it, left to right. The app does the matching and counting.
+const SHELF_SYSTEM = `You read a photo of one bookstore shelf and list every book on it, in order from left to right
+(top shelf first if more than one shelf shows). For each spine you can read give: pos (1, 2, 3... in shelf order),
+title (the series or book title as printed, without the volume number), vol (the volume number printed on the spine as
+a whole number, or null), author ("" if not readable), publisher ("" if not readable; a logo counts), isbn (only if an
+ISBN is printed and fully readable, else ""), copies (how many copies of exactly this book stand side by side; count each
+physical book: two identical spines next to each other are copies 2), sure ("high" when the title and volume are clearly
+readable, "medium" when you read it from partial text or a known spine design, "low" when it is mostly a guess), and seen
+(the exact words you can read on the spine, under 80 characters, so a person can check you).
+Books you cannot read at all (glare, too thin, turned away, blurry, cut off at the edge of the photo) go in "unread":
+pos, where (e.g. "between Vol. 3 and Vol. 5 of Blue Lock", "far right, cut off"), and why.
+Books lying flat on top of others or face out also count; say so in seen. Never invent a title or volume number: a wrong
+guess makes the store's counts wrong. Spine text often runs top to bottom; manga volume numbers are often at the top or
+bottom of the spine.`;
+const SHELF_SCHEMA = {
+  type: "object", additionalProperties: false, required: ["spines", "unread", "note"],
+  properties: {
+    spines: { type: "array", items: { type: "object", additionalProperties: false,
+      required: ["pos", "title", "vol", "author", "publisher", "isbn", "copies", "sure", "seen"],
+      properties: { pos: { type: "integer" }, title: { type: "string" }, vol: { type: ["integer", "null"] }, author: { type: "string" },
+        publisher: { type: "string" }, isbn: { type: "string" }, copies: { type: "integer" },
+        sure: { type: "string", enum: ["high", "medium", "low"] }, seen: { type: "string" } } } },
+    unread: { type: "array", items: { type: "object", additionalProperties: false, required: ["pos", "where", "why"],
+      properties: { pos: { type: "integer" }, where: { type: "string" }, why: { type: "string" } } } },
+    note: { type: "string" }, // photo quality advice, e.g. "glare on the right third; retake from a little to the left"
+  },
+};
 // Anything shaped like a tax id, SSN or card/bank number is removed before and after the model sees the text.
 const PRIVATE = /\b\d{3}-\d{2}-\d{4}\b|\b\d{2}-\d{7}\b|\b(?:\d[ -]?){12,19}\b/g;
 const unprivate = (t: string) => t.replace(PRIVATE, (m) => /^97[89]\d{10}$/.test(m.replace(/\D/g, "")) ? m : "[removed]");
@@ -117,12 +145,52 @@ Deno.serve(async (req) => {
   if (!text.trim() && !img) return json({ error: "no-input" }, 400);
   if (text.length > 200000) return json({ error: "too-long", hint: "Split the document and send it in parts." }, 413);
   // daily limit per person (supabase/secure.sql): a stolen or runaway login can't run up the AI bill
-  const { data: take, error: takeErr } = await db.rpc("ai_take", { p_kind: "doc-import" });
+  const { data: take, error: takeErr } = await db.rpc("ai_take", { p_kind: body.mode === "shelf" ? "shelf" : "doc-import" });
   if (takeErr) return json({ error: "not-set-up", hint: "Run supabase/secure.sql in Supabase once." }, 503);
   if (!take?.ok) return json({ error: "limit", limit: take?.limit ?? 0, hint: "That's today's limit for this login. It resets tomorrow." }, 429);
   if (img && img[2].length > 6_000_000) return json({ error: "too-long", hint: "Take the photo again a little farther away." }, 413);
 
   const client = new Anthropic({ apiKey });
+  if (body.mode === "shelf") {
+    const { data: role } = await db.rpc("my_role");
+    if (!["owner", "manager", "lead"].includes(String(role))) return json({ error: "lead-only" }, 403);
+    if (!img) return json({ error: "no-input" }, 400);
+    try {
+      // deno-lint-ignore no-explicit-any
+      const params: any = {
+        model: MODEL, max_tokens: 16000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+        output_config: { effort: "medium", format: { type: "json_schema", schema: SHELF_SCHEMA } },
+        system: [{ type: "text", text: SHELF_SYSTEM, cache_control: { type: "ephemeral" } }],
+        messages: [{ role: "user", content: [
+          { type: "image", source: { type: "base64", media_type: `image/${img[1]}`, data: img[2] } },
+          { type: "text", text: `Shelf in the "${String(body.section ?? "").replace(/[^\w &',.-]/g, "").slice(0, 60)}" section. List every book, left to right.` }] }],
+      };
+      const res = await client.beta.messages.create(params);
+      if (res.stop_reason === "refusal") return json({ error: "refused" }, 422);
+      if (res.stop_reason === "max_tokens") return json({ error: "too-long", hint: "Photograph half the shelf at a time." }, 413);
+      const block = res.content.find((b) => b.type === "text");
+      if (!block) return json({ error: "no-output" }, 502);
+      // deno-lint-ignore no-explicit-any
+      const out = JSON.parse((block as any).text);
+      const clip = (x: unknown, n: number) => String(x ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+      // deno-lint-ignore no-explicit-any
+      const spines = (out.spines ?? []).slice(0, 400).map((x: any, i: number) => {
+        const isbn = clip(x.isbn, 20).replace(/[\s-]/g, "");
+        return { pos: Number.isInteger(x.pos) ? x.pos : i + 1, title: clip(x.title, 160), vol: Number.isInteger(x.vol) && x.vol >= 0 && x.vol < 1000 ? x.vol : null,
+          author: clip(x.author, 80), publisher: clip(x.publisher, 60), isbn: isbn && isbnOk(isbn) ? isbn : "",
+          copies: Math.min(Math.max(Number.isInteger(x.copies) ? x.copies : 1, 1), 50), sure: ["high", "medium", "low"].includes(x.sure) ? x.sure : "low", seen: clip(x.seen, 100) };
+      }).filter((x: { title: string }) => x.title);
+      // deno-lint-ignore no-explicit-any
+      const unread = (out.unread ?? []).slice(0, 200).map((x: any, i: number) => ({ pos: Number.isInteger(x.pos) ? x.pos : 900 + i, where: clip(x.where, 120), why: clip(x.why, 120) }));
+      return json({ spines, unread, note: clip(out.note, 300) });
+    } catch (e) {
+      if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
+      if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
+      if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
+      if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);
+      return json({ error: "server" }, 500);
+    }
+  }
   if (body.mode === "vendors") {
     const { data: role } = await db.rpc("my_role");
     if (role !== "owner" && role !== "manager") return json({ error: "manager-only" }, 403);
