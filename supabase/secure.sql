@@ -195,14 +195,14 @@ grant execute on function public.security_status() to authenticated;
 
 -- 6. Staff logins don't see private numbers (Dec 4 2026) ---------------------------------------------------------------
 -- Before this, a Front desk login could read every clock punch, every item cost and every expense.
---   exp        : expenses are store manager and owner only (like pay and the safe).
+--   exp        : expenses are store manager and owner only (like pay and the safe). So is the cash forecast (cashflow).
 --   inv, receiving : a Front desk login reads them without "cost" (what the store pays). Its saves keep the costs.
 --   shifts     : a Front desk login sees its own clock punches and who is clocked in right now, not other people's
 --                finished hours. Its saves keep everyone else's punches.
 -- Shift leads, managers and the owner see everything as before. The app reads through read_docs(), which does the
 -- hiding; Front desk logins can't read those three areas straight from the table any more.
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow') $$;
 grant execute on function public.private_doc(text) to authenticated;
 create or replace function public.masked_doc(k text) returns boolean language sql immutable as $$
   select k in ('inv','receiving','shifts') $$;

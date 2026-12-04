@@ -2110,7 +2110,7 @@ select public.is_owner() as you_are_owner, (select files_left from public.record
 -- ever saved where staff could read it.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 drop policy if exists "members read app data" on public.app_docs;
@@ -2154,7 +2154,7 @@ select public.private_doc('hr') as hr_private, public.private_doc('decisions') a
 -- owner's device.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 create or replace function public.owner_doc(k text) returns boolean language sql immutable as $$
@@ -2202,7 +2202,7 @@ select public.owner_doc('payroll') as payroll_owner_only;
 -- The app keeps 'opps' on the device until this has run (it asks private_doc('opps') first).
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 select public.private_doc('opps') as opps_private, public.private_doc('decisions') as decisions_private;
@@ -3792,7 +3792,7 @@ on conflict (id) do nothing;
 -- Every file that defines private_doc lists 'handmoney' too, so running an older file again keeps it private.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 select public.private_doc('handmoney') as handmoney_private;
