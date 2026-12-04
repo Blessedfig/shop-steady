@@ -62,15 +62,44 @@
     } else {
       c.append(h('p',null,'Not connected yet.'));
       c.append(isOwner() ? connectForm(st && st.shop) : A.needLevel('owner','Connecting Shopify',{inline:true, open:true}));
+      if (!isOwner() && A.myRole) c.append(whyNoConnect()); // signed in: the View as switch, or this login's level in the database
       if (!isOwner() && A.guide) c.append(A.guide('shopify')); // anyone can read the steps and gather the answers ahead of time
     }
     return c;
+  }
+  // Say exactly why the Connect button is hidden: the "View as" switch, or this login's level in the database.
+  function whyNoConnect(){
+    if (A.myRole === 'owner') return h('p',{class:'small'},'You are viewing as '+(A.tierName ? A.tierName(S().tier) : S().tier)+'. Set "View as" at the top to Owner to see the Connect button.');
+    return h('p',{class:'small muted'},'Only an owner login can connect Shopify. This login is set as '+(A.myRole || 'staff')+' in the database. '
+      +'If you are the owner, run this once in Supabase > SQL Editor with your sign-in email: update public.desk_members set role = \'owner\' where email = \'you@example.com\'; then reload the app.');
   }
   function connectForm(shop){
     const inp = h('input',{type:'text',value:shop || '',placeholder:'yourstore.myshopify.com','aria-label':'Shopify store address',autocomplete:'off'});
     const b = h('button',{class:'btn',type:'button'},'Connect Shopify');
     b.onclick = () => busy(b, 'Opening Shopify…', async () => { const r = await call('shopify-auth',{action:'start', shop:inp.value}); if (!r.url) throw new Error(r.hint || r.error || 'no link'); location.href = r.url; });
-    return h('div',null, h('p',{class:'small muted'},'Type the store\'s .myshopify.com address (Shopify admin > Settings > Domains). Shopify asks you to approve; then you come back here.'), h('div',{class:'row'}, inp, b), A.guide ? A.guide('shopify') : null);
+    return h('div',null, h('p',{class:'small muted'},'Type the store\'s .myshopify.com address (Shopify admin > Settings > Domains). Shopify asks you to approve; then you come back here.'), h('div',{class:'row'}, inp, b), whereToFind(), A.guide ? A.guide('shopify') : null);
+  }
+  // "Where to find this info": the store address, and (one time) the app keys Supabase needs before Connect works.
+  function whereToFind(){
+    const fn = ((window.DESK_CONFIG || {}).supabaseUrl || 'https://YOUR-PROJECT.supabase.co').replace(/\/$/,'') + '/functions/v1/shopify-auth';
+    const ol = items => h('ol',{class:'small'}, items.map(x => h('li',null,x)));
+    return h('details',{class:'card',style:'margin-top:.75rem'}, h('summary',null, h('b',null,'Where to find this info')),
+      h('h3',null,'Your .myshopify.com address'),
+      ol(['Sign in to Shopify admin (admin.shopify.com) on a computer.',
+          'Click Settings at the bottom left, then Domains.',
+          'Find the address that ends in .myshopify.com (for example yourstore.myshopify.com) and copy it into the box above.',
+          'It never changes, even if your shop has its own web address.']),
+      h('h3',null,'If Connect says "Shopify keys are not saved"'),
+      h('p',{class:'small muted'},'One-time setup: Downtown Stube talks to your store through a private Shopify app that only your store uses.'),
+      ol(['Go to dev.shopify.com/dashboard (same Shopify login). Under Apps, open Downtown Stube, or click Create app and name it that.',
+          h('span',null,'Open Versions, then the Active version. application_url and redirect_urls must both be: ', h('code',{style:'word-break:break-all'},fn), ' If not, click Create version, fix them and release it.'),
+          'On the app\'s Overview (Credentials box), copy the Client ID and the Client secret.',
+          'In Supabase, go to Edge Functions > Secrets. Add SHOPIFY_CLIENT_ID (the Client ID) and SHOPIFY_CLIENT_SECRET (the Client secret), then Save.',
+          'In the Dev Dashboard, open the app\'s Settings and click Enable bulk queries (products and stock use them). Shopify may ask you to verify with your passkey.',
+          'Come back here, type the address and tap Connect Shopify. Shopify shows Install app (with a "hasn\'t been reviewed" note, normal for your own app). Tap Install.']),
+      h('h3',null,'If it comes back "took too long or was started twice"'),
+      h('p',{class:'small muted'},'The server could not save the sign-in check. Run supabase/server-access.sql once in Supabase > SQL Editor, then tap Connect again.'),
+      h('p',{class:'small muted'},'Never paste the Secret into the app, an email or a chat. It only goes in Supabase Secrets.'));
   }
 
   function salesCard(days){

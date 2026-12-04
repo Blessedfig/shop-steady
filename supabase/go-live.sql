@@ -20,6 +20,7 @@
 --  14. social.sql        social posts: the owner's Facebook/Instagram/Pinterest connections (tokens never leave the database)
 --  15. handover.sql      hand-over: the money picture (handmoney) is store manager and owner only
 --  16. checkout.sql      Checkout screen: every Shopify sale as a receipt
+--  17. server-access.sql the server functions (Shopify connect/sync, invites, Ask) can read and write the app's tables
 -- Timers it sets (pg_cron): shopify-sync every 5 min, catalog-from-shopify hourly, auto-receive every 15 min,
 -- mailbox every 30 min, product-fix hourly, phone-line every 5 min (only when texts are waiting). They do nothing until Shopify is connected.
 begin;
@@ -3849,5 +3850,18 @@ alter table public.shopify_conn add column if not exists checkout_from timestamp
 -- Every 5 minutes (was 15). Products still refresh hourly; only sales are checked this often.
 select cron.unschedule(jobid) from cron.job where jobname = 'shopify-sync';
 select cron.schedule('shopify-sync', '*/5 * * * *', 'select public.shopify_tick()');
+
+
+-- ======================================================================
+-- server-access.sql
+-- ======================================================================
+-- Let the server functions (Shopify connect and sync, invites, Ask) read and write the app's tables.
+-- Found Dec 2 2026: the server key had no rights on any public table, so "Connect Shopify" lost its sign-in
+-- check and came back "expired". Only the server key gets these rights; nothing changes for the web app.
+-- Supabase > SQL Editor > New query > paste > Run. Running it again is safe.
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
 
 commit;
