@@ -53,6 +53,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const noFile = arts.ART.filter(id => !fs.existsSync(path.join(ROOT, 'app/art/guides/' + id + '.webp'))); ok(!noFile.length, 'every listed picture is in the build' + (noFile.length ? ': ' + noFile.join(', ') : ''));
   for (const id of ['sitcom-insurance-1','sitcom-insurance-2','sitcom-insurance-3']) ok(fs.existsSync(path.join(ROOT, 'app/art/guides/' + id + '.webp')), id + '.webp is in the build');
 
+  // Hand-over, handbook, first days and the why stories each show their own still (sitcom-ramp.js, Dec 4).
+  { const page = await mk({ width: 1280, height: 900 });
+    for (const [hash, art] of [['#/handover/start','sitcom-ramp-takeover'],['#/handover/calls','sitcom-ramp-know'],['#/handbook','sitcom-ramp-handbook'],['#/ramp','sitcom-ramp-mode'],['#/story/community','sitcom-story-community'],['#/story/regulars','sitcom-story-regulars']]) {
+      await view(page, 'owner', hash); await page.waitForTimeout(300);
+      const srcs = await page.evaluate(() => [...document.querySelectorAll('main .sc-frame img')].map(i => i.getAttribute('src')));
+      ok(srcs.length === 1 && srcs[0].includes(art), hash + ' shows its still (' + art + ')' + (srcs.length === 1 ? '' : ': found ' + srcs.length)); }
+    ok(!page.errs.length, 'hand-over and story stills: no page errors' + (page.errs.length ? ': ' + page.errs.join(' | ') : '')); }
+
   for (const [vp, tag] of [[{ width: 1280, height: 900 }, 'desktop'], [{ width: 390, height: 844 }, 'phone']]) {
     const page = await mk(vp);
     await view(page, 'owner', '#/lesson/insurance'); await settle(page);
