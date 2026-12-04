@@ -80,6 +80,42 @@ Don't re-prompt the whole picture to fix one thing: a new prompt redraws everyth
 
 A change that moves a whole body (making someone shorter) cannot be patched cleanly; regenerate that picture in a new chat instead.
 
+## Sets, cameras and storyboards (Christian, Dec 4 2026)
+
+The world is a real, planned place with rules and consequences. Christian approved the furnished sets on Dec 4 2026, so they are **locked**: nothing about a set changes unless the continuity log (`docs/CONTINUITY.md`) records an in-story change. Anything that departs from the plan fails QA.
+
+The plans and empty sets live in `app/art/sets/`:
+- `store-plan.png`: the store, Main Street at the top. Cameras **A** to the window (default), **B** to the nook, **C** at the counter, **D** the back room, **E** outside. The required labor-law posters board hangs in the center of the back-room back wall, beside the time clock and coat hooks, and never moves. So do the EXIT sign, extinguisher and first-aid kit.
+- `den-plan.png`: Augustus's den with every prop fixed (fieldstone fireplace, walnut shelves with the ladder on the left, the brass-ring floor globe on its three-legged stand by the lake window, two oxblood wingbacks, round walnut table with decanter and two glasses, brass bar cart by the green hall door). Cameras **A** to the fire, **B** to the lake, **C** to the door. Augustus sits in wingback R by the globe.
+- `places-plan.png`: Margot's office and Roscoe's office, one camera each.
+- `set-<place>-<camera>.webp`: the empty set picture for each camera. These are the look of record.
+
+Every picture is shot like a multi-camera sitcom:
+1. **Storyboard first.** Add the frame to `app/art/sets/storyboards.json`: set, camera, and for each person where they stand on the plan, which way they face, what they hold and do (and `screen` for where they appear in frame). Run `python3 app/art/sets/storyboard.py app/art/sets/storyboards.json <out>`: it draws the blocking on the plan next to a thumbnail on the empty set.
+2. **Attach the design to ChatGPT**, every time: the cast lineup, the empty set picture for that camera, and the storyboard frame, with the fixed set text. ChatGPT draws from the design; it never invents the room.
+3. **QA adds three checks:** the set matches the empty set picture (walls, doors, windows, furniture, props in their places); the blocking matches the storyboard (who is where, facing, holding); nothing contradicts the continuity log.
+
+Weather and season show only through windows. Time of day may change; furniture may not.
+
+### Body language matches the feeling (Christian, Dec 4 2026)
+
+Every person's body tells the same story as their face and their line. Each storyboard frame gives every person a `feel`: the emotion, then the body that shows it (posture, hands, which way the torso faces, where the eyes go, how close they stand). The cues follow Vanessa Van Edwards, *Cues: Master the Secret Language of Charismatic Communication* (Portfolio, 2022), chapters 1 and 3 to 6, summarized in our own words. Nothing from the book is copied into the app.
+
+- **Charisma is warmth plus competence** (ch. 1). The mentors show both. Someone low on both reads as easy to overlook, which is where Sam starts.
+- **Leader cues** (ch. 3): leaning toward what interests you, an open body with nothing held in front as a barrier, the torso and toes turned toward the person you care about, sensible distance, and eye contact that holds.
+- **Warmth cues** (ch. 4): head tilt when listening, nods, a quick eyebrow raise of recognition, real smiles that crinkle the eyes, light friendly touch where it fits, and mirroring the other person's pose when in sync.
+- **Power cues** (ch. 5): shoulders down and away from the ears, head up, feet a little apart, steepled fingers, explaining with the hands in view, palms up to invite and palms down to settle. **Point at things, not at people**: to call on someone, use an open palm.
+- **Danger cues** (ch. 6): stepping or leaning away (distancing), self-soothing touches, arms or objects held across the body as a block, hands on the forehead with eyes down (shame), a one-sided smirk (contempt), and a pulled-down mouth (doubt).
+- **Congruence** (ch. 6): words, face and body agree. A mismatch reads as false, so use one only when that is the joke.
+
+Baselines:
+- Augustus: high warmth and high competence. Slow and still, open palms, steady gaze, leans back only to set up a punchline.
+- Margot: competence first (upright, grounded, steeple), warmed by a head tilt and real smiles. She calls on people with an open palm, never a pointed finger or marker.
+- Roscoe: too much at once. Over-leans and talks with both hands in view, which reads as honest. When he is uneasy about a rule he distances or self-soothes, and that shows his inner conflict.
+- June: fronts whoever she teases. She teases with an eyebrow raise, a head tilt and a closed smile, not a one-sided smirk (that reads as contempt).
+- Walt: big and open, all heart. His tell is self-soothing (rubbing his neck, gripping the mug) when money scares him.
+- Sam: starts turtled, with shoulders high, hands hidden and eyes down. Lesson by lesson he gets more grounded and open until he stands like a leader. The art shows his arc.
+
 ## QA: reject on any of these
 
 Style
@@ -88,6 +124,13 @@ Style
 - [ ] Faces have real eyes (whites, colored iris, highlight), expressive brows and mouths. No solid dot eyes, no one-line mouths.
 - [ ] Every face shows the emotion the scene asked for.
 - [ ] Colors stay in the Supper Club palette.
+
+Set and blocking (compare against the empty set picture and the storyboard)
+- [ ] The room matches its plan and empty set: every wall, door, window, shelf and prop in its place, same colors.
+- [ ] Each person stands where the storyboard puts them, facing the right way, holding the right things.
+- [ ] Nothing contradicts the continuity log (something sold, fixed, moved or added stays that way).
+- [ ] Each body matches its `feel` and the speech balloons: posture, hands, torso facing and gaze all say the same thing as the face. No mixed signals unless they are the joke.
+- [ ] Nobody points a finger, pen or marker at a person (open palm instead); pointing at things is fine. Teasing is an eyebrow raise and closed smile, not a one-sided smirk.
 
 Characters (compare against the lineup)
 - [ ] Walt: pear-shaped, bald pink crown, gray walrus mustache, glasses on head, brandy/pine plaid, pine suspenders, cream mug.

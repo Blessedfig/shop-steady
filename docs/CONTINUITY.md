@@ -1,0 +1,11 @@
+# Continuity log: the comic world
+
+The sets in `app/art/sets/` are locked (Christian, Dec 4 2026). The only way a set changes is an in-story event written here,
+with the lesson or story where it happens. Every later picture must show the change. Newest last.
+
+| When (lesson or story) | Where | What changed for good |
+|---|---|---|
+| Insurance, cold open | Store, ceiling above the counter side | The roof leak drips during the storm. From the next store scene on, a neat patched square of new ceiling shows where it was. |
+| Why story "goodjobs" | Store, display table | Sam sold the reading lamp on the display table. It is gone from that table afterward. |
+| Why story "regulars" | Store | Mrs. Kowalski's book club now meets in the reading nook (Thursday evenings). |
+| Hand-over "know" | Back room, furnace | The furnace trick is written in the app. A small blank card is taped on the furnace from then on. |
