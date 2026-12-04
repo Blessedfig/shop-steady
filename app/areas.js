@@ -29,7 +29,7 @@
   ];
   // Group order inside each area. Screens listed here that are not built yet (open pull requests) are simply skipped.
   const GROUPS = {
-    home:   {'Start here':['ramp','handbook','handover'], 'Run the shift':['checklists','kiosk','till','pickup','checkin','out'], 'Coming up':['calendar'], 'Write it down':['notes','ask'], 'This device':['alerts']},
+    home:   {'Start here':['ramp','handbook','handover'], 'Run the shift':['handoff','checklists','kiosk','till','pickup','checkin','out'], 'Coming up':['calendar'], 'Write it down':['notes','ask'], 'This device':['alerts']},
     money:  {'How it\'s going':['week','yearend'], 'Books and taxes':['books','taxsum','taxlog','expenses','mileage','equipment','records','importrec'],
              'Loans and owner pay':['loans','ownerpay'], 'Cash':['safe']},
     people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payroll','payrollpaid','payrollsetup'],
@@ -148,6 +148,7 @@
     // One thing at a time: the end-of-day recap, then "Do this next" (ramp.js).
     let nx = null;
     if (window.SSRamp){ const m = SSRamp.askMode && SSRamp.askMode(); if (m) v.append(m); const r = SSRamp.recap(); if (r) v.append(r); try { nx = SSRamp.nextUp(); } catch(e){} const c = window.SSJune ? SSJune.home() : SSRamp.card(); if (c) v.append(c); }
+    if (A.handoffCard){ const ho = A.handoffCard(); if (ho) v.append(ho); } // the last shift's note (handoff.js)
     if (A.myClock){ const mc = A.myClock(); if (mc) v.append(mc); } // shift leads and managers: clock in from their own phone
     if (A.quickJot){ const q = A.quickJot(); if (q) v.append(q); }
     let list = needsList();
