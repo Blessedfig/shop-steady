@@ -771,10 +771,10 @@
      "name": "roscoe",
      "at": [
       150,
-      250
+      262
      ],
      "face": 90,
-     "does": "in the middle of the shop floor near the reading nook, unrolling a ridiculously long paper lease from both hands across the floor like a scroll, pages covered only in blank gray lines; his briefcase at his feet",
+     "does": "in the middle of the shop floor in the aisle between the new releases table and the staff picks table, unrolling a ridiculously long paper lease from both hands across the floor like a scroll, pages covered only in blank gray lines; his briefcase at his feet",
      "screen": [
       0.24,
       0.84,
@@ -786,10 +786,10 @@
      "name": "walt",
      "at": [
       245,
-      285
+      268
      ],
      "face": 0,
-     "does": "kneeling on the paper in the middle of the floor, reading glasses on, peering at one page, one hand flat on the paper; his cream mug set down on the floor beside him",
+     "does": "kneeling on the paper in the aisle, in front of the staff picks table, reading glasses on, peering at one page, one hand flat on the paper; his cream mug set down on the floor beside him",
      "screen": [
       0.48,
       0.9,
@@ -801,10 +801,10 @@
      "name": "sam",
      "at": [
       355,
-      255
+      262
      ],
      "face": 200,
-     "does": "at the far end of the paper by the display table, one leg tangled in the loops of paper, politely trying to free himself with both hands",
+     "does": "at the far end of the paper near the end of the counter, one leg tangled in the loops of paper, politely trying to free himself with both hands",
      "screen": [
       0.72,
       0.84,
