@@ -4,7 +4,7 @@
   const D = window.SSSitcomData; if (!D) return;
   Object.assign(D.SCENES, {
  "guide:ein": {
-  "ep": "Sand at the beach",
+  "ep": "EIN",
   "trope": "The too-good-to-be-true deal",
   "scenes": [
    {
@@ -33,7 +33,7 @@
   ]
  },
  "guide:permit": {
-  "ep": "The state's half",
+  "ep": "Seller's permit",
   "trope": "The obvious question",
   "scenes": [
    {
@@ -57,7 +57,7 @@
   ]
  },
  "guide:s211": {
-  "ep": "The expensive thing",
+  "ep": "Resale cert (S-211)",
   "trope": "Proud of the wrong thing",
   "scenes": [
    {
@@ -86,7 +86,7 @@
   ]
  },
  "guide:san": {
-  "ep": "A nickname for the building",
+  "ep": "SAN",
   "trope": "The misunderstanding",
   "scenes": [
    {
@@ -115,7 +115,7 @@
   ]
  },
  "guide:refs": {
-  "ep": "The coffee guy",
+  "ep": "References",
   "trope": "The misunderstanding",
   "scenes": [
    {
@@ -144,7 +144,7 @@
   ]
  },
  "guide:storefront": {
-  "ep": "Not my nostrils",
+  "ep": "Storefront proof",
   "trope": "The photo shoot",
   "scenes": [
    {
@@ -173,7 +173,7 @@
   ]
  },
  "guide:prh": {
-  "ep": "The good flannel",
+  "ep": "Penguin Random House (direct)",
   "trope": "Dressing up for the big meeting",
   "scenes": [
    {
@@ -202,7 +202,7 @@
   ]
  },
  "guide:prhss": {
-  "ep": "Please don't",
+  "ep": "PRH Self-Service (ordering site)",
   "trope": "The night owl",
   "scenes": [
    {
@@ -231,7 +231,7 @@
   ]
  },
  "guide:ss": {
-  "ep": "Best cursive",
+  "ep": "Simon & Schuster (direct)",
   "trope": "Old-school overkill",
   "scenes": [
    {
@@ -260,7 +260,7 @@
   ]
  },
  "guide:hachette": {
-  "ep": "A whole shelf",
+  "ep": "Hachette Book Group (direct)",
   "trope": "The new kid's question",
   "scenes": [
    {
@@ -289,7 +289,7 @@
   ]
  },
  "guide:harper": {
-  "ep": "You'd like the bar",
+  "ep": "HarperCollins (direct)",
   "trope": "The misunderstanding",
   "scenes": [
    {
@@ -318,7 +318,7 @@
   ]
  },
  "guide:macmillan": {
-  "ep": "In ink",
+  "ep": "Macmillan (MPS)",
   "trope": "Fear of commitment",
   "scenes": [
    {
@@ -347,7 +347,7 @@
   ]
  },
  "guide:scholastic": {
-  "ep": "Where's a pen",
+  "ep": "Scholastic (Trade)",
   "trope": "Too excited to wait",
   "scenes": [
    {
@@ -376,7 +376,7 @@
   ]
  },
  "guide:bookazine": {
-  "ep": "Ten invoices ago",
+  "ep": "Bookazine (wholesaler)",
   "trope": "Where were you when I needed you?",
   "scenes": [
    {
@@ -405,7 +405,7 @@
   ]
  },
  "guide:lunar": {
-  "ep": "Not the moon",
+  "ep": "Lunar Distribution (comics and manga)",
   "trope": "The misunderstanding",
   "scenes": [
    {
@@ -434,7 +434,7 @@
   ]
  },
  "guide:faire": {
-  "ep": "The library candle",
+  "ep": "Faire (wholesale marketplace)",
   "trope": "The shopping spree",
   "scenes": [
    {
@@ -463,7 +463,7 @@
   ]
  },
  "guide:amazon": {
-  "ep": "The tape always pays",
+  "ep": "Amazon Business",
   "trope": "Hunting for a loophole",
   "scenes": [
    {
@@ -492,7 +492,7 @@
   ]
  },
  "guide:shopify": {
-  "ep": "Your mother",
+  "ep": "Connect Shopify",
   "trope": "The overprotective parent",
   "scenes": [
    {
@@ -521,7 +521,7 @@
   ]
  },
  "guide:quickbooks": {
-  "ep": "Your best work",
+  "ep": "QuickBooks Online",
   "trope": "Stuck in the old ways",
   "scenes": [
    {
@@ -550,7 +550,7 @@
   ]
  },
  "guide:twilio": {
-  "ep": "It said hi back",
+  "ep": "Twilio (phone order line)",
   "trope": "Talking to the machine",
   "scenes": [
    {
@@ -574,7 +574,7 @@
   ]
  },
  "guide:stripe": {
-  "ep": "Use the store's",
+  "ep": "Stripe (deposit links)",
   "trope": "The shortcut",
   "scenes": [
    {
@@ -603,7 +603,7 @@
   ]
  },
  "guide:facebook": {
-  "ep": "Twelve likes",
+  "ep": "Facebook Page posting",
   "trope": "Camera-shy",
   "scenes": [
    {
@@ -632,7 +632,7 @@
   ]
  },
  "guide:instagram": {
-  "ep": "Mostly lunch",
+  "ep": "Instagram posting",
   "trope": "Oversharing",
   "scenes": [
    {
@@ -661,7 +661,7 @@
   ]
  },
  "guide:pinterest": {
-  "ep": "Pin the store",
+  "ep": "Pinterest pins",
   "trope": "The misunderstanding",
   "scenes": [
    {
@@ -690,7 +690,7 @@
   ]
  },
  "guide:mailbox": {
-  "ep": "Never sends",
+  "ep": "Store mailbox (read only)",
   "trope": "Privacy panic",
   "scenes": [
    {
@@ -719,7 +719,7 @@
   ]
  },
  "guide:helper": {
-  "ep": "Enjoying the running",
+  "ep": "Browser helper (on vendor sites)",
   "trope": "Too eager",
   "scenes": [
    {
@@ -748,7 +748,7 @@
   ]
  },
  "guide:orderin": {
-  "ep": "Not yet",
+  "ep": "Ordering a book in for a customer",
   "trope": "Saying no too fast",
   "scenes": [
    {
