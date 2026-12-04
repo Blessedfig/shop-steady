@@ -809,7 +809,17 @@
     "june"
    ],
    "where": "How-to guide \"permit\" (The state's half)",
-   "prompt": "Sam stands in the middle of the shop holding a book out in front of him with both hands, baffled, eyebrows up. June stands beside him with her tablet held in the crook of one arm, smiling with her mouth closed and patting his shoulder with her free hand. Placement, left to right: Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing."
+   "prompt": "Sam stands in the middle of the shop holding a book out in front of him with both hands, baffled, eyebrows up. June stands beside him with her tablet held in the crook of one arm, smiling with her mouth closed and patting his shoulder with her free hand. Placement, left to right: Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing.",
+   "camera": "shop-A",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-A",
+    [
+     "sam",
+     "june"
+    ],
+    "Winter afternoon. Camera A, to the window. Sam: in the aisle between the new releases table and the staff picks table, holding a book out in front of him with both hands, staring at it; baffled: eyebrows up, head tilted, mouth slightly open, shoulders raised. June: beside Sam, tablet held in the crook of one arm, patting his shoulder with her free hand; fond reassurance: closed-mouth smile, torso turned toward Sam, relaxed shoulders. Placement, left to right: Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-guide-s211",
@@ -820,7 +830,17 @@
     "walt"
    ],
    "where": "How-to guide \"s211\" (The expensive thing)",
-   "prompt": "In the shop's back room among stacked cardboard shipping boxes. Walt pats the top box of a tall stack with one hand and puts his other hand over his heart, proud. Margot stands facing him holding up a single blank form in one hand, the other hand on her hip, one eyebrow raised with a wry closed-mouth smile. Placement, left to right: Margot, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing."
+   "prompt": "In the shop's back room among stacked cardboard shipping boxes. Walt pats the top box of a tall stack with one hand and puts his other hand over his heart, proud. Margot stands facing him holding up a single blank form in one hand, the other hand on her hip, one eyebrow raised with a wry closed-mouth smile. Placement, left to right: Margot, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing.",
+   "camera": "shop-D",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-D",
+    [
+     "margot",
+     "walt"
+    ],
+    "Winter afternoon. Camera D, the back room. Margot: at the near end of the receiving table, holding up a single blank form in one hand, the other hand on her hip; wry: one eyebrow raised, closed-mouth smile, weight on one hip, chin slightly down. Walt: on the far side of the receiving table beside a tall stack of cardboard shipping boxes on the table, patting the top box with one hand, the other hand over his heart; his cream mug on the table; proud: chest out, chin up, beaming. Placement, left to right: Margot, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-guide-san",
@@ -831,7 +851,17 @@
     "june"
    ],
    "where": "How-to guide \"san\" (A nickname for the building)",
-   "prompt": "Sam stands behind the shop counter, only his upper body above it, holding a clipboard with a blank form in both hands and squinting at it, puzzled. June leans on the customer side of the counter with her tablet in one hand, explaining with her other hand open, a patient closed-mouth smile. Placement, left to right: Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing."
+   "prompt": "Sam stands behind the shop counter, only his upper body above it, holding a clipboard with a blank form in both hands and squinting at it, puzzled. June leans on the customer side of the counter with her tablet in one hand, explaining with her other hand open, a patient closed-mouth smile. Placement, left to right: Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing.",
+   "camera": "shop-C",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-C",
+    [
+     "june",
+     "sam"
+    ],
+    "Winter afternoon. Camera C, the counter. June: customer side of the counter, leaning one forearm on the countertop with her tablet in that hand, the other hand open palm-up, explaining; patient teacher: closed-mouth smile, head tilted, relaxed shoulders. Sam: behind the counter, holding a clipboard with a blank form in both hands, squinting at it; puzzled: brow knitted, head tilted, lips pushed to one side. Placement, left to right: June, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-guide-refs",
@@ -854,7 +884,18 @@
     "june"
    ],
    "where": "How-to guide \"storefront\" (Not my nostrils)",
-   "prompt": "Outside the shop on the brick sidewalk. Sam holds his phone up in both hands, its back toward the viewer, aiming it far too close at Walt, who stands right in front of the shop door leaning into the shot with a big grin, blocking the shop sign above him. June stands to the side with her tablet under one arm, laughing with her hand over her mouth. Placement, left to right: Walt, then Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing."
+   "prompt": "Outside the shop on the brick sidewalk. Sam holds his phone up in both hands, its back toward the viewer, aiming it far too close at Walt, who stands right in front of the shop door leaning into the shot with a big grin, blocking the shop sign above him. June stands to the side with her tablet under one arm, laughing with her hand over her mouth. Placement, left to right: Walt, then Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing.",
+   "camera": "shop-E",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-E",
+    [
+     "sam",
+     "walt",
+     "june"
+    ],
+    "Winter afternoon. Camera E, outside, the storefront. Walt: right in front of the green door, leaning his face toward Sam's phone with a huge grin, his head blocking the blank sign board above the door; hammy delight: big toothy grin, eyebrows up, leaning in. Sam: on the sidewalk, seen mostly from behind, holding his phone up in both hands far too close to Walt's face, the phone's screen toward Sam; earnest focus: hunched forward, elbows up, concentrating. June: on the sidewalk to the side, tablet under one arm, stifling a giggle behind her free hand, mouth closed; amused: eyes crinkled, shoulders shaking, hand over her mouth. Placement, left to right: Sam, then Walt, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-guide-prh",
@@ -865,7 +906,17 @@
     "june"
    ],
    "where": "How-to guide \"prh\" (The good flannel)",
-   "prompt": "In the shop in front of a tall bookshelf, Walt straightens his suspenders with both thumbs and puffs out his chest, very pleased with himself. June stands beside him holding her tablet with its screen facing her, smiling with her mouth closed and one eyebrow raised in amusement. Placement, left to right: Walt, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing."
+   "prompt": "In the shop in front of a tall bookshelf, Walt straightens his suspenders with both thumbs and puffs out his chest, very pleased with himself. June stands beside him holding her tablet with its screen facing her, smiling with her mouth closed and one eyebrow raised in amusement. Placement, left to right: Walt, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing.",
+   "camera": "shop-A",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-A",
+    [
+     "walt",
+     "june"
+    ],
+    "Winter afternoon. Camera A, to the window. Walt: in front of the tall fiction shelves on the left wall, straightening his suspenders with both thumbs, chest puffed out; his cream mug set on the new releases table behind him; very pleased with himself: chin up, chest out, wide smile. June: beside Walt, holding her tablet with its screen facing her; amused: one eyebrow raised, closed-mouth smile, glancing sideways at Walt. Placement, left to right: Walt, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-guide-prhss",
@@ -877,7 +928,17 @@
    ],
    "where": "How-to guide \"prhss\" (Please don't)",
    "prompt": "Sam sits on a stool behind the shop counter with an open laptop in front of him on the countertop, its screen facing him, rubbing his hands together with mischievous excitement. June stands beside the counter with her tablet tucked under one arm, holding one hand up with an open palm toward him, a friendly \"hold on\" gesture, one eyebrow raised and a closed-mouth smile. Placement, left to right: Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing.",
-   "redrawn": "2026-12-04: June's finger wag changed to an open palm 'hold on' gesture"
+   "redrawn": "2026-12-04: June's finger wag changed to an open palm 'hold on' gesture",
+   "camera": "shop-C",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-C",
+    [
+     "sam",
+     "june"
+    ],
+    "Winter afternoon. Camera C, the counter. Sam: sitting on a stool behind the counter, an open laptop on the countertop in front of him with its screen facing him, rubbing his hands together; mischievous excitement: grinning, eyes wide, leaning toward the laptop. June: customer side of the counter near its end, tablet tucked under one arm, holding her other hand up with an open palm toward Sam, a friendly 'hold on'; calm and firm: one eyebrow raised, closed-mouth smile, torso toward Sam. Placement, left to right: Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-guide-ss",
@@ -888,7 +949,17 @@
     "june"
    ],
    "where": "How-to guide \"ss\" (Best cursive)",
-   "prompt": "Sam stands at the shop counter proudly holding up a pen in one hand and a printed blank form in the other, beaming. June stands beside him with her free hand pressed to her forehead in a fond facepalm, smiling with her mouth closed, her tablet held in her other hand. Placement, left to right: Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing."
+   "prompt": "Sam stands at the shop counter proudly holding up a pen in one hand and a printed blank form in the other, beaming. June stands beside him with her free hand pressed to her forehead in a fond facepalm, smiling with her mouth closed, her tablet held in her other hand. Placement, left to right: Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing.",
+   "camera": "shop-C",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-C",
+    [
+     "sam",
+     "june"
+    ],
+    "Winter afternoon. Camera C, the counter. Sam: behind the counter, proudly holding up a pen in one hand and a printed blank form in the other; beaming pride: big grin, chest out, arms raised. June: behind the counter beside Sam, her free hand pressed to her forehead in a fond facepalm, her tablet held in her other hand; fond exasperation: eyes closed, closed-mouth smile, head shaking. Placement, left to right: Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-guide-hachette",
@@ -900,7 +971,18 @@
     "walt"
    ],
    "where": "How-to guide \"hachette\" (A whole shelf)",
-   "prompt": "In the shop's manga aisle. Sam holds a tall stack of manga books in both arms, peeking around it. Margot, visiting in her blazer, gestures at the full shelf with one open hand, confident closed-mouth smile. Walt stands beside her nodding, holding his mug. Placement, left to right: Sam, then Margot, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing."
+   "prompt": "In the shop's manga aisle. Sam holds a tall stack of manga books in both arms, peeking around it. Margot, visiting in her blazer, gestures at the full shelf with one open hand, confident closed-mouth smile. Walt stands beside her nodding, holding his mug. Placement, left to right: Sam, then Margot, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing.",
+   "camera": "shop-C",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-C",
+    [
+     "walt",
+     "sam",
+     "margot"
+    ],
+    "Winter afternoon. Camera C, the counter. Walt: customer side, just past the south end of the counter, holding his cream mug, nodding; agreeable: nodding, soft smile, relaxed. Sam: beside Walt, a tall stack of manga books held in both arms, peeking around the side of the stack; eager but swamped: eyes wide, peeking, grinning. Margot: in front of the manga section of the tall shelves on the right wall, gesturing at the full shelf with one open hand, leather folio under her other arm; confident: chin up, closed-mouth smile, open palm toward the shelf. Placement, left to right: Walt, then Sam, then Margot. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-guide-harper",
