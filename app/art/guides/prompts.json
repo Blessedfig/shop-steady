@@ -1318,6 +1318,48 @@
    "where": "Reading people lesson, scene 2 (look up and turn)",
    "prompt": "Winter afternoon. Camera C. Behind the shop counter, Sam has just looked up from a handheld barcode scanner, which now lies on the counter in front of him; both his hands rest open and visible on the counter top, his torso turns toward a customer arriving from the left, eyebrows up, a real warm smile that reaches his eyes. June stands behind the counter beside him on the left, coaching: one relaxed open palm, fingers together, gesturing toward the customer and the front door (not pointing a finger), tablet tucked under her other arm, closed-mouth smile, leaning slightly toward Sam. In the left foreground on the customer side, a customer in a winter coat and knit hat (a friendly older person in plain clothes with no logos or words) steps toward the counter with a small smile. Placement, left to right: the customer, then June, then Sam.",
    "redrawn": "2026-12-04 on the locked set from its storyboard (brief images app/art/sets/brief-sitcom-greet-2-a.png and -b.png); blocking and body language per storyboards.json"
+  },
+  {
+   "id": "sitcom-talkers-1",
+   "size": "1536x1024",
+   "setting": "shop",
+   "cast": [
+    "roscoe",
+    "walt",
+    "june"
+   ],
+   "where": "Talkers lesson, scene 1 (Cold open)",
+   "camera": "shop-C",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-C",
+    [
+     "roscoe",
+     "walt",
+     "june"
+    ],
+    "Winter afternoon. Camera C, the counter. Roscoe: customer side of the counter, leaning far over the countertop toward Walt, both hands up mid-gesture telling a long story, briefcase at his feet; delighted storyteller, eyes bright, mouth open mid-sentence, oblivious. Walt: behind the counter facing Roscoe, gripping his cream mug in both hands, head tilted, nodding; trapped but polite: patient smile, eyebrows slightly up, still turned toward Roscoe. June: behind the counter just beside Walt, one hand on the countertop, the other an open palm toward the two waiting customers; brisk and kind: one eyebrow raised, closed-mouth smile. A customer: first waiting customer: a plain made-up adult in a winter coat, holding two books, waiting patiently in line; patient, glancing at the clock. A customer: second waiting customer: a different plain made-up adult in a knit hat, holding one book, peeking around the first; mildly impatient, eyebrows up. Placement, left to right: Roscoe, then Walt, then June, then a customer, then a customer. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
+  },
+  {
+   "id": "sitcom-talkers-2",
+   "size": "1536x1024",
+   "setting": "shop",
+   "cast": [
+    "walt",
+    "roscoe"
+   ],
+   "where": "Talkers lesson, scene 2 (Act one: the kind exit)",
+   "camera": "shop-C",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-C",
+    [
+     "walt",
+     "roscoe"
+    ],
+    "Winter afternoon. Camera C, the counter. Walt: behind the counter, shoulders and feet already turned toward the register tablet on the left, a stack of books held in both hands, smiling back at Roscoe over his shoulder; his cream mug on the counter; warm but done: friendly smile, relaxed, body pointed away. Roscoe: customer side of the counter, stepping back from it with both hands up in a good-natured 'say no more' gesture, his briefcase standing on the floor by his feet; gets it, grinning, eyebrows up, good-natured. Placement, left to right: Walt, then Roscoe. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   }
  ],
  "settings": {

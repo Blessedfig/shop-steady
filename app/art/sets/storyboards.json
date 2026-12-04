@@ -1395,6 +1395,129 @@
      ]
     }
    ]
+  },
+  {
+   "id": "sitcom-talkers-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Talkers: the gutter story",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "roscoe",
+     "at": [
+      478,
+      116
+     ],
+     "face": 0,
+     "does": "customer side of the counter, leaning far over the countertop toward Walt, both hands up mid-gesture telling a long story, briefcase at his feet",
+     "feel": "delighted storyteller, eyes bright, mouth open mid-sentence, oblivious",
+     "screen": [
+      0.36,
+      0.86,
+      0.5
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      552,
+      128
+     ],
+     "face": 180,
+     "does": "behind the counter facing Roscoe, gripping his cream mug in both hands, head tilted, nodding",
+     "feel": "trapped but polite: patient smile, eyebrows slightly up, still turned toward Roscoe",
+     "screen": [
+      0.5,
+      0.74,
+      0.4
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      552,
+      162
+     ],
+     "face": 200,
+     "does": "behind the counter just beside Walt, one hand on the countertop, the other an open palm toward the two waiting customers",
+     "feel": "brisk and kind: one eyebrow raised, closed-mouth smile",
+     "screen": [
+      0.63,
+      0.74,
+      0.36
+     ]
+    },
+    {
+     "name": "customer",
+     "at": [
+      440,
+      176
+     ],
+     "face": 315,
+     "does": "first waiting customer: a plain made-up adult in a winter coat, holding two books, waiting patiently in line",
+     "feel": "patient, glancing at the clock",
+     "screen": [
+      0.76,
+      0.92,
+      0.5
+     ]
+    },
+    {
+     "name": "customer",
+     "at": [
+      405,
+      196
+     ],
+     "face": 315,
+     "does": "second waiting customer: a different plain made-up adult in a knit hat, holding one book, peeking around the first",
+     "feel": "mildly impatient, eyebrows up",
+     "screen": [
+      0.88,
+      0.95,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-talkers-2",
+   "set": "shop",
+   "cam": "C",
+   "title": "Talkers: the kind exit",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      552,
+      112
+     ],
+     "face": 270,
+     "does": "behind the counter, shoulders and feet already turned toward the register tablet on the left, a stack of books held in both hands, smiling back at Roscoe over his shoulder; his cream mug on the counter",
+     "feel": "warm but done: friendly smile, relaxed, body pointed away",
+     "screen": [
+      0.42,
+      0.74,
+      0.4
+     ]
+    },
+    {
+     "name": "roscoe",
+     "at": [
+      482,
+      150
+     ],
+     "face": 180,
+     "does": "customer side of the counter, stepping back from it with both hands up in a good-natured 'say no more' gesture, his briefcase standing on the floor by his feet",
+     "feel": "gets it, grinning, eyebrows up, good-natured",
+     "screen": [
+      0.6,
+      0.86,
+      0.5
+     ]
+    }
+   ]
   }
  ]
 }
