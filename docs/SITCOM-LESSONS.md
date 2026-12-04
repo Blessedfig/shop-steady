@@ -26,14 +26,16 @@ comedian's rhythm, never their material. Everything stays workplace-appropriate,
 
 Scores run 0 to 100: O openness, C conscientiousness, E extraversion, A agreeableness, N neuroticism (how easily stressed). They keep each person's choices, lines and body language the same from lesson to lesson. Each character is either an **ideal fit** for their role (the Gallant who shows how it's done) or a **deliberate mismatch** the app eases (the Goofus whose weak spot a feature covers). Sam's scores move on purpose, because the story is his growth.
 
-| Who (role) | O | C | E | A | N | Fit | The app feature that helps |
-|---|---|---|---|---|---|---|---|
-| Walt (owner) | 55 | 35 | 75 | 85 | 65 | Mismatch. Customers love him, but he's disorganized and money scares him. | Daily checklists, Do this next, live money view and cash forecast, ripple sliders that show the hidden cost first. |
-| Sam (new hire, future owner) | 70 | 30 → 75 | 50 | 90 | 70 → 35 | Mismatch that becomes a fit. Big heart, scattered and nervous at first. | New mode with step-by-step guides, skill levels, the "?" on every screen, the shift note. As his C rises and N falls, he moves to Expert mode. |
-| June (front desk, gets people using the app) | 85 | 70 | 80 | 60 | 25 | Ideal fit. Curious, social, unflappable; lower agreeableness lets her push. | She is the Gallant for setup and connections: Connect buttons, Show me overlays, quick start. |
-| Margot (MBA mentor) | 50 | 95 | 70 | 60 | 20 | Ideal fit for teaching it by the book. Her one risk is being too rigid for a small shop. | The owner-stories flags where MBA advice and small-owner reality differ soften her. |
-| Augustus (old entrepreneur) | 75 | 70 | 40 | 80 | 10 | Ideal fit. Patient, warm, plays the long game. | The why behind every task and the relationship notes: vendors, regulars, community report. |
-| Roscoe (lawyer) | 85 | 40 | 90 | 50 | 60 | Deliberate conflict, the Goofus and Gallant engine: a rule breaker teaching rules. | Legal check, the fixed labor-law poster board, hiring-you-can-trust steps, and risk sliders that show what a shortcut really costs. |
+**Rule (Christian, Dec 4 2026): their flaws are what the app solves.** Every character has one main flaw that comes from their scores. Lessons show that flaw causing trouble and then the app easing it, so the reader sees their own weak spot and the fix.
+
+| Who (role) | O | C | E | A | N | Role fit | Main flaw | App feature that fixes it |
+|---|---|---|---|---|---|---|---|---|
+| Walt (owner) | 55 | 35 | 75 | 85 | 65 | Mismatch | Disorganized, and avoids money until it scares him. | Daily checklists, Do this next, live money view, cash forecast, ripple sliders that show hidden costs first. |
+| Sam (new hire, future owner) | 70 | 30 → 75 | 50 | 90 | 70 → 35 | Mismatch that grows into a fit | Scattered and nervous, afraid to ask. | New mode with step-by-step guides, the "?" on every screen, skill levels, shift note. He graduates to Expert mode. |
+| June (front desk, app champion) | 85 | 70 | 80 | 60 | 25 | Ideal fit | Moves too fast and assumes everyone gets tech, leaving people behind. | Super-simple literal-steps version, New/Expert modes, "explain this", Show me overlays. |
+| Margot (MBA mentor) | 50 | 95 | 70 | 60 | 20 | Ideal fit | Rigid textbook answers that don't always fit a small shop. | Owner-stories flags where MBA advice and small-owner reality differ; the why with checked evidence. |
+| Augustus (old entrepreneur) | 75 | 70 | 40 | 80 | 10 | Ideal fit | Everything he knows lives in his head and his relationships, so it walks out the door with him. | Hand-over plan, "what only the old manager knew", vendor and regular notes, the why behind each task. |
+| Roscoe (lawyer) | 85 | 40 | 90 | 50 | 60 | Deliberate conflict (Goofus and Gallant) | Tempted by shortcuts. | Legal check, the fixed labor-law poster board, hiring-you-can-trust steps, risk sliders that show what a shortcut really costs. |
 
 Worldviews: Walt, a handshake should be enough and the store is family. Sam, wants to do right by everyone and fears he isn't enough yet. June, good tools make work feel lighter and people use what's fun. Margot, process and numbers protect people. Augustus, relationships are the real balance sheet. Roscoe, every rule exists because someone got burned, and he knows the shortcuts too well.
 
