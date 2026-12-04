@@ -1,0 +1,165 @@
+{
+ "note": "Blocking for each comic still: map units of that set's plan (store: street at top, x right; den: fireplace at top). face is degrees: 0 east (right), 90 south (down), 180 west, 270 north (up).",
+ "frames": [
+  {
+   "id": "sitcom-insurance-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Cold open: the leak",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      300,
+      95
+     ],
+     "face": 90,
+     "does": "under the ceiling drip, holds his cream mug up high in both hands to catch it, beaming at June",
+     "screen": [
+      0.3,
+      0.86,
+      0.62
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      300,
+      160
+     ],
+     "face": 0,
+     "does": "balances three closed hardcovers flat on his head with both hands, looking up at the leak",
+     "screen": [
+      0.5,
+      0.84,
+      0.66
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      390,
+      205
+     ],
+     "face": 230,
+     "does": "leans one elbow on the counter's end, tablet hugged to her chest, deadpan look at Walt",
+     "screen": [
+      0.72,
+      0.8,
+      0.56
+     ]
+    }
+   ],
+   "props": [
+    {
+     "t": "drip",
+     "at": [
+      300,
+      80
+     ]
+    }
+   ],
+   "when": "rainy evening, rain on the windows"
+  },
+  {
+   "id": "sitcom-insurance-2",
+   "set": "shop",
+   "cam": "A",
+   "title": "Act one: three little words",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      120,
+      250
+     ],
+     "face": 0,
+     "does": "beside a small easel whiteboard with three blank colored bars, points her marker at Roscoe",
+     "screen": [
+      0.28,
+      0.84,
+      0.6
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      235,
+      300
+     ],
+     "face": 270,
+     "does": "sits on a stool between them with his mug, watching like a tennis match",
+     "pose": "sit",
+     "screen": [
+      0.5,
+      0.86,
+      0.4
+     ]
+    },
+    {
+     "name": "roscoe",
+     "at": [
+      355,
+      230
+     ],
+     "face": 180,
+     "does": "just inside the door, one hand raised high like an eager schoolboy, briefcase in the other",
+     "screen": [
+      0.7,
+      0.8,
+      0.54
+     ]
+    }
+   ],
+   "props": [
+    {
+     "t": "easel",
+     "at": [
+      90,
+      230
+     ]
+    }
+   ],
+   "when": "winter afternoon"
+  },
+  {
+   "id": "sitcom-insurance-3",
+   "set": "den",
+   "cam": "A",
+   "title": "The den: the policy",
+   "who": [
+    {
+     "name": "augustus",
+     "at": [
+      455,
+      220
+     ],
+     "face": 200,
+     "does": "sits in wingback R by the globe, crystal glass in one hand, deadpan, telling the 1958 story",
+     "pose": "sit",
+     "screen": [
+      0.72,
+      0.8,
+      0.42
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      185,
+      225
+     ],
+     "face": 340,
+     "does": "perched on the front edge of wingback L, mug forgotten in both hands, leaning in, puzzled",
+     "pose": "sit",
+     "screen": [
+      0.36,
+      0.8,
+      0.42
+     ]
+    }
+   ],
+   "when": "evening, fire lit"
+  }
+ ]
+}

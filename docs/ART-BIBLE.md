@@ -80,6 +80,23 @@ Don't re-prompt the whole picture to fix one thing: a new prompt redraws everyth
 
 A change that moves a whole body (making someone shorter) cannot be patched cleanly; regenerate that picture in a new chat instead.
 
+## Sets, cameras and storyboards (Christian, Dec 4 2026)
+
+The world is a real, planned place with rules and consequences. Once Christian approves the furnished sets they are **locked**: nothing about a set changes unless the continuity log (`docs/CONTINUITY.md`) records an in-story change. Anything that departs from the plan fails QA.
+
+The plans and empty sets live in `app/art/sets/`:
+- `store-plan.png`: the store, Main Street at the top. Cameras **A** to the window (default), **B** to the nook, **C** at the counter, **D** the back room, **E** outside. The required labor-law posters board hangs in the center of the back-room back wall, beside the time clock and coat hooks, and never moves. So do the EXIT sign, extinguisher and first-aid kit.
+- `den-plan.png`: Augustus's den with every prop fixed (fieldstone fireplace, walnut shelves with the ladder on the left, the brass-ring floor globe on its three-legged stand by the lake window, two oxblood wingbacks, round walnut table with decanter and two glasses, brass bar cart by the green hall door). Cameras **A** to the fire, **B** to the lake, **C** to the door. Augustus sits in wingback R by the globe.
+- `places-plan.png`: Margot's office and Roscoe's office, one camera each.
+- `set-<place>-<camera>.webp`: the empty set picture for each camera. These are the look of record.
+
+Every picture is shot like a multi-camera sitcom:
+1. **Storyboard first.** Add the frame to `app/art/sets/storyboards.json`: set, camera, and for each person where they stand on the plan, which way they face, what they hold and do (and `screen` for where they appear in frame). Run `python3 app/art/sets/storyboard.py app/art/sets/storyboards.json <out>`: it draws the blocking on the plan next to a thumbnail on the empty set.
+2. **Attach the design to ChatGPT**, every time: the cast lineup, the empty set picture for that camera, and the storyboard frame, with the fixed set text. ChatGPT draws from the design; it never invents the room.
+3. **QA adds three checks:** the set matches the empty set picture (walls, doors, windows, furniture, props in their places); the blocking matches the storyboard (who is where, facing, holding); nothing contradicts the continuity log.
+
+Weather and season show only through windows. Time of day may change; furniture may not.
+
 ## QA: reject on any of these
 
 Style
@@ -88,6 +105,11 @@ Style
 - [ ] Faces have real eyes (whites, colored iris, highlight), expressive brows and mouths. No solid dot eyes, no one-line mouths.
 - [ ] Every face shows the emotion the scene asked for.
 - [ ] Colors stay in the Supper Club palette.
+
+Set and blocking (compare against the empty set picture and the storyboard)
+- [ ] The room matches its plan and empty set: every wall, door, window, shelf and prop in its place, same colors.
+- [ ] Each person stands where the storyboard puts them, facing the right way, holding the right things.
+- [ ] Nothing contradicts the continuity log (something sold, fixed, moved or added stays that way).
 
 Characters (compare against the lineup)
 - [ ] Walt: pear-shaped, bald pink crown, gray walrus mustache, glasses on head, brandy/pine plaid, pine suspenders, cream mug.
