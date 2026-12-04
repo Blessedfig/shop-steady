@@ -549,6 +549,99 @@
      ]
     }
    ]
+  },
+  {
+   "id": "sitcom-guide-stripe",
+   "set": "shop",
+   "cam": "C",
+   "title": "Stripe guide: use the store's",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "roscoe",
+     "at": [
+      480,
+      115
+     ],
+     "face": 0,
+     "does": "customer side, one forearm on the counter, other hand open palm-up toward the store's register tablet",
+     "screen": [
+      0.38,
+      0.86,
+      0.58
+     ],
+     "feel": "knowing: eyebrow raised, head tilt, small closed grin, open palm presenting the register (points at the thing, never at Walt)"
+    },
+    {
+     "name": "walt",
+     "at": [
+      540,
+      140
+     ],
+     "face": 180,
+     "does": "behind the counter, holding his own brown leather wallet up proudly in one hand, coffee mug in the other",
+     "screen": [
+      0.6,
+      0.74,
+      0.42
+     ],
+     "feel": "proud and unaware: chin up, chest out, wide happy smile, wallet held high"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-ownerpay-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Owner pay: the intervention",
+   "when": "winter night, lamplight, shop closed",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      540,
+      95
+     ],
+     "face": 90,
+     "does": "behind the counter, gently laying a plaid blanket over Walt's shoulders with both hands, whispering to June across Walt",
+     "screen": [
+      0.4,
+      0.74,
+      0.42
+     ],
+     "feel": "tender: soft eyes, careful slow hands, shoulders curved toward Walt"
+    },
+    {
+     "name": "walt",
+     "at": [
+      540,
+      140
+     ],
+     "face": 180,
+     "does": "asleep on a stool behind the counter, head on his folded arms beside his mug",
+     "screen": [
+      0.53,
+      0.74,
+      0.3
+     ],
+     "feel": "exhausted: slumped, peaceful sleeping face"
+    },
+    {
+     "name": "june",
+     "at": [
+      540,
+      185
+     ],
+     "face": 270,
+     "does": "behind the counter on the right, tablet held up against her chest in both hands, looking at Sam",
+     "screen": [
+      0.66,
+      0.74,
+      0.43
+     ],
+     "feel": "determined and caring: chin up, brows set and level, firm closed-mouth smile, steady eyes (no narrowed eyes, no one-sided smirk)"
+    }
+   ]
   }
  ]
 }
