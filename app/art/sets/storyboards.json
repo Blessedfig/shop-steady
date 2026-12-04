@@ -1,5 +1,5 @@
 {
- "note": "Blocking for each comic still: map units of that set's plan (store: street at top, x right; den: fireplace at top). face is degrees: 0 east (right), 90 south (down), 180 west, 270 north (up). feel: the person's emotion and the body language that shows it (posture, hands, torso facing, gaze, distance), after Vanessa Van Edwards's warmth and competence cues.",
+ "note": "Blocking for each comic still: map units of that set's plan (store: street at top, x right; den: fireplace at top). face is degrees: 0 east (right), 90 south (down), 180 west, 270 north (up). feel: the person's emotion and the body language that shows it (posture, hands, torso facing, gaze, distance), after Vanessa Van Edwards, Cues (2022); see docs/ART-BIBLE.md.",
  "frames": [
   {
    "id": "sitcom-insurance-1",
@@ -50,7 +50,7 @@
       0.8,
       0.56
      ],
-     "feel": "amused disbelief: weight on one hip, torso turned toward Walt, one eyebrow up, lips pressed in a held-back smirk"
+     "feel": "amused disbelief: weight on one hip, torso turned toward Walt, one eyebrow up, head tilted, closed-mouth smile (not a one-sided smirk)"
     }
    ],
    "props": [
@@ -77,13 +77,13 @@
       250
      ],
      "face": 0,
-     "does": "beside a small easel whiteboard with three blank colored bars, points her marker at Roscoe",
+     "does": "beside a small easel whiteboard with three blank colored bars, calls on Roscoe with an open palm, marker in the other hand",
      "screen": [
       0.28,
       0.84,
       0.6
      ],
-     "feel": "warm authority: tall and upright, hand on hip, head tilted, marker pointing, fond look over her glasses"
+     "feel": "warm authority: tall and upright, hand on hip, head tilted, calling on Roscoe with an open palm (marker held, not pointed at him), fond look over her glasses"
     },
     {
      "name": "walt",

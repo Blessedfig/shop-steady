@@ -99,15 +99,22 @@ Weather and season show only through windows. Time of day may change; furniture 
 
 ### Body language matches the feeling (Christian, Dec 4 2026)
 
-Every person's body tells the same story as their face and their line. Each storyboard frame gives every person a `feel`: the emotion, then the body that shows it (posture, hands, which way the torso faces, where the eyes go, how close they stand). The cues follow Vanessa Van Edwards's research on warmth and competence (Captivate, Cues), put in our own words:
+Every person's body tells the same story as their face and their line. Each storyboard frame gives every person a `feel`: the emotion, then the body that shows it (posture, hands, which way the torso faces, where the eyes go, how close they stand). The cues follow Vanessa Van Edwards, *Cues: Master the Secret Language of Charismatic Communication* (Portfolio, 2022), chapters 1 and 3 to 6, summarized in our own words. Nothing from the book is copied into the app.
 
-- **Warmth** shows as an open body: torso turned toward the other person, hands visible, head tilt, real smiles that reach the eyes, leaning in when interested.
-- **Competence** shows as a grounded body: upright, still, feet planted, slow deliberate gestures, a steepled or calm hand.
-- **Low confidence** shows as a closed body: shoulders up, arms across, hands hidden, shrinking, looking away.
-- **Mixed signals** (a smile with crossed arms, words of welcome with the torso turned away) read as false. Use them only when that is the joke.
-- People who are talking front each other; distance shows how close they are.
+- **Charisma is warmth plus competence** (ch. 1). The mentors show both. Someone low on both reads as easy to overlook, which is where Sam starts.
+- **Leader cues** (ch. 3): leaning toward what interests you, an open body with nothing held in front as a barrier, the torso and toes turned toward the person you care about, sensible distance, and eye contact that holds.
+- **Warmth cues** (ch. 4): head tilt when listening, nods, a quick eyebrow raise of recognition, real smiles that crinkle the eyes, light friendly touch where it fits, and mirroring the other person's pose when in sync.
+- **Power cues** (ch. 5): shoulders down and away from the ears, head up, feet a little apart, steepled fingers, explaining with the hands in view, palms up to invite and palms down to settle. **Point at things, not at people**: to call on someone, use an open palm.
+- **Danger cues** (ch. 6): stepping or leaning away (distancing), self-soothing touches, arms or objects held across the body as a block, hands on the forehead with eyes down (shame), a one-sided smirk (contempt), and a pulled-down mouth (doubt).
+- **Congruence** (ch. 6): words, face and body agree. A mismatch reads as false, so use one only when that is the joke.
 
-Baselines: Augustus is slow and open, with visible palms and a steady gaze. Margot is upright and competent, softened by a head tilt and a real smile. Roscoe has too much energy and leans in, with his hands always visible. June fronts whoever she is teasing, eyebrows up. Sam starts closed and shrinking and opens up into a confident stance as he grows over the story.
+Baselines:
+- Augustus: high warmth and high competence. Slow and still, open palms, steady gaze, leans back only to set up a punchline.
+- Margot: competence first (upright, grounded, steeple), warmed by a head tilt and real smiles. She calls on people with an open palm, never a pointed finger or marker.
+- Roscoe: too much at once. Over-leans and talks with both hands in view, which reads as honest. When he is uneasy about a rule he distances or self-soothes, and that shows his inner conflict.
+- June: fronts whoever she teases. She teases with an eyebrow raise, a head tilt and a closed smile, not a one-sided smirk (that reads as contempt).
+- Walt: big and open, all heart. His tell is self-soothing (rubbing his neck, gripping the mug) when money scares him.
+- Sam: starts turtled, with shoulders high, hands hidden and eyes down. Lesson by lesson he gets more grounded and open until he stands like a leader. The art shows his arc.
 
 ## QA: reject on any of these
 
@@ -123,6 +130,7 @@ Set and blocking (compare against the empty set picture and the storyboard)
 - [ ] Each person stands where the storyboard puts them, facing the right way, holding the right things.
 - [ ] Nothing contradicts the continuity log (something sold, fixed, moved or added stays that way).
 - [ ] Each body matches its `feel` and the speech balloons: posture, hands, torso facing and gaze all say the same thing as the face. No mixed signals unless they are the joke.
+- [ ] Nobody points a finger, pen or marker at a person (open palm instead); pointing at things is fine. Teasing is an eyebrow raise and closed smile, not a one-sided smirk.
 
 Characters (compare against the lineup)
 - [ ] Walt: pear-shaped, bald pink crown, gray walrus mustache, glasses on head, brandy/pine plaid, pine suspenders, cream mug.
