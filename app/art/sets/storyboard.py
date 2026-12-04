@@ -18,7 +18,8 @@ F = lambda n, b=False: ImageFont.truetype('/usr/share/fonts/truetype/dejavu/Deja
 SETS = {
   'shop': {'plan': 'store-plan.png', 'origin': (160, 130), 'crop': (150, 95, 775, 960),
            'cams': {'A': ((155, 500), (230, 0), 64), 'B': ((470, 130), (150, 480), 60), 'C': ((120, 110), (480, 130), 62),
-                    'D': ((310, 580), (310, 790), 80)}},
+                    'D': ((310, 580), (310, 790), 80), 'E': ((300, -110), (300, 100), 70)},
+           'crops': {'E': (150, 0, 775, 960)}},
   'den':  {'plan': 'den-plan.png', 'origin': (120, 130), 'crop': (100, 110, 780, 750),
            'cams': {'A': ((320, 560), (320, 0), 66), 'B': ((40, 330), (640, 200), 62), 'C': ((600, 320), (0, 330), 62)}},
 }
@@ -54,7 +55,7 @@ def frame(fr, out):
         d.text(P(x+20, y+12), w['name'].capitalize(), fill=c, font=F(13, True))
     for pr in fr.get('props', []):
         x, y = pr['at']; d.rectangle([P(x-8, y-8), P(x+8, y+8)], outline='#b4553b', width=3); d.text(P(x+12, y-8), pr['t'], fill='#b4553b', font=F(12, True))
-    plan = plan.crop(S['crop']); plan = plan.resize((int(plan.width*720/plan.height), 720))
+    plan = plan.crop(S.get('crops', {}).get(fr['cam'], S['crop'])); plan = plan.resize((int(plan.width*720/plan.height), 720))
     # thumbnail on the empty set for this camera
     th = Image.open(os.path.join(HERE, 'set-%s-%s.webp' % (fr['set'], fr['cam']))).convert('RGB').resize((1080, 720)); t = ImageDraw.Draw(th, 'RGBA')
     for w in sorted(fr['who'], key=lambda w: w.get('screen', [0, 0])[1]):

@@ -160,6 +160,251 @@
     }
    ],
    "when": "evening, fire lit"
+  },
+  {
+   "id": "sitcom-loans-1",
+   "set": "shop",
+   "cam": "A",
+   "title": "Loans: the glossy flyer",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      290,
+      260
+     ],
+     "face": 0,
+     "does": "waves a glossy blank flyer in the air, bouncing with excitement",
+     "screen": [
+      0.42,
+      0.86,
+      0.5
+     ]
+    },
+    {
+     "name": "margot",
+     "at": [
+      350,
+      255
+     ],
+     "face": 180,
+     "does": "one hand on hip, the other calmly sliding the flyer out of his hand, looking over her glasses",
+     "screen": [
+      0.6,
+      0.85,
+      0.64
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-guide-faire",
+   "set": "shop",
+   "cam": "C",
+   "title": "Faire guide: the candle",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      480,
+      150
+     ],
+     "face": 0,
+     "does": "customer side of the counter, holds a small jar candle to his nose with both hands, eyes closed in bliss",
+     "screen": [
+      0.44,
+      0.86,
+      0.5
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      540,
+      135
+     ],
+     "face": 180,
+     "does": "behind the counter, tablet in both hands with its screen facing her, closed-mouth smile; open box of gift items on the counter",
+     "screen": [
+      0.63,
+      0.74,
+      0.46
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-structure-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Structure: two piggy banks",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "roscoe",
+     "at": [
+      480,
+      115
+     ],
+     "face": 0,
+     "does": "customer side, leans over the counter pointing at the two piggy banks in mock horror",
+     "screen": [
+      0.38,
+      0.86,
+      0.58
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      540,
+      140
+     ],
+     "face": 180,
+     "does": "behind the counter, tipping coins from a green piggy bank into an orange one, pleased",
+     "screen": [
+      0.6,
+      0.74,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-structure-2",
+   "set": "shop",
+   "cam": "C",
+   "title": "Structure: so sure",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "june",
+     "at": [
+      525,
+      95
+     ],
+     "face": 180,
+     "does": "sits on the counter top swinging her boots, tablet in her lap, playful challenging grin at Walt",
+     "screen": [
+      0.3,
+      0.72,
+      0.4
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      470,
+      150
+     ],
+     "face": 0,
+     "does": "customer side, chest puffed out, finger raised, very sure of himself",
+     "screen": [
+      0.5,
+      0.88,
+      0.5
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      470,
+      195
+     ],
+     "face": 340,
+     "does": "beside Walt, wincing, scratching the back of his head",
+     "screen": [
+      0.7,
+      0.88,
+      0.62
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-licenses-1",
+   "set": "shop",
+   "cam": "E",
+   "title": "Licenses: the sign",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "roscoe",
+     "at": [
+      370,
+      -50
+     ],
+     "face": 200,
+     "does": "on the sidewalk, arms crossed, one eyebrow raised, looking up at Walt with a worried grin",
+     "screen": [
+      0.28,
+      0.9,
+      0.55
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      290,
+      -15
+     ],
+     "face": 270,
+     "does": "on a stepladder by the green door, hanging the blank wooden sign under the awning, beaming",
+     "screen": [
+      0.58,
+      0.72,
+      0.46
+     ]
+    }
+   ],
+   "props": [
+    {
+     "t": "ladder",
+     "at": [
+      290,
+      -15
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-licenses-2",
+   "set": "shop",
+   "cam": "C",
+   "title": "Licenses: Sam on the phone",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      540,
+      120
+     ],
+     "face": 180,
+     "does": "behind the counter, cream desk phone receiver at his ear (left hand), writing on a notepad (right hand), tongue out",
+     "screen": [
+      0.48,
+      0.74,
+      0.56
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      490,
+      165
+     ],
+     "face": 300,
+     "does": "customer side, leaning on the counter with her tablet, proud surprise, small thumbs up",
+     "screen": [
+      0.7,
+      0.86,
+      0.54
+     ]
+    }
+   ]
   }
  ]
 }
