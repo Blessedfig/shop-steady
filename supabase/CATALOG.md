@@ -129,6 +129,13 @@ The `mailbox` function reads the Zoho mailbox every 30 minutes for shipping emai
 3. Deploy `supabase/functions/mailbox` with "Verify JWT" off (the timer has no sign-in; the code checks the key or the person).
 The timer runs only after Shopify is connected (it reuses that timer key).
 
+**Order and bill emails (Email watch).** The same run also keeps every order, shipping, receipt and bill email from Faire,
+PRH, Amazon, eBay, AbeBooks, U.S. Bank, CoVantage, Shopify and the utility in `order_mail` (run `supabase/order-watch.sql`).
+The app reads them with the "Are my orders all in?" and "Bills and accounts" readers when a manager opens it.
+A second mailbox: add `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` (Google OAuth client, scope
+`gmail.readonly` only), or simply forward vendor mail from Gmail to the store inbox with a Gmail filter.
+Shopify counts change only from "Add to Shopify now" on a box someone checked in (`shopify-sync`, action `receive`).
+
 ## Supplier replies (Vendor setup)
 For every vendor that isn't Active yet, mail from its domain (taken from its emails and website) is filed under that vendor:
 replies, automatic acknowledgements and bounces. **Supplier mail waiting on you** lists replies and bounces until you mark them done.

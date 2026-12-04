@@ -111,6 +111,50 @@ Deno.serve(async (req) => {
     return j.data;
   }
 
+  // ---------- add a checked-in box to Shopify's counts (manager or owner, one press per box) ----------
+  // body: { action:"receive", box:"<arrival or Receiving id>", ref:"Faire H93VJCM52C", lines:[{code:"978...", qty:3}] }
+  // Only stock someone counted in the app arrives here. Each box + title is logged in stock_adds, so a second press
+  // (or a retry) never adds twice; Shopify's own idempotency key and changeFromQuantity check guard the same thing there.
+  if (action === "receive") {
+    if (who === "timer") return json({ error: "manager-only" }, 403);
+    const box = String(body.box ?? "").slice(0, 80), ref = String(body.ref ?? "").slice(0, 120);
+    // deno-lint-ignore no-explicit-any
+    const lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, 200).map((l: any) => ({ code: String(l.code ?? "").replace(/[\s-]/g, "").slice(0, 60), qty: Math.round(Number(l.qty)) }))
+      .filter((l: { code: string; qty: number }) => /^[A-Za-z0-9._]{1,60}$/.test(l.code) && l.qty > 0 && l.qty < 10000); // safe inside the .or() filter below
+    if (!box || !lines.length) return json({ error: "nothing-to-add" }, 400);
+    const locs = await gql(`{ locations(first: 10, includeInactive: false) { nodes { id name isActive fulfillsOnlineOrders } } }`);
+    const loc = (locs.locations.nodes ?? []).find((l: { id: string }) => body.location && l.id.endsWith("/" + String(body.location))) ?? locs.locations.nodes?.[0];
+    if (!loc) return json({ error: "No Shopify location found." }, 409);
+    const out: { code: string; qty: number; ok: boolean; note: string }[] = [];
+    for (const l of lines) {
+      const key = (box + ":" + l.code).slice(0, 200);
+      const { data: done } = await admin.from("stock_adds").select("ok,note").eq("key", key).maybeSingle();
+      if (done?.ok) { out.push({ ...l, ok: true, note: "already added" }); continue; }
+      const { data: v } = await admin.from("shopify_variants").select("variant_id,inventory_item_id,product_title,tracked")
+        .or(`barcode.eq.${l.code},sku.eq.${l.code}`).limit(1).maybeSingle();
+      if (!v?.inventory_item_id) { out.push({ ...l, ok: false, note: "not in Shopify yet: add the product first" }); continue; }
+      let note = "", ok = false, before: number | null = null;
+      try {
+        const item = "gid://shopify/InventoryItem/" + v.inventory_item_id;
+        const q = await gql(`query($id: ID!, $loc: ID!) { inventoryItem(id: $id) { tracked inventoryLevel(locationId: $loc) { quantities(names: ["available"]) { name quantity } } } }`, { id: item, loc: loc.id });
+        if (q.inventoryItem && q.inventoryItem.tracked === false) throw new Error("Shopify isn't tracking this item's stock");
+        before = q.inventoryItem?.inventoryLevel?.quantities?.[0]?.quantity ?? null;
+        if (before === null) throw new Error("not stocked at " + loc.name);
+        const d = await gql(`mutation($input: InventoryAdjustQuantitiesInput!, $key: String!) {
+          inventoryAdjustQuantities(input: $input) @idempotent(key: $key) { inventoryAdjustmentGroup { id } userErrors { code field message } } }`,
+          { key, input: { name: "available", reason: "received", referenceDocumentUri: "downtown-stube://box/" + encodeURIComponent(box) + (ref ? "?ref=" + encodeURIComponent(ref) : ""),
+            changes: [{ delta: l.qty, inventoryItemId: item, locationId: loc.id, changeFromQuantity: before }] } });
+        note = (d.inventoryAdjustQuantities.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
+        ok = !note;
+        if (ok) await admin.from("shopify_variants").update({ available: before + l.qty }).eq("variant_id", v.variant_id);
+      } catch (e) { note = (e as Error).message; }
+      await admin.from("stock_adds").upsert({ key, item_key: l.code, qty: l.qty, ref, variant_id: v.variant_id, before_qty: before, ok, note: (ok ? "" : note).slice(0, 300), by_email: who });
+      out.push({ ...l, ok, note: ok ? `${before} → ${before! + l.qty}` : note });
+    }
+    await log("receive", out.every((x) => x.ok), `${out.filter((x) => x.ok).length} of ${out.length} titles added to ${loc.name} from ${ref || box}, by ${who}`);
+    return json({ location: loc.name, lines: out });
+  }
+
   // ---------- apply approved changes (owner) ----------
   if (action === "apply" || action === "apply-auto") {
     const KINDS = ["cost", "vendor", "barcode", "price", "type", "tracked"];

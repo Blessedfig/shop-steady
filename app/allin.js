@@ -185,18 +185,21 @@
   // adds the stock to Shopify itself when the order is delivered, so Faire boxes don't ask for "add to Shopify counts".
   function faireMail(html){
     const raw = String(html||''), t = plain(one(raw)); if (!/faire/i.test(raw)) return [];
-    const order = ((/Order summary\s+([A-Z0-9]{10})\b/.exec(t) || /Order #?\s*([A-Z0-9]{10})\b/.exec(t) || [])[1]) || (((/\/orders\/o_([a-z0-9]{10})/i.exec(raw) || [])[1]) || '').toUpperCase();
+    const order = ((/Order summary\s+#?([A-Z0-9]{10})\b/.exec(t) || /Order #?\s*([A-Z0-9]{10})\b/.exec(t) || [])[1]) || (((/\/orders\/o_([a-z0-9]{10})/i.exec(raw) || [])[1]) || '').toUpperCase();
     if (!order) return [];
     const brand = ((/([A-Z][\w&'’. -]{1,60}?) is working on your order/.exec(t) || /Your order (?:with|from) ([\w&'’. -]{2,60}?) (?:will ship|has shipped|is on its way|was delivered|has been delivered)/i.exec(t) || /as soon as ([\w&'’. -]{2,60}?)\s+confirms/i.exec(t) || [])[1] || '').trim();
     const head = raw.split(/Ideas for you/i)[0], lines = [];
-    for (const m of head.matchAll(/alt="([^"]{3,160})"/g)){ const name = m[1].replace(/&#x27;|&#39;/g,"'").replace(/&amp;/g,'&').split(' : ')[0].trim(); if (name && !lines.some(l => l.t === title(name))) lines.push(tline(name, 1)); }
+    // newer order emails print "<product> $15.00 Qty: 2" next to each picture: take the quantity when it is there
+    const qtyNear = name => { const i = t.indexOf(name.slice(0, 30)); const q = i >= 0 ? /Qty:\s*(\d{1,4})/.exec(t.slice(i, i + 400)) : null; return q ? +q[1] : 1; };
+    for (const m of head.matchAll(/alt="([^"]{3,160})"/g)){ const full = m[1].replace(/&#x27;|&#39;/g,"'").replace(/&amp;/g,'&').trim(), name = full.split(' : ')[0].trim(); if (name && !lines.some(l => l.t === title(name))) lines.push(tline(name, qtyNear(full))); }
     const eta = (/Estimated (?:arrival|delivery)(?: is)?:?\s*([A-Z][a-z]{2} \d{1,2}(?:\s*-\s*\d{1,2})?)/.exec(t) || [])[1] || '';
     const trk = (/Tracking (?:number|#)?:?\s*([A-Z0-9]{8,34})/i.exec(t) || [])[1] || '';
+    const size = +((/\b(\d{1,4}) items? ·/.exec(t) || [])[1]) || null; // "76 items · $1,159.44" in the order summary
     const base = {ven:'Faire', order, po:'', ref:brand, date:today(), eta, whole:true, autoCounted:true};
     if (/order (?:was|has been) cancell?ed|cancelled your order/i.test(t)) return [Object.assign(base, {kind:'cancel', lines, why:'Cancelled on Faire'})];
     if (/(?:was|has been) delivered/i.test(t)) return [Object.assign(base, {kind:'ship', lines:[], deliveredOn:today(), tracking:trk, carrier:carrierOf(trk), merge:true})];
     if (/has shipped|is on its way|shipped your order|tracking/i.test(t) && trk) return [Object.assign(base, {kind:'ship', lines:[], tracking:trk, carrier:carrierOf(trk), merge:true})];
-    if (/working on your order|will ship on|received your order|thanks for your order/i.test(t)) return [Object.assign(base, {kind:'order', lines:lines.length ? lines : [tline('Faire order '+order, 1)]})];
+    if (/working on your order|will ship on|received your order|thanks for your order/i.test(t)) return [Object.assign(base, size ? {size} : {}, {kind:'order', lines:lines.length ? lines : [tline('Faire order '+order, 1)]})];
     return [];
   }
   function readNotices(text){ return [...prhAsn(text), ...prhConfirm(text), ...prhCancel(text), ...prhPayment(text), ...amazonMail(text), ...ebayMail(text), ...abeMail(text), ...faireMail(text)]; }
@@ -289,6 +292,29 @@
     return 'Not yet: '+[r.tocheck.length ? r.tocheck.length+' box'+(r.tocheck.length>1?'es':'')+' to check' : '', r.after.length ? r.after.length+' box'+(r.after.length>1?'es':'')+' to finish up' : '', r.ontheway.length ? r.ontheway.length+' on the way' : '',
       r.back.length ? units(r.back)+' book'+(units(r.back)>1?'s':'')+' backordered' : '', r.cancelled.length ? r.cancelled.length+' cancelled by the vendor' : '', r.payments.length ? r.payments.length+' payment problem'+(r.payments.length>1?'s':'') : ''].filter(Boolean).join(', ')+'.'; };
 
+  // ---------- Shopify counts, after someone counted the box ----------
+  // Only what was counted at check-in (got minus damaged), never what the email said. One press per box and title:
+  // the server logs each one (stock_adds), so a second press or a retry doesn't add twice. Faire boxes never come here
+  // (Faire's own Shopify app adds them).
+  function countedLines(x){
+    const got = {}; x.recs.forEach(r => (r.lines||[]).forEach(l => { const c = ncode(l.code); got[c] = (got[c]||0) + Math.max(0, (l.got||0) - (l.bad||0)); }));
+    return x.stock.map(l => ({code:ncode(l.code), t:l.t, qty:got[ncode(l.code)] || 0})).filter(l => l.qty > 0 && !/^t:/.test(l.code));
+  }
+  async function toShopify(x, btn){
+    const lines = countedLines(x), skipped = x.stock.length - lines.length;
+    if (!lines.length) return toast('Nothing counted with an ISBN in this box. Check it in first, or use the Shopify file.');
+    if (!confirm('Add these to Shopify\'s counts now?\n\n' + lines.map(l => '+' + l.qty + '  ' + (l.t || l.code)).join('\n') + (skipped ? '\n\n(' + skipped + ' without an ISBN or not counted are left out.)' : ''))) return;
+    btn.disabled = true; btn.textContent = 'Adding…';
+    try {
+      const {data, error} = await A.sb.functions.invoke('shopify-sync', {body:{action:'receive', box:x.sh.id, ref:x.sh.ven + ' ' + (x.g.order || x.g.po || ''), lines:lines.map(l => ({code:l.code, qty:l.qty}))}});
+      if (error) throw error; if (data && data.error) throw new Error(data.error === 'not-connected' ? 'Shopify is not connected yet' : data.error);
+      const bad = (data.lines || []).filter(l => !l.ok);
+      if (!bad.length){ x.sh.counted = {at:new Date().toISOString(), by:A.me(), shopify:true}; A.save(); toast('Added to Shopify at ' + data.location); A.route(); return; }
+      btn.disabled = false; btn.textContent = 'Add to Shopify now';
+      alert('Added ' + ((data.lines || []).length - bad.length) + ' of ' + (data.lines || []).length + '. Not added:\n' + bad.map(l => l.code + ': ' + l.note).join('\n') + '\n\nPress again after fixing; titles already added are skipped.');
+    } catch (e){ btn.disabled = false; btn.textContent = 'Add to Shopify now'; toast('Could not add: ' + (e.message || e)); }
+  }
+
   // ---------- screen ----------
   const ref = g => [g.po ? 'PO '+g.po : '', g.order ? 'order '+g.order : ''].filter(Boolean).join(' · ');
   const chip = (txt, cls) => h('span',{class:'chip '+(cls||'')}, txt);
@@ -327,7 +353,8 @@
           h('button',{class:'btn sm',type:'button',onclick:()=>{ sp.o.status = 'Arrived'; (sp.o.when = sp.o.when || {})['Arrived'] = today(); A.save(); toast(sp.c.n+'\'s order marked arrived'); A.go('customers'); }},'Tell '+sp.c.n.split(' ')[0]))),
         x.stock.length ? h('div',null, h('p',{class:'small'}, 'For the shelf: '+x.stock.map(l => (l.t || l.code)+' ×'+l.qty).join(' · ')),
           h('div',{class:'row'}, x.recs[0] ? h('a',{class:'btn ghost sm',href:'#/shipment/'+x.recs[0].id},'Get the Shopify file') : h('button',{class:'btn ghost sm',type:'button',onclick:()=>startCheckIn(x.sh)},'Check it in for the Shopify file'),
-            h('button',{class:'btn sm',type:'button',onclick:()=>{ x.sh.counted = {at:new Date().toISOString(), by:A.me()}; A.save(); toast('Shopify counts noted'); A.route(); }},'Added to Shopify counts'),
+            x.recs.some(r0 => r0.status !== 'ordered') && !A.demo && A.sb ? h('button',{class:'btn sm',type:'button',onclick:e => toShopify(x, e.target)},'Add to Shopify now') : null,
+            h('button',{class:'btn '+(!A.demo && A.sb ? 'ghost ' : '')+'sm',type:'button',onclick:()=>{ x.sh.counted = {at:new Date().toISOString(), by:A.me()}; A.save(); toast('Shopify counts noted'); A.route(); }},'Added to Shopify counts'),
             A.VIEWS.customers ? h('a',{class:'linkbtn small',href:'#/customers'},'One of these is a special order') : null)) : null,
         !x.specials.length ? null : h('button',{class:'linkbtn small',type:'button',onclick:()=>{ x.sh.followed = {at:new Date().toISOString(), by:A.me()}; A.save(); A.route(); }},'All done with this box'))))));
 
@@ -431,5 +458,5 @@
     if (!(r.tocheck.length + r.cancelled.length + r.payments.length)) return;
     v.append(h('div',{class:'card'}, h('h2',null,'Are my orders all in?'), h('p',null, answer(r)), h('a',{href:'#/allin'},'Open'))); });
 
-  window.SSAllIn = {readNotices, faireMail, prhAsn, prhConfirm, prhCancel, prhPayment, amazonMail, ebayMail, abeMail, matchSpecial, openSpecials, check, claimDays, trackUrl, addNotices};
+  window.SSAllIn = {countedLines, readNotices, faireMail, prhAsn, prhConfirm, prhCancel, prhPayment, amazonMail, ebayMail, abeMail, matchSpecial, openSpecials, check, claimDays, trackUrl, addNotices};
 })();

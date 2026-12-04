@@ -5,9 +5,15 @@
 //            are read by the AI, which only extracts.
 //         2. Supplier replies: mail from the domains of vendors you are opening accounts with (and bounces of mail
 //            sent to them) is filed in vendor_mail, so Vendor setup shows what is waiting on you.
+//         3. Order, shipping, receipt and bill emails (Faire, PRH, Amazon, eBay, AbeBooks, U.S. Bank, CoVantage,
+//            Shopify Capital, the utility) are kept once each in order_mail, from Zoho and from Gmail when connected.
+//            The app reads them with its own readers when a manager opens it (app/mailwatch.js, supabase/order-watch.sql).
 //   paste (manager or owner): the same for a shipping email or notice pasted on the Orders screen.
+//   now   (manager or owner): step 3 right away ("Check email now" on the Email watch screen).
 // Secrets: ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, ZOHO_REFRESH_TOKEN (a Zoho "Self Client" with scope
 // ZohoMail.messages.READ; see supabase/CATALOG.md), optional ZOHO_DC (default "com"), ANTHROPIC_API_KEY for non-PRH emails.
+// Gmail (optional, a second mailbox): GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN, a Google OAuth client
+// with only the scope https://www.googleapis.com/auth/gmail.readonly (steps on the Email watch screen).
 // The function only reads mail. It never sends, moves or deletes anything in the mailbox.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -79,6 +85,67 @@ async function zoho() {
   };
 }
 
+// ---------- Gmail (read only, optional) ----------
+async function gmail() {
+  const id = Deno.env.get("GMAIL_CLIENT_ID"), secret = Deno.env.get("GMAIL_CLIENT_SECRET"), refresh = Deno.env.get("GMAIL_REFRESH_TOKEN");
+  if (!id || !secret || !refresh) return null;
+  const t = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: id, client_secret: secret, refresh_token: refresh, grant_type: "refresh_token" }) }).then((r) => r.json());
+  if (!t.access_token) throw new Error("Gmail sign-in failed: " + (t.error ?? "no token"));
+  const api = "https://gmail.googleapis.com/gmail/v1/users/me", h = { Authorization: "Bearer " + t.access_token };
+  const b64 = (s: string) => { try { return new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))); } catch { return ""; } };
+  // deno-lint-ignore no-explicit-any
+  const bodyOf = (p: any): { html: string; text: string } => {
+    const out = { html: "", text: "" };
+    // deno-lint-ignore no-explicit-any
+    const walk = (x: any) => { if (!x) return; if (x.body?.data) { if (x.mimeType === "text/html" && !out.html) out.html = b64(x.body.data); else if (x.mimeType === "text/plain" && !out.text) out.text = b64(x.body.data); } (x.parts ?? []).forEach(walk); };
+    walk(p); return out;
+  };
+  return {
+    // deno-lint-ignore no-explicit-any
+    list: async (q: string): Promise<any[]> => (await fetch(`${api}/messages?` + new URLSearchParams({ q, maxResults: "50" }), { headers: h }).then((r) => r.json())).messages ?? [],
+    get: async (mid: string) => {
+      const m = await fetch(`${api}/messages/${mid}?format=full`, { headers: h }).then((r) => r.json());
+      const hd = (n: string) => (m.payload?.headers ?? []).find((x: { name: string }) => x.name.toLowerCase() === n)?.value ?? "";
+      const b = bodyOf(m.payload);
+      return { sender: hd("from"), subject: hd("subject"), at: Number(m.internalDate) || Date.now(), body: b.html || b.text };
+    },
+  };
+}
+
+// Who sends order, shipping, receipt and bill emails. One list for both mailboxes; the app decides what each one says.
+export const WATCH = ["faire.com", "prh.com", "penguinrandomhouse.com", "amazon.com", "ebay.com", "abebooks.com",
+  "usbank.com", "covantagecu.org", "shopify.com", "paymentservicenetwork.com"];
+const DAYS = 45;
+// deno-lint-ignore no-explicit-any
+async function collectOrderMail(admin: any, mail: any, gm: any, cap = 80) {
+  let kept = 0; const since = Date.now() - DAYS * 864e5;
+  const keep = async (source_id: string, mailbox: string, sender: string, subject: string, at: number, body: () => Promise<string>) => {
+    if (kept >= cap || at < since) return;
+    const { data: seen } = await admin.from("order_mail").select("id").eq("source_id", source_id).maybeSingle();
+    if (seen) return;
+    const text = String(await body()).slice(0, 300000);
+    const { error } = await admin.from("order_mail").insert({ source_id, mailbox, sender: sender.slice(0, 200), subject: subject.slice(0, 300), received_at: new Date(at).toISOString(), body: text });
+    if (!error) kept++;
+  };
+  if (mail) for (const d of WATCH) {
+    // deno-lint-ignore no-explicit-any
+    for (const m of await mail.search("sender:" + d) as any[]) {
+      await keep("zoho:" + m.messageId, "zoho", String(m.fromAddress ?? m.sender ?? ""), String(m.subject ?? ""), Number(m.receivedTime), () => mail.content(m.folderId, m.messageId));
+    }
+  }
+  if (gm) {
+    for (const m of await gm.list(`from:(${WATCH.join(" OR ")}) newer_than:${DAYS}d`)) {
+      const sid = "gmail:" + m.id;
+      const { data: seen } = await admin.from("order_mail").select("id").eq("source_id", sid).maybeSingle();
+      if (seen || kept >= cap) continue;
+      const g = await gm.get(m.id);
+      await keep(sid, "gmail", g.sender, g.subject, g.at, async () => g.body);
+    }
+  }
+  return kept;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
@@ -101,12 +168,28 @@ Deno.serve(async (req) => {
     return json({ notice: n, result: data });
   }
 
+  if (body.action === "now") {
+    const asUser = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
+    const { data: role } = await asUser.rpc("my_role");
+    if (role !== "owner" && role !== "manager") return json({ error: "manager-only" }, 403);
+    let mail, gm, err = "";
+    try { mail = await zoho(); } catch (e) { err += (e as Error).message + " "; }
+    try { gm = await gmail(); } catch (e) { err += (e as Error).message; }
+    if (!mail && !gm) return json({ error: err.trim() || "No mailbox is connected yet" }, err ? 502 : 409);
+    const kept = await collectOrderMail(admin, mail, gm);
+    return json({ kept, zoho: !!mail, gmail: !!gm, error: err.trim() || undefined });
+  }
+
   // timer
   const { data: conn } = await admin.from("shopify_conn").select("cron_key").eq("id", 1).maybeSingle();
   const key = req.headers.get("x-sync-key") ?? "";
   if (!conn?.cron_key || !sameText(key, conn.cron_key)) return json({ error: "bad-key" }, 401);
-  let mail; try { mail = await zoho(); } catch (e) { return json({ error: (e as Error).message }, 502); }
-  if (!mail) return json({ skipped: "Zoho Mail is not connected" });
+  let mail, gm;
+  try { mail = await zoho(); } catch (e) { return json({ error: (e as Error).message }, 502); }
+  try { gm = await gmail(); } catch (_) { gm = null; }
+  // 3. order, shipping, receipt and bill emails for the app to read (both mailboxes)
+  let kept = 0; try { kept = await collectOrderMail(admin, mail, gm); } catch (_) { /* the other steps still run */ }
+  if (!mail) return json({ kept, skipped: "Zoho Mail is not connected" });
   let read = 0, matched = 0, ai = 0;
   for (const s of SEARCHES) {
     for (const m of await mail.search(s.key)) {
@@ -146,5 +229,5 @@ Deno.serve(async (req) => {
     const w = to && (watch ?? []).find((x) => x.domain === to[2].toLowerCase().replace(/\.+$/, ""));
     if (w) await file({ ...m, subject: "Bounced: " + to![1] }, w.vendor_id, "bounce");
   }
-  return json({ read, matched, filed });
+  return json({ read, matched, filed, kept });
 });
