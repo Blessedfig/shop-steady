@@ -233,7 +233,7 @@
     {
      "name": "june",
      "at": [
-      540,
+      552,
       135
      ],
      "face": 180,
@@ -272,7 +272,7 @@
     {
      "name": "walt",
      "at": [
-      540,
+      552,
       140
      ],
      "face": 180,
@@ -398,7 +398,7 @@
     {
      "name": "sam",
      "at": [
-      540,
+      552,
       120
      ],
      "face": 180,
@@ -506,7 +506,7 @@
     {
      "name": "sam",
      "at": [
-      540,
+      552,
       140
      ],
      "face": 200,
@@ -521,7 +521,7 @@
     {
      "name": "june",
      "at": [
-      540,
+      552,
       95
      ],
      "face": 200,
@@ -575,7 +575,7 @@
     {
      "name": "walt",
      "at": [
-      540,
+      552,
       140
      ],
      "face": 180,
@@ -599,7 +599,7 @@
     {
      "name": "sam",
      "at": [
-      540,
+      552,
       95
      ],
      "face": 90,
@@ -614,7 +614,7 @@
     {
      "name": "walt",
      "at": [
-      540,
+      552,
       140
      ],
      "face": 180,
@@ -629,7 +629,7 @@
     {
      "name": "june",
      "at": [
-      540,
+      552,
       185
      ],
      "face": 270,
@@ -640,6 +640,45 @@
       0.43
      ],
      "feel": "determined and caring: chin up, brows set and level, firm closed-mouth smile, steady eyes (no narrowed eyes, no one-sided smirk)"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-ramp-mode",
+   "set": "shop",
+   "cam": "D",
+   "title": "Hand-over: the broom closet",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      418,
+      722
+     ],
+     "face": 270,
+     "does": "back room, beside the open broom closet door on the back wall between the poster board and the furnace, one hand on the doorknob, the other hand open palm-up presenting the brooms and mops inside",
+     "screen": [
+      0.3,
+      0.84,
+      0.56
+     ],
+     "feel": "proud and sure: chest out, chin up, big confident smile, completely wrong"
+    },
+    {
+     "name": "walt",
+     "at": [
+      300,
+      752
+     ],
+     "face": 10,
+     "does": "a few steps away in the middle of the back room, one hand on his hip, his cream mug in the other hand, looking at Sam",
+     "screen": [
+      0.56,
+      0.9,
+      0.5
+     ],
+     "feel": "fond amusement: head tilt, one eyebrow raised, gentle closed-mouth grin, relaxed shoulders"
     }
    ]
   }

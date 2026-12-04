@@ -92,6 +92,9 @@ function lintFrame(f) {
     if (cam && Array.isArray(w.at)) {
       const s = inShot(cam, w.at); if (!s.ok) add(P, 'FAIL', 'camera', `at ${w.at} is outside camera ${f.cam}'s view`);
       else xs.push({ name: w.name, lat: s.lat, sx: w.screen ? w.screen[0] : null });
+      if (S.solid && !/\b(sits?|sitting|perched|stands?) on (the |a )?(counter|stool|ladder|stepladder|table)/i.test(w.does || ''))
+        for (const [thing, b] of Object.entries(S.solid))
+          if (w.at[0] > b[0] && w.at[0] < b[2] && w.at[1] > b[1] && w.at[1] < b[3]) add(P, 'FAIL', 'plan', `stands inside the ${thing} on the plan (${w.at})`);
       if (S.zones) {
         const d = positive(w.does || '');
         if (/behind the counter/i.test(d) && !inZone(S.zones.behind_counter, w.at)) add(P, 'FAIL', 'plan', `"behind the counter" but ${w.at} is not behind it on the plan`);

@@ -9,3 +9,4 @@ with the lesson or story where it happens. Every later picture must show the cha
 | Why story "goodjobs" | Store, display table | Sam sold the reading lamp on the display table. It is gone from that table afterward. |
 | Why story "regulars" | Store | Mrs. Kowalski's book club now meets in the reading nook (Thursday evenings). |
 | Hand-over "know" | Back room, furnace | The furnace trick is written in the app. A small blank card is taped on the furnace from then on. |
+| Set change approved by Christian (Dec 4 2026), first seen in hand-over "mode" | Back room, back wall | A narrow wooden broom closet sits on the back wall between the labor-law posters board and the metal stock shelving. Brooms, mops, a bucket and a dustpan live there from now on. |
