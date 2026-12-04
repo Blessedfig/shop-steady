@@ -82,7 +82,7 @@ A change that moves a whole body (making someone shorter) cannot be patched clea
 
 ## Sets, cameras and storyboards (Christian, Dec 4 2026)
 
-The world is a real, planned place with rules and consequences. Once Christian approves the furnished sets they are **locked**: nothing about a set changes unless the continuity log (`docs/CONTINUITY.md`) records an in-story change. Anything that departs from the plan fails QA.
+The world is a real, planned place with rules and consequences. Christian approved the furnished sets on Dec 4 2026, so they are **locked**: nothing about a set changes unless the continuity log (`docs/CONTINUITY.md`) records an in-story change. Anything that departs from the plan fails QA.
 
 The plans and empty sets live in `app/art/sets/`:
 - `store-plan.png`: the store, Main Street at the top. Cameras **A** to the window (default), **B** to the nook, **C** at the counter, **D** the back room, **E** outside. The required labor-law posters board hangs in the center of the back-room back wall, beside the time clock and coat hooks, and never moves. So do the EXIT sign, extinguisher and first-aid kit.
