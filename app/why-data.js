@@ -108,6 +108,7 @@
     receiving:['Checking each box against the slip is the only chance to get credit for what\'s short or damaged.', 'counts'],
     allin:['Every box you paid for, matched to what came in, so nothing slips past the claim date.', 'counts'],
     orderlog:['Ordering a book you already ordered ties up cash in copies that sit; one list of what is coming from every vendor stops the double order before it happens.', 'counts'],
+    trends:['A trend only helps you if your own customers would buy it, so this list starts from what sells and gets asked for here, then adds what is hot outside, and never forgets what is already on order.', 'outofstock'],
     keepstock:['Writing down how many of each series to keep turns reordering from a guess into a check, so you neither run out of what sells nor pile up what doesn\'t.', 'counts'],
     mailwatch:['Vendors already tell you what they shipped and what you owe; letting the app read those emails means nobody has to retype them or remember to look.', 'counts'],
     checkin:['The box gets checked once. What you catch now, the vendor pays for.', 'counts'],

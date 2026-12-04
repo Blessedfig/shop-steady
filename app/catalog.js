@@ -291,7 +291,7 @@
     const camBox = h('div',{class:'camwrap'});
     if (A.scanner){ inp.setAttribute('data-scan', ''); A.scanner.listen(f, byScan); f.append(A.scanner.camButton(byScan, camBox, {once:true}), camBox); }
     v.append(f, out);
-    { const carried = A.scanner && A.scanner.take(); if (carried) byScan(carried); }
+    { const carried = A.scanner && A.scanner.take(); if (carried) byScan(carried); else if (A.param() && A.param() !== lastQ){ inp.value = A.param(); run(A.param()); } } // #/titles/<series> from What will sell
     async function run(q){
       lastQ = q.trim(); if (lastQ.length < 2) return;
       out.replaceChildren(h('p',{class:'muted'},'Searching…'));
