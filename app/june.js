@@ -93,7 +93,8 @@
     return {t:(x.kicker ? x.kicker+': ' : '')+x.t+(x.why ? '\n'+x.why : ''), acts:x.href && x.href !== '#/home' ? [['Go', x.href]] : []}; }
   function screenReply(id){ const R = window.SSRamp, line = R && R.helpLines ? R.helpLines()[id] : null, VI = A.VIEWS[id] || {};
     const t = typeof line === 'string' ? line : line && line.t; if (!t) return {t:'This is '+(VI.t || 'the app')+'. Tap the ? next to the title for more.'};
-    return {t:(VI.t ? VI.t+': ' : '')+t, acts:line && line.href ? [[line.label || 'Learn more', line.href]] : []}; }
+    const why = A.whyLine && A.whyLine(id);
+    return {t:(VI.t ? VI.t+': ' : '')+t+(why ? '\nWhy it matters: '+why : ''), acts:line && line.href ? [[line.label || 'Learn more', line.href]] : []}; }
   function brokenReply(q){
     const hb = A.handbook && A.handbook.HB(), rest = q.replace(/\b(something'?s?|is|broken?|broke)\b/gi,' ').trim(), hits = rest ? search(rest) : [];
     const calls = hb ? hb.contacts.filter(c => c.name) : [];

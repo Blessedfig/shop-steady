@@ -821,3 +821,11 @@ body:has(.junefab:not([hidden])) main{padding-bottom:96px}
 .sc-bals .sc-msg.sc-r .sc-bal{border-radius:18px 18px 4px 18px}
 .sc-bals .sc-msg .sc-bal::after,.sc-bals .sc-msg .sc-bal::before{display:none}
 .sc-nums-src a{display:block;margin-top:.15rem}
+
+/* ---- the why behind every screen (why.js) ---- */
+.whyblock{margin-top:.5rem;padding:.55rem .7rem;border-left:4px solid var(--mustard);background:#FFF9E8;border-radius:10px;display:grid;gap:.35rem}
+.whyblock p{margin:0;line-height:1.45}
+.whydeep summary{cursor:pointer}
+.whydeep[open] > summary{margin-bottom:.4rem}
+.whyh{font-size:1rem;margin:.6rem 0 .3rem;display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
+.whyev{margin:.2rem 0;padding-left:1.1rem;display:grid;gap:.4rem}
