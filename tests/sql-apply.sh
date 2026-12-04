@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Runs every database file in the order the owner runs them in Supabase, on a throwaway local Postgres 16,
+# then runs them all a second time (each file says "running it again is safe"; this checks that).
+# Needs Postgres 16 server binaries and root (to add the pg_cron/pg_net stand-ins). Nothing touches the live database.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(dirname "$HERE")"; SB="$REPO/supabase"
+BIN="${PGBIN:-/usr/lib/postgresql/16/bin}"; EXT="$($BIN/pg_config --sharedir)/extension"
+cp "$HERE"/sql/pg_cron.control "$HERE"/sql/pg_cron--1.0.sql "$HERE"/sql/pg_net.control "$HERE"/sql/pg_net--1.0.sql "$EXT"/
+DIR="$(mktemp -d /var/tmp/stube-pg.XXXX)"; chown postgres "$DIR"
+as_pg(){ runuser -u postgres -- "$@"; }
+as_pg "$BIN/initdb" -D "$DIR/data" -A trust -U postgres >/dev/null
+as_pg "$BIN/pg_ctl" -D "$DIR/data" -o "-k $DIR -p 54329 -c listen_addresses=''" -l "$DIR/log" -w start >/dev/null
+trap 'as_pg "$BIN/pg_ctl" -D "$DIR/data" -m fast stop >/dev/null; rm -rf "$DIR"' EXIT
+PSQL=(as_pg psql -h "$DIR" -p 54329 -U postgres -d postgres -v ON_ERROR_STOP=1 -q -X)
+"${PSQL[@]}" -c 'create extension if not exists pgcrypto with schema public' >/dev/null
+"${PSQL[@]}" -f "$HERE/sql/stub-supabase.sql" >/dev/null
+# The order from supabase/README and go-live.sql: what was live before go-live, then go-live, then books, then secure last.
+ORDER=(setup sync private-areas staff-safety ask morning-run go-live books handover secure ${EXTRA_SQL:-})
+for round in 1 2; do
+  for f in "${ORDER[@]}"; do
+    [ -f "$SB/$f.sql" ] || { echo "missing supabase/$f.sql"; exit 1; }
+    if ! out=$("${PSQL[@]}" -f "$SB/$f.sql" 2>&1 >/dev/null); then echo "FAIL round $round: $f.sql"; echo "$out" | grep -v NOTICE | head -8; exit 1; fi
+    echo "ok round $round: $f.sql"
+  done
+done
+echo "All database files apply cleanly, twice."
