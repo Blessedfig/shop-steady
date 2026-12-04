@@ -28,7 +28,6 @@
               30
             ]
           ],
-          "laugh": "OOOOOH!",
           "numbers": {
             "head": "Keeping the LLC alive costs $25 a year. One customer injury claim averages $45,000.",
             "rows": [
@@ -79,7 +78,6 @@
               50
             ]
           ],
-          "laugh": "LAUGHTER",
           "learn": "Know what you are (it's on your state filing), and file the LLC's annual report every year. Missing it can end the LLC.",
           "step": 3
         }
@@ -124,7 +122,6 @@
               35
             ]
           ],
-          "laugh": "LAUGHTER",
           "numbers": {
             "head": "A phone call to the city costs nothing. Redoing work they never approved can cost thousands.",
             "rows": [
@@ -160,7 +157,6 @@
               70
             ]
           ],
-          "laugh": "AWWW",
           "learn": "Call the city clerk: \"I run a retail shop at [address]. What do I need?\" Write down the answer, the date and who told you.",
           "step": 2
         }
@@ -205,7 +201,6 @@
               30
             ]
           ],
-          "laugh": "LAUGHTER",
           "numbers": {
             "head": "A shop selling $200,000 a year holds about $11,000 of the state's money. Paying one quarter late costs over $400.",
             "rows": [
@@ -252,7 +247,6 @@
               68
             ]
           ],
-          "laugh": "AWWW",
           "learn": "Move the sales tax out of spending money every week. Then filing is a transfer, not a scramble.",
           "step": 3
         }
@@ -297,7 +291,6 @@
               30
             ]
           ],
-          "laugh": "LAUGHTER",
           "numbers": {
             "head": "Under a triple-net lease, a dead furnace can be your $7,000 bill.",
             "rows": [
@@ -334,7 +327,6 @@
               70
             ]
           ],
-          "laugh": "LAUGHTER",
           "learn": "Put the lease end date, or the property tax due dates, in the calendar six months ahead.",
           "step": 4
         }
@@ -365,7 +357,6 @@
               50
             ]
           ],
-          "laugh": "LAUGHTER",
           "numbers": {
             "head": "Saving $155 a week builds a month of breathing room in a year. Borrowing it instead costs about $1,200.",
             "rows": [
@@ -406,7 +397,6 @@
               65
             ]
           ],
-          "laugh": "APPLAUSE",
           "learn": "Check \"left over this month\" every week, and set a small automatic weekly transfer to the cushion.",
           "step": 4
         }
@@ -437,7 +427,6 @@
               30
             ]
           ],
-          "laugh": "OOOOOH!",
           "numbers": {
             "head": "Same $30,000, same 6 months: a cash advance can cost 12 times what a microloan does.",
             "rows": [
@@ -479,7 +468,6 @@
               70
             ]
           ],
-          "laugh": "LAUGHTER",
           "learn": "Before you take an advance, ask the SBDC or WWBIC (both free). A microloan may cost far less.",
           "step": 5
         }
@@ -510,7 +498,6 @@
               50
             ]
           ],
-          "laugh": "LAUGHTER",
           "numbers": {
             "head": "A $100 write-off saves you about $41. The other $59 is still yours to pay.",
             "rows": [
@@ -552,7 +539,6 @@
               65
             ]
           ],
-          "laugh": "LAUGHTER",
           "learn": "Log every business expense with a photo of the receipt the day you pay, and write the business reason on anything that could look personal.",
           "step": 1
         }
@@ -597,7 +583,6 @@
               30
             ]
           ],
-          "laugh": "OOOOOH!",
           "numbers": {
             "head": "Paying a $15,000 tax bill all in April instead of four times a year can add a penalty of about $450.",
             "rows": [
@@ -639,7 +624,6 @@
               72
             ]
           ],
-          "laugh": "LAUGHTER",
           "learn": "Take last year's total tax, divide by four, and pay on April 15, June 15, September 15 and January 15. Save each confirmation.",
           "step": 2
         }
@@ -679,7 +663,6 @@
               72
             ]
           ],
-          "laugh": "AWWW",
           "numbers": {
             "head": "$5,000 into a SEP-IRA saves about $1,350 in tax now and can grow to about $19,000.",
             "rows": [
@@ -726,7 +709,6 @@
               70
             ]
           ],
-          "laugh": "AWWW",
           "learn": "Open an IRA or SEP-IRA and set a small monthly contribution.",
           "step": 2
         }
@@ -752,7 +734,6 @@
               72
             ]
           ],
-          "laugh": "LAUGHTER",
           "numbers": {
             "head": "Same theft, same $3,000 of stock: the police report decides whether insurance pays.",
             "rows": [
@@ -813,7 +794,6 @@
               28
             ]
           ],
-          "laugh": "LAUGHTER",
           "numbers": {
             "head": "Over a quarter of missing stock is paperwork and vendor mistakes, not thieves.",
             "unit": "%",
@@ -871,7 +851,6 @@
               62
             ]
           ],
-          "laugh": "AWWW",
           "learn": "Keep the counter where you can see the door and greet everyone who comes in. Count one section a week.",
           "step": 4
         }
@@ -902,7 +881,6 @@
               50
             ]
           ],
-          "laugh": "OOOOOH!",
           "numbers": {
             "head": "A 20-minute shelf video can be worth $30,000 at claim time.",
             "rows": [
@@ -938,7 +916,6 @@
               65
             ]
           ],
-          "laugh": "LAUGHTER",
           "learn": "Record a video of every shelf, fixture and the back room each year. If insurance ever asks, you press play.",
           "step": 1
         }
@@ -969,7 +946,6 @@
               30
             ]
           ],
-          "laugh": "OOOOOH!",
           "numbers": {
             "head": "Miss the cancel date on a $89-a-month lease and it can cost you four extra years.",
             "rows": [
@@ -1030,7 +1006,6 @@
               30
             ]
           ],
-          "laugh": "LAUGHTER",
           "numbers": {
             "head": "If $4,000 of expenses can't be proven, you can owe about $1,900.",
             "rows": [
@@ -1072,7 +1047,6 @@
               72
             ]
           ],
-          "laugh": "AWWW",
           "learn": "Bring old papers into Business records once, keep business and personal money separate, and keep tax returns forever.",
           "step": 2
         }
@@ -1103,7 +1077,6 @@
               50
             ]
           ],
-          "laugh": "AWWW",
           "numbers": {
             "head": "A $19,500-a-year part-timer costs about $2,200 more than the wage. Skipping workers' comp can cost far more.",
             "rows": [
@@ -1175,7 +1148,6 @@
               30
             ]
           ],
-          "laugh": "LAUGHTER",
           "numbers": {
             "head": "Five hours with a business consultant can run $750. The same help from the SBDC is free.",
             "rows": [

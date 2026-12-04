@@ -66,7 +66,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       return stills.length === 3 && stills[0] < short && short < stills[1] && stills[1] < steps && steps < stills[2]; });
     ok(order, tag + ': stills sit between the sections (why, 30-second, steps)');
     ok(await page.locator('.sc-twoshops').count() === 1, tag + ': Roscoe\'s two shops card shows');
-    ok(await page.locator('.sc-laugh').count() === 3, tag + ': laugh-track sign on each still');
+    ok(await page.locator('.sc-laugh').count() === 0, tag + ': no laugh-track sign');
     const wide = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1); ok(wide, tag + ': no sideways scroll');
     await page.screenshot({ path: path.join(OUT, 'lesson-insurance-' + tag + '.png'), fullPage: true });
     for (let i = 0; i < 3; i++) await page.locator('.sc-still').nth(i).screenshot({ path: path.join(OUT, 'still-' + (i+1) + '-' + tag + '.png') });

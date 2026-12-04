@@ -18,7 +18,7 @@
 // nothing trailing off and nothing spilling under the picture. It frames the lesson; the tutorial below teaches it.
 // Staging (Christian, Dec 3): the interactions between characters are the main dynamic. Nobody talks to the reader
 // except as a deliberate fourth-wall break for a direct lesson.
-// Rules: no words in the art (balloons, caption boxes and the laugh-track sign are drawn here, over the picture, so
+// Rules: no words in the art (balloons and caption boxes are drawn here, over the picture, so
 // they stay readable, translatable and screen-reader friendly). Art: app/art/guides/prompts.json ids sitcom-<topic>-<n>,
 // made with the art bible pipeline (docs/ART-BIBLE.md); list the id in ART below once the .webp is in the build.
 // Until then the scene shows as a script card, so a lesson can get its scenes before its pictures.
@@ -30,7 +30,6 @@
 //   art    picture id;  cap  optional caption box (narration, top left)
 //   say    balloons: [who, text, x]  x = where the speaker's head is, in % across the picture. Balloons sit in a
 //          band above the picture (they never cover the art) and their tails point down at x.
-//   laugh  the studio audience sign: LAUGHTER, APPLAUSE, OOOOH!, AWWW, CHEERS
 //   numbers  optional chart beside the picture: what doing it right saves you, in dollars:
 //          {head (the one-line headline), rows:[[kind 'good'|'bad'|'plain', label, dollars]], unit ('%' for shares), note, src:[[title, url]]}
 //          The picture shows what happens; the numbers show what it costs or saves. Label examples as examples.
@@ -81,7 +80,6 @@
     'lesson:insurance': {ep:'The Drip', trope:'The disaster episode', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-insurance-1',
         say:[['walt','Caught it! Who needs insurance?', 30], ['sam','I saved the poetry shelf!', 52], ['june','Walt. That was your coffee.', 75]],
-        laugh:'LAUGHTER',
         numbers:{head:'A year of coverage: about $1,900. One bad day without it: $35,000 to $80,000.',
           rows:[['good','A year of a business owner\'s policy for a storefront',1920],['bad','Average water or freezing damage claim',35000],['bad','Average customer slip-and-fall claim',45000],['bad','Average fire claim',80000]],
           note:'Claims are 2025 small-business averages, and they cover repairs only, not the weeks you are closed. The policy is the middle of what storefront shops pay ($131 to $190 a month).',
@@ -89,7 +87,6 @@
         learn:'A mug is not a plan. One leak, fire or slip-and-fall can close a shop; insurance turns it into a bad month instead.', step:1},
       {at:'short', title:'Act one: three little words', art:'sitcom-insurance-2',
         say:[['margot','Three words decide what insurance pays you. Anyone?', 20], ['roscoe','Limit! Deductible! Replacement cost! Do I get a gold star?', 82]],
-        laugh:'OOOOOH!',
         numbers:{head:'Same fire, same shelves: replacement cost pays you $10,000 more.',
           rows:[['good','Replacement cost pays',19500],['bad','Actual cash value pays',9500]],
           note:'Example: $20,000 of 8-year-old shelving and fixtures, worn to half their value, and a $500 deductible (the usual deductible on a small-business policy).',
@@ -97,7 +94,6 @@
         learn:'Limit: the most they will pay. Deductible: what you pay first. Replacement cost pays new-for-old; actual cash value pays old-minus-wear. Ask for replacement cost.', step:3},
       {at:'steps', title:'The den', art:'sitcom-insurance-3',
         say:[['augustus','1958, my store burned down. The insurance man asked for my copy of the policy.', 28], ['walt','Did you have one?', 66], ['augustus','I did. It was in the store.', 28]],
-        laugh:'LAUGHTER',
         numbers:{head:'A 10-minute call each year can be worth $30,000.',
           rows:[['plain','What a total loss would cost to replace today',90000],['bad','What a limit set 5 years ago pays',59500],['good','What it pays after a yearly call to raise the limit',89500]],
           note:'Example: a shop whose stock and fixtures grew from $60,000 to $90,000 since the policy was written, with a $500 deductible. Your limit is the most the policy will ever pay.'},

@@ -25,7 +25,7 @@ comedian's rhythm, never their material. Everything stays workplace-appropriate,
 ## Adding a scene
 
 1. Write the scene in `SCENES` (key `lesson:<id>`, `guide:<id>`, ...): where it goes, title, balloons, after-lines,
-   laugh sign, takeaway, and the step it sets up. Keep balloons short; long setups go in a caption or after-lines.
+   takeaway, and the step it sets up. Keep balloons short; long setups go in a caption or after-lines.
 2. Add its picture to `images` in `app/art/guides/prompts.json` as `sitcom-<topic>-<n>`. The scene line names each
    face's feeling, says "staged like a 1980s TV sitcom shot... room at the top for speech balloons", and has no words.
 3. Make it with the art bible pipeline (`docs/ART-BIBLE.md`): fresh ChatGPT chat, lineup attached, QA list

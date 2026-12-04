@@ -715,10 +715,6 @@ details.card.needs summary{cursor:pointer;min-height:44px;display:flex;align-ite
 .sc-bals .sc-r{align-self:flex-end}.sc-bals .sc-c{align-self:center}
 .sc-bals .sc-l::after{left:22px}.sc-bals .sc-l::before{left:24px}.sc-bals .sc-r::after{left:auto;right:22px}.sc-bals .sc-r::before{left:auto;right:24px}
 .sc-cap{display:table;background:var(--mustard);color:var(--ink);border:2px solid var(--ink);padding:.3rem .55rem;font:italic 600 .85rem/1.35 var(--body);border-radius:4px;margin-bottom:.55rem}
-.sc-laugh{position:absolute;right:.55rem;bottom:.55rem;display:flex;align-items:center;gap:.4rem;background:#3a0f05;color:#FFD9A8;border:2px solid #A8461A;border-radius:6px;padding:.2rem .55rem;font:800 .78rem/1.4 var(--display);letter-spacing:.14em;box-shadow:0 0 14px rgba(255,120,40,.55)}
-.sc-noart .sc-laugh{position:static;display:inline-flex;margin:.5rem}
-.sc-laugh i{width:.55rem;height:.55rem;border-radius:50%;background:#ff5a2a;box-shadow:0 0 6px #ff5a2a}
-@media (prefers-reduced-motion:no-preference){.sc-laugh i{animation:sc-blink 1.2s steps(2,start) infinite}}
 @keyframes sc-blink{to{visibility:hidden}}
 .sc-after{background:#FBF3E4;padding:.55rem .8rem;border-top:2px dashed var(--line);display:grid;gap:.25rem}
 .sc-after p{font-size:.95rem;line-height:1.45}
@@ -821,3 +817,4 @@ body:has(.junefab:not([hidden])) main{padding-bottom:96px}
 .sc-bals .sc-msg.sc-r .sc-bal{border-radius:18px 18px 4px 18px}
 .sc-bals .sc-msg .sc-bal::after,.sc-bals .sc-msg .sc-bal::before{display:none}
 .sc-nums-src a{display:block;margin-top:.15rem}
+

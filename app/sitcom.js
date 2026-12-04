@@ -3,7 +3,7 @@
 //   A.sitcomRoscoe(key)  -> Roscoe's "two shops" card for that topic, or null
 //   A.sitcomTopics()     -> keys that have scenes (for tests and the scene list)
 // Balloons stack in a band above the picture in speaking order, each leaning toward its speaker, so they never cover the art and
-// stay readable on a phone. The laugh-track sign lights up on the picture's corner. A scene with no picture yet shows
+// stay readable on a phone. A scene with no picture yet shows
 // as a script card. Anyone can hide the scenes ("Hide comic scenes", kept on this device) and bring them back.
 (function(){
   const A = window.SSApp, D = window.SSSitcomData; if (!A || !D) return;
@@ -21,9 +21,8 @@
   function still(sc, n){
     const src = D.art(sc.art);
     const alt = 'Comic still: ' + (sc.say || []).map(([who, t]) => name(who)+' says "'+t+'"').join(' ');
-    const pic = src ? h('div',{class:'sc-frame'}, h('img',{src, alt, loading:'lazy', onerror:e => e.target.closest('.sc-frame').classList.add('sc-noart')}),
-        sc.laugh ? h('div',{class:'sc-laugh', 'aria-label':'Studio audience: '+sc.laugh}, h('i',{'aria-hidden':'true'}), sc.laugh) : null)
-      : h('div',{class:'sc-frame sc-noart'}, h('span',{class:'sc-soon'}, '🎬 Picture on the way. Here\'s the script.'), sc.laugh ? h('div',{class:'sc-laugh'}, h('i',{'aria-hidden':'true'}), sc.laugh) : null);
+    const pic = src ? h('div',{class:'sc-frame'}, h('img',{src, alt, loading:'lazy', onerror:e => e.target.closest('.sc-frame').classList.add('sc-noart')}))
+      : h('div',{class:'sc-frame sc-noart'}, h('span',{class:'sc-soon'}, '🎬 Picture on the way. Here\'s the script.'));
     return h('figure',{class:'sc-still'},
       h('div',{class:'sc-slate'}, h('span',{class:'sc-ep'}, (n.ep ? '“'+n.ep+'” · ' : '') + 'Scene ' + n.i), h('b',null, sc.title),
         n.trope && n.i === 1 ? h('span',{class:'sc-trope', title:'The classic sitcom setup this episode is built on'}, 'A classic: ' + n.trope) : null),
