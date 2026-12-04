@@ -856,3 +856,14 @@ body:has(.junefab:not([hidden])) main{padding-bottom:96px}
 .lk-tip p{margin:0 0 .6rem;font-size:1.05rem}
 .lk-tip .row{gap:.5rem;align-items:center}
 @media (max-width:600px){.lk-do,.lk-notebtn,.lk-noteform{margin-left:0}}
+/* Bills and accounts (bills.js) */
+.billacct > summary{display:flex;flex-wrap:wrap;gap:.15rem .75rem;align-items:baseline;cursor:pointer}
+.billacct > summary .billname{flex:1 1 100%}
+.billacct .billstate{font-weight:600}
+.billacct.short{border-left:6px solid var(--danger, #a3361f)}
+.billacct.thin{border-left:6px solid var(--mustard, #b8860b)}
+.billacct .billpaid input[type=number]{max-width:9rem}
+.billacct .billpaid input[type=date]{max-width:11rem}
+.billhow{margin:.25rem 0 .25rem 1.2rem}
+.billnotes{list-style:none;padding:0;margin:0}
+.billnotes li{padding:.5rem 0;border-bottom:1px solid var(--line, #ddd)}
