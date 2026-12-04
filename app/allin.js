@@ -1,0 +1,335 @@
+// "Are my orders all in?" Matches what vendors say (order confirmations, ship notices, cancellations) with what
+// actually came through the door (Receiving), for every vendor. One answer at the top, then only what needs you:
+//   - delivered but not checked in, or checked in short  -> with the claim deadline for that vendor
+//   - on the way                                         -> with a tracking link; mark it delivered when it comes
+//   - backordered (ordered, never shipped)               -> how long it's been waiting
+//   - cancelled by the vendor (card declined, out of print) -> so it gets reordered instead of forgotten
+//   - payment problems the vendor wrote about
+// Getting the notices in: paste the vendor's email (Penguin Random House ship notices, order confirmations and
+// cancellations are read line by line), add a PDF, or type a shipment by hand. Any vendor works by hand or CSV.
+// Christian, Dec 4 2026: "check my penguinhouse and make sure they are all in? make this part of the app."
+// Prices from the vendor's emails are not kept here (staff can open this screen); costs stay in Receiving.
+(function(){
+  const A = window.SSApp; if (!A) return;
+  const {h, head, toast, isoDay, uid} = A;
+  const S = () => A.state();
+  const LEAD = ['lead','manager','owner'];
+  const can = () => LEAD.includes(S().tier);
+  const site = () => S().site;
+  function N(){ const s = S(); s.arrivals = s.arrivals || []; return s.arrivals; }
+  const here = () => N().filter(x => x.site === site());
+  const today = () => isoDay(new Date());
+  const days = (a, b) => Math.round((new Date(b+'T12:00:00') - new Date(a+'T12:00:00')) / 864e5);
+  const lc = s => String(s || '').toLowerCase();
+
+  // ---------- claim windows ----------
+  // Receiving (damage reports) keeps the vendor rules in A.claimRule(name). The vendor's own database values
+  // (vendors.claim_days, claim_from, claim_how: supabase/arrivals.sql) win when the owner has set them.
+  const FALLBACK = [[/penguin|random house|\bprh\b/i, 10, 'Retail terms said 10 days from receipt; PRH order confirmations (Dec 2026) say 30. The app reminds you at the shorter one.'],
+    [/faire/i, 14, ''], [/amazon/i, 30, '']];
+  A.vendorClaims = A.vendorClaims || {};
+  function claimDays(ven){
+    const db = A.vendorClaims[lc(ven)]; if (db && db.days) return {days:db.days, from:db.from || 'receipt', how:db.how || ''};
+    const r = A.claimRule ? A.claimRule(ven) : null; if (r && r.days) return {days:r.days, from:'receipt', how:r.where || '', rule:r};
+    const f = FALLBACK.find(x => x[0].test(ven || '')); return f ? {days:f[1], from:'receipt', how:f[2]} : {days:5, from:'receipt', how:'No window on file for this vendor; freight claims are usually due within 5 days.'};
+  }
+  // One source of truth: once the database has a window for a vendor, Receiving's claim rule uses it too.
+  function wrapClaimRule(){
+    const base = A.claimRule; if (!base || base._allin) return;
+    const w = name => { const r = base(name), db = A.vendorClaims[lc(name)]; return db && db.days ? Object.assign({}, r, {days:db.days}, db.how ? {fromDb:db.how} : {}) : r; };
+    w._allin = true; A.claimRule = w;
+  }
+  wrapClaimRule(); document.addEventListener('DOMContentLoaded', wrapClaimRule);
+  let claimsLoaded = false;
+  async function loadClaims(){
+    if (claimsLoaded || A.demo || !A.sb) return; claimsLoaded = true;
+    const r = await A.sb.from('vendor_directory').select('name, claim_days, claim_from, claim_how').then(x => x, () => ({}));
+    if (r && r.data) r.data.forEach(v => { if (v.claim_days) A.vendorClaims[lc(v.name)] = {days:v.claim_days, from:v.claim_from, how:v.claim_how}; });
+  }
+
+  // ---------- reading vendor emails ----------
+  const flat = t => String(t || '').replace(/<br\s*\/?>/gi,'\n').replace(/<\/(td|tr|p|div|li|table)>/gi,' \n').replace(/<[^>]+>/g,' ')
+    .replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&#39;/g,"'").replace(/[ \t\r]+/g,' ');
+  const one = t => flat(t).replace(/\s+/g,' ').trim();
+  const mdY = s => { const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s || ''); return m ? m[3]+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0') : ''; };
+  const carrierOf = t => /^1Z/i.test(t) ? 'UPS' : /^\d{12}$|^\d{15}$/.test(t) ? 'FedEx' : /^(9[1-5]\d{18,20}|[A-Z]{2}\d{9}US)$/.test(t) ? 'USPS' : '';
+  const trackUrl = t => { const c = carrierOf(t); return c === 'UPS' ? 'https://www.ups.com/track?loc=en_US&tracknum='+encodeURIComponent(t)
+    : c === 'FedEx' ? 'https://www.fedex.com/fedextrack/?trknbr='+encodeURIComponent(t) : c === 'USPS' ? 'https://tools.usps.com/go/TrackConfirmAction?tLabels='+encodeURIComponent(t) : ''; };
+  const title = s => String(s || '').replace(/\s+/g,' ').trim().slice(0, 80);
+
+  // Penguin Random House "Email ASN" (ship notice): one block per box, with PO, ISBN, quantity and UPS tracking.
+  function prhAsn(text){
+    const out = [];
+    String(text).split(/PENGUIN RANDOM HOUSE EMAIL ASN/i).slice(1).forEach(b => {
+      const t = one(b), date = mdY((/SHIP DATE:\s*([\d/]+)/i.exec(t) || [])[1]);
+      const dlv = (/RH DELIVERY:\s*(\d+)/i.exec(t) || [])[1] || '', ship = ((/SHIPPER:\s*(.+?)\s+TOTAL BOOKS/i.exec(t) || [])[1] || '').replace(/^UPSN:/,'');
+      const trk = (/Tracking:\s*([A-Z0-9]{8,30})/i.exec(t) || [])[1] || '';
+      const lines = []; const re = /(\d{6,13})\s+(.+?)\s+(?:[\dX]{10}\s+)?(\d{1,4})\s+\d+\.\d\d\s+(?:\d{20}\s+)?(97[89]\d{10})\s+PO:\s*(\d+)/g; let m;
+      while ((m = re.exec(t))) lines.push({code:m[4], t:title(m[2]), qty:+m[3], po:m[5]});
+      if (!lines.length) return; // an empty notice (PRH sends a few with no books)
+      const pos = [...new Set(lines.map(l => l.po))];
+      pos.forEach(po => out.push({kind:'ship', ven:'Penguin Random House', po, ref:dlv, date, tracking:trk, carrier:carrierOf(trk) || (/ups/i.test(ship) ? 'UPS' : ''), service:ship,
+        lines:lines.filter(l => l.po === po).map(({code, t, qty}) => ({code, t, qty}))}));
+    });
+    return out;
+  }
+  // PRH order confirmation e-mail ("Thank you for your order!") and the attached PDF's text.
+  function prhConfirm(text){
+    const out = [];
+    String(text).split(/Thank you for your order!/i).slice(1).forEach(b => {
+      const raw = flat(b), t = one(b);
+      const ord = (/Order #:\s*(\d+)/i.exec(t) || [])[1], po = (/Purchase Order #:\s*(\d+)/i.exec(t) || [])[1]; if (!ord && !po) return;
+      const date = mdY((/(\d{1,2}\/\d{1,2}\/\d{4})\s+Order #/.exec(t) || [])[1]);
+      const lines = []; const re = /^\s*(\d{1,4})\s+(97[89]\d{10})\s+(.+?)\s{2,}(Backordered|[\d.]+\s+[\d.]+\s+[\d.]+)\s*$/gim; let m;
+      while ((m = re.exec(raw))) lines.push({code:m[2], t:title(m[3]), qty:+m[1], bo:/Backordered/i.test(m[4])});
+      if (!lines.length){ const r2 = /\b(\d{1,4})\s+(97[89]\d{10})\s+(.+?)\s+(Backordered|\d+\.\d\d\s+\d+\.\d\d\s+\d+\.\d\d)(?=\s+\d{1,4}\s+97[89]|\s+Item subtotal|$)/g;
+        while ((m = r2.exec(t))) lines.push({code:m[2], t:title(m[3]), qty:+m[1], bo:/Backordered/i.test(m[4])}); }
+      if (lines.length) out.push({kind:'order', ven:'Penguin Random House', order:ord || '', po:po || '', date, lines});
+    });
+    // the PDF confirmation: "N 9780593816066 0593816064 ... US 24 3 Out of Stock B/O"
+    const t = one(text), pdfPo = (/PURCHASE ORDER NO\.?\s*(\d+)/i.exec(t) || [])[1];
+    if (pdfPo && !out.some(o => o.po === pdfPo)){
+      const lines = []; const re = /(97[89]\d{10})\s+[\dX]{10}\s+(.*?)\s*US\s+\d+\s+(\d+)\s+(Out of Stock B\/O|\d+\.\d\d)/g; let m;
+      while ((m = re.exec(t))) lines.push({code:m[1], t:title(m[2]), qty:+m[3], bo:/B\/O/.test(m[4])});
+      const ord = (/Sales Order:?\s*(\d+)/i.exec(t) || [])[1] || '';
+      if (lines.length) out.push({kind:'order', ven:'Penguin Random House', order:ord, po:pdfPo, date:mdY((/Date:?\s*([\d/]+)/.exec(t) || [])[1]), lines});
+    }
+    return out;
+  }
+  // PRH cancellations: the "Order Change Confirmation" table and Customer Solutions' "cancelled due to a credit card issue" list.
+  function prhCancel(text){
+    const out = [], t = one(text);
+    if (!/cancel/i.test(t)) return out;
+    if (/Order Change|have been cancelled/i.test(t)){
+      const ord = (/Order #:\s*(\d+)/i.exec(t) || [])[1] || '', po = (/Purchase Order #:\s*(\d+)/i.exec(t) || [])[1] || '';
+      const date = (() => { const m = /Order Change Date:\s*([A-Za-z]+)\s+(\d{1,2})\s*,\s*(\d{4})/.exec(t); if (!m) return ''; const d = new Date(m[1]+' '+m[2]+' '+m[3]); return isNaN(d) ? '' : isoDay(d); })();
+      const lines = []; const re = /\b\d{2,3}\s+(\d{1,4})\s+(97[89]\d{10})\s+(.+?)\s+(Cancel[^]*?Authorization|Web Cancellation|Cancel[^\d]{0,40})(?=\s+\d{2,3}\s+\d{1,4}\s+97[89]|\s+Prices|$)/g; let m;
+      while ((m = re.exec(t))) lines.push({code:m[2], t:title(m[3]), qty:+m[1], why:m[4].replace(/^Cancel\s*-?\s*/i,'').trim()});
+      if (lines.length) out.push({kind:'cancel', ven:'Penguin Random House', order:ord, po, date, lines, why:lines[0].why});
+    }
+    if (/cancelled due to|canceled due to/i.test(t)){
+      const why = (/cancell?ed due to (?:a )?(.+?):/i.exec(t) || [])[1] || '';
+      const re = /\b(\d{7,8})\s+0000\d0\s+\d+\s+.+?\s+(\d{9,13})\s+(\d{1,4})\s+(97[89]\d{10})\s+(.+?)(?=\s+\d{1,2}\/\d{1,2}\/\d{4}|\s+\d{7,8}\s+0000\d0|\s+Please|$)/g; let m;
+      const by = {}; while ((m = re.exec(t))){ const k = m[1]; (by[k] = by[k] || {order:k, po:m[2], lines:[]}).lines.push({code:m[4], t:title(m[5]), qty:+m[3]}); }
+      Object.values(by).forEach(o => { if (!out.some(x => x.kind === 'cancel' && x.order === o.order)) out.push({kind:'cancel', ven:'Penguin Random House', order:o.order, po:o.po, date:'', lines:o.lines, why:why ? why.replace(/\s+issue$/i,' problem') : 'Cancelled by the vendor'}); });
+    }
+    return out;
+  }
+  function prhPayment(text){
+    const t = one(text); if (!/(credit card|payment).{0,80}(rejected|declined)/i.test(t)) return [];
+    const orders = [...t.matchAll(/Order #?\s*(\d{6,9})/gi)].map(m => m[1]), dlv = (/delivery number\s*(\d+)/i.exec(t) || [])[1] || '';
+    return orders.length ? [{kind:'payment', ven:'Penguin Random House', order:orders[0], po:'', ref:dlv, date:'', lines:[], why:'The card on file was declined. Call the vendor with another way to pay, or the order may be cancelled.'}] : [];
+  }
+  function readNotices(text){ return [...prhAsn(text), ...prhConfirm(text), ...prhCancel(text), ...prhPayment(text)]; }
+
+  // same notice twice (pasted again, or in two emails) is kept once
+  const keyOf = n => [n.kind, lc(n.ven), n.order || '', n.po || '', n.ref || '', n.tracking || '', n.date || '', (n.lines||[]).map(l => l.code+'x'+l.qty).join(',')].join('|');
+  function addNotices(list, how){
+    const have = new Set(here().map(keyOf)); let n = 0;
+    list.forEach(x => { const r = Object.assign({id:uid(), site:site(), by:A.me(), at:new Date().toISOString(), how}, x); if (have.has(keyOf(r))) return; have.add(keyOf(r)); N().push(r); n++; });
+    if (n) A.save(); return n;
+  }
+
+  // ---------- matching ----------
+  // Receiving records count toward an order when they are for the same vendor and carry the PO, order number,
+  // vendor delivery number or tracking number, or were started from this screen.
+  const sameVen = (a, b) => { a = lc(a); b = lc(b); if (!a || !b) return false; const k = s => /penguin|random house|\bprh\b/.test(s) ? 'prh' : s.replace(/[^a-z0-9]/g,'').slice(0, 12); return k(a) === k(b) || a.includes(b) || b.includes(a); };
+  function received(ship){
+    return (S().receiving || []).filter(r => r.site === site() && (r.fromArrival === ship.id || (sameVen(r.ven, ship.ven) && r.ref &&
+      [ship.po, ship.order, ship.ref, ship.tracking].filter(Boolean).some(k => String(r.ref).replace(/\s/g,'').includes(k)))));
+  }
+  // ---------- after a box is in: the two things people forget ----------
+  // A special order that came in means a customer to tell; everything else is stock that Shopify doesn't know about yet.
+  const words = t => String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w => w && !/^(the|a|an|of|and|vol|volume|hc|pb|tp)$/.test(w));
+  function openSpecials(){
+    const all = (((S().people || {}).customers || {})[site()]) || [];
+    return all.flatMap(c => (c.orders || []).filter(o => ['To order','Ordered'].includes(o.status)).map(o => ({c, o})));
+  }
+  function matchSpecial(line, specials){
+    const code = String(line.code||''), w = words(line.t).slice(0, 4);
+    return specials.find(x => { const it = String(x.o.item||''), iw = ' '+words(it).join(' ')+' ';
+      return (code && it.replace(/[\s-]/g,'').includes(code)) || (w.length >= 2 && w.every(k => iw.includes(' '+k+' '))); });
+  }
+  function followUps(sh, got){
+    const sp = openSpecials(), specials = [], stock = [];
+    (sh.lines||[]).forEach(l => { const m = matchSpecial(l, sp); if (m) specials.push({line:l, c:m.c, o:m.o}); else if (!sh.counted) stock.push(l); });
+    return {specials, stock};
+  }
+  function check(){
+    const list = here(), groups = {};
+    const gk = n => lc(n.ven)+'|'+(n.po || n.order);
+    // a cancellation or payment notice may name only the order number: find its PO from the confirmation
+    const poByOrder = {}; list.forEach(n => { if (n.order && n.po) poByOrder[lc(n.ven)+'|'+n.order] = n.po; });
+    list.forEach(n => { if (!n.po && n.order && poByOrder[lc(n.ven)+'|'+n.order]) n = Object.assign({}, n, {po:poByOrder[lc(n.ven)+'|'+n.order]});
+      const g = groups[gk(n)] = groups[gk(n)] || {ven:n.ven, po:n.po, order:n.order, date:n.date, orders:[], ships:[], cancels:[], pays:[]};
+      if (n.order && !g.order) g.order = n.order; if (n.date && (!g.date || n.date < g.date)) g.date = n.date;
+      ({order:g.orders, ship:g.ships, cancel:g.cancels, payment:g.pays})[n.kind].push(n); });
+    const res = {ontheway:[], tocheck:[], after:[], back:[], cancelled:[], payments:[], allin:[]};
+    Object.values(groups).forEach(g => {
+      const sum = (arr, f) => arr.reduce((m, n) => { (n.lines||[]).forEach(l => { m[l.code] = (m[l.code]||0) + l.qty; if (f) f(l); }); return m; }, {});
+      const names = {}, nm = l => { if (l.t && !names[l.code]) names[l.code] = l.t; };
+      const ordered = sum(g.orders, nm), shipped = sum(g.ships, nm), cancelled = sum(g.cancels, nm);
+      let open = 0;
+      // what never shipped and wasn't cancelled
+      const lastConf = g.orders.map(o => o.date).sort().slice(-1)[0] || g.date;
+      Object.keys(ordered).forEach(code => { const left = ordered[code] - (shipped[code]||0) - (cancelled[code]||0);
+        if (left > 0){ open++; res.back.push({g, code, t:names[code] || code, qty:left, since:lastConf, age:lastConf ? days(lastConf, today()) : null}); } });
+      // each box: on the way, or delivered and matched against Receiving
+      g.ships.forEach(sh => {
+        const recs = received(sh), got = {}; let checked = false;
+        recs.forEach(r => { if (r.status !== 'ordered') checked = true; (r.lines||[]).forEach(l => { const c = String(l.code||'').replace(/[\s-]/g,''); got[c] = (got[c]||0) + Math.max(0, (l.got||0) - (l.bad||0)); }); });
+        const delivered = sh.deliveredOn || (checked ? (recs.map(r => r.arrivedAt || r.doneAt || r.at).filter(Boolean).sort()[0] || '').slice(0,10) : '');
+        if (!delivered){ open++; res.ontheway.push({g, sh, age:sh.date ? days(sh.date, today()) : null}); return; }
+        const short = sh.handled ? [] : (sh.lines||[]).map(l => ({code:l.code, t:l.t, qty:l.qty, got:got[l.code]||0})).filter(l => l.got < l.qty);
+        if (!short.length && !sh.followed){ const f = followUps(sh, got); if (f.specials.length || f.stock.length){ open++; res.after.push(Object.assign({g, sh, recs, delivered}, f)); } }
+        if (short.length){ open++; const c = claimDays(sh.ven), by = A.addDays(delivered, c.days);
+          res.tocheck.push({g, sh, recs, delivered, short, checked, claim:c, by, left:days(today(), by)}); }
+      });
+      g.cancels.forEach(c => { if (!c.done){ open++; res.cancelled.push({g, n:c}); } });
+      g.pays.forEach(p => { if (!p.done){ open++; res.payments.push({g, n:p}); } });
+      if (!open) res.allin.push(g);
+    });
+    res.tocheck.sort((a, b) => a.by.localeCompare(b.by));
+    res.back.sort((a, b) => (b.age||0) - (a.age||0));
+    return res;
+  }
+  const answer = r => { const n = r.after.length + r.tocheck.length + r.ontheway.length + r.back.length + r.cancelled.length + r.payments.length;
+    if (!n) return here().length ? 'Yes. Everything the vendors said they sent is in.' : 'Nothing to check yet. Add your vendor emails below.';
+    const units = a => a.reduce((s, x) => s + (x.qty || 0), 0);
+    return 'Not yet: '+[r.tocheck.length ? r.tocheck.length+' box'+(r.tocheck.length>1?'es':'')+' to check' : '', r.after.length ? r.after.length+' box'+(r.after.length>1?'es':'')+' to finish up' : '', r.ontheway.length ? r.ontheway.length+' on the way' : '',
+      r.back.length ? units(r.back)+' book'+(units(r.back)>1?'s':'')+' backordered' : '', r.cancelled.length ? r.cancelled.length+' cancelled by the vendor' : '', r.payments.length ? r.payments.length+' payment problem'+(r.payments.length>1?'s':'') : ''].filter(Boolean).join(', ')+'.'; };
+
+  // ---------- screen ----------
+  const ref = g => [g.po ? 'PO '+g.po : '', g.order ? 'order '+g.order : ''].filter(Boolean).join(' · ');
+  const chip = (txt, cls) => h('span',{class:'chip '+(cls||'')}, txt);
+  function startCheckIn(sh){
+    const id = uid();
+    (S().receiving = S().receiving || []).unshift({id, site:site(), ven:sh.ven, ref:sh.po || sh.order || sh.ref, eta:'', at:today(), status:'ordered', fromArrival:sh.id,
+      tracking:sh.tracking || '', lines:(sh.lines||[]).map(l => ({id:uid(), code:l.code, t:l.t, a:'', qty:l.qty, cost:null, price:null, got:0, bad:0, quote:'', check:''})), charges:[], by:A.me()});
+    A.save(); A.go('shipment/'+id);
+  }
+  function view(v){
+    loadClaims().then(() => {}, () => {});
+    v.append(head('Stock · '+A.site().name, 'Are my orders all in?', 'What vendors said they ordered, shipped and cancelled, matched to what you checked in. Only what needs you shows up.'));
+    if (!can()){ v.append(h('div',{class:'card'},'A shift lead, manager or owner checks orders.')); return; }
+    const r = check(), ok = !(r.after.length + r.tocheck.length + r.ontheway.length + r.back.length + r.cancelled.length + r.payments.length);
+    v.append(h('div',{class:'card '+(ok && here().length ? 'calm' : '')}, h('p',{class:'big'}, (ok && here().length ? '✅ ' : '📦 ')+answer(r))));
+
+    if (r.tocheck.length) v.append(h('div',{class:'card'}, h('h2',null,'Delivered: check these in'),
+      h('p',{class:'small muted'},'Count the box against the list. Anything short or damaged gets claimed by the date shown, or the credit is lost.'),
+      h('div',{class:'list'}, r.tocheck.map(x => h('div',{class:'item'},
+        h('b',null, x.sh.ven+(ref(x.g) ? ' · '+ref(x.g) : '')),
+        h('span',{class:'small muted'}, 'Delivered '+A.fmtDate(x.delivered)+(x.sh.tracking ? ' · '+x.sh.tracking : '')),
+        h('p',null, x.short.map(l => (l.t || l.code)+' '+(x.checked ? l.got+' of '+l.qty : '×'+l.qty)).join(' · ')),
+        h('p',null, chip(x.left < 0 ? 'Claim date passed '+A.fmtDate(x.by) : 'Claim by '+A.fmtDate(x.by)+' ('+x.left+' day'+(x.left===1?'':'s')+' left)', x.left < 0 ? 'red' : x.left <= 3 ? 'amber' : ''),
+          ' ', h('span',{class:'small muted'}, x.claim.days+' days from delivery'+(x.claim.how ? '. '+x.claim.how : ''))),
+        h('div',{class:'row'},
+          x.recs[0] ? h('a',{class:'btn sm',href:'#/shipment/'+x.recs[0].id}, x.checked ? 'Open the check-in' : 'Check it in') : h('button',{class:'btn sm',type:'button',onclick:()=>startCheckIn(x.sh)},'Check it in'),
+          x.checked && x.recs[0] && A.VIEWS.damage ? h('a',{class:'btn ghost sm',href:'#/damage/'+x.recs[0].id},'Report short or damaged') : null,
+          h('button',{class:'linkbtn small',type:'button',onclick:()=>{ x.sh.handled = {at:new Date().toISOString(), by:A.me()}; if (!x.sh.deliveredOn) x.sh.deliveredOn = x.delivered; A.save(); toast('Marked all here'); A.route(); }},'It\'s all here'),
+          h('button',{class:'linkbtn small',type:'button',onclick:()=>{ x.sh.deliveredOn = ''; A.save(); A.route(); }},'Not delivered yet')))))));
+
+    if (r.after.length) v.append(h('div',{class:'card'}, h('h2',null,'Came in: finish up'),
+      h('p',{class:'small muted'},'Two things that are easy to forget once the box is open: tell the customer their special order is here, and add the rest to Shopify so the counts don\'t go negative when they sell.'),
+      h('div',{class:'list'}, r.after.map(x => h('div',{class:'item'},
+        h('b',null, x.sh.ven+(ref(x.g) ? ' · '+ref(x.g) : '')), h('span',{class:'small muted'}, 'In since '+A.fmtDate(x.delivered)),
+        x.specials.map(sp => h('div',{class:'row'}, chip('Special order', 'amber'), h('span',null, ' '+(sp.line.t || sp.line.code)+' for '+sp.c.n+' '),
+          h('button',{class:'btn sm',type:'button',onclick:()=>{ sp.o.status = 'Arrived'; (sp.o.when = sp.o.when || {})['Arrived'] = today(); A.save(); toast(sp.c.n+'\'s order marked arrived'); A.go('customers'); }},'Tell '+sp.c.n.split(' ')[0]))),
+        x.stock.length ? h('div',null, h('p',{class:'small'}, 'For the shelf: '+x.stock.map(l => (l.t || l.code)+' ×'+l.qty).join(' · ')),
+          h('div',{class:'row'}, x.recs[0] ? h('a',{class:'btn ghost sm',href:'#/shipment/'+x.recs[0].id},'Get the Shopify file') : h('button',{class:'btn ghost sm',type:'button',onclick:()=>startCheckIn(x.sh)},'Check it in for the Shopify file'),
+            h('button',{class:'btn sm',type:'button',onclick:()=>{ x.sh.counted = {at:new Date().toISOString(), by:A.me()}; A.save(); toast('Shopify counts noted'); A.route(); }},'Added to Shopify counts'),
+            A.VIEWS.customers ? h('a',{class:'linkbtn small',href:'#/customers'},'One of these is a special order') : null)) : null,
+        !x.specials.length ? null : h('button',{class:'linkbtn small',type:'button',onclick:()=>{ x.sh.followed = {at:new Date().toISOString(), by:A.me()}; A.save(); A.route(); }},'All done with this box'))))));
+
+    if (r.ontheway.length) v.append(h('div',{class:'card'}, h('h2',null,'On the way'),
+      h('div',{class:'list'}, r.ontheway.map(x => { const u = trackUrl(x.sh.tracking||''), d = h('input',{type:'date',value:today(),'aria-label':'Delivered on',max:today()});
+        return h('div',{class:'item'}, h('b',null, x.sh.ven+(ref(x.g) ? ' · '+ref(x.g) : '')),
+          h('span',{class:'small muted'}, 'Shipped '+(x.sh.date ? A.fmtDate(x.sh.date) : '?')+(x.sh.service ? ' · '+x.sh.service : '')+' · '+(x.sh.lines||[]).reduce((a,l) => a + l.qty, 0)+' items'+(x.age > 10 ? ' · ' : '')), x.age > 10 ? chip(x.age+' days since it shipped: check tracking', 'amber') : null,
+          h('p',{class:'small'}, (x.sh.lines||[]).map(l => (l.t || l.code)+' ×'+l.qty).join(' · ')),
+          h('div',{class:'row'}, u ? h('a',{class:'btn ghost sm',href:u,target:'_blank',rel:'noopener'},'Track it ('+carrierOf(x.sh.tracking)+')') : null,
+            h('label',{class:'small'},'Came on ', d), h('button',{class:'btn sm',type:'button',onclick:()=>{ x.sh.deliveredOn = d.value || today(); A.save(); toast('Marked delivered. Check it in next.'); A.route(); }},'It came'))); }))));
+
+    if (r.payments.length) v.append(h('div',{class:'card'}, h('h2',null,'Payment problems'),
+      r.payments.map(x => h('div',{class:'item'}, h('b',null, x.n.ven+' · order '+x.n.order), h('p',{class:'small'}, x.n.why),
+        h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ x.n.done = {at:new Date().toISOString(), by:A.me()}; A.save(); A.route(); }},'Sorted it out')))));
+
+    if (r.cancelled.length) v.append(h('div',{class:'card'}, h('h2',null,'Cancelled by the vendor'),
+      h('p',{class:'small muted'},'These are not coming. Reorder what you still want (from this vendor or another), then clear it.'),
+      h('div',{class:'list'}, r.cancelled.map(x => h('div',{class:'item'}, h('b',null, x.n.ven+(ref(x.g) ? ' · '+ref(x.g) : '')+(x.n.date ? ' · '+A.fmtDate(x.n.date) : '')),
+        x.n.why ? h('span',{class:'small muted'}, 'Why: '+x.n.why) : null,
+        h('p',{class:'small'}, (x.n.lines||[]).map(l => (l.t || l.code)+' ×'+l.qty).join(' · ')),
+        h('div',{class:'row'}, A.VIEWS.titles ? h('a',{class:'btn ghost sm',href:'#/titles'},'Reorder in Title search') : null,
+          h('button',{class:'btn sm',type:'button',onclick:()=>{ x.n.done = {at:new Date().toISOString(), by:A.me()}; A.save(); toast('Cleared'); A.route(); }},'Reordered or not needed')))))));
+
+    if (r.back.length){ const byG = {}; r.back.forEach(b => { const k = lc(b.g.ven)+'|'+(b.g.po||b.g.order); (byG[k] = byG[k] || {g:b.g, rows:[], age:b.age}).rows.push(b); });
+      v.append(h('div',{class:'card'}, h('h2',null,'Backordered: ordered, never shipped'),
+        h('p',{class:'small muted'},'The vendor ships these when stock comes in. Past about 30 days, ask the vendor for a date or cancel and buy elsewhere, so the money and the customer aren\'t stuck.'),
+        h('div',{class:'list'}, Object.values(byG).map(b => h('div',{class:'item'}, h('b',null, b.g.ven+(ref(b.g) ? ' · '+ref(b.g) : '')),
+          h('span',{class:'small muted'}, 'Ordered '+(b.rows[0].since ? A.fmtDate(b.rows[0].since) : '?')), b.age >= 30 ? chip(b.age+' days waiting', 'amber') : b.age != null ? chip(b.age+' days') : null,
+          h('p',{class:'small'}, b.rows.map(x => x.t+' ×'+x.qty).join(' · ')),
+          h('button',{class:'linkbtn small',type:'button',onclick:()=>{ addNotices([{kind:'cancel', ven:b.g.ven, order:b.g.order||'', po:b.g.po||'', date:today(), why:'Cancelled by the store', lines:b.rows.map(x => ({code:x.code, t:x.t, qty:x.qty}))}], 'manual'); toast('Marked as cancelled'); A.route(); }},'I cancelled these')))))); }
+
+    if (r.allin.length) v.append(h('details',{class:'card'}, h('summary',null, '✅ '+r.allin.length+' order'+(r.allin.length>1?'s':'')+' all in'),
+      h('div',{class:'list'}, r.allin.slice().sort((a,b) => String(b.date).localeCompare(String(a.date))).map(g => h('div',{class:'item'}, h('span',null, g.ven+(ref(g) ? ' · '+ref(g) : '')+(g.date ? ' · '+A.fmtDate(g.date) : '')))))));
+
+    v.append(addCard());
+  }
+
+  // ---------- adding notices ----------
+  function addCard(){
+    const ta = h('textarea',{rows:'6','aria-label':'Vendor email text',placeholder:'Paste one or more vendor emails here: ship notices, order confirmations, cancellations.'});
+    const out = h('div',{'aria-live':'polite'});
+    let found = [];
+    const show = () => out.replaceChildren(found.length ? h('div',null,
+      h('p',null, 'Found '+found.length+': '+['order','ship','cancel','payment'].map(k => { const n = found.filter(x => x.kind === k).length; return n ? n+' '+({order:'order confirmation', ship:'ship notice', cancel:'cancellation', payment:'payment problem'})[k]+(n>1?'s':'') : ''; }).filter(Boolean).join(', ')+'.'),
+      h('ul',{class:'small'}, found.slice(0, 12).map(x => h('li',null, x.ven+' '+(x.po ? 'PO '+x.po : x.order ? 'order '+x.order : '')+(x.date ? ' · '+A.fmtDate(x.date) : '')+' · '+(x.lines||[]).length+' line'+((x.lines||[]).length===1?'':'s')+(x.tracking ? ' · '+x.tracking : '')))),
+      h('button',{class:'btn',type:'button',onclick:()=>{ const n = addNotices(found, 'paste'); toast(n ? n+' added' : 'Already had all of these'); found = []; ta.value = ''; A.route(); }},'Add them')) :
+      ta.value.trim() ? h('p',{class:'small'},'Nothing found that this screen can read yet. Use "Add by hand" below.') : '');
+    const read = () => { found = readNotices(ta.value); show(); };
+    ta.addEventListener('input', () => { clearTimeout(ta._t); ta._t = setTimeout(read, 300); });
+    const fi = h('input',{type:'file',accept:'.pdf,.txt,.html,.htm,.eml,.json','aria-label':'Vendor email or PDF'});
+    fi.addEventListener('change', async () => { const f = fi.files[0]; if (!f) return;
+      try {
+        if (/\.json$/i.test(f.name)){ const j = JSON.parse(await f.text()); const list = Array.isArray(j) ? j : j.notices || []; const n = addNotices(list.filter(x => x && x.kind && x.ven), 'file'); toast(n+' added'); A.route(); return; }
+        let text;
+        if (/pdf$/i.test(f.name)){ if (!window.pdfjsLib) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'vendor/pdf.min.js'; sc.onload = ok; sc.onerror = no; document.head.append(sc); });
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js'; const doc = await window.pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise; text = '';
+          for (let i = 1; i <= doc.numPages; i++){ const pg = await doc.getPage(i); text += (await pg.getTextContent()).items.map(t => t.str).join(' ')+'\n'; } }
+        else text = await f.text();
+        ta.value = text; read();
+      } catch(e){ toast('That file could not be read'); } });
+    // by hand: any vendor
+    const f = h('form',{class:'grid'}, h('h3',null,'Add by hand (any vendor)'),
+      h('label',{class:'f'},'What happened', h('select',{name:'kind'}, [['ship','They shipped it'],['order','I ordered it'],['cancel','They cancelled it']].map(([k,t]) => h('option',{value:k},t)))),
+      h('label',{class:'f'},'Vendor', h('input',{type:'text',name:'ven',required:true,maxlength:'80',list:'allinVen'})),
+      h('datalist',{id:'allinVen'}, [...new Set([...here().map(x => x.ven), ...((S().people && S().people.vendors && S().people.vendors[site()]) || []).map(x => x.name)])].map(n => h('option',{value:n}))),
+      h('label',{class:'f'},'Order or PO number', h('input',{type:'text',name:'po',maxlength:'40'})),
+      h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',value:today()})),
+      h('label',{class:'f'},'Tracking number (if shipped)', h('input',{type:'text',name:'trk',maxlength:'40'})),
+      h('label',{class:'f'},'Items: one per line, ISBN or code then quantity', h('textarea',{name:'lines',rows:'3',placeholder:'9780593853979 3'})),
+      h('button',{class:'btn',type:'submit'},'Add'));
+    f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f);
+      const lines = String(d.get('lines')||'').split(/\n/).map(s => s.trim()).filter(Boolean).map(s => { const m = /^([0-9X-]{8,17}|\S+)\s*[,x×\t ]\s*(\d+)\s*(.*)$/i.exec(s); return m ? {code:m[1].replace(/-/g,''), qty:+m[2], t:title(m[3])} : {code:s.split(/\s/)[0], qty:1, t:''}; });
+      if (!lines.length) return toast('Add at least one item');
+      const trk = String(d.get('trk')||'').trim().replace(/\s/g,'');
+      addNotices([{kind:d.get('kind'), ven:String(d.get('ven')).trim(), po:String(d.get('po')||'').trim(), order:'', date:String(d.get('date')||''), tracking:trk, carrier:carrierOf(trk), lines}], 'manual'); toast('Added'); A.route(); });
+    return h('div',{class:'card grid'}, h('h2',null,'Add what the vendor told you'),
+      h('p',{class:'small muted'},'Penguin Random House emails are read line by line: the ship notice from SDBATCH@PRH.COM, "Order Confirmation", "Order Change Confirmation" and "Cancelled Orders". Open the email, select all, copy, paste here. Other vendors: add by hand or a PDF.'),
+      ta, h('label',{class:'f'},'Or add the email saved as a file, the confirmation PDF, or a saved list (.json)', fi), out, f,
+      here().length ? h('p',null, h('button',{class:'linkbtn small',type:'button',onclick:()=>A.download('orders-all-in-'+today()+'.json','application/json', JSON.stringify({notices:here()}, null, 1))},'Download everything here (.json)')) : null);
+  }
+
+  A.register({id:'allin', name:'Are my orders all in?', what:'Matches vendor order confirmations, ship notices and cancellations to what you checked in: what\'s on the way, short, backordered or cancelled, with claim deadlines.', tiers:['lead','manager','owner'],
+    views:{allin:{t:'Orders all in?', ic:'✅', render:view}}});
+  if (A.addScreenTips) A.addScreenTips({allin:'Paste vendor emails (ship notices, confirmations, cancellations). The top line tells you if everything is in; below it, only what needs you, with claim dates.'});
+  // Things that need you (owner areas) and the owner's home
+  if (window.SSAreas && window.SSAreas.needs) window.SSAreas.needs.push(() => { if (!here().length) return []; const r = check(), out = [];
+    if (r.tocheck.length) out.push({t:r.tocheck.length+' delivered box'+(r.tocheck.length>1?'es':'')+' to check, first claim date '+A.fmtDate(r.tocheck[0].by), href:'#/allin', area:'stock'});
+    if (r.cancelled.length + r.payments.length) out.push({t:(r.cancelled.length + r.payments.length)+' vendor cancellation or payment problem'+(r.cancelled.length + r.payments.length > 1 ? 's' : ''), href:'#/allin', area:'stock'});
+    return out; });
+  A.ownerHooks.push(v => { if (!here().length || !A.viewOn || !A.viewOn('allin')) return; const r = check();
+    if (!(r.tocheck.length + r.cancelled.length + r.payments.length)) return;
+    v.append(h('div',{class:'card'}, h('h2',null,'Are my orders all in?'), h('p',null, answer(r)), h('a',{href:'#/allin'},'Open'))); });
+
+  window.SSAllIn = {readNotices, prhAsn, prhConfirm, prhCancel, prhPayment, check, claimDays, trackUrl, addNotices};
+})();
