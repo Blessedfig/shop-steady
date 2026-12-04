@@ -1,0 +1,522 @@
+// Customer memory (#/whois, #/regular/<id>): one place to remember every customer, found from any scrap you recall.
+// Christian, Dec 4 2026: "I have a hard time remembering customers... a Google Sheet, etc. It's a terrible system.
+// I have to search it with a find, for book ordering and to remember key features."
+// So: one search box at the counter. Type a name, a nickname, part of a phone number, a book or series ("black butler"),
+// or something about them ("diana dors", "talks a lot") and their card comes up, with why it matched.
+// The card pulls together what the app already knows and adds what only you know:
+//   - special orders and finder orders (from Customers, 'people' area) with the pickup message, and quick notes (jot.js)
+//   - notify-me requests ("tell me when Black Butler is back"), matched against the shelf and incoming boxes
+//   - what they like, and what they bought (Shopify POS, when the sale had the customer attached)
+//   - your notes, typed or spoken, and a few traits (talks a lot, brings friends, gives back)
+// Import: paste or upload the old Google Sheet (File > Download > CSV) or Shopify's customer export. Columns are guessed,
+// nothing is lost (unknown columns become notes), and people already in the app are merged, not doubled.
+// PRIVACY (Christian's rule): only a store manager or the owner sees this. The memory lives in the private 'custmem'
+// area, which staff phones never receive (supabase/secure.sql). No health or other sensitive details: notes that look
+// like them are refused, and imported cells that look like them are left out. Names and contact details stay in the
+// shared Customers list, because the front desk needs them to hand over special orders.
+(function(){
+  const A = window.SSApp; if (!A) return;
+  const {h, head, toast, isoDay, uid} = A;
+  const S = () => A.state();
+  const MGR = ['manager','owner'];
+  const isMgr = () => MGR.includes(S().tier);
+  const site = () => S().site;
+  const today = () => isoDay(new Date());
+
+  // ---------- data ----------
+  function M(){ const s = S(); s.custmem = s.custmem || {}; const m = s.custmem[site()] = s.custmem[site()] || {}; m.cards = m.cards || {}; m.imports = m.imports || [];
+    if (A.demo && !m.seeded){ m.seeded = true; seed(m); } return m; }
+  function seed(m){ // the sample store only: something to look at on the first visit
+    const list = custs(), a = list.find(c => /Sample Customer A/.test(c.n)), b = list.find(c => /Sample Customer B/.test(c.n)); if (!a) return;
+    m.cards[a.id] = {aka:['Manga kid (sample)'], likes:[{id:uid(), t:'Sample Manga'}], traits:['talker','friends'], tags:['Manga club (sample)'], pref:'text', owes:[],
+      notes:[{id:uid(), at:new Date().toISOString(), by:'Sample', t:'Reading the Sample Manga series, wants the next volume the day it lands (sample)'}],
+      watch:[{id:uid(), t:'Sample Manga', at:today(), status:'waiting', by:'Sample'}]};
+    if (b) m.cards[b.id] = {aka:[], likes:[{id:uid(), t:'Wisconsin history'}], traits:['gives'], tags:[], pref:'call', notes:[], watch:[],
+      owes:[{id:uid(), t:'Local History Sampler, $20 (sample)', at:today(), status:'open', by:'Sample'}]};
+  }
+  const peek = id => (A.demo ? M().cards : (((S().custmem || {})[site()] || {}).cards || {}))[id] || {};
+  function card(id){ const c = M().cards[id] = M().cards[id] || {}; ['aka','likes','traits','notes','watch','tags','owes'].forEach(k => c[k] = c[k] || []); return c; }
+  function custs(){ if (A.peopleData) { const P = A.peopleData(); return P.customers[site()] = P.customers[site()] || []; }
+    const s = S(); s.people = s.people || {vendors:{}, customers:{}}; s.people.customers = s.people.customers || {}; return s.people.customers[site()] = s.people.customers[site()] || []; }
+  const byId = id => custs().find(c => c.id === id);
+  const first = n => String(n||'').trim().split(/\s+/)[0] || 'there';
+
+  // Things the owner might notice about a regular. From the owner's own rule (the "talkers" lesson): be a good neighbor,
+  // and spend the most time on the people who give back. Traits are about how they shop, never about who they are.
+  const TRAITS = {
+    talker:  {t:'Talks a lot', tip:'Be warm, keep it moving when the line builds. Point them to an event where they can talk books.'},
+    friends: {t:'Brings friends', tip:'Thank them by name. They bring the store new regulars.'},
+    gives:   {t:'Gives back', tip:'Buys, refers, comes to events. Worth your extra time.'},
+    orders:  {t:'Orders a lot', tip:'Ask about deposits up front, and tell them the day it comes in.'},
+    collector:{t:'Collector', tip:'Wants the exact edition. Finder orders: cost plus your finder fee.'},
+    browser: {t:'Just browsing', tip:'Say hi, then let them be.'}
+  };
+
+  // How they like to hear from you (from the old sheet: "Text", "Call don't text", "Messenger", "Mail").
+  const PREF = {text:'Text them', call:'Call (don\'t text)', voicemail:'Call, leave a voicemail', messenger:'Facebook Messenger', email:'Email', mail:'Mail', person:'Tell them in person'};
+  const prefOf = t => { t = String(t||'').toLowerCase(); return /don'?t text|call/.test(t) && !/text is (ok|fine)/.test(t) ? (/voicemail/.test(t) ? 'voicemail' : 'call') : /text/.test(t) ? 'text' : /messenger|facebook/.test(t) ? 'messenger' : /e-?mail/.test(t) ? 'email' : /\bmail\b/.test(t) ? 'mail' : /person/.test(t) ? 'person' : ''; };
+
+  // ---------- no sensitive notes ----------
+  // Health, sexuality, immigration, arrests, money troubles and ID numbers don't belong in a store's customer notes.
+  const SENSITIVE = /\b(diagnos\w*|cancer|chemo\w*|diabet\w*|pregnan\w*|miscarr\w*|medicat\w*|meds|prescription\w*|therap(y|ist)|counsel(l)?ing|depress(ed|ion)|anxiety|bipolar|adhd|autis\w*|dementia|alzheimer\w*|disabilit\w*|disabled|illness|surgery|hospital\w*|rehab|addict\w*|alcoholic|sober|hiv|std|sexual\w*|gay|lesbian|bisexual|transgender|immigra\w*|undocumented|illegal alien|deport\w*|arrest\w*|felon\w*|criminal record|probation|parole|ssn|social security|bankrupt\w*|foreclos\w*|divorc\w*|abortion|died|passed away|death|funeral|widow\w*|grie(f|ving)|abuse[ds]?|abusive|narc\w*ssis\w*|handicap\w*)\b/i;
+  const CARDNUM = /\b(?!97[89])\d(?:[ -]?\d){12,15}\b/; // a card number (ISBNs start 978/979 and are left alone)
+  const sensitive = t => SENSITIVE.test(String(t||'')) || CARDNUM.test(String(t||''));
+  const SENS_MSG = 'That looks like health, personal or ID details. Keep those out of customer notes: write what helps you serve them at the counter (what they read, how they like to be told).';
+
+  // ---------- search ----------
+  const norm = t => String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9@ ]/g,' ').replace(/\s+/g,' ').trim();
+  const digits = t => String(t||'').replace(/\D/g,'');
+  const STOP = new Set(['the','a','an','of','and','or','who','guy','girl','lady','man','woman','that','likes','like','with','wants','want','for','to','in','on','is','vol','volume']);
+  function near(a, b){ // a = what was typed, b = a word on the card: equal, typed a start of it, or one or two letters off
+    if (a === b) return 3; if (a.length >= 3 && b.startsWith(a)) return 2;
+    if (a.length < 4 || Math.abs(a.length - b.length) > 2) return 0;
+    const max = a.length >= 7 ? 2 : 1, d = []; for (let i = 0; i <= a.length; i++){ d[i] = [i]; } for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+    return d[a.length][b.length] <= max ? 1 : 0;
+  }
+  const W = {name:10, aka:9, contact:8, notify:6, order:6, owes:6, likes:5, wants:5, tag:5, bought:4, trait:4, note:3};
+  const LABEL = {owes:'Not paid', tag:'Group', name:'Name', aka:'Also called', contact:'Contact', notify:'Notify me', order:'Special order', likes:'Likes', wants:'Asked for', bought:'Bought', trait:'Trait', note:'Note'};
+  function fields(c){
+    const k = peek(c.id), wants = ((S().wants || {}).list || []).filter(x => x.site === site() && (x.cust === c.id || (x.name && norm(x.name) === norm(c.n))));
+    const out = [['name', c.n], ...(k.aka||[]).map(a => ['aka', a]), ['contact', [c.email, c.phone].filter(Boolean).join(' ')],
+      ...String(c.likes||'').split(/[,;]/).map(x => ['likes', x.trim()]), ...(k.likes||[]).map(x => ['likes', x.t]),
+      ...(k.traits||[]).map(t => ['trait', (TRAITS[t] || {}).t || t]), ...(k.notes||[]).map(x => ['note', x.t]), c.notes ? ['note', c.notes] : null,
+      ...(k.watch||[]).filter(x => x.status !== 'done').map(x => ['notify', x.t]), ...(c.orders||[]).map(o => ['order', o.item]),
+      ...wants.map(x => ['wants', x.title || x.text]), ...(k.bought||[]).map(x => ['bought', x.t]), ...(k.tags||[]).map(t => ['tag', t]), ...(k.owes||[]).filter(x => x.status !== 'paid').map(x => ['owes', x.t])];
+    return out.filter(f => f && f[1]).map(([f, t]) => ({f, t:String(t), w:norm(t).split(' ').filter(Boolean)}));
+  }
+  function search(q){
+    const raw = norm(q), qd = digits(q), terms = raw.split(' ').filter(w => w && !STOP.has(w));
+    if (!terms.length && qd.length < 4) return [];
+    const res = [];
+    custs().forEach(c => {
+      const fs = fields(c); let score = 0; const why = []; let all = true;
+      if (qd.length >= 4 && digits(c.phone).includes(qd)){ score += 20; why.push({f:'contact', t:c.phone}); }
+      else terms.forEach(t => {
+        let best = 0, hit = null;
+        fs.forEach(x => { const n = Math.max(0, ...x.w.map(w => near(t, w))); const s = n ? n * W[x.f] : 0; if (s > best){ best = s; hit = x; } });
+        if (!best) { all = false; return; }
+        score += best; if (hit && !why.some(y => y.f === hit.f && y.t === hit.t)) why.push(hit);
+      });
+      if (all && score) res.push({c, score, why});
+    });
+    // a phrase typed in full ("black butler") counts more on the line that has it all
+    res.forEach(r => { if (terms.length > 1 && r.why.some(x => norm(x.t).includes(terms.join(' ')))) r.score += 10; });
+    return res.sort((a, b) => b.score - a.score || a.c.n.localeCompare(b.c.n)).slice(0, 12);
+  }
+
+  // ---------- what to remember, in one line ----------
+  const OPEN = ['To order','Ordered'], HOLD = ['Arrived','Customer told'];
+  function summary(c){
+    const k = peek(c.id), bits = [];
+    const likes = String(c.likes||'').split(/[,;]/).map(x => x.trim()).filter(Boolean).concat((k.likes||[]).map(x => x.t));
+    if (likes.length) bits.push('Likes '+likes.slice(0, 3).join(', '));
+    const held = (c.orders||[]).filter(o => HOLD.includes(o.status)).length, open = (c.orders||[]).filter(o => OPEN.includes(o.status)).length;
+    if (held) bits.push(held+' waiting for pickup'); if (open) bits.push(open+' on order');
+    const w = (k.watch||[]).filter(x => x.status === 'waiting').length; if (w) bits.push(w+' notify-me');
+    const ow = (k.owes||[]).filter(x => x.status !== 'paid').length; if (ow) bits.push('not paid: '+ow);
+    if (k.pref) bits.push(PREF[k.pref] || k.pref);
+    (k.traits||[]).slice(0, 2).forEach(t => bits.push(((TRAITS[t]||{}).t || t).toLowerCase()));
+    return bits.join(' · ');
+  }
+
+  // ---------- notify me: is it here? ----------
+  const words = t => norm(t).split(' ').filter(w => w && !STOP.has(w) && !/^\d+$/.test(w));
+  const covers = (want, title) => { const ww = words(want), tw = ' '+norm(title)+' '; return ww.length > 0 && ww.every(w => tw.includes(' '+w+' ')); };
+  function watchMatch(title){ // a title that just came in, or is on the shelf: who asked to hear about it?
+    const out = []; custs().forEach(c => (peek(c.id).watch||[]).forEach(w => { if (w.status === 'waiting' && covers(w.t, title)) out.push({c, w}); })); return out; }
+  function shelfHits(){
+    const inv = ((S().inv || {})[site()]) || [], out = [];
+    custs().forEach(c => (peek(c.id).watch||[]).forEach(w => { if (w.status !== 'waiting') return; const it = inv.find(x => (+x.have||0) > 0 && covers(w.t, x.t)); if (it) out.push({c, w, it}); }));
+    return out;
+  }
+  function tellText(c, what){ return 'Hi '+first(c.n)+', it\'s '+A.site().name+'. '+what+' is in! We\'re holding it at the counter for you.'; }
+  function tellRow(c, w, what){
+    const t = tellText(c, what), sms = c.phone && c.updates !== false ? 'sms:'+c.phone.replace(/[^\d+]/g,'')+'?&body='+encodeURIComponent(t) : null,
+      mail = c.email && c.updates !== false ? 'mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('It\'s in')+'&body='+encodeURIComponent(t) : null;
+    const told = () => { w.status = 'told'; w.told = today(); w.toldBy = A.me(); A.save(); toast(first(c.n)+' told'); A.route(); };
+    return h('div',{class:'row'},
+      sms ? h('a',{class:'btn sm',href:sms,onclick:told},'Text '+first(c.n)) : null, mail ? h('a',{class:'btn ghost sm',href:mail,onclick:told},'Email') : null,
+      h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy ? A.copy(t, e.target) : null},'Copy message'),
+      h('button',{class:'btn quiet sm',type:'button',onclick:told}, sms || mail ? 'Told them' : 'Told them in person'));
+  }
+
+  // ---------- one search box ----------
+  function searchBox(opts){
+    opts = opts || {};
+    const inp = h('input',{type:'search',class:'whois-q',autocomplete:'off',maxlength:'80','aria-label':'Find a customer',placeholder:'Name, nickname, phone, a book they wanted, "talks a lot"…'});
+    const out = h('div',{class:'list whois-out','aria-live':'polite'});
+    const show = () => {
+      out.replaceChildren(); const q = inp.value.trim(); if (!q) return;
+      const r = search(q);
+      r.forEach(({c, why}) => out.append(h('a',{class:'item whois-hit',href:'#/regular/'+encodeURIComponent(c.id)},
+        h('b',null, c.n), h('span',{class:'small'}, summary(c) || 'No notes yet'),
+        h('span',{class:'small muted'}, why.slice(0, 3).map(x => LABEL[x.f]+': '+(x.t.length > 60 ? x.t.slice(0, 57)+'…' : x.t)).join(' · ')))));
+      if (!r.length) out.append(h('p',{class:'muted'},'No one matches "'+q+'". Try part of a name, a book, or something about them.'));
+      if (!opts.noAdd) out.append(h('button',{class:'linkbtn small',type:'button',onclick:()=>{ const c = addCustomer(q); if (c) A.go('regular/'+encodeURIComponent(c.id)); }},'+ Add "'+q+'" as a new customer'));
+    };
+    inp.addEventListener('input', show);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); const a = out.querySelector('a.whois-hit'); if (a) location.hash = a.getAttribute('href'); } });
+    return {el:h('div',{class:'grid'}, inp, out), inp, show};
+  }
+  function addCustomer(name){
+    name = String(name||'').trim().slice(0, 60); if (!name) return null;
+    if (sensitive(name)){ toast(SENS_MSG); return null; }
+    const c = {id:uid(), n:name, email:'', phone:'', bday:'', likes:'', consent:false, notes:'', orders:[], since:today()};
+    custs().push(c); A.save(); toast('Added '+name); return c;
+  }
+
+  // ---------- notes: type or talk ----------
+  function noteBox(c){
+    const ta = h('textarea',{rows:'2',maxlength:'500','aria-label':'Add a note about '+c.n,placeholder:'e.g. Reading Black Butler, wants vol 4 next. Prefers a text.'});
+    const save = () => { const t = ta.value.trim(); if (!t) return ta.focus();
+      if (sensitive(t)){ toast(SENS_MSG); ta.focus(); return; }
+      card(c.id).notes.unshift({id:uid(), at:new Date().toISOString(), by:A.me(), t}); ta.value = ''; A.save(); toast('Noted'); A.route(); };
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); save(); } });
+    const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const mic = Rec ? h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ const r = new Rec(); r.lang = navigator.language || 'en-US'; r.interimResults = false;
+      mic.textContent = '🎙️ Listening…'; mic.disabled = true;
+      r.onresult = e => { ta.value = (ta.value ? ta.value+' ' : '')+e.results[0][0].transcript; };
+      r.onend = r.onerror = () => { mic.textContent = '🎙️ Talk'; mic.disabled = false; ta.focus(); };
+      try { r.start(); } catch(e){ r.onend(); } }},'🎙️ Talk') : null;
+    return h('div',{class:'grid'}, ta, h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:save},'+ Note'), mic));
+  }
+
+  // ---------- what they bought (Shopify POS) ----------
+  async function loadBought(c){
+    const k = card(c.id), name = (k.shop || c.n).trim();
+    if (!A.sb || !name) return 'none';
+    let qo = A.sb.from('shopify_orders').select('order_id,at').eq('cancelled', false);
+    qo = k.shopId ? qo.eq('customer_id', k.shopId) : qo.ilike('customer', name);
+    const o = await qo.order('at',{ascending:false}).limit(40);
+    if (o.error) throw o.error;
+    const ids = (o.data || []).map(x => x.order_id); if (!ids.length){ k.bought = []; k.boughtAt = new Date().toISOString(); A.save(); return 'none'; }
+    const l = await A.sb.from('shopify_order_lines').select('order_id,title,qty,at').in('order_id', ids).gt('qty', 0).order('at',{ascending:false}).limit(120);
+    if (l.error) throw l.error;
+    k.bought = (l.data || []).slice(0, 60).map(x => ({t:x.title, at:String(x.at).slice(0, 10), q:x.qty}));
+    k.boughtAt = new Date().toISOString(); k.orders = ids.length; A.save(); return 'ok';
+  }
+
+  // ---------- Shopify customers: the home for contacts and purchase history ----------
+  // The sync copies Shopify's customer list into shopify_customers (supabase/customers.sql). Here it is merged into the
+  // app's list: same Shopify id, then same email, then same phone, then the same full name (only when just one matches).
+  // Shopify's tags become groups. Shopify is never sent notes; only name, email, phone and groups go back (customer-push).
+  const last10 = t => digits(t).slice(-10);
+  function mergeShopify(rows){
+    const list = custs(); let added = 0, linked = 0;
+    const nameCount = {}; list.forEach(c => nameCount[norm(c.n)] = (nameCount[norm(c.n)]||0) + 1);
+    rows.forEach(r => {
+      const nm = (r.name || [r.first_name, r.last_name].filter(Boolean).join(' ') || '').trim(); if (!nm && !r.email) return;
+      let c = list.find(x => peek(x.id).shopId === r.id)
+        || (r.email && list.find(x => x.email && norm(x.email) === norm(r.email)))
+        || (last10(r.phone).length === 10 && list.find(x => last10(x.phone) === last10(r.phone)))
+        || (nm && nameCount[norm(nm)] === 1 && list.find(x => norm(x.n) === norm(nm) && !peek(x.id).shopId)) || null;
+      if (!c){ if (!(+r.orders > 0) && !(r.tags||[]).length) return; // skip empty sign-ups; they come in once they buy
+        c = {id:uid(), n:nm || r.email, email:r.email || '', phone:r.phone || '', bday:'', likes:'', consent:false, notes:'', orders:[], since:String(r.created_at||'').slice(0, 10) || today(), from:'shopify'}; list.push(c); added++; }
+      else if (!peek(c.id).shopId) linked++;
+      const k = card(c.id); k.shopId = r.id; k.spent = +r.spent || 0; k.nOrders = +r.orders || 0;
+      if (!c.email && r.email) c.email = r.email; if (!c.phone && r.phone) c.phone = r.phone;
+      (r.tags||[]).forEach(t => { if (t && !k.tags.includes(t)) k.tags.push(t); });
+    });
+    M().shopAt = new Date().toISOString(); A.save(); return {added, linked};
+  }
+  async function pullShopify(){
+    if (!A.sb) return null; const rows = [];
+    for (let from = 0; from < 20000; from += 1000){
+      const r = await A.sb.from('shopify_customers').select('id,name,first_name,last_name,email,phone,tags,orders,spent,created_at').order('id').range(from, from + 999);
+      if (r.error) throw r.error; rows.push(...(r.data || [])); if ((r.data || []).length < 1000) break; }
+    return mergeShopify(rows);
+  }
+  async function pushShopify(c, k){
+    const {data, error} = await A.sb.functions.invoke('shopify-sync', {body:{action:'customer-push', shopify_id:k.shopId || null, name:c.n, email:c.email || '', phone:c.phone || '', tags:k.tags}});
+    if (error || !data || data.error) throw new Error((data && data.error) || (error && error.message) || 'no answer');
+    if (data.id){ k.shopId = data.id; A.save(); } return data;
+  }
+
+  // ---------- the card ----------
+  function regular(v){
+    if (!isMgr()){ v.append(head('Customers', 'Customer memory'), h('div',{class:'card'}, 'Customer memory is for the store manager and the owner. Special orders and pickups are under ', h('a',{href:'#/customers'},'Customers'), '.')); return; }
+    const c = byId(A.param());
+    if (!c){ v.append(head('Customers', 'Customer memory'), h('div',{class:'card'}, 'That customer isn\'t here any more. ', h('a',{href:'#/whois'},'Find someone else'))); return; }
+    migrate(c); const k = card(c.id);
+    v.append(head('Customer memory · '+A.site().name, c.n, summary(c) || 'Nothing to remember yet. Add a note below.'));
+    v.append(h('div',{class:'row'}, h('a',{class:'linkbtn small',href:'#/whois'},'← Find someone else')));
+    // traits: one tap each
+    v.append(h('div',{class:'card'}, h('h2',null,'At a glance'),
+      k.aka.length ? h('p',{class:'small'}, 'Also called: '+k.aka.join(', ')) : null,
+      (c.phone || c.email) ? h('p',{class:'small'}, [c.phone, c.email].filter(Boolean).join(' · ')+(c.updates === false ? ' · asked for no order messages' : '')) : null,
+      h('label',{class:'f small'},'How they like to hear from you', h('select',{onchange:e => { k.pref = e.target.value; A.save(); toast('Saved'); }},
+        h('option',{value:''},'Not sure'), Object.entries(PREF).map(([id, t]) => h('option',{value:id, selected:k.pref === id}, t)))),
+      k.tags.length ? h('p',{class:'small'}, 'Groups: ', k.tags.map(t => h('a',{class:'chip',href:'#/whois?'+encodeURIComponent(t)}, t))) : null,
+      h('div',{class:'row'}, Object.entries(TRAITS).map(([id, t]) => { const on = k.traits.includes(id);
+        return h('button',{class:'btn sm '+(on ? '' : 'quiet'),type:'button','aria-pressed':String(on),title:t.tip,onclick:()=>{ k.traits = on ? k.traits.filter(x => x !== id) : k.traits.concat(id); A.save(); A.route(); }}, t.t); })),
+      k.traits.length ? h('p',{class:'small muted'}, k.traits.map(id => (TRAITS[id] || {}).tip).filter(Boolean).join(' ')) : null,
+      // the owner's "talkers" lesson, once it is in the app (body-language lessons branch)
+      A.VIEWS.lesson && window.SSBasicsData && JSON.stringify(window.SSBasicsData).includes('"talkers"') && k.traits.some(t => t === 'talker' || t === 'gives') ? h('a',{class:'linkbtn small',href:'#/lesson/talkers'},'Why: talkers and people who give back') : null));
+    // waiting for them
+    const orders = c.orders || [], live = orders.filter(o => OPEN.concat(HOLD).includes(o.status));
+    const ordCard = h('div',{class:'card'}, h('h2',null,'Special and finder orders'));
+    if (live.length && A.custOrderItem) ordCard.append(h('div',{class:'list'}, live.map(o => A.custOrderItem(c, o))));
+    else if (live.length) ordCard.append(h('div',{class:'list'}, live.map(o => h('div',{class:'item'}, h('b',null,o.item), h('span',{class:'small muted'}, o.status)))));
+    else ordCard.append(h('p',{class:'muted'},'Nothing on order for them.'));
+    const past = orders.filter(o => !live.includes(o)); if (past.length) ordCard.append(h('details',null, h('summary',null, past.length+' earlier'), h('p',{class:'small'}, past.map(o => o.item+' ('+o.status+', '+A.fmtDate(o.at)+')').join(' · '))));
+    ordCard.append(h('a',{class:'btn ghost sm',href:'#/customers'},'Start a special order'));
+    v.append(ordCard);
+    // not paid yet
+    const oIn = h('input',{type:'text',maxlength:'120','aria-label':'What they owe for',placeholder:'e.g. Count of Monte Cristo, $18'});
+    const addO = () => { const t = oIn.value.trim(); if (!t) return oIn.focus(); k.owes.unshift({id:uid(), t, at:today(), status:'open', by:A.me()}); A.save(); A.route(); };
+    oIn.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); addO(); } });
+    const owing = k.owes.filter(x => x.status !== 'paid');
+    v.append(h('div',{class:'card'+(owing.length ? ' warn' : '')}, h('h2',null,'Not paid yet'),
+      owing.length ? h('div',{class:'list'}, owing.map(x => h('div',{class:'item'}, h('b',null,x.t), h('span',{class:'small muted'}, 'Since '+A.fmtDate(x.at)+(x.by ? ' · '+x.by : '')),
+        h('button',{class:'btn sm',type:'button',onclick:()=>{ x.status = 'paid'; x.paidAt = today(); A.save(); toast('Marked paid'); A.route(); }},'Paid now')))) : h('p',{class:'muted'},'They don\'t owe anything.'),
+      h('div',{class:'quickjot'}, oIn, h('button',{class:'btn sm',type:'button',onclick:addO},'Add'))));
+    // notify me
+    const wIn = h('input',{type:'text',maxlength:'120','aria-label':'Tell them when this comes in',placeholder:'e.g. Black Butler 4, or anything new by Junji Ito'});
+    const addW = () => { const t = wIn.value.trim(); if (!t) return wIn.focus(); k.watch.unshift({id:uid(), t, at:today(), status:'waiting', by:A.me()}); A.save(); toast('We\'ll remind you when it\'s in'); A.route(); };
+    wIn.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); addW(); } });
+    const inv = ((S().inv || {})[site()]) || [];
+    v.append(h('div',{class:'card'}, h('h2',null,'Tell them when it\'s in'),
+      h('div',{class:'list'}, k.watch.filter(w => w.status === 'waiting').map(w => { const it = inv.find(x => (+x.have||0) > 0 && covers(w.t, x.t));
+        return h('div',{class:'item'}, h('b',null,w.t), h('span',{class:'small muted'}, 'Asked '+A.fmtDate(w.at)), it ? [h('span',{class:'chip calm'},'On the shelf: '+it.t+' ('+it.have+')'), tellRow(c, w, it.t)] : null,
+          h('button',{class:'linkbtn small',type:'button',onclick:()=>{ w.status = 'done'; A.save(); A.route(); }},'No longer needed')); })),
+      h('div',{class:'quickjot'}, wIn, h('button',{class:'btn sm',type:'button',onclick:addW},'Add')),
+      k.watch.some(w => w.status === 'told') ? h('p',{class:'small muted'}, 'Told: '+k.watch.filter(w => w.status === 'told').map(w => w.t+' ('+A.fmtDate(w.told)+')').join(' · ')) : null,
+      h('p',{class:'small muted'},'When a box with it comes in, "Are my orders all in?" and Today remind you. You text them; the app never sends anything on its own.')));
+    // likes
+    const lIn = h('input',{type:'text',maxlength:'80','aria-label':'Something they like',placeholder:'A series, author, genre or format'});
+    const addL = () => { const t = lIn.value.trim(); if (!t) return lIn.focus(); if (sensitive(t)){ toast(SENS_MSG); return; } k.likes.push({id:uid(), t}); A.save(); A.route(); };
+    lIn.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); addL(); } });
+    v.append(h('div',{class:'card'}, h('h2',null,'What they like'),
+      h('div',{class:'row'}, String(c.likes||'').split(/[,;]/).map(x => x.trim()).filter(Boolean).map(x => h('span',{class:'chip'}, x)),
+        k.likes.map(x => h('span',{class:'chip'}, x.t, ' ', h('button',{class:'linkbtn small',type:'button','aria-label':'Remove '+x.t,onclick:()=>{ k.likes = k.likes.filter(y => y !== x); A.save(); A.route(); }},'×')))),
+      h('div',{class:'quickjot'}, lIn, h('button',{class:'btn sm',type:'button',onclick:addL},'Add'))));
+    // bought
+    const pushLabel = !k.shopId ? 'Add them to Shopify' : k.tags.length ? 'Send their groups to Shopify as tags' : '';
+    const bCard = h('div',{class:'card'}, h('h2',null,'What they bought'),
+      k.shopId ? h('p',{class:'small'}, 'In Shopify: '+(k.nOrders || 0)+' order'+(k.nOrders === 1 ? '' : 's')+(k.spent ? ', $'+(+k.spent).toFixed(2)+' spent' : '')+'.') : null,
+      A.sb && pushLabel ? h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true;
+        try { await pushShopify(c, k); toast(k.tags.length ? 'Sent to Shopify, with their groups as tags' : 'Added to Shopify'); A.route(); } catch(err){ toast('Shopify: '+err.message); e.target.disabled = false; } }}, pushLabel)) : null,
+      !k.shopId ? h('p',{class:'small muted'},'In Shopify, POS can attach them at checkout, and their purchases fill in here by themselves. Only their name, email, phone and groups go to Shopify, never your notes.') : null);
+    const bList = () => k.bought && k.bought.length ? h('p',{class:'small'}, k.bought.slice(0, 30).map(x => x.t+(x.q > 1 ? ' ×'+x.q : '')+' ('+A.fmtDate(x.at)+')').join(' · '))
+      : h('p',{class:'muted small'}, k.boughtAt ? 'No Shopify sales with "'+(k.shop || c.n)+'" attached yet.' : 'Not looked up yet.');
+    const bBox = h('div',null, bList());
+    bCard.append(bBox, h('div',{class:'row'},
+      A.sb ? h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true; try { await loadBought(c); bBox.replaceChildren(bList()); } catch(err){ toast('Couldn\'t read Shopify sales: '+(err.message||err)); } e.target.disabled = false; }},'Look up in Shopify') : null),
+      h('p',{class:'small muted'}, 'Shows Shopify POS sales where the customer was added at checkout, under the name "'+(k.shop || c.n)+'". Different name in Shopify? Change it under Edit below.'+(A.sb ? '' : ' Shopify sales show here once you\'re signed in with Shopify connected.')));
+    v.append(bCard);
+    // notes
+    v.append(h('div',{class:'card'}, h('h2',null,'Notes'), noteBox(c),
+      h('div',{class:'list'}, k.notes.map(n => h('div',{class:'item'}, h('span',null,n.t), h('span',{class:'small muted'}, A.fmtDate(String(n.at).slice(0, 10))+(n.by ? ' · '+n.by : ''), ' ',
+        h('button',{class:'linkbtn small',type:'button',onclick:()=>{ k.notes = k.notes.filter(x => x !== n); A.save(); A.route(); }},'Remove'))))),
+      h('p',{class:'small muted'},'Only you and your store manager see these. Keep health and other personal details out.')));
+    // edit
+    const f = h('form',{class:'grid g2'},
+      h('label',{class:'f'},'Name', h('input',{type:'text',name:'n',value:c.n,required:true,maxlength:'60'})),
+      h('label',{class:'f'},'Also called (nicknames, how you remember them; commas between)', h('input',{type:'text',name:'aka',value:k.aka.join(', '),maxlength:'160'})),
+      h('label',{class:'f'},'Phone', h('input',{type:'tel',name:'phone',value:c.phone||'',maxlength:'30'})),
+      h('label',{class:'f'},'Email', h('input',{type:'email',name:'email',value:c.email||'',maxlength:'80'})),
+      h('label',{class:'f'},'Name in Shopify (if different)', h('input',{type:'text',name:'shop',value:k.shop||'',maxlength:'60'})),
+      h('button',{class:'btn sm',type:'submit'},'Save'));
+    f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), aka = String(d.get('aka')||'').split(',').map(x => x.trim()).filter(Boolean);
+      if (aka.some(sensitive)){ toast(SENS_MSG); return; }
+      c.n = String(d.get('n')).trim() || c.n; c.phone = String(d.get('phone')||'').trim(); c.email = String(d.get('email')||'').trim(); k.aka = aka; k.shop = String(d.get('shop')||'').trim();
+      A.save(); toast('Saved'); A.route(); });
+    v.append(h('details',{class:'card'}, h('summary',null,'Edit name, nicknames and contact'), f));
+  }
+
+  // Older customers kept likes and notes in the shared Customers list, which shift leads can read. The first time a manager
+  // opens them here, the notes move into the private memory (likes stay: the front desk uses them to suggest books).
+  function migrate(c){ if (!c.notes || !isMgr()) return; const k = card(c.id);
+    if (!k.notes.some(n => n.t === c.notes)) k.notes.push({id:uid(), at:(c.since || today())+'T12:00:00.000Z', by:'Customers list', t:c.notes});
+    c.notes = ''; A.save(true); }
+
+  // ---------- import: the old Google Sheet, Shopify's customer export, any CSV ----------
+  function parseCsv(text){
+    const rows = []; let row = [], cell = '', q = false; text = String(text||'').replace(/^﻿/, '');
+    const tab = !/,/.test(text.split('\n')[0]) && /\t/.test(text.split('\n')[0]);
+    for (let i = 0; i < text.length; i++){ const ch = text[i];
+      if (q){ if (ch === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else q = false; } else cell += ch; continue; }
+      if (ch === '"') q = true; else if (ch === (tab ? '\t' : ',')){ row.push(cell); cell = ''; } else if (ch === '\n' || ch === '\r'){ if (ch === '\r' && text[i+1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; } else cell += ch; }
+    if (cell || row.length){ row.push(cell); rows.push(row); }
+    return rows.filter(r => r.some(x => String(x).trim()));
+  }
+  const COLS = [ // what a heading means; first match wins
+    ['first', /^(first( name)?|given name|fname)$/], ['last', /^(last( name)?|surname|family name|lname)$/],
+    ['name', /^(name|customer|customer name|full name|who|person|client)$/], ['aka', /nick|also called|goes by|aka/],
+    ['pref', /contact by|prefers|how to reach|best way/], ['tags', /^(tags?|groups?|lists?)$/], ['owes', /not paid|unpaid|owes|owed/], ['paid', /^paid/],
+    ['email', /e-?mail/], ['phone', /phone|cell|mobile|text|tel\b|number/],
+    ['notify', /notify|let (me|them) know|waiting for|watch ?list|call when|tell when/],
+    ['wants', /want|looking for|request|order|isbn|title|book|special/],
+    ['likes', /like|interest|genre|series|favou?rite|reads|author|tags?/], ['spent', /total spent|amount spent|spent/],
+    ['notes', /note|comment|remember|about|detail|info|misc/]
+  ];
+  function guessCols(head){ return head.map(x => { const n = norm(x); const m = COLS.find(([, re]) => re.test(n)); return m ? m[0] : 'other'; }); }
+  function planImport(text){
+    const rows = parseCsv(text); if (rows.length < 2) return {err:'That doesn\'t look like a sheet with a heading row and at least one customer.'};
+    const headRow = rows[0].map(x => String(x).trim()), cols = guessCols(headRow);
+    if (!cols.some(c => c === 'name' || c === 'first')) return {err:'No name column found. The first row should be headings, with one called Name (or First name and Last name).'};
+    const list = custs(), people = [], left = []; let dropped = 0;
+    rows.slice(1).forEach(r => {
+      const p = {n:'', aka:[], email:'', phone:'', likes:[], notes:[], notify:[], wants:[], tags:[], owes:[], pref:''};
+      let fn = '', ln = '';
+      cols.forEach((k, i) => { let val = String(r[i] == null ? '' : r[i]).trim(); if (!val) return;
+        if (sensitive(val) && !/^(first|last|name|email|phone)$/.test(k)){ dropped++; return; }
+        if (k === 'first') fn = val; else if (k === 'last') ln = val; else if (k === 'name') p.n = val; else if (k === 'email') p.email = val; else if (k === 'phone') p.phone = val;
+        else if (k === 'aka') p.aka.push(...val.split(/[,;]/).map(x => x.trim()).filter(Boolean));
+        else if (k === 'likes') p.likes.push(...val.split(/[,;]/).map(x => x.trim()).filter(Boolean));
+        else if (k === 'pref') p.pref = prefOf(val) || p.pref; else if (k === 'tags') p.tags.push(...val.split(/[,;]/).map(x => x.trim()).filter(Boolean));
+        else if (k === 'owes') p.owes.push(...val.split(/;/).map(x => x.trim()).filter(Boolean)); else if (k === 'paid') p.notes.push('Paid: '+val);
+        else if (k === 'notify') p.notify.push(val); else if (k === 'wants') p.wants.push(headRow[i]+': '+val);
+        else if (k === 'spent'){ if (+val.replace(/[$,]/g,'') > 0) p.notes.push('Shopify total spent: '+val); }
+        else p.notes.push((k === 'notes' ? '' : headRow[i]+': ')+val); });
+      if (!p.n) p.n = (fn+' '+ln).trim();
+      if (!p.n){ if (p.email || p.phone || p.notes.length) left.push(r.join(' | ')); return; }
+      if (sensitive(p.n)){ dropped++; return; }
+      const d = digits(p.phone), known = list.find(c => norm(c.n) === norm(p.n) || (p.email && norm(c.email) === norm(p.email)) || (d.length >= 7 && digits(c.phone) === d)) || null;
+      const same = people.find(x => (known && x.match === known) || norm(x.n) === norm(p.n));
+      if (same){ ['aka','likes','notes','notify','wants','tags','owes'].forEach(k => same.add[k].push(...p[k])); if (!same.add.email) same.add.email = p.email; if (!same.add.phone) same.add.phone = p.phone; return; }
+      people.push({n:p.n, match:known, add:p});
+    });
+    return {cols:headRow.map((x, i) => [x, cols[i]]), people, left, dropped, total:rows.length - 1};
+  }
+  function runImport(plan, from){
+    if (A.demo) return {err:'This is the sample store. Sign in to your own store to bring in your real customers: they go only into your store, never into the sample.'};
+    const list = custs(); let added = 0, merged = 0;
+    plan.people.forEach(({n, match, add}) => {
+      let c = match && list.find(x => x.id === match.id);
+      if (!c){ c = {id:uid(), n, email:add.email, phone:add.phone, bday:'', likes:'', consent:false, notes:'', orders:[], since:today(), from:'import'}; list.push(c); added++; }
+      else { merged++; if (!c.email && add.email) c.email = add.email; if (!c.phone && add.phone) c.phone = add.phone; }
+      const k = card(c.id), has = (arr, t) => arr.some(x => norm(x.t || x) === norm(t));
+      add.aka.forEach(a => { if (!has(k.aka, a)) k.aka.push(a); });
+      add.likes.forEach(t => { if (!has(k.likes, t) && !String(c.likes||'').toLowerCase().includes(t.toLowerCase())) k.likes.push({id:uid(), t}); });
+      if (add.pref && !k.pref) k.pref = add.pref;
+      add.tags.forEach(t => { if (!k.tags.includes(t)) k.tags.push(t); });
+      add.owes.forEach(t => { if (!has(k.owes, t)) k.owes.push({id:uid(), t, at:today(), status:'open', by:'Imported'}); });
+      add.notify.forEach(t => { if (!has(k.watch, t)) k.watch.push({id:uid(), t, at:today(), status:'waiting', by:'Imported'}); });
+      add.wants.concat(add.notes).forEach(t => { if (!has(k.notes, t)) k.notes.push({id:uid(), at:new Date().toISOString(), by:'Imported from '+from, t}); });
+    });
+    M().imports.push({id:uid(), at:new Date().toISOString(), by:A.me(), from, added, merged, dropped:plan.dropped});
+    A.save(); return {added, merged};
+  }
+  function importCard(){
+    const ta = h('textarea',{rows:'4','aria-label':'Paste your customer sheet',placeholder:'Paste the sheet here (select all in Google Sheets, copy, paste), or pick the downloaded file below.'});
+    const file = h('input',{type:'file',accept:'.csv,.tsv,.txt,text/csv','aria-label':'Customer sheet file (.csv)'});
+    const out = h('div',{'aria-live':'polite'});
+    let from = 'pasted sheet';
+    const read = () => { const p = planImport(ta.value); out.replaceChildren();
+      if (p.err) return out.append(h('p',{class:'msg'}, p.err));
+      const nNew = p.people.filter(x => !x.match).length, nOld = p.people.length - nNew, nOwe = p.people.filter(x => x.add.owes.length).length;
+      out.append(h('p',null, h('b',null, p.people.length+' customers found: '+nNew+' new, '+nOld+' already here (their notes get added, nothing is doubled).')),
+        h('p',{class:'small'}, 'Columns: '+p.cols.map(([x, k]) => x+' → '+({pref:'how to reach them',tags:'group',owes:'not paid',paid:'note (paid)',first:'first name',last:'last name',name:'name',aka:'nickname',email:'email',phone:'phone',notify:'notify me',wants:'note (what they asked for)',likes:'likes',spent:'note (total spent)',notes:'note',other:'note'})[k]).join(' · ')),
+        nOwe ? h('p',{class:'small'}, nOwe+' with something not paid yet: they go on the "Not paid yet" list.') : null,
+        p.dropped ? h('p',{class:'small'}, p.dropped+' cell'+(p.dropped === 1 ? '' : 's')+' left out because they looked like health or other personal details.') : null,
+        p.left.length ? h('p',{class:'small muted'}, p.left.length+' row'+(p.left.length === 1 ? '' : 's')+' with no name left out.') : null,
+        h('div',{class:'list'}, p.people.slice(0, 8).map(x => h('div',{class:'item'}, h('b',null, x.n+(x.match ? ' (already here)' : '')),
+          h('span',{class:'small muted'}, [x.add.phone, x.add.email, x.add.pref ? PREF[x.add.pref] : '', x.add.tags.join(', '), x.add.owes.length ? 'not paid: '+x.add.owes.join(', ') : '', x.add.likes.join(', '), x.add.notify.length ? 'notify: '+x.add.notify.join(', ') : '', x.add.notes.concat(x.add.wants).slice(0, 2).join(' · ')].filter(Boolean).join(' · '))))),
+        p.people.length > 8 ? h('p',{class:'small muted'},'…and '+(p.people.length - 8)+' more.') : null,
+        h('button',{class:'btn',type:'button',onclick:()=>{ const r = runImport(p, from); if (r.err) return toast(r.err); toast('Brought in '+r.added+' new and updated '+r.merged); ta.value = ''; A.route(); }},'Bring them in'));
+    };
+    file.addEventListener('change', () => { const f0 = file.files && file.files[0]; if (!f0) return; if (f0.size > 5e6) return toast('That file is over 5 MB. Download just the customer tab.');
+      from = f0.name.slice(0, 60); f0.text().then(t => { ta.value = t; read(); }); });
+    const last = M().imports[M().imports.length - 1];
+    return h('details',{class:'card'}, h('summary',null,'Bring in your old customer sheet'),
+      h('ol',{class:'small'}, h('li',null,'In Google Sheets: File, then Download, then Comma-separated values (.csv). Or select everything and copy.'),
+        h('li',null,'Shopify customers too: Customers, then Export, then CSV for Excel.'), h('li',null,'Pick the file or paste below, check what was found, then tap Bring them in.')),
+      ta, file, h('button',{class:'btn ghost sm',type:'button',onclick:read},'Read it'), out,
+      last ? h('p',{class:'small muted'}, 'Last import: '+A.fmtDate(last.at.slice(0, 10))+' from '+last.from+', '+last.added+' new, '+last.merged+' updated.') : null,
+      h('p',{class:'small muted'}, 'Goes only into '+A.site().name+'. Run it again any time: people already here get the new notes added, not doubled.'));
+  }
+
+  // ---------- the lookup screen ----------
+  function whois(v){
+    v.append(head('Customers · '+A.site().name, 'Who\'s this?', 'Type anything you remember about them. Their card comes up with what they ordered, what they like and your notes.'));
+    if (!isMgr()){ v.append(h('div',{class:'card'}, 'Customer memory is for the store manager and the owner, so customers\' notes stay private. To find a special order, use ', h('a',{href:'#/customers'},'Customers'), '.')); return; }
+    const sb = searchBox(); v.append(h('div',{class:'card'}, sb.el));
+    { const q = (location.hash.split('?')[1] || ''); if (q){ sb.inp.value = decodeURIComponent(q); sb.show(); } }
+    setTimeout(() => sb.inp.focus(), 0);
+    const owed = custs().flatMap(c => (peek(c.id).owes||[]).filter(x => x.status !== 'paid').map(x => ({c, x})));
+    if (owed.length) v.append(h('details',{class:'card'}, h('summary',null, h('b',null,'Not paid yet: '+owed.length)),
+      h('div',{class:'list'}, owed.map(({c, x}) => h('a',{class:'item',href:'#/regular/'+encodeURIComponent(c.id)}, h('b',null, c.n), h('span',{class:'small'}, x.t), h('span',{class:'small muted'}, 'Since '+A.fmtDate(x.at)))))));
+    const tags = {}; custs().forEach(c => (peek(c.id).tags||[]).forEach(t => tags[t] = (tags[t]||0) + 1));
+    if (Object.keys(tags).length) v.append(h('div',{class:'row'}, h('span',{class:'small muted'},'Groups:'), Object.entries(tags).map(([t, n]) => [h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ sb.inp.value = t; sb.show(); }}, t+' ('+n+')'),
+        h('button',{class:'linkbtn small',type:'button',onclick:e => { const em = custs().filter(c => (peek(c.id).tags||[]).includes(t) && /@/.test(c.email||'')).map(c => c.email);
+          if (!em.length) return toast('No emails in that group yet'); A.copy ? A.copy(em.join(', '), e.target) : null; toast(em.length+' emails copied. Paste into the Bcc line, and only for people who asked to hear from you.'); }},'copy emails')])));
+    const hits = shelfHits();
+    if (hits.length) v.append(h('div',{class:'card'}, h('h2',null,'On the shelf for someone who asked'),
+      h('div',{class:'list'}, hits.map(({c, w, it}) => h('div',{class:'item'}, h('b',null, c.n+': '+w.t), h('span',{class:'small muted'}, it.t+' · '+it.have+' on hand'), tellRow(c, w, it.t))))));
+    const list = custs(), recent = list.filter(c => (peek(c.id).notes||[]).length || (c.orders||[]).length).slice(-6).reverse();
+    if (recent.length) v.append(h('div',{class:'card'}, h('h2',null,'Regulars'), h('div',{class:'list'}, recent.map(c => h('a',{class:'item',href:'#/regular/'+encodeURIComponent(c.id)}, h('b',null,c.n), h('span',{class:'small muted'}, summary(c)))))));
+    v.append(h('p',{class:'small muted'}, list.length+' customers. Only you and your store manager see this screen.'+(A.custmemShared === false && A.sb ? ' Notes stay on this device until secure.sql has run again in Supabase (it adds customer memory to the private areas).' : '')));
+    if (A.sb){ const st = h('p',{class:'small muted'}, M().shopAt ? 'Shopify customers last brought in '+A.fmtDate(M().shopAt.slice(0, 10))+'.' : 'Shopify customers not brought in yet.');
+      const go = async btn => { if (btn) btn.disabled = true; try { const r = await pullShopify(); st.textContent = 'From Shopify: '+r.added+' new, '+r.linked+' matched to people already here.'; if (r.added || r.linked) setTimeout(() => A.route(), 1200); }
+        catch(err){ st.textContent = /shopify_customers|schema cache|does not exist/.test(err.message||'') ? 'Shopify customers aren\'t set up yet: run supabase/customers.sql, then connect Shopify again.' : 'Couldn\'t read Shopify customers: '+err.message; } if (btn) btn.disabled = false; };
+      v.append(h('div',{class:'card'}, h('h2',null,'Shopify customers'), h('p',{class:'small'},'Customers you attach at checkout in Shopify POS come in here with what they bought. Brought in once a day when you open this screen.'),
+        h('button',{class:'btn ghost sm',type:'button',onclick:e => go(e.target)},'Bring in Shopify customers now'), st));
+      if (!M().shopAt || Date.now() - new Date(M().shopAt).getTime() > 864e5) go(null); }
+    v.append(importCard());
+  }
+
+  // ---------- a note from any screen: as fast as a scribble ----------
+  // A small "🧠 Note" button sits at the bottom left of every screen for the manager and owner. One box: "Justin wants Black
+  // Butler 4, prefers a text". If the first words name someone already here, it goes on their card; if not, pick a name from
+  // the suggestions or add them. Talk works too.
+  let fab = null, sheet = null;
+  function whoFrom(text){ // "Justin wants…", "Kim: …", "for Abby …": a customer whose name starts the note
+    const t = norm(text), list = custs().slice().sort((a, b) => b.n.length - a.n.length);
+    return list.find(c => { const n = norm(c.n); return n && (t.startsWith(n+' ') || t === n); })
+      || list.find(c => { const f = norm(first(c.n)); return f.length >= 3 && t.startsWith(f+' ') && custs().filter(x => norm(first(x.n)) === f).length === 1; }) || null;
+  }
+  function openSheet(){
+    if (sheet){ sheet.remove(); sheet = null; return; }
+    const ta = h('textarea',{rows:'3',maxlength:'500','aria-label':'Quick customer note',placeholder:'Start with their name: "Justin wants Black Butler 4, text him"'});
+    const who = h('p',{class:'small muted','aria-live':'polite'},'Start with their name, or pick them below.');
+    const pick = h('div',{class:'list'}); let chosen = null;
+    const update = () => { pick.replaceChildren(); const c = chosen || whoFrom(ta.value);
+      if (c){ who.textContent = 'Goes on '+c.n+'\'s card.'; return; }
+      const first2 = ta.value.trim().split(/\s+/).slice(0, 2).join(' '); who.textContent = first2 ? 'No match yet. Pick who it\'s about:' : 'Start with their name, or pick them below.';
+      if (!first2) return;
+      search(first2).slice(0, 4).forEach(({c}) => pick.append(h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ chosen = c; update(); }}, c.n)));
+      const nm = ta.value.trim().split(/\s+(wants|asked|likes|needs|is|was|-|:)\b|[,:\-]/i)[0].trim().slice(0, 40);
+      if (nm) pick.append(h('button',{class:'linkbtn small',type:'button',onclick:()=>{ const c2 = addCustomer(nm); if (c2){ chosen = c2; update(); } }},'+ New customer "'+nm+'"'));
+    };
+    ta.addEventListener('input', () => { chosen = null; update(); });
+    const save = () => { const t = ta.value.trim(), c = chosen || whoFrom(t); if (!t) return ta.focus();
+      if (!c){ toast('Pick who it\'s about first'); return; }
+      if (sensitive(t)){ toast(SENS_MSG); return; }
+      card(c.id).notes.unshift({id:uid(), at:new Date().toISOString(), by:A.me(), t}); A.save(); toast('Noted on '+c.n+'\'s card'); sheet.remove(); sheet = null;
+      if (/^#\/regular\//.test(location.hash) || /^#\/whois/.test(location.hash)) A.route(); };
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); save(); } if (e.key === 'Escape'){ sheet.remove(); sheet = null; fab.focus(); } });
+    const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const mic = Rec ? h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ const r = new Rec(); r.lang = navigator.language || 'en-US';
+      mic.textContent = '🎙️ Listening…'; mic.disabled = true; r.onresult = e => { ta.value = (ta.value ? ta.value+' ' : '')+e.results[0][0].transcript; update(); };
+      r.onend = r.onerror = () => { mic.textContent = '🎙️ Talk'; mic.disabled = false; ta.focus(); }; try { r.start(); } catch(e){ r.onend(); } }},'🎙️ Talk') : null;
+    sheet = h('div',{class:'notesheet',role:'dialog','aria-label':'Quick customer note'}, h('b',null,'Customer note'), ta, who, pick,
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:save},'Save'), mic, h('button',{class:'linkbtn small',type:'button',onclick:()=>{ sheet.remove(); sheet = null; }},'Close')));
+    document.body.append(sheet); ta.focus();
+  }
+  function placeFab(){
+    if (typeof document === 'undefined') return;
+    const want = isMgr() && A.viewOn && A.viewOn('whois') && !(document.getElementById('app') || {}).hidden;
+    if (want && !fab){ fab = h('button',{class:'btn notefab noprint',type:'button','aria-label':'Quick customer note',onclick:openSheet},'🧠 Note'); document.body.append(fab); }
+    if (!want && fab){ fab.remove(); fab = null; if (sheet){ sheet.remove(); sheet = null; } }
+  }
+  if (window.addEventListener) window.addEventListener('hashchange', () => setTimeout(placeFab, 0));
+  setTimeout(placeFab, 500);
+
+  // ---------- hooks into the rest of the app ----------
+  A.custWatchMatch = title => isMgr() ? watchMatch(title) : [];
+  A.custTellRow = tellRow;
+  A.custLink = c => isMgr() && A.viewOn && A.viewOn('whois') ? h('a',{class:'linkbtn small',href:'#/regular/'+encodeURIComponent(c.id)},'Memory card') : null;
+  window.SSCustMem = {whoFrom, prefOf, placeFab, search, planImport, runImport, parseCsv, guessCols, sensitive, watchMatch, shelfHits, summary, near, card, M};
+
+  A.register({id:'custmem', name:'Customer memory', what:'Find any customer from a scrap you remember (name, book, "talks a lot"), with their orders, notify-me list, likes, Shopify purchases and your notes. Imports your old sheet. Store manager and owner only.', tiers:['manager','owner'],
+    views:{whois:{t:'Who\'s this?', ic:'🧠', render:whois, area:'grow', group:'Customers and community', min:'manager'}, regular:{t:'Customer memory', ic:'🧠', render:regular, hidden:true, area:'grow', min:'manager'}}});
+  Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('custmem')) t.modules.push('custmem'); });
+  // Today: the search box first thing, for the counter
+  A.homeHooks.push(v => { if (!isMgr() || !A.viewOn('whois')) return; const sb = searchBox({noAdd:true});
+    const n = shelfHits().length;
+    v.append(h('div',{class:'card'}, h('h2',null,'Who\'s this?'), sb.el, n ? h('p',{class:'small'}, h('a',{href:'#/whois'}, n+' notify-me request'+(n === 1 ? ' is' : 's are')+' on the shelf: tell them')) : null)); });
+  if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr()) return []; const n = shelfHits().length; return n ? [{t:n+' customer'+(n === 1 ? '' : 's')+' to tell: what they asked for is on the shelf', href:'#/whois', area:'grow'}] : []; });
+  if (A.addScreenTips) A.addScreenTips({whois:'Type any scrap: a name, a book they wanted, "talks a lot". Tap the card. Add a note on the spot; it\'s private to managers and you.', regular:'Everything about one customer. Tap a trait, add what they\'re waiting for, and jot a note while it\'s fresh.'});
+})();

@@ -127,6 +127,8 @@
     custvoice:['What customers ask for is the most accurate buying guide a store can have.', 'regulars'],
     voicesum:['The patterns in what customers ask for: your next best sellers.', 'regulars'],
     customers:['Know your regulars, and what they like, without a memory test.', 'regulars'],
+    whois:['Find anyone from the one thing you remember, so a regular never has to explain themselves twice.', 'regulars'],
+    regular:['Everything one customer is waiting for, likes and owes, so you can tell them before they ask.', 'regulars'],
     rewards:['Points give regulars a reason to come back to you instead of clicking buy.', 'regulars'],
     phone:['Orders by phone get taken even when everyone is busy, and the deposit comes first.', 'regulars'],
     events:['Events are why people come in person. Logging them builds your impact report.', 'community'],
