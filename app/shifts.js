@@ -191,6 +191,17 @@
       setShared(true); toast('This device now asks for a PIN'); A.route(); }}, 'Not your phone? Use PINs on this device'));
     return card;
   }
+  // Quick start (start.js): add a person in one step, PIN and own-phone link included. Returns 'ok' or what to fix.
+  A.teamAdd = async ({n, tier, pin, email, rate}) => {
+    await ensure();
+    const np = {id:uid(), n:String(n || '').trim().slice(0, 40), tier:tier || 'staff'}, em = String(email || '').trim().toLowerCase();
+    if (!np.n) return 'Type a name';
+    if (em && !EMAIL.test(em)) return 'That email does not look right';
+    if (em && linkedTo(em)) return em+' is already on the team';
+    const r = await setPin(np, String(pin || '')); if (r !== 'ok') return r === 'taken' ? 'Someone already has that PIN' : r;
+    team().push(np); setPay(np, 'rate', +rate || 0); if (em) setPay(np, 'email', em); A.save(); return 'ok';
+  };
+  A.teamNow = () => (S().shifts && S().shifts.team && S().shifts.team[S().site]) || [];
   A.myClock = () => myClockCard(false);
   A.clockShared = () => sharedDevice();
   // One line on Front desk when there is no card: why, and how to get one tap.

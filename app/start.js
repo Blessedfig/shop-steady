@@ -1,0 +1,109 @@
+// Quick start (Dec 4 2026 review): a new store is running in about 5 minutes, one small step per screen, like a game's
+// first level. Every step can be skipped and done later; nothing here can't be changed afterwards.
+//   1. Your store (name and type)   2. You (your name and a PIN for the store tablet)   3. Your first helper (optional)
+//   4. Your register (Shopify or not)   5. Done: what to do first, and the link for the store tablet.
+// The owner's Today shows a "Start here" card until it's finished or hidden. Time from first open to done is the
+// store trial's "first useful result" target (trial.js).
+(function(){
+  const A = window.SSApp; if (!A) return;
+  const {h, toast, D} = A;
+  const S = () => A.state();
+  const isOwner = () => S().tier === 'owner';
+  const Q = () => { const st = S().setup[S().site] = S().setup[S().site] || {}; st.quick = st.quick || {step:0}; return st.quick; };
+  const STEPS = ['Your store', 'You', 'A helper', 'Your register', 'Done'];
+  const TYPE_ICON = {bookstore:'📚', retail:'🛍️', cafe:'☕', services:'🧹'};
+  const real = p => !/\(sample\)/.test(p.n);
+  const ownerOnTeam = () => A.teamNow().some(p => p.tier === 'owner' && real(p) && p.n !== 'Owner');
+
+  function dots(i){
+    return h('ol',{class:'qsdots','aria-label':'Step '+(i+1)+' of '+STEPS.length}, STEPS.map((t, k) =>
+      h('li',{class:k < i ? 'done' : k === i ? 'here' : '', 'aria-current':k === i ? 'step' : null}, h('span',{class:'sr'}, t+(k < i ? ' (done)' : '')))));
+  }
+  function go(i){ Q().step = i; A.save(); A.route(); window.scrollTo(0, 0); }
+  const skip = (i, label) => h('button',{class:'linkbtn',type:'button',onclick:() => go(i + 1)}, label || 'Skip for now');
+
+  function view(v){
+    if (!isOwner()){ v.append(A.needLevel('owner','Quick start')); return; }
+    if (A.trial) A.trial.setupStart();
+    const i = Math.min(Q().step || 0, STEPS.length - 1), here = A.site();
+    const card = h('div',{class:'card qs'}, dots(i), h('span',{class:'eyebrow'}, 'Step '+(i+1)+' of '+STEPS.length+' · '+STEPS[i]));
+    v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'},'Quick start'), h('h1',null,'Get your store running')), card);
+
+    if (i === 0){
+      let type = here.type;
+      const name = h('input',{type:'text',maxlength:'60',value:/Blessed Fig|Upstairs stays/.test(here.name) && !A.demo ? '' : here.name,placeholder:'Main Street Books','aria-label':'Store name'});
+      const pick = h('div',{class:'qstypes',role:'radiogroup','aria-label':'What kind of business'}, Object.entries(D.BUSINESS_TYPES).map(([id, t]) => {
+        const b = h('button',{type:'button',class:'qstype',role:'radio','aria-checked':String(id === type),onclick:() => { type = id; pick.querySelectorAll('.qstype').forEach(x => x.setAttribute('aria-checked', String(x === b))); }},
+          h('span',{class:'ic','aria-hidden':'true'}, TYPE_ICON[id] || '🏪'), t.name); return b; }));
+      card.append(h('h2',null,'What\'s your store called?'), name, h('h2',null,'What kind of business is it?'), pick,
+        h('p',{class:'small muted'},'This picks the words the app uses and which tools start switched on. You can change it later under Setup.'),
+        h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => {
+          const st = S().setup[here.id] = S().setup[here.id] || {};
+          if (name.value.trim()) st.name = name.value.trim();
+          if (type !== st.type && S().mods[here.id]) delete S().mods[here.id];
+          st.type = type; A.fillSwitchers(); go(1); }},'Next'), skip(0)));
+    }
+    else if (i === 1){
+      if (ownerOnTeam()){ card.append(h('h2',null,'You\'re already on the team'), h('p',null,'Your PIN works on the store tablet. Change it any time under People › Team.'),
+        h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => go(2)},'Next'))); return; }
+      const n = h('input',{type:'text',maxlength:'40',autocomplete:'given-name',placeholder:'Your first name','aria-label':'Your name'});
+      const pin = h('input',{type:'password',inputmode:'numeric',pattern:'\\d{4,6}',maxlength:'6',autocomplete:'off','aria-label':'Your PIN, 4 to 6 digits'});
+      card.append(h('h2',null,'And you are?'), n,
+        h('h2',null,'Pick a PIN for the store tablet'), pin,
+        h('p',{class:'small muted'},'4 to 6 digits. You use it to clock in and to open owner tools on the shared tablet. Nobody can read it, not even you, so pick one you\'ll remember.'),
+        h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:async e => { e.target.disabled = true;
+          const r = await A.teamAdd({n:n.value, tier:'owner', pin:pin.value, email:A.myEmail || ''}); e.target.disabled = false;
+          if (r !== 'ok') return toast(r); toast('You\'re on the team'); go(2); }},'Next'), skip(1)));
+    }
+    else if (i === 2){
+      const n = h('input',{type:'text',maxlength:'40',placeholder:'Their first name','aria-label':'Their name'});
+      const lvl = h('select',{'aria-label':'Their level'}, ['staff','lead','manager'].map(t => h('option',{value:t}, A.tierName(t))));
+      const pin = h('input',{type:'password',inputmode:'numeric',pattern:'\\d{4,6}',maxlength:'6',autocomplete:'off','aria-label':'Their PIN, 4 to 6 digits'});
+      const em = h('input',{type:'email',maxlength:'120',autocomplete:'off',placeholder:'name@example.com (optional)','aria-label':'Their email, optional'});
+      const others = A.teamNow().filter(p => p.tier !== 'owner' && real(p));
+      card.append(h('h2',null,'Add the first person who helps you'),
+        others.length ? h('p',{class:'small'},'Already on the team: '+others.map(p => p.n).join(', ')+'.') : null,
+        h('label',{class:'f'},'Name', n), h('label',{class:'f'},'Level', lvl), h('label',{class:'f'},'Their PIN (they can change it later)', pin),
+        h('label',{class:'f'},'Their email, if they\'ll use their own phone', em),
+        h('p',{class:'small muted'},'Pay rates, more people and sign-ins are under People › Team whenever you\'re ready.'),
+        h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:async e => { e.target.disabled = true;
+          const r = await A.teamAdd({n:n.value, tier:lvl.value, pin:pin.value, email:em.value}); e.target.disabled = false;
+          if (r !== 'ok') return toast(r); toast('Added'); go(3); }},'Add and go on'), skip(2, others.length ? 'Next' : 'Just me for now')));
+    }
+    else if (i === 3){
+      const st = S().setup[here.id] = S().setup[here.id] || {};
+      card.append(h('h2',null,'What rings up your sales?'),
+        h('div',{class:'qstypes'},
+          h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'shopify'; A.save(); location.hash = '#/shopify'; Q().step = 4; A.save(); }}, h('span',{class:'ic','aria-hidden':'true'},'🟢'), 'Shopify POS', h('span',{class:'small'},'Connect it now (2 minutes)')),
+          h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'shopify-later'; go(4); }}, h('span',{class:'ic','aria-hidden':'true'},'⏳'), 'Shopify, but later'),
+          h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'none'; go(4); }}, h('span',{class:'ic','aria-hidden':'true'},'🧾'), 'Something else, or nothing yet', h('span',{class:'small'},'Stube still runs the schedule, time clock, checklists and training'))),
+        h('p',{class:'small muted'},'Stube never takes payments: your register keeps doing that. With Shopify connected, sales and stock show up here by themselves.'));
+    }
+    else {
+      if (A.trial) A.trial.setupDone();
+      Q().done = true; A.save(true);
+      const url = location.origin + location.pathname.replace(/index\.html$/, '');
+      card.append(h('h2',null,'🎉 Your store is running'),
+        h('ol',{class:'qsnext'},
+          h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for a '+(A.btype().name || 'shop').toLowerCase()+'. Change any step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),
+          h('li',null, h('b',null,'Set up the store tablet. '), 'Open this link on it, sign in, and tap Store mode. Everyone clocks in there with their PIN. ',
+            h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy(url, e.target)},'Copy the link')),
+          h('li',null, h('b',null,'Tell your team about the link at the bottom of every screen. '), '"Something here confusing?" sends you a note, so you find out what to explain or fix.')),
+        h('div',{class:'row'}, h('a',{class:'btn',href:'#/home'},'Go to Today')));
+    }
+  }
+
+  // Today: "Start here" until quick start is done or hidden
+  const HIDE = 'stube-quickstart-hidden';
+  const hidden = () => { try { return localStorage.getItem(HIDE) === S().site; } catch(e){ return false; } };
+  A.ownerStart = v => {
+    if (!isOwner() || Q().done || hidden()) return false;
+    v.append(h('div',{class:'card qsstart'}, h('h2',null,'Start here: get your store running'),
+      h('p',null,'Five short steps, about 5 minutes. Skip anything and come back to it later.'),
+      h('div',{class:'row'}, h('a',{class:'btn',href:'#/start'}, Q().step ? 'Keep going (step '+(Q().step+1)+' of '+STEPS.length+')' : 'Start'),
+        h('button',{class:'linkbtn',type:'button',onclick:() => { try { localStorage.setItem(HIDE, S().site); } catch(e){} A.route(); }},'I\'m already set up'))));
+    return true;
+  };
+  A.register({id:'setup', name:'Setup', what:'Location name, business type and role names.', tiers:['owner'],
+    views:{start:{t:'Quick start', ic:'🚀', render:view, area:'settings', group:'This store'}}});
+})();
