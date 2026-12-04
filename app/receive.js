@@ -175,6 +175,7 @@
       how:['Call PRH Customer Service as soon as you find the damage or shortage, with your account number and the invoice or order number.', 'Then put the claim in writing (email or the Self-Service site): order number, ISBNs, how many, what is wrong, photos.', 'Signed for a "subject to count" delivery? Keep that signed, dated delivery receipt with the claim.'],
       wants:{replace:'Ask for replacement copies.', refund:'Ask for a credit; PRH credits go against your account balance.'},
       need:'Order or invoice number, ISBNs, quantities, photos.', keep:'Keep the books and the box until the claim is settled.',
+      unsure:'PRH\'s 2025 retail terms say 10 days from receipt; its order confirmations (Dec 2026) say 30 days. The app reminds you at the shorter one.',
       url:'https://www.penguinrandomhouseretail.com/wp-content/uploads/2017/09/2025-Retail-TOS-1.pdf', checked:'2026-12-04'},
     {id:'amazon', match:/amazon/i, name:'Amazon', days:30, where:'Amazon',
       how:['Open Your Orders on Amazon and find the order.', 'Tap Return or replace items, pick the item, and choose the reason that says it arrived damaged.', 'Pick a replacement or a refund and follow the return label steps.'],
