@@ -1,5 +1,5 @@
 {
- "about": "Scene rules for the comic world, read by tools/scene-lint.js. Each rule names its source. Distilled Dec 4 2026 from: Cues (Van Edwards 2022, our own words), the approved Big Five profiles and research (docs/SITCOM-LESSONS.md), the cast direction, the locked sets and continuity log (docs/ART-BIBLE.md, docs/CONTINUITY.md), and the gag/hook/why rules. Antigo culture rules: pending Christian's material from the JRPG project.",
+ "about": "Scene rules for the comic world, read by tools/scene-lint.js. Each rule names its source. Distilled Dec 4 2026 from: Cues (Van Edwards 2022, our own words), the approved Big Five profiles and research (docs/SITCOM-LESSONS.md), the cast direction, the locked sets and continuity log (docs/ART-BIBLE.md, docs/CONTINUITY.md), and the gag/hook/why rules. Antigo culture rules (Dec 4): the Antigo character bible (JRPG export, section 6 checklist and art rules), the Midwest culture distill of the six research reports (comic-sets/midwest-culture-distill.md), and the town's own newspapers (fifth-avenue-history.md).",
  "cast": [
   "walt",
   "sam",
@@ -362,5 +362,70 @@
   "continuity",
   "no_text",
   "gaze"
- ]
+ ],
+ "region": {
+  "hype": {
+   "words": "game[- ]?changer|crush(ing)? it|skyrocket|unlock (your )?growth|10x|revolutionar|hustle|supercharge|next[- ]level|explode your",
+   "why": "no hype words; plain words and the dollar cost first (Midwest distill rule 2)"
+  },
+  "promise": {
+   "words": "guarantee[sd]? (more |higher )?(sales|traffic|customers)|will (double|triple|boost) (your )?sales",
+   "why": "never promise a sales lift; say 'may help' and point to the store's own numbers (distill rule 3)"
+  },
+  "therapy": {
+   "words": "trauma|triggered|toxic|gaslight|boundaries|self-care|validate your|safe space|healing journey|inner child|narcissis|codependen",
+   "why": "no therapy-speak; show the pattern, never diagnose it (character bible 1.3 and checklist 4)"
+  },
+  "diagnosis": {
+   "words": "\\b(adhd|ocd|bipolar|autis\\w*|depress(ed|ion)|anxiety disorder|ptsd)\\b",
+   "why": "never diagnose a character; show the pattern (character bible checklist 4)"
+  },
+  "politics": {
+   "words": "democrat|republican|maga|liberal|conservative|trump|biden|harris|woke|left-wing|right-wing",
+   "why": "no current politics (character bible, Tone)"
+  },
+  "slurs": {
+   "words": "amish|hillbill|flyover|hick|redneck|backwater|podunk",
+   "why": "never mock the town or rural life; no Amish (none in the county), hillbilly or flyover (distill rule 21)"
+  },
+  "faith_joke": {
+   "words": "\\b(priest|pastor|nun|rosary|lutheran|catholic|bible thump)",
+   "why": "no religious jokes in balloons; faith appears only respectfully and generically (distill rule 18)",
+   "warn": true
+  },
+  "herb_claims": {
+   "words": "\\b(cures?|treats|prevents|heals)\\b[^.]{0,40}\\b(cold|flu|cancer|anxiety|disease|illness|pain)",
+   "why": "tea and herb examples never claim to treat, cure or prevent (FDA drug-claim rule; distill rule 22)"
+  },
+  "local_numbers": {
+   "words": "poverty|overdose|crime rate|food insecur|obesity|suicide|unemployment rate",
+   "why": "no numbers about local poverty, health or crime in the comic (character bible, Safety)",
+   "warn": true
+  },
+  "stated_moral": {
+   "words": "the (lesson|moral) (here )?is|remember,? kids|and that'?s why you should|always remember to",
+   "why": "hide the moral; show it (character bible checklist 6, reactance)",
+   "warn": true
+  },
+  "real_people": {
+   "names": [
+    "danny",
+    "cecil",
+    "lexi",
+    "tanner",
+    "jeremy"
+   ],
+   "why": "a real person needs fresh written consent before appearing (character bible checklist 8)"
+  },
+  "invented_venues": {
+   "words": "\\b(st\\.? \\w+'?s (church|parish)|\\w+'?s supper club|\\w+ fish fry)\\b",
+   "why": "don't make up church, fish-fry or supper-club names; say 'the Friday fish fry' (distill rule 18)",
+   "warn": true
+  },
+  "beach_ski": {
+   "words": "beach|surf|ski resort|palm tree|tropical",
+   "why": "seasonal examples are snow, the deer opener and the December peak; no beach or ski-resort examples (distill rule 15)",
+   "warn": true
+  }
+ }
 }

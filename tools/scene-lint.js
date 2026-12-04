@@ -17,7 +17,7 @@ const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'app/art/sets/scene-rules.j
 const args = process.argv.slice(2), flag = f => args.includes(f);
 const only = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--qa') || null;
 const STRICT = flag('--strict'), QUIET = flag('--quiet');
-const doBefore = flag('--before') || !flag('--after'), doAfter = flag('--after') || !flag('--before');
+const doBefore = flag('--before') || !(flag('--after') || flag('--region')), doAfter = flag('--after') || !(flag('--before') || flag('--region'));
 
 const out = []; // {where, level, rule, msg}
 const add = (where, level, rule, msg) => out.push({ where, level, rule, msg });
@@ -167,6 +167,63 @@ function lintScripts() {
   }
 }
 
+// ---------- REGION and culture rules (Antigo character bible, Midwest distill, Dec 4 2026) ----------
+// Checks every comic balloon and takeaway, and every field a region overlay writes, for the culture rules in
+// scene-rules.json "region". Also checks the overlay itself: every field it replaces must exist in the plain
+// lesson, every region names its sources, and every local phrase waits for a local's OK.
+function loadRegion() {
+  const ctx = { window: {}, document: { addEventListener() {} }, location: { search: '?region=neutral', hash: '' }, localStorage: { getItem() { return null; }, setItem() {} }, URLSearchParams };
+  vm.createContext(ctx);
+  for (const f of ['basics-data.js', 'learn-data.js', 'region-data.js']) {
+    const p = path.join(ROOT, 'app', f); if (fs.existsSync(p)) try { vm.runInContext(fs.readFileSync(p, 'utf8'), ctx, { filename: f }); } catch (e) { add('region ' + f, 'WARN', 'load', 'could not load: ' + e.message); }
+  }
+  return ctx.window;
+}
+function cultureText(where, text) {
+  const t = String(text || ''), G = R.region || {};
+  for (const [rule, g] of Object.entries(G)) {
+    if (g.names) { const hit = g.names.find(n => rx(`\\b${n}\\b`).test(t)); if (hit) add(where, 'FAIL', 'culture', `"${hit}": ${g.why}.`); continue; }
+    const m = t.match(rx(g.words)); if (m) add(where, g.warn ? 'WARN' : 'FAIL', 'culture', `"${m[0]}": ${g.why}.`);
+  }
+}
+const strings = o => typeof o === 'string' ? [o] : Array.isArray(o) ? o.flatMap(strings) : o && typeof o === 'object' ? Object.values(o).flatMap(strings) : [];
+function lintRegion() {
+  for (const [key, ep] of Object.entries(SIT.SCENES || {})) (ep.scenes || []).forEach((s, i) => {
+    for (const [, text] of s.say || []) cultureText(`script ${key} #${i + 1}`, text);
+    cultureText(`script ${key} #${i + 1} learn`, s.learn);
+  });
+  const W = loadRegion(), RG = W.SSRegion, B = W.SSBasicsData, LD = W.SSLearnData;
+  if (!RG) return;
+  for (const [id, reg] of Object.entries(RG.REGIONS)) {
+    if (id === 'neutral') continue;
+    const P = 'region ' + id;
+    if (!(reg.src || []).length) add(P, 'FAIL', 'sources', 'a region must list its sources (src)');
+    (reg.phrases || []).forEach(ph => { if (!ph.ok) add(P, 'WARN', 'phrase', `"${ph.say}" waits for a local's OK (never shown until ok:true)`); if (!ph.src) add(P, 'FAIL', 'phrase', `"${ph.say}" has no source`); });
+    (reg.history || []).forEach(hq => { if (!hq.src || !/\d{4}/.test(hq.src)) add(P, 'FAIL', 'history', `"${hq.q}" needs a dated source`); });
+    for (const [lid, o] of Object.entries(reg.lessons || {})) {
+      const base = B && B.lessons[lid];
+      if (!base) { add(`${P} lesson:${lid}`, 'FAIL', 'overlay', 'no such lesson in basics-data.js'); continue; }
+      for (const f of Object.keys(o)) if (f !== 'addP' && !(f in base)) add(`${P} lesson:${lid}`, 'FAIL', 'overlay', `field "${f}" is not in the plain lesson, so nothing shows it`);
+      for (const t of Object.keys(o.addP || {})) if (!(base.deep || []).some(d => d.t === t)) add(`${P} lesson:${lid}`, 'FAIL', 'overlay', `addP names a missing deep section "${t}"`);
+      const txt = strings(o).join(' ');
+      cultureText(`${P} lesson:${lid}`, txt);
+      if (o.now && !/\$\d/.test(o.now.split(/(?<=\.)\s/).slice(0, 2).join(' '))) add(`${P} lesson:${lid}`, 'WARN', 'cost-first', 'state the dollar cost in the first two sentences of "now" (distill rule 1)');
+    }
+    for (const [k, o] of Object.entries(reg.learn || {})) {
+      if (LD && !LD[k]) add(`${P} ${k}`, 'FAIL', 'overlay', 'no such learn entry in learn-data.js');
+      cultureText(`${P} ${k}`, strings(o).join(' '));
+    }
+    for (const [k, o] of Object.entries(reg.scenes || {})) {
+      const ep = (SIT.SCENES || {})[k]; if (!ep) { add(`${P} ${k}`, 'FAIL', 'overlay', 'no such episode'); continue; }
+      for (const [i, sc] of Object.entries(o)) {
+        if (!ep.scenes[i]) add(`${P} ${k} #${+i + 1}`, 'FAIL', 'overlay', 'no such scene');
+        for (const [, text] of sc.say || []) { cultureText(`${P} ${k} #${+i + 1}`, text); if (text.length > 80) add(`${P} ${k} #${+i + 1}`, 'FAIL', 'gag', 'balloon over 80 characters'); }
+        for (const ph of reg.phrases || []) if (!ph.ok && strings(sc).join(' ').includes(ph.say)) add(`${P} ${k}`, 'FAIL', 'phrase', `uses unconfirmed phrase "${ph.say}"`);
+      }
+    }
+  }
+}
+
 // ---------- AFTER: finished pictures ----------
 function webpSize(p) {
   const b = fs.readFileSync(p); if (b.toString('ascii', 0, 4) !== 'RIFF' || b.toString('ascii', 8, 12) !== 'WEBP') return null;
@@ -212,11 +269,13 @@ function lintAfter() {
 
 // ---------- run ----------
 if (flag('--qa')) { const id = args[args.indexOf('--qa') + 1]; console.log(qaChecklist(id)); process.exit(0); }
-if (doBefore) {
+if (flag('--region') && !flag('--before')) lintRegion();
+else if (doBefore) {
   SB.filter(f => !only || f.id === only).forEach(lintFrame);
   PROMPTS.images.filter(i => (!only || i.id === only) && /^sitcom-|^mentor/.test(i.id)).forEach(lintPrompt);
-  if (!only) lintScripts();
+  if (!only) { lintScripts(); lintRegion(); }
 }
+
 if (doAfter) lintAfter();
 const fails = out.filter(o => o.level === 'FAIL'), warns = out.filter(o => o.level === 'WARN');
 if (flag('--json')) console.log(JSON.stringify(out, null, 1));
