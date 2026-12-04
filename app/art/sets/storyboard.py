@@ -68,12 +68,13 @@ def frame(fr, out):
         wid = hgt*0.36; c = COL.get(w['name'], '#444')
         t.rounded_rectangle([x-wid/2, y-hgt, x+wid/2, y], radius=int(wid/2), fill=c+'66', outline='white', width=4)
         t.text((x-wid/2+4, y-hgt+6), w['name'].capitalize(), fill='white', font=F(20, True))
-    W = plan.width + 1080 + 30; out_im = Image.new('RGB', (W, 720+150), '#f6efe2'); out_im.paste(plan, (0, 0)); out_im.paste(th, (plan.width+30, 0))
+    W = plan.width + 1080 + 30; out_im = Image.new('RGB', (W, 720+70+42*len(fr['who'])), '#f6efe2'); out_im.paste(plan, (0, 0)); out_im.paste(th, (plan.width+30, 0))
     o = ImageDraw.Draw(out_im)
     o.text((10, 732), '%s  ·  camera %s  ·  %s%s' % (fr['id'], fr['cam'], fr.get('title', ''), ('  ·  ' + fr['when']) if fr.get('when') else ''), fill='#2f3a30', font=F(24, True))
     y = 772
     for w in fr['who']:
-        o.text((10, y), '%s: %s' % (w['name'].capitalize(), w['does']), fill=COL.get(w['name'], '#333'), font=F(17, True)); y += 24
+        o.text((10, y), '%s: %s' % (w['name'].capitalize(), w['does']), fill=COL.get(w['name'], '#333'), font=F(17, True)); y += 22
+        if w.get('feel'): o.text((30, y), 'feel: ' + w['feel'], fill=COL.get(w['name'], '#333'), font=F(15)); y += 20
     out_im.save(os.path.join(out, fr['id'] + '.png'))
     return out_im
 

@@ -1,5 +1,5 @@
 {
- "note": "Blocking for each comic still: map units of that set's plan (store: street at top, x right; den: fireplace at top). face is degrees: 0 east (right), 90 south (down), 180 west, 270 north (up).",
+ "note": "Blocking for each comic still: map units of that set's plan (store: street at top, x right; den: fireplace at top). face is degrees: 0 east (right), 90 south (down), 180 west, 270 north (up). feel: the person's emotion and the body language that shows it (posture, hands, torso facing, gaze, distance), after Vanessa Van Edwards's warmth and competence cues.",
  "frames": [
   {
    "id": "sitcom-insurance-1",
@@ -19,7 +19,8 @@
       0.3,
       0.86,
       0.62
-     ]
+     ],
+     "feel": "silly pride: chest out, elbows wide, chin up, big real smile, eyes on June"
     },
     {
      "name": "sam",
@@ -33,7 +34,8 @@
       0.5,
       0.84,
       0.66
-     ]
+     ],
+     "feel": "anxious: shoulders up to his ears, knees slightly bent, eyes up at the leak"
     },
     {
      "name": "june",
@@ -47,7 +49,8 @@
       0.72,
       0.8,
       0.56
-     ]
+     ],
+     "feel": "amused disbelief: weight on one hip, torso turned toward Walt, one eyebrow up, lips pressed in a held-back smirk"
     }
    ],
    "props": [
@@ -79,7 +82,8 @@
       0.28,
       0.84,
       0.6
-     ]
+     ],
+     "feel": "warm authority: tall and upright, hand on hip, head tilted, marker pointing, fond look over her glasses"
     },
     {
      "name": "walt",
@@ -94,7 +98,8 @@
       0.5,
       0.86,
       0.4
-     ]
+     ],
+     "feel": "amused bystander: relaxed and settled on the stool, head turned, eyebrows up"
     },
     {
      "name": "roscoe",
@@ -108,7 +113,8 @@
       0.7,
       0.8,
       0.54
-     ]
+     ],
+     "feel": "eager to please: up on his toes, arm straight up, open grin, torso turned fully to Margot"
     }
    ],
    "props": [
@@ -141,7 +147,8 @@
       0.72,
       0.8,
       0.42
-     ]
+     ],
+     "feel": "calm deadpan: sunk back in the chair, legs crossed, glass held loosely, half-lidded eyes, completely still"
     },
     {
      "name": "walt",
@@ -156,7 +163,8 @@
       0.36,
       0.8,
       0.42
-     ]
+     ],
+     "feel": "earnest confusion: perched forward on the edge, elbows on knees, brow knitted, mouth open, torso toward Augustus"
     }
    ],
    "when": "evening, fire lit"
@@ -180,7 +188,8 @@
       0.42,
       0.86,
       0.5
-     ]
+     ],
+     "feel": "giddy: up on his toes, flyer arm high, wide open smile, eyes on Margot"
     },
     {
      "name": "margot",
@@ -194,7 +203,8 @@
       0.6,
       0.85,
       0.64
-     ]
+     ],
+     "feel": "patient warmth: grounded, relaxed shoulders, head tilt, small closed smile, steady eye contact over her glasses"
     }
    ]
   },
@@ -217,7 +227,8 @@
       0.44,
       0.86,
       0.5
-     ]
+     ],
+     "feel": "bliss: eyes closed, shoulders dropped, chin lifted, soft smile"
     },
     {
      "name": "june",
@@ -231,7 +242,8 @@
       0.63,
       0.74,
       0.46
-     ]
+     ],
+     "feel": "quietly pleased: torso toward Walt, relaxed shoulders, closed-mouth smile, glancing up from the tablet at him"
     }
    ]
   },
@@ -254,7 +266,8 @@
       0.38,
       0.86,
       0.58
-     ]
+     ],
+     "feel": "mock horror: leaning far over the counter, eyebrows high, mouth open, pointing finger, other palm up"
     },
     {
      "name": "walt",
@@ -268,7 +281,8 @@
       0.6,
       0.74,
       0.42
-     ]
+     ],
+     "feel": "smug contentment: relaxed, focused on the coins, small satisfied smile, unaware"
     }
    ]
   },
@@ -291,7 +305,8 @@
       0.3,
       0.72,
       0.4
-     ]
+     ],
+     "feel": "playful challenge: leaning back on one hand, chin tilted, sly grin, eyes locked on Walt"
     },
     {
      "name": "walt",
@@ -305,7 +320,8 @@
       0.5,
       0.88,
       0.5
-     ]
+     ],
+     "feel": "overconfident: chest puffed, chin up, finger raised, feet planted wide"
     },
     {
      "name": "sam",
@@ -319,7 +335,8 @@
       0.7,
       0.88,
       0.62
-     ]
+     ],
+     "feel": "doubtful: shoulders hunched, head tilted down, wince, hand at back of neck"
     }
    ]
   },
@@ -342,7 +359,8 @@
       0.28,
       0.9,
       0.55
-     ]
+     ],
+     "feel": "knowing worry: arms crossed, weight on one leg, one eyebrow up, half-grin, looking up at Walt"
     },
     {
      "name": "walt",
@@ -356,7 +374,8 @@
       0.58,
       0.72,
       0.46
-     ]
+     ],
+     "feel": "proud: arms up to the sign, chest out, beaming down at the street"
     }
    ],
    "props": [
@@ -388,7 +407,8 @@
       0.48,
       0.74,
       0.56
-     ]
+     ],
+     "feel": "concentration: hunched over the notepad, tongue out, brow furrowed, receiver pressed to his ear"
     },
     {
      "name": "june",
@@ -402,7 +422,8 @@
       0.7,
       0.86,
       0.54
-     ]
+     ],
+     "feel": "proud surprise: leaning on the counter toward him, eyebrows up, soft smile, small thumbs up"
     }
    ]
   }

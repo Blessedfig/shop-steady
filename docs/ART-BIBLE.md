@@ -97,6 +97,18 @@ Every picture is shot like a multi-camera sitcom:
 
 Weather and season show only through windows. Time of day may change; furniture may not.
 
+### Body language matches the feeling (Christian, Dec 4 2026)
+
+Every person's body tells the same story as their face and their line. Each storyboard frame gives every person a `feel`: the emotion, then the body that shows it (posture, hands, which way the torso faces, where the eyes go, how close they stand). The cues follow Vanessa Van Edwards's research on warmth and competence (Captivate, Cues), put in our own words:
+
+- **Warmth** shows as an open body: torso turned toward the other person, hands visible, head tilt, real smiles that reach the eyes, leaning in when interested.
+- **Competence** shows as a grounded body: upright, still, feet planted, slow deliberate gestures, a steepled or calm hand.
+- **Low confidence** shows as a closed body: shoulders up, arms across, hands hidden, shrinking, looking away.
+- **Mixed signals** (a smile with crossed arms, words of welcome with the torso turned away) read as false. Use them only when that is the joke.
+- People who are talking front each other; distance shows how close they are.
+
+Baselines: Augustus is slow and open, with visible palms and a steady gaze. Margot is upright and competent, softened by a head tilt and a real smile. Roscoe has too much energy and leans in, with his hands always visible. June fronts whoever she is teasing, eyebrows up. Sam starts closed and shrinking and opens up into a confident stance as he grows over the story.
+
 ## QA: reject on any of these
 
 Style
@@ -110,6 +122,7 @@ Set and blocking (compare against the empty set picture and the storyboard)
 - [ ] The room matches its plan and empty set: every wall, door, window, shelf and prop in its place, same colors.
 - [ ] Each person stands where the storyboard puts them, facing the right way, holding the right things.
 - [ ] Nothing contradicts the continuity log (something sold, fixed, moved or added stays that way).
+- [ ] Each body matches its `feel` and the speech balloons: posture, hands, torso facing and gaze all say the same thing as the face. No mixed signals unless they are the joke.
 
 Characters (compare against the lineup)
 - [ ] Walt: pear-shaped, bald pink crown, gray walrus mustache, glasses on head, brandy/pine plaid, pine suspenders, cream mug.
