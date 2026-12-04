@@ -56,6 +56,10 @@
   const PREF = {text:'Text them', call:'Call (don\'t text)', voicemail:'Call, leave a voicemail', messenger:'Facebook Messenger', email:'Email', mail:'Mail', person:'Tell them in person'};
   const prefOf = t => { t = String(t||'').toLowerCase(); return /don'?t text|call/.test(t) && !/text is (ok|fine)/.test(t) ? (/voicemail/.test(t) ? 'voicemail' : 'call') : /text/.test(t) ? 'text' : /messenger|facebook/.test(t) ? 'messenger' : /e-?mail/.test(t) ? 'email' : /\bmail\b/.test(t) ? 'mail' : /person/.test(t) ? 'person' : ''; };
 
+  // "Not paid" lines: open, check (brought in from an old sheet that holds years of records: still owed, or let it go?),
+  // paid, or off (written off).
+  const DONE = ['paid','off'];
+
   // ---------- no sensitive notes ----------
   // Health, sexuality, immigration, arrests, money troubles and ID numbers don't belong in a store's customer notes.
   const SENSITIVE = /\b(diagnos\w*|cancer|chemo\w*|diabet\w*|pregnan\w*|miscarr\w*|medicat\w*|meds|prescription\w*|therap(y|ist)|counsel(l)?ing|depress(ed|ion)|anxiety|bipolar|adhd|autis\w*|dementia|alzheimer\w*|disabilit\w*|disabled|illness|surgery|hospital\w*|rehab|addict\w*|alcoholic|sober|hiv|std|sexual\w*|gay|lesbian|bisexual|transgender|immigra\w*|undocumented|illegal alien|deport\w*|arrest\w*|felon\w*|criminal record|probation|parole|ssn|social security|bankrupt\w*|foreclos\w*|divorc\w*|abortion|died|passed away|death|funeral|widow\w*|grie(f|ving)|abuse[ds]?|abusive|narc\w*ssis\w*|handicap\w*)\b/i;
@@ -82,7 +86,7 @@
       ...String(c.likes||'').split(/[,;]/).map(x => ['likes', x.trim()]), ...(k.likes||[]).map(x => ['likes', x.t]),
       ...(k.traits||[]).map(t => ['trait', (TRAITS[t] || {}).t || t]), ...(k.notes||[]).map(x => ['note', x.t]), c.notes ? ['note', c.notes] : null,
       ...(k.watch||[]).filter(x => x.status !== 'done').map(x => ['notify', x.t]), ...(c.orders||[]).map(o => ['order', o.item]),
-      ...wants.map(x => ['wants', x.title || x.text]), ...(k.bought||[]).map(x => ['bought', x.t]), ...(k.tags||[]).map(t => ['tag', t]), ...(k.owes||[]).filter(x => x.status !== 'paid').map(x => ['owes', x.t])];
+      ...wants.map(x => ['wants', x.title || x.text]), ...(k.bought||[]).map(x => ['bought', x.t]), ...(k.tags||[]).map(t => ['tag', t]), ...(k.owes||[]).filter(x => !DONE.includes(x.status)).map(x => ['owes', x.t])];
     return out.filter(f => f && f[1]).map(([f, t]) => ({f, t:String(t), w:norm(t).split(' ').filter(Boolean)}));
   }
   function search(q){
@@ -114,7 +118,8 @@
     const held = (c.orders||[]).filter(o => HOLD.includes(o.status)).length, open = (c.orders||[]).filter(o => OPEN.includes(o.status)).length;
     if (held) bits.push(held+' waiting for pickup'); if (open) bits.push(open+' on order');
     const w = (k.watch||[]).filter(x => x.status === 'waiting').length; if (w) bits.push(w+' notify-me');
-    const ow = (k.owes||[]).filter(x => x.status !== 'paid').length; if (ow) bits.push('not paid: '+ow);
+    const ow = (k.owes||[]).filter(x => x.status === 'open').length, ck = (k.owes||[]).filter(x => x.status === 'check').length;
+    if (ow) bits.push('not paid: '+ow); if (ck) bits.push('old unpaid to check: '+ck);
     if (k.pref) bits.push(PREF[k.pref] || k.pref);
     (k.traits||[]).slice(0, 2).forEach(t => bits.push(((TRAITS[t]||{}).t || t).toLowerCase()));
     return bits.join(' · ');
@@ -266,10 +271,13 @@
     const oIn = h('input',{type:'text',maxlength:'120','aria-label':'What they owe for',placeholder:'e.g. Count of Monte Cristo, $18'});
     const addO = () => { const t = oIn.value.trim(); if (!t) return oIn.focus(); k.owes.unshift({id:uid(), t, at:today(), status:'open', by:A.me()}); A.save(); A.route(); };
     oIn.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); addO(); } });
-    const owing = k.owes.filter(x => x.status !== 'paid');
+    const owing = k.owes.filter(x => !DONE.includes(x.status));
     v.append(h('div',{class:'card'+(owing.length ? ' warn' : '')}, h('h2',null,'Not paid yet'),
-      owing.length ? h('div',{class:'list'}, owing.map(x => h('div',{class:'item'}, h('b',null,x.t), h('span',{class:'small muted'}, 'Since '+A.fmtDate(x.at)+(x.by ? ' · '+x.by : '')),
-        h('button',{class:'btn sm',type:'button',onclick:()=>{ x.status = 'paid'; x.paidAt = today(); A.save(); toast('Marked paid'); A.route(); }},'Paid now')))) : h('p',{class:'muted'},'They don\'t owe anything.'),
+      owing.length ? h('div',{class:'list'}, owing.map(x => h('div',{class:'item'}, h('b',null,x.t),
+        h('span',{class:'small muted'}, x.status === 'check' ? 'From your old sheet (could be years old): still owed?' : 'Since '+A.fmtDate(x.at)+(x.by ? ' · '+x.by : '')),
+        h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:()=>{ x.status = 'paid'; x.paidAt = today(); A.save(); toast('Marked paid'); A.route(); }},'Paid now'),
+          x.status === 'check' ? h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ x.status = 'open'; x.checked = today(); A.save(); toast('Kept: still owed'); A.route(); }},'Still owed') : null,
+          h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ x.status = 'off'; x.offAt = today(); x.offBy = A.me(); A.save(); toast('Let go'); A.route(); }},'Let it go'))))) : h('p',{class:'muted'},'They don\'t owe anything.'),
       h('div',{class:'quickjot'}, oIn, h('button',{class:'btn sm',type:'button',onclick:addO},'Add'))));
     // notify me
     const wIn = h('input',{type:'text',maxlength:'120','aria-label':'Tell them when this comes in',placeholder:'e.g. Black Butler 4, or anything new by Junji Ito'});
@@ -392,7 +400,8 @@
       add.likes.forEach(t => { if (!has(k.likes, t) && !String(c.likes||'').toLowerCase().includes(t.toLowerCase())) k.likes.push({id:uid(), t}); });
       if (add.pref && !k.pref) k.pref = add.pref;
       add.tags.forEach(t => { if (!k.tags.includes(t)) k.tags.push(t); });
-      add.owes.forEach(t => { if (!has(k.owes, t)) k.owes.push({id:uid(), t, at:today(), status:'open', by:'Imported'}); });
+      // an old sheet can hold years of records: what it says is unpaid is for the owner to confirm, not a current debt
+      add.owes.forEach(t => { if (!has(k.owes, t)) k.owes.push({id:uid(), t, at:today(), status:'check', by:'Imported from '+from}); });
       add.notify.forEach(t => { if (!has(k.watch, t)) k.watch.push({id:uid(), t, at:today(), status:'waiting', by:'Imported'}); });
       add.wants.concat(add.notes).forEach(t => { if (!has(k.notes, t)) k.notes.push({id:uid(), at:new Date().toISOString(), by:'Imported from '+from, t}); });
     });
@@ -409,7 +418,7 @@
       const nNew = p.people.filter(x => !x.match).length, nOld = p.people.length - nNew, nOwe = p.people.filter(x => x.add.owes.length).length;
       out.append(h('p',null, h('b',null, p.people.length+' customers found: '+nNew+' new, '+nOld+' already here (their notes get added, nothing is doubled).')),
         h('p',{class:'small'}, 'Columns: '+p.cols.map(([x, k]) => x+' → '+({pref:'how to reach them',tags:'group',owes:'not paid',paid:'note (paid)',first:'first name',last:'last name',name:'name',aka:'nickname',email:'email',phone:'phone',notify:'notify me',wants:'note (what they asked for)',likes:'likes',spent:'note (total spent)',notes:'note',other:'note'})[k]).join(' · ')),
-        nOwe ? h('p',{class:'small'}, nOwe+' with something not paid yet: they go on the "Not paid yet" list.') : null,
+        nOwe ? h('p',{class:'small'}, nOwe+' with something marked not paid. Old sheets hold years of records, so these come in as "check": on each card you choose Still owed, Paid or Let it go.') : null,
         p.dropped ? h('p',{class:'small'}, p.dropped+' cell'+(p.dropped === 1 ? '' : 's')+' left out because they looked like health or other personal details.') : null,
         p.left.length ? h('p',{class:'small muted'}, p.left.length+' row'+(p.left.length === 1 ? '' : 's')+' with no name left out.') : null,
         h('div',{class:'list'}, p.people.slice(0, 8).map(x => h('div',{class:'item'}, h('b',null, x.n+(x.match ? ' (already here)' : '')),
@@ -435,9 +444,10 @@
     const sb = searchBox(); v.append(h('div',{class:'card'}, sb.el));
     { const q = (location.hash.split('?')[1] || ''); if (q){ sb.inp.value = decodeURIComponent(q); sb.show(); } }
     setTimeout(() => sb.inp.focus(), 0);
-    const owed = custs().flatMap(c => (peek(c.id).owes||[]).filter(x => x.status !== 'paid').map(x => ({c, x})));
-    if (owed.length) v.append(h('details',{class:'card'}, h('summary',null, h('b',null,'Not paid yet: '+owed.length)),
-      h('div',{class:'list'}, owed.map(({c, x}) => h('a',{class:'item',href:'#/regular/'+encodeURIComponent(c.id)}, h('b',null, c.n), h('span',{class:'small'}, x.t), h('span',{class:'small muted'}, 'Since '+A.fmtDate(x.at)))))));
+    const owed = custs().flatMap(c => (peek(c.id).owes||[]).filter(x => !DONE.includes(x.status)).map(x => ({c, x})));
+    const ckN = owed.filter(o => o.x.status === 'check').length;
+    if (owed.length) v.append(h('details',{class:'card'}, h('summary',null, h('b',null,'Not paid yet: '+(owed.length - ckN)), ckN ? ' · '+ckN+' from your old sheet to check (still owed, or let go)' : ''),
+      h('div',{class:'list'}, owed.map(({c, x}) => h('a',{class:'item',href:'#/regular/'+encodeURIComponent(c.id)}, h('b',null, c.n), h('span',{class:'small'}, x.t), h('span',{class:'small muted'}, x.status === 'check' ? 'From the old sheet: check' : 'Since '+A.fmtDate(x.at)))))));
     const tags = {}; custs().forEach(c => (peek(c.id).tags||[]).forEach(t => tags[t] = (tags[t]||0) + 1));
     if (Object.keys(tags).length) v.append(h('div',{class:'row'}, h('span',{class:'small muted'},'Groups:'), Object.entries(tags).map(([t, n]) => [h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ sb.inp.value = t; sb.show(); }}, t+' ('+n+')'),
         h('button',{class:'linkbtn small',type:'button',onclick:e => { const em = custs().filter(c => (peek(c.id).tags||[]).includes(t) && /@/.test(c.email||'')).map(c => c.email);

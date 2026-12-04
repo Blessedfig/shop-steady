@@ -32,6 +32,8 @@ const r = C.runImport(plan, 'test'); ok(r.added === 3 && state.people.customers.
 const r2 = C.runImport(C.planImport(fs.readFileSync(path.join(FX, 'sheet.csv'), 'utf8')), 'again');
 ok(r2.added === 0 && r2.merged === 3 && state.people.customers.s1.length === 3, 'Importing again merges, never doubles');
 const J = state.people.customers.s1.find(c => c.n === 'Justin Example');
+const P = state.people.customers.s1.find(c => c.n === 'Pat Sample');
+ok(C.M().cards[P.id].owes[0].status === 'check' && /old unpaid to check: 1/.test(C.summary(P)), 'Unpaid lines from an old sheet come in as "check", not as current debts');
 ok(C.M().cards[J.id].notes.filter(n => /Prefers a text/.test(n.t)).length === 1, '...and doesn\'t repeat notes');
 C.card(J.id).watch.push({ id: 'w1', t: 'Black Butler 4', at: '2026-12-04', status: 'waiting' });
 const top = q => (C.search(q)[0] || { c: {} }).c.n;
