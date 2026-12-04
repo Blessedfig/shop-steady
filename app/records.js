@@ -367,8 +367,8 @@
   function recordsView(v){
     v.append(head('Owner', 'Business records', 'Leases, loans, insurance, licenses, tax forms, statements and contracts: the key facts and dates, and where each original file is. Only the owner sees these.'));
     if (!isOwner()){ v.append(A.needLevel('owner','Business records')); return; }
-    v.append(h('div',{class:'row'}, h('a',{class:'btn',href:'#/importrec'},'📁 Import a folder'), h('button',{class:'btn ghost',type:'button',onclick:() => { addForm.style.display = addForm.style.display === 'none' ? '' : 'none'; }},'Add one by hand')));
-    const addForm = h('form',{class:'card grid g2', style:'display:none'},
+    v.append(h('div',{class:'row'}, h('a',{class:'btn',href:'#/importrec'},'📁 Import a folder'), h('button',{id:'rec-addbtn',class:'btn ghost',type:'button',onclick:() => { addForm.style.display = addForm.style.display === 'none' ? '' : 'none'; }},'Add one by hand')));
+    const addForm = h('form',{id:'rec-add',class:'card grid g2', style:'display:none'},
       h('label',{class:'f'},'Kind', h('select',{name:'kind'}, Object.entries(KINDS).map(([k,t]) => h('option',{value:k},t)))),
       h('label',{class:'f'},'Title', h('input',{name:'title', required:true, maxlength:'200'})),
       h('label',{class:'f'},'Other party', h('input',{name:'party', maxlength:'100'})),

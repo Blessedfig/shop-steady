@@ -53,6 +53,10 @@
         if (cb.checked && finished(l)) A.toast('🎉 '+l.t+': done!'); });
       li.append(h('label',{class:'gstep'}, cb, h('span',null, o.t)));
       if (o.href) li.append(h('a',{class:'small bas-go', href:o.href}, 'Open it in the app →'));
+      // optional extras (learnkit.js): fill it in here, show me, and a playtest note
+      const tick = () => { if (!cb.checked){ cb.checked = true; cb.dispatchEvent(new Event('change')); } };
+      const act = A.stepActions && A.stepActions('lesson:'+l.id, k, tick); if (act) li.append(act);
+      const nb = A.learnNoteBtn && A.learnNoteBtn('lesson:'+l.id, l.t, String(i+1), o.t); if (nb) li.append(nb);
       return li; }));
   }
 
@@ -133,9 +137,21 @@
 
   // ---------- one lesson ----------
   function table(t){ return h('div',{style:'overflow-x:auto'}, h('table',{class:'tbl small'}, h('thead',null, h('tr',null, t[0].map(c => h('th',null,c)))), h('tbody',null, t.slice(1).map(r => h('tr',null, r.map(c => h('td',null,c))))))); }
+  // the lesson as plain text, for the "Ask about this" assistant
+  function lessonText(l){
+    const st = o => typeof o === 'string' ? o : o.t;
+    return [l.now, ...(l.short || []), 'Steps:', ...(l.steps || []).map((o, i) => (i+1)+'. '+st(o)), ...(l.numbers || []).map(([k, v]) => k+': '+v),
+      l.pro ? 'When to get a professional: '+l.pro : '', ...(l.unsure || []).map(x => 'Not confirmed: '+x),
+      ...(l.deep || []).map(d => d.t+': '+(d.p || []).join(' ')+(d.list ? ' '+d.list.join('; ') : ''))].filter(Boolean).join('\n'); }
   function lessonBody(l){
     const out = h('div',{class:'bas-lesson grid'});
     out.append(h('div',{class:'bas-now'}, h('span',{class:'bas-now-ic','aria-hidden':'true'}, l.ic), h('div',null, h('b',null,'Why it matters now'), h('p',null, l.now))));
+    // Simple steps (learnkit.js, optional): plain words, one step at a time, no pictures or jokes
+    const key = 'lesson:'+l.id, sw = A.learnSwitch && A.learnSwitch(key, () => A.route());
+    if (sw) out.append(sw);
+    if (A.learnSimpleOn && A.learnSimpleOn(key) && myRank() >= (RANK[l.who] || 3)){
+      out.append(A.learnSimple(key, l.t, k => { doneOf(l.id)[k] = true; A.save(true); }), A.learnEnd(key, l.t, () => lessonText(l)));
+      return out; }
     const say = mentorSays(l); if (say) out.append(say);
     // sitcom stills (sitcom.js) sit between the sections: one after "why", one after the 30-second version, one after the steps
     const scene = at => A.sitcomAt && A.sitcomAt('lesson:'+l.id, at), put = at => { const n = scene(at); if (n) out.append(n); };
@@ -161,6 +177,7 @@
       l.deep.forEach(d => out.append(h('details',{class:'card gbox'}, h('summary',null, h('b',null, d.t)),
         ...(d.p || []).map(p => h('p',{class:'small'}, p)), d.list ? h('ul',{class:'small'}, d.list.map(x => h('li',null,x))) : null, d.table ? table(d.table) : null, d.calc && d.calc !== l.calc ? calcFor(d.calc) : null)));
     }
+    if (A.learnEnd) out.append(A.learnEnd(key, l.t, () => lessonText(l)));
     if (l.links && l.links.length) out.append(h('div',{class:'row bas-links'}, l.links.map(([t, href]) => h('a',{class:'chip', href}, t))));
     if (l.unsure && l.unsure.length) out.append(h('div',{class:'gunsure small'}, h('b',null,'What we couldn\'t confirm: '), h('ul',null, l.unsure.map(x => h('li',null,x)))));
     out.append(h('p',{class:'small muted'}, 'Checked '+fmtDay(l.checked)+' against ', ...(l.sources || []).map((u, i) => [i ? ', ' : '', ext(u)]).flat(), '. '+NOTE));

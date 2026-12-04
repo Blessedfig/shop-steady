@@ -534,7 +534,7 @@
         list.length ? tbl(['Paid','Amount','Fee/interest','Principal',''], list) : h('p',{class:'muted small'},'No payments yet.'),
         pf, h('div',{class:'row'}, h('label',{class:'f'},'Or import payments (.csv with a date and an amount column)', fi)),
         h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:async()=>{ if (S().booksDelLoan !== l.id){ S().booksDelLoan = l.id; toast('Tap again to remove '+l.lender+' and its payments'); return; } await DB.delLoan(l.id); A.route(); }},'Remove this loan')))); });
-    const f = h('form',{class:'grid'},
+    const f = h('form',{id:'loan-add',class:'grid'},
       h('label',{class:'f'},'Kind', h('select',{name:'kind'}, Object.entries(LOAN_KINDS).map(([k,t]) => h('option',{value:k},t)))),
       h('label',{class:'f'},'From', h('input',{type:'text',name:'lender',maxlength:'120',required:true,placeholder:'Shopify Capital, bank name, yourself'})),
       h('div',{class:'row'}, h('label',{class:'f'},'Date received', h('input',{type:'date',name:'started',required:true})), h('label',{class:'f'},'Amount received ($)', h('input',{type:'number',name:'amount',step:'0.01',min:'0',required:true}))),

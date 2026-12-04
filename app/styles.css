@@ -825,3 +825,34 @@ body:has(.junefab:not([hidden])) main{padding-bottom:96px}
 .whydeep[open] > summary{margin-bottom:.4rem}
 .whyh{font-size:1rem;margin:.6rem 0 .3rem;display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
 .whyev{margin:.2rem 0;padding-left:1.1rem;display:grid;gap:.4rem}
+
+/* learnkit.js: optional extras inside a tutorial */
+.lk-seg{margin:.2rem 0}
+.lk-seg button{flex:1 1 0}
+.lk-do{margin:.4rem 0 .2rem 2.2rem}
+.lk-acts{gap:.4rem}
+.lk-panel .f{align-content:start}
+.lk-acts .btn.on{background:var(--pine);color:#fff;border-color:var(--pine)}
+.lk-helper{flex-basis:100%}
+.lk-panel:not(:empty){margin-top:.5rem;padding:.75rem;border:1px dashed var(--line-strong);border-radius:12px;background:var(--bg)}
+.lk-notebtn{margin-left:2.2rem}
+.lk-noteform{margin:.4rem 0 .2rem 2.2rem;padding:.75rem;border-radius:12px;background:var(--bg);border:1px solid var(--line-strong)}
+.lk-noteform textarea{width:100%}
+.lk-noteform .chip.on,.lk-noteform .chip[aria-pressed="true"]{background:var(--pine);color:#fff}
+.lk-simple .lk-big{font-size:1.3rem;line-height:1.45;margin:.6rem 0}
+.lk-simple .lk-do,.lk-simple .lk-noteform,.lk-simple .lk-notebtn{margin-left:0}
+.lk-bar{height:8px;border-radius:8px;background:var(--line-strong);overflow:hidden}
+.lk-bar span{display:block;height:100%;background:var(--mustard)}
+.lk-nav{margin-top:.8rem;gap:.5rem}
+.lk-nav .btn{min-height:48px}
+.lk-exec ul{margin:.3rem 0 0;padding-left:1.2rem}
+.lk-exec li{margin:.25rem 0}
+.lk-ask form input{flex:1 1 12rem;min-width:0}
+.lk-chat:empty{display:none}
+.lk-chat .askmsg.me{background:var(--sky-soft)}
+.lk-layer{position:fixed;inset:0;z-index:9000;pointer-events:none}
+.lk-ring{position:fixed;border:3px solid var(--mustard);border-radius:12px;box-shadow:0 0 0 200vmax rgba(10,20,15,.68)}
+.lk-tip{position:fixed;pointer-events:auto;background:var(--surface);color:var(--ink);border-radius:14px;padding:.9rem 1rem;box-shadow:0 10px 30px rgba(0,0,0,.35);border-top:5px solid var(--mustard)}
+.lk-tip p{margin:0 0 .6rem;font-size:1.05rem}
+.lk-tip .row{gap:.5rem;align-items:center}
+@media (max-width:600px){.lk-do,.lk-notebtn,.lk-noteform{margin-left:0}}
