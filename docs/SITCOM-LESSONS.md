@@ -24,16 +24,20 @@ comedian's rhythm, never their material. Everything stays workplace-appropriate,
 
 ## Big Five profiles (proposed Dec 4 2026, awaiting Christian's OK)
 
-Scores run 0 to 100: O openness, C conscientiousness, E extraversion, A agreeableness, N neuroticism (how easily stressed). They keep each person's choices, lines and body language the same from lesson to lesson. Sam's scores move on purpose, because the story is his growth.
+Scores run 0 to 100: O openness, C conscientiousness, E extraversion, A agreeableness, N neuroticism (how easily stressed). They keep each person's choices, lines and body language the same from lesson to lesson. Each character is either an **ideal fit** for their role (the Gallant who shows how it's done) or a **deliberate mismatch** the app eases (the Goofus whose weak spot a feature covers). Sam's scores move on purpose, because the story is his growth.
 
-| Who | O | C | E | A | N | Worldview | So in a scene they... |
+| Who (role) | O | C | E | A | N | Fit | The app feature that helps |
 |---|---|---|---|---|---|---|---|
-| Walt | 55 | 35 | 75 | 85 | 65 | Good people and a handshake should be enough; the store is family. | Jump in with heart before checking; big, open body; self-soothes (neck rub, mug grip) when money scares him. |
-| Sam | 70 | 30 → 75 | 50 | 90 | 70 → 35 | Wants to do right by everyone, afraid he isn't enough yet. | Early: shoulders up, hands hidden, apologizes. Later: grounded stance, steady eye contact, takes the lead. |
-| June | 85 | 70 | 80 | 60 | 25 | Good tools should make work feel lighter; people use what is fun. | Teases to push people forward; fronts whoever she's working on; never rattled; eyebrow raise and closed smile. |
-| Margot | 50 | 95 | 70 | 60 | 20 | Process and numbers protect people; do it right the first time. | Upright, still, exact; warmth through head tilts and real smiles; calls on people with an open palm. |
-| Augustus | 75 | 70 | 40 | 80 | 10 | Relationships are the real balance sheet; play the long game. | Slow, unhurried, deadpan; open palms; says the least and lands the most. |
-| Roscoe | 85 | 40 | 90 | 50 | 60 | Every rule exists because someone got burned, and he knows the shortcuts too well. | Over-leans, talks with both hands; when a rule bites, distancing and self-soothing show his inner conflict; lands on by-the-book. |
+| Walt (owner) | 55 | 35 | 75 | 85 | 65 | Mismatch. Customers love him, but he's disorganized and money scares him. | Daily checklists, Do this next, live money view and cash forecast, ripple sliders that show the hidden cost first. |
+| Sam (new hire, future owner) | 70 | 30 → 75 | 50 | 90 | 70 → 35 | Mismatch that becomes a fit. Big heart, scattered and nervous at first. | New mode with step-by-step guides, skill levels, the "?" on every screen, the shift note. As his C rises and N falls, he moves to Expert mode. |
+| June (front desk, gets people using the app) | 85 | 70 | 80 | 60 | 25 | Ideal fit. Curious, social, unflappable; lower agreeableness lets her push. | She is the Gallant for setup and connections: Connect buttons, Show me overlays, quick start. |
+| Margot (MBA mentor) | 50 | 95 | 70 | 60 | 20 | Ideal fit for teaching it by the book. Her one risk is being too rigid for a small shop. | The owner-stories flags where MBA advice and small-owner reality differ soften her. |
+| Augustus (old entrepreneur) | 75 | 70 | 40 | 80 | 10 | Ideal fit. Patient, warm, plays the long game. | The why behind every task and the relationship notes: vendors, regulars, community report. |
+| Roscoe (lawyer) | 85 | 40 | 90 | 50 | 60 | Deliberate conflict, the Goofus and Gallant engine: a rule breaker teaching rules. | Legal check, the fixed labor-law poster board, hiring-you-can-trust steps, and risk sliders that show what a shortcut really costs. |
+
+Worldviews: Walt, a handshake should be enough and the store is family. Sam, wants to do right by everyone and fears he isn't enough yet. June, good tools make work feel lighter and people use what's fun. Margot, process and numbers protect people. Augustus, relationships are the real balance sheet. Roscoe, every rule exists because someone got burned, and he knows the shortcuts too well.
+
+Body language follows from the scores (see `docs/ART-BIBLE.md`, "Body language matches the feeling"): high N shows as self-soothing and shoulders up under stress; high E as big gestures and close distance; high C as stillness and order; high A as fronting, nods and head tilts.
 
 ## Adding a scene
 
