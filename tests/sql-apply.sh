@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Runs every database file in the order the owner runs them in Supabase, on a throwaway local Postgres 16,
 # then runs them all a second time (each file says "running it again is safe"; this checks that).
-# Needs Postgres 16 server binaries and root (to add the pg_cron/pg_net stand-ins). Nothing touches the live database.
+# Needs Postgres (14+) server binaries and root (to add the pg_cron/pg_net stand-ins). Nothing touches the live database.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(dirname "$HERE")"; SB="$REPO/supabase"
-BIN="${PGBIN:-/usr/lib/postgresql/16/bin}"; EXT="$($BIN/pg_config --sharedir)/extension"
+VER="${PGVER:-$(ls /usr/lib/postgresql 2>/dev/null | sort -V | tail -1)}"
+[ -n "$VER" ] || { echo "No Postgres server found under /usr/lib/postgresql"; exit 1; }
+BIN="/usr/lib/postgresql/$VER/bin"; EXT="/usr/share/postgresql/$VER/extension"
 cp "$HERE"/sql/pg_cron.control "$HERE"/sql/pg_cron--1.0.sql "$HERE"/sql/pg_net.control "$HERE"/sql/pg_net--1.0.sql "$EXT"/
 DIR="$(mktemp -d /var/tmp/stube-pg.XXXX)"; chown postgres "$DIR"
 as_pg(){ runuser -u postgres -- "$@"; }
