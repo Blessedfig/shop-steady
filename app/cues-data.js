@@ -151,6 +151,19 @@
   // bodies follow the cast baselines in docs/ART-BIBLE.md.
   const SC = window.SSSitcomData;
   if (SC) Object.assign(SC.SCENES, {
+    'lesson:talkers': {ep:'The Gutter Case', trope:'The guest who won\'t leave', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-talkers-1',
+        feel:{roscoe:'delighted storyteller: over-leaning on the counter, both hands mid-gesture, oblivious', walt:'trapped but polite: head tilted, nodding, mug gripped, torso still fronting Roscoe', june:'brisk: steps in beside Walt, eyebrow raise, closed smile, open palm toward the two customers waiting with books'},
+        say:[['roscoe','And that was gutter number one! Now, gutter number two.', 25], ['june','Walt. Stop nodding. You\'re feeding him.', 75]],
+        numbers:{head:'A long chat while the line waits can cost a sale. A giver\'s referrals pay it back many times.',
+          rows:[['bad','Two customers who give up waiting, $18 each',36],['good','One giver\'s referrals in a month: four new customers at $18',72],['good','Those four as regulars for a year, one book a month',864]],
+          note:'Example numbers: a typical paperback price and one visit a month. The point: guard the line, and save your long talks for the people who send business back.'},
+        learn:'Nods and head tilts invite more talking. To wrap up, stop the warmth cues and turn toward the customer who is waiting.', step:3},
+      {at:'steps', title:'Act one: the kind exit', art:'sitcom-talkers-2',
+        feel:{walt:'warm but done: shoulders and feet turned toward the register, a stack of books in hand, smiling at Roscoe over his shoulder', roscoe:'gets it, good-natured: hands up, stepping back, grinning'},
+        say:[['walt','Roscoe, I\'ve loved this. Book club Thursday, tell me the rest then.', 30], ['roscoe','Say no more. I\'ll send my cousin in for that cookbook.', 72]],
+        learn:'End warm, with a next step. The people who give back get your time, at a time that works.', step:4}
+    ]},
     'lesson:greet': {ep:'The Inspector', trope:'The surprise inspection', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-greet-1',
         feel:{walt:'nervous excitement: leaning in, mug gripped (his money-scare tell)', sam:'over-eager: rigid, too close to the door, hand up in a stiff wave', june:'amused: eyebrow raise, closed smile, turned toward Sam'},
