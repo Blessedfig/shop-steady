@@ -106,6 +106,7 @@
     count:['A shelf count makes the reorder list, the website and your costs true again.', 'counts'],
     inventory:['What\'s really on the shelves, so you order what sold and not what\'s sitting.', 'counts'],
     receiving:['Checking each box against the slip is the only chance to get credit for what\'s short or damaged.', 'counts'],
+    allin:['Every box you paid for, matched to what came in, so nothing slips past the claim date.', 'counts'],
     checkin:['The box gets checked once. What you catch now, the vendor pays for.', 'counts'],
     damage:['A dirty or crushed book you report in time is a free replacement; one you don\'t is money off your margin.', 'counts'],
     productfix:['Clean product data means the right price at the register and the right book online.', 'counts'],
