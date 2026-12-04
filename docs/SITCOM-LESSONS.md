@@ -22,7 +22,7 @@ Code: `app/sitcom-data.js` (scenes, field reference at the top), `app/sitcom.js`
 Will-they-won't-they (Margot and Roscoe) stays PG: banter and near-misses only. All jokes are original; borrow a
 comedian's rhythm, never their material. Everything stays workplace-appropriate, since staff and customers see it.
 
-## Big Five profiles (proposed Dec 4 2026, awaiting Christian's OK)
+## Big Five profiles (approved by Christian, Dec 4 2026)
 
 Scores run 0 to 100: O openness, C conscientiousness, E extraversion, A agreeableness, N neuroticism (how easily stressed). They keep each person's choices, lines and body language the same from lesson to lesson. Sam's scores move on purpose, because the story is his growth.
 
