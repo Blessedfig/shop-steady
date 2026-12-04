@@ -212,5 +212,165 @@
    "gaze"
   ],
   "fixed": "Sam's gaze turned from June to the customer"
+ },
+ "mentor-roscoe": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "Roscoe's pointing finger changed to an open palm toward the reader"
+ },
+ "sitcom-story-community": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "Margot's crossed arms relaxed; one hand on the chair back"
+ },
+ "sitcom-guide-stripe": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "Redrawn on the locked counter set; Roscoe's jab changed to an open palm"
+ },
+ "sitcom-ownerpay-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "June's narrowed-eye smirk changed to a raised eyebrow and closed smile"
+ },
+ "sitcom-ramp-mode": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "Walt open and proud instead of arms crossed (back-room set, camera D)"
+ },
+ "sitcom-cash-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "June's sly glance changed to a calm, friendly closed smile"
+ },
+ "sitcom-shrink-2": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "June's eye roll changed to a raised eyebrow; desktop monitor replaced by the register tablet"
+ },
+ "sitcom-guide-prhss": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "June's finger wag changed to an open palm 'hold on' gesture"
  }
 }
