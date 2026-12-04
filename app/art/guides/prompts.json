@@ -11,7 +11,7 @@
   "cast": {
     "walt": "WALT (owner, 56): short, heavyset and pear-shaped with a round belly. Round face, rosy round cheeks, a round rosy nose, kind light-blue eyes with crinkly smile lines, bushy expressive gray eyebrows. Short gray-brown hair on the sides and back only, bald pink crown. Thick gray walrus mustache, clean-shaven chin. Black rectangular reading glasses pushed up on top of his head. ALWAYS wears: a brandy-orange and pine-green plaid flannel shirt with sleeves rolled to the forearms, dark pine-green suspenders, a brown belt with a brass buckle, olive-brown work trousers, brown leather work boots. Prop: a cream enamel mug with a pine-green rim. Kind, a little unsure. Proportions: 5 ft 3 in to the top of his bald crown (his pushed-up glasses reach about 5 ft 4 in), the shortest man; about 4.5 heads tall; big round head; shoulders about 1.6 head-widths wide, belly wider than his shoulders; short thick legs (legs are about 40% of his height); medium-sized eyes set halfway down the face, close to his big round nose.",
     "sam": "SAM (new hire, 19): the tallest of the shop crew, slim with long arms and legs. Oval face, slightly big ears, freckles across his nose and cheeks, bright green eyes, an easy lopsided shy grin. Messy shaggy golden-blond hair sticking up in tufts. ALWAYS wears: a pine-green pullover hoodie with a front pocket and drawstrings, a mustard lanyard with a blank cream badge, light-blue jeans cuffed at the ankle, cream sneakers with green trim. Prop: a dark gray handheld barcode scanner with a mustard trigger. Eager, a little nervous. Proportions: 6 ft 2 in, the tallest standing character; about 6 heads tall; narrow shoulders about 1.4 head-widths wide; long legs (about 52% of his height); slightly large eyes set halfway down the face.",
-    "june": "JUNE (guide, 28): petite and slim. Round face, warm medium-brown skin, rosy cheeks, big warm dark-brown eyes with long lashes, a big bright toothy smile. Big voluminous dark-brown curls piled in a high puff bun, a pine-green scarf headband tied in a bow on top, small gold hoop earrings, a yellow pencil tucked behind her right ear. ALWAYS wears: a chunky mustard knit cardigan with brown buttons over a cream crew-neck top, a brown belt, wide pine-green trousers cuffed at the ankle, brown ankle boots. Prop: a dark gray tablet. Spunky, cheerful, warm. Proportions: 5 ft 1 in, petite (her bun and scarf bow add about 3 in, so the top of her bow is level with Walt's glasses); about 5 heads tall; shoulders about 1.4 head-widths wide; legs about 47% of her height; the largest eyes of the cast, set just below halfway down her round face.",
+    "june": "JUNE (guide, 28): petite and slim. Round face, warm medium-brown skin, rosy cheeks, big warm dark-brown eyes with long lashes, very expressive brows and a wide, mobile mouth. Big voluminous dark-brown curls piled in a high puff bun, a pine-green scarf headband tied in a bow on top, small gold hoop earrings, a yellow pencil tucked behind her right ear. ALWAYS wears: a chunky mustard knit cardigan with brown buttons over a cream crew-neck top, a brown belt, wide pine-green trousers cuffed at the ankle, brown ankle boots. Prop: a dark gray tablet. Personality: playful, teasing and cute, with a sly, knowing confidence; the most openly expressive person in the cast. She is NOT always smiling: her face shows the full range that fits the moment, such as a mischievous grin, a sly knowing half-smile with one raised brow, a skeptical side-eye, a pout, an exaggerated eye-roll, wide-eyed surprise, focused concentration with her tongue poking out, or real frustration with furrowed brows. She is always professional and never sexualized. Proportions: 5 ft 1 in, petite (her bun and scarf bow add about 3 in, so the top of her bow is level with Walt's glasses); about 5 heads tall; shoulders about 1.4 head-widths wide; legs about 47% of her height; the largest eyes of the cast, set just below halfway down her round face.",
     "margot": "MARGOT VANCE (the MBA, 42): tall, with a curvy, full hourglass figure (fuller bust and hips, a defined waist, soft rounded arms), upright confident posture, always drawn modestly and professionally: blazer buttoned, blouse closed to just below the collarbone, nothing tight, short or revealing, normal everyday poses, never a body-focused view. A warm, polished 'favorite professor' presence. Oval face with defined cheekbones, fair skin, light blush, sharp green eyes behind her glasses, a small knowing smile, one eyebrow often raised. Shoulder-length wavy chestnut-brunette hair with a side part. Large tortoiseshell round-square glasses, small gold stud earrings. ALWAYS wears: a tailored pine-green blazer with matching slim cropped trousers, a cream silk blouse with an open collar, a gold wristwatch, brown leather loafers. Prop: a brown leather portfolio. Poised, precise, nurturing and quietly warm. Proportions: 6 ft 0 in in loafers, clearly taller than Roscoe, level with stooped Augustus, a little shorter than Sam; about 6.5 heads tall; shoulders about 1.5 head-widths wide, hips as wide as her shoulders, defined waist; legs about 50% of her height; medium almond eyes set halfway down the face behind her glasses.",
     "augustus": "AUGUSTUS HARLAN (the old entrepreneur, 86): very tall, thin and slightly stooped. Long deeply lined face, large ears, a long nose, bright twinkling pale-blue eyes under heavy lids. Wispy swept-back white hair, bushy white eyebrows, a short white beard and mustache. Small round gold wire spectacles. ALWAYS wears: a navy double-breasted blazer with gold buttons, a brandy-orange pocket square, a cream shirt with a rust-brown tie, gray trousers, brown oxford shoes, a gold signet ring on his right hand. Prop: a walnut cane with a brass knob. Calm, stoic, kind eyes. Proportions: 6 ft 3 in if he stood straight, about 6 ft 0 in with his stoop (his head is level with Sam's eyebrows); about 6.5 heads tall; narrow bony shoulders about 1.3 head-widths wide; long thin legs (about 50% of his height); smallish deep-set eyes under heavy brows, set halfway down a long face.",
     "roscoe": "ROSCOE PELL (the lawyer, 48): average height, wiry, always in a lively pose. Long face, a big toothy grin, a strong chin, lively hazel eyes. Dark brown hair swept back with gray streaks at the temples and one stray curl. ALWAYS wears: a loud mustard-and-brandy houndstooth sport coat, a cream shirt, a pine-green knit tie, brown trousers, brown lace-up shoes. Prop: a battered brown leather briefcase spilling blank papers. Often pointing mid-sentence. Fast-talking, scrappy, likable. Proportions: 5 ft 8 in, between June and Margot; about 5.5 heads tall; wiry with shoulders about 1.4 head-widths wide; legs about 50% of his height; medium eyes set a little above halfway down his long face, under very mobile eyebrows."
@@ -111,7 +111,7 @@
       "id": "group-docs",
       "size": "1536x1024",
       "where": "Papers every vendor asks for",
-      "prompt": "Walt at the counter with a tidy folder open: a few cream forms (only blank lines and boxes, one with a big checkmark), a rubber stamp and a pen. June hands him one more paper with a smile.",
+      "prompt": "Walt sits at the counter with a tidy folder open: a few cream forms (only blank lines and boxes, one with a big checkmark), a rubber stamp and a pen. Walt has exactly two hands: one scratches his head in happy surprise and the other holds his mug. June hands him one more paper with a smile, holding the paper in one hand and her tablet in the other.",
       "setting": "shop",
       "cast": [
         "walt",
@@ -134,7 +134,7 @@
       "id": "group-retail",
       "size": "1536x1024",
       "where": "Retail vendors and marketplaces",
-      "prompt": "June arranges a small gift table near the front window: candles, mugs, notebooks, a little plush fox, greeting cards (all plain, no text). Walt looks on approvingly with his coffee.",
+      "prompt": "June arranges a small gift table near the front window: candles, mugs, notebooks, a little plush fox, greeting cards (all plain, no text). She is deep in concentration, tongue poking out of the corner of her mouth, setting one candle just so. Walt looks on approvingly with his coffee.",
       "setting": "shop",
       "cast": [
         "walt",
@@ -145,7 +145,7 @@
       "id": "group-connect",
       "size": "1536x1024",
       "where": "Connect the app to your services",
-      "prompt": "The store counter seen from the side, with a tablet on a stand, a card reader, a barcode scanner and a phone; the tablet and phone screens are seen edge-on in profile, turned toward June, Walt and Sam behind the counter. Gentle mustard dotted lines link the devices to small round icons floating above (a phone, an envelope, a camera, a ledger book), all without any text. June explains it to Walt and Sam, who look curious and pleased.",
+      "prompt": "The store counter seen from the side, with a tablet on a stand, a card reader, a barcode scanner and a phone; the tablet and phone screens are seen edge-on in profile, turned toward June, Walt and Sam behind the counter. Gentle mustard dotted lines link the devices to small round icons floating above (a phone, an envelope, a camera, a ledger book), all without any text. June explains it with a playful, teasing grin and an affectionate eye-roll at how baffled Walt looks; Sam is curious.",
       "setting": "shop",
       "cast": [
         "walt",
@@ -169,7 +169,7 @@
       "id": "step-terms",
       "size": "1536x1024",
       "where": "Prepay or terms",
-      "prompt": "A wall calendar (no numbers, just a grid with one square circled in brandy orange) beside the counter. Walt pins an invoice (blank lines) to it while June points at the circled day.",
+      "prompt": "A wall calendar (no numbers, just a grid with one square circled in brandy orange) beside the counter. Walt pins an invoice (blank lines) to it, looking relieved, while June taps the circled day with a sly, knowing half-smile and one eyebrow raised, her tablet tucked under her other arm.",
       "setting": "shop",
       "cast": [
         "walt",
@@ -180,7 +180,7 @@
       "id": "step-returns",
       "size": "1536x1024",
       "where": "Returns",
-      "prompt": "Sam packs unsold books back into a box marked only with a simple return arrow shape (no text), while June checks them off on her tablet, held up so its screen faces her and its back faces us. Walt tapes the box shut, looking satisfied.",
+      "prompt": "Sam packs unsold books back into a box marked only with a simple return arrow shape (no text). June holds up a bent, water-stained book with both hands (her tablet lies on the counter beside her), frowning at it with a skeptical side-eye and pursed lips. Walt tapes the box shut, looking a little sheepish. Each person has exactly two hands.",
       "setting": "shop",
       "cast": [
         "walt",
@@ -671,6 +671,16 @@
         "walt"
       ],
       "prompt": "By the fire in the den, Augustus sits in a wingback chair and tells a story with one raised hand while Walt listens from the other chair, leaning forward."
+    },
+    {
+      "id": "june-moods",
+      "size": "1536x1024",
+      "setting": "lineup",
+      "cast": [
+        "june"
+      ],
+      "where": "Expression check for June",
+      "prompt": "A character expression sheet of June only: six head-and-shoulders portraits of June in two rows on the plain backdrop, each a different mood: 1) a mischievous teasing grin, 2) a sly knowing half-smile with one eyebrow raised, 3) a skeptical side-eye with pursed lips, 4) an exaggerated eye-roll with a little pout, 5) wide-eyed surprise with her hand over her mouth, 6) real frustration with furrowed brows and gritted teeth. Same face, hair, bun, scarf bow, earrings, pencil and cardigan in every portrait."
     }
   ],
   "proportions": {
