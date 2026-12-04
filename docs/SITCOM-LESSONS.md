@@ -22,6 +22,19 @@ Code: `app/sitcom-data.js` (scenes, field reference at the top), `app/sitcom.js`
 Will-they-won't-they (Margot and Roscoe) stays PG: banter and near-misses only. All jokes are original; borrow a
 comedian's rhythm, never their material. Everything stays workplace-appropriate, since staff and customers see it.
 
+## Big Five profiles (proposed Dec 4 2026, awaiting Christian's OK)
+
+Scores run 0 to 100: O openness, C conscientiousness, E extraversion, A agreeableness, N neuroticism (how easily stressed). They keep each person's choices, lines and body language the same from lesson to lesson. Sam's scores move on purpose, because the story is his growth.
+
+| Who | O | C | E | A | N | Worldview | So in a scene they... |
+|---|---|---|---|---|---|---|---|
+| Walt | 55 | 35 | 75 | 85 | 65 | Good people and a handshake should be enough; the store is family. | Jump in with heart before checking; big, open body; self-soothes (neck rub, mug grip) when money scares him. |
+| Sam | 70 | 30 → 75 | 50 | 90 | 70 → 35 | Wants to do right by everyone, afraid he isn't enough yet. | Early: shoulders up, hands hidden, apologizes. Later: grounded stance, steady eye contact, takes the lead. |
+| June | 85 | 70 | 80 | 60 | 25 | Good tools should make work feel lighter; people use what is fun. | Teases to push people forward; fronts whoever she's working on; never rattled; eyebrow raise and closed smile. |
+| Margot | 50 | 95 | 70 | 60 | 20 | Process and numbers protect people; do it right the first time. | Upright, still, exact; warmth through head tilts and real smiles; calls on people with an open palm. |
+| Augustus | 75 | 70 | 40 | 80 | 10 | Relationships are the real balance sheet; play the long game. | Slow, unhurried, deadpan; open palms; says the least and lands the most. |
+| Roscoe | 85 | 40 | 90 | 50 | 60 | Every rule exists because someone got burned, and he knows the shortcuts too well. | Over-leans, talks with both hands; when a rule bites, distancing and self-soothing show his inner conflict; lands on by-the-book. |
+
 ## Adding a scene
 
 1. Write the scene in `SCENES` (key `lesson:<id>`, `guide:<id>`, ...): where it goes, title, balloons, after-lines,
