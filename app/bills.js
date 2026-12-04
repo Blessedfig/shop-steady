@@ -1,0 +1,324 @@
+// Bills and accounts (#/bills): every lender, card and vendor the store owes, on one screen, with the official place
+// to log in and pay. Christian, Dec 4 2026: "I need to pay off some of my Amazon bill but I think it's US Bank, and I
+// want that kind of payment login stuff in the app." He wasn't sure who even held the card. That's the first thing
+// this screen answers.
+// Each account shows:
+//   - who holds it (the issuer, e.g. the Amazon business card is a U.S. Bank card) and the official sign-in or pay page
+//   - the balance, the minimum and the due date, read from the lender's emails when you paste them, or typed in
+//   - AutoPay on or off, and a reminder a few days before it's due (on Today, and in your phone's calendar)
+//   - "Pay on <site>": opens the lender's own page. You pay there.
+//   - "I paid": logs it here, so the balance and the cash forecast stay true
+//   - Pay the minimum or more? Interest saved and what it does to your cash (a Ripple panel)
+// RULES (Christian's, every account): never store a password, never sign in for you, never pay without the owner's OK.
+// Links are the lender's own pages. Live balances would come only through an official read-only bank link (Plaid) or
+// the bank's own API, never from a saved login.
+// Data lives in the private 'cashflow' area (store manager and owner only): cashflow[site].accounts. Each account with a
+// due date also writes one line into the cash forecast's bills (id 'acct-<id>'), so "Can I pay my bills?" sees it.
+(function(){
+  const A = window.SSApp; if (!A) return;
+  const {h, head, toast, isoDay, addDays, uid} = A;
+  const S = () => A.state();
+  const MGR = ['manager','owner'];
+  const isMgr = () => MGR.includes(S().tier);
+  const today = () => isoDay(new Date());
+  const days = (a, b) => Math.round((new Date(b+'T12:00:00') - new Date(a+'T12:00:00')) / 864e5);
+  const whole = n => (n < 0 ? '-$' : '$') + Math.abs(+n || 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+  const C = () => { const s = S(); s.cashflow = s.cashflow || {}; const c = s.cashflow[S().site] = s.cashflow[S().site] || {}; c.bills = c.bills || []; c.accounts = c.accounts || []; c.billNotes = c.billNotes || []; return c; };
+  const KIND = {card:'Credit card', credit:'Vendor credit or invoices', vendor:'Vendor on terms', loan:'Loan or advance', utility:'Utility', bank:'Bank or credit union', other:'Other'};
+  const AUTOPAY = {on:'AutoPay on', off:'AutoPay off', '?':'AutoPay: not sure'};
+
+  // ---------- official pages (checked Dec 4 2026; links from the lenders' own emails and websites) ----------
+  // Re-check these like the how-to guides: sites move their pages. `checked` shows on each account.
+  const CHECKED = '2026-12-04';
+  const PRESETS = {
+    'usbank-amazon': {name:'Amazon business card (U.S. Bank)', who:'U.S. Bank', kind:'card', every:'month', match:/amazonbusinesscard\.usbank|prime business (world elite )?(mastercard|card)|u\.?s\.? bank amazon/i,
+      login:'https://onlinebanking.usbank.com/auth/login/', enroll:'https://www.usbank.com/enroll', phone:'833-426-4690', phoneNote:'Cardmember Service, 24 hours',
+      how:['Sign in with your BUSINESS login (not a personal one).', 'Open the "Central Bill" account: that\'s the card\'s bill.', 'Make a one-time payment, or turn on AutoPay for at least the minimum.'],
+      note:'The Amazon Prime Business card moved from American Express to U.S. Bank in 2026. Old Amex AutoPay did not carry over: set it up again at U.S. Bank.'},
+    'amazon-credit': {name:'Amazon Business Credit Account', who:'Amazon', kind:'credit', every:'once', match:/business credit account|pay by invoice|amazon invoice available/i,
+      login:'https://www.amazon.com/b2b/invoices', phone:'', how:['On Amazon, open Account, then Your Invoices.', 'Each order is its own invoice with its own due date. Pay one or several at once.'],
+      note:'Formerly "Pay by Invoice". Separate from the Amazon credit card: a bill straight from Amazon.'},
+    'faire': {name:'Faire (net 60 terms)', who:'Faire', kind:'vendor', every:'once', match:/faire/i,
+      login:'https://www.faire.com/user/account/invoices/', alt:['Payment methods', 'https://www.faire.com/retailer/settings/payment-methods'], phone:'',
+      how:['Open Invoices on Faire. Overdue ones are at the top.', 'Pay now, or change the payment method if the bank charge failed.'],
+      note:'Faire charges the payment method on file on each due date. If a charge fails, Faire pauses ordering until the overdue invoice is paid.'},
+    'covantage': {name:'CoVantage Credit Union', who:'CoVantage Credit Union', kind:'bank', every:'', match:/covantage/i,
+      login:'https://www.covantagecu.org/', phone:'800-398-2667', phoneNote:'Contact Center: Mon to Fri 7 a.m. to 7 p.m., Sat 8:30 to noon',
+      how:['Business accounts use MyCoVantage Business, a separate sign-in from personal MyCoVantage.', 'Locked out, or need a reset? Call the Contact Center, or visit a branch with your ID.'],
+      note:''},
+    'shopify-capital': {name:'Shopify Capital', who:'Shopify', kind:'loan', every:'', match:/shopify capital/i, login:'https://admin.shopify.com/', phone:'',
+      how:['In Shopify admin: Finance, then Capital.', 'Paid back automatically as a share of each day\'s sales. You can also pay extra there.'], note:'', autopay:'on'},
+    'utility': {name:'City utility', who:'City utility', kind:'utility', every:'month', match:/utility.*ebill|paymentservicenetwork/i, login:'https://www.paymentservicenetwork.com/', phone:'',
+      how:['Open the eBill email\'s link, or sign in at Payment Service Network.'], note:''},
+    'other': {name:'', who:'', kind:'other', every:'month', match:null, login:'', phone:'', how:[], note:''}
+  };
+  const preset = id => PRESETS[id] || PRESETS.other;
+  // a link is only offered if it is a real web page (no javascript:, no data:)
+  const safeUrl = u => /^https:\/\/[^\s"'<>]+$/i.test(String(u || '')) ? String(u) : '';
+
+  // ---------- reading the lenders' emails ----------
+  const flat = t => String(t || '').replace(/<style[^]*?<\/style>/gi,' ').replace(/<br\s*\/?>/gi,'\n').replace(/<\/(td|tr|p|div|li|table)>/gi,' \n').replace(/<[^>]+>/g,' ')
+    .replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&#39;|&#x27;/g,"'").replace(/[͏‌​]+/g,'').replace(/[ \t\r]+/g,' ');
+  const one = t => flat(t).replace(/\s+/g,' ').trim();
+  const amt = s => { const m = /\$\s?([\d,]+\.\d\d)/.exec(s || ''); return m ? +m[1].replace(/,/g,'') : null; };
+  const MON = {jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+  function dateIn(s, ref){ // "December 14, 2026", "Dec 2", "12/14/2026"
+    let m = /\b([A-Z][a-z]{2,8})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/.exec(s || '');
+    if (m && MON[m[1].slice(0,3).toLowerCase()] != null) return isoDay(new Date(+m[3], MON[m[1].slice(0,3).toLowerCase()], +m[2], 12));
+    m = /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/.exec(s || ''); if (m) return m[3]+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0');
+    m = /\b([A-Z][a-z]{2})\s+(\d{1,2})\b/.exec(s || ''); if (m && MON[m[1].toLowerCase()] != null){ const r = new Date((ref || today())+'T12:00:00');
+      let d = new Date(r.getFullYear(), MON[m[1].toLowerCase()], +m[2], 12); if (days(isoDay(d), isoDay(r)) > 200) d.setFullYear(d.getFullYear() + 1); if (days(isoDay(r), isoDay(d)) > 200) d.setFullYear(d.getFullYear() - 1); return isoDay(d); }
+    return '';
+  }
+  // Each reader returns {acct:<preset id>, set:{...fields}, note:'what it means'} or {problem:{...}} for things that need you
+  // but aren't a bill (a declined card on an order).
+  function readBill(text, ref){
+    const t = one(text), out = [];
+    // Faire: "Your invoices are due soon" / "invoices that are almost due" / overdue / ordering paused
+    if (/faire/i.test(t) && /invoice/i.test(t)){
+      const soon = /Amount due in the next 7 days\s*\$?([\d,]+\.\d\d)/i.exec(t) || /Total due \(\d+ invoices?\)\s*\$?([\d,]+\.\d\d)/i.exec(t);
+      const over = /(?:overdue|past due)[^$]{0,80}\$\s?([\d,]+\.\d\d)|\$\s?([\d,]+\.\d\d)[^.]{0,40}(?:overdue|past due)/i.exec(t);
+      const dues = [...t.matchAll(/Due (?:date )?([A-Z][a-z]{2,8}\.? \d{1,2}(?:, \d{4})?)/g)].map(m => dateIn(m[1], ref)).filter(Boolean).sort();
+      const set = {};
+      if (soon) set.dueSoon = +(soon[1]).replace(/,/g,'');
+      if (over) set.pastDue = +((over[1] || over[2]).replace(/,/g,''));
+      if (dues.length) set.due = dues.find(d => d >= (ref || today())) || dues[dues.length - 1];
+      if (set.dueSoon != null && set.pastDue == null) set.min = set.dueSoon;
+      if (set.pastDue != null) set.min = set.pastDue;
+      const paused = /paus/i.test(t) && /order/i.test(t);
+      if (paused) set.status = 'paused'; else if (set.pastDue) set.status = 'past-due';
+      const bank = /(Bank account|card) ending in (\d{4})/i.exec(t); if (bank) set.autopay = 'on', set.autopayNote = 'Charged to the '+bank[1].toLowerCase()+' on file on each due date';
+      if (Object.keys(set).length) out.push({acct:'faire', set, note: set.pastDue ? whole(set.pastDue)+' overdue'+(paused ? ': ordering paused until it\'s paid' : '') : 'Invoices due soon: '+whole(set.dueSoon || 0)});
+      return out;
+    }
+    // Amazon: "Amazon Invoice Available": invoice number and "Payment due by"
+    if (/Invoice #\s*[A-Z0-9-]+/i.test(t) && /Payment due by/i.test(t)){
+      const inv = (/Invoice #\s*([A-Z0-9-]+)/i.exec(t) || [])[1], due = dateIn((/Payment due by\s*(.{0,24})/i.exec(t) || [])[1], ref);
+      out.push({acct:'amazon-credit', set:{due, invoice:inv}, note:'Invoice '+inv+' due '+(due ? A.fmtDate(due) : '?')+'. The amount is on the invoice page.'});
+      return out;
+    }
+    // Amazon: credit limit change on the Business Credit Account
+    if (/Business Credit Account/i.test(t) && /purchasing limit/i.test(t)){
+      const lim = amt((/purchasing limit[^$]{0,80}(\$[\d,]+\.\d\d)/i.exec(t) || [])[1]);
+      if (lim) out.push({acct:'amazon-credit', set:{limit:lim}, note:'Purchasing limit '+whole(lim)});
+      return out;
+    }
+    // Amazon: "Payment Declined for 114-…": not a bill, but money that needs you
+    if (/Payment declined/i.test(t) && /Order #\s*\d{3}-\d{7}-\d{7}/i.test(t)){
+      const ord = (/Order #\s*(\d{3}-\d{7}-\d{7})/i.exec(t) || [])[1], tot = amt((/Order Total\s*(\$[\d,]+\.\d\d)/i.exec(t) || [])[1]);
+      const item = ((/\s([^()$|]{3,80}?)\s+\$[\d,.]+\s*\|\s*Qty/i.exec(t) || [])[1] || '').trim();
+      out.push({problem:{key:'amz-'+ord, t:'Amazon declined the card on order '+ord+(tot ? ' ('+whole(tot)+')' : '')+(item ? ': '+item : ''),
+        fix:'Update the payment method on the order, or pay down the card so it goes through. Amazon retries on its own for a few days.', href:'https://www.amazon.com/gp/your-account/order-details/?orderID='+ord}});
+      return out;
+    }
+    // U.S. Bank: missed payment / past due
+    if (/usbank|U\.S\. Bank/i.test(t) && /Past due/i.test(t)){
+      const pd = amt((/Past due:?\s*(\$[\d,]+\.\d\d)/i.exec(t) || [])[1]), dpd = +((/Days past due:?\s*(\d+)/i.exec(t) || [])[1] || 0);
+      out.push({acct:'usbank-amazon', set:{pastDue:pd, min:pd, status:'past-due', due:today()}, note:'Past due '+(pd != null ? whole(pd) : '')+(dpd ? ', '+dpd+' days late' : '')+'. Pay at least this now to stop late fees.'});
+      return out;
+    }
+    // CoVantage: "Your statement is now available"
+    if (/covantage/i.test(t) && /statement is now available/i.test(t)){
+      out.push({acct:'covantage', set:{statement:ref || today()}, note:'New statement ready'+(/Business/i.test(t) ? ' in MyCoVantage Business' : ' in MyCoVantage')+'.'});
+      return out;
+    }
+    // City utility eBill
+    if (/eBill/i.test(t) && /utility/i.test(t)){
+      const due = dateIn((/Due Date:?\s*(.{0,24})/i.exec(t) || [])[1], ref), a = amt((/Amount Due:?\s*(\$[\d,]+\.\d\d)/i.exec(t) || [])[1]);
+      out.push({acct:'utility', set:Object.assign({}, due ? {due} : {}, a != null ? {min:a, balance:a} : {}), note:'New utility bill'+(a != null ? ' '+whole(a) : '')+(due ? ', due '+A.fmtDate(due) : '')});
+      return out;
+    }
+    // Any card or loan statement: new balance, minimum payment, due date
+    const bal = amt((/(?:New|Statement|Current) balance:?\s*(\$[\d,]+\.\d\d)/i.exec(t) || [])[1]);
+    const min = amt((/Minimum (?:payment )?(?:due|amount)?:?\s*(\$[\d,]+\.\d\d)/i.exec(t) || [])[1]);
+    const due = dateIn((/(?<!minimum )payment due(?: date| by)?:?\s*(.{0,24})/i.exec(t) || [])[1], ref);
+    if (bal != null || min != null){
+      const p = Object.keys(PRESETS).find(k => PRESETS[k].match && PRESETS[k].match.test(t)) || 'other';
+      out.push({acct:p, set:Object.assign({}, bal != null ? {balance:bal} : {}, min != null ? {min} : {}, due ? {due} : {}), note:'Statement: '+[bal != null ? 'balance '+whole(bal) : '', min != null ? 'minimum '+whole(min) : '', due ? 'due '+A.fmtDate(due) : ''].filter(Boolean).join(', ')});
+    }
+    return out;
+  }
+
+  // ---------- accounts ----------
+  const accounts = () => C().accounts;
+  function findOrMake(pid){
+    let a = accounts().find(x => x.preset === pid);
+    if (!a){ const p = preset(pid); a = {id:uid(), preset:pid, name:p.name || 'New account', who:p.who, kind:p.kind, every:p.every, login:p.login, phone:p.phone,
+      autopay:p.autopay || '?', remind:5, history:[], made:today()}; accounts().push(a); }
+    return a;
+  }
+  function apply(r){
+    if (r.problem){ const c = C(); if (!c.billNotes.some(n => n.key === r.problem.key)) c.billNotes.push(Object.assign({id:uid(), on:today()}, r.problem)); return; }
+    const a = findOrMake(r.acct); Object.assign(a, r.set, {updated:today(), from:'email'}); // a past-due flag stays until "I paid" clears it
+  }
+  // one line in the cash forecast per account with a due date
+  function syncForecast(){
+    const c = C(), keep = new Set();
+    accounts().forEach(a => { const amt0 = +a.plan || +a.min || 0; if (!a.due || !amt0) return; const id = 'acct-'+a.id; keep.add(id);
+      let b = c.bills.find(x => x.id === id); if (!b){ b = {id}; c.bills.push(b); }
+      Object.assign(b, {t:a.name, amt:amt0, every:a.every === 'month' ? 'month' : 'once', next:a.due < today() ? today() : a.due, fromBills:true}); });
+    c.bills = c.bills.filter(b => !String(b.id).startsWith('acct-') || keep.has(b.id));
+  }
+  const dueIn = a => a.due ? days(today(), a.due) : null;
+  function state(a){
+    if (a.status === 'paused') return {cls:'short', t:'Paused: pay to start ordering again'};
+    if (a.status === 'past-due' || (a.due && dueIn(a) < 0 && (+a.min || 0) > 0)) return {cls:'short', t:'Past due'};
+    if (a.due && dueIn(a) <= (+a.remind || 5)) return {cls:'thin', t:dueIn(a) === 0 ? 'Due today' : 'Due in '+dueIn(a)+' day'+(dueIn(a) === 1 ? '' : 's')};
+    return {cls:'ok', t:a.due ? 'Due '+A.fmtDate(a.due) : 'Nothing due on file'};
+  }
+
+  // ---------- pay the minimum, or more? (the hidden effects) ----------
+  function payoff(bal, aprPct, pay){ // months and total interest, paying a fixed amount each month
+    const r = (+aprPct || 0) / 100 / 12; let b = +bal || 0, m = 0, interest = 0;
+    if (pay <= b * r) return {months:Infinity, interest:Infinity};
+    while (b > 0.005 && m < 600){ const i = b * r; interest += i; b = b + i - pay; m++; }
+    return {months:m, interest};
+  }
+  function payPanel(a){
+    const box = h('div',{class:'card grid billripple'});
+    if (!(+a.balance > 0)){ box.append(h('h3',null,'Pay the minimum, or more?'), h('p',{class:'small muted'},'Add the balance (from the statement or the lender\'s site) to see what paying more saves.')); return box; }
+    const bal = +a.balance, min = Math.max(+a.min || 0, Math.min(bal, Math.max(25, bal * 0.02)));
+    const st = {pay:Math.min(bal, Math.max(min, +a.plan || Math.ceil(bal / 12 / 5) * 5))}; // start at "paid off in about a year"
+    const apr = h('input',{type:'number',min:'0',max:'60',step:'0.01',value:a.apr != null ? a.apr : '','aria-label':'Interest rate (APR) %',placeholder:'e.g. 27.49'});
+    const r = h('input',{type:'range',min:String(Math.floor(min)),max:String(Math.ceil(bal)),step:'5',value:String(Math.round(st.pay)),'aria-label':'Payment each month, dollars'});
+    const out = h('div');
+    const draw = () => {
+      const p = +r.value, rate = apr.value === '' ? 25 : +apr.value, atMin = payoff(bal, rate, min), atP = payoff(bal, rate, p);
+      const low = typeof A.cashLowest === 'function' ? A.cashLowest(p, a.due && a.due > today() ? a.due : today()) : null;
+      out.replaceChildren(
+        h('p',null, h('b',null,'Paying '+whole(p)+' a month: '), isFinite(atP.months) ? 'paid off in '+atP.months+' month'+(atP.months === 1 ? '' : 's')+', about '+whole(atP.interest)+' in interest.' : 'that doesn\'t cover the interest; the balance would grow.'),
+        h('p',null, h('b',null,'Minimum only ('+whole(min)+'): '), isFinite(atMin.months) ? atMin.months+' months, about '+whole(atMin.interest)+' in interest.' : 'never paid off at this rate.'),
+        isFinite(atP.interest) && isFinite(atMin.interest) && atMin.interest - atP.interest > 1 ? h('p',{class:'cfbig'}, 'Paying more saves about '+whole(atMin.interest - atP.interest)+' in interest.')
+          : isFinite(atP.interest) && !isFinite(atMin.interest) ? h('p',{class:'cfbig'}, 'The minimum barely covers the interest, so it never pays the card off. '+whole(p)+' a month does.') : null,
+        low ? h('p',{class:'small'}, 'Your cash: the lowest point in the next 90 days would be ', h('b',null, whole(low.bal)), ' around '+A.fmtDate(low.d)+'.', low.bal < 0 ? ' That\'s short: pay less now, or plan more sales first.' : '') :
+          h('p',{class:'small muted'},'Put today\'s bank balance in ', h('a',{href:'#/cashflow'},'Can I pay my bills?'), ' to see what this payment does to your cash.'),
+        h('p',{class:'small muted'}, apr.value === '' ? 'Using 25% until you type the rate from the statement. ' : '', 'The purchases were booked when you made them, so paying the card is not a new expense. The interest and any late fees are business write-offs: keep the statement as proof.'));
+    };
+    r.addEventListener('input', draw); apr.addEventListener('input', draw);
+    apr.addEventListener('change', () => { a.apr = apr.value === '' ? null : +apr.value; A.save(); });
+    r.addEventListener('change', () => { a.plan = +r.value; syncForecast(); A.save(); });
+    box.append(h('h3',null,'Pay the minimum, or more?'), h('label',{class:'f'},'Interest rate (APR, on the statement) %', apr), h('label',{class:'f'},'Pay each month', r), out,
+      h('p',{class:'small'}, h('a',{href:'#/ripple/loan'},'See the full hidden effects of borrowing (Ripple effects)'), ' · ', h('a',{href:'#/cashflow'},'Cash forecast')));
+    draw(); return box;
+  }
+
+  // ---------- one account ----------
+  function card(a){
+    const p = preset(a.preset), s = state(a), login = safeUrl(a.login), open = acctOpen.has(a.id);
+    const go = login ? h('a',{class:'btn sm',href:login,target:'_blank',rel:'noopener noreferrer'},'Sign in and pay on '+(a.who || 'their site')+' ↗') : null;
+    const paid = h('form',{class:'row billpaid'}, h('input',{name:'amt',type:'number',min:'0',step:'0.01',required:true,placeholder:'Amount','aria-label':'Amount you paid'}),
+      h('input',{name:'d',type:'date',value:today(),'aria-label':'Date paid'}), h('button',{class:'btn ghost sm',type:'submit'},'I paid this'));
+    paid.addEventListener('submit', e => { e.preventDefault(); const f = new FormData(paid), x = +f.get('amt') || 0; if (!x) return;
+      a.history = a.history || []; a.history.unshift({d:f.get('d') || today(), amt:x, by:A.me()});
+      if (a.balance != null) a.balance = Math.max(0, +a.balance - x);
+      if (a.pastDue && x >= +a.pastDue){ a.pastDue = 0; if (a.status === 'past-due' || a.status === 'paused') a.status = ''; }
+      if (+a.min && x >= +a.min){ a.min = a.every === 'month' ? null : Math.max(0, +a.min - x); if (a.every === 'month' && a.due){ const d = new Date(a.due+'T12:00:00'); d.setMonth(d.getMonth() + 1); a.due = isoDay(d); } else if (a.every !== 'month') a.due = a.min ? a.due : ''; }
+      syncForecast(); A.save(); toast('Logged. The app never pays for you; this just keeps your numbers true.'); A.route(); });
+    const field = (k, label, type, extra) => { const i = h('input',Object.assign({type:type || 'number',step:'0.01',value:a[k] != null ? a[k] : '','aria-label':label}, extra || {}));
+      i.addEventListener('change', () => { a[k] = i.value === '' ? null : type === 'text' || type === 'url' || type === 'date' || type === 'tel' ? i.value.trim() : +i.value; a.updated = today(); a.from = 'you'; syncForecast(); A.save(); A.route(); });
+      return h('label',{class:'f'}, label, i); };
+    const ap = h('select',{'aria-label':'AutoPay'}, Object.entries(AUTOPAY).map(([k, t]) => h('option',{value:k,selected:(a.autopay || '?') === k}, t)));
+    ap.addEventListener('change', () => { a.autopay = ap.value; A.save(); A.route(); });
+    const ics = a.due ? {id:'bill-'+a.id, date:a.due, time:'09:00', dur:15, title:'Pay '+a.name+(a.min ? ' ('+whole(a.min)+')' : ''), note:'Pay on the lender\'s own site: '+(login || ''), link:'#/bills'} : null;
+    const remindOn = ics ? (() => { const d = addDays(a.due, -(+a.remind || 5)); return Object.assign({}, ics, {date:d < today() ? today() : d}); })() : null;
+    const bits = [a.balance != null ? ['Balance', whole(a.balance)] : null, a.min ? ['Due now', whole(a.min)] : null, a.limit ? ['Limit', whole(a.limit)] : null].filter(Boolean);
+    const el = h('details',{class:'card billacct '+s.cls, open},
+      h('summary',null, h('span',{class:'billname'}, h('b',null, a.name), a.who && a.who !== a.name ? h('span',{class:'small muted'},' · held by '+a.who) : null),
+        h('span',{class:'billstate'}, (s.cls === 'short' ? '✕ ' : s.cls === 'thin' ? '! ' : '')+s.t), bits.length ? h('span',{class:'small'}, bits.map(b => b[0]+' '+b[1]).join(' · ')) : null,
+        h('span',{class:'small muted'}, AUTOPAY[a.autopay || '?'])),
+      h('div',{class:'grid'},
+        h('div',{class:'row'}, go, a.phone ? h('a',{class:'btn ghost sm',href:'tel:'+String(a.phone).replace(/[^\d+]/g,'')},'Call '+a.phone) : null,
+          p.alt ? h('a',{class:'linkbtn',href:safeUrl(p.alt[1]),target:'_blank',rel:'noopener noreferrer'}, p.alt[0]+' ↗') : null,
+          p.enroll ? h('a',{class:'linkbtn',href:safeUrl(p.enroll),target:'_blank',rel:'noopener noreferrer'},'No login yet? Enroll ↗') : null),
+        p.how.length ? h('ol',{class:'small billhow'}, p.how.map(x => h('li',null,x))) : null,
+        p.phoneNote && a.phone === p.phone ? h('p',{class:'small muted'}, p.phone+': '+p.phoneNote+'.') : null,
+        p.note ? h('p',{class:'small'}, p.note) : null,
+        a.autopayNote ? h('p',{class:'small muted'}, a.autopayNote+'.') : null,
+        a.invoice ? h('p',{class:'small'}, 'Latest invoice: '+a.invoice) : null,
+        a.statement ? h('p',{class:'small'}, 'Newest statement: '+A.fmtDate(a.statement)) : null,
+        h('p',{class:'small muted'}, 'You pay on their site; the app never stores a password or pays for you.'+(p.login ? ' Link checked '+A.fmtDate(CHECKED)+'.' : '')),
+        paid,
+        ics ? h('div',{class:'row small'}, 'Reminder ', (() => { const r = h('input',{type:'number',min:'0',max:'30',value:a.remind != null ? a.remind : 5,'aria-label':'Days before the due date',style:'width:4em'});
+            r.addEventListener('change', () => { a.remind = +r.value || 0; A.save(); A.route(); }); return r; })(), ' days before, on Today. ',
+          A.toIcs ? h('button',{class:'linkbtn',type:'button',onclick:() => A.download('pay-'+a.name.replace(/[^\w]+/g,'-').slice(0,30)+'.ics','text/calendar',A.toIcs([remindOn]))},'Add to my phone calendar') : null,
+          A.gcalUrl ? h('a',{class:'linkbtn',href:A.gcalUrl(remindOn),target:'_blank',rel:'noopener'},'Google') : null) : null,
+        payPanel(a),
+        h('details',null, h('summary',null,'Change the details'),
+          h('div',{class:'grid'}, field('name','Name','text'), field('who','Who holds it (the bank or company)','text'),
+            h('label',{class:'f'},'Kind', (() => { const k = h('select',null, Object.entries(KIND).map(([x, t]) => h('option',{value:x,selected:a.kind === x}, t))); k.addEventListener('change', () => { a.kind = k.value; A.save(); }); return k; })()),
+            field('balance','Balance ($)'), field('min','Due now: minimum or invoice ($)'), field('due','Due date','date'),
+            h('label',{class:'f'},'Bills come', (() => { const k = h('select',null, [['month','Every month'],['once','One at a time']].map(([x, t]) => h('option',{value:x,selected:(a.every || 'once') === x}, t))); k.addEventListener('change', () => { a.every = k.value; syncForecast(); A.save(); }); return k; })()),
+            h('label',{class:'f'},'AutoPay', ap), field('limit','Credit limit ($)'), field('login','Official sign-in or pay page (https://…)','url'), field('phone','Phone','tel'),
+            h('p',{class:'small muted'},'No passwords here, ever. Your browser or a password manager keeps those.'),
+            h('button',{class:'linkbtn small',type:'button',onclick:() => { if (!confirm('Remove '+a.name+' from this list? (Nothing changes at the lender.)')) return; C().accounts = accounts().filter(x => x !== a); syncForecast(); A.save(); A.route(); }},'Remove from this list'))),
+        a.history && a.history.length ? h('details',null, h('summary',null,'Payments you logged ('+a.history.length+')'), h('ul',{class:'small'}, a.history.slice(0, 12).map(x => h('li',null, A.fmtDate(x.d)+' · '+whole(x.amt)+(x.by ? ' · '+x.by : ''))))) : null));
+    el.addEventListener('toggle', () => { if (el.open) acctOpen.add(a.id); else acctOpen.delete(a.id); });
+    return el;
+  }
+  const acctOpen = new Set();
+
+  // ---------- the screen ----------
+  function view(v){
+    v.append(head('Money', 'Bills and accounts', 'Every card, loan and vendor you owe, with the official place to sign in and pay, what\'s due and when, and whether AutoPay is on.'));
+    if (!isMgr()){ v.append(A.needLevel('manager','Bills and accounts')); return; }
+    const c = C(); syncForecast();
+    if (A.demo && !c.accounts.length && !c.demoSeeded){ c.demoSeeded = true; seedDemo(); }
+    const list = c.accounts.slice().sort((x, y) => { const o = {short:0, thin:1, ok:2}; return o[state(x).cls] - o[state(y).cls] || String(x.due || '9').localeCompare(String(y.due || '9')); });
+    const owe = list.filter(a => state(a).cls !== 'ok'), dueSum = list.filter(a => a.due && dueIn(a) <= 14).reduce((s, a) => s + (+a.plan || +a.min || 0), 0);
+    v.append(h('div',{class:'card cfhead '+(owe.some(a => state(a).cls === 'short') ? 'short' : owe.length ? 'thin' : 'ok')},
+      h('p',{class:'cfbig'}, !list.length ? 'Add the places you owe money, once.' : owe.some(a => state(a).cls === 'short') ? '✕ Something is past due.' : owe.length ? '! '+owe.length+' due soon.' : '✓ Nothing due in the next few days.'),
+      list.length ? h('p',null, 'Due in the next 2 weeks: ', h('b',null, whole(dueSum)), '. ', h('a',{href:'#/cashflow'},'Can I pay it all?')) : null));
+    // things that need you but aren't a bill (a declined card)
+    const notes = c.billNotes.filter(n => !n.done);
+    if (notes.length) v.append(h('div',{class:'card'}, h('h2',null,'Payment problems'), h('ul',{class:'billnotes'}, notes.map(n => h('li',null,
+      h('p',null, h('b',null, n.t)), h('p',{class:'small'}, n.fix), h('div',{class:'row'}, safeUrl(n.href) ? h('a',{class:'linkbtn',href:safeUrl(n.href),target:'_blank',rel:'noopener noreferrer'},'Open it ↗') : null,
+        h('button',{class:'linkbtn',type:'button',onclick:() => { n.done = today(); A.save(); A.route(); }},'Sorted'))))) ));
+    list.forEach(a => v.append(card(a)));
+
+    // read an email
+    const ta = h('textarea',{rows:'5','aria-label':'Paste the email from the bank, card or vendor',placeholder:'Paste a statement, "payment due", "invoice available", "past due" or "payment declined" email here'});
+    const res = h('div');
+    const readIt = () => { const r = readBill(ta.value); res.replaceChildren();
+      if (!r.length){ res.append(h('p',{class:'small'},'Nothing to read in that one. Type the numbers into the account instead, or add the account below.')); return; }
+      res.append(h('ul',{class:'small'}, r.map(x => h('li',null, x.problem ? x.problem.t : (preset(x.acct).name || 'Account')+': '+x.note))),
+        h('button',{class:'btn sm',type:'button',onclick:() => { r.forEach(apply); syncForecast(); A.save(); toast('Added'); ta.value = ''; A.route(); }},'Use this')); };
+    v.append(h('div',{class:'card grid'}, h('h2',null,'Read a bill from your email'),
+      h('p',{class:'small muted'},'Reads U.S. Bank, Amazon, Faire, CoVantage and utility emails, and most card statements: balance, minimum, due date, past due, declined orders. Nothing leaves this device to read it.'),
+      ta, h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:readIt},'Read it')), res));
+
+    // add an account
+    const have = new Set(c.accounts.map(a => a.preset));
+    v.append(h('div',{class:'card grid'}, h('h2',null,'Add an account'),
+      h('p',{class:'small muted'},'Pick one to start with its official sign-in page and phone number, or add any other.'),
+      h('div',{class:'row wrap'}, Object.entries(PRESETS).filter(([k]) => k !== 'other' && !have.has(k)).map(([k, p]) =>
+        h('button',{class:'btn ghost sm',type:'button',onclick:() => { const a = findOrMake(k); acctOpen.add(a.id); A.save(); A.route(); }}, '+ '+p.name)),
+        h('button',{class:'btn ghost sm',type:'button',onclick:() => { const a = {id:uid(), preset:'other', name:'New account', who:'', kind:'other', every:'month', login:'', phone:'', autopay:'?', remind:5, history:[], made:today()}; c.accounts.push(a); acctOpen.add(a.id); A.save(); A.route(); }},'+ Any other'))));
+
+    // live balances: official bank link (not set up)
+    v.append(h('details',{class:'card'}, h('summary',null, h('b',null,'Live balances from the bank (option, not set up)')),
+      h('p',{class:'small'},'Instead of pasting emails, a read-only bank link could fill in each card\'s statement balance, minimum payment, due date, interest rate and whether it\'s overdue, every day. Plaid\'s "Liabilities" service does this: you sign in on the bank\'s own screen through Plaid, and the app only ever gets read-only numbers. It never sees your password and can\'t move money.'),
+      h('ul',{class:'small'}, h('li',null,'Costs: Plaid charges a monthly fee for each connected account, after approval for real (production) use.'),
+        h('li',null,'Before paying for it, check that your bank and card show up in Plaid\'s list. Business cards and small credit unions are not always there.'),
+        h('li',null,'Some banks also have their own developer APIs, mostly for larger business customers.'),
+        h('li',null,'Until then: paste the emails, or type the numbers once a month from the statement.')),
+      h('p',{class:'small'}, h('a',{href:'https://plaid.com/docs/liabilities/',target:'_blank',rel:'noopener noreferrer'},'What Plaid Liabilities returns ↗'))));
+  }
+
+  function seedDemo(){ // sample accounts for the demo store only
+    const c = C(), t0 = today();
+    c.accounts.push({id:uid(), preset:'other', name:'Store credit card (sample)', who:'Sample Bank', kind:'card', every:'month', login:'', phone:'', autopay:'off', balance:2140.55, min:70, due:addDays(t0, 3), apr:27.49, remind:5, history:[]},
+      {id:uid(), preset:'faire', name:'Faire (net 60 terms)', who:'Faire', kind:'vendor', every:'once', login:PRESETS.faire.login, phone:'', autopay:'on', min:312.4, due:addDays(t0, 9), remind:5, history:[]},
+      {id:uid(), preset:'other', name:'Equipment loan (sample)', who:'Sample Credit Union', kind:'loan', every:'month', login:'', phone:'', autopay:'on', balance:6200, min:240, due:addDays(t0, 18), apr:8.5, remind:5, history:[]});
+    syncForecast(); A.save(true);
+  }
+
+  window.SSBills = {readBill, payoff, PRESETS, safeUrl, syncForecast, apply, state};
+  A.register({id:'bills', name:'Bills and accounts', what:'Every card, loan and vendor you owe: who holds it, the official place to sign in and pay, balance, minimum, due date, AutoPay and reminders. Reads lenders\' emails. Never stores passwords or pays for you.', tiers:['manager','owner'],
+    views:{bills:{t:'Bills and accounts', ic:'🧾', render:view, area:'money', group:'How it\'s going', min:'manager'}}});
+  Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('bills')) t.modules.push('bills'); });
+  if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr()) return []; const c = (S().cashflow || {})[S().site]; if (!c || !c.accounts) return [];
+    const out = c.accounts.map(a => ({a, s:state(a)})).filter(x => x.s.cls !== 'ok').map(x => ({t:x.a.name+': '+x.s.t.toLowerCase()+(x.a.min ? ', '+whole(x.a.min) : ''), href:'#/bills', area:'money'}));
+    const n = (c.billNotes || []).filter(x => !x.done).length; if (n) out.push({t:n+' payment problem'+(n > 1 ? 's' : '')+' (declined card)', href:'#/bills', area:'money'});
+    return out; });
+  if (A.addScreenTips) A.addScreenTips({bills:'Each account has the lender\'s own sign-in page. Paste their emails to fill in what\'s due. You always pay on their site.'});
+})();

@@ -166,10 +166,11 @@
     // bills
     const sug = suggestBills();
     const bills = h('div',{class:'card'}, h('h2',null,'Bills and due dates'),
-      h('p',{class:'small muted'},'Rent, loan payments, insurance, utilities, vendor invoices: anything with a date. Prepaid orders count when you pay them.'),
+      h('p',{class:'small muted'},'Rent, loan payments, insurance, utilities, vendor invoices: anything with a date. Prepaid orders count when you pay them. Cards, loans and vendor terms come in from ', h('a',{href:'#/bills'},'Bills and accounts'), '.'),
       c.bills.length ? h('ul',{class:'cfbills'}, c.bills.slice().sort((a, b) => a.next < b.next ? -1 : 1).map(b => h('li',null,
         h('span',null, h('b',null, b.t), ' · '+whole(+b.amt)+' · '+EVERY[b.every]+', next '+A.fmtDate(b.next)),
-        h('button',{class:'linkbtn small',type:'button',onclick:() => { c.bills = c.bills.filter(x => x !== b); A.save(); A.route(); }},'Remove')))) : h('p',null,'No bills yet.'),
+        b.fromBills ? h('a',{class:'linkbtn small',href:'#/bills'},'In Bills and accounts')
+          : h('button',{class:'linkbtn small',type:'button',onclick:() => { c.bills = c.bills.filter(x => x !== b); A.save(); A.route(); }},'Remove')))) : h('p',null,'No bills yet.'),
       sug.length ? h('div',{class:'cfsug'}, h('p',{class:'small'},'From your Expenses, these look like regular bills:'),
         sug.map(b => h('button',{class:'btn ghost sm',type:'button',onclick:() => { c.bills.push(Object.assign({id:A.uid()}, b)); A.save(); A.route(); }}, '+ '+b.t+' '+whole(b.amt)+' a month'))) : null);
     const f2 = h('form',{class:'grid cfadd'},
@@ -185,6 +186,9 @@
       h('p',{class:'small muted'},'A forecast is a best guess from the numbers above, not a promise. Sales swing with the seasons; update the bank number weekly and it stays close.'));
   }
 
+  // For Bills and accounts: the lowest cash point in 90 days if you also pay `amt` on `on`. null until the bank number is in.
+  A.cashLowest = (amt, on) => { const c = (S().cashflow || {})[S().site]; if (!c || c.bank == null) return null;
+    try { return forecast(Object.assign({}, settings(), {salesAdj:0, buy:+amt || 0, buyOn:on || today()})).low90; } catch(e){ return null; } };
   A.register({id:'cashflow', name:'Cash forecast', what:'Can I pay my bills in 30, 60 and 90 days? Sales in, restocking, payroll, bills and sales tax out, with what-if sliders.', tiers:['manager','owner'],
     views:{cashflow:{t:'Can I pay my bills?', ic:'📆', render:view, area:'money', group:'How it\'s going'}}});
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('cashflow')) t.modules.push('cashflow'); });
