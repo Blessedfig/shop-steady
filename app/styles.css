@@ -762,3 +762,11 @@ details.card.needs summary{cursor:pointer;min-height:44px;display:flex;align-ite
 .qsnext li{margin:.6rem 0}
 .qsstart{border:2px solid #D9A43A;background:#FFF9EC}
 .handoff{border-left:5px solid #D9A43A}.handbody p{margin:.25rem 0}
+
+/* Skill levels (skills.js) */
+.skill summary{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;cursor:pointer;min-height:44px}
+.skillt{font-weight:700;flex:1 1 12rem}
+.lvlbar{display:inline-flex;gap:3px}.lvlbar i{width:18px;height:8px;border-radius:4px;background:#E4DCCD}.lvlbar i.on{background:#1B4332}
+.whatif li{margin:.35rem 0}
+.tablewrap{overflow-x:auto}.skillgrid{border-collapse:collapse;font-size:.9rem}.skillgrid th,.skillgrid td{padding:.35rem .5rem;border-bottom:1px solid #E4DCCD;text-align:center;white-space:nowrap}
+.skillgrid th[scope=row]{text-align:left}
