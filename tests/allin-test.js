@@ -60,6 +60,17 @@ state.people.customers.s1[0].orders[0].status = 'Arrived'; sh.counted = { at: 'n
 r = X.check();
 ok(r.after.length === 0, 'customer told + Shopify counts added: the box is done');
 
+// E. Faire: order followed as a whole; Faire's Shopify app adds the stock itself, so no "add to Shopify counts"
+const fo = X.readNotices(fx('faire-will-ship.html'));
+ok(fo.length === 1 && fo[0].kind === 'order' && fo[0].ven === 'Faire' && fo[0].order === 'R8TBBUURDN' && fo[0].ref === 'HarperCollins' && fo[0].lines.length === 3 && !fo[0].lines.some(l => /Twix/.test(l.t)), 'Faire order email: order number, brand, its 3 products (not the ads)');
+state.arrivals = []; state.receiving = []; state.people.customers.s1 = [{ id: 'c2', n: 'Sam Lee', orders: [{ id: 'o2', item: 'The Screwtape Letters Deluxe Edition', ven: 'Faire', status: 'Ordered', orderRef: 'R8TBBUURDN', at: iso(new Date()) }] }];
+X.addNotices(fo, 'test');
+r = X.check(); ok(r.back.length === 3, 'Faire order not shipped yet: shows as waiting');
+X.addNotices([{ kind: 'ship', ven: 'Faire', order: 'R8TBBUURDN', ref: 'HarperCollins', whole: true, autoCounted: true, lines: [], deliveredOn: iso(new Date()), merge: true }], 'test');
+r = X.check();
+ok(r.back.length === 0 && r.tocheck.length === 0, 'Faire delivered (no product list): whole order counts as in');
+ok(r.after.length === 1 && r.after[0].specials.length === 1 && r.after[0].specials[0].c.n === 'Sam Lee' && r.after[0].stock.length === 0, 'Faire delivered: tell the special-order customer, no Shopify-count prompt');
+
 // D
 ok(X.claimDays('Penguin Random House').days === 10, 'PRH reminds at 10 days');
 ok(X.claimDays('eBay').days === 30, 'eBay 30 days');

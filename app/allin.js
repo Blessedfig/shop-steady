@@ -178,7 +178,28 @@
     if (/Order has been (?:Received|Confirmed)|Order Received|Confirmed/i.test(t)) return [Object.assign(base, {kind:'order'})];
     return [];
   }
-  function readNotices(text){ return [...prhAsn(text), ...prhConfirm(text), ...prhCancel(text), ...prhPayment(text), ...amazonMail(text), ...ebayMail(text), ...abeMail(text)]; }
+
+  // Faire: "Thanks for your order", "<Brand> is working on your order ... will ship on", "has shipped", "delivered".
+  // Faire's emails show at most three products (as pictures) and no quantities, so a Faire order is followed as a whole:
+  // a ship notice with no product list counts the whole order as shipped. Faire's Shopify app ("Faire: Buy Wholesale")
+  // adds the stock to Shopify itself when the order is delivered, so Faire boxes don't ask for "add to Shopify counts".
+  function faireMail(html){
+    const raw = String(html||''), t = plain(one(raw)); if (!/faire/i.test(raw)) return [];
+    const order = ((/Order summary\s+([A-Z0-9]{10})\b/.exec(t) || /Order #?\s*([A-Z0-9]{10})\b/.exec(t) || [])[1]) || (((/\/orders\/o_([a-z0-9]{10})/i.exec(raw) || [])[1]) || '').toUpperCase();
+    if (!order) return [];
+    const brand = ((/([A-Z][\w&'’. -]{1,60}?) is working on your order/.exec(t) || /Your order (?:with|from) ([\w&'’. -]{2,60}?) (?:will ship|has shipped|is on its way|was delivered|has been delivered)/i.exec(t) || /as soon as ([\w&'’. -]{2,60}?)\s+confirms/i.exec(t) || [])[1] || '').trim();
+    const head = raw.split(/Ideas for you/i)[0], lines = [];
+    for (const m of head.matchAll(/alt="([^"]{3,160})"/g)){ const name = m[1].replace(/&#x27;|&#39;/g,"'").replace(/&amp;/g,'&').split(' : ')[0].trim(); if (name && !lines.some(l => l.t === title(name))) lines.push(tline(name, 1)); }
+    const eta = (/Estimated (?:arrival|delivery)(?: is)?:?\s*([A-Z][a-z]{2} \d{1,2}(?:\s*-\s*\d{1,2})?)/.exec(t) || [])[1] || '';
+    const trk = (/Tracking (?:number|#)?:?\s*([A-Z0-9]{8,34})/i.exec(t) || [])[1] || '';
+    const base = {ven:'Faire', order, po:'', ref:brand, date:today(), eta, whole:true, autoCounted:true};
+    if (/order (?:was|has been) cancell?ed|cancelled your order/i.test(t)) return [Object.assign(base, {kind:'cancel', lines, why:'Cancelled on Faire'})];
+    if (/(?:was|has been) delivered/i.test(t)) return [Object.assign(base, {kind:'ship', lines:[], deliveredOn:today(), tracking:trk, carrier:carrierOf(trk), merge:true})];
+    if (/has shipped|is on its way|shipped your order|tracking/i.test(t) && trk) return [Object.assign(base, {kind:'ship', lines:[], tracking:trk, carrier:carrierOf(trk), merge:true})];
+    if (/working on your order|will ship on|received your order|thanks for your order/i.test(t)) return [Object.assign(base, {kind:'order', lines:lines.length ? lines : [tline('Faire order '+order, 1)]})];
+    return [];
+  }
+  function readNotices(text){ return [...prhAsn(text), ...prhConfirm(text), ...prhCancel(text), ...prhPayment(text), ...amazonMail(text), ...ebayMail(text), ...abeMail(text), ...faireMail(text)]; }
 
   // same notice twice (pasted again, or in two emails) is kept once
   const keyOf = n => [n.kind, lc(n.ven), n.order || '', n.po || '', n.ref || '', n.tracking || '', n.date || '', (n.lines||[]).map(l => l.code+'x'+l.qty).join(',')].join('|');
@@ -187,7 +208,7 @@
     const sig = n => (n.lines||[]).map(l => l.code+'x'+l.qty).sort().join(',');
     list.forEach(x => {
       // the shipped, out-for-delivery and delivered emails are one package: update it rather than count it twice
-      if (x.merge){ const same = here().find(y => y.kind === 'ship' && sameVen(y.ven, x.ven) && y.order === x.order && sig(y) === sig(x));
+      if (x.merge){ const same = here().find(y => y.kind === 'ship' && sameVen(y.ven, x.ven) && y.order === x.order && (sig(y) === sig(x) || (x.whole && y.whole)));
         if (same){ ['deliveredOn','tracking','carrier'].forEach(k => { if (x[k] && !same[k]) { same[k] = x[k]; n++; } }); return; } }
       const r = Object.assign({id:uid(), site:site(), by:A.me(), at:new Date().toISOString(), how}, x); delete r.merge; if (have.has(keyOf(r))) return; have.add(keyOf(r)); N().push(r); n++; });
     if (n) A.save(); return n;
@@ -217,9 +238,10 @@
     return specials.find(x => { const it = String(x.o.item||''), iw = ' '+words(it).join(' ')+' ';
       return (code && !/^t:/.test(code) && it.replace(/[\s-]/g,'').includes(code)) || (w.length >= 2 && w.every(k => iw.includes(' '+k+' '))); });
   }
-  function followUps(sh, got){
+  function followUps(sh, got, g){
     const sp = openSpecials(), specials = [], stock = [];
-    (sh.lines||[]).forEach(l => { const m = matchSpecial(l, sp, sh); if (m) specials.push({line:l, c:m.c, o:m.o}); else if (!sh.counted) stock.push(l); });
+    const lines = (sh.lines||[]).length ? sh.lines : sh.whole && g ? g.orders.flatMap(o => o.lines || []) : [];
+    lines.forEach(l => { const m = matchSpecial(l, sp, sh); if (m){ specials.push({line:l, c:m.c, o:m.o}); sp.splice(sp.indexOf(m), 1); } else if (!sh.counted && !sh.autoCounted) stock.push(l); });
     return {specials, stock};
   }
   function check(){
@@ -236,6 +258,7 @@
       const sum = (arr, f) => arr.reduce((m, n) => { (n.lines||[]).forEach(l => { m[l.code] = (m[l.code]||0) + l.qty; if (f) f(l); }); return m; }, {});
       const names = {}, nm = l => { if (l.t && !names[l.code]) names[l.code] = l.t; };
       const ordered = sum(g.orders, nm), shipped = sum(g.ships, nm), cancelled = sum(g.cancels, nm);
+      if (g.ships.some(x => x.whole && !(x.lines||[]).length)) Object.keys(ordered).forEach(c => { shipped[c] = Math.max(shipped[c]||0, ordered[c] - (cancelled[c]||0)); });
       let open = 0;
       // what never shipped and wasn't cancelled
       const lastConf = g.orders.map(o => o.date).sort().slice(-1)[0] || g.date;
@@ -247,8 +270,8 @@
         recs.forEach(r => { if (r.status !== 'ordered') checked = true; (r.lines||[]).forEach(l => { const c = ncode(l.code); got[c] = (got[c]||0) + Math.max(0, (l.got||0) - (l.bad||0)); }); });
         const delivered = sh.deliveredOn || (checked ? (recs.map(r => r.arrivedAt || r.doneAt || r.at).filter(Boolean).sort()[0] || '').slice(0,10) : '');
         if (!delivered){ open++; res.ontheway.push({g, sh, age:sh.date ? days(sh.date, today()) : null}); return; }
-        const short = sh.handled ? [] : (sh.lines||[]).map(l => ({code:l.code, t:l.t, qty:l.qty, got:got[l.code]||0})).filter(l => l.got < l.qty);
-        if (!short.length && !sh.followed){ const f = followUps(sh, got); if (f.specials.length || f.stock.length){ open++; res.after.push(Object.assign({g, sh, recs, delivered}, f)); } }
+        const short = sh.handled || (sh.whole && !(sh.lines||[]).length) ? [] : (sh.lines||[]).map(l => ({code:l.code, t:l.t, qty:l.qty, got:got[l.code]||0})).filter(l => l.got < l.qty);
+        if (!short.length && !sh.followed){ const f = followUps(sh, got, g); if (f.specials.length || f.stock.length){ open++; res.after.push(Object.assign({g, sh, recs, delivered}, f)); } }
         if (short.length){ open++; const c = claimDays(sh.ven), by = A.addDays(delivered, c.days);
           res.tocheck.push({g, sh, recs, delivered, short, checked, claim:c, by, left:days(today(), by)}); }
       });
@@ -391,7 +414,7 @@
       const trk = String(d.get('trk')||'').trim().replace(/\s/g,'');
       addNotices([{kind:d.get('kind'), ven:String(d.get('ven')).trim(), po:String(d.get('po')||'').trim(), order:'', date:String(d.get('date')||''), tracking:trk, carrier:carrierOf(trk), lines}], 'manual'); toast('Added'); A.route(); });
     return h('div',{class:'card grid'}, h('h2',null,'Add what the vendor told you'),
-      h('p',{class:'small muted'},'Paste an order email and the app reads it: Penguin Random House (ship notice, order confirmation, order change, cancelled orders), Amazon (ordered, shipped, delivered, cancelled), eBay and AbeBooks. Open the email, select all, copy, paste here. Other vendors: add by hand or a PDF.'),
+      h('p',{class:'small muted'},'Paste an order email and the app reads it: Penguin Random House (ship notice, order confirmation, order change, cancelled orders), Amazon (ordered, shipped, delivered, cancelled), eBay, AbeBooks and Faire. Open the email, select all, copy, paste here. Other vendors: add by hand or a PDF.'),
       ta, h('label',{class:'f'},'Or add the email saved as a file, the confirmation PDF, or a saved list (.json)', fi), out, f,
       here().length ? h('p',null, h('button',{class:'linkbtn small',type:'button',onclick:()=>A.download('orders-all-in-'+today()+'.json','application/json', JSON.stringify({notices:here()}, null, 1))},'Download everything here (.json)')) : null);
   }
@@ -408,5 +431,5 @@
     if (!(r.tocheck.length + r.cancelled.length + r.payments.length)) return;
     v.append(h('div',{class:'card'}, h('h2',null,'Are my orders all in?'), h('p',null, answer(r)), h('a',{href:'#/allin'},'Open'))); });
 
-  window.SSAllIn = {readNotices, prhAsn, prhConfirm, prhCancel, prhPayment, amazonMail, ebayMail, abeMail, matchSpecial, openSpecials, check, claimDays, trackUrl, addNotices};
+  window.SSAllIn = {readNotices, faireMail, prhAsn, prhConfirm, prhCancel, prhPayment, amazonMail, ebayMail, abeMail, matchSpecial, openSpecials, check, claimDays, trackUrl, addNotices};
 })();
