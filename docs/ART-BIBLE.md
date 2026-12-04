@@ -116,6 +116,32 @@ Baselines:
 - Walt: big and open, all heart. His tell is self-soothing (rubbing his neck, gripping the mug) when money scares him.
 - Sam: starts turtled, with shoulders high, hands hidden and eyes down. Lesson by lesson he gets more grounded and open until he stands like a leader. The art shows his arc.
 
+## Scene guidelines and the scene lint (Christian, Dec 4 2026)
+
+Goal: characters you actually feel for, in a believable small team running a brick-and-mortar shop. Each source below is
+boiled down to scene guidelines, and every guideline that a machine can check is a lint rule. Run
+`node tools/scene-lint.js` before drawing (storyboards, art prompts, scripts) and after (finished pictures). Rules and
+their sources live in `app/art/sets/scene-rules.json`, so a new rule is a data change, not a code change.
+FAIL blocks drawing or shipping. WARN means look at it, and it may be fine when it is the joke (mark the frame `joke: true`).
+
+| Source | Scene guidelines | Lint rule (before / after) |
+|---|---|---|
+| *Cues* (Van Edwards 2022), our summary above | Point at things, never at people; call on people with an open palm. Tease with an eyebrow raise and a closed smile, never a one-sided smirk. The body agrees with the face and the line. Characters look at each other. | `no-pointing`, `smirk`, `mixed-signal`, `gaze` (before); `feel`, `no_pointing`, `gaze` sign-off (after) |
+| Big Five profiles and research (`docs/SITCOM-LESSONS.md`) | Each person behaves from their scores. Margot (C 95) never improvises or gets flustered. Augustus (E 35, N 10) is slow, still and deadpan. June (A 55) pushes but never with contempt. Walt and Sam (A 85 and 90) are never cold or smug. High N shows as self-soothing under stress. | `in-character` (body words per character), `voice` (lines per character: Margot never wings it, Augustus never exclaims, Roscoe never teaches the shortcut) |
+| Cast direction (`app/sitcom-data.js` header) | Walt has his mug in every store scene. Roscoe is a warm rule breaker, never a villain. Nobody talks to the reader except a marked fourth-wall lesson. | `sheet` (Walt's mug), `in-character`, `gaze` |
+| Flaw, wisdom, app (approved Dec 4) | Every episode runs one beat: a crew member's flaw causes the trouble, a mentor's wisdom (or the reason behind the rule) names the fix, and the takeaway names the app step that makes it easy. | `beat` (WARN until older episodes are rewritten; `--strict` fails it) |
+| Gag and hook rules (Dec 3) | 2 or 3 balloons, punchline last, 80 characters or fewer, nothing trails off; every line pulls toward the lesson; each scene ends on a takeaway (`learn`) tied to the real step (the WHY rule). | `gag`, `why` |
+| Locked sets and plans | Only furniture on the plan. No closet, hallway, cash register, sofa or stairs in the store; no counter or desk in the den. "Behind the counter" and "customer side" must match the plan. Everyone in the storyboard stands where the camera can see them, and the thumbnail keeps the plan's left-to-right order. | `set-props`, `plan`, `camera`, `placement` |
+| Continuity log (`docs/CONTINUITY.md`) | A change stays changed (the sold reading lamp never returns to the display table). Whoever speaks in a scene is in its picture. | `continuity` |
+| Art QA (this file) | Two hands each; props built like the real thing; no words in the art; storyboard first for every store picture. | `hands`, `no-text`, `storyboard`; after: file size, `ART` list and a signed QA record in `app/art/sets/qa.json` with every check in `qa_checks` |
+| Antigo culture (research reports, plus Christian's JRPG material) | Pending. How people here talk, show feeling and handle conflict (the Virginian, Puritan and Prussian mix) waits for the material Christian is bringing from the JRPG project, so the two don't conflict. | to come |
+
+What stays human: whether a joke lands, whether a face reads as the feeling, and whether a picture is warm. The lint
+catches the rule breaks so the human look can go to those.
+
+Workflow per picture: storyboard with `feel` lines, then `node tools/scene-lint.js --before <id>` clean, then draw, then
+`node tools/scene-lint.js --qa <id>` prints the checklist, then the checks get recorded in `qa.json`, and finally `--after` is clean.
+
 ## QA: reject on any of these
 
 Style

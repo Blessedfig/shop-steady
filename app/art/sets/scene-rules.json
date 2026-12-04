@@ -1,0 +1,61 @@
+{
+  "about": "Scene rules for the comic world, read by tools/scene-lint.js. Each rule names its source. Distilled Dec 4 2026 from: Cues (Van Edwards 2022, our own words), the approved Big Five profiles and research (docs/SITCOM-LESSONS.md), the cast direction, the locked sets and continuity log (docs/ART-BIBLE.md, docs/CONTINUITY.md), and the gag/hook/why rules. Antigo culture rules: pending Christian's material from the JRPG project.",
+
+  "cast": ["walt", "sam", "june", "margot", "augustus", "roscoe"],
+  "extras": ["carrier", "customer", "clerk", "inspector", "kid", "regular"],
+  "mentors": ["margot", "augustus", "roscoe"],
+  "crew": ["walt", "sam", "june"],
+
+  "sets": {
+    "shop": {
+      "cams": {"A": [[155, 500], [230, 0], 64], "B": [[470, 130], [150, 480], 60], "C": [[120, 110], [480, 130], 62], "D": [[310, 580], [310, 790], 80], "E": [[300, -110], [300, 100], 70]},
+      "has": ["counter", "register tablet", "card reader", "desk phone", "landline", "phone", "mug", "pencil cup", "window display table", "display table", "new releases table", "staff picks table", "table", "reading nook", "wingback", "armchair", "floor lamp", "coffee pot", "kids' corner", "bins", "shelves", "shelf", "green door", "front door", "door", "bell", "window", "back room", "restroom", "receiving table", "stock shelving", "furnace", "small desk", "safe", "first-aid kit", "coat hooks", "time clock", "labor-law posters board", "poster board", "exit sign", "extinguisher", "swing door", "awning", "bench", "potted evergreen", "lamp post", "hanging sign", "sign", "sidewalk", "stool", "stepladder", "ladder", "rug", "clock", "pendant lamps", "plants", "boxes", "scanner"],
+      "not_here": {
+        "broom closet": "the store plan has no broom closet; use a room on the plan or log a change in docs/CONTINUITY.md",
+        "closet": "the store plan has no closet",
+        "cash register": "the store uses the register tablet on the counter, not a cash register",
+        "fireplace": "the fireplace is in Augustus's den, not the store",
+        "sofa": "the store has a wingback and an armchair, no sofa",
+        "couch": "the store has a wingback and an armchair, no couch",
+        "stairs": "the store has no stairs on the plan",
+        "hallway": "the store has no hallway; the swing door leads straight into the back room",
+        "kitchen": "the store has no kitchen; the coffee pot is in the reading nook",
+        "office": "the owner's desk is the small desk in the back room"
+      },
+      "zones": {"behind_counter": {"x": [530, 600], "y": [60, 200]}, "customer_side": {"x": [380, 515], "y": [60, 240]}}
+    },
+    "den": {
+      "cams": {"A": [[320, 560], [320, 0], 66], "B": [[40, 330], [640, 200], 62], "C": [[600, 320], [0, 330], 62]},
+      "has": ["fireplace", "shelves", "ladder", "globe", "wingback", "round table", "table", "decanter", "glasses", "bar cart", "green door", "door", "lake window", "window", "rug", "lamp", "cane"],
+      "not_here": {"counter": "the den has no counter", "desk": "the den has no desk", "sofa": "the den has two wingbacks, no sofa", "couch": "the den has two wingbacks, no couch", "tv": "the den has no TV"}
+    }
+  },
+
+  "continuity": [
+    {"if": "reading lamp", "and": "display table", "fail": "Sam sold the reading lamp on the display table (why story 'goodjobs'); it is gone afterward"}
+  ],
+
+  "people_words": "walt|sam|june|margot|roscoe|augustus|him|her|them|the reader|the viewer|the customer|the carrier|someone|people|the camera",
+
+  "character_never": {
+    "margot": {"words": "improvis|wing(s|ing)? it|makes? it up|guess(es|ing)?|flustered|panic|slouch|shrug", "why": "Margot (C 95, N 20) never improvises or loses her footing; she runs the room by the book (Big Five + cast direction)"},
+    "augustus": {"words": "rush|hurr(y|ies|ied)|bounc|jump|shout|yell|frantic|fidget", "why": "Augustus (E 35, N 10) is slow and still; deadpan, never frantic (Big Five + cast direction)"},
+    "june": {"words": "sneer|eye ?roll|rolls her eyes|smug", "why": "June teases with an eyebrow raise and a closed smile; a smirk, an eye roll or smugness reads as contempt (Cues ch. 6)", "warn_words": "open[- ]mouth|wide grin|laughing|big grin", "warn_why": "June's mouth is usually closed or a soft smile; an open grin only when the scene earns it (Christian, Dec 4)"},
+    "roscoe": {"words": "sneer|menac|threaten", "why": "Roscoe is a warm rule breaker teaching the rules, never a villain (cast direction)"},
+    "walt": {"words": "sneer|cold stare|icy", "why": "Walt (A 85) is all heart (Big Five)"},
+    "sam": {"words": "sneer|smug|arrogant", "why": "Sam (A 90) never looks down on anyone (Big Five)"}
+  },
+
+  "line_never": {
+    "margot": {"words": "let'?s just wing it|i'?ll wing it|who knows|no idea|i guess|probably fine|make it up", "why": "Margot never improvises"},
+    "augustus": {"words": "!", "literal": true, "warn": true, "why": "Augustus is deadpan; an exclamation mark breaks his voice"},
+    "roscoe": {"words": "here'?s how (to )?(skip|dodge|avoid|get around)|nobody (will )?(ever )?(checks?|finds? out|notices?)|just don'?t tell", "why": "Roscoe never teaches the shortcut (cast direction: never a how-to for cutting corners)"}
+  },
+
+  "closed_cues": "arms crossed|crossed arms|arms folded|folded arms|hand on (his|her) forehead|steps away|leans away|like a shield|turns away|hides (his|her) hands",
+  "warm_feelings": "warm|proud|happy|delighted|welcom|beaming|pleased|bliss|encourag|tender|caring|amused|giddy",
+
+  "app_words": "app|tap|button|screen|checklist|guide|reminder|alert|slider|forecast|setting|mode|Do this|step|log|track|scan|list|card|note|plan|report",
+
+  "qa_checks": ["hands", "sheet", "heights", "hand_direction", "depth", "props", "feel", "no_pointing", "set", "blocking", "continuity", "no_text", "gaze"]
+}
