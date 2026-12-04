@@ -235,7 +235,7 @@
       a.misplaced.length ? h('div',{class:'card'}, h('h2',null, 'Out of place (' + a.misplaced.length + ')'),
         h('ul',{class:'small'}, a.misplaced.map(m => h('li',null, h('b',null, m.it.t), ': ', m.t)))) : null,
       a.notIn.length ? h('div',{class:'card'}, h('h2',null, 'On the shelf, not in Shopify (' + a.notIn.length + ')'),
-        h('p',{class:'small muted'}, 'Add them in Title search. If one isn\'t really there, tap Leave out.'),
+        h('p',{class:'small muted'}, 'Add new books in Title search. Used or rare ones go through Book Intake, which makes the Shopify draft. If one isn\'t really there, tap Leave out.'),
         h('ul',{class:'small'}, a.notIn.map(x => h('li',null, x.scan ? 'Scanned ' + x.scan.code : [h('b',null, x.sp.title + (x.sp.vol != null ? ', Vol. ' + x.sp.vol : '')), (x.sp.copies > 1 ? ' ×' + x.sp.copies : '') + ' · shelf ' + x.sh.n + ' ',
           h('a',{href:'#/titles/' + encodeURIComponent(x.scan ? x.scan.code : x.sp.title + (x.sp.vol != null ? ' ' + x.sp.vol : ''))}, 'Find it'), ' ', x.scan ? null : ignoreBtn(c, x.sp, re)])))) : null,
       a.ambiguous.length ? h('div',{class:'card'}, h('h2',null, 'Which one is it? (' + a.ambiguous.length + ')'),
@@ -243,12 +243,13 @@
       a.same.length ? h('details',{class:'card'}, h('summary',null, h('b',null, '✓ Matches Shopify (' + a.same.length + ' titles)')),
         h('ul',{class:'small'}, a.same.map(r => h('li',null, r.it.t + ' · ' + r.seen + ' ', fixBtn(c, r, cat, re))))) : null,
       applyCard(c, a, ch, cat, re),
+      (c.shelves || []).length ? h('div',{class:'stickybar'}, h('button',{class:'btn', type:'button', onclick:() => { const b = box.querySelector('[data-take]'); if (b) b.click(); }}, '📸 Next shelf')) : null,
       h('div',{class:'row'}, h('button',{class:'btn ghost sm', type:'button', onclick:() => download(c, a)}, 'Download the count (.csv)'),
         h('button',{class:'btn ghost sm', type:'button', onclick:() => { c.status = 'done'; S().shelf.open = ''; A.save(); toast(c.section + ' count closed'); A.route(); }}, 'Close this count'))].filter(Boolean));
   }
   function photoCard(c, cat, reload){
     const status = h('p',{class:'small', role:'status'});
-    const take = h('button',{class:'btn', type:'button'}, (c.shelves || []).length ? '📸 Photo of the next shelf' : '📸 Photo of the first shelf');
+    const take = h('button',{class:'btn', type:'button', 'data-take':''}, (c.shelves || []).length ? '📸 Photo of the next shelf' : '📸 Photo of the first shelf');
     take.onclick = async () => {
       let img = null, data = null;
       if (A.demo){ img = demoPicture(); data = JSON.parse(JSON.stringify(DEMO_READ)); toast('Demo: using a sample shelf photo'); }
@@ -263,7 +264,7 @@
     };
     const shelves = (c.shelves || []).map(sh => h('div',{class:'item'},
       thumbs[sh.id] ? h('img',{src:thumbs[sh.id], alt:'Shelf ' + sh.n + ' photo', class:'proof'}) : null,
-      h('b',null, 'Shelf ' + sh.n), h('span',{class:'small muted'}, ': ' + sh.spines.reduce((x, s) => x + (s.copies || 1), 0) + ' books read' + (sh.unread.length ? ', ' + sh.unread.length + ' unread' : '')),
+      h('b',null, 'Shelf ' + sh.n), h('span',{class:'small muted'}, sh.spines.reduce((x, s) => x + (s.copies || 1), 0) + ' books read' + (sh.unread.length ? ', ' + sh.unread.length + ' unread' : '')),
       sh.note ? h('p',{class:'small muted'}, '📷 ' + sh.note) : null,
       h('button',{class:'linkbtn small', type:'button', onclick:() => { c.shelves = c.shelves.filter(x => x !== sh); A.save(); toast('Shelf ' + sh.n + ' removed. Take its photo again if you need it.'); A.route(); }}, 'Remove this shelf')));
     return h('div',{class:'card'},
@@ -281,7 +282,17 @@
       h('p',null, a.books + ' books counted across ' + (c.shelves || []).length + ' shelves' + ((c.scans || []).length ? ' and ' + c.scans.length + ' scans' : '') + '.'),
       h('div',{class:'row small'}, chip(a.same.length + ' match', 'calm'), chip(a.diffs.length + ' counts differ', a.diffs.length ? 'amber' : 'grey'), chip(a.gaps.length + a.missing.length + ' not seen', a.gaps.length + a.missing.length ? 'amber' : 'grey'),
         chip(a.misplaced.length + ' out of place', a.misplaced.length ? 'amber' : 'grey'), chip(a.notIn.length + ' not in Shopify', a.notIn.length ? 'amber' : 'grey'), chip(a.unclear.length + ' to scan', a.unclear.length ? 'red' : 'grey')),
+      accuracy(c),
       h('label',{class:'small'}, whole, ' I\'ve photographed every shelf in ' + c.section + ' (also list ' + c.section + ' books Shopify has that no photo showed)'));
+  }
+  // how far to trust the reader here: fixes people made against the spines it read with confidence
+  function accuracy(c){
+    const read = (c.shelves || []).reduce((n, sh) => n + sh.spines.filter(sp => sp.sure !== 'low').length, 0);
+    const wrong = (c.fixes || []).filter(f => /left out|match picked|count fixed/.test(f.kind)).length;
+    if (!read) return null;
+    const pct = Math.max(0, Math.round(100 * (read - wrong) / read));
+    return h('p',{class:'small'}, h('b',null, 'Reader check: '), wrong ? wrong + (wrong === 1 ? ' fix' : ' fixes') + ' so far on ' + read + ' spines it read (' + pct + '% right). ' : 'no fixes yet on ' + read + ' spines it read. ',
+      h('span',{class:'muted'}, 'Spot-check a few rows against the shelf; every fix you make is counted here.'));
   }
   function unclearCard(c, a, cat, re){
     const byCode = new Map(cat.items.filter(i => i.code).map(i => [i.code, i]));
@@ -290,8 +301,8 @@
       // a scan settles one unclear spot: a guess it proves right counts as read (with its copies); otherwise the scan counts
       // one book and settles the first unread spine
       const g = it && a.unclear.find(u => u.kind === 'guess' && u.guess === it && !u.sp.ok);
-      if (g) g.sp.ok = true;
-      else { c.scans = (c.scans || []).concat({code, at:new Date().toISOString(), by:A.me()}); const open = a.unclear.find(u => u.kind === 'unread' && !u.u.done); if (open) open.u.done = true; }
+      if (g){ g.sp.ok = true; note(c, 'guess confirmed by scan', readOf(g.sp), it.t); }
+      else { c.scans = (c.scans || []).concat({code, at:new Date().toISOString(), by:A.me()}); const open = a.unclear.find(u => u.kind === 'unread' && !u.u.done); if (open){ open.u.done = true; note(c, 'unread spine scanned', open.u.where, it ? it.t : code); } }
       A.save(); toast(it ? '+1 ' + it.t : 'Scanned ' + code + ' (not in Shopify)'); if (A.scanner.beep) A.scanner.beep(!!it); re(); },
       {placeholder:'Scan each unclear book here, then Enter', inputmode:'text', label:'Scan an unclear book'});
     return h('div',{class:'card'},
@@ -299,21 +310,25 @@
       h('p',{class:'small muted'}, 'The reader couldn\'t be sure of these. They don\'t count until you scan them or say yes.'),
       h('div',{class:'row'}, sf.input, sf.cam), sf.box,
       h('ul',{class:'small'}, a.unclear.map(u => u.kind === 'unread'
-        ? h('li',null, '❓ Shelf ' + u.sh.n + ', ' + (u.u.where || 'spot ' + u.u.pos) + ' (' + (u.u.why || 'unreadable') + ') ', h('button',{class:'linkbtn small', type:'button', onclick:() => { u.u.done = true; A.save(); re(); }}, 'Nothing there'))
+        ? h('li',null, '❓ Shelf ' + u.sh.n + ', ' + (u.u.where || 'spot ' + u.u.pos) + ' (' + (u.u.why || 'unreadable') + ') ', h('button',{class:'linkbtn small', type:'button', onclick:() => { u.u.done = true; note(c, 'unread: nothing there', u.u.where, ''); A.save(); re(); }}, 'Nothing there'))
         : h('li',null, '❔ Shelf ' + u.sh.n + ': "' + (u.sp.seen || u.sp.title) + '"' + (u.guess ? ', looks like ' : '. '), u.guess ? h('b',null, u.guess.t + (u.sp.copies > 1 ? ' ×' + u.sp.copies : '')) : null, ' ',
-            u.guess ? h('button',{class:'btn sm', type:'button', onclick:() => { u.sp.ok = true; A.save(); re(); }}, 'Yes, that\'s it') : null, ' ', ignoreBtn(c, u.sp, re)))));
+            u.guess ? h('button',{class:'btn sm', type:'button', onclick:() => { u.sp.ok = true; note(c, 'guess confirmed', readOf(u.sp), u.guess.t); A.save(); re(); }}, 'Yes, that\'s it') : null, ' ', ignoreBtn(c, u.sp, re)))));
   }
-  const ignoreBtn = (c, sp, re) => h('button',{class:'linkbtn small', type:'button', onclick:() => { sp.skip = true; A.save(); re(); }}, 'Leave out');
+  // Every time a person overrules or settles what the reader said, it's written down (idea from Christian's Book Intake
+  // app, which logs AI corrections): it shows how far to trust the reader on this store's shelves, and goes in the download.
+  function note(c, kind, read, now){ (c.fixes = c.fixes || []).push({kind, read:String(read || '').slice(0, 120), now:String(now == null ? '' : now).slice(0, 120), by:A.me(), at:new Date().toISOString()}); c.fixes = c.fixes.slice(-500); }
+  const readOf = sp => (sp.seen || sp.title) + (sp.vol != null ? ' [vol ' + sp.vol + ']' : '');
+  const ignoreBtn = (c, sp, re) => h('button',{class:'linkbtn small', type:'button', onclick:() => { sp.skip = true; note(c, 'left out', readOf(sp), ''); A.save(); re(); }}, 'Leave out');
   function pickSel(c, sp, opts, cat, re){
     const sel = h('select',{'aria-label':'Which book is it'}, h('option',{value:''}, 'Pick one…'), opts.map(o => h('option',{value:o.key}, o.t + (o.have != null ? ' (Shopify ' + o.have + ')' : ''))), h('option',{value:'none'}, 'None of these (not in Shopify)'));
-    sel.onchange = () => { if (sel.value){ sp.pick = sel.value; A.save(); re(); } };
+    sel.onchange = () => { if (sel.value){ sp.pick = sel.value; const o = opts.find(x => x.key === sel.value); note(c, 'match picked', readOf(sp), o ? o.t : 'not in Shopify'); A.save(); re(); } };
     return sel;
   }
   // correct a count by hand: a stepper that writes c.fix[key]
   function fixBtn(c, r, cat, re){
     return h('button',{class:'linkbtn small', type:'button', onclick:e => {
       const inp = h('input',{type:'number', min:'0', max:'999', value:String(r.seen), style:'width:4.5rem', 'aria-label':'Real count of ' + r.it.t});
-      const save = h('button',{class:'btn sm', type:'button', onclick:() => { (c.fix = c.fix || {})[r.it.key] = Math.max(0, Math.min(999, parseInt(inp.value, 10) || 0)); A.save(); re(); }}, 'Save');
+      const save = h('button',{class:'btn sm', type:'button', onclick:() => { const n = Math.max(0, Math.min(999, parseInt(inp.value, 10) || 0)); (c.fix = c.fix || {})[r.it.key] = n; if (n !== r.seen) note(c, 'count fixed', r.it.t + ': read ' + r.seen, n); A.save(); re(); }}, 'Save');
       e.target.replaceWith(h('span',null, inp, ' ', save)); inp.focus(); }}, 'Fix count');
   }
   function diffCard(c, a, re){
@@ -382,6 +397,7 @@
     a.gaps.concat(a.missing).forEach(it => rows.push([it.t, it.code, 0, it.have, -it.have, '', 'not seen on any photo']));
     a.notIn.forEach(x => rows.push([x.scan ? '' : x.sp.title + (x.sp.vol != null ? ', Vol. ' + x.sp.vol : ''), x.scan ? x.scan.code : x.sp.isbn, x.scan ? 1 : x.sp.copies, '', '', x.scan ? 'scanned' : 'shelf ' + x.sh.n, 'not in Shopify']));
     a.misplaced.forEach(m => rows.push([m.it.t, m.it.code, '', '', '', '', 'out of place: ' + m.t]));
+    (c.fixes || []).forEach(f => rows.push(['', '', '', '', '', f.read, 'reader fix (' + f.kind + ')' + (f.now !== '' ? ': ' + f.now : '') + ' by ' + f.by]));
     A.download('shelf-count-' + c.section.replace(/\W+/g, '-').toLowerCase() + '-' + today() + '.csv', 'text/csv', A.toCsv(rows));
   }
 

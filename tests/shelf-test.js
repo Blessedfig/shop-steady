@@ -91,6 +91,12 @@ ok(ch.length === 1 && /Moonlit Bakery, Vol\. 3/.test(ch[0].it.t) && ch[0].qty ==
   await page.click('button:has-text("Yes, that\'s it")'); await page.waitForTimeout(300);
   t = await txt();
   ok(!/Scan by hand/.test(t) && /In Shopify, not on the shelf \(1\)/.test(t), 'a scan settles the glare spine and fills the Iron Lantern 2 gap; "Yes" settles the guess');
+  await page.click('.item:has-text("Starfall Courier") button:has-text("Leave out"), li:has-text("Starfall Courier") button:has-text("Leave out")'); await page.waitForTimeout(300);
+  t = await txt();
+  ok(/Reader check: 1 fix so far on 11 spines it read \(91% right\)/.test(t), 'leaving out a wrong read counts as a reader fix: "1 fix on 11 spines (91% right)"');
+  ok(await page.locator('.stickybar button:has-text("Next shelf")').count() === 1, 'a sticky "Next shelf" button stays in thumb reach while walking the shelves');
+  const fx = await page.evaluate(() => SSApp.state().shelf.counts[0].fixes.map(f => f.kind).join(','));
+  ok(fx === 'unread spine scanned,guess confirmed,left out', 'each settle or fix is written down (' + fx + ')');
   ok(page.errs.length === 0, 'lead: no page errors' + (page.errs.length ? ': ' + page.errs.join(' | ') : ''));
   // manager sets counts
   await page.evaluate(() => { SSApp.state().tier = 'manager'; SSApp.save(true); location.hash = '#/home'; location.hash = '#/shelf'; }); await page.waitForTimeout(500);
