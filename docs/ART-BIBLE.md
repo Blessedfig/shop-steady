@@ -50,7 +50,12 @@ Order, shortest to tallest: June, Walt (heads about level), Roscoe, Margot and s
    Anyone writing on, leaning on or standing at a counter or desk is BEHIND it (legs hidden by its front) or clearly
    beside it, never with legs in front and hands on top. No body passing through furniture, no floating objects,
    feet on the floor, cords and straps that connect to something, nothing melting.
-5. Expression fits the scene and the sheet (June's mouth mostly closed; Sam's tongue out only when the scene asks).
+5. Objects and tools are built and used like the real thing (Christian, Dec 4: a scanner whose window and trigger
+   faced opposite ways; coins pouring out of a piggy bank's snout; a briefcase hanging in midair). Compare each prop
+   with a photo of the real object: a barcode scanner has its window on the front tip and the trigger under it on the
+   same side; coins go through the slot; anything carried is held by a hand, hangs from a strap that is drawn, or
+   rests on a surface.
+6. Expression fits the scene and the sheet (June's mouth mostly closed; Sam's tongue out only when the scene asks).
 Look at the picture at full size, then crop each person and each hand. Fix one spot with the Comment tool; redraw
 when hands or bodies are wrong.
 
