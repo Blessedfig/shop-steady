@@ -81,6 +81,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       ok(await page.locator('.sc-still').count() === 1, 'staff: only the cold open (the rest of the lesson is for managers)'); }
     ok(!page.errs.length, tag + ': no page errors' + (page.errs.length ? ': ' + page.errs.join(' | ') : ''));
   }
+  // every scene now has its picture (all 31 drawn and checked, Dec 4 2026)
+  { const page = await mk({ width: 390, height: 844 }); const miss = await page.evaluate(() => { const D = window.SSSitcomData;
+      return Object.values(D.SCENES).flatMap(e => e.scenes).filter(s => !D.art(s.art)).map(s => s.art); });
+    ok(!miss.length, 'every scene has its picture' + (miss.length ? ': missing ' + miss.join(', ') : '')); }
   // a lesson whose pictures aren't drawn yet shows script cards, with the episode's classic setup on the slate
   { const page = await mk({ width: 390, height: 844 }); const pick = await page.evaluate(() => { const D = window.SSSitcomData;
       return Object.keys(D.SCENES).map(k => k.split(':')[1]).find(id => D.SCENES['lesson:' + id].scenes.every(s => !D.art(s.art))); });
