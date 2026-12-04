@@ -85,7 +85,7 @@ A change that moves a whole body (making someone shorter) cannot be patched clea
 The world is a real, planned place with rules and consequences. Christian approved the furnished sets on Dec 4 2026, so they are **locked**: nothing about a set changes unless the continuity log (`docs/CONTINUITY.md`) records an in-story change. Anything that departs from the plan fails QA.
 
 The plans and empty sets live in `app/art/sets/`:
-- `store-plan.png`: the store, Main Street at the top. Cameras **A** to the window (default), **B** to the nook, **C** at the counter, **D** the back room, **E** outside. The required labor-law posters board hangs in the center of the back-room back wall, beside the time clock and coat hooks, and never moves. So do the EXIT sign, extinguisher and first-aid kit.
+- `store-plan.png`: the store, Main Street at the top. Cameras **A** to the window (default), **B** to the nook, **C** at the counter, **D** the back room, **E** outside. The required labor-law posters board hangs in the center of the back-room back wall, beside the time clock and coat hooks, and never moves. So do the EXIT sign, extinguisher and first-aid kit. A narrow broom closet sits on the same back wall between the posters board and the metal shelving (added Dec 4 2026, see the continuity log).
 - `den-plan.png`: Augustus's den with every prop fixed (fieldstone fireplace, walnut shelves with the ladder on the left, the brass-ring floor globe on its three-legged stand by the lake window, two oxblood wingbacks, round walnut table with decanter and two glasses, brass bar cart by the green hall door). Cameras **A** to the fire, **B** to the lake, **C** to the door. Augustus sits in wingback R by the globe.
 - `places-plan.png`: Margot's office and Roscoe's office, one camera each.
 - `set-<place>-<camera>.webp`: the empty set picture for each camera. These are the look of record.
@@ -115,6 +115,32 @@ Baselines:
 - June: fronts whoever she teases. She teases with an eyebrow raise, a head tilt and a closed smile, not a one-sided smirk (that reads as contempt).
 - Walt: big and open, all heart. His tell is self-soothing (rubbing his neck, gripping the mug) when money scares him.
 - Sam: starts turtled, with shoulders high, hands hidden and eyes down. Lesson by lesson he gets more grounded and open until he stands like a leader. The art shows his arc.
+
+## Scene guidelines and the scene lint (Christian, Dec 4 2026)
+
+Goal: characters you actually feel for, in a believable small team running a brick-and-mortar shop. Each source below is
+boiled down to scene guidelines, and every guideline that a machine can check is a lint rule. Run
+`node tools/scene-lint.js` before drawing (storyboards, art prompts, scripts) and after (finished pictures). Rules and
+their sources live in `app/art/sets/scene-rules.json`, so a new rule is a data change, not a code change.
+FAIL blocks drawing or shipping. WARN means look at it, and it may be fine when it is the joke (mark the frame `joke: true`).
+
+| Source | Scene guidelines | Lint rule (before / after) |
+|---|---|---|
+| *Cues* (Van Edwards 2022), our summary above | Point at things, never at people; call on people with an open palm. Tease with an eyebrow raise and a closed smile, never a one-sided smirk. The body agrees with the face and the line. Characters look at each other. | `no-pointing`, `smirk`, `mixed-signal`, `gaze` (before); `feel`, `no_pointing`, `gaze` sign-off (after) |
+| Big Five profiles and research (`docs/SITCOM-LESSONS.md`) | Each person behaves from their scores. Margot (C 95) never improvises or gets flustered. Augustus (E 35, N 10) is slow, still and deadpan. June (A 55) pushes but never with contempt. Walt and Sam (A 85 and 90) are never cold or smug. High N shows as self-soothing under stress. | `in-character` (body words per character), `voice` (lines per character: Margot never wings it, Augustus never exclaims, Roscoe never teaches the shortcut) |
+| Cast direction (`app/sitcom-data.js` header) | Walt has his mug in every store scene. Roscoe is a warm rule breaker, never a villain. Nobody talks to the reader except a marked fourth-wall lesson. | `sheet` (Walt's mug), `in-character`, `gaze` |
+| Flaw, wisdom, app (approved Dec 4) | Every episode runs one beat: a crew member's flaw causes the trouble, a mentor's wisdom (or the reason behind the rule) names the fix, and the takeaway names the app step that makes it easy. | `beat` (WARN until older episodes are rewritten; `--strict` fails it) |
+| Gag and hook rules (Dec 3) | 2 or 3 balloons, punchline last, 80 characters or fewer, nothing trails off; every line pulls toward the lesson; each scene ends on a takeaway (`learn`) tied to the real step (the WHY rule). | `gag`, `why` |
+| Locked sets and plans | Only furniture on the plan. No closet, hallway, cash register, sofa or stairs in the store; no counter or desk in the den. "Behind the counter" and "customer side" must match the plan. Everyone in the storyboard stands where the camera can see them, and the thumbnail keeps the plan's left-to-right order. | `set-props`, `plan`, `camera`, `placement` |
+| Continuity log (`docs/CONTINUITY.md`) | A change stays changed (the sold reading lamp never returns to the display table). Whoever speaks in a scene is in its picture. | `continuity` |
+| Art QA (this file) | Two hands each; props built like the real thing; no words in the art; storyboard first for every store picture. | `hands`, `no-text`, `storyboard`; after: file size, `ART` list and a signed QA record in `app/art/sets/qa.json` with every check in `qa_checks` |
+| Antigo culture (the Antigo character bible from the JRPG project, the Midwest distill of six research reports, the town's own newspapers) | Humor is gentle, situational and deadpan, aimed at the situation or the software, never the town, its faiths or rural life. Warmth shows in actions, not speeches. Every disagreeing side gets a fair point. Struggles are weather, paired with a real local strength. Show the moral, never state it. No therapy-speak, no diagnoses, no current politics, no business as a villain. No invented church, fish-fry or supper-club names. No real townspeople without fresh written consent. Local phrases wait for Christian's OK. Full guide: docs/REGIONS.md. | FAIL: hype words, sales promises, therapy-speak, diagnoses, politics, rural slurs (Amish, hillbilly, flyover), herb health claims, real names without consent, region fields with nothing to show them, unsourced phrases. WARN: stated morals, local poverty/health/crime numbers, religious words in balloons, invented venues, beach/ski examples, unconfirmed phrases, cost not in the first two sentences |
+
+What stays human: whether a joke lands, whether a face reads as the feeling, and whether a picture is warm. The lint
+catches the rule breaks so the human look can go to those.
+
+Workflow per picture: storyboard with `feel` lines, then `node tools/scene-lint.js --before <id>` clean, then draw, then
+`node tools/scene-lint.js --qa <id>` prints the checklist, then the checks get recorded in `qa.json`, and finally `--after` is clean.
 
 ## QA: reject on any of these
 

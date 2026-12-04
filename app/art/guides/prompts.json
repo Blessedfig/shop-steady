@@ -240,7 +240,8 @@
     "roscoe"
    ],
    "where": "Lessons Roscoe leads (permits, sales tax, insurance, contracts, leases)",
-   "prompt": "Roscoe perched on the front edge of his big glossy desk, phone cord stretched in one hand, the other hand pointing at the viewer mid-sentence with a wide grin, the flag behind him and the blinds half open onto the parking lot."
+   "prompt": "Roscoe perched on the front edge of his big glossy desk, phone cord stretched in one hand, the other hand held out toward the viewer with an open palm, mid-sentence with a wide grin, the flag behind him and the blinds half open onto the parking lot.",
+   "redrawn": "2026-12-04: Roscoe's pointing finger changed to an open palm toward the reader"
   },
   {
    "id": "sitcom-insurance-1",
@@ -252,7 +253,7 @@
     "june"
    ],
    "where": "Insurance lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-   "prompt": "A rainy evening, rain streaking the front window. A single drip falls from a small water stain on the ceiling straight into Walt's cream mug, which he holds up high with both hands, beaming at June with silly pride like he just solved everything. Sam stands beside him balancing a stack of three ordinary closed hardcover books flat on top of his head with both hands, solid books with their pages shut, looking anxiously up at the leak. June leans on the counter facing Walt, her tablet hugged to her chest, giving him a deadpan side-eye with one eyebrow raised and her lips pressed in a suppressed smirk. The three of them are reacting to each other, not to the viewer; nobody looks out of the picture. Staged like a 1980s TV sitcom shot: a wide, evenly lit set seen straight on from the front, everyone fully in frame, room at the top of the picture for speech balloons.",
+   "prompt": "Evening, rain streaking the windows. Camera C at the counter. A small water stain on the ceiling drips a single drop straight into Walt's cream mug, which he holds up high with both hands, standing in front of the counter on the left, beaming at June with silly pride like he just solved everything. Sam stands in the middle in front of the counter, balancing a stack of three ordinary closed hardcover books flat on top of his head with both hands, looking anxiously up at the leak. June stands at the right end of the counter, leaning one elbow on it, her tablet hugged to her chest, giving Walt a deadpan look with one eyebrow raised, head tilted and a closed-mouth smile. They react to each other.",
    "camera": "C",
    "storyboard": "app/art/sets/storyboards/sitcom-insurance-1.webp",
    "redrawn": "2026-12-04 on the locked set from its storyboard (brief images app/art/sets/brief-sitcom-insurance-1-a.png and -b.png); blocking and body language per storyboards.json"
@@ -267,7 +268,7 @@
     "roscoe"
    ],
    "where": "Insurance lesson, between the 30-second version and the steps",
-   "prompt": "Three-quarter side view of a playful moment in the shop. On the left, Margot stands in command beside a small whiteboard on an easel that shows three blank colored bars, one hand on her hip, her whole body and face turned to the right toward Roscoe, pointing her marker at him like a warm but firm sitcom mom calling on a student, a fond, knowing look over her glasses and a small amused smile. On the right by the shop doorway, Roscoe faces left toward Margot, one hand raised high like an eager schoolboy waiting to be called on, briefcase in the other hand, grinning sheepishly at her. In the middle, Walt sits on a stool holding his mug, his head turned toward Margot, eyebrows raised, with an amused, knowing grin. Margot and Roscoe look at each other and Walt looks at Margot; nobody looks at the viewer. Roscoe is clearly shorter than Margot (he is 5 ft 8 in, she is 6 ft 0 in). Warm, playful, completely professional. Staged like a 1980s TV sitcom set, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons.",
+   "prompt": "Winter afternoon. Camera A, looking toward the front windows and green door. On the left, Margot stands in front of the fiction shelves beside a small whiteboard on an easel showing three blank colored bars, turned toward Roscoe, calling on him with an open palm like a warm but firm sitcom mom, her marker held down at her side, a fond, knowing look over her glasses. In the middle, Walt sits on a wooden stool with his mug, head turned toward Margot, eyebrows raised, amused. On the right, just inside the green front door near the counter, Roscoe faces Margot with one hand raised high like an eager schoolboy, briefcase in the other hand, grinning sheepishly. Roscoe is clearly shorter than Margot. Warm, playful, completely professional.",
    "camera": "A",
    "storyboard": "app/art/sets/storyboards/sitcom-insurance-2.webp",
    "redrawn": "2026-12-04 on the locked set from its storyboard (brief images app/art/sets/brief-sitcom-insurance-2-a.png and -b.png); blocking and body language per storyboards.json"
@@ -281,7 +282,7 @@
     "walt"
    ],
    "where": "Insurance lesson, after the steps (Augustus tells a story)",
-   "prompt": "Augustus sits in one wingback chair by the fire like a wise, respectable 1990s sitcom dad giving a heart-to-heart, a short crystal glass in one hand, telling a story with a perfectly straight deadpan face, eyes half-lidded and dry but kind, the faintest twinkle. Across from him Walt sits on the front edge of the other wingback chair, leaning in, mug forgotten in his hands, mouth open in a puzzled, earnest frown, completely missing the joke. Staged like a 1980s TV sitcom shot: a wide, evenly lit set seen straight on from the front, both fully in frame, room at the top of the picture for speech balloons.",
+   "prompt": "Evening, the fire lit. Camera A, to the fire. Augustus sits in the RIGHT wingback chair, by the globe, like a wise 1990s sitcom dad giving a heart-to-heart: a short crystal glass in one hand, telling a story with a perfectly straight deadpan face, eyes half-lidded, dry but kind. Across from him, Walt sits on the front edge of the LEFT wingback (the one with the green plaid throw), leaning in, mug forgotten in both hands, mouth open in a puzzled, earnest frown, completely missing the joke. The round table with the decanter stands between them.",
    "camera": "A",
    "storyboard": "app/art/sets/storyboards/sitcom-insurance-3.webp",
    "redrawn": "2026-12-04 on the locked set from its storyboard (brief images app/art/sets/brief-sitcom-insurance-3-a.png and -b.png); blocking and body language per storyboards.json"
@@ -295,7 +296,7 @@
     "roscoe"
    ],
    "where": "Structure lesson, scene 1 (Cold open)",
-   "prompt": "Behind the shop counter Walt is happily tipping coins from a pine-green piggy bank into a brandy-orange piggy bank, pleased with himself. Roscoe leans over the counter, eyebrows shot up, pointing at the two piggy banks in mock horror. Placement, left to right: Roscoe, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "prompt": "Winter afternoon. Camera C. Behind the shop counter Walt is happily tipping coins from a pine-green piggy bank into a brandy-orange piggy bank, pleased with himself. Roscoe leans over the counter, eyebrows shot up, pointing at the two piggy banks in mock horror. Placement, left to right: Roscoe, then Walt.",
    "camera": "C",
    "storyboard": "app/art/sets/storyboards/sitcom-structure-1.webp",
    "redrawn": "2026-12-04 on the locked set from its storyboard (brief images app/art/sets/brief-sitcom-structure-1-a.png and -b.png); blocking and body language per storyboards.json"
@@ -310,7 +311,7 @@
     "sam"
    ],
    "where": "Structure lesson, scene 2 (The bet)",
-   "prompt": "June sits on the counter swinging her boots, tablet in her lap, with a playful challenging grin at Walt. Walt stands with his chest puffed out, finger raised, very sure of himself. Sam stands beside him wincing, unsure, scratching the back of his head. Placement, left to right: June, then Walt (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "prompt": "Winter afternoon. Camera C. June sits on the counter swinging her boots, tablet in her lap, challenging Walt with one eyebrow raised and a closed-mouth smile. Walt stands on the customer side with his chest puffed out, finger raised, very sure of himself. Sam stands beside him wincing, unsure, scratching the back of his head. Placement, left to right: June, then Walt, then Sam.",
    "camera": "C",
    "storyboard": "app/art/sets/storyboards/sitcom-structure-2.webp",
    "redrawn": "2026-12-04 on the locked set from its storyboard (brief images app/art/sets/brief-sitcom-structure-2-a.png and -b.png); blocking and body language per storyboards.json"
@@ -324,7 +325,7 @@
     "roscoe"
    ],
    "where": "Licenses lesson, scene 1 (Cold open)",
-   "prompt": "Outside the shop front on the brick sidewalk, Walt stands on a wobbly stepladder proudly hanging a big blank wooden sign over the door, beaming. Roscoe stands below with his arms crossed and one eyebrow raised, looking up at Walt with a knowing, worried grin. Placement, left to right: Roscoe, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "prompt": "Winter afternoon. Camera E, outside. On the snowy brick sidewalk in front of the shop, Walt stands on a stepladder by the green door proudly hanging a big blank wooden sign under the awning, beaming. Roscoe stands below on the sidewalk with his arms crossed, one eyebrow raised and a small tight closed-mouth grin, looking up at Walt, worried and knowing. Placement, left to right: Roscoe, then Walt.",
    "camera": "E",
    "storyboard": "app/art/sets/storyboards/sitcom-licenses-1.webp",
    "redrawn": "2026-12-04 on the locked set from its storyboard (brief images app/art/sets/brief-sitcom-licenses-1-a.png and -b.png); blocking and body language per storyboards.json"
@@ -338,7 +339,7 @@
     "june"
    ],
    "where": "Licenses lesson, scene 2 (Sam makes a call)",
-   "prompt": "Sam stands at the shop counter holding an old landline phone receiver to his ear with his LEFT hand, concentrating hard, tongue poking out, writing on a notepad with blank lines with a pencil in his RIGHT hand (only those two hands). June leans on the counter beside him with her tablet, watching him with proud, delighted surprise and a little thumbs up. Placement, left to right: Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "prompt": "Winter afternoon. Camera C. Sam stands behind the shop counter holding an old cream desk phone receiver to his ear with his LEFT hand, concentrating hard, tongue poking out, writing on a notepad with blank lines with a pencil in his RIGHT hand. June leans on the counter on the customer side with her tablet, watching him with proud surprise, a warm closed-mouth smile and a little thumbs up. Placement, left to right: Sam, then June.",
    "camera": "C",
    "storyboard": "app/art/sets/storyboards/sitcom-licenses-2.webp",
    "redrawn": "2026-12-04 on the locked set from its storyboard (brief images app/art/sets/brief-sitcom-licenses-2-a.png and -b.png); blocking and body language per storyboards.json"
@@ -352,7 +353,17 @@
     "margot"
    ],
    "where": "Salestax lesson, scene 1 (Cold open)",
-   "prompt": "At the shop counter Walt happily fans a thick cream envelope of cash like a winning hand of cards, grinning. Margot stands beside him, gently but firmly taking the envelope from his hand with two fingers, giving him a fond, no-nonsense sitcom-mom look over her glasses. Placement, left to right: Walt, then Margot. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+   "prompt": "At the shop counter Walt happily fans a thick cream envelope of cash like a winning hand of cards, grinning. Margot stands beside him, gently but firmly taking the envelope from his hand with two fingers, giving him a fond, no-nonsense sitcom-mom look over her glasses. Placement, left to right: Walt, then Margot. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "camera": "shop-C",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-C",
+    [
+     "margot",
+     "walt"
+    ],
+    "Winter afternoon. Camera C, the counter. Margot: customer side of the counter, standing tall, one hand gently taking a thick cream envelope of cash from Walt with two fingers, leather folio under her other arm; fond, no-nonsense sitcom-mom look over her glasses, closed-mouth smile. Walt: behind the counter, fanning the cream envelope of cash like a winning hand of cards, his mug on the counter by the register tablet; delighted grin, caught out, starting to sheepishly let go. Placement, left to right: Margot, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-salestax-2",
@@ -363,7 +374,17 @@
     "sam"
    ],
    "where": "Salestax lesson, scene 2 (The chore chart)",
-   "prompt": "Seen from behind and slightly over their shoulders, Sam and Margot look together at a tablet that Sam holds, its screen facing them. Margot leans in, pointing at the screen like a patient teacher; Sam's face, turned toward her in profile, lights up with an earnest 'I get it' grin. Placement, left to right: Margot, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+   "prompt": "Seen from behind and slightly over their shoulders, Sam and Margot look together at a tablet that Sam holds, its screen facing them. Margot leans in, pointing at the screen like a patient teacher; Sam's face, turned toward her in profile, lights up with an earnest 'I get it' grin. Placement, left to right: Margot, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "camera": "shop-C",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-C",
+    [
+     "margot",
+     "sam"
+    ],
+    "Winter afternoon. Camera C, the counter. Margot: customer side of the counter, leaning in over the countertop, tapping the screen of the tablet with one fingertip, leather folio under her other arm; patient teacher, warm and sure, closed-mouth smile. Sam: behind the counter, holding a tablet in both hands angled so both of them can see the screen; earnest 'I get it' grin, eyebrows up. Placement, left to right: Margot, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-property-1",
@@ -375,7 +396,18 @@
     "sam"
    ],
    "where": "Property lesson, scene 1 (Cold open)",
-   "prompt": "A ridiculously long paper lease unrolls from Roscoe's hands across the shop floor like a scroll, the pages covered only in blank gray lines. Walt kneels on it peering at a page through his reading glasses, puzzled. Sam is tangled in the far end of the paper, trying politely to free himself. Placement, left to right: Roscoe, then Walt (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+   "prompt": "A ridiculously long paper lease unrolls from Roscoe's hands across the shop floor like a scroll, the pages covered only in blank gray lines. Walt kneels on it peering at a page through his reading glasses, puzzled. Sam is tangled in the far end of the paper, trying politely to free himself. Placement, left to right: Roscoe, then Walt (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "camera": "shop-A",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-A",
+    [
+     "roscoe",
+     "walt",
+     "sam"
+    ],
+    "Winter afternoon. Camera A, to the window. Roscoe: in the middle of the shop floor near the reading nook, unrolling a ridiculously long paper lease from both hands across the floor like a scroll, pages covered only in blank gray lines; his briefcase at his feet; theatrical delight, eyebrows up, grinning. Walt: kneeling on the paper in the middle of the floor, reading glasses on, peering at one page, one hand flat on the paper; his cream mug set down on the floor beside him; puzzled squint, mouth pursed under his mustache. Sam: at the far end of the paper by the display table, one leg tangled in the loops of paper, politely trying to free himself with both hands; sheepish, cheerful, a little stuck. Placement, left to right: Roscoe, then Walt, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-property-2",
@@ -398,7 +430,8 @@
     "sam"
    ],
    "where": "Cash lesson, scene 1 (Cold open)",
-   "prompt": "A blizzard outside the shop window; the shop is cozy and empty. Walt, June and Sam sit on the floor around an upturned crate playing cards by lamplight. Walt looks worried, June looks smug and relaxed, and Sam happily hugs a big fluffy throw pillow. Placement, left to right: Walt, then June (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+   "prompt": "A blizzard outside the shop window; the shop is cozy and empty. Walt, June and Sam sit on the floor around an upturned crate playing cards by lamplight. Walt looks worried, June looks calm and friendly with a soft closed-mouth smile, and Sam happily hugs a big fluffy throw pillow. Placement, left to right: Walt, then June (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "redrawn": "2026-12-04: June's sly glance changed to a calm, friendly closed smile"
   },
   {
    "id": "sitcom-cash-2",
@@ -409,7 +442,17 @@
     "walt"
    ],
    "where": "Cash lesson, scene 2 (The gauge)",
-   "prompt": "Margot stands at a small whiteboard on an easel with a simple painted fuel gauge drawing on it (no numbers or letters), tapping the needle with her marker, commanding and warm. Walt sits on a stool with his mug, frowning thoughtfully up at the gauge, finally getting it. Placement, left to right: Margot, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+   "prompt": "Margot stands at a small whiteboard on an easel with a simple painted fuel gauge drawing on it (no numbers or letters), tapping the needle with her marker, commanding and warm. Walt sits on a stool with his mug, frowning thoughtfully up at the gauge, finally getting it. Placement, left to right: Margot, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "camera": "shop-A",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-A",
+    [
+     "margot",
+     "walt"
+    ],
+    "Winter afternoon. Camera A, to the window. Margot: in the reading nook beside a small whiteboard on an easel with a simple painted fuel gauge (no numbers or letters), touching the needle with a marker cap, leather folio under her other arm; commanding and warm, chin up, closed-mouth smile. Walt: sitting on a stool a few steps away, his cream mug in one hand, the other hand rubbing his chin, looking up at the gauge; understanding dawns: shoulders loosening, hand on chin, eyes on the gauge. Placement, left to right: Margot, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-loans-1",
@@ -420,7 +463,7 @@
     "margot"
    ],
    "where": "Loans lesson, scene 1 (Cold open)",
-   "prompt": "Walt waves a glossy blank flyer in the air, bouncing with excitement like a kid. Margot stands beside him, one hand on her hip, the other calmly sliding the flyer out of his hand, looking at him over her glasses with patient, knowing amusement. Placement, left to right: Walt, then Margot. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "prompt": "Winter afternoon. Camera A. Walt waves a glossy blank flyer in the air, bouncing with excitement like a kid. Margot stands beside him, one hand on her hip, the other calmly sliding the flyer out of his hand, looking at him over her glasses with patient, knowing amusement. Placement, left to right: Walt, then Margot.",
    "camera": "A",
    "storyboard": "app/art/sets/storyboards/sitcom-loans-1.webp",
    "redrawn": "2026-12-04 on the locked set from its storyboard (brief images app/art/sets/brief-sitcom-loans-1-a.png and -b.png); blocking and body language per storyboards.json"
@@ -446,7 +489,18 @@
     "sam"
    ],
    "where": "Writeoffs lesson, scene 1 (Cold open)",
-   "prompt": "Walt proudly presents a giant boxed flat-screen TV (blank box) like a game-show prize, arms spread wide. June stands with her arms folded and one eyebrow up, unimpressed, mouth closed. Sam looks back and forth between them, hopeful and confused. Placement, left to right: Walt, then June (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+   "prompt": "Walt proudly presents a giant boxed flat-screen TV (blank box) like a game-show prize, arms spread wide. June stands with her arms folded and one eyebrow up, unimpressed, mouth closed. Sam looks back and forth between them, hopeful and confused. Placement, left to right: Walt, then June (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "camera": "shop-A",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-A",
+    [
+     "walt",
+     "june",
+     "sam"
+    ],
+    "Winter afternoon. Camera A, to the window. Walt: by the new releases table, standing beside a giant plain cardboard box for a flat-screen TV (blank box), presenting it with both arms spread like a game-show prize; his cream mug on the new releases table behind him; beaming, proud, hopeful. June: a few steps away, arms folded, tablet tucked under one arm; doubtful: one eyebrow up, mouth closed, unconvinced but fond. Sam: behind June near the display table, scanner in one hand, looking back and forth between them; hopeful and confused, half smile. Placement, left to right: Walt, then June, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-writeoffs-2",
@@ -457,7 +511,17 @@
     "june"
    ],
    "where": "Writeoffs lesson, scene 2 (Snap it)",
-   "prompt": "Sam carefully photographs a receipt laid flat on the counter with his phone held in both hands, concentrating, tongue out. June watches over his shoulder with a proud, closed-mouth smile, one hand raised ready to high-five him. Placement, left to right: June, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+   "prompt": "Sam carefully photographs a receipt laid flat on the counter with his phone held in both hands, concentrating, tongue out. June watches over his shoulder with a proud, closed-mouth smile, one hand raised ready to high-five him. Placement, left to right: June, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "camera": "shop-C",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-C",
+    [
+     "june",
+     "sam"
+    ],
+    "Winter afternoon. Camera C, the counter. June: customer side of the counter, leaning on the countertop with her forearm, tablet tucked under her other arm, giving a small thumbs up; proud, closed-mouth smile. Sam: behind the counter, bent over a paper receipt lying flat on the countertop, holding his phone flat in both hands above it to take a photo; concentrating, lips pressed together. Placement, left to right: Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-incometax-1",
@@ -468,7 +532,17 @@
     "june"
    ],
    "where": "Incometax lesson, scene 1 (Cold open)",
-   "prompt": "Spring rain outside. Walt holds a blank envelope at arm's length with both hands, face frozen in horror, glasses fallen to his nose. June leans in beside him, calm, giving him a pitying little closed-mouth smile with a raised eyebrow. Placement, left to right: Walt, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+   "prompt": "Spring rain outside. Walt holds a blank envelope at arm's length with both hands, face frozen in horror, glasses fallen to his nose. June leans in beside him, calm, giving him a pitying little closed-mouth smile with a raised eyebrow. Placement, left to right: Walt, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "camera": "shop-C",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-C",
+    [
+     "walt",
+     "june"
+    ],
+    "Spring rain, April. Camera C, the counter. Walt: behind the counter, holding a blank envelope at arm's length in both hands, glasses slipped down his nose; his cream mug on the counter beside the register tablet; frozen in comic horror, mouth open. June: customer side of the counter, tablet held against her chest with both hands; calm, pitying little closed-mouth smile, one eyebrow raised. Placement, left to right: Walt, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-incometax-2",
@@ -491,7 +565,8 @@
     "june"
    ],
    "where": "Ownerpay lesson, scene 1 (Cold open)",
-   "prompt": "Late night in the shop, lamplight. Walt has fallen asleep sitting at the counter, head on his folded arms beside his mug. Sam gently lays a blanket over Walt's shoulders with great tenderness, whispering to June. June stands nearby with her tablet, determined, eyes narrowed with a plan, mouth closed. Placement, left to right: Sam, then June (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+   "prompt": "Late night in the shop, lamplight. Walt has fallen asleep sitting at the counter, head on his folded arms beside his mug. Sam gently lays a blanket over Walt's shoulders with great tenderness, whispering to June. June stands nearby with her tablet, determined, eyes narrowed with a plan, mouth closed. Placement, left to right: Sam, then June (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "redrawn": "2026-12-04: June's narrowed-eye smirk changed to a raised eyebrow and closed smile"
   },
   {
    "id": "sitcom-ownerpay-2",
@@ -514,7 +589,18 @@
     "walt"
    ],
    "where": "Theft lesson, scene 1 (Cold open)",
-   "prompt": "Morning in the shop, a broken back-door latch. Sam crouches dramatically at an empty gap on a shelf, peering through a big magnifying glass like a storybook detective. June calmly photographs the gap with her phone, mouth closed, focused. Walt wrings his hands behind them, anxious. Placement, left to right: Sam, then June (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+   "prompt": "Morning in the shop, a broken back-door latch. Sam crouches dramatically at an empty gap on a shelf, peering through a big magnifying glass like a storybook detective. June calmly photographs the gap with her phone, mouth closed, focused. Walt wrings his hands behind them, anxious. Placement, left to right: Sam, then June (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "camera": "shop-D",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-D",
+    [
+     "sam",
+     "june",
+     "walt"
+    ],
+    "Winter morning. Camera D, the back room. Sam: back room, crouched at an empty gap on the metal stock shelving, peering through a big magnifying glass like a storybook detective; dramatic squint, very serious. June: standing just behind Sam, past the end of the receiving table, photographing the gap on the shelf with her phone held in both hands; calm and focused, mouth closed. Walt: in the foreground just inside the swing door, closest to the camera, wringing his hands, his cream mug left on the receiving table; anxious: brows up, lips pressed. Placement, left to right: Sam, then June, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-shrink-1",
@@ -526,7 +612,18 @@
     "june"
    ],
    "where": "Shrink lesson, scene 1 (Cold open)",
-   "prompt": "In the back room among cardboard boxes, Sam holds up a blank packing slip in shock, mouth wide open, pointing at a gap where a box should be. Walt scratches his head, skeptical. June leans in the doorway with her tablet and a sly closed-mouth told-you-so smile. Placement, left to right: Sam, then Walt (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+   "prompt": "In the back room among cardboard boxes, Sam holds up a blank packing slip in shock, mouth wide open, pointing at a gap where a box should be. Walt scratches his head, skeptical. June leans in the doorway with her tablet and a sly closed-mouth told-you-so smile. Placement, left to right: Sam, then Walt (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "camera": "shop-D",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-D",
+    [
+     "june",
+     "sam",
+     "walt"
+    ],
+    "Winter afternoon. Camera D, the back room. June: leaning a shoulder against the side of the metal stock shelving, tablet held in one hand against her side; sly told-you-so: one eyebrow up, closed-mouth smile, relaxed. Sam: on the far side of the receiving table, holding up a blank packing slip in both hands, staring at an empty spot in the row of cardboard boxes on the table; shocked: mouth wide open, eyebrows high, shoulders up. Walt: at the far side of the receiving table beside Sam, scratching his head with one hand, the other hand on his hip; his cream mug on the receiving table; skeptical squint, lips pursed under his mustache. Placement, left to right: June, then Sam, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-shrink-2",
@@ -538,7 +635,8 @@
     "walt"
    ],
    "where": "Shrink lesson, scene 2 (Hi, welcome in!)",
-   "prompt": "The shop door has just opened with a little bell. Sam, behind the counter facing the door, waves a huge warm welcome. June, coming in through the door, smiles with her mouth closed and rolls her eyes affectionately. Walt, by a shelf, nods approvingly with his mug. Placement, left to right: Sam, then June (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+   "prompt": "The shop door has just opened with a little bell. Sam, behind the counter facing the door, waves a huge warm welcome. June, coming in through the door, smiles with her mouth closed and looks at Sam with one eyebrow raised, amused. Walt, by a shelf, nods approvingly with his mug. Placement, left to right: Sam, then June (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "redrawn": "2026-12-04: June's eye roll changed to a raised eyebrow; desktop monitor replaced by the register tablet"
   },
   {
    "id": "sitcom-disaster-1",
@@ -550,7 +648,18 @@
     "walt"
    ],
    "where": "Disaster lesson, scene 1 (Cold open)",
-   "prompt": "The shop in the dark, lit only by one flashlight beam. Margot and Roscoe stand close in the beam, caught in a slightly awkward near-moment, Margot composed with a raised eyebrow, Roscoe grinning nervously. Walt holds the flashlight under his own chin, looking between them with spooky delight. Warm, playful, completely professional. Placement, left to right: Roscoe, then Margot (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+   "prompt": "The shop in the dark, lit only by one flashlight beam. Margot and Roscoe stand close in the beam, caught in a slightly awkward near-moment, Margot composed with a raised eyebrow, Roscoe grinning nervously. Walt holds the flashlight under his own chin, looking between them with spooky delight. Warm, playful, completely professional. Placement, left to right: Roscoe, then Margot (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "camera": "shop-A",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-A",
+    [
+     "roscoe",
+     "walt",
+     "margot"
+    ],
+    "Winter evening, power out. The room is dark, lit by Walt's flashlight beam and blue moonlight from the windows, but every face is still clearly readable. Camera A, to the window. Roscoe: standing in the aisle a polite step from Margot, caught in the flashlight beam, hands half raised as if caught; nervous, sheepish grin, eyebrows up. Walt: in front of the staff picks table, closest to the camera, facing them, holding a flashlight under his own chin in one hand, other hand wiggling fingers like a ghost story; his cream mug on the new releases table behind them; spooky delight, eyes wide, grinning. Margot: standing in the aisle facing Roscoe, leather folio held against her chest; composed, one eyebrow raised, closed-mouth smile. Placement, left to right: Roscoe, then Walt, then Margot. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-disaster-2",
@@ -561,7 +670,17 @@
     "june"
    ],
    "where": "Disaster lesson, scene 2 (Press play)",
-   "prompt": "Lights back on in the shop. Sam walks slowly along the shelves filming them carefully with his phone held up in both hands, very serious, like a nature documentary filmmaker. June walks beside him with her tablet, nodding approval with a soft closed-mouth smile. Placement, left to right: June, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+   "prompt": "Lights back on in the shop. Sam walks slowly along the shelves filming them carefully with his phone held up in both hands, very serious, like a nature documentary filmmaker. June walks beside him with her tablet, nodding approval with a soft closed-mouth smile. Placement, left to right: June, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "camera": "shop-A",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-A",
+    [
+     "sam",
+     "june"
+    ],
+    "Winter evening, lights back on. Camera A, to the window. Sam: walking slowly along the tall fiction shelves on the left wall, filming them with his phone held up in both hands, the phone's screen toward him; very serious, like a nature-documentary filmmaker, brow furrowed. June: a step behind Sam, tablet in one hand, nodding approval; pleased, soft closed-mouth smile. Placement, left to right: Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-contracts-1",
@@ -572,7 +691,17 @@
     "roscoe"
    ],
    "where": "Contracts lesson, scene 1 (Cold open)",
-   "prompt": "Walt, at the shop counter, pen hovering over a blank contract, mid-signature. Roscoe lunges in from the side in dramatic slow-motion sitcom style, one hand grabbing the pen, his briefcase flying from his other hand, papers spilling. Walt looks up startled. Placement, left to right: Roscoe, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+   "prompt": "Walt, at the shop counter, pen hovering over a blank contract, mid-signature. Roscoe lunges in from the side in dramatic slow-motion sitcom style, one hand grabbing the pen, his briefcase flying from his other hand, papers spilling. Walt looks up startled. Placement, left to right: Roscoe, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "camera": "shop-C",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-C",
+    [
+     "roscoe",
+     "walt"
+    ],
+    "Winter afternoon. Camera C, the counter. Roscoe: customer side of the counter, lunging in sitcom slow motion, one hand closing on Walt's pen over the countertop, his briefcase dropped on the floor behind him with blank papers spilling out across the floor; dramatic alarm, eyes wide, mouth open mid-shout of 'wait'. Walt: behind the counter, pen in hand hovering over a blank contract lying on the countertop, his mug beside the register tablet; startled, eyebrows shot up, mouth a small O. Placement, left to right: Roscoe, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-records-1",
@@ -583,7 +712,17 @@
     "walt"
    ],
    "where": "Records lesson, scene 1 (Cold open)",
-   "prompt": "At a small table in the shop, Margot plays a stern pretend auditor, sitting very upright with a blank clipboard, peering over her glasses. Across from her Walt, sweating, has just dumped an overflowing shoebox of crumpled receipts onto the table. Placement, left to right: Margot, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+   "prompt": "At a small table in the shop, Margot plays a stern pretend auditor, sitting very upright with a blank clipboard, peering over her glasses. Across from her Walt, sweating, has just dumped an overflowing shoebox of crumpled receipts onto the table. Placement, left to right: Margot, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "camera": "shop-D",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-D",
+    [
+     "walt",
+     "margot"
+    ],
+    "Winter afternoon. Camera D, the back room. Walt: at the near end of the receiving table, tipping an overflowing shoebox of crumpled blank receipts onto the table with both hands, his cream mug left on the corner of the table; sweating, sheepish, teeth clenched in a nervous grin. Margot: standing very upright on the far side of the receiving table, holding a blank clipboard and pen, peering over her glasses at the pile; stern pretend auditor, lips pressed, eyes twinkling. Placement, left to right: Walt, then Margot. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-records-2",
@@ -594,7 +733,17 @@
     "walt"
    ],
    "where": "Records lesson, scene 2 (The shoebox retires)",
-   "prompt": "Seen from behind and slightly over their shoulders, June shows Walt something on her tablet, its screen facing them. Walt, holding the empty shoebox under one arm, looks at the screen with dawning relief. June smiles at him sideways, mouth closed, pleased. Placement, left to right: June, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+   "prompt": "Seen from behind and slightly over their shoulders, June shows Walt something on her tablet, its screen facing them. Walt, holding the empty shoebox under one arm, looks at the screen with dawning relief. June smiles at him sideways, mouth closed, pleased. Placement, left to right: June, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "camera": "shop-C",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-C",
+    [
+     "june",
+     "walt"
+    ],
+    "Winter afternoon. Camera C, the counter. June: customer side of the counter, seen from behind over her shoulder, holding her tablet up so its screen faces her and Walt, the screen shows plain blank shapes only; pleased, smiling sideways at Walt, mouth closed. Walt: beside June, seen from behind over his shoulder, an empty shoebox tucked under one arm, leaning in to look at her tablet screen; his cream mug on the counter by the register tablet; dawning relief, shoulders dropping, small smile. Placement, left to right: June, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-hiring-1",
@@ -606,7 +755,18 @@
     "june"
    ],
    "where": "Hiring lesson, scene 1 (Cold open)",
-   "prompt": "Morning sun in the shop. Walt pumps Sam's hand in an enthusiastic handshake, beaming. June stands just beside them holding up a thick stack of blank forms with a pen on top, eyebrows raised, mouth closed. Sam glances at the stack, nervous but game. Placement, left to right: Walt, then June (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+   "prompt": "Morning sun in the shop. Walt pumps Sam's hand in an enthusiastic handshake, beaming. June stands just beside them holding up a thick stack of blank forms with a pen on top, eyebrows raised, mouth closed. Sam glances at the stack, nervous but game. Placement, left to right: Walt, then June (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "camera": "shop-A",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-A",
+    [
+     "walt",
+     "sam",
+     "june"
+    ],
+    "Winter morning sun. Camera A, to the window. Walt: in the aisle, pumping Sam's hand in an enthusiastic two-handed handshake; his cream mug on the new releases table behind him; beaming, delighted. Sam: shaking Walt's hand, glancing sideways at June's stack of forms; nervous but game, half smile. June: a step away, holding up a thick stack of blank forms with a pen on top in both hands; eyebrows raised, mouth closed, amused. Placement, left to right: Walt, then Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-help-1",
@@ -617,7 +777,17 @@
     "walt"
    ],
    "where": "Help lesson, scene 1 (Cold open)",
-   "prompt": "At the shop's front door June tugs Walt by the elbow toward the street with both hands, leaning back with effort and a determined grin. Walt digs his heels in, his free hand on his hip, pouting like a stubborn kid. Placement, left to right: Walt, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+   "prompt": "At the shop's front door June tugs Walt by the elbow toward the street with both hands, leaning back with effort and a determined grin. Walt digs his heels in, his free hand on his hip, pouting like a stubborn kid. Placement, left to right: Walt, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "camera": "shop-E",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-E",
+    [
+     "walt",
+     "june"
+    ],
+    "Winter afternoon. Camera E, outside, the storefront. Walt: standing in the open green front door, half out onto the step, digging his heels in, one arm held by June, his free hand on his hip; his cream mug left on the window display table inside; pouting like a stubborn kid, lower lip out. June: on the sidewalk just outside the green door, holding Walt's elbow with both hands, leaning back toward the street with effort; determined closed-mouth grin, playful. Placement, left to right: June, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-guide-ein",
@@ -706,7 +876,8 @@
     "june"
    ],
    "where": "How-to guide \"prhss\" (Please don't)",
-   "prompt": "Sam sits on a stool behind the shop counter with an open laptop in front of him on the countertop, its screen facing him, rubbing his hands together with mischievous excitement. June stands beside the counter with her tablet tucked under one arm, wagging one finger at him with a closed-mouth smile. Placement, left to right: Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing."
+   "prompt": "Sam sits on a stool behind the shop counter with an open laptop in front of him on the countertop, its screen facing him, rubbing his hands together with mischievous excitement. June stands beside the counter with her tablet tucked under one arm, holding one hand up with an open palm toward him, a friendly \"hold on\" gesture, one eyebrow raised and a closed-mouth smile. Placement, left to right: Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing.",
+   "redrawn": "2026-12-04: June's finger wag changed to an open palm 'hold on' gesture"
   },
   {
    "id": "sitcom-guide-ss",
@@ -796,7 +967,7 @@
     "june"
    ],
    "where": "How-to guide \"faire\" (The library candle)",
-   "prompt": "At the shop counter, Walt holds a small jar candle up to his nose with both hands, eyes closed in bliss. June stands behind the counter with her tablet held in both hands, its screen facing her, smiling with her mouth closed. A small open box of gift items sits on the counter. Placement, left to right: Walt, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing.",
+   "prompt": "Winter afternoon. Camera C. On the customer side of the counter, Walt holds a small jar candle up to his nose with both hands, eyes closed in bliss. June stands behind the counter with her tablet held in both hands, its screen facing her, smiling with her mouth closed. A small open box of gift items sits on the counter. Placement, left to right: Walt, then June.",
    "camera": "C",
    "storyboard": "app/art/sets/storyboards/sitcom-guide-faire.webp",
    "redrawn": "2026-12-04 on the locked set from its storyboard (brief images app/art/sets/brief-sitcom-guide-faire-a.png and -b.png); blocking and body language per storyboards.json"
@@ -854,7 +1025,8 @@
     "walt"
    ],
    "where": "How-to guide \"stripe\" (Use the store's)",
-   "prompt": "At the shop counter, Walt stands behind the counter holding his personal wallet up proudly in one hand. Roscoe stands on the customer side, leaning one forearm on the counter, and points firmly at the store's cash register with his other hand, giving Walt a knowing look. Placement, left to right: Roscoe, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing."
+   "prompt": "At the shop counter, Walt stands behind the counter holding his personal wallet up proudly in one hand. Roscoe stands on the customer side, leaning one forearm on the counter, and holds his other hand out with an open palm toward the register tablet on the counter, giving Walt a knowing look. Placement, left to right: Roscoe, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing.",
+   "redrawn": "2026-12-04: Redrawn on the locked counter set; Roscoe's jab changed to an open palm"
   },
   {
    "id": "sitcom-guide-facebook",
@@ -1030,7 +1202,8 @@
     "sam"
    ],
    "where": "Hand-over / first days \"mode\" (The broom closet)",
-   "prompt": "In the shop's back hallway. Sam stands confidently in front of a narrow open closet full of brooms and mops, one hand on the doorknob and the other gesturing proudly inside. Walt stands a few steps away with his arms crossed, deadpan, one eyebrow raised. Placement, left to right: Walt, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing."
+   "prompt": "In the shop's back room (camera D). Sam stands confidently in front of a narrow open closet full of brooms and mops, one hand on the doorknob and the other gesturing proudly inside. Walt stands a few steps away with his arms crossed, deadpan, one eyebrow raised. Placement, left to right: Walt, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing.",
+   "redrawn": "2026-12-04: Walt open and proud instead of arms crossed (back-room set, camera D)"
   },
   {
    "id": "sitcom-story-community",
@@ -1042,7 +1215,8 @@
     "walt"
    ],
    "where": "Why story \"community\" (Excellent coffee)",
-   "prompt": "In the shop's reading nook with two armchairs. Margot stands with her arms folded, by-the-book and composed. Augustus sits in an armchair with his cane across his knees, deadpan. Walt stands beside them proudly holding up a steaming coffee pot in one hand and a mug in the other. Placement, left to right: Margot, then Augustus, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing."
+   "prompt": "In the shop's reading nook with two armchairs. Margot stands with her arms folded, by-the-book and composed. Augustus sits in an armchair with his cane across his knees, deadpan. Walt stands beside them proudly holding up a steaming coffee pot in one hand and a mug in the other. Placement, left to right: Margot, then Augustus, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing.",
+   "redrawn": "2026-12-04: Margot's crossed arms relaxed; one hand on the chair back"
   },
   {
    "id": "sitcom-story-cashbuffer",
@@ -1144,6 +1318,48 @@
    "where": "Reading people lesson, scene 2 (look up and turn)",
    "prompt": "Winter afternoon. Camera C. Behind the shop counter, Sam has just looked up from a handheld barcode scanner, which now lies on the counter in front of him; both his hands rest open and visible on the counter top, his torso turns toward a customer arriving from the left, eyebrows up, a real warm smile that reaches his eyes. June stands behind the counter beside him on the left, coaching: one relaxed open palm, fingers together, gesturing toward the customer and the front door (not pointing a finger), tablet tucked under her other arm, closed-mouth smile, leaning slightly toward Sam. In the left foreground on the customer side, a customer in a winter coat and knit hat (a friendly older person in plain clothes with no logos or words) steps toward the counter with a small smile. Placement, left to right: the customer, then June, then Sam.",
    "redrawn": "2026-12-04 on the locked set from its storyboard (brief images app/art/sets/brief-sitcom-greet-2-a.png and -b.png); blocking and body language per storyboards.json"
+  },
+  {
+   "id": "sitcom-talkers-1",
+   "size": "1536x1024",
+   "setting": "shop",
+   "cast": [
+    "roscoe",
+    "walt",
+    "june"
+   ],
+   "where": "Talkers lesson, scene 1 (Cold open)",
+   "camera": "shop-C",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-C",
+    [
+     "roscoe",
+     "walt",
+     "june"
+    ],
+    "Winter afternoon. Camera C, the counter. Roscoe: customer side of the counter, leaning far over the countertop toward Walt, both hands up mid-gesture telling a long story, briefcase at his feet; delighted storyteller, eyes bright, mouth open mid-sentence, oblivious. Walt: behind the counter facing Roscoe, gripping his cream mug in both hands, head tilted, nodding; trapped but polite: patient smile, eyebrows slightly up, still turned toward Roscoe. June: behind the counter just beside Walt, one hand on the countertop, the other an open palm toward the two waiting customers; brisk and kind: one eyebrow raised, closed-mouth smile. A customer: first waiting customer: a plain made-up adult in a winter coat, holding two books, waiting patiently in line; patient, glancing at the clock. A customer: second waiting customer: a different plain made-up adult in a knit hat, holding one book, peeking around the first; mildly impatient, eyebrows up. Placement, left to right: Roscoe, then Walt, then June, then a customer, then a customer. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
+  },
+  {
+   "id": "sitcom-talkers-2",
+   "size": "1536x1024",
+   "setting": "shop",
+   "cast": [
+    "walt",
+    "roscoe"
+   ],
+   "where": "Talkers lesson, scene 2 (Act one: the kind exit)",
+   "camera": "shop-C",
+   "storyboard": true,
+   "redraw_call": [
+    "shop-C",
+    [
+     "walt",
+     "roscoe"
+    ],
+    "Winter afternoon. Camera C, the counter. Walt: behind the counter, shoulders and feet already turned toward the register tablet on the left, a stack of books held in both hands, smiling back at Roscoe over his shoulder; his cream mug on the counter; warm but done: friendly smile, relaxed, body pointed away. Roscoe: customer side of the counter, stepping back from it with both hands up in a good-natured 'say no more' gesture, his briefcase standing on the floor by his feet; gets it, grinning, eyebrows up, good-natured. Placement, left to right: Walt, then Roscoe. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   }
  ],
  "settings": {
