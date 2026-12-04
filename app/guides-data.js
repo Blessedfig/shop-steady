@@ -235,6 +235,20 @@
     unsure:['The sign-up form\'s fields were not on the pages we read.','Amazon\'s pages don\'t name Wisconsin or the S-211; they ask for a valid exemption document per state, dated, signed and describing the items. The S-211 is Wisconsin\'s.','An older Amazon page says Manage Exemptions > Add Tax Exemption; the newer help page path above is the one we used.'],
     checked:'2026-12-02', sources:['https://business.amazon.com/en/learn/atep-overview','https://digprjsurvey.amazon.com/csad/help/node/TRK3SQu8MNsJHVLTnF'], tags:'amazon business atep tax exempt'},
 
+  damaged: {group:'retail', ic:'🩹', name:'Report a damaged or short shipment', short:'Damaged shipment',
+    what:'Books came in dirty, bent, wet, or missing from the box. Report it to the vendor inside their window and you get new copies or your money back. Miss the window and the loss is yours.',
+    steps:['Leave the damaged copies and the box as they are. Don\'t shelve them and don\'t throw the box out.',
+      {t:'In the app, open Report damage and scan one of the books. It finds the order and shows that vendor\'s deadline.', path:['Stock','Receiving','Report damage']},
+      'Not sure where it came from? Look at the shipping label. The PO number on it is the order number. A box marked "From HarperCollins" can still be a Faire order, and then you report it on Faire.',
+      'Take photos: each damaged copy with the title showing, a close-up of the damage, and the box with its label.',
+      'Pick what you want: new copies or money back. Copy the claim text the app writes.',
+      'Send it the way that vendor wants (the app shows the steps). On Faire, the Stube Helper can type the text into the Report issue box for you; you add the photos and press Submit.',
+      'Tap I sent it. When the new copies or the credit come, mark that too, so the books and the money match.'],
+    expect:['Faire: 14 days from delivery, in the app under Orders > Report issue. Replacements ship free. On net-60 terms, a refund just takes the copies off the invoice.','Penguin Random House: call, then put it in writing within 10 days of receipt.','Anyone else: assume 5 days. Freight damage claims are short.'],
+    more:[{t:'A real one from this store (Dec 4, 2026)', p:'Two copies of The Screwtape Letters arrived grimy and stained. The carton was torn by the label and crushed at one corner. The UPS email said "From HARPER COLLINS", but the label\'s PO (K4Q9ZJDCA3) matched a Faire order, R8TBBUURDN. The label also said "carton 1 of 2", so the missing Tolkien box set was still on its way and was not missing. The owner took five photos and reported it on Faire as Damaged in transit, quantity 2, asking for replacements, well before the 14-day deadline (Dec 18).'},
+      {t:'No credit coming?', p:'Log the copies under Tax records as damaged stock so the loss counts as a write-off, or sell them marked down as "hurt books".'}],
+    checked:'2026-12-04', sources:['https://www.faire.com/support/articles/57206540169371','https://www.faire.com/support/articles/360033568051','https://www.penguinrandomhouseretail.com/wp-content/uploads/2017/09/2025-Retail-TOS-1.pdf'], tags:'damaged damage dirty crushed missing short claim credit replacement refund faire report issue'},
+
   // ======================= connections =======================
   shopify: {group:'connect', ic:'🟢', name:'Connect Shopify', what:'Sales and stock from Shopify every 15 minutes. You need your .myshopify.com address and, once, a private app\'s keys in Supabase.',
     fields:[['Store address','Shopify admin > Settings > Domains: the address that ends in .myshopify.com. It never changes.'],['Client ID and Secret','Shopify Dev Dashboard > your app > Settings. The Secret only goes in Supabase Secrets.']],
@@ -382,6 +396,7 @@
       customer:null}
   };
   // per-guide role notes where a role really does something
+  guides.damaged.roles = {staff:'Found a dirty, bent or wet book in a box? Don\'t shelve it. Tap + damaged on its line at check-in, take a photo, and set it aside with the box for a lead.', lead:'You report it: Receiving > Report damage. Photos, what you want, copy the claim, send it, tap I sent it.', manager:'Watch the open claims and their deadlines on Home, and mark each one when the copies or credit come.', customer:null};
   guides.twilio.roles = {staff:'Callers to the order line talk to a cheerful robot that says it\'s a robot. If a caller asks for a person, take a message.', manager:'Phone orders show up under Phone orders: call back about prices, and order paid deposits under the limit.', customer:'Call the order line any time; a friendly robot takes your request, tells you the price and can text you a deposit link.'};
   guides.stripe.roles = {manager:'Paid deposits show on each phone order. Record a deposit as a customer deposit, then the sale at pickup.', customer:'Deposits are paid on a secure Stripe page from the text we send. We never ask for card numbers on the phone.'};
   ['facebook','instagram','pinterest'].forEach(k => guides[k].roles = {staff:'Make a post with Make a post (photo + a line about it). The owner says OK before it goes out, and you may earn a quest bonus.', lead:'Same: make posts; you can also run social quests if the owner turns them on.', manager:'You can say OK to posts if the owner allows it (Social posts > Settings).'});
