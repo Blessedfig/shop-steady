@@ -1038,6 +1038,363 @@
      "feel": "anxious: brows up, lips pressed"
     }
    ]
+  },
+  {
+   "id": "sitcom-shrink-1",
+   "set": "shop",
+   "cam": "D",
+   "title": "Shrink: the missing box",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "june",
+     "at": [
+      432,
+      722
+     ],
+     "face": 200,
+     "does": "leaning a shoulder against the side of the metal stock shelving, tablet held in one hand against her side",
+     "feel": "sly told-you-so: one eyebrow up, closed-mouth smile, relaxed",
+     "screen": [
+      0.09,
+      0.88,
+      0.5
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      360,
+      722
+     ],
+     "face": 250,
+     "does": "on the far side of the receiving table, holding up a blank packing slip in both hands, staring at an empty spot in the row of cardboard boxes on the table",
+     "feel": "shocked: mouth wide open, eyebrows high, shoulders up",
+     "screen": [
+      0.42,
+      0.66,
+      0.46
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      268,
+      722
+     ],
+     "face": 300,
+     "does": "at the far side of the receiving table beside Sam, scratching his head with one hand, the other hand on his hip; his cream mug on the receiving table",
+     "feel": "skeptical squint, lips pursed under his mustache",
+     "screen": [
+      0.6,
+      0.66,
+      0.38
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-disaster-1",
+   "set": "shop",
+   "cam": "A",
+   "title": "Disaster: lights out",
+   "when": "winter evening, power out",
+   "who": [
+    {
+     "name": "roscoe",
+     "at": [
+      245,
+      250
+     ],
+     "face": 0,
+     "does": "standing in the aisle a polite step from Margot, caught in the flashlight beam, hands half raised as if caught",
+     "feel": "nervous, sheepish grin, eyebrows up",
+     "screen": [
+      0.38,
+      0.72,
+      0.44
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      190,
+      370
+     ],
+     "face": 270,
+     "does": "in front of the staff picks table, closest to the camera, facing them, holding a flashlight under his own chin in one hand, other hand wiggling fingers like a ghost story; his cream mug on the new releases table behind them",
+     "feel": "spooky delight, eyes wide, grinning",
+     "screen": [
+      0.48,
+      0.97,
+      0.52
+     ]
+    },
+    {
+     "name": "margot",
+     "at": [
+      310,
+      250
+     ],
+     "face": 180,
+     "does": "standing in the aisle facing Roscoe, leather folio held against her chest",
+     "feel": "composed, one eyebrow raised, closed-mouth smile",
+     "screen": [
+      0.6,
+      0.72,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-disaster-2",
+   "set": "shop",
+   "cam": "A",
+   "title": "Disaster: the shelf video",
+   "when": "winter evening, lights back on",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      55,
+      185
+     ],
+     "face": 180,
+     "does": "walking slowly along the tall fiction shelves on the left wall, filming them with his phone held up in both hands, the phone's screen toward him",
+     "feel": "very serious, like a nature-documentary filmmaker, brow furrowed",
+     "screen": [
+      0.12,
+      0.82,
+      0.62
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      115,
+      200
+     ],
+     "face": 200,
+     "does": "a step behind Sam, tablet in one hand, nodding approval",
+     "feel": "pleased, soft closed-mouth smile",
+     "screen": [
+      0.26,
+      0.84,
+      0.48
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-contracts-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Contracts: don't sign yet",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "roscoe",
+     "at": [
+      470,
+      112
+     ],
+     "face": 0,
+     "does": "customer side of the counter, lunging in sitcom slow motion, one hand closing on Walt's pen over the countertop, his briefcase dropped on the floor behind him with blank papers spilling out across the floor",
+     "feel": "dramatic alarm, eyes wide, mouth open mid-shout of 'wait'",
+     "screen": [
+      0.38,
+      0.86,
+      0.54
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      552,
+      140
+     ],
+     "face": 180,
+     "does": "behind the counter, pen in hand hovering over a blank contract lying on the countertop, his mug beside the register tablet",
+     "feel": "startled, eyebrows shot up, mouth a small O",
+     "screen": [
+      0.6,
+      0.74,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-records-1",
+   "set": "shop",
+   "cam": "D",
+   "title": "Records: the pretend audit",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      398,
+      690
+     ],
+     "face": 180,
+     "does": "at the near end of the receiving table, tipping an overflowing shoebox of crumpled blank receipts onto the table with both hands, his cream mug left on the corner of the table",
+     "feel": "sweating, sheepish, teeth clenched in a nervous grin",
+     "screen": [
+      0.22,
+      0.9,
+      0.52
+     ]
+    },
+    {
+     "name": "margot",
+     "at": [
+      290,
+      716
+     ],
+     "face": 300,
+     "does": "standing very upright on the far side of the receiving table, holding a blank clipboard and pen, peering over her glasses at the pile",
+     "feel": "stern pretend auditor, lips pressed, eyes twinkling",
+     "screen": [
+      0.52,
+      0.68,
+      0.48
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-records-2",
+   "set": "shop",
+   "cam": "C",
+   "title": "Records: the shoebox retires",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "june",
+     "at": [
+      400,
+      116
+     ],
+     "face": 0,
+     "does": "customer side of the counter, seen from behind over her shoulder, holding her tablet up so its screen faces her and Walt, the screen shows plain blank shapes only",
+     "feel": "pleased, smiling sideways at Walt, mouth closed",
+     "screen": [
+      0.42,
+      0.97,
+      0.6
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      400,
+      150
+     ],
+     "face": 0,
+     "does": "beside June, seen from behind over his shoulder, an empty shoebox tucked under one arm, leaning in to look at her tablet screen; his cream mug on the counter by the register tablet",
+     "feel": "dawning relief, shoulders dropping, small smile",
+     "screen": [
+      0.6,
+      0.98,
+      0.66
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-hiring-1",
+   "set": "shop",
+   "cam": "A",
+   "title": "Hiring: the paperwork",
+   "when": "winter morning sun",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      200,
+      262
+     ],
+     "face": 0,
+     "does": "in the aisle, pumping Sam's hand in an enthusiastic two-handed handshake; his cream mug on the new releases table behind him",
+     "feel": "beaming, delighted",
+     "screen": [
+      0.3,
+      0.74,
+      0.42
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      262,
+      250
+     ],
+     "face": 180,
+     "does": "shaking Walt's hand, glancing sideways at June's stack of forms",
+     "feel": "nervous but game, half smile",
+     "screen": [
+      0.45,
+      0.72,
+      0.54
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      330,
+      268
+     ],
+     "face": 200,
+     "does": "a step away, holding up a thick stack of blank forms with a pen on top in both hands",
+     "feel": "eyebrows raised, mouth closed, amused",
+     "screen": [
+      0.62,
+      0.74,
+      0.4
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-help-1",
+   "set": "shop",
+   "cam": "E",
+   "title": "Help: out the door",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      292,
+      12
+     ],
+     "face": 270,
+     "does": "standing in the open green front door, half out onto the step, digging his heels in, one arm held by June, his free hand on his hip; his cream mug left on the window display table inside",
+     "feel": "pouting like a stubborn kid, lower lip out",
+     "screen": [
+      0.57,
+      0.8,
+      0.44
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      318,
+      -22
+     ],
+     "face": 90,
+     "does": "on the sidewalk just outside the green door, holding Walt's elbow with both hands, leaning back toward the street with effort",
+     "feel": "determined closed-mouth grin, playful",
+     "screen": [
+      0.42,
+      0.84,
+      0.42
+     ]
+    }
+   ]
   }
  ]
 }
