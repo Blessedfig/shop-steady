@@ -159,6 +159,7 @@
     week:['Last week in five numbers. Watching weekly beats a surprise at year end.', 'cash'],
     cashflow:['Can the bank account cover what\'s coming? Know before the bill arrives.', 'cash'],
     trial:['Try a change for a set time and measure it, instead of arguing about it.', 'decisions'],
+    learnnotes:['A note left on the exact step that confused someone is the fastest way to make the next person\'s first day easier.', 'decisions'],
     expenses:['Snap the receipt the day you pay: that\'s a write-off you keep.', 'records'],
     taxlog:['Logged as it happens is proof; remembered in March is a guess.', 'records'],
     mileage:['The IRS wants a log for car write-offs. One line per trip is enough.', 'records'],
