@@ -183,12 +183,24 @@
     out.append(h('p',{class:'small muted'}, 'Checked '+fmtDay(l.checked)+' against ', ...(l.sources || []).map((u, i) => [i ? ', ' : '', ext(u)]).flat(), '. '+NOTE));
     return out;
   }
+  // Region layer (region-data.js): say when a lesson is tuned to a region, with a one-tap switch to the plain version.
+  function regionLine(v, id){
+    const R = window.SSRegion; if (!R) return;
+    const tuned = Object.keys(R.REGIONS).filter(k => ((R.REGIONS[k].lessons || {})[id]));
+    if (!tuned.length) return;
+    const cur = R.current(), other = cur === 'neutral' ? tuned[0] : 'neutral';
+    const lab = cur === 'neutral' ? 'Plain version' : 'Tuned for ' + R.REGIONS[cur].name.replace(/^[^:]*:\s*/, '');
+    v.append(h('p',{class:'small muted bas-region'}, lab + ' · ',
+      h('a',{href:location.hash, onclick:e => { e.preventDefault(); R.set(other); window.dispatchEvent(new HashChangeEvent('hashchange')); }},
+        other === 'neutral' ? 'Show the plain version' : 'Show the ' + R.REGIONS[other].name.split(':')[0] + ' version')));
+  }
+
   function lessonView(v){
     const l = L[A.param()];
     v.append(h('a',{class:'small', href:'#/basics'},'← How business works'));
     if (!l){ v.append(h('div',{class:'card'},'That lesson was not found.')); return; }
     seen(l.id);
-    v.append(head('How business works', l.ic+' '+l.t, '')); const pic = artImg(l.id, ''); if (pic) v.append(pic); v.append(lessonBody(l));
+    v.append(head('How business works', l.ic+' '+l.t, '')); regionLine(v, l.id); const pic = artImg(l.id, ''); if (pic) v.append(pic); v.append(lessonBody(l));
     const ids = Object.keys(L).filter(k => forMe(L[k])), i = ids.indexOf(l.id), next = L[ids[i+1]];
     if (next) v.append(h('a',{class:'card bas-next', href:'#/lesson/'+next.id}, h('span',{class:'small muted'},'Next, when you\'re ready'), h('b',null, next.ic+' '+next.t)));
   }

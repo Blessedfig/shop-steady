@@ -1,0 +1,130 @@
+// Region layer (Christian, Dec 4 2026): the same tutorials, tuned to the people of a region. Each region can
+// replace the wording, examples, defaults and comic lines of any lesson, guide extra or sitcom scene, field by field.
+// Anything a region leaves out shows the plain ("neutral") version. Regional campaigns sell one region at a time.
+//
+// Pick a region: Settings saves localStorage 'ss_region'; ?region=neutral|midwest in the address overrides it
+// (handy for a before-and-after). Default: midwest (the first region, Antigo and rural Wisconsin).
+//
+// Rules for writing a region (checked by node tools/scene-lint.js --region):
+//   - Everything local must come from research or from Christian. Each region lists its sources in `src`.
+//   - Local sayings, jokes and taboos are NOT researched yet. A phrase goes in `phrases` with ok:false until a
+//     local person (Christian) confirms it; the lint warns on every unconfirmed phrase, and the app never shows one.
+//   - No hype words, no therapy-speak, no current politics, no business cast as a villain, no numbers about local
+//     poverty, health or crime, no real townspeople without fresh written consent.
+//   - Hard things are weather, not villains: every struggle sits beside a real local strength.
+//
+// Overlay shape: lessons[<basics lesson id>] = {now, tip, short:[], steps:[], roles:{}, ...} replaces those fields;
+// learn['lesson:<id>'] = {exec:[], simple:[]}; scenes['lesson:<id>'] = {<scene index>: {say:[], learn}}.
+window.SSRegion = (function(){
+  const REGIONS = {
+    neutral: {name:'Plain (no region)'},
+
+    midwest: {
+      name:'Midwest: Antigo and rural Wisconsin',
+      src:['docs/REGIONS.md (Midwest)', 'Antigo character bible (Dec 4 2026 export)', 'knowledge pack research reports on Antigo and Langlade County'],
+      // Who reads this, from the research: a factory-and-farm town; three factory shifts, 12-hour hospital nights,
+      // the school year; median household income about $46,000; people join things (parish, lodge, club, co-op).
+      voice:{
+        say:['Plain words and the dollar cost first, then the benefit.', 'Short steps a tired person can do on a break.',
+          'Courtesy to every rank: the same respect for the part-timer and the owner.', 'Show the lesson; never preach it.',
+          'No current politics. No business is ever the bad guy.', 'Struggles are weather, not villains; pair each with a local strength.'],
+        civic:['Talk about it.', 'Be courteous to strangers.', 'Don\'t be a knocker.'] // the town's own 1885 program (researched: fifth-avenue-history.md)
+      },
+      // Calendar defaults the tutorials use for examples (researched, Design bible: Antigo).
+      calendar:{
+        peak:'early December, before the Christmas rush',
+        slow:'March and April (the weakest months on every local measure; good for setup and training)',
+        window:'mid-November to mid-December, the best downtown weeks',
+        winter:'frozen pipes, ice dams and icy front steps from December to March',
+        harvest:'the seed potato dig, mid-September to October: long days, short window',
+        deer:'the gun deer opener weekend in late November (blaze orange), which is also Downtown Widows Weekend',
+        shifts:'three factory shifts, 12-hour hospital nights and the school year'
+      },
+      // Period lines from the town's own newspapers and county history (public domain, each checked against the
+      // scan or archive page in the knowledge pack). These are quoted history, used with the date and paper named.
+      // Crimes, injuries and deaths stay out (the knowledge pack marks them "not for the game").
+      history:[
+        {q:'Talk about it. Don\'t be a knocker. Be courteous to strangers. Beautify the streets.', src:'Antigo\'s 1885 "program for city advancement" (fifth-avenue-history.md)', use:'the town\'s civic manners; owner and staff courtesy lessons'},
+        {q:'Our annual fire was a little late', src:'Antigo Republican, Jan. 5, 1893, p. 1', use:'the town\'s own deadpan about hard luck; Augustus\'s register'},
+        {q:'the city did not own a safe', src:'Weekly News Item, Dec. 12, 1891, p. 5 (the city\'s records burned in the clerk\'s store)', use:'backups and business records'},
+        {q:'$40,000 of stock, insured for $28,500', src:'Weekly News Item, Dec. 12, 1891, p. 5 (Strasser\'s general store, the Fifth Avenue fire)', use:'insurance: coinsurance and insuring stock at its peak'},
+        {q:'Fire That at First Seems a Joke.', src:'Antigo Daily Journal headline, Dec. 14, 1910, p. 8 (Krom\'s store, stocked for Christmas, a total loss)', use:'insurance: the December peak; small problems taken seriously'},
+        {q:'the doors had to be locked', src:'Daily Journal, Dec. 5, 1910, p. 3 (Wigderson\'s opening day, four times so the clerks could keep up)', use:'a good problem: staffing a rush'},
+        {q:'a good hotel town and a good show town', src:'Weekly News Item, Dec. 24, 1887, p. 3', use:'local pride, visitors'},
+        {q:'Tornado plainly visible from the city', src:'Antigo Daily Journal headline, June 16, 1922, p. 1 (the city was spared)', use:'deadpan weather headlines'},
+        {q:'the surprise voters', src:'Dessureau, History of Langlade County (1922), p. 101: settlers camped overnight and outvoted the Wolf River settlement by about six votes in 1879', use:'showing up; civic life'},
+        {q:'a barrel of lemonade', src:'Antigo Daily Journal, Feb. 14, 1931, p. 9 (how the town greeted the first train, Aug. 15, 1881)', use:'welcomes and grand openings'},
+        {q:'paying for papers in produce', src:'Dessureau 1922, p. 11', use:'barter and trade credit, then and now'}
+      ],
+      // Present-day speech. The research found dialect only at regional level (North Central English), and nothing on
+      // local humor, so every line waits for Christian. ok:false lines are never shown.
+      phrases:[
+        {say:'Come with?', src:'North Central dialect (Antigo regional culture and population studies, weak: region extrapolated to Antigo)', ok:false},
+        {say:'Bring it with.', src:'same', ok:false},
+        {say:'How goes it?', src:'same', ok:false}
+      ],
+
+      lessons:{
+        insurance:{
+          now:'In an old downtown building, one frozen pipe in February or one fall on an icy front step can cost more than the shop clears in a year. A storefront policy runs about $160 a month, and it turns that day into a bad month instead.',
+          tip:'You pay a little every month so one bad day doesn\'t take the whole store with it.',
+          short:['Insurance moves a big, rare loss off your shoulders for a small, steady price. Most small shops start with a Business Owner\'s Policy (BOP): property (your stock, fixtures and computers, plus the building if you own it), general liability (a customer slips on the ice by your door, or something of theirs gets damaged) and business income (pays your bills while you are closed after a covered loss).',
+            'Three words decide what you get back: the limit (the most they pay), the deductible (what you pay first) and replacement cost vs actual cash value (new-for-old, or old minus wear).'],
+          steps:['Find your policy (or the declarations page) and save a copy in Business records. No policy? Call an independent agent in town: they quote several companies at once and know which ones pay up after a freeze.',
+            'Check the contents limit covers your stock at its peak, early December before the Christmas rush, at what you paid for it, plus fixtures and computers.',
+            'Ask your agent five questions: Is it replacement cost? Is there a coinsurance clause? Is employee theft covered? Are frozen pipes and water backup covered? Is business income included, and for how long?',
+            'If you own the building: some downtown buildings here go back to the 1880s. Make sure the building limit covers rebuilding today, and ask about "ordinance or law" coverage (an old building must be rebuilt to today\'s code).',
+            {t:'Put the renewal date in the store calendar, and log the premium as an Insurance expense.', href:'#/expenses'}],
+          addP:{'Coinsurance: the trap in the fine print':['It has happened on Fifth Avenue. In December 1891 a fire took Strasser\'s general store at the Superior corner. The stock was worth $40,000 and insured for $28,500, about 71% (Weekly News Item, Dec. 12, 1891). Under an 80% clause today, that gap would cut every claim, not just the big one.']},
+          roles:{staff:'If someone gets hurt or something breaks, help first. Then, before your shift ends, write down what happened, when, and who saw it, and tell the owner. Don\'t say whose fault it was.',
+            lead:'Same, plus take photos of the spot (the ice, the wet floor, the shelf) and keep any broken item.'}
+        }
+      },
+      learn:{
+        'lesson:insurance':{
+          exec:['A storefront policy runs about $160 a month. It covers your stock and fixtures, a customer who slips by your door, and your bills while you are closed after a covered loss.',
+            'What you get back depends on three things: the limit, the deductible, and replacement cost versus actual cash value.',
+            'Insure your stock at its early-December peak, at what you paid. Too little coverage cuts every claim.',
+            'Ask your agent if frozen pipes and water backup are covered. Premiums are a full write-off.']
+        }
+      },
+      scenes:{}
+    }
+  };
+
+  const pick = () => {
+    let r = null;
+    try { r = new URLSearchParams(location.search).get('region') || (location.hash.match(/[?&]region=(\w+)/) || [])[1] || localStorage.getItem('ss_region'); } catch (e) {}
+    return REGIONS[r] ? r : 'midwest';
+  };
+  const base = {lessons:{}, learn:{}, scenes:{}};
+  const copy = o => JSON.parse(JSON.stringify(o));
+
+  // Lay a region's overlay over the plain data, keeping the plain version so we can switch back without a reload.
+  function apply(id){
+    const R = REGIONS[id] || {}, B = window.SSBasicsData, LD = window.SSLearnData, SD = window.SSSitcomData;
+    if (B) for (const k of Object.keys(R.lessons || {}).concat(Object.keys(base.lessons))) {
+      const l = B.lessons[k]; if (!l) continue;
+      if (!base.lessons[k]) base.lessons[k] = copy(l);
+      const o = copy((R.lessons || {})[k] || {}), add = o.addP; delete o.addP;
+      Object.assign(l, copy(base.lessons[k]), o);
+      if (add && l.deep) for (const d of l.deep) if (add[d.t]) d.p = (d.p || []).concat(add[d.t]);
+    }
+    if (LD) for (const k of Object.keys(R.learn || {}).concat(Object.keys(base.learn))) {
+      const e = LD[k]; if (!e) continue;
+      if (!base.learn[k]) base.learn[k] = copy({exec:e.exec, simple:e.simple});
+      Object.assign(e, copy(base.learn[k]), copy((R.learn || {})[k] || {}));
+    }
+    if (SD) for (const k of Object.keys(R.scenes || {}).concat(Object.keys(base.scenes))) {
+      const ep = SD.SCENES[k]; if (!ep) continue;
+      if (!base.scenes[k]) base.scenes[k] = copy(ep.scenes);
+      ep.scenes = copy(base.scenes[k]);
+      for (const [i, s] of Object.entries((R.scenes || {})[k] || {})) Object.assign(ep.scenes[i], copy(s));
+    }
+    cur = id;
+  }
+  let cur = 'neutral';
+  const api = {REGIONS, current:() => cur, set:id => { try { localStorage.setItem('ss_region', id); } catch (e) {} apply(id); }, apply};
+  apply(pick());
+  return api;
+})();
