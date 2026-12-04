@@ -54,7 +54,9 @@ Order, shortest to tallest: June, Walt (heads about level), Roscoe, Margot and s
    faced opposite ways; coins pouring out of a piggy bank's snout; a briefcase hanging in midair). Compare each prop
    with a photo of the real object: a barcode scanner has its window on the front tip and the trigger under it on the
    same side; coins go through the slot; anything carried is held by a hand, hangs from a strap that is drawn, or
-   rests on a surface.
+   rests on a surface. A hand holding a tool grips it the real way (scanner: palm around the back of the grip, index
+   finger on the trigger). Clothing hangs on the right side of the body: a name tag on a lanyard hangs on the chest, so
+   it is hidden when the person is seen from behind (Christian, Dec 4).
 6. Expression fits the scene and the sheet (June's mouth mostly closed; Sam's tongue out only when the scene asks).
 Look at the picture at full size, then crop each person and each hand. Fix one spot with the Comment tool; redraw
 when hands or bodies are wrong.
