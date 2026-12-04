@@ -156,7 +156,7 @@
     if (S.tier !== 'owner'){ v.append(needLevel('owner', 'Changing modules')); return; }
     for (const m in D.MODULES){
       if (m === 'setup') continue; // always on for the owner
-      const st = modState(m), card = h('div',{class:'card'}, h('h2',null,D.MODULES[m].name), h('p',{class:'small muted'},D.MODULES[m].what));
+      const st = modState(m), card = h('div',{class:'card'}, h('h2',null,D.MODULES[m].name), h('p',{class:'small muted'},D.MODULES[m].what), D.PAUSED && D.PAUSED[m] ? h('p',{class:'small'},D.PAUSED[m]) : null);
       const set = () => { S.mods[S.site] = S.mods[S.site] || {}; S.mods[S.site][m] = st; save(); renderNav(current); };
       card.append(h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:st.on,onchange:e=>{st.on = e.target.checked; set();}}), 'On for this store'));
       D.TIERS.forEach(t => card.append(h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:st.tiers.includes(t.id),onchange:e=>{st.tiers = e.target.checked ? [...new Set([...st.tiers,t.id])] : st.tiers.filter(x=>x!==t.id); set();}}), tierName(t.id))));

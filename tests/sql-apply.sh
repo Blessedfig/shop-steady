@@ -23,4 +23,5 @@ for round in 1 2; do
     echo "ok round $round: $f.sql"
   done
 done
+"${PSQL[@]}" -f "$HERE/sql/privacy-test.sql"
 echo "All database files apply cleanly, twice."

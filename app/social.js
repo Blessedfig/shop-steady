@@ -162,7 +162,12 @@
     pinterest:{id:'Board ID', idHelp:'From the Pinterest API: GET /v5/boards lists your boards with their IDs.', token:'Pinterest access token',
       help:'In developers.pinterest.com, make an app on your business account and get an access token with boards:read and pins:write.'}
   };
-  function accountsTab(body){
+  // Paused for now (Dec 4 review): one-tap posting needs each network's developer app review, so it waits behind "Advanced".
+  // Draft, owner OK, then Share or Copy is the everyday way.
+  function accountsTab(outer){
+    const body = h('div',{class:'grid'});
+    outer.append(h('p',{class:'muted'},'The everyday way: the owner says OK, then "Share to an app" or "Copy the caption" on the Ready list. No setup needed.'),
+      h('details',{class:'card'}, h('summary',null,'Advanced: one-tap posting (needs a developer app on each network)'), body));
     if (!isOwner()){ body.append(A.needLevel('owner','Connecting the store\'s accounts'), h('p',{class:'small muted'},'Until then, use Share or Save the photo.')); return; }
     if (!live()){ body.append(h('div',{class:'card'}, h('p',null,'Connecting accounts works in the live app. In the meantime, "Share to an app" posts from a phone in two taps.'))); return; }
     const box = h('div',{class:'grid'}, h('p',{class:'muted'},'Loading…')); body.append(box);
