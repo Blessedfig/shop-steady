@@ -236,4 +236,20 @@ function markPage(data) {
   return n;
 }
 
-if (typeof globalThis !== 'undefined') globalThis.StubePage = { readPage, fillForm, undoFill, pageText, markPage };
+
+// Damage claims: types the claim text (copied from the app's Report damage screen) into the vendor's own
+// description box, e.g. Faire's Report issue form. Fills the box you clicked last, or else the first visible empty
+// text area. Outlines it and never presses Submit.
+function fillClaim(text) {
+  const vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+  const act = document.activeElement;
+  const box = (act && act.tagName === 'TEXTAREA' && vis(act)) ? act : [...document.querySelectorAll('textarea')].find(t => vis(t) && !t.value.trim());
+  if (!box) return { filled: false };
+  const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+  set.call(box, String(text || '').slice(0, 2000));
+  box.dispatchEvent(new Event('input', { bubbles: true })); box.dispatchEvent(new Event('change', { bubbles: true }));
+  box.style.outline = '3px solid #C8932B'; box.scrollIntoView({ block: 'center' });
+  return { filled: true };
+}
+
+if (typeof globalThis !== 'undefined') globalThis.StubePage = { readPage, fillForm, undoFill, pageText, markPage, fillClaim };
