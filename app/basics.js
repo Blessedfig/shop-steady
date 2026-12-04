@@ -153,6 +153,8 @@
       out.append(A.learnSimple(key, l.t, k => { doneOf(l.id)[k] = true; A.save(true); }), A.learnEnd(key, l.t, () => lessonText(l)));
       return out; }
     const say = mentorSays(l); if (say) out.append(say);
+    // the owner's own reasoning behind a lesson (WHY rule), when a lesson carries it
+    if (l.owner) out.append(h('div',{class:'gpart bas-owner'}, h('div',null, h('b',null,'Why we do it this way'), h('span',{class:'small muted'}, ' · '+l.owner.by), ...l.owner.say.map(p => h('p',{class:'small'}, p)))));
     // sitcom stills (sitcom.js) sit between the sections: one after "why", one after the 30-second version, one after the steps
     const scene = at => A.sitcomAt && A.sitcomAt('lesson:'+l.id, at), put = at => { const n = scene(at); if (n) out.append(n); };
     put('now');

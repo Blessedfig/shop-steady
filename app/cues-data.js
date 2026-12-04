@@ -57,11 +57,51 @@
     links:[['Front desk','#/frontdesk'],['Training','#/training']],
     sources:['https://collaborate.princeton.edu/en/publications/universal-dimensions-of-social-cognition-warmth-and-competence/','https://doi.org/10.1111/j.1439-0310.1988.tb00211.x','https://pmc.ncbi.nlm.nih.gov/articles/PMC2517599','https://www.nature.com/articles/news030630-8','https://www.uchicagomedicine.org/forefront/news/1997/february/communication-skills-diminish-malpractice-risk'],
     unsure:['Cues says warmth and competence make up 82% of first impressions (from Malone & Fiske\'s book The Human Brand). We could not find that number in a research paper, so we don\'t use it.',
-      'Distances are averages from Edward T. Hall\'s 1960s work with Americans; people and cultures differ. Watch for someone stepping back.']}
+      'Distances are averages from Edward T. Hall\'s 1960s work with Americans; people and cultures differ. Watch for someone stepping back.']},
+
+  talkers: {ch:'people', ic:'⏳', t:'Talkers and shoppers: where your time goes', min:5, who:'staff',
+    now:'Your time at the counter is the store\'s most limited stock. Spending it well means fewer hours stuck in a chat while the line waits, and more on the people who keep the store open.',
+    tip:'Stuck in a long chat while someone waits? Turn your shoulders toward the waiting customer, stop nodding, and say "I\'ve loved this, let me help this person."',
+    owner:{by:'From the bookstore owner who built this app', say:['A new shop gets a big rush of people trying out the new thing, but keeping them is hard, and some will come to talk more than to shop.',
+      'Knowing which people are worth the time, and why, usually takes years to learn, because a small town has a lot of talkers. Use your time sparingly, and give it to the people who want your success and actively bring business in. A good neighbor is good, but one who gives back for your time or your services is ideal. The store has to make money.']},
+    short:['Every chat costs time you could spend helping a buyer, shelving or ordering. That doesn\'t make talkers bad: friendly chats bring people back, and regulars are the store. It means you choose, kindly, how much time each person gets.',
+      'Spend the most on people who give back: they buy, they bring friends, they send others your way, they show up to events. Give everyone a warm hello, and give the long talks to the people who reciprocate. When a chat has run long, your body can wrap it up before your words have to (Cues, ch. 3 to 5).'],
+    steps:['Learn who gives back. Watch for buying, bringing a friend, "my sister sent me," coming to events, posting about the store, or helping out. Tell the owner, or a manager adds them in Customers.',
+      'Give every person a warm hello and a minute. The first chat is how you find out who\'s who.',
+      'When a chat runs long, wrap up with your body first: stop nodding, straighten your head, turn your shoulders toward the counter or the next customer, and pick up a book or the scanner.',
+      'Then say it kindly and give a next step: "I\'ve loved this. I\'ve got to get these shelved. Come to book club Thursday and tell everyone!"',
+      'If a customer is waiting, they come first. Turn to them with an open hand: "Let me help this person, I\'ll be right back."'],
+    numbers:[['Referred customers (German bank study)','16% to 25% more valuable over time, and about 18% more likely to stay (Schmitt, Skiera & Van den Bulte, 2011)'],
+      ['A friendly minute with a stranger','People who chatted briefly with a barista felt better and more like they belonged than people who kept it efficient (Sandstrom & Dunn, 2014)'],
+      ['Customers you keep','A 5% rise in customers kept raised profit by more than 25% in financial services (Reichheld, Bain)']],
+    roles:{staff:'Greet every talker warmly, keep it to a few minutes when the store is busy, and use the wrap-up steps. Customers who are waiting always come first. Tell the owner about anyone who keeps sending people in.',
+      lead:'Step in for a new hire who\'s stuck: "Can I borrow Sam for a second?" is a kind rescue.',
+      manager:'Know your givers: the people who refer, host, post and buy. Invite them first to events and thank them by name. That\'s where your extra time goes.'},
+    deep:[
+      {t:'Givers, regulars and talkers', p:['Think of three kinds of people. Givers buy, bring friends and send business your way. Regulars buy steadily. Talkers come mostly for company. All three get a warm hello. Givers and regulars get your extra time, because they\'re the ones keeping the doors open.',
+        'Talkers aren\'t wasted time. Some turn into regulars or givers once they feel at home, and a friendly store full of familiar faces is part of what brings everyone back. The skill is noticing who gives back over time, not judging anyone on day one.']},
+      {t:'Wrapping up with your body (Cues, ch. 3 to 5)', list:['Stop fronting: turn your shoulders, and then your feet, a little toward the counter, the shelf or the next customer. People notice it without knowing why.',
+        'Take back the warmth cues. Stop nodding, keep your head straight (no tilt) and your eyebrows relaxed. Those cues invite more talking.',
+        'The bookmark: lift an open hand slightly, palm toward them, when you need a turn to speak. Then use that turn to say goodbye.',
+        'Open your mouth slightly, as if you\'re about to speak. Most people pause for it.',
+        'Pick something up (a stack of books, the scanner). It shows you have work waiting, without a word.',
+        'End warm: a smile, eye contact, and a reason to come back. A wrap-up that ends kindly keeps the goodwill.']},
+      {t:'What not to do', list:['Don\'t fake a phone call or ignore someone. People can tell, and it costs more goodwill than an honest "I\'ve got to get back to work."',
+        'Don\'t touch someone to cut them off. Cues suggests a light touch, but at work just use words and body cues.',
+        'Don\'t keep a customer waiting for a chat. That\'s the one rule with no exceptions.']},
+      {t:'How strong is the evidence?', p:['Some: the referral study used real bank records for about 10,000 customers, but it was a bank in Germany, not a store. The barista study shows a friendly chat helps the customer feel good, which is why the hello is never wasted. The wrap-up cues are Van Edwards\'s practice advice, not tested in studies, so treat them as polite habits.']}],
+    ev:[['At a German bank, customers who came in through a referral were worth 16% to 25% more over time and were about 18% more likely to stay than customers won by ads.', 'Schmitt, Skiera & Van den Bulte, Journal of Marketing, 2011 (Wharton summary)', 'https://knowledge.wharton.upenn.edu/article/turning-social-capital-into-economic-capital-straight-talk-about-word-of-mouth-marketing/', 'some'],
+      ['People told to have a brief, friendly exchange with a barista (smile, eye contact, a short chat) felt better and more like they belonged than people told to be efficient.', 'Sandstrom & Dunn, Social Psychological and Personality Science, 2014', 'https://repository.essex.ac.uk/15301/', 'some'],
+      ['In financial services, a 5% rise in customers kept raised profit by more than 25%.', 'Reichheld, Bain & Company', 'https://media.bain.com/Images/BB_Prescription_cutting_costs.pdf', 'some']],
+    links:[['Store calendar','#/calendar'],['Greeting a customer','#/lesson/greet']],
+    sources:['https://knowledge.wharton.upenn.edu/article/turning-social-capital-into-economic-capital-straight-talk-about-word-of-mouth-marketing/','https://repository.essex.ac.uk/15301/','https://media.bain.com/Images/BB_Prescription_cutting_costs.pdf'],
+    unsure:['We found no study on how much time small shops should give talkers. The giver/regular/talker split is the owner\'s experience, not research.']}
+
   };
 
   // the lead mentor's line, and an optional add-on (same shape as VOICE in basics-data.js)
   const VOICE = {
+    talkers:['augustus','I once spent forty minutes hearing about a man\'s gutters. He bought a bookmark. He also sent me his whole church. So listen, but keep count.', 'margot','Time is inventory. Spend it where it comes back, and be kind about the rest.'],
     greet:['augustus','Sixty years behind a counter, and the best thing I ever sold was "Hello." Costs nothing, and they come back for it.', 'margot','Look up before you speak. The customer has already decided whether to ask you by the time you say a word.']
   };
 
@@ -78,6 +118,19 @@
 
   // Simple steps + executive summary (learnkit.js; merged into SSLearnData by learn-data.js)
   window.SSCuesLearn = {
+    'lesson:talkers': {
+      exec:['Your time is limited. Give everyone a warm hello; give long talks to people who give back.',
+        'Givers buy, bring friends, refer others, come to events. Notice them and thank them.',
+        'Wrap up long chats with your body first: stop nodding, turn your shoulders away, pick something up.',
+        'Then say it kindly with a next step. A waiting customer always comes first.'],
+      simple:[
+        {t:'Say hello to everyone who comes in.'},
+        {t:'Notice who buys, who brings friends, and who sends people to the store.'},
+        {t:'If a chat is long and you have work, stop nodding.'},
+        {t:'Turn your shoulders toward your work or the counter.'},
+        {t:'Pick up a book or the scanner.'},
+        {t:'Say: "I\'ve loved this. I need to get back to work. Come back soon."'},
+        {t:'If a customer is waiting, help them first. Say: "Let me help this person."'}]},
     'lesson:greet': {
       exec:['People judge warmth first, then competence. Show both, in that order.',
         'Look up and turn toward everyone who walks in, within a few seconds.',
