@@ -355,7 +355,7 @@
  },
  "sitcom-guide-prhss": {
   "date": "2026-12-04",
-  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
   "passed": [
    "hands",
    "sheet",
@@ -370,8 +370,7 @@
    "continuity",
    "no_text",
    "gaze"
-  ],
-  "fixed": "June's finger wag changed to an open palm 'hold on' gesture"
+  ]
  },
  "sitcom-salestax-1": {
   "date": "2026-12-04",
@@ -699,6 +698,139 @@
   ]
  },
  "sitcom-talkers-2": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-permit": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-s211": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-san": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-storefront": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-prh": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-ss": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-hachette": {
   "date": "2026-12-04",
   "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
   "passed": [
