@@ -231,7 +231,7 @@
       toast(error ? 'Could not save: ' + error.message : 'Saved'); if (!error){ o.availability = sel.value; o.checked_at = new Date().toISOString(); A.route(); } });
     if (window.SSOrders){
       const q = h('input',{type:'number', min:'1', max:'999', value:'1', 'aria-label':'Copies to order from ' + o.vendor, style:'max-width:5rem'});
-      tools.append(q, h('button',{class:'btn sm', type:'button', onclick:async e => { const who = prompt('Special order? Type the customer’s name (or leave blank for shelf stock)'); if (who === null) return; if (await SSOrders.addToOrder(o.vendor_id, t.item_key, +q.value || 1, who.trim() ? 'special order' : '', who.trim())) e.target.textContent = 'Added ✓'; }}, 'Add to order'));
+      tools.append(q, h('button',{class:'btn sm', type:'button', onclick:async e => { const who = prompt('Special order? Type the customer’s name (or leave blank for shelf stock)'); if (who === null) return; if (await SSOrders.addToOrder(o.vendor_id, t.item_key, +q.value || 1, who.trim() ? 'special order' : '', who.trim(), t.title)) e.target.textContent = 'Added ✓'; }}, 'Add to order'));
     }
     tools.append(sel);
     if (o.quote) tools.append(h('button',{class:'btn quiet sm', type:'button', onclick:e => A.copy(t.title + ' (' + t.item_key + ') from ' + o.vendor + ': ' + fmt(+o.quote.price) + (o.cost != null ? ', cost ' + fmt(+o.cost) : ''), e.target)}, 'Copy quote'));

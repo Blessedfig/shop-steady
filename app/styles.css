@@ -867,3 +867,10 @@ body:has(.junefab:not([hidden])) main{padding-bottom:96px}
 .billhow{margin:.25rem 0 .25rem 1.2rem}
 .billnotes{list-style:none;padding:0;margin:0}
 .billnotes li{padding:.5rem 0;border-bottom:1px solid var(--line, #ddd)}
+
+/* "already ordered" guard (keepstock.js): loud on purpose, so it can't be scrolled past */
+.guard{background:var(--amber-soft);border:2px solid var(--amber);border-radius:12px;padding:.6rem .8rem;margin:.4rem 0}
+.guard[hidden]{display:none}
+.guard-line{margin:.2rem 0;color:var(--ink);font-weight:600}
+.guard-line b{color:var(--amber)}
+.tablewrap{overflow-x:auto}

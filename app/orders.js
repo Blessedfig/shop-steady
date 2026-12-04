@@ -28,7 +28,12 @@
   async function rpc(name, args){ const r = await A.sb.rpc(name, args); if (r.error) throw new Error(r.error.message); return r.data; }
 
   // Used by Title search: add one title to the vendor's open order.
-  async function addToOrder(vendorId, itemKey, qty, note, customer){
+  // The "already ordered" guard (keepstock.js) runs before anything is added for the shelf. A special order for a
+  // customer is never blocked: that copy is theirs.
+  async function addToOrder(vendorId, itemKey, qty, note, customer, title){
+    const K = window.SSKeep;
+    if (K && !customer){ const a = K.alreadyFor({code:itemKey, title:title || ''});
+      if (a.length && !confirm(a.map(K.lineText).join('\n') + '\n\nAdd ' + (qty || 1) + ' more anyway?')) return false; }
     try { await rpc('add_to_order', {p_vendor:vendorId, p_item:itemKey, p_qty:qty || 1, p_note:note || null, p_customer:customer || null}); toast('Added to the order'); return true; }
     catch(e){ toast(/add_to_order|schema cache/.test(e.message) ? 'Ordering is not set up yet: run the latest supabase/catalog.sql' : 'Could not add: ' + e.message); return false; }
   }
@@ -206,6 +211,7 @@
     try { orders = await rpc('list_orders', {p_status:null}); }
     catch(e){ box.replaceChildren(h('p',{class:'msg err'}, /list_orders|schema cache/.test(e.message) ? 'Ordering is not set up yet. The owner needs to run the latest supabase/catalog.sql in Supabase.' : e.message, /list_orders|schema cache/.test(e.message) ? A.sqlLinks('catalog.sql') : null)); return; }
     box.replaceChildren(lookupCard());
+    const warn = isMgr() && window.SSKeep ? SSKeep.partialBanner() : null; if (warn) box.prepend(warn);
     if (isMgr()) box.append(pasteCard(), restockCard());
     syncReceiving(orders);
     if (!orders.length) box.append(h('div',{class:'card'}, h('p',null,'No orders yet. Find a title in '), h('a',{href:'#/titles'},'Title search'), h('p',{class:'small muted'},' and press Add to order next to the vendor you want.')));
@@ -240,15 +246,19 @@
       const est = need.reduce((a,i) => a + (i.cost != null ? i.cost * i.suggest : 0), 0);
       const sum = h('p',null, lines.length + ' titles sold · ' + lines.reduce((a,i) => a + i.sold, 0) + ' copies · ' + need.length + ' titles to restock (' + units + ' copies' + (est ? ', about ' + fmt(est) + ' at cost' : '') + ')');
       out.replaceChildren(sum);
+      const warn = window.SSKeep ? SSKeep.partialBanner() : null; if (warn) out.append(warn);
       groups.forEach(g => {
         const sec = h('div',{class:'card'}, h('h3',null, g.vendor, ' ', h('span',{class:'chip ' + (g.orderable ? 'calm' : g.vendor_id ? 'amber' : 'grey')}, g.orderable ? 'Can order now' : g.vendor_id ? (g.status || 'Account pending') : 'No vendor')));
         g.items.forEach(it => {
-          const qty = h('input',{type:'number', min:'0', max:'9999', value:String(it.suggest), style:'width:5em', 'aria-label':'Quantity for ' + it.title});
+          // already ordered (vendor emails) or past the keep-in-stock number: the suggestion goes down and a warning shows
+          const G = window.SSKeep ? SSKeep.guard({code:it.item_key, title:it.title, want:it.suggest, shelf:it.available, po:it.on_order || 0}) : null;
+          const qty = h('input',{type:'number', min:'0', max:'9999', value:String(G ? G.suggest : it.suggest), style:'width:5em', 'aria-label':'Quantity for ' + it.title});
           const opts = (it.alts || []).map(a => h('option',{value:a.vendor_id, selected:a.vendor_id === g.vendor_id}, a.vendor + (a.status !== 'Active' ? ' (' + a.status + ')' : '') + (a.cost != null ? ' · ' + fmt(+a.cost) : '') + (a.availability && a.availability !== 'unknown' ? ' · ' + (AV[a.availability] || [a.availability])[0] : '')));
           const sel = opts.length ? h('select',{'aria-label':'Vendor for ' + it.title}, opts) : h('span',{class:'small muted'},'Link its Shopify vendor (' + (it.shopify_vendor || 'blank') + ') under Catalog imports');
           rows.push({it, qty, sel});
           sec.append(h('div',{class:'item'}, h('b',null, it.title),
             h('span',{class:'small muted'}, [it.item_key.replace(/^sku:/,'SKU '), 'sold ' + it.sold, it.available + ' on shelf', it.on_order ? it.on_order + ' on order' : '', it.cost != null ? fmt(+it.cost) + ' cost' : '', it.price != null ? fmt(+it.price) + ' shelf' : ''].filter(Boolean).join(' · ')),
+            G ? SSKeep.guardBox(G, qty) : null,
             h('div',{class:'row'}, h('label',{class:'small'}, 'Order ', qty), sel)));
         });
         out.append(sec);
@@ -278,8 +288,10 @@
     data.forEach(g => {
       card.append(h('h3',null, g.vendor));
       g.items.slice(0, 40).forEach(it => {
-        const add = g.vendor_id ? h('button',{class:'btn quiet sm', type:'button', onclick:async e => { if (await addToOrder(g.vendor_id, it.item_key, Math.max(1, Math.min(it.sold30, 5)), 'Reorder')) { e.target.textContent = 'Added ✓'; e.target.disabled = true; } }}, 'Add ' + Math.max(1, Math.min(it.sold30, 5))) : null;
-        card.append(h('div',{class:'row small'}, h('span',null, it.title + ' · ' + it.available + ' left · sold ' + it.sold30 + ' in 30 days'), add));
+        const want = Math.max(1, Math.min(it.sold30, 5)), G = window.SSKeep ? SSKeep.guard({code:it.item_key, title:it.title, want, shelf:it.available, po:0}) : null;
+        const n = G ? G.suggest : want, label = n > 0 ? 'Add ' + n : 'Already on order';
+        const add = g.vendor_id ? h('button',{class:'btn ' + (n > 0 ? 'quiet' : 'ghost') + ' sm', type:'button', onclick:async e => { if (await addToOrder(g.vendor_id, it.item_key, Math.max(1, n), 'Reorder', null, it.title)) { e.target.textContent = 'Added ✓'; e.target.disabled = true; } }}, label) : null;
+        card.append(h('div',{class:'row small'}, h('span',null, it.title + ' · ' + it.available + ' left · sold ' + it.sold30 + ' in 30 days'), add), G ? SSKeep.guardBox(G) : null);
       });
       if (!g.vendor_id) card.append(h('p',{class:'small muted'},'Link this Shopify vendor to the vendor you order from under Catalog imports, and these can be added to an order.'));
     });
