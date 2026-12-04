@@ -1,0 +1,68 @@
+// Run: node tests/allin-test.js
+// "Are my orders all in?" without a browser: the email readers on real (redacted) vendor emails, and the matching:
+//   A. PRH ship notice, PRH credit-card cancellation, Amazon, eBay and AbeBooks emails are read into notices
+//   B. Amazon shipped + delivered emails are one package (not counted twice); a cancelled line leaves nothing backordered
+//   C. a delivered box shows "check it in" with a claim date; once checked in, a special order asks "tell the customer"
+//      (matched by its order number) and the rest asks "add to Shopify counts"
+//   D. claim windows: PRH 10 days, eBay 30, unknown vendor 5
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const ROOT = path.join(__dirname, '..'), FX = path.join(__dirname, 'fixtures', 'allin');
+let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+const fx = n => fs.readFileSync(path.join(FX, n), 'utf8');
+
+const state = { site: 's1', tier: 'owner', arrivals: [], receiving: [], people: { customers: { s1: [] } } };
+const iso = d => d.toISOString().slice(0, 10);
+const A = { state: () => state, isoDay: iso, addDays: (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return iso(x); },
+  uid: (() => { let i = 0; return () => 'id' + (++i); })(), me: () => 'Tester', save: () => {}, route: () => {}, go: () => {}, param: () => '', site: () => ({ name: 'Test' }),
+  h: () => ({}), head: () => ({}), toast: () => {}, fmtDate: d => d, register: () => {}, homeHooks: [], ownerHooks: [], VIEWS: {}, viewOn: () => true, addScreenTips: () => {}, download: () => {}, demo: true };
+const ctx = { window: { SSApp: A }, document: { addEventListener: () => {} }, console, Date, Set, Object, Array, String, Math, JSON, RegExp, Promise, encodeURIComponent, decodeURIComponent };
+ctx.window.window = ctx.window; ctx.SSApp = A;
+vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(ROOT, 'app', 'allin.js'), 'utf8'), ctx);
+const X = ctx.window.SSAllIn;
+ok(!!X, 'allin.js loads and exposes SSAllIn');
+
+// A
+const asn = X.readNotices(fx('prh-asn-dolly.html'));
+ok(asn.length === 1 && asn[0].kind === 'ship' && asn[0].po === '12220261411' && asn[0].tracking === '1Z2707730289044489' && asn[0].lines[0].code === '9780593853979' && asn[0].lines[0].qty === 3 && asn[0].lines[0].t === 'DOLLY ALL THE TIME', 'PRH ship notice: PO, UPS tracking, ISBN, title and quantity');
+const asn2 = X.readNotices(fs.readFileSync(path.join(__dirname, 'fixtures', 'prh-asn.html'), 'utf8'));
+ok(asn2.length >= 1 && asn2.every(n => n.kind === 'ship' && n.lines.length && n.lines.every(l => /^97[89]\d{10}$/.test(l.code) && !/NAME:/.test(l.t))), 'the damage thread\'s PRH ship notice reads too (' + asn2.map(n => n.lines.length).join('+') + ' lines)');
+const can = X.readNotices(fx('prh-card-cancel.txt'));
+ok(can.length === 1 && can[0].kind === 'cancel' && can[0].order === '8669171' && can[0].lines.length === 7 && /credit card/i.test(can[0].why), 'PRH card cancellation: 7 lines on order 8669171');
+const ao = X.readNotices(fx('amazon-ordered.txt'));
+ok(ao.length === 1 && ao[0].kind === 'order' && ao[0].ven === 'Amazon' && ao[0].order === '114-3120325-9275467' && ao[0].lines.length === 3 && ao[0].lines[0].qty === 2, 'Amazon order: 3 titles with quantities');
+const as = X.readNotices(fx('amazon-shipped.txt')), ad = X.readNotices(fx('amazon-delivered.txt')), ac = X.readNotices(fx('amazon-cancelled.txt'));
+ok(as[0] && as[0].kind === 'ship' && !as[0].deliveredOn, 'Amazon shipped email is a package on the way');
+ok(ad[0] && ad[0].kind === 'ship' && !!ad[0].deliveredOn, 'Amazon delivered email marks it delivered');
+ok(ac[0] && ac[0].kind === 'cancel' && ac[0].lines.length === 1, 'Amazon cancelled email');
+const eb = X.readNotices(fx('ebay-confirmed.txt')), eo = X.readNotices(fx('ebay-out-for-delivery.txt'));
+ok(eb[0] && eb[0].kind === 'order' && eb[0].order === '10-15399-56147' && /Diana Dors/.test(eb[0].lines[0].t), 'eBay order confirmed: order number and item');
+ok(eo[0] && eo[0].kind === 'ship' && eo[0].lines[0].code === eb[0].lines[0].code, 'eBay out for delivery: same item key as the order');
+const ab = X.readNotices(fx('abebooks-tracking.txt'));
+ok(ab[0] && ab[0].kind === 'ship' && ab[0].order === '748893951' && ab[0].tracking === '9449050206204000406779' && /Norsk Nightingale/.test(ab[0].lines[0].t), 'AbeBooks tracking email: order, USPS tracking, title');
+
+// B
+X.addNotices([...ao, ...as], 'test'); X.addNotices(ad, 'test'); X.addNotices(ac, 'test');
+ok(state.arrivals.filter(n => n.kind === 'ship').length === 1, 'shipped + delivered emails are one package');
+let r = X.check();
+ok(r.back.length === 0, 'nothing backordered: 2 titles shipped, 1 cancelled (got ' + r.back.length + ')');
+ok(r.cancelled.length === 1, 'the cancellation is listed until cleared');
+ok(r.tocheck.length === 1 && r.tocheck[0].left >= 29, 'delivered box asks to be checked in, claim window about 30 days for Amazon');
+
+// C
+state.people.customers.s1.push({ id: 'c1', n: 'Pat Reader', orders: [{ id: 'o1', item: 'Berserk Deluxe Volume 2', ven: 'Amazon', status: 'Ordered', orderRef: '114-3120325-9275467', at: iso(new Date()) }] });
+const sh = state.arrivals.find(n => n.kind === 'ship');
+state.receiving.push({ id: 'rc1', site: 's1', ven: 'Amazon', ref: sh.order, status: 'done', fromArrival: sh.id, lines: sh.lines.map(l => ({ id: A.uid(), code: l.code, t: l.t, qty: l.qty, got: l.qty, bad: 0 })) });
+r = X.check();
+ok(r.tocheck.length === 0, 'checked in with everything there: nothing left to check');
+ok(r.after.length === 1 && r.after[0].specials.length === 1 && r.after[0].specials[0].c.n === 'Pat Reader', 'special order found by its Amazon order number: tell the customer');
+ok(r.after[0].stock.length === 1 && /Perks/.test(r.after[0].stock[0].t), 'the other title asks to be added to Shopify counts');
+state.people.customers.s1[0].orders[0].status = 'Arrived'; sh.counted = { at: 'now' };
+r = X.check();
+ok(r.after.length === 0, 'customer told + Shopify counts added: the box is done');
+
+// D
+ok(X.claimDays('Penguin Random House').days === 10, 'PRH reminds at 10 days');
+ok(X.claimDays('eBay').days === 30, 'eBay 30 days');
+ok(X.claimDays('Some Small Press').days === 5, 'unknown vendor: 5 days');
+
+console.log(fails ? fails + ' failed' : 'All passed'); process.exit(fails ? 1 : 0);

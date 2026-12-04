@@ -21,16 +21,21 @@
   const today = () => isoDay(new Date());
   const days = (a, b) => Math.round((new Date(b+'T12:00:00') - new Date(a+'T12:00:00')) / 864e5);
   const lc = s => String(s || '').toLowerCase();
+  const ncode = c => /^t:/.test(String(c||'')) ? String(c) : String(c||'').replace(/[\s-]/g,''); // ISBNs lose spaces and dashes; title keys (t:...) stay as they are
 
   // ---------- claim windows ----------
   // Receiving (damage reports) keeps the vendor rules in A.claimRule(name). The vendor's own database values
   // (vendors.claim_days, claim_from, claim_how: supabase/arrivals.sql) win when the owner has set them.
   const FALLBACK = [[/penguin|random house|\bprh\b/i, 10, 'Retail terms said 10 days from receipt; PRH order confirmations (Dec 2026) say 30. The app reminds you at the shorter one.'],
-    [/faire/i, 14, ''], [/amazon/i, 30, '']];
+    [/faire/i, 14, ''], [/amazon/i, 30, ''],
+    [/ebay/i, 30, 'eBay Money Back Guarantee: open a request in Purchases within 30 days of the latest estimated delivery date.'],
+    [/abebooks/i, 30, 'Contact the bookseller from My Purchases on AbeBooks first; ask AbeBooks Customer Support if they do not answer. Check the seller\'s terms on the order.']];
   A.vendorClaims = A.vendorClaims || {};
   function claimDays(ven){
     const db = A.vendorClaims[lc(ven)]; if (db && db.days) return {days:db.days, from:db.from || 'receipt', how:db.how || ''};
-    const r = A.claimRule ? A.claimRule(ven) : null; if (r && r.days) return {days:r.days, from:'receipt', how:r.where || '', rule:r};
+    const r = A.claimRule ? A.claimRule(ven) : null, f0 = FALLBACK.find(x => x[0].test(ven || ''));
+    if (f0 && (!r || r.id === 'other')) return {days:f0[1], from:'receipt', how:f0[2]};
+    if (r && r.days) return {days:r.days, from:'receipt', how:r.where || '', rule:r};
     const f = FALLBACK.find(x => x[0].test(ven || '')); return f ? {days:f[1], from:'receipt', how:f[2]} : {days:5, from:'receipt', how:'No window on file for this vendor; freight claims are usually due within 5 days.'};
   }
   // One source of truth: once the database has a window for a vendor, Receiving's claim rule uses it too.
@@ -64,7 +69,7 @@
       const t = one(b), date = mdY((/SHIP DATE:\s*([\d/]+)/i.exec(t) || [])[1]);
       const dlv = (/RH DELIVERY:\s*(\d+)/i.exec(t) || [])[1] || '', ship = ((/SHIPPER:\s*(.+?)\s+TOTAL BOOKS/i.exec(t) || [])[1] || '').replace(/^UPSN:/,'');
       const trk = (/Tracking:\s*([A-Z0-9]{8,30})/i.exec(t) || [])[1] || '';
-      const lines = []; const re = /(\d{6,13})\s+(.+?)\s+(?:[\dX]{10}\s+)?(\d{1,4})\s+\d+\.\d\d\s+(?:\d{20}\s+)?(97[89]\d{10})\s+PO:\s*(\d+)/g; let m;
+      const lines = []; const re = /(\d{6,13})\s+(.+?)\s+(?:[\dX]{10}\s+)?(\d{1,4})\s+\d+\.\d\d\s+(?:\d{20}\s+)?(97[89]\d{10})\s+PO:\s*(\1)/g; let m;
       while ((m = re.exec(t))) lines.push({code:m[4], t:title(m[2]), qty:+m[3], po:m[5]});
       if (!lines.length) return; // an empty notice (PRH sends a few with no books)
       const pos = [...new Set(lines.map(l => l.po))];
@@ -120,13 +125,71 @@
     const orders = [...t.matchAll(/Order #?\s*(\d{6,9})/gi)].map(m => m[1]), dlv = (/delivery number\s*(\d+)/i.exec(t) || [])[1] || '';
     return orders.length ? [{kind:'payment', ven:'Penguin Random House', order:orders[0], po:'', ref:dlv, date:'', lines:[], why:'The card on file was declined. Call the vendor with another way to pay, or the order may be cancelled.'}] : [];
   }
-  function readNotices(text){ return [...prhAsn(text), ...prhConfirm(text), ...prhCancel(text), ...prhPayment(text)]; }
+
+  // ---------- shop emails: Amazon, eBay, AbeBooks (used copies and special orders) ----------
+  // These carry no ISBN, so a line's code is made from its title: the order, ship and delivered emails all use the same title.
+  const tkey = t => 't:'+String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean).slice(0, 8).join('-');
+  const tline = (t, qty) => ({code:tkey(t), t:title(t), qty:qty || 1});
+  const plain = t => String(t||'').replace(/[͏​-‏‪-‮]/g,'');
+  function amazonMail(text){
+    const raw = plain(flat(text)), t = raw.replace(/\s+/g,' ');
+    if (!/amazon/i.test(t)) return [];
+    const order = (/Order\s*#\s*(\d{3}-\d{7}-\d{7})/i.exec(t) || /(\d{3}-\d{7}-\d{7})/.exec(t) || [])[1]; if (!order) return [];
+    const lines = []; const re = /^\s*\*\s*(.+?)\s*\n\s*Quantity:\s*(\d+)/gm; let m;
+    while ((m = re.exec(raw))) lines.push(tline(m[1], +m[2]));
+    const base = {ven:'Amazon', order, po:'', date:today()};
+    if (/payment declined|difficulty processing your payment/i.test(t)) return [Object.assign(base, {kind:'payment', lines:[], why:'Amazon could not charge the card. It retries on its own; update the payment in Your Orders if it keeps failing.'})];
+    if (!lines.length) return [];
+    // the progress bar in every Amazon email says "Ordered Shipped Out for delivery Delivered", so read the headline, not the bar
+    if (/items were cancelled|items cancelled|has been cancelled/i.test(t)) return [Object.assign(base, {kind:'cancel', lines, why:'Cancelled on Amazon'})];
+    if (/package was delivered|Delivered today/i.test(t)) return [Object.assign(base, {kind:'ship', lines, deliveredOn:today(), merge:true})];
+    if (/package was shipped|package is out for delivery|has shipped/i.test(t)) return [Object.assign(base, {kind:'ship', lines, merge:true})];
+    if (/thanks for your order|order confirmation|ordered:/i.test(t)) return [Object.assign(base, {kind:'order', lines})];
+    return [];
+  }
+  function ebayMail(text){
+    const t = plain(one(text)); if (!/ebay/i.test(t)) return [];
+    const order = (/Order number:\s*([\d-]{8,20})/i.exec(t) || [])[1]; if (!order) return [];
+    const at = t.search(/\s(?:Price:|Item ID:)/); if (at < 0) return [];
+    const before = t.slice(0, at), cut = Math.max(...['Track your order','Track order','here to help.','Congratulations on your purchase!','View order details'].map(k => { const i = before.lastIndexOf(k); return i < 0 ? -1 : i + k.length; }));
+    const item = before.slice(Math.max(0, cut)).trim().slice(-160);
+    if (!item) return [];
+    const carrier = (/Carrier:\s*([A-Za-z ]{2,20}?)\s+(?:For questions|Tracking|Estimated|$)/i.exec(t) || [])[1] || '';
+    const trk = (/Tracking (?:number|#):?\s*([A-Z0-9]{8,34})/i.exec(t) || [])[1] || '';
+    const base = {ven:'eBay', order, po:'', date:today(), lines:[tline(item, +((/Quantity:\s*(\d+)/i.exec(t) || [])[1] || 1))]};
+    if (/order (?:was|has been) cancell?ed|cancellation/i.test(t)) return [Object.assign(base, {kind:'cancel', why:'Cancelled on eBay'})];
+    if (/was delivered|has been delivered|Delivered:/i.test(t)) return [Object.assign(base, {kind:'ship', deliveredOn:today(), tracking:trk, carrier, merge:true})];
+    if (/out for delivery|has shipped|is on its way|shipped/i.test(t)) return [Object.assign(base, {kind:'ship', tracking:trk, carrier, merge:true})];
+    if (/order (?:is )?confirmed|congratulations on your purchase|you bought/i.test(t)) return [Object.assign(base, {kind:'order'})];
+    return [];
+  }
+  function abeMail(text){
+    const raw = plain(flat(text)), t = raw.replace(/\s+/g,' '); if (!/abebooks/i.test(t)) return [];
+    const order = (/Sales Order (?:No\.|Number)\s*:?\s*(\d{6,12})/i.exec(t) || [])[1]; if (!order) return [];
+    const lines = []; const re = /Title:\s*(.+?)\s*\n(?:[^\n]*\n){0,2}?\s*Quantity:\s*(\d+)/g; let m;
+    while ((m = re.exec(raw))) lines.push(tline(m[1], +m[2]));
+    if (!lines.length){ const r2 = /Title:\s*(.+?)\s+(?:Author:|Quantity:)/gi; while ((m = r2.exec(t))) lines.push(tline(m[1], 1)); }
+    const seller = ((/Bookseller:\s*(.+?)\s+(?:AbeBooks|Order Date|has)/i.exec(t) || [])[1] || '').trim();
+    const trk = (/Tracking Number:\s*([A-Z0-9]{8,34})/i.exec(t) || [])[1] || '';
+    const base = {ven:'AbeBooks', order, po:'', ref:seller, date:today(), lines};
+    if (!lines.length) return [];
+    if (/cancel/i.test(t) && /order (?:has been )?cancell?ed|cancellation/i.test(t)) return [Object.assign(base, {kind:'cancel', why:'Cancelled by the bookseller'})];
+    if (/Tracking Information Added|has shipped|Item Status:\s*Shipped/i.test(t)) return [Object.assign(base, {kind:'ship', tracking:trk, carrier:carrierOf(trk) || ((/Shipping Company:\s*(\w+)/i.exec(t) || [])[1] || '').toUpperCase(), merge:true})];
+    if (/Order has been (?:Received|Confirmed)|Order Received|Confirmed/i.test(t)) return [Object.assign(base, {kind:'order'})];
+    return [];
+  }
+  function readNotices(text){ return [...prhAsn(text), ...prhConfirm(text), ...prhCancel(text), ...prhPayment(text), ...amazonMail(text), ...ebayMail(text), ...abeMail(text)]; }
 
   // same notice twice (pasted again, or in two emails) is kept once
   const keyOf = n => [n.kind, lc(n.ven), n.order || '', n.po || '', n.ref || '', n.tracking || '', n.date || '', (n.lines||[]).map(l => l.code+'x'+l.qty).join(',')].join('|');
   function addNotices(list, how){
     const have = new Set(here().map(keyOf)); let n = 0;
-    list.forEach(x => { const r = Object.assign({id:uid(), site:site(), by:A.me(), at:new Date().toISOString(), how}, x); if (have.has(keyOf(r))) return; have.add(keyOf(r)); N().push(r); n++; });
+    const sig = n => (n.lines||[]).map(l => l.code+'x'+l.qty).sort().join(',');
+    list.forEach(x => {
+      // the shipped, out-for-delivery and delivered emails are one package: update it rather than count it twice
+      if (x.merge){ const same = here().find(y => y.kind === 'ship' && sameVen(y.ven, x.ven) && y.order === x.order && sig(y) === sig(x));
+        if (same){ ['deliveredOn','tracking','carrier'].forEach(k => { if (x[k] && !same[k]) { same[k] = x[k]; n++; } }); return; } }
+      const r = Object.assign({id:uid(), site:site(), by:A.me(), at:new Date().toISOString(), how}, x); delete r.merge; if (have.has(keyOf(r))) return; have.add(keyOf(r)); N().push(r); n++; });
     if (n) A.save(); return n;
   }
 
@@ -145,14 +208,18 @@
     const all = (((S().people || {}).customers || {})[site()]) || [];
     return all.flatMap(c => (c.orders || []).filter(o => ['To order','Ordered'].includes(o.status)).map(o => ({c, o})));
   }
-  function matchSpecial(line, specials){
+  const normRef = x => String(x||'').replace(/[^0-9a-z]/gi,'').toLowerCase();
+  function matchSpecial(line, specials, sh){
+    const byRef = sh && sh.order && specials.filter(x => x.o.orderRef && normRef(x.o.orderRef) === normRef(sh.order));
+    if (byRef && byRef.length){ const w0 = words(line.t).slice(0, 3); const hit = byRef.find(x => w0.every(k => (' '+words(x.o.item).join(' ')+' ').includes(' '+k+' ')));
+      if (hit) return hit; if (byRef.length === 1 && (sh.lines||[]).length === 1) return byRef[0]; }
     const code = String(line.code||''), w = words(line.t).slice(0, 4);
     return specials.find(x => { const it = String(x.o.item||''), iw = ' '+words(it).join(' ')+' ';
-      return (code && it.replace(/[\s-]/g,'').includes(code)) || (w.length >= 2 && w.every(k => iw.includes(' '+k+' '))); });
+      return (code && !/^t:/.test(code) && it.replace(/[\s-]/g,'').includes(code)) || (w.length >= 2 && w.every(k => iw.includes(' '+k+' '))); });
   }
   function followUps(sh, got){
     const sp = openSpecials(), specials = [], stock = [];
-    (sh.lines||[]).forEach(l => { const m = matchSpecial(l, sp); if (m) specials.push({line:l, c:m.c, o:m.o}); else if (!sh.counted) stock.push(l); });
+    (sh.lines||[]).forEach(l => { const m = matchSpecial(l, sp, sh); if (m) specials.push({line:l, c:m.c, o:m.o}); else if (!sh.counted) stock.push(l); });
     return {specials, stock};
   }
   function check(){
@@ -177,7 +244,7 @@
       // each box: on the way, or delivered and matched against Receiving
       g.ships.forEach(sh => {
         const recs = received(sh), got = {}; let checked = false;
-        recs.forEach(r => { if (r.status !== 'ordered') checked = true; (r.lines||[]).forEach(l => { const c = String(l.code||'').replace(/[\s-]/g,''); got[c] = (got[c]||0) + Math.max(0, (l.got||0) - (l.bad||0)); }); });
+        recs.forEach(r => { if (r.status !== 'ordered') checked = true; (r.lines||[]).forEach(l => { const c = ncode(l.code); got[c] = (got[c]||0) + Math.max(0, (l.got||0) - (l.bad||0)); }); });
         const delivered = sh.deliveredOn || (checked ? (recs.map(r => r.arrivedAt || r.doneAt || r.at).filter(Boolean).sort()[0] || '').slice(0,10) : '');
         if (!delivered){ open++; res.ontheway.push({g, sh, age:sh.date ? days(sh.date, today()) : null}); return; }
         const short = sh.handled ? [] : (sh.lines||[]).map(l => ({code:l.code, t:l.t, qty:l.qty, got:got[l.code]||0})).filter(l => l.got < l.qty);
@@ -225,7 +292,7 @@
           ' ', h('span',{class:'small muted'}, x.claim.days+' days from delivery'+(x.claim.how ? '. '+x.claim.how : ''))),
         h('div',{class:'row'},
           x.recs[0] ? h('a',{class:'btn sm',href:'#/shipment/'+x.recs[0].id}, x.checked ? 'Open the check-in' : 'Check it in') : h('button',{class:'btn sm',type:'button',onclick:()=>startCheckIn(x.sh)},'Check it in'),
-          x.checked && x.recs[0] && A.VIEWS.damage ? h('a',{class:'btn ghost sm',href:'#/damage/'+x.recs[0].id},'Report short or damaged') : null,
+          x.checked && x.recs[0] && A.VIEWS.damage ? h('a',{class:'btn ghost sm',href:'#/damage/'+x.recs[0].id+(() => { const l = (x.recs[0].lines||[]).find(y => x.short.some(sl => sl.code === ncode(y.code))); return l ? '?line='+l.id : ''; })()},'Report short or damaged') : null,
           h('button',{class:'linkbtn small',type:'button',onclick:()=>{ x.sh.handled = {at:new Date().toISOString(), by:A.me()}; if (!x.sh.deliveredOn) x.sh.deliveredOn = x.delivered; A.save(); toast('Marked all here'); A.route(); }},'It\'s all here'),
           h('button',{class:'linkbtn small',type:'button',onclick:()=>{ x.sh.deliveredOn = ''; A.save(); A.route(); }},'Not delivered yet')))))));
 
@@ -241,10 +308,20 @@
             A.VIEWS.customers ? h('a',{class:'linkbtn small',href:'#/customers'},'One of these is a special order') : null)) : null,
         !x.specials.length ? null : h('button',{class:'linkbtn small',type:'button',onclick:()=>{ x.sh.followed = {at:new Date().toISOString(), by:A.me()}; A.save(); A.route(); }},'All done with this box'))))));
 
+    { // every special order, wherever it was bought, until it comes in and the customer is told
+      const sp = openSpecials().filter(x => x.o.status === 'Ordered' || x.o.status === 'To order');
+      if (sp.length) v.append(h('div',{class:'card'}, h('h2',null,'Special orders not in yet'),
+        h('p',{class:'small muted'},'When the box comes in, this screen asks you to tell the customer. Add the order number from the Amazon, eBay, AbeBooks or vendor email so it can follow each one.'),
+        h('div',{class:'list'}, sp.map(({c, o}) => { const seen = o.orderRef && here().find(n => normRef(n.order) === normRef(o.orderRef) || normRef(n.po) === normRef(o.orderRef));
+          const w = o.at ? days(o.at, today()) : null;
+          return h('div',{class:'item'}, h('b',null, o.item+' · for '+c.n), h('span',{class:'small muted'}, (o.ven || 'Vendor?')+' · '+o.status+(w != null ? ' · '+w+' days' : '')),
+            o.status === 'To order' ? chip('Not ordered yet', w >= 3 ? 'amber' : '') : !o.orderRef ? chip('No order number', 'amber') : seen ? chip(seen.kind === 'ship' ? (seen.deliveredOn ? 'Delivered' : 'Shipped') : 'Vendor has it') : chip('No email added yet'),
+            h('a',{class:'linkbtn small',href:'#/customers'},'Open')); }))));
+    }
     if (r.ontheway.length) v.append(h('div',{class:'card'}, h('h2',null,'On the way'),
       h('div',{class:'list'}, r.ontheway.map(x => { const u = trackUrl(x.sh.tracking||''), d = h('input',{type:'date',value:today(),'aria-label':'Delivered on',max:today()});
         return h('div',{class:'item'}, h('b',null, x.sh.ven+(ref(x.g) ? ' · '+ref(x.g) : '')),
-          h('span',{class:'small muted'}, 'Shipped '+(x.sh.date ? A.fmtDate(x.sh.date) : '?')+(x.sh.service ? ' · '+x.sh.service : '')+' · '+(x.sh.lines||[]).reduce((a,l) => a + l.qty, 0)+' items'+(x.age > 10 ? ' · ' : '')), x.age > 10 ? chip(x.age+' days since it shipped: check tracking', 'amber') : null,
+          h('span',{class:'small muted'}, 'Shipped '+(x.sh.date ? A.fmtDate(x.sh.date) : '?')+(x.sh.service ? ' · '+x.sh.service : '')+' · '+(n => n+(n === 1 ? ' item' : ' items'))((x.sh.lines||[]).reduce((a,l) => a + l.qty, 0))+(x.age > 10 ? ' · ' : '')), x.age > 10 ? chip(x.age+' days since it shipped: check tracking', 'amber') : null,
           h('p',{class:'small'}, (x.sh.lines||[]).map(l => (l.t || l.code)+' ×'+l.qty).join(' · ')),
           h('div',{class:'row'}, u ? h('a',{class:'btn ghost sm',href:u,target:'_blank',rel:'noopener'},'Track it ('+carrierOf(x.sh.tracking)+')') : null,
             h('label',{class:'small'},'Came on ', d), h('button',{class:'btn sm',type:'button',onclick:()=>{ x.sh.deliveredOn = d.value || today(); A.save(); toast('Marked delivered. Check it in next.'); A.route(); }},'It came'))); }))));
@@ -314,7 +391,7 @@
       const trk = String(d.get('trk')||'').trim().replace(/\s/g,'');
       addNotices([{kind:d.get('kind'), ven:String(d.get('ven')).trim(), po:String(d.get('po')||'').trim(), order:'', date:String(d.get('date')||''), tracking:trk, carrier:carrierOf(trk), lines}], 'manual'); toast('Added'); A.route(); });
     return h('div',{class:'card grid'}, h('h2',null,'Add what the vendor told you'),
-      h('p',{class:'small muted'},'Penguin Random House emails are read line by line: the ship notice from SDBATCH@PRH.COM, "Order Confirmation", "Order Change Confirmation" and "Cancelled Orders". Open the email, select all, copy, paste here. Other vendors: add by hand or a PDF.'),
+      h('p',{class:'small muted'},'Paste an order email and the app reads it: Penguin Random House (ship notice, order confirmation, order change, cancelled orders), Amazon (ordered, shipped, delivered, cancelled), eBay and AbeBooks. Open the email, select all, copy, paste here. Other vendors: add by hand or a PDF.'),
       ta, h('label',{class:'f'},'Or add the email saved as a file, the confirmation PDF, or a saved list (.json)', fi), out, f,
       here().length ? h('p',null, h('button',{class:'linkbtn small',type:'button',onclick:()=>A.download('orders-all-in-'+today()+'.json','application/json', JSON.stringify({notices:here()}, null, 1))},'Download everything here (.json)')) : null);
   }
@@ -331,5 +408,5 @@
     if (!(r.tocheck.length + r.cancelled.length + r.payments.length)) return;
     v.append(h('div',{class:'card'}, h('h2',null,'Are my orders all in?'), h('p',null, answer(r)), h('a',{href:'#/allin'},'Open'))); });
 
-  window.SSAllIn = {readNotices, prhAsn, prhConfirm, prhCancel, prhPayment, check, claimDays, trackUrl, addNotices};
+  window.SSAllIn = {readNotices, prhAsn, prhConfirm, prhCancel, prhPayment, amazonMail, ebayMail, abeMail, matchSpecial, openSpecials, check, claimDays, trackUrl, addNotices};
 })();

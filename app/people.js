@@ -88,6 +88,22 @@
     }
   }
 
+  // ---------- finding a special order: new (Amazon, then your vendors), used (eBay, AbeBooks), or from a photo ----------
+  const SHOPS = ['Amazon','eBay','AbeBooks'];
+  const FIND = [
+    ['Amazon', q => 'https://www.amazon.com/s?i=stripbooks&k='+encodeURIComponent(q)],
+    ['eBay (used)', q => 'https://www.ebay.com/sch/i.html?_sacat=267&_nkw='+encodeURIComponent(q)],
+    ['AbeBooks (used)', q => 'https://www.abebooks.com/servlet/SearchResults?kn='+encodeURIComponent(q)]];
+  function findRow(getQ){
+    const go = (mk) => { const q = String(getQ()||'').trim(); if (!q) return toast('Type the title or ISBN first, or scan it'); window.open(mk(q), '_blank', 'noopener'); };
+    return h('details',{class:'card soft'}, h('summary',null,'Find it: Amazon, your vendors, used copies, or a photo'),
+      h('p',{class:'small muted'},'Check Amazon first, then your vendors (better margin), then eBay or AbeBooks for a used or out-of-print copy. Each opens in a new tab with what you typed above.'),
+      h('div',{class:'row'}, FIND.map(([n, mk]) => h('button',{class:'btn ghost sm',type:'button',onclick:()=>go(mk)}, n)),
+        A.VIEWS.titles ? h('a',{class:'btn ghost sm',href:'#/titles'},'Your vendors (Title search)') : null),
+      h('p',{class:'small'}, h('b',null,'Only have a photo? '), 'If it has a barcode, use Scan the book above. No barcode (an old cover, a picture on their phone): open ',
+        h('a',{href:'https://lens.google.com/',target:'_blank',rel:'noopener'},'Google Lens'), ' or ', h('a',{href:'https://www.bing.com/visualsearch',target:'_blank',rel:'noopener'},'Bing Visual Search'),
+        ', upload the picture, and copy the title and author it finds into Item. The picture stays between you and that site; the app does not send it anywhere.'));
+  }
   function customersView(v){
     v.append(head('Customers · '+A.site().name, 'Customers and special orders', 'Regulars, what they like, birthdays, and special orders priced with your margin rules.'));
     if (A.guide) v.append(A.guide('orderin', 'How ordering a book in works'));
@@ -102,7 +118,9 @@
       h('label',{class:'f'},'Customer', h('select',{name:'c'}, list.map(c => h('option',{value:c.id},c.n)))),
       h('label',{class:'f'},'Item (title, ISBN or product)', h('input',{type:'text',name:'item',required:true,maxlength:'120'})),
       h('div',{class:'row'}, A.scanner.camButton(code => soScan(code), soCam, {once:true, camText:'📷 Scan the book'}), h('span',{class:'small muted'},'or scan it with the barcode scanner')), soCam,
-      h('label',{class:'f'},'Vendor', h('select',{name:'ven'}, vendors().filter(x => x.status !== 'Not using').map(x => h('option',null,x.name)))),
+      findRow(() => qf.querySelector('[name=item]').value),
+      h('label',{class:'f'},'Bought from', h('select',{name:'ven'}, vendors().filter(x => x.status !== 'Not using').map(x => x.name).concat(SHOPS.filter(n => !vendors().some(x => x.name.toLowerCase() === n.toLowerCase()))).map(n => h('option',null,n)))),
+      h('label',{class:'f'},'Their order number (optional; from the order email, so the app can follow it to your door)', h('input',{type:'text',name:'oref',maxlength:'40',placeholder:'e.g. 114-3120325-9275467'})),
       h('label',{class:'f'},'Your cost ($)', h('input',{type:'number',name:'cost',step:'0.01',min:'0',required:true})),
       h('label',{class:'f'},'Shipping for this item ($)', h('input',{type:'number',name:'ship',step:'0.01',min:'0',value:'0'})),
       h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'noret'}), 'The vendor won\'t take it back (non-returnable or short discount)'),
@@ -115,7 +133,7 @@
     qf.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(qf), c = list.find(x => x.id === d.get('c')), q = quote(+d.get('cost'), +d.get('ship')||0);
       if (!c) return toast('Add the customer first (bottom of this page)');
       c.orders.push({id:uid(), at:isoDay(new Date()), item:String(d.get('item')).trim(), ven:d.get('ven'), cost:+d.get('cost'), ship:+d.get('ship')||0, price:q.price, status:'To order',
-        noret:!!d.get('noret'), paid:Math.round((+d.get('paid')||0)*100)/100, when:{'To order':isoDay(new Date())}, contacts:[]}); A.save(); toast('Special order saved for '+c.n); A.route(); });
+        noret:!!d.get('noret'), paid:Math.round((+d.get('paid')||0)*100)/100, when:{'To order':isoDay(new Date())}, contacts:[], orderRef:String(d.get('oref')||'').trim()}); A.save(); toast('Special order saved for '+c.n); A.route(); });
     v.append(waitingCard(list), qf);
     A.scanner.listen(qf, soScan); { const carried = A.scanner.take(); if (carried) soScan(carried); }
     // customer cards
@@ -202,6 +220,8 @@
       h('span',{class:'small muted'}, o.ven+' · '+money(o.price)+' · '+(o.paid ? 'paid '+money(o.paid)+(due > 0 ? ', '+money(due)+' due' : ', paid in full') : 'nothing paid yet')+' · ordered '+A.fmtDate(o.at)+(o.noret ? ' · non-returnable' : '')),
       flag,
       h('div',{class:'row'}, STEPS.map(s2 => h('button',{class:'btn sm '+(st===s2?'':'quiet'),type:'button','aria-pressed':String(st===s2),onclick:()=>setStatus(s2)}, s2))),
+      OPEN.includes(st) ? h('label',{class:'f small'},'Their order number (so "Are my orders all in?" can follow it)', h('input',{type:'text',maxlength:'40',value:o.orderRef||'',placeholder:'From the order email',
+        onchange:e=>{ o.orderRef = e.target.value.trim(); A.save(); toast('Saved'); }})) : null,
       HOLD.includes(st) ? contactRow(c, o) : null);
   }
   function waitingCard(list){

@@ -188,8 +188,10 @@
     wants:{replace:'Ask for replacement copies.', refund:'Ask for a credit on your account.'},
     need:'Order or invoice number, ISBNs, quantities, photos.', keep:'Keep the books and the box until the claim is settled.',
     unsure:'Every vendor has its own window. Five days is the safe rule for freight damage; publishers often allow more, but don\'t count on it.', checked:'2026-12-04'};
-  const ruleFor = ven => CLAIM_RULES.find(r => r.match.test(ven||'')) || FALLBACK;
-  A.claimRule = ruleFor;
+  const baseRule = ven => CLAIM_RULES.find(r => r.match.test(ven||'')) || FALLBACK;
+  A.claimRule = baseRule;
+  // allin.js may wrap A.claimRule so the vendor's own claim window (vendors.claim_days) wins; always read through it.
+  const ruleFor = ven => (A.claimRule || baseRule)(ven);
   const CLAIM_DAYS = 5;
   const deliveredOn = x => (x.arrivedAt || x.doneAt || x.at || isoDay(new Date())).slice(0,10);
   const claimDue = x => A.addDays(deliveredOn(x), ruleFor(x.ven).days);
@@ -329,7 +331,8 @@
       +(c.why === 'missing' ? '' : ' We\'re keeping the damaged '+(c.n === 1 ? 'copy' : 'copies')+' and the box in case you need them.')+(r.id === 'faire' ? '' : '\n\nThe Blessed Fig Tree');
   }
   function damageClaim(v){
-    const x = R().find(s => s.id === A.param());
+    const [pid, qs] = String(A.param()).split('?'), wantLine = (/(?:^|&)line=([^&]+)/.exec(qs || '') || [])[1] || '';
+    const x = R().find(s => s.id === pid);
     if (!x){ v.append(h('a',{href:'#/damage',class:'small'},'← Find another order'), h('div',{class:'card'},'That shipment was not found.')); return; }
     const r = ruleFor(x.ven), due = claimDue(x), left = daysLeft(due);
     x.claims = x.claims || [];
@@ -345,6 +348,7 @@
     // new claim
     const lines = x.lines.filter(l => l.t || l.code);
     const pick = h('select',{name:'line','aria-label':'Which item'}, lines.map(l => h('option',{value:l.id}, (l.t||l.code)+(l.bad ? ' ('+l.bad+' marked damaged)' : ''))), h('option',{value:''},'Something not on the list'));
+    if (wantLine && lines.some(l => l.id === wantLine)) pick.value = wantLine;
     const other = h('input',{type:'text',name:'t',maxlength:'120',placeholder:'Title or ISBN'});
     const f = h('form',{class:'card grid'}, h('h2',null, x.claims.length ? 'Another item' : '2. What came in wrong'),
       lines.length ? h('label',{class:'f'},'Which item', pick) : null, h('label',{class:'f'},'Not on the list? Title or ISBN', other),
