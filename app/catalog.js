@@ -199,6 +199,15 @@
   const BIG = 40e6; // files larger than this are read in parts (ONIX only)
   const AV = {in_stock:['In stock','calm'], low:['Low stock','amber'], backorder:['Backorder','amber'], forthcoming:['Not out yet','grey'],
     out_of_print:['Out of print','red'], not_available:['Not available','red'], unknown:['Stock unknown','grey']};
+  // Check a vendor or shop directly, in this browser, signed in as you. The app never stores those passwords.
+  const ELSEWHERE = [
+    ['Penguin Random House', q => 'https://www.penguinrandomhouse.com/search/site?q=' + encodeURIComponent(q)],
+    ['Faire', q => 'https://www.faire.com/search?q=' + encodeURIComponent(q)],
+    ['Amazon', q => 'https://www.amazon.com/s?i=stripbooks&k=' + encodeURIComponent(q)],
+    ['eBay (used)', q => 'https://www.ebay.com/sch/i.html?_sacat=267&_nkw=' + encodeURIComponent(q)],
+    ['AbeBooks (used)', q => 'https://www.abebooks.com/servlet/SearchResults?kn=' + encodeURIComponent(q)]];
+  const elsewhere = q => h('details',{class:'small'}, h('summary',null,'Check it elsewhere (opens their site, signed in as you)'),
+    h('div',{class:'row'}, ELSEWHERE.map(([n, mk]) => h('a',{class:'btn quiet sm', href:mk(q), target:'_blank', rel:'noopener'}, n))));
   const ago = t => { if (!t) return ''; const d = Math.floor((Date.now() - new Date(t)) / 864e5); return d <= 0 ? 'checked today' : d === 1 ? 'checked yesterday' : 'checked ' + d + ' days ago'; };
   const notLive = v => v.append(h('div',{class:'card'}, h('p',null,'Title search uses the shared database. Sign in to the live app (not the sample version) after the owner runs supabase/catalog.sql.')));
 
@@ -294,8 +303,10 @@
       out.replaceChildren();
       const isb = isbn13(lastQ);
       if (!data.length){
-        out.append(h('div',{class:'card'}, h('p',null,'No vendor list has this yet.'), isb ? h('button',{class:'btn ghost', type:'button', onclick:() => openLib(isb)}, 'Look it up on Open Library') : h('p',{class:'small muted'},'Try the ISBN, or fewer words.')));
+        out.append(h('div',{class:'card'}, h('p',null,'No vendor list has this yet.'), isb ? h('button',{class:'btn ghost', type:'button', onclick:() => openLib(isb)}, 'Look it up on Open Library')
+          : h('button',{class:'btn ghost', type:'button', onclick:() => olSearch(lastQ)}, 'Find the book (Open Library)'), elsewhere(lastQ)));
         return; }
+      out.append(elsewhere(lastQ));
       data.forEach(t => {
         const meta = [t.contributors, [t.imprint || t.publisher, t.format].filter(Boolean).join(', '), t.pub_date ? t.pub_date.slice(0,4) : '', t.list_price != null ? 'List ' + fmt(+t.list_price) : ''].filter(Boolean).join(' · ');
         const card = h('div',{class:'card'}, h('h2',null, t.title + (t.subtitle ? ': ' + t.subtitle : '')), h('p',{class:'small muted'}, meta + ' · ' + t.item_key.replace(/^sku:/, 'SKU ')));
@@ -305,6 +316,22 @@
         t.offers.forEach(o => card.append(offerRow(t, o)));
         out.append(card);
       });
+    }
+    // Not in any vendor list: find the edition by title or author in Open Library's free catalog, then add it here by ISBN.
+    async function olSearch(q){
+      out.replaceChildren(h('p',{class:'muted'},'Looking in Open Library…'));
+      let docs = [];
+      try { const r = await fetch('https://openlibrary.org/search.json?limit=8&fields=key,title,subtitle,author_name,isbn,publisher,first_publish_year,edition_count&q=' + encodeURIComponent(q));
+        if (r.ok) docs = (await r.json()).docs || []; } catch(_){}
+      const list = docs.map(d => ({d, isbns:[...new Set((d.isbn || []).map(isbn13).filter(Boolean))]})).filter(x => x.isbns.length);
+      if (!list.length){ out.replaceChildren(h('div',{class:'card'}, h('p',null,'Open Library has nothing for that either. Try the author\'s last name and one title word, or ask a vendor.'), elsewhere(q))); return; }
+      out.replaceChildren(h('div',{class:'card'}, h('h2',null,'Found in Open Library'),
+        h('p',{class:'small muted'},'Pick the edition. Adding it puts the title in your search so you can price and order it; check the ISBN with the vendor, since one book can have many editions.'),
+        h('div',{class:'list'}, list.map(({d, isbns}) => { const pick = h('select',{'aria-label':'Edition ISBN'}, isbns.slice(0, 12).map(x => h('option',{value:x}, x)));
+          return h('div',{class:'item'}, h('b',null, d.title + (d.subtitle ? ': ' + d.subtitle : '')),
+            h('span',{class:'small muted'}, [(d.author_name || []).slice(0,2).join(', '), (d.publisher || [])[0], d.first_publish_year, d.edition_count ? d.edition_count + ' editions' : ''].filter(Boolean).join(' · ')),
+            h('div',{class:'row'}, isbns.length > 1 ? pick : h('span',{class:'small'}, isbns[0]), h('button',{class:'btn sm', type:'button', onclick:() => openLib(isbns.length > 1 ? pick.value : isbns[0])}, 'Add to Title search'))); })),
+        elsewhere(q)));
     }
     async function openLib(isb){
       out.replaceChildren(h('p',{class:'muted'},'Looking up…'));
@@ -320,6 +347,99 @@
     if (lastRes) show(lastRes);
     setTimeout(() => inp.focus(), 0);
   }
+
+  // ---------- importing one file (picked by hand, or from the feed inbox) ----------
+  // Small files are parsed whole; a large ONIX feed is read 8 MB at a time and each complete <Product> is sent as it goes.
+  async function importBlob(vendorId, blob, name, prog, feedPath){
+    if (/\.xlsx?$/i.test(name)) throw new Error(name + ' is an Excel file. Ask the vendor for CSV or ONIX, or open it and Save As CSV.');
+    const big = blob.size > BIG, first = parse(name, await (big ? blob.slice(0, 4e6) : blob).text());
+    if (big && first.kind !== 'onix') throw new Error(name + ' is ' + Math.round(blob.size/1e6) + ' MB. Files over ' + BIG/1e6 + ' MB need to be ONIX, or split into smaller CSV files.');
+    const st = await A.sb.rpc('start_catalog_import', {p_vendor:vendorId, p_kind:first.kind, p_file:name});
+    if (st.error) throw new Error(st.error.message);
+    let done = 0, nt = 0, no = 0;
+    async function send(rows, pos){
+      for (let i = 0; i < rows.length; i += 500){
+        let r = await A.sb.rpc('import_catalog_rows', {p_import:st.data, p_rows:rows.slice(i, i + 500)});
+        if (r.error) r = await A.sb.rpc('import_catalog_rows', {p_import:st.data, p_rows:rows.slice(i, i + 500)}); // one retry for a dropped connection
+        if (r.error) throw new Error('Stopped after ' + done.toLocaleString() + ' rows: ' + r.error.message + '. Importing the same file again is safe.');
+        done += r.data.rows; nt += r.data.new_titles; no += r.data.offers; if (prog) prog(done, pos);
+      }
+    }
+    if (!big) await send(first.rows, blob.size);
+    else { let pos = 0, carry = '';
+      while (pos < blob.size){
+        const chunk = carry + await blob.slice(pos, pos + 8e6).text(); pos += 8e6;
+        const cut = pos >= blob.size ? chunk.length : Math.max(chunk.lastIndexOf('</Product>'), chunk.lastIndexOf('</product>'));
+        if (cut < 0){ carry = chunk; continue; }
+        const end = pos >= blob.size ? cut : cut + 10;
+        await send(fromOnix(chunk.slice(0, end)).rows, Math.min(pos, blob.size)); carry = chunk.slice(end);
+      } }
+    if (feedPath) await A.sb.rpc('mark_feed_import', {p_import:st.data, p_path:feedPath});
+    return {done, nt, no, kind:first.kind};
+  }
+
+  // ---------- feed inbox: vendor files that arrive on their own ----------
+  // Vendors (Penguin Random House's daily ONIX and stock files) deliver into the private storage bucket 'vendor-feeds',
+  // one folder per vendor (prh/, faire/ ...). Nobody's password is stored: the vendor writes with a key the owner made.
+  // When a manager or the owner opens the app, new files are imported in the background, oldest first.
+  const FEED = 'vendor-feeds';
+  const folderVendor = (folder, vendors) => { const f = String(folder).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const key = s => { s = String(s).toLowerCase(); return /penguin|random house|\bprh\b/.test(s) ? 'prh' : s.replace(/[^a-z0-9]/g, ''); };
+    return vendors.find(v => key(v.name) === (f === 'penguinrandomhouse' ? 'prh' : f)) || vendors.find(v => key(v.name).startsWith(f) && f.length >= 3); };
+  async function feedFiles(){
+    const st = A.sb.storage.from(FEED), top = await st.list('', {limit:100});
+    if (top.error) return {error:top.error};
+    const files = [];
+    for (const d of top.data || []){ if (d.id) continue; // a folder (files at the top level are ignored: put them in a vendor folder)
+      const r = await st.list(d.name, {limit:1000, sortBy:{column:'created_at', order:'asc'}});
+      (r.data || []).filter(x => x.id && !/^\./.test(x.name)).forEach(x => files.push({folder:d.name, path:d.name + '/' + x.name, name:x.name, size:(x.metadata || {}).size || 0, at:x.created_at})); }
+    const seen = new Set(); const paths = files.map(x => x.path);
+    for (let i = 0; i < paths.length; i += 200){ const r = await A.sb.from('catalog_imports').select('feed_path').in('feed_path', paths.slice(i, i + 200)); (r.data || []).forEach(x => seen.add(x.feed_path)); }
+    files.forEach(x => x.done = seen.has(x.path));
+    return {files};
+  }
+  let feedRunning = false;
+  async function runFeeds(vendors, onEach){
+    if (feedRunning) return {skipped:true}; feedRunning = true;
+    const out = {ok:0, rows:0, failed:[], noVendor:[]};
+    try {
+      const r = await feedFiles(); if (r.error) throw r.error;
+      for (const x of r.files.filter(y => !y.done)){
+        const v = folderVendor(x.folder, vendors); if (!v){ out.noVendor.push(x.path); continue; }
+        try { const dl = await A.sb.storage.from(FEED).download(x.path); if (dl.error) throw new Error(dl.error.message);
+          const res = await importBlob(v.id, dl.data, x.name, null, x.path); out.ok++; out.rows += res.done; if (onEach) onEach(x, res); }
+        catch(e){ out.failed.push(x.path + ': ' + e.message); }
+      }
+    } finally { feedRunning = false; }
+    return out;
+  }
+  function feedCard(vendors){
+    const list = h('div',{class:'small'}, h('p',{class:'muted'},'Checking…'));
+    const card = h('div',{class:'card grid'}, h('h2',null,'Feed inbox'),
+      h('p',{class:'small muted'},'Files a vendor sends on its own (Penguin Random House\'s daily title and stock files) land here and load into Title search by themselves whenever a manager or the owner opens the app. One folder per vendor: prh/, faire/ and so on.'), list);
+    (async () => {
+      const r = await feedFiles();
+      if (r.error){ list.replaceChildren(h('p',{class:'small muted'}, /not found|bucket/i.test(r.error.message || '') ? 'The inbox is not set up yet: run supabase/vendor-feeds.sql (also in go-live.sql).' : 'Could not read the inbox: ' + r.error.message)); return; }
+      const fresh = r.files.filter(x => !x.done);
+      list.replaceChildren(
+        h('p',null, r.files.length ? r.files.length + ' file' + (r.files.length === 1 ? '' : 's') + ', ' + (fresh.length ? fresh.length + ' new' : 'all loaded') + '.' : 'Empty. Once a vendor\'s feed is set up, files show up here.'),
+        r.files.length ? h('ul',null, r.files.slice(-8).reverse().map(x => h('li',null, x.path + ' · ' + Math.max(1, Math.round(x.size/1e3)).toLocaleString() + ' KB · ' + (x.done ? 'loaded' : folderVendor(x.folder, vendors) ? 'new' : 'no vendor named like "' + x.folder + '"')))) : null,
+        fresh.length ? h('button',{class:'btn sm', type:'button', onclick:async e => { e.target.disabled = true; e.target.textContent = 'Loading…';
+          const o = await runFeeds(vendors); toast(o.skipped ? 'Already loading in the background' : o.ok + ' file' + (o.ok === 1 ? '' : 's') + ' loaded, ' + o.rows.toLocaleString() + ' rows' + (o.failed.length ? '; ' + o.failed.length + ' failed' : ''));
+          if (o.failed.length) list.append(h('p',{class:'msg err'}, o.failed.join(' · '))); else A.route(); }}, 'Load new files now') : null);
+    })();
+    return card;
+  }
+  // background: once a day, when a manager or the owner has the live app open
+  function feedsInBackground(){
+    if (!live() || rank() < 3) return;
+    const k = 'ss-feeds-' + (A.state().site || ''), today = new Date().toISOString().slice(0, 10);
+    try { if (localStorage.getItem(k) === today) return; localStorage.setItem(k, today); } catch(_){ return; }
+    setTimeout(async () => { const vs = await A.sb.from('vendors').select('id,name'); if (vs.error) return;
+      const o = await runFeeds(vs.data || []); if (o.ok) toast('Vendor feeds: ' + o.ok + ' new file' + (o.ok === 1 ? '' : 's') + ' loaded into Title search'); }, 4000);
+  }
+  if (A.homeHooks) A.homeHooks.push(() => { feedsInBackground(); });
+  if (A.ownerHooks) A.ownerHooks.push(() => { feedsInBackground(); });
 
   // ---------- imports and vendor discounts (managers and owners) ----------
   async function importView(v){
@@ -359,36 +479,15 @@
       h('label',{class:'f'},'Vendor', vs), h('label',{class:'f'},'File', fi), prev, go);
     f.addEventListener('submit', async e => {
       e.preventDefault(); if (!parsed) return; go.disabled = true;
-      const st = await A.sb.rpc('start_catalog_import', {p_vendor:vs.value, p_kind:parsed.kind, p_file:fi.files[0].name});
-      if (st.error){ toast(st.error.message); go.disabled = false; return; }
-      const file = fi.files[0]; let done = 0, nt = 0, no = 0;
-      const bar = h('progress',{max:String(parsed.big ? file.size : parsed.rows.length), value:'0'}), msg = h('p',{class:'small muted'},'Importing… keep this screen open.');
+      const file = fi.files[0], bar = h('progress',{max:String(file.size), value:'0'}), msg = h('p',{class:'small muted'},'Importing… keep this screen open.');
       prev.replaceChildren(bar, msg);
-      async function send(rows){
-        for (let i = 0; i < rows.length; i += 500){
-          let r = await A.sb.rpc('import_catalog_rows', {p_import:st.data, p_rows:rows.slice(i, i + 500)});
-          if (r.error) r = await A.sb.rpc('import_catalog_rows', {p_import:st.data, p_rows:rows.slice(i, i + 500)}); // one retry for a dropped connection
-          if (r.error) throw new Error('Stopped after ' + done.toLocaleString() + ' rows: ' + r.error.message + '. Importing the same file again is safe.');
-          done += r.data.rows; nt += r.data.new_titles; no += r.data.offers; if (!parsed.big) bar.value = done; msg.textContent = done.toLocaleString() + ' rows so far…';
-        }
-      }
       try {
-        if (!parsed.big) await send(parsed.rows);
-        else { // large ONIX feed: read 8 MB at a time and send each complete <Product> as it goes
-          let pos = 0, carry = '';
-          while (pos < file.size){
-            const chunk = carry + await file.slice(pos, pos + 8e6).text(); pos += 8e6;
-            const cut = pos >= file.size ? chunk.length : Math.max(chunk.lastIndexOf('</Product>'), chunk.lastIndexOf('</product>'));
-            if (cut < 0){ carry = chunk; continue; }
-            const end = pos >= file.size ? cut : cut + 10;
-            await send(fromOnix(chunk.slice(0, end)).rows); carry = chunk.slice(end); bar.value = Math.min(pos, file.size);
-          }
-        }
-      } catch(err){ prev.append(h('p',{class:'msg err'}, err.message)); return; }
-      prev.replaceChildren(h('p',{class:'msg'}, 'Done: ' + done.toLocaleString() + ' rows, ' + nt.toLocaleString() + ' new titles, ' + no.toLocaleString() + ' vendor listings updated.'));
+        const r = await importBlob(vs.value, file, file.name, (n, pos) => { msg.textContent = n.toLocaleString() + ' rows so far…'; bar.value = pos; });
+        prev.replaceChildren(h('p',{class:'msg'}, 'Done: ' + r.done.toLocaleString() + ' rows, ' + r.nt.toLocaleString() + ' new titles, ' + r.no.toLocaleString() + ' vendor listings updated.'));
+      } catch(err){ prev.append(h('p',{class:'msg err'}, err.message)); go.disabled = false; return; }
       parsed = null; fi.value = '';
     });
-    box.append(f);
+    box.append(feedCard(vendors), f);
     // 2. Shopify: every product becomes searchable and orderable, linked to the vendor you order it through
     const sh = h('div',{class:'card grid'}, h('h2',null,'Products from Shopify'),
       h('p',{class:'small muted'},'Every Shopify product with an ISBN or SKU is added to Title search every hour. Link each Shopify vendor name (publisher or Faire brand) to the vendor you order it through, and its products get that vendor’s stock, cost and reorder suggestions. Faire items keep the wholesale cost Faire’s Shopify app recorded.'),
