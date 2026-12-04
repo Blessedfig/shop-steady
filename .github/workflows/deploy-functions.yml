@@ -32,7 +32,7 @@ jobs:
       - uses: supabase/setup-cli@v1
         if: steps.ready.outputs.ok == 'yes'
         with:
-          version: 2.20.5
+          version: latest
       - name: Deploy
         if: steps.ready.outputs.ok == 'yes'
         run: |
