@@ -32,6 +32,8 @@ jobs:
         run: node shop-steady/tests/catalog-test.js
       - name: Orders all in? (vendor emails, matching, follow-ups)
         run: node shop-steady/tests/allin-test.js
+      - name: Customer memory (search, sheet import, privacy)
+        run: node shop-steady/tests/custmem-test.js
       - name: Phone order line tests
         run: |
           node shop-steady/tests/phone-line-test.mjs
