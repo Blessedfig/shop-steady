@@ -526,5 +526,195 @@
    "gaze"
   ],
   "fixed": "Walt made more anxious; the broom closet door (added to the back room Dec 4) was wrongly removed in the first fix and patched back in from the first draw"
+ },
+ "sitcom-shrink-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-disaster-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-disaster-2": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-contracts-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-records-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-records-2": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-hiring-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-help-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-talkers-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-talkers-2": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
  }
 }
