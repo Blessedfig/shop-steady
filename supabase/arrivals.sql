@@ -23,7 +23,7 @@ exception when duplicate_object then null; end $$;
 -- Remind at 10 to be safe; the note keeps the 30 in view. Only fills it in if nobody has set it yet.
 update public.vendors
    set claim_days = 10,
-       claim_how = 'Report within 10 days to be safe (PRH confirmations say 30 days after the books arrive). File one claim per invoice in PRH Self-Service; tick Replacement on each line you want resent, no tick means a refund. Help: https://selfservice-help.penguinrandomhouse.biz/?p=55'
+       claim_how = 'Report within 10 days to be safe (PRH confirmations say 30 days after the books arrive). In PRH Self-Service open the invoice and click Place Claim at the top; tick Replacement on each line you want resent, no tick means a refund. Help: https://selfservice-help.penguinrandomhouse.biz/invoices-credits-and-claims/'
  where name ilike '%penguin%' and claim_days is null;
 
 -- Staff screens read vendors through vendor_directory; add the claim window (not secret, so everyone signed in sees it).
