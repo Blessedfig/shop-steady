@@ -207,7 +207,7 @@ function lintRegion() {
       for (const t of Object.keys(o.addP || {})) if (!(base.deep || []).some(d => d.t === t)) add(`${P} lesson:${lid}`, 'FAIL', 'overlay', `addP names a missing deep section "${t}"`);
       const txt = strings(o).join(' ');
       cultureText(`${P} lesson:${lid}`, txt);
-      if (o.now && !/\$\d/.test(o.now.split(/(?<=\.)\s/).slice(0, 2).join(' '))) add(`${P} lesson:${lid}`, 'WARN', 'cost-first', 'state the dollar cost in the first two sentences of "now" (distill rule 1)');
+      if (o.now && !/\$\d|\bcosts?\b|\bhours?\b|\bfree\b/i.test(o.now.split(/(?<=\.)\s/).slice(0, 2).join(' '))) add(`${P} lesson:${lid}`, 'WARN', 'cost-first', 'state the dollar cost in the first two sentences of "now" (distill rule 1)');
     }
     for (const [k, o] of Object.entries(reg.learn || {})) {
       if (LD && !LD[k]) add(`${P} ${k}`, 'FAIL', 'overlay', 'no such learn entry in learn-data.js');

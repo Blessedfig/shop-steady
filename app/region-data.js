@@ -78,6 +78,28 @@ window.SSRegion = (function(){
           addP:{'Coinsurance: the trap in the fine print':['It has happened on Fifth Avenue. In December 1891 a fire took Strasser\'s general store at the Superior corner. The stock was worth $40,000 and insured for $28,500, about 71% (Weekly News Item, Dec. 12, 1891). Under an 80% clause today, that gap would cut every claim, not just the big one.']},
           roles:{staff:'If someone gets hurt or something breaks, help first. Then, before your shift ends, write down what happened, when, and who saw it, and tell the owner. Don\'t say whose fault it was.',
             lead:'Same, plus take photos of the spot (the ice, the wet floor, the shelf) and keep any broken item.'}
+        },
+        disaster:{
+          now:'An hour and a phone video cost nothing, and they decide whether you reopen. Fifth Avenue has burned more than once: in 1891 the city\'s own records went up in the clerk\'s store because "the city did not own a safe" (Weekly News Item, Dec. 12, 1891).',
+          tip:'If the store burned tonight, could you prove what was in it? A five-minute video of every shelf answers that.',
+          steps:['Walk the store with your phone and record a video of every shelf, fixture and the back room. Redo it every year in early November, before the Christmas stock comes in.',
+            {t:'Make sure the app\'s data is backed up off-site.', href:'#/records'},
+            'Write down who to call: insurance agent and claim number, landlord, utilities, the furnace repair shop, alarm company, bank, key vendors. Keep a copy at home.',
+            'Show every staff member the exits, the fire extinguisher, the power and water shut-offs and the furnace. In a cold snap, everyone should know what to do if the heat fails overnight and the pipes start to freeze.',
+            'Use strong passwords and two-step sign-in on email, Shopify and the bank.']
+        },
+        records:{
+          tip:'In 1891 Antigo\'s city records burned because "the city did not own a safe." Every receipt you snap is in the app\'s safe, backed up off-site.'
+        },
+        cash:{
+          now:'Add up one month of rent, heat, insurance, loan payments and payroll: that is the cushion to aim for. Here, March and April are the slowest months on every local measure, and the bills don\'t shrink with them. A cushion carries you to summer and the December rush.',
+          steps:['Add up one month of fixed costs (rent or mortgage, heat and utilities, insurance, loan payments, payroll, software).',
+            'Open a separate savings account for the cushion, and one for taxes (sales tax and income tax). A local credit union or bank is fine.',
+            'Set an automatic weekly transfer, even a small one. Raise it after the mid-November to mid-December rush, so it is there in March.',
+            {t:'Check "left over this month" every week.', href:'#/week'}]
+        },
+        property:{
+          now:'Rent or a mortgage is usually your biggest fixed cost, and an old building adds repair bills on top. Most Fifth Avenue storefronts are brick from the 1890s to the 1910s, rebuilt after the fires. A roof, furnace or wall that old is a bill someone pays, and the lease or the deed decides who.'
         }
       },
       learn:{
