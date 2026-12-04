@@ -36,6 +36,24 @@ Order, shortest to tallest: June, Walt (heads about level), Roscoe, Margot and s
 5. Run the QA check below. If the picture is wrong overall, reject and regenerate in a new chat. If one spot is wrong (a hollow book, a loose bun, a third hand), fix just that spot (next section).
 6. Save as `app/art/guides/<id>.webp` (720x480 landscape, 600x600 square) and add the id to `ART` in `app/guides-data.js`.
 
+## Triple check before a picture is used (Christian, Dec 4 2026)
+
+1. Count hands: every person has exactly two hands, five fingers each; whatever they hold (phone, pencil, mug,
+   tablet) is in one of those two hands. A third hand on a notepad fails.
+2. Character sheet: hair (June's HIGH PUFF BUN with the scarf bow, Walt's bald top, Sam's shaggy blond), outfit,
+   props and heights match the lineup.
+3. Hand direction (Christian, Dec 4: Roscoe's pointing hand was backwards): zoom in on EVERY hand, one at a time.
+   Trace each hand back along its arm to its shoulder. Check that it is the right hand or left hand it should be,
+   that the palm or back faces the way that arm allows, and that the thumb is on the correct side (on a right hand
+   seen palm-out, the thumb is on the viewer's left). A hand that only "counts right" can still fail.
+4. Depth and physics (Christian, Dec 4: Sam's legs in front of a counter he writes on): who is in front of what.
+   Anyone writing on, leaning on or standing at a counter or desk is BEHIND it (legs hidden by its front) or clearly
+   beside it, never with legs in front and hands on top. No body passing through furniture, no floating objects,
+   feet on the floor, cords and straps that connect to something, nothing melting.
+5. Expression fits the scene and the sheet (June's mouth mostly closed; Sam's tongue out only when the scene asks).
+Look at the picture at full size, then crop each person and each hand. Fix one spot with the Comment tool; redraw
+when hands or bodies are wrong.
+
 ## Warmth in the staging (sitcom stills)
 
 Characters look at each other, with readable feelings: pride, worry, support, admiration. Show care through plain
@@ -68,6 +86,7 @@ Characters (compare against the lineup)
 - [ ] Walt: pear-shaped, bald pink crown, gray walrus mustache, glasses on head, brandy/pine plaid, pine suspenders, cream mug.
 - [ ] Sam: tallest of the crew, shaggy blond tufts, freckles, pine hoodie, mustard lanyard, cuffed jeans, gray scanner.
 - [ ] June: brown skin, high puff bun with pine scarf bow, gold hoops, pencil behind right ear, mustard cardigan, pine trousers, tablet.
+- [ ] June's expression fits the scene: usually a closed-mouth or soft smile, not the wide open grin every time (Christian, Dec 4 2026).
 - [ ] Margot: chestnut waves, tortoiseshell glasses, pine blazer and cropped trousers, cream blouse, portfolio.
 - [ ] Augustus: 86, very tall, stooped, white wispy hair and short beard, round gold specs, navy double-breasted blazer, walnut cane.
 - [ ] Roscoe: wiry, toothy grin, gray temples and a stray curl, mustard/brandy houndstooth coat, pine knit tie, spilling briefcase.
