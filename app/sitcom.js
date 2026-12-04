@@ -2,7 +2,7 @@
 //   A.sitcomAt(key, at)  -> a node with that spot's scene(s), or null.  key: 'lesson:insurance', at: 'now' | 'short' | 'steps' | 'end'
 //   A.sitcomRoscoe(key)  -> Roscoe's "two shops" card for that topic, or null
 //   A.sitcomTopics()     -> keys that have scenes (for tests and the scene list)
-// Balloons sit in a band above the picture with tails pointing down at the speaker, so they never cover the art and
+// Balloons stack in a band above the picture in speaking order, each leaning toward its speaker, so they never cover the art and
 // stay readable on a phone. The laugh-track sign lights up on the picture's corner. A scene with no picture yet shows
 // as a script card. Anyone can hide the scenes ("Hide comic scenes", kept on this device) and bring them back.
 (function(){
@@ -13,9 +13,10 @@
   const name = who => D.WHO[who] || who;
 
   function balloons(say, cap){
-    const list = say || [];  // speaking order; the data keeps the first speaker on the left (comics read left to right)
-    return h('div',{class:'sc-band'}, cap ? h('div',{class:'sc-cap'}, cap) : null, h('div',{class:'sc-bals'}, list.map(([who, t, x]) => h('div',{class:'sc-bal sc-'+who, style:'--x:'+(x || 50)},
-      h('b',{class:'sc-who'}, name(who)), h('span',null, t)))));
+    const list = say || [];  // speaking order, top to bottom; each balloon leans toward its speaker's side of the picture
+    return h('div',{class:'sc-band'}, cap ? h('div',{class:'sc-cap'}, cap) : null, h('div',{class:'sc-bals'}, list.map(([who, t, x]) => h('div',{class:'sc-msg '+((x || 50) > 55 ? 'sc-r' : 'sc-l')},
+      h('img',{class:'sc-face', src:'art/faces/'+who+'.webp', alt:'', width:'40', height:'40', loading:'lazy'}),
+      h('div',{class:'sc-bal sc-'+who}, h('b',{class:'sc-who'}, name(who)), h('span',null, t))))));
   }
   function still(sc, n){
     const src = D.art(sc.art);
@@ -28,8 +29,25 @@
         n.trope && n.i === 1 ? h('span',{class:'sc-trope', title:'The classic sitcom setup this episode is built on'}, 'A classic: ' + n.trope) : null),
       balloons(sc.say, sc.cap), pic,
       sc.after && sc.after.length ? h('div',{class:'sc-after'}, sc.after.map(([who, t]) => h('p',null, h('b',{class:'sc-'+who}, name(who)+': '), t))) : null,
+      sc.numbers ? numbers(sc.numbers) : null,
       sc.learn ? h('figcaption',{class:'sc-learn'}, h('span',{class:'sc-learn-ic','aria-hidden':'true'}, '💡'),
         h('div',null, h('b',null,'What this means for you'), h('p',null, sc.learn), sc.step ? h('a',{class:'small', href:'#sc-step-'+sc.step, onclick:e => { e.preventDefault(); goStep(sc.step); }}, 'Go to step '+sc.step+' →') : null)) : null);
+  }
+  const money = n => '$' + Math.round(n).toLocaleString('en-US');
+  // The numbers next to the picture: one headline, then one bar per row, every bar labeled with its words and its dollars
+  // (so the colors are never the only clue). 'good' = what doing it right costs or pays you, 'bad' = what skipping it costs.
+  function numbers(n){
+    const fmt = n.unit === '%' ? v => v + '%' : money;
+    const max = Math.max(...n.rows.map(r => r[2])) || 1;
+    const legend = [['good','Doing it right'], ['bad','Skipping it']].filter(([k]) => n.rows.some(r => r[0] === k));
+    return h('div',{class:'sc-nums'},
+      h('p',{class:'sc-nums-head'}, n.head),
+      h('div',{class:'sc-nums-key small', 'aria-hidden':'true'}, legend.map(([k, t]) => h('span',null, h('i',{class:'sc-sw sc-'+k}), t))),
+      h('ul',{class:'sc-bars'}, n.rows.map(([k, t, v]) => h('li',{class:'sc-row sc-'+k, tabindex:'0', title:t+': '+fmt(v), 'aria-label':(k === 'good' ? 'Doing it right. ' : k === 'bad' ? 'Skipping it. ' : '')+t+': '+fmt(v)},
+        h('span',{class:'sc-row-t'}, t),
+        h('span',{class:'sc-track'}, h('span',{class:'sc-lane'}, h('span',{class:'sc-fill', style:'width:'+Math.max(2, v / max * 100).toFixed(1)+'%'})), h('b',{class:'sc-val'}, fmt(v)))))),
+      n.note ? h('p',{class:'small muted sc-nums-note'}, n.note) : null,
+      n.src && n.src.length ? h('p',{class:'small muted sc-nums-src'}, 'Sources: ', n.src.map(([t, u]) => h('a',{href:u, target:'_blank', rel:'noopener'}, t))) : null);
   }
   function goStep(i){ const el = document.querySelectorAll('.bas-lesson .gsteps li, .bas-lesson ol li, .bas-lesson .gstep')[i-1]; if (el){ el.scrollIntoView({behavior:'smooth', block:'center'}); el.classList.add('sc-flash'); setTimeout(() => el.classList.remove('sc-flash'), 1600); } }
 

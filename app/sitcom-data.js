@@ -14,6 +14,8 @@
 //   augustus  a respectable '90s sitcom dad who sits you down for the lesson, with deadpan on top: long shaggy-dog
 //             setups, a dry anti-climax, then one sincere line. Jokes are original, never borrowed.
 //
+// Each still is a standalone gag (Christian, Dec 3): setup and punchline in 2 or 3 short balloons, punchline last,
+// nothing trailing off and nothing spilling under the picture. It frames the lesson; the tutorial below teaches it.
 // Staging (Christian, Dec 3): the interactions between characters are the main dynamic. Nobody talks to the reader
 // except as a deliberate fourth-wall break for a direct lesson.
 // Rules: no words in the art (balloons, caption boxes and the laugh-track sign are drawn here, over the picture, so
@@ -28,8 +30,10 @@
 //   art    picture id;  cap  optional caption box (narration, top left)
 //   say    balloons: [who, text, x]  x = where the speaker's head is, in % across the picture. Balloons sit in a
 //          band above the picture (they never cover the art) and their tails point down at x.
-//   after  optional script lines under the picture (the beat after the still): [who, text]
 //   laugh  the studio audience sign: LAUGHTER, APPLAUSE, OOOOH!, AWWW, CHEERS
+//   numbers  optional chart beside the picture: what doing it right saves you, in dollars:
+//          {head (the one-line headline), rows:[[kind 'good'|'bad'|'plain', label, dollars]], unit ('%' for shares), note, src:[[title, url]]}
+//          The picture shows what happens; the numbers show what it costs or saves. Label examples as examples.
 //   learn  the takeaway, one or two sentences;  step  which "Do this" step it sets up (1-based), optional
 // Per topic: ep (episode title), trope (the classic sitcom setup it is built on, shown on the first slate), and optionally:
 //   roscoe  Roscoe's "two shops" card (Goofus and Gallant): {q, cut:{t, gain, cost}, keep:{t, gain, cost}, speech}.
@@ -46,17 +50,25 @@
       {at:'now', title:'Cold open', art:'sitcom-insurance-1',
         say:[['walt','Caught it! Who needs insurance?', 30], ['sam','I saved the poetry shelf!', 52], ['june','Walt. That was your coffee.', 75]],
         laugh:'LAUGHTER',
+        numbers:{head:'A year of coverage: about $1,900. One bad day without it: $35,000 to $80,000.',
+          rows:[['good','A year of a business owner\'s policy for a storefront',1920],['bad','Average water or freezing damage claim',35000],['bad','Average customer slip-and-fall claim',45000],['bad','Average fire claim',80000]],
+          note:'Claims are 2025 small-business averages, and they cover repairs only, not the weeks you are closed. The policy is the middle of what storefront shops pay ($131 to $190 a month).',
+          src:[['The Hartford small-business claims study, Dec 2025','https://www.insurancejournal.com/news/national/2025/12/10/850545.htm'],['Insureon: what a business owner\'s policy costs','https://www.insureon.com/small-business-insurance/business-owners-policy/cost']]},
         learn:'A mug is not a plan. One leak, fire or slip-and-fall can close a shop; insurance turns it into a bad month instead.', step:1},
       {at:'short', title:'Act one: three little words', art:'sitcom-insurance-2',
-        say:[['margot','Three words decide what you get back: the limit, the deductible, and...', 20], ['roscoe','Ooh! Replacement cost versus actual cash val...', 82]],
-        after:[['margot','Hand up first, Roscoe. ...Yes. Very good. Gold star.'], ['walt','(under his breath) Eleven years they\'ve been doing this.']],
+        say:[['margot','Three words decide what insurance pays you. Anyone?', 20], ['roscoe','Limit! Deductible! Replacement cost! Do I get a gold star?', 82]],
         laugh:'OOOOOH!',
+        numbers:{head:'Same fire, same shelves: replacement cost pays you $10,000 more.',
+          rows:[['good','Replacement cost pays',19500],['bad','Actual cash value pays',9500]],
+          note:'Example: $20,000 of 8-year-old shelving and fixtures, worn to half their value, and a $500 deductible (the usual deductible on a small-business policy).',
+          src:[['Insureon: what a business owner\'s policy costs','https://www.insureon.com/small-business-insurance/business-owners-policy/cost']]},
         learn:'Limit: the most they will pay. Deductible: what you pay first. Replacement cost pays new-for-old; actual cash value pays old-minus-wear. Ask for replacement cost.', step:3},
       {at:'steps', title:'The den', art:'sitcom-insurance-3',
-        cap:'Augustus has a story. It is going somewhere. Eventually.',
-        say:[['augustus','1958. Hardware store. Burned to the ground. Insurance man asks, "Do you have a copy of your policy?" I said, "I did. It was in the store."', 28], ['walt','...So what happened?', 66]],
-        after:[['augustus','Walt. It was in the store.'], ['augustus','Keep a copy somewhere that isn\'t the thing you\'re insuring, and call your agent every year. That\'s the whole lesson. The rest is just fire.']],
+        say:[['augustus','1958, my store burned down. The insurance man asked for my copy of the policy.', 28], ['walt','Did you have one?', 66], ['augustus','I did. It was in the store.', 28]],
         laugh:'LAUGHTER',
+        numbers:{head:'A 10-minute call each year can be worth $30,000.',
+          rows:[['plain','What a total loss would cost to replace today',90000],['bad','What a limit set 5 years ago pays',59500],['good','What it pays after a yearly call to raise the limit',89500]],
+          note:'Example: a shop whose stock and fixtures grew from $60,000 to $90,000 since the policy was written, with a $500 deductible. Your limit is the most the policy will ever pay.'},
         learn:'Save your policy in Business records today, and put the renewal date on the calendar.', step:1}
     ],
     roscoe:{q:'Skip the policy, or buy it?',

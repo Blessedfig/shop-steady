@@ -72,3 +72,16 @@ Everything stays fit for required staff training: nothing suggestive, nothing co
 Augustus, the father figure with stories; June and Sam, sibling-style teasing with fierce loyalty; June and Walt, the
 young one managing up; Margot and Roscoe, opposites with banter and a slow burn that never lands in a lesson (near
 moments get interrupted, they step apart, PG always); the whole crew, the workplace family.
+
+## Each still is a standalone gag (Christian, Dec 3 2026)
+
+For now a scene frames the lesson at hand: it sets the mood and lands a chuckle right before the tutorial. It does not
+carry the walkthrough (a fuller comic walkthrough may come later). Rules, checked by tests/sitcom-test.js: 2 or 3
+balloons, setup then punchline, punchline last; each balloon 80 characters or fewer; nothing trails off ("..."); no
+script lines under the picture. Balloons stack top to bottom in speaking order, each leaning toward its speaker.
+
+## Every line is a hook (Christian, Dec 3 2026)
+
+The dialogue's job is to make the reader curious about this lesson. Every line must be relevant to the topic: a
+question the reader is already half asking, the stakes in plain dollars, or a surprising fact. Keep it light and in
+character, but no joke for its own sake. End on the thing the lesson below answers.

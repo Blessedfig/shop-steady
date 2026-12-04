@@ -14,22 +14,47 @@
           "say": [
             [
               "roscoe",
-              "Walt. What are you doing?",
+              "Walt, if a customer sued the shop tomorrow, could they take your house?",
               30
             ],
             [
               "walt",
-              "Moving money from my pocket to my pocket.",
+              "I'm an LLC. I'm safe.",
               70
-            ]
-          ],
-          "after": [
+            ],
             [
               "roscoe",
-              "That's two pockets, and one of them is an LLC. Every time you do that, you punch a hole in the wall that keeps them from taking your house."
+              "Not if you keep doing that with the money, you're not.",
+              30
             ]
           ],
           "laugh": "OOOOOH!",
+          "numbers": {
+            "head": "Keeping the LLC alive costs $25 a year. One customer injury claim averages $45,000.",
+            "rows": [
+              [
+                "good",
+                "Wisconsin LLC annual report, filed online",
+                25
+              ],
+              [
+                "bad",
+                "Average customer slip-and-fall claim, which can reach your house if the LLC wall fails",
+                45000
+              ]
+            ],
+            "note": "The LLC wall only holds if the business has its own bank account and its own records, and its annual report is filed.",
+            "src": [
+              [
+                "The Hartford small-business claims study, Dec 2025",
+                "https://www.insurancejournal.com/news/national/2025/12/10/850545.htm"
+              ],
+              [
+                "Wisconsin DFI: LLC annual reports",
+                "https://www.wdfi.org/corporations/"
+              ]
+            ]
+          },
           "learn": "Keep one bank account that only the business uses. Mixing money is how owners lose the protection their LLC gives them.",
           "step": 2
         },
@@ -40,23 +65,18 @@
           "say": [
             [
               "june",
-              "Five bucks says you can't name your business type.",
+              "Five bucks: what kind of business are you, on paper?",
               35
             ],
             [
               "walt",
               "Easy. Wisconsin!",
               65
-            ]
-          ],
-          "after": [
-            [
-              "sam",
-              "Is... Wisconsin a type?"
             ],
             [
-              "june",
-              "Single-member LLC. And the annual report's due: twenty-five dollars online. Pay up, Walt."
+              "sam",
+              "Wait... does it change what we pay in taxes?",
+              50
             ]
           ],
           "laugh": "LAUGHTER",
@@ -90,22 +110,37 @@
           "say": [
             [
               "roscoe",
-              "Walt, did the city say yes to that sign?",
+              "Did the city say yes to that sign, Walt?",
               35
             ],
             [
               "walt",
-              "The city loves me.",
+              "There's a yes for signs?",
               62
-            ]
-          ],
-          "after": [
+            ],
             [
               "roscoe",
-              "The city loves permits, Walt. It tolerates you."
+              "For signs, sales, remodels... and a fine for each one you skip.",
+              35
             ]
           ],
           "laugh": "LAUGHTER",
+          "numbers": {
+            "head": "A phone call to the city costs nothing. Redoing work they never approved can cost thousands.",
+            "rows": [
+              [
+                "good",
+                "Calling the city clerk first",
+                0
+              ],
+              [
+                "bad",
+                "Taking down and remaking a $1,500 sign the city never approved",
+                1500
+              ]
+            ],
+            "note": "Example. Fees and fines differ by city: ask your clerk what your shop needs before any sign, remodel or sidewalk sale."
+          },
           "learn": "Before any sign, remodel or sidewalk sale, ask the city first. It's a phone call now, or a fine and a ladder later.",
           "step": 3
         },
@@ -116,19 +151,13 @@
           "say": [
             [
               "sam",
-              "...and who am I speaking with? Can you spell that?",
+              "Hi! What licenses does a shop on Main Street need?",
               35
             ],
             [
               "june",
-              "He's writing down the name. Look at him.",
+              "He called the clerk himself. One call can save a fine.",
               70
-            ]
-          ],
-          "after": [
-            [
-              "june",
-              "Walt, this kid is going to run this town someday."
             ]
           ],
           "laugh": "AWWW",
@@ -162,34 +191,48 @@
           "say": [
             [
               "walt",
-              "Found money!",
+              "Found money! A whole envelope of it.",
               30
             ],
             [
               "margot",
-              "Walt, that's the state's.",
+              "That's not yours, Walt. You just collected it.",
               68
-            ]
-          ],
-          "after": [
-            [
-              "walt",
-              "It was in MY drawer."
-            ],
-            [
-              "margot",
-              "So is my umbrella from 2019. Also not yours."
             ],
             [
               "walt",
-              "(whispering) Does everybody know about the envelope?"
-            ],
-            [
-              "margot",
-              "Walt. The state mails you a reminder about the envelope."
+              "Then whose is it? And when do they want it?",
+              30
             ]
           ],
           "laugh": "LAUGHTER",
+          "numbers": {
+            "head": "A shop selling $200,000 a year holds about $11,000 of the state's money. Paying one quarter late costs over $400.",
+            "rows": [
+              [
+                "plain",
+                "Sales tax collected in a year (5.5% on $200,000 of sales)",
+                11000
+              ],
+              [
+                "bad",
+                "One quarter ($2,750) paid 6 months late: 18% interest plus the 6.5% collection fee",
+                427
+              ],
+              [
+                "good",
+                "A weekly transfer to a tax-only account",
+                0
+              ]
+            ],
+            "note": "Example using Wisconsin's 5% state rate plus a 0.5% county tax. Interest and the collection fee are from the Wisconsin DOR.",
+            "src": [
+              [
+                "Wisconsin DOR: interest and fees on late tax",
+                "https://revenue.wi.gov/pages/faqs/ise-delinq.aspx"
+              ]
+            ]
+          },
           "learn": "Sales tax is never your money: you only hold it for the state. Spend it and you've borrowed from the one lender that never forgets.",
           "step": 3
         },
@@ -200,19 +243,13 @@
           "say": [
             [
               "margot",
-              "Every Friday, the state's share moves to its own account.",
+              "Most shops that owe the state never meant to. They just spent it.",
               30
             ],
             [
               "sam",
-              "Oh! Like a chore chart. For money.",
+              "How do you stop spending money that's right there?",
               68
-            ]
-          ],
-          "after": [
-            [
-              "margot",
-              "...Exactly like a chore chart. Gold star."
             ]
           ],
           "laugh": "AWWW",
@@ -246,26 +283,37 @@
           "say": [
             [
               "roscoe",
-              "Page forty. Who fixes the furnace?",
+              "Page forty. Who pays when the furnace dies?",
               30
             ],
             [
               "walt",
-              "Obviously the landlord.",
+              "The landlord. Obviously.",
               50
-            ]
-          ],
-          "after": [
-            [
-              "roscoe",
-              "Obviously you. It's triple net, Walt."
             ],
             [
-              "sam",
-              "(from inside the lease) Is this a bad time to say it's cold?"
+              "roscoe",
+              "Read page forty again. It might be you.",
+              30
             ]
           ],
           "laugh": "LAUGHTER",
+          "numbers": {
+            "head": "Under a triple-net lease, a dead furnace can be your $7,000 bill.",
+            "rows": [
+              [
+                "bad",
+                "Replacing the furnace yourself under a triple-net lease",
+                7000
+              ],
+              [
+                "good",
+                "Asking for a repair cap or landlord-paid furnace before you sign",
+                0
+              ]
+            ],
+            "note": "Example. Your lease decides who pays for the roof, heat and plumbing. Find that section before you sign or renew."
+          },
           "learn": "Find four things in your lease: the rent type, the end date, the renewal rule, and who repairs the roof, heat and plumbing.",
           "step": 1
         },
@@ -277,23 +325,13 @@
           "say": [
             [
               "augustus",
-              "Bought my first building in 1962. Beautiful brick. Roof leaked for eleven years.",
+              "I bought my first building in 1962. Best and worst thing I ever did.",
               30
             ],
             [
               "walt",
-              "Why didn't you fix it?",
+              "Should I buy mine, or keep renting?",
               70
-            ]
-          ],
-          "after": [
-            [
-              "augustus",
-              "I was busy being proud of owning a building."
-            ],
-            [
-              "augustus",
-              "Own it if it lets you sleep. Rent it if the store still needs the cash. Pride isn't a reason either way."
             ]
           ],
           "laugh": "LAUGHTER",
@@ -313,26 +351,42 @@
           "say": [
             [
               "walt",
-              "Three days, no customers. Good thing we have... a cushion?",
+              "Three days snowed in. Can we still make rent?",
               25
             ],
             [
               "june",
-              "We do. I set up the weekly transfer in June.",
+              "Only because of a little habit I started in June.",
               72
-            ]
-          ],
-          "after": [
-            [
-              "sam",
-              "I have a cushion too!"
             ],
             [
-              "june",
-              "Sam, that's a pillow."
+              "sam",
+              "What habit? Can I have one?",
+              50
             ]
           ],
           "laugh": "LAUGHTER",
+          "numbers": {
+            "head": "Saving $155 a week builds a month of breathing room in a year. Borrowing it instead costs about $1,200.",
+            "rows": [
+              [
+                "plain",
+                "One month of fixed costs for an example shop",
+                8000
+              ],
+              [
+                "good",
+                "Saved in a year at $155 a week",
+                8060
+              ],
+              [
+                "bad",
+                "Interest to borrow $8,000 for 3 months at 60% a year",
+                1200
+              ]
+            ],
+            "note": "Example. Fixed costs are rent, utilities, insurance and loan payments: what you owe even in a month with no sales."
+          },
           "learn": "Stores close from running out of cash, not from being unprofitable. A cushion of one month's fixed costs buys time.",
           "step": 3
         },
@@ -343,19 +397,13 @@
           "say": [
             [
               "margot",
-              "Profit is an opinion. Cash is a fact.",
+              "You can be profitable and still run out of money. Happens every winter.",
               25
             ],
             [
               "walt",
-              "So I look at the gauge.",
+              "How? We made money this year!",
               65
-            ]
-          ],
-          "after": [
-            [
-              "margot",
-              "Every week, Walt. Not when the engine stops."
             ]
           ],
           "laugh": "APPLAUSE",
@@ -375,22 +423,43 @@
           "say": [
             [
               "walt",
-              "Thirty grand by Friday! The payment's just a little off every sale!",
+              "Thirty grand by Friday! They just take a little off every sale!",
               30
             ],
             [
               "margot",
-              "Walt. Turn the fee into a yearly rate.",
+              "Walt, that \"little\" might cost you 60% a year.",
               70
-            ]
-          ],
-          "after": [
+            ],
             [
               "walt",
-              "(working the slider) ...Oh. Oh, no."
+              "Sixty? How do I tell?",
+              30
             ]
           ],
           "laugh": "OOOOOH!",
+          "numbers": {
+            "head": "Same $30,000, same 6 months: a cash advance can cost 12 times what a microloan does.",
+            "rows": [
+              [
+                "bad",
+                "Cash advance, paid back at 1.35 times what you borrowed",
+                10500
+              ],
+              [
+                "good",
+                "Microloan at 10% a year, paid back over the same 6 months",
+                880
+              ]
+            ],
+            "note": "Example. SBA microloans usually run 8% to 13% a year. A cash advance shows a fee instead of a rate, so turn it into a yearly rate before you sign.",
+            "src": [
+              [
+                "SBA: microloans",
+                "https://www.sba.gov/funding-programs/loans/microloans"
+              ]
+            ]
+          },
           "learn": "The yearly rate, not the payment, tells you what money costs. Work it out with the slider before you sign.",
           "step": 2
         },
@@ -401,23 +470,13 @@
           "say": [
             [
               "augustus",
-              "I borrowed once to cover a hole I hadn't found yet. Took me a year to find it.",
+              "My best loan, I almost refused. My worst, I said yes to in a minute.",
               30
             ],
             [
               "walt",
-              "Where was it?",
+              "How do you tell them apart?",
               70
-            ]
-          ],
-          "after": [
-            [
-              "augustus",
-              "In my head, Walt. Cost twelve percent."
-            ],
-            [
-              "augustus",
-              "Borrow to grow something that pays you back. Never to cover a hole. And ask the free folks first."
             ]
           ],
           "laugh": "LAUGHTER",
@@ -437,27 +496,44 @@
           "say": [
             [
               "walt",
-              "It's a write-off! It's basically free!",
+              "It's a write-off! So it's basically free!",
               25
             ],
             [
               "june",
-              "Walt. A write-off saves your tax rate. Not the whole price.",
+              "A $100 write-off still costs you about $60.",
               70
-            ]
-          ],
-          "after": [
-            [
-              "sam",
-              "So we still pay for the TV?"
             ],
             [
-              "june",
-              "Seventy percent of a TV, Sam."
+              "sam",
+              "Then what does a write-off actually save?",
+              50
             ]
           ],
           "laugh": "LAUGHTER",
-          "learn": "A write-off saves your tax rate on the cost: a $100 expense still costs about $70. Only spend because the store needs it.",
+          "numbers": {
+            "head": "A $100 write-off saves you about $41. The other $59 is still yours to pay.",
+            "rows": [
+              [
+                "good",
+                "Tax saved on a $100 business expense",
+                41
+              ],
+              [
+                "bad",
+                "What the $100 still costs you",
+                59
+              ]
+            ],
+            "note": "Example for a single-member LLC owner: 22% federal income tax, about 5.3% Wisconsin and the 15.3% self-employment tax. Your rates may differ.",
+            "src": [
+              [
+                "IRS: self-employment tax",
+                "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+              ]
+            ]
+          },
+          "learn": "A write-off saves your tax rate on the cost, not the cost: a $100 expense still costs about $60. Only spend because the store needs it.",
           "step": 3
         },
         {
@@ -467,19 +543,13 @@
           "say": [
             [
               "june",
-              "The day you pay, you snap it.",
+              "A lost receipt can turn a write-off into a bill.",
               30
             ],
             [
               "sam",
-              "I'm going to snap EVERYTHING.",
+              "So what do I keep? Everything? My lunch?",
               65
-            ]
-          ],
-          "after": [
-            [
-              "june",
-              "Not your lunch, Sam."
             ]
           ],
           "laugh": "LAUGHTER",
@@ -513,16 +583,43 @@
           "say": [
             [
               "walt",
-              "Who takes the tax out for the OWNER?",
+              "Who takes the tax out of the OWNER'S pay?",
               30
             ],
             [
               "june",
-              "Nobody. That's why you have four dates.",
+              "Nobody. And April remembers.",
               70
+            ],
+            [
+              "walt",
+              "So what happens in April?",
+              30
             ]
           ],
           "laugh": "OOOOOH!",
+          "numbers": {
+            "head": "Paying a $15,000 tax bill all in April instead of four times a year can add a penalty of about $450.",
+            "rows": [
+              [
+                "plain",
+                "Each of four quarterly payments",
+                3750
+              ],
+              [
+                "bad",
+                "Underpayment penalty if it is all paid in April",
+                450
+              ]
+            ],
+            "note": "Example. The IRS charges interest-style penalties on late estimated tax, about 7% a year in recent years.",
+            "src": [
+              [
+                "IRS: estimated taxes",
+                "https://www.irs.gov/businesses/small-businesses-self-employed/estimated-taxes"
+              ]
+            ]
+          },
           "learn": "Nobody withholds tax from an owner. Pay four times a year, or April brings a big bill plus a penalty.",
           "step": 3
         },
@@ -533,19 +630,13 @@
           "say": [
             [
               "margot",
-              "Last year's tax, divided by four. Four dates. That's the whole monster.",
+              "Four dates a year, and April stops being scary.",
               35
             ],
             [
               "walt",
-              "That's IT?",
+              "Which four? And how much each time?",
               72
-            ]
-          ],
-          "after": [
-            [
-              "margot",
-              "Don't tell anyone. They'll stop paying me."
             ]
           ],
           "laugh": "LAUGHTER",
@@ -584,21 +675,38 @@
             ],
             [
               "june",
-              "Then it's an intervention.",
+              "Owners who never pay themselves burn out. Time for an intervention.",
               72
             ]
           ],
-          "after": [
-            [
-              "walt",
-              "(waking up, groggy) I just didn't want to take it from the store."
-            ],
-            [
-              "sam",
-              "Walt. You ARE the store."
-            ]
-          ],
           "laugh": "AWWW",
+          "numbers": {
+            "head": "$5,000 into a SEP-IRA saves about $1,350 in tax now and can grow to about $19,000.",
+            "rows": [
+              [
+                "plain",
+                "Put in this year",
+                5000
+              ],
+              [
+                "good",
+                "Income tax saved this year",
+                1350
+              ],
+              [
+                "good",
+                "What it can grow to in 20 years at 7% a year",
+                19348
+              ]
+            ],
+            "note": "Example at a 27% income tax rate. Growth is not guaranteed.",
+            "src": [
+              [
+                "IRS: SEP plans",
+                "https://www.irs.gov/retirement-plans/plan-sponsor/simplified-employee-pension-plan-sep"
+              ]
+            ]
+          },
           "learn": "Owners who never pay themselves burn out. Pick a draw amount and a day, like every other Friday.",
           "step": 1
         },
@@ -609,19 +717,13 @@
           "say": [
             [
               "augustus",
-              "The store will take everything you give it, Walt. It's a very hungry store.",
+              "The store will eat everything you feed it, Walt.",
               35
             ],
             [
               "walt",
-              "They all are?",
+              "So how much do I take? And when?",
               70
-            ]
-          ],
-          "after": [
-            [
-              "augustus",
-              "They all are. Feed yourself first. A little every month into a retirement account. Future Walt will thank you. He'll be insufferable about it, but he'll thank you."
             ]
           ],
           "laugh": "AWWW",
@@ -641,26 +743,32 @@
           "say": [
             [
               "sam",
-              "The culprit... was here.",
+              "The whole shelf. Gone. The culprit... was HERE.",
               30
             ],
             [
               "june",
-              "Sam. Step one is the police report number.",
+              "Then do the next hour in the right order, or insurance won't pay.",
               72
             ]
           ],
-          "after": [
-            [
-              "walt",
-              "Then insurance?"
-            ],
-            [
-              "june",
-              "Then insurance. Then the write-off, for only what insurance doesn't pay. Order matters."
-            ]
-          ],
           "laugh": "LAUGHTER",
+          "numbers": {
+            "head": "Same theft, same $3,000 of stock: the police report decides whether insurance pays.",
+            "rows": [
+              [
+                "good",
+                "Insurance pays, with a police report and a list at cost",
+                2500
+              ],
+              [
+                "bad",
+                "Insurance pays, with no report and no list",
+                0
+              ]
+            ],
+            "note": "Example with a $500 deductible. Most policies need a police report for theft; check yours."
+          },
           "learn": "Police report first, then photos and a list at cost, then your agent the same day. The order decides what insurance and taxes count.",
           "step": 1
         }
@@ -691,22 +799,59 @@
           "say": [
             [
               "sam",
-              "We've been ROBBED!",
+              "We've been ROBBED! Forty books, gone!",
               28
             ],
             [
               "walt",
-              "Or the box never came.",
+              "Or the box never came. Most missing stock isn't stolen.",
               52
-            ]
-          ],
-          "after": [
+            ],
             [
-              "june",
-              "Check the slip before you shelve it, and you'll know which."
+              "sam",
+              "Then where does it go?",
+              28
             ]
           ],
           "laugh": "LAUGHTER",
+          "numbers": {
+            "head": "Over a quarter of missing stock is paperwork and vendor mistakes, not thieves.",
+            "unit": "%",
+            "rows": [
+              [
+                "plain",
+                "Shoplifting and outside theft",
+                36.5
+              ],
+              [
+                "plain",
+                "Employee theft",
+                30.0
+              ],
+              [
+                "plain",
+                "Paperwork and counting errors",
+                21.3
+              ],
+              [
+                "plain",
+                "Vendor fraud or mistakes",
+                5.4
+              ],
+              [
+                "plain",
+                "Unknown",
+                6.8
+              ]
+            ],
+            "note": "Share of retail inventory loss by cause, from the National Retail Federation's 2017 survey.",
+            "src": [
+              [
+                "NRF National Retail Security Survey 2017",
+                "https://cdn.nrf.com/sites/default/files/2018-10/NRSS-Industry-Research-Survey-2017.pdf"
+              ]
+            ]
+          },
           "learn": "Most shrink is small mistakes, not thieves. Check every delivery against the packing slip before shelving.",
           "step": 1
         },
@@ -722,18 +867,8 @@
             ],
             [
               "june",
-              "I work here, Sam.",
+              "One hello at the door stops a lot of shoplifting. Want to know why?",
               62
-            ]
-          ],
-          "after": [
-            [
-              "sam",
-              "Welcome in anyway!"
-            ],
-            [
-              "walt",
-              "Greeting everyone stops half the walk-offs. Also, it's nice."
             ]
           ],
           "laugh": "AWWW",
@@ -753,26 +888,37 @@
           "say": [
             [
               "roscoe",
-              "So... come to blackouts often?",
+              "Lights out, and nobody knows where the breaker is.",
               32
             ],
             [
               "margot",
-              "Roscoe. Where's the breaker?",
+              "Or the water shut-off. Or the extinguisher.",
               62
-            ]
-          ],
-          "after": [
-            [
-              "walt",
-              "(flashlight under chin) Where IS the breaker?"
             ],
             [
-              "margot",
-              "(the lights come on; she and Roscoe each take one large step apart) ...Exits. Extinguisher. Shut-offs. Everyone, now."
+              "walt",
+              "Okay... where ARE they?",
+              50
             ]
           ],
           "laugh": "OOOOOH!",
+          "numbers": {
+            "head": "A 20-minute shelf video can be worth $30,000 at claim time.",
+            "rows": [
+              [
+                "good",
+                "Claim with a video of every shelf ($60,000 of stock)",
+                59500
+              ],
+              [
+                "bad",
+                "Claim if you can only list half of it from memory",
+                29500
+              ]
+            ],
+            "note": "Example with a $500 deductible. Insurance pays for what you can show you had."
+          },
           "learn": "Show everyone the exits, the fire extinguisher, and the power and water shut-offs, before the night you need them.",
           "step": 4
         },
@@ -783,23 +929,13 @@
           "say": [
             [
               "june",
-              "A shelf video every year before the holidays.",
+              "After a fire, insurance asks for a list of everything you owned.",
               30
             ],
             [
               "sam",
-              "And a little narration?",
+              "From memory? I can't remember lunch!",
               65
-            ]
-          ],
-          "after": [
-            [
-              "june",
-              "No narration, Sam."
-            ],
-            [
-              "sam",
-              "(whispering to the phone) Here we see... the cookbooks."
             ]
           ],
           "laugh": "LAUGHTER",
@@ -826,23 +962,30 @@
               "walt",
               "It's a coffee machine lease.",
               60
-            ]
-          ],
-          "after": [
-            [
-              "roscoe",
-              "With a personal guarantee and a five-year auto-renew. That coffee will outlive you."
-            ],
-            [
-              "margot",
-              "(walking in, impressed despite herself) You read the whole thing?"
             ],
             [
               "roscoe",
-              "(very casually, straightening his tie) Every page. Twice. It's a thing I do now."
+              "Five years, auto-renew, and your house on the line. Find the way out first.",
+              30
             ]
           ],
           "laugh": "OOOOOH!",
+          "numbers": {
+            "head": "Miss the cancel date on a $89-a-month lease and it can cost you four extra years.",
+            "rows": [
+              [
+                "good",
+                "Cancelled on time after year one",
+                1068
+              ],
+              [
+                "bad",
+                "Auto-renewed for five years",
+                5340
+              ]
+            ],
+            "note": "Example. Find the cancel and renewal section first and put the cancel-by date on the calendar."
+          },
           "learn": "Read the cancel and renewal section first, put the cancel-by date in the calendar, and cross out a personal guarantee you don't want.",
           "step": 1
         }
@@ -873,22 +1016,43 @@
           "say": [
             [
               "margot",
-              "Receipts for March, please.",
+              "If the state asked for March's receipts today, could you find them?",
               30
             ],
             [
               "walt",
               "It's an ORGANIZED shoebox.",
               68
-            ]
-          ],
-          "after": [
+            ],
             [
               "margot",
-              "Walt, the shoebox is not a system. It's a pet."
+              "No receipt can mean the tax plus a 20% penalty.",
+              30
             ]
           ],
           "laugh": "LAUGHTER",
+          "numbers": {
+            "head": "If $4,000 of expenses can't be proven, you can owe about $1,900.",
+            "rows": [
+              [
+                "bad",
+                "Tax plus the 20% accuracy penalty on $4,000 you can't prove",
+                1920
+              ],
+              [
+                "good",
+                "Snapping each receipt the day you pay",
+                0
+              ]
+            ],
+            "note": "Example at a combined 40% tax rate. Interest can be added on top.",
+            "src": [
+              [
+                "IRS: accuracy-related penalty",
+                "https://www.irs.gov/payments/accuracy-related-penalty"
+              ]
+            ]
+          },
           "learn": "An audit is just a request for proof. With receipts it's a boring afternoon; without them it's tax plus a 20% penalty.",
           "step": 1
         },
@@ -899,19 +1063,13 @@
           "say": [
             [
               "june",
-              "Snap it the day you pay. Old papers go in Business records once.",
+              "Ten seconds a receipt now, or a lost weekend at tax time.",
               35
             ],
             [
               "walt",
-              "And the shoebox?",
+              "Ten seconds? Show me.",
               72
-            ]
-          ],
-          "after": [
-            [
-              "june",
-              "The shoebox can retire. Get it a little watch."
             ]
           ],
           "laugh": "AWWW",
@@ -936,25 +1094,43 @@
             ],
             [
               "june",
-              "Not yet he isn't. Forms first.",
+              "Not yet. A hire costs more than the wage. Forms first.",
               55
-            ]
-          ],
-          "after": [
+            ],
             [
               "sam",
-              "I've never been hired with homework before."
-            ],
-            [
-              "june",
-              "Workers' comp before your first shift, then I-9, W-4 and WT-4. Then you're hired."
-            ],
-            [
-              "walt",
-              "(to a customer, beaming) That's my new guy. He asked for homework."
+              "More than the wage? How much more?",
+              50
             ]
           ],
           "laugh": "AWWW",
+          "numbers": {
+            "head": "A $19,500-a-year part-timer costs about $2,200 more than the wage. Skipping workers' comp can cost far more.",
+            "rows": [
+              [
+                "plain",
+                "Wages: $15 an hour, 25 hours a week",
+                19500
+              ],
+              [
+                "plain",
+                "Employer taxes and workers' comp on top",
+                2156
+              ],
+              [
+                "bad",
+                "Average workers' comp claim, which you pay yourself if uninsured",
+                47316
+              ]
+            ],
+            "note": "Example: 7.65% Social Security and Medicare, federal and Wisconsin unemployment tax, and workers' comp at about $1 per $100 of pay.",
+            "src": [
+              [
+                "National Safety Council: workers' comp costs",
+                "https://injuryfacts.nsc.org/work/costs/workers-compensation-costs/"
+              ]
+            ]
+          },
           "learn": "The day you hire, you take on workers' comp, unemployment insurance and payroll taxes. Get workers' comp before the first shift.",
           "step": 1
         }
@@ -990,25 +1166,38 @@
             ],
             [
               "june",
-              "It's free, Walt.",
+              "Wisconsin pays experts to help shops like yours. For free.",
               68
-            ]
-          ],
-          "after": [
-            [
-              "walt",
-              "...What time?"
-            ],
-            [
-              "june",
-              "Two o'clock. Sam already booked it."
             ],
             [
               "walt",
-              "(quietly, a little proud) ...Of course he did."
+              "...Free? What's the catch?",
+              30
             ]
           ],
           "laugh": "LAUGHTER",
+          "numbers": {
+            "head": "Five hours with a business consultant can run $750. The same help from the SBDC is free.",
+            "rows": [
+              [
+                "bad",
+                "5 hours with a private consultant at $150 an hour",
+                750
+              ],
+              [
+                "good",
+                "5 hours with the Wisconsin SBDC",
+                0
+              ]
+            ],
+            "note": "Example consultant rate. The Wisconsin Small Business Development Center offers no-cost one-on-one advising.",
+            "src": [
+              [
+                "Wisconsin SBDC",
+                "https://wisconsinsbdc.org/"
+              ]
+            ]
+          },
           "learn": "Wisconsin has free business help most owners never use. Book a free session with the SBDC and bring your numbers from this app.",
           "step": 1
         }
