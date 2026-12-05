@@ -2548,6 +2548,692 @@
      "pose": "sit"
     }
    ]
+  },
+  {
+   "id": "sitcom-ramp-takeover",
+   "set": "shop",
+   "cam": "A",
+   "title": "Hand-over: before it walks out",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      290,
+      45
+     ],
+     "face": 270,
+     "does": "at the green front door, holding it half open with one hand and looking out at the empty snowy sidewalk, his other hand on his forehead; his cream mug on the counter",
+     "feel": "worried: brow furrowed, mouth turned down, shoulders up",
+     "screen": [
+      0.47,
+      0.58,
+      0.32
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      390,
+      130
+     ],
+     "face": 200,
+     "does": "standing in front of the counter, holding her tablet in both hands with its screen facing her, turned toward Walt",
+     "feel": "reassuring: soft closed-mouth smile, head tilted, relaxed shoulders",
+     "screen": [
+      0.68,
+      0.78,
+      0.44
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-ramp-new",
+   "set": "margot",
+   "cam": "A",
+   "title": "First days, new owner: the fun part",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      120,
+      65
+     ],
+     "face": 90,
+     "does": "sitting in her chair behind the walnut desk, holding up three fingers of one hand to count off the order, her other hand flat on the desk",
+     "feel": "warm and commanding: closed-mouth smile, chin level, eyebrows slightly up",
+     "screen": [
+      0.36,
+      0.5,
+      0.32
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "june",
+     "at": [
+      275,
+      235
+     ],
+     "face": 200,
+     "does": "sitting in the front visitor chair, leaning forward eagerly toward Margot, a stack of colorful blank paint-swatch cards fanned in one hand",
+     "feel": "eager: bright eyes, closed-mouth grin, leaning forward",
+     "screen": [
+      0.8,
+      0.86,
+      0.42
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-ramp-newhire",
+   "set": "shop",
+   "cam": "C",
+   "title": "First days, new hire: bathroom key first",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      480,
+      120
+     ],
+     "face": 0,
+     "does": "standing on the customer side in front of the counter, both hands clasped in front of him",
+     "feel": "eager: beaming, eyebrows up, bouncing on his toes",
+     "screen": [
+      0.38,
+      0.86,
+      0.66
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      552,
+      140
+     ],
+     "face": 180,
+     "does": "standing behind the counter, holding up a single key on a big wooden key-ring tag in one hand, his other hand resting on the counter top beside his cream mug",
+     "feel": "very serious: flat mouth, eyebrows down, chin up",
+     "screen": [
+      0.6,
+      0.74,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-ramp-handbook",
+   "set": "shop",
+   "cam": "D",
+   "title": "Hand-over: twenty years of Thursdays",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      400,
+      722
+     ],
+     "face": 200,
+     "does": "standing among cardboard shipping boxes near the receiving table, holding an open spiral notebook in one hand and a pencil raised hopefully in the other",
+     "feel": "hopeful: eyebrows up, half smile, leaning in",
+     "screen": [
+      0.25,
+      0.84,
+      0.56
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      300,
+      735
+     ],
+     "face": 20,
+     "does": "standing proudly with both thumbs hooked in his suspenders, chest out; his cream mug on the receiving table",
+     "feel": "proud and oblivious: big smile, chin up, eyes half closed",
+     "screen": [
+      0.55,
+      0.88,
+      0.48
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-ramp-know",
+   "set": "shop",
+   "cam": "D",
+   "title": "Hand-over: Dale's in Florida",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      465,
+      782
+     ],
+     "face": 330,
+     "does": "bent over beside the old green furnace, one hand on his knee and the other tapping the furnace panel; his cream mug on the receiving table",
+     "feel": "hopeless: eyebrows up in the middle, mouth turned down, slumped",
+     "screen": [
+      0.2,
+      0.78,
+      0.38
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      380,
+      728
+     ],
+     "face": 200,
+     "does": "standing a few steps away, her tablet in one hand, her other hand on her hip",
+     "feel": "determined: closed-mouth smile, chin up, steady eyes",
+     "screen": [
+      0.42,
+      0.82,
+      0.44
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-ramp-owner",
+   "set": "den",
+   "cam": "A",
+   "title": "First days, owner: they don't argue",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      185,
+      225
+     ],
+     "face": 340,
+     "does": "sitting on the very edge of the red wingback chair, holding a ring of store keys up in one hand",
+     "feel": "anxious and hopeful: eyebrows up, tight smile, leaning forward",
+     "screen": [
+      0.36,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "augustus",
+     "at": [
+      455,
+      220
+     ],
+     "face": 200,
+     "does": "sitting deep in the other wingback chair, a small crystal glass in one hand and his other hand on his cane",
+     "feel": "deadpan: half-lidded eyes, flat mouth, perfectly still",
+     "screen": [
+      0.72,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-ramp-manager",
+   "set": "margot",
+   "cam": "A",
+   "title": "First days, manager: keys and a hug",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      110,
+      250
+     ],
+     "face": 20,
+     "does": "standing in front of the walnut desk, holding a ring of keys in one hand and spreading his other arm wide for a hug",
+     "feel": "grinning: big open smile, eyebrows up, arm wide",
+     "screen": [
+      0.28,
+      0.9,
+      0.55
+     ]
+    },
+    {
+     "name": "margot",
+     "at": [
+      225,
+      150
+     ],
+     "face": 200,
+     "does": "standing beside the right end of her desk, a clipboard held against her chest with one arm, her other hand resting on the desk",
+     "feel": "amused: one eyebrow raised, closed-mouth smile, relaxed lean",
+     "screen": [
+      0.6,
+      0.82,
+      0.6
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-ramp-staff",
+   "set": "shop",
+   "cam": "C",
+   "title": "First days, staff: the fire code",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      552,
+      110
+     ],
+     "face": 90,
+     "does": "standing behind the counter, holding a very thick open binder in both arms",
+     "feel": "tired: wide eyes, mouth slightly open, shoulders drooping",
+     "screen": [
+      0.44,
+      0.74,
+      0.42
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      552,
+      160
+     ],
+     "face": 270,
+     "does": "standing behind the counter beside Sam, holding up three fingers of one hand, her tablet tucked under her other arm",
+     "feel": "encouraging: closed-mouth smile, eyebrows up, head tilted",
+     "screen": [
+      0.62,
+      0.74,
+      0.36
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-ramp-next",
+   "set": "shop",
+   "cam": "D",
+   "title": "First days: I can do one",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      200,
+      720
+     ],
+     "face": 60,
+     "does": "sitting at the small desk on the right side of the back room, a very long paper list unrolled from his hands down to the floor; his cream mug on the desk",
+     "feel": "overwhelmed: eyes wide, mouth open, shoulders slumped",
+     "screen": [
+      0.82,
+      0.74,
+      0.36
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "june",
+     "at": [
+      240,
+      700
+     ],
+     "face": 60,
+     "does": "standing beside the small desk, holding her tablet out toward him with its screen facing him, one fingertip on the screen",
+     "feel": "calm: closed-mouth smile, steady eyes, relaxed shoulders",
+     "screen": [
+      0.62,
+      0.8,
+      0.44
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-story-cashbuffer",
+   "set": "den",
+   "cam": "A",
+   "title": "Why story: like a raccoon",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      185,
+      225
+     ],
+     "face": 340,
+     "does": "sitting in the red wingback chair, clutching the green plaid throw against his chest with both hands",
+     "feel": "sleepless: dark circles under wide-open eyes, mouth tight",
+     "screen": [
+      0.36,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "margot",
+     "at": [
+      250,
+      110
+     ],
+     "face": 80,
+     "does": "standing beside the fireplace, holding a slim folder against her chest",
+     "feel": "composed: closed-mouth smile, eyebrows level, upright posture",
+     "screen": [
+      0.48,
+      0.64,
+      0.46
+     ]
+    },
+    {
+     "name": "augustus",
+     "at": [
+      455,
+      220
+     ],
+     "face": 200,
+     "does": "sitting back in the other wingback chair, hands folded on his cane",
+     "feel": "peaceful: eyes half closed, small content smile, fully relaxed",
+     "screen": [
+      0.72,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-story-goodjobs",
+   "set": "shop",
+   "cam": "A",
+   "title": "Why story: and a lamp",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      170,
+      250
+     ],
+     "face": 0,
+     "does": "standing in the aisle holding a clipboard in one hand",
+     "feel": "by-the-book: eyebrows level, closed-mouth smile, upright",
+     "screen": [
+      0.28,
+      0.86,
+      0.62
+     ]
+    },
+    {
+     "name": "augustus",
+     "at": [
+      260,
+      250
+     ],
+     "face": 0,
+     "does": "standing leaning on his cane with both hands",
+     "feel": "deadpan: half-lidded eyes, flat mouth",
+     "screen": [
+      0.5,
+      0.86,
+      0.56
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      350,
+      240
+     ],
+     "face": 180,
+     "does": "standing beside the new releases table, jerking one thumb back over his shoulder toward a reading lamp on the table that has a small blank paper tag hanging from it; his cream mug beside the lamp",
+     "feel": "proud: big grin, chest out, eyebrows up",
+     "screen": [
+      0.72,
+      0.84,
+      0.46
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-story-planning",
+   "set": "den",
+   "cam": "A",
+   "title": "Why story: the napkin",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      185,
+      225
+     ],
+     "face": 340,
+     "does": "sitting in the red wingback chair, leaning in toward Augustus, squinting curiously",
+     "feel": "curious: squinting, head forward, lips pursed",
+     "screen": [
+      0.36,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "margot",
+     "at": [
+      250,
+      110
+     ],
+     "face": 80,
+     "does": "standing beside the fireplace, holding a very thick bound report in both arms",
+     "feel": "composed: eyebrows level, closed-mouth smile",
+     "screen": [
+      0.48,
+      0.64,
+      0.46
+     ]
+    },
+    {
+     "name": "augustus",
+     "at": [
+      455,
+      220
+     ],
+     "face": 200,
+     "does": "sitting in the other wingback chair, holding up a small folded paper napkin between two fingers, his cane leaning on the chair arm",
+     "feel": "deadpan: half-lidded eyes, flat mouth, one eyebrow slightly up",
+     "screen": [
+      0.72,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-story-growth",
+   "set": "margot",
+   "cam": "A",
+   "title": "Why story: dinner at home",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      75,
+      170
+     ],
+     "face": 300,
+     "does": "standing by the framed bar chart on the left wall, gesturing up at it with one open hand",
+     "feel": "warm and commanding: closed-mouth smile, chin up, eyebrows level",
+     "screen": [
+      0.14,
+      0.85,
+      0.62
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      230,
+      280
+     ],
+     "face": 200,
+     "does": "standing beside the visitor chairs holding a brown paper lunch bag in both hands",
+     "feel": "wistful: soft eyes, small sad smile, head tilted",
+     "screen": [
+      0.62,
+      0.9,
+      0.5
+     ]
+    },
+    {
+     "name": "augustus",
+     "at": [
+      300,
+      235
+     ],
+     "face": 200,
+     "does": "sitting in the front visitor chair, both hands folded on top of his cane",
+     "feel": "deadpan: half-lidded eyes, flat mouth",
+     "screen": [
+      0.82,
+      0.88,
+      0.45
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-story-profitfirst",
+   "set": "roscoe",
+   "cam": "A",
+   "title": "Why story: since March",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      130,
+      180
+     ],
+     "face": 0,
+     "does": "standing in front of the left end of the glossy desk, holding a ledger book open in one hand",
+     "feel": "precise: eyebrows level, closed-mouth smile, upright",
+     "screen": [
+      0.25,
+      0.86,
+      0.62
+     ]
+    },
+    {
+     "name": "augustus",
+     "at": [
+      245,
+      245
+     ],
+     "face": 200,
+     "does": "sitting in the right client chair, holding a small blank envelope up in one hand",
+     "feel": "deadpan: half-lidded eyes, flat mouth",
+     "screen": [
+      0.68,
+      0.9,
+      0.44
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "walt",
+     "at": [
+      300,
+      250
+     ],
+     "face": 200,
+     "does": "standing beside Augustus's chair, pulling both empty trouser pockets inside out with both hands",
+     "feel": "deadpan: flat mouth, eyebrows level, shoulders up",
+     "screen": [
+      0.86,
+      0.9,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-story-regulars",
+   "set": "shop",
+   "cam": "A",
+   "title": "Why story: the book club",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      200,
+      200
+     ],
+     "face": 0,
+     "does": "standing in the aisle, a tablet held against her chest",
+     "feel": "composed: closed-mouth smile, eyebrows level",
+     "screen": [
+      0.36,
+      0.74,
+      0.5
+     ]
+    },
+    {
+     "name": "augustus",
+     "at": [
+      270,
+      205
+     ],
+     "face": 0,
+     "does": "standing leaning on his cane with both hands",
+     "feel": "deadpan: half-lidded eyes, flat mouth",
+     "screen": [
+      0.52,
+      0.74,
+      0.46
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      340,
+      210
+     ],
+     "face": 200,
+     "does": "standing beside them, gesturing happily with one open hand toward the front window, where the backs of several cheerful older ladies in winter hats are seen outside walking toward the door; his cream mug on the counter",
+     "feel": "delighted: big smile, eyebrows up, open hand",
+     "screen": [
+      0.66,
+      0.74,
+      0.4
+     ]
+    }
+   ]
   }
  ]
 }
