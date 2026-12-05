@@ -494,7 +494,7 @@
         if (needPhoto){ photo = await takePhoto(); if (!photo){ e.target.checked = false; return toast('Add a photo to tick this off'); } }
         done[id] = {by:who, at:new Date().toISOString(), photo}; A.save(); A.route(); }});
       list.append(h('label',{class:'checkrow'+(x ? ' done' : '')}, tick,
-        h('span',null, h('span',null,task), x ? h('span',{class:'small muted'},' · '+x.by.replace(' (sample)','')+' '+A.fmtTime(x.at)+(x.photo ? ' · photo' : '')) : null))); });
+        h('span',null, h('span',null,task), A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, x ? h('span',{class:'small muted'},' · '+x.by.replace(' (sample)','')+' '+A.fmtTime(x.at)+(x.photo ? ' · photo' : '')) : null))); });
     card.append(list);
     // one way to say something is wrong, instead of a link under every step
     const box = h('div',{class:'wrongbox',hidden:true});
@@ -658,6 +658,10 @@
   // A device left in store mode opens straight to the PIN pad, even after a restart.
   if (kioskOn()){ try { const ks = localStorage.getItem('shop-steady-kiosk'); if (A.D.SITES.some(x => x.id === ks)){ S().site = ks; A.save(); } } catch(e){}
     document.body.classList.add('kiosk'); if (!/^#\/kiosk/.test(location.hash)) location.replace('#/kiosk'); }
+  // Teach your store (knowhow.js): add a taught job to the checklist in one tap; each step links to its how-to.
+  A.checklistHas = (part, t) => (lists()[part] || []).some(x => x.toLowerCase() === String(t).toLowerCase());
+  A.checklistAdd = (part, t) => { const L = lists(); X().lists[S().site] = {open:(L.open || []).slice(), close:(L.close || []).slice()};
+    if (!A.checklistHas(part, t)) X().lists[S().site][part].push(String(t).trim()); A.save(); };
   window.SSShifts = {ensure, weekHours, payFor, hashPin, minutesOf, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow())};
 
   // Front desk tiles: checklist progress, the next shift, who is on the clock (shell.js badges).
