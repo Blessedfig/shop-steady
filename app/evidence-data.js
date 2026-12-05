@@ -14,7 +14,7 @@
 //   - Re-check a record when the topic is re-run; update `checked`.
 // Fixed data, read by id. No AI-managed text: screens pull records; nothing here is generated at run time.
 (function(){
-  const GRADE = {solid:'Solid evidence', some:'Some evidence', thin:'Thin evidence', industry:'Industry observation', thumb:'Rule of thumb', myth:'Myth or overclaim', official:'Official rule or guidance'};
+  const GRADE = {solid:'Solid evidence', some:'Some evidence', thin:'Thin evidence', industry:'Industry observation', thumb:'Rule of thumb', myth:'Myth or overclaim', official:'Official rule or guidance', concept:'Theory, not tested'};
   const FIT = {direct:'Carries directly to a small store', partly:'Carries in direction, not size', weak:'Different setting; use with care'};
   const TOPICS = {
     layout:{n:1, t:'Store layout and visual merchandising', report:'evidence/01-store-layout.md', checked:'2026-12-05'},
@@ -35,7 +35,7 @@
     staffvoice:{n:17, t:'Staff voice', report:null},
     events:{n:12, t:'Events and community', report:null},
     smalltown:{n:18, t:'Small-town retail', report:null},
-    checkout:{n:21, t:'Checkout language and customer experience', report:null}
+    checkout:{n:6, t:'Customer experience: words, cues, setting, music, color', report:'evidence/06-customer-experience.md', checked:'2026-12-05'}
   };
   // [id, topic, claim (plain words), source label, url, year, design, n, effect, grade, fit, seen, uses]
   const ROWS = [
@@ -157,7 +157,23 @@
     ["handoff2010","checklists","In a Joint Commission project, hospitals found more than a third of handoffs were defective; those that used a standard handoff cut defective handoffs by an average of 52%.","Joint Commission Center for Transforming Healthcare, reported by Healthcare IT News","https://www.healthcareitnews.com/news/joint-commission-confronts-deadly-miscommunications",null,"Industry figure plus a 10-hospital improvement project","10 hospitals","The 80% figure has no data on the page; 37% of handoffs were defective, cut 52% with fixes","thin","partly","news summary, re-read Dec 5","lesson:handoff"],
     ["salesforce2017","staffvoice","Employees who feel their voice is heard are 4.6 times more likely to feel empowered to do their best work (survey of over 1,500 professionals).","Salesforce Research, reported by Inc.","https://www.inc.com/melanie-curtin/employees-who-feel-heard-are-46x-more-likely-to-feel-empowered-to-do-their-best-work.html",2017,"Online survey (correlation only)","1,500+ professionals","Felt heard: 4.6 times more likely to feel empowered","industry","partly","news summary, re-read Dec 5","lesson:teamvoice"],
     ["civic2012","smalltown","Local independent retailers recirculated 47.7% of their revenue locally, chains 13.6% (survey 2011-2012).","Civic Economics with the American Booksellers Association","https://www.bookweb.org/node/25783",2012,"Owner survey in 10 places","106 retailers, 28 restaurants","Independents keep 47.7% of revenue local vs 13.6% for chains","industry","direct","summary, re-read Dec 5","lesson:events"],
-    ["linkedin2019","training","94% of employees said they would stay at a company longer if it invested in helping them learn.","LinkedIn Workplace Learning Report, reported by CNBC (2019)","https://www.cnbc.com/amp/2019/02/27/94percent-of-employees-would-stay-at-a-company-for-this-one-reason.html",2019,"Company survey report (via CNBC)","not stated","94% say they would stay longer if helped to learn","industry","partly","news summary, re-read Dec 5","lesson:skills"]
+    ["linkedin2019","training","94% of employees said they would stay at a company longer if it invested in helping them learn.","LinkedIn Workplace Learning Report, reported by CNBC (2019)","https://www.cnbc.com/amp/2019/02/27/94percent-of-employees-would-stay-at-a-company-for-this-one-reason.html",2019,"Company survey report (via CNBC)","not stated","94% say they would stay longer if helped to learn","industry","partly","news summary, re-read Dec 5","lesson:skills"],
+    // Round 6 (Dec 5): customer experience: Batat vs the evidence on words, cues, setting, music, color, appeal
+    ["batat2022", "checkout", "Batat's \"experiential marketing mix\" (7Es: experience, exchange, extension, emphasis, empathy capital, emotional touchpoints, emic/etic) replaces the 4Ps with designing experiences across physical and digital (\"phygital\") settings. It is a framework, not a test.", "Batat, Journal of Strategic Marketing, 2022 (HAL post-print)", "https://ideas.repec.org/p/hal/journl/hal-04445032.html", 2022, "Conceptual framework (no data)", "n/a", "Not measured", "concept", "partly", "abstract", "round6 batat"],
+    ["batat2019", "checkout", "Batat's luxury book: experiences, not objects, are the new luxury; five strategies (know customers' values, experiential branding, design the physical setting, train staff, introduce people to the experience). Built from cases and literature, not experiments.", "Batat, The New Luxury Experience, Springer, 2019", "https://find.library.upatras.gr/Record/978-3-030-01671-5/TOC", 2019, "Practitioner book (cases, literature)", "n/a", "Not measured", "concept", "weak", "table of contents and a chapter abstract", "round6 batat"],
+    ["lemon2016", "checkout", "The most-cited customer-experience review: experience is built across many touchpoints over a journey, before, during and after the purchase. A synthesis, with no new data.", "Lemon & Verhoef, Journal of Marketing, 2016", "https://research.rug.nl/en/publications/understanding-customer-experience-throughout-the-customer-journey/", 2016, "Conceptual review", "n/a", "Not measured", "concept", "partly", "abstract", "round6"],
+    ["brakus2009", "checkout", "Experiences built from senses, feelings, thinking and doing (a 4-part scale, six studies) raised satisfaction and loyalty, directly and through how people saw the brand.", "Brakus, Schmitt & Zarantonello, Journal of Marketing, 2009", "https://papers.ssrn.com/abstract%3D1960358", 2009, "Six survey studies (scale building)", "not stated on page", "Direct effect on satisfaction and loyalty", "some", "partly", "abstract", "round6"],
+    ["howard1995", "checkout", "Remembering a customer's name made them more likely to buy when asked, because it felt like a compliment. Forgetting it did no harm below normal.", "Howard, Gengler & Jain, Journal of Consumer Research, 1995", "https://ideas.repec.org/a/oup/jconrs/v22y1995i2p200-211.html", 1995, "Three experiments", "not stated on page", "Higher compliance with a purchase request", "some", "partly", "abstract", "round6 lesson:pickup lesson:regulars"],
+    ["victorino2012", "checkout", "465 adults watched hotel service videos. Heavy scripts made no difference for routine check-in but gave the lowest quality ratings for tailored help (recommendations). Light or moderate scripts did equally well.", "Victorino, Verma, Bonner & Wardell, Journal of Service Research, 2012 (Cornell)", "https://ecommons.cornell.edu/bitstream/handle/1813/71661/Verma12_Script_usage.pdf?sequence=1", 2012, "Randomized video experiment", "465", "Predominant script lowest quality in customized service", "some", "partly", "full text", "round6"],
+    ["rind1995", "checkout", "Writing \"thank you\" on the bill raised tip percentages at an upscale restaurant; adding the server's name added nothing more.", "Rind & Bordia, Journal of Applied Social Psychology, 1995", "https://openresearch-repository.anu.edu.au/entities/publication/c42e53bc-2f63-4b4a-b812-8f25d7ce9906", 1995, "Field experiment, one restaurant", "not stated on page", "Higher tip percentage", "some", "partly", "abstract", "round6"],
+    ["palmatier2009", "checkout", "Small extra efforts and favors make customers grateful, and gratitude drives buying back, trust and sales growth, alongside commitment.", "Palmatier, Jarvis, Bechkoff & Kardes, Journal of Marketing, 2009 (Baylor summary)", "https://kellercenter.hankamer.baylor.edu/news/story/2009/when-customer-grateful-be-your-customer", 2009, "Experiments and field data (per summary)", "not stated on page", "Gratitude linked to sales growth", "some", "partly", "university summary", "round6"],
+    ["peck2009", "checkout", "Just touching an item raised the feeling of owning it and what people would pay, if the item felt pleasant. Imagining owning it worked when touch was not possible.", "Peck & Shu, Journal of Consumer Research, 2009 (ScienceDaily summary)", "https://www.sciencedaily.com/releases/2009/03/090331112723.htm", 2009, "Four experiments", "not stated on page", "Higher willingness to pay after touch", "some", "direct", "press summary", "round6"],
+    ["kaltcheva2006", "checkout", "A busy, exciting store look (bright colors, complex design) pleased browsers but displeased people shopping for one thing; they preferred calm.", "Kaltcheva & Weitz, Journal of Marketing, 2006 (UF News summary)", "https://archive.news.ufl.edu/articles/2006/03/uf-study-jazzy-store-environments-not-always-best-for-consumers.html", 2006, "Experiment, store pictures on screens", "166 students", "Arousal helps browsers, hurts task shoppers", "some", "partly", "university summary", "round6"],
+    ["roschkr", "checkout", "Meta-analysis numbers: warm colors raise arousal (r = .16) but cool colors give more satisfaction (r = .25 the other way); no color effect on buying intentions. Music: satisfaction r = .23, intentions r = .13, stronger in services than retail. Scent: intentions r = .05.", "Roschk, Loureiro & Breitsohl, Journal of Retailing, 2017 (accepted manuscript)", "https://eprints.gla.ac.uk/214127/1/214127.pdf", 2017, "Meta-analysis", "66 studies, 15,621 people", "Small to medium; none large", "solid", "partly", "full text", "round6"],
+    ["elliot2015", "checkout", "Color psychology is at an early stage: many studies are small, colors are poorly controlled, and bold claims are premature. \"Blue calms\" is not supported; red changes eating in some studies and not in others.", "Elliot, Frontiers in Psychology, 2015", "https://www.frontiersin.org/articles/10.3389/fpsyg.2015.00368/full", 2015, "Review", "n/a", "Most color claims unproven", "some", "partly", "full text", "round6"],
+    ["areni1993", "checkout", "In a wine store, classical music instead of Top 40 led shoppers to buy pricier wine, not more bottles.", "Areni & Kim, Advances in Consumer Research, 1993", "https://ro.uow.edu.au/gsbpapers/462", 1993, "Field experiment, one store, two months", "not stated on page", "More spent per bottle", "some", "partly", "abstract", "round6"],
+    ["sprott2000", "checkout", "Students rated a store and its goods higher with Christmas scent plus Christmas music; the scent with other music put them off. Cues must fit each other.", "Spangenberg, Sprott et al. (WSU News summary, 2005)", "https://news.wsu.edu/news/2005/12/02/attitudes-ads-music-kindle-holiday-buying", null, "Lab experiment with slides", "students, number not stated", "Matched cues rated higher; mismatched worse", "thin", "partly", "university summary", "round6"],
+    ["garvin2009", "checkout", "A replication in an \"experiential\" sporting-goods store found no link between how pleasant or exciting shoppers felt and unplanned time or spending (r = .05 to .15, 53 surveys).", "Garvin, master's thesis, Eastern Michigan University, 2009", "https://core.ac.uk/download/268101238.pdf", 2009, "Survey in one store (thesis)", "53", "No link found", "thin", "direct", "full text", "round6"]
   ];
   const FINDINGS = {};
   ROWS.forEach(([id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses]) => {
@@ -189,13 +205,13 @@
     'lesson:shrink':{kind:'research', gap:'theft', note:'Where stock disappears is not yet checked against studies; the theft round covers it.'},
     'lesson:disaster':{kind:'fact', gap:'cash'},
     'lesson:hiring':{kind:'fact', gap:'hiring'},
-    'lesson:greet':{ids:['hennig2006','grandey2005','fiske2007'], vs:['gunnery2013','mehrabian2009'], note:'A real smile beats a big one; the eye crinkle can be faked, and "words are 7%" is a myth.'},
+    'lesson:greet':{ids:['hennig2006','grandey2005','fiske2007','kaltcheva2006'], vs:['gunnery2013','mehrabian2009'], note:'A real smile beats a big one; the eye crinkle can be faked, and "words are 7%" is a myth.'},
     'lesson:talkers':{ids:['sandstrom2014']},
     'lesson:drawer':{kind:'research', gap:'cash', note:'Counting back is official guidance; how much it cuts errors has not been studied in stores.'},
     'lesson:checklist':{ids:['haynes2009','gollwitzer2006'], gap:'checklists', note:'The strongest checklist study is from hospitals, before and after, not randomized.'},
     'lesson:takeorder':{ids:['nccmerp','vanbaaren2003']},
     'lesson:findout':{vs:['dematos2007'], note:'Fix problems fast, but a fixed mistake rarely makes people more loyal than no mistake.'},
-    'lesson:pickup':{ids:['redelmeier2003','bitner1990']},
+    'lesson:pickup':{ids:['redelmeier2003','bitner1990','howard1995','peck2009','victorino2012','rind1995'], vs:['dematos2007'], note:'Lines are starting points: heavy scripts hurt when the help is tailored, and a fixed mistake rarely beats no mistake.'},
     'lesson:listorder':{ids:['schweitzer2000'], gap:'pricing'},
     'lesson:orderonce':{gap:'inventory', note:'Only a software vendor article so far.'},
     'lesson:keepmin':{ids:['dehoratius2008','fmi2002']},
@@ -222,7 +238,7 @@
     'course:policies':{kind:'rule'},
     'course:cash':{kind:'research', ids:['uscurrency','ilpolice'], gap:'cash'}
   };
-  const RANKG = {solid:5, some:4, official:3, thin:2, industry:2, thumb:1, myth:0};
+  const RANKG = {solid:5, some:4, official:3, thin:2, industry:2, thumb:1, concept:1, myth:0};
   const LEVEL = {
     strong:['Strong evidence', 'Backed by solid studies.', 'calm'],
     some:['Some evidence', 'Real studies point the same way, but they are small or from other settings.', 'calm'],
@@ -253,6 +269,28 @@
     const [label, says, cls] = LEVEL[level];
     return {key, kind, level, label, says, cls, agree, vs, note:L.note || '', gap:L.gap && TOPICS[L.gap] ? L.gap : null, unchecked};
   }
+  // ---------- What it could be worth a year (Christian, Dec 5 2026: "it can be hundreds of thousands or more a year as a
+  // small business"). Fixed table, plain math: extra sales = yearly sales x share of sales the move touches x lift.
+  // share and lift are [low, high]. Where a study gives the lift, it is used; where it doesn't (sizes not measured in a
+  // bookstore), the range is our estimate and `est` says so. sure: how far to trust it; only 'count' moves are added up.
+  //   when  a condition (e.g. only once the store has staff)
+  const IMPACT = [
+    {id:'place', t:'Featured books at eye level and by the counter', ids:['dreze1994','goldhor1972','baker1986'], share:[0.05, 0.15], lift:[0.10, 0.40], sure:'count',
+      why:'Moving items to the best shelf height raised their sales 39% in 60 stores; library displays doubled checkouts. Touches only the featured share of sales, and the low end assumes much less than the studies found.'},
+    {id:'instock', t:'Never out of what sells (out-of-stock list, keep-in-stock numbers)', ids:['fmi2002','dehoratius2008'], share:[1, 1], lift:[0.01, 0.025], sure:'count',
+      why:'About 8% of items are out at any time, and 40% of shoppers who hit one buy elsewhere or not at all: roughly 3% of sales. The range assumes you win back a third to most of it.'},
+    {id:'rewards', t:'Rewards for occasional customers (head-start stamp, progress bar)', ids:['leenheer2002','liu2007','kivetz2006'], share:[0.3, 0.5], lift:[0.017, 0.053], sure:'count',
+      why:'Store programs raised members\' spending 1.7% (crowded market) to 5.3% (average); members are assumed to be a third to half of sales.'},
+    {id:'schedule', t:'Steady schedules, posted early', ids:['williams2018'], share:[1, 1], lift:[0.0, 0.07], sure:'count', when:'Only once the store has staff',
+      why:'A randomized test in 28 Gap stores found median sales up 7%. A one-person store has no schedule to steady, so the low end is zero.'},
+    {id:'recommend', t:'Recommend, then suggest one add-on at the counter', ids:['hosanagar','pai2023','ba2024'], share:[0.3, 0.6], lift:[0.02, 0.08], sure:'est', est:true,
+      why:'Recommendations and suggestive selling raised sales in big-retailer data, but no study gives the size for a bookstore. The lift range is our estimate.'},
+    {id:'ending', t:'A warm ending: name, thank you, "want to hear when the next one is out?"', ids:['redelmeier2003','howard1995','rind1995','palmatier2009'], share:[1, 1], lift:[0.0, 0.02], sure:'est', est:true,
+      why:'Endings shape memory and gratitude brings people back, but no study measures the sales effect in a store. Our estimate.'},
+    {id:'atmos', t:'Fitting quiet music and one simple scent (or none)', ids:['roschkr','areni1993','herrmann2013'], share:[1, 1], lift:[0.0, 0.02], sure:'est', est:true,
+      why:'Across 66 studies the effects on buying are small (r about .05 to .13). One store saw 20% more spending with a simple scent, but that is one store. Our estimate is kept small on purpose.'}
+  ];
+  const worth = sales => IMPACT.map(m => ({m, lo:Math.round(sales * m.share[0] * m.lift[0]), hi:Math.round(sales * m.share[1] * m.lift[1])}));
   const NEEDS_WORK = ['weak','none'];
-  window.SSEvidence = {topics:TOPICS, findings:FINDINGS, grade:GRADE, fit:FIT, evRows, links:LINKS, level:LEVEL, backing, byUrl:BY_URL, needsWork:NEEDS_WORK};
+  window.SSEvidence = {topics:TOPICS, findings:FINDINGS, grade:GRADE, fit:FIT, evRows, links:LINKS, level:LEVEL, backing, byUrl:BY_URL, needsWork:NEEDS_WORK, impact:IMPACT, worth};
 })();
