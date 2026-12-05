@@ -125,7 +125,7 @@ window.SSCompareData = (function(){
 // The "Learn this" lesson on How you compare (Money, owner), its "?" line, and where it shows.
 (function(){
   const B = window.SSBasicsData; if (!B) return;
-  B.lessons.compare = {ch:'money', ic:'📊', t:'Comparing your store: which numbers matter and what a gap means', min:4, who:'owner',
+  B.lessons.compare = {id:'compare', checked:'2026-12-05', ch:'money', ic:'📊', t:'Comparing your store: which numbers matter and what a gap means', min:4, who:'owner',
     now:'Shopify tells you what you sold. It can\'t tell you if that\'s good. Five numbers, set next to stores like yours, can.',
     tip:'Start with gross margin. It is the number a small store can move fastest, and every other number gets easier when it rises.',
     short:['Your own numbers only mean something next to a yardstick. The screen sets each one beside the closest public number it has: other independent bookstores first, then one-owner shops in general, then everyone. Each yardstick says how close a match it is, so a loose one never gets treated like a rule.',
@@ -149,6 +149,18 @@ window.SSCompareData = (function(){
     links:[['How you compare','#/compare'],['Tax year','#/books'],['Try a change','#/trial']],
     sources:['https://bookweb.org/node/574653','https://www.bookweb.org/sites/default/files/diy/ABA-2025AnnualReport-Final.pdf','https://www.irs.gov/pub/irs-soi/soi-a-insp-id2502.pdf'],
     unsure:['There is no free public benchmark for bookstore sales per square foot, inventory turns or average sale; ABA members get those in their ABACUS report and can add them on the screen. The IRS group mixes book shops with sporting goods, hobby and music stores.']};
+  // Sitcom cold open (reuses the drawn, QA-checked still sitcom-records-2: June shows Walt her tablet, shoebox under his arm).
+  const SC = window.SSSitcomData;
+  if (SC) SC.SCENES['lesson:compare'] = {ep:'Is a Lot Good?', trope:'The report card', scenes:[
+    {at:'now', title:'Cold open', art:'sitcom-records-2',
+      feel:{june:'pleased: showing Walt her tablet, screen facing them, smiling sideways, mouth closed', walt:'dawning relief: empty shoebox under one arm, leaning in to read'},
+      say:[['walt','Shopify says what I sold. Not if that\'s any good.', 72], ['june','Here\'s you next to stores like yours. Margin is the gap.', 28], ['walt','So that\'s where the money\'s been hiding!', 72]],
+      numbers:{head:'Each point of gross margin on $150,000 of sales is about $1,500 a year.',
+        rows:[['good','Gross profit at the typical 46.6% margin',69900],['bad','Gross profit at a 41.5% margin',62250]],
+        note:'Example numbers: $150,000 of sales a year. The 46.6% is the typical independent bookstore in ABA\'s ABACUS-18 study (2018 data).',
+        src:[['ABA: Highlights from the ABACUS-18 report','https://bookweb.org/node/574653']]},
+      learn:'Check "What\'s real" first, then read margin. How you compare points at the gap that pays most, with one thing to try.', step:2}
+  ]};
   B.learnAt = Object.assign(B.learnAt || {}, {compare:['compare']});
   const add = () => { const A = window.SSApp; if (A && A.addScreenTips) A.addScreenTips({compare:'Your year next to stores like yours. Check "What\'s real" first, then read margin, profit and growth. Only you see this.'}); };
   if (typeof document !== 'undefined' && document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
