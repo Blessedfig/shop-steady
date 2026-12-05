@@ -923,3 +923,20 @@ body:has(.junefab:not([hidden])) main{padding-bottom:96px}
 .lt-links .chip{white-space:normal;max-width:100%;min-width:0}
 .lt-mini{margin:.1rem 0 .7rem}
 .learnthis .sc-learn a{display:none}
+
+/* How you compare (compare.js) */
+.cmppriv{margin:.25rem 0 .5rem}
+.cmpctl select{min-width:9rem}
+.cmphead .cmplist{margin:.25rem 0 0;padding-left:0;list-style:none;display:grid;gap:.4rem}
+.cmplist{padding-left:1.1rem;display:grid;gap:.3rem}
+.cmpcard summary{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;cursor:pointer}
+.cmpcard .cmpyou{font-weight:700;font-variant-numeric:tabular-nums}
+.cmpbench{border-top:1px solid var(--line);padding-top:.5rem}
+.cmpbars{display:grid;gap:.25rem;margin:.35rem 0}
+.cmpbar{display:grid;grid-template-columns:3rem 1fr;align-items:center;gap:.4rem;font-size:.8rem}
+.cmpbar i{display:block;height:.7rem;border-radius:4px;background:var(--line-strong)}
+.cmpbar.you i{background:var(--pine)}
+.cmpsrc{font-size:.72rem}
+.cmpsrc.missing{opacity:.75}
+.cmptry{background:var(--calm-soft);border-radius:8px;padding:.5rem .7rem;margin:.25rem 0 0}
+.cmpwarn{border-left:4px solid var(--mustard)}

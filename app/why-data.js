@@ -169,6 +169,7 @@
     ownerpay:['Pay yourself on a schedule, and set aside the tax, before the month eats it.', 'cash'],
     week:['Last week in five numbers. Watching weekly beats a surprise at year end.', 'cash'],
     cashflow:['Can the bank account cover what\'s coming? Know before the bill arrives.', 'cash'],
+    compare:['Shopify shows what you sold; this shows whether that\'s good, next to stores like yours, so you fix the gap that pays most.', 'cash'],
     bills:['Every lender\'s due date and sign-in page in one place: a missed minimum brings a late fee, and sometimes a higher interest rate.', 'cash'],
     trial:['Try a change for a set time and measure it, instead of arguing about it.', 'decisions'],
     learnnotes:['A note left on the exact step that confused someone is the fastest way to make the next person\'s first day easier.', 'decisions'],
