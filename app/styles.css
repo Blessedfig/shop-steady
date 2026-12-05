@@ -940,3 +940,21 @@ body:has(.junefab:not([hidden])) main{padding-bottom:96px}
 .cmpsrc.missing{opacity:.75}
 .cmptry{background:var(--calm-soft);border-radius:8px;padding:.5rem .7rem;margin:.25rem 0 0}
 .cmpwarn{border-left:4px solid var(--mustard)}
+/* Teach your store / How we do it here (knowhow.js) */
+.knowask h2{margin:.1rem 0}
+.knowask textarea::placeholder{font-style:italic}
+.chip.on,.chips .chip[aria-checked="true"]{background:var(--pine);color:#fff;border-color:var(--pine)}
+.chips .chip{cursor:pointer;font:inherit;min-height:44px;padding:.45rem .8rem}
+.knowsteps{display:grid;gap:.45rem;padding-left:1.4rem;margin:.2rem 0}
+.knowsteps li{line-height:1.45}
+.knowwhere{display:grid;gap:.4rem}
+.knowwhere p{margin:0}
+.knowphoto{max-width:100%;width:320px;border-radius:12px;border:1px solid var(--line)}
+.knownext{display:grid;gap:.2rem;text-decoration:none;color:inherit;border-left:6px solid var(--mustard)}
+.knownext h2{margin:0}
+.knowhit{display:grid;gap:.15rem;text-decoration:none;color:inherit}
+.stepdots{display:flex;gap:.35rem;margin:.2rem 0 .6rem}
+.stepdots i{width:28px;height:6px;border-radius:99px;background:var(--line)}
+.stepdots i.on{background:var(--pine)}
+.knowhow-link{margin-left:.35rem}
+li.right{font-weight:600;color:var(--pine)}

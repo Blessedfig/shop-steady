@@ -57,13 +57,15 @@
     const TC = A.trainingCourse, TRN = S().training || {};
     if (TC && VI.course) ['frontdesk','specialorders','service','openclose','safety','pos','ordering','policies'].map(TC).filter(Boolean).forEach(c => (c.lessons || []).forEach(([t, b, why]) => {
       const r = (TRN.reasons || {})[c.id+'|'+t]; add(t, b+(why ? '\nWhy it helps you: '+why : '')+(r && r.t ? '\nWhy we do it this way: '+r.t : ''), '#/course/'+c.id, 'The '+c.t+' course'); }));
+    // this store's own know-how (Teach your store), first in line: the store's way beats the general advice
+    if (A.knowCorpus && VI.know) A.knowCorpus().forEach(k => { add(k.t, k.body, k.href, k.label); out[out.length - 1].own = true; });
     // owners who lived it: textbook vs owners vs the research
     const SS = window.SSStories && SSStories.stories; if (SS && VI.story) for (const id in SS){ add(SS[id].t, SS[id].forYou, '#/story/'+id, 'Read the story'); const x = out[out.length - 1]; words(SS[id].tags).forEach(w => { x.w.add(w); x.tw.add(w); }); }
     return out;
   }
   function search(q){
     const qw = words(q); if (!qw.length) return [];
-    return corpus().map(x => { let s = 0; qw.forEach(w => { if (x.tw.has(w)) s += 3; else if (x.w.has(w)) s += 2; else if ([...x.w].some(y => y.startsWith(w) || w.startsWith(y))) s += 1; }); return {x, s: s / Math.sqrt(qw.length)}; })
+    return corpus().map(x => { let s = 0; qw.forEach(w => { if (x.tw.has(w)) s += 3; else if (x.w.has(w)) s += 2; else if ([...x.w].some(y => y.startsWith(w) || w.startsWith(y))) s += 1; }); return {x, s: s / Math.sqrt(qw.length) + (x.own && s ? .5 : 0)}; })
       .filter(r => r.s >= 1.4).sort((a, b) => b.s - a.s).slice(0, 3).map(r => r.x);
   }
   const DAYN = d => (A.handbook ? A.handbook.DAYS : []).find(x => x[0] === d);
@@ -87,7 +89,8 @@
       const les = hits.find(x => x.lesson), m = les && mentorFor(les.lesson); if (m) r.more = [m]; return r; }
     if (!A.demo && A.sb && A.viewOn('ask')) return askAI(q);
     return {t:'I don\'t know that one yet. '+(A.demo ? 'Once you\'re signed in, I can look it up in the store\'s own records.' : 'A manager will, and if it\'s something people ask a lot, it belongs in "How this store runs".'),
-      acts:[['Ask a manager','#/teamvoice'], ['How this store runs','#/handbook']]};
+      acts:A.knowAsk && A.viewOn('knowhow') ? [['Ask the owner to write it down', () => { A.knowAsk(q); toast('Sent. The owner sees it on Teach your store, and the answer lands in How we do it here.'); }], ['How this store runs','#/handbook']]
+        : [['Ask a manager','#/teamvoice'], ['How this store runs','#/handbook']]};
   }
   function nextReply(){ const R = window.SSRamp, x = R && R.nextUp(); if (!x) return {t:'Nothing waiting. Nice.'};
     return {t:(x.kicker ? x.kicker+': ' : '')+x.t+(x.why ? '\n'+x.why : ''), acts:x.href && x.href !== '#/home' ? [['Go', x.href]] : []}; }

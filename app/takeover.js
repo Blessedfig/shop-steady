@@ -366,6 +366,7 @@
     if (regs.length) v.append(sec('💛','Our regulars','regulars', h('p',{class:'small muted'},'Greet them by name.'), h('ul',{class:'hblist'}, regs.map(c => h('li',null, h('b',null,c.n.replace(' (sample)','')), c.likes ? ': '+c.likes : '')))));
     if (isMgr()){ const s = moneySummary(); if (s) v.append(sec('💰','The money picture','money', h('p',{class:'small muted'},'Managers and the owner only.'), ...s.lines.map(l => h('p',null,l)))); }
     if (hb.contacts.some(c => c.name)) v.append(sec('📞','Who to call','calls', h('ul',{class:'hblist'}, hb.contacts.filter(c => c.name).map(c => h('li',null, h('b',null,c.role+': '), c.name)))));
+    const kh = A.knowSection && A.knowSection(); if (kh) v.append(kh);
     const know = hb.know.filter(k => k.a);
     if (know.length) v.append(sec('🧠','Good to know','calls', h('dl',{class:'hbknow'}, know.map(k => [h('dt',null,k.q), h('dd',null,k.a)]))));
     if (v.querySelectorAll('section').length === 0)
