@@ -52,7 +52,7 @@
   A.photos = PH;
   // camera on a phone or tablet, photo picker on a computer; null if cancelled (scan.js)
   function takePhoto(){ return A.scanner.photo({max:1400, quality:0.75}); }
-  const viewPhoto = async id => { const d = await PH.get(id); if (!d) return toast('That photo is only on the device that took it'); const w = window.open(); if (w){ w.document.title = 'Receipt'; const im = w.document.createElement('img'); im.src = d; im.style.maxWidth = '100%'; w.document.body.append(im); } };
+  const viewPhoto = async (id, x) => { let d = await PH.get(id); if (!d && A.receiptStore && x){ try { d = await A.receiptStore.get(x); } catch(e){} } if (!d) return toast('That photo is only on the device that took it'); const w = window.open(); if (w){ w.document.title = 'Receipt'; const im = w.document.createElement('img'); im.src = d; im.style.maxWidth = '100%'; w.document.body.append(im); } };
 
   // ---------- the quick log forms (used on the Log it screen and in store mode) ----------
   function forms(onDone){
@@ -86,7 +86,8 @@
     function receipt(){
       let photo = null; const pv = h('p',{class:'small muted'},'No photo yet.');
       const f = h('form',{class:'grid'},
-        h('button',{class:'btn ghost',type:'button',onclick:async()=>{ photo = await takePhoto(); pv.textContent = photo ? '✓ Photo added' : 'No photo yet.'; }},'📷 Photo of the receipt'), pv,
+        h('button',{class:'btn ghost',type:'button',onclick:async()=>{ photo = await takePhoto(); pv.textContent = photo ? '✓ Photo added' : 'No photo yet.'; if (rr && photo) rr.read(photo); }},'📷 Photo of the receipt'), pv,
+        h('p',{class:'small muted'},'Take the photo first: the app reads it and fills in the rest for you to check.'),
         h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',value:isoDay(new Date()),required:true})),
         h('label',{class:'f'},'Paid to', h('input',{type:'text',name:'payee',maxlength:'80',required:true,placeholder:'Store or company'})),
         h('label',{class:'f'},'Category', h('select',{name:'cat'}, A.D.EXP_CATS.map(c => h('option',null,c)))),
@@ -95,9 +96,16 @@
         h('label',{class:'f'},'What it was for', h('input',{type:'text',name:'note',maxlength:'120'})),
         h('p',{class:'small muted'},'Meals: write who you met and the business reason. Usually only half of a business meal counts.'),
         h('button',{class:'btn',type:'submit'},'Save receipt'));
+      // reads the photo into the fields (receiptread.js); the person checks and saves
+      const rr = A.receiptReader ? A.receiptReader.attach({form:f, date:f.date, payee:f.payee, amt:f.amt, cat:f.cat, note:f.note, list:() => S().exp, hasPhoto:() => !!photo}) : null;
+      if (rr) f.insertBefore(rr.box, f.lastChild);
       f.addEventListener('submit', async e => { e.preventDefault(); const d = new FormData(f), id = uid();
         let rid = null; if (photo){ try { await PH.put(id, photo); rid = id; } catch(err){ toast('The photo could not be saved on this device'); } }
-        S().exp.push({id, site:S().site, date:String(d.get('date')), cat:String(d.get('cat')), amt:+d.get('amt'), note:String(d.get('note')||''), payee:String(d.get('payee')).trim(), pay:String(d.get('pay')), receipt:rid, by:who(), status:status()});
+        const x = {id, site:S().site, date:String(d.get('date')), cat:String(d.get('cat')), amt:+d.get('amt'), note:String(d.get('note')||''), payee:String(d.get('payee')).trim(), pay:String(d.get('pay')), receipt:rid, by:who(), status:status()};
+        if (rr){ rr.extras(x); rr.record(x); }
+        S().exp.push(x);
+        // signed in as a manager or owner: also keep the photo in the store's receipts (so it isn't only on this phone)
+        if (photo && A.receiptStore && !A.demo && A.sb && MGR.includes(actorTier())) { try { await A.receiptStore.save(x, photo); x.cloud = true; } catch(err){ /* stays on this device */ } }
         done('Receipt saved.'); });
       return f; }
 
@@ -160,7 +168,7 @@
       ...here(S().writeoffs).map(x => ['Write-off', x, x.date+' · '+x.qty+' × '+x.item+' · '+rl(x.why)]), ...here(t.notes).map(x => ['Note', x, x.date+' · '+OTHER[x.kind]+' · '+x.text.slice(0,80)])].filter(([,x]) => x.status === 'pending');
     if (isMgr()) v.append(h('div',{class:'card'}, h('h2',null,'Waiting for your OK'),
       pend.length ? h('div',{class:'list'}, pend.map(([k,x,txt]) => h('div',{class:'item'}, h('b',null,k), h('span',{class:'small'}, txt), h('span',{class:'small muted'},'Logged by '+x.by),
-        h('div',{class:'row'}, x.receipt ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>viewPhoto(x.receipt)},'See receipt') : null,
+        h('div',{class:'row'}, x.receipt ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>viewPhoto(x.receipt, x)},'See receipt') : null,
           h('button',{class:'btn sm',type:'button',onclick:()=>{ x.status = 'ok'; A.save(); A.route(); }},'Approve'),
           h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ x.status = 'no'; A.save(); A.route(); }},'Not business'))))) : h('p',{class:'muted'},'Nothing waiting.')));
   }

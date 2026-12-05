@@ -940,3 +940,14 @@ body:has(.junefab:not([hidden])) main{padding-bottom:96px}
 .cmpsrc.missing{opacity:.75}
 .cmptry{background:var(--calm-soft);border-radius:8px;padding:.5rem .7rem;margin:.25rem 0 0}
 .cmpwarn{border-left:4px solid var(--mustard)}
+
+/* receipt reader (receiptread.js): fields filled from the photo, the review box, books effect and proof list */
+.rrfill{box-shadow:0 0 0 3px var(--mustard);background:#FFFBEA}
+.rr:empty{display:none}
+.rr h3{margin:.4rem 0 .2rem;font-size:1rem}
+.rrlist,.rrproof{margin:.2rem 0;padding-left:1.1rem}
+.rrproof{list-style:none;padding-left:0}
+.rreff{border-left:4px solid var(--brandy);padding:.2rem .8rem;background:var(--amber-soft);border-radius:6px}
+.rrtip{margin:0}
+/* a hidden grid stays hidden (Expenses' meal questions showed for every category: .grid's display beat [hidden]) */
+.grid[hidden]{display:none}
