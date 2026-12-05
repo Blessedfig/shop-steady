@@ -47,7 +47,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(/section by section/.test(t) && /Manga/.test(t), tag + ': sections table from the stock list');
     ok(/Barnes & Noble/.test(t) && /Loose match/.test(t), tag + ': sales per sq ft has a (loose) yardstick');
     // shelf feet -> per foot + tip
-    await page.evaluate(() => { const c = SSApp.state().compare[SSApp.state().site]; c.shelf = {Manga:6, Fiction:12}; SSApp.save(true); SSApp.route(); });
+    // shelf feet are store facts now (facts.js): one section per stock category, shared with the Space screen
+    await page.evaluate(async () => { await SSApp.facts.setShelfFeet('Manga', 6); await SSApp.facts.setShelfFeet('Fiction', 12); SSApp.route(); });
     await page.waitForTimeout(500); t = await txt();
     ok(/earns \$[\d,]+ a foot/.test(t), tag + ': sales per foot of shelf, best vs worst');
     // where this is heading
@@ -56,7 +57,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(/Three years out/.test(t) && /If sales slip 5% a year/i.test(t), tag + ': three paths');
     ok(/How sure: (High|Medium|Low)/.test(t), tag + ': outlook says how sure');
     ok(/58\.3%/.test(t) || await page.locator('details summary', {hasText:'evidence'}).count() > 0, tag + ': evidence (BLS survival)');
-    await page.evaluate(() => { SSApp.state().compare[SSApp.state().site].hours = 60; SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(500); t = await txt();
+    await page.evaluate(async () => { await SSApp.facts.set('owner.hours_per_week', 60); SSApp.route(); }); await page.waitForTimeout(500); t = await txt();
     ok(/What you earn per hour/.test(t) && /Wausau/.test(t), tag + ': pay per hour vs Wausau wages');
     const p3 = await page.evaluate(() => { const me = {sales:100000, gm:40, profit:10000, growth:20}; const P = SSApp.compare.project(me, {hours:50, gmBench:46.6}); return [P.low[2].sales < 100000, P.mid[0].sales > 100000, P.high[2].gm <= 46.6]; });
     ok(p3.every(Boolean), tag + ': projection math ' + p3);

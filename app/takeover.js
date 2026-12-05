@@ -28,7 +28,8 @@
     x.rhythm = x.rhythm || []; x.contacts = x.contacts || []; x.know = x.know || []; return x; }
   function HM(){ const s = S(); s.handmoney = s.handmoney || {}; const x = s.handmoney[s.site] = s.handmoney[s.site] || {}; x.bills = x.bills || []; return x; }
   const defaultHours = () => ({mon:['10:00','18:00'], tue:['10:00','18:00'], wed:['10:00','18:00'], thu:['10:00','18:00'], fri:['10:00','18:00'], sat:['10:00','16:00'], sun:null});
-  const hoursOf = () => HB().hours || null;
+  // Open hours are a store fact (facts.js, 'hours.week'): typed once, read by checklists, June, the handbook and Ask.
+  const hoursOf = () => (A.facts ? A.facts.get('hours.week') : HB().hours) || null;
   const t12 = t => { if (!t) return ''; const [hh, mm] = t.split(':').map(Number); return ((hh % 12) || 12) + (mm ? ':'+String(mm).padStart(2,'0') : '') + (hh < 12 ? ' AM' : ' PM'); };
   const hoursLine = d => { const x = (hoursOf() || {})[d]; return x ? t12(x[0])+' to '+t12(x[1]) : 'Closed'; };
   // Today's open and close times in minutes, or null when closed (ramp.js uses this for "what next").
@@ -94,7 +95,7 @@
   function filled(step){
     const hb = HB(), hm = (S().handmoney || {})[S().site] || {}, sh = S().shifts || {};
     const P = A.peopleData ? A.peopleData() : null;
-    return ({start:!!hb.who, pull:!!hb.pulled, hours:!!hb.hours, openclose:!!(sh.lists && sh.lists[S().site]),
+    return ({start:!!hb.who, pull:!!hb.pulled, hours:!!hoursOf(), openclose:!!(sh.lists && sh.lists[S().site]) || !!(A.facts && A.facts.ready() && A.facts.routines({when:'open'}).length),
       vendors:!!(P && P.vendors[S().site].some(v => v.status === 'Active' && (v.orderDay || v.how))) && !!hb.vendorsDone,
       regulars:!!(P && P.customers[S().site].some(c => c.regular)) || !!hb.regularsDone,
       money:!!(hm.sales || hm.rent || hm.bills && hm.bills.length), calls:hb.contacts.length > 0 || hb.know.some(k => k.a), done:!!hb.handedAt})[step];
@@ -180,7 +181,7 @@
   };
 
   PAINT.hours = (v, foot) => {
-    const hb = HB(), hrs = hb.hours || defaultHours();
+    const hb = HB(), hrs = hoursOf() ? JSON.parse(JSON.stringify(hoursOf())) : defaultHours();
     const grid = h('div',{class:'hohours'});
     DAYS.forEach(([d, name]) => { const x = hrs[d];
       const o = h('input',{type:'time',value:x ? x[0] : '10:00','aria-label':name+' opens',disabled:!x}), c = h('input',{type:'time',value:x ? x[1] : '18:00','aria-label':name+' closes',disabled:!x});
@@ -204,12 +205,13 @@
       h('p',{class:'small muted'},'The jobs that quietly stop when the person who did them leaves. Each one shows up on Today on its day.'), list, ideas,
       h('form',{class:'row',onsubmit:e => { e.preventDefault(); const t = own.value.trim(); if (!t) return; hb.rhythm.push({id:uid(), t, day:''}); own.value = ''; A.save(); drawR(); }},
         own, h('button',{class:'btn ghost sm',type:'submit'},'Add'))));
-    v.append(foot(null, () => { hb.hours = hrs; }));
+    if (A.facts) { const u = A.facts.usedLine('hours.week', 'handover'); if (u) v.append(u); }
+    v.append(foot(null, () => { if (A.facts && A.facts.ready()) A.facts.set('hours.week', hrs).catch(e => toast(e.message)); else hb.hours = hrs; }));
   };
 
   PAINT.openclose = (v, foot) => {
     const sh = S().shifts || (S().shifts = {}); sh.lists = sh.lists || {};
-    const cur = sh.lists[S().site] || (window.SSShifts && window.SSShifts.lists ? window.SSShifts.lists() : {open:[], close:[]});
+    const cur = (window.SSShifts && window.SSShifts.lists ? window.SSShifts.lists() : sh.lists[S().site]) || {open:[], close:[]};
     const ta = {}; const card = part => { const name = part === 'open' ? 'Opening' : 'Closing';
       ta[part] = h('textarea',{rows:'7','aria-label':name+' steps, one per line'}, (cur[part] || []).join('\n'));
       const chips = h('div',{class:'chips'}, MISSED[part].filter(x => !(cur[part] || []).includes(x)).map(x => h('button',{class:'chip',type:'button',onclick:e => {
@@ -219,7 +221,8 @@
     v.append(h('p',{class:'muted'},'Walk the store in your head, or with the old manager on the phone. These become the checklists the team taps through.'),
       h('div',{class:'grid g2'}, card('open'), card('close')));
     v.append(foot(null, () => { const split = s => String(s).split('\n').map(x => x.trim()).filter(Boolean);
-      sh.lists[S().site] = {open:split(ta.open.value), close:split(ta.close.value)}; }));
+      if (A.facts){ A.facts.setChecklist('open', split(ta.open.value)).then(() => A.facts.setChecklist('close', split(ta.close.value))).catch(e => toast(e.message)); }
+      else sh.lists[S().site] = {open:split(ta.open.value), close:split(ta.close.value)}; }));
   };
 
   PAINT.vendors = (v, foot) => {
@@ -343,7 +346,7 @@
   // ---------- "How this store runs" ----------
   function handbook(v){
     const hb = HB(), site = A.site(), sh = S().shifts || {};
-    const lists = (sh.lists && sh.lists[S().site]) || (window.SSShifts && window.SSShifts.lists ? window.SSShifts.lists() : null);
+    const lists = (window.SSShifts && window.SSShifts.lists ? window.SSShifts.lists() : null) || (sh.lists && sh.lists[S().site]) || null;
     const P = A.peopleData && isLead() ? A.peopleData() : null;
     v.append(head('Start here · '+site.name, 'How this store runs', 'Everything a new person needs to know, in one place. The Ask button answers questions from it too.'));
     if (window.SSRamp) window.SSRamp.mark('handbook');
@@ -351,7 +354,7 @@
     const edit = step => isMgr() ? h('a',{class:'linkbtn small noprint',href:'#/handover/'+step},'Edit') : null;
     const sec = (ic, t, step, ...kids) => h('section',{class:'card grid hbsec'}, h('div',{class:'row'}, h('h2',null, h('span',{'aria-hidden':'true'}, ic+' '), t), edit(step)), ...kids);
     const today = DAYKEY[new Date().getDay()];
-    if (hb.hours) v.append(sec('🕰️','Hours','hours', h('dl',{class:'hbhours'}, DAYS.map(([d, n]) => [h('dt',{class:d === today ? 'now' : null}, n), h('dd',{class:d === today ? 'now' : null}, hoursLine(d))]))));
+    if (hoursOf()) v.append(sec('🕰️','Hours','hours', h('dl',{class:'hbhours'}, DAYS.map(([d, n]) => [h('dt',{class:d === today ? 'now' : null}, n), h('dd',{class:d === today ? 'now' : null}, hoursLine(d))]))));
     if (hb.rhythm.length){ const order = r => r.day === 'daily' ? -1 : DAYS.findIndex(d => d[0] === r.day);
       v.append(sec('🗓️','Every week','hours', h('ul',{class:'hblist'}, hb.rhythm.slice().sort((a, b) => order(a) - order(b)).map(r => h('li',null, h('b',null, r.day === 'daily' ? 'Every day' : r.day ? DAYS.find(d => d[0] === r.day)[1] : 'Some day', ': '),
         r.href ? h('a',{href:r.href}, r.t) : r.t))))); }

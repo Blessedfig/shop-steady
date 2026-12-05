@@ -33,7 +33,20 @@
       const fig = /blessed fig/i.test(A.site().name);
       o.profile[id] = Object.assign({}, BLANK, fig ? {state:'WI', county:'Langlade', city:'Antigo', downtown:'yes'} : {});
     }
-    return o.profile[id]; }
+    const raw = o.profile[id];
+    // State, county, city, downtown, historic and owning the building are store facts (facts.js): typed once for the
+    // whole app. Before supabase/facts.sql has run, the answers saved here are used.
+    if (!(A.facts && A.facts.ready())) return raw;
+    const p = Object.assign({}, raw);
+    for (const k in FACTOF){ const x = A.facts.info(FACTOF[k]); if (!['missing','default'].includes(x.src)) p[k] = k === 'owns' ? (OWN_IN[x.val] || raw.owns) : x.val; }
+    Object.defineProperty(p, '_raw', {value:raw}); return p; }
+  const FACTOF = {state:'business.state', county:'business.county', city:'business.city', downtown:'business.downtown', historic:'building.historic', owns:'building.ownership'};
+  const OWN_IN = {own:'yes', rent:'no'}, OWN_OUT = {yes:'own', no:'rent'};
+  function setP(p, k, v){
+    if (A.facts && A.facts.ready() && FACTOF[k] && A.facts.canWrite(FACTOF[k])){
+      const val = k === 'owns' ? (OWN_OUT[v] || 'unsure') : (v === '' ? null : k === 'state' ? String(v).toUpperCase() : v);
+      return A.facts.set(FACTOF[k], val).then(() => A.route(), e => toast(e.message)); }
+    (p._raw || p)[k] = v; A.save(); A.route(); }
   const trackOf = id => { const o = O(), k = S().site+':'+id; return o.track[k] = o.track[k] || {status:'Not started', done:{}}; };
   const norm = s => String(s||'').trim().toLowerCase().replace(/\s+county$/,'');
 
@@ -172,9 +185,9 @@
     const p = profile();
 
     // about your store
-    const sel = (k, label, opts) => h('label',{class:'f'}, label, h('select',{onchange:e=>{ p[k] = e.target.value; A.save(); A.route(); }},
+    const sel = (k, label, opts) => h('label',{class:'f'}, label, h('select',{onchange:e=>setP(p, k, e.target.value)},
       opts.map(([val,t]) => h('option',{value:val,selected:p[k]===val},t))));
-    const txt = (k, label, ph) => h('label',{class:'f'}, label, h('input',{type:'text',maxlength:'40',value:p[k]||'',placeholder:ph,onchange:e=>{ p[k] = e.target.value.trim(); A.save(); A.route(); }}));
+    const txt = (k, label, ph) => h('label',{class:'f'}, label, h('input',{type:'text',maxlength:'40',value:p[k]||'',placeholder:ph,onchange:e=>setP(p, k, e.target.value.trim())}));
     const yn = [['yes','Yes'],['no','No'],['unsure','Not sure']];
     const where = [p.city, p.county && p.county+' County', p.state].filter(Boolean).join(', ');
     v.append(h('details',{class:'card help',open:!p.state}, h('summary',null,'About your store'+(where ? ': '+where : '')),
@@ -182,7 +195,8 @@
       h('div',{class:'grid g3'}, txt('state','State (2 letters)','WI'), txt('county','County','Langlade'), txt('city','City or town','Antigo'),
         sel('downtown','In the downtown district?',yn), sel('owns','Own the building?',yn.slice(0,2)), sel('historic','Historic building?',yn),
         sel('hiring','Hiring in the next year?',yn.slice(0,2)), sel('jobs','Adding or keeping a full-time job?',yn.slice(0,2)), sel('partner','Have a nonprofit partner (library, museum)?',yn.slice(0,2)),
-        h('label',{class:'f'},'Tax rate on extra profit (%)', h('input',{type:'number',min:'0',max:'60',step:'1',value:String(p.tax),onchange:e=>{ p.tax = Math.max(0, Math.min(60, +e.target.value||0)); A.save(); }})))));
+        h('label',{class:'f'},'Tax rate on extra profit (%)', h('input',{type:'number',min:'0',max:'60',step:'1',value:String(p.tax),onchange:e=>{ (p._raw || p).tax = Math.max(0, Math.min(60, +e.target.value||0)); A.save(); }}))),
+      A.facts && A.facts.ready() ? h('p',{class:'small muted'},'🔗 State, county, town, downtown, historic and owning the building are shared with the rest of the app. ', h('a',{href:'#/facts'},'See them in Store facts'), '.') : null));
     if (!p.state) v.append(h('div',{class:'msg'},'Add your state, county and town to see local programs. Nationwide ones show below.'));
 
     const all = catalog().map(o => ({o, f:fit(o), n:nextDue(o), t:trackOf(o.id)}));
