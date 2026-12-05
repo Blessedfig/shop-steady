@@ -378,7 +378,7 @@
             ],
             "note": "Example. Fixed costs are rent, utilities, insurance and loan payments: what you owe even in a month with no sales."
           },
-          "learn": "Stores close from running out of cash, not from being unprofitable. A cushion of one month's fixed costs buys time.",
+          "learn": "Half of small businesses hold less than a month of cash. A cushion of one month's fixed costs buys time.",
           "step": 3
         },
         {

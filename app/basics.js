@@ -232,7 +232,7 @@
     {id:'estimates', lesson:'incometax', t:'Quarterly tax payments', q:'Are you paying estimated income tax each quarter?', o:[['yes','Yes'],['no','No'],['unsure','Not sure'],['na','No profit yet']], gap:['no','unsure'], level:'soon',
       why:'Skipping them means a big April bill plus an underpayment penalty.'},
     {id:'reserve', lesson:'cash', t:'Cash cushion', q:'How much emergency cash could the store live on?', o:[['0','None yet'],['1','About a month'],['3','3 months or more']], gap:['0','1'], level:a => a.reserve === '0' ? 'soon' : 'later',
-      why:'Stores close from running out of cash. A cushion buys time.'},
+      why:'Half of small businesses hold less than a month of cash. A cushion buys time.'},
     {id:'loans', lesson:'loans', t:'Loans and advances', q:'Do you have any loans, advances (like Shopify Capital) or card balances?', o:[['yes','Yes'],['no','No']], gap:[]},
     {id:'apr', lesson:'loans', t:'True cost of each loan', if:a => a.loans === 'yes', q:'Do you know the yearly rate (APR) of each one?', o:YN, gap:['no','unsure'], level:'soon',
       why:'Fast-repaid advances can cost 30% a year or more; paying the priciest first saves real money.'},

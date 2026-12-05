@@ -27,7 +27,7 @@
     inventory:{n:7, t:'Inventory and stock accuracy', report:'evidence/07-inventory.md', checked:'2026-12-05'},
     pricing:{n:8, t:'Pricing and margins', report:'evidence/08-pricing.md', checked:'2026-12-05'},
     theft:{n:9, t:'Theft, shrink and safety', report:'evidence/09-theft.md'},
-    cash:{n:10, t:'Cash, survival and money habits', report:null},
+    cash:{n:10, t:'Cash, survival and money habits', report:'evidence/10-cash.md'},
     scheduling:{n:8, t:'Scheduling', report:null},
     hiring:{n:6, t:'Hiring', report:null},
     training:{n:7, t:'Training and skills', report:null},
@@ -207,6 +207,16 @@
     ["hunter1999", "theft", "A review of 20 years of convenience-store robbery studies lists what stores adopted: low cash with posted signs, drop safes, clear sightlines, lighting, alarms and cameras, sometimes two clerks.", "Hunter, Journal of Security Administration, 1999 (review)", "https://ojp.gov/ncjrs/virtual-library/abstracts/convenience-store-robbery-revisited-review-prevention-results", 1999, "Literature review", "20 years of studies", "Sizes not in abstract", "thin", "direct", "abstract", "course:safety"],
     ["osha2009", "theft", "OSHA's late-night retail guidance: train workers to hand over money without resistance, keep little cash in the register, use drop safes, post limited-cash signs, keep registers visible from outside.", "OSHA 3153, Recommendations for Workplace Violence Prevention Programs in Late-Night Retail Establishments, 2009", "https://osha.gov/Publications/osha3153.pdf", 2009, "Federal guidance", "n/a", "Advisory", "official", "direct", "full text", "course:safety lesson:drawer"],
     ["tarkkleck2004", "theft", "In 27,595 personal-contact crimes from the national victim survey, people who resisted (any way) lost property and got hurt less often than people who did nothing; injury followed resistance in only 10% of cases. These were attacks on people, not store robberies.", "Tark & Kleck, Criminology, 2004", "https://www.mail-archive.com/firearmsregprof@lists.ucla.edu/msg00741.html", 2004, "National victim survey, multivariate", "27,595 incidents", "Resistance: less injury", "solid", "weak", "abstract", "course:safety"],
+    // Round 10 (Dec 5): cash and survival
+    ["jpmc2016", "cash", "Bank data on 597,000 small businesses: the median one held 27 days of cash to cover its outflows if money stopped coming in; retail held 19 days, restaurants 16. A quarter held 13 days or fewer.", "JPMorgan Chase Institute, Cash is King: Flows, Balances, and Buffer Days, 2016", "https://www.jpmorganchase.com/institute/all-topics/business-growth-and-entrepreneurship/report-cash-flows-balances-and-buffer-days", 2016, "Bank transaction data, descriptive", "597,000 businesses", "Median 27 days; retail 19", "some", "direct", "summary page", "lesson:cash"],
+    ["bartik2020", "cash", "In early COVID (5,843 firms), the typical small business with under $10k a month in costs had about one month of cash; bigger ones under 15 days. Owners expected 72% to survive a 1-month crisis but only 47% a 4-month one.", "Bartik et al., PNAS, 2020", "https://pmc.ncbi.nlm.nih.gov/articles/PMC7395529", 2020, "Survey", "5,843 businesses", "Median about 2-4 weeks of cash", "some", "direct", "full text", "lesson:cash lesson:disaster"],
+    ["sbcs2025", "cash", "In the Fed's 2024 survey of 7,653 employer firms, 51% named uneven cash flow as a challenge and 56% struggled to pay operating expenses; rising costs (75%) topped the list.", "Federal Reserve Banks, Small Business Credit Survey: 2025 Report on Employer Firms", "https://www.fedsmallbusiness.org/survey/2025-report-on-employer-firms", 2025, "National survey", "7,653 firms", "51% uneven cash flow", "official", "direct", "summary page", "lesson:cash"],
+    ["headd2003", "cash", "About half of new employer firms last past four years, but about a third of the businesses that closed were successful when they closed (sold, retired, moved on). Closing is not the same as failing; more resources, financing and employees went with better survival.", "Headd, Small Business Economics, 2003", "https://ideas.repec.org/a/kap/sbusec/v21y2003i1d10.1023_a1024433630958.html", 2003, "Census business data (BITS, CBO)", "National samples", "1/3 of closures successful", "some", "partly", "abstract", "lesson:cash"],
+    ["bls2024", "cash", "Of retail stores opened in 2013, 84% were still open after 1 year, 58% after 5 and 42% after 10, better than private business overall (80%, 51%, 35%).", "U.S. Bureau of Labor Statistics, The Economics Daily, 2024", "https://www.bls.gov/opub/ted/2024/34-7-percent-of-business-establishments-born-in-2013-were-still-operating-in-2023.htm", 2024, "Official establishment counts", "All US establishments born 2013", "Retail 58% at 5 years", "official", "direct", "full text", "lesson:cash"],
+    ["drexler2014", "cash", "In a randomized trial with 1,193 small business owners, a simple rule-of-thumb class (keep business and personal money apart, pay yourself a set amount, count business cash each month) raised money separation 8-12 points and record keeping 11 points; a standard accounting class did almost nothing.", "Drexler, Fischer & Schoar, American Economic Journal: Applied Economics, 2014", "https://web.mit.edu/aschoar/www/KIS-DFS-March2013.pdf", 2014, "Randomized controlled trial", "1,193 micro-business owners (Dominican Republic)", "+8 to +12 pts separation; bad-week sales up (fragile)", "solid", "partly", "full text (working paper)", "lesson:cash"],
+    ["mckenzie2017", "cash", "Across small firms in seven countries, owners who kept records, planned finances, tracked stock and marketed had higher sales and profits and were more likely to survive, even after accounting for the owner's skills.", "McKenzie & Woodruff, Management Science, 2017", "https://www.nber.org/papers/w21505", 2017, "Surveys plus panel data", "Microenterprises, 7 countries", "Practices predict survival", "some", "partly", "abstract", "lesson:cash"],
+    ["bates1990", "cash", "Among men who started businesses 1976-82, those with more education and more starting money were more likely to still be open in 1986; borrowing at the start did not, by itself, mark the ones that failed.", "Bates, Review of Economics and Statistics, 1990", "https://ideas.repec.org/a/tpr/restat/v72y1990i4p551-59.html", 1990, "National random sample, follow-up", "New self-employed men", "More capital, more survivors", "some", "partly", "abstract", "lesson:loans lesson:cash"],
+    ["score82", "cash", "\"82% of small businesses fail because of cash flow problems\": repeated across finance blogs, but no source, study or year is ever given for it.", "Widely repeated (e.g. SCORE blog, 2019)", "https://www.score.org/resource/blog-post/1-reason-small-businesses-fail-and-how-avoid-it", 2019, "No study found", "n/a", "Unsourced", "myth", "direct", "full text", "lesson:cash"],
   ];
   const FINDINGS = {};
   ROWS.forEach(([id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses]) => {
@@ -233,14 +243,14 @@
   // Chapters setup, money, protect, team and help default to kind fact. Status is computed, never typed: see backing().
   const FACT_CHAPTERS = ['setup','money','protect','team','help'];
   const LINKS = {
-    'lesson:cash':{kind:'fact', gap:'cash', note:'The size of a safe cash cushion is a rule of thumb until the cash round runs.'},
+    'lesson:cash':{kind:'research', ids:['drexler2014','jpmc2016','bartik2020','headd2003','mckenzie2017','sbcs2025','bls2024'], vs:['score82'], note:'Most small businesses hold far less than three months of cash (retail median: 19 days), and owners expect to survive short shocks far better than long ones. "Three months" itself is a planning rule, not a tested number. Keeping business and personal money apart is the habit with a randomized trial behind it.'},
     'lesson:theft':{kind:'fact', ids:['faulkner2001','acfe2024','anzretail2024','dabney2004'], note:'Tax and insurance steps are official rules. The theft advice (never chase, two people count, separate duties) rests on robbery-injury data and fraud surveys, not trials.'},
     'lesson:shrink':{kind:'research', ids:['hayes2011','dabney2004','welsh2009','nrf2023','anzretail2024','jsa1999','hayes2016','dehoratius2008'], vs:['nettle2012'], note:'Visible protection and attentive staff cut theft where they are, but some theft just moves elsewhere, deterrence fades over time, and cameras work best where people are not watched otherwise (parking lots). Watch behavior, never looks.'},
-    'lesson:disaster':{kind:'fact', gap:'cash'},
+    'lesson:disaster':{kind:'fact', ids:['bartik2020'], note:'Insurance and recovery steps are official rules; how long a cash cushion carries you is from COVID survey data.'},
     'lesson:hiring':{kind:'fact', gap:'hiring'},
     'lesson:greet':{ids:['hennig2006','grandey2005','fiske2007','kaltcheva2006'], vs:['gunnery2013','mehrabian2009'], note:'A real smile beats a big one; the eye crinkle can be faked, and "words are 7%" is a myth.'},
     'lesson:talkers':{ids:['sandstrom2014']},
-    'lesson:drawer':{kind:'research', gap:'cash', note:'Counting back is official guidance; how much it cuts errors has not been studied in stores.'},
+    'lesson:drawer':{kind:'research', ids:['osha2009'], note:'Counting back is official guidance; how much it cuts errors has not been studied in stores. Keeping little cash in the drawer and using a drop safe is federal safety guidance.'},
     'lesson:checklist':{ids:['tonhuckman2008','haynes2009','gollwitzer2006'], gap:'checklists', note:'The strongest checklist study is from hospitals, before and after, not randomized.'},
     'lesson:takeorder':{ids:['nccmerp','vanbaaren2003']},
     'lesson:findout':{vs:['dematos2007'], note:'Fix problems fast, but a fixed mistake rarely makes people more loyal than no mistake.'},
@@ -269,7 +279,7 @@
     'course:pos':{kind:'howto'},
     'course:ordering':{kind:'research', ids:['fisher1996','schweitzer2000','dehoratius2008','fmi2002','brokesova2025','gaur2005']},
     'course:policies':{kind:'rule'},
-    'course:cash':{kind:'research', ids:['uscurrency','ilpolice'], gap:'cash'}
+    'course:cash':{kind:'research', ids:['uscurrency','ilpolice','osha2009'], note:'Spotting fake bills and counting back are official guidance; keeping the drawer low and dropping cash to a safe is federal safety advice. Neither has been tested for how much it saves.'}
   };
   const RANKG = {solid:5, some:4, official:3, thin:2, industry:2, thumb:1, concept:1, myth:0};
   const LEVEL = {

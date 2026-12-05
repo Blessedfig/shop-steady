@@ -132,7 +132,7 @@
 
   // ======================= Money in, money out =======================
   cash: {ch:'money', ic:'💵', t:'Cash flow and a safety cushion', min:4, who:'manager',
-    now:'Stores close from running out of cash, not from being unprofitable. A cushion buys time to fix things.',
+    now:'Half of small businesses hold less than a month of cash, and a typical store about 19 days. A cushion buys time to fix things before a slow month turns into a closing.',
     tip:'Profit is on paper; cash is in the bank. A store can be profitable and still not make payroll in March.',
     short:['Cash flow is the timing of money in and out. In a bookstore, December brings cash in and January through March take it out. Stock you buy in September is cash gone until it sells.',
       'A cushion (reserve) is money set aside only for emergencies and slow months. A common goal is three months of fixed costs: rent, utilities, insurance, loan payments and payroll.'],
@@ -141,7 +141,7 @@
       'Set an automatic weekly transfer, even a small one. Raise it after the holiday rush.',
       {t:'Check "left over this month" every week.', href:'#/week'}],
     proof:['Bank statements','A simple monthly list: cash in, cash out, cushion balance'],
-    numbers:[['Common cushion goal','3 months of fixed costs (6 if sales swing a lot)'],['Tax set-aside on profit, rough rule','25% to 30% (income + self-employment tax)'],['Sales tax','Set aside 100%: it is the state\'s']],
+    numbers:[['Common cushion goal','3 months of fixed costs (6 if sales swing a lot)'],['What a typical store actually holds','About 19 days of cash (Chase bank data, 2016)'],['Tax set-aside on profit, rough rule','25% to 30% (income + self-employment tax)'],['Sales tax','Set aside 100%: it is the state\'s']],
     pro:'If you can\'t make a bill within 60 days: talk to the SBDC (free) and call the creditor before the due date, not after. Lenders and vendors work with owners who call early.',
     deep:[{t:'Why profit and cash differ', list:['Stock you buy is cash out now, but an expense only when it sells','Loan principal is cash out, but never an expense','Equipment is cash out now, but written off over years (unless you take Section 179)','Sales tax is cash in that isn\'t yours']},
       {t:'Your cushion with your numbers', calc:'reserve'}],
