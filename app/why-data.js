@@ -104,7 +104,12 @@
       deep:['About a third of book buyers decide in the store, and most of them find their book on a regular shelf. So where things sit, and how easy they are to see and reach, does a lot of quiet selling for you.',
         'The best-tested moves are simple: put what you want found at eye level and toward the middle of the case, display titles where everyone walks past, keep the paths roomy, and put the section people come in for at the back so they walk past everything else.'],
       ev:(window.SSEvidence ? window.SSEvidence.evRows(['dreze1994','goldhor1972','baker1986','booknet2025','larson2005','blut2020']) : []),
-      unsure:['Most of the hard numbers come from supermarkets and libraries, not bookstores. Trust the direction more than the size, and test changes in your own store one at a time.']}
+      unsure:['Most of the hard numbers come from supermarkets and libraries, not bookstores. Trust the direction more than the size, and test changes in your own store one at a time.']},
+    selling: {ic:'🤝', t:'Selling is helping someone choose', strength:'strong',
+      deep:['People trust a bookseller\'s pick more than a friend\'s or an online review, and a recommendation lifts sales of almost anything, most of all cheaper, for-fun things like books. That makes hand-selling the best sales tool a small store has.',
+        'What works is honest and low-pressure: ask what they last loved and one follow-up question, offer two or three picks (not twenty), suggest one small add-on at the counter, fix problems on the spot, and end warmly. Pressure tricks get a polite yes and no purchase.'],
+      ev:(window.SSEvidence ? window.SSEvidence.evRows(['ba2024','hosanagar','huang2017','chernev2015','pai2023','feeley2012']) : []),
+      unsure:['Most of these studies are from restaurants, supermarkets and online shops. No controlled study of hand-selling in a bookstore exists yet.']}
   };
 
   // Each screen: [one-line why, for the person on it; the theme that backs it (optional)].
