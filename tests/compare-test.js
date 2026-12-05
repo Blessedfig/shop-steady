@@ -42,6 +42,26 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(/Rental occupancy/.test(t) && /40%/.test(t) && /\$109\.99/.test(t), tag + ': rental occupancy 40% and $109.99 a night');
     ok(/Added by you/.test(t) && /ABACUS test stores/.test(t), tag + ': own benchmark shows first');
     ok(/Shawano/.test(t), tag + ': nearest rental market');
+    t = await txt();
+    ok(/How sure: (High|Medium|Low)/.test(t) && /How sure, because:/.test(t), tag + ': each comparison says how sure');
+    ok(/section by section/.test(t) && /Manga/.test(t), tag + ': sections table from the stock list');
+    ok(/Barnes & Noble/.test(t) && /Loose match/.test(t), tag + ': sales per sq ft has a (loose) yardstick');
+    // shelf feet -> per foot + tip
+    await page.evaluate(() => { const c = SSApp.state().compare[SSApp.state().site]; c.shelf = {Manga:6, Fiction:12}; SSApp.save(true); SSApp.route(); });
+    await page.waitForTimeout(500); t = await txt();
+    ok(/earns \$[\d,]+ a foot/.test(t), tag + ': sales per foot of shelf, best vs worst');
+    // where this is heading
+    await view('owner', '#/heading'); await page.waitForSelector('.cmpverdict'); t = await txt();
+    ok(/What's working/.test(t) && /(Keep going|different path)/.test(t), tag + ': outlook gives a verdict, strengths first');
+    ok(/Three years out/.test(t) && /If sales slip 5% a year/i.test(t), tag + ': three paths');
+    ok(/How sure: (High|Medium|Low)/.test(t), tag + ': outlook says how sure');
+    ok(/58\.3%/.test(t) || await page.locator('details summary', {hasText:'evidence'}).count() > 0, tag + ': evidence (BLS survival)');
+    await page.evaluate(() => { SSApp.state().compare[SSApp.state().site].hours = 60; SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(500); t = await txt();
+    ok(/What you earn per hour/.test(t) && /Wausau/.test(t), tag + ': pay per hour vs Wausau wages');
+    const p3 = await page.evaluate(() => { const me = {sales:100000, gm:40, profit:10000, growth:20}; const P = SSApp.compare.project(me, {hours:50, gmBench:46.6}); return [P.low[2].sales < 100000, P.mid[0].sales > 100000, P.high[2].gm <= 46.6]; });
+    ok(p3.every(Boolean), tag + ': projection math ' + p3);
+    await page.screenshot({ path: path.join(OUT, 'heading-' + tag + '.png'), fullPage: true });
+    await view('owner', '#/compare'); await page.waitForTimeout(400);
     // expert mode folds cards
     await page.evaluate(() => { SSApp.setHelpLevel('expert'); SSApp.route(); }); await page.waitForTimeout(400);
     const open = await page.locator('details.cmpcard[open]').count(); ok(open === 0, tag + ': Expert folds the cards');

@@ -940,3 +940,6 @@ body:has(.junefab:not([hidden])) main{padding-bottom:96px}
 .cmpsrc.missing{opacity:.75}
 .cmptry{background:var(--calm-soft);border-radius:8px;padding:.5rem .7rem;margin:.25rem 0 0}
 .cmpwarn{border-left:4px solid var(--mustard)}
+.cmpverdict.calm{border-left:4px solid var(--calm)}
+.cmpverdict.amber{border-left:4px solid var(--mustard)}
+.cmpconf{margin-top:-.2rem}
