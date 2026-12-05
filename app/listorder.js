@@ -622,6 +622,7 @@
     const st = set();
     v.append(head('Ordering · ' + A.site().name, 'Running order list', 'Everything waiting to be ordered, by vendor: customer lists, special orders, restock and counter asks. A vendor that isn\'t open yet keeps its books waiting, so they go in one order when it opens.'));
     const hv = hint('Each vendor below is one order. Open vendors are ready now; the rest wait (Faire until the bill is paid, new accounts until they\'re approved). Lines warn you when the book is already on order somewhere.'); if (hv) v.append(hv);
+    (A.tobuyTop || []).forEach(f => { try { f(v); } catch(e){ console.warn(e); } });
     const all = gather(), groups = queueGroups(all, st);
     if (!all.length) v.append(h('div',{class:'card'}, h('p',null,'Nothing waiting. Add books below, start a ', h('a',{href:'#/listorder'},'customer list'), ', or load a restock sheet.')));
     groups.forEach(gr => {
@@ -648,6 +649,7 @@
         card.append(h('details',null, h('summary',null,'Order sheet'), h('pre',{class:'small lo-pre'}, text), h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy(text, e.target)},'Copy')));
         const blockers = gr.items.filter(i => i.kind === 'list').flatMap(i => problems(i.l, st).map(p => (i.forWho ? i.forWho + ': ' : '') + i.title + ': ' + p));
         if (blockers.length) card.append(h('ul',{class:'small lo-todo'}, blockers.map(t => h('li',null, t))));
+        (A.tobuyGroup || []).forEach(f => { try { f(card, gr, blockers); } catch(e){ console.warn(e); } });
         if (isMgr()){ const ref = h('input',{type:'text',maxlength:'40',placeholder:'Order number','aria-label':'Order number'});
           card.append(h('div',{class:'row'}, ref, h('button',{class:'btn sm',type:'button',disabled:blockers.length ? true : null,onclick:() => placeBatch(gr.ch, gr.items, ref.value.trim())},'I placed this order'))); }
       } else if (isMgr()){
@@ -702,6 +704,7 @@
     return box;
   }
 
+  window.SSListOrder.ui = {Q, set:() => set(), gather, placeBatch, chan:k => chan(set(), k)};
   A.register({id:'listorder', name:'Customer list orders', what:'Order a whole customer list (Christmas lists, class lists): shelf first, vendor by publisher rules, margin per book with the price that hits your target, arrival vs needed-by, one order sheet per vendor, then special orders with tracking.', tiers:['lead','manager','owner'],
     views:{listorder:{t:'Order a customer\'s list', ic:'🎁', render:listsView, area:'stock', group:'Ordering'}, tobuy:{t:'Running order list', ic:'🧺', render:tobuyView, area:'stock', group:'Ordering'}}});
   if (A.addScreenTips) A.addScreenTips({tobuy:'Everything waiting to be ordered, one group per vendor. Closed accounts keep their books waiting; when one opens, the whole batch is one order.', listorder:'Type or scan the list, one book per line, a name before ":" for who it\'s for. The app checks the shelf, picks the vendor by publisher, shows each book\'s margin and arrival, and makes one order sheet per vendor.'});

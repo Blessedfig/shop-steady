@@ -36,6 +36,8 @@ jobs:
         run: node shop-steady/tests/custmem-test.js
       - name: Order a customer's list (rules, no AI)
         run: node shop-steady/tests/listorder-test.js
+      - name: Reorder as it sells (refill, manga 1 and 2, test buys)
+        run: node shop-steady/tests/reorder-test.js
       - name: Phone order line tests
         run: |
           node shop-steady/tests/phone-line-test.mjs
