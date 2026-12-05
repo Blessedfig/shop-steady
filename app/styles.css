@@ -890,3 +890,9 @@ body:has(.junefab:not([hidden])) main{padding-bottom:96px}
 .lo-todo{margin:.3rem 0 0 1rem;color:var(--ink)}
 .lo-pre{white-space:pre-wrap;background:var(--surface-2, rgba(0,0,0,.04));border-radius:8px;padding:.5rem;overflow-x:auto;margin:.4rem 0}
 .lo-cands .item{gap:.3rem}
+.lo-trail{border:1px solid var(--line-strong);border-radius:12px;padding:.5rem .7rem;margin:.4rem 0}
+.lo-check{display:grid;grid-template-columns:1.4rem 1fr;gap:.1rem .4rem;align-items:start;padding:.25rem 0;font-size:.92rem}
+.lo-check .lo-tools{grid-column:2;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
+.lo-mark{width:1.4rem;text-align:center}
+.lo-pick{font-weight:600}
+.lo-closed,.lo-rule,.lo-skip{color:var(--muted, #666)}

@@ -94,13 +94,29 @@ ok(!sh.amazon.rows.some(r => r.isbn === '9781250895554') && !Object.values(sh).s
 // F. before placing
 let p = L.problems(line({ch:'ebay', title:'Wrath & Mercy', isbn:'9780062871558', list:17.99, costTyped:10.8}), open);
 ok(p.some(x => /no remainder mark/.test(x)) && p.some(x => /Under 50%/.test(x)), 'eBay line: needs the new-copy tick, and 40% is flagged');
-p = L.problems(line({ch:'ebay', title:'Wrath & Mercy', isbn:'9780062871558', list:17.99, costTyped:10.8, newOk:true, price:21.6}), open);
+p = L.problems(line({ch:'ebay', title:'Wrath & Mercy', isbn:'9780062871558', list:17.99, costTyped:10.8, newOk:true, price:21.6, checks:{prh:{r:'no'}, faire:{r:'no'}, amazon:{r:'no'}}}), open);
 ok(p.length === 0, 'ticked new + charged $21.60: ready');
 p = L.problems(line({ch:'amazon', title:'Meet Me', list:16.99}), open);
 ok(p.some(x => /No ISBN/.test(x)) && p.some(x => /Type your cost/.test(x)), 'no ISBN and no Amazon price: both said');
-p = L.problems(line({ch:'amazon', isbn:'9781974720750', list:9.99, costTyped:7.19, underOk:true}), open);
+p = L.problems(line({ch:'amazon', isbn:'9781974720750', list:9.99, costTyped:7.19, underOk:true}), paused);
+ok(p.length === 1 && /Check Penguin Random House first/.test(p[0]), 'Amazon line: PRH not checked yet, so it can\'t be ordered (Faire is paused, so it doesn\'t count)');
+p = L.problems(line({ch:'amazon', isbn:'9781974720750', list:9.99, costTyped:7.19, underOk:true, checks:{prh:{r:'no', from:'hand', on:'2026-12-05'}}}), paused);
 ok(p.length === 0, '"OK under target" lets a low-margin line through on purpose');
 const t = L.totals(lines.filter(l => !l.placed), open);
 ok(t.cost === 34.48 && t.sales === 76.97, 'list totals: cost $34.48, sales $76.97 (ordered lines)');
+
+// G. the checked trail (Christian: "Like checked penguin house and faire?")
+let tr = L.trail(line({ch:'amazon', isbn:'9781250187642', checks:{prh:{r:'no', from:'hand', by:'Christian', on:'2026-12-05'}}}), open);
+ok(tr.map(x => x.id).join(',') === 'prh,faire,bookazine,amazon,ebay,abebooks', 'trail order: PRH, Faire, Bookazine, Amazon, eBay, AbeBooks');
+ok(tr[0].state === 'no' && /checked by Christian, 2026-12-05/.test(tr[0].why), 'PRH: doesn\'t have it, checked by Christian on Dec 5');
+ok(tr[1].state === 'open' && tr[1].before, 'Faire not checked yet, and it comes before Amazon');
+ok(tr[2].state === 'closed' && tr[3].state === 'pick', 'Bookazine: account not open; Amazon: buying here');
+ok(L.unchecked(line({ch:'amazon', checks:{prh:{r:'no'}}}), open).map(x => x.id).join() === 'faire', 'only Faire still needs a look');
+tr = L.trail(line({ch:'faire', checks:{faire:{r:'yes', from:'feed', on:'2026-12-04', cost:5.39}}}), open);
+ok(/vendor feed, 2026-12-04/.test(tr[1].why) && tr[1].state === 'pick', 'a vendor feed answer is dated and says where it came from');
+ok(L.marginOf(line({ch:'faire', list:9.99, checks:{faire:{r:'yes', from:'feed', cost:5.39}}}), open).src === 'vendor feed', 'cost from the vendor feed wins over the discount guess');
+p = L.problems(line({ch:'prh', isbn:'9781368051712', list:9.99, checks:{prh:{r:'no'}}}), open);
+ok(p.some(x => /marked as not having it/.test(x)), 'can\'t order from a vendor marked as not having it');
+ok(L.trail(line({ch:'amazon'}), {channels:{ingram:{}}}).every(x => !/ingram/i.test(x.t)), 'Ingram never appears in the trail');
 
 console.log(fails ? fails + ' FAILED' : 'All passed'); process.exit(fails ? 1 : 0);

@@ -108,11 +108,37 @@
     const skipped = order.filter(id => !open.includes(id)).map(id => ({id, why:chan(set, id).why || 'account not open'}));
     return {pick:open[0] || 'amazon', fallbacks:open.slice(1), skipped};
   }
+  // ---------- the "checked" trail: every vendor, in the store's order, for every book ----------
+  // Christian, Dec 5 2026, on the hand-sourced list: "Like checked penguin house and faire? See this is the issue."
+  // So each book shows PRH, then Faire, then Amazon Business, then eBay / AbeBooks, each with what was found and how
+  // the app knows: the vendor's data feed (Title search), the person's own check (one tap, dated), or a store rule
+  // (account not open, never-buy list). A book can't be ordered from a later vendor while an earlier one is unchecked.
+  const CHECK_ORDER = ['prh','faire','bookazine','amazon','ebay','abebooks'];
+  const RESULT = {yes:'has it', late:'has it, not right away (backorder or not out yet)', no:'doesn\'t have it', oop:'out of print there', skip:'not checked on purpose'};
+  function trail(l, set){
+    const at = CHECK_ORDER.indexOf(l.ch), out = [];
+    CHECK_ORDER.forEach((id, i) => {
+      const c = chan(set, id), k = (l.checks || {})[id];
+      let state, why = '';
+      if (blocked(c.t)){ state = 'rule'; why = blocked(c.t); }
+      else if (!c.open){ state = 'closed'; why = c.why || 'account not open'; }
+      else if (k){ state = k.r; why = RESULT[k.r] + (k.from === 'feed' ? ' (vendor feed' : ' (checked by ' + (k.by || 'you')) + (k.on ? ', ' + k.on : '') + ')'; }
+      else if (id === l.ch){ state = 'pick'; why = 'buying here'; }
+      else { state = 'open'; why = 'not checked yet'; }
+      if (id === l.ch && k && (k.r === 'yes' || k.r === 'late')) state = 'pick';
+      out.push({id, t:c.t, state, why, before:at >= 0 && i < at, after:at >= 0 && i > at});
+    });
+    return out;
+  }
+  // earlier vendors that still need a look before buying from this one
+  const unchecked = (l, set) => trail(l, set).filter(x => x.before && x.state === 'open');
   const r2 = n => Math.round(n * 100 + 1e-6) / 100;
   // Price that reaches the margin target, rounded up to the cent (Christmas sheet: $10.11 cost -> $20.22 at 50%).
   const priceFor = (cost, target) => Math.ceil(cost / (1 - target) * 100 - 1e-6) / 100;
   function costOf(line, set){
     if (line.costTyped != null && line.costTyped !== '') return {cost:+line.costTyped, src:'typed'};
+    const fk = (line.checks || {})[line.ch];
+    if (fk && fk.cost > 0) return {cost:+fk.cost, src:'vendor feed'};
     const c = chan(set, line.ch);
     if (c.off != null && +line.list > 0) return {cost:r2(+line.list * (1 - c.off)), src:Math.round(c.off * 100) + '% off list'};
     return {cost:null, src:''};
@@ -211,6 +237,8 @@
   function problems(l, set){
     const out = [], c = chan(set, l.ch), mg = marginOf(l, set);
     if (blocked(c.t)) out.push(blocked(c.t));
+    const un = unchecked(l, set); if (un.length) out.push('Check ' + un.map(x => x.t.replace(/ \(.*\)$/, '')).join(' and ') + ' first (or mark what you found).');
+    const here = (l.checks || {})[l.ch]; if (here && (here.r === 'no' || here.r === 'oop')) out.push(c.t + ' was marked as not having it.');
     if (!l.isbn) out.push('No ISBN yet: pick the edition.');
     if (mg.cost == null) out.push('Type your cost from ' + c.t + '.');
     if (!mg.price) out.push('Type the list price.');
@@ -219,7 +247,7 @@
     if (l.cond && l.cond !== 'new' && !l.usedOk) out.push('Customer orders are new copies only.');
     return out;
   }
-  const api = {isbn13, isbn10, groupOf, routeOf, chan, leadFor, costOf, marginOf, priceFor, arrival, parseList, parseLine, fromSheet, sheets, totals, problems, blocked, GROUPS, CHANNELS, ROUTES, addDays};
+  const api = {trail, unchecked, CHECK_ORDER, isbn13, isbn10, groupOf, routeOf, chan, leadFor, costOf, marginOf, priceFor, arrival, parseList, parseLine, fromSheet, sheets, totals, problems, blocked, GROUPS, CHANNELS, ROUTES, addDays};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window === 'undefined') return;
   window.SSListOrder = api;
@@ -272,12 +300,18 @@
   async function resolve(list, l){
     l.busy = true;
     if (!l.isbn && (l.title || l.ask) && !A.demo){ const c = await olFind([l.title || l.ask, l.author].filter(Boolean).join(' ')); if (c && c.length){ l.cands = c.slice(0, 4); } }
+    if (l.isbn && !A.demo && A.sb){ try { const r = await within(A.sb.rpc('search_titles', {p_q:l.isbn, p_limit:1, p_qty:+l.qty || 1}), 6000); const t = r && r.data && r.data[0];
+      if (t && t.item_key === l.isbn){ if (!+l.list && t.list_price) l.list = +t.list_price; if (!l.pub && t.publisher) l.pub = t.publisher;
+        (t.offers || []).forEach(o => { const id = chanOfVendor(o.vendor); if (!id) return; const av = o.availability;
+          const res = av === 'in_stock' || av === 'low' ? 'yes' : av === 'backorder' || av === 'forthcoming' ? 'late' : av === 'out_of_print' ? 'oop' : av === 'not_available' ? 'no' : null;
+          if (res || o.cost != null){ l.checks = l.checks || {}; const old = l.checks[id]; if (!old || old.from === 'feed') l.checks[id] = {r:res || 'yes', from:'feed', on:o.checked_at ? String(o.checked_at).slice(0, 10) : '', cost:o.cost != null ? +o.cost : null}; } }); } } catch(e){} }
     const sh = await shelfOf(l); l.shelf = sh.n; l.shelfFrom = sh.from; l.shelfNames = sh.names || null;
     if (!l.do) l.do = l.shelf > 0 ? 'shelf' : 'order';
     if (l.isbn && !l.pub && !A.demo && groupOf(l.isbn).g === 'other') l.pub = await olPublisher(l.isbn);
     reroute(l);
     l.busy = false;
   }
+  const chanOfVendor = n => /penguin|random house|\bprh\b/i.test(n) ? 'prh' : /faire/i.test(n) ? 'faire' : /bookazine/i.test(n) ? 'bookazine' : /amazon/i.test(n) ? 'amazon' : /ebay/i.test(n) ? 'ebay' : /abebooks/i.test(n) ? 'abebooks' : '';
   function reroute(l){
     if (!l.gPicked){ const g = groupOf(l.isbn, l.pub); l.g = g.g; l.gHow = g.how; }
     if (!l.chPicked){ const r = routeOf(l.g, set()); l.ch = r.pick; }
@@ -386,7 +420,7 @@
       card.append(h('div',{class:'row'}, h('label',{class:'f'},'Publisher', gSel), h('label',{class:'f'},'Buy from', cSel)),
         h('p',{class:'small muted'}, (GROUPS[l.g] || {}).t + ((GROUPS[l.g] || {}).also ? ' (' + GROUPS[l.g].also + ')' : '') + (l.gHow ? ', from the ' + l.gHow : '') + '. ' +
           (r.skipped.length ? r.skipped.map(s => chan(st, s.id).t + ' skipped: ' + s.why).join('; ') + '. ' : '') + (c.note || '')));
-      if (c.site && (l.isbn || l.title)) card.append(h('div',{class:'row'}, h('a',{class:'btn quiet sm',href:c.site(l.isbn || l.title),target:'_blank',rel:'noopener'}, 'Look it up on ' + c.t.replace(/ \(.*\)$/, ''))));
+      card.append(trailBox(l, save));
     } else card.append(h('p',{class:'small'}, 'From ' + c.t + ' · ordered ' + A.fmtDate(l.placedOn)));
     // cost and margin
     card.append(priceRow(l, mg, st, save));
@@ -404,6 +438,30 @@
     }
     if (!l.placed){ const p = problems(l, st).filter(t => !/^Under \d+% margin/.test(t)); if (p.length) card.append(h('ul',{class:'small lo-todo'}, p.map(t => h('li',null, t)))); }
     return card;
+  }
+  const MARK = {pick:'✅', yes:'✓', late:'⏳', no:'✗', oop:'✗', skip:'–', closed:'⛔', rule:'⛔', open:'○'};
+  function trailBox(l, save){
+    const st = set(), tr = trail(l, st), q = l.isbn || l.title || l.ask;
+    const box = h('div',{class:'lo-trail'}, h('p',{class:'small'}, h('b',null,'Checked, in your order: ')));
+    tr.forEach(x => {
+      const c = chan(st, x.id), row = h('div',{class:'lo-check lo-' + x.state},
+        h('span',{class:'lo-mark','aria-hidden':'true'}, MARK[x.state] || '○'), h('span',null, h('b',null, x.t.replace(/ \(.*\)$/, '')), ' ' + x.why));
+      if (x.state !== 'closed' && x.state !== 'rule'){
+        const tools = h('span',{class:'lo-tools'});
+        if (c.site && q) tools.append(h('a',{class:'linkbtn small',href:c.site(q),target:'_blank',rel:'noopener'},'Look'));
+        const mark = r => () => { l.checks = l.checks || {}; l.checks[x.id] = {r, from:'hand', by:A.me ? A.me() : '', on:today()};
+          if ((r === 'yes' || r === 'late') && x.id !== l.ch && (x.before || !l.chPicked)){ l.ch = x.id; l.chPicked = true; l.costTyped = null; l.newOk = false; }
+          save(); };
+        if (x.id !== l.ch && !x.after) tools.append(h('button',{class:'btn quiet sm',type:'button',onclick:mark('yes')},'Has it'));
+        if (!x.after) tools.append(h('button',{class:'btn quiet sm',type:'button',onclick:mark('no')},'Not there'));
+        row.append(tools);
+      }
+      box.append(row);
+    });
+    const un = unchecked(l, st);
+    if (un.length) box.append(h('p',{class:'small lo-under'}, 'Not checked yet: ' + un.map(x => x.t.replace(/ \(.*\)$/, '')).join(', ') + '. Tap Look, then Has it or Not there.'));
+    else box.append(hint('Every vendor before this one has an answer, so nothing was skipped.'));
+    return box;
   }
   function priceRow(l, mg, st, save){
     const wrap = h('div',{class:'grid g2'});
