@@ -2189,6 +2189,203 @@
      ]
     }
    ]
+  },
+  {
+   "id": "sitcom-guide-facebook",
+   "set": "shop",
+   "cam": "A",
+   "title": "Facebook guide: twelve likes",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "june",
+     "at": [
+      140,
+      320
+     ],
+     "face": 343,
+     "does": "in the aisle, holding her phone up in one hand with its back toward Walt as if about to take his photo, her tablet tucked under her other arm",
+     "feel": "playful coaxing: closed-mouth smile, one eyebrow up, head tilted",
+     "screen": [
+      0.3,
+      0.9,
+      0.5
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      270,
+      280
+     ],
+     "face": 163,
+     "does": "half hidden behind the staff picks table, crouching a little and peeking out shyly, one hand resting on the table edge; his cream mug on the table",
+     "feel": "shy: sheepish grin, shoulders hunched, eyes peeking",
+     "screen": [
+      0.56,
+      0.82,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-guide-instagram",
+   "set": "shop",
+   "cam": "D",
+   "title": "Instagram guide: mostly lunch",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      398,
+      690
+     ],
+     "face": 216,
+     "does": "at the near end of the receiving table, proudly holding his phone out toward June with its screen facing her, a half-eaten sandwich in his other hand",
+     "feel": "proud: big grin, chest out, eyebrows up",
+     "screen": [
+      0.25,
+      0.9,
+      0.6
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      300,
+      620
+     ],
+     "face": 36,
+     "does": "in front of the receiving table, leaning back slightly, her tablet held flat against her chest in both hands",
+     "feel": "amused: closed-mouth smile, one eyebrow raised, leaning back",
+     "screen": [
+      0.52,
+      0.95,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-guide-pinterest",
+   "set": "shop",
+   "cam": "A",
+   "title": "Pinterest guide: pin the store",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      245,
+      255
+     ],
+     "face": 0,
+     "does": "in the aisle between the new releases table and the staff picks table, holding up one big plain pushpin in one hand like a trophy, his other hand on his belt; his cream mug on the new releases table behind him",
+     "feel": "delighted: beaming, chin up, eyebrows raised",
+     "screen": [
+      0.42,
+      0.86,
+      0.44
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      300,
+      255
+     ],
+     "face": 180,
+     "does": "beside Walt, holding her tablet in both hands",
+     "feel": "stifling a giggle: closed-mouth smile, eyes crinkled, shoulders shaking",
+     "screen": [
+      0.57,
+      0.86,
+      0.44
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-guide-mailbox",
+   "set": "shop",
+   "cam": "D",
+   "title": "Mailbox guide: never sends",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      200,
+      720
+     ],
+     "face": 60,
+     "does": "sitting at the small desk on the right side of the back room, leaning protectively over an open laptop with both forearms around it, its screen facing him; his cream mug on the desk",
+     "feel": "suspicious: narrowed eyes, lips pressed together, hunched forward",
+     "screen": [
+      0.82,
+      0.74,
+      0.36
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "june",
+     "at": [
+      240,
+      700
+     ],
+     "face": 60,
+     "does": "standing beside the small desk, tablet in one hand, her other hand raised palm out in a calm reassuring gesture",
+     "feel": "calm and kind: closed-mouth smile, relaxed shoulders, head tilted",
+     "screen": [
+      0.62,
+      0.8,
+      0.44
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-guide-helper",
+   "set": "shop",
+   "cam": "D",
+   "title": "Helper guide: enjoying the running",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      250,
+      680
+     ],
+     "face": 330,
+     "does": "half out of his stool beside the small desk, one long leg already stepping away toward the swing door, mid-dash, his sleeve held back by June",
+     "feel": "antsy: eyes wide, eager grin, leaning forward",
+     "screen": [
+      0.6,
+      0.8,
+      0.6
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      200,
+      720
+     ],
+     "face": 60,
+     "does": "sitting at the small desk on the right side of the back room beside an open laptop whose screen faces her, holding the cuff of Sam's hoodie sleeve with one hand to stop him",
+     "feel": "calm and amused: closed-mouth smile, one eyebrow raised",
+     "screen": [
+      0.82,
+      0.74,
+      0.32
+     ],
+     "pose": "sit"
+    }
+   ]
   }
  ]
 }
