@@ -24,7 +24,7 @@
     loyalty:{n:5, t:'Customer loyalty and rewards', report:'evidence/05-loyalty-rewards.md', checked:'2026-12-05'},
     // Topics with lesson-audit records only; their research round has not run yet (report null).
     facts:{n:0, t:'Law, tax and vendor rules (official pages, re-checked each January)', report:null},
-    inventory:{n:3, t:'Inventory and stock accuracy', report:null},
+    inventory:{n:7, t:'Inventory and stock accuracy', report:'evidence/07-inventory.md', checked:'2026-12-05'},
     pricing:{n:2, t:'Pricing and margins', report:null},
     theft:{n:9, t:'Theft, shrink and safety', report:null},
     cash:{n:10, t:'Cash, survival and money habits', report:null},
@@ -178,7 +178,16 @@
     ["edmondson1999", "staffvoice", "In 51 work teams at one manufacturer, teams that felt safe to speak up (psychological safety) learned more, by asking for feedback and talking about errors, and learning drove performance.", "Edmondson, Administrative Science Quarterly, 1999", "https://web.mit.edu/curhan/www/docs/Articles/15341_Readings/Group_Performance/Edmondson%20Psychological%20safety.pdf", 1999, "Field study: surveys, interviews, observation", "51 teams", "Safety → learning → performance", "some", "partly", "full text", "lesson:teamvoice"],
     ["detert2007", "staffvoice", "In a restaurant chain (3,149 crew; 223 shift managers over 10 months), a manager who actually welcomes ideas was the behavior most tied to staff speaking up. An \"open door\" on paper is not the same. The effects were modest (2 to 8% of the variance).", "Detert & Burris, Academy of Management Journal, 2007", "https://explore.psychsafety.com/n/detert-burris-2007/", 2007, "Two field studies, one time-lagged", "3,149 crew; 223 shift managers", "Openness → voice, modest", "solid", "direct", "summary", "lesson:teamvoice"],
     ["arthur2003", "training", "Across 162 sources and 397 results (1960 to 2000), workplace training had a medium-to-large effect on learning (d = 0.63), on-the-job behavior (d = 0.62) and results (d = 0.62).", "Arthur, Bennett, Edens & Bell, Journal of Applied Psychology, 2003", "https://www.psychologie.uni-mannheim.de/cip/tut/seminare_wittmann/meta_fribourg/Arthur_etal_2003_MA_Trainings_in_organisations.pdf", 2003, "Meta-analysis", "397 effects, n = 33,325", "d ≈ 0.6 across criteria", "solid", "partly", "full text", "lesson:skills"],
-    ["nrf2023", "theft", "Shrink averaged 1.6% of sales in 2022 (up from 1.4%); theft, by outsiders and staff together, was about 65% of it. A survey of 177 retail brands, mostly large chains.", "National Retail Federation, National Retail Security Survey 2023", "https://nrf.com/media-center/press-releases/shrink-accounted-over-112-billion-industry-losses-2022-according-nrf", 2023, "Industry survey of large retailers", "177 retail brands", "Shrink 1.6% of sales", "industry", "partly", "press release", "lesson:shrink"]
+    ["nrf2023", "theft", "Shrink averaged 1.6% of sales in 2022 (up from 1.4%); theft, by outsiders and staff together, was about 65% of it. A survey of 177 retail brands, mostly large chains.", "National Retail Federation, National Retail Security Survey 2023", "https://nrf.com/media-center/press-releases/shrink-accounted-over-112-billion-industry-losses-2022-according-nrf", 2023, "Industry survey of large retailers", "177 retail brands", "Shrink 1.6% of sales", "industry", "partly", "press release", "lesson:shrink"],
+    // Round 7 (Dec 5): inventory and stock accuracy
+    ["raman2001", "inventory", "At one chain, more than 65% of stock records across 37 stores were wrong, cutting profit by over 10%. At another, 16% of items customers asked about couldn't be found though they were in the store (misplaced), cutting profit by over 25%. Training cut misplaced items 22%; stores counted twice a year had fewer errors than once.", "Raman, DeHoratius & Ton, California Management Review, 2001 (Chicago Booth Review summary)", "https://www.chicagobooth.edu/review/first-measure-then-manage", 2001, "Field studies at several large retailers", "37 stores; ~240,000 items (one chain)", "Misplaced items: profit −25%; records: profit −10%", "some", "partly", "university summary", "round7"],
+    ["anderson2006", "inventory", "A stockout costs more than the lost sale: in a large field experiment it cut sales of other items in the same order and in future orders. Discounts to get people to wait were the least profitable fix.", "Anderson, Fitzsimons & Simester, Management Science, 2006", "https://ideas.repec.org/a/inm/ormnsc/v52y2006i11p1751-1763.html", 2006, "Large field experiment (catalog retailer)", "not stated on page", "Lost future orders too", "solid", "partly", "abstract", "round7"],
+    ["tonhuckman2008", "inventory", "Over 48 months of a large retail chain's stores, higher staff turnover went with lower margins and worse service, except in stores where managers made people follow the standard procedures. There, turnover did no harm.", "Ton & Huckman, Organization Science, 2008", "https://ideas.repec.org/a/inm/ororsc/v19y2008i1p56-68.html", 2008, "48 months of store data, one chain", "one chain's US stores", "Procedures cancel the turnover hit", "solid", "partly", "abstract", "round7"],
+    ["ton2009", "inventory", "In one large retailer's stores, more staff hours went with higher profit, and the gain came through work done right (shelves stocked, processes followed), not through friendlier service.", "Ton, Harvard Business School working paper 09-040, 2009", "https://ideas.repec.org/p/hbs/wpaper/09-040.html", 2009, "Store panel data, one retailer", "not stated on page", "Labor → conformance → profit", "some", "partly", "abstract", "round7"],
+    ["gaur2005", "inventory", "Across 311 public retailers (1987 to 2000), differences in how fast stock turns were mostly explained by gross margin, how much the store owns (fixtures, space) and sales surprises. Higher-margin goods turn slower; judge turns with margin in mind.", "Gaur, Fisher & Raman, Management Science, 2005", "https://ideas.repec.org/a/inm/ormnsc/v51y2005i2p181-194.html", 2005, "Panel of public retailers", "311 firms, 14 years", "Model explains 67% within firms", "solid", "partly", "abstract", "round7"],
+    ["hardgrave2005", "inventory", "In a Walmart-sponsored test in 24 Dallas stores (7 months), item tagging that tracked stock cut out-of-stocks 16% at first count, and about 30% for slow-moving items in a later analysis.", "Hardgrave, Waller & Miller, University of Arkansas, 2005-2006 (news release)", "https://news.uark.edu/articles/10693/new-findings-on-rfid-capability", 2006, "Test vs control stores, sponsored", "24 stores", "Out-of-stocks −16% to −30%", "industry", "weak", "university news", "round7"],
+    ["sloot2005", "inventory", "When an item is out, shoppers are more loyal to the exact product for \"for pleasure\" goods than for practical ones, so they wait or go elsewhere instead of switching. Books are \"for pleasure\" goods.", "Sloot, Verhoef & Franses, Journal of Retailing, 2005 (ERIM working paper)", "https://ideas.repec.org/p/ems/eureri/257.html", 2005, "Shopper survey models", "not stated on page", "More product loyalty for hedonic goods", "some", "partly", "abstract", "round7"],
+    ["brokesova2025", "inventory", "People ordering under uncertainty pull their orders toward the middle; with enough repeated feedback on the same decision, the bias largely disappears.", "Brokesova, Deck & Peliova, Manufacturing & Service Operations Management, 2025", "https://ideas.repec.org/a/inm/ormsom/v27y2025i2p554-568.html", 2025, "Lab experiments", "not stated on page", "Bias \"substantially reduced\" with experience", "some", "partly", "abstract", "round7"]
   ];
   const FINDINGS = {};
   ROWS.forEach(([id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses]) => {
@@ -213,20 +222,20 @@
     'lesson:greet':{ids:['hennig2006','grandey2005','fiske2007','kaltcheva2006'], vs:['gunnery2013','mehrabian2009'], note:'A real smile beats a big one; the eye crinkle can be faked, and "words are 7%" is a myth.'},
     'lesson:talkers':{ids:['sandstrom2014']},
     'lesson:drawer':{kind:'research', gap:'cash', note:'Counting back is official guidance; how much it cuts errors has not been studied in stores.'},
-    'lesson:checklist':{ids:['haynes2009','gollwitzer2006'], gap:'checklists', note:'The strongest checklist study is from hospitals, before and after, not randomized.'},
+    'lesson:checklist':{ids:['tonhuckman2008','haynes2009','gollwitzer2006'], gap:'checklists', note:'The strongest checklist study is from hospitals, before and after, not randomized.'},
     'lesson:takeorder':{ids:['nccmerp','vanbaaren2003']},
     'lesson:findout':{vs:['dematos2007'], note:'Fix problems fast, but a fixed mistake rarely makes people more loyal than no mistake.'},
     'lesson:pickup':{ids:['redelmeier2003','bitner1990','howard1995','peck2009','victorino2012','rind1995'], vs:['dematos2007'], note:'Lines are starting points: heavy scripts hurt when the help is tailored, and a fixed mistake rarely beats no mistake.'},
     'lesson:listorder':{ids:['schweitzer2000'], gap:'pricing'},
-    'lesson:orderonce':{ids:['dehoratius2008'], gap:'inventory', note:'Record accuracy is well studied; a single order log itself has not been tested.'},
-    'lesson:keepmin':{ids:['dehoratius2008','fmi2002']},
+    'lesson:orderonce':{ids:['dehoratius2008','raman2001'], note:'Record accuracy is well studied; a single order log itself has not been tested.'},
+    'lesson:keepmin':{ids:['dehoratius2008','fmi2002','anderson2006','sloot2005']},
     'lesson:trends':{ids:['fisher1996','sorensen2007','schweitzer2000','makridakis2018'], vs:['viz2025'], note:'The anime boost is an industry observation, and the screen\'s score weights are untested until the 90-day hit rate runs.'},
-    'lesson:shelfphoto':{ids:['dehoratius2008']},
-    'lesson:allin':{ids:['dehoratius2008']},
+    'lesson:shelfphoto':{ids:['dehoratius2008','raman2001']},
+    'lesson:allin':{ids:['dehoratius2008','raman2001']},
     'lesson:regulars':{ids:['liu2007','raffaelli2020','schmitt2011'], vs:['reichheld','carmody2006'], note:'"5% more customers kept means 25% more profit" has no published data, and "people love their own name" rests on a brain scan of 4 people.'},
-    'lesson:compare':{gap:'pricing'},
-    'lesson:checkin':{ids:['dehoratius2008','fairedamage']},
-    'lesson:outlist':{ids:['goel2010'], gap:'inventory'},
+    'lesson:compare':{ids:['gaur2005'], gap:'pricing'},
+    'lesson:checkin':{ids:['dehoratius2008','raman2001','fairedamage']},
+    'lesson:outlist':{ids:['anderson2006','sloot2005','goel2010']},
     'lesson:schedule':{ids:['williams2018','mani2015']},
     'lesson:handoff':{ids:['haynes2009'], gap:'checklists', note:'The "80% of serious errors" handoff figure has no data behind it on the page.'},
     'lesson:rewards':{ids:['liu2007','kivetz2006','nunes2006','belli2022','leenheer2002'], vs:['reichheld','sharp1997'], note:'Programs help occasional customers most; the famous Bain profit figure has no data.'},
@@ -236,10 +245,10 @@
     'course:frontdesk':{kind:'research', ids:['fiske2007','grammer1988','hennig2006','dehoratius2008','huang2017']},
     'course:specialorders':{kind:'research', ids:['nccmerp','vanbaaren2003','redelmeier2003','bitner1990']},
     'course:service':{kind:'research', ids:['bitner1990','hennig2006','huang2017','hulsheger2011'], vs:['dematos2007'], note:'A fixed mistake rarely beats no mistake; don\'t plan on it.'},
-    'course:openclose':{kind:'research', ids:['haynes2009','gollwitzer2006'], gap:'checklists'},
+    'course:openclose':{kind:'research', ids:['tonhuckman2008','haynes2009','gollwitzer2006'], gap:'checklists'},
     'course:safety':{kind:'fact', gap:'theft'},
     'course:pos':{kind:'howto'},
-    'course:ordering':{kind:'research', ids:['fisher1996','schweitzer2000','dehoratius2008','fmi2002'], gap:'inventory'},
+    'course:ordering':{kind:'research', ids:['fisher1996','schweitzer2000','dehoratius2008','fmi2002','brokesova2025','gaur2005']},
     'course:policies':{kind:'rule'},
     'course:cash':{kind:'research', ids:['uscurrency','ilpolice'], gap:'cash'}
   };
@@ -282,7 +291,7 @@
   const IMPACT = [
     {id:'place', t:'Featured books at eye level and by the counter', ids:['dreze1994','goldhor1972','baker1986'], share:[0.05, 0.15], lift:[0.10, 0.40], sure:'count',
       why:'Moving items to the best shelf height raised their sales 39% in 60 stores; library displays doubled checkouts. Touches only the featured share of sales, and the low end assumes much less than the studies found.'},
-    {id:'instock', t:'Never out of what sells (out-of-stock list, keep-in-stock numbers)', ids:['fmi2002','dehoratius2008'], share:[1, 1], lift:[0.01, 0.025], sure:'count',
+    {id:'instock', t:'Never out of what sells (out-of-stock list, keep-in-stock numbers)', ids:['fmi2002','dehoratius2008','anderson2006'], share:[1, 1], lift:[0.01, 0.025], sure:'count',
       why:'About 8% of items are out at any time, and 40% of shoppers who hit one buy elsewhere or not at all: roughly 3% of sales. The range assumes you win back a third to most of it.'},
     {id:'rewards', t:'Rewards for occasional customers (head-start stamp, progress bar)', ids:['leenheer2002','liu2007','kivetz2006'], share:[0.3, 0.5], lift:[0.017, 0.053], sure:'count',
       why:'Store programs raised members\' spending 1.7% (crowded market) to 5.3% (average); members are assumed to be a third to half of sales.'},
