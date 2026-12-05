@@ -342,7 +342,7 @@
     ]},
     'lesson:wantbook': {ep:'By Friday', trope:'The question nobody asked', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-wantbook-1',
-        feel:{sam:'proud, a little breathless: holding up his phone with the publisher page on it', walt:'pleased: nodding along, pen ready on an order pad', june:'gentle, already ahead of them: watching the customer glance at the door'},
+        feel:{sam:'proud, a little breathless: holding up his phone, screen turned toward Walt', walt:'pleased: nodding along, pen ready on an order pad', june:'gentle, already ahead of them: customer side of the counter, hand raised toward Sam'},
         say:[['sam','Found it! Straight from the publisher, here in a week!', 25], ['walt','Great margin, too.', 50], ['june','Sam. When does she need it?', 78]],
         numbers:{head:'One $35 hardcover, three ways (example numbers).',
           rows:[['good','From the publisher at about half off: profit, but about a week',17.5],['good','Fastest new copy near full price: small profit, here in 2 days',3.5],['bad','Customer walks out because nobody asked about timing',0]],
