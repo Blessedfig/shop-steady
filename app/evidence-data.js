@@ -25,7 +25,7 @@
     // Topics with lesson-audit records only; their research round has not run yet (report null).
     facts:{n:0, t:'Law, tax and vendor rules (official pages, re-checked each January)', report:null},
     inventory:{n:7, t:'Inventory and stock accuracy', report:'evidence/07-inventory.md', checked:'2026-12-05'},
-    pricing:{n:2, t:'Pricing and margins', report:null},
+    pricing:{n:8, t:'Pricing and margins', report:'evidence/08-pricing.md', checked:'2026-12-05'},
     theft:{n:9, t:'Theft, shrink and safety', report:null},
     cash:{n:10, t:'Cash, survival and money habits', report:null},
     scheduling:{n:8, t:'Scheduling', report:null},
@@ -187,7 +187,14 @@
     ["gaur2005", "inventory", "Across 311 public retailers (1987 to 2000), differences in how fast stock turns were mostly explained by gross margin, how much the store owns (fixtures, space) and sales surprises. Higher-margin goods turn slower; judge turns with margin in mind.", "Gaur, Fisher & Raman, Management Science, 2005", "https://ideas.repec.org/a/inm/ormnsc/v51y2005i2p181-194.html", 2005, "Panel of public retailers", "311 firms, 14 years", "Model explains 67% within firms", "solid", "partly", "abstract", "round7"],
     ["hardgrave2005", "inventory", "In a Walmart-sponsored test in 24 Dallas stores (7 months), item tagging that tracked stock cut out-of-stocks 16% at first count, and about 30% for slow-moving items in a later analysis.", "Hardgrave, Waller & Miller, University of Arkansas, 2005-2006 (news release)", "https://news.uark.edu/articles/10693/new-findings-on-rfid-capability", 2006, "Test vs control stores, sponsored", "24 stores", "Out-of-stocks −16% to −30%", "industry", "weak", "university news", "round7"],
     ["sloot2005", "inventory", "When an item is out, shoppers are more loyal to the exact product for \"for pleasure\" goods than for practical ones, so they wait or go elsewhere instead of switching. Books are \"for pleasure\" goods.", "Sloot, Verhoef & Franses, Journal of Retailing, 2005 (ERIM working paper)", "https://ideas.repec.org/p/ems/eureri/257.html", 2005, "Shopper survey models", "not stated on page", "More product loyalty for hedonic goods", "some", "partly", "abstract", "round7"],
-    ["brokesova2025", "inventory", "People ordering under uncertainty pull their orders toward the middle; with enough repeated feedback on the same decision, the bias largely disappears.", "Brokesova, Deck & Peliova, Manufacturing & Service Operations Management, 2025", "https://ideas.repec.org/a/inm/ormsom/v27y2025i2p554-568.html", 2025, "Lab experiments", "not stated on page", "Bias \"substantially reduced\" with experience", "some", "partly", "abstract", "round7"]
+    ["brokesova2025", "inventory", "People ordering under uncertainty pull their orders toward the middle; with enough repeated feedback on the same decision, the bias largely disappears.", "Brokesova, Deck & Peliova, Manufacturing & Service Operations Management, 2025", "https://ideas.repec.org/a/inm/ormsom/v27y2025i2p554-568.html", 2025, "Lab experiments", "not stated on page", "Bias \"substantially reduced\" with experience", "some", "partly", "abstract", "round7"],
+    // Round 8 (Dec 5): pricing and margins
+    ["anderson2003", "pricing", "In three field experiments, prices ending in $9 raised demand in every one, more for new items than for familiar ones, and somewhat less when \"Sale\" signs were also used.", "Anderson & Simester, Quantitative Marketing and Economics, 2003", "https://ideas.repec.org/a/kap/qmktec/v1y2003i1p93-110.html", 2003, "Three field experiments (catalogs)", "not stated on page", "Demand up in all three (size not on page)", "solid", "partly", "abstract", "round8"],
+    ["anderson2001", "pricing", "Sale signs lose power as more items carry them; total category sales peak when only some items are signed, because shoppers stop believing the signs.", "Anderson & Simester, Marketing Science, 2001", "https://ideas.repec.org/a/inm/ormksc/v20y2001i2p121-142.html", 2001, "Catalog field test, scanner data, surveys", "several datasets", "Diminishing returns past a few signed items", "solid", "partly", "abstract", "round8"],
+    ["kahneman1986", "pricing", "Shoppers judge price rises by why they happen: passing on a cost increase was fair to 79%, but raising the price of shovels after a snowstorm was unfair to 82%. Cashing in on demand feels like gouging.", "Kahneman, Knetsch & Thaler, American Economic Review, 1986", "https://eml.berkeley.edu/~saez/course131/Kahneman-FairnessConstraintProfit-1986.pdf", 1986, "Phone surveys of residents", "about 100 to 160 per question", "Cost-driven rises fair; demand-driven rises unfair", "solid", "direct", "full text", "round8"],
+    ["bolton2003", "pricing", "Shoppers guess store profits at about 30% (grocers really make 1 to 2%) and ignore costs like labor and rent; telling them about costs helps only a little. High prices tied to quality seem fair.", "Bolton, Warlop & Alba, Journal of Consumer Research, 2003 (Knowledge at Wharton)", "https://knowledge.wharton.upenn.edu/article/pricing-and-fairness-do-your-customers-assume-you-are-gouging-them/", 2003, "10 experiments plus a phone survey", "1,100 students; 3,500 residents", "Profit overestimated many times over", "solid", "partly", "university summary", "round8"],
+    ["ghose2006", "pricing", "On Amazon, only about 16% of used-book sales replaced a new-book sale; the other 84% were extra reading that would not have happened at new prices.", "Ghose, Smith & Telang, Information Systems Research, 2006", "https://ideas.repec.org/a/inm/orisre/v17y2006i1p3-19.html", 2006, "Sales data, demand model", "Amazon used and new book sales", "Cannibalization 16%", "solid", "direct", "abstract", "round8"],
+    ["stremersch2002", "pricing", "Bundling framework: a single bundle price lowers price sensitivity, and people prefer several separate savings over one combined saving. Mostly propositions, few tested.", "Stremersch & Tellis, Journal of Marketing, 2002", "https://personal.eur.nl/stremersch/artikels/Strategic%20Bundling%20of%20Products%20and%20Prices%20A%20New%20Synthesis%20for%20Marketing.pdf", 2002, "Conceptual synthesis with simulations", "n/a", "Not measured", "concept", "partly", "full text", "round8"]
   ];
   const FINDINGS = {};
   ROWS.forEach(([id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses]) => {
@@ -226,14 +233,14 @@
     'lesson:takeorder':{ids:['nccmerp','vanbaaren2003']},
     'lesson:findout':{vs:['dematos2007'], note:'Fix problems fast, but a fixed mistake rarely makes people more loyal than no mistake.'},
     'lesson:pickup':{ids:['redelmeier2003','bitner1990','howard1995','peck2009','victorino2012','rind1995'], vs:['dematos2007'], note:'Lines are starting points: heavy scripts hurt when the help is tailored, and a fixed mistake rarely beats no mistake.'},
-    'lesson:listorder':{ids:['schweitzer2000'], gap:'pricing'},
+    'lesson:listorder':{ids:['schweitzer2000','kahneman1986','bolton2003'], note:'Shoppers already think stores make about 30%; a price that follows real costs is seen as fair, a price that rides demand is not.'},
     'lesson:orderonce':{ids:['dehoratius2008','raman2001'], note:'Record accuracy is well studied; a single order log itself has not been tested.'},
     'lesson:keepmin':{ids:['dehoratius2008','fmi2002','anderson2006','sloot2005']},
     'lesson:trends':{ids:['fisher1996','sorensen2007','schweitzer2000','makridakis2018'], vs:['viz2025'], note:'The anime boost is an industry observation, and the screen\'s score weights are untested until the 90-day hit rate runs.'},
     'lesson:shelfphoto':{ids:['dehoratius2008','raman2001']},
     'lesson:allin':{ids:['dehoratius2008','raman2001']},
     'lesson:regulars':{ids:['liu2007','raffaelli2020','schmitt2011'], vs:['reichheld','carmody2006'], note:'"5% more customers kept means 25% more profit" has no published data, and "people love their own name" rests on a brain scan of 4 people.'},
-    'lesson:compare':{ids:['gaur2005'], gap:'pricing'},
+    'lesson:compare':{ids:['gaur2005','bolton2003']},
     'lesson:checkin':{ids:['dehoratius2008','raman2001','fairedamage']},
     'lesson:outlist':{ids:['anderson2006','sloot2005','goel2010']},
     'lesson:schedule':{ids:['williams2018','mani2015']},
