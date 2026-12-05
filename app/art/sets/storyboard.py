@@ -22,6 +22,9 @@ SETS = {
            'crops': {'E': (150, 0, 775, 960)}},
   'den':  {'plan': 'den-plan.png', 'origin': (120, 130), 'crop': (100, 110, 780, 750),
            'cams': {'A': ((320, 560), (320, 0), 66), 'B': ((40, 330), (640, 200), 62), 'C': ((600, 320), (0, 330), 62)}},
+  # Roscoe's office: plan cut from brief-roscoe.png (Dec 5); map (0,0) = inside top-left of the room.
+  'roscoe': {'plan': 'roscoe-plan.png', 'origin': (25, 55), 'crop': (0, 0, 430, 500),
+             'cams': {'A': ((195, 390), (195, 0), 66)}},
 }
 COL = {'walt': '#b4553b', 'sam': '#3f7a4a', 'june': '#d1a21a', 'margot': '#2f5a43', 'augustus': '#22305a', 'roscoe': '#8a5a1a', 'carrier': '#5a6470', 'customer': '#6a4a7a'}
 

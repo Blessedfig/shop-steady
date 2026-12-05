@@ -2386,6 +2386,168 @@
      "pose": "sit"
     }
    ]
+  },
+  {
+   "id": "sitcom-guide-refs",
+   "set": "den",
+   "cam": "A",
+   "title": "References guide: the coffee guy",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      185,
+      225
+     ],
+     "face": 340,
+     "does": "sitting on the very edge of the red wingback chair, holding his cream coffee mug in both hands, eyes rolled up, thinking hard",
+     "feel": "straining to remember: eyes up, lips pursed, brow wrinkled",
+     "screen": [
+      0.36,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "augustus",
+     "at": [
+      455,
+      220
+     ],
+     "face": 200,
+     "does": "sitting back in the other wingback chair, one hand resting on his cane, the other holding a small crystal glass",
+     "feel": "deadpan: half-lidded eyes, flat mouth, perfectly still",
+     "screen": [
+      0.72,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-guide-bookazine",
+   "set": "den",
+   "cam": "A",
+   "title": "Bookazine guide: ten invoices ago",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      185,
+      225
+     ],
+     "face": 340,
+     "does": "slumped low in the red wingback chair, a fanned handful of blank invoices in one hand, his other hand on top of his head",
+     "feel": "overwhelmed: eyebrows up, mouth turned down, slumped",
+     "screen": [
+      0.36,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "augustus",
+     "at": [
+      455,
+      220
+     ],
+     "face": 200,
+     "does": "sitting upright in the other wingback chair, holding up one single blank sheet of paper between two fingers, his cane leaning on the chair arm",
+     "feel": "deadpan: half-lidded eyes, flat mouth, one eyebrow slightly up",
+     "screen": [
+      0.72,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-guide-ein",
+   "set": "roscoe",
+   "cam": "A",
+   "title": "EIN guide: sand at the beach",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "roscoe",
+     "at": [
+      205,
+      215
+     ],
+     "face": 180,
+     "does": "standing between the two client chairs in front of the glossy desk, one open palm gently pressing Walt's card hand back down toward the wallet, his other hand on his hip",
+     "feel": "kindly pained: wince-smile, head shaking, eyebrows up",
+     "screen": [
+      0.5,
+      0.88,
+      0.6
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      165,
+      245
+     ],
+     "face": 330,
+     "does": "sitting in the left client chair in front of the desk, holding his open wallet in his left hand and pulling a credit card halfway out with his right hand",
+     "feel": "hopeful: eyebrows up, big hopeful smile, leaning forward",
+     "screen": [
+      0.33,
+      0.9,
+      0.44
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-guide-macmillan",
+   "set": "roscoe",
+   "cam": "A",
+   "title": "Macmillan guide: in ink",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "roscoe",
+     "at": [
+      205,
+      60
+     ],
+     "face": 90,
+     "does": "standing behind the glossy desk in front of his big chair, holding a fancy fountain pen out toward Walt with a grand flourish; a blank form lies on the desk",
+     "feel": "grand showman: big grin, eyebrows up, arm sweeping",
+     "screen": [
+      0.5,
+      0.62,
+      0.4
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      245,
+      245
+     ],
+     "face": 250,
+     "does": "sitting in the right client chair in front of the desk, leaning back warily with both hands raised in front of his chest, eyeing the pen",
+     "feel": "wary: eyes narrowed, chin tucked, leaning back",
+     "screen": [
+      0.68,
+      0.9,
+      0.44
+     ],
+     "pose": "sit"
+    }
+   ]
   }
  ]
 }

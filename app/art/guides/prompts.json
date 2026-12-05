@@ -798,7 +798,17 @@
     "walt"
    ],
    "where": "How-to guide \"ein\" (Sand at the beach)",
-   "prompt": "Walt sits in the client chair in front of Roscoe's desk, holding his open wallet in his left hand and pulling a credit card halfway out with his right hand, looking hopeful. Roscoe stands beside the desk and gently presses Walt's card hand back down toward the wallet with one open palm, shaking his head with a pained, kindly smile, his other hand on his hip. Placement, left to right: Roscoe, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing."
+   "prompt": "Walt sits in the client chair in front of Roscoe's desk, holding his open wallet in his left hand and pulling a credit card halfway out with his right hand, looking hopeful. Roscoe stands beside the desk and gently presses Walt's card hand back down toward the wallet with one open palm, shaking his head with a pained, kindly smile, his other hand on his hip. Placement, left to right: Roscoe, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing.",
+   "camera": "roscoe-A",
+   "storyboard": true,
+   "redraw_call": [
+    "roscoe",
+    [
+     "walt",
+     "roscoe"
+    ],
+    "Winter afternoon. Camera A, Roscoe's office. Roscoe: standing between the two client chairs in front of the glossy desk, one open palm gently pressing Walt's card hand back down toward the wallet, his other hand on his hip; kindly pained: wince-smile, head shaking, eyebrows up. Walt: sitting in the left client chair in front of the desk, holding his open wallet in his left hand and pulling a credit card halfway out with his right hand; hopeful: eyebrows up, big hopeful smile, leaning forward. Placement, left to right: Walt, then Roscoe. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-guide-permit",
@@ -872,7 +882,17 @@
     "augustus"
    ],
    "where": "How-to guide \"refs\" (The coffee guy)",
-   "prompt": "In the den, Walt sits on the edge of a wingback chair holding his coffee mug in both hands, thinking hard with his eyes rolled up. Augustus sits in the other wingback chair, deadpan, one hand on his cane and the other holding a crystal glass. Placement, left to right: Walt, then Augustus. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing."
+   "prompt": "In the den, Walt sits on the edge of a wingback chair holding his coffee mug in both hands, thinking hard with his eyes rolled up. Augustus sits in the other wingback chair, deadpan, one hand on his cane and the other holding a crystal glass. Placement, left to right: Walt, then Augustus. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing.",
+   "camera": "den-A",
+   "storyboard": true,
+   "redraw_call": [
+    "den",
+    [
+     "walt",
+     "augustus"
+    ],
+    "Winter afternoon. Camera A, in the den. Walt: sitting on the very edge of the red wingback chair, holding his cream coffee mug in both hands, eyes rolled up, thinking hard; straining to remember: eyes up, lips pursed, brow wrinkled. Augustus: sitting back in the other wingback chair, one hand resting on his cane, the other holding a small crystal glass; deadpan: half-lidded eyes, flat mouth, perfectly still. Placement, left to right: Walt, then Augustus. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-guide-storefront",
@@ -1016,7 +1036,17 @@
     "walt"
    ],
    "where": "How-to guide \"macmillan\" (In ink)",
-   "prompt": "Roscoe stands behind his big desk holding out a fancy fountain pen toward Walt with a grand flourish. Walt sits in the client chair, leaning back warily with both hands raised in front of his chest, eyeing the pen. A blank form lies on the desk between them. Placement, left to right: Roscoe, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing."
+   "prompt": "Roscoe stands behind his big desk holding out a fancy fountain pen toward Walt with a grand flourish. Walt sits in the client chair, leaning back warily with both hands raised in front of his chest, eyeing the pen. A blank form lies on the desk between them. Placement, left to right: Roscoe, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing.",
+   "camera": "roscoe-A",
+   "storyboard": true,
+   "redraw_call": [
+    "roscoe",
+    [
+     "roscoe",
+     "walt"
+    ],
+    "Winter afternoon. Camera A, Roscoe's office. Roscoe: standing behind the glossy desk in front of his big chair, holding a fancy fountain pen out toward Walt with a grand flourish; a blank form lies on the desk; grand showman: big grin, eyebrows up, arm sweeping. Walt: sitting in the right client chair in front of the desk, leaning back warily with both hands raised in front of his chest, eyeing the pen; wary: eyes narrowed, chin tucked, leaning back. Placement, left to right: Roscoe, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-guide-scholastic",
@@ -1048,7 +1078,17 @@
     "augustus"
    ],
    "where": "How-to guide \"bookazine\" (Ten invoices ago)",
-   "prompt": "In the den, Walt sits slumped in a wingback chair holding a fanned handful of blank invoices in one hand, his other hand on his forehead. Augustus sits in the other chair, deadpan, holding up one single blank sheet of paper between two fingers. Placement, left to right: Walt, then Augustus. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing."
+   "prompt": "In the den, Walt sits slumped in a wingback chair holding a fanned handful of blank invoices in one hand, his other hand on his forehead. Augustus sits in the other chair, deadpan, holding up one single blank sheet of paper between two fingers. Placement, left to right: Walt, then Augustus. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing.",
+   "camera": "den-A",
+   "storyboard": true,
+   "redraw_call": [
+    "den",
+    [
+     "walt",
+     "augustus"
+    ],
+    "Winter afternoon. Camera A, in the den. Walt: slumped low in the red wingback chair, a fanned handful of blank invoices in one hand, his other hand on top of his head; overwhelmed: eyebrows up, mouth turned down, slumped. Augustus: sitting upright in the other wingback chair, holding up one single blank sheet of paper between two fingers, his cane leaning on the chair arm; deadpan: half-lidded eyes, flat mouth, one eyebrow slightly up. Placement, left to right: Walt, then Augustus. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   },
   {
    "id": "sitcom-guide-lunar",
