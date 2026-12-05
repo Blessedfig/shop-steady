@@ -3969,6 +3969,270 @@
      ]
     }
    ]
+  },
+  {
+   "id": "sitcom-checkin-1",
+   "set": "shop",
+   "cam": "D",
+   "title": "Check in: eleven of twelve",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "june",
+     "at": [
+      398,
+      690
+     ],
+     "face": 180,
+     "does": "at the near end of the receiving table beside an open cardboard shipping box, holding up a blank packing slip toward Sam in one hand, a pencil in the other",
+     "feel": "unhurried and sure: small knowing smile, one eyebrow up",
+     "screen": [
+      0.24,
+      0.9,
+      0.42
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      260,
+      730
+     ],
+     "face": 30,
+     "does": "at the far end of the receiving table, scooping a stack of blank-covered books off the table into both arms to carry them out front",
+     "feel": "confident: big grin, already half turned to go",
+     "screen": [
+      0.64,
+      0.72,
+      0.46
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-outlist-1",
+   "set": "shop",
+   "cam": "A",
+   "title": "We're out: the last copy",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      245,
+      255
+     ],
+     "face": 0,
+     "does": "beside the new releases table, next to an empty gap in a row of stacked books, shrugging with both palms up",
+     "feel": "helpful but empty-handed: apologetic grin, shoulders up",
+     "screen": [
+      0.38,
+      0.86,
+      0.58
+     ]
+    },
+    {
+     "name": "augustus",
+     "at": [
+      300,
+      255
+     ],
+     "face": 180,
+     "does": "a customer facing Sam across the corner of the table, his flat cap held in one hand and his cane in the other, looking down at the empty gap",
+     "feel": "deadpan: eyebrows up, mouth flat",
+     "screen": [
+      0.56,
+      0.86,
+      0.54
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      335,
+      175
+     ],
+     "face": 90,
+     "does": "walking past behind them toward the counter, his cream mug in one hand, the other hand raised in a cheerful wave",
+     "feel": "cheerful and oblivious: big smile, eyes on nobody in particular",
+     "screen": [
+      0.8,
+      0.7,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-clockin-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Clock in: here since nine",
+   "when": "winter morning",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      478,
+      120
+     ],
+     "face": 0,
+     "does": "customer side of the counter, one hand flat on his chest, the other hand holding his barcode scanner down at his side",
+     "feel": "indignant: eyebrows up, mouth open mid-protest",
+     "screen": [
+      0.36,
+      0.86,
+      0.6
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      552,
+      118
+     ],
+     "face": 180,
+     "does": "behind the counter beside the register tablet, reading glasses pushed down his nose, looking over them at Sam, his cream mug in one hand",
+     "feel": "deadpan: flat face, one eyebrow slightly up",
+     "screen": [
+      0.54,
+      0.76,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-schedule-1",
+   "set": "den",
+   "cam": "A",
+   "title": "Schedule: same time next week",
+   "when": "winter evening",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      185,
+      225
+     ],
+     "face": 340,
+     "does": "perched on the front edge of wingback L, a big paper wall calendar with a blank grid covered in colored sticky notes balanced on his knees, his phone in one hand",
+     "feel": "frazzled: brow furrowed, mouth open, eyes on the calendar",
+     "screen": [
+      0.36,
+      0.8,
+      0.42
+     ]
+    },
+    {
+     "name": "augustus",
+     "at": [
+      455,
+      220
+     ],
+     "face": 200,
+     "does": "sits in wingback R by the globe, a crystal glass in one hand, the other hand resting on the chair arm, glancing sideways at Walt",
+     "feel": "deadpan: flat face, the corner of his mouth barely up",
+     "screen": [
+      0.72,
+      0.8,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-handoff-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Note for next shift: who promised?",
+   "when": "winter morning",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      330,
+      90
+     ],
+     "face": 80,
+     "does": "just in through the front door on the customer side, his cream mug in one hand, frozen mid-step",
+     "feel": "guilty: wide eyes, sheepish grimace, shoulders up",
+     "screen": [
+      0.18,
+      0.86,
+      0.5
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      552,
+      128
+     ],
+     "face": 200,
+     "does": "behind the counter holding the beige counter telephone handset to his ear, his other hand covering the mouthpiece",
+     "feel": "confused: eyebrows knit, mouth open, looking at June",
+     "screen": [
+      0.52,
+      0.76,
+      0.48
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      552,
+      162
+     ],
+     "face": 200,
+     "does": "behind the counter just to Sam's side, her tablet held against her chest, looking from Sam to Walt",
+     "feel": "puzzled: one eyebrow up, lips pressed",
+     "screen": [
+      0.66,
+      0.76,
+      0.38
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-guide-damaged",
+   "set": "shop",
+   "cam": "D",
+   "title": "Damaged box: exhibit A",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      398,
+      690
+     ],
+     "face": 180,
+     "does": "at the near end of the receiving table holding a crushed, dented cardboard shipping box in both hands, turned to carry it out; his cream mug on the receiving table",
+     "feel": "grumpy and hasty: frowning, lips pushed out",
+     "screen": [
+      0.22,
+      0.9,
+      0.46
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      290,
+      716
+     ],
+     "face": 300,
+     "does": "on the far side of the receiving table, one hand raised toward Walt to say stop, her phone in the other hand",
+     "feel": "alarmed but kind: eyes wide, mouth open mid-word",
+     "screen": [
+      0.52,
+      0.7,
+      0.42
+     ]
+    }
+   ]
   }
  ]
 }
