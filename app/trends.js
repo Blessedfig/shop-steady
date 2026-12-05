@@ -105,6 +105,7 @@
         if (age <= 90 && age >= -60){ outside += 5; why.push({k:'out', t:'New: ' + r.t, url:s.url}); } }
       const fit = x.tags.filter(t => t !== 'anime' && favTop.includes(t)); // anime already counts on its own
       if (fit.length && !sold && !st.asks){ outside += Math.min(fit.length, 3) * 2; why.push({k:'fit', t:'Like what your customers buy: ' + fit.slice(0, 3).join(', ')}); }
+      outside = outside * (input.outsideScale || 1); // owner-approved from the 90-day check (scorecard below); 1 = as built
       const score = Math.round(store + outside);
       if (score < 8) return;
       // how sure: both kinds of signal agree = high; one strong signal = medium; one weak = low
@@ -145,7 +146,7 @@
     return {now:today(), outside:d.SERIES, sources:d.SOURCES, routes:d.ROUTES, charts:t.charts,
       keep:(S().keep || []).filter(x => x.site === site()), sales:sales || [],
       wants:(((S().wants || {}).list) || []).filter(w => w.site === site() && String(w.at || '').slice(0, 10) >= since).map(w => ({text:w.text, at:w.at})),
-      likes:t.likes.split(/\n/).map(s => s.trim()).filter(Boolean), onOrder:open.lines, partial:open.partial};
+      likes:t.likes.split(/\n/).map(s => s.trim()).filter(Boolean), onOrder:open.lines, partial:open.partial, outsideScale:+t.outsideScale || 1};
   }
   let memo = null; // one build serves every line of a reorder screen
   function current(){ if (memo && Date.now() - memo.at < 3000) return memo.r; memo = {at:Date.now(), r:build(input(salesCache && salesCache.rows))}; return memo.r; }
@@ -188,6 +189,7 @@
     v.append(out);
     const paint = sales => {
       const {rows, fav} = build(input(sales)), t = T(), hidden = new Set(t.hidden.map(norm));
+      if (isMgr()) snapshot(rows);
       const shown = rows.filter(r => !hidden.has(norm(r.series)));
       const filter = h('select',{'aria-label':'Show'}, [['all','All'],['new','New for you'],['today','Can order today'],['sure','Sure and fairly sure']].map(([v, l]) => h('option',{value:v}, l)));
       const list = h('div',{class:'list'});
@@ -205,7 +207,7 @@
               ...shown.map(r => [r.rank, r.series, r.pub, r.score, r.conf, r.keep, r.other, r.start, r.comingQty, r.route.via, r.route.status, r.why.map(w => w.t).join(' | ')])]))}, 'Download (.csv)'))),
         K() ? K().partialBanner() : null,
         list,
-        settings(), sourcesCard());
+        scorecard(), settings(), sourcesCard());
     };
     paint(salesCache && salesCache.rows);
     if (isMgr() && !A.demo && !(salesCache && salesCache.at === today())) loadSales().then(s => { if (s && v.isConnected) paint(s); });
@@ -229,6 +231,71 @@
         h('button',{class:'linkbtn small', type:'button', onclick:() => { T().charts = T().charts.filter(x => x !== c); A.save(); A.route(); }}, 'Remove')))) : null,
       h('h3',null, 'What your regulars like'),
       h('p',{class:'small muted'}, 'Series only, one per line. Each line that names a series counts as one regular who likes it. Leave out names and anything personal.'), likes);
+  }
+  // ---------- keep score of the calls (evidence round 4, Dec 5 2026; Christian OK'd) ----------
+  // Forecasters who keep score and adjust in small steps beat ones who don't (Tetlock); simple, measured methods beat
+  // clever ones (M4). Each week the top 30 calls are saved: {at, rows:[{s:series, k:keep, c:conf, src:'store'|'outside'}]}.
+  // After 90 days, each call is checked against what actually sold in those 90 days: a hit = sold at least 1 (it moved),
+  // a full hit = sold at least the keep number. Hit rates are shown by confidence and by what drove the call. The only
+  // thing that can change is one number, the weight on outside signals (t.outsideScale), and only when the owner taps it.
+  const CHECK_DAYS = 90;
+  function snapshot(rows){
+    const t = T(); t.calls = t.calls || []; const last = t.calls[t.calls.length - 1];
+    if (last && A.addDays(last.at, 7) > today()) return;
+    t.calls.push({at:today(), rows:rows.slice(0, 30).map(r => ({s:r.series, k:r.keep, c:r.conf, src:r.store >= r.outside ? 'store' : 'outside'}))});
+    t.calls = t.calls.slice(-26); A.save(true);
+  }
+  async function soldBetween(from, to){
+    if (A.demo || !A.sb) return null;
+    try { const r = await A.sb.rpc('restock_sold', {p_from:from, p_to:to, p_q:null, p_cover:1}); if (r.error) return null;
+      return (r.data || []).flatMap(g => g.items || []).map(i => ({title:i.title, sold:+i.sold || 0})); } catch(e){ return null; }
+  }
+  // demo: a made-up 90 days so the card can be seen; marked as sample
+  const demoSold = call => call.c === 'high' ? call.k + 1 : call.c === 'medium' ? (call.src === 'store' ? call.k : 1) : (call.src === 'store' ? 1 : 0);
+  function grade(calls, soldOf){
+    const out = {n:0, hit:0, full:0, by:{}};
+    calls.forEach(c => { const sold = soldOf(c); const add = k => { const b = out.by[k] = out.by[k] || {n:0, hit:0, full:0}; b.n++; if (sold >= 1) b.hit++; if (sold >= c.k) b.full++; };
+      out.n++; if (sold >= 1) out.hit++; if (sold >= c.k) out.full++; add('conf:' + c.c); add('src:' + c.src); });
+    return out;
+  }
+  const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
+  function scorecard(){
+    const t = T(), box = h('details',{class:'card tr-score'}, h('summary',null, h('b',null, '🎯 How the calls did (90-day check)')));
+    let calls = (t.calls || []).filter(c => A.addDays(c.at, CHECK_DAYS) <= today());
+    const sample = A.demo && !calls.length;
+    if (sample) calls = [{at:A.addDays(today(), -100), rows:[{s:'One Piece',k:3,c:'high',src:'store'},{s:'Jujutsu Kaisen',k:2,c:'high',src:'outside'},{s:'Frieren',k:2,c:'medium',src:'outside'},{s:'Spy x Family',k:2,c:'medium',src:'store'},{s:'Dandadan',k:1,c:'low',src:'outside'},{s:'Blue Lock',k:1,c:'low',src:'outside'},{s:'Witch Hat Atelier',k:1,c:'low',src:'store'},{s:'Kaiju No. 8',k:2,c:'medium',src:'outside'}]}];
+    const first = (t.calls || [])[0];
+    const firstLine = () => h('p',{class:'small'}, 'Every week this screen saves its top 30 calls. ' + (first ? 'The first check is on ' + A.fmtDate(A.addDays(first.at, CHECK_DAYS)) + ', 90 days after ' + A.fmtDate(first.at) + '.' : 'The first list is saved the next time a manager opens this screen.'));
+    if (sample && first) box.append(firstLine());
+    if (!calls.length){ box.append(h('p',{class:'small'}, 'Every week this screen saves its top 30 calls. ' + (first ? 'The first check is on ' + A.fmtDate(A.addDays(first.at, CHECK_DAYS)) + ', 90 days after ' + A.fmtDate(first.at) + '.' : 'The first list is saved the next time a manager opens this screen.')),
+      h('p',{class:'small muted'}, 'Then it compares each "keep N" with what actually sold, so the ranking is judged on results, not on how sure it sounds.')); return box; }
+    const draw = async () => {
+      const c = calls[calls.length - 1], to = A.addDays(c.at, CHECK_DAYS);
+      const sales = sample ? null : await soldBetween(c.at, to);
+      if (!sample && !sales){ box.append(h('p',{class:'small muted'}, 'Sales for ' + A.fmtDate(c.at) + ' to ' + A.fmtDate(to) + ' couldn\'t be read from Shopify yet.')); return; }
+      const soldOf = sample ? demoSold : call => sales.filter(x => matches(call.s, x.title)).reduce((n, x) => n + x.sold, 0);
+      const g = grade(c.rows, soldOf), b = k => g.by[k] || {n:0, hit:0, full:0};
+      const st = b('src:store'), ou = b('src:outside');
+      // one deterministic suggestion, never applied by itself
+      const sr = st.n ? st.hit / st.n : null, orr = ou.n ? ou.hit / ou.n : null, cur = +t.outsideScale || 1;
+      let next = null, why = '';
+      if (sr != null && orr != null && ou.n >= 4 && st.n >= 4){
+        if (orr < sr - 0.25 && cur > 0.5){ next = Math.max(0.5, Math.round((cur - 0.25) * 100) / 100); why = 'Calls driven by outside charts sold far less often than calls driven by your own customers.'; }
+        else if (orr > sr + 0.15 && cur < 1.5){ next = Math.min(1.5, Math.round((cur + 0.25) * 100) / 100); why = 'Calls driven by outside charts sold as well as or better than your own signals.'; }
+      }
+      box.append(h('p',{class:'small'}, (sample ? 'Sample store. ' : '') + 'Calls from ' + A.fmtDate(c.at) + ', checked against sales to ' + A.fmtDate(to) + ': ',
+          h('b',null, pct(g.hit, g.n) + ' sold at least one'), ', ' + pct(g.full, g.n) + ' sold the full keep number (' + g.n + ' calls).'),
+        h('table',{class:'small tr-score-t'}, h('tr',null, h('th',null,'Calls'), h('th',null,'How many'), h('th',null,'Sold 1+'), h('th',null,'Sold the keep')),
+          ...[['Sure','conf:high'],['Fairly sure','conf:medium'],['Not sure','conf:low'],['Driven by your customers','src:store'],['Driven by outside charts','src:outside']].map(([l, k]) => { const x = b(k);
+            return h('tr',null, h('td',null,l), h('td',null,String(x.n)), h('td',null, pct(x.hit, x.n)), h('td',null, pct(x.full, x.n))); })),
+        h('p',{class:'small muted'}, 'Weight on outside signals now: ' + cur + ' (1 = as built).'),
+        next ? h('div',{class:'msg'}, h('p',{class:'small'}, why + ' Suggested: outside weight ' + cur + ' → ' + next + '.'),
+          h('button',{class:'btn sm', type:'button', onclick:() => { if (S().tier !== 'owner') return toast('The owner decides this one.'); t.outsideScale = next; t.scaleLog = (t.scaleLog || []).concat([{at:today(), from:cur, to:next, why}]); A.save(); toast('Outside weight now ' + next); A.route(); }}, 'Use ' + next + ' (owner)'))
+          : h('p',{class:'small muted'}, g.n < 8 ? 'Too few calls to suggest a change yet.' : 'No change suggested: both kinds of signal are doing about as well as each other.'),
+        cur !== 1 && S().tier === 'owner' ? h('button',{class:'linkbtn small', type:'button', onclick:() => { t.outsideScale = 1; A.save(); A.route(); }}, 'Back to 1 (as built)') : null);
+    };
+    box.addEventListener('toggle', () => { if (box.open && !box.dataset.drawn){ box.dataset.drawn = '1'; draw(); } });
+    return box;
   }
   function sourcesCard(){
     const d = D(), seen = new Set();
