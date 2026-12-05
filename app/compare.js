@@ -86,8 +86,9 @@
     set('payroll', salesSoFar > 0 ? pay / salesSoFar * 100 : null, 'real', pay ? 'Payroll and payroll taxes in Expenses' : 'No payroll in Expenses this year');
     out.draws = months.reduce((s, m) => s + (m.draws || 0), 0);
     // sales per square foot
-    const sq = +c.sqft || +(prof && prof.square_feet) || 0;
-    set('sqft', sq && out.sales ? out.sales / sq : null, out.so.sales.src === 'real' ? 'real' : 'est', sq ? 'Sales over ' + sq.toLocaleString() + ' sq ft (' + (c.sqft ? 'typed here' : 'Business details') + ')' : '', ['Type your selling floor in square feet below', '#/compare']);
+    const factSq = (() => { try { return A.facts && +A.facts.get('building.sales_floor_sqft'); } catch(e){ return 0; } })(); // shared store-facts layer, when present
+    const sq = +c.sqft || factSq || +(prof && prof.square_feet) || 0;
+    set('sqft', sq && out.sales ? out.sales / sq : null, out.so.sales.src === 'real' ? 'real' : 'est', sq ? 'Sales over ' + sq.toLocaleString() + ' sq ft (' + (c.sqft ? 'typed here' : factSq ? 'store facts' : 'Business details') + ')' : '', ['Type your selling floor in square feet below', '#/compare']);
     // inventory turns: cost of goods / average stock at cost
     const invNow = (S().inv && S().inv[S().site] || []).reduce((s, r) => s + (+r.have || 0) * (+r.cost || 0), 0);
     const avgInv = cur.beg && cur.end ? (cur.beg.v + cur.end.v) / 2 : cur.end ? cur.end.v : cur.beg ? cur.beg.v : invNow || null;
@@ -296,10 +297,12 @@
   // ---------- section by section: turns and sales per foot of shelf (from the stock list) ----------
   function sections(){
     const c = C(), sh = c.shelf = c.shelf || {}, by = {};
+    // shelf feet per section from the shared store-facts layer, when present (typed here wins)
+    const factFt = {}; try { (A.facts && A.facts.spaces ? A.facts.spaces({kind:'section'}) || [] : []).forEach(x => { const n = x.name || x.t || x.id; if (n && +x.shelf_ft) factFt[n] = +x.shelf_ft; }); } catch(e){}
     const inv = A.demo && !(S().inv && S().inv[S().site] || []).length ? [] : (S().inv && S().inv[S().site]) || [];
     inv.forEach(r => { const k = r.cat || 'Other', x = by[k] = by[k] || {sec:k, sales:0, cogs:0, stock:0, items:0};
       x.sales += (+r.sold30 || 0) * 12 * (+r.price || 0); x.cogs += (+r.sold30 || 0) * 12 * (+r.cost || 0); x.stock += (+r.have || 0) * (+r.cost || 0); x.items++; });
-    return Object.values(by).map(x => Object.assign(x, {feet:+sh[x.sec] || 0, turns:x.stock ? x.cogs / x.stock : null, perFoot:+sh[x.sec] ? x.sales / +sh[x.sec] : null}))
+    return Object.values(by).map(x => (ft => Object.assign(x, {feet:ft, turns:x.stock ? x.cogs / x.stock : null, perFoot:ft ? x.sales / ft : null}))(+sh[x.sec] || factFt[x.sec] || 0))
       .sort((a, b) => (b.perFoot || 0) - (a.perFoot || 0) || b.sales - a.sales);
   }
   function sectionsCard(){
