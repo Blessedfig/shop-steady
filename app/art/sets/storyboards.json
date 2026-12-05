@@ -1861,6 +1861,334 @@
      ]
     }
    ]
+  },
+  {
+   "id": "sitcom-guide-harper",
+   "set": "shop",
+   "cam": "C",
+   "title": "Harper guide: you'd like the bar",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      552,
+      125
+     ],
+     "face": 190,
+     "does": "behind the counter, reading a printed letter held in both hands; his cream mug on the counter by the register tablet",
+     "feel": "hopeful concentration: glasses on, brow lifted, lips pursed",
+     "screen": [
+      0.46,
+      0.74,
+      0.42
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      552,
+      150
+     ],
+     "face": 200,
+     "does": "behind the counter just beside Walt, leaning in over his shoulder to read the letter too",
+     "feel": "eager: eyes wide, big hopeful grin, leaning in",
+     "screen": [
+      0.58,
+      0.74,
+      0.56
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      500,
+      170
+     ],
+     "face": 330,
+     "does": "customer side of the counter at its right end, tablet held in both hands",
+     "feel": "amused: closed-mouth smile, one eyebrow raised, watching them",
+     "screen": [
+      0.72,
+      0.86,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-guide-scholastic",
+   "set": "shop",
+   "cam": "C",
+   "title": "Scholastic guide: where's a pen",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      495,
+      125
+     ],
+     "face": 20,
+     "does": "customer side of the counter, frantically patting his own hoodie pockets with both hands",
+     "feel": "excited panic: eyes wide, grinning, shoulders up",
+     "screen": [
+      0.42,
+      0.86,
+      0.62
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      552,
+      140
+     ],
+     "face": 190,
+     "does": "behind the counter, calmly holding out a pen in one hand and a thick blank packet in the other toward Sam",
+     "feel": "calm and amused: closed-mouth smile, relaxed shoulders, one eyebrow up",
+     "screen": [
+      0.6,
+      0.74,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-guide-lunar",
+   "set": "shop",
+   "cam": "C",
+   "title": "Lunar guide: not the moon",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      500,
+      200
+     ],
+     "face": 20,
+     "does": "customer side, past the south end of the counter near the tall shelves on the right wall, holding an open cardboard box of comics in both arms, gazing up at the ceiling",
+     "feel": "dreamy wonder: eyes up, mouth open in an O, chin lifted",
+     "screen": [
+      0.55,
+      0.86,
+      0.6
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      525,
+      240
+     ],
+     "face": 180,
+     "does": "beside Sam in front of the tall shelves on the right wall, tablet in one hand, her other hand gently pointing down at the box",
+     "feel": "patient and amused: closed-mouth smile, head tilted toward the box",
+     "screen": [
+      0.74,
+      0.84,
+      0.46
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-guide-amazon",
+   "set": "shop",
+   "cam": "D",
+   "title": "Amazon guide: the tape always pays",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      398,
+      690
+     ],
+     "face": 180,
+     "does": "at the near end of the receiving table, holding up a roll of packing tape in one hand, his other hand on his belly; his cream mug on the table",
+     "feel": "hopeful: eyebrows up, big hopeful smile",
+     "screen": [
+      0.22,
+      0.9,
+      0.52
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      290,
+      716
+     ],
+     "face": 300,
+     "does": "on the far side of the receiving table, tablet held against her chest in both hands, a small shake of the head",
+     "feel": "sympathetic: closed-mouth smile, head tilted, soft eyes",
+     "screen": [
+      0.52,
+      0.68,
+      0.44
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-guide-shopify",
+   "set": "shop",
+   "cam": "C",
+   "title": "Shopify guide: your mother",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "june",
+     "at": [
+      552,
+      125
+     ],
+     "face": 190,
+     "does": "behind the counter beside the register tablet, holding her own tablet with its screen facing her, tapping it with one finger",
+     "feel": "sly confidence: closed-mouth smile, eyes on the tablet",
+     "screen": [
+      0.46,
+      0.74,
+      0.42
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      495,
+      150
+     ],
+     "face": 20,
+     "does": "customer side of the counter, leaning back from it with both hands up in mock alarm; his cream mug on the counter",
+     "feel": "mock alarm: eyebrows high, half laughing, leaning back",
+     "screen": [
+      0.64,
+      0.86,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-guide-quickbooks",
+   "set": "shop",
+   "cam": "D",
+   "title": "QuickBooks guide: your best work",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      200,
+      720
+     ],
+     "face": 60,
+     "does": "sitting at the small desk on the right side of the back room, hunched over an old adding machine with a long curl of blank paper tape, pecking at it with one finger, a pencil in his other hand; his cream mug on the desk",
+     "feel": "stubborn concentration: tongue at the corner of his mouth, brow furrowed, hunched",
+     "screen": [
+      0.82,
+      0.74,
+      0.36
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "margot",
+     "at": [
+      240,
+      700
+     ],
+     "face": 60,
+     "does": "standing beside the small desk, holding a slim laptop open in both hands with its screen facing her",
+     "feel": "wry and patient: closed-mouth smile, one eyebrow raised, upright posture",
+     "screen": [
+      0.62,
+      0.8,
+      0.56
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-guide-twilio",
+   "set": "shop",
+   "cam": "C",
+   "title": "Phone line guide: it said hi back",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      552,
+      125
+     ],
+     "face": 190,
+     "does": "behind the counter, holding the old cream desk phone receiver to his ear with his left hand and waving at it with his right hand",
+     "feel": "delighted: huge grin, eyebrows up",
+     "screen": [
+      0.46,
+      0.74,
+      0.56
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      552,
+      165
+     ],
+     "face": 200,
+     "does": "behind the counter beside Sam, tablet in one hand, her other hand pressed over her mouth to stifle a laugh",
+     "feel": "trying not to laugh: eyes crinkled, hand over closed mouth, shoulders shaking",
+     "screen": [
+      0.64,
+      0.74,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-guide-orderin",
+   "set": "shop",
+   "cam": "C",
+   "title": "Order-in guide: not yet",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      552,
+      125
+     ],
+     "face": 190,
+     "does": "behind the counter, both hands spread in an apologetic shrug, just realizing something",
+     "feel": "sudden realization: eyebrows shooting up, mouth a small O, shoulders up",
+     "screen": [
+      0.46,
+      0.74,
+      0.56
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      552,
+      160
+     ],
+     "face": 200,
+     "does": "behind the counter beside Sam, nudging his arm with her elbow, holding her tablet in both hands",
+     "feel": "teasing: closed-mouth smile, side-eye at Sam",
+     "screen": [
+      0.62,
+      0.74,
+      0.42
+     ]
+    }
+   ]
   }
  ]
 }
