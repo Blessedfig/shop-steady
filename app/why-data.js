@@ -98,7 +98,13 @@
     signin: {ic:'🔐', t:'A second sign-in step makes break-ins much harder', strength:'some',
       deep:['The store\'s sales, pay and customer records are worth stealing. A password alone is easy to guess or phish. A second step (a code or a passkey) makes a stolen password far less useful.'],
       ev:[['CISA, the US cybersecurity agency, says users who turn on multifactor authentication are significantly less likely to get hacked, and that any MFA is better than none.', 'CISA, More than a Password', 'https://www.cisa.gov/MFA']],
-      unsure:['CISA doesn\'t give a single percentage on that page; we left the popular numbers out.']}
+      unsure:['CISA doesn\'t give a single percentage on that page; we left the popular numbers out.']},
+    // Evidence rows come from evidence-data.js (fixed records, each checked on its source; report evidence/01-store-layout.md).
+    layout: {ic:'🧭', t:'Where a book sits decides whether it gets found', strength:'strong',
+      deep:['About a third of book buyers decide in the store, and most of them find their book on a regular shelf. So where things sit, and how easy they are to see and reach, does a lot of quiet selling for you.',
+        'The best-tested moves are simple: put what you want found at eye level and toward the middle of the case, display titles where everyone walks past, keep the paths roomy, and put the section people come in for at the back so they walk past everything else.'],
+      ev:(window.SSEvidence ? window.SSEvidence.evRows(['dreze1994','goldhor1972','baker1986','booknet2025','larson2005','blut2020']) : []),
+      unsure:['Most of the hard numbers come from supermarkets and libraries, not bookstores. Trust the direction more than the size, and test changes in your own store one at a time.']}
   };
 
   // Each screen: [one-line why, for the person on it; the theme that backs it (optional)].
