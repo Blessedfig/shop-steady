@@ -209,6 +209,7 @@
     logins:['Everyone signs in as themselves, at their level: nobody sees more than they need.', 'signin'],
     alerts:['A notice when something needs you, instead of checking all day.', null],
     start:['The few things to set up first, in order. Everything else can wait.', null],
+    backing:['A tutorial is only as good as what it rests on. This shows which lessons are backed by real studies and which still need checking, so nobody teaches a myth.', null],
     why:['The reasons behind how the store works, with the research, so "because I said so" never has to be the answer.', null],
     modules:['Turn on only what this store needs; fewer buttons, less confusion.', null]
   };

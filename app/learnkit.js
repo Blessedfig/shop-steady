@@ -202,7 +202,7 @@
       h('ul',null, lines.map(t => h('li',null, t)))); }
   A.learnEnd = (key, title, text) => {
     const x = D[key] || {};
-    return h('div',{class:'grid lk-end'}, x.exec ? summary(x.exec) : null, askCard(key, title, text), h('div',{class:'row'}, noteBtn(key, title, null, null, true)));
+    return h('div',{class:'grid lk-end'}, x.exec ? summary(x.exec) : null, A.researchBox ? A.researchBox(key, true) : null, askCard(key, title, text), h('div',{class:'row'}, noteBtn(key, title, null, null, true)));
   };
 
   // the store's chat assistant, with this tutorial as its reference

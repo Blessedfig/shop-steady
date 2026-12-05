@@ -14,14 +14,28 @@
 //   - Re-check a record when the topic is re-run; update `checked`.
 // Fixed data, read by id. No AI-managed text: screens pull records; nothing here is generated at run time.
 (function(){
-  const GRADE = {solid:'Solid evidence', some:'Some evidence', thin:'Thin evidence', industry:'Industry observation', thumb:'Rule of thumb', myth:'Myth or overclaim'};
+  const GRADE = {solid:'Solid evidence', some:'Some evidence', thin:'Thin evidence', industry:'Industry observation', thumb:'Rule of thumb', myth:'Myth or overclaim', official:'Official rule or guidance'};
   const FIT = {direct:'Carries directly to a small store', partly:'Carries in direction, not size', weak:'Different setting; use with care'};
   const TOPICS = {
     layout:{n:1, t:'Store layout and visual merchandising', report:'evidence/01-store-layout.md', checked:'2026-12-05'},
     cues:{n:2, t:'Body language and service interactions', report:'evidence/02-body-language.md', checked:'2026-12-05'},
     sales:{n:3, t:'Sales and service tactics', report:'evidence/03-sales-tactics.md', checked:'2026-12-05'},
     trends:{n:4, t:'Trend spotting and what will sell', report:'evidence/04-trend-spotting.md', checked:'2026-12-05'},
-    loyalty:{n:5, t:'Customer loyalty and rewards', report:'evidence/05-loyalty-rewards.md', checked:'2026-12-05'}
+    loyalty:{n:5, t:'Customer loyalty and rewards', report:'evidence/05-loyalty-rewards.md', checked:'2026-12-05'},
+    // Topics with lesson-audit records only; their research round has not run yet (report null).
+    facts:{n:0, t:'Law, tax and vendor rules (official pages, re-checked each January)', report:null},
+    inventory:{n:3, t:'Inventory and stock accuracy', report:null},
+    pricing:{n:2, t:'Pricing and margins', report:null},
+    theft:{n:9, t:'Theft, shrink and safety', report:null},
+    cash:{n:10, t:'Cash, survival and money habits', report:null},
+    scheduling:{n:8, t:'Scheduling', report:null},
+    hiring:{n:6, t:'Hiring', report:null},
+    training:{n:7, t:'Training and skills', report:null},
+    checklists:{n:16, t:'Checklists and handoffs', report:null},
+    staffvoice:{n:17, t:'Staff voice', report:null},
+    events:{n:12, t:'Events and community', report:null},
+    smalltown:{n:18, t:'Small-town retail', report:null},
+    checkout:{n:21, t:'Checkout language and customer experience', report:null}
   };
   // [id, topic, claim (plain words), source label, url, year, design, n, effect, grade, fit, seen, uses]
   const ROWS = [
@@ -116,13 +130,129 @@
     ['reinartz2002','loyalty','Loyalty alone does not guarantee profit: customers loyal in attitude and in buying were 50% to 120% more profitable than those who only bought often.','Reinartz & Kumar, Harvard Business Review, 2002 (HBS Working Knowledge)','https://hbswk.hbs.edu/archive/the-mismanagement-of-customer-loyalty-not-all-customers-are-created-equal',2002,'Customer data, 4 companies','Grocer, mail-order, broker, service firm','+50% to +120% profit for attitude+behavior loyalty','some','partly','summary','rewards regulars'],
     ['schmitt2011','loyalty','At a German bank, customers who came by referral were about 18% more likely to stay and worth 16% to 25% more over time; the €25 referral bonus returned about 60% over six years.','Schmitt, Skiera & Van den Bulte, Journal of Marketing, 2011','https://knowledge.wharton.upenn.edu/article/turning-social-capital-into-economic-capital-straight-talk-about-word-of-mouth-marketing/',2011,'Customer records','About 10,000 customers','+18% retention; +16-25% value','solid','partly','university summary','regulars referrals'],
     ['reichheld','loyalty','Bain\'s often-quoted figure: in financial services, 5% more customers kept means more than 25% more profit. No study or data is cited for it.','Reichheld, "Prescription for cutting costs", Bain & Company','https://media.bain.com/Images/BB_Prescription_cutting_costs.pdf',null,'Consultant statement','n/a','No data given','industry','weak','full text','regulars'],
-    ['raffaelli2020','loyalty','Independent bookstores grew about 49% in number from 2009 over the next decade, by leaning on community, curation and convening (some held 500+ events a year).','Raffaelli, Harvard Business School (Working Knowledge), 2020','https://www.library.hbs.edu/working-knowledge/lessons-for-retailers-from-the-rebirth-of-indy-bookstores',2020,'Field research: visits in 26 states, hundreds of interviews','Independent bookstores','+49% store count; the 3 Cs','some','direct','summary','regulars community']
+    ['raffaelli2020','loyalty','Independent bookstores grew about 49% in number from 2009 over the next decade, by leaning on community, curation and convening (some held 500+ events a year).','Raffaelli, Harvard Business School (Working Knowledge), 2020','https://www.library.hbs.edu/working-knowledge/lessons-for-retailers-from-the-rebirth-of-indy-bookstores',2020,'Field research: visits in 26 states, hundreds of interviews','Independent bookstores','+49% store count; the 3 Cs','some','direct','summary','regulars community'],
+    // Lesson audit (Dec 5): sources the lessons already cited, graded. 'lesson audit' = checked by the lesson's own thread
+    // on Dec 5 and not re-read in a research round yet; 'official' = a government or vendor rule, a fact rather than a study.
+    ["uscurrency","facts","To check a bill: feel the paper, tilt it (the number in the lower right changes color on $10 and up; the $100's blue ribbon moves), and hold it to the light for the watermark portrait and the security thread.","U.S. Currency Education Program (Federal Reserve)","https://www.uscurrency.gov/educational-materials/training-course/security",null,"Official training page","n/a","How to check a bill","official","direct","lesson audit","lesson:drawer"],
+    ["ilpolice","facts","Till tap: a customer asks for change and reaches into the drawer for larger bills. Advice: don't make change at the register, close the drawer if a customer reaches in, keep large bills under the drawer.","Illinois State Police, scams against businesses","https://isp.illinois.gov/ScamFraud/CommercialScams",null,"Official scam warning page","n/a","Quick-change and other counter scams","official","direct","lesson audit","lesson:drawer"],
+    ["haynes2009","checklists","A 19-item surgical safety checklist in 8 hospitals (Seattle, Toronto, London, Auckland, Amman, New Delhi, Manila, Ifakara): inpatient deaths after major operations fell from 1.5% to 0.8%, major complications from 11% to 7%, across 7,688 patients.","Haynes et al., New England Journal of Medicine, 2009 (Harvard Gazette summary)","https://news.harvard.edu/gazette/story/2009/01/surgical-safety-checklist-drops-deaths-and-complications-by-more-than-one-third/",2009,"Before and after, 8 hospitals in 8 countries","7,688 patients","Deaths 1.5% to 0.8%; major complications 11% to 7%","some","partly","summary (Harvard Gazette), re-read Dec 5","lesson:checklist"],
+    ["gollwitzer2006","checklists","If-then plans (\"when X happens, I will do Y\") had a medium-to-large effect on reaching goals (d = .65) across 94 independent tests.","Gollwitzer & Sheeran, Advances in Experimental Social Psychology, 2006","https://kops.uni-konstanz.de/entities/publication/2e749bfb-8533-437c-8203-7e788c910c5f",2006,"Meta-analysis","94 tests","d = .65 on reaching goals (medium to large)","solid","partly","abstract, re-read Dec 5","lesson:checklist"],
+    ["nccmerp","checklists","For spoken orders: write down the complete order, then read it back and get confirmation; spell sound-alike names (\"S as in Sam\") and say numbers two ways (\"fifty... five zero\").","National Coordinating Council for Medication Error Reporting and Prevention (NCC MERP)","https://www.nccmerp.org/recommendations-reduce-medication-errors-associated-verbal-medication-orders-and-prescriptions",null,"Expert council recommendation","n/a","Read back spoken orders to catch errors","industry","partly","lesson audit","lesson:takeorder"],
+    ["abacus18","pricing","In the American Booksellers Association's ABACUS-18 benchmarking report, the typical independent bookstore's gross margin was 46.6% (the most profitable stores: 46.9%).","ABA, Highlights from the ABACUS-18 report","https://bookweb.org/node/574653",null,"Industry survey of member bookstores","not stated","Bookstore margins and costs","industry","direct","lesson audit","lesson:listorder lesson:compare"],
+    ["netsuite","inventory","Typical inventory holding costs often make up 20% to 30% of total inventory value (storage, money tied up, damage, books that go out of date).","NetSuite, Inventory carrying costs","https://www.netsuite.com/portal/resource/articles/inventory-management/inventory-carrying-costs.shtml",null,"Software vendor article","n/a","Carrying cost of stock","industry","weak","lesson audit","lesson:orderonce"],
+    ["kang2004","inventory","In a simulation of store replenishment, unrecorded stock loss as small as 1% of average demand made the inventory record wrong enough to disrupt reordering; about 17% of shopper demand was lost to empty shelves.","Kang & Gershwin, MIT, \"Information inaccuracy in inventory systems\" (2004)","https://dspace.mit.edu/bitstream/handle/1721.1/74618/2-854-fall-2004/contents/lecture-notes/kang_gershwin_04.pdf",2004,"Simulation model (MIT paper)","n/a","Small record errors snowball into stockouts","thin","partly","lesson audit","lesson:keepmin lesson:allin"],
+    ["icv2top2025","trends","In the full-year 2025 Circana BookScan Top 20 manga, VIZ Media had 15 of the 20 titles (18 of 20 in 2024), and Jujutsu Kaisen held ranks 1 to 3; all twenty were shonen or seinen.","ICv2, Full Year 2025 Circana BookScan Top 20 manga","https://icv2.com/articles/markets/view/61706/manga-week-full-year-2025-circana-bookscan-top-20-manga-graphic-novels",null,"Industry sales chart (Circana BookScan)","n/a","Top 20 manga of 2025","industry","direct","lesson audit","lesson:trends"],
+    ["dehoratius2008","inventory","Examining nearly 370,000 inventory records from 37 stores of one retailer, the researchers found 65% to be inaccurate.","DeHoratius & Raman, Management Science, 2008","https://ideas.repec.org/a/inm/ormnsc/v54y2008i4p627-641.html",2008,"Records from 37 stores of one retailer","about 370,000 records","65% of stock records were wrong; audits reduce errors","solid","partly","abstract, re-read Dec 5","lesson:shelfphoto lesson:checkin"],
+    ["fairedamage","facts","Faire: \"You can report an issue with your order for up to 14 days after it's delivered.\" For damaged items, upload a photo and a description of at least 15 characters.","Faire Help Center","https://www.faire.com/support/articles/57206540169371",null,"Vendor's own help page","n/a","Damage claim window and photos","official","direct","lesson audit","lesson:damage lesson:checkin"],
+    ["carmody2006","cues","Hearing one's own first name produced greater activation in several left-hemisphere regions (frontal, temporal, occipital) than hearing other people's names.","Carmody & Lewis, Brain Research, 2006","https://pmc.ncbi.nlm.nih.gov/articles/PMC1647299/",2006,"Brain scan (fMRI), 4 men","4","Own name lit up more brain areas than other names","thin","weak","full text, re-read Dec 5","lesson:regulars"],
+    ["reichheld1990","loyalty","\"Companies can boost profits by almost 100% by retaining just 5% more of their customers.\"","Reichheld & Sasser, \"Zero Defections\", Harvard Business Review, 1990 (Bain)","https://www.bain.com/el/insights/zero-defections-quality-comes-to-services-harvard-business-review-hbr/",1990,"Consultant article (Harvard Business Review)","n/a","Service firms: profit rises with retention","industry","weak","lesson audit","lesson:regulars"],
+    ["cfpb2022","facts","The average late fee in the credit card market was $31 in 2019; late fees peaked at over $14 billion that year.","Consumer Financial Protection Bureau, Credit card late fees (2022)","https://files.consumerfinance.gov/f/documents/cfpb_credit-card-late-fees_report_2022-03.pdf",2022,"Government report","n/a","Credit card late fees","official","direct","lesson audit","lesson:bills"],
+    ["myfico","facts","\"Payment history makes up 35% of your FICO Score.\"","myFICO","https://www.myfico.com/credit-education/credit-payment-history/",null,"Score maker's own page","n/a","Payment history is the biggest part of a credit score","official","partly","lesson audit","lesson:bills"],
+    ["wis211","facts","Wisconsin S-211 instructions: a seller who gets a fully completed certificate no later than 90 days after the sale is relieved of responsibility for the tax on sales it covers; sales are taxable until the contrary is established; a buyer who uses an item bought for resale owes use tax.","Wisconsin Department of Revenue, S-211 instructions","https://www.revenue.wi.gov/DORForms/s-211-inst.pdf",null,"Official form instructions","n/a","Wisconsin resale certificate S-211","official","direct","lesson audit","lesson:papers"],
+    ["aba2025","pricing","In 2024 ABACUS results (504 companies), independent bookstores' net profit margin rose from 0.6% to 1.3%, and sales grew 5.8%.","ABA, 2025 Annual Report","https://www.bookweb.org/sites/default/files/diy/ABA-2025AnnualReport-Final.pdf",2025,"Trade association annual report","member stores","Bookstore sales and growth","industry","direct","lesson audit","lesson:compare"],
+    ["irssoi2022","facts","In tax year 2022, one-owner sporting goods, hobby, book and music shops (134,848 returns) reported $8.57 billion of receipts and $429 million of profit after losses.","IRS Statistics of Income, Nonfarm Sole Proprietorships, Tax Year 2022","https://www.irs.gov/pub/irs-soi/soi-a-insp-id2502.pdf",null,"Government statistics (tax year 2022)","all US sole proprietors","Receipts and profit by industry","official","direct","lesson audit","lesson:compare"],
+    ["fmi2002","inventory","Out-of-stocks averaged 8.3% worldwide; about 47% were caused by store ordering and forecasting; 31% of shoppers bought the item at another store and 9% didn't buy at all.","FMI, GMA and CIES study, 2002","https://www.fmi.org/newsroom/news-archive/view/2002/10/14/new-industry-study-explores-root-causes-of-global-out-of-stock-dilemma",2002,"Review of 52 studies plus shopper survey","661 stores; 71,000 shoppers in 29 countries","8.3% out of stock; 31% buy elsewhere, 9% buy nothing; about 72% caused in the store","industry","partly","summary, re-read Dec 5","lesson:outlist"],
+    ["dolfs21","facts","Employers must keep accurate records of hours worked each day and each workweek; time cards are kept 2 years and payroll records 3. \"Any timekeeping plan is acceptable as long as it is complete and accurate.\"","U.S. Department of Labor, Fact Sheet #21","https://www.dol.gov/whd/regs/compliance/whdfs21.htm",null,"Official fact sheet","n/a","Time records employers must keep","official","direct","lesson audit","lesson:clockin"],
+    ["williams2018","scheduling","A randomized test in 28 stores of a national clothing retailer: the 19 stores given steadier schedules raised median sales 7% and labor productivity 5%.","University of Chicago / UC Hastings / UNC Stable Scheduling Study, 2018","https://news.uchicago.edu/story/stable-scheduling-increases-sales-and-employee-productivity-study-finds",2018,"Randomized experiment, 28 Gap stores","28 stores (19 changed)","Median sales +7%, labor productivity +5%","solid","direct","summary (UChicago News), re-read Dec 5","lesson:schedule"],
+    ["handoff2010","checklists","In a Joint Commission project, hospitals found more than a third of handoffs were defective; those that used a standard handoff cut defective handoffs by an average of 52%.","Joint Commission Center for Transforming Healthcare, reported by Healthcare IT News","https://www.healthcareitnews.com/news/joint-commission-confronts-deadly-miscommunications",null,"Industry figure plus a 10-hospital improvement project","10 hospitals","The 80% figure has no data on the page; 37% of handoffs were defective, cut 52% with fixes","thin","partly","news summary, re-read Dec 5","lesson:handoff"],
+    ["salesforce2017","staffvoice","Employees who feel their voice is heard are 4.6 times more likely to feel empowered to do their best work (survey of over 1,500 professionals).","Salesforce Research, reported by Inc.","https://www.inc.com/melanie-curtin/employees-who-feel-heard-are-46x-more-likely-to-feel-empowered-to-do-their-best-work.html",2017,"Online survey (correlation only)","1,500+ professionals","Felt heard: 4.6 times more likely to feel empowered","industry","partly","news summary, re-read Dec 5","lesson:teamvoice"],
+    ["civic2012","smalltown","Local independent retailers recirculated 47.7% of their revenue locally, chains 13.6% (survey 2011-2012).","Civic Economics with the American Booksellers Association","https://www.bookweb.org/node/25783",2012,"Owner survey in 10 places","106 retailers, 28 restaurants","Independents keep 47.7% of revenue local vs 13.6% for chains","industry","direct","summary, re-read Dec 5","lesson:events"],
+    ["linkedin2019","training","94% of employees said they would stay at a company longer if it invested in helping them learn.","LinkedIn Workplace Learning Report, reported by CNBC (2019)","https://www.cnbc.com/amp/2019/02/27/94percent-of-employees-would-stay-at-a-company-for-this-one-reason.html",2019,"Company survey report (via CNBC)","not stated","94% say they would stay longer if helped to learn","industry","partly","news summary, re-read Dec 5","lesson:skills"]
   ];
   const FINDINGS = {};
   ROWS.forEach(([id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses]) => {
     FINDINGS[id] = {id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses:uses.split(' '), checked:'2026-12-05'};
   });
+  // The same study cited at another address by a lesson.
+  const ALSO = {grammer1988:['https://doi.org/10.1111/j.1439-0310.1988.tb00211.x'], vanbaaren2003:['https://www.nature.com/articles/news030630-8'],
+    reichheld:['https://media.bain.com/Images/MM_Loyalty_prescription_cutting_costs.pdf']};
+  const BY_URL = {};
+  Object.values(FINDINGS).forEach(f => { BY_URL[f.url] = f.id; });
+  Object.entries(ALSO).forEach(([id, us]) => us.forEach(u => { BY_URL[u] = id; }));
   // Rows for why-data.js themes: [finding, label, url], in the order given.
   const evRows = ids => ids.map(id => FINDINGS[id]).filter(Boolean).map(f => [f.claim, f.src, f.url]);
-  window.SSEvidence = {topics:TOPICS, findings:FINDINGS, grade:GRADE, fit:FIT, evRows};
+
+  // ---------- Every tutorial backed by evidence (Christian, Dec 5 2026: "We need to have this evidence to back up every
+  // tutorial"). One fixed entry per tutorial: 'lesson:<id>' (basics, counter, back-room, shift, store lessons),
+  // 'course:<id>' (training courses), 'guide:<id>' (how-to guides, default kind howto).
+  //   kind  research (a claim about what works: needs studies) | fact (law, tax, vendor rules: official pages)
+  //         | howto (steps on a vendor's site) | rule (the store's own rule)
+  //   ids   checked records that back it, added to the ones matched from the lesson's own sources by address
+  //   vs    records that disagree, or myths the lesson must not repeat
+  //   note  one plain line on what is disputed or missing
+  //   gap   the research topic still to run for it (TOPICS key)
+  // Chapters setup, money, protect, team and help default to kind fact. Status is computed, never typed: see backing().
+  const FACT_CHAPTERS = ['setup','money','protect','team','help'];
+  const LINKS = {
+    'lesson:cash':{kind:'fact', gap:'cash', note:'The size of a safe cash cushion is a rule of thumb until the cash round runs.'},
+    'lesson:theft':{kind:'fact', gap:'theft'},
+    'lesson:shrink':{kind:'research', gap:'theft', note:'Where stock disappears is not yet checked against studies; the theft round covers it.'},
+    'lesson:disaster':{kind:'fact', gap:'cash'},
+    'lesson:hiring':{kind:'fact', gap:'hiring'},
+    'lesson:greet':{ids:['hennig2006','grandey2005','fiske2007'], vs:['gunnery2013','mehrabian2009'], note:'A real smile beats a big one; the eye crinkle can be faked, and "words are 7%" is a myth.'},
+    'lesson:talkers':{ids:['sandstrom2014']},
+    'lesson:drawer':{kind:'research', gap:'cash', note:'Counting back is official guidance; how much it cuts errors has not been studied in stores.'},
+    'lesson:checklist':{ids:['haynes2009','gollwitzer2006'], gap:'checklists', note:'The strongest checklist study is from hospitals, before and after, not randomized.'},
+    'lesson:takeorder':{ids:['nccmerp','vanbaaren2003']},
+    'lesson:findout':{vs:['dematos2007'], note:'Fix problems fast, but a fixed mistake rarely makes people more loyal than no mistake.'},
+    'lesson:pickup':{ids:['redelmeier2003','bitner1990']},
+    'lesson:listorder':{ids:['schweitzer2000'], gap:'pricing'},
+    'lesson:orderonce':{gap:'inventory', note:'Only a software vendor article so far.'},
+    'lesson:keepmin':{ids:['dehoratius2008','fmi2002']},
+    'lesson:trends':{ids:['fisher1996','sorensen2007','schweitzer2000','makridakis2018'], vs:['viz2025'], note:'The anime boost is an industry observation, and the screen\'s score weights are untested until the 90-day hit rate runs.'},
+    'lesson:shelfphoto':{ids:['dehoratius2008']},
+    'lesson:allin':{ids:['dehoratius2008']},
+    'lesson:regulars':{ids:['liu2007','raffaelli2020','schmitt2011'], vs:['reichheld','carmody2006'], note:'"5% more customers kept means 25% more profit" has no published data, and "people love their own name" rests on a brain scan of 4 people.'},
+    'lesson:compare':{gap:'pricing'},
+    'lesson:checkin':{ids:['dehoratius2008','fairedamage']},
+    'lesson:outlist':{ids:['goel2010'], gap:'inventory'},
+    'lesson:schedule':{ids:['williams2018','mani2015']},
+    'lesson:handoff':{ids:['haynes2009'], gap:'checklists', note:'The "80% of serious errors" handoff figure has no data behind it on the page.'},
+    'lesson:rewards':{ids:['liu2007','kivetz2006','nunes2006','belli2022','leenheer2002'], vs:['reichheld','sharp1997'], note:'Programs help occasional customers most; the famous Bain profit figure has no data.'},
+    'lesson:teamvoice':{gap:'staffvoice', note:'Only a company survey so far.'},
+    'lesson:events':{ids:['raffaelli2020'], gap:'events'},
+    'lesson:skills':{gap:'training', note:'Only a company survey so far.'},
+    'course:frontdesk':{kind:'research', ids:['fiske2007','grammer1988','hennig2006','dehoratius2008','huang2017']},
+    'course:specialorders':{kind:'research', ids:['nccmerp','vanbaaren2003','redelmeier2003','bitner1990']},
+    'course:service':{kind:'research', ids:['bitner1990','hennig2006','huang2017','hulsheger2011'], vs:['dematos2007'], note:'A fixed mistake rarely beats no mistake; don\'t plan on it.'},
+    'course:openclose':{kind:'research', ids:['haynes2009','gollwitzer2006'], gap:'checklists'},
+    'course:safety':{kind:'fact', gap:'theft'},
+    'course:pos':{kind:'howto'},
+    'course:ordering':{kind:'research', ids:['fisher1996','schweitzer2000','dehoratius2008','fmi2002'], gap:'inventory'},
+    'course:policies':{kind:'rule'},
+    'course:cash':{kind:'research', ids:['uscurrency','ilpolice'], gap:'cash'}
+  };
+  const RANKG = {solid:5, some:4, official:3, thin:2, industry:2, thumb:1, myth:0};
+  const LEVEL = {
+    strong:['Strong evidence', 'Backed by solid studies.', 'calm'],
+    some:['Some evidence', 'Real studies point the same way, but they are small or from other settings.', 'calm'],
+    official:['Official rules', 'Checked on the government or vendor page.', 'grey'],
+    weak:['Weak evidence', 'Only thin studies or industry claims so far.', 'warn'],
+    none:['Not backed yet', 'No checked study behind this yet.', 'warn'],
+    fact:['Law and tax facts', 'Checked on official pages and re-checked each January. Not a research question.', 'grey'],
+    howto:['How-to steps', 'Steps checked on the vendor\'s own pages, with a last-checked date.', 'grey'],
+    rule:['Your store\'s rule', 'The owner\'s own rule for this store.', 'grey']
+  };
+  // backing('lesson:greet', {ev, ch}) -> {kind, level, label, says, cls, agree:[records], vs:[records], note, gap, unchecked:[ev rows]}
+  function backing(key, o){
+    o = o || {}; const L = LINKS[key] || {}, ev = o.ev || [];
+    const kind = L.kind || (key.indexOf('guide:') === 0 ? 'howto' : FACT_CHAPTERS.includes(o.ch) && !ev.length ? 'fact' : 'research');
+    const matched = [], unchecked = [];
+    ev.forEach(e => { const id = BY_URL[e[2]]; if (id) matched.push(id); else unchecked.push(e); });
+    const vsIds = L.vs || [];
+    const ids = [...new Set([...matched, ...(L.ids || [])])].filter(id => FINDINGS[id] && !vsIds.includes(id));
+    const agree = ids.map(id => FINDINGS[id]).filter(f => f.grade !== 'myth').sort((a, b) => (RANKG[b.grade] - RANKG[a.grade]) || ((b.fit === 'direct') - (a.fit === 'direct')));
+    const vs = vsIds.map(id => FINDINGS[id]).filter(Boolean).concat(ids.map(id => FINDINGS[id]).filter(f => f.grade === 'myth'));
+    const usable = agree.filter(f => f.fit !== 'weak');
+    let level;
+    if (usable.some(f => f.grade === 'solid')) level = 'strong';
+    else if (usable.some(f => f.grade === 'some') || agree.some(f => f.grade === 'solid')) level = 'some';
+    else if (agree.some(f => f.grade === 'official')) level = 'official';
+    else if (agree.length) level = 'weak';
+    else level = kind === 'research' ? 'none' : kind;
+    const [label, says, cls] = LEVEL[level];
+    return {key, kind, level, label, says, cls, agree, vs, note:L.note || '', gap:L.gap && TOPICS[L.gap] ? L.gap : null, unchecked};
+  }
+  const NEEDS_WORK = ['weak','none'];
+  window.SSEvidence = {topics:TOPICS, findings:FINDINGS, grade:GRADE, fit:FIT, evRows, links:LINKS, level:LEVEL, backing, byUrl:BY_URL, needsWork:NEEDS_WORK};
 })();

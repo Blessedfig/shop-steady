@@ -197,7 +197,7 @@
     deep:[
       {t:'Why names work', p:['In brain scans, hearing your own first name lit up areas that other names did not. Using someone\'s name says "I know you"; forgetting it after years says the opposite.']},
       {t:'What never goes in', p:['Health, family loss, money troubles, religion and similar private details stay out of the app entirely. Notes like that are refused. Keep cards to what helps you serve them: what they read, who they buy for, what they\'re waiting on.']}],
-    ev:[['Hearing one\'s own first name produced greater activation in several left-hemisphere regions (frontal, temporal, occipital) than hearing other people\'s names.', 'Carmody & Lewis, Brain Research, 2006', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC1647299/', 'some'],
+    ev:[['Hearing one\'s own first name produced greater activation in several left-hemisphere regions (frontal, temporal, occipital) than hearing other people\'s names.', 'Carmody & Lewis, Brain Research, 2006', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC1647299/', 'thin'],
       ['"Companies can boost profits by almost 100% by retaining just 5% more of their customers."', 'Reichheld & Sasser, "Zero Defections", Harvard Business Review, 1990 (Bain)', 'https://www.bain.com/el/insights/zero-defections-quality-comes-to-services-harvard-business-review-hbr/', 'some']],
     links:[['Who\'s this?','#/whois']],
     sources:['https://pmc.ncbi.nlm.nih.gov/articles/PMC1647299/','https://www.bain.com/el/insights/zero-defections-quality-comes-to-services-harvard-business-review-hbr/'],
