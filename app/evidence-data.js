@@ -173,7 +173,12 @@
     ["elliot2015", "checkout", "Color psychology is at an early stage: many studies are small, colors are poorly controlled, and bold claims are premature. \"Blue calms\" is not supported; red changes eating in some studies and not in others.", "Elliot, Frontiers in Psychology, 2015", "https://www.frontiersin.org/articles/10.3389/fpsyg.2015.00368/full", 2015, "Review", "n/a", "Most color claims unproven", "some", "partly", "full text", "round6"],
     ["areni1993", "checkout", "In a wine store, classical music instead of Top 40 led shoppers to buy pricier wine, not more bottles.", "Areni & Kim, Advances in Consumer Research, 1993", "https://ro.uow.edu.au/gsbpapers/462", 1993, "Field experiment, one store, two months", "not stated on page", "More spent per bottle", "some", "partly", "abstract", "round6"],
     ["sprott2000", "checkout", "Students rated a store and its goods higher with Christmas scent plus Christmas music; the scent with other music put them off. Cues must fit each other.", "Spangenberg, Sprott et al. (WSU News summary, 2005)", "https://news.wsu.edu/news/2005/12/02/attitudes-ads-music-kindle-holiday-buying", null, "Lab experiment with slides", "students, number not stated", "Matched cues rated higher; mismatched worse", "thin", "partly", "university summary", "round6"],
-    ["garvin2009", "checkout", "A replication in an \"experiential\" sporting-goods store found no link between how pleasant or exciting shoppers felt and unplanned time or spending (r = .05 to .15, 53 surveys).", "Garvin, master's thesis, Eastern Michigan University, 2009", "https://core.ac.uk/download/268101238.pdf", 2009, "Survey in one store (thesis)", "53", "No link found", "thin", "direct", "full text", "round6"]
+    ["garvin2009", "checkout", "A replication in an \"experiential\" sporting-goods store found no link between how pleasant or exciting shoppers felt and unplanned time or spending (r = .05 to .15, 53 surveys).", "Garvin, master's thesis, Eastern Michigan University, 2009", "https://core.ac.uk/download/268101238.pdf", 2009, "Survey in one store (thesis)", "53", "No link found", "thin", "direct", "full text", "round6"],
+    // Gap fill (Dec 5): the weak tutorials
+    ["edmondson1999", "staffvoice", "In 51 work teams at one manufacturer, teams that felt safe to speak up (psychological safety) learned more, by asking for feedback and talking about errors, and learning drove performance.", "Edmondson, Administrative Science Quarterly, 1999", "https://web.mit.edu/curhan/www/docs/Articles/15341_Readings/Group_Performance/Edmondson%20Psychological%20safety.pdf", 1999, "Field study: surveys, interviews, observation", "51 teams", "Safety → learning → performance", "some", "partly", "full text", "lesson:teamvoice"],
+    ["detert2007", "staffvoice", "In a restaurant chain (3,149 crew; 223 shift managers over 10 months), a manager who actually welcomes ideas was the behavior most tied to staff speaking up. An \"open door\" on paper is not the same. The effects were modest (2 to 8% of the variance).", "Detert & Burris, Academy of Management Journal, 2007", "https://explore.psychsafety.com/n/detert-burris-2007/", 2007, "Two field studies, one time-lagged", "3,149 crew; 223 shift managers", "Openness → voice, modest", "solid", "direct", "summary", "lesson:teamvoice"],
+    ["arthur2003", "training", "Across 162 sources and 397 results (1960 to 2000), workplace training had a medium-to-large effect on learning (d = 0.63), on-the-job behavior (d = 0.62) and results (d = 0.62).", "Arthur, Bennett, Edens & Bell, Journal of Applied Psychology, 2003", "https://www.psychologie.uni-mannheim.de/cip/tut/seminare_wittmann/meta_fribourg/Arthur_etal_2003_MA_Trainings_in_organisations.pdf", 2003, "Meta-analysis", "397 effects, n = 33,325", "d ≈ 0.6 across criteria", "solid", "partly", "full text", "lesson:skills"],
+    ["nrf2023", "theft", "Shrink averaged 1.6% of sales in 2022 (up from 1.4%); theft, by outsiders and staff together, was about 65% of it. A survey of 177 retail brands, mostly large chains.", "National Retail Federation, National Retail Security Survey 2023", "https://nrf.com/media-center/press-releases/shrink-accounted-over-112-billion-industry-losses-2022-according-nrf", 2023, "Industry survey of large retailers", "177 retail brands", "Shrink 1.6% of sales", "industry", "partly", "press release", "lesson:shrink"]
   ];
   const FINDINGS = {};
   ROWS.forEach(([id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses]) => {
@@ -202,7 +207,7 @@
   const LINKS = {
     'lesson:cash':{kind:'fact', gap:'cash', note:'The size of a safe cash cushion is a rule of thumb until the cash round runs.'},
     'lesson:theft':{kind:'fact', gap:'theft'},
-    'lesson:shrink':{kind:'research', gap:'theft', note:'Where stock disappears is not yet checked against studies; the theft round covers it.'},
+    'lesson:shrink':{kind:'research', ids:['hayes2011','nrf2023','dehoratius2008'], vs:['nettle2012'], gap:'theft', note:'Visible protection cuts theft where it is, but some theft just moves elsewhere. The full theft round is still to come.'},
     'lesson:disaster':{kind:'fact', gap:'cash'},
     'lesson:hiring':{kind:'fact', gap:'hiring'},
     'lesson:greet':{ids:['hennig2006','grandey2005','fiske2007','kaltcheva2006'], vs:['gunnery2013','mehrabian2009'], note:'A real smile beats a big one; the eye crinkle can be faked, and "words are 7%" is a myth.'},
@@ -213,7 +218,7 @@
     'lesson:findout':{vs:['dematos2007'], note:'Fix problems fast, but a fixed mistake rarely makes people more loyal than no mistake.'},
     'lesson:pickup':{ids:['redelmeier2003','bitner1990','howard1995','peck2009','victorino2012','rind1995'], vs:['dematos2007'], note:'Lines are starting points: heavy scripts hurt when the help is tailored, and a fixed mistake rarely beats no mistake.'},
     'lesson:listorder':{ids:['schweitzer2000'], gap:'pricing'},
-    'lesson:orderonce':{gap:'inventory', note:'Only a software vendor article so far.'},
+    'lesson:orderonce':{ids:['dehoratius2008'], gap:'inventory', note:'Record accuracy is well studied; a single order log itself has not been tested.'},
     'lesson:keepmin':{ids:['dehoratius2008','fmi2002']},
     'lesson:trends':{ids:['fisher1996','sorensen2007','schweitzer2000','makridakis2018'], vs:['viz2025'], note:'The anime boost is an industry observation, and the screen\'s score weights are untested until the 90-day hit rate runs.'},
     'lesson:shelfphoto':{ids:['dehoratius2008']},
@@ -225,9 +230,9 @@
     'lesson:schedule':{ids:['williams2018','mani2015']},
     'lesson:handoff':{ids:['haynes2009'], gap:'checklists', note:'The "80% of serious errors" handoff figure has no data behind it on the page.'},
     'lesson:rewards':{ids:['liu2007','kivetz2006','nunes2006','belli2022','leenheer2002'], vs:['reichheld','sharp1997'], note:'Programs help occasional customers most; the famous Bain profit figure has no data.'},
-    'lesson:teamvoice':{gap:'staffvoice', note:'Only a company survey so far.'},
+    'lesson:teamvoice':{ids:['detert2007','edmondson1999'], gap:'staffvoice', note:'A manager who really listens matters more than an open-door policy; the effects are modest.'},
     'lesson:events':{ids:['raffaelli2020'], gap:'events'},
-    'lesson:skills':{gap:'training', note:'Only a company survey so far.'},
+    'lesson:skills':{ids:['arthur2003'], gap:'training', note:'Training works on average, but gains shrink from the classroom to the job.'},
     'course:frontdesk':{kind:'research', ids:['fiske2007','grammer1988','hennig2006','dehoratius2008','huang2017']},
     'course:specialorders':{kind:'research', ids:['nccmerp','vanbaaren2003','redelmeier2003','bitner1990']},
     'course:service':{kind:'research', ids:['bitner1990','hennig2006','huang2017','hulsheger2011'], vs:['dematos2007'], note:'A fixed mistake rarely beats no mistake; don\'t plan on it.'},
@@ -283,6 +288,8 @@
       why:'Store programs raised members\' spending 1.7% (crowded market) to 5.3% (average); members are assumed to be a third to half of sales.'},
     {id:'schedule', t:'Steady schedules, posted early', ids:['williams2018'], share:[1, 1], lift:[0.0, 0.07], sure:'count', when:'Only once the store has staff',
       why:'A randomized test in 28 Gap stores found median sales up 7%. A one-person store has no schedule to steady, so the low end is zero.'},
+    {id:'shrink', t:'Visible service and sightlines (camera with a public screen, nobody out of view)', ids:['hayes2011','nrf2023'], share:[1, 1], lift:[0.002, 0.008], sure:'count',
+      why:'Shrink averages 1.6% of sales, two-thirds of it theft. Visible protection reduced theft in a 47-store randomized trial; the range assumes you cut an eighth to half of the average loss.'},
     {id:'recommend', t:'Recommend, then suggest one add-on at the counter', ids:['hosanagar','pai2023','ba2024'], share:[0.3, 0.6], lift:[0.02, 0.08], sure:'est', est:true,
       why:'Recommendations and suggestive selling raised sales in big-retailer data, but no study gives the size for a bookstore. The lift range is our estimate.'},
     {id:'ending', t:'A warm ending: name, thank you, "want to hear when the next one is out?"', ids:['redelmeier2003','howard1995','rind1995','palmatier2009'], share:[1, 1], lift:[0.0, 0.02], sure:'est', est:true,
