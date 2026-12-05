@@ -98,7 +98,13 @@
     signin: {ic:'🔐', t:'A second sign-in step makes break-ins much harder', strength:'some',
       deep:['The store\'s sales, pay and customer records are worth stealing. A password alone is easy to guess or phish. A second step (a code or a passkey) makes a stolen password far less useful.'],
       ev:[['CISA, the US cybersecurity agency, says users who turn on multifactor authentication are significantly less likely to get hacked, and that any MFA is better than none.', 'CISA, More than a Password', 'https://www.cisa.gov/MFA']],
-      unsure:['CISA doesn\'t give a single percentage on that page; we left the popular numbers out.']}
+      unsure:['CISA doesn\'t give a single percentage on that page; we left the popular numbers out.']},
+    access: {ic:'🗝️', t:'Change what someone knew when they leave', strength:'some',
+      deep:['Every shared password, door code and key a person had still works after they leave until someone changes it. A list of who can get into what turns "did we get everything?" into a checklist, and a named successor keeps the store from being locked out if the owner can\'t act.'],
+      ev:[['NIST\'s password rules say not to make people change passwords on a schedule, but to force a change when there is evidence a password has been compromised. Someone who knew it leaving is the everyday case of that.', 'NIST SP 800-63B (SP 800-63-4), sec. 3.1.1.2', 'https://pages.nist.gov/800-63-4/sp800-63b.html'],
+        ['Advice for small businesses: "As soon as an employee departs, remove their access," and when one leaves, change or reset a shared password immediately.', 'U.S. Chamber of Commerce CO-, 2025', 'https://www.uschamber.com/co/good-company/growth-studio/expert-secure-offboarding-tips'],
+        ['In Wisconsin, a will or power of attorney can allow your executor or agent into your online accounts; a company\'s own online tool (like a legacy contact), if you set one, overrides the will for that account.', 'Wis. Stat. 711.04', 'https://law.justia.com/codes/wisconsin/chapter-711/section-711-04/']],
+      unsure:['NIST writes rules for systems that check passwords; applying "change on compromise" to a person leaving is our reading. The U.S. Chamber piece is expert advice, not a study.']}
   };
 
   // Each screen: [one-line why, for the person on it; the theme that backs it (optional)].
@@ -191,6 +197,7 @@
     stories:['Real owners\' experience next to the textbook and the research.', 'decisions'],
     hr:['One file per person. Medical papers stay out of it, by law and by respect.', 'medical'],
     safety:['A second sign-in step makes a stolen password far less useful.', 'signin'],
+    access:['When someone leaves, the list tells you exactly what to change, so nobody who left can still get in, and the next person isn\'t locked out.', 'access'],
     logins:['Everyone signs in as themselves, at their level: nobody sees more than they need.', 'signin'],
     alerts:['A notice when something needs you, instead of checking all day.', null],
     start:['The few things to set up first, in order. Everything else can wait.', null],

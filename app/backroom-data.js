@@ -247,7 +247,33 @@
     ev:[['Wisconsin S-211 instructions: a seller who gets a fully completed certificate no later than 90 days after the sale is relieved of responsibility for the tax on sales it covers; sales are taxable until the contrary is established; a buyer who uses an item bought for resale owes use tax.', 'Wisconsin Department of Revenue, S-211 instructions', 'https://www.revenue.wi.gov/DORForms/s-211-inst.pdf', 'strong']],
     links:[['Business papers','#/papers'],['Business details','#/bizinfo']],
     sources:['https://www.revenue.wi.gov/DORForms/s-211-inst.pdf'],
-    unsure:['Other states use their own certificate forms and rules. Not tax advice; ask your accountant for anything unusual.']}
+    unsure:['Other states use their own certificate forms and rules. Not tax advice; ask your accountant for anything unusual.']},
+  access: {ch:'backroom', ic:'🗝️', t:'Keys and access: who can get in, and what to change when they leave', min:3, who:'manager',
+    now:'Every password, key and code a person knew still works the day after they leave, until someone changes it. The list makes that a ten-minute checklist instead of a guess.',
+    tip:'Keep the list current: when you give someone a key or a login, tick their name. That tick is what builds their checklist later.',
+    short:['A store collects logins, keys and codes over the years, and nobody remembers them all on the day a manager quits, gets let go, or the owner gets sick. That\'s when a store gets locked out of its own bank, or someone who left can still open the back door.',
+      'This screen is the map: what exists, who can get in, and where each password or key is kept. The secrets themselves stay in a password manager or a sealed envelope in the safe, never in the app. When someone leaves, the checklist comes straight from their ticks.'],
+    steps:['Tap "Add the usual list", then remove what the store doesn\'t have and add what\'s missing.',
+      'For each one, tick who can get in, and say whether it\'s one shared login or everyone has their own.',
+      'Write WHERE the password or key is kept. Never the password itself; the app refuses anything that looks like one.',
+      'Set the recovery email and code phone to the store\'s, not one person\'s.',
+      'When someone leaves, type their name under "Someone\'s leaving" and work down their list. If they were let go, do it during the talk, not after.',
+      'Owner: fill in "If I can\'t run the store" and look it over once a year.'],
+    numbers:[['Password changes on a schedule','Not recommended by NIST'],
+      ['Password change when someone who knew it leaves','The same day']],
+    roles:{manager:'Keep the ticks current, and work the checklist the day someone leaves.',
+      owner:'Name your successor, keep the emergency kit somewhere they can reach, and ask a lawyer to put the successor in the operating agreement.'},
+    deep:[
+      {t:'Shared login or everyone their own?', p:['Wherever a site lets each person have their own login (Shopify, the bank, social pages), use that: when someone leaves you turn off just theirs and nobody else is bothered. A shared login means changing it for everyone each time anyone leaves.']},
+      {t:'Why not keep the passwords in the app?', p:['A list of every password in one place is the most valuable thing a thief could find. A password manager is built for exactly that, with encryption and emergency access; this app keeps only the map.']},
+      {t:'If the owner dies or can\'t work', p:['Two papers decide who can act: the LLC\'s operating agreement (who runs the business) and a will or power of attorney (who can get into the owner\'s accounts). Many big sites also let you name a legacy contact, and in Wisconsin that setting wins over the will for that site. A lawyer can add a successor clause in one visit.']}],
+    ev:[['"Verifiers and CSPs SHALL NOT require subscribers to change passwords periodically," but "SHALL force a change if there is evidence that the authenticator has been compromised."', 'NIST SP 800-63B (SP 800-63-4), sec. 3.1.1.2', 'https://pages.nist.gov/800-63-4/sp800-63b.html', 'strong'],
+      ['"As soon as an employee departs, remove their access." If one employee leaves, change or reset shared passwords immediately.', 'U.S. Chamber of Commerce CO-, Aug 2025', 'https://www.uschamber.com/co/good-company/growth-studio/expert-secure-offboarding-tips', 'some'],
+      ['The FTC tells small businesses to "allow access only to those who need it" and never to share passwords "on the phone, in texts, or by email."', 'FTC, Cybersecurity for Small Business fact sheets', 'https://www.ftc.gov/system/files/attachments/cybersecurity-small-business/cybersecuirty_sb_factsheets_all.pdf', 'strong'],
+      ['A Wisconsin user may allow disclosure of digital property to a fiduciary in a will or power of attorney; a custodian\'s online tool direction overrides a contrary will.', 'Wis. Stat. 711.04', 'https://law.justia.com/codes/wisconsin/chapter-711/section-711-04/', 'strong']],
+    links:[['Keys and access','#/access'],['Team logins','#/logins']],
+    sources:['https://pages.nist.gov/800-63-4/sp800-63b.html','https://www.uschamber.com/co/good-company/growth-studio/expert-secure-offboarding-tips','https://www.ftc.gov/system/files/attachments/cybersecurity-small-business/cybersecuirty_sb_factsheets_all.pdf','https://law.justia.com/codes/wisconsin/chapter-711/section-711-04/'],
+    unsure:['Applying NIST\'s "change on compromise" to a person leaving is our reading. The succession steps are general; a lawyer licensed in your state should write the operating agreement and will.']}
   };
 
   // the lead mentor's line (same shape as VOICE in basics-data.js)
@@ -261,7 +287,8 @@
     allin:['margot','An order is a promise in three parts: it was placed, it came, it was counted. Most stores only keep the first one.'],
     regulars:['augustus','I never had a memory for names. I had a notebook. People thought I was a genius. I was a man with a notebook.'],
     bills:['augustus','The bank doesn\'t care that it was a busy week. I tried explaining. They charged me for the explanation.'],
-    papers:['roscoe','Vendors don\'t want your life story. They want four papers, signed, legible. Give \'em that and you\'re a real business on paper too.']
+    papers:['roscoe','Vendors don\'t want your life story. They want four papers, signed, legible. Give \'em that and you\'re a real business on paper too.'],
+    access:['roscoe','I\'ve seen a store locked out of its own bank account for a month because the manager who quit had the only login. And I\'ve seen the reverse. Both are a list nobody kept.']
   };
 
   const S = {strong:'Strong evidence', some:'Some evidence', thin:'Thin evidence'};
@@ -293,7 +320,9 @@
     'lesson:bills': {exec:['Know who really holds each account.','Pay on the lender\'s own site; the app never signs in.','AutoPay at least the minimum.','Tap "I paid" so the forecast is true.'],
       simple:[{t:'Find the bill on the list.'},{t:'Look at the due date.'},{t:'Tap Pay on the lender\'s site.'},{t:'Sign in on their site. Pay.'},{t:'Come back. Tap I paid.'}]},
     'lesson:papers': {exec:['EIN letter and a signed resale certificate first.','One certificate per vendor.','Upload once; vendor guides tick what\'s on file.','Never upload bank numbers, SSNs or IDs.'],
-      simple:[{t:'Open Business papers.'},{t:'Find the EIN letter. Upload it.'},{t:'Fill in a resale certificate. Sign it. Upload it.'},{t:'Draw your signature once.'},{t:'Take two photos of the storefront.'},{t:'Do not upload bank numbers or IDs.'}]}
+      simple:[{t:'Open Business papers.'},{t:'Find the EIN letter. Upload it.'},{t:'Fill in a resale certificate. Sign it. Upload it.'},{t:'Draw your signature once.'},{t:'Take two photos of the storefront.'},{t:'Do not upload bank numbers or IDs.'}]},
+    'lesson:access': {exec:['List every account, key and code; tick who can get in.','Write where each secret is kept, never the secret.','Someone leaving: make their checklist and finish it the same day.','Owner: name a successor and keep the plan current.'],
+      simple:[{t:'Open Keys and access.'},{t:'Tap Add the usual list.'},{t:'For each one, tick who can get in.'},{t:'Write where the password or key is kept. Do not write the password.'},{t:'When someone leaves, type their name under Someone\'s leaving.'},{t:'Do every step on their list today.'}]}
   };
 
   // Sitcom stills (sitcom.js): one cold open per lesson. Script card until the picture is in ART.
@@ -395,11 +424,21 @@
           note:'Example: Wisconsin\'s 5% state rate on a $1,000 order (county tax can add more). A complete S-211 within 90 days relieves the seller of the tax.',
           src:[['Wisconsin DOR: S-211 instructions','https://www.revenue.wi.gov/DORForms/s-211-inst.pdf']]},
         learn:'Find each paper once and keep it in Business papers. Each vendor guide ticks what\'s already on file.', step:2}
+    ]},
+    'lesson:access': {ep:'The Last Key', trope:'Locked out of your own store', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-access-1',
+        feel:{walt:'flustered: on the store phone, holding a blank sticky note close to his face, squinting at it', roscoe:'sitting back behind his desk, dangling a big ring of keys from one finger'},
+        say:[['walt','Our manager quit. The bank login reset goes to HIS email.', 35], ['roscoe','And he still has a back door key. Make the list, Walt. Change what he touched.', 70]],
+        numbers:{head:'One person leaves a store of six. What has to change?',
+          rows:[['good','Everyone has their own login: logins to turn off',1],['bad','One shared login: people who need the new password',6]],
+          note:'Example: six people on one shared login. With their own logins, you turn off one and nobody else is bothered.',
+          src:[['U.S. Chamber CO-: secure offboarding tips','https://www.uschamber.com/co/good-company/growth-studio/expert-secure-offboarding-tips']]},
+        learn:'List every account, key and code with who can get in. When someone leaves, their checklist comes from that list.', step:2}
     ]}
   });
 
   // Which screens offer which lessons: counter.js draws the optional "Learn this" strip from this (first = main lesson).
-  B.learnAt = Object.assign(B.learnAt || {}, {listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'],
+  B.learnAt = Object.assign(B.learnAt || {}, {listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'],
     mailwatch:['orderonce','allin'], orderlog:['orderonce','allin'], keepstock:['keepmin','orderonce'], whois:['regulars'], regular:['regulars'],
     trends:['trends','keepmin'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage']});
 
