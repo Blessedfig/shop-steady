@@ -226,6 +226,133 @@
   B.learnAt = Object.assign(B.learnAt || {}, {checkin:['checkin','damage'], receiving:['checkin','allin'], out:['outlist','keepmin'],
     clock:['clockin'], timesheets:['clockin','schedule'], schedule:['schedule','handoff'], handoff:['handoff','checklist']});
   B.learnAt.receiving = ['checkin', 'shrink', 'allin'];
+  // ---------- "Growing the store": rewards, team voice, events, skills (same fields) ----------
+  B.chapters.push(['store', 'Growing the store', 'Regulars, your team\'s ideas, events and new skills: what keeps a small store alive for years.']);
+  const BAIN = 'https://media.bain.com/Images/MM_Loyalty_prescription_cutting_costs.pdf';
+  const SFDC = 'https://www.inc.com/melanie-curtin/employees-who-feel-heard-are-46x-more-likely-to-feel-empowered-to-do-their-best-work.html';
+  const CIVIC = 'https://www.bookweb.org/node/25783';
+  const LILR = 'https://www.cnbc.com/amp/2019/02/27/94percent-of-employees-would-stay-at-a-company-for-this-one-reason.html';
+  const G = {
+  rewards: {ch:'store', ic:'🎟️', t:'Store rewards: why regulars are worth more than ads', min:2, who:'staff',
+    now:'A customer who comes back costs nothing to find. Rewards give them a reason to come back here instead of clicking "buy" somewhere else.',
+    tip:'Ask every customer at checkout: "Are you in our rewards?" One sentence, every time.',
+    short:['Rewards count visits and spending at checkout, and give something back. The point isn\'t the free book. It\'s that the customer thinks of this store first.',
+      'Signing someone up takes their phone number or email, with their OK. Never sign anyone up without asking.'],
+    steps:['At checkout, ask: "Are you in our rewards?"',
+      'Yes: find them by phone or email so the visit counts.',
+      'No: offer to sign them up. Ask before you type anything.',
+      'Tell them how close they are to the next reward.'],
+    numbers:[['Profit from 5% more customers kept (financial services)','more than 25% more'],['Cost to sign someone up','one question']],
+    roles:{staff:'Ask every time. Tell them how close they are.', manager:'Watch who stopped coming and invite them back.', owner:'Pick a reward you can afford on every customer, forever.'},
+    deep:[{t:'Why ask every time', p:['People say yes when they\'re asked at the moment they\'re buying. A sign on the counter gets read by almost nobody.']}],
+    ev:[['A 5% increase in customer retention produced more than a 25% increase in profit, in financial services.', 'Reichheld & Detrick, Bain & Company, 2003', BAIN, 'some']],
+    links:[['Store rewards','#/rewards']], sources:[BAIN],
+    unsure:['The best-known numbers come from banks and insurers, not bookstores. The direction (keeping customers is cheaper than finding new ones) is widely agreed.']},
+  teamvoice: {ch:'store', ic:'📣', t:'Team voice: say what\'s broken, where the owner sees it', min:2, who:'staff',
+    now:'A problem everyone mentions to each other and nobody tells the owner stays broken for months. Here it reaches the person who can fix it.',
+    tip:'When something gets in the way of your job, write one line here: what happened and, if you have one, an idea.',
+    short:['Team voice is for the things you notice every shift: a sticking door, a confusing step, a customer request that keeps coming up.',
+      'The owner reads it and answers. You can see what was done about each one.'],
+    steps:['Open Team voice.','Write what happened in one or two lines.','Add an idea if you have one.','Check back: each one gets an answer.'],
+    numbers:[['Employees who feel heard: more likely to feel able to do their best work','4.6x']],
+    roles:{staff:'One line when something gets in your way.', manager:'Answer every one within a week, even if the answer is "not now, because...".', owner:'An answered idea is the cheapest raise you can give.'},
+    deep:[{t:'Why answer even the no\'s', p:['People stop speaking up when ideas vanish. A clear "not now, because..." keeps them talking.']}],
+    ev:[['Employees who feel their voice is heard are 4.6 times more likely to feel empowered to do their best work (survey of over 1,500 professionals).', 'Salesforce Research, reported by Inc.', SFDC, 'some']],
+    links:[['Team voice','#/teamvoice']], sources:[SFDC],
+    unsure:['A survey of office professionals, not shop staff; it shows feeling heard and feeling able go together, not that one causes the other.']},
+  events: {ch:'store', ic:'🎉', t:'Events: why a small store hosts the town', min:3, who:'lead',
+    now:'An online store can\'t host story hour. Events are the one thing a big seller can\'t copy, and they bring in people who then buy.',
+    tip:'Put every event on the calendar with a date, a host and what to sell with it, then log who came for the impact report.',
+    short:['Events (story hours, signings, clubs) bring people through the door who wouldn\'t come otherwise. Plan what to stock for each one, so the visit turns into sales.',
+      'Each event you log also counts toward your community impact report, which helps with grants, local press and partners.'],
+    steps:['Add the event: date, time, host.','Pick the books or items to have ready.','Tell customers (social post, sign, rewards message).','On the day: count who came.','Log it so it counts in the impact report.'],
+    numbers:[['Revenue local independents recirculate locally','47.7%'],['Revenue chains recirculate locally','13.6%']],
+    roles:{lead:'Run the day and count who came.', manager:'Plan the stock for each event.', owner:'Use the impact report when you talk to the city, the paper or a grant.'},
+    deep:[{t:'Why count who came', p:['A number turns "we do lots for the town" into a sentence a grant committee can use.']}],
+    ev:[['Local independent retailers recirculated 47.7% of their revenue locally, chains 13.6% (survey 2011-2012).', 'Civic Economics with the American Booksellers Association', CIVIC, 'some']],
+    links:[['Events','#/events'],['Community impact','#/impact']], sources:[CIVIC],
+    unsure:['The study was commissioned by the booksellers\' association, and it measures local spending, not event sales.']},
+  skills: {ch:'store', ic:'🧗', t:'What I can do: one new skill at a time', min:2, who:'staff',
+    now:'Each job you can do alone makes your shifts easier and makes you harder to replace. A lead signs off each one, so it counts.',
+    tip:'Pick the next skill on your list, do it with a lead watching once, and ask them to sign it off.',
+    short:['What I can do lists the store\'s jobs, which ones you can do alone and which is next. It never compares you with anyone else.',
+      'Learning on the job beats reading about it: do it once with a lead, then alone.'],
+    steps:['Open What I can do.','Look at your next skill.','Do it once with a lead watching.','Ask the lead to sign it off.'],
+    numbers:[['Employees who say they\'d stay longer if the company invested in their learning','94%']],
+    roles:{staff:'One new skill at a time. Ask for the sign-off.', lead:'Sign off only what you saw done right, alone.', owner:'More skills on the team means fewer calls to you.'},
+    deep:[{t:'Why a sign-off', p:['It\'s proof for both of you: you can do it, and nobody wonders later.']}],
+    ev:[['94% of employees said they would stay at a company longer if it invested in helping them learn.', 'LinkedIn Workplace Learning Report, reported by CNBC (2019)', LILR, 'some']],
+    links:[['What I can do','#/skills']], sources:[LILR],
+    unsure:['A survey answer, not measured quitting; still, it matches what small-store owners report.']}
+  };
+  const GV = {rewards:['margot','Finding a new customer costs money. Keeping one costs a sentence: "Are you in our rewards?"'],
+    teamvoice:['augustus','My best ideas came from the kid who swept the floor. I just had to ask him, and then do one.'],
+    events:['augustus','A store that only sells things is a vending machine with rent. Give people a reason to come in.'],
+    skills:['margot','Nobody learns ten jobs at once. Everybody can learn the next one.']};
+  Object.entries(G).forEach(([k, l]) => { l.id = k; l.checked = CHECKED; const v = GV[k]; if (v) l.mentor = {lead:v[0], say:v[1], add:null};
+    l.deep.push({t:'The research behind it', list:l.ev.map(([f, who, , st]) => f+' ('+who+'; '+S[st].toLowerCase()+')')}); B.lessons[k] = l; });
+  Object.assign(window.SSShiftLearn, {
+    'lesson:rewards': {exec:['Ask every customer at checkout.','Find them by phone or email.','Ask before signing anyone up.','Tell them how close the next reward is.'],
+      simple:[{t:'Ask: "Are you in our rewards?"'},{t:'If yes, find them by phone or email.'},{t:'If no, ask if they want to join.'},{t:'Tell them how close they are to a reward.'}]},
+    'lesson:teamvoice': {exec:['One line when something gets in the way.','Add an idea if you have one.','Every note gets an answer.'],
+      simple:[{t:'Open Team voice.'},{t:'Write what happened.'},{t:'Write your idea, if you have one.'},{t:'Check back later for the answer.'}]},
+    'lesson:events': {exec:['Date, host, and what to sell.','Tell customers.','Count who came.','Log it for the impact report.'],
+      simple:[{t:'Add the event to the calendar.'},{t:'Pick the books to have ready.'},{t:'Tell customers about it.'},{t:'On the day, count the people.'},{t:'Write the number in the event.'}]},
+    'lesson:skills': {exec:['One skill at a time.','Do it once with a lead.','Ask for the sign-off.'],
+      simple:[{t:'Open What I can do.'},{t:'Look at your next skill.'},{t:'Do it with a lead watching.'},{t:'Ask the lead to sign it off.'}]}
+  });
+  if (SC) Object.assign(SC.SCENES, {
+    'lesson:rewards': {ep:'Forty Years', trope:'The unappreciated regular', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-rewards-1',
+        feel:{augustus:'customer, deadpan: leaning on his cane at the counter', walt:'sentimental: hand on his heart, mug in the other hand', june:'practical: holding her tablet up toward Augustus'},
+        say:[['augustus','Forty years I\'ve bought books here. What do I get?', 25], ['walt','Our deepest gratitude.', 55], ['june','And a free book. You\'re one visit away.', 80]],
+        numbers:{head:'Keeping customers pays, even a few more of them.', unit:'%',
+          rows:[['good','Profit increase from keeping 5% more customers (financial services)',25]],
+          note:'"More than 25%", Bain & Company, 2003. Bookstores weren\'t measured; the direction holds widely.',
+          src:[['Reichheld & Detrick, Bain & Company (PDF)','https://media.bain.com/Images/MM_Loyalty_prescription_cutting_costs.pdf']]},
+        learn:'Margot\'s rule: ask every customer at checkout, because keeping a regular costs far less than finding a new one. Store rewards counts the visit.', step:1}
+    ]},
+    'lesson:teamvoice': {ep:'The Sticky Door', trope:'Everybody knew but the boss', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-teamvoice-1',
+        feel:{walt:'shocked: mug halfway to his mouth', sam:'matter-of-fact: pulling hard on the stuck back door handle with both hands'},
+        say:[['sam','This door\'s stuck like this for a month.', 70], ['walt','A month? Why didn\'t anyone tell me?', 30], ['sam','Everyone did. To each other.', 70]],
+        numbers:{head:'People who feel heard are 4.6 times more likely to feel able to do their best work.', unit:'x',
+          rows:[['good','Feel heard: likely to feel able to do their best',4.6],['bad','Don\'t feel heard',1]],
+          note:'Salesforce Research survey of over 1,500 professionals.',
+          src:[['Inc.: employees who feel heard','https://www.inc.com/melanie-curtin/employees-who-feel-heard-are-46x-more-likely-to-feel-empowered-to-do-their-best-work.html']]},
+        learn:'One line in Team voice, because a problem said only to each other never reaches the person who can fix it.', step:2}
+    ]},
+    'lesson:events': {ep:'Story Hour', trope:'The reluctant host', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-events-1',
+        feel:{walt:'skeptical: arms crossed around his mug', june:'excited: holding a stack of picture books against her chest'},
+        say:[['walt','An event? We\'ll lose a whole evening.', 30], ['june','Story hour brings twenty families through that door.', 70], ['walt','Twenty families... with wallets?', 30]],
+        numbers:{head:'Money spent at local independents stays in town more.', unit:'%',
+          rows:[['good','Revenue local independents recirculate locally',47.7],['bad','Revenue chains recirculate locally',13.6]],
+          note:'Civic Economics with the American Booksellers Association, 2011-2012.',
+          src:[['ABA: Indie Impact national summary','https://www.bookweb.org/node/25783']]},
+        learn:'The rule: plan what to stock for each event and count who came, because events bring in buyers and the count goes in the impact report.', step:2}
+    ]},
+    'lesson:skills': {ep:'Almost Everything', trope:'Overconfidence', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-skills-1',
+        feel:{sam:'proud: thumbs up with both hands', june:'amused: tablet in hand, one eyebrow up'},
+        say:[['sam','I can do everything in this store now!', 30], ['june','Can you count the drawer at closing?', 70], ['sam','...I can do almost everything.', 30]],
+        numbers:{head:'People stay where they keep learning.', unit:'%',
+          rows:[['good','Would stay longer if the company invested in their learning',94]],
+          note:'LinkedIn Workplace Learning Report, 2019.',
+          src:[['CNBC: 94% of employees would stay','https://www.cnbc.com/amp/2019/02/27/94percent-of-employees-would-stay-at-a-company-for-this-one-reason.html']]},
+        learn:'Margot\'s rule: one skill at a time, signed off by a lead, because a skill you did once with help isn\'t yet one you can do alone.', step:3}
+    ]}
+  });
+  Object.assign(B.learnAt, {rewards:['rewards','regulars'], teamvoice:['teamvoice'], events:['events'], calendar:['events'], impact:['events'],
+    skills:['skills'], training:['skills','checklist'], quests:['skills']});
+  // More existing lessons on their screens (coverage audit, second pass)
+  Object.entries({mileage:['writeoffs','records'], buyhistory:['orderonce'], orders:['takeorder','allin'], customers:['regulars'], titles:['listorder'],
+    pricing:['listorder'], vendors:['contracts','papers'], catalogs:['keepmin'], hr:['hiring','records'], safety:['disaster'], logins:['disaster'],
+    phone:['takeorder'], notes:['takeorder','findout'], inventory:['shrink','keepmin'], checkout:['drawer','shrink'], voicesum:['trends','outlist'],
+    shipment:['checkin','damage'], hirecand:['hiring'], hrfile:['hiring','records'], purchases:['orderonce','writeoffs'], payrollpaid:['ownerpay','hiring'],
+    kiosk:['clockin'], decision:['cash'], opp:['help']})
+    .forEach(([view, ids]) => { if (!B.learnAt[view]) B.learnAt[view] = ids; if (B.tipAt) delete B.tipAt[view]; });
+
 
   // The "How business works" lessons on the screens where that job happens (Dec 5 coverage audit: these screens only
   // had a one-time tip). The folded Learn this card replaces the tip there, so the same lesson never shows twice.
