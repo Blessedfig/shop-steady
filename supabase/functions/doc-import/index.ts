@@ -1,5 +1,6 @@
 // Supabase Edge Function "doc-import": (mode "vendors": supplier notes or applications -> vendor records, managers only;
-// mode "shelf": a photo of one store shelf -> the spines on it, left to right, for app/shelf.js)
+// mode "shelf": a photo of one store shelf -> the spines on it, left to right, for app/shelf.js;
+// mode "searchshot": a screenshot of a web or AI search a customer shows at the counter -> the books named in it, for app/wantbook.js)
 // turn a document's text (distributor invoice, packing slip,
 // publisher catalog, consignment agreement list, vendor price sheet) into structured inventory rows.
 // Pattern reused from Steady Shift's procedure import:
@@ -111,6 +112,22 @@ const SHELF_SCHEMA = {
     note: { type: "string" }, // photo quality advice, e.g. "glare on the right third; retake from a little to the left"
   },
 };
+// mode "searchshot": a phone screenshot of a search (Google, an AI answer, Amazon, Goodreads) that a customer shows at the
+// counter -> every distinct book it names. A person picks the edition afterwards; the app looks up ISBNs itself.
+const SHOT_SYSTEM = `You read a screenshot of a search result that a bookstore customer is showing to staff. List every distinct
+book the screenshot names, most prominent first. For each: title (as printed), author ("" if not shown), year (a 4-digit
+year if shown, else ""), publisher ("" if not shown), isbn (only if an ISBN is printed and fully readable, else ""), and
+about (under 100 characters: what the screenshot says the book is about, so staff can ask the customer "this one?").
+Skip things that are not books (articles, web features, films) unless the screenshot calls them a book. Never invent an
+author, year or ISBN.`;
+const SHOT_SCHEMA = {
+  type: "object", additionalProperties: false, required: ["books", "note"],
+  properties: {
+    books: { type: "array", items: { type: "object", additionalProperties: false, required: ["title", "author", "year", "publisher", "isbn", "about"],
+      properties: { title: { type: "string" }, author: { type: "string" }, year: { type: "string" }, publisher: { type: "string" }, isbn: { type: "string" }, about: { type: "string" } } } },
+    note: { type: "string" },
+  },
+};
 // Anything shaped like a tax id, SSN or card/bank number is removed before and after the model sees the text.
 const PRIVATE = /\b\d{3}-\d{2}-\d{4}\b|\b\d{2}-\d{7}\b|\b(?:\d[ -]?){12,19}\b/g;
 const unprivate = (t: string) => t.replace(PRIVATE, (m) => /^97[89]\d{10}$/.test(m.replace(/\D/g, "")) ? m : "[removed]");
@@ -151,6 +168,40 @@ Deno.serve(async (req) => {
   if (img && img[2].length > 6_000_000) return json({ error: "too-long", hint: "Take the photo again a little farther away." }, 413);
 
   const client = new Anthropic({ apiKey });
+  if (body.mode === "searchshot") {
+    if (!img) return json({ error: "no-input" }, 400);
+    try {
+      // deno-lint-ignore no-explicit-any
+      const params: any = {
+        model: MODEL, max_tokens: 4000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+        output_config: { effort: "low", format: { type: "json_schema", schema: SHOT_SCHEMA } },
+        system: [{ type: "text", text: SHOT_SYSTEM, cache_control: { type: "ephemeral" } }],
+        messages: [{ role: "user", content: [
+          { type: "image", source: { type: "base64", media_type: `image/${img[1]}`, data: img[2] } },
+          { type: "text", text: "Which books does this screenshot name?" }] }],
+      };
+      const res = await client.beta.messages.create(params);
+      if (res.stop_reason === "refusal") return json({ error: "refused" }, 422);
+      const block = res.content.find((b) => b.type === "text");
+      if (!block) return json({ error: "no-output" }, 502);
+      // deno-lint-ignore no-explicit-any
+      const out = JSON.parse((block as any).text);
+      const clip = (x: unknown, n: number) => unprivate(String(x ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n));
+      // deno-lint-ignore no-explicit-any
+      const books = (out.books ?? []).slice(0, 12).map((x: any) => {
+        const isbn = clip(x.isbn, 20).replace(/[\s-]/g, "");
+        return { title: clip(x.title, 160), author: clip(x.author, 80), year: /^\d{4}$/.test(String(x.year)) ? String(x.year) : "",
+          publisher: clip(x.publisher, 60), isbn: isbn && isbnOk(isbn) ? isbn : "", about: clip(x.about, 120) };
+      }).filter((x: { title: string }) => x.title);
+      return json({ books, note: clip(out.note, 300) });
+    } catch (e) {
+      if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
+      if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
+      if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
+      if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);
+      return json({ error: "server" }, 500);
+    }
+  }
   if (body.mode === "shelf") {
     const { data: role } = await db.rpc("my_role");
     if (!["owner", "manager", "lead"].includes(String(role))) return json({ error: "lead-only" }, 403);

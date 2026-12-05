@@ -43,6 +43,35 @@
     sources:['https://bookweb.org/node/574653'],
     unsure:['ABACUS numbers are from 2018 and from stores that chose to take part; your own margin is on the Money screens. The 50% target is this store\'s own rule, not an industry number.']},
 
+  wantbook: {ch:'backroom', ic:'⚡', t:'A customer wants one book: price and date before they leave', min:3, who:'staff',
+    now:'They\'re at the counter, curious, maybe with a search on their phone. What you say in the next two minutes decides whether this becomes a sale.',
+    tip:'Ask when they need it before anything else. Then offer the fastest way and the best-margin way, with a price and a date.',
+    short:['On Dec 5 a customer asked for a small-press fly-fishing book. We found it, but the honest answer was "about a week", and she said no: she wanted it sooner. Nobody had asked her when she needed it first.',
+      'So this screen starts with that question. Then it shows every way to get a new copy (publisher, Faire, Amazon at standard and fastest speed, and used sellers if the customer is fine with used), each with what it costs us, the margin and the day it arrives. You read out one line, they say yes or no, and either way it is saved.'],
+    steps:['Ask: "When do you need it?" Tap the answer.',
+      'Type, paste or scan what they asked for. If they show you a search on their phone, copy the text from the screenshot and paste it.',
+      'Pick the book. If two different books share the title, show them the authors and ask which one.',
+      'Read the options. "Fastest" and "Best margin" are marked. If nothing comes in time, say so now.',
+      'Ask if used is OK only when no new copy fits, or when they bring it up. Then type the used price with shipping and the condition.',
+      'Read the words in "Tell them". Yes: tap They want it (the owner approves). No: tap why.'],
+    numbers:[['Typical independent bookstore gross margin','46.6% (ABA ABACUS, 2018 data)'],
+      ['Store target on customer orders','50% (this store\'s rule)'],
+      ['Answer within an hour vs an hour later','about 7 times as likely to win the lead (HBR, 2011, web leads)']],
+    roles:{staff:'You never pay for anything here. You find it, quote it and send it to the owner.',
+      lead:'Same as staff. Check the edition twice: a wrong ISBN is the most expensive mistake on this screen.',
+      manager:'Approve requests that meet the margin. A thin one is fine when speed wins the customer; it is a choice, not a mistake.',
+      owner:'Read the decline reasons every month. If "too slow" leads, keep more of the asked-for books on the shelf.'},
+    deep:[
+      {t:'Why "when do you need it" comes first', p:['The same week can be perfect for one customer and too slow for another. Asking first means you only offer the ways that work for them, and you never quote a date they have already ruled out.']},
+      {t:'Fast versus margin', p:['The fastest new copy is often Amazon at near full price, which leaves almost no margin. The best margin is often the publisher or Faire, which takes a week or more. Neither is wrong. Show both, say the price and the date, and let the customer choose. The owner decides if a thin margin is worth keeping the customer.']},
+      {t:'Used copies', p:['Customer orders are new copies unless the customer says used is fine. When they do, the used sellers show up with a search link each. Type the price with shipping, because shipping is often most of the cost on a used book.']},
+      {t:'What the app can\'t do for you', list:['Read a price from Amazon, eBay or a used seller: you type it.','Order on Faire or a publisher\'s site: the owner does, after approving.','Know a small press\'s discount before they quote it.']}],
+    ev:[['Firms that answered a web inquiry within an hour were nearly 7 times as likely to qualify the lead as firms that waited an hour longer (audit of 2,241 U.S. companies).', 'Oldroyd, McElheran & Elkington, Harvard Business Review, 2011', 'https://www.smartcompany.com.au/marketing/20110704-are-you-letting-online-leads-go-cold/', 'some'],
+      ['When an item was missing, 31% of shoppers went to another store and 9% bought nothing.', 'Gruen, Corsten & Bharadwaj, 2002', 'https://www.fmi.org/newsroom/news-archive/view/2002/10/14/new-industry-study-explores-root-causes-of-global-out-of-stock-dilemma', 'strong'],
+      ['The typical independent bookstore\'s gross margin was 46.6% in ABA\'s ABACUS-18 report.', 'ABA, Highlights from the ABACUS-18 report', 'https://bookweb.org/node/574653', 'some']],
+    links:[['Order a book for a customer','#/wantbook'],['Order a customer\'s list','#/listorder']],
+    sources:['https://scholarsarchive.byu.edu/facpub/9711','https://www.smartcompany.com.au/marketing/20110704-are-you-letting-online-leads-go-cold/','https://bookweb.org/node/574653'],
+    unsure:['The lead-response study is about web inquiries to companies, not book customers; it supports "be fast", not an exact number. The 50% target is this store\'s rule.']},
   orderonce: {ch:'backroom', ic:'📒', t:'One order log: never order the same book twice', min:3, who:'lead',
     now:'The easiest money to lose in a bookstore is a second copy of something already on its way. The order log is there so your memory doesn\'t have to be.',
     tip:'Before you add anything to an order, look at the "already ordered" line. It counts what\'s coming and what\'s in a box not counted yet.',
@@ -252,6 +281,7 @@
 
   // the lead mentor's line (same shape as VOICE in basics-data.js)
   const VOICE = {
+    wantbook:['margot','Ask when they need it before you say a word about price. Then give two lines: the fast one and the good-deal one. People like to choose.'],
     listorder:['margot','Shelf, then vendors in order, then margin. In that order, every time. Nobody remembers fourteen books; everybody can follow three steps.'],
     orderonce:['augustus','I once owned nine copies of the same cookbook. Bought them one at a time, each one a good idea. Write it down, Walt.'],
     keepmin:['margot','A keep number is a decision you make once, on a calm day, so you don\'t have to make it on a busy one.'],
@@ -276,6 +306,8 @@
   window.SSBackroomLearn = {
     'lesson:listorder': {exec:['Shelf first: never order a book we already have.','Check vendors in the store\'s order; the screen won\'t skip one.','Fix any line under the margin target.','Check arrival against needed-by and tell the customer early.','Order on each vendor\'s site, then type the order number back.'],
       simple:[{t:'Paste or type the list. One book per line.'},{t:'Look at the shelf column.'},{t:'If we have the book, take it off the shelf. Put the customer\'s name on it.'},{t:'For each other book, check the first vendor.'},{t:'If that vendor does not have it, check the next vendor.'},{t:'If a line is red for margin, ask the owner.'},{t:'If a book will come late, tell the customer.'},{t:'The owner or a manager places the orders.'}]},
+    'lesson:wantbook': {exec:['Ask when they need it first.','Find the book; ask which one if two share the title.','Offer the fastest and the best-margin option, with price and date.','Used only if they say used is fine.','Yes goes to the owner; no gets a reason.'],
+      simple:[{t:'Ask: When do you need it?'},{t:'Tap the answer.'},{t:'Type or paste the book name.'},{t:'Tap Find it.'},{t:'Tap the right book.'},{t:'Read the words under Tell them.'},{t:'If they say yes, tap They want it.'},{t:'If they say no, tap why.'}]},
     'lesson:orderonce': {exec:['An empty shelf doesn\'t mean we\'re out: it may be in a box or on a truck.','Read "Already ordered" before you add anything.','Paste Faire\'s full order list once.','Check in boxes so the log moves them to "here".'],
       simple:[{t:'Before you order a book, look for "Already ordered".'},{t:'If it says already ordered, do not order it again.'},{t:'If you are not sure, ask a manager.'},{t:'When a box comes, check it in.'}]},
     'lesson:keepmin': {exec:['Volume 1 matters most: keep it deeper.','Core series: 2-3 of vol 1, 1-2 of the rest. Others: 1.','Change numbers on the line; reorders use them.','Review monthly.'],
@@ -307,6 +339,15 @@
           rows:[['good','Pulled from the shelf: profit on an $18 book',9],['good','Ordered from the publisher at 50% off: profit',9],['bad','Grabbed at a thin 20% discount: profit',3.6],['bad','Ordered again while a copy sat on the shelf: cash tied up',9]],
           note:'Example numbers: an $18 list price. A copy already on the shelf costs nothing new; ordering it again ties up $9 in a second copy.'},
         learn:'Shelf first, then the vendors in the store\'s order, then the margin. Order a customer\'s list does it in that order and won\'t skip a vendor you haven\'t checked.', step:2}
+    ]},
+    'lesson:wantbook': {ep:'By Friday', trope:'The question nobody asked', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-wantbook-1',
+        feel:{sam:'proud, a little breathless: holding up his phone with the publisher page on it', walt:'pleased: nodding along, pen ready on an order pad', june:'gentle, already ahead of them: watching the customer glance at the door'},
+        say:[['sam','Found it! Straight from the publisher, here in a week!', 25], ['walt','Great margin, too.', 50], ['june','Sam. When does she need it?', 78]],
+        numbers:{head:'One $35 hardcover, three ways (example numbers).',
+          rows:[['good','From the publisher at about half off: profit, but about a week',17.5],['good','Fastest new copy near full price: small profit, here in 2 days',3.5],['bad','Customer walks out because nobody asked about timing',0]],
+          note:'Example numbers on a $35 list price. The real ones show on the screen for each book.'},
+        learn:'Ask when they need it first. Then offer the fast way and the good-margin way, with a price and a date, while they are still at the counter.', step:1}
     ]},
     'lesson:orderonce': {ep:'Déjà Vu', trope:'The double booking', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-orderonce-1',
@@ -399,7 +440,7 @@
   });
 
   // Which screens offer which lessons: counter.js draws the optional "Learn this" strip from this (first = main lesson).
-  B.learnAt = Object.assign(B.learnAt || {}, {listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'],
+  B.learnAt = Object.assign(B.learnAt || {}, {wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'],
     mailwatch:['orderonce','allin'], orderlog:['orderonce','allin'], keepstock:['keepmin','orderonce'], whois:['regulars'], regular:['regulars'],
     trends:['trends','keepmin'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage']});
 
