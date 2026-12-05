@@ -56,6 +56,17 @@
     t.rooms = rooms; return t;
   }
 
+  // ---------- export: one building as plain JSON (format 'space/1'), for floor-plan tools and game maps ----------
+  // Rooms may carry meta.x / meta.y (feet from the building's front-left corner), meta.doors and meta.windows
+  // ([{wall:'N'|'E'|'S'|'W', at:feet from the wall's left end, w:feet, to:room id or 'outside'}]); they pass through as is.
+  function exportJson(list){
+    const b = list.find(x => x.kind === 'building') || {}, pick = x => ({id:x.id, name:x.name, use:x.use, taxUse:x.taxUse, customer:!!x.customer, len:num(x.len), wid:num(x.wid), sqft:sqftOf(x), notes:x.notes || '', meta:x.meta || {}});
+    const rooms = list.filter(x => x.kind === 'room');
+    return {format:'space/1', units:'ft', exported:new Date().toISOString(), building:{name:b.name || '', frontage:num(b.len), depth:num(b.wid), notes:b.notes || '', meta:b.meta || {}},
+      floors:[...new Set(rooms.map(r => +r.level || 0))].sort((a, c) => a - c).map(l => ({level:l, name:levelName(l),
+        rooms:rooms.filter(r => (+r.level || 0) === l).map(r => Object.assign(pick(r), {sections:list.filter(x => x.kind === 'section' && x.parent === r.id).map(x => Object.assign(pick(x), {shelfFt:num(x.shelfFt)}))}))}))};
+  }
+
   // ---------- section numbers: sales per foot of shelf, joined to the stock list by category ----------
   function sectionNumbers(list){
     const secs = list.filter(x => x.kind === 'section'); if (!secs.length) return [];
@@ -111,6 +122,8 @@
       rooms.forEach(r => card.append(roomRow(r, list))); out.push(card); });
     if (!t.rooms.length) out.push(h('div',{class:'card'}, h('h2',null,'No rooms yet'), h('p',null,'Add each room once: the shop floor, the back room, the office, restrooms, any rentals or home space, and shared halls or stairs. A tape measure and ten minutes does it.')));
     if (canEdit()) out.push(h('div',{class:'card'}, h('h2',null,'➕ Add a room'), roomForm({kind:'room', level:0, use:'sales'})));
+    if (list.length) out.push(h('p',{class:'small'}, h('button',{class:'linkbtn small', type:'button', onclick:() => A.download('building-' + S().site + '.json', 'application/json', JSON.stringify(exportJson(list), null, 2))}, 'Download this building as JSON'),
+      h('span',{class:'muted'}, ' · rooms, sizes, uses and sections, for floor-plan tools or a game map.')));
     // Section numbers
     const nums = sectionNumbers(list);
     if (nums.length) out.push(h('div',{class:'card'}, h('h2',null,'📊 What each section earns'),
@@ -264,5 +277,5 @@
   A.register({id:'space', name:'Your space', what:'Your building and rooms with their sizes, entered once and reused for the tax split, licenses and How you compare; a floor walk that turns into ranked layout moves with the why; and what each room could become.', tiers:['manager','owner'],
     views:{space:{t:'Your space', ic:'🗺️', render:view, area:'grow', group:'Your space'}}});
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('space')) t.modules.push('space'); });
-  A.space = {all, save, remove, totals, moves, sectionNumbers};
+  A.space = {all, save, remove, totals, moves, sectionNumbers, exportJson};
 })();
