@@ -19,6 +19,7 @@
 --      punches in the app, and the fix keeps the original times.
 --   4. Daily AI limits for "Polish this note" and "Read a document" (doc-import), per person, like Ask.
 --   5. security_status(): the owner's checklist in the app shows which protections are live in this database.
+--   6. Front desk logins no longer see other people's clock hours, item costs or expenses (read_docs()).
 
 begin;
 
@@ -181,6 +182,7 @@ begin
     'payroll_owner', coalesce(to_regprocedure('public.owner_doc(text)') is not null, false),
     'ask_limit',     to_regprocedure('public.ask_take()') is not null,
     'ai_limit',      true,
+    'staff_private', exists (select 1 from pg_proc where proname = 'read_docs'),
     'members',       (select jsonb_object_agg(role, n) from (select role, count(*) n from public.desk_members group by role) x),
     -- tables anyone on the web could reach if Row Level Security were off (should be none)
     'no_rls',        (select coalesce(jsonb_agg(c.relname), '[]'::jsonb) from pg_class c join pg_namespace s on s.oid = c.relnamespace
@@ -190,6 +192,118 @@ begin
 end $$;
 revoke all on function public.security_status() from public, anon;
 grant execute on function public.security_status() to authenticated;
+
+-- 6. Staff logins don't see private numbers (Dec 4 2026) ---------------------------------------------------------------
+-- Before this, a Front desk login could read every clock punch, every item cost and every expense.
+--   exp        : expenses are store manager and owner only (like pay and the safe). So is the cash forecast (cashflow).
+--   inv, receiving : a Front desk login reads them without "cost" (what the store pays). Its saves keep the costs.
+--   shifts     : a Front desk login sees its own clock punches and who is clocked in right now, not other people's
+--                finished hours. Its saves keep everyone else's punches.
+-- Shift leads, managers and the owner see everything as before. The app reads through read_docs(), which does the
+-- hiding; Front desk logins can't read those three areas straight from the table any more.
+create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow') $$;
+grant execute on function public.private_doc(text) to authenticated;
+create or replace function public.masked_doc(k text) returns boolean language sql immutable as $$
+  select k in ('inv','receiving','shifts') $$;
+grant execute on function public.masked_doc(text) to authenticated;
+
+-- removes these keys from every object, at any depth
+create or replace function public.strip_keys(j jsonb, ks text[]) returns jsonb language sql immutable as $$
+  select case jsonb_typeof(j)
+    when 'object' then (select coalesce(jsonb_object_agg(e.key, public.strip_keys(e.value, ks)), '{}'::jsonb) from jsonb_each(j) e where not e.key = any(ks))
+    when 'array'  then (select coalesce(jsonb_agg(public.strip_keys(e.value, ks) order by e.i), '[]'::jsonb) from jsonb_array_elements(j) with ordinality e(value, i))
+    else j end $$;
+
+-- a record's identity inside a list: its id, else its ISBN/SKU/code (inventory items have no id)
+create or replace function public.rec_key(j jsonb) returns text language sql immutable as $$
+  select case when jsonb_typeof(j) = 'object' then coalesce(j ->> 'id', nullif(j ->> 'isbn', ''), nullif(j ->> 'sku', ''), nullif(j ->> 'code', '')) end $$;
+
+-- puts back keys a masked save left out: walks n next to o and copies any of ks that o has and n doesn't
+create or replace function public.restore_keys(o jsonb, n jsonb, ks text[]) returns jsonb language plpgsql immutable as $$
+declare out jsonb; k text; e record; ov jsonb;
+begin
+  if o is null or n is null or jsonb_typeof(o) <> jsonb_typeof(n) then return n; end if;
+  if jsonb_typeof(n) = 'object' then
+    out := '{}'::jsonb;
+    for e in select * from jsonb_each(n) loop out := out || jsonb_build_object(e.key, public.restore_keys(o -> e.key, e.value, ks)); end loop;
+    foreach k in array ks loop if o ? k and not n ? k then out := out || jsonb_build_object(k, o -> k); end if; end loop;
+    return out;
+  elsif jsonb_typeof(n) = 'array' then
+    out := '[]'::jsonb;
+    for e in select value from jsonb_array_elements(n) loop
+      ov := null;
+      if public.rec_key(e.value) is not null then
+        select x.value into ov from jsonb_array_elements(o) x where public.rec_key(x.value) = public.rec_key(e.value) limit 1;
+      end if;
+      out := out || jsonb_build_array(public.restore_keys(ov, e.value, ks));
+    end loop;
+    return out;
+  end if;
+  return n;
+end $$;
+
+-- the team ids and names that belong to the signed-in login (linked on Team: pay.people.<id>.email)
+create or replace function public.my_people() returns text[] language sql stable security definer set search_path = public as $$
+  select coalesce(array_agg(p.key), '{}') from public.app_docs d, jsonb_each(coalesce(d.data -> 'people', '{}'::jsonb)) p
+  where d.key = 'pay' and lower(p.value ->> 'email') = lower(coalesce(auth.jwt() ->> 'email', '')) $$;
+revoke all on function public.my_people() from public, anon;
+
+-- what a Front desk login may see of an area
+create or replace function public.mask_doc(k text, d jsonb) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare ids text[]; names text[]; out jsonb; s record;
+begin
+  if public.role_rank(public.my_role()) >= 2 or not public.masked_doc(k) or d is null then return d; end if;
+  if k in ('inv','receiving') then return public.strip_keys(d, array['cost','unitCost','margin']); end if;
+  -- shifts: keep my own punches and anyone still clocked in; drop other people's finished punches
+  ids := public.my_people();
+  select coalesce(array_agg(t ->> 'n'), '{}') into names from jsonb_array_elements(coalesce(d -> 'team', '[]'::jsonb)) t where t ->> 'id' = any(ids);
+  out := '{}'::jsonb;
+  for s in select * from jsonb_each(coalesce(d -> 'punches', '{}'::jsonb)) loop
+    out := out || jsonb_build_object(s.key, (select coalesce(jsonb_agg(p order by i), '[]'::jsonb) from jsonb_array_elements(case when jsonb_typeof(s.value) = 'array' then s.value else '[]'::jsonb end) with ordinality x(p, i)
+      where p ->> 'out' is null or p ->> 'pid' = any(ids) or (p ->> 'pid' is null and p ->> 'who' = any(names))));
+  end loop;
+  return case when d ? 'punches' then jsonb_set(d, '{punches}', out) else d end;
+end $$;
+revoke all on function public.mask_doc(text, jsonb) from public, anon;
+
+-- the app's read: the areas this login may see, with Front desk masking applied
+create or replace function public.read_docs(p_keys text[]) returns table(key text, data jsonb, version bigint)
+language sql stable security definer set search_path = public as $$
+  select d.key, public.mask_doc(d.key, d.data), d.version from public.app_docs d
+  where public.is_desk_member() and d.key = any(p_keys)
+    and (not public.private_doc(d.key) or public.role_rank(public.my_role()) >= 3)
+    and (not public.owner_doc(d.key) or public.my_role() = 'owner') $$;
+revoke all on function public.read_docs(text[]) from public, anon;
+grant execute on function public.read_docs(text[]) to authenticated;
+
+drop policy if exists "members read app data" on public.app_docs;
+create policy "members read app data" on public.app_docs for select to authenticated
+  using (public.is_desk_member()
+         and (not public.private_doc(key) or public.role_rank(public.my_role()) >= 3)
+         and (not public.owner_doc(key) or public.my_role() = 'owner')
+         and (not public.masked_doc(key) or public.role_rank(public.my_role()) >= 2));
+
+-- a Front desk save of a masked area keeps what it couldn't see (runs before app_docs_guard: triggers go by name)
+create or replace function public.app_docs_unmask() returns trigger language plpgsql security definer set search_path = public as $$
+declare s record; keep jsonb;
+begin
+  if public.role_rank(public.my_role()) <> 1 or not public.masked_doc(new.key) or old.data is null then return new; end if;
+  if new.key in ('inv','receiving') then new.data := public.restore_keys(old.data, new.data, array['cost','unitCost','margin']); end if;
+  if new.key = 'shifts' and old.data ? 'punches' then
+    keep := coalesce(new.data -> 'punches', '{}'::jsonb);
+    for s in select * from jsonb_each(old.data -> 'punches') where jsonb_typeof(value) = 'array' loop
+      keep := jsonb_set(keep, array[s.key], coalesce(case when jsonb_typeof(keep -> s.key) = 'array' then keep -> s.key end, '[]'::jsonb)
+        || coalesce((select jsonb_agg(p) from jsonb_array_elements(s.value) p
+                     where not exists (select 1 from jsonb_array_elements(case when jsonb_typeof(keep -> s.key) = 'array' then keep -> s.key else '[]'::jsonb end) q
+                                       where q ->> 'id' = p ->> 'id')), '[]'::jsonb));
+    end loop;
+    new.data := jsonb_set(new.data, '{punches}', keep);
+  end if;
+  return new;
+end $$;
+drop trigger if exists app_docs_a_unmask on public.app_docs;
+create trigger app_docs_a_unmask before update on public.app_docs for each row execute function public.app_docs_unmask();
 
 commit;
 

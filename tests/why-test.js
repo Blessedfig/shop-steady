@@ -93,6 +93,35 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const j = await page.evaluate(async () => { const a = await SSJune.answer('why do we greet everyone'); const b2 = await SSJune.answer('should I grow or stay small'); return [(a.list || []).map(x => x.t + ' ' + x.body), (b2.list || []).map(x => x.t)]; });
     ok(j[0].some(x => /Greet everyone/.test(x) && /Why it helps you/.test(x)), tag + ': June answers with the why');
     ok(j[1].some(x => /always try to grow/.test(x)), tag + ': June finds the owner story');
+    // F. every screen: the "?" says why, with a deeper layer and sources
+    const miss = await page.evaluate(() => { const A = SSApp; A.state().tier = 'owner'; return Object.keys(A.VIEWS).filter(k => !A.VIEWS[k].hidden && k !== 'home' && A.viewOn(k) && !SSWhy.screens[k]); });
+    ok(!miss.length, tag + ': every visible screen has a why line' + (miss.length ? ' (missing: ' + miss.join(', ') + ')' : ''));
+    const badTheme = await page.evaluate(() => Object.entries(SSWhy.screens).filter(([, x]) => x[1] && !SSWhy.themes[x[1]]).map(([k]) => k));
+    ok(!badTheme.length, tag + ': every theme a screen points to exists ' + badTheme.join(','));
+    const noSrc = await page.evaluate(() => Object.values(SSWhy.themes).filter(t => !t.ev.length || t.ev.some(e => !/^https:\/\//.test(e[2]))).map(t => t.id));
+    ok(!noSrc.length, tag + ': every theme has findings with https sources ' + noSrc.join(','));
+    await view(page, 'manager', '#/count');
+    await page.locator('main .helpq').first().click(); await page.waitForTimeout(200);
+    t = await txt(page);
+    ok(/Why it matters: A shelf count/.test(t), tag + ': "?" on Stock count opens with why it matters');
+    await page.locator('main .whyblock details summary').first().click(); await page.waitForTimeout(200);
+    t = await txt(page);
+    ok(/65% were inaccurate/.test(t) && (await page.locator('main .whyblock a[href^="https://"]').count()) >= 2, tag + ': Go deeper shows the research with links');
+    await shot(page, '7-count-why-' + tag);
+    await view(page, 'owner', '#/reasons/' + encodeURIComponent('screen|count'));
+    t = await txt(page);
+    ok(/Screens in the app/.test(t) && /Stock count/.test(t), tag + ': owner can give a reason for a screen too');
+    await page.locator('main textarea').fill('We count manga every month because it sells fastest and walks most.');
+    await page.getByRole('button', { name: 'Save and next' }).click(); await page.waitForTimeout(200);
+    await view(page, 'manager', '#/count');
+    await page.locator('main .helpq').first().click(); await page.waitForTimeout(200);
+    ok(/Why we do it this way[^:]*: We count manga/.test(await txt(page)), tag + ': the owner\'s screen reason shows on its "?"');
+    await view(page, 'staff', '#/why');
+    t = await txt(page);
+    ok((await page.locator('main details.whydeep').count()) === await page.evaluate(() => Object.keys(SSWhy.themes).length), tag + ': the reasons library lists every theme');
+    if (tag === 'phone') { await page.locator('main details.whydeep summary').nth(5).click(); await page.waitForTimeout(150); await shot(page, '8-why-library-phone'); }
+    await view(page, 'staff', '#/course/openclose');
+    ok(/The research behind this course/.test(await txt(page)), tag + ': courses link to their research');
     ok(!page.errs.length, tag + ': no page errors ' + page.errs.join(' | '));
   }
   await b.close();

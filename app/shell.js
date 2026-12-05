@@ -106,7 +106,7 @@
   // The first level (Front desk) gets a simple app: a few big buttons, no side menu, no level switcher.
   const SIMPLE = [['jot','✍️','Customer wants a book'],['checklists','✅','Today\'s checklist'],['till','💵','Cash drawer'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
                   ['out','📝','We\'re out of…'],['custvoice','🗣️','A customer asked'],['teamvoice','💬','Message the owner'],['schedule','📅','My schedule and pay'],
-                  ['quests','⭐','Quests and bonuses'],['ask','🙋','Ask a question'],['training','🎓','Training'],['handbook','📖','How this store runs']];
+                  ['handoff','🔁','Note for next shift'],['quests','⭐','Quests and bonuses'],['ask','🙋','Ask a question'],['training','🎓','Training'],['skills','🪜','What I can do'],['handbook','📖','How this store runs']];
   const simple = () => S.tier === 'staff';
   // Front desk tiles show what is waiting behind them ("2 on hold", "3 of 5 done"). A module adds one with
   // SSApp.badges.pickup = () => ({t:'2 on hold', hot:true}); hot ones stand out. Empty or null shows nothing.
@@ -119,6 +119,7 @@
     v.append(h('div',{class:'simplehead'}, h('h1',{class:'simplehi'}, name ? 'Hi, '+name : 'Hi!'),
       h('p',{class:'muted'}, new Date().toLocaleDateString(undefined, WEEKDAY) + (line ? ' · '+line : ''))));
     // Your own phone, linked on Team: clock in or out right here, one tap (shifts.js).
+    const ho = window.SSApp.handoffCard ? window.SSApp.handoffCard() : null; if (ho) v.append(ho); // the last shift's note comes first
     const mc = window.SSApp.myClock ? window.SSApp.myClock() : null; if (mc) v.append(mc);
     const tile = (k, ic, t, href, cls) => { const b = badgeOf(k);
       return h('a',{class:'tile big'+(cls ? ' '+cls : ''),href:href || '#/'+k,'aria-label':b ? t+', '+b.t : null}, h('span',{class:'ic','aria-hidden':'true'},ic), h('b',null,t),
@@ -156,7 +157,7 @@
     if (S.tier !== 'owner'){ v.append(needLevel('owner', 'Changing modules')); return; }
     for (const m in D.MODULES){
       if (m === 'setup') continue; // always on for the owner
-      const st = modState(m), card = h('div',{class:'card'}, h('h2',null,D.MODULES[m].name), h('p',{class:'small muted'},D.MODULES[m].what));
+      const st = modState(m), card = h('div',{class:'card'}, h('h2',null,D.MODULES[m].name), h('p',{class:'small muted'},D.MODULES[m].what), D.PAUSED && D.PAUSED[m] ? h('p',{class:'small'},D.PAUSED[m]) : null);
       const set = () => { S.mods[S.site] = S.mods[S.site] || {}; S.mods[S.site][m] = st; save(); renderNav(current); };
       card.append(h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:st.on,onchange:e=>{st.on = e.target.checked; set();}}), 'On for this store'));
       D.TIERS.forEach(t => card.append(h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:st.tiers.includes(t.id),onchange:e=>{st.tiers = e.target.checked ? [...new Set([...st.tiers,t.id])] : st.tiers.filter(x=>x!==t.id); set();}}), tierName(t.id))));
@@ -213,6 +214,8 @@
     if (blocked) cantOpen(view, blocked); else (R[current] || R.home)(view);
     // "?" explain-this on every title, and (guided mode) a first-time tip (ramp.js)
     if (!blocked && window.SSRamp && window.SSRamp.decorate) try { window.SSRamp.decorate(view, current); } catch(e){ console.error(e); }
+    // "Something here confusing?" at the foot of the screen, and the private screen-use count (trial.js)
+    if (!blocked && A.trial) A.trial.decorate(view, current);
     main.append(view);
     window.scrollTo(0,0);
   }

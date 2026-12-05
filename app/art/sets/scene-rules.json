@@ -1,0 +1,540 @@
+{
+ "about": "Scene rules for the comic world, read by tools/scene-lint.js. Each rule names its source. Distilled Dec 4 2026 from: Cues (Van Edwards 2022, our own words), the approved Big Five profiles and research (docs/SITCOM-LESSONS.md), the cast direction, the locked sets and continuity log (docs/ART-BIBLE.md, docs/CONTINUITY.md), and the gag/hook/why rules. Antigo culture rules (Dec 4): the Antigo character bible (JRPG export, section 6 checklist and art rules), the Midwest culture distill of the six research reports (comic-sets/midwest-culture-distill.md), and the town's own newspapers (fifth-avenue-history.md).",
+ "cast": [
+  "walt",
+  "sam",
+  "june",
+  "margot",
+  "augustus",
+  "roscoe"
+ ],
+ "extras": [
+  "carrier",
+  "customer",
+  "clerk",
+  "inspector",
+  "kid",
+  "regular"
+ ],
+ "mentors": [
+  "margot",
+  "augustus",
+  "roscoe"
+ ],
+ "crew": [
+  "walt",
+  "sam",
+  "june"
+ ],
+ "sets": {
+  "shop": {
+   "cams": {
+    "A": [
+     [
+      155,
+      500
+     ],
+     [
+      230,
+      0
+     ],
+     64
+    ],
+    "B": [
+     [
+      470,
+      130
+     ],
+     [
+      150,
+      480
+     ],
+     60
+    ],
+    "C": [
+     [
+      120,
+      110
+     ],
+     [
+      480,
+      130
+     ],
+     62
+    ],
+    "D": [
+     [
+      310,
+      580
+     ],
+     [
+      310,
+      790
+     ],
+     80
+    ],
+    "E": [
+     [
+      300,
+      -110
+     ],
+     [
+      300,
+      100
+     ],
+     70
+    ]
+   },
+   "has": [
+    "counter",
+    "register tablet",
+    "card reader",
+    "desk phone",
+    "landline",
+    "phone",
+    "mug",
+    "pencil cup",
+    "window display table",
+    "display table",
+    "new releases table",
+    "staff picks table",
+    "table",
+    "reading nook",
+    "wingback",
+    "armchair",
+    "floor lamp",
+    "coffee pot",
+    "kids' corner",
+    "bins",
+    "shelves",
+    "shelf",
+    "green door",
+    "front door",
+    "door",
+    "bell",
+    "window",
+    "back room",
+    "restroom",
+    "receiving table",
+    "stock shelving",
+    "furnace",
+    "small desk",
+    "safe",
+    "first-aid kit",
+    "coat hooks",
+    "time clock",
+    "labor-law posters board",
+    "poster board",
+    "exit sign",
+    "extinguisher",
+    "swing door",
+    "awning",
+    "bench",
+    "potted evergreen",
+    "lamp post",
+    "hanging sign",
+    "sign",
+    "sidewalk",
+    "stool",
+    "stepladder",
+    "ladder",
+    "rug",
+    "clock",
+    "pendant lamps",
+    "plants",
+    "boxes",
+    "scanner",
+    "broom closet"
+   ],
+   "not_here": {
+    "cash register": "the store uses the register tablet on the counter, not a cash register",
+    "fireplace": "the fireplace is in Augustus's den, not the store",
+    "sofa": "the store has a wingback and an armchair, no sofa",
+    "couch": "the store has a wingback and an armchair, no couch",
+    "stairs": "the store has no stairs on the plan",
+    "hallway": "the store has no hallway; the swing door leads straight into the back room",
+    "kitchen": "the store has no kitchen; the coffee pot is in the reading nook",
+    "office": "the owner's desk is the small desk in the back room"
+   },
+   "zones": {
+    "behind_counter": {
+     "x": [
+      548,
+      556
+     ],
+     "y": [
+      60,
+      200
+     ]
+    },
+    "customer_side": {
+     "x": [
+      380,
+      516
+     ],
+     "y": [
+      96,
+      240
+     ]
+    }
+   },
+   "solid": {
+    "counter top": [
+     402,
+     62,
+     547,
+     95
+    ],
+    "counter leg": [
+     517,
+     95,
+     547,
+     187
+    ],
+    "receiving table": [
+     250,
+     640,
+     390,
+     700
+    ],
+    "restroom": [
+     150,
+     600,
+     230,
+     660
+    ],
+    "furnace": [
+     510,
+     600,
+     590,
+     710
+    ],
+    "metal shelving": [
+     440,
+     600,
+     490,
+     770
+    ],
+    "broom closet": [
+     396,
+     742,
+     438,
+     784
+    ]
+   },
+   "plan_note": "Measured from store-plan.png Dec 4: map = plan pixel - (160,130). The counter leg is x 517-547, so staff behind it stand at x 548-556, in front of the tall nonfiction shelves (x 555+)."
+  },
+  "den": {
+   "cams": {
+    "A": [
+     [
+      320,
+      560
+     ],
+     [
+      320,
+      0
+     ],
+     66
+    ],
+    "B": [
+     [
+      40,
+      330
+     ],
+     [
+      640,
+      200
+     ],
+     62
+    ],
+    "C": [
+     [
+      600,
+      320
+     ],
+     [
+      0,
+      330
+     ],
+     62
+    ]
+   },
+   "has": [
+    "fireplace",
+    "shelves",
+    "ladder",
+    "globe",
+    "wingback",
+    "round table",
+    "table",
+    "decanter",
+    "glasses",
+    "bar cart",
+    "green door",
+    "door",
+    "lake window",
+    "window",
+    "rug",
+    "lamp",
+    "cane"
+   ],
+   "not_here": {
+    "counter": "the den has no counter",
+    "desk": "the den has no desk",
+    "sofa": "the den has two wingbacks, no sofa",
+    "couch": "the den has two wingbacks, no couch",
+    "tv": "the den has no TV"
+   }
+  },
+  "roscoe": {
+   "cams": {
+    "A": [
+     [
+      195,
+      390
+     ],
+     [
+      195,
+      0
+     ],
+     66
+    ]
+   },
+   "has": [
+    "desk",
+    "glossy desk",
+    "big chair",
+    "client chair",
+    "chair",
+    "flag",
+    "column",
+    "diplomas",
+    "palm",
+    "plant",
+    "water cooler",
+    "cooler",
+    "blinds",
+    "window",
+    "lamp",
+    "briefcase",
+    "rug",
+    "pen",
+    "papers",
+    "mug"
+   ],
+   "not_here": {
+    "fireplace": "the fireplace is in Augustus's den",
+    "sofa": "Roscoe's office has a desk and two client chairs, no sofa",
+    "couch": "Roscoe's office has a desk and two client chairs, no couch",
+    "cash register": "Roscoe's office has no register"
+   },
+   "solid": {
+    "desk": [
+     115,
+     75,
+     295,
+     145
+    ]
+   },
+   "plan_note": "Cut from brief-roscoe.png Dec 5: map = plan pixel - (25,55) in roscoe-plan.png. Desk 115-295 x 75-145; big chair behind it at 165-235 x 35-70; client chairs at 135-195 and 215-275, y 215-275; camera A at (195,390) looking north."
+  },
+  "margot": {
+   "cams": {
+    "A": [
+     [
+      195,
+      390
+     ],
+     [
+      195,
+      0
+     ],
+     66
+    ]
+   },
+   "has": [
+    "desk",
+    "walnut desk",
+    "her chair",
+    "chair",
+    "visitor chair",
+    "window",
+    "windows",
+    "skyline",
+    "river",
+    "plant",
+    "lamp",
+    "credenza",
+    "cabinet",
+    "flowers",
+    "books",
+    "chart",
+    "rug",
+    "pen",
+    "papers",
+    "clipboard",
+    "folder",
+    "report",
+    "ledger",
+    "mug",
+    "door"
+   ],
+   "not_here": {
+    "fireplace": "the fireplace is in Augustus's den",
+    "sofa": "Margot's office has a desk and two visitor chairs, no sofa",
+    "couch": "Margot's office has a desk and two visitor chairs, no couch",
+    "cash register": "Margot's office has no register"
+   },
+   "solid": {
+    "desk": [
+     35,
+     85,
+     215,
+     155
+    ]
+   },
+   "plan_note": "Cut from brief-margot.png Dec 5: map = plan pixel - (25,55) in margot-plan.png. Desk 35-215 x 85-155; her chair behind it 85-155 x 45-80; visitor chairs 245-305 and 315-375, y 205-265 (the plate shows them angled on the right); chart on the LEFT wall over a credenza; camera A at (195,390) looking north."
+  }
+ },
+ "continuity": [
+  {
+   "if": "reading lamp",
+   "and": "display table",
+   "fail": "Sam sold the reading lamp on the display table (why story 'goodjobs'); it is gone afterward"
+  },
+  {
+   "if": "closet",
+   "and": "front",
+   "fail": "the only closet is the broom closet on the back-room back wall (docs/CONTINUITY.md)"
+  }
+ ],
+ "people_words": "walt|sam|june|margot|roscoe|augustus|him|her|them|the reader|the viewer|the customer|the carrier|someone|people|the camera",
+ "character_never": {
+  "margot": {
+   "words": "improvis|wing(s|ing)? it|makes? it up|guess(es|ing)?|flustered|panic|slouch|shrug",
+   "why": "Margot (C 95, N 20) never improvises or loses her footing; she runs the room by the book (Big Five + cast direction)"
+  },
+  "augustus": {
+   "words": "rush|hurr(y|ies|ied)|bounc|jump|shout|yell|frantic|fidget",
+   "why": "Augustus (E 35, N 10) is slow and still; deadpan, never frantic (Big Five + cast direction)"
+  },
+  "june": {
+   "words": "sneer|eye ?roll|rolls her eyes|smug",
+   "why": "June teases with an eyebrow raise and a closed smile; a smirk, an eye roll or smugness reads as contempt (Cues ch. 6)",
+   "warn_words": "open[- ]mouth|wide grin|laughing|big grin",
+   "warn_why": "June's mouth is usually closed or a soft smile; an open grin only when the scene earns it (Christian, Dec 4)"
+  },
+  "roscoe": {
+   "words": "sneer|menac|threaten",
+   "why": "Roscoe is a warm rule breaker teaching the rules, never a villain (cast direction)"
+  },
+  "walt": {
+   "words": "sneer|cold stare|icy",
+   "why": "Walt (A 85) is all heart (Big Five)"
+  },
+  "sam": {
+   "words": "sneer|smug|arrogant",
+   "why": "Sam (A 90) never looks down on anyone (Big Five)"
+  }
+ },
+ "line_never": {
+  "margot": {
+   "words": "let'?s just wing it|i'?ll wing it|who knows|no idea|i guess|probably fine|make it up",
+   "why": "Margot never improvises"
+  },
+  "augustus": {
+   "words": "!",
+   "literal": true,
+   "warn": true,
+   "why": "Augustus is deadpan; an exclamation mark breaks his voice"
+  },
+  "roscoe": {
+   "words": "here'?s how (to )?(skip|dodge|avoid|get around)|nobody (will )?(ever )?(checks?|finds? out|notices?)|just don'?t tell",
+   "why": "Roscoe never teaches the shortcut (cast direction: never a how-to for cutting corners)"
+  }
+ },
+ "closed_cues": "arms crossed|crossed arms|arms folded|folded arms|hand on (his|her) forehead|steps away|leans away|like a shield|turns away|hides (his|her) hands",
+ "warm_feelings": "warm|proud|happy|delighted|welcom|beaming|pleased|bliss|encourag|tender|caring|amused|giddy",
+ "app_words": "app|tap|button|screen|checklist|guide|reminder|alert|slider|forecast|setting|mode|Do this|step|log|track|scan|list|card|note|plan|report",
+ "qa_checks": [
+  "hands",
+  "sheet",
+  "heights",
+  "hand_direction",
+  "depth",
+  "props",
+  "feel",
+  "no_pointing",
+  "set",
+  "blocking",
+  "continuity",
+  "no_text",
+  "gaze"
+ ],
+ "region": {
+  "hype": {
+   "words": "game[- ]?changer|crush(ing)? it|skyrocket|unlock (your )?growth|10x|revolutionar|hustle|supercharge|next[- ]level|explode your",
+   "why": "no hype words; plain words and the dollar cost first (Midwest distill rule 2)"
+  },
+  "promise": {
+   "words": "guarantee[sd]? (more |higher )?(sales|traffic|customers)|will (double|triple|boost) (your )?sales",
+   "why": "never promise a sales lift; say 'may help' and point to the store's own numbers (distill rule 3)"
+  },
+  "therapy": {
+   "words": "trauma|triggered|toxic|gaslight|boundaries|self-care|validate your|safe space|healing journey|inner child|narcissis|codependen",
+   "why": "no therapy-speak; show the pattern, never diagnose it (character bible 1.3 and checklist 4)"
+  },
+  "diagnosis": {
+   "words": "\\b(adhd|ocd|bipolar|autis\\w*|depress(ed|ion)|anxiety disorder|ptsd)\\b",
+   "why": "never diagnose a character; show the pattern (character bible checklist 4)"
+  },
+  "politics": {
+   "words": "democrat|republican|maga|liberal|conservative|trump|biden|harris|woke|left-wing|right-wing",
+   "why": "no current politics (character bible, Tone)"
+  },
+  "slurs": {
+   "words": "amish|hillbill|flyover|hick|redneck|backwater|podunk",
+   "why": "never mock the town or rural life; no Amish (none in the county), hillbilly or flyover (distill rule 21)"
+  },
+  "faith_joke": {
+   "words": "\\b(priest|pastor|nun|rosary|lutheran|catholic|bible thump)",
+   "why": "no religious jokes in balloons; faith appears only respectfully and generically (distill rule 18)",
+   "warn": true
+  },
+  "herb_claims": {
+   "words": "\\b(cures?|treats|prevents|heals)\\b[^.]{0,40}\\b(cold|flu|cancer|anxiety|disease|illness|pain)",
+   "why": "tea and herb examples never claim to treat, cure or prevent (FDA drug-claim rule; distill rule 22)"
+  },
+  "local_numbers": {
+   "words": "poverty|overdose|crime rate|food insecur|obesity|suicide|unemployment rate",
+   "why": "no numbers about local poverty, health or crime in the comic (character bible, Safety)",
+   "warn": true
+  },
+  "stated_moral": {
+   "words": "the (lesson|moral) (here )?is|remember,? kids|and that'?s why you should|always remember to",
+   "why": "hide the moral; show it (character bible checklist 6, reactance)",
+   "warn": true
+  },
+  "real_people": {
+   "names": [
+    "danny",
+    "cecil",
+    "lexi",
+    "tanner",
+    "jeremy"
+   ],
+   "why": "a real person needs fresh written consent before appearing (character bible checklist 8)"
+  },
+  "invented_venues": {
+   "words": "\\b(st\\.? \\w+'?s (church|parish)|\\w+'?s supper club|\\w+ fish fry)\\b",
+   "why": "don't make up church, fish-fry or supper-club names; say 'the Friday fish fry' (distill rule 18)",
+   "warn": true
+  },
+  "beach_ski": {
+   "words": "beach|surf|ski resort|palm tree|tropical",
+   "why": "seasonal examples are snow, the deer opener and the December peak; no beach or ski-resort examples (distill rule 15)",
+   "warn": true
+  }
+ }
+}

@@ -103,6 +103,10 @@
       li.append(...[h('label',{class:'gstep'}, cb, h('span',null, o.t)),
         code ? h('div',{class:'gcode-row'}, h('code',{class:'gcode'}, code), h('button',{class:'btn quiet sm', type:'button', onclick:e => A.copy ? A.copy(code, e.target) : navigator.clipboard && navigator.clipboard.writeText(code)}, 'Copy')) : null,
         o.url && !compact ? ext(o.url) : null, compact ? null : pic(o)].filter(Boolean));
+      // optional extras (learnkit.js): fill it in here, connect, show me, and a playtest note
+      if (g && cb){ const tick = () => { if (!cb.checked){ cb.checked = true; cb.dispatchEvent(new Event('change')); } };
+        const act = A.stepActions && A.stepActions('guide:'+g.id, k, tick); if (act) li.append(act);
+        const nb = A.learnNoteBtn && A.learnNoteBtn('guide:'+g.id, g.name, k.replace(/^s/, '').replace(/^(\d+)$/, n => String(+n + 1)), o.t); if (nb) li.append(nb); }
       return li; }));
   }
 
@@ -111,6 +115,11 @@
     return h('div',{class:'row gneeds'}, needs.map(k => { const d = G[k]; if (!d) return null;
       return h('a',{class:'chip', href:'#/guide/'+k, title:d.what}, (d.ic || '📄')+' '+d.short); }));
   }
+  // the guide as plain text, for the "Ask about this" assistant
+  function guideText(g){
+    const st = o => typeof o === 'string' ? o : o.t;
+    return [g.what, ...(g.fields || []).map(([f, w]) => 'The form asks for '+f+': '+w), 'Steps:', ...(g.steps || []).map((o, i) => (i+1)+'. '+st(o)),
+      ...(g.more || []).map(m => m.t+': '+(m.steps || []).map(st).join(' ')+(m.p ? ' '+m.p : '')), ...(g.expect || []), g.keep || '', ...(g.unsure || []).map(x => 'Not confirmed: '+x)].filter(Boolean).join('\n'); }
   function body(g, opts){
     opts = opts || {};
     const r = opts.role || myRole(), expert = level() === 'expert', fullBox = h('div',{class:'gbody'}), full = {append:(...xs) => fullBox.append(...xs.flat(9).filter(x => x != null && x !== false))};
@@ -118,7 +127,15 @@
     if (g.what && !expert) out.append(h('p',{class:'small'}, g.what));
     const part = expert && r !== 'customer' ? (partFor(g, r) ? h('p',{class:'small'}, h('b',null,'Your part: '), partFor(g, r)) : null) : yourPart(g, r);
     if (part) out.append(part);
+    // the guide's comic still (sitcom-guides.js), on the guide's own page only
+    const still = opts.page && A.sitcomAt ? A.sitcomAt('guide:'+g.id, 'now') : null; if (still) out.append(still);
     if (r === 'customer') return out; // customers see their part only
+    // Simple steps (learnkit.js, optional), on the guide's own page
+    const key = 'guide:'+g.id, sw = opts.page && A.learnSwitch && A.learnSwitch(key, () => A.route());
+    if (sw) out.append(sw);
+    if (sw && A.learnSimpleOn(key)){
+      out.append(A.learnSimple(key, g.name, k => { doneOf(g.id)[k] = true; A.save(true); }), A.learnEnd(key, g.name, () => guideText(g)));
+      return out; }
     // online form first; email only as the fallback (the store's rule for every vendor)
     const links = h('div',{class:'row'});
     if (g.apply) links.append(ext(g.apply.url, g.apply.t || 'Open the online sign-up form', 'btn sm'));
@@ -143,6 +160,7 @@
     // the owner (and anyone with no part of their own) sees every step open; everyone else can still open them
     if (part && r !== 'owner') out.append(h('details',{class:'gfull'}, h('summary',{class:'small'}, 'The full steps (the owner does these)'), fullBox));
     else out.append(fullBox);
+    if (opts.page && A.learnEnd) out.append(A.learnEnd(key, g.name, () => guideText(g)));
     if (!opts.page) out.append(h('p',{class:'small'}, h('a',{href:'#/guide/'+g.id},'Open this guide on its own page'), ' · ', h('a',{href:'#/vendorbasics'},'How vendor accounts work')));
     return out;
   }

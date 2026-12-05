@@ -35,6 +35,7 @@
     if (!s){ v.append(h('div',{class:'card'},'That story was not found.')); return; }
     v.append(head('Owners who lived it', s.ic+' '+s.t, ''), h('div',{class:'row'}, chip(s), h('span',{class:'chip grey'}, D.strength[s.strength] || '')));
     v.append(h('div',{class:'bas-mentors stvs'}, said('margot','The textbook says', s.mba), said('augustus','What owners found', s.owner)));
+    const still = A.sitcomAt && A.sitcomAt('story:'+A.param(),'now'); if (still) v.append(still);
     v.append(h('div',{class:'card'}, h('h2',null,'🔬 What the research shows'), h('p',{class:'small'}, s.evidence),
       h('p',{class:'small muted'}, 'Source: ', ...s.evSrc.map(([t, u], i) => [i ? ' · ' : '', ext(t, u)]).flat())));
     if (s.story) v.append(h('div',{class:'card ststory'}, h('h2',null,'📖 '+s.story.who), h('p',{class:'small muted'}, s.story.where), h('p',{class:'small'}, s.story.what),

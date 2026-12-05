@@ -224,7 +224,8 @@
     const list = plans().filter(p => !p.closed), pick = A.param() && list.find(p => p.id === A.param());
     const p = pick || myPlan() || (isMgr() ? null : list[0]);
     if (p) planView(v, p);
-    else v.append(head('Start here · '+A.site().name, 'First days', 'A day-by-day plan for someone new: a few short jobs a day, each with the reason it matters.'));
+    else { v.append(head('Start here · '+A.site().name, 'First days', 'A day-by-day plan for someone new: a few short jobs a day, each with the reason it matters.'));
+      const still = A.sitcomAt && A.sitcomAt('ramp:mode','now'); if (still) v.append(still); }
     if (isMgr()){
       const others = list.filter(x => x !== p);
       if (others.length) v.append(h('div',{class:'card grid'}, h('h2',null, p ? 'Everyone\'s plans' : 'Plans in progress'), h('div',{class:'list'}, others.map(x => { const st = status(x);
@@ -255,6 +256,8 @@
         h('p',{class:'muted'}, st.finished ? 'All done.' : st.tr.unit === 'Day'
           ? (st.cur + 1 < st.cal ? 'You\'re on day '+(st.cur+1)+'\'s list. No rush: go at the pace the store allows.' : st.cur + 1 > st.cal ? 'You\'re ahead of plan. Nice.' : 'Day '+(st.cur+1)+' of '+st.days.length+'. A few short jobs, each one ticks itself off.')
           : 'Stage '+(st.cur+1)+' of '+st.days.length+'. Every step says why it matters. Take them in order, or jump around.'))));
+    // Comic still: the plan's own kind before the first tick, then "one at a time" while it is under way.
+    const still = A.sitcomAt && !st.finished && A.sitcomAt(st.done ? 'ramp:next' : 'ramp:'+(p.track === 'founder' ? 'new' : p.track),'now'); if (still) v.append(still);
     v.append(h('div',{class:'seg modeseg',role:'group','aria-label':'How much help'}, [['new','🌱 Show me around'],['expert','🧭 I know my way']].map(([k, t]) =>
       h('button',{type:'button','aria-pressed':String((p.mode || 'new') === k),onclick:() => { p.mode = k; A.save(); if (mine) setMode(k); else A.route(); }}, t))),
       ...(p.mode === 'expert' ? [h('p',{class:'small muted'},'Expert: the basics are skipped and tips stay hidden. The "?" by any title still explains that screen.')] : []));
@@ -346,6 +349,7 @@
   function explain(id){
     const VI = A.VIEWS[id] || {}, mod = VI.mod && A.D.MODULES[VI.mod], x = HELP[id];
     const box = h('div',{class:'card helpbox',role:'note'}, h('p',null, tipText(x) || (mod && mod.what) || 'This screen is part of '+(VI.t || 'the app')+'.'));
+    const why = A.whyBlock && A.whyBlock(id); if (why) box.append(why);
     if (x && x.href) box.append(h('div',{class:'row'}, h('a',{class:'btn sm',href:x.href}, x.label || 'Learn more')));
     const g = GUIDE_OF[id] ? (() => { try { return A.guideLink ? A.guideLink(GUIDE_OF[id], 'Step-by-step guide') : A.guide ? A.guide(GUIDE_OF[id], 'Step-by-step guide') : null; } catch(e){ return null; } })() : null;
     const row = h('div',{class:'row'});
@@ -366,6 +370,7 @@
       h1.append(' ', q); }
     const hs = document.getElementById('helpSel'); if (hs){ hs.value = mode(); if (!hs.dataset.on){ hs.dataset.on = '1'; hs.addEventListener('change', e => setMode(e.target.value)); } }
     if (mode() !== 'new') return;
+    if (A.skills && A.skills.knows(id)) return; // they can already do this job alone (skills.js)
     const p = myPlan(), here = location.hash || '#/home';
     let hit = null;
     if (p){ const st = status(p); st.days.some((x, i) => x.left.some(t => { if (t.href && t.href !== '#/home' && (here === t.href || here.startsWith(t.href+'/'))){ hit = {t, i, st}; return true; } return false; })); }

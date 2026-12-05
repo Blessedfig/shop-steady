@@ -177,6 +177,8 @@
   function treat(x, Y){ // how one expense counts this year
     const r = rule(x.cat), o = (Y.over || {})[key(x)], amt = +x.amt || 0;
     if (Y.linked && Y.linked[key(x)]) return {how:'asset', line:'13', ded:0, note:'On the Equipment list: it counts there.', rule:r};
+    const ml = x.cat === 'Meals (business)' && x.meal && !(o && o.how && o.how !== 'auto') ? (A.MEALS || []).find(m => m.k === x.meal) : null;
+    if (ml) return {how: ml.share === 1 ? 'full' : ml.share ? 'half' : 'none', line: ml.share ? ml.line : '—', ded: amt * ml.share, note: ml.t + '.', rule:r};
     let how = o && o.how && o.how !== 'auto' ? o.how : r.how, line = r.line, note = '';
     if (how === 'asset' && amt <= DEMIN && !(o && o.how === 'asset')){ how = 'full'; line = '22'; note = '$2,500 or less: counted now under the de minimis rule.'; }
     else if (how === 'asset'){ note = Y.linked && Y.linked[key(x)] ? 'On the Equipment list.' : 'Over $2,500: add it to the Equipment list so it counts.'; }
@@ -532,7 +534,7 @@
         list.length ? tbl(['Paid','Amount','Fee/interest','Principal',''], list) : h('p',{class:'muted small'},'No payments yet.'),
         pf, h('div',{class:'row'}, h('label',{class:'f'},'Or import payments (.csv with a date and an amount column)', fi)),
         h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:async()=>{ if (S().booksDelLoan !== l.id){ S().booksDelLoan = l.id; toast('Tap again to remove '+l.lender+' and its payments'); return; } await DB.delLoan(l.id); A.route(); }},'Remove this loan')))); });
-    const f = h('form',{class:'grid'},
+    const f = h('form',{id:'loan-add',class:'grid'},
       h('label',{class:'f'},'Kind', h('select',{name:'kind'}, Object.entries(LOAN_KINDS).map(([k,t]) => h('option',{value:k},t)))),
       h('label',{class:'f'},'From', h('input',{type:'text',name:'lender',maxlength:'120',required:true,placeholder:'Shopify Capital, bank name, yourself'})),
       h('div',{class:'row'}, h('label',{class:'f'},'Date received', h('input',{type:'date',name:'started',required:true})), h('label',{class:'f'},'Amount received ($)', h('input',{type:'number',name:'amount',step:'0.01',min:'0',required:true}))),

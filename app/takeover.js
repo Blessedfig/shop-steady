@@ -109,6 +109,9 @@
     if (step !== 'start') v.append(h('ol',{class:'hosteps','aria-label':'Hand-over steps'}, steps.map((s, k) =>
       h('li',null, h('a',{href:'#/handover/'+s,'aria-current':s === step ? 'step' : null,class:filled(s) ? 'done' : null,'aria-label':'Step '+(k+1)+': '+TITLES[s]+(filled(s) ? ' (done)' : '')},
         h('span',{class:'dot','aria-hidden':'true'}, filled(s) ? '✓' : String(k+1)), h('span',{class:'lbl'}, TITLES[s].split(',')[0]))))));
+    // A comic still for the first step (one per kind of start) and for the "what only the old manager knew" step.
+    const still = A.sitcomAt && (step === 'start' ? A.sitcomAt('ramp:'+modeOf(),'now') : step === 'calls' ? A.sitcomAt('ramp:know','now') : null);
+    if (still) v.append(still);
     const body = h('div',{class:'grid'}); v.append(body);
     const foot = (label, onNext, o) => h('div',{class:'row hofoot'},
       h('button',{class:'btn',type:'button',onclick:() => { if (onNext && onNext() === false) return; A.save(); next(); }}, label || 'Save and keep going'),
@@ -344,6 +347,7 @@
     const P = A.peopleData && isLead() ? A.peopleData() : null;
     v.append(head('Start here · '+site.name, 'How this store runs', 'Everything a new person needs to know, in one place. The Ask button answers questions from it too.'));
     if (window.SSRamp) window.SSRamp.mark('handbook');
+    const still = A.sitcomAt && A.sitcomAt('ramp:handbook','now'); if (still) v.append(still);
     const edit = step => isMgr() ? h('a',{class:'linkbtn small noprint',href:'#/handover/'+step},'Edit') : null;
     const sec = (ic, t, step, ...kids) => h('section',{class:'card grid hbsec'}, h('div',{class:'row'}, h('h2',null, h('span',{'aria-hidden':'true'}, ic+' '), t), edit(step)), ...kids);
     const today = DAYKEY[new Date().getDay()];

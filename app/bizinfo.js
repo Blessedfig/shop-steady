@@ -37,7 +37,7 @@
       const l = await A.sb.rpc('business_profile_log', {p_limit:30}); log = (l.data || []).filter(x => x.site !== 'app');
     }
     body.replaceChildren();
-    const f = h('form',{class:'card grid', autocomplete:'off'});
+    const f = h('form',{id:'bizinfo',class:'card grid', autocomplete:'off'});
     GROUPS.forEach(([g, fields]) => {
       f.append(h('h2',null,g));
       const grid = h('div',{class:'grid g2'});

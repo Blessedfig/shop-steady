@@ -29,18 +29,18 @@
   ];
   // Group order inside each area. Screens listed here that are not built yet (open pull requests) are simply skipped.
   const GROUPS = {
-    home:   {'Start here':['ramp','handbook','handover'], 'Run the shift':['checklists','kiosk','till','pickup','checkin','out'], 'Coming up':['calendar'], 'Write it down':['notes','ask'], 'This device':['alerts']},
-    money:  {'How it\'s going':['week','yearend'], 'Books and taxes':['books','taxsum','taxlog','expenses','mileage','equipment','records','importrec'],
+    home:   {'Start here':['ramp','handbook','handover'], 'Run the shift':['handoff','checklists','kiosk','till','pickup','checkin','out'], 'Coming up':['calendar'], 'Write it down':['notes','ask'], 'This device':['alerts']},
+    money:  {'How it\'s going':['week','cashflow','yearend'], 'Books and taxes':['books','taxsum','taxlog','expenses','mileage','equipment','records','importrec'],
              'Loans and owner pay':['loans','ownerpay'], 'Cash':['safe']},
     people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payroll','payrollpaid','payrollsetup'],
-             'Training and files':['training','hr'], 'Quests and bonuses':['quests'], 'Hear from the team':['teamvoice','voicesum']},
+             'Hiring':['hire'], 'Training and files':['training','skills','independence','hr'], 'Quests and bonuses':['quests'], 'Hear from the team':['teamvoice','voicesum']},
     stock:  {'Shelves':['inventory','count','shopify','productfix','onlinestore'], 'Ordering':['titles','orders','catalogs','pricing','receiving'],
              'Vendors':['vendors','vendorsetup']},
     grow:   {'Customers and community':['customers','phone','custvoice','events','impact'], 'Get the word out':['social','post'], 'Plans':['decide','ripple','opps'], 'More':[]},
-    settings: {'This store':['setup','bizinfo','modules','logins','safety','scanner']}
+    settings: {'This store':['start','setup','bizinfo','modules','logins','safety','scanner']}
   };
   // Screens reached by link only, so the right area lights up and the back link goes there.
-  const HIDDEN_AREA = {shipment:'stock', decision:'grow', hrfile:'people', purchases:'money', course:'people', courseedit:'people', cashtrain:'home', opp:'grow'};
+  const HIDDEN_AREA = {shipment:'stock', decision:'grow', hrfile:'people', hirecand:'people', purchases:'money', course:'people', courseedit:'people', cashtrain:'home', opp:'grow'};
   // Home cards whose module lives elsewhere but belong on Today ("this week's money in one line", who's working, the drawer).
   const MOD_AREA = {weekly:'home', shifts:'home', till:'home', frontdesk:'home'};
   // Screens their module reaches by link only, worth a tile of their own in an area.
@@ -148,6 +148,7 @@
     // One thing at a time: the end-of-day recap, then "Do this next" (ramp.js).
     let nx = null;
     if (window.SSRamp){ const m = SSRamp.askMode && SSRamp.askMode(); if (m) v.append(m); const r = SSRamp.recap(); if (r) v.append(r); try { nx = SSRamp.nextUp(); } catch(e){} const c = window.SSJune ? SSJune.home() : SSRamp.card(); if (c) v.append(c); }
+    if (A.handoffCard){ const ho = A.handoffCard(); if (ho) v.append(ho); } // the last shift's note (handoff.js)
     if (A.myClock){ const mc = A.myClock(); if (mc) v.append(mc); } // shift leads and managers: clock in from their own phone
     if (A.quickJot){ const q = A.quickJot(); if (q) v.append(q); }
     let list = needsList();
@@ -157,7 +158,7 @@
     const ul = () => h('ul',{class:'needlist'}, list.map(x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)))));
     if (list.length) v.append(focusing ? h('details',{class:'card needs'}, h('summary',null, h('b',null, list.length+' more thing'+(list.length > 1 ? 's' : '')+' waiting'), h('span',{class:'small muted'},' when you have a minute')), ul())
       : h('div',{class:'card needs'}, h('h2',null,'Needs you'), ul()));
-    if (isOwner() && !focusing) setupCard(v);
+    if (isOwner() && !focusing && !(A.ownerStart && A.ownerStart(v))) setupCard(v);
     // Someone on their first-days plan sees only the tools the plan has reached (ramp.js); the rest is one tap away.
     if (window.SSRamp && SSRamp.focus(v)) return;
     v.append(tiles('home'));
@@ -174,6 +175,7 @@
     const st = S().setup && S().setup[site()];
     const hb = A.handbook ? A.handbook.HB() : {};
     return [
+      {t:'Quick start: store, you, a helper, your register', href:'#/start', done:!!(st && st.quick && st.quick.done)},
       {t:'Hand the store over, or plan a new one', href:'#/handover', done:!!hb.who},
       {t:'Name your store and pick its type', href:'#/setup', done:!!(st && (st.name || st.type))},
       {t:'Connect Shopify for sales and stock', href:'#/shopify', done:!!(remote && remote.shopify)},

@@ -34,6 +34,8 @@ jobs:
         run: |
           node shop-steady/tests/phone-line-test.mjs
           node --experimental-strip-types --no-warnings shop-steady/tests/phone-line-fn-test.mjs
+      - name: Database files apply cleanly (twice, on a throwaway Postgres)
+        run: sudo bash shop-steady/tests/sql-apply.sh
       - name: Install checker
         run: |
           npm init -y >/dev/null
@@ -44,3 +46,5 @@ jobs:
           python3 -m http.server 8765 >/dev/null 2>&1 &
           sleep 1
           NODE_PATH="$PWD/node_modules" node shop-steady/tests/a11y.js
+      - name: Every screen, every level, phone and computer
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/e2e-smoke.js

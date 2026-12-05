@@ -120,6 +120,7 @@
         [data.history, 'The last 15 copies of every shared area are kept, so you can undo a wipe', ''],
         [data.guard, 'Staff can\'t wipe out shared areas or change finished clock times', ''],
         [data.ask_limit && data.ai_limit, 'Daily limits on AI help, per person', ''],
+        [data.staff_private, 'Front desk logins don\'t see item costs, expenses or other people\'s hours', ''],
         [data.require_mfa, 'Two-step sign-in required for managers and the owner', data.require_mfa ? '' : 'Optional: switch it on above once your own login has it.']];
       card.replaceChildren(h('h2',null,'What\'s protected in your database'),
         h('ul',{class:'setuplist'}, rows.map(([ok, t, note]) => h('li',null, h('span',{class:'done'+(ok ? '' : ' todo')}, h('span',{class:'tick','aria-hidden':'true'}, ok ? '✓' : ''),

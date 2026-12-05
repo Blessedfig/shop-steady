@@ -53,6 +53,10 @@
         if (cb.checked && finished(l)) A.toast('🎉 '+l.t+': done!'); });
       li.append(h('label',{class:'gstep'}, cb, h('span',null, o.t)));
       if (o.href) li.append(h('a',{class:'small bas-go', href:o.href}, 'Open it in the app →'));
+      // optional extras (learnkit.js): fill it in here, show me, and a playtest note
+      const tick = () => { if (!cb.checked){ cb.checked = true; cb.dispatchEvent(new Event('change')); } };
+      const act = A.stepActions && A.stepActions('lesson:'+l.id, k, tick); if (act) li.append(act);
+      const nb = A.learnNoteBtn && A.learnNoteBtn('lesson:'+l.id, l.t, String(i+1), o.t); if (nb) li.append(nb);
       return li; }));
   }
 
@@ -133,38 +137,70 @@
 
   // ---------- one lesson ----------
   function table(t){ return h('div',{style:'overflow-x:auto'}, h('table',{class:'tbl small'}, h('thead',null, h('tr',null, t[0].map(c => h('th',null,c)))), h('tbody',null, t.slice(1).map(r => h('tr',null, r.map(c => h('td',null,c))))))); }
+  // the lesson as plain text, for the "Ask about this" assistant
+  function lessonText(l){
+    const st = o => typeof o === 'string' ? o : o.t;
+    return [l.now, ...(l.short || []), 'Steps:', ...(l.steps || []).map((o, i) => (i+1)+'. '+st(o)), ...(l.numbers || []).map(([k, v]) => k+': '+v),
+      l.pro ? 'When to get a professional: '+l.pro : '', ...(l.unsure || []).map(x => 'Not confirmed: '+x),
+      ...(l.deep || []).map(d => d.t+': '+(d.p || []).join(' ')+(d.list ? ' '+d.list.join('; ') : ''))].filter(Boolean).join('\n'); }
   function lessonBody(l){
     const out = h('div',{class:'bas-lesson grid'});
     out.append(h('div',{class:'bas-now'}, h('span',{class:'bas-now-ic','aria-hidden':'true'}, l.ic), h('div',null, h('b',null,'Why it matters now'), h('p',null, l.now))));
+    // Simple steps (learnkit.js, optional): plain words, one step at a time, no pictures or jokes
+    const key = 'lesson:'+l.id, sw = A.learnSwitch && A.learnSwitch(key, () => A.route());
+    if (sw) out.append(sw);
+    if (A.learnSimpleOn && A.learnSimpleOn(key) && myRank() >= (RANK[l.who] || 3)){
+      out.append(A.learnSimple(key, l.t, k => { doneOf(l.id)[k] = true; A.save(true); }), A.learnEnd(key, l.t, () => lessonText(l)));
+      return out; }
     const say = mentorSays(l); if (say) out.append(say);
+    // sitcom stills (sitcom.js) sit between the sections: one after "why", one after the 30-second version, one after the steps
+    const scene = at => A.sitcomAt && A.sitcomAt('lesson:'+l.id, at), put = at => { const n = scene(at); if (n) out.append(n); };
+    put('now');
     const part = l.roles && l.roles[S().tier];
     if (part) out.append(h('div',{class:'gpart'}, h('div',null, h('b',null,'Your part'), h('p',{class:'small'}, part))));
     if (myRank() < (RANK[l.who] || 3)) { out.append(h('p',{class:'small muted'},'The rest of this lesson is for the owner and managers.')); return out; }
     out.append(h('div',{class:'card bas-short'}, h('h2',null,'The 30-second version'), ...l.short.map(p => h('p',null,p))));
+    put('short');
     out.append(h('div',{class:'card'}, h('h2',null,'Do this'), progressBar(l), stepList(l)));
+    put('steps');
     const c = calcFor(l.calc); if (c) out.append(c);
+    const two = A.sitcomRoscoe && A.sitcomRoscoe('lesson:'+l.id); if (two) out.append(two);
     // the reference parts stay folded: one tap each, so the page never turns into a wall
     const fold = (cls, title, sub, ...kids) => h('details',{class:'card gbox '+cls}, h('summary',null, h('b',null, title), h('span',{class:'small muted'}, ' · '+sub)), ...kids);
     if (l.numbers && l.numbers.length) out.append(fold('bas-numcard', '📊 The real numbers', l.numbers.length+' facts', h('div',{class:'bas-nums'}, l.numbers.map(([k, v]) => row(k, v)))));
     if (l.proof && l.proof.length) out.append(fold('bas-proof', '🔒 Proof to keep', l.proof.length+' things', h('ul',{class:'small'}, l.proof.map(x => h('li',null,x))), h('p',{class:'small muted'},'Why: if insurance, a lender or the IRS ever asks, this is what makes the answer "yes". Snap it into Business records or Expenses.')));
     if (l.pro) out.append(fold('bas-pro', '🧑‍⚖️ When to get a professional', 'and free help', h('p',{class:'small'}, l.pro), h('a',{class:'small', href:'#/lesson/help'},'Free and low-cost help in Wisconsin →')));
     const st = A.storyCard && A.storyCard({lesson:l.id}); if (st) out.append(st);
+    put('end');
     if (l.deep && l.deep.length){
       out.append(h('h2',{class:'bas-deep-h'},'Go deeper (optional)'));
       l.deep.forEach(d => out.append(h('details',{class:'card gbox'}, h('summary',null, h('b',null, d.t)),
         ...(d.p || []).map(p => h('p',{class:'small'}, p)), d.list ? h('ul',{class:'small'}, d.list.map(x => h('li',null,x))) : null, d.table ? table(d.table) : null, d.calc && d.calc !== l.calc ? calcFor(d.calc) : null)));
     }
+    if (A.learnEnd) out.append(A.learnEnd(key, l.t, () => lessonText(l)));
     if (l.links && l.links.length) out.append(h('div',{class:'row bas-links'}, l.links.map(([t, href]) => h('a',{class:'chip', href}, t))));
     if (l.unsure && l.unsure.length) out.append(h('div',{class:'gunsure small'}, h('b',null,'What we couldn\'t confirm: '), h('ul',null, l.unsure.map(x => h('li',null,x)))));
     out.append(h('p',{class:'small muted'}, 'Checked '+fmtDay(l.checked)+' against ', ...(l.sources || []).map((u, i) => [i ? ', ' : '', ext(u)]).flat(), '. '+NOTE));
     return out;
   }
+  // Region layer (region-data.js): say when a lesson is tuned to a region, with a one-tap switch to the plain version.
+  function regionLine(v, id){
+    const R = window.SSRegion; if (!R) return;
+    const tuned = Object.keys(R.REGIONS).filter(k => ((R.REGIONS[k].lessons || {})[id]));
+    if (!tuned.length) return;
+    const cur = R.current(), other = cur === 'neutral' ? tuned[0] : 'neutral';
+    const lab = cur === 'neutral' ? 'Plain version' : 'Tuned for ' + R.REGIONS[cur].name.replace(/^[^:]*:\s*/, '');
+    v.append(h('p',{class:'small muted bas-region'}, lab + ' · ',
+      h('a',{href:location.hash, onclick:e => { e.preventDefault(); R.set(other); window.dispatchEvent(new HashChangeEvent('hashchange')); }},
+        other === 'neutral' ? 'Show the plain version' : 'Show the ' + R.REGIONS[other].name.split(':')[0] + ' version')));
+  }
+
   function lessonView(v){
     const l = L[A.param()];
     v.append(h('a',{class:'small', href:'#/basics'},'← How business works'));
     if (!l){ v.append(h('div',{class:'card'},'That lesson was not found.')); return; }
     seen(l.id);
-    v.append(head('How business works', l.ic+' '+l.t, '')); const pic = artImg(l.id, ''); if (pic) v.append(pic); v.append(lessonBody(l));
+    v.append(head('How business works', l.ic+' '+l.t, '')); regionLine(v, l.id); const pic = artImg(l.id, ''); if (pic) v.append(pic); v.append(lessonBody(l));
     const ids = Object.keys(L).filter(k => forMe(L[k])), i = ids.indexOf(l.id), next = L[ids[i+1]];
     if (next) v.append(h('a',{class:'card bas-next', href:'#/lesson/'+next.id}, h('span',{class:'small muted'},'Next, when you\'re ready'), h('b',null, next.ic+' '+next.t)));
   }
