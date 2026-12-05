@@ -20,7 +20,7 @@
     ['problems', '🛟', 'When something goes wrong'],
     ['back', '🗂️', 'Back office'],
   ];
-  // [id, area, title, opening question, example answer, day, for, types]
+  // [id, area, title, opening question, example answer, day, for, types, place (a PLACES id it usually happens at)]
   const STARTERS = [
     ['unlock', 'open', 'Unlock and get the store ready', 'Walk me through opening. What do you do first when you walk in?', 'Back door key is on the red ring. Lights: the switch panel by the back room door, all four. Turn the sign to Open last.', 1],
     ['drawerin', 'open', 'Set up the cash drawer', 'How do you set up the drawer before the first customer?', 'Drawer bag is in the safe. Count it to $150 on the Cash drawer screen before opening.', 1],
@@ -39,6 +39,7 @@
     ['specialorder', 'orders', 'Taking a special order', 'How do you take a special order? What do you always get from the customer?', 'Title, author, name, phone. 50% deposit on anything over $30. Tell them about a week.', 2, null, ['bookstore','retail']],
     ['pickup', 'orders', 'Customer pickups', 'Where do held orders go, and how do you hand one over?', 'Hold shelf behind the counter, by last name. Ring it up, then tap Picked up.', 1],
     ['dusting', 'floor', 'Keeping shelves neat', 'What does "the shelves look right" mean here? How often?', 'Spines lined up with the shelf edge, faces out on the end caps. Every slow hour, pick one section.', 3],
+    ['kidsreset', 'floor', 'Reset the kids\' play area', 'What should the kids\' area look like when it\'s reset? When should someone check it?', 'Toys back in the crate, play-kitchen dishes in the cupboard, rocking chair against the wall, books face out. Check at 2 PM and at close.', 2, null, null, 'kids'],
     ['display', 'floor', 'Window and table displays', 'How do displays get changed, and who decides what goes on them?', 'Front table changes every Monday. The owner picks the theme; staff can suggest.', 5],
     ['cleaning', 'floor', 'Cleaning', 'What gets cleaned, when, and where are the supplies?', 'Supplies under the back room sink. Vacuum Tuesdays and Fridays at close. Bathroom check every shift.', 2],
     ['drawerout', 'close', 'Counting out the drawer', 'How do you close out the cash drawer?', 'Count on the Cash drawer screen, leave $150, rest in the deposit bag, bag in the safe.', 1],

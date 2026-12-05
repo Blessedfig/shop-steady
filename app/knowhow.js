@@ -202,7 +202,7 @@
           h('button',{class:'btn quiet',type:'button',onclick:() => { a.done = 'dismissed'; A.save(); A.route(); }},'Not needed'))); }
     const s = x.s, a = areaOf(s[1]), box = h('textarea',{rows:compact ? '3' : '5','aria-label':s[3],placeholder:'For example: '+s[4]});
     return h('form',{class:'card grid knowask',onsubmit:e => { e.preventDefault(); const st = toSteps(box.value); if (!st.length) return toast('Say it any way you like. One line is fine.');
-        const it = newItem({task:s[0], area:s[1], t:s[2], steps:st, for:s[6] || 'staff'}); A.save(); location.hash = '#/capture/'+it.id+'/1'; }},
+        const it = newItem({task:s[0], area:s[1], t:s[2], steps:st, for:s[6] || 'staff', where:{zone:s[8] && places().some(p => p.id === s[8]) ? s[8] : '', text:''}}); A.save(); location.hash = '#/capture/'+it.id+'/1'; }},
       h('span',{class:'small muted'}, a[1]+' '+a[2]+(s[5] <= 1 ? ' · a new hire needs this on day one' : '')), h('h2',null, s[2]), h('p',null, h('b',null, s[3])), box,
       h('p',{class:'small muted'}, KD().ASK[0][2]),
       h('div',{class:'row'}, h('button',{class:'btn',type:'submit'},'Next'), mic(box), h('button',{class:'btn quiet',type:'button',onclick:() => skip(s[0])},'Skip for now'),
