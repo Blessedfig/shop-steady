@@ -225,4 +225,14 @@
   // Which screens offer which lessons: counter.js draws the optional "Learn this" strip from this (first = main lesson).
   B.learnAt = Object.assign(B.learnAt || {}, {checkin:['checkin','damage'], receiving:['checkin','allin'], out:['outlist','keepmin'],
     clock:['clockin'], timesheets:['clockin','schedule'], schedule:['schedule','handoff'], handoff:['handoff','checklist']});
+  B.learnAt.receiving = ['checkin', 'shrink', 'allin'];
+
+  // The "How business works" lessons on the screens where that job happens (Dec 5 coverage audit: these screens only
+  // had a one-time tip). The folded Learn this card replaces the tip there, so the same lesson never shows twice.
+  const ONSCREEN = {loans:['loans','cash'], expenses:['writeoffs','records'], books:['writeoffs','records'], equipment:['writeoffs'],
+    taxlog:['theft','writeoffs'], yearend:['incometax','writeoffs'], ownerpay:['ownerpay','incometax'], payroll:['hiring'],
+    payrollsetup:['hiring'], team:['hiring'], hire:['hiring'], count:['shrink'], week:['cash'], cashflow:['cash','bills'], safe:['cash','drawer'],
+    bizinfo:['structure','licenses'], records:['records'], importrec:['records'], vendorsetup:['contracts'], opps:['help'], decide:['cash'],
+    taxsum:['salestax','incometax']};
+  Object.entries(ONSCREEN).forEach(([view, ids]) => { if (!B.learnAt[view]) B.learnAt[view] = ids; if (B.tipAt) delete B.tipAt[view]; });
 })();
