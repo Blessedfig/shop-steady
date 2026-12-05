@@ -37,7 +37,7 @@ const IGNORE = [/Failed to load resource/i, /fonts\.(googleapis|gstatic)/i, /ser
     await page.waitForFunction(() => window.SSApp && window.SSApp.VIEWS);
     const views = await page.evaluate(() => Object.keys(window.SSApp.VIEWS));
     for (const tier of TIERS){
-      await page.evaluate(t => { const k = 'shop-steady-v1'; const s = JSON.parse(localStorage.getItem(k) || '{}'); s.tier = t; localStorage.setItem(k, JSON.stringify(s)); }, tier);
+      await page.evaluate(t => { const k = 'shop-steady-v1'; const s = JSON.parse(localStorage.getItem(k) || '{}'); s.tier = t; if (window.SSApp) window.SSApp.state().tier = t; localStorage.setItem(k, JSON.stringify(s)); }, tier);
       await page.goto(BASE + 'app/?demo#/home'); await page.waitForFunction(() => window.SSApp && window.SSApp.VIEWS);
       const list = ONLY.length ? views.filter(v => ONLY.includes(v)) : views;
       for (const v of list){

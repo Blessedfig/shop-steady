@@ -28,4 +28,18 @@ for round in 1 2; do
 done
 "${PSQL[@]}" < "$HERE/sql/privacy-test.sql" | grep -v "^ *[{(-]\|set_config\|^$"
 "${PSQL[@]}" < "$HERE/sql/papers-test.sql" | grep -v "^ *[{(-]\|set_config\|^$"
+# The one-paste file: it must match its parts, then apply cleanly (twice) on a fresh database that has only the base files.
+cp "$SB/go-live-everything.sql" "$DIR/one-paste.sql"; bash "$REPO/tools/build-one-paste.sh" >/dev/null
+cmp -s "$SB/go-live-everything.sql" "$DIR/one-paste.sql" || { echo "FAIL: supabase/go-live-everything.sql is out of date; run: bash tools/build-one-paste.sh"; cp "$DIR/one-paste.sql" "$SB/go-live-everything.sql"; exit 1; }
+"${PSQL[@]}" -c 'create database onepaste' >/dev/null
+P2=(as_pg psql -h "$DIR" -p 54329 -U postgres -d onepaste -v ON_ERROR_STOP=1 -q -X)
+"${P2[@]}" -c 'create extension if not exists pgcrypto with schema public' >/dev/null
+"${P2[@]}" < "$HERE/sql/stub-supabase.sql" >/dev/null
+for f in setup sync private-areas staff-safety ask morning-run; do "${P2[@]}" < "$SB/$f.sql" >/dev/null 2>&1 || { echo "FAIL one-paste base: $f.sql"; exit 1; }; done
+for round in 1 2; do
+  if ! out=$("${P2[@]}" < "$SB/go-live-everything.sql" 2>&1 >/dev/null); then echo "FAIL round $round: go-live-everything.sql"; echo "$out" | grep -v NOTICE | head -8; exit 1; fi
+  echo "ok round $round: go-live-everything.sql (one paste)"
+done
+"${P2[@]}" < "$HERE/sql/privacy-test.sql" | grep -v "^ *[{(-]\|set_config\|^$"
+"${P2[@]}" < "$HERE/sql/papers-test.sql" | grep -v "^ *[{(-]\|set_config\|^$"
 echo "All database files apply cleanly, twice."

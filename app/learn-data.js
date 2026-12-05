@@ -28,7 +28,8 @@ window.SSLearnData = (function(){
     {href:'#/bizinfo', sel:'#bizinfo [name=seller_permit]', say:'Type your Wisconsin seller\'s permit number here. Faire calls it a "resale tax ID".'},
     {sel:'#bizinfo button[type=submit]', say:'Tap Save. The browser helper can then type it into Faire for you.'}];
 
-  return {
+  // cues-data.js (loaded earlier) adds the body-language lessons' extras as window.SSCuesLearn
+  return Object.assign({
     'lesson:insurance': {
       exec:['A Business Owner\'s Policy (BOP) covers your stock and fixtures, injuries to customers, and your bills while you are closed after a covered disaster.',
         'What you get back depends on three things: the limit, the deductible, and replacement cost versus actual cash value.',
@@ -80,5 +81,5 @@ window.SSLearnData = (function(){
         s1:[{fill:'permit'}, {show:PERMIT_SHOW}, {site:'https://www.faire.com/', helper:true, t:'Open Faire'}],
         s2:[{fill:'vendor', name:'Faire', terms:'Net 60'}],
         s3:[{connect:'shopify'}]}}
-  };
+  }, window.SSCuesLearn || {}, window.SSCounterLearn || {}, window.SSBackroomLearn || {}, window.SSShiftLearn || {});
 })();

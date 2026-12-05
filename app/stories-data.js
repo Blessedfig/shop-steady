@@ -57,7 +57,7 @@
       unsure:['The paper\'s summary doesn\'t say which way newness tips the result; we\'d need the full paper for that.']},
 
     growth: {ic:'🌳', t:'Should a good store always try to grow?', verdict:'conflict', strength:'thin',
-      courses:[], lessons:['loans','ownerpay'], tags:'grow growth expand second location sell buyout scale bigger',
+      courses:[], lessons:['loans','ownerpay'], tags:'grow growth expand second location sell buyout scale bigger stay small',
       mba:'Growth builds value. A healthy business should expand: more locations, more sales, an eventual sale.',
       owner:'Some of the most admired small companies chose to be great instead of big: they turned down growth that would have cost them control, quality or the life they wanted.',
       evidence:'Bo Burlingham\'s book "Small Giants" profiles 14 companies that passed up "the growth treadmill", including Zingerman\'s in Ann Arbor, Anchor Brewing, Righteous Babe Records and Clif Bar. These are case stories, not a study: we only hear from the ones that made it.',
