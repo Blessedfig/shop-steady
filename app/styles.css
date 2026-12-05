@@ -897,3 +897,10 @@ body:has(.junefab:not([hidden])) main{padding-bottom:96px}
 .lo-pick{font-weight:600}
 .lo-closed,.lo-rule,.lo-skip{color:var(--muted, #666)}
 .lo-qtools select{max-width:12rem;min-height:36px;padding:.2rem .5rem;font-size:.9rem}
+/* Business papers (papers.js) */
+.papers-panel .plist{list-style:none;padding:0;margin:.4rem 0;display:grid;gap:.5rem}
+.papers-panel .pitem{border:1px solid var(--line);border-radius:12px;padding:.6rem .75rem;background:var(--card, #fff)}
+.papers-panel .pitem.ok{border-color:var(--calm)}
+.papers-panel .pitem p{margin:.35rem 0}
+.paper summary .chip{margin-right:.25rem}
+.sigpad{width:100%;max-width:600px;height:auto;aspect-ratio:3/1;border:2px dashed var(--line);border-radius:12px;background:#fff;touch-action:none;cursor:crosshair}

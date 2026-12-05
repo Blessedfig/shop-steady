@@ -395,6 +395,39 @@
       manager:'The owner holds the keys for this connection. If it stops, check the app\'s message first, then tell the owner which step it points to.',
       customer:null}
   };
+  // Papers each vendor's application asks for, and WHY this vendor asks (papers.js shows them with ticks for the owner).
+  // Ids are papers-data.js ids. A paper with no reason here uses its general "why vendors ask".
+  const PAPERS_FOR = {
+    prh:{s211:'The application asks you to attach your state resale certificate, and PRH\'s FAQ says to send it with your first order too, so they don\'t charge sales tax on it.',
+      ein:'Goes on the application as your federal tax ID; PRH matches it to your legal name.',
+      san:'Optional. PRH uses it (or its own free RHID) to route orders and to register you for Self-Service.'},
+    ss:{s211:'Attach it to the Word application so S&S doesn\'t charge sales tax on your orders.', ein:'The application asks for your federal tax ID.',
+      signature:'The Word application must be signed by the owner before S&S will process it.', san:'Asked on the application; leave "applied for" if you have none.',
+      refs:'Only the terms (credit) application asks. The prepaid form doesn\'t.'},
+    hachette:{s211:'Hachette won\'t process any order until the tax exemption form is in: one for every state they ship to (Wisconsin: your S-211).',
+      ein:'Their form asks for your tax ID, and the account name must match your tax papers exactly.',
+      refs:'Only for Net 30: one bank and three trade references. Paying by card needs none.'},
+    harper:{s211:'The Hub application asks you to attach your resale certificate.', ein:'Asked on the application as your tax ID.'},
+    macmillan:{s211:'MPS wants your signed S-211 emailed with the application.', ein:'The form asks for your Tax ID.',
+      permit:'The form asks for your resale permit number (your seller\'s permit).',
+      signature:'MPS takes a real ink (wet) signature only: print the form, sign by hand and scan it. Your saved signature won\'t do for them.'},
+    scholastic:{s211:'Required: the packet asks for a copy of your most recent S-211.', ein:'Asked on the request form (and the credit application).',
+      signature:'The packet\'s forms are signed by the owner or an officer.',
+      refs:'Only if you ask for credit: two bank and three trade references.', financials:'Only for credit above $5,000: financial statements.'},
+    bookazine:{s211:'Bookazine needs it on file before shipping tax-free.', ein:'Asked on the application.', signature:'The application they send must be signed.',
+      refs:'Only the credit section asks (it also has a personal guarantee). Prepay skips it.', financials:'The credit section asks for yearly sales.'},
+    lunar:{s211:'Lunar asks for your resale certificate when you register.',
+      storefront:'Lunar sells only to real shops. A storefront photo is the proof they asked this store for.',
+      lease:'Lunar accepts your lease instead of a storefront photo.'},
+    faire:{permit:'Faire calls your seller\'s permit number a "resale tax ID". With it, Faire stops charging you sales tax.',
+      storefront:'Faire may ask for proof of a store when it verifies you after your first order.'},
+    amazon:{s211:'Upload the signed S-211 to Amazon\'s Tax Exemption Program. Amazon won\'t take the seller\'s permit by itself.'}
+  };
+  // Nice to have, or one of two choices (Lunar takes a storefront photo OR your lease): shown, but not counted as missing.
+  const PAPERS_OPTIONAL = {prh:['san'], ss:['san'], lunar:['lease']};
+  Object.entries(PAPERS_FOR).forEach(([id, why]) => { if (guides[id]){ guides[id].needs = Object.keys(why); guides[id].needsWhy = why; guides[id].needsOptional = PAPERS_OPTIONAL[id] || []; } });
+  guides.macmillan.needsInk = ['signature']; // MPS takes ink signatures only: no tick for a saved signature
+
   // per-guide role notes where a role really does something
   guides.damaged.roles = {staff:'Found a dirty, bent or wet book in a box? Don\'t shelve it. Tap + damaged on its line at check-in, take a photo, and set it aside with the box for a lead.', lead:'You report it: Receiving > Report damage. Photos, what you want, copy the claim, send it, tap I sent it.', manager:'Watch the open claims and their deadlines on Home, and mark each one when the copies or credit come.', customer:null};
   guides.twilio.roles = {staff:'Callers to the order line talk to a cheerful robot that says it\'s a robot. If a caller asks for a person, take a message.', manager:'Phone orders show up under Phone orders: call back about prices, and order paid deposits under the limit.', customer:'Call the order line any time; a friendly robot takes your request, tells you the price and can text you a deposit link.'};

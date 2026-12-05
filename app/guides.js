@@ -143,7 +143,10 @@
     if (g.email) links.append(h('a',{class:'btn quiet sm', href:'mailto:'+g.email.to}, (g.apply ? 'Only if the form fails: email ' : 'No online form: email ')+g.email.to));
     full.append(freshLine(g), progressBar(g));
     if (links.childNodes.length) full.append(links);
-    if (g.needs && g.needs.length) full.append(h('p',{class:'small'}, h('b',null,'Have these ready: ')), docChips(g.needs));
+    // papers.js: each paper this vendor asks for, why this vendor asks, and (for the owner) a tick for what's on file
+    const papers = g.needs && g.needs.length && A.papersPanel ? A.papersPanel(g) : null;
+    if (papers) full.append(papers);
+    else if (g.needs && g.needs.length) full.append(h('p',{class:'small'}, h('b',null,'Have these ready: ')), docChips(g.needs));
     const extra = expert ? h('div') : null, more = expert ? {append:(...xs) => extra.append(...xs.flat(9).filter(x => x != null && x !== false))} : full;
     if (g.fields && g.fields.length) full.append(h('h3',null,'Where each answer is'),
       h('table',{class:'tbl small gfields'}, h('thead',null, h('tr',null, h('th',null,'The box asks for'), h('th',null,'Where to find it'))),

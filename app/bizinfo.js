@@ -68,6 +68,12 @@
     });
     body.append(f);
 
+    // the papers kit (papers.js): the files vendors ask for, kept beside the numbers
+    if (A.papersReady){ const kit = h('a',{class:'card', href:'#/papers', style:'display:block;text-decoration:none;color:inherit'});
+      const fill = () => { const r = A.papersReady(); kit.replaceChildren(h('h2',null,'🗂️ Business papers'),
+        h('p',{class:'small'}, 'The files vendor applications ask for: EIN letter, seller\'s permit, a signed S-211 per vendor, your signature, storefront photos and more, each with why vendors ask.'),
+        h('b',{class:'small'}, r.ready === r.total ? '✓ All ' + r.total + ' ready' : r.ready + ' of ' + r.total + ' ready. Open the kit →')); };
+      fill(); if (A.papersLoad) A.papersLoad().then(fill).catch(() => {}); body.append(kit); }
     body.append(h('div',{class:'card grid'}, h('h2',null,'The browser helper'),
       h('p',null,'Downtown Stube Helper sits beside vendor sites (Faire, Amazon, PRH Self-Service, Macmillan, Lunar, S&S, Scholastic, Bookazine and more) in Chrome, Edge or Firefox. It shows your shelf count, sales, cost and margin, open orders and who is waiting next to each book, adds items to your open orders, reads order confirmations into the app with AI after you check them, and fills these details into vendor forms when you click.'),
       h('p',{class:'small muted'},'Staff can use it too: they see stock and orders, not cost, sales or these details.'), A.guide ? A.guide('helper', 'How to install it') : null));

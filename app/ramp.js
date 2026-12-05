@@ -115,6 +115,7 @@
         L('licenses','Local licenses and permits','The city may want its own license or sign permit. Check before opening day.',5),
         T('biz','Save your business details','Saved once, filled into every vendor form for you.','#/bizinfo',10,{visit:true})]},
       {t:'Find your stock', intro:'Vendors want to see a real store. These steps get your accounts open.', tasks:[
+        T('papers','Gather your business papers','EIN letter, resale certificate, signature and storefront photos in one place, each with why vendors ask. Every application after that is quick.','#/papers',20,{visit:true}),
         T('vb','Learn how vendor accounts work','Terms, minimums, discounts and returns, in plain words.','#/vendorbasics',10,{basic:true,visit:true}),
         T('pick','Pick your vendors','Tick the ones you will use and how each one takes orders.','#/handover/vendors',15,{auto:ho('vendors')}),
         T('faire','Open a Faire account','Gifts and goods from small makers, with easy first orders.','#/guide/faire',15,{guide:'faire',auto:guideDone('faire')}),
@@ -333,7 +334,7 @@
     quests:'Small jobs worth points and sometimes a bonus.', calendar:'Everything coming up, on Today and in one list.',
     team:'Add each person, link their login so they clock in with one tap on their phone, and give them a PIN for the store tablet.', clock:'Tap Clock in when you start working. Your pay comes from these times.', timesheets:'Fix missed punches, then export for payroll.',
     logins:'Who can sign in, and at what level.', setup:'The store\'s name, type and role names, and a download of all your data.',
-    bizinfo:'Your business numbers, saved once, filled into vendor forms when you click.', records:'Leases, loans, insurance and tax papers, sorted.',
+    bizinfo:'Your business numbers, saved once, filled into vendor forms when you click.', papers:'The papers vendors ask for (EIN letter, resale certificates, signature, storefront photos), each with why they ask. Upload once, attach anywhere.', records:'Leases, loans, insurance and tax papers, sorted.',
     importrec:'Drop a folder of papers; each file is sorted for you to check.', notes:'Write it your way; the app makes it professional.',
     taxlog:'Log mileage, receipts and write-offs as they happen.', vendorsetup:'Open a new vendor account, step by step.', catalogs:'Load vendor title lists so Title search covers them.',
     schedule:'Tap a day to see or change who works.', kiosk:'Turn this device into the store tablet: people clock in with a PIN.',
@@ -341,7 +342,7 @@
     ask:'Ask anything about the store or the app. It answers from the store\'s own records.', alerts:'Get a notice on this device when something needs you.'
   });
   // A step-by-step guide that fits the screen (guides.js), when this build has it.
-  const GUIDE_OF = {shopify:'shopify', productfix:'shopify', bizinfo:'ein', social:'facebook', phone:'twilio', books:'quickbooks', records:'quickbooks', importrec:'quickbooks', payroll:'quickbooks', inbox:'mailbox', orders:'orderin'};
+  const GUIDE_OF = {papers:'s211', shopify:'shopify', productfix:'shopify', bizinfo:'ein', social:'facebook', phone:'twilio', books:'quickbooks', records:'quickbooks', importrec:'quickbooks', payroll:'quickbooks', inbox:'mailbox', orders:'orderin'};
   const BASICS_OF = {vendors:'#/vendorbasics', vendorsetup:'#/vendorbasics'};
   // Other modules add their own one-liners (basics.js: a lesson link on Loans, Expenses...). One tip system, so a screen never gets two.
   const tipText = x => typeof x === 'string' ? x : x && x.t;
