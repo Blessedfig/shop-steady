@@ -298,7 +298,8 @@
   function sections(){
     const c = C(), sh = c.shelf = c.shelf || {}, by = {};
     // shelf feet per section from the shared store-facts layer, when present (typed here wins)
-    const factFt = {}; try { (A.facts && A.facts.spaces ? A.facts.spaces({kind:'section'}) || [] : []).forEach(x => { const ft = +(x.shelfFt || x.shelf_ft) || 0; if (!ft) return; [x.name || x.id].concat((x.meta && x.meta.types) || []).forEach(n => { if (n && !factFt[n]) factFt[n] = ft; }); // a section matches by its name or any Shopify product type on it }); } catch(e){}
+    // a section matches by its name or any Shopify product type on it (meta.types)
+    const factFt = {}; try { (A.facts && A.facts.spaces ? A.facts.spaces({kind:'section'}) || [] : []).forEach(x => { const ft = +(x.shelfFt || x.shelf_ft) || 0; if (!ft) return; [x.name || x.id].concat((x.meta && x.meta.types) || []).forEach(n => { if (n && !factFt[n]) factFt[n] = ft; }); }); } catch(e){}
     const inv = A.demo && !(S().inv && S().inv[S().site] || []).length ? [] : (S().inv && S().inv[S().site]) || [];
     inv.forEach(r => { const k = r.cat || 'Other', x = by[k] = by[k] || {sec:k, sales:0, cogs:0, stock:0, items:0};
       x.sales += (+r.sold30 || 0) * 12 * (+r.price || 0); x.cogs += (+r.sold30 || 0) * 12 * (+r.cost || 0); x.stock += (+r.have || 0) * (+r.cost || 0); x.items++; });
