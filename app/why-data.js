@@ -190,6 +190,7 @@
     basics:['How business works, a few minutes at a time, from people who have been there.', 'decisions'],
     stories:['Real owners\' experience next to the textbook and the research.', 'decisions'],
     hr:['One file per person. Medical papers stay out of it, by law and by respect.', 'medical'],
+    credits:['See who shaped this app and why: every rule behind these screens came from a working store owner, so the way it works is how a real store runs.', ''],
     safety:['A second sign-in step makes a stolen password far less useful.', 'signin'],
     logins:['Everyone signs in as themselves, at their level: nobody sees more than they need.', 'signin'],
     alerts:['A notice when something needs you, instead of checking all day.', null],

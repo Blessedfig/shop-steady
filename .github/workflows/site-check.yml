@@ -59,6 +59,6 @@ jobs:
       - name: Feature checks (bills, compare, hand-over, hiring, keep in stock, papers, shelf count, comics, trends, why, guides)
         run: |
           set -e
-          for t in bills-test compare-test handover-test hire-test keepstock-test papers-test shelf-test sitcom-test trends-test why-test why-notes-test guides-test; do
+          for t in bills-test compare-test credits-test handover-test hire-test keepstock-test papers-test shelf-test sitcom-test trends-test why-test why-notes-test guides-test; do
             echo "== $t"; NODE_PATH="$PWD/node_modules" node shop-steady/tests/$t.js
           done
