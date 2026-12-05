@@ -54,7 +54,7 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
     if ((await acc()).items.find(i => i.id === id).where) bad(label + ' a password was saved'); else ok(label + ': typed password refused');
     await where.fill('Owner\'s password manager, Store folder'); await where.dispatchEvent('change'); await p.waitForTimeout(100);
     if (!/password manager/.test((await acc()).items.find(i => i.id === id).where || '')) bad(label + ' a place was not saved'); else ok(label + ': where it lives saved');
-    if (label === 'phone') await p.screenshot({path:OUT + '/access-1-list-phone.png'});
+    if (label === 'phone') await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove())); await p.screenshot({path:OUT + '/access-1-list-phone.png'});
 
     // Someone's leaving
     await p.fill('input[aria-label="Who is leaving"]', 'Pat');
@@ -69,7 +69,7 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
     const needs = await p.evaluate(() => SSAreas.needs.map(f => { try { return f(); } catch(e){ return []; } }).flat().map(x => x.t).join(' | '));
     if (!(await main()).includes("5 of 6 steps left") && !(await main()).includes("of 7 steps left")) bad(label + " ticked step vanished instead of counting down");
     if (!/Pat left: \d+ access step/.test(needs)) bad(label + ' no "needs you" line: ' + needs); else ok(label + ': Pat\'s open steps show under Things that need you');
-    if (label === 'phone'){ await p.evaluate(() => [...document.querySelectorAll('h2')].find(e => /leaving/.test(e.textContent)).scrollIntoView()); await p.screenshot({path:OUT + '/access-2-leaving-phone.png'}); }
+    if (label === 'phone'){ await p.evaluate(() => [...document.querySelectorAll('h2')].find(e => /leaving/.test(e.textContent)).scrollIntoView()); await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove())); await p.screenshot({path:OUT + '/access-2-leaving-phone.png'}); }
 
     // owner plan
     const succ = p.locator('input[aria-label="Who takes over the store"]');
@@ -78,7 +78,7 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
     await kit.fill('sealed envelope in the store safe'); await kit.dispatchEvent('change'); await p.waitForTimeout(100);
     a = await acc();
     if (a.plan.successor !== 'Jordan 715-555-0100' || !/envelope/.test(a.plan.kitAt)) bad(label + ' plan not saved: ' + JSON.stringify(a.plan)); else ok(label + ': successor plan saved');
-    if (label === 'desktop'){ await p.evaluate(() => [...document.querySelectorAll('h2')].find(e => /can't run/.test(e.textContent)).scrollIntoView()); await p.screenshot({path:OUT + '/access-3-plan-desktop.png'}); }
+    if (label === 'desktop'){ await p.evaluate(() => [...document.querySelectorAll('h2')].find(e => /can't run/.test(e.textContent)).scrollIntoView()); await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove())); await p.screenshot({path:OUT + '/access-3-plan-desktop.png'}); }
     // manager reads the plan but can't edit it
     await setTier('manager'); await go('#/home'); await go('#/access');
     if (!(await p.locator('input[aria-label="Who takes over the store"]').isDisabled())) bad(label + ' manager can edit the owner plan'); else ok(label + ': manager reads the plan, owner edits it');
