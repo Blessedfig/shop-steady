@@ -32,7 +32,7 @@
     saveSpace(x){ const l = local.list(); if (!x.id) x.id = uid(); const i = l.findIndex(y => y.id === x.id); if (i >= 0) l[i] = Object.assign(l[i], x); else l.push(x); A.save(true); return x.id; },
     removeSpace(id){ const s = S(), l = local.list(); s.spaces[s.site] = l.filter(x => x.id !== id && x.parent !== id); A.save(true); }
   };
-  const F = () => A.facts && typeof A.facts.spaces === 'function' ? A.facts : local;
+  const F = () => A.facts && typeof A.facts.spaces === 'function' && (typeof A.facts.ready !== 'function' || A.facts.ready()) ? A.facts : local;
   const shared = () => F() !== local;
   async function all(){ try { return (await F().spaces({site:S().site})) || []; } catch(e){ return local.spaces(); } }
   async function save(x){ x.site = x.site || S().site; const u = SD.USES[x.use] || {};
