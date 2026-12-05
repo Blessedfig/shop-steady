@@ -39,7 +39,7 @@
     else { const buf = await file.arrayBuffer(); const text = /pdf$/i.test(file.name) || file.type === 'application/pdf' ? await pdfText(buf) : /docx$/i.test(file.name) ? await docxText(buf) : new TextDecoder().decode(buf);
       if (!text.trim()) throw new Error('No text found in that file. If it is a scan, take a photo of it instead.'); body = {text:scrub(text), source:vendor}; }
     const {data, error} = await A.sb.functions.invoke('doc-import', {body});
-    if (error){ let code = ''; try { code = (await error.context.json()).error; } catch(e){} throw new Error(code === 'not-configured' ? 'AI reading is not switched on yet.' : code === 'busy' ? 'The reader is busy. Try again in a minute.' : 'The document could not be read ('+(code||'error')+').'); }
+    if (error) await A.fnThrow('doc-import', error, null, {busy:'The reader is busy. Try again in a minute.'});
     return {lines:(data.items||[]).map(it => ({id:uid(), code:it.isbn || '', t:it.title || '', a:it.author || '', qty:it.quantity || 0, cost:it.unit_cost, price:it.list_price, got:0, bad:0, quote:it.quote || '', check:it.isbn ? (it.isbn_valid ? '' : 'Check the ISBN') : ''})),
       charges:data.other_charges || [], date:data.document_date || ''};
   }
@@ -81,7 +81,7 @@
     v.append(f);
     const rows = here().slice(0, 60);
     v.append(h('div',{class:'card'}, h('h2',null,'Shipments'), rows.length ? h('div',{class:'list'}, rows.map(x => { const exp = x.lines.reduce((a,l) => a + (l.qty||0), 0), got = x.lines.reduce((a,l) => a + (l.got||0), 0);
-      return h('a',{class:'item',href:'#/shipment/'+x.id}, h('b',null, x.ven+(x.ref ? ' · '+x.ref : '')), h('span',{class:'small muted'}, STATUS[x.status]+' · '+x.lines.length+' lines · '+got+' of '+exp+' received · '+A.fmtDate(x.at)+(x.eta && x.status === 'ordered' ? ' · expected '+A.fmtDate(x.eta) : ''))); })) : h('p',{class:'muted'},'No shipments yet.')));
+      return h('a',{class:'item',href:'#/shipment/'+x.id}, h('b',null, x.ven+(x.ref ? ' · '+x.ref : '')), h('span',{class:'small muted'}, STATUS[x.status]+' · '+x.lines.length+' lines · '+got+' of '+exp+' received · '+A.fmtDate(x.at)+(x.eta && x.status === 'ordered' ? ' · expected '+A.fmtDate(x.eta) : '')+(x.claimBy && !x.claimed ? ' · claim by '+A.fmtDate(x.claimBy) : ''))); })) : h('p',{class:'muted'},'No shipments yet.')));
     v.append(h('div',{class:'card soft'}, h('h2',null,'Getting orders in'), h('ul',{class:'small'},
       h('li',null,'Penguin Random House and other publishers: save the invoice or packing slip PDF from the email or portal and add it to the shipment. A phone photo of the paper slip works too.'),
       h('li',null,'Faire: open the order and download its invoice or packing slip, or export orders as CSV, then add the file.'),
@@ -97,29 +97,33 @@
     // add lines
     const fi = h('input',{type:'file',accept:'.pdf,.docx,.txt,.csv,image/*','aria-label':'Invoice, packing slip, order CSV or photo'});
     const msg = h('p',{class:'small muted','aria-live':'polite'},'');
-    fi.addEventListener('change', async () => { const file = fi.files[0]; if (!file) return; msg.textContent = 'Reading '+file.name+'…';
+    const readFile = async file => { if (!file) return; msg.textContent = 'Reading '+(file.name || 'the photo')+'…';
       try {
         let got;
         if (/csv$/i.test(file.name) || file.type === 'text/csv'){ const lines = csvLines(await file.text()); if (!lines) throw new Error('No product columns found in that CSV.'); got = {lines, charges:[]}; }
         else got = await aiRead(file, x.ven);
         x.lines.push(...got.lines); x.charges.push(...got.charges); if (got.date && !x.docDate) x.docDate = got.date; x.file = file.name; A.save();
         toast(got.lines.length+' lines added. Check them below.'); A.route();
-      } catch(e){ msg.textContent = e.message; } });
+      } catch(e){ msg.textContent = e.message; } };
+    fi.addEventListener('change', () => readFile(fi.files[0]));
+    // the paper packing slip: straight from the camera on a phone or tablet
+    const slipPhoto = async () => { const p = await A.scanner.photo({max:2000, quality:0.85, file:true}); if (p) readFile(p.file); };
     if (x.status !== 'done') v.append(h('div',{class:'card grid'}, h('h2',null,'1. What was ordered'),
-      h('label',{class:'f'},'Add the invoice, packing slip or order file (PDF, Word, CSV or a photo)', fi), msg,
+      h('label',{class:'f'},'Add the invoice, packing slip or order file (PDF, Word, CSV or a photo)', fi),
+      h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:slipPhoto},'📸 Photo of the packing slip')), msg,
       h('p',{class:'small muted'},'The reader lists each line with a short quote so you can check it. Nothing is final until you check it in.')));
     // check in by scanning
     const cat = await (A.countCatalog ? A.countCatalog().catch(() => null) : null);
     const titleOf = code => { if (!cat) return ''; const k = cat.codes[code]; return k && cat.items[k] ? cat.items[k].t : ''; };
-    const inp = h('input',{type:'text',inputmode:'numeric',autocomplete:'off',placeholder:'Scan or type each item as you unpack, then Enter','aria-label':'Barcode'});
+    const sf = A.scanner.field(raw => checkIn(raw), {placeholder:'Scan or type each item as you unpack, then Enter'}), inp = sf.input;
     const last = h('p',{class:'msg big','aria-live':'polite'},'Ready.');
-    inp.addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); const code = norm(inp.value); inp.value = ''; if (!code) return;
+    function checkIn(raw){ if (x.status === 'done') return toast('This shipment is already checked in'); const code = norm(raw); if (!code) return;
       let l = x.lines.find(l => norm(l.code) === code);
       if (!l){ l = {id:uid(), code, t:titleOf(code) || '', a:'', qty:0, cost:null, price:null, got:0, bad:0, quote:'', check:'Not on the order'}; x.lines.push(l); }
       l.got = (l.got||0) + 1; if (x.status === 'ordered') x.status = 'arrived'; A.save();
       last.textContent = (!l.qty ? '⚠ Not on the order: ' : l.got > l.qty ? '⚠ Extra: ' : '✓ ')+(l.t || code)+' · '+l.got+(l.qty ? ' of '+l.qty : '');
-      last.className = 'msg big'+(l.qty && l.got > l.qty || !l.qty ? ' err' : ''); draw(); });
-    if (x.status !== 'done') v.append(h('div',{class:'card grid'}, h('h2',null,'2. Check in what arrived'), inp, last,
+      last.className = 'msg big'+(l.qty && l.got > l.qty || !l.qty ? ' err' : ''); draw(); }
+    if (x.status !== 'done') v.append(h('div',{class:'card grid'}, h('h2',null,'2. Check in what arrived'), inp, last, h('div',{class:'row'}, sf.cam), sf.box,
       h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }},'Everything on the list arrived'))));
     // lines table
     const box = h('div',{class:'tablewrap',tabindex:'0',role:'region','aria-label':'Shipment lines'});
@@ -145,18 +149,46 @@
       const toExp = h('input',{type:'checkbox',checked:showCost});
       v.append(h('div',{class:'card grid'}, h('h2',null,'3. Finish'),
         showCost ? h('label',{class:'checkrow'}, toExp, 'Add this invoice to Expenses (Inventory purchases)') : null,
-        h('p',{class:'small muted'},'Short or damaged items: contact the vendor for a credit. Damaged stock can be logged under Tax records as a write-off.'),
+        h('p',{class:'small muted'},'Short or damaged items: contact the vendor for a credit. Freight claims for hidden damage or shortages are usually due within 5 days, so the app sets a claim date. Keep the box and take photos. Damaged stock can be logged under Tax records as a write-off.'),
         h('button',{class:'btn',type:'button',onclick:()=>{ if (!x.lines.some(l => l.got)) return toast('Nothing has been checked in yet');
           finish(x, showCost && toExp.checked); A.save(); toast('Checked in'); A.route(); }},'Check in shipment')));
     }
+    if (x.status === 'done' && x.claimBy) v.append(claimCard(x));
     if (x.status === 'done') v.append(h('div',{class:'card grid'}, h('h2',null,'Update Shopify'),
       h('p',{class:'small muted'},'Download a file that adds the good copies to your Shopify counts. It uses the inventory export loaded under Stock count, so load a fresh one first if it is old.'),
       h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:()=>shopifyFile(x, cat)},'Download Shopify file'),
         h('button',{class:'btn ghost sm',type:'button',onclick:()=>download('received-'+(x.ven+'-'+(x.ref||x.at)).replace(/\W+/g,'-').toLowerCase()+'.csv','text/csv',toCsv([['Code','Title','Ordered','Received','Damaged','Cost each'], ...x.lines.map(l => [l.code,l.t,l.qty||0,l.got||0,l.bad||0,l.cost == null ? '' : l.cost])]))},'Download received list'))));
   }
 
+  // Vendor and freight claims (ABA/PartnerShip guidance): hidden damage or shortage within 5 days of delivery;
+  // publisher billing and shipping claims often within 60 days (Hachette 2024 terms). We remind at the shorter one.
+  const CLAIM_DAYS = 5;
+  const problems = x => x.lines.reduce((a,l) => ({short:a.short + Math.max(0,(l.qty||0)-(l.got||0)), bad:a.bad + (l.bad||0), extra:a.extra + Math.max(0,(l.got||0)-(l.qty||0))}), {short:0, bad:0, extra:0});
+  function claimCard(x){
+    const p = problems(x), left = Math.round((new Date(x.claimBy+'T12:00:00') - new Date(isoDay(new Date())+'T12:00:00')) / 864e5);
+    const card = h('div',{class:'card grid'}, h('h2',null, x.claimed ? 'Claim sent' : 'Claim with the vendor'),
+      h('p',null, [p.short ? p.short+' short' : '', p.bad ? p.bad+' damaged' : '', p.extra ? p.extra+' extra (tell them, so you aren\'t billed twice)' : ''].filter(Boolean).join(' · ')),
+      x.claimed ? h('p',{class:'small muted'}, 'Sent '+A.fmtDate(x.claimed.at.slice(0,10))+' by '+x.claimed.by+(x.claimed.note ? ' · '+x.claimed.note : ''))
+        : h('p',null, h('span',{class:'chip '+(left < 0 ? 'red' : left <= 2 ? 'amber' : '')}, left < 0 ? 'Claim date passed '+A.fmtDate(x.claimBy) : 'Claim by '+A.fmtDate(x.claimBy)+' ('+left+' day'+(left===1?'':'s')+' left)')));
+    if (!x.claimed && can(LEAD)){
+      const f = h('form',{class:'row'}, h('input',{type:'text',name:'n',maxlength:'140','aria-label':'Claim note',placeholder:'Who you contacted, claim number'}), h('button',{class:'btn sm',type:'submit'},'Mark claim sent'));
+      f.addEventListener('submit', e => { e.preventDefault(); x.claimed = {at:new Date().toISOString(), by:A.me(), note:String(new FormData(f).get('n')||'').trim()}; A.save(); toast('Claim marked as sent'); A.route(); });
+      card.append(f, h('p',{class:'small muted'},'Include the order number, the lines, and your photos. Credit usually comes on a later invoice.'));
+    }
+    // damage photos taken at check-in (kept on the device that took them, like receipt photos)
+    const ids = x.lines.flatMap(l => l.badPhotos || []);
+    if (ids.length && A.photos){ const strip = h('div',{class:'damagephotos'}); card.append(h('p',{class:'small'}, ids.length+' damage photo'+(ids.length > 1 ? 's' : '')+':'), strip);
+      ids.forEach(async id => { const d = await A.photos.get(id).catch(() => null); strip.append(d ? h('a',{href:d, download:'damage-'+(x.ref || x.ven).replace(/\W+/g,'-')+'-'+id+'.jpg'}, h('img',{src:d, alt:'Damage photo, tap to save'})) : h('span',{class:'small muted'},'(on another device)')); }); }
+    return card;
+  }
+
   function finish(x, toExp){
     x.status = 'done'; x.doneAt = new Date().toISOString(); x.doneBy = A.me();
+    { const p = problems(x); if (p.short || p.bad || p.extra) x.claimBy = A.addDays(isoDay(new Date()), CLAIM_DAYS); }
+    // Purchase history by ISBN (supabase/catalog.sql): shipments ordered outside the app (Faire, Amazon, the PRH portal)
+    // are recorded with vendor, date, quantity, cost and price. Orders made in the app are already recorded.
+    if (!x.po && !A.demo && A.sb) A.sb.rpc('record_outside_order', {p_vendor_name:x.ven, p_ref:x.ref || null, p_day:/^\d{4}-\d{2}-\d{2}$/.test(x.docDate||'') ? x.docDate : null,
+      p_rows:x.lines.map(l => ({code:l.code, title:l.t, qty:l.got || l.qty || 0, cost:l.cost == null ? '' : String(l.cost), price:l.price == null ? '' : String(l.price)}))}).then(r => { if (r.error && !/record_outside_order|schema cache/.test(r.error.message)) console.warn('purchase history', r.error.message); });
     // remember cost and vendor per code for reorders and special-order quotes
     const s = S(); s.costs = s.costs || {};
     x.lines.forEach(l => { if (l.code && l.cost != null) s.costs[norm(l.code)] = {cost:l.cost, ven:x.ven, at:isoDay(new Date())}; });
@@ -178,6 +210,9 @@
 
   A.register({id:'receiving', name:'Receiving', what:'Track orders from publishers, Faire, Amazon and others; read invoices and packing slips; check shipments in and update Shopify counts.', tiers:['lead','manager','owner'],
     views:{receiving:{t:'Receiving', ic:'📦', render:list}, shipment:{t:'Shipment', ic:'📦', render:shipment, hidden:true}}});
-  A.ownerHooks.push(v => { const open = here().filter(x => x.status !== 'done'); if (!open.length) return;
-    v.append(h('div',{class:'card'}, h('h2',null,'Shipments'), h('p',null, open.length+' not checked in yet'), h('a',{href:'#/receiving'},'Open Receiving'))); });
+  A.ownerHooks.push(v => { const open = here().filter(x => x.status !== 'done'), claims = here().filter(x => x.status === 'done' && x.claimBy && !x.claimed);
+    if (!open.length && !claims.length) return;
+    v.append(h('div',{class:'card'}, h('h2',null,'Shipments'), open.length ? h('p',null, open.length+' not checked in yet') : null,
+      claims.map(x => h('p',null, h('a',{href:'#/shipment/'+x.id}, x.ven+(x.ref ? ' '+x.ref : '')), ': vendor claim due '+A.fmtDate(x.claimBy))),
+      h('a',{href:'#/receiving'},'Open Receiving'))); });
 })();

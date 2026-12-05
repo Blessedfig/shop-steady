@@ -7,6 +7,9 @@
   const $ = id => document.getElementById(id);
 
   // ---------- tiny element builder (never sets innerHTML from user text) ----------
+  // Only web, mail, phone, in-app (#) and relative links, plus image data: a vendor website saved as "javascript:..." is dropped.
+  const safeUrl = v => { const t = String(v).replace(/[\u0000-\u0020]/g, '').toLowerCase();
+    return !/^[a-z][a-z0-9+.-]*:/.test(t) || /^(https?|mailto|tel|sms|blob):/.test(t) || /^data:image\/(png|jpe?g|gif|webp|svg\+xml);/.test(t); };
   function h(tag, attrs, ...kids){
     const e = document.createElement(tag);
     if (attrs) for (const k in attrs){
@@ -16,6 +19,7 @@
       else if (k === 'text') e.textContent = v;
       else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
       else if (v === true) e.setAttribute(k, '');
+      else if ((k === 'href' || k === 'src' || k === 'action') && !safeUrl(v)) e.setAttribute(k, '#'); // links typed into records can't run code
       else e.setAttribute(k, v);
     }
     for (const c of kids.flat(9)){
@@ -31,7 +35,23 @@
   const fmtTime = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}); };
   const money = n => (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2);
   const uid = () => Math.random().toString(36).slice(2,9);
-  function toast(msg){ const t = h('div',{class:'toast',role:'status'},msg); document.body.append(t); setTimeout(()=>t.remove(),2600); }
+  // Database and network messages in plain words, so nobody sees "JWT expired" or "violates check constraint".
+  const PLAIN = [
+    [/failed to fetch|networkerror|load failed|network request failed/i, 'No connection right now. Your change is kept on this device and goes through when you\'re back online.'],
+    [/jwt expired|invalid jwt|refresh token|session.*(missing|expired)/i, 'Your sign-in ran out. Sign out and back in, then try again.'],
+    [/\bnot-member\b/, 'This login is not on the store\'s team list. Ask the owner to add you under Team logins.'],
+    [/\bbig-removal\b/, 'That would remove most of a shared list, so it was not saved. A store manager can make big clean-ups.'],
+    [/\bpunch-(changed|removed)\b/, 'Finished clock times can only be fixed by a store manager (Timesheets). Nothing was changed.'],
+    [/\bpunch-time\b/, 'Clock times have to be for right now. Ask a store manager to fix an earlier time on Timesheets.'],
+    [/\bmfa-first\b/, 'Turn on two-step sign-in for your own login first (Sign-in safety), then sign in again with your code.'],
+    [/could not find the function|schema cache|(function|relation) .* does not exist/i, 'This part isn\'t set up in the database yet. The owner runs the setup file for it once in Supabase.'],
+    [/permission denied|row-level security|violates row/i, 'Your login can\'t change that. Ask a store manager or the owner.'],
+    [/duplicate key value/i, 'That one is already there.'],
+    [/violates (check|not-null|foreign key)|invalid input syntax/i, 'Something in that entry doesn\'t fit. Check the numbers and dates and try again.'],
+    [/rate limit|too many requests|\b429\b/i, 'Too many tries in a short time. Wait a minute and try again.']];
+  const plain = msg => { const m = String(msg == null ? '' : msg); const hit = PLAIN.find(([re]) => re.test(m)); return hit ? hit[1] : m; };
+  function toast(msg){ const text = plain(msg), t = h('div',{class:'toast'+(text.length > 70 ? ' long' : ''),role:'status'},text); document.body.append(t);
+    setTimeout(()=>t.remove(), Math.min(9000, Math.max(2600, text.length * 55))); } // long messages stay long enough to read
   function copy(text, btn){
     const done = () => { if(btn){ const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(()=>btn.textContent=o,1500);} else toast('Copied'); };
     try { navigator.clipboard.writeText(text).then(done, ()=>toast('Select the text and copy it')); } catch(e){ toast('Select the text and copy it'); }
@@ -40,7 +60,12 @@
 
   // ---------- saved state (this browser only; move to Supabase tables when ready) ----------
   const KEY = 'shop-steady-v1';
-  const fresh = () => Object.assign(JSON.parse(JSON.stringify(D.SEED)), {tier:'owner', site:D.SITES[0].id, mods:{}, setup:{}});
+  // Demo mode: no Supabase set up yet, or someone chose "Try the demo" (?demo in the address). Sample data only.
+  // Signed in, a device starts empty and fills from the shared copy: sample records must never reach real data.
+  const cfg = window.DESK_CONFIG || {};
+  let demo = /[?&]demo\b/.test(location.search); try { demo = demo || sessionStorage.getItem('shop-steady-demo') === '1'; } catch(e){}
+  demo = demo || !cfg.supabaseUrl || !window.supabase || /YOUR-PROJECT-REF/.test(cfg.supabaseUrl);
+  const fresh = () => Object.assign(demo ? JSON.parse(JSON.stringify(D.SEED)) : {inv:{}, exp:[]}, {tier:'owner', site:D.SITES[0].id, mods:{}, setup:{}});
   let S; try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch(e){ S = fresh(); }
   S.setup = S.setup || {};
   // save(true) stores on this device only; a plain save() also tells sync.js to send the change to the server.
@@ -56,31 +81,69 @@
   // ---------- views, modules and role tiers ----------
   // VIEWS: id -> {t:title, ic:icon, mod:module id}. Modules switch on/off per store and per role (owner decides).
   const VIEWS = {home:{t:'Home', ic:'🏠'}}, R = {}, homeHooks = [], ownerHooks = [];
+  // Each Home card remembers which module added it (the one registered just before), so areas.js can show it in that module's area.
+  let lastMod = null;
+  [homeHooks, ownerHooks].forEach(arr => { arr.push = function(...fs){ fs.forEach(f => { if (typeof f === 'function' && !f.mod) f.mod = lastMod; }); return Array.prototype.push.apply(this, fs); }; });
   // A view can also say min:'manager' (that role and up, whatever the module allows) and hidden:true (reached by link only).
-  function register(mod){ // mod: {id, name, what, tiers:[...], views:{id:{t,ic,render,min,hidden}}}
+  // area:'money' (with group:'Books and taxes') puts it in one of the five owner areas; see areas.js.
+  function register(mod){ // mod: {id, name, what, tiers:[...], views:{id:{t,ic,render,min,hidden,area,group}}}
     D.MODULES[mod.id] = D.MODULES[mod.id] || {name:mod.name, what:mod.what, tiers:mod.tiers};
-    for (const v in mod.views){ const x = mod.views[v]; VIEWS[v] = {t:x.t, ic:x.ic, mod:mod.id, min:x.min, hidden:!!x.hidden}; R[v] = x.render; }
+    lastMod = mod.id;
+    for (const v in mod.views){ const x = mod.views[v];
+      if (VIEWS[v] && VIEWS[v].mod && VIEWS[v].mod !== mod.id) console.warn('View "'+v+'" from '+mod.id+' replaces the one from '+VIEWS[v].mod);
+      VIEWS[v] = {t:x.t, ic:x.ic, mod:mod.id, min:x.min, hidden:!!x.hidden, area:x.area, group:x.group}; R[v] = x.render; }
   }
   // A module starts on when the location's business type lists it (or lists no modules at all); the owner can change it.
   const modState = m => ((S.mods[S.site]||{})[m]) || {on:!btype().modules || btype().modules.includes(m), tiers:(D.MODULES[m]||{}).tiers || D.TIERS.map(t=>t.id)};
   const RANK = {staff:1, lead:2, manager:3, owner:4};
+  // Signed in, "View as" offers only your own level and below (the database says which level you have).
+  const myRank = () => window.SSApp && window.SSApp.myRole ? (RANK[window.SSApp.myRole] || 1) : 4;
+  const clampTier = () => { if ((RANK[S.tier] || 1) > myRank()){ S.tier = window.SSApp.myRole; save(true); } };
   const viewOn = v => { const m = VIEWS[v] && VIEWS[v].mod; if (!m) return true; if (VIEWS[v].min && (RANK[S.tier]||1) < RANK[VIEWS[v].min]) return false;
     const st = modState(m); return st.on && st.tiers.includes(S.tier); };
   const listed = v => viewOn(v) && !VIEWS[v].hidden;
 
   // The first level (Front desk) gets a simple app: a few big buttons, no side menu, no level switcher.
-  const SIMPLE = [['checklists','✅','Today\'s checklist'],['till','💵','Cash drawer'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
+  const SIMPLE = [['jot','✍️','Customer wants a book'],['checklists','✅','Today\'s checklist'],['till','💵','Cash drawer'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
                   ['out','📝','We\'re out of…'],['custvoice','🗣️','A customer asked'],['teamvoice','💬','Message the owner'],['schedule','📅','My schedule and pay'],
-                  ['ask','🙋','Ask a question'],['training','🎓','Training']];
+                  ['handoff','🔁','Note for next shift'],['quests','⭐','Quests and bonuses'],['ask','🙋','Ask a question'],['training','🎓','Training'],['skills','🪜','What I can do'],['handbook','📖','How this store runs']];
   const simple = () => S.tier === 'staff';
+  // Front desk tiles show what is waiting behind them ("2 on hold", "3 of 5 done"). A module adds one with
+  // SSApp.badges.pickup = () => ({t:'2 on hold', hot:true}); hot ones stand out. Empty or null shows nothing.
+  const badges = {};
+  const badgeOf = k => { try { const b = badges[k] && badges[k](); return b && b.t ? b : null; } catch(e){ console.error(e); return null; } };
+  const WEEKDAY = {weekday:'long', month:'long', day:'numeric'};
   function simpleHome(v){
     const name = (window.SSApp.myName || '').split(/[ @]/)[0];
-    v.append(h('h1',{class:'simplehi'}, name ? 'Hi, '+name : 'Hi!'));
-    v.append(h('div',{class:'bigtiles'}, SIMPLE.filter(([k]) => VIEWS[k] && viewOn(k)).map(([k,ic,t]) => h('a',{class:'tile big',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},ic), h('b',null,t)))));
-    if (VIEWS.kiosk && viewOn('kiosk')) v.append(h('p',{class:'small muted'},'Clock in and out on the store tablet.'));
+    const line = badges._today ? (() => { try { return badges._today(); } catch(e){ return ''; } })() : '';
+    v.append(h('div',{class:'simplehead'}, h('h1',{class:'simplehi'}, name ? 'Hi, '+name : 'Hi!'),
+      h('p',{class:'muted'}, new Date().toLocaleDateString(undefined, WEEKDAY) + (line ? ' · '+line : ''))));
+    // Your own phone, linked on Team: clock in or out right here, one tap (shifts.js).
+    const ho = window.SSApp.handoffCard ? window.SSApp.handoffCard() : null; if (ho) v.append(ho); // the last shift's note comes first
+    const mc = window.SSApp.myClock ? window.SSApp.myClock() : null; if (mc) v.append(mc);
+    const tile = (k, ic, t, href, cls) => { const b = badgeOf(k);
+      return h('a',{class:'tile big'+(cls ? ' '+cls : ''),href:href || '#/'+k,'aria-label':b ? t+', '+b.t : null}, h('span',{class:'ic','aria-hidden':'true'},ic), h('b',null,t),
+        b ? h('span',{class:'badge'+(b.hot ? ' hot' : ''),'aria-hidden':'true'}, b.t) : null); };
+    // One thing at a time: the end-of-day recap and "Do this next" (ramp.js) sit above the buttons.
+    if (window.SSRamp){ const m = SSRamp.askMode && SSRamp.askMode(); if (m) v.append(m); const r = SSRamp.recap(); if (r) v.append(r); const c = window.SSJune ? SSJune.home() : SSRamp.card(); if (c) v.append(c); }
+    // On a new person's first days, buttons their plan hasn't reached yet wait under "More" (never locked).
+    const later = window.SSRamp && SSRamp.simpleLater ? SSRamp.simpleLater() : null;
+    const keys = SIMPLE.filter(([k]) => VIEWS[k] && viewOn(k));
+    const tiles = keys.filter(([k]) => !later || !later.has(k)).map(([k,ic,t]) => tile(k, ic, t));
+    const waiting = later ? keys.filter(([k]) => later.has(k)).map(([k,ic,t]) => tile(k, ic, t)) : [];
+    // Clock in right here on a tablet; phones keep the store tablet as the time clock.
+    const tablet = Math.min(screen.width, screen.height) >= 600 && (navigator.maxTouchPoints > 0 || matchMedia('(any-pointer:coarse)').matches);
+    const clock = VIEWS.clock && viewOn('kiosk');
+    if (clock && (tablet || (window.SSApp.clockShared && window.SSApp.clockShared())) && !mc) tiles.unshift(tile('clock', '⏱️', 'Clock in or out', '#/clock'));
+    v.append(h('div',{class:'bigtiles'}, tiles));
+    if (waiting.length) v.append(h('details',{class:'card later'}, h('summary',null, waiting.length+' more buttons open up as your first days go'),
+      h('div',{class:'bigtiles'}, waiting), h('button',{class:'linkbtn small',type:'button',onclick:()=>window.SSRamp.showAll()},'Show them all now')));
+    const hint = clock && !tablet && !mc && window.SSApp.clockHint ? window.SSApp.clockHint() : null;
+    if (hint) v.append(h('p',{class:'small muted'}, hint));
   }
   R.home = v => {
     if (simple()) return simpleHome(v);
+    if (window.SSAreas) return window.SSAreas.today(v);
     v.append(head(site().name+' · '+btype().name, 'Good to see you', 'Pick what you need. Owners can turn modules on or off for each role under Modules.'));
     const g = h('div',{class:'grid g3'});
     Object.keys(VIEWS).filter(k => k !== 'home' && listed(k)).forEach(k => g.append(h('a',{class:'tile',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},VIEWS[k].ic), h('b',null,VIEWS[k].t))));
@@ -91,10 +154,10 @@
   VIEWS.modules = {t:'Modules', ic:'🧩'};
   R.modules = v => {
     v.append(head('Owner', 'Modules and who sees them', 'Sell or switch on each module separately, or as a bundle. Changes apply to this store.'));
-    if (S.tier !== 'owner'){ v.append(h('div',{class:'card'},'Only the owner can change modules.')); return; }
+    if (S.tier !== 'owner'){ v.append(needLevel('owner', 'Changing modules')); return; }
     for (const m in D.MODULES){
       if (m === 'setup') continue; // always on for the owner
-      const st = modState(m), card = h('div',{class:'card'}, h('h2',null,D.MODULES[m].name), h('p',{class:'small muted'},D.MODULES[m].what));
+      const st = modState(m), card = h('div',{class:'card'}, h('h2',null,D.MODULES[m].name), h('p',{class:'small muted'},D.MODULES[m].what), D.PAUSED && D.PAUSED[m] ? h('p',{class:'small'},D.PAUSED[m]) : null);
       const set = () => { S.mods[S.site] = S.mods[S.site] || {}; S.mods[S.site][m] = st; save(); renderNav(current); };
       card.append(h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:st.on,onchange:e=>{st.on = e.target.checked; set();}}), 'On for this store'));
       D.TIERS.forEach(t => card.append(h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:st.tiers.includes(t.id),onchange:e=>{st.tiers = e.target.checked ? [...new Set([...st.tiers,t.id])] : st.tiers.filter(x=>x!==t.id); set();}}), tierName(t.id))));
@@ -104,15 +167,17 @@
 
   function renderNav(view){
     const nav = $('nav'); nav.textContent = '';
+    if (window.SSAreas && !simple()) return window.SSAreas.nav(nav, view);
     Object.keys(VIEWS).filter(listed).filter(k => k !== 'modules' || S.tier === 'owner')
       .forEach(k => nav.append(h('a',{href:'#/'+k,'aria-current':k===view?'page':null}, h('span',{class:'ic','aria-hidden':'true'},VIEWS[k].ic), VIEWS[k].t)));
   }
   function fillSwitchers(){
     const ts = $('tierSel'), ss = $('siteSel'); ts.textContent = ''; ss.textContent = '';
-    D.TIERS.forEach(t => ts.append(h('option',{value:t.id,selected:t.id===S.tier},tierName(t.id))));
+    clampTier();
+    D.TIERS.forEach(t => ts.append(h('option',{value:t.id,selected:t.id===S.tier,hidden:RANK[t.id] > myRank(),disabled:RANK[t.id] > myRank()},tierName(t.id))));
     D.SITES.forEach(s => ss.append(h('option',{value:s.id,selected:s.id===S.site},setupOf(s.id).name)));
   }
-  $('tierSel').addEventListener('change', e => { S.tier = e.target.value; save(); go('home'); });
+  $('tierSel').addEventListener('change', e => { S.tier = e.target.value; clampTier(); save(true); fillSwitchers(); go('home'); });
   $('siteSel').addEventListener('change', e => { S.site = e.target.value; save(); fillSwitchers(); route(); });
   let current = 'home', param = '';
   function go(v){ if (location.hash === '#/'+v) route(); else location.hash = '#/'+v; }
@@ -126,20 +191,53 @@
     S.mods._basic2 = true; save();
   }
   function route(){
+    clampTier();
     basicTier();
     const m = (location.hash||'').match(/^#\/([a-z]+)(?:\/(.*))?/);
+    // A screen this person can't open right now: explain why on the screen itself, don't drop them Home quietly.
+    const blocked = m && VIEWS[m[1]] && !viewOn(m[1]) ? m[1] : null;
     current = m && VIEWS[m[1]] && viewOn(m[1]) ? m[1] : 'home';
     param = m && m[2] ? decodeURIComponent(m[2]) : '';
-    renderNav(current);
+    renderNav(current); netbar();
     const main = $('main'); main.textContent = '';
     document.body.classList.toggle('simple', simple());
     document.body.classList.toggle('stafflogin', window.SSApp.myRole === 'staff');
     const view = h('div',{class:'view'});
     if (simple() && current !== 'home') view.append(h('a',{class:'btn ghost sm backhome',href:'#/home'},'← Home'));
-    (R[current] || R.home)(view); main.append(view);
+    else if (window.SSAreas) window.SSAreas.crumb(view, current);
+    // Viewing below your own level ("View as")? Say so on every screen, with the way back.
+    const A = window.SSApp;
+    // (Not on the Front desk screens: a shared store tablet may be signed in as the owner on purpose.)
+    if (A.myRole && !simple() && (RANK[A.myRole]||1) > (RANK[S.tier]||1))
+      view.append(h('div',{class:'viewbar',role:'note'}, h('span',null,'You are viewing as '+tier().name+'. Some '+tierName(A.myRole)+' tools are hidden.'),
+        h('button',{class:'linkbtn',type:'button',onclick:()=>{ S.tier = A.myRole; save(true); A.fillSwitchers(); route(); }},'Back to '+tierName(A.myRole)+' view')));
+    if (blocked) cantOpen(view, blocked); else (R[current] || R.home)(view);
+    // "?" explain-this on every title, and (guided mode) a first-time tip (ramp.js)
+    if (!blocked && window.SSRamp && window.SSRamp.decorate) try { window.SSRamp.decorate(view, current); } catch(e){ console.error(e); }
+    // "Something here confusing?" at the foot of the screen, and the private screen-use count (trial.js)
+    if (!blocked && A.trial) A.trial.decorate(view, current);
+    main.append(view);
     window.scrollTo(0,0);
   }
   window.addEventListener('hashchange', () => { if (!$('app').hidden) route(); });
+
+  // Front desk gets a slim header: the level and store switchers, Password and Sign out sit behind one Menu button.
+  { const mb = $('menuBtn'), top = document.querySelector('header.top');
+    if (mb && top){ mb.addEventListener('click', () => { const open = !top.classList.contains('open'); top.classList.toggle('open', open); mb.setAttribute('aria-expanded', String(open)); });
+      window.addEventListener('hashchange', () => { top.classList.remove('open'); mb.setAttribute('aria-expanded','false'); }); } }
+
+  // Offline: a plain banner says the work is safe on this device and how much is waiting to send (sync.js tells us).
+  function netbar(){
+    const bar = $('netbar'); if (!bar) return;
+    const sy = window.SSApp && window.SSApp.sync, off = navigator.onLine === false, failing = !!(sy && sy.failing && sy.failing());
+    if (!off && !failing){ bar.hidden = true; return; }
+    const w = sy && sy.waiting ? sy.waiting() : 0, stuck = !off && w > 0;
+    bar.hidden = !(off || stuck);
+    if (bar.hidden) return;
+    bar.textContent = (off ? 'You\'re offline. Keep working: everything is saved on this device' : 'Can\'t reach the server right now. Your work is saved on this device')
+      + (w ? ' and '+w+' change'+(w === 1 ? ' is' : 's are')+' waiting to send.' : '.') + (off ? ' It sends by itself when the internet is back.' : ' It will try again.');
+  }
+  window.addEventListener('online', netbar); window.addEventListener('offline', netbar); document.addEventListener('ss-sync', netbar);
 
   // ---------- calendar, spreadsheet and chat helpers (no customer details leave the app: title, role, link) ----------
   const TZ = D.TIMEZONE || 'America/Chicago';
@@ -183,17 +281,120 @@
     actions:[{type:'Action.OpenUrl', title:'Open in the app', url:appUrl(e)}]}}]});
   const chatPayload = e => ({text:'*'+e.title+'*\n'+fmtDate(e.date)+(e.time?' · '+e.time:'')+'\n'+(e.note||'')+'\n<'+appUrl(e)+'|Open in the app>'});
 
+  // ---------- "why can't I?" ----------
+  // A screen that hides or locks something because of the level, "View as", a module switch or a missing setting
+  // says why here, in plain words, with the button or link that fixes it. Never hide an action without one of these.
+  const supaDash = () => { const m = /https:\/\/([a-z0-9]+)\.supabase\.co/.exec(cfg.supabaseUrl || ''); return 'https://supabase.com/dashboard'+(m ? '/project/'+m[1] : ''); };
+  const SUPA = {sql:() => supaDash()+'/sql/new', secrets:() => supaDash()+'/functions/secrets', functions:() => supaDash()+'/functions', users:() => supaDash()+'/auth/users'};
+  const who = min => min === 'owner' ? 'the '+tierName('owner') : 'a '+tierName(min)+(min === 'manager' ? ' or the '+tierName('owner') : ' and up');
+  const ext = (href, text, cls) => h('a',{class:cls || 'btn ghost sm',href,target:'_blank',rel:'noopener'}, text);
+  // The fix for "I'm the owner but the app says I'm not": one line for Supabase's SQL Editor, for this login only.
+  function ownerFix(){
+    const email = String((window.SSApp && window.SSApp.myEmail) || 'you@example.com').replace(/'/g, "''");
+    const sql = "update public.desk_members set role = 'owner' where email = '"+email+"';";
+    const b = h('button',{class:'btn sm',type:'button',onclick:()=>copy(sql, b)},'Copy the fix');
+    return h('div',{class:'whyfix'}, h('p',{class:'small'},'Is this your store? Then your login is not marked as owner in the database yet. Copy this line, paste it in Supabase > SQL Editor, press Run, then reload this page:'),
+      h('code',{class:'sqlfix'}, sql), h('div',{class:'row'}, b, ext(SUPA.sql(), 'Open the SQL Editor')),
+      h('p',{class:'small muted'},'If someone else is the owner, ask them to raise your level under Team logins.'));
+  }
+  // needLevel('owner', 'Connecting Shopify') -> a card (or, with {inline:true}, a short line) that says whether
+  // "View as" or the login's own level is the reason, with a one-tap switch when it is only "View as".
+  function needLevel(min, what, o){
+    o = o || {};
+    const A = window.SSApp, need = RANK[min] || 4, mine = myRank(), signed = !!A.myRole;
+    const box = h('div',{class:o.inline ? 'why small' : 'card warn why', role:'note'});
+    if (!o.inline) box.append(h('h2',null, what+' is for '+who(min)));
+    if (mine >= need){
+      const sw = h('button',{class:'btn sm',type:'button',onclick:()=>{ S.tier = min; save(true); A.fillSwitchers(); route(); }},'Switch to '+tierName(min)+' view');
+      box.append(h('p',null, (o.inline ? what+' is for '+who(min)+'. ' : '')+'You are viewing the app as '+tier().name+' ("View as" at the top). '), h('div',{class:'row'}, sw));
+    } else if (signed){
+      box.append(h('p',null, (o.inline ? what+' is for '+who(min)+'. ' : '')+'Your login'+(A.myEmail ? ' ('+A.myEmail+')' : '')+' is set as '+tierName(A.myRole)+' in the database.'));
+      if (min === 'owner') box.append(h('details',{open:o.open || null}, h('summary',{class:'small'},'I\'m the owner of this store'), ownerFix()));
+      else box.append(h('p',{class:'small muted'},'The owner can raise your level under Team logins.'));
+    } else box.append(h('p',null,'Pick '+tierName(min)+' in "View as" at the top.'));
+    return box;
+  }
+  // "Run supabase/x.sql": the SQL Editor and the file itself, one tap each (the owner's job; others are told to ask).
+  const REPO = 'https://github.com/blessedfig/shop-steady/blob/main/supabase/';
+  function sqlLinks(file){
+    if (window.SSApp.myRole && window.SSApp.myRole !== 'owner') return h('span',{class:'small'},' Ask the owner to do this.');
+    return h('span',{class:'sqllinks small'}, ' ', ext(SUPA.sql(),'Open the SQL Editor','linkbtn'), file ? [' · ', ext(REPO+file, 'Open '+file, 'linkbtn')] : null);
+  }
+  // A thing that needs a setting outside the app (a Supabase secret, a SQL file, a deployed function).
+  // whyCard('The AI key is not set', 'Add ANTHROPIC_API_KEY ...', [['Open Supabase secrets', SUPA.secrets()]])
+  function whyCard(title, text, links, o){
+    o = o || {};
+    const owner = !window.SSApp.myRole || window.SSApp.myRole === 'owner';
+    const box = h('div',{class:o.inline ? 'why small' : 'card warn why', role:'note'}, o.inline ? null : h('h2',null,title),
+      h('p',null, o.inline ? title+'. ' : '', owner ? text : (o.staff || 'Ask the owner to set this up.')));
+    if (owner && links && links.length) box.append(h('div',{class:'row'}, links.map(([t, href], i) => /^#/.test(href) ? h('a',{class:i ? 'btn ghost sm' : 'btn sm',href},t) : ext(href, t, i ? 'btn ghost sm' : 'btn sm'))));
+    return box;
+  }
+  // What a Supabase function's error means, in words: not deployed, a missing secret, or the person's level.
+  const SECRET = {ask:'ANTHROPIC_API_KEY', 'doc-import':'ANTHROPIC_API_KEY', 'note-polish':'ANTHROPIC_API_KEY', 'records-import':'ANTHROPIC_API_KEY', 'page-assist':'ANTHROPIC_API_KEY',
+    'phone-line':'ANTHROPIC_API_KEY (and TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)', mailbox:'ANTHROPIC_API_KEY', 'send-order':'RESEND_API_KEY and ORDER_FROM', 'shopify-auth':'SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET'};
+  async function fnErr(fn, error, data){
+    let code = data && data.error, status = 0;
+    if (error){ status = error.context && error.context.status || 0; if (!code) try { code = (await error.context.json()).error; } catch(e){} }
+    const name = String(fn).split('?')[0], A = window.SSApp;
+    const owner = !A.myRole || A.myRole === 'owner', ask = ' Ask the owner to set it up.';
+    let msg = code || (error && error.message) || 'Something went wrong', fix = null;
+    if (/not-configured|no-key/.test(code || '')) { msg = 'This needs a key that is not saved in Supabase yet ('+(SECRET[name] || 'see the setup notes')+').'+(owner ? '' : ask); fix = SUPA.secrets(); }
+    else if (code === 'bad-key') { msg = 'Supabase has a key for this, but the provider turned it down ('+(SECRET[name] || 'key')+'). Paste a fresh one.'+(owner ? '' : ask); fix = SUPA.secrets(); }
+    else if (code === 'limit') msg = 'That\'s today\'s limit for this login. It resets tomorrow.';
+    else if (code === 'not-set-up') { msg = 'This needs one database step first (a setup file run once in Supabase).'+(owner ? '' : ask); fix = SUPA.sql(); }
+    else if (code === 'no-stripe') { msg = 'The store\'s Stripe key is not saved yet (Supabase secret PHONE_STRIPE_KEY).'+(owner ? '' : ask); fix = SUPA.secrets(); }
+    else if (code === 'owner-only') msg = 'Only the '+tierName('owner')+' can do this. Your login is set as '+tierName(A.myRole || S.tier)+'.';
+    else if (code === 'manager-only') msg = 'Only a '+tierName('manager')+' or the '+tierName('owner')+' can do this. Your login is set as '+tierName(A.myRole || S.tier)+'.';
+    else if (status === 404 || (error && /FunctionsFetchError|Failed to send a request/i.test(error.name+' '+error.message))) { msg = 'The "'+name+'" service is not running in Supabase yet (the function is not deployed).'+(owner ? '' : ask); fix = SUPA.functions(); }
+    return {code, msg, fix: owner ? fix : null};
+  }
+  // fnErr as a toast with a way to fix it: the message, then (for the owner) the Supabase page that fixes it.
+  function fixToast(r){
+    if (!r.fix) return toast(r.msg);
+    r = Object.assign({}, r, {msg:plain(r.msg)});
+    const web = /^https?:/.test(r.fix);
+    const t = h('div',{class:'toast long',role:'status'}, r.msg+' ', h('a',{href:r.fix,target:web ? '_blank' : null,rel:web ? 'noopener' : null,onclick:()=>t.remove()}, r.fixText || (web ? 'Fix it in Supabase' : 'Fix it')));
+    document.body.append(t); setTimeout(()=>t.remove(), 9000);
+  }
+  async function fnToast(fn, error, data){ const r = await fnErr(fn, error, data); fixToast(r); return r; }
+  // An Error from a function call that knows its fix (e.fix): toast it with the link.
+  const errToast = (e, prefix) => fixToast({msg:(prefix || '')+(e && e.message || e), fix:e && e.fix});
+  // Throw what a function call's error means, carrying the fix link.
+  async function fnThrow(fn, error, data, words){ const r = await fnErr(fn, error, data); const e = new Error((words && r.code && words[r.code]) || r.msg); e.fix = r.fix; e.code = r.code; throw e; }
+  // A screen someone can't open here: say why (level, "View as", module switched off) instead of going Home quietly.
+  function cantOpen(v, id){
+    const x = VIEWS[id], st = x.mod ? modState(x.mod) : null, modName = x.mod && D.MODULES[x.mod] ? D.MODULES[x.mod].name : x.t;
+    v.append(head('Can\'t open this here', x.t, null));
+    if (x.min && (RANK[S.tier]||1) < RANK[x.min]) v.append(needLevel(x.min, x.t));
+    else if (st && !st.on){
+      if (S.tier === 'owner') v.append(whyCard(modName+' is switched off for this store', 'Turn it on under Modules and this screen opens.', [['Open Modules', '#/modules']]));
+      else v.append(h('div',{class:'card warn why'}, h('h2',null, modName+' is switched off for this store'), h('p',null,'The owner turns modules on under Modules.'),
+        myRank() >= 4 ? needLevel('owner', 'Changing modules', {inline:true}) : null));
+    } else if (st){
+      const ok = D.TIERS.map(t => t.id).filter(t => st.tiers.includes(t)), reach = ok.filter(t => RANK[t] <= myRank()).sort((a,b) => RANK[b] - RANK[a])[0];
+      const card = h('div',{class:'card warn why'}, h('h2',null, modName+' is on for '+(ok.map(tierName).join(', ') || 'nobody')+' only'));
+      if (reach){ card.append(h('p',null,'You are viewing the app as '+tier().name+'.'), h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:()=>{ S.tier = reach; save(true); window.SSApp.fillSwitchers(); route(); }},'Switch to '+tierName(reach)+' view'))); }
+      else card.append(h('p',null,'Your level can\'t open it. The owner can change who sees it under Modules, or raise your level under Team logins.'));
+      v.append(card);
+    }
+    v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/home'},'← Home')));
+  }
+
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
   window.SSApp = {D, h, me, state:()=>S, save, toast, copy, site, tier, btype, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
-    teamsPayload, chatPayload, R, VIEWS, register, viewOn, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, param:()=>param, homeHooks, ownerHooks};
+    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges,
+    needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks};
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------
   function gate(msg, err){ $('app').hidden = true; $('gate').hidden = false; const m = $('gateMsg'); m.textContent = msg||''; m.hidden = !msg; m.className = 'msg'+(err?' err':''); }
-  const cfg = window.DESK_CONFIG || {};
-  // Demo mode: no Supabase set up yet, or someone chose "Try the demo" (?demo in the address). Sample data only.
-  let demo = /[?&]demo\b/.test(location.search); try { demo = demo || sessionStorage.getItem('shop-steady-demo') === '1'; } catch(e){}
-  window.SSApp.demo = demo || !cfg.supabaseUrl || !window.supabase || /YOUR-PROJECT-REF/.test(cfg.supabaseUrl);
+  // The second step of two-step sign-in: only the code form shows until it is done (see safety.js).
+  function mfaStep(on){ ['pwForm','codeForm'].forEach(id => { if ($(id)) $(id).hidden = on || (id === 'codeForm'); });
+    const soft = $('sendBtn') && $('sendBtn').closest('.card'); if (soft) soft.hidden = on;
+    if ($('demoBtn')) $('demoBtn').hidden = on;
+    $('mfaForm').hidden = !on; if (on) setTimeout(() => $('mfaCode').focus(), 50); }
+  window.SSApp.demo = demo;
   $('demoBtn') && $('demoBtn').addEventListener('click', () => { try { sessionStorage.setItem('shop-steady-demo','1'); } catch(e){} location.reload(); });
   if (window.SSApp.demo){
     $('gate').hidden = true; $('app').hidden = false; $('whoEmail').textContent = 'Demo with sample data';
@@ -220,22 +421,41 @@
     const {error} = await sb.auth.verifyOtp({email:emailVal(), token:$('code').value.replace(/\D/g,''), type:'email'});
     if (error) gate('That code did not work or has expired. Send a new one.', true);
   });
+  $('mfaForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const code = $('mfaCode').value.replace(/\D/g,''); if (code.length !== 6){ gate('The code is 6 digits.', true); return; }
+    try {
+      const {data:f, error:e1} = await sb.auth.mfa.listFactors(); if (e1) throw e1;
+      const t = (f.totp || []).find(x => x.status === 'verified'); if (!t) throw new Error('no-factor');
+      const {error} = await sb.auth.mfa.challengeAndVerify({factorId:t.id, code}); if (error) throw error;
+      $('mfaCode').value = ''; gate('');  // the signed-in event that follows opens the app
+    } catch(err){ gate(/invalid|expired|code/i.test(err.message||'') ? 'That code did not match. Codes change every 30 seconds: type the one showing now.' : 'Could not check the code. Try again in a moment.', true); $('mfaCode').select(); }
+  });
+  $('mfaCancel').addEventListener('click', () => { mfaStep(false); sb.auth.signOut(); });
   $('signOut').addEventListener('click', () => sb.auth.signOut());
   $('pwChange').addEventListener('click', () => { if (window.SSPw && user) SSPw.change(sb, user); });
   async function onSession(session){
-    if (!session){ user = null; gate(''); return; }
+    if (!session){ user = null; mfaStep(false); gate(''); return; }
     if (user && user.id === session.user.id) return;
     const r = await sb.rpc('is_desk_member');
     if (r.error || !r.data){ gate(r.error ? 'Could not check access. Try reloading.' : 'This email is not on the staff list yet. Ask the owner to add you.', true); await sb.auth.signOut(); return; }
+    // Two-step sign-in: a login with an authenticator app set up types its code before the app opens.
+    try { const {data:al} = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (al && al.nextLevel === 'aal2' && al.currentLevel !== 'aal2'){ gate(''); mfaStep(true); return; } } catch(e){}
+    mfaStep(false);
     user = session.user;
     if (location.hash && /access_token|error/.test(location.hash)) history.replaceState(null,'',location.pathname+'#/home');
+    window.SSApp.myEmail = (user.email || '').toLowerCase();
     $('whoEmail').textContent = user.email || ''; $('gate').hidden = true; $('app').hidden = false;
     if (window.SSApp.sync) try { await window.SSApp.sync.start(sb); } catch(e){ console.error(e); }
     fillSwitchers(); route();
     if (window.SSPw) SSPw.afterSignIn(sb, user, how);
   }
-  (window.SSIdle ? SSIdle.guard(sb) : Promise.resolve()).then(() => {
+  // Start once every module script has run: a quick sign-in check could otherwise finish before sync.js loads,
+  // leaving the device unsynced and at whatever level it last showed.
+  const boot = () => (window.SSIdle ? SSIdle.guard(sb) : Promise.resolve()).then(() => {
     sb.auth.onAuthStateChange((_e, session) => setTimeout(() => onSession(session), 0));
     sb.auth.getSession().then(({data}) => onSession(data.session));
   });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

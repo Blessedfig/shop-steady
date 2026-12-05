@@ -14,13 +14,20 @@ window.APP_DATA = {
   // Add a type by copying one of these. "modules" lists the module ids that start switched on for that type.
   BUSINESS_TYPES: {
     bookstore: {name:'Bookstore', tiers:{staff:'Front desk', lead:'Shift lead', manager:'Store manager', owner:'Owner'},
-      items:'titles', usesIsbn:true, modules:['shifts','frontdesk','training','till','shopify','ask','hr','decide','weekly','voice','count','people','notes','taxlog','receiving','inventory','expenses','setup','logins']},
+      items:'titles', usesIsbn:true, modules:['shifts','scanner','frontdesk','training','guides','till','shopify','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','notes','taxlog','receiving','inventory','expenses','setup','logins','alerts','bizinfo','handover']},
     retail:    {name:'Retail shop', tiers:{staff:'Front desk', lead:'Shift lead', manager:'Store manager', owner:'Owner'},
-      items:'products', usesIsbn:false, modules:['shifts','frontdesk','training','till','shopify','ask','hr','decide','weekly','voice','count','people','notes','taxlog','receiving','inventory','expenses','setup','logins']},
+      items:'products', usesIsbn:false, modules:['shifts','scanner','frontdesk','training','guides','till','shopify','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','notes','taxlog','receiving','inventory','expenses','setup','logins','alerts','bizinfo','handover']},
     cafe:      {name:'Café or food counter', tiers:{staff:'Barista', lead:'Shift lead', manager:'Manager', owner:'Owner'},
-      items:'supplies', usesIsbn:false, modules:['shifts','frontdesk','training','till','shopify','ask','hr','decide','weekly','voice','count','people','notes','taxlog','receiving','inventory','expenses','setup','logins']},
+      items:'supplies', usesIsbn:false, modules:['shifts','scanner','frontdesk','training','guides','till','shopify','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','notes','taxlog','receiving','inventory','expenses','setup','logins','alerts','bizinfo','handover']},
     services:  {name:'Services or rentals', tiers:{staff:'Front desk', lead:'Lead', manager:'Manager', owner:'Owner'},
-      items:'supplies', usesIsbn:false, modules:['shifts','frontdesk','training','till','shopify','ask','hr','decide','weekly','voice','count','people','notes','taxlog','receiving','inventory','expenses','setup','logins']}
+      items:'supplies', usesIsbn:false, modules:['shifts','scanner','frontdesk','training','guides','till','shopify','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','notes','taxlog','receiving','inventory','expenses','setup','logins','alerts','bizinfo','handover']}
+  },
+  // Paused for now (Dec 4 review): built and working, but off for new stores until real use shows they're worth the upkeep.
+  // The owner can still switch any of them on under Modules.
+  PAUSED: {
+    phone:'Paused for now: a phone robot brings phone bills, call and text rules, and the risk of a bad call in front of a customer. Turn it on only if you want to try it.',
+    rewards:'Paused for now: Shopify POS already has rewards apps, and a second app for customers to install is extra work for them.',
+    opps:'Paused for now: grants and loans change often, so this list needs regular re-checking before you rely on it.'
   },
   // Locations (Steady Shift called these "homes" or "sites"). One is enough to start.
   // The demo shows one retail store and one service business under the same owner.

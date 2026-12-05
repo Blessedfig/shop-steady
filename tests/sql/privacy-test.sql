@@ -1,0 +1,58 @@
+-- Checks secure.sql part 6 on the throwaway test database (run by tests/sql-apply.sh after every file has applied).
+-- A Front desk login must not read other people's finished punches, item costs or expenses, and its saves must
+-- keep what it couldn't see.
+\set ON_ERROR_STOP 1
+begin;
+insert into public.desk_members (email, role) values ('owner@test.local','owner'), ('desk@test.local','staff') on conflict (email) do update set role = excluded.role;
+delete from public.app_docs where key in ('shifts','inv','exp','pay');
+insert into public.app_docs (key, data, version) values
+ ('pay',    '{"people":{"p1":{"rate":15,"email":"desk@test.local"},"p2":{"rate":18,"email":"other@test.local"}}}', 1),
+ ('shifts', '{"v":1,"team":[{"id":"p1","n":"Dee"},{"id":"p2","n":"Ollie"}],"punches":{"main":[
+     {"id":"a","pid":"p1","who":"Dee","in":"2026-12-01T15:00:00Z","out":"2026-12-01T20:00:00Z"},
+     {"id":"b","pid":"p2","who":"Ollie","in":"2026-12-01T15:00:00Z","out":"2026-12-01T21:00:00Z"},
+     {"id":"c","pid":"p2","who":"Ollie","in":"2026-12-02T15:00:00Z","out":null}]}}', 1),
+ ('inv',    '{"main":[{"isbn":"9780000000101","t":"Novel","cost":10.8,"price":18,"have":2}]}', 1),
+ ('exp',    '[{"id":"e1","amt":40}]', 1);
+
+-- as the Front desk login
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"desk@test.local","sub":"00000000-0000-0000-0000-000000000001"}', true);
+do $$
+declare d jsonb; n int;
+begin
+  select data into d from public.read_docs(array['shifts']);
+  if jsonb_array_length(d -> 'punches' -> 'main') <> 2 then raise exception 'staff should see 2 punches (own + open), saw %', d -> 'punches'; end if;
+  if exists (select 1 from jsonb_array_elements(d -> 'punches' -> 'main') p where p ->> 'id' = 'b') then raise exception 'staff saw another person''s finished punch'; end if;
+  select data into d from public.read_docs(array['inv']);
+  if d::text like '%cost%' then raise exception 'staff saw item costs: %', d; end if;
+  select count(*) into n from public.read_docs(array['exp']);
+  if n <> 0 then raise exception 'staff read expenses'; end if;
+  select count(*) into n from public.app_docs where key in ('shifts','inv','exp');
+  if n <> 0 then raise exception 'staff read masked areas straight from the table (% rows)', n; end if;
+  -- saves keep what staff couldn't see
+  perform public.save_doc('inv', '{"main":[{"isbn":"9780000000101","t":"Novel","price":18,"have":1}]}', 1);
+  select data into d from public.read_docs(array['shifts']);
+  perform public.save_doc('shifts', d, 1);
+end $$;
+reset role;
+do $$
+declare d jsonb;
+begin
+  select data into d from public.app_docs where key = 'inv';
+  if (d -> 'main' -> 0 ->> 'cost') is distinct from '10.8' or (d -> 'main' -> 0 ->> 'have') <> '1' then raise exception 'inv save lost the cost or the change: %', d; end if;
+  select data into d from public.app_docs where key = 'shifts';
+  if jsonb_array_length(d -> 'punches' -> 'main') <> 3 then raise exception 'shifts save lost punches: %', d -> 'punches'; end if;
+end $$;
+-- the owner still sees everything
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002"}', true);
+do $$
+declare d jsonb;
+begin
+  select data into d from public.read_docs(array['inv']);
+  if d::text not like '%cost%' then raise exception 'owner lost costs'; end if;
+  select data into d from public.read_docs(array['shifts']);
+  if jsonb_array_length(d -> 'punches' -> 'main') <> 3 then raise exception 'owner should see all punches'; end if;
+end $$;
+rollback;
+\echo 'Privacy check passed: Front desk sees no costs, expenses or other people''s hours, and its saves keep them.'
