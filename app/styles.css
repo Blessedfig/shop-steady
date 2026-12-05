@@ -874,3 +874,19 @@ body:has(.junefab:not([hidden])) main{padding-bottom:96px}
 .guard-line{margin:.2rem 0;color:var(--ink);font-weight:600}
 .guard-line b{color:var(--amber)}
 .tablewrap{overflow-x:auto}
+/* Customer memory (custmem.js): the "🧠 Note" button and its sheet, bottom left so it never covers Ask (bottom right) */
+.notefab{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));z-index:30;box-shadow:0 10px 30px -10px rgba(20,50,35,.6)}
+.notesheet{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:max(72px,calc(env(safe-area-inset-bottom) + 72px));z-index:36;width:min(420px,calc(100% - 24px));background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:16px;box-shadow:0 18px 40px -18px rgba(0,0,0,.5);padding:.9rem 1rem;display:grid;gap:.5rem}
+.whois-q{font-size:1.2rem;min-height:3rem}
+.whois-hit{text-decoration:none;color:inherit}
+.card.warn{border-color:var(--amber,#c98a1a)}
+@media print{.notefab,.notesheet{display:none!important}}
+
+/* Order a customer's list (listorder.js) */
+.lo-line .row{align-items:center}
+.lo-hint{margin:.2rem 0}
+.lo-under{color:var(--amber);font-weight:600}
+.lo-late{color:var(--red, #a33);font-weight:700}
+.lo-todo{margin:.3rem 0 0 1rem;color:var(--ink)}
+.lo-pre{white-space:pre-wrap;background:var(--surface-2, rgba(0,0,0,.04));border-radius:8px;padding:.5rem;overflow-x:auto;margin:.4rem 0}
+.lo-cands .item{gap:.3rem}

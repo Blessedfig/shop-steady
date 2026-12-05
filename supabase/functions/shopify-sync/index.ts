@@ -208,6 +208,29 @@ Deno.serve(async (req) => {
     await log("count", out.every((x) => x.ok), `${out.filter((x) => x.ok).length} of ${out.length} shelf counts set at ${loc.name}${section ? " (" + section + ")" : ""}, by ${who}`);
     return json({ location: loc.name, lines: out });
   }
+  // ---------- customer-push (manager or owner, from Customer memory) ----------
+  // Adds a customer the store met at the counter to Shopify, or adds the app's groups to them as Shopify tags, so POS can
+  // attach them at checkout and their purchases fill in. Sends only name, email, phone and group tags: never notes.
+  if (action === "customer-push") {
+    if (who === "timer") return json({ error: "manager-only" }, 403);
+    if (!/write_customers/.test(conn.scope ?? "")) return json({ error: "Connect Shopify again to allow adding customers (new permission: write customers)." }, 409);
+    const clean = (x: unknown, n: number) => String(x ?? "").trim().slice(0, n);
+    const tags = (Array.isArray(body.tags) ? body.tags : []).map((t: unknown) => clean(t, 40)).filter(Boolean).slice(0, 20);
+    const id = Number(body.shopify_id) || 0;
+    if (id) {
+      if (tags.length) { const r = await gql(TAGS_ADD, { id: "gid://shopify/Customer/" + id, tags }); const e = r.tagsAdd?.userErrors?.[0]; if (e) return json({ error: e.message }, 400); }
+      return json({ ok: true, id });
+    }
+    const name = clean(body.name, 80); if (!name) return json({ error: "A name is needed." }, 400);
+    const parts = name.split(/\s+/), email = clean(body.email, 120), digits = clean(body.phone, 30).replace(/\D/g, "");
+    const input: Record<string, unknown> = { firstName: parts.length > 1 ? parts.slice(0, -1).join(" ") : name, lastName: parts.length > 1 ? parts[parts.length - 1] : "", tags };
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) input.email = email;
+    if (digits.length >= 10) input.phone = "+1" + digits.slice(-10);
+    const r = await gql(`mutation($input: CustomerInput!) { customerCreate(input: $input) { customer { id } userErrors { field message } } }`, { input });
+    const e = r.customerCreate?.userErrors?.[0]; if (e) return json({ error: e.message }, 400);
+    await log("customer", true, "Added a customer to Shopify, by " + who);
+    return json({ ok: true, id: num(r.customerCreate?.customer?.id) });
+  }
 
   // ---------- apply approved changes (owner) ----------
   if (action === "apply" || action === "apply-auto") {
@@ -406,7 +429,7 @@ Deno.serve(async (req) => {
     const receiptsOn = "checkout_from" in conn, backfill = receiptsOn && !conn.checkout_from;
     const since = backfill ? back59 : (conn.orders_at ?? back59);
     let after: string | null = null, pages = 0, lines = 0, receipts = 0, newest = since, rewarded = 0, rewardsOn = true;
-    let withCustomer = /read_customers/.test(conn.scope ?? "");
+    let withCustomer = /read_customers/.test(conn.scope ?? ""), custIdOn = true;
     const t0 = Date.now();
     do {
       // deno-lint-ignore no-explicit-any
@@ -438,6 +461,7 @@ Deno.serve(async (req) => {
         }
         orders.push({ order_id: num(o.id), name: o.name, day: dayOf(o.createdAt), at: o.createdAt, updated_at: o.updatedAt,
           source: o.sourceName ?? "", location: o.retailLocation?.name ?? null, customer: o.customer?.displayName ?? null,
+          ...(custIdOn ? { customer_id: num(o.customer?.id) } : {}),
           items: o.currentSubtotalLineItemsQuantity ?? 0, sales: amt(o.currentSubtotalPriceSet), discounts: amt(o.currentTotalDiscountsSet),
           tax: amt(o.currentTotalTaxSet), tips: amt(o.totalTipReceivedSet), shipping: amt(o.currentShippingPriceSet),
           total: amt(o.currentTotalPriceSet), refunded: amt(o.totalRefundedSet), status: o.displayFinancialStatus ?? null,
@@ -452,7 +476,12 @@ Deno.serve(async (req) => {
         }
       }
       if (rows.length) { const { error } = await admin.from("shopify_order_lines").upsert(rows); if (error) throw new Error(error.message); }
-      if (orders.length && receiptsOn) { const { error } = await admin.from("shopify_orders").upsert(orders); if (error) throw new Error(error.message); }
+      if (orders.length && receiptsOn) {
+        let { error } = await admin.from("shopify_orders").upsert(orders);
+        // customer_id comes with customers.sql; before that has run, save the receipts without it
+        if (error && /customer_id/.test(error.message)) { custIdOn = false; orders.forEach((x) => delete (x as Record<string, unknown>).customer_id); ({ error } = await admin.from("shopify_orders").upsert(orders)); }
+        if (error) throw new Error(error.message);
+      }
       if (earn.length && rewardsOn) {
         const { data: n, error } = await admin.rpc("rewards_earn", { orders: earn });
         if (error) { rewardsOn = false; if (!/rewards_earn/.test(error.message)) notes.push("Rewards: " + error.message); } else rewarded += n ?? 0;
@@ -489,6 +518,31 @@ Deno.serve(async (req) => {
         const { data: added } = await admin.rpc("books_capital_from_shopify");
         notes.push(`${cn} Capital repayments` + (added ? `, ${added} added to Loans` : ""));
       } catch (e) { notes.push("Capital: " + (e as Error).message); }
+    }
+
+    // 4. Customers (customers.sql): Shopify's customer list for the customer memory screen. Name, email, phone, tags,
+    //    order count and total spent; never Shopify's customer note. Needs read_customers + protected customer data.
+    if (action !== "orders" && /read_customers/.test(conn.scope ?? "")) {
+      try {
+        const csince = conn.customers_at ?? "2000-01-01T00:00:00Z";
+        let cafter: string | null = null, cpages = 0, cn = 0, cnewest = csince;
+        do {
+          const d = await gql(`query($q: String, $after: String) { customers(first: 100, after: $after, query: $q, sortKey: UPDATED_AT) {
+            pageInfo { hasNextPage endCursor } nodes { id displayName firstName lastName tags numberOfOrders amountSpent { amount } createdAt updatedAt
+            defaultEmailAddress { emailAddress } defaultPhoneNumber { phoneNumber } } } }`, { q: `updated_at:>'${csince}'`, after: cafter });
+          const cs = d.customers; if (!cs) break;
+          // deno-lint-ignore no-explicit-any
+          const rows = cs.nodes.map((c: any) => { if (c.updatedAt > cnewest) cnewest = c.updatedAt;
+            return { id: num(c.id), name: c.displayName ?? null, first_name: c.firstName ?? null, last_name: c.lastName ?? null,
+              email: c.defaultEmailAddress?.emailAddress ?? null, phone: c.defaultPhoneNumber?.phoneNumber ?? null, tags: c.tags ?? [],
+              orders: Number(c.numberOfOrders ?? 0), spent: Number(c.amountSpent?.amount ?? 0), created_at: c.createdAt, updated_at: c.updatedAt }; });
+          if (rows.length) { const { error } = await admin.from("shopify_customers").upsert(rows); if (error) throw new Error(error.message); }
+          cn += rows.length; cpages++;
+          cafter = cs.pageInfo.hasNextPage ? cs.pageInfo.endCursor : null;
+        } while (cafter && cpages < 30);
+        await admin.from("shopify_conn").update({ customers_at: cnewest }).eq("id", 1);
+        if (cn) notes.push(`${cn} customers`);
+      } catch (e) { notes.push("Customers: " + (e as Error).message); }
     }
   } catch (e) { ok = false; notes.push((e as Error).message); }
   await log(action === "tick" ? "auto" : "sync", ok, notes.join(" · "));

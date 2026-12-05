@@ -34,13 +34,13 @@
              'Loans and owner pay':['loans','ownerpay'], 'Cash':['safe']},
     people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payroll','payrollpaid','payrollsetup'],
              'Hiring':['hire'], 'Training and files':['training','skills','independence','hr'], 'Quests and bonuses':['quests'], 'Hear from the team':['teamvoice','voicesum']},
-    stock:  {'Shelves':['inventory','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['titles','orders','catalogs','pricing','receiving','allin','orderlog','keepstock','trends','mailwatch'],
+    stock:  {'Shelves':['inventory','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['titles','orders','catalogs','pricing','receiving','allin','listorder','orderlog','keepstock','trends','mailwatch'],
              'Vendors':['vendors','vendorsetup']},
-    grow:   {'Customers and community':['customers','phone','custvoice','events','impact'], 'Get the word out':['social','post'], 'Plans':['decide','ripple','opps'], 'More':[]},
+    grow:   {'Customers and community':['whois','customers','phone','custvoice','events','impact'], 'Get the word out':['social','post'], 'Plans':['decide','ripple','opps'], 'More':[]},
     settings: {'This store':['start','setup','bizinfo','modules','logins','safety','scanner']}
   };
   // Screens reached by link only, so the right area lights up and the back link goes there.
-  const HIDDEN_AREA = {shipment:'stock', decision:'grow', hrfile:'people', hirecand:'people', purchases:'money', course:'people', courseedit:'people', cashtrain:'home', opp:'grow'};
+  const HIDDEN_AREA = {shipment:'stock', decision:'grow', hrfile:'people', hirecand:'people', purchases:'money', course:'people', courseedit:'people', cashtrain:'home', opp:'grow', regular:'grow'};
   // Home cards whose module lives elsewhere but belong on Today ("this week's money in one line", who's working, the drawer).
   const MOD_AREA = {weekly:'home', shifts:'home', till:'home', frontdesk:'home'};
   // Screens their module reaches by link only, worth a tile of their own in an area.
