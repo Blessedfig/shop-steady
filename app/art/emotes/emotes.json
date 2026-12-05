@@ -1,7 +1,21 @@
 {
-  "about": "Emote set (Christian chose 6 x 6, Dec 5 2026). One ChatGPT sheet per character, 3 x 2 grid, cut into 192 px icons <who>-<mood>.webp by tools/emote-cut.py. Build a sheet prompt with: node tools/emote-prompt.js <who>.",
-  "moods": ["happy", "proud", "thinking", "worried", "surprised", "celebrating"],
-  "labels": {"happy": "Happy", "proud": "Proud", "thinking": "Thinking", "worried": "Worried", "surprised": "Surprised / aha", "celebrating": "Celebrating"},
+  "about": "Emote set (Christian chose 6 x 6, Dec 5 2026). One ChatGPT sheet per character, 3 x 2 grid, cut into 192 px icons <who>-<mood>.webp by tools/emote-cut.py. Build a sheet prompt with: node tools/emote-prompt.js <who>. cast_override replaces a cast line for head-and-shoulders sheets (keeps the framing on the face).",
+  "moods": [
+    "happy",
+    "proud",
+    "thinking",
+    "worried",
+    "surprised",
+    "celebrating"
+  ],
+  "labels": {
+    "happy": "Happy",
+    "proud": "Proud",
+    "thinking": "Thinking",
+    "worried": "Worried",
+    "surprised": "Surprised / aha",
+    "celebrating": "Celebrating"
+  },
   "faces": {
     "walt": {
       "happy": "a big warm grin under his walrus mustache, crinkly smiling eyes, rosy cheeks lifted",
@@ -37,8 +51,8 @@
     },
     "augustus": {
       "happy": "a gentle grandfatherly smile, crinkly eyes",
-      "proud": "a dignified deadpan look with a tiny satisfied smile, both hands resting on the top of his cane",
-      "thinking": "stroking his white goatee with one hand, eyes half closed, deep in thought",
+      "proud": "a dignified deadpan look with a tiny satisfied smile, both hands resting on the brass knob of his cane just below his chin",
+      "thinking": "stroking his short white beard with one hand, eyes half closed, deep in thought",
       "worried": "a dry deadpan frown with one eyebrow up, as if unimpressed",
       "surprised": "both bushy white eyebrows up, eyes wide, mouth slightly open, deadpan",
       "celebrating": "a rare wide laugh, one hand raised with an open palm, eyes squeezed shut"
@@ -51,5 +65,8 @@
       "surprised": "eyebrows shot up, mouth open, leaning back, hair curl springing up",
       "celebrating": "pointing up with both hands, a huge open grin, eyes bright"
     }
+  },
+  "cast_override": {
+    "margot": "MARGOT VANCE (the MBA, 42): tall, upright confident posture, always drawn modestly and professionally: blazer buttoned, blouse closed to just below the collarbone, nothing tight, short or revealing, normal everyday poses, never a body-focused view. A warm, polished 'favorite professor' presence. Oval face with defined cheekbones, fair skin, light blush, sharp green eyes behind her glasses, a small knowing smile, one eyebrow often raised. Shoulder-length wavy chestnut-brunette hair with a side part. Large tortoiseshell round-square glasses, small gold stud earrings. ALWAYS wears: a tailored pine-green blazer with matching slim cropped trousers, a cream silk blouse with an open collar, a gold wristwatch, brown leather loafers. Prop: a brown leather portfolio. Poised, precise, nurturing and quietly warm. Proportions: 6 ft 0 in in loafers, clearly taller than Roscoe, level with stooped Augustus, a little shorter than Sam; about 6.5 heads tall; shoulders about 1.5 head-widths wide, hips as wide as her shoulders, defined waist; legs about 50% of her height; medium almond eyes set halfway down the face behind her glasses."
   }
 }

@@ -38,6 +38,10 @@ jobs:
         run: node shop-steady/tests/listorder-test.js
       - name: Reorder as it sells (refill, manga 1 and 2, test buys)
         run: node shop-steady/tests/reorder-test.js
+      - name: Order a book for a customer (needed-by, used, staff limits)
+        run: node shop-steady/tests/wantbook-test.js
+      - name: Emotes (6 cast x 6 faces)
+        run: node shop-steady/tests/emote-test.js
       - name: Phone order line tests
         run: |
           node shop-steady/tests/phone-line-test.mjs

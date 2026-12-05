@@ -50,7 +50,18 @@
     [/violates (check|not-null|foreign key)|invalid input syntax/i, 'Something in that entry doesn\'t fit. Check the numbers and dates and try again.'],
     [/rate limit|too many requests|\b429\b/i, 'Too many tries in a short time. Wait a minute and try again.']];
   const plain = msg => { const m = String(msg == null ? '' : msg); const hit = PLAIN.find(([re]) => re.test(m)); return hit ? hit[1] : m; };
-  function toast(msg){ const text = plain(msg), t = h('div',{class:'toast'+(text.length > 70 ? ' long' : ''),role:'status'},text); document.body.append(t);
+  // Emotes: the cast's faces by feeling (art/emotes/<who>-<mood>.webp, 6 cast x 6 moods; list in art/emotes/emotes.json).
+  // A missing file falls back to the plain face in art/faces/. Decorative, so alt is empty.
+  const EMO_WHO = ['walt','sam','june','margot','augustus','roscoe'], EMO_MOODS = ['happy','proud','thinking','worried','surprised','celebrating'];
+  function emote(who, mood, size){
+    who = EMO_WHO.includes(who) ? who : 'june'; mood = EMO_MOODS.includes(mood) ? mood : 'happy'; size = size || 40;
+    return h('img',{class:'emote', src:'art/emotes/'+who+'-'+mood+'.webp', alt:'', width:String(size), height:String(size), loading:'lazy', decoding:'async',
+      onerror:e => { if (!/faces\//.test(e.target.src)) e.target.src = 'art/faces/'+who+'.webp'; }});
+  }
+  // toast(msg) or toast(msg, {who, mood}). A 🎉 message gets June celebrating, a plain-English fix of an error gets June worried.
+  function toast(msg, o){ const text = plain(msg), hit = PLAIN.some(([re]) => re.test(String(msg == null ? '' : msg)));
+    const face = o && o.mood ? emote(o.who || 'june', o.mood, 32) : /🎉/.test(text) ? emote('june','celebrating',32) : hit ? emote('june','worried',32) : null;
+    const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); document.body.append(t);
     setTimeout(()=>t.remove(), Math.min(9000, Math.max(2600, text.length * 55))); } // long messages stay long enough to read
   function copy(text, btn){
     const done = () => { if(btn){ const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(()=>btn.textContent=o,1500);} else toast('Copied'); };
@@ -385,7 +396,7 @@
 
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
-  window.SSApp = {D, h, me, state:()=>S, save, toast, copy, site, tier, btype, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {D, h, me, state:()=>S, save, toast, emote, copy, site, tier, btype, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges,
     needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks};
 

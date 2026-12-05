@@ -940,3 +940,7 @@ body:has(.junefab:not([hidden])) main{padding-bottom:96px}
 .cmpsrc.missing{opacity:.75}
 .cmptry{background:var(--calm-soft);border-radius:8px;padding:.5rem .7rem;margin:.25rem 0 0}
 .cmpwarn{border-left:4px solid var(--mustard)}
+/* Emotes: cast faces by feeling (A.emote) */
+.emote{border-radius:50%;background:var(--cream,#FBF3E4);object-fit:cover;flex:none;vertical-align:middle}
+.toast.has-emote{display:flex;align-items:center;gap:.6rem;padding-left:.6rem}
+.askmsg.bot .ask-who{display:flex;align-items:center;gap:.45rem}

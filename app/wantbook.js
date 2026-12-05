@@ -386,7 +386,7 @@
       seen:opts.filter(y => y.open).map(y => ({id:y.id, t:y.t, cost:y.cost, at:y.at}))};
     if (status === 'self'){ x.status = 'request'; x.selfBy = A.me(); W().unshift(x); draft = null; approve(x, true); return; }
     W().unshift(x); A.save(); draft = null;
-    toast(status === 'declined' ? 'Saved as declined: ' + REASONS[x.why] : isMgr() ? 'Saved. Approve it below to order.' : 'Sent to the owner for an OK');
+    toast(status === 'declined' ? 'Saved as declined: ' + REASONS[x.why] : isMgr() ? 'Saved. Approve it below to order.' : 'Sent to the owner for an OK', {mood: status === 'declined' ? 'worried' : 'happy'});
     A.route();
   }
   // ---------- owner / manager: requests waiting ----------
@@ -421,8 +421,8 @@
       ch:LO.CHANNELS[ch] ? ch : 'amazon', chPicked:true, costTyped:p.cost != null ? p.cost : null, usedOk:!!p.used, cond:p.used ? (p.cond || 'used') : '', note:p.t ? 'Picked at the counter: ' + p.t : ''};
     const list = {id:uid(), at:today(), by:A.me(), cust:x.name || 'Counter customer', needBy:x.needBy || '', lines:[line], fromWant:x.id};
     m.lists.push(list); x.status = self ? 'buying' : 'special'; x.list = list.id; x.doneBy = A.me(); x.doneAt = today(); A.save();
-    if (self || !A.viewOn('listorder')){ toast('Approved: place the order, then type the order number.'); A.route(); return; }
-    toast('On the order list. Place it, then type the order number.'); A.go('listorder/' + list.id);
+    if (self || !A.viewOn('listorder')){ toast('Approved: place the order, then type the order number.', {mood:'proud'}); A.route(); return; }
+    toast('On the order list. Place it, then type the order number.', {mood:'celebrating'}); A.go('listorder/' + list.id);
   }
   function declinesCard(){
     const st = declineStats(here(), today(), 90); if (!st.length) return null;
