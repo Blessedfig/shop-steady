@@ -764,7 +764,7 @@ details.card.needs summary{cursor:pointer;min-height:44px;display:flex;align-ite
 .skillt{font-weight:700;flex:1 1 12rem}
 .lvlbar{display:inline-flex;gap:3px}.lvlbar i{width:18px;height:8px;border-radius:4px;background:#E4DCCD}.lvlbar i.on{background:#1B4332}
 .whatif li{margin:.35rem 0}
-.tablewrap{overflow-x:auto}.skillgrid{border-collapse:collapse;font-size:.9rem}.skillgrid th,.skillgrid td{padding:.35rem .5rem;border-bottom:1px solid #E4DCCD;text-align:center;white-space:nowrap}
+.tablewrap{overflow-x:auto;max-width:100%;position:relative}.skillgrid{border-collapse:collapse;font-size:.9rem}.skillgrid th,.skillgrid td{padding:.35rem .5rem;border-bottom:1px solid #E4DCCD;text-align:center;white-space:nowrap}
 .skillgrid th[scope=row]{text-align:left}
 
 /* Cash forecast (cashflow.js) */

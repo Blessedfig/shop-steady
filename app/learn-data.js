@@ -81,5 +81,5 @@ window.SSLearnData = (function(){
         s1:[{fill:'permit'}, {show:PERMIT_SHOW}, {site:'https://www.faire.com/', helper:true, t:'Open Faire'}],
         s2:[{fill:'vendor', name:'Faire', terms:'Net 60'}],
         s3:[{connect:'shopify'}]}}
-  }, window.SSCuesLearn || {}, window.SSCounterLearn || {}, window.SSBackroomLearn || {});
+  }, window.SSCuesLearn || {}, window.SSCounterLearn || {}, window.SSBackroomLearn || {}, window.SSShiftLearn || {});
 })();

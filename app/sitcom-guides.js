@@ -747,6 +747,35 @@
    }
   ]
  },
+ "guide:damaged": {
+  "ep": "Report a damaged shipment",
+  "trope": "Destroying the evidence",
+  "scenes": [
+   {
+    "at": "now",
+    "title": "Exhibit A",
+    "art": "sitcom-guide-damaged",
+    "say": [
+     [
+      "walt",
+      "Box got crushed. I'll toss it and shelve what's left.",
+      30
+     ],
+     [
+      "june",
+      "Wait! The box is our proof. Photos first.",
+      70
+     ],
+     [
+      "walt",
+      "I'm photographing garbage now?",
+      30
+     ]
+    ],
+    "learn": "Photograph the box, its label and every damaged copy before you shelve or toss anything, because the vendor's claim needs the proof. Report damage walks you through it (Faire gives you 14 days)."
+   }
+  ]
+ },
  "guide:orderin": {
   "ep": "Ordering a book in for a customer",
   "trope": "Saying no too fast",
