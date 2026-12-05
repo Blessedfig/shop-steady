@@ -896,3 +896,4 @@ body:has(.junefab:not([hidden])) main{padding-bottom:96px}
 .lo-mark{width:1.4rem;text-align:center}
 .lo-pick{font-weight:600}
 .lo-closed,.lo-rule,.lo-skip{color:var(--muted, #666)}
+.lo-qtools select{max-width:12rem;min-height:36px;padding:.2rem .5rem;font-size:.9rem}

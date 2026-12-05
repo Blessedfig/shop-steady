@@ -54,7 +54,7 @@ const open = {target:0.5, channels:{}};
 const paused = {target:0.5, channels:{faire:{open:false, why:'paused until $846.60 is paid'}}};
 ok(L.routeOf('prh', open).pick === 'prh', 'PRH books go PRH direct');
 ok(L.routeOf('viz', open).pick === 'faire' && L.routeOf('viz', paused).pick === 'amazon', 'VIZ goes through Faire; Faire paused -> Amazon');
-ok(L.routeOf('viz', paused).skipped[0].why === 'paused until $846.60 is paid', 'the reason Faire was skipped is kept');
+ok(L.routeOf('viz', paused).skipped.find(x => x.id === 'faire').why === 'paused until $846.60 is paid', 'the reason Faire was skipped is kept');
 ok(L.routeOf('macmillan', open).pick === 'amazon' && L.routeOf('sourcebooks', open).pick === 'amazon', 'Macmillan and Sourcebooks: Amazon (no account)');
 ok(L.routeOf('other', open).pick === 'amazon', 'unknown publisher: Bookazine not open yet, so Amazon');
 ok(!!L.blocked('Ingram Content') && !!L.blocked('Book Outlet') && !!L.blocked('bookoutlet_store') && !L.blocked('Penguin Random House'), 'Ingram and Book Outlet are blocked');
@@ -107,16 +107,34 @@ ok(t.cost === 34.48 && t.sales === 76.97, 'list totals: cost $34.48, sales $76.9
 
 // G. the checked trail (Christian: "Like checked penguin house and faire?")
 let tr = L.trail(line({ch:'amazon', isbn:'9781250187642', checks:{prh:{r:'no', from:'hand', by:'Christian', on:'2026-12-05'}}}), open);
-ok(tr.map(x => x.id).join(',') === 'prh,faire,bookazine,amazon,ebay,abebooks', 'trail order: PRH, Faire, Bookazine, Amazon, eBay, AbeBooks');
+ok(tr.map(x => x.id).join(',') === 'prh,ssd,hbg,scholastic,faire,bookazine,amazon,ebay,abebooks', 'trail order: PRH, S&S, Hachette, Scholastic (direct), Faire, Bookazine, Amazon, eBay, AbeBooks');
 ok(tr[0].state === 'no' && /checked by Christian, 2026-12-05/.test(tr[0].why), 'PRH: doesn\'t have it, checked by Christian on Dec 5');
-ok(tr[1].state === 'open' && tr[1].before, 'Faire not checked yet, and it comes before Amazon');
-ok(tr[2].state === 'closed' && tr[3].state === 'pick', 'Bookazine: account not open; Amazon: buying here');
+ok(tr[4].state === 'open' && tr[4].before && tr[1].state === 'closed', 'S&S direct: account not open; Faire not checked yet, and it comes before Amazon');
+ok(tr[5].state === 'closed' && tr[6].state === 'pick', 'Bookazine: account not open; Amazon: buying here');
 ok(L.unchecked(line({ch:'amazon', checks:{prh:{r:'no'}}}), open).map(x => x.id).join() === 'faire', 'only Faire still needs a look');
 tr = L.trail(line({ch:'faire', checks:{faire:{r:'yes', from:'feed', on:'2026-12-04', cost:5.39}}}), open);
-ok(/vendor feed, 2026-12-04/.test(tr[1].why) && tr[1].state === 'pick', 'a vendor feed answer is dated and says where it came from');
+ok(/vendor feed, 2026-12-04/.test(tr[4].why) && tr[4].state === 'pick', 'a vendor feed answer is dated and says where it came from');
 ok(L.marginOf(line({ch:'faire', list:9.99, checks:{faire:{r:'yes', from:'feed', cost:5.39}}}), open).src === 'vendor feed', 'cost from the vendor feed wins over the discount guess');
 p = L.problems(line({ch:'prh', isbn:'9781368051712', list:9.99, checks:{prh:{r:'no'}}}), open);
 ok(p.some(x => /marked as not having it/.test(x)), 'can\'t order from a vendor marked as not having it');
 ok(L.trail(line({ch:'amazon'}), {channels:{ingram:{}}}).every(x => !/ingram/i.test(x.t)), 'Ingram never appears in the trail');
+
+// H. the running order list (Christian: "Then we should have a larger ordering list going")
+const sheetText = `Route,Source,ISBN,Title,Qty,Status,Note
+Faire (Hachette / S&S) — PAUSED until $846.60 is paid,Counter ask Dec 3,9781974768639,"After God, Vol. 10",1,Check Faire order first,"may be on J6SNZFYWYF"
+PRH direct,Nov 27 restock,9781646516568,My Dress-Up Darling 01,2,Order,
+Already ordered,Counter ask Dec 3,9781421597713,Death Note All-in-One,1,On the way,
+Bookazine pending → Amazon if needed now,Nov 27 restock,9781638589679,Some Seven Seas book,1,Order,`;
+const q = L.importRows(sheetText, open);
+ok(q.length === 3, 'restock sheet: 3 lines, the "Already ordered" one left out');
+ok(q[0].ch === 'faire' && q[1].ch === 'prh' && q[1].qty === 2 && q[2].ch === 'bookazine', 'each line waits under the vendor its Route names (Faire, PRH, Bookazine)');
+ok(L.preferred('9781974720750', '', open) === 'ssd' && L.routeOf('viz', open).pick === 'faire', 'VIZ: preferred is S&S direct (waits there); buying now still falls to Faire/Amazon');
+const gq = L.queueGroups([{ch:'prh', qty:3, cost:5}, {ch:'faire', qty:2, cost:null}, {ch:'scholastic', qty:100, cost:9}, {ch:'amazon', qty:1, cost:7.19}],
+  {target:.5, channels:{faire:{open:false, why:'paused until $846.60 is paid'}, scholastic:{min:1500}}});
+ok(gq[0].ch === 'prh' && gq[0].open && gq[0].cost === 15, 'open vendors first: PRH ready, 3 books, $15.00');
+const sch = gq.find(x => x.ch === 'scholastic'), fa = gq.find(x => x.ch === 'faire');
+ok(!sch.open && sch.min === 1500 && sch.toMin === 600 && sch.books === 100, 'Scholastic waits for its account, $900 of a $1,500 minimum: $600 to go');
+ok(!fa.open && fa.why === 'paused until $846.60 is paid' && fa.unpriced === 1, 'Faire lines wait, with the reason; unpriced lines counted');
+ok(L.vendorOf('Faire (Hachette / S&S)') === 'faire' && L.vendorOf('Simon & Schuster (direct)') === 'ssd' && L.vendorOf('Amazon UK') === 'amazon', 'vendor names map to the right account');
 
 console.log(fails ? fails + ' FAILED' : 'All passed'); process.exit(fails ? 1 : 0);

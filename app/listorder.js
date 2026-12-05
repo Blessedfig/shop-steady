@@ -82,6 +82,9 @@
       note:'PRH Self-Service: Order > Upload, paste the file. Discount from your PRH invoice.'},
     faire:{t:'Faire', off:0.46, lead:12, open:true, sheet:'list', site:q => 'https://www.faire.com/search?q='+encodeURIComponent(q),
       note:'Order on faire.com from the publisher\'s Faire shop. Faire has no ordering API.'},
+    ssd:{t:'Simon & Schuster (direct)', off:0.46, lead:7, open:false, sheet:'list', note:'VIZ and S&S straight from S&S, the whole catalog, once the account is open.'},
+    hbg:{t:'Hachette (direct)', off:0.46, lead:7, open:false, sheet:'list', note:'Yen Press and Hachette straight from Hachette once the account is open.'},
+    scholastic:{t:'Scholastic (direct)', off:0.46, lead:10, open:false, sheet:'list', note:'Scholastic trade account; opening orders usually have a minimum (see your terms).'},
     bookazine:{t:'Bookazine', off:0.40, lead:5, open:false, sheet:'list', note:'Catch-all wholesaler once the account is open.'},
     amazon:{t:'Amazon Business', off:null, lead:3, open:true, sheet:'cart', site:q => 'https://www.amazon.com/s?i=stripbooks&k='+encodeURIComponent(q),
       note:'Type the new-copy price you see on Amazon Business; it changes daily and often has a business discount.'},
@@ -90,8 +93,8 @@
     abebooks:{t:'AbeBooks (new copies only)', off:null, lead:8, open:false, sheet:'list', market:true, site:q => 'https://www.abebooks.com/servlet/SearchResults?n=100121501&kn='+encodeURIComponent(q),
       note:'Only "New" condition.'}};
   // The order to try them in, per publisher group. The first open one is picked; the rest are fallbacks.
-  const ROUTES = {prh:['prh','amazon'], viz:['faire','amazon'], yen:['faire','amazon'], hachette:['faire','amazon'], ss:['faire','amazon'],
-    scholastic:['faire','amazon'], harper:['faire','amazon','ebay'], macmillan:['amazon'], sourcebooks:['amazon'], other:['bookazine','amazon','ebay']};
+  const ROUTES = {prh:['prh','amazon'], viz:['ssd','faire','amazon'], yen:['hbg','faire','amazon'], hachette:['hbg','faire','amazon'], ss:['ssd','faire','amazon'],
+    scholastic:['scholastic','faire','amazon'], harper:['faire','amazon','ebay'], macmillan:['amazon'], sourcebooks:['amazon'], other:['bookazine','amazon','ebay']};
   // How Faire ships, per publisher (real Faire orders, Nov 2026): Harper and stalled S&S took about 2 weeks.
   const FAIRE_LEAD = {harper:14, viz:14, ss:14, scholastic:10, yen:7, hachette:7};
   // Never: Ingram (store rule), and remainder/overstock sellers (customer orders are new copies only).
@@ -113,7 +116,7 @@
   // So each book shows PRH, then Faire, then Amazon Business, then eBay / AbeBooks, each with what was found and how
   // the app knows: the vendor's data feed (Title search), the person's own check (one tap, dated), or a store rule
   // (account not open, never-buy list). A book can't be ordered from a later vendor while an earlier one is unchecked.
-  const CHECK_ORDER = ['prh','faire','bookazine','amazon','ebay','abebooks'];
+  const CHECK_ORDER = ['prh','ssd','hbg','scholastic','faire','bookazine','amazon','ebay','abebooks'];
   const RESULT = {yes:'has it', late:'has it, not right away (backorder or not out yet)', no:'doesn\'t have it', oop:'out of print there', skip:'not checked on purpose'};
   function trail(l, set){
     const at = CHECK_ORDER.indexOf(l.ch), out = [];
@@ -237,6 +240,7 @@
   function problems(l, set){
     const out = [], c = chan(set, l.ch), mg = marginOf(l, set);
     if (blocked(c.t)) out.push(blocked(c.t));
+    else if (!c.open) out.push(c.t + ' isn\'t open yet (' + (c.why || 'account not open') + '): this book waits on the running order list.');
     const un = unchecked(l, set); if (un.length) out.push('Check ' + un.map(x => x.t.replace(/ \(.*\)$/, '')).join(' and ') + ' first (or mark what you found).');
     const here = (l.checks || {})[l.ch]; if (here && (here.r === 'no' || here.r === 'oop')) out.push(c.t + ' was marked as not having it.');
     if (!l.isbn) out.push('No ISBN yet: pick the edition.');
@@ -247,7 +251,36 @@
     if (l.cond && l.cond !== 'new' && !l.usedOk) out.push('Customer orders are new copies only.');
     return out;
   }
-  const api = {trail, unchecked, CHECK_ORDER, isbn13, isbn10, groupOf, routeOf, chan, leadFor, costOf, marginOf, priceFor, arrival, parseList, parseLine, fromSheet, sheets, totals, problems, blocked, GROUPS, CHANNELS, ROUTES, addDays};
+  // ---------- the running order list: everything waiting to be ordered, by vendor ----------
+  // Christian, Dec 5 2026: "Then we should have a larger ordering list going." Customer list lines, special orders still
+  // "To order", restock and counter asks wait under the vendor they should come from. A closed account (Faire unpaid,
+  // S&S/Hachette/Scholastic not open yet) keeps its lines waiting, so when it opens the whole batch goes in one order
+  // (and opening-order minimums are easier to reach).
+  const vendorOf = name => { const n = String(name || '');
+    return /faire/i.test(n) ? 'faire' : /penguin|random house|\bprh\b/i.test(n) ? 'prh' : /bookazine/i.test(n) ? 'bookazine' : /amazon/i.test(n) ? 'amazon' : /ebay/i.test(n) ? 'ebay' :
+      /abebooks/i.test(n) ? 'abebooks' : /simon|s ?& ?s\b/i.test(n) ? 'ssd' : /hachette/i.test(n) ? 'hbg' : /scholastic/i.test(n) ? 'scholastic' : ''; };
+  // the vendor a book SHOULD come from: the first in its route, open or not (it waits there)
+  const preferred = (isbn, pub, set) => { const g = groupOf(isbn, pub).g; return ((set && set.routes && set.routes[g]) || ROUTES[g] || ROUTES.other)[0]; };
+  function importRows(text, set){
+    const rows = splitCsv(String(text || '')); if (rows.length < 2) return [];
+    const hd = rows[0].map(x => String(x).trim().toLowerCase()), col = re => hd.findIndex(x => re.test(x));
+    const iI = col(/^isbn|ean|barcode|code/), iT = col(/^(title|book|item|pick)/), iQ = col(/^(qty|quantity|copies)/), iV = col(/^(vendor|route|buy from|supplier)/),
+      iS = col(/^source/), iF = col(/^(for|customer|who)/), iSt = col(/^status/), iN = col(/^note/), iC = col(/cost/);
+    return rows.slice(1).map(r => { const g = i => i >= 0 ? String(r[i] || '').trim() : '';
+      const isbn = isbn13(g(iI)), ch = vendorOf(g(iV)) || preferred(isbn, '', set), st = g(iSt);
+      if (/already ordered|on the way/i.test(st + ' ' + g(iV))) return null;
+      return {isbn, title:g(iT), qty:iQ >= 0 ? Math.max(0, parseInt(g(iQ)) || 0) || 1 : 1, ch, src:g(iS), forWho:g(iF), status:st, note:g(iN), cost:+(g(iC).match(/\d+(\.\d+)?/) || [])[0] || null};
+    }).filter(x => x && (x.isbn || x.title));
+  }
+  // items: [{ch, qty, cost (each, or null)}]  ->  per vendor: open?, books, known cost, minimum progress
+  function queueGroups(items, set){
+    const out = {};
+    items.forEach(it => { const k = it.ch || 'amazon', c = chan(set, k), gr = out[k] = out[k] || {ch:k, t:c.t, open:!!c.open && !blocked(c.t), why:c.why || (c.open ? '' : 'account not open'), items:[], books:0, cost:0, unpriced:0, min:+c.min || 0};
+      gr.items.push(it); const n = +it.qty || 1; gr.books += n; if (it.cost != null && it.cost !== '' && +it.cost > 0) gr.cost = r2(gr.cost + it.cost * n); else gr.unpriced++; });
+    Object.values(out).forEach(gr => { gr.toMin = gr.min ? Math.max(0, r2(gr.min - gr.cost)) : 0; });
+    return Object.values(out).sort((a, b) => (b.open - a.open) || CHECK_ORDER.indexOf(a.ch) - CHECK_ORDER.indexOf(b.ch));
+  }
+  const api = {vendorOf, preferred, importRows, queueGroups, trail, unchecked, CHECK_ORDER, isbn13, isbn10, groupOf, routeOf, chan, leadFor, costOf, marginOf, priceFor, arrival, parseList, parseLine, fromSheet, sheets, totals, problems, blocked, GROUPS, CHANNELS, ROUTES, addDays};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window === 'undefined') return;
   window.SSListOrder = api;
@@ -327,6 +360,7 @@
   function listsView(v){
     const id = A.param && A.param(); if (id){ const x = L().lists.find(y => y.id === id); if (x) return one(v, x); }
     v.append(head('Ordering · ' + A.site().name, 'Order a customer\'s list', 'A Christmas list, a class list, "one book for each grandkid": shelf first, then the right vendor, the margin, and whether it gets here in time.'));
+    v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/tobuy'},'🧺 Running order list: everything waiting, by vendor')));
     v.append(startCard());
     const open = L().lists.filter(x => !x.done).sort((a, b) => (b.at || '').localeCompare(a.at || ''));
     if (open.length) v.append(h('div',{class:'card'}, h('h2',null,'Lists in progress'), h('div',{class:'list'}, open.map(x => {
@@ -421,6 +455,8 @@
         h('p',{class:'small muted'}, (GROUPS[l.g] || {}).t + ((GROUPS[l.g] || {}).also ? ' (' + GROUPS[l.g].also + ')' : '') + (l.gHow ? ', from the ' + l.gHow : '') + '. ' +
           (r.skipped.length ? r.skipped.map(s => chan(st, s.id).t + ' skipped: ' + s.why).join('; ') + '. ' : '') + (c.note || '')));
       card.append(trailBox(l, save));
+      const waitFor = r.skipped.filter(y => !blocked(chan(st, y.id).t) && y.id !== l.ch)[0];
+      if (waitFor) card.append(h('p',{class:'small'}, h('button',{class:'btn quiet sm',type:'button',onclick:() => { l.ch = waitFor.id; l.chPicked = true; l.costTyped = null; save(); }}, 'Wait for ' + chan(st, waitFor.id).t.replace(/ \(.*\)$/, '') + ' instead'), ' ', h('span',{class:'muted'}, 'better margin; it goes on the running order list until the account opens')));
     } else card.append(h('p',{class:'small'}, 'From ' + c.t + ' · ordered ' + A.fmtDate(l.placedOn)));
     // cost and margin
     card.append(priceRow(l, mg, st, save));
@@ -510,7 +546,8 @@
       if (s.kind === 'list') tools.append(h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy(s.text, e.target)},'Copy the list'));
       card.append(tools);
       if (issues.length) card.append(h('ul',{class:'small lo-todo'}, issues.map(t => h('li',null, t))));
-      if (isMgr()){
+      if (!c.open) card.append(h('p',{class:'small'}, h('b',null,'Waiting: '), (c.why || 'account not open') + '. These books stay on the ', h('a',{href:'#/tobuy'},'running order list'), ' and go in one order when it opens.'));
+      else if (isMgr()){
         const ref = h('input',{type:'text',maxlength:'40',placeholder:'Order number from ' + c.t.replace(/ \(.*\)$/, ''),'aria-label':'Order number'});
         const go = h('button',{class:'btn sm',type:'button',disabled:issues.length ? true : null,onclick:() => placed(x, k, lines, ref.value.trim())},'I placed this order');
         card.append(h('div',{class:'row'}, ref, go));
@@ -531,8 +568,8 @@
     return c;
   }
   const itemText = l => (l.title || l.ask) + (l.isbn ? ' (' + l.isbn + ')' : '') + (l.forWho ? ' for ' + l.forWho : '');
-  function placed(x, k, lines, ref){
-    if (!ref && !confirm('No order number? The app can still track it, but matching the ship email is easier with one. Save anyway?')) return;
+  function placed(x, k, lines, ref, quiet){
+    if (!quiet && !ref && !confirm('No order number? The app can still track it, but matching the ship email is easier with one. Save anyway?')) return;
     const st = set(), c = custFor(x), d = today(), ven = chan(st, k).t;
     lines.forEach(l => {
       const mg = marginOf(l, st), n = +l.qty || 1;
@@ -540,6 +577,7 @@
       if (c) for (let i = 0; i < n; i++) c.orders.push({id:uid(), at:d, item:itemText(l), ven, cost:mg.cost || 0, ship:0, price:mg.price || 0, status:'Ordered', noret:false, paid:0,
         when:{'To order':x.at, 'Ordered':d}, contacts:[], orderRef:ref, fromList:x.id + ':' + l.id, expect:arrival(d, leadFor(st, k, l.g), '').at});
     });
+    if (quiet) return;
     // one order in the order log, so the already-ordered guard, ship emails and "Tell the customer" all see it
     if (window.SSAllIn && SSAllIn.addNotices){ const rows = sheets(lines.map(l => Object.assign({}, l, {placed:false})), st)[k];
       SSAllIn.addNotices([{kind:'order', ven, order:ref, po:'', date:d, lines:(rows ? rows.rows : []).map(r => ({code:r.isbn || ('t:' + norm(r.title)), t:r.title, qty:r.qty})), special:x.cust}], 'list'); }
@@ -550,6 +588,93 @@
     shelf.forEach(l => { const mg = marginOf(l, set()); l.placed = true; l.placedOn = d; l.ref = 'shelf';
       if (c) c.orders.push({id:uid(), at:d, item:itemText(l), ven:'From the shelf', cost:0, ship:0, price:mg.price || 0, status:'Arrived', noret:false, paid:0, when:{'Arrived':d}, contacts:[], orderRef:'', fromList:x.id + ':' + l.id}); });
     A.save(); toast(shelf.length + ' on the hold shelf for ' + x.cust); A.route();
+  }
+
+  // ---------- the running order list (#/tobuy) ----------
+  function Q(){ const m = L(); m.queue = m.queue || []; return m.queue; }
+  function gather(){
+    const st = set(), out = [];
+    L().lists.filter(x => !x.done).forEach(x => x.lines.filter(l => l.do === 'order' && !l.placed).forEach(l => { const mg = marginOf(l, st);
+      out.push({kind:'list', key:'l:' + l.id, x, l, ch:l.ch, isbn:l.isbn, title:l.title || l.ask, qty:+l.qty || 1, cost:mg.cost, forWho:l.forWho, who:x.cust, src:'List: ' + x.cust, note:'', status:''}); }));
+    customers().forEach(c => (c.orders || []).filter(o => o.status === 'To order' && !o.fromList).forEach(o => { const i = (String(o.item).match(/97[89][\d-]{10,14}/) || [])[0], isbn = i ? isbn13(i) : '';
+      out.push({kind:'special', key:'s:' + o.id, c, o, ch:vendorOf(o.ven) || preferred(isbn, '', st), isbn, title:String(o.item).replace(/\s*\(97[89][\d-]+\)/, ''), qty:1, cost:+o.cost || null, who:c.n, src:'Special order: ' + c.n, note:'', status:''}); }));
+    Q().filter(it => !it.placed && !it.gone).forEach(it => out.push(Object.assign({kind:'item', key:'q:' + it.id, it}, it, {src:it.src || 'Added by hand'})));
+    return out;
+  }
+  function guardText(it){ const K = window.SSKeep; if (!K || !K.alreadyFor) return []; return K.alreadyFor({code:it.isbn, title:it.title}).map(x => K.lineText ? K.lineText(x) : 'Already ordered ' + x.qty); }
+  function moveTo(it, k){
+    if (it.kind === 'list'){ it.l.ch = k; it.l.chPicked = true; it.l.costTyped = null; }
+    else if (it.kind === 'special') it.o.ven = chan(set(), k).t;
+    else it.it.ch = k;
+  }
+  function placeBatch(k, items, ref){
+    if (!ref && !confirm('No order number? The app can still track it, but matching the ship email is easier with one. Save anyway?')) return;
+    const st = set(), d = today(), ven = chan(st, k).t;
+    const byList = new Map(); items.filter(i => i.kind === 'list').forEach(i => { if (!byList.has(i.x)) byList.set(i.x, []); byList.get(i.x).push(i.l); });
+    byList.forEach((ls, x) => placed(x, k, ls, ref, true));
+    items.filter(i => i.kind === 'special').forEach(i => { Object.assign(i.o, {status:'Ordered', ven, orderRef:ref}); i.o.when = Object.assign({}, i.o.when, {'Ordered':d}); });
+    items.filter(i => i.kind === 'item').forEach(i => Object.assign(i.it, {placed:true, ref, on:d}));
+    const lines = []; items.forEach(i => { const code = i.isbn || ('t:' + norm(i.title)), have = lines.find(z => z.code === code); if (have) have.qty += i.qty; else lines.push({code, t:i.title, qty:i.qty}); });
+    if (window.SSAllIn && SSAllIn.addNotices) SSAllIn.addNotices([{kind:'order', ven, order:ref, po:'', date:d, lines}], 'list');
+    A.save(); toast(ven + ' order saved: ' + items.length + ' line' + (items.length === 1 ? '' : 's')); A.route();
+  }
+  function tobuyView(v){
+    const st = set();
+    v.append(head('Ordering · ' + A.site().name, 'Running order list', 'Everything waiting to be ordered, by vendor: customer lists, special orders, restock and counter asks. A vendor that isn\'t open yet keeps its books waiting, so they go in one order when it opens.'));
+    const hv = hint('Each vendor below is one order. Open vendors are ready now; the rest wait (Faire until the bill is paid, new accounts until they\'re approved). Lines warn you when the book is already on order somewhere.'); if (hv) v.append(hv);
+    const all = gather(), groups = queueGroups(all, st);
+    if (!all.length) v.append(h('div',{class:'card'}, h('p',null,'Nothing waiting. Add books below, start a ', h('a',{href:'#/listorder'},'customer list'), ', or load a restock sheet.')));
+    groups.forEach(gr => {
+      const c = chan(st, gr.ch), card = h('div',{class:'card' + (gr.open ? '' : ' soft')});
+      card.append(h('div',{class:'row'}, h('h2',null, c.t), h('span',{class:'chip ' + (gr.open ? 'calm' : 'amber')}, gr.open ? 'Ready to order' : 'Waiting: ' + gr.why)),
+        h('p',{class:'small'}, gr.items.length + ' line' + (gr.items.length === 1 ? '' : 's') + ' · ' + gr.books + ' book' + (gr.books === 1 ? '' : 's') + ' · cost so far ' + money(gr.cost) + (gr.unpriced ? ' (+ ' + gr.unpriced + ' not priced yet)' : '') +
+          (gr.min ? ' · minimum ' + money(gr.min) + (gr.toMin ? ': ' + money(gr.toMin) + ' to go' : ' reached ✓') : '')));
+      const list = h('div',{class:'list'});
+      gr.items.forEach(it => {
+        const g = guardText(it), row = h('div',{class:'item'}, h('div',{class:'row'}, h('b',null, (it.qty > 1 ? it.qty + ' × ' : '') + it.title), it.isbn ? h('span',{class:'small muted'}, it.isbn) : null),
+          h('span',{class:'small muted'}, [it.src, it.forWho ? 'for ' + it.forWho : '', it.status, it.cost ? money(it.cost) + ' each' : '', it.note].filter(Boolean).join(' · ')));
+        if (g.length) row.append(h('div',{class:'guard',role:'status'}, g.map(t => h('p',{class:'guard-line'}, t))));
+        const sel = h('select',{'aria-label':'Move to another vendor'}, h('option',{value:''},'Move to…'), Object.keys(CHANNELS).filter(k => k !== gr.ch && !blocked(chan(st, k).t)).map(k => h('option',{value:k}, chan(st, k).t + (chan(st, k).open ? '' : ' (waits)'))));
+        sel.addEventListener('change', () => { if (!sel.value) return; moveTo(it, sel.value); A.save(); A.route(); });
+        const tools = h('div',{class:'row lo-qtools'}, sel);
+        if (it.kind === 'list') tools.append(h('a',{class:'linkbtn small',href:'#/listorder/' + it.x.id},'Open the list'));
+        if (it.kind === 'item') tools.append(h('button',{class:'linkbtn small',type:'button',onclick:() => { it.it.gone = true; A.save(); A.route(); }},'Remove'));
+        row.append(tools); list.append(row);
+      });
+      card.append(gr.items.length > 12 ? h('details',null, h('summary',null,'Show all ' + gr.items.length + ' lines'), list) : list);
+      if (gr.open){
+        const rows = sheets(gr.items.map(i => ({do:'order', id:i.key, ch:gr.ch, isbn:i.isbn, title:i.title, qty:i.qty, forWho:i.forWho, costTyped:i.cost})), st)[gr.ch];
+        const text = !rows ? '' : rows.kind === 'paste' ? rows.paste : rows.kind === 'cart' ? rows.cart : rows.text;
+        card.append(h('details',null, h('summary',null,'Order sheet'), h('pre',{class:'small lo-pre'}, text), h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy(text, e.target)},'Copy')));
+        const blockers = gr.items.filter(i => i.kind === 'list').flatMap(i => problems(i.l, st).map(p => (i.forWho ? i.forWho + ': ' : '') + i.title + ': ' + p));
+        if (blockers.length) card.append(h('ul',{class:'small lo-todo'}, blockers.map(t => h('li',null, t))));
+        if (isMgr()){ const ref = h('input',{type:'text',maxlength:'40',placeholder:'Order number','aria-label':'Order number'});
+          card.append(h('div',{class:'row'}, ref, h('button',{class:'btn sm',type:'button',disabled:blockers.length ? true : null,onclick:() => placeBatch(gr.ch, gr.items, ref.value.trim())},'I placed this order'))); }
+      } else if (isMgr()){
+        const open = gr.ch !== 'amazon' ? h('button',{class:'btn quiet sm',type:'button',onclick:() => { st.channels[gr.ch] = Object.assign(st.channels[gr.ch] || {}, {open:true, why:''}); A.save(); A.route(); }},'The account is open now') : null;
+        const now = h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (!confirm('Move all ' + gr.items.length + ' lines to Amazon Business now? Margin is usually lower there.')) return; gr.items.forEach(i => moveTo(i, 'amazon')); A.save(); A.route(); }},'Buy all from Amazon now instead');
+        card.append(h('div',{class:'row'}, open, now));
+      }
+      v.append(card);
+    });
+    v.append(addItemCard());
+  }
+  function addItemCard(){
+    const st = set();
+    const one = h('input',{type:'text',maxlength:'160',placeholder:'9781974768639 After God 10 x2','aria-label':'Add a book'});
+    const f = h('form',{class:'row'}, one, h('button',{class:'btn sm',type:'submit'},'Add'));
+    f.addEventListener('submit', e => { e.preventDefault(); const r = parseLine(one.value); if (!r) return;
+      Q().push({id:uid(), at:today(), by:A.me ? A.me() : '', isbn:r.isbn, title:r.title || r.isbn, qty:r.qty, forWho:r.forWho, ch:preferred(r.isbn, '', st), src:'Added by hand', status:'', note:'', cost:null}); A.save(); A.route(); });
+    const ta = h('textarea',{rows:'4',placeholder:'Paste a sheet with ISBN, Title, Qty and Route or Vendor columns (the Dec 4 restock sheet works)','aria-label':'Paste a sheet'});
+    const fi = h('input',{type:'file',accept:'.csv,.tsv,.txt','aria-label':'Sheet file'});
+    const load = text => { const rows = importRows(text, st); if (!rows.length) return toast('No books found in that sheet');
+      const have = new Set(Q().filter(x => !x.gone).map(x => (x.isbn || x.title) + '|' + (x.forWho || '') + '|' + (x.src || '')));
+      let n = 0; rows.forEach(r => { const k = (r.isbn || r.title) + '|' + (r.forWho || '') + '|' + (r.src || ''); if (have.has(k)) return; have.add(k); Q().push(Object.assign({id:uid(), at:today()}, r)); n++; });
+      A.save(); toast(n + ' added' + (rows.length - n ? ', ' + (rows.length - n) + ' were already here' : '')); A.route(); };
+    fi.addEventListener('change', async () => { const fl = fi.files[0]; if (fl) load(await fl.text()); });
+    return h('div',{class:'card soft grid'}, h('h2',null,'Add to the list'), f,
+      h('details',null, h('summary',null,'Load a restock or order sheet'), ta, h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => load(ta.value)},'Add these'), fi),
+        h('p',{class:'small muted'},'Lines marked "Already ordered" or "On the way" are left out. Each line goes under the vendor its Route column names, or the one your rules pick from the ISBN.')));
   }
 
   // ---------- the store's rules: target, which accounts are open, discounts, lead times ----------
@@ -568,8 +693,9 @@
       const off = h('input',{type:'number',min:'0',max:'90',step:'1',value:c.off == null ? '' : String(Math.round(c.off * 100)),placeholder:'type price',style:'max-width:6rem','aria-label':c.t + ' discount'});
       off.addEventListener('change', () => { own.off = off.value === '' ? null : Math.min(0.9, (+off.value) / 100); A.save(); });
       const lead = h('input',{type:'number',min:'0',max:'60',value:String(c.lead),style:'max-width:5rem','aria-label':c.t + ' days to arrive'}); lead.addEventListener('change', () => { own.lead = +lead.value || 0; A.save(); });
+      const min = h('input',{type:'number',min:'0',step:'1',value:c.min ? String(c.min) : '',placeholder:'none',style:'max-width:7rem','aria-label':c.t + ' order minimum'}); min.addEventListener('change', () => { own.min = +min.value || 0; A.save(); });
       box.append(h('div',{class:'item'}, h('label',{class:'checkrow'}, open, h('b',null, c.t), ' account open'),
-        h('div',{class:'row'}, h('label',{class:'f'},'Discount off list (%)', off), h('label',{class:'f'},'Days to arrive', lead)), c.open ? null : why,
+        h('div',{class:'row'}, h('label',{class:'f'},'Discount off list (%)', off), h('label',{class:'f'},'Days to arrive', lead), h('label',{class:'f'},'Order minimum ($)', min)), c.open ? null : why,
         k === 'faire' ? h('p',{class:'small muted'},'Faire lead times by publisher when you leave this as is: Harper and S&S about 14 days, Scholastic 10, Hachette/Yen 7 (real Faire orders, Nov 2026).') : null));
     });
     box.append(h('p',{class:'small muted'},'What this can\'t do by itself: Amazon Business and eBay prices change daily and have no public price feed for a store\'s own business price, so you type them. Faire has no ordering API. PRH stock shows here once the PRH data feed is set up (Title search). Everything else is the store\'s own data and these rules: no AI.'));
@@ -577,8 +703,8 @@
   }
 
   A.register({id:'listorder', name:'Customer list orders', what:'Order a whole customer list (Christmas lists, class lists): shelf first, vendor by publisher rules, margin per book with the price that hits your target, arrival vs needed-by, one order sheet per vendor, then special orders with tracking.', tiers:['lead','manager','owner'],
-    views:{listorder:{t:'Order a customer\'s list', ic:'🎁', render:listsView, area:'stock', group:'Ordering'}}});
-  if (A.addScreenTips) A.addScreenTips({listorder:'Type or scan the list, one book per line, a name before ":" for who it\'s for. The app checks the shelf, picks the vendor by publisher, shows each book\'s margin and arrival, and makes one order sheet per vendor.'});
+    views:{listorder:{t:'Order a customer\'s list', ic:'🎁', render:listsView, area:'stock', group:'Ordering'}, tobuy:{t:'Running order list', ic:'🧺', render:tobuyView, area:'stock', group:'Ordering'}}});
+  if (A.addScreenTips) A.addScreenTips({tobuy:'Everything waiting to be ordered, one group per vendor. Closed accounts keep their books waiting; when one opens, the whole batch is one order.', listorder:'Type or scan the list, one book per line, a name before ":" for who it\'s for. The app checks the shelf, picks the vendor by publisher, shows each book\'s margin and arrival, and makes one order sheet per vendor.'});
   if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => { if (!isMgr()) return []; const n = L().lists.filter(x => !x.done && x.lines.some(l => l.do === 'order' && !l.placed)).length;
     return n ? [{t:n + ' customer list' + (n === 1 ? '' : 's') + ' with books still to order', href:'#/listorder', area:'stock'}] : []; });
 })();
