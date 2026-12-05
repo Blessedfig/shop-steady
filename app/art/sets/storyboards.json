@@ -4233,6 +4233,177 @@
      ]
     }
    ]
+  },
+  {
+   "id": "sitcom-rewards-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Rewards: forty years",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "augustus",
+     "at": [
+      478,
+      116
+     ],
+     "face": 0,
+     "does": "customer side of the counter, leaning on his cane with one hand, his other hand resting flat on the countertop",
+     "feel": "deadpan: one eyebrow up, mouth flat, patient",
+     "screen": [
+      0.36,
+      0.84,
+      0.5
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      552,
+      128
+     ],
+     "face": 180,
+     "does": "behind the counter, one hand pressed over his heart, his cream mug in the other hand",
+     "feel": "sentimental: eyes shining, warm wobbly smile",
+     "screen": [
+      0.52,
+      0.76,
+      0.44
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      552,
+      162
+     ],
+     "face": 200,
+     "does": "behind the counter just beside Walt, holding her tablet up in both hands with its screen turned toward Augustus",
+     "feel": "practical: bright friendly smile, eyebrows up",
+     "screen": [
+      0.66,
+      0.76,
+      0.38
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-teamvoice-1",
+   "set": "shop",
+   "cam": "D",
+   "title": "Team voice: the stuck door",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      380,
+      700
+     ],
+     "face": 340,
+     "does": "standing beside the near end of the receiving table, his cream mug raised halfway to his mouth, frozen, looking at Sam",
+     "feel": "shocked: eyebrows high, mouth open",
+     "screen": [
+      0.3,
+      0.95,
+      0.47
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      225,
+      775
+     ],
+     "face": 160,
+     "does": "at the green back door with the small window, both hands gripping its handle, leaning back and pulling hard on the stuck door, looking over his shoulder at Walt",
+     "feel": "matter-of-fact: calm shrug of the eyebrows, mid-effort",
+     "screen": [
+      0.71,
+      0.66,
+      0.4
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-events-1",
+   "set": "shop",
+   "cam": "A",
+   "title": "Events: story hour",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      245,
+      255
+     ],
+     "face": 0,
+     "does": "in the aisle beside the new releases table, arms crossed with his cream mug held in one crossed hand, facing June",
+     "feel": "skeptical: one eyebrow up, mouth pressed to one side",
+     "screen": [
+      0.42,
+      0.86,
+      0.58
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      300,
+      255
+     ],
+     "face": 180,
+     "does": "facing Walt, hugging a stack of blank-covered picture books against her chest with both arms",
+     "feel": "excited: big smile, up on her toes, leaning toward Walt",
+     "screen": [
+      0.57,
+      0.86,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-skills-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Skills: almost everything",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      552,
+      128
+     ],
+     "face": 200,
+     "does": "behind the counter, giving two big thumbs up with both hands, chest puffed out",
+     "feel": "proud: huge grin, chin up",
+     "screen": [
+      0.44,
+      0.76,
+      0.48
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      552,
+      162
+     ],
+     "face": 160,
+     "does": "behind the counter beside Sam, her tablet held in one hand at her side, looking at Sam",
+     "feel": "amused: one eyebrow up, small smile",
+     "screen": [
+      0.64,
+      0.76,
+      0.38
+     ]
+    }
+   ]
   }
  ]
 }
