@@ -920,5 +920,6 @@ body:has(.junefab:not([hidden])) main{padding-bottom:96px}
 .lt-get li .muted{display:block}
 .lt-ev{margin:.6rem 0}
 .lt-links{margin:.5rem 0 .2rem;flex-wrap:wrap}
+.lt-links .chip{white-space:normal;max-width:100%;min-width:0}
 .lt-mini{margin:.1rem 0 .7rem}
 .learnthis .sc-learn a{display:none}

@@ -32,7 +32,7 @@ const SB = JSON.parse(fs.readFileSync(path.join(ROOT, 'app/art/sets/storyboards.
 const PROMPTS = JSON.parse(fs.readFileSync(path.join(ROOT, 'app/art/guides/prompts.json'), 'utf8'));
 function loadScenes() {
   const ctx = { window: {}, document: { addEventListener() {} } }; vm.createContext(ctx);
-  for (const f of ['sitcom-data.js', 'sitcom-episodes.js', 'sitcom-guides.js', 'sitcom-ramp.js', 'basics-data.js', 'cues-data.js', 'counter-data.js']) {
+  for (const f of ['sitcom-data.js', 'sitcom-episodes.js', 'sitcom-guides.js', 'sitcom-ramp.js', 'basics-data.js', 'cues-data.js', 'counter-data.js', 'backroom-data.js']) {
     const p = path.join(ROOT, 'app', f); if (fs.existsSync(p)) vm.runInContext(fs.readFileSync(p, 'utf8'), ctx, { filename: f });
   }
   return ctx.window.SSSitcomData || { SCENES: {}, ART: [] };
