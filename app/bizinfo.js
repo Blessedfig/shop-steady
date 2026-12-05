@@ -25,6 +25,7 @@
   const DEMO = {legal_name:'Sample Books LLC', dba:'Sample Books', entity_type:'LLC (single member)', store_type:'Independent bookstore', year_started:2022,
     contact_name:'Sam Sample', contact_title:'Owner', email:'owner@example.com', phone:'(715) 555-0100', street:'100 Main St', city:'Anytown', state:'WI', zip:'54409', country:'United States', ship_same:true};
 
+  const SHARED = {street:'business.street', city:'business.city', state:'business.state', zip:'business.zip', website:'business.website', store_type:'business.store_type', year_started:'business.year_started', square_feet:'building.sales_floor_sqft'};
   async function view(v){
     v.append(head('Settings · owner only', 'Business details', 'What vendor forms ask for, typed once. The browser helper fills these into a vendor\'s form only when you click, and never presses Submit.'));
     const body = h('div',{class:'grid'}, h('p',{class:'muted'},'Loading…')); v.append(body);
@@ -37,6 +38,10 @@
       const l = await A.sb.rpc('business_profile_log', {p_limit:30}); log = (l.data || []).filter(x => x.site !== 'app');
     }
     body.replaceChildren();
+    // Address, website, kind of store, year started and selling floor are store facts (facts.js, supabase/facts.sql):
+    // typed once here or on Store facts, read by every screen that needs them.
+    const FX = A.facts && A.facts.ready() ? A.facts : null;
+    if (FX){ p = Object.assign({}, p); for (const k in SHARED){ const x = FX.info(SHARED[k]); if (!['missing','default'].includes(x.src)) p[k] = x.val; } }
     const f = h('form',{id:'bizinfo',class:'card grid', autocomplete:'off'});
     GROUPS.forEach(([g, fields]) => {
       f.append(h('h2',null,g));
@@ -62,10 +67,18 @@
       if (out.ein && !/^\d{2}-?\d{7}$/.test(out.ein)) return toast('EIN: 9 digits, like 12-3456789');
       if (out.san && !/^[0-9-]{7,12}$/.test(out.san)) return toast('SAN: digits only, like 123-4567');
       if (out.year_started && !/^\d{4}$/.test(out.year_started)) return toast('Year started: 4 digits');
-      if (!live()) return toast('Demo: saved');
+      if (!live()){
+        if (FX) for (const k in SHARED){ if (k in out && !(k === 'square_feet' && FX.info(SHARED[k]).src === 'rooms')){ const v = String(out[k] || '').trim(); try { await FX.set(SHARED[k], v === '' ? null : /year_started|square_feet/.test(k) ? +v : v); } catch(err){ return toast(err.message); } } }
+        return toast('Demo: saved'); }
       const r = await A.sb.rpc('business_profile_save', {p:out});
       toast(r.error ? r.error.message : 'Saved');
+      if (!r.error && FX) FX.pull().catch(() => {});
     });
+    if (FX){
+      const sq = f.querySelector('input[name=square_feet]'), x = FX.info('building.sales_floor_sqft');
+      if (sq && x.src === 'rooms'){ sq.readOnly = true; sq.after(h('span',{class:'small muted'}, 'Added up from your rooms. ', h('a',{href:'#/facts'},'Change the rooms'), ' to change it.')); }
+      f.prepend(h('p',{class:'small muted'}, '🔗 Your address, website, kind of store, year started and selling floor are shared with the rest of the app through ', h('a',{href:'#/facts'},'Store facts'), ', so you type them once.'));
+    }
     body.append(f);
 
     // the papers kit (papers.js): the files vendors ask for, kept beside the numbers

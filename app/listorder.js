@@ -137,6 +137,10 @@
   const unchecked = (l, set) => trail(l, set).filter(x => x.before && x.state === 'open');
   const r2 = n => Math.round(n * 100 + 1e-6) / 100;
   // Price that reaches the margin target, rounded up to the cent (Christmas sheet: $10.11 cost -> $20.22 at 50%).
+  // The margin target is a store fact (facts.js, 'money.margin_target'), shared with every screen that prices orders.
+  // Before supabase/facts.sql has run, the target saved with these lists.
+  const targetOf = set => { const SA = typeof window !== 'undefined' && window.SSApp, F = SA && SA.facts && SA.facts.ready() ? SA.facts : null;
+    return F ? +F.get('money.margin_target') || 0.5 : (set && set.target) || 0.5; };
   const priceFor = (cost, target) => Math.ceil(cost / (1 - target) * 100 - 1e-6) / 100;
   function costOf(line, set){
     if (line.costTyped != null && line.costTyped !== '') return {cost:+line.costTyped, src:'typed'};
@@ -147,7 +151,7 @@
     return {cost:null, src:''};
   }
   function marginOf(line, set){
-    const target = (set && set.target) || 0.5, k = costOf(line, set), price = +line.price || +line.list || 0;
+    const target = targetOf(set), k = costOf(line, set), price = +line.price || +line.list || 0;
     if (k.cost == null || !price) return {cost:k.cost, src:k.src, price, margin:null, ok:null, need:null, target};
     const m = (price - k.cost) / price; // a cent of rounding ($5.00 on $9.99 is 49.95%) still counts as on target
     return {cost:k.cost, src:k.src, price, margin:m, ok:m >= target - 0.001, need:priceFor(k.cost, target), target};
@@ -402,7 +406,7 @@
     const t = totals(x.lines, st);
     v.append(h('div',{class:'card'}, h('h2',null,'The whole list'),
       h('p',null, 'Cost ' + money(t.cost) + ' · sales ' + money(t.sales) + ' · margin ' + pct(t.margin) + (t.unknown ? ' · ' + t.unknown + ' line' + (t.unknown === 1 ? '' : 's') + ' still need a cost' : '')),
-      t.margin != null && t.margin < st.target ? h('p',{class:'small'}, h('b',null,'Under your ' + pct(st.target) + ' target overall. '), 'The lines below say which books pull it down and what price fixes each.') : null,
+      t.margin != null && t.margin < targetOf(st) ? h('p',{class:'small'}, h('b',null,'Under your ' + pct(targetOf(st)) + ' target overall. '), 'The lines below say which books pull it down and what price fixes each.') : null,
       hint('Shelf first: anything we have is pulled for the customer, so we only order the gaps. Then each book goes to the vendor your rules pick.'),
       h('div',{class:'row'}, h('label',{class:'f'},'Needed by', (() => { const i = h('input',{type:'date',value:x.needBy || ''}); i.addEventListener('change', () => { x.needBy = i.value; A.save(); A.route(); }); return i; })()),
         h('button',{class:'btn ghost sm',type:'button',onclick:async () => { for (const l of x.lines.filter(l => !l.placed)){ await resolve(x, l); } A.save(); A.route(); }},'Check the shelf again'))));
@@ -682,9 +686,10 @@
     const st = set();
     const box = h('details',{class:'card soft'}, h('summary',null,'Your ordering rules (margin target, open accounts, discounts, lead times)'));
     if (!isMgr()){ box.append(h('p',{class:'small'},'The owner or store manager sets these.')); return box; }
-    const tIn = h('input',{type:'number',min:'0',max:'90',step:'1',value:String(Math.round((st.target || 0.5) * 100)),style:'max-width:6rem','aria-label':'Margin target'});
-    tIn.addEventListener('change', () => { st.target = Math.min(0.9, Math.max(0, (+tIn.value || 50) / 100)); A.save(); A.route(); });
-    box.append(h('label',{class:'f'},'Margin target for customer orders (%)', tIn));
+    const tIn = h('input',{type:'number',min:'0',max:'90',step:'1',value:String(Math.round(targetOf(st) * 100)),style:'max-width:6rem','aria-label':'Margin target'});
+    tIn.addEventListener('change', () => { const t = Math.min(0.9, Math.max(0, (+tIn.value || 50) / 100));
+      if (A.facts && A.facts.ready()) A.facts.set('money.margin_target', t).then(() => A.route(), e => toast(e.message)); else { st.target = t; A.save(); A.route(); } });
+    box.append(h('label',{class:'f'},'Margin target for customer orders (%)', tIn), A.facts ? A.facts.usedLine('money.margin_target', 'listorder') : null);
     box.append(h('p',{class:'small muted'},'Routing by publisher: ' + Object.entries(ROUTES).map(([g, r]) => GROUPS[g].t + ' → ' + r.map(k => chan(st, k).t.replace(/ \(.*\)$/, '')).join(', then ')).join(' · ') + '. Never Ingram; never Book Outlet or other remainder sellers.'));
     Object.keys(CHANNELS).forEach(k => {
       const c = chan(st, k), own = st.channels[k] = st.channels[k] || {};

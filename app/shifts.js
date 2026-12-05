@@ -116,7 +116,10 @@
   const team = () => (X().team[S().site] = X().team[S().site] || []);
   const sched = () => (X().sched[S().site] = X().sched[S().site] || []);
   const punches = () => (X().punches[S().site] = X().punches[S().site] || []);
-  const lists = () => X().lists[S().site] || CHECKLISTS[A.site().type] || CHECKLISTS.retail;
+  // Opening and closing lists are store routines (facts.js, table store_routines) once supabase/facts.sql has run:
+  // the same rows the training database, the handbook and June read. Before that, the list saved here.
+  const lists = () => { const f = A.facts && A.facts.checklist('open'); if (f && (f.length || (A.facts.checklist('close') || []).length)) return {open:f, close:A.facts.checklist('close') || []};
+    return X().lists[S().site] || CHECKLISTS[A.site().type] || CHECKLISTS.retail; };
   const person = n => team().find(p => p.n === n);
   const whoAmI = () => { // in the test version, "View as" picks a sample person of that tier
     const t = team().find(p => p.tier === S().tier) || team()[0]; return t ? t.n : '';
@@ -493,8 +496,9 @@
         let photo = null;
         if (needPhoto){ photo = await takePhoto(); if (!photo){ e.target.checked = false; return toast('Add a photo to tick this off'); } }
         done[id] = {by:who, at:new Date().toISOString(), photo}; A.save(); A.route(); }});
+      const why = A.facts && A.facts.ready() ? (A.facts.routines({when:part}).find(r => r.title === task) || {}).why : ''; // the why from Teach your store
       list.append(h('label',{class:'checkrow'+(x ? ' done' : '')}, tick,
-        h('span',null, h('span',null,task), x ? h('span',{class:'small muted'},' · '+x.by.replace(' (sample)','')+' '+A.fmtTime(x.at)+(x.photo ? ' · photo' : '')) : null))); });
+        h('span',null, h('span',null,task), why ? h('span',{class:'small muted cl-why'},' · '+why) : null, x ? h('span',{class:'small muted'},' · '+x.by.replace(' (sample)','')+' '+A.fmtTime(x.at)+(x.photo ? ' · photo' : '')) : null))); });
     card.append(list);
     // one way to say something is wrong, instead of a link under every step
     const box = h('div',{class:'wrongbox',hidden:true});
@@ -630,7 +634,8 @@
         h('label',{class:'f'},'Closing steps', h('textarea',{name:'close',rows:'6'}, L.close.join('\n'))),
         h('button',{class:'btn',type:'submit'},'Save checklists'));
       f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), split = s => String(s).split('\n').map(x => x.trim()).filter(Boolean);
-        X().lists[S().site] = {open:split(d.get('open')), close:split(d.get('close'))}; A.save(); toast('Saved'); A.route(); });
+        if (A.facts) A.facts.setChecklist('open', split(d.get('open'))).then(() => A.facts.setChecklist('close', split(d.get('close')))).then(() => { toast('Saved. The handbook, June and training use the same steps.'); A.route(); }, e => toast(e.message));
+        else { X().lists[S().site] = {open:split(d.get('open')), close:split(d.get('close'))}; A.save(); toast('Saved'); A.route(); } });
       const long = ['open','close'].filter(k => (L[k]||[]).length > 9);
       if (long.length) f.append(h('p',{class:'msg'}, 'Your '+long.map(k => k === 'open' ? 'opening' : 'closing').join(' and ')+' list has more than 9 steps. Short lists get done: keep the 5 to 9 steps that really matter, and move the rest to a how-to note.'));
       v.append(f, checklistCard(whoAmI()));

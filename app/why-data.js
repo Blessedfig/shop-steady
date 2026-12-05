@@ -170,6 +170,7 @@
     week:['Last week in five numbers. Watching weekly beats a surprise at year end.', 'cash'],
     cashflow:['Can the bank account cover what\'s coming? Know before the bill arrives.', 'cash'],
     heading:['An honest read on the next three years, while there is still time to steer: keep going, fix a gap, or change course.', 'decisions'],
+    facts:['Tell the app once and every screen has it: no fact typed twice, no two screens disagreeing, and a new manager finds it all in one place.', 'handoffs'],
     compare:['Shopify shows what you sold; this shows whether that\'s good, next to stores like yours, so you fix the gap that pays most.', 'cash'],
     bills:['Every lender\'s due date and sign-in page in one place: a missed minimum brings a late fee, and sometimes a higher interest rate.', 'cash'],
     trial:['Try a change for a set time and measure it, instead of arguing about it.', 'decisions'],

@@ -182,6 +182,7 @@
     try { base = await IDB.all(); } catch(e){ base = {}; }
     try { status('Loading…'); await pull(true); await push(); status('Saved'); }
     catch(e){ status(/app_docs|save_doc|schema cache/.test(e.message||'') ? 'Shared saving is not set up yet' : 'Working offline for now', true); }
+    if (A.facts) A.facts.start(sb).catch(() => {}); // store facts have their own tables (facts.js, supabase/facts.sql)
     A.onSave = schedule; // every later save also goes to the server (see save() in shell.js)
     setInterval(() => { if (document.visibilityState === 'visible' && !busy) pull().catch(() => {}); }, 30000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull().then(() => push()).catch(() => {}); });

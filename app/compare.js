@@ -12,13 +12,22 @@
 //   to fill in a missing one.
 //
 // Private: the typed numbers here stay on the owner's device (state 'compare', not a shared area), and nothing on
-// this screen is ever used by the public website.
+// this screen is ever used by the public website. Selling floor, state/county, the owner's weekly hours and shelf feet
+// per section are store facts (facts.js): owner-only where private, typed once, shared with the screens that need them.
 (function(){
   const A = window.SSApp, CD = window.SSCompareData; if (!A || !CD) return;
   const {h, head, toast} = A;
   const S = () => A.state();
   const isOwner = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
   const C = () => { const s = S(); s.compare = s.compare || {}; const c = s.compare[s.site] = s.compare[s.site] || {}; c.over = c.over || {}; c.rental = c.rental || {}; c.own = c.own || []; return c; };
+  // Store facts (facts.js) keep the selling floor, state, county, your weekly hours and shelf feet once for the whole
+  // app. Before supabase/facts.sql has run, the numbers typed on this screen are used as before.
+  const FX = () => A.facts && A.facts.ready() ? A.facts : null;
+  const fact = (k, legacy) => { const f = FX(); return f ? f.get(k) : legacy; };
+  const setFact = (k, v, legacy) => { const f = FX(); if (f) return f.set(k, v).then(() => A.route(), e => toast(e.message)); legacy(v); A.save(true); A.route(); };
+  const placeState = () => { const s = fact('business.state', null); return s && CD.PLACES.states[s] ? s : 'WI'; };
+  const placeCounty = st => { const k = fact('business.county', null); return k && CD.PLACES.counties[st + '/' + k] ? st + '/' + k : (st === 'WI' ? 'WI/Langlade' : ''); };
+  const ownerHours = () => fact('owner.hours_per_week', C().hours) || null;
   const M = CD.METRICS;
   const thisYear = () => new Date().getFullYear();
   const whole = n => (n < 0 ? '-$' : '$') + Math.round(Math.abs(n)).toLocaleString();
@@ -57,7 +66,7 @@
       return out;
     }
     const [cur, prev, prof, nRec] = await Promise.all([yearOf(y), yearOf(y - 1), loadProfile(), receipts(y)]);
-    out.cur = cur; out.state = (prof && prof.state) || '';
+    out.cur = cur; out.state = fact('business.state', null) || (prof && prof.state) || '';
     if (cur.err){ out.err = cur.err; }
     const months = cur.months || [], now = new Date().toISOString().slice(0, 7), done = months.filter(m => m.k <= now);
     const synced = done.filter(m => m.synced != null && m.typed == null).length, typed = done.filter(m => m.typed != null).length, gaps = done.filter(m => m.sales == null);
@@ -86,9 +95,10 @@
     set('payroll', salesSoFar > 0 ? pay / salesSoFar * 100 : null, 'real', pay ? 'Payroll and payroll taxes in Expenses' : 'No payroll in Expenses this year');
     out.draws = months.reduce((s, m) => s + (m.draws || 0), 0);
     // sales per square foot
-    const factSq = (() => { try { return A.facts && +A.facts.get('building.sales_floor_sqft'); } catch(e){ return 0; } })(); // shared store-facts layer, when present
-    const sq = +c.sqft || factSq || +(prof && prof.square_feet) || 0;
-    set('sqft', sq && out.sales ? out.sales / sq : null, out.so.sales.src === 'real' ? 'real' : 'est', sq ? 'Sales over ' + sq.toLocaleString() + ' sq ft (' + (c.sqft ? 'typed here' : factSq ? 'store facts' : 'Business details') + ')' : '', ['Type your selling floor in square feet below', '#/compare']);
+    const fi = FX() && FX().info('building.sales_floor_sqft');
+    const sq = fi ? +fi.val || 0 : +c.sqft || +(prof && prof.square_feet) || 0;
+    const sqFrom = fi ? (fi.src === 'rooms' ? 'added up from your rooms' : 'Store facts') : c.sqft ? 'typed here' : 'Business details';
+    set('sqft', sq && out.sales ? out.sales / sq : null, out.so.sales.src === 'real' ? 'real' : 'est', sq ? 'Sales over ' + sq.toLocaleString() + ' sq ft (' + sqFrom + ')' : '', fi ? ['Add your rooms, or type the selling floor, in Store facts', '#/facts'] : ['Type your selling floor in square feet below', '#/compare']);
     // inventory turns: cost of goods / average stock at cost
     const invNow = (S().inv && S().inv[S().site] || []).reduce((s, r) => s + (+r.have || 0) * (+r.cost || 0), 0);
     const avgInv = cur.beg && cur.end ? (cur.beg.v + cur.end.v) / 2 : cur.end ? cur.end.v : cur.beg ? cur.beg.v : invNow || null;
@@ -161,9 +171,9 @@
     v.append(head('Money · owner only', 'How you compare', 'Your year next to stores like yours, with where every number comes from. Shopify shows your own numbers; this shows what they mean.'));
     if (!isOwner()){ v.append(A.needLevel('owner', 'How you compare')); return; }
     const c = C(), y = c.year && c.year <= thisYear() ? +c.year : thisYear();
-    v.append(h('p',{class:'small cmppriv'}, '🔒 Only you see this. Typed numbers stay on this device, and none of it ever goes on your website.'));
+    v.append(h('p',{class:'small cmppriv'}, '🔒 Only you see this screen. ' + (FX() ? 'Your selling floor, shelf feet and weekly hours live in Store facts, so every screen uses the same numbers (your hours stay owner only). The other numbers you type stay on this device.' : 'Typed numbers stay on this device.') + ' None of it ever goes on your website.'));
     const type0 = typeOf(), type = c.type || (type0 === 'services' && c.rental.payout ? 'rental' : type0);
-    const st = c.state || 'WI', county = c.county || (st === 'WI' ? 'WI/Langlade' : '');
+    const st = c.state || placeState(), county = c.county || placeCounty(st);
     // controls
     const ysel = h('select',{'aria-label':'Year'}, [thisYear(), thisYear() - 1, thisYear() - 2].map(x => h('option',{value:x, selected:x === y}, x === thisYear() ? x + ' (so far)' : String(x))));
     ysel.addEventListener('change', () => { c.year = +ysel.value; A.save(true); A.route(); });
@@ -266,7 +276,7 @@
     const R = c.rental;
     return h('details',{class:'card', open:me.missing.length && helpNew() || null}, h('summary',null, h('b',null,'Type in what the app can\'t see'), h('span',{class:'small muted'},' · stays on this device')),
       h('div',{class:'grid'},
-        num('Selling floor (square feet)', c.sqft, x => c.sqft = x, 'The space customers shop in, not storage or apartments.'),
+        sqftInput(num, c),
         num('Receipts this year (number of sales)', c.over.orders, x => c.over.orders = x, 'Shopify > Analytics > Orders, if Checkout isn\'t connected.'),
         h('h3',null,'Short-term rental (Airbnb, Vrbo)'),
         num('Payouts this year ($)', R.payout, x => R.payout = x, 'What landed in the bank, after the platform fee.'),
@@ -276,6 +286,17 @@
         h('h3',null,'Use your own number instead'),
         h('p',{class:'small muted'},'If a number above is wrong, type the right one. It shows as "Typed by you". Clear the box to go back.'),
         ...['sales','gm','profit'].map(k => num(M[k].t + (M[k].fmt === 'pct' ? ' (%)' : ' ($)'), c.over[k], x => { if (x == null) delete c.over[k]; else c.over[k] = x; }))));
+  }
+
+  // The selling floor: one number for the whole app (Store facts). Added up from rooms when you've entered them.
+  function sqftInput(num, c){
+    const f = FX();
+    if (!f) return num('Selling floor (square feet)', c.sqft, x => c.sqft = x, 'The space customers shop in, not storage or apartments.');
+    const x = f.info('building.sales_floor_sqft');
+    if (x.src === 'rooms') return h('p',{class:'small'}, h('b',null,'Selling floor: ' + Math.round(x.val).toLocaleString() + ' sq ft'), ', added up from your rooms. ', h('a',{href:'#/facts'},'Change it in Store facts'), '.');
+    const i = h('input',{type:'number', min:'0', step:'any', value:x.val ?? '', 'aria-label':'Selling floor (square feet)'});
+    i.addEventListener('change', () => setFact('building.sales_floor_sqft', i.value === '' ? null : +i.value));
+    return h('label',{class:'f'}, 'Selling floor (square feet)', i, h('span',{class:'small muted'}, 'The space customers shop in, not storage or apartments.'), f.usedLine('building.sales_floor_sqft', 'compare'));
   }
 
   function ownCard(){
@@ -297,13 +318,11 @@
   // ---------- section by section: turns and sales per foot of shelf (from the stock list) ----------
   function sections(){
     const c = C(), sh = c.shelf = c.shelf || {}, by = {};
-    // shelf feet per section from the shared store-facts layer, when present (typed here wins)
-    // a section matches by its name or any Shopify product type on it (meta.types)
-    const factFt = {}; try { (A.facts && A.facts.spaces ? A.facts.spaces({kind:'section'}) || [] : []).forEach(x => { const ft = +(x.shelfFt || x.shelf_ft) || 0; if (!ft) return; [x.name || x.id].concat((x.meta && x.meta.types) || []).forEach(n => { if (n && !factFt[n]) factFt[n] = ft; }); }); } catch(e){}
     const inv = A.demo && !(S().inv && S().inv[S().site] || []).length ? [] : (S().inv && S().inv[S().site]) || [];
     inv.forEach(r => { const k = r.cat || 'Other', x = by[k] = by[k] || {sec:k, sales:0, cogs:0, stock:0, items:0};
       x.sales += (+r.sold30 || 0) * 12 * (+r.price || 0); x.cogs += (+r.sold30 || 0) * 12 * (+r.cost || 0); x.stock += (+r.have || 0) * (+r.cost || 0); x.items++; });
-    return Object.values(by).map(x => (ft => Object.assign(x, {feet:ft, turns:x.stock ? x.cogs / x.stock : null, perFoot:ft ? x.sales / ft : null}))(+sh[x.sec] || factFt[x.sec] || 0))
+    const feetOf = sec => FX() ? +FX().shelfFeet(sec) || 0 : +sh[sec] || 0;
+    return Object.values(by).map(x => Object.assign(x, {feet:feetOf(x.sec), turns:x.stock ? x.cogs / x.stock : null, perFoot:feetOf(x.sec) ? x.sales / feetOf(x.sec) : null}))
       .sort((a, b) => (b.perFoot || 0) - (a.perFoot || 0) || b.sales - a.sales);
   }
   function sectionsCard(){
@@ -314,7 +333,8 @@
     const withFeet = list.filter(x => x.perFoot != null);
     card.append(h('div',{class:'tablewrap'}, h('table',{class:'t'}, h('thead',null, h('tr',null, ['Section','Sales a year ≈','Stock at cost','Turns ≈','Feet of shelf','Sales per foot'].map(t => h('th',null,t)))),
       h('tbody',null, list.map(x => { const i = h('input',{type:'number', min:'0', step:'1', value:x.feet || '', 'aria-label':'Feet of shelf for ' + x.sec, style:'width:5rem'});
-        i.addEventListener('change', () => { c.shelf[x.sec] = i.value === '' ? null : +i.value; A.save(true); A.route(); });
+        i.addEventListener('change', () => { const ft = i.value === '' ? null : +i.value;
+          if (FX()) FX().setShelfFeet(x.sec, ft).then(() => A.route(), e => toast(e.message)); else { c.shelf[x.sec] = ft; A.save(true); A.route(); } });
         return h('tr',null, h('td',null, x.sec), h('td',null, whole(x.sales)), h('td',null, whole(x.stock)), h('td',null, x.turns != null ? fmt('turns', x.turns) : '—'), h('td',null, i), h('td',null, x.perFoot != null ? whole(x.perFoot) : '—')); })))));
     if (withFeet.length >= 2){ const top = withFeet[0], low = withFeet[withFeet.length - 1];
       card.append(h('p',{class:'cmptry'}, '💡 ' + top.sec + ' earns ' + whole(top.perFoot) + ' a foot; ' + low.sec + ' earns ' + whole(low.perFoot) + '. ' + CD.TRY.shelf)); }
@@ -338,17 +358,17 @@
   async function headingView(v){
     v.append(head('Money · owner only', 'Where this is heading', 'An honest look at the next three years from your own numbers: keep going, fix a few things, or think about a different path.'));
     if (!isOwner()){ v.append(A.needLevel('owner', 'Where this is heading')); return; }
-    const c = C(), y = thisYear(), st = c.state || 'WI', W = CD.WAGES[st] || CD.WAGES.US;
+    const c = C(), y = thisYear(), st = c.state || placeState(), W = CD.WAGES[st] || CD.WAGES.US, oh = ownerHours();
     v.append(h('p',{class:'small cmppriv'}, '🔒 Only you see this. It is a best guess from your numbers, not a prediction or financial advice.'));
     const box = h('div',{class:'grid'}, h('p',{class:'muted'},'Working it out…')); v.append(box);
     const me = await gather(y); box.replaceChildren();
     const type = typeOf(), gmB = (benchFor('gm', type, st, '')[0] || {}).v || null;
     // owner hours (typed)
-    const hrs = h('input',{type:'number', min:'0', max:'120', step:'1', value:c.hours || '', placeholder:'e.g. 55', 'aria-label':'Hours you work in the business in a usual week'});
-    hrs.addEventListener('change', () => { c.hours = +hrs.value || null; A.save(true); A.route(); });
+    const hrs = h('input',{type:'number', min:'0', max:'120', step:'1', value:oh || '', placeholder:'e.g. 55', 'aria-label':'Hours you work in the business in a usual week'});
+    hrs.addEventListener('change', () => setFact('owner.hours_per_week', +hrs.value || null, x => c.hours = x));
     const need = [me.sales == null && 'sales', me.gm == null && 'gross margin', me.profit == null && 'profit'].filter(Boolean);
     if (need.length){ box.append(h('div',{class:'card cmpwarn'}, h('h2',null,'A few numbers first'), h('p',null,'This needs your ' + need.join(', ') + ' for the year. ', h('a',{href:'#/compare'},'See what\'s missing in How you compare'), '.'))); return; }
-    const P = project(me, {hours:c.hours, gmBench:gmB}), y1 = P.mid[0], y3 = P.mid[2];
+    const P = project(me, {hours:oh, gmBench:gmB}), y1 = P.mid[0], y3 = P.mid[2];
     // cash: the lowest point in the next 90 days (cash forecast), when the bank number is in
     const cashLow = A.cashLowest ? A.cashLowest(0) : null;
     // what's working (always first: honest, but start from strength)
@@ -362,10 +382,10 @@
     const issues = [];
     const gmGap = gmB ? gmB - me.gm : 0;
     if (gmGap > 3) issues.push({t:'Margin is ' + fmt('net', gmGap).replace('%', ' points') + ' under the typical bookstore', worth:me.sales * gmGap / 100, fix:CD.TRY.gm, href:'#/compare'});
-    if (c.hours && y1.hourly != null && y1.hourly < W.sales) issues.push({t:'You\'d earn about ' + money2(y1.hourly) + ' an hour next year, under the ' + money2(W.sales) + ' a sales job pays in ' + W.place, worth:(W.sales - y1.hourly) * c.hours * 52, fix:'Raise margin first, then cut the slowest hours or hand them to a part-timer (see Could it run without you?).', href:'#/independence'});
+    if (oh && y1.hourly != null && y1.hourly < W.sales) issues.push({t:'You\'d earn about ' + money2(y1.hourly) + ' an hour next year, under the ' + money2(W.sales) + ' a sales job pays in ' + W.place, worth:(W.sales - y1.hourly) * oh * 52, fix:'Raise margin first, then cut the slowest hours or hand them to a part-timer (see Could it run without you?).', href:'#/independence'});
     if (cashLow && cashLow.bal < 0) issues.push({t:'Cash runs short around ' + A.fmtDate(cashLow.d), worth:-cashLow.bal, fix:'Move a big order or bill, or line up a small credit line before you need it.', href:'#/cashflow'});
     if (me.growth != null && me.growth < -5) issues.push({t:'Sales are down ' + fmt('growth', -me.growth) + ' on last year', worth:null, fix:CD.TRY.growth, href:'#/week'});
-    const pivot = (me.profit <= 0 && (me.growth == null || me.growth < 0)) || y3.profit <= 0 || P.low[2].profit < 0 && me.profit <= 0 || (c.hours && y3.hourly != null && y3.hourly < W.sales / 2);
+    const pivot = (me.profit <= 0 && (me.growth == null || me.growth < 0)) || y3.profit <= 0 || P.low[2].profit < 0 && me.profit <= 0 || (oh && y3.hourly != null && y3.hourly < W.sales / 2);
     const verdict = pivot ? {ic:'🔀', t:'Worth thinking about a different path', cls:'amber', p:'On today\'s trend the store doesn\'t pay you enough for the work in three years. That isn\'t failure: the shop, the building and what you know are worth a lot. It\'s a reason to look at a pivot below while you still have room to choose.'}
       : issues.length ? {ic:'🔧', t:'Keep going, and fix ' + (issues.length === 1 ? 'one thing' : issues.length + ' things'), cls:'amber', p:'The business works. ' + (issues.length === 1 ? 'One gap is' : 'A few gaps are') + ' holding it back, and each has a clear next step.'}
       : {ic:'✅', t:'Keep going', cls:'calm', p:'Your trend holds up against stores like yours. Keep doing what works and check back each quarter.'};
@@ -382,7 +402,7 @@
     box.append(h('div',{class:'card'}, h('h2',null,'Three years out, three ways it could go'),
       h('div',{class:'tablewrap'}, h('table',{class:'t'}, h('thead',null, h('tr',null, h('th',null, y + 3), h('th',null,'If sales slip 5% a year'), h('th',null,'If your growth slows to typical'), h('th',null,'If growth holds and margin rises'))),
         h('tbody',null, row('Sales', x => whole(x.sales)), row('Gross margin', x => fmt('gm', x.gm)), row('Profit' + (me.rent ? ' with rentals' : ''), x => whole(x.profit)),
-          c.hours ? row('What you earn per hour', x => money2(x.hourly)) : null))),
+          oh ? row('What you earn per hour', x => money2(x.hourly)) : null))),
       h('p',{class:'small muted'}, 'Starting point: ' + whole(me.sales) + ' sales, ' + fmt('gm', me.gm) + ' margin, ' + whole(P.fixed) + ' of other costs (rising 3% a year)' + (me.rent ? ', rentals steady at ' + whole(P.rentNet) : '') + '. Middle path: your growth (' + (me.growth != null ? fmt('growth', me.growth) : 'unknown, so 0%') + ') eases halfway to the typical bookstore\'s 5.8% each year.'),
       h('label',{class:'f'}, 'Hours you work in the business in a usual week', hrs, h('span',{class:'small muted'}, 'Turns profit into pay per hour, compared with ' + money2(W.sales) + ' (sales jobs) and ' + money2(W.all) + ' (all jobs) in ' + W.place + ', ' + W.year + '. ', h('a',{href:W.url, target:'_blank', rel:'noopener'},'Source')))));
     // pivots
