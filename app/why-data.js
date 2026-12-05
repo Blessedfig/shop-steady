@@ -109,7 +109,12 @@
       deep:['People trust a bookseller\'s pick more than a friend\'s or an online review, and a recommendation lifts sales of almost anything, most of all cheaper, for-fun things like books. That makes hand-selling the best sales tool a small store has.',
         'What works is honest and low-pressure: ask what they last loved and one follow-up question, offer two or three picks (not twenty), suggest one small add-on at the counter, fix problems on the spot, and end warmly. Pressure tricks get a polite yes and no purchase.'],
       ev:(window.SSEvidence ? window.SSEvidence.evRows(['ba2024','hosanagar','huang2017','chernev2015','pai2023','feeley2012']) : []),
-      unsure:['Most of these studies are from restaurants, supermarkets and online shops. No controlled study of hand-selling in a bookstore exists yet.']}
+      unsure:['Most of these studies are from restaurants, supermarkets and online shops. No controlled study of hand-selling in a bookstore exists yet.']},
+    forecast: {ic:'📈', t:'Your own customers are the best forecast', strength:'some',
+      deep:['What sold here last month and what people asked for at the counter predict next month better than any national chart. Charts and buzz earn their keep on series you have never carried: that is where they help you find something new.',
+        'When you are unsure, order one and reorder fast. People guessing order quantities lean the wrong way (too few of what pays well, too many of what doesn\'t), and responding to early sales beats one big bet.'],
+      ev:(window.SSEvidence ? window.SSEvidence.evRows(['fisher1996','goel2010','sorensen2007','schweitzer2000','makridakis2018','viz2025']) : []),
+      unsure:['How strongly an anime or BookTok wave lifts a given series has not been measured in any study; publishers report it, and most bumps fade within months.']}
   };
 
   // Each screen: [one-line why, for the person on it; the theme that backs it (optional)].
@@ -120,7 +125,7 @@
     receiving:['Checking each box against the slip is the only chance to get credit for what\'s short or damaged.', 'counts'],
     allin:['Every box you paid for, matched to what came in, so nothing slips past the claim date.', 'counts'],
     orderlog:['Ordering a book you already ordered ties up cash in copies that sit; one list of what is coming from every vendor stops the double order before it happens.', 'counts'],
-    trends:['A trend only helps you if your own customers would buy it, so this list starts from what sells and gets asked for here, then adds what is hot outside, and never forgets what is already on order.', 'outofstock'],
+    trends:['A trend only helps you if your own customers would buy it, so this list starts from what sells and gets asked for here, then adds what is hot outside, and never forgets what is already on order.', 'forecast'],
     listorder:['A whole list done in one sitting: what\'s on the shelf is pulled first, every book goes to the vendor that leaves you the margin, and you know before you order whether it gets here in time.', 'outofstock'],
     tobuy:['One list per vendor of everything waiting means one bigger order instead of five small ones: fewer shipping charges, opening minimums met, and nothing a customer asked for forgotten while an account is closed.', 'outofstock'],
     keepstock:['Writing down how many of each series to keep turns reordering from a guess into a check, so you neither run out of what sells nor pile up what doesn\'t.', 'counts'],
