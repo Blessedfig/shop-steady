@@ -1,0 +1,56 @@
+// "Learn this": an optional strip under the title of the everyday Front desk screens (cash drawer, cash training,
+// checklists, customer pickup, customer wants a book, customer notes, Ask). Christian, Dec 5 2026: training and
+// comics "as an option" on these screens, with evidence-backed tips, body language and what to get for orders.
+//   Guided ("Show me around"): a folded card. Closed, it shows the one-line tip; open, the comic still, quick tips,
+//                              body language, what to get (orders), the research in one line, and links to the full
+//                              lesson and the matching course.
+//   Expert ("I know my way"), or "Don't show this here": one quiet line with the lesson link and "Show here".
+// Never blocks the screen and never required. Data: SSBasicsData.learnAt / learnCourse (counter-data.js).
+// Hidden screens are kept on this device (localStorage), like the other tip switches.
+(function(){
+  const A = window.SSApp, B = window.SSBasicsData; if (!A || !B) return;
+  const {h} = A;
+  const HIDE = 'shop-steady-learnthis-hide';
+  const hidden = () => { try { return JSON.parse(localStorage.getItem(HIDE)) || {}; } catch(e){ return {}; } };
+  const setHidden = (id, on) => { const x = hidden(); if (on) x[id] = 1; else delete x[id]; try { localStorage.setItem(HIDE, JSON.stringify(x)); } catch(e){} };
+  const RANK = {staff:1, lead:2, manager:3, owner:4};
+  const forMe = l => (RANK[A.state().tier] || 1) >= (RANK[l.who] || 3) || !!(l.roles && l.roles[A.state().tier]);
+  const learn = id => (window.SSLearnData || {})['lesson:'+id] || {};
+  const STR = {strong:'Strong evidence', some:'Some evidence', thin:'Thin evidence'};
+
+  function full(view, id, ls, l){
+    const x = learn(l.id), course = B.learnCourse && B.learnCourse[id], c = course && A.viewOn && A.viewOn('training') ? course : null;
+    const box = h('details',{class:'card learnthis', 'data-lesson':l.id},
+      h('summary',null, h('span',{class:'lt-ic','aria-hidden':'true'},'🎓'),
+        h('span',{class:'lt-head'}, h('b',null,'Learn this'), h('span',{class:'small muted'}, ' · optional · '+l.min+' min'), h('span',{class:'lt-tip small'}, l.tip))));
+    let drawn = false;
+    // the inside is drawn on first open, so the screen stays light until someone asks
+    box.addEventListener('toggle', () => { if (!box.open || drawn) return; drawn = true;
+      const still = A.sitcomAt && A.sitcomAt('lesson:'+l.id, 'now'); if (still) box.append(still);
+      if (x.exec && x.exec.length) box.append(h('div',{class:'lt-part'}, h('h3',null,'Quick tips'), h('ul',{class:'small'}, x.exec.map(t => h('li',null,t)))));
+      if (l.get && l.get.length) box.append(h('div',{class:'lt-part lt-get'}, h('h3',null,'What to get for an order'),
+        h('ol',{class:'small'}, l.get.map(([w, y]) => h('li',null, h('b',null,w), ' ', h('span',{class:'muted'}, y))))));
+      if (l.body && l.body.length) box.append(h('div',{class:'lt-part'}, h('h3',null,'Body language'), h('ul',{class:'small'}, l.body.map(t => h('li',null,t)))));
+      const ev = (l.ev || [])[0];
+      if (ev) box.append(h('p',{class:'small muted lt-ev'}, h('span',{class:'chip '+(ev[3] === 'strong' ? 'calm' : 'grey')}, STR[ev[3]] || ''), ' ', ev[0], ' ', h('a',{href:ev[2], target:'_blank', rel:'noopener'}, ev[1])));
+      box.append(h('div',{class:'row lt-links'},
+        h('a',{class:'btn sm', href:'#/lesson/'+l.id}, 'Full lesson ('+l.min+' min)'),
+        c ? h('a',{class:'btn quiet sm', href:'#/course/'+c}, 'Take the course') : null,
+        ...ls.slice(1).map(o => h('a',{class:'chip', href:'#/lesson/'+o.id}, o.ic+' '+o.t))),
+        h('p',{class:'small muted'}, h('button',{class:'linkbtn small', type:'button', onclick:() => { setHidden(id, true); A.route(); }}, 'Don\'t show this here'),
+          ' · Comic scenes can be hidden in any lesson.'));
+    });
+    return box;
+  }
+  function mini(id, l){
+    return h('p',{class:'small muted lt-mini'}, '🎓 Learn this: ', h('a',{href:'#/lesson/'+l.id}, l.t),
+      hidden()[id] ? [' · ', h('button',{class:'linkbtn small', type:'button', onclick:() => { setHidden(id, false); A.route(); }}, 'Show here')] : null);
+  }
+  A.learnThis = (view, id) => {
+    const ids = (B.learnAt || {})[id]; if (!ids) return;
+    const ls = ids.map(k => B.lessons[k]).filter(l => l && forMe(l)); if (!ls.length) return;
+    const l = ls[0], expert = A.helpLevel && A.helpLevel() === 'expert';
+    const el = expert || hidden()[id] ? mini(id, l) : full(view, id, ls, l);
+    const hd = view.querySelector('.head'); if (hd) hd.after(el); else view.prepend(el);
+  };
+})();

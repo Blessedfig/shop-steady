@@ -3234,6 +3234,276 @@
      ]
     }
    ]
+  },
+  {
+   "id": "sitcom-drawer-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Cash: the magician",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "roscoe",
+     "at": [
+      478,
+      116
+     ],
+     "face": 0,
+     "does": "customer side of the counter, leaning in, one hand fanning three paper bills, the other hand an open palm toward the open cash drawer, briefcase at his feet",
+     "feel": "demonstrating, delighted: eyes bright, grin, mid-sentence",
+     "screen": [
+      0.36,
+      0.86,
+      0.5
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      552,
+      128
+     ],
+     "face": 180,
+     "does": "behind the counter at the card reader, the cash drawer open in front of him, one paper bill in each hand held up, looking from one to the other",
+     "feel": "lost: eyebrows up and together, mouth open, eyes darting",
+     "screen": [
+      0.5,
+      0.74,
+      0.4
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      552,
+      162
+     ],
+     "face": 200,
+     "does": "behind the counter beside Sam, one hand flat on the front of the open cash drawer pushing it shut, the other hand holding her tablet at her side",
+     "feel": "brisk and amused: one eyebrow raised, closed-mouth smile, looking at Roscoe",
+     "screen": [
+      0.63,
+      0.74,
+      0.36
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-checklist-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Checklist: twenty-two years",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      478,
+      116
+     ],
+     "face": 0,
+     "does": "customer side of the counter in her usual outfit, just in from the front door, holding up a ring of store keys between thumb and two fingers",
+     "feel": "warm and unbothered: one eyebrow raised, closed smile, calm upright posture, looking at Walt",
+     "screen": [
+      0.36,
+      0.86,
+      0.5
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      552,
+      128
+     ],
+     "face": 180,
+     "does": "behind the counter facing Margot, chest out, cream mug raised mid-boast in one hand, the other hand on the countertop; his eyes going to the keys",
+     "feel": "proud, then caught: big smile starting to freeze, eyebrows going up",
+     "screen": [
+      0.5,
+      0.74,
+      0.4
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      552,
+      162
+     ],
+     "face": 200,
+     "does": "behind the counter beside Walt, tablet held against her hip, screen facing her, looking at Walt",
+     "feel": "sly: eyebrow raise, closed-mouth smile",
+     "screen": [
+      0.63,
+      0.74,
+      0.36
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-pickup-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Pickup: three weeks",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "augustus",
+     "at": [
+      478,
+      116
+     ],
+     "face": 0,
+     "does": "customer side of the counter in his usual outfit, cane hooked over the edge of the countertop, both hands reaching out to take a book",
+     "feel": "quietly moved: soft eyes, small warm smile, still and slow",
+     "screen": [
+      0.36,
+      0.86,
+      0.5
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      552,
+      140
+     ],
+     "face": 180,
+     "does": "behind the counter facing Augustus, holding one hardcover book out with both hands, the cover facing Augustus, at chest height",
+     "feel": "proud and careful: big gentle smile, eyebrows up, looking at Augustus",
+     "screen": [
+      0.52,
+      0.74,
+      0.4
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      552,
+      180
+     ],
+     "face": 200,
+     "does": "behind the counter a step back by the register, cream mug lowered in both hands, watching Sam",
+     "feel": "touched: soft smile, head slightly tilted",
+     "screen": [
+      0.66,
+      0.74,
+      0.36
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-takeorder-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Order: the blue one",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "june",
+     "at": [
+      478,
+      120
+     ],
+     "face": 0,
+     "does": "customer side of the counter, holding her tablet open in one hand, the other hand an open palm toward the sticky note",
+     "feel": "deadpan: one eyebrow raised, lips pressed in a flat closed smile, looking at Sam",
+     "screen": [
+      0.36,
+      0.86,
+      0.5
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      552,
+      118
+     ],
+     "face": 180,
+     "does": "behind the counter, holding a small crumpled yellow sticky note at arm's length in one hand, cream mug in the other, reading glasses down his nose",
+     "feel": "baffled: brows knitted, squinting at the note",
+     "screen": [
+      0.5,
+      0.74,
+      0.4
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      552,
+      158
+     ],
+     "face": 200,
+     "does": "behind the counter beside Walt, leaning in, one open hand gesturing toward the note",
+     "feel": "hopeful: wide eager smile, eyebrows up",
+     "screen": [
+      0.64,
+      0.74,
+      0.36
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-findout-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Find out: the one from the radio",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      478,
+      116
+     ],
+     "face": 0,
+     "does": "customer side of the counter in her usual outfit, a small purse on her arm, both hands held apart showing the size of a book",
+     "feel": "patient and amused: closed smile, eyebrows slightly up, looking at Sam",
+     "screen": [
+      0.36,
+      0.86,
+      0.5
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      440,
+      176
+     ],
+     "face": 315,
+     "does": "on the shop floor by the display table, already holding up a very thick book with both hands toward Margot",
+     "feel": "guessing too fast: big hopeful grin, eyebrows high",
+     "screen": [
+      0.76,
+      0.92,
+      0.5
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      552,
+      140
+     ],
+     "face": 200,
+     "does": "behind the counter, one hand an open palm toward Margot, the other on the countertop, looking at Sam",
+     "feel": "coaching: eyebrow raise, warm closed smile",
+     "screen": [
+      0.55,
+      0.74,
+      0.4
+     ]
+    }
+   ]
   }
  ]
 }
