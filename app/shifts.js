@@ -659,9 +659,12 @@
   if (kioskOn()){ try { const ks = localStorage.getItem('shop-steady-kiosk'); if (A.D.SITES.some(x => x.id === ks)){ S().site = ks; A.save(); } } catch(e){}
     document.body.classList.add('kiosk'); if (!/^#\/kiosk/.test(location.hash)) location.replace('#/kiosk'); }
   // Teach your store (knowhow.js): add a taught job to the checklist in one tap; each step links to its how-to.
-  A.checklistHas = (part, t) => (lists()[part] || []).some(x => x.toLowerCase() === String(t).toLowerCase());
-  A.checklistAdd = (part, t) => { const L = lists(); X().lists[S().site] = {open:(L.open || []).slice(), close:(L.close || []).slice()};
-    if (!A.checklistHas(part, t)) X().lists[S().site][part].push(String(t).trim()); A.save(); };
+  // With the store facts layer (facts.js), the checklist is its open/close routines; otherwise the list kept here.
+  const curList = part => (A.facts && A.facts.checklist && A.facts.checklist(part)) || lists()[part] || [];
+  A.checklistHas = (part, t) => curList(part).some(x => x.toLowerCase() === String(t).toLowerCase());
+  A.checklistAdd = (part, t) => { if (A.checklistHas(part, t)) return; const next = curList(part).concat(String(t).trim());
+    if (A.facts && A.facts.setChecklist) return A.facts.setChecklist(part, next);
+    const L = lists(); X().lists[S().site] = {open:(L.open || []).slice(), close:(L.close || []).slice()}; X().lists[S().site][part] = next; A.save(); };
   window.SSShifts = {ensure, weekHours, payFor, hashPin, minutesOf, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow())};
 
   // Front desk tiles: checklist progress, the next shift, who is on the clock (shell.js badges).

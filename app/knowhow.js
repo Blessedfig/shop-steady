@@ -15,6 +15,8 @@
 //           check, whatif, when ('open'|'during'|'close'|'weekly'|'asneeded'), for ('staff'|'lead'|'manager'|'owner'),
 //           status ('draft'|'ready'), by, at, upd}
 // Learning levels: 1 read it, 2 passed the quick check, 3 did it with help, 4 a manager saw them do it alone.
+// One shape for the store: when the store facts layer is on (facts.js, A.facts.ready()), every ready item is also saved
+// as a store routine (item.rid), and routines with steps written elsewhere show here too ('r:<id>').
 // Places: the store's floor plan ("Set up your store floor", A.floorZones) when it exists, else the owner's own list,
 // else a starter list. `where.zone` keeps the id, `where.text` the exact words.
 (function(){
@@ -36,8 +38,16 @@
     return k; }
   const site = () => S().site;
   const all = () => KH().items.filter(x => x.site === site());
-  const ready = () => all().filter(x => x.status === 'ready' && (x.steps || []).length);
-  const byId = id => KH().items.find(x => x.id === id);
+  const factsOn = () => !!(A.facts && A.facts.ready && A.facts.ready() && A.facts.routines);
+  // Jobs written elsewhere in the store facts (routines with steps, e.g. checklist steps the owner explained) count too.
+  const R2W = {daily:'during', as_needed:'asneeded', monthly:'weekly', season:'asneeded'};
+  const fromRoutine = r => ({id:'r:'+r.id, rid:r.id, site:r.site || site(), task:null, area:r.area || ({open:'open', close:'close'}[r.when] || 'counter'), t:r.title,
+    steps:(r.steps || []).map(s => typeof s === 'string' ? s : s.text).filter(Boolean), why:r.why || '', where:r.where || {zone:r.zone || '', text:r.whereText || ''},
+    photo:r.photo || '', check:r.check || '', whatif:r.whatif || '', when:R2W[r.when] || r.when || 'during', for:r.role || 'staff', status:'ready', by:'', fromFacts:true});
+  const routineItems = () => { if (!factsOn()) return []; let rs = []; try { rs = A.facts.routines({site:site()}) || []; } catch(e){ return []; }
+    const linked = new Set(KH().items.map(x => x.rid).filter(Boolean)); return rs.filter(r => !linked.has(r.id) && (r.steps || []).length).map(fromRoutine); };
+  const ready = () => all().filter(x => x.status === 'ready' && (x.steps || []).length).concat(routineItems());
+  const byId = id => KH().items.find(x => x.id === id) || (/^r:/.test(id) ? routineItems().find(x => x.id === id) : null);
   const visibleTo = x => RANK[S().tier] >= RANK[x.for || 'staff'];
   const areaOf = id => (KD().AREAS.find(a => a[0] === id) || ['', '📝', 'Other']);
   const btypeId = () => (A.btype && A.btype().id) || '';
@@ -98,6 +108,18 @@
   const tierOf = n => { const p = ((S().shifts && S().shifts.team && S().shifts.team[site()]) || []).find(y => y.n === n); return p ? p.tier : n === me() ? S().tier : 'staff'; };
   A.knowDone = n => { const t = RANK[tierOf(n)] || 1, r = ready().filter(x => t >= RANK[x.for || 'staff']);
     return {total:r.length, passed:r.filter(x => lvl(n, x.id) >= 2).length, signed:r.filter(x => lvl(n, x.id) >= 4).length}; };
+
+  // ---------- one shape for the whole store (facts.js store_routines) ----------
+  // A ready item is also a store routine, so checklists, the handbook, the schedule and June all read the same row.
+  // Before facts.sql runs on a live store (A.facts.ready() false), the 'knowhow' doc is the only copy.
+  const W2R = {during:'daily', asneeded:'as_needed'};
+  async function toFacts(x){ if (!factsOn() || !A.facts.saveRoutine || !isMgr() || x.status !== 'ready') return;
+    try { const id = await A.facts.saveRoutine({id:x.rid, site:x.site, title:x.t, when:W2R[x.when] || x.when, role:x.for || 'staff', where:x.where, area:x.area, why:x.why,
+      steps:(x.steps || []).map(text => ({text})), check:x.check, whatif:x.whatif, photo:x.photo, active:true, source:x.src || 'typed'});
+      if (id && x.rid !== id){ x.rid = id; A.save(); } } catch(e){ console.error(e); toast('Saved here. The shared store record will catch up: '+e.message); } }
+  async function dropFacts(x){ if (x.rid && factsOn() && A.facts.removeRoutine && isMgr()) try { await A.facts.removeRoutine(x.rid); } catch(e){ console.error(e); } }
+  // Editing a job that came from the store facts makes it a know-how item linked to the same routine.
+  function adopt(x){ if (!x || !x.fromFacts) return x; const it = newItem(Object.assign({}, x, {id:'k'+uid(), fromFacts:undefined, by:A.me(), at:now()})); A.save(); return it; }
 
   // ---------- talk instead of type ----------
   function mic(box){ const Rec = window.SpeechRecognition || window.webkitSpeechRecognition; if (!Rec) return null;
@@ -170,7 +192,7 @@
       if (ns.length) v.append(h('div',{class:'card'}, h('h2',null,'Sign someone off'), h('p',{class:'small muted'},'Only after you\'ve watched them do it alone.'), h('div',{class:'list'}, ns.map(p => { const pl = lvl(p, x.id);
         return h('div',{class:'item'}, h('b',null, p.replace(' (sample)','')), ' ', h('span',{class:'small muted'}, LV_IC[pl]+' '+LV[pl]),
           pl < 4 ? h('button',{class:'btn ghost sm',type:'button',onclick:() => { setLvl(p, x.id, 4); toast(p.replace(' (sample)','')+' is signed off'); A.route(); }},'✅ Saw them do it alone') : null); })))); }
-    if (isMgr()) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/capture/'+x.id+'/0'},'Edit'), ' ', checklistBtn(x)));
+    if (isMgr()) v.append(h('p',null, x.fromFacts ? h('button',{class:'btn ghost sm',type:'button',onclick:() => { const it = adopt(x); location.hash = '#/capture/'+it.id+'/0'; }},'Edit') : h('a',{class:'btn ghost sm',href:'#/capture/'+x.id+'/0'},'Edit'), ' ', checklistBtn(x)));
   }
   // One tap: the title goes on Today's checklist (opening or closing items only).
   function checklistBtn(x){ if (!A.checklistAdd || !['open','close'].includes(x.when)) return null; const part = x.when;
@@ -267,7 +289,7 @@
       f.addEventListener('submit', e => { e.preventDefault(); const st = toSteps(box.value); if (!st.length) return toast('Add at least one step');
         if (!x) x = newItem({task:s ? s[0] : null, area:area.value, for:s ? s[6] || 'staff' : 'staff'});
         Object.assign(x, {t:tIn.value.trim().slice(0, 70), area:area.value, steps:st, upd:now()}); if (!x.when || (AREA_WHEN[area.value] && x.status === 'draft')) x.when = AREA_WHEN[area.value] || x.when || 'during';
-        A.save(); go(1); });
+        A.save(); toFacts(x); go(1); });
       v.append(f); return;
     }
     if (step === 5) return finish(v, x);
@@ -282,11 +304,11 @@
       const ph = h('div',null, x.photo ? h('img',{src:x.photo, alt:'Photo of the spot', class:'knowphoto'}) : null);
       const cam = A.scanner && A.scanner.photo ? h('button',{class:'btn ghost sm',type:'button',onclick:async () => { const d = await A.scanner.photo({max:480}); if (!d) return; x.photo = d; A.save(); ph.replaceChildren(h('img',{src:d, alt:'Photo of the spot', class:'knowphoto'})); }}, x.photo ? '📸 New photo' : '📸 Photo of the spot') : null;
       f.append(pick, txt, h('div',{class:'row'}, cam, x.photo ? h('button',{class:'btn quiet sm',type:'button',onclick:() => { x.photo = ''; A.save(); A.route(); }},'Remove photo') : null), ph, nav(null, true));
-      f.addEventListener('submit', e => { e.preventDefault(); x.where = {zone, text:txt.value.trim()}; x.upd = now(); A.save(); go(3); });
+      f.addEventListener('submit', e => { e.preventDefault(); x.where = {zone, text:txt.value.trim()}; x.upd = now(); A.save(); toFacts(x); go(3); });
     } else {
       const box = h('textarea',{rows:'4','aria-label':q}, x[key] || '');
       f.append(box, h('div',{class:'row'}, mic(box)), nav(null, true));
-      f.addEventListener('submit', e => { e.preventDefault(); x[key] = box.value.trim(); x.upd = now(); A.save(); go(step + 1); });
+      f.addEventListener('submit', e => { e.preventDefault(); x[key] = box.value.trim(); x.upd = now(); A.save(); toFacts(x); go(step + 1); });
     }
     v.append(f);
   }
@@ -302,8 +324,8 @@
       h('div',{class:'row'}, h('button',{class:'btn',type:'submit'}, x.status === 'ready' ? 'Save' : 'Ready for the team'),
         h('button',{class:'btn quiet',type:'button',onclick:() => { location.hash = '#/capture/'+x.id+'/4'; }},'Back'),
         x.status !== 'ready' ? h('button',{class:'btn quiet',type:'button',onclick:() => { x.when = when.value; x.for = forSel.value; A.save(); toast('Kept as a draft'); A.go('teach'); }},'Keep as a draft') : null,
-        h('button',{class:'btn quiet',type:'button',onclick:() => { if (!confirm('Delete "'+x.t+'"?')) return; KH().items = KH().items.filter(y => y.id !== x.id); A.save(); A.go('teach'); }},'Delete')));
-    f.addEventListener('submit', e => { e.preventDefault(); const first = x.status !== 'ready'; Object.assign(x, {when:when.value, for:forSel.value, status:'ready', upd:now()}); A.save();
+        h('button',{class:'btn quiet',type:'button',onclick:() => { if (!confirm('Delete "'+x.t+'"?')) return; KH().items = KH().items.filter(y => y.id !== x.id); A.save(); dropFacts(x); A.go('teach'); }},'Delete')));
+    f.addEventListener('submit', e => { e.preventDefault(); const first = x.status !== 'ready'; Object.assign(x, {when:when.value, for:forSel.value, status:'ready', upd:now()}); A.save(); toFacts(x);
       toast(first ? 'Ready. Your team can learn it now, and June knows it.' : 'Saved'); location.hash = first ? '#/teach' : '#/know/'+x.id; });
     v.append(f);
     const cb = checklistBtn(Object.assign({}, x)); if (cb && x.status === 'ready') v.append(h('p',null, cb));
@@ -320,7 +342,7 @@
       if (!lines.length) return toast('Add one thing per line');
       const have = new Set(all().map(x => x.task).filter(Boolean)), made = [];
       lines.forEach(l => { const s = matchStarter(l);
-        if (s && have.has(s[0])){ const it = all().find(x => x.task === s[0]); if (it && !(it.steps || []).some(y => y.toLowerCase() === l.toLowerCase())){ made.push([it, 'added to']); } return; }
+        if (s && have.has(s[0])){ const it = all().find(x => x.task === s[0]); if (it && !(it.steps || []).some(y => y.toLowerCase() === l.toLowerCase())) made.push([it, 'added to']); return; }
         const it = newItem({task:s ? s[0] : null, area:s ? s[1] : 'counter', t:cut(s ? s[2] : l, 70), steps:[l.replace(/^./, c => c.toUpperCase())], for:s ? s[6] || 'staff' : 'staff'});
         if (s) have.add(s[0]); made.push([it, 'new']); });
       A.save(); box.value = '';

@@ -57,6 +57,13 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   const made = await page.evaluate(() => SSApp.state().knowhow.items.find(x => x.t === 'Set up the cash drawer'));
   ok(made && made.status === 'ready' && made.where.text === 'bottom shelf of the office safe' && made.where.zone === 'safe' && made.steps.length === 3 && made.when, 'Saved in the fixed fields: steps, why, where (place id + words), check, when, ready');
 
+  // one shape for the store: with the store facts layer, the lesson is also a store routine (same title, steps, where, why)
+  const fx = await page.evaluate(() => { if (!(SSApp.facts && SSApp.facts.ready && SSApp.facts.ready())) return null;
+    const it = SSApp.state().knowhow.items.find(x => x.t === 'Set up the cash drawer'), r = SSApp.facts.routines({}).find(y => y.id === it.rid);
+    return r ? {when:r.when, zone:r.where.zone, steps:r.steps.length, why:!!r.why, check:!!r.check} : {missing:true}; });
+  if (fx) ok(fx.when === 'open' && fx.zone === 'safe' && fx.steps === 3 && fx.why && fx.check, 'Saved as a store routine too (facts.js), linked by id: ' + JSON.stringify(fx));
+  else console.log('INFO store facts layer not on this branch: know-how keeps its own copy');
+
   // B. today's work as a list
   await go('#/dump');
   await page.fill('main textarea', 'Unlocked, lights, sign\nWatered the window plant\nCalled Mrs. Olson about her order');
@@ -102,7 +109,9 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   const j = await page.evaluate(async () => (await SSJune.answer('where are the cleaning supplies')).list || []);
   ok(j.length && /Cleaning/.test(j[0].t) && /#\/know\//.test(j[0].href), 'June answers from the store\'s own know-how first');
   await go('#/know/' + id);
-  await page.click('main button:has-text("Add to the opening checklist")'); await page.waitForTimeout(250);
+  // with the store facts layer an opening job already is a checklist step; without it, one tap adds it
+  if (await page.locator('main button:has-text("Add to the opening checklist")').count()){ await page.click('main button:has-text("Add to the opening checklist")'); await page.waitForTimeout(250); }
+  ok(/On the opening checklist/.test(await txt()), 'The lesson says it\'s on the opening checklist');
   await go('#/checklists'); await page.click('main .seg button:has-text("Opening")'); await page.waitForTimeout(250);
   ok(await page.locator('main a.knowhow-link[href="#/know/' + id + '"]').count() >= 1, 'Today\'s checklist links the step to its how-to');
   await go('#/handbook');
