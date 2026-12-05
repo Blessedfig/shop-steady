@@ -84,6 +84,14 @@ ok(by(rows, 'Dragon Maid') && by(rows, 'Dragon Maid').onKeep.v1 === 1, '"Dragon 
   await page.fill('textarea[aria-label="Paste a chart"]', '1 | Moon Garden Vol. 3 | Yen Press\n2 | Chainsaw Man Vol. 23 | VIZ Media');
   await page.click('button:has-text("Add this chart")'); await page.waitForTimeout(300);
   ok(/Moon Garden/.test(await txt()), 'a pasted chart adds its series to the ranking');
+  // 90-day check: the scorecard grades saved calls against what sold, and suggests (never applies) one weight change
+  await page.click('summary:has-text("How the calls did")'); await page.waitForTimeout(300);
+  let sc = await page.locator('.tr-score').innerText();
+  ok(/sold at least one/.test(sc) && /Driven by your customers/.test(sc) && /Driven by outside charts/.test(sc) && /Weight on outside signals now: 1/.test(sc), 'scorecard shows hit rates by confidence and by signal');
+  await page.evaluate(() => { const t = SSApp.state().trends[SSApp.state().site]; t.calls = [{at:SSApp.addDays(SSApp.isoDay(new Date()), -10), rows:[]}]; SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(300);
+  await page.click('summary:has-text("How the calls did")'); await page.waitForTimeout(200);
+  ok(/first check is on/.test(await page.locator('.tr-score').innerText()), 'before 90 days it says when the first check is');
+  ok((await page.evaluate(() => (SSApp.state().trends[SSApp.state().site].outsideScale || 1))) === 1, 'nothing changes the weights by itself');
   if (OUT){ await page.evaluate(() => scrollTo(0, 0)); }
   await page.evaluate(() => { SSApp.state().tier = 'staff'; SSApp.save(true); location.hash = '#/home'; location.hash = '#/trends'; }); await page.waitForTimeout(300);
   ok(!/#1 Apothecary/.test(await txt()), 'front desk staff don\'t see the ranking');
