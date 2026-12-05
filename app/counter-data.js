@@ -239,7 +239,7 @@
     ]},
     'lesson:pickup': {ep:'Three Weeks', trope:'The big finish', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-pickup-1',
-        feel:{augustus:'customer, quietly moved: coat on, cane hooked on the counter, both hands reaching', sam:'proud and careful: holding a hardcover with both hands, cover toward Augustus', walt:'watching from the register, mug lowered, soft smile'},
+        feel:{augustus:'customer, quietly moved: cane hooked on the counter, both hands reaching', sam:'proud and careful: holding a hardcover with both hands, cover toward Augustus', walt:'watching from the register, mug lowered, soft smile'},
         say:[['sam','Your book, Mr. Harlan. Large print, hardcover. Is this the one?', 62], ['augustus','Three weeks, I waited. You just made it worth every day.', 30]],
         numbers:{head:'A good handover turns one special order into a regular.',
           rows:[['good','The special order: one $25 hardcover',25],['good','That customer as a regular for a year, one $18 book a month',216]],
@@ -257,7 +257,7 @@
     ]},
     'lesson:findout': {ep:'The One From the Radio', trope:'Twenty questions', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-findout-1',
-        feel:{margot:'customer, patient and amused: coat on, purse on her arm, gesturing a book shape with her hands', sam:'guessing too fast: already pulling a thick book off the shelf', june:'coaching from behind the counter: open palm toward Margot, eyebrow raise'},
+        feel:{margot:'customer, patient and amused: purse on her arm, gesturing a book shape with her hands', sam:'guessing too fast: already pulling a thick book off the shelf', june:'coaching from behind the counter: open palm toward Margot, eyebrow raise'},
         say:[['margot','It was on the radio. The cover was blue.', 25], ['sam','Moby-Dick! It\'s blue. Sort of.', 55], ['june','Ask her one more question, Sam.', 80]],
         numbers:{head:'One more question: an $18 sale today, and a regular after.',
           rows:[['bad','Guess wrong, they leave empty-handed',0],['good','Ask, find the right book: one sale',18],['good','They come back because you found it: a year of one book a month',216]],
