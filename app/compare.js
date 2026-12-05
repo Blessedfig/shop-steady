@@ -129,6 +129,18 @@
   }
   const MATCH = {close:'Close match', partial:'Partial match', loose:'Loose match'};
   const STAT = {typical:'typical store', mean:'average', share:'share'};
+  // How sure a comparison is: how close the match, how fresh, how many stores, and how solid your own number is.
+  function confidence(b, so){
+    const why = [], yr = parseInt(b.year, 10), age = yr ? thisYear() - yr : 99;
+    let p = {close:2, partial:1, loose:0}[b.match] || 0; why.push(MATCH[b.match] || 'Your own yardstick');
+    if (b.own){ p = 2; }
+    p += age <= 3 ? 2 : age <= 6 ? 1 : 0; why.push(yr ? (age <= 3 ? 'recent' : age + ' years old') + ' (' + yr + ' data)' : 'year not given');
+    p += b.n >= 300 ? 2 : b.n >= 50 ? 1 : 0; why.push(b.n ? b.n.toLocaleString() + ' ' + (b.kind === 'tax returns' ? 'returns' : b.kind === 'company filing' ? 'stores, one company' : 'businesses') + (b.kind ? ', ' + b.kind : '') : 'sample size not given');
+    const src = so ? so.src : 'missing'; p += src === 'real' || src === 'sample' ? 2 : src === 'typed' ? 1 : 0;
+    why.push(src === 'real' ? 'your number is real' : src === 'typed' ? 'your number is typed' : src === 'est' ? 'your number is an estimate' : src === 'sample' ? 'sample number' : 'your number is missing');
+    const level = p >= 6 ? 'High' : p >= 3 ? 'Medium' : 'Low';
+    return {level, cls:level === 'High' ? 'calm' : level === 'Medium' ? 'amber' : 'grey', why};
+  }
   function bars(k, you, them){
     const max = Math.max(Math.abs(you), Math.abs(them), 0.0001), w = v => Math.max(2, Math.round(Math.abs(v) / max * 100)) + '%';
     return h('div',{class:'cmpbars','aria-hidden':'true'},
@@ -177,7 +189,7 @@
     const rows = ['sales','growth','gm','net','profit','payroll','sqft','turns','avgsale'].concat(type === 'rental' || me.rent ? ['occ','adr'] : []);
     // ---- headline: where you stand ----
     const scored = [];
-    rows.forEach(k => { if (me[k] == null) return; const b = benchFor(k, tfor(k), st, cty)[0]; if (!b || !M[k].dir || b.match !== 'close') return; // only fair tests make the headline
+    rows.forEach(k => { if (me[k] == null) return; const b = benchFor(k, tfor(k), st, cty)[0]; if (!b || !M[k].dir || b.match !== 'close' || confidence(b, me.so[k]).level === 'Low') return; // only fair tests make the headline
       const g = gap(k, me[k], b.v); const rel = Math.max(-2, Math.min(2, M[k].fmt === 'pct' ? (me[k] - b.v) / 10 : (me[k] - b.v) / Math.abs(b.v))); scored.push({k, b, g, rel: rel * M[k].dir}); });
     const best = scored.slice().sort((a, b) => b.rel - a.rel)[0], worst = scored.slice().sort((a, b) => a.rel - b.rel)[0];
     const pctl = me.income != null ? percentile(me.income) : null;
@@ -191,7 +203,8 @@
 
     // ---- each comparison ----
     rows.forEach(k => box.append(metricCard(k, me, tfor(k), st, cty)));
-    box.append(incomeCard(me, st, cty));
+    box.append(sectionsCard(), incomeCard(me, st, cty),
+      h('a',{class:'card bas-next', href:'#/heading'}, h('span',{class:'small muted'},'Next: the future'), h('b',null,'🧭 Where this is heading: keep going, fix, or pivot?')));
     box.append(realCard(me), inputsCard(me), ownCard(), h('p',{class:'small muted'},'Benchmarks were checked on their source pages on ' + A.fmtDate(CD.CHECKED) + '. They describe other stores, not a goal you must hit. Estimates are best guesses from part of the year; not tax or investment advice.'));
   }
   const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th','st','nd','rd'][n % 10] || 'th');
@@ -211,7 +224,8 @@
         h('p',null, h('b',null, fmt(k, b.v)), ' · ' + b.label + (b.near ? ' (' + b.near + ')' : '') + ', ' + (STAT[b.stat] || b.stat) + '. ',
           h('span',{class:'chip ' + (b.match === 'close' ? 'calm' : b.match === 'partial' ? 'amber' : 'grey')}, b.own ? 'Added by you' : MATCH[b.match])),
         g ? bars(k, you, b.v) : null,
-        g ? h('p',{class:'small'}, g.mark + ' ' + g.word + ': ' + g.line) : null,
+        g ? h('p',{class:'small'}, g.mark + ' ' + g.word + ': ' + g.line, ' ', (cf => h('span',{class:'chip ' + cf.cls, title:cf.why.join(', ')}, 'How sure: ' + cf.level))(confidence(b, so))) : null,
+        g ? h('p',{class:'small muted cmpconf'}, 'How sure, because: ' + confidence(b, so).why.join(', ') + '.') : null,
         h('p',{class:'small muted'}, b.why ? b.why + ' ' : '', 'Source: ', b.url ? h('a',{href:b.url, target:'_blank', rel:'noopener'}, b.src) : (b.src || 'your note'), ' (' + (b.year || 'year not given') + ').')));
     });
     const firstGap = you != null && bs[0] ? gap(k, you, bs[0].v) : null;
@@ -279,8 +293,113 @@
         h('button',{class:'linkbtn small', type:'button', onclick:() => { c.own = c.own.filter(x => x !== o); A.save(true); A.route(); }}, 'Remove')))) : null, f);
   }
 
+  // ---------- section by section: turns and sales per foot of shelf (from the stock list) ----------
+  function sections(){
+    const c = C(), sh = c.shelf = c.shelf || {}, by = {};
+    const inv = A.demo && !(S().inv && S().inv[S().site] || []).length ? [] : (S().inv && S().inv[S().site]) || [];
+    inv.forEach(r => { const k = r.cat || 'Other', x = by[k] = by[k] || {sec:k, sales:0, cogs:0, stock:0, items:0};
+      x.sales += (+r.sold30 || 0) * 12 * (+r.price || 0); x.cogs += (+r.sold30 || 0) * 12 * (+r.cost || 0); x.stock += (+r.have || 0) * (+r.cost || 0); x.items++; });
+    return Object.values(by).map(x => Object.assign(x, {feet:+sh[x.sec] || 0, turns:x.stock ? x.cogs / x.stock : null, perFoot:+sh[x.sec] ? x.sales / +sh[x.sec] : null}))
+      .sort((a, b) => (b.perFoot || 0) - (a.perFoot || 0) || b.sales - a.sales);
+  }
+  function sectionsCard(){
+    const c = C(), list = sections();
+    const card = h('div',{class:'card', id:'cmp-sections'}, h('h2',null,'Your shelves, section by section'),
+      h('p',{class:'small muted'}, 'Sales and turns from the last 30 days on your stock list, times 12 (≈ Estimate). Type the feet of shelf each section takes to see what each foot earns. There is no free public benchmark for this, so the useful test is your sections against each other.'));
+    if (!list.length){ card.append(h('p',null,'No stock list yet. ', h('a',{href:'#/inventory'},'Load your stock'), ' and each section shows up here.')); return card; }
+    const withFeet = list.filter(x => x.perFoot != null);
+    card.append(h('div',{class:'tablewrap'}, h('table',{class:'t'}, h('thead',null, h('tr',null, ['Section','Sales a year ≈','Stock at cost','Turns ≈','Feet of shelf','Sales per foot'].map(t => h('th',null,t)))),
+      h('tbody',null, list.map(x => { const i = h('input',{type:'number', min:'0', step:'1', value:x.feet || '', 'aria-label':'Feet of shelf for ' + x.sec, style:'width:5rem'});
+        i.addEventListener('change', () => { c.shelf[x.sec] = i.value === '' ? null : +i.value; A.save(true); A.route(); });
+        return h('tr',null, h('td',null, x.sec), h('td',null, whole(x.sales)), h('td',null, whole(x.stock)), h('td',null, x.turns != null ? fmt('turns', x.turns) : '—'), h('td',null, i), h('td',null, x.perFoot != null ? whole(x.perFoot) : '—')); })))));
+    if (withFeet.length >= 2){ const top = withFeet[0], low = withFeet[withFeet.length - 1];
+      card.append(h('p',{class:'cmptry'}, '💡 ' + top.sec + ' earns ' + whole(top.perFoot) + ' a foot; ' + low.sec + ' earns ' + whole(low.perFoot) + '. ' + CD.TRY.shelf)); }
+    const slow = list.filter(x => x.turns != null && x.turns < 1 && x.stock > 0);
+    if (slow.length) card.append(h('p',{class:'small'}, '▼ Turning less than once a year: ' + slow.map(x => x.sec).join(', ') + '. Money sits on those shelves longest.'));
+    return card;
+  }
+
+  // ---------- Where this is heading: 1 to 3 years out, from your own trend ----------
+  function project(me, o){
+    const typ = 5.8, yrs = [1, 2, 3], fixed = me.sales * me.gm / 100 - me.profit, rentNet = me.rent ? me.rent.payout - me.rent.costs : 0;
+    const g0 = me.growth != null ? Math.max(-30, Math.min(40, me.growth)) : 0, gmB = o.gmBench;
+    const path = (gOf, gmOf) => { let sales = me.sales; return yrs.map(t => { sales *= 1 + gOf(t) / 100; const gm = gmOf(t), cost = fixed * Math.pow(1.03, t), profit = sales * gm / 100 - cost + rentNet;
+      return {t, sales, gm, profit, hourly:o.hours ? profit / (o.hours * 52) : null}; }); };
+    return {
+      low: path(() => -5, () => me.gm),
+      mid: path(t => typ + (g0 - typ) * Math.pow(0.5, t), () => me.gm),
+      high: path(t => t === 1 ? Math.max(g0, typ) : typ + (Math.max(g0, typ) - typ) * Math.pow(0.5, t - 1), t => gmB ? Math.min(gmB, me.gm + t) : me.gm),
+      fixed, rentNet};
+  }
+  async function headingView(v){
+    v.append(head('Money · owner only', 'Where this is heading', 'An honest look at the next three years from your own numbers: keep going, fix a few things, or think about a different path.'));
+    if (!isOwner()){ v.append(A.needLevel('owner', 'Where this is heading')); return; }
+    const c = C(), y = thisYear(), st = c.state || 'WI', W = CD.WAGES[st] || CD.WAGES.US;
+    v.append(h('p',{class:'small cmppriv'}, '🔒 Only you see this. It is a best guess from your numbers, not a prediction or financial advice.'));
+    const box = h('div',{class:'grid'}, h('p',{class:'muted'},'Working it out…')); v.append(box);
+    const me = await gather(y); box.replaceChildren();
+    const type = typeOf(), gmB = (benchFor('gm', type, st, '')[0] || {}).v || null;
+    // owner hours (typed)
+    const hrs = h('input',{type:'number', min:'0', max:'120', step:'1', value:c.hours || '', placeholder:'e.g. 55', 'aria-label':'Hours you work in the business in a usual week'});
+    hrs.addEventListener('change', () => { c.hours = +hrs.value || null; A.save(true); A.route(); });
+    const need = [me.sales == null && 'sales', me.gm == null && 'gross margin', me.profit == null && 'profit'].filter(Boolean);
+    if (need.length){ box.append(h('div',{class:'card cmpwarn'}, h('h2',null,'A few numbers first'), h('p',null,'This needs your ' + need.join(', ') + ' for the year. ', h('a',{href:'#/compare'},'See what\'s missing in How you compare'), '.'))); return; }
+    const P = project(me, {hours:c.hours, gmBench:gmB}), y1 = P.mid[0], y3 = P.mid[2];
+    // cash: the lowest point in the next 90 days (cash forecast), when the bank number is in
+    const cashLow = A.cashLowest ? A.cashLowest(0) : null;
+    // what's working (always first: honest, but start from strength)
+    const good = [];
+    if (me.growth != null && me.growth > 0) good.push('Sales are growing (' + fmt('growth', me.growth) + ' against last year).');
+    if (me.profit > 0) good.push('The store makes a profit (' + whole(me.profit) + ' this year' + (me.so.profit && me.so.profit.src === 'est' ? ', estimated' : '') + ').');
+    if (gmB && me.gm >= gmB - 1.5) good.push('Your margin is at or near the typical bookstore\'s.');
+    if (me.rent) good.push('The building earns rent too.');
+    if (cashLow && cashLow.bal >= 0) good.push('The bank account covers every bill for the next 90 days.');
+    // the call
+    const issues = [];
+    const gmGap = gmB ? gmB - me.gm : 0;
+    if (gmGap > 3) issues.push({t:'Margin is ' + fmt('net', gmGap).replace('%', ' points') + ' under the typical bookstore', worth:me.sales * gmGap / 100, fix:CD.TRY.gm, href:'#/compare'});
+    if (c.hours && y1.hourly != null && y1.hourly < W.sales) issues.push({t:'You\'d earn about ' + money2(y1.hourly) + ' an hour next year, under the ' + money2(W.sales) + ' a sales job pays in ' + W.place, worth:(W.sales - y1.hourly) * c.hours * 52, fix:'Raise margin first, then cut the slowest hours or hand them to a part-timer (see Could it run without you?).', href:'#/independence'});
+    if (cashLow && cashLow.bal < 0) issues.push({t:'Cash runs short around ' + A.fmtDate(cashLow.d), worth:-cashLow.bal, fix:'Move a big order or bill, or line up a small credit line before you need it.', href:'#/cashflow'});
+    if (me.growth != null && me.growth < -5) issues.push({t:'Sales are down ' + fmt('growth', -me.growth) + ' on last year', worth:null, fix:CD.TRY.growth, href:'#/week'});
+    const pivot = (me.profit <= 0 && (me.growth == null || me.growth < 0)) || y3.profit <= 0 || P.low[2].profit < 0 && me.profit <= 0 || (c.hours && y3.hourly != null && y3.hourly < W.sales / 2);
+    const verdict = pivot ? {ic:'🔀', t:'Worth thinking about a different path', cls:'amber', p:'On today\'s trend the store doesn\'t pay you enough for the work in three years. That isn\'t failure: the shop, the building and what you know are worth a lot. It\'s a reason to look at a pivot below while you still have room to choose.'}
+      : issues.length ? {ic:'🔧', t:'Keep going, and fix ' + (issues.length === 1 ? 'one thing' : issues.length + ' things'), cls:'amber', p:'The business works. ' + (issues.length === 1 ? 'One gap is' : 'A few gaps are') + ' holding it back, and each has a clear next step.'}
+      : {ic:'✅', t:'Keep going', cls:'calm', p:'Your trend holds up against stores like yours. Keep doing what works and check back each quarter.'};
+    // how sure the whole read is
+    const realN = Object.values(me.so).filter(x => x.src === 'real' || x.src === 'sample').length, estN = Object.values(me.so).filter(x => x.src === 'est').length;
+    const sure = (me.monthsIn || 12) >= 12 && me.growth != null && estN <= 2 ? 'High' : (me.monthsIn || 12) >= 6 || me.sample ? 'Medium' : 'Low';
+    const sureWhy = [me.sample ? 'sample numbers' : (me.monthsIn || 0) + ' months of this year in the app', me.growth != null ? 'a year to compare with' : 'no last year to compare with', realN + ' real numbers, ' + estN + ' estimated', 'three-year guesses are always rough'];
+    box.append(h('div',{class:'card cmphead'}, h('h2',null,'What\'s working'), good.length ? h('ul',{class:'cmplist'}, good.map(x => h('li',null,'✓ ' + x))) : h('p',null,'You opened the doors and kept them open. That already puts you ahead of many who only plan to.')),
+      h('div',{class:'card cmpverdict ' + verdict.cls}, h('h2',null, verdict.ic + ' ' + verdict.t), h('p',null, verdict.p),
+        h('p',{class:'small'}, h('span',{class:'chip ' + (sure === 'High' ? 'calm' : sure === 'Medium' ? 'amber' : 'grey')}, 'How sure: ' + sure), ' ', sureWhy.join(', ') + '.')));
+    if (issues.length) box.append(h('div',{class:'card'}, h('h2',null,'What to fix, biggest first'), h('ol',null, issues.sort((a, b) => (b.worth || 0) - (a.worth || 0)).map(x => h('li',null, h('b',null, x.t), x.worth ? ' (worth about ' + whole(x.worth) + ' a year)' : '', '. ', x.fix, ' ', h('a',{href:x.href}, 'Open'))))));
+    // three years, three paths
+    const row = (lab, f) => h('tr',null, h('td',null, lab), ...['low','mid','high'].map(k => h('td',null, f(P[k][2]))));
+    box.append(h('div',{class:'card'}, h('h2',null,'Three years out, three ways it could go'),
+      h('div',{class:'tablewrap'}, h('table',{class:'t'}, h('thead',null, h('tr',null, h('th',null, y + 3), h('th',null,'If sales slip 5% a year'), h('th',null,'If your growth slows to typical'), h('th',null,'If growth holds and margin rises'))),
+        h('tbody',null, row('Sales', x => whole(x.sales)), row('Gross margin', x => fmt('gm', x.gm)), row('Profit' + (me.rent ? ' with rentals' : ''), x => whole(x.profit)),
+          c.hours ? row('What you earn per hour', x => money2(x.hourly)) : null))),
+      h('p',{class:'small muted'}, 'Starting point: ' + whole(me.sales) + ' sales, ' + fmt('gm', me.gm) + ' margin, ' + whole(P.fixed) + ' of other costs (rising 3% a year)' + (me.rent ? ', rentals steady at ' + whole(P.rentNet) : '') + '. Middle path: your growth (' + (me.growth != null ? fmt('growth', me.growth) : 'unknown, so 0%') + ') eases halfway to the typical bookstore\'s 5.8% each year.'),
+      h('label',{class:'f'}, 'Hours you work in the business in a usual week', hrs, h('span',{class:'small muted'}, 'Turns profit into pay per hour, compared with ' + money2(W.sales) + ' (sales jobs) and ' + money2(W.all) + ' (all jobs) in ' + W.place + ', ' + W.year + '. ', h('a',{href:W.url, target:'_blank', rel:'noopener'},'Source')))));
+    // pivots
+    const pv = CD.PIVOTS[type] || CD.PIVOTS.retail;
+    box.append(h('details',{class:'card', open:pivot || null}, h('summary',null, h('b',null, pivot ? 'Paths worth looking at' : 'If you ever need a different path'), h('span',{class:'small muted'},' · ' + pv.length + ' directions')),
+      h('ul',{class:'cmplist'}, pv.map(([t, d, f]) => h('li',null, h('b',null, t), ': ' + d + ' ', h('span',{class:'small muted'}, '(' + f + ')')))),
+      h('p',{class:'small muted'},'Try one as a Trial for a set time before you commit. ', h('a',{href:'#/trial'},'Start a trial'))));
+    // evidence
+    const S5 = CD.SURVIVAL;
+    box.append(h('details',{class:'card'}, h('summary',null, h('b',null,'The evidence behind this')),
+      h('ul',{class:'cmplist small'},
+        h('li',null, 'Of U.S. retail locations opened in ' + S5.cohort + ', ' + S5.retail.y5 + '% were still open after 5 years and ' + S5.retail.y10 + '% after 10 (all businesses: ' + S5.all.y5 + '% and ' + S5.all.y10 + '%). Every year you stay open puts you further into the group that lasts. ', h('a',{href:S5.url, target:'_blank', rel:'noopener'}, S5.src)),
+        h('li',null, 'Typical independent bookstore: 46.6% gross margin (ABACUS-18, 2018 data) and 5.8% sales growth in 2024. ', h('a',{href:'#/compare'},'How you compare')),
+        h('li',null, 'Pay per hour compared with BLS mean wages for ' + W.place + ' (' + W.year + '). Your profit also has to cover the risk you carry and money you\'ve put in, so a little above a wage is the floor, not the goal.')),
+      h('p',{class:'small muted'},'A forecast can\'t see a new competitor, a road closure or a great year. Check back each quarter; the further out, the rougher the guess.')));
+  }
+  const money2 = n => n == null || !isFinite(n) ? '—' : (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2);
+
   A.register({id:'compare', name:'How you compare', what:'Owner only. Your sales, margin, profit, growth, turns and income rank next to public numbers for stores like yours, with the source of every number.', tiers:['owner'],
-    views:{compare:{t:'How you compare', ic:'📊', render:view, area:'money', group:'How it\'s going'}}});
+    views:{compare:{t:'How you compare', ic:'📊', render:view, area:'money', group:'How it\'s going'},
+      heading:{t:'Where this is heading', ic:'🧭', render:headingView, area:'money', group:'How it\'s going'}}});
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('compare')) t.modules.push('compare'); });
-  A.compare = {gather, percentile, benchFor, gap};
+  A.compare = {gather, percentile, benchFor, gap, confidence, project, sections};
 })();
