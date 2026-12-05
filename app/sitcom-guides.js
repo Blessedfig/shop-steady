@@ -433,6 +433,30 @@
    }
   ]
  },
+ "guide:damaged": {
+  "ep": "Report a damaged or short shipment",
+  "trope": "Covering up the accident",
+  "scenes": [
+   {
+    "at": "now",
+    "title": "Just a smudge",
+    "art": "sitcom-damage-1",
+    "say": [
+     [
+      "sam",
+      "It's just a little smudge. I'll shelve it face-in.",
+      30
+     ],
+     [
+      "june",
+      "Photo first, Sam. Then it's the vendor's smudge, not ours.",
+      72
+     ]
+    ],
+    "learn": "Photograph damage the day the box arrives: each vendor's claim window starts at delivery."
+   }
+  ]
+ },
  "guide:faire": {
   "ep": "Faire (wholesale marketplace)",
   "trope": "The shopping spree",
