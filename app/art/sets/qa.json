@@ -1855,5 +1855,25 @@
    "no_text",
    "gaze"
   ]
+ },
+ "sitcom-wantbook-1": {
+  "date": "2026-12-05",
+  "by": "Claude (order-request thread), shown to Christian for OK",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "First draw kept; a comment-edit to add the register to the counter's left end redrew the counter longer and dropped the window plant, so it was not used. The register sits under June's end of the counter, out of view."
  }
 }
