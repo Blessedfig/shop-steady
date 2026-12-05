@@ -83,13 +83,13 @@
     const ppl = [...new Set(team().concat(holders))];
     body.append(h('div',null, h('b',{class:'small'}, it.kind === 'key' ? 'Who has a key' : 'Who can get in'),
       h('div',{class:'row', style:'flex-wrap:wrap'}, ppl.map(n => h('label',{class:'checkrow small'},
-        h('input',{type:'checkbox', checked:holders.includes(n), onchange:e => { it.holders = e.target.checked ? holders.concat(n) : holders.filter(x => x !== n); A.save(true); redraw(it.id); }}), n)),
+        h('input',{type:'checkbox', style:'width:1.3rem;min-width:1.3rem;flex:none', checked:holders.includes(n), onchange:e => { it.holders = e.target.checked ? holders.concat(n) : holders.filter(x => x !== n); A.save(true); redraw(it.id); }}), n)),
         (() => { const add = h('input',{type:'text', placeholder:'Someone else', maxlength:'60', 'aria-label':'Add a person'});
           add.addEventListener('change', () => { const n = add.value.trim(); if (!n) return; if (looksSecret(n, 'name')) return toast(NOPE); it.holders = holders.concat(n); A.save(true); redraw(it.id); });
           return add; })())));
     if (it.kind === 'online' || it.kind === 'device'){
       body.append(h('div',{class:'row'}, ['shared','own'].map(m => h('label',{class:'checkrow small'},
-        h('input',{type:'radio', name:'mode-' + it.id, checked:it.mode === m, onchange:() => { it.mode = m; A.save(true); redraw(it.id); }}),
+        h('input',{type:'radio', style:'width:1.3rem;min-width:1.3rem;flex:none', name:'mode-' + it.id, checked:it.mode === m, onchange:() => { it.mode = m; A.save(true); redraw(it.id); }}),
         m === 'shared' ? 'One login we share' : 'Everyone has their own login'))));
     }
     body.append(f(it.kind === 'key' ? 'Where the spare key is kept' : it.kind === 'code' ? 'Where the code is written down' : 'Where the password lives', 'where',
