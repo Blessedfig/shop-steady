@@ -27,7 +27,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     return page;
   };
   const view = (page, tier, hash) => page.evaluate(o => { const A = window.SSApp; A.state().tier = o.tier; A.save(true); A.fillSwitchers(); if (location.hash === o.hash) A.route(); else location.hash = o.hash; }, { tier, hash });
-  const settle = page => page.evaluate(() => document.querySelectorAll('.sc-frame img').forEach(i => i.loading = 'eager')).then(() => page.waitForFunction(() => [...document.querySelectorAll('.sc-frame img')].every(i => i.complete))).then(() => page.waitForTimeout(150));
+  const settle = page => page.evaluate(() => document.querySelectorAll('.sc-frame img').forEach(i => i.loading = 'eager')).then(() => page.evaluate(() => Promise.all([...document.querySelectorAll('.sc-frame img')].map(i => i.complete ? 0 : new Promise(r => { i.addEventListener('load', r, {once:true}); i.addEventListener('error', r, {once:true}); setTimeout(r, 10000); }))))).then(() => page.waitForTimeout(150));
 
   // data checks
   const data = await (await mk({ width: 800, height: 600 })).evaluate(() => {
