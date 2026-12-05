@@ -1,0 +1,16 @@
+{
+  "name": "Fig Rewards",
+  "short_name": "Fig Rewards",
+  "description": "Points, rewards and deals from The Blessed Fig Tree.",
+  "id": "./rewards.html",
+  "start_url": "./rewards.html#/home",
+  "scope": "./rewards",
+  "display": "standalone",
+  "background_color": "#1B4332",
+  "theme_color": "#1B4332",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

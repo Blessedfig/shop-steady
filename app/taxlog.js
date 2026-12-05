@@ -50,14 +50,8 @@
     async put(id, data){ const db = await this.open(); return new Promise((ok, no) => { const t = db.transaction('p','readwrite'); t.objectStore('p').put(data, id); t.oncomplete = ok; t.onerror = () => no(t.error); }); },
     async get(id){ const db = await this.open(); return new Promise(ok => { const q = db.transaction('p').objectStore('p').get(id); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); }); } };
   A.photos = PH;
-  function takePhoto(){ return new Promise(res => {
-    const inp = h('input',{type:'file',accept:'image/*',capture:'environment',style:'display:none'}); document.body.append(inp);
-    inp.addEventListener('change', () => { const f = inp.files[0]; inp.remove(); if (!f) return res(null);
-      const img = new Image(); img.onload = () => { const sc = Math.min(1, 1400/Math.max(img.width, img.height)), cv = document.createElement('canvas');
-        cv.width = Math.round(img.width*sc); cv.height = Math.round(img.height*sc); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-        URL.revokeObjectURL(img.src); res(cv.toDataURL('image/jpeg', 0.75)); };
-      img.onerror = () => res(null); img.src = URL.createObjectURL(f); });
-    inp.click(); }); }
+  // camera on a phone or tablet, photo picker on a computer; null if cancelled (scan.js)
+  function takePhoto(){ return A.scanner.photo({max:1400, quality:0.75}); }
   const viewPhoto = async id => { const d = await PH.get(id); if (!d) return toast('That photo is only on the device that took it'); const w = window.open(); if (w){ w.document.title = 'Receipt'; const im = w.document.createElement('img'); im.src = d; im.style.maxWidth = '100%'; w.document.body.append(im); } };
 
   // ---------- the quick log forms (used on the Log it screen and in store mode) ----------
@@ -227,7 +221,7 @@
       ...(sq ? [['Home office', y+'-12-31', sq+' sq ft (simplified)', office.toFixed(2), '', '']] : [])]));
     v.append(h('div',{class:'card'}, h('h2',null,'Send to your accountant or QuickBooks'),
       h('p',{class:'small muted'},'The QuickBooks file lists each expense with its account, ready to map in QuickBooks\' import. The full records file has everything above in one sheet. Receipt photos stay on the device that took them for now.'),
-      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:qb},'QuickBooks expenses (.csv)'), h('button',{class:'btn ghost',type:'button',onclick:pack},'Full tax records (.csv)'))));
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:qb},'QuickBooks expenses (.csv)'), h('button',{class:'btn ghost',type:'button',onclick:pack},'Full tax records (.csv)')), A.guide ? A.guide('quickbooks', 'How to bring this into QuickBooks') : null));
   }
 
   A.register({id:'taxlog', name:'Tax records', what:'Mileage log (managers and owner), receipt photos, stock write-offs and notes for the books, logged during shifts. Year-end summary and QuickBooks-ready export.', tiers:['lead','manager','owner'],

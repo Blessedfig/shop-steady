@@ -10,15 +10,19 @@
 (function(){
   const A = window.SSApp; if (!A) return;
   const {h, head, toast} = A;
-  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training']; // 'catalog' is shared separately by count.js
+  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders']; // 'catalog' is shared separately by count.js
   // Only a store manager or the owner can read or save these (supabase/private-areas.sql): staff phones never get them.
-  const PRIVATE = ['writeoffs','trips','pay','costs','safe','staffnotes','hr','decisions'];
+  const PRIVATE = ['writeoffs','trips','pay','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem'];
+  // Only the owner can read or save these (supabase/payroll.sql). Shared only once the database says so.
+  const OWNER_ONLY = ['payroll'];
+  let ownerGateOk = false;
   // Newer private areas are shared only after the database confirms it keeps them private (supabase/hr.sql has run);
   // until then they stay on this device, so a manager's notes can never land somewhere staff could read them.
   const GATED = ['hr','decisions'];
-  let gateOk = false;
-  const shareable = k => !GATED.includes(k) || gateOk;
+  let gateOk = false, oppsOk = false, hmOk = false, cmOk = false; // 'opps' waits for supabase/opportunities.sql, 'handmoney' for supabase/handover.sql, 'custmem' (customer memory) for supabase/secure.sql of Dec 4
+  const shareable = k => k === 'opps' ? oppsOk : k === 'handmoney' ? hmOk : k === 'custmem' ? cmOk : ((!GATED.includes(k) || gateOk) && (!OWNER_ONLY.includes(k) || ownerGateOk));
   const RANK = {staff:1, lead:2, manager:3, owner:4};
+  const REFUSED = /\b(big-removal|punch-changed|punch-removed|punch-time)\b/; // saves the database turns down for staff (secure.sql)
   const VKEY = 'shop-steady-sync';
   let sb = null, ver = {}, base = {}, busy = false, again = false, timer = null, statusEl = null, lastErr = '';
   try { ver = JSON.parse(localStorage.getItem(VKEY)) || {}; } catch(e){ ver = {}; }
@@ -63,14 +67,36 @@
       l.forEach(x => { if (!ids.has(String(x.id)) && !sample(x)) out.push(clone(x)); }); return out; }
     return clone(r);
   }
-  function status(t, err){ lastErr = err ? t : ''; if (statusEl){ statusEl.textContent = t; statusEl.className = 'syncst'+(err ? ' err' : ''); } }
+  function status(t, err){ lastErr = err ? t : ''; if (statusEl){ statusEl.textContent = t; statusEl.className = 'syncst'+(err ? ' err' : ''); }
+    try { document.dispatchEvent(new Event('ss-sync')); } catch(e){} } // the offline banner in shell.js listens
+  // Parts of the app with changes this device has not sent yet (for the offline banner).
+  function mine(k){ const S = A.state();
+    if (S[k] === undefined || same(S[k], base[k])) return false;
+    if ((k === 'setup' || k === 'mods') && A.myRole !== 'owner') return false;
+    if (PRIVATE.includes(k) && !(A.myRole === 'owner' || A.myRole === 'manager')) return false;
+    if (OWNER_ONLY.includes(k) && A.myRole !== 'owner') return false;
+    return shareable(k); }
+  const waiting = () => sb ? SHARED.filter(mine).length : 0;
   const typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button'; };
   let rerender = false;
   function refresh(){ if (typing()){ rerender = true; return; } rerender = false; A.fillSwitchers(); A.route(); }
   document.addEventListener('focusout', () => setTimeout(() => { if (rerender && !typing()) refresh(); }, 300));
 
+  // Reads go through read_docs() (supabase/secure.sql part 6): a Front desk login gets its areas without item costs or
+  // other people's finished clock hours. Before that file has run, the plain table read is used.
+  let maskedRead = null;
+  async function readDocs(keys){
+    if (maskedRead !== false){
+      const r = await sb.rpc('read_docs', {p_keys:keys});
+      if (!r.error){ maskedRead = true; return r; }
+      if (!/could not find the function|schema cache|does not exist/i.test(r.error.message || '')) return r;
+      maskedRead = false;
+    }
+    return sb.from('app_docs').select('key,data,version').in('key', keys);
+  }
+  async function readOne(k){ const r = await readDocs([k]); if (r.error) return r; const row = (r.data || [])[0]; return row ? {data:row} : {error:{message:'not found'}}; }
   async function pull(first){
-    const {data, error} = await sb.from('app_docs').select('key,data,version').in('key', SHARED);
+    const {data, error} = await readDocs(SHARED);
     if (error) throw error;
     const S = A.state(); let changed = false; const remote = {};
     (data || []).forEach(row => remote[row.key] = row);
@@ -91,24 +117,29 @@
     try {
       const S = A.state();
       for (const k of SHARED){
-        if (S[k] === undefined || same(S[k], base[k])) continue;
-        if ((k === 'setup' || k === 'mods') && A.myRole !== 'owner') continue;
-        if (PRIVATE.includes(k) && !(A.myRole === 'owner' || A.myRole === 'manager')) continue;
-        if (!shareable(k)) continue;
+        if (!mine(k)) continue;
         for (let tries = 0; tries < 4; tries++){
           status('Saving…');
           const snap = clone(S[k]);
           const {data:nv, error} = await sb.rpc('save_doc', {p_key:k, p_data:snap, p_base:ver[k] || 0});
+          if (error && REFUSED.test(error.message || '')){
+            // the database said no to this change (supabase/secure.sql): put the shared copy back on this device so it
+            // doesn't keep trying, and say why in plain words
+            const {data:row, error:e3} = await readOne(k);
+            if (e3) throw error;
+            S[k] = clone(row.data); base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
+            toast(error.message); sentAny = true; break;
+          }
           if (error) throw error;
           if (nv > 0){ ver[k] = nv; base[k] = snap; IDB.put(k, snap); sentAny = true; break; }
           // someone else saved first: get theirs, merge, try again
-          const {data:row, error:e2} = await sb.from('app_docs').select('data,version').eq('key', k).single();
+          const {data:row, error:e2} = await readOne(k);
           if (e2) throw e2;
           S[k] = merge(base[k], S[k], row.data); base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
         }
       }
       saveVer(); A.save(true); status('Saved'); if (sentAny) refresh(); // shows the ✓ Sent marks
-    } catch(e){ status(navigator.onLine === false ? 'Offline: changes are kept here and sync later' : 'Not synced yet: '+(e.message||'error'), true); }
+    } catch(e){ status(navigator.onLine === false ? 'Offline: changes are kept here and sync later' : 'Not synced yet: '+A.plain(e.message||'try again in a moment'), true); }
     finally { busy = false; if (again){ again = false; schedule(); } }
   }
   function schedule(){ clearTimeout(timer); timer = setTimeout(push, 1200); }
@@ -133,10 +164,20 @@
     if (r.error) toast('Could not check your access level yet. Showing staff screens until it connects.');
     // nothing private stays on a staff phone (only when the database really says staff, not on a network error)
     if (!r.error && !(A.myRole === 'owner' || A.myRole === 'manager')){ const S = A.state(); PRIVATE.forEach(k => { delete S[k]; delete ver[k]; }); A.save(true); }
+    if (!r.error && A.myRole !== 'owner'){ const S = A.state(); OWNER_ONLY.forEach(k => { delete S[k]; delete ver[k]; }); A.save(true); }
     try { const n = await sb.rpc('my_name'); A.myName = n.error ? null : n.data; } catch(e){ A.myName = null; }
+    // Two-step sign-in required (supabase/secure.sql) but not finished on this login: the database treats it as staff.
+    try { const m = await sb.rpc('mfa_status'); A.mfa = m.error ? null : m.data; } catch(e){ A.mfa = null; }
+    if (A.mfa && A.mfa.required && !A.mfa.done && (A.mfa.listed_role === 'owner' || A.mfa.listed_role === 'manager'))
+      A.fixToast({msg:'Your '+A.tierName(A.mfa.listed_role)+' screens are locked until you turn on two-step sign-in for this login. It takes about 2 minutes.', fix:'#/safety', fixText:'Set it up'});
     // this person's own pay rate, if a manager linked their sign-in on the Team screen
     try { const p = await sb.rpc('my_pay'); A.myPay = p.error ? null : p.data; } catch(e){ A.myPay = null; }
     try { const g = await sb.rpc('private_doc', {k:'hr'}), g2 = await sb.rpc('private_doc', {k:'decisions'}); gateOk = !g.error && g.data === true && !g2.error && g2.data === true; } catch(e){ gateOk = false; }
+    try { const g = await sb.rpc('owner_doc', {k:'payroll'}); ownerGateOk = !g.error && g.data === true; } catch(e){ ownerGateOk = false; }
+    try { const g3 = await sb.rpc('private_doc', {k:'opps'}); oppsOk = !g3.error && g3.data === true; } catch(e){ oppsOk = false; }
+    try { const g4 = await sb.rpc('private_doc', {k:'handmoney'}); hmOk = !g4.error && g4.data === true; } catch(e){ hmOk = false; }
+    try { const g5 = await sb.rpc('private_doc', {k:'custmem'}); cmOk = !g5.error && g5.data === true; } catch(e){ cmOk = false; }
+    A.custmemShared = cmOk;
     applyRole();
     try { base = await IDB.all(); } catch(e){ base = {}; }
     try { status('Loading…'); await pull(true); await push(); status('Saved'); }
@@ -151,14 +192,15 @@
   function onServer(k, id){ const b = base[k]; if (!b) return false;
     if (!seenCache[k] || seenCache[k].v !== ver[k]) seenCache[k] = {v:ver[k], s:JSON.stringify(b)};
     return seenCache[k].s.includes('"id":"'+id+'"'); }
-  A.sync = {gateOk:()=>gateOk, start, merge, mergeFirst, pull:() => pull(), push, onServer};
+  window.addEventListener('offline', () => status('Offline: changes are kept here and sync later', true));
+  A.sync = {waiting, failing:() => !!lastErr, gateOk:()=>gateOk, oppsOk:()=>oppsOk, start, merge, mergeFirst, pull:() => pull(), push, onServer};
 
   // ---------- owner: Team logins ----------
   const NAMES = () => ({staff:A.tierName('staff'), lead:A.tierName('lead'), manager:A.tierName('manager'), owner:A.tierName('owner')});
   function logins(v){
     v.append(head('Access · all locations', 'Team logins', 'Who can sign in, and at what level. Each person sees their own level and below. PINs for store mode are set under Team.'));
     if (A.demo || !sb){ v.append(h('div',{class:'card'}, h('p',null,'In the demo there are no real logins. Once you sign in, the owner adds people here and the app emails them an invite.'))); return; }
-    if (A.myRole !== 'owner'){ v.append(h('div',{class:'card'},'Only the owner manages logins.')); return; }
+    if (A.myRole !== 'owner'){ v.append(A.needLevel('owner','Managing logins')); return; }
     const list = h('div',{class:'list'}, h('p',{class:'muted'},'Loading…'));
     const f = h('form',{class:'card grid'}, h('h2',null,'Add someone'),
       h('label',{class:'f'},'Name', h('input',{type:'text',name:'name',maxlength:'60'})),
@@ -170,7 +212,8 @@
       const {error} = await sb.rpc('set_member', {p_email:email, p_role:String(d.get('role')), p_name:String(d.get('name')||'')});
       if (error) return toast(error.message);
       if (d.get('invite')){ const r = await sb.functions.invoke('invite-member', {body:{email}});
-        toast(r.error ? 'Added. The invite email could not be sent from here; send it from Supabase > Authentication > Users.' : (r.data && r.data.existed ? 'Added. They already have a login and can sign in now.' : 'Added and invited')); }
+        if (r.error) A.fixToast({msg:'Added. The invite email could not be sent from here; send it from Supabase > Authentication > Users (Invite user).', fix:A.SUPA.users(), fixText:'Open Users in Supabase'});
+        else toast(r.data && r.data.existed ? 'Added. They already have a login and can sign in now.' : 'Added and invited'); }
       else toast('Added'); A.route(); });
     v.append(f, h('div',{class:'card'}, h('h2',null,'People with access'), list));
     sb.rpc('list_members').then(({data, error}) => {

@@ -1,0 +1,104 @@
+// Alerts on this device: a phone, tablet or computer notification when something new needs you, and a morning summary.
+//   Shift leads and up turn it on for their own device (Today > Alerts). Nothing is sent anywhere: this device checks
+//   the shared data it already syncs, about once a minute, and only shows what is new since it last looked.
+//   Managers and owners:  a step reported not done, a new team post, a delivery the front desk checked in,
+//                         a drawer count over or short.
+//   Shift leads and up:   a new "customer wants" note.
+//   Morning summary:      once a day, the first check after 8 AM: what needs you today (the Today list).
+// It works while the app is open or in the background. Alerts when the app is fully closed need a push server
+// (Web Push keys and a Supabase function), which is a later step.
+(function(){
+  const A = window.SSApp; if (!A) return;
+  const {h, head, toast, isoDay} = A;
+  const S = () => A.state();
+  const KEY = 'shop-steady-alerts', SEEN = 'shop-steady-alerts-seen';
+  const LEAD = ['lead','manager','owner'], MGR = ['manager','owner'];
+  const supported = () => 'Notification' in window;
+  const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch(e){ return d; } };
+  const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} };
+  const prefs = () => get(KEY, {on:false, morning:true});
+  const level = () => A.myRole || S().tier; // signed in: the database's level, never a "View as" choice
+
+  // What to watch: each returns [{id, title, body, href}] for the current store.
+  const site = () => S().site;
+  const WATCH = {
+    reports: {who:MGR, items:() => (((S().shifts || {}).reports) || []).filter(r => r.site === site() && r.status === 'open')
+      .map(r => ({id:r.id, title:'Step not done', body:r.task+(r.by ? ' · reported by '+r.by.replace(' (sample)','') : ''), href:'#/checklists'}))},
+    team: {who:MGR, items:() => (((S().voice || {}).staff) || []).filter(x => x.site === site() && x.status === 'open')
+      .map(x => ({id:x.id, title:'New team post', body:x.what, href:'#/teamvoice'}))},
+    delivery: {who:MGR, items:() => (S().receiving || []).filter(x => x.site === site() && x.status !== 'done' && x.desk)
+      .map(x => ({id:x.id, title:'Delivery checked in', body:x.ven+(x.ref ? ' '+x.ref : '')+' is ready for you to finish.', href:'#/receiving'}))},
+    drawer: {who:MGR, items:() => { const st = S().till && S().till.sites && S().till.sites[site()]; if (!st || !st.sessions) return [];
+      const allow = st.allow == null ? 5 : st.allow;
+      return st.sessions.filter(x => x.closeAt && Math.abs(x.diff) > allow && !x.note).map(x => ({id:x.id || x.closeAt, title:'Drawer count off', body:'A drawer closed '+(x.diff > 0 ? 'over' : 'short')+' by '+A.money(Math.abs(x.diff))+'.', href:'#/till'})); }},
+    wants: {who:LEAD, items:() => (((S().wants || {}).list) || []).filter(x => x.site === site() && x.status === 'new')
+      .map(x => ({id:x.id, title:'A customer wants…', body:x.text+(x.name ? ' · '+x.name : ''), href:'#/wants'}))}
+  };
+
+  async function show(n){
+    const opts = {body:n.body, tag:n.tag || n.id, icon:'icons/icon-192.png', badge:'icons/favicon-32.png', data:{href:n.href || '#/home'}};
+    try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg){ await reg.showNotification(n.title, opts); return; } } catch(e){}
+    try { const x = new Notification(n.title, opts); x.onclick = () => { window.focus(); location.hash = opts.data.href; x.close(); }; } catch(e){}
+  }
+
+  // first: on the first look (or after turning alerts on) everything already there counts as seen, so no flood.
+  function check(first){
+    const p = prefs(); if (!p.on || !supported() || Notification.permission !== 'granted' || document.body.classList.contains('kiosk')) return;
+    const seen = get(SEEN, {}), lv = level(), out = [];
+    for (const k in WATCH){
+      if (!WATCH[k].who.includes(lv)) continue;
+      let items = []; try { items = WATCH[k].items(); } catch(e){ continue; }
+      const was = seen[site()+':'+k];
+      if (was && !first) items.filter(x => !was.includes(x.id)).forEach(x => out.push(x));
+      seen[site()+':'+k] = items.map(x => x.id).slice(-300);
+    }
+    // morning summary, once a day after 8 AM
+    const today = isoDay(new Date());
+    if (p.morning && new Date().getHours() >= 8 && seen._morning !== today && LEAD.includes(lv)){
+      seen._morning = today;
+      const list = window.SSAreas && SSAreas.needsList ? SSAreas.needsList() : [];
+      out.push({id:'morning-'+today, title:'Good morning from '+A.site().name, href:'#/home',
+        body:list.length ? (list.length > 1 ? list.length+' things need' : '1 thing needs')+' you: '+list.slice(0,3).map(x => x.t).join('; ')+(list.length > 3 ? '…' : '') : 'Nothing waiting. Have a good day.'});
+    }
+    put(SEEN, seen);
+    out.slice(0, 5).forEach(show);
+    if (out.length > 5) show({id:'more', title:(out.length - 5)+' more updates', body:'Open the app to see them all.', href:'#/home'});
+  }
+
+  async function turnOn(){
+    if (!supported()) return toast('This browser can\'t show alerts. On an iPhone or iPad, add the app to the Home Screen first.');
+    const r = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    if (r !== 'granted') return toast('Alerts are blocked for this app. Allow notifications in the browser or device settings, then try again.');
+    put(KEY, Object.assign(prefs(), {on:true})); check(true);
+    show({id:'hello', title:'Alerts are on', body:'This device will tell you when something new needs you.', href:'#/home'});
+    A.route();
+  }
+
+  function view(v){
+    v.append(head('This device', 'Alerts', 'Get a notification on this device when something new needs you, and a short summary each morning.'));
+    const p = prefs(), lv = level();
+    if (!LEAD.includes(lv)){ v.append(h('div',{class:'card'}, h('p',null,'Alerts are for shift leads, managers and the owner. Front desk counts show on the Home buttons.'))); return; }
+    const on = p.on && supported() && Notification.permission === 'granted';
+    const what = [MGR.includes(lv) ? 'A checklist step reported not done' : null, MGR.includes(lv) ? 'A new team post' : null,
+      MGR.includes(lv) ? 'A delivery the front desk checked in' : null, MGR.includes(lv) ? 'A cash drawer over or short' : null, 'A new "customer wants" note'].filter(Boolean);
+    v.append(h('div',{class:'card'}, h('h2',null, on ? 'Alerts are on for this device' : 'Alerts are off for this device'),
+      h('p',{class:'small muted'},'You get one when:'), h('ul',null, what.map(t => h('li',null,t))),
+      h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:p.morning !== false,onchange:e=>{ put(KEY, Object.assign(prefs(), {morning:e.target.checked})); toast(e.target.checked ? 'Morning summary on' : 'Morning summary off'); }}),
+        'Morning summary after 8 AM: what needs you today'),
+      h('div',{class:'row'}, on ? h('button',{class:'btn quiet',type:'button',onclick:()=>{ put(KEY, Object.assign(prefs(), {on:false})); toast('Alerts off on this device'); A.route(); }},'Turn alerts off')
+        : h('button',{class:'btn',type:'button',onclick:turnOn},'🔔 Turn on alerts'),
+        on ? h('button',{class:'btn ghost sm',type:'button',onclick:()=>show({id:'test', title:'Test alert', body:'This is how alerts look on this device.', href:'#/alerts'})},'Send a test') : null),
+      h('p',{class:'small muted'},'Alerts come while the app is open or in the background. On iPhone and iPad, add the app to the Home Screen first (Share > Add to Home Screen). Nothing leaves the store\'s own data.')));
+  }
+
+  A.register({id:'alerts', name:'Alerts', what:'Notifications on each person\'s own device when something new needs them, and a morning summary.', tiers:['lead','manager','owner'],
+    views:{alerts:{t:'Alerts', ic:'🔔', render:view, area:'home', group:'This device'}}});
+
+  // check after every sync and once a minute; the first look only takes note of what is already there
+  let started = false;
+  const tick = () => { if (!started){ started = true; check(!get(SEEN, null)); } else check(false); };
+  document.addEventListener('ss-sync', () => setTimeout(tick, 500));
+  setInterval(tick, 60000);
+  setTimeout(tick, 3000);
+  A.alertsCheck = check; // for tests
+})();

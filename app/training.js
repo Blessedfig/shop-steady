@@ -4,13 +4,17 @@
 //   - "Who it's for" sets the lowest level that sees a course (Ordering from vendors is managers only).
 //   - Cash handling stays in the Cash drawer module (passing it is what unlocks the register); it is listed here.
 //   - Passes are kept per person and shown to managers, and in store mode the tapped-in person is the one who passes.
-// Data: the shared doc 'training' = {edits:{id:course}, custom:[course], hidden:{id:true}, done:{id:{name:iso}}}.
+//   - Every lesson says WHY, from the side of the person doing it ("Why this helps you"), and managers also see why it
+//     helps the store. The owner adds their own reasoning, one quick prompt at a time (#/reasons, type or talk), and it
+//     shows to the team as "Why we do it this way". Real owners' stories behind the advice: stories.js (#/stories).
+// Data: the shared doc 'training' = {edits:{id:course}, custom:[course], hidden:{id:true}, done:{id:{name:iso}},
+//   reasons:{'course|lesson title':{t, by, at} or {ok:true, by, at} when the owner agrees with the built-in why}}.
 (function(){
   const A = window.SSApp; if (!A) return;
   const {h, head, toast, uid} = A;
   const S = () => A.state();
   const RANK = {staff:1, lead:2, manager:3, owner:4};
-  const TR = () => { const s = S(); const t = s.training = s.training || {}; t.edits = t.edits || {}; t.custom = t.custom || []; t.hidden = t.hidden || {}; t.done = t.done || {}; return t; };
+  const TR = () => { const s = S(); const t = s.training = s.training || {}; t.edits = t.edits || {}; t.custom = t.custom || []; t.hidden = t.hidden || {}; t.done = t.done || {}; t.reasons = t.reasons || {}; return t; };
   const tapped = () => { const k = S().kioskWho; return k && Date.now() - k.at < 120000 ? k : null; };
   const teamHere = () => ((S().shifts && S().shifts.team && S().shifts.team[S().site]) || []);
   const actor = () => { const k = tapped(); if (k){ const p = teamHere().find(x => x.n === k.n); return {n:k.n, tier:p ? p.tier : 'staff'}; } return {n:A.me(), tier:S().tier}; };
@@ -18,59 +22,59 @@
   const isOwner = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
   const isMgr = () => RANK[S().tier] >= 3 && (A.demo || !A.myRole || RANK[A.myRole] >= 3);
 
-  // [id, icon, title, for (lowest level), minutes, lessons [[title, text]], quiz [[question, [options], right index]]]
+  // [id, icon, title, for (lowest level), minutes, lessons [[title, text, why for the person doing it, why for the store]], quiz [[question, [options], right index]]]
   const BUILT = [
     {id:'frontdesk', ic:'🛎️', t:'Front desk basics', for:'staff', min:5, lessons:[
-      ['Greet everyone', 'Say hello to each person within a few seconds of them coming in, even if you are busy. Eye contact and a smile are enough while you finish what you are doing.'],
-      ['Customer pickup', 'Open Customer pickup, type part of their name or phone number and you will see what is waiting. Hand it over, ring it up on the register, then tap Picked up.'],
-      ['Check in a delivery', 'Open Check in a delivery, pick the shipment that matches the packing slip and scan each item. Tap + damaged for anything bent, torn or wet and set it aside. Tap Done checking in when the box is empty.'],
-      ['We\'re out of…', 'When something runs out or runs low, scan it or type it in We\'re out of… and tap Out or Running low. Tick "A customer asked" if someone wanted it. The manager sees the list.'],
-      ['When you are not sure', 'Use Ask a question in the app, or ask the shift lead. It is always fine to tell a customer "Let me find out for you."']],
+      ['Greet everyone', 'Say hello to each person within a few seconds of them coming in, even if you are busy. Eye contact and a smile are enough while you finish what you are doing.', "Someone who has been noticed is easier to help, kinder to you, and far less likely to slip something into a bag. Two seconds of hello makes the rest of your shift calmer.", "Regulars come back to the store where someone looked up. A hello is also the cheapest theft deterrent there is."],
+      ['Customer pickup', 'Open Customer pickup, type part of their name or phone number and you will see what is waiting. Hand it over, ring it up on the register, then tap Picked up.', "Tapping Picked up means nobody calls them tomorrow asking if they still want it, and nobody asks you where the book went.", "Paid-for orders leave the hold shelf, and the pickup list stays true."],
+      ['Check in a delivery', 'Open Check in a delivery, pick the shipment that matches the packing slip and scan each item. Tap + damaged for anything bent, torn or wet and set it aside. Tap Done checking in when the box is empty.', "The box only gets checked once. Whatever you catch now, the vendor credits. Whatever you miss turns into someone hunting for a book that never came.", "Vendors only credit shortages and damage reported soon after delivery. This step is real money."],
+      ['We\'re out of…', 'When something runs out or runs low, scan it or type it in We\'re out of… and tap Out or Running low. Tick "A customer asked" if someone wanted it. The manager sees the list.', "Five seconds now means next time a customer asks, you get to say \"it's right here\" instead of apologizing.", "Empty shelves are sales nobody sees you lose. This list is how they get seen."],
+      ['When you are not sure', 'Use Ask a question in the app, or ask the shift lead. It is always fine to tell a customer "Let me find out for you."', "Nobody expects you to know everything in your first weeks. A wrong guess is what gets you in trouble; \"let me find out\" never does.", "One wrong promise costs more than one minute of a customer waiting."]],
       quiz:[
       ['A customer walks in while you are on the phone. What do you do?', ['Ignore them until the call ends','Smile or wave so they know you saw them','Hang up right away'], 1],
       ['A box arrives with one book bent. What do you do?', ['Shelve it anyway','Tap + damaged on its line and set it aside','Throw it away'], 1],
       ['A customer asks for a title we are out of. What else do you do?', ['Nothing','Add it in We\'re out of… and tick "A customer asked"','Tell them to try online'], 1]]},
     {id:'specialorders', ic:'📚', t:'Special orders and pickups', for:'staff', min:4, types:['bookstore','retail'], lessons:[
-      ['Taking an order', 'Write down the exact item (title, author or product, and the ISBN or SKU if you can find it), the customer\'s name and the best phone number. Tell them how long it usually takes and ask a shift lead to place it if you cannot.'],
-      ['Deposits', 'Follow the store\'s rule on deposits or prepaying. If you are not sure, ask before promising anything.'],
-      ['When it arrives', 'Checking in a delivery tells you when an item is a special order. Put it on the hold shelf with the customer\'s name, then call or text them and tap "It\'s here, told them".'],
-      ['Pickup', 'Find them in Customer pickup, ring it up on the register and tap Picked up.']],
+      ['Taking an order', 'Write down the exact item (title, author or product, and the ISBN or SKU if you can find it), the customer\'s name and the best phone number. Tell them how long it usually takes and ask a shift lead to place it if you cannot.', "A wrong ISBN or a missing phone number turns into a book nobody can match to a person, and an awkward call you have to make. Thirty seconds now saves you that.", "A special order is a sale that's already made. Getting the details right is how it stays made."],
+      ['Deposits', 'Follow the store\'s rule on deposits or prepaying. If you are not sure, ask before promising anything.', "If you promise something the store can't do, you end up in the middle. Checking first keeps the customer's frustration off you.", "Deposits cover the cost when someone never picks up."],
+      ['When it arrives', 'Checking in a delivery tells you when an item is a special order. Put it on the hold shelf with the customer\'s name, then call or text them and tap "It\'s here, told them".', "A named spot on the hold shelf means anyone on any shift can hand it over, without calling you at home.", "A quick \"it's here\" message is what turns a one-time order into a regular."],
+      ['Pickup', 'Find them in Customer pickup, ring it up on the register and tap Picked up.', "Closing it out keeps the list short, so the next person can see at a glance what's really waiting.", "The pickup list only helps if finished orders leave it."]],
       quiz:[
       ['What do you always write down on a special order?', ['Only the title','The item, the customer\'s name and phone number','Their home address'], 1],
       ['A scanned item says "Special order for Sam". Where does it go?', ['On the regular shelf','On the hold shelf with Sam\'s name','Back in the box'], 1]]},
     {id:'service', ic:'😊', t:'Customer service', for:'staff', min:4, lessons:[
-      ['Help them find it', 'Walk them to the item when you can instead of pointing. If we don\'t have it, offer to order it or suggest something close.'],
-      ['Returns and complaints', 'Listen to the whole story without arguing, say sorry that it happened, and follow the store\'s return rules. If it is outside the rules, ask a manager instead of saying no yourself.'],
-      ['Upset customers', 'Stay calm and keep your voice low. You never have to put up with threats or abuse: get a manager, and if you feel unsafe, step away.'],
-      ['Remember what they ask for', 'Log requests in A customer asked. It is how the store decides what to stock.']],
+      ['Help them find it', 'Walk them to the item when you can instead of pointing. If we don\'t have it, offer to order it or suggest something close.', "Walking them there takes a minute and usually ends in a sale and a thank-you. Pointing usually ends with them back at the counter, confused, or gone.", "Being walked to the shelf is a reason to shop here instead of online."],
+      ['Returns and complaints', 'Listen to the whole story without arguing, say sorry that it happened, and follow the store\'s return rules. If it is outside the rules, ask a manager instead of saying no yourself.', "You never have to be the one who says no. Passing it to a manager keeps you from being the bad guy, and from bending a rule you'd be asked about later.", "Exceptions stay consistent when one person makes them."],
+      ['Upset customers', 'Stay calm and keep your voice low. You never have to put up with threats or abuse: get a manager, and if you feel unsafe, step away.', "You matter more than any sale. The store would rather lose a customer than have you hurt or scared.", "Staff who feel backed up stay, and keeping good people is cheaper than hiring new ones."],
+      ['Remember what they ask for', 'Log requests in A customer asked. It is how the store decides what to stock.', "The things you log are the things that show up on the shelf. Customers notice that you remembered, and they come back to you.", "Requests are the cheapest, most accurate buying guide a store can have."]],
       quiz:[
       ['A customer wants to return something past the return window. What do you do?', ['Say no and walk away','Listen, then ask a manager','Give cash back from the drawer'], 1],
       ['A customer asks for something we don\'t carry. What helps most?', ['Say we don\'t have it','Offer to order it and log it in A customer asked','Send them to another store'], 1]]},
     {id:'openclose', ic:'🔑', t:'Opening and closing', for:'staff', min:3, lessons:[
-      ['Use the checklist', 'Opening and closing steps are in Today\'s checklist. Tick each step as you do it. If you cannot do one, tap "Report not done" and say why.'],
-      ['Clock in and out', 'Tap in on the store tablet with your PIN to clock in. Clock out before you leave, and count the cash drawer out first if you had it.'],
-      ['Locking up', 'Check the back door, bathrooms and lights, and make sure no one is still in the store before you lock the front.']],
+      ['Use the checklist', 'Opening and closing steps are in Today\'s checklist. Tick each step as you do it. If you cannot do one, tap "Report not done" and say why.', "A ticked step is on the record as done by you. If something goes wrong later, the checklist speaks for you.", "The same steps every day, whoever is working, without the owner having to be there."],
+      ['Clock in and out', 'Tap Clock in on Today on your own phone (once a manager links your login), or tap in on the store tablet with your PIN. Clock in when you start working, clock out before you leave, and count the cash drawer out first if you had it.', "The clock is your pay. Every minute you tap in is a minute you get paid for, with nobody's memory involved.", "Accurate hours keep payroll right and the store on the right side of wage rules."],
+      ['Locking up', 'Check the back door, bathrooms and lights, and make sure no one is still in the store before you lock the front.', "If you're the last one out, an open door is on you. A one-minute walk-through means you can go home and stop thinking about it.", "Most break-ins and losses after hours start with a door or window someone forgot."]],
       quiz:[
       ['You cannot finish a closing step. What do you do?', ['Skip it quietly','Tap "Report not done" and say why','Tick it anyway'], 1],
       ['What comes before clocking out if you ran the register?', ['Count the cash drawer out','Nothing','Turn off the lights'], 0]]},
     {id:'safety', ic:'🛟', t:'Safety', for:'staff', min:3, lessons:[
-      ['You come first', 'If anyone threatens you or demands money, do what they ask and stay safe. Call 911 when it is safe, then the manager.'],
-      ['Emergencies', 'Know where the first aid kit, fire extinguisher and exits are. In a fire, get everyone out and call 911 from outside.'],
-      ['Slips and lifting', 'Clean up spills right away or block them off. Lift boxes with your legs, and split heavy boxes instead of straining.'],
-      ['Report it', 'Tell a manager about any injury, even a small one, the same day.']],
+      ['You come first', 'If anyone threatens you or demands money, do what they ask and stay safe. Call 911 when it is safe, then the manager.', "Money can be replaced and insured. You can't. Nobody will ever be upset that you handed it over.", "No amount in the drawer is worth an injury, a lawsuit or losing a good employee."],
+      ['Emergencies', 'Know where the first aid kit, fire extinguisher and exits are. In a fire, get everyone out and call 911 from outside.', "In a real emergency nobody thinks clearly. Knowing where things are before you need them is the whole trick.", "Minutes matter in a fire or an injury, and so does being able to show you trained people."],
+      ['Slips and lifting', 'Clean up spills right away or block them off. Lift boxes with your legs, and split heavy boxes instead of straining.', "A hurt back can follow you for years. Splitting a box costs one minute.", "Injuries cost the store in workers' comp, coverage and short shifts."],
+      ['Report it', 'Tell a manager about any injury, even a small one, the same day.', "Telling someone the same day makes it simple for workers' comp to cover you if a small cut turns into something bigger.", "Reporting late can complicate a claim, and the store needs to know about hazards to fix them."]],
       quiz:[
       ['Someone demands the money in the drawer. What do you do?', ['Refuse','Give it and stay safe, then call 911 and the manager','Chase them'], 1],
       ['You cut your hand on a box cutter. It is small. What do you do?', ['Nothing','Treat it and tell a manager the same day','Wait until your next shift'], 1]]},
     {id:'pos', ic:'🧾', t:'The register (Shopify POS)', for:'staff', min:3, lessons:[
-      ['Ringing up', 'Scan each item. If it will not scan, search by title or type the barcode. Check the total with the customer before they pay.'],
-      ['Discounts', 'Only use the discounts the store allows, and only when they apply. Ask a lead if you are not sure.'],
-      ['Cash', 'Count change back to the customer. Keep large bills on top of the drawer until the sale is done.']],
+      ['Ringing up', 'Scan each item. If it will not scan, search by title or type the barcode. Check the total with the customer before they pay.', "Checking the total together catches mistakes while they're easy to fix, before they turn into a refund or a short drawer.", "Fewer voids and refunds, and customers trust the price they see."],
+      ['Discounts', 'Only use the discounts the store allows, and only when they apply. Ask a lead if you are not sure.', "Sticking to the store's discounts means you never have to explain why the drawer or the numbers look off.", "Every unplanned discount comes straight out of the store's thin margin."],
+      ['Cash', 'Count change back to the customer. Keep large bills on top of the drawer until the sale is done.', "Counting change back and keeping big bills out until the sale is done stops the most common short-change trick, and a balanced drawer is your proof you did it right.", "Drawer shortages are one of the most common, and most preventable, retail losses."]],
       quiz:[
       ['An item will not scan. What do you do?', ['Guess the price','Search for it by title or type the barcode','Give it away'], 1]]},
     {id:'ordering', ic:'🗂️', t:'Ordering from vendors', for:'manager', min:4, lessons:[
-      ['What to reorder', 'Check the "Out or running low" list on Home and the reorder hints on the Shopify screen. Customer requests come first.'],
-      ['Placing orders', 'Use the vendor\'s own site or rep. Add the order in Receiving so the front desk can check it in when it comes.'],
-      ['Finishing a delivery', 'After the front desk checks a box in, open it in Receiving, review short and damaged items, and finish it so costs and stock are right.']],
+      ['What to reorder', 'Check the "Out or running low" list on Home and the reorder hints on the Shopify screen. Customer requests come first.', "Customer requests first means part of every order already has a buyer waiting. That's money back fast, and a customer who tells their friends.", "Cash spent on stock that sits is cash the store can't use for anything else."],
+      ['Placing orders', 'Use the vendor\'s own site or rep. Add the order in Receiving so the front desk can check it in when it comes.', "If it's in Receiving, the front desk can check it in without you there. You don't become the bottleneck on your day off.", "Every expected box is tracked, so short shipments get caught."],
+      ['Finishing a delivery', 'After the front desk checks a box in, open it in Receiving, review short and damaged items, and finish it so costs and stock are right.', "Your cost and stock numbers are only as good as this step. Skip it and every margin and reorder number you look at later is wrong.", "Costs feed the books and taxes; stock counts feed every reorder."]],
       quiz:[
       ['Why add an order in Receiving when you place it?', ['So the front desk can check it in','It is not needed','To pay the bill'], 0]]},
     {id:'policies', ic:'📋', t:'Store policies', for:'staff', min:3, ownerFirst:true, lessons:[
@@ -80,12 +84,74 @@
       quiz:[]}
   ];
   const CASH = {id:'cash', ic:'💵', t:'Cash handling', for:'staff', min:5, link:'#/cashtrain'};
+  // Read-only guide in the How-to area (guides.js): how buying wholesale works, with an "At the counter" line for new staff.
+  const VENDORS = {id:'vendorbasics', ic:'🤝', t:'How vendor accounts work', for:'staff', min:8, link:'#/vendorbasics'};
+  // Body-language lessons ("Reading people" in How business works, cues-data.js), listed here so staff find them.
+  const CUES = {id:'cues', ic:'👋', t:'Body language at the counter', for:'staff', min:4, link:'#/lesson/greet'};
+  const hasCues = () => !!(window.SSBasicsData && window.SSBasicsData.lessons.greet);
 
   const courses = () => { const t = TR(), type = A.btype && A.btype().id;
-    return [CASH, ...BUILT.map(c => t.edits[c.id] ? {...c, ...t.edits[c.id], edited:true} : c), ...t.custom]
+    return [CASH, ...(A.guideData ? [VENDORS] : []), ...(hasCues() ? [CUES] : []), ...BUILT.map(c => t.edits[c.id] ? {...c, ...t.edits[c.id], edited:true} : c), ...t.custom]
       .filter(c => !c.types || !type || c.types.includes(type)); };
   const visible = c => !TR().hidden[c.id] && RANK[S().tier] >= RANK[c.for || 'staff'] && !(c.ownerFirst && !c.edited && !isOwner());
   const passed = (c, n) => c.id === 'cash' ? (S().till && S().till.trained && S().till.trained[n]) : (TR().done[c.id] || {})[n];
+
+  // ---------- the why behind each step ----------
+  // Each course's evidence theme in why-data.js (the deep layer: reasoning, research, sources).
+  const COURSE_WHY = {frontdesk:'regulars', specialorders:'regulars', service:'regulars', openclose:'checklists', pos:'shrink', ordering:'outofstock'};
+  const rkey = (c, t) => c.id+'|'+t;
+  const ownerName = () => { const o = teamHere().find(p => p.tier === 'owner'); return (o && o.n) || 'the owner'; };
+  function whyBox(c, t, why, store){
+    const r = TR().reasons[rkey(c, t)], mgr = RANK[S().tier] >= 3;
+    if (!why && !(r && r.t) && !isOwner()) return null;
+    return h('div',{class:'trwhy'},
+      why ? h('p',{class:'small'}, h('b',null,'Why this helps you: '), why) : null,
+      store && mgr ? h('p',{class:'small muted'}, h('b',null,'Why it helps the store: '), store) : null,
+      r && r.t ? h('p',{class:'small trmine'}, h('b',null,'Why we do it this way'+(r.by ? ' · '+r.by : '')+': '), r.t) : null,
+      isOwner() && !(r && (r.t || r.ok)) ? h('a',{class:'small',href:'#/reasons/'+encodeURIComponent(rkey(c, t))},'✍️ Add your own reason') : null);
+  }
+  // Every step the owner can explain, in course order.
+  // Training steps first, then every screen in the app (why.js), so the owner's reasoning covers the whole store.
+  const SCREENC = {id:'screen', ic:'🧭', t:'Screens in the app'};
+  const screenSteps = () => { const W = window.SSWhy, VI = A.VIEWS, help = (window.SSRamp && SSRamp.helpLines && SSRamp.helpLines()) || {};
+    return W ? Object.keys(W.screens).filter(k => VI[k] && A.viewOn(k)).map(k => ({c:SCREENC, t:VI[k].t, b:(typeof help[k] === 'string' ? help[k] : help[k] && help[k].t) || '', why:W.screens[k][0], k:'screen|'+k})) : []; };
+  const steps = () => courses().filter(c => !c.link && !TR().hidden[c.id] && !(c.ownerFirst && !c.edited)).flatMap(c => (c.lessons||[]).filter(l => l[0]).map(l => ({c, t:l[0], b:l[1], why:l[2], store:l[3], k:rkey(c, l[0])}))).concat(screenSteps());
+  A.ownerReason = k => TR().reasons[k] || null;
+  const answered = x => { const r = TR().reasons[x.k]; return !!(r && (r.t || r.ok)); };
+  A.trainingCourse = id => courses().find(c => c.id === id && visible(c));
+  A.trainingReasons = () => { const all = steps(); return {done:all.filter(answered).length, total:all.length}; };
+
+  // One step at a time, like a quick interview: the step, the app's reason, and "why do YOU do it this way?"
+  // Type or talk; "That's my reason too" is one tap; skip goes to the next. Never more than one question on screen.
+  function reasons(v){
+    v.append(h('a',{class:'small',href:'#/training'},'← All training'));
+    if (!isOwner()){ v.append(A.needLevel('owner','Adding your reasons')); return; }
+    const all = steps(), want = A.param() || '', skipped = reasons.skipped = reasons.skipped || new Set();
+    const x = all.find(y => y.k === want) || all.find(y => !answered(y) && !skipped.has(y.k)) || all.find(y => !answered(y));
+    const done = all.filter(answered).length;
+    v.append(head('Owner · Training', 'Why you do it this way', 'Your team follows a step better when they know the reason. One step at a time; a sentence or two is plenty.'));
+    v.append(h('div',{class:'trbar','aria-label':done+' of '+all.length+' explained'}, h('span',{style:'width:'+Math.round(done/Math.max(1, all.length)*100)+'%'})),
+      h('p',{class:'small muted'}, done+' of '+all.length+' steps explained'));
+    if (!x){ v.append(h('div',{class:'card'}, h('h2',null,'🎉 Every step has a reason'), h('p',{class:'small'},'Your team sees them under each lesson. Change one any time from its course.'))); return; }
+    const r = TR().reasons[x.k] || {};
+    const box = h('textarea',{rows:'4',placeholder:'For example: "I learned this the hard way when…" or "Customers here expect…"','aria-label':'Your reason'}, r.t || '');
+    const save = (val, ok) => { const tr = TR(); if (!val && !ok){ delete tr.reasons[x.k]; } else tr.reasons[x.k] = ok ? {ok:true, by:A.me(), at:new Date().toISOString()} : {t:val, by:A.me(), at:new Date().toISOString()};
+      A.save(); toast(ok ? 'Got it' : 'Saved. Your team will see it.'); location.hash = '#/reasons'; A.route(); };
+    const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const mic = Rec ? h('button',{class:'btn ghost',type:'button',onclick:()=>{ const rec = new Rec(); rec.lang = 'en-US'; rec.interimResults = false;
+      mic.textContent = '🎙️ Listening…'; mic.disabled = true;
+      rec.onresult = e => { const said = Array.from(e.results).map(z => z[0].transcript).join(' '); box.value = (box.value ? box.value.trim()+' ' : '')+said; };
+      rec.onend = rec.onerror = () => { mic.textContent = '🎙️ Talk'; mic.disabled = false; box.focus(); }; rec.start(); }},'🎙️ Talk') : null;
+    v.append(h('div',{class:'card grid trask'},
+      h('span',{class:'small muted'}, (x.c.ic || '🎓')+' '+x.c.t),
+      h('h2',null, x.t), h('p',{class:'small'}, x.b),
+      x.why ? h('div',{class:'trwhy'}, h('p',{class:'small'}, h('b',null,'What the app tells them: '), x.why)) : null,
+      h('label',{class:'grid'}, h('b',null,'Why do you do it this way? What taught you that?'), box),
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:()=>save(box.value.trim())},'Save and next'), mic,
+        x.why ? h('button',{class:'btn ghost',type:'button',onclick:()=>save('', true)},'That\'s my reason too') : null,
+        h('button',{class:'btn quiet',type:'button',onclick:()=>{ skipped.add(x.k); location.hash = '#/reasons'; A.route(); }},'Skip for now'))));
+    const st = A.storyCard && A.storyCard({course:x.c.id}, true); if (st) v.append(st);
+  }
 
   function list(v){
     const me = actor();
@@ -117,7 +183,9 @@
     const me = actor(), p = passed(c, me.n);
     v.append(head('Training', c.t, (c.quiz||[]).length ? 'Read it through, then answer '+c.quiz.length+' question'+(c.quiz.length > 1 ? 's' : '')+'.' : 'Read it through, then tap I\'ve read it.'));
     if (p) v.append(h('div',{class:'msg'}, '✓ '+me.n+' finished this on '+A.fmtDate(String(p).slice(0,10))+'. You can read it again any time.'));
-    v.append(h('div',{class:'card'}, h('ol',{class:'grid'}, (c.lessons||[]).map(([t,b]) => h('li',null, h('b',null,t), h('p',{class:'small'},b))))));
+    v.append(h('div',{class:'card'}, h('ol',{class:'grid'}, (c.lessons||[]).map(([t,b,why,store]) => h('li',null, h('b',null,t), h('p',{class:'small'},b), whyBox(c, t, why, store))))));
+    const th = A.whyDeep && A.whyDeep(COURSE_WHY[c.id], '🔬 The research behind this course'); if (th) v.append(th);
+    const st = A.storyCard && A.storyCard({course:c.id}); if (st) v.append(st);
     const pass = () => { TR().done[c.id] = TR().done[c.id] || {}; TR().done[c.id][me.n] = new Date().toISOString(); A.save(); toast('Done. Nice work!'); A.go('training'); };
     if (!(c.quiz||[]).length){ v.append(h('button',{class:'btn',type:'button',onclick:pass},'I\'ve read it')); }
     else {
@@ -134,16 +202,20 @@
   // ---------- owner: edit, hide, add ----------
   // Lessons are typed as "Title: text", one per paragraph. Questions as a block: the question, then each answer
   // on its own line, with a * in front of the right one; a blank line between questions.
-  const lessonsText = c => (c.lessons||[]).map(([t,b]) => t+': '+b).join('\n\n');
+  const lessonsText = c => (c.lessons||[]).map(([t,b,why,store]) => t+': '+b+(why ? '\nWhy it helps them: '+why : '')+(store ? '\nWhy it helps the store: '+store : '')).join('\n\n');
   const quizText = c => (c.quiz||[]).map(([q,o,a]) => [q, ...o.map((x,j) => (j === a ? '* ' : '- ')+x)].join('\n')).join('\n\n');
-  const parseLessons = s => s.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(x => { const i = x.indexOf(':'); return i > 0 && i < 60 ? [x.slice(0,i).trim(), x.slice(i+1).trim()] : ['', x]; });
+  const parseLessons = s => s.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(x => {
+    const ls = x.split('\n'), pick = re => { const j = ls.findIndex(y => re.test(y.trim())); return j < 0 ? '' : ls.splice(j, 1)[0].trim().replace(re, '').trim(); };
+    const store = pick(/^why it helps the store:\s*/i), why = pick(/^why( it helps (them|you))?:\s*/i); x = ls.join('\n').trim();
+    const i = x.indexOf(':'), out = i > 0 && i < 60 ? [x.slice(0,i).trim(), x.slice(i+1).trim()] : ['', x];
+    if (why || store) out.push(why, store); return out; });
   const parseQuiz = s => s.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(b => { const ls = b.split('\n').map(x => x.trim()).filter(Boolean);
     const q = ls[0], opts = ls.slice(1).map(x => x.replace(/^[-*•]\s*/,'')), right = ls.slice(1).findIndex(x => x.startsWith('*'));
     return [q, opts, right]; });
 
   function edit(v){
     v.append(h('a',{class:'small',href:'#/training'},'← All training'));
-    if (!isOwner()){ v.append(h('div',{class:'card'},'Only the owner can change training.')); return; }
+    if (!isOwner()){ v.append(A.needLevel('owner','Changing training')); return; }
     const id = A.param(), t = TR(), isNew = id === 'new';
     const c = isNew ? {id:'c'+uid(), ic:'🎓', t:'', for:'staff', min:3, lessons:[], quiz:[]} : courses().find(x => x.id === id);
     if (!c || c.link){ v.append(h('div',{class:'card'},'That course can\'t be edited here.')); return; }
@@ -152,7 +224,7 @@
     const f = h('form',{class:'card grid'},
       h('label',null,'Course name', h('input',{type:'text',name:'t',value:c.t,required:true,maxlength:'60'})),
       h('label',null,'Who it\'s for', h('select',{name:'for'}, ['staff','lead','manager'].map(x => h('option',{value:x,selected:c.for === x}, A.tierName(x)+(x === 'staff' ? ' (everyone)' : ' and up'))))),
-      h('label',null,'Lessons: "Title: text", with a blank line between lessons', h('textarea',{name:'lessons',rows:'10'}, lessonsText(c))),
+      h('label',null,'Lessons: "Title: text", with a blank line between lessons. Add a line starting "Why it helps them:" to say what\'s in it for the person doing it.', h('textarea',{name:'lessons',rows:'10'}, lessonsText(c))),
       h('label',null,'Questions (optional): the question, then each answer on its own line. Put * in front of the right answer and - in front of the others. Blank line between questions.', h('textarea',{name:'quiz',rows:'8'}, quizText(c))),
       h('div',{class:'row'}, h('button',{class:'btn',type:'submit'},'Save'),
         !isNew && !custom && t.edits[c.id] ? h('button',{class:'btn ghost',type:'button',onclick:()=>{ delete t.edits[c.id]; A.save(); toast('Back to the original'); A.go('training'); }},'Back to the original') : null,
@@ -170,14 +242,19 @@
 
   function ownerTools(){
     const t = TR();
+    const rs = A.trainingReasons();
     return h('div',{class:'card'}, h('h2',null,'Your courses'), h('p',{class:'small muted'},'Edit any course to match how your store works, hide ones that don\'t fit, or add your own.'),
+      h('a',{class:'item trnudge',href:'#/reasons',style:'display:block;text-decoration:none;color:inherit'}, h('b',null,'✍️ Tell your team why'), ' ',
+        h('span',{class:'chip '+(rs.done >= rs.total ? 'calm' : 'grey')}, rs.done+' of '+rs.total),
+        h('div',{class:'small muted'}, rs.done ? 'Pick up where you left off. One step at a time.' : 'One quick question per step: why do you do it this way? Type or talk.')),
       h('div',{class:'list'}, courses().map(c => h('div',{class:'item'}, h('b',null,c.t), c.for !== 'staff' ? h('span',{class:'small muted'},' · '+A.tierName(c.for)+' and up') : null,
         h('div',{class:'row'},
-          c.link ? h('span',{class:'small muted'},'Lives in Cash drawer') : h('a',{class:'btn quiet sm',href:'#/courseedit/'+c.id},'Edit'),
+          c.link ? h('span',{class:'small muted'}, c.id === 'cash' ? 'Lives in Cash drawer' : c.id === 'cues' ? 'Lives in How business works' : 'Lives in the How-to area') : h('a',{class:'btn quiet sm',href:'#/courseedit/'+c.id},'Edit'),
           h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ if (t.hidden[c.id]) delete t.hidden[c.id]; else t.hidden[c.id] = true; A.save(); A.route(); }}, t.hidden[c.id] ? 'Show it' : 'Hide it'))))),
       h('a',{class:'btn',href:'#/courseedit/new'},'Add a course'));
   }
 
-  A.register({id:'training', name:'Training', what:'Short courses for every job with a quick check: front desk, special orders, customer service, opening and closing, safety, the register, cash and ordering. The owner can edit them and add their own.', tiers:['staff','lead','manager','owner'],
-    views:{training:{t:'Training', ic:'🎓', render:list}, course:{t:'Course', ic:'🎓', render:course, hidden:true}, courseedit:{t:'Edit course', ic:'🎓', render:edit, hidden:true, min:'owner'}}});
+  A.register({id:'training', name:'Training', what:'Short courses for every job, each step with why it helps the person doing it, and a quick check: front desk, special orders, customer service, opening and closing, safety, the register, cash and ordering. The owner can edit them and add their own.', tiers:['staff','lead','manager','owner'],
+    views:{training:{t:'Training', ic:'🎓', render:list}, course:{t:'Course', ic:'🎓', render:course, hidden:true}, courseedit:{t:'Edit course', ic:'🎓', render:edit, hidden:true, min:'owner'},
+      reasons:{t:'Why you do it this way', ic:'✍️', render:reasons, hidden:true, min:'owner'}}});
 })();
