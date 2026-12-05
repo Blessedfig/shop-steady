@@ -245,8 +245,8 @@
     unsure:['Whether YOUR policy excludes inventory shortage or covers employee theft: read your policy or ask your agent. Exclusions differ.']},
 
   shrink: {ch:'protect', ic:'🧮', t:'Shrink: where stock disappears', min:3, who:'staff',
-    now:'Every missing item is profit gone. Most shrink is small mistakes, not thieves.',
-    tip:'Every item that goes missing is profit gone, and most of it is small counting mistakes, not thieves. Careful counts are the fix.',
+    now:'Every missing item is profit gone. In big-store surveys about two-thirds of it is theft and the rest is counting and paperwork mistakes. Both are fixable.',
+    tip:'Every item that goes missing is profit gone. Careful counts catch the mistakes, and a friendly hello to everyone who walks in puts off many would-be thieves.',
     short:['Shrink is the gap between what your records say you have and what\'s on the shelf. It comes from shoplifting, employee theft, vendor mistakes (short shipments), and paperwork errors (a sale rung wrong, a damaged book never written off).',
       'You can\'t fix what you don\'t measure: count regularly, check every box against the packing slip, and look at which sections run short.'],
     steps:[{t:'Check every delivery against the packing slip before shelving.', href:'#/receiving'},

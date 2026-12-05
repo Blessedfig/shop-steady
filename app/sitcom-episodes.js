@@ -832,7 +832,7 @@
               ]
             ]
           },
-          "learn": "Most shrink is small mistakes, not thieves. Check every delivery against the packing slip before shelving.",
+          "learn": "Shrink is theft plus counting mistakes, and you can fix both. Check every delivery against the packing slip before shelving.",
           "step": 1
         },
         {
