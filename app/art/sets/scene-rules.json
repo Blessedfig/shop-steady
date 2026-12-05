@@ -286,6 +286,115 @@
     "couch": "the den has two wingbacks, no couch",
     "tv": "the den has no TV"
    }
+  },
+  "roscoe": {
+   "cams": {
+    "A": [
+     [
+      195,
+      390
+     ],
+     [
+      195,
+      0
+     ],
+     66
+    ]
+   },
+   "has": [
+    "desk",
+    "glossy desk",
+    "big chair",
+    "client chair",
+    "chair",
+    "flag",
+    "column",
+    "diplomas",
+    "palm",
+    "plant",
+    "water cooler",
+    "cooler",
+    "blinds",
+    "window",
+    "lamp",
+    "briefcase",
+    "rug",
+    "pen",
+    "papers",
+    "mug"
+   ],
+   "not_here": {
+    "fireplace": "the fireplace is in Augustus's den",
+    "sofa": "Roscoe's office has a desk and two client chairs, no sofa",
+    "couch": "Roscoe's office has a desk and two client chairs, no couch",
+    "cash register": "Roscoe's office has no register"
+   },
+   "solid": {
+    "desk": [
+     115,
+     75,
+     295,
+     145
+    ]
+   },
+   "plan_note": "Cut from brief-roscoe.png Dec 5: map = plan pixel - (25,55) in roscoe-plan.png. Desk 115-295 x 75-145; big chair behind it at 165-235 x 35-70; client chairs at 135-195 and 215-275, y 215-275; camera A at (195,390) looking north."
+  },
+  "margot": {
+   "cams": {
+    "A": [
+     [
+      195,
+      390
+     ],
+     [
+      195,
+      0
+     ],
+     66
+    ]
+   },
+   "has": [
+    "desk",
+    "walnut desk",
+    "her chair",
+    "chair",
+    "visitor chair",
+    "window",
+    "windows",
+    "skyline",
+    "river",
+    "plant",
+    "lamp",
+    "credenza",
+    "cabinet",
+    "flowers",
+    "books",
+    "chart",
+    "rug",
+    "pen",
+    "papers",
+    "clipboard",
+    "folder",
+    "report",
+    "ledger",
+    "mug",
+    "door"
+   ],
+   "not_here": {
+    "fireplace": "the fireplace is in Augustus's den",
+    "sofa": "Margot's office has a desk and two visitor chairs, no sofa",
+    "couch": "Margot's office has a desk and two visitor chairs, no couch",
+    "cash register": "Margot's office has no register"
+   },
+   "solid": {
+    "desk": [
+     35,
+     85,
+     215,
+     155
+    ]
+   },
+   "plan_note": "Cut from brief-margot.png Dec 5: map = plan pixel - (25,55) in margot-plan.png. Desk 35-215 x 85-155; her chair behind it 85-155 x 45-80; visitor chairs 245-305 and 315-375, y 205-265 (the plate shows them angled on the right); chart on the LEFT wall over a credenza; camera A at (195,390) looking north."
   }
  },
  "continuity": [

@@ -214,6 +214,8 @@
     if (blocked) cantOpen(view, blocked); else (R[current] || R.home)(view);
     // "?" explain-this on every title, and (guided mode) a first-time tip (ramp.js)
     if (!blocked && window.SSRamp && window.SSRamp.decorate) try { window.SSRamp.decorate(view, current); } catch(e){ console.error(e); }
+    // optional "Learn this" strip on the everyday Front desk screens (counter.js)
+    if (!blocked && A.learnThis) try { A.learnThis(view, current); } catch(e){ console.error(e); }
     // "Something here confusing?" at the foot of the screen, and the private screen-use count (trial.js)
     if (!blocked && A.trial) A.trial.decorate(view, current);
     main.append(view);
