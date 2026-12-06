@@ -313,6 +313,9 @@
   function listView(v){
     v.append(head('Learn the business', 'How business works', 'Insurance, loans, write-offs, taxes and the rest, in plain words, for people new to running a business. Take one when it comes up; nothing here is homework.'));
     const cast = artImg('cast', 'Walt, Sam and June'); if (cast) v.append(cast);
+    // The mentors, one friendly line each: experts most towns don't have walking around, on your side.
+    const ms = Object.entries(M).filter(([, m]) => m.bio);
+    if (ms.length) v.append(h('div',{class:'card bas-cast'}, h('h2',null,'Who\'s helping you'), h('ul',{class:'small'}, ms.map(([id, m]) => h('li',null, h('b',null, m.name), ' · '+m.role+'. '+m.bio)))));
     if (myRank() >= RANK.manager){
       const a = ANS(), list = active(a), asked = list.filter(c => status(c, a) !== 'ask').length, gaps = A.checkupGaps();
       v.append(h('a',{class:'card bas-checkcard', href:'#/checkup'}, h('span',{class:'bas-now-ic','aria-hidden':'true'},'🩺'),

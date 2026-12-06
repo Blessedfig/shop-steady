@@ -361,12 +361,15 @@
   // Mentors who voice the lessons (from the guides thread's story outline, not yet approved by Christian, so keyed by id
   // and names can change). Pictures: art/guides/mentor-<id>.webp on PR #41's branch; until they exist, a lettered badge shows.
   //   margot   the MBA: the by-the-book view (pricing, margin, cash flow, budgets, break-even, reports, payroll costs)
+  //   (Christian, Dec 6: the mentors stay elite experts people don't have nearby, written as friendly. Augustus is a wealthy
+  //    old entrepreneur who invests in this downtown and is nurturing its future, which is why he takes the time.)
   //   augustus the old entrepreneur: wisdom and relationships (vendors, customers, hiring, growth, borrowing, walking away)
   //   roscoe   the lawyer: the limits (entity, sales tax, insurance, contracts, leases, employment rules, what is risky)
   const MENTORS = {
-    margot:{name:'Margot Vance', role:'The MBA', ic:'📈', face:[242,77]},
-    augustus:{name:'Augustus Harlan', role:'The old entrepreneur', ic:'🧭', face:[448,105]},
-    roscoe:{name:'Roscoe Pell', role:'The lawyer', ic:'⚖️', face:[315,84]}
+    // bio: one friendly line shown on How business works, so people know why these three are helping
+    margot:{name:'Margot Vance', bio:'Ran the numbers for big companies for twenty years. Now she\'d rather see a Main Street shop make it.', role:'The MBA, in your corner', ic:'📈', face:[242,77]},
+    augustus:{name:'Augustus Harlan', bio:'Built and sold businesses for sixty years. Now he\'s putting his money and his phone book into this downtown, and he wants you to last.', role:'Old entrepreneur, investing in downtown', ic:'🧭', face:[448,105]},
+    roscoe:{name:'Roscoe Pell', bio:'Has seen every way a small business gets in trouble. Would rather keep you out of it than bill you for it.', role:'The lawyer who knows the lines', ic:'⚖️', face:[315,84]}
   };
   // face: where the face is in the 720x480 picture, so the round badge zooms in on it.
   // List a mentor's id here once art/guides/mentor-<id>.webp is in the build; until then a badge shows (no 404s).

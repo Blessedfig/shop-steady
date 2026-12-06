@@ -43,7 +43,7 @@
     "say": [
      [
       "sam",
-      "We need a permit to SELL things? Selling is the whole idea!",
+      "We need a permit to sell things? Selling is the whole idea.",
       30
      ],
      [
@@ -164,7 +164,7 @@
      ],
      [
       "walt",
-      "Get the SIGN in, Sam. Not my nostrils.",
+      "Get the sign in, Sam. Not my nostrils.",
       20
      ]
     ],
@@ -251,7 +251,7 @@
      ],
      [
       "sam",
-      "Great! I'll print it and do my best cursive!",
+      "Great. I'll print it and do my best cursive.",
       30
      ]
     ],
@@ -275,7 +275,7 @@
      ],
      [
       "margot",
-      "Hachette. One account, a whole shelf of series.",
+      "Hachette. One account covers more of that shelf than you'd think.",
       50
      ],
      [
@@ -367,7 +367,7 @@
      ],
      [
       "sam",
-      "I'll fill it out RIGHT NOW. Pen! Where's a pen?",
+      "I'll fill it out right now. Has anyone seen a pen? Any pen?",
       30
      ]
     ],
@@ -415,7 +415,7 @@
     "say": [
      [
       "sam",
-      "Wait. Our comics come from the MOON?",
+      "Wait. Our comics come from the moon?",
       30
      ],
      [
@@ -449,12 +449,12 @@
      ],
      [
       "june",
-      "Thousands of small brands, one checkout, on Faire.",
+      "That's Faire: small makers, one checkout. We're buying for the store, Walt.",
       70
      ],
      [
       "walt",
-      "I need the library candle.",
+      "The store needs the library candle.",
       30
      ]
     ],
@@ -560,7 +560,7 @@
     "say": [
      [
       "june",
-      "Our phone line is a friendly robot. It always says it's a robot.",
+      "Our phone line is a robot. It tells everyone so, first thing. Honest robot.",
       30
      ],
      [
@@ -681,7 +681,7 @@
      ],
      [
       "walt",
-      "Then pin the store to it!",
+      "Then pin the store to it. Gently.",
       30
      ]
     ],
@@ -763,7 +763,7 @@
      ],
      [
       "june",
-      "Wait! The box is our proof. Photos first.",
+      "Wait. The box is our proof. Photos first.",
       70
      ],
      [
@@ -797,7 +797,7 @@
      ],
      [
       "sam",
-      "...We don't have it YET!",
+      "...We don't have it yet.",
       30
      ]
     ],

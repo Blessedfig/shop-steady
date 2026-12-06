@@ -413,7 +413,7 @@
           "say": [
             [
               "walt",
-              "Thirty grand by Friday! They just take a little off every sale!",
+              "Thirty grand by Friday. They just take a little off every sale. Neighborly.",
               30
             ],
             [
@@ -484,7 +484,7 @@
           "say": [
             [
               "walt",
-              "It's a write-off! So it's basically free!",
+              "It's a write-off. So it's basically free.",
               25
             ],
             [
@@ -569,7 +569,7 @@
           "say": [
             [
               "walt",
-              "Who takes the tax out of the OWNER'S pay?",
+              "Who takes the tax out of the owner's pay?",
               30
             ],
             [
@@ -659,7 +659,7 @@
             ],
             [
               "june",
-              "No pay for the owner? That is a hobby. Time for an intervention.",
+              "No pay since spring? That's not a business, Walt. That's an expensive hobby.",
               72
             ]
           ],
@@ -725,7 +725,7 @@
           "say": [
             [
               "sam",
-              "The whole shelf. Gone. The culprit... was HERE.",
+              "The whole shelf. Gone. Whoever it was, they stood right where I'm standing.",
               30
             ],
             [
@@ -780,7 +780,7 @@
           "say": [
             [
               "sam",
-              "We've been ROBBED! Forty books, gone!",
+              "Forty books, gone. I think we've been robbed.",
               28
             ],
             [
@@ -877,7 +877,7 @@
             ],
             [
               "walt",
-              "Okay... where ARE they?",
+              "Okay. Where are they.",
               50
             ]
           ],
@@ -997,7 +997,7 @@
             ],
             [
               "walt",
-              "It's an ORGANIZED shoebox.",
+              "It's a very organized shoebox.",
               68
             ],
             [

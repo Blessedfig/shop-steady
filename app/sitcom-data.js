@@ -50,14 +50,14 @@
   const SCENES = {
     'lesson:insurance': {ep:'The Drip', trope:'The disaster episode', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-insurance-1',
-        say:[['walt','Caught it! Who needs insurance?', 30], ['sam','I saved the poetry shelf!', 52], ['june','Walt. That was your coffee.', 75]],
+        say:[['walt','Caught it. Who needs insurance.', 30], ['sam','I saved the poetry shelf!', 52], ['june','Walt. That was your coffee.', 75]],
         numbers:{head:'A year of coverage: about $1,900. One bad day without it: $35,000 to $80,000.',
           rows:[['good','A year of a business owner\'s policy for a storefront',1920],['bad','Average water or freezing damage claim',35000],['bad','Average customer slip-and-fall claim',45000],['bad','Average fire claim',80000]],
           note:'Claims are 2025 small-business averages, and they cover repairs only, not the weeks you are closed. The policy is the middle of what storefront shops pay ($131 to $190 a month).',
           src:[['The Hartford small-business claims study, Dec 2025','https://www.insurancejournal.com/news/national/2025/12/10/850545.htm'],['Insureon: what a business owner\'s policy costs','https://www.insureon.com/small-business-insurance/business-owners-policy/cost']]},
         learn:'A mug is not a plan. One leak, fire or slip-and-fall can close a shop; insurance turns it into a bad month instead.', step:1},
       {at:'short', title:'Act one: three little words', art:'sitcom-insurance-2',
-        say:[['margot','Three words decide what insurance pays you. Anyone?', 20], ['roscoe','Limit! Deductible! Replacement cost! Do I get a gold star?', 82]],
+        say:[['margot','Three words decide what insurance pays you. Anyone?', 20], ['roscoe','Limit, deductible, replacement cost. I\'ll take my gold star in cash.', 82]],
         numbers:{head:'Same fire, same shelves: replacement cost pays you $10,000 more.',
           rows:[['good','Replacement cost pays',19500],['bad','Actual cash value pays',9500]],
           note:'Example: $20,000 of 8-year-old shelving and fixtures, worn to half their value, and a $500 deductible (the usual deductible on a small-business policy).',
