@@ -32,8 +32,8 @@
     hiring:{n:12, t:'Hiring', report:'evidence/11-13-scheduling-hiring-training.md'},
     training:{n:13, t:'Training and skills', report:'evidence/11-13-scheduling-hiring-training.md'},
     checklists:{n:14, t:'Checklists and handoffs', report:'evidence/14-checklists.md'},
-    staffvoice:{n:17, t:'Staff voice', report:null},
-    events:{n:12, t:'Events and community', report:null},
+    staffvoice:{n:15, t:'Staff voice', report:'evidence/15-voice-events.md'},
+    events:{n:15, t:'Events and community', report:'evidence/15-voice-events.md'},
     smalltown:{n:18, t:'Small-town retail', report:null},
     checkout:{n:6, t:'Customer experience: words, cues, setting, music, color', report:'evidence/06-customer-experience.md', checked:'2026-12-05'}
   };
@@ -234,6 +234,10 @@
     ["starmer2014", "checklists", "At nine hospitals (10,740 admissions), a standard handoff routine (a fixed format for spoken and written handoffs, plus training and observation) cut medical errors 23% and preventable harm 30%, without making handoffs longer.", "Starmer et al., New England Journal of Medicine, 2014 (I-PASS)", "https://pubmed.ncbi.nlm.nih.gov/25372088/", 2014, "Prospective before/after, 9 sites", "10,740 admissions", "-23% errors, same handoff time", "some", "partly", "abstract", "lesson:handoff"],
     ["urbach2014", "checklists", "When Ontario required all 101 hospitals to use a surgical checklist, deaths, complications, stays and readmissions did not improve. The editorial blamed rollout by mandate: checklists work when adapted locally, trained and owned by the team.", "Urbach et al., New England Journal of Medicine, 2014 (with Leape editorial)", "https://psnet.ahrq.gov/issue/introduction-surgical-safety-checklists-ontario-canada", 2014, "Population before/after", "101 hospitals", "No improvement", "some", "partly", "summary", "lesson:checklist course:openclose"],
     ["degani1993", "checklists", "NASA's checklist study: misused or skipped normal checklists show up often in aircraft accidents; design (length, order, format) and the work culture around them decide whether crews use them.", "Degani & Wiener, Human Factors, 1993 (NASA)", "https://ntrs.nasa.gov/citations/19930068509", 1993, "Field study and design review", "Airline crews", "Not measured", "thin", "partly", "abstract", "lesson:checklist"],
+    // Round 15 (Dec 6): staff voice and events
+    ["frazier2017", "staffvoice", "Across 136 samples (22,000+ people), feeling safe to speak up went with better task performance (ρ = .43), engagement (.45), learning (.62) and information sharing (.52); clear roles and supportive coworkers and leaders went with feeling safe.", "Frazier et al., Personnel Psychology, 2017 (meta-analysis)", "https://core.ac.uk/download/217291252.pdf", 2017, "Meta-analysis (mostly correlational)", "136 samples, 22,000+ people", "ρ = .43 with performance", "solid", "partly", "full text", "lesson:teamvoice"],
+    ["milliken2003", "staffvoice", "In interviews, 85% of working professionals said they had stayed quiet about a real work concern; the two reasons were fear of looking bad and believing it wouldn't change anything.", "Milliken, Morrison & Hewlin, Journal of Management Studies, 2003", "https://w4.stern.nyu.edu/sternbusiness/spring_summer_2004/soundsofsilence.html", 2003, "Interviews", "40 employees", "85% stayed silent at least once", "thin", "direct", "summary", "lesson:teamvoice"],
+    ["pw2013events", "events", "Indie bookstores differ widely: events made at least 25% of sales at Malaprop's (one event a day) but about 5% at Parnassus, whose manager still called them essential for growing the store.", "Publishers Weekly, \"Events Help Boost Indies\", 2013", "https://www.publishersweekly.com/pw/print/20130225/56083-events-help-boost-indies.html", 2013, "Trade press, store reports", "4 stores", "5% to 25% of sales", "industry", "direct", "full text", "lesson:events"],
   ];
   const FINDINGS = {};
   ROWS.forEach(([id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses]) => {
@@ -289,8 +293,8 @@
     'lesson:schedule':{ids:['williams2018','kesavan2014','mani2015','harknett2020','choper2022','schneider2019','seattle2021'], note:'The sales gain comes from one randomized test (Gap); the worker-side studies are large surveys, so they show links, not proof. Too many part-timers can hurt as much as too few.'},
     'lesson:handoff':{ids:['starmer2014','haynes2009'], note:'The "80% of serious errors" handoff figure has no data behind it. The best handoff evidence is from hospitals, before and after, not randomized.'},
     'lesson:rewards':{ids:['liu2007','kivetz2006','nunes2006','belli2022','leenheer2002'], vs:['reichheld','sharp1997'], note:'Programs help occasional customers most; the famous Bain profit figure has no data.'},
-    'lesson:teamvoice':{ids:['detert2007','edmondson1999'], gap:'staffvoice', note:'A manager who really listens matters more than an open-door policy; the effects are modest.'},
-    'lesson:events':{ids:['raffaelli2020'], gap:'events'},
+    'lesson:teamvoice':{ids:['detert2007','edmondson1999','frazier2017','milliken2003'], note:'Most of this is correlational: safe-to-speak teams do better, but it is hard to prove which causes which. The answer matters most: people go quiet when they think nothing will change.'},
+    'lesson:events':{ids:['raffaelli2020','pw2013events'], note:'No controlled study measures what an event adds to a bookstore\'s sales; store reports range from 5% to 25% of sales.'},
     'lesson:skills':{ids:['arthur2003','adesope2017','kluger1996'], note:'Training works on average, but gains shrink from the classroom to the job, and some feedback makes people worse. Quick quizzes beat re-reading.'},
     'course:frontdesk':{kind:'research', ids:['fiske2007','grammer1988','hennig2006','dehoratius2008','huang2017']},
     'course:specialorders':{kind:'research', ids:['nccmerp','vanbaaren2003','redelmeier2003','bitner1990']},

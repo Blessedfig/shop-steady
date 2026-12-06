@@ -47,7 +47,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Strong evidence|Some evidence/.test(t) && /no published data/.test(t), 'regulars: strength chip and the Bain figure flagged');
   await page.locator('.lk-research').scrollIntoViewIfNeeded(); await page.locator('.lk-research').screenshot({ path: path.join(OUT, 'research-box-regulars.png') });
   await view('owner', '#/lesson/teamvoice'); t = await txt();
-  ok(/(Strong|Some|Weak) evidence/.test(t) && /Still to research: /.test(t), 'a lesson with a coming round names it');
+  ok(/Strong evidence/.test(t) && /feeling safe to speak up|stayed quiet|welcomes ideas/i.test(t), 'team voice lesson shows its round 15 research');
   await view('owner', '#/lesson/skills'); t = await txt();
   ok(/Strong evidence/.test(t) && /practice questions beat re-reading/.test(t), 'training lesson shows its round 13 research');
   await view('owner', '#/hire'); t = await page.evaluate(() => { const d = document.querySelector('#hire-find'); return d ? d.textContent : 'NOSTEP ' + document.querySelector('main').innerText.slice(0, 300); }); if (!/research/.test(t)) console.log(t.slice(0, 400));
