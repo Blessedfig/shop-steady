@@ -316,6 +316,24 @@
   }
 
   // ---------- screen ----------
+  // "Your book is in": one tap opens the phone's Messages app with the number and text filled in. The owner taps Send,
+  // so the text comes from the store's own phone. Shown only after the box is checked in, never on a tracking update.
+  function specialText(sp){
+    const first = String(sp.c.n||'').split(' ')[0], what = sp.line.t || sp.o.item || 'Your order',
+      due = Math.max(0, +((+sp.o.price||0) - (+sp.o.paid||0)).toFixed(2));
+    return 'Hi'+(first ? ' '+first : '')+', good news from '+((A.site()||{}).name || 'the store')+': '+what+' is in and waiting for you at the counter. '+
+      (sp.o.price > 0 && due > 0 ? 'The balance is $'+due.toFixed(2)+'. ' : 'It is already paid for. ')+'See you soon!';
+  }
+  function tellSpecial(sp){
+    const first = String(sp.c.n||'').split(' ')[0] || 'them', t = specialText(sp),
+      phone = sp.c.phone && sp.c.updates !== false ? String(sp.c.phone).replace(/[^\d+]/g,'') : '';
+    const arrived = told => { const w = sp.o.when = sp.o.when || {}; w['Arrived'] = w['Arrived'] || today(); sp.o.status = told ? 'Customer told' : 'Arrived'; if (told){ w['Customer told'] = today();
+      (sp.o.contacts = sp.o.contacts || []).push({id:'c'+Date.now().toString(36), at:new Date().toISOString(), k:'sent', by:A.me()}); } A.save(); toast(told ? first+' texted' : sp.c.n+'\'s order marked arrived'); };
+    if (phone) return h('span',{class:'row'},
+      h('a',{class:'btn sm',href:'sms:'+phone+'?&body='+encodeURIComponent(t),onclick:()=>{ arrived(true); setTimeout(() => A.route(), 400); }},'Text '+first),
+      h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy ? A.copy(t, e.target) : null},'Copy message'));
+    return h('button',{class:'btn sm',type:'button',onclick:()=>{ arrived(false); A.go(A.custLink && A.custLink(sp.c) ? 'regular/'+encodeURIComponent(sp.c.id) : 'customers'); }},'Tell '+first+' (add a phone number)');
+  }
   const ref = g => [g.po ? 'PO '+g.po : '', g.order ? 'order '+g.order : ''].filter(Boolean).join(' · ');
   const chip = (txt, cls) => h('span',{class:'chip '+(cls||'')}, txt);
   function startCheckIn(sh){
@@ -350,7 +368,7 @@
       h('div',{class:'list'}, r.after.map(x => h('div',{class:'item'},
         h('b',null, x.sh.ven+(ref(x.g) ? ' · '+ref(x.g) : '')), h('span',{class:'small muted'}, 'In since '+A.fmtDate(x.delivered)),
         x.specials.map(sp => h('div',{class:'row'}, chip('Special order', 'amber'), h('span',null, ' '+(sp.line.t || sp.line.code)+' for '+sp.c.n+' '),
-          h('button',{class:'btn sm',type:'button',onclick:()=>{ sp.o.status = 'Arrived'; (sp.o.when = sp.o.when || {})['Arrived'] = today(); A.save(); toast(sp.c.n+'\'s order marked arrived'); A.go(A.custLink && A.custLink(sp.c) ? 'regular/'+encodeURIComponent(sp.c.id) : 'customers'); }},'Tell '+sp.c.n.split(' ')[0]))),
+          tellSpecial(sp))),
         // someone asked to hear when this came in (customer memory, managers and owner)
         (A.custWatchMatch ? x.stock.flatMap(l => A.custWatchMatch(l.t || '').map(m => ({l, m}))) : []).map(({l, m}) => h('div',null, chip('Notify me', 'amber'),
           h('span',null, ' '+m.c.n+' asked for '+m.w.t+' ('+(l.t || l.code)+')'), A.custTellRow(m.c, m.w, l.t || m.w.t))),
