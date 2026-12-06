@@ -5,7 +5,7 @@
 # tests/sql-apply.sh checks that the built file matches its parts and applies cleanly, twice.
 set -euo pipefail
 SB="$(cd "$(dirname "$0")/.." && pwd)/supabase"
-PARTS=(go-live books handover secure customers papers facts)
+PARTS=(go-live books handover secure customers papers facts safekeep)
 OUT="$SB/go-live-everything.sql"
 {
 cat <<'HEAD'
@@ -24,6 +24,7 @@ cat <<'HEAD'
 --   customers.sql customer memory (manager and owner only)
 --   papers.sql    business papers kit (owner only, private file storage)
 --   facts.sql     store facts: rooms, hours, routines and settings every feature reads (Dec 5)
+--   safekeep.sql  change log, delete and empty-table guards, 14-day undo, backup record (Dec 6)
 begin;
 HEAD
 for p in "${PARTS[@]}"; do

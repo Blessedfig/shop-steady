@@ -154,8 +154,32 @@
   const fill0 = A.fillSwitchers;
   A.fillSwitchers = function(){ fill0(); if (sb) applyRole(); };
 
+  // ---------- this device's copy ----------
+  // The shared areas are kept on the device so the app works offline. When someone signs out, or a different person
+  // signs in on the same phone or tablet, that copy is wiped, so a lost phone or a shared store tablet doesn't keep
+  // the last person's records. Unsent changes are never wiped silently (see shell.js sign-out).
+  const WHO = 'shop-steady-who';
+  async function forget(){
+    const S = A.state();
+    [...SHARED, 'catalog'].forEach(k => { delete S[k]; });
+    Object.assign(S, {inv:{}, exp:[], setup:{}, mods:{}}); // the empty shape a brand-new device starts with (shell.js fresh())
+    ver = {}; base = {}; saveVer();
+    try { localStorage.removeItem('shop-steady-facts'); } catch(e){}
+    try { if (IDB.db) (await IDB.db).close(); } catch(e){}
+    IDB.db = null;
+    await new Promise(ok => { try { const r = indexedDB.deleteDatabase('shop-steady-sync'); r.onsuccess = r.onerror = r.onblocked = () => ok(); } catch(e){ ok(); } });
+    A.save(true);
+  }
+  // a short fingerprint of the email, so the device remembers whose copy it holds without keeping the address
+  const tag = e => { let x = 5381; for (const c of String(e || '').toLowerCase()) x = ((x * 33) ^ c.charCodeAt(0)) >>> 0; return 'u' + x.toString(36); };
+
   async function start(client){
     sb = client;
+    try {
+      const me = tag(A.myEmail), was = localStorage.getItem(WHO);
+      if (was && was !== me){ await forget(); toast('This device had another person\'s copy of the store. It was cleared before loading yours.'); }
+      localStorage.setItem(WHO, me);
+    } catch(e){}
     const who = document.getElementById('whoEmail');
     if (who && !statusEl){ statusEl = h('span',{class:'syncst','aria-live':'polite'},''); who.after(statusEl); }
     status('Connecting…');
@@ -194,7 +218,9 @@
     if (!seenCache[k] || seenCache[k].v !== ver[k]) seenCache[k] = {v:ver[k], s:JSON.stringify(b)};
     return seenCache[k].s.includes('"id":"'+id+'"'); }
   window.addEventListener('offline', () => status('Offline: changes are kept here and sync later', true));
-  A.sync = {waiting, failing:() => !!lastErr, gateOk:()=>gateOk, oppsOk:()=>oppsOk, start, merge, mergeFirst, pull:() => pull(), push, onServer};
+  A.sync = {waiting, failing:() => !!lastErr, gateOk:()=>gateOk, oppsOk:()=>oppsOk, start, merge, mergeFirst, pull:() => pull(), push, onServer, forget,
+    flush: async () => { if (sb && waiting()) { try { await push(); } catch(e){} } return waiting(); },
+    clearWho: () => { try { localStorage.removeItem(WHO); } catch(e){} }};
 
   // ---------- owner: Team logins ----------
   const NAMES = () => ({staff:A.tierName('staff'), lead:A.tierName('lead'), manager:A.tierName('manager'), owner:A.tierName('owner')});
