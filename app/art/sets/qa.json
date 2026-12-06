@@ -116,8 +116,8 @@
   ]
  },
  "sitcom-structure-2": {
-  "date": "2026-12-04",
-  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "date": "2026-12-06",
+  "by": "Claude triple-check",
   "passed": [
    "hands",
    "sheet",
@@ -132,7 +132,8 @@
    "continuity",
    "no_text",
    "gaze"
-  ]
+  ],
+  "note": "Redrawn Dec 6 (still audit): Walt holds the state filing paper (blank bars, seal), June bets the five-dollar bill."
  },
  "sitcom-licenses-1": {
   "date": "2026-12-04",
@@ -274,8 +275,8 @@
   "fixed": "Redrawn on the locked counter set; Roscoe's jab changed to an open palm"
  },
  "sitcom-ownerpay-1": {
-  "date": "2026-12-04",
-  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "date": "2026-12-06",
+  "by": "Claude triple-check",
   "passed": [
    "hands",
    "sheet",
@@ -291,7 +292,7 @@
    "no_text",
    "gaze"
   ],
-  "fixed": "June's narrowed-eye smirk changed to a raised eyebrow and closed smile"
+  "note": "Redrawn Dec 6 (still audit): June holds up Walt's empty pay envelope over the open ledger."
  },
  "sitcom-ramp-mode": {
   "date": "2026-12-04",
@@ -983,8 +984,8 @@
   ]
  },
  "sitcom-guide-orderin": {
-  "date": "2026-12-04",
-  "by": "Redrawn on the locked sets from the batch-4 storyboards, Dec 5; Christian approved all 8",
+  "date": "2026-12-06",
+  "by": "Claude triple-check",
   "passed": [
    "hands",
    "sheet",
@@ -999,7 +1000,8 @@
    "continuity",
    "no_text",
    "gaze"
-  ]
+  ],
+  "note": "Redrawn Dec 6 (still audit): Augustus is the customer with a slip, Sam shrugs, June steps in with the order pad."
  },
  "sitcom-guide-facebook": {
   "date": "2026-12-05",
@@ -1781,7 +1783,7 @@
   ]
  },
  "sitcom-clockin-1": {
-  "date": "2026-12-05",
+  "date": "2026-12-06",
   "by": "Claude triple-check",
   "passed": [
    "hands",
@@ -1797,7 +1799,8 @@
    "continuity",
    "no_text",
    "gaze"
-  ]
+  ],
+  "note": "Redrawn Dec 6 (still audit): at the back-room time clock with Sam's blank time card, so the picture shows the punch the lesson is about."
  },
  "sitcom-schedule-1": {
   "date": "2026-12-05",
@@ -1857,7 +1860,7 @@
   ]
  },
  "sitcom-rewards-1": {
-  "date": "2026-12-05",
+  "date": "2026-12-06",
   "by": "Claude triple-check",
   "passed": [
    "hands",
@@ -1873,7 +1876,8 @@
    "continuity",
    "no_text",
    "gaze"
-  ]
+  ],
+  "note": "Redrawn Dec 6 (still audit): June holds out a full stamp card and a wrapped free book."
  },
  "sitcom-teamvoice-1": {
   "date": "2026-12-05",
@@ -1895,7 +1899,7 @@
   ]
  },
  "sitcom-events-1": {
-  "date": "2026-12-05",
+  "date": "2026-12-06",
   "by": "Claude triple-check",
   "passed": [
    "hands",
@@ -1911,10 +1915,11 @@
    "continuity",
    "no_text",
    "gaze"
-  ]
+  ],
+  "note": "Redrawn Dec 6 (still audit): story hour set up in the reading nook, stools in a half circle and a picture book on an easel; second try kept both display tables in place."
  },
  "sitcom-skills-1": {
-  "date": "2026-12-05",
+  "date": "2026-12-06",
   "by": "Claude triple-check",
   "passed": [
    "hands",
@@ -1930,7 +1935,8 @@
    "continuity",
    "no_text",
    "gaze"
-  ]
+  ],
+  "note": "Redrawn Dec 6 (still audit): closing time, open cash drawer, Sam's thumbs-up faltering."
  },
  "sitcom-wantbook-1": {
   "date": "2026-12-05",
