@@ -999,3 +999,13 @@ li.right{font-weight:600;color:var(--pine)}
 .crguide{margin:0;padding-left:1.3rem;display:grid;gap:.6rem}
 .crguide p{margin:.15rem 0 0}
 @media (prefers-color-scheme:dark){.crstats .stat b{color:#9FD3B5}.crbar i{background:#9FD3B5}}
+/* receipt reader (receiptread.js): fields filled from the photo, the review box, books effect and proof list */
+.rrfill{box-shadow:0 0 0 3px var(--mustard);background:#FFFBEA}
+.rr:empty{display:none}
+.rr h3{margin:.4rem 0 .2rem;font-size:1rem}
+.rrlist,.rrproof{margin:.2rem 0;padding-left:1.1rem}
+.rrproof{list-style:none;padding-left:0}
+.rreff{border-left:4px solid var(--brandy);padding:.2rem .8rem;background:var(--amber-soft);border-radius:6px}
+.rrtip{margin:0}
+/* a hidden grid stays hidden (Expenses' meal questions showed for every category: .grid's display beat [hidden]) */
+.grid[hidden]{display:none}

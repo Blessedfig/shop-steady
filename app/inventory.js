@@ -90,7 +90,8 @@
       const r = await A.sb.from('receipts').upsert({exp_id:x.id, site:x.site, image:data}); if (r.error) throw new Error(/relation|receipts/.test(r.error.message) ? 'Receipt photos need supabase/receipts.sql run once in Supabase.' : r.error.message); },
     async get(x){ if (A.demo || !A.sb) return (S().receiptsLocal || {})[x.id] || null;
       const r = await A.sb.from('receipts').select('image').eq('exp_id', x.id).maybeSingle(); if (r.error) throw r.error; return r.data && r.data.image; }};
-  async function addReceipt(x, file){ const data = await shrink(file); if (!data) return toast('That photo could not be opened.');
+  // A receipt is proof for the IRS, so it's kept big enough to read (about 1500 px, well under the table's limit).
+  async function addReceipt(x, file){ const data = typeof file === 'string' ? file : await shrink(file, 1500); if (!data) return toast('That photo could not be opened.');
     try { await R.save(x, data); x.receipt = true; A.save(); toast('Receipt saved'); } catch(e){ toast(e.message || String(e)); } }
 
   function expenses(v){
@@ -119,18 +120,26 @@
       h('label',{class:'f'},'Note', h('input',{type:'text',name:'note',maxlength:'120'})),
       h('label',{class:'f'},'Receipt photo (keep it for the IRS)', photo),
       h('button',{class:'btn',type:'submit'},'Add expense'));
+    // Take the photo first and the app fills the form from it (receiptread.js); you check and press Add expense.
+    let shot = null;
+    const rr = A.receiptReader ? A.receiptReader.attach({form, date:form.date, payee:form.payee, amt, cat, note:form.note, meal, list:() => ex, hasPhoto:() => !!shot}) : null;
+    if (rr){ form.insertBefore(photo.parentNode, form.firstChild); photo.parentNode.firstChild.textContent = '📷 Receipt photo (the app reads it and fills in the rest)';
+      form.insertBefore(h('p',{class:'small rrtip'}, h('b',null,'Quickest: '), 'take the receipt photo first. Check what it fills in, then press Add expense. The photo is kept as your proof for the IRS.'), form.firstChild);
+      form.insertBefore(rr.box, form.lastChild); }
+    photo.addEventListener('change', async () => { shot = photo.files[0] ? await shrink(photo.files[0], 1500) : null; if (!shot && photo.files[0]) return toast('That photo could not be opened.'); if (rr) rr.read(shot); });
     form.addEventListener('submit', async e => { e.preventDefault(); const f = new FormData(form), isMeal = f.get('cat') === 'Meals (business)';
       const x = {id:A.uid(), site:S().site, date:f.get('date'), cat:f.get('cat'), amt:+f.get('amt'), payee:String(f.get('payee')||'').trim(), note:String(f.get('note')||'')};
       if (isMeal){ x.meal = String(f.get('meal')||''); x.who = String(f.get('who')||'').trim(); x.why = String(f.get('why')||'').trim(); }
+      if (rr){ rr.extras(x); rr.record(x); }
       ex.push(x); A.save();
-      if (photo.files[0]) await addReceipt(x, photo.files[0]);
+      if (shot || photo.files[0]) await addReceipt(x, shot || photo.files[0]);
       const need = missing(x); toast(need.length ? 'Saved. Still needed: ' + need.join(', ') : 'Saved with everything the IRS asks for');
       A.route(); });
     upd(); v.append(form);
     const mine = ex.filter(x => x.site === S().site).sort((a,b) => b.date.localeCompare(a.date));
     const line = x => { const m = mealOf(x), need = missing(x), fi = h('input',{type:'file',accept:'image/*',capture:'environment','aria-label':'Add receipt photo for '+x.cat+' '+money(x.amt),style:'display:none'});
       fi.addEventListener('change', async () => { if (fi.files[0]){ await addReceipt(x, fi.files[0]); A.route(); } });
-      const view = async () => { try { const img = await R.get(x); if (!img) return toast('No photo found'); const w = window.open(''); if (w){ w.document.title = 'Receipt'; const i = w.document.createElement('img'); i.src = img; i.style.maxWidth = '100%'; w.document.body.append(i); } } catch(e){ toast(e.message || String(e)); } };
+      const view = async () => { try { let img = await R.get(x).catch(() => null); if (!img && typeof x.receipt === 'string' && A.photos) img = await A.photos.get(x.receipt); if (!img) return toast('No photo found (a photo from Tax records stays on the phone that took it)'); const w = window.open(''); if (w){ w.document.title = 'Receipt'; const i = w.document.createElement('img'); i.src = img; i.style.maxWidth = '100%'; w.document.body.append(i); } } catch(e){ toast(e.message || String(e)); } };
       return h('div',{class:'item'}, h('b',null,money(x.amt)+' · '+x.cat), h('span',{class:'small muted'}, A.fmtDate(x.date)+(x.payee?' · '+x.payee:'')+(x.note?' · '+x.note:'')),
         m ? h('div',{class:'small'}, (m.share === 1 ? 'All counts' : m.share ? 'Half counts' : 'Does not count') + ' (' + money((+x.amt||0) * m.share) + ') · ' + m.t + (x.who ? ' · ' + x.who : '') + (x.why ? ' · ' + x.why : '')) : null,
         need.length ? h('div',{class:'small'}, h('span',{class:'chip warnc'},'Missing'), ' ' + need.join(', ')) : h('div',{class:'small'}, h('span',{class:'chip calm'},'Proof complete')),
@@ -139,7 +148,7 @@
     v.append(h('div',{class:'card'}, h('h2',null,'Recent'), h('div',{class:'list'}, mine.slice(0, 60).map(line)),
       h('button',{class:'btn quiet sm',type:'button',onclick:()=>download('expenses-'+isoDay(new Date())+'.csv','text/csv',toCsv([['Date','Store','Category','Amount','Paid to','Meal type','Who','Business reason','Receipt','Note'], ...ex.map(x=>[x.date,x.site,x.cat,(+x.amt||0).toFixed(2),x.payee||'',(mealOf(x)||{}).t||'',x.who||'',x.why||'',x.receipt?'yes':'no',x.note])]))},'Download all expenses (.csv)')));
   }
-  A.MEALS = MEALS; A.expMissing = missing;
+  A.MEALS = MEALS; A.expMissing = missing; A.receiptStore = R; A.shrinkPhoto = shrink;
 
   A.register({id:'inventory', name:'Inventory and reorders', what:'Stock by ISBN or SKU, low-stock flags, suggested orders per vendor, consignment and used copies.', tiers:['lead','manager','owner'],
     views:{inventory:{t:'Inventory', ic:'📚', render:inventory}}});

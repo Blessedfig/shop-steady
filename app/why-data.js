@@ -205,7 +205,7 @@
     bills:['Every lender\'s due date and sign-in page in one place: a missed minimum brings a late fee, and sometimes a higher interest rate.', 'cash'],
     trial:['Try a change for a set time and measure it, instead of arguing about it.', 'decisions'],
     learnnotes:['A note left on the exact step that confused someone is the fastest way to make the next person\'s first day easier.', 'decisions'],
-    expenses:['Snap the receipt the day you pay: that\'s a write-off you keep.', 'records'],
+    expenses:['Snap the receipt the day you pay: the app fills in the rest, and that\'s a write-off you keep.', 'records'],
     taxlog:['Logged as it happens is proof; remembered in March is a guess.', 'records'],
     mileage:['The IRS wants a log for car write-offs. One line per trip is enough.', 'records'],
     taxsum:['Everything you logged, totaled, so taxes aren\'t a scramble.', 'records'],

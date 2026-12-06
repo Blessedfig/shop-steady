@@ -442,12 +442,13 @@
   // Which screens offer which lessons: counter.js draws the optional "Learn this" strip from this (first = main lesson).
   B.learnAt = Object.assign(B.learnAt || {}, {wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'],
     mailwatch:['orderonce','allin'], orderlog:['orderonce','allin'], keepstock:['keepmin','orderonce'], whois:['regulars'], regular:['regulars'],
-    trends:['trends','keepmin'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage']});
+    trends:['trends','keepmin'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage'], expenses:['records','writeoffs']});
 
   // The missing "?" one-liners (ramp.js loads later, so add them once it has).
   // allin.js, keepstock.js and shelf.js add theirs before ramp.js has loaded, so those lines were lost; they're repeated here.
   const HELP = {
     allin:'Paste vendor emails (ship notices, confirmations, cancellations). The top line tells you if everything is in; below it, only what needs you, with claim dates.',
+    expenses:'Take the receipt photo first: the app reads it and fills the form. Check the yellow fields, then Add expense.',
     keepstock:'Set how many of each series to keep. Reorders use these numbers.',
     orderlog:'Every order from every vendor. Open Faire orders whose full list isn\'t known are at the top.',
     shelf:'Photograph each shelf; the app reads the spines and shows what doesn\'t match Shopify. Nothing changes in Shopify until a manager says yes.',

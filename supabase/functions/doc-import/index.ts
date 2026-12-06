@@ -1,6 +1,7 @@
 // Supabase Edge Function "doc-import": (mode "vendors": supplier notes or applications -> vendor records, managers only;
 // mode "shelf": a photo of one store shelf -> the spines on it, left to right, for app/shelf.js;
-// mode "searchshot": a screenshot of a web or AI search a customer shows at the counter -> the books named in it, for app/wantbook.js)
+// mode "searchshot": a screenshot of a web or AI search a customer shows at the counter -> the books named in it, for app/wantbook.js;
+// mode "receipt": a photo of one store receipt -> the fields of the expense form, for app/receiptread.js)
 // turn a document's text (distributor invoice, packing slip,
 // publisher catalog, consignment agreement list, vendor price sheet) into structured inventory rows.
 // Pattern reused from Steady Shift's procedure import:
@@ -128,6 +129,36 @@ const SHOT_SCHEMA = {
     note: { type: "string" },
   },
 };
+// mode "receipt": one photo of one purchase receipt -> the fixed fields of an expense. The app checks the math, the date
+// and the category in code, fills the form, and a person saves it. Nothing is saved from here.
+const RECEIPT_SYSTEM = `You read a photo of one purchase receipt (or an invoice) for a small store's expense log.
+Copy what is printed; never guess. Give: payee (the business that was paid, as printed at the top), date (YYYY-MM-DD,
+the purchase date; "" if not printed or unreadable), subtotal, tax (sales tax; add up several tax lines), tip, total
+(the amount actually paid, after discounts; for a card slip with a tip line, the final amount), each a number or null if
+not printed, paid_with ("card", "cash", "check", "gift_card", "other" or "" if not shown), items (each product or service
+line: desc as printed, shortened to under 80 characters, and amount, the line's price or null; leave out tax, totals,
+change and payment lines; at most 40 lines, the biggest ones if there are more), category (the ONE best fit from the list
+you are given for what was bought, or "" if you cannot tell), category_why (one short sentence: which items point there),
+meal ("yes" if this is restaurant food or drink), sure ("high" when the total, date and payee are all clearly printed,
+"medium" when one of them is hard to read, "low" when the photo is mostly unreadable), quotes (the exact printed words you
+read the payee, date and total from, each under 60 characters), and note (photo advice if anything was hard to read).
+NEVER copy card numbers, account numbers, approval codes or a person's name from the receipt: write "" instead.`;
+const receiptSchema = (cats: string[]) => ({
+  type: "object", additionalProperties: false,
+  required: ["payee", "date", "subtotal", "tax", "tip", "total", "paid_with", "items", "category", "category_why", "meal", "sure", "quotes", "note"],
+  properties: {
+    payee: { type: "string" }, date: { type: "string" },
+    subtotal: { type: ["number", "null"] }, tax: { type: ["number", "null"] }, tip: { type: ["number", "null"] }, total: { type: ["number", "null"] },
+    paid_with: { type: "string", enum: ["card", "cash", "check", "gift_card", "other", ""] },
+    items: { type: "array", items: { type: "object", additionalProperties: false, required: ["desc", "amount"],
+      properties: { desc: { type: "string" }, amount: { type: ["number", "null"] } } } },
+    category: { type: "string", enum: [...cats, ""] }, category_why: { type: "string" },
+    meal: { type: "string", enum: ["yes", "no"] }, sure: { type: "string", enum: ["high", "medium", "low"] },
+    quotes: { type: "object", additionalProperties: false, required: ["payee", "date", "total"],
+      properties: { payee: { type: "string" }, date: { type: "string" }, total: { type: "string" } } },
+    note: { type: "string" },
+  },
+});
 // Anything shaped like a tax id, SSN or card/bank number is removed before and after the model sees the text.
 const PRIVATE = /\b\d{3}-\d{2}-\d{4}\b|\b\d{2}-\d{7}\b|\b(?:\d[ -]?){12,19}\b/g;
 const unprivate = (t: string) => t.replace(PRIVATE, (m) => /^97[89]\d{10}$/.test(m.replace(/\D/g, "")) ? m : "[removed]");
@@ -162,7 +193,7 @@ Deno.serve(async (req) => {
   if (!text.trim() && !img) return json({ error: "no-input" }, 400);
   if (text.length > 200000) return json({ error: "too-long", hint: "Split the document and send it in parts." }, 413);
   // daily limit per person (supabase/secure.sql): a stolen or runaway login can't run up the AI bill
-  const { data: take, error: takeErr } = await db.rpc("ai_take", { p_kind: body.mode === "shelf" ? "shelf" : "doc-import" });
+  const { data: take, error: takeErr } = await db.rpc("ai_take", { p_kind: body.mode === "shelf" ? "shelf" : body.mode === "receipt" ? "receipt" : "doc-import" });
   if (takeErr) return json({ error: "not-set-up", hint: "Run supabase/secure.sql in Supabase once." }, 503);
   if (!take?.ok) return json({ error: "limit", limit: take?.limit ?? 0, hint: "That's today's limit for this login. It resets tomorrow." }, 429);
   if (img && img[2].length > 6_000_000) return json({ error: "too-long", hint: "Take the photo again a little farther away." }, 413);
@@ -234,6 +265,48 @@ Deno.serve(async (req) => {
       // deno-lint-ignore no-explicit-any
       const unread = (out.unread ?? []).slice(0, 200).map((x: any, i: number) => ({ pos: Number.isInteger(x.pos) ? x.pos : 900 + i, where: clip(x.where, 120), why: clip(x.why, 120) }));
       return json({ spines, unread, note: clip(out.note, 300) });
+    } catch (e) {
+      if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
+      if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
+      if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
+      if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);
+      return json({ error: "server" }, 500);
+    }
+  }
+  if (body.mode === "receipt") {
+    if (!img) return json({ error: "no-input" }, 400);
+    // the store's own category list (app/data.js EXP_CATS + books.js), cleaned; the model may only pick one of these
+    const cats = [...new Set((Array.isArray(body.cats) ? body.cats : []).map((c: unknown) => String(c ?? "").replace(/[^\w &'(),./-]/g, "").trim().slice(0, 60)).filter(Boolean))].slice(0, 80) as string[];
+    try {
+      // deno-lint-ignore no-explicit-any
+      const params: any = {
+        model: MODEL, max_tokens: 8000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+        output_config: { effort: "low", format: { type: "json_schema", schema: receiptSchema(cats) } },
+        system: [{ type: "text", text: RECEIPT_SYSTEM, cache_control: { type: "ephemeral" } }],
+        messages: [{ role: "user", content: [
+          { type: "image", source: { type: "base64", media_type: `image/${img[1]}`, data: img[2] } },
+          { type: "text", text: `Categories to pick from: ${cats.join(" | ") || "(none)"}. Read this receipt.` }] }],
+      };
+      const res = await client.beta.messages.create(params);
+      if (res.stop_reason === "refusal") return json({ error: "refused" }, 422);
+      const block = res.content.find((b) => b.type === "text");
+      if (!block) return json({ error: "no-output" }, 502);
+      // deno-lint-ignore no-explicit-any
+      const out = JSON.parse((block as any).text);
+      const clip = (x: unknown, n: number) => unprivate(String(x ?? "").replace(/[\u0000-\u001f]/g, " ").trim()).slice(0, n);
+      const num = (x: unknown) => typeof x === "number" && isFinite(x) && Math.abs(x) < 1e6 ? Math.round(x * 100) / 100 : null;
+      // deno-lint-ignore no-explicit-any
+      const q = out.quotes ?? {};
+      return json({
+        payee: clip(out.payee, 80), date: /^\d{4}-\d{2}-\d{2}$/.test(String(out.date)) ? out.date : "",
+        subtotal: num(out.subtotal), tax: num(out.tax), tip: num(out.tip), total: num(out.total),
+        paid_with: ["card", "cash", "check", "gift_card", "other"].includes(out.paid_with) ? out.paid_with : "",
+        // deno-lint-ignore no-explicit-any
+        items: (out.items ?? []).slice(0, 40).map((x: any) => ({ desc: clip(x.desc, 80), amount: num(x.amount) })).filter((x: { desc: string }) => x.desc),
+        category: cats.includes(out.category) ? out.category : "", category_why: clip(out.category_why, 160),
+        meal: out.meal === "yes", sure: ["high", "medium", "low"].includes(out.sure) ? out.sure : "low",
+        quotes: { payee: clip(q.payee, 60), date: clip(q.date, 60), total: clip(q.total, 60) }, note: clip(out.note, 200),
+      });
     } catch (e) {
       if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
       if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
