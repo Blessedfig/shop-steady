@@ -9,7 +9,7 @@
 // (supabase/opportunities.sql); until that has run it stays on this device.
 (function(){
   const A = window.SSApp; if (!A) return;
-  const {h, head, toast, uid, isoDay, money} = A;
+  const {h, head, toast, uid, isoDay} = A;
   const S = () => A.state();
   const MGR = ['manager','owner'];
   const isMgr = () => MGR.includes(S().tier) && (A.demo || MGR.includes(A.myRole));

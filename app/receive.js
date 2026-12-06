@@ -192,7 +192,6 @@
   A.claimRule = baseRule;
   // allin.js may wrap A.claimRule so the vendor's own claim window (vendors.claim_days) wins; always read through it.
   const ruleFor = ven => (A.claimRule || baseRule)(ven);
-  const CLAIM_DAYS = 5;
   const deliveredOn = x => (x.arrivedAt || x.doneAt || x.at || isoDay(new Date())).slice(0,10);
   const claimDue = x => A.addDays(deliveredOn(x), ruleFor(x.ven).days);
   const daysLeft = day => Math.round((new Date(day+'T12:00:00') - new Date(isoDay(new Date())+'T12:00:00')) / 864e5);

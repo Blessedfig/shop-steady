@@ -15,7 +15,7 @@
 (function(){
   const A = window.SSApp; if (!A || !A.books) return;
   const {h, toast} = A;
-  const B = A.books, S = () => A.state();
+  const B = A.books;
   const usd = B.usd, card = B.card, stat = B.stat, tbl = B.tbl;
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('yearend')) t.modules.push('yearend'); });
 
@@ -56,7 +56,6 @@
     const wi = brackets(Math.max(0, agi - wiStd - t.wiExempt * (fs === 'mfj' ? 2 : 1)), t.wi[fs]);
     return {fica, fed, wi, total:fica + fed + wi + cost}; }
 
-  const nowIso = () => A.isoDay(new Date());
   const pct = r => Math.round(r * 100) + '%';
   const cents = r => Math.round(r * 100) + '¢';
 
@@ -126,7 +125,7 @@
     P.amt = P.amt || {}; P.back = P.back || {};
     const save = () => { const Y = Object.assign({}, c.Y, {plan:P}); delete Y.linked; return B.DB.saveYear(y, Y).catch(e => toast('Not saved: ' + (e.message || e))); };
     const thisYear = y === new Date().getFullYear();
-    const withSales = c.months.filter(m => m.sales != null).length, monthsDone = thisYear ? new Date().getMonth() + (new Date().getDate() >= 25 ? 1 : 0) : 12;
+    const withSales = c.months.filter(m => m.sales != null).length;
     const pace = withSales && thisYear && withSales < 12 ? c.profit * 12 / Math.max(withSales, 1) : c.profit;
     const out = h('div',{class:'grid'}); box.append(settings(), out);
 
@@ -156,7 +155,6 @@
       const ext = {other:+P.other || 0, health:+P.amt.health || 0};
       const now = taxFor(y, profit, P.filing, ext);
       const m1 = taxFor(y, profit - 1000, P.filing, ext), marg = Math.max(0, (now.total - m1.total) / 1000);
-      const margInc = Math.max(0, ((now.fed + now.wi) - (m1.fed + m1.wi)) / 1000);
       const seNet = Math.max(0, profit * 0.9235 - now.se / 2);
       c.retireMax = Math.min(t.dc, t.k401 + (P.age50 ? t.k401catch : 0) + 0.2 * seNet, seNet);
       c.hsaMax = (P.hsaFamily ? t.hsa.family : t.hsa.self) + (P.age50 ? 0 : 0);

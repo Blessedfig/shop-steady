@@ -11,9 +11,9 @@
 // Shopify POS does its own cash tracking too; this keeps the per-person record and the paper trail around it.
 (function(){
   const A = window.SSApp; if (!A) return;
-  const {h, head, toast, money, uid, isoDay} = A;
+  const {h, head, toast, money, uid} = A;
   const S = () => A.state();
-  const MGR = ['manager','owner'], RANK = {staff:1, lead:2, manager:3, owner:4};
+  const MGR = ['manager','owner'];
   const DENOMS = [['b100',100,'$100 bills'],['b50',50,'$50 bills'],['b20',20,'$20 bills'],['b10',10,'$10 bills'],['b5',5,'$5 bills'],['b1',1,'$1 bills'],
                   ['c25',0.25,'Quarters'],['c10',0.10,'Dimes'],['c5',0.05,'Nickels'],['c1',0.01,'Pennies'],['roll',1,'Rolled coins ($ total)']];
   const r2 = n => Math.round(n*100)/100;

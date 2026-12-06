@@ -38,7 +38,6 @@
       ['Someone forgot to clock out: fix it with them on Timesheets; the original time stays in the record.', 'A paycheck is wrong: say sorry, fix it on the next run or pay the difference right away.', 'Overtime shows up: check it\'s real; overtime must be paid even if it wasn\'t approved.'], 'owner'],
     ['money', 'The Monday money check', ['week'], 'Five minutes a week and you always know whether the store is OK.', 'Problems show up in the numbers weeks before they show up in the bank.',
       ['Sales are down: compare with the same week last year before you worry; seasons matter.', 'Labor is over 30% of sales: look at the slowest hours on the schedule first.', 'Items have no cost recorded: the profit looks better than it is; fill in costs when you can.'], 'owner']];
-  const TASK = id => TASKS.find(t => t[0] === id);
   const view = A.VIEWS;
   const personName = () => A.me();
   const mine = who => K().people[who] = K().people[who] || {};

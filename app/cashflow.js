@@ -7,7 +7,7 @@
 // Store manager and owner only (private area 'cashflow' = {bank, bankAt, sales, restockPct, payroll, payEvery, taxPct, cushion, bills:[{id,t,amt,every,next}]}).
 (function(){
   const A = window.SSApp; if (!A) return;
-  const {h, head, toast, money, isoDay, addDays} = A;
+  const {h, head, toast, isoDay, addDays} = A;
   const S = () => A.state();
   const isMgr = () => A.RANK[S().tier] >= A.RANK.manager;
   const C = () => { const s = S(); s.cashflow = s.cashflow || {}; const c = s.cashflow[S().site] = s.cashflow[S().site] || {}; c.bills = c.bills || []; return c; };

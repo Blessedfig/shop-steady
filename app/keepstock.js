@@ -16,7 +16,6 @@
   const S = () => A.state();
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const can = () => (RANK[S().tier] || 0) >= 2;
-  const isMgr = () => (RANK[S().tier] || 0) >= 3;
   const site = () => S().site;
   const today = () => isoDay(new Date());
   const days = (a, b) => Math.round((new Date(b+'T12:00:00') - new Date(a+'T12:00:00')) / 864e5);

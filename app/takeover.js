@@ -14,7 +14,7 @@
 // "How this store runs" (#/handbook) reads it all back as one page for a new person, and for the Ask assistant.
 (function(){
   const A = window.SSApp; if (!A) return;
-  const {h, head, toast, isoDay, addDays, uid, copy} = A;
+  const {h, head, toast, isoDay, uid, copy} = A;
   const S = () => A.state();
   const RANK = A.RANK;
   const isMgr = () => RANK[S().tier] >= RANK.manager;

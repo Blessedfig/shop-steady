@@ -95,7 +95,7 @@
   function suggest(r){
     if (r.by === 'owner' || r.by === 'ai') return;
     const hay = lc(r.path+' '+r.name+' '+(r.text || '').slice(0, 4000)), nameHay = lc(r.path+' '+r.name);
-    const f = r.f, kindOf = () => ['lease','loan','insurance','license','tax','bank','contract','property'].find(k => RX[k].test(nameHay)) || ['lease','loan','insurance','license','tax','bank','contract','property'].find(k => RX[k].test(hay));
+    const kindOf = () => ['lease','loan','insurance','license','tax','bank','contract','property'].find(k => RX[k].test(nameHay)) || ['lease','loan','insurance','license','tax','bank','contract','property'].find(k => RX[k].test(hay));
     let dest = '', why = '';
     if (RX.medical.test(hay)){ dest = 'medical'; why = 'Medical words in the name or text'; }
     else if (RX.hr.test(nameHay) || (r.text && /form\s+w-?4|employment eligibility verification|form\s+i-?9/i.test(r.text))){ dest = 'hr'; why = 'Looks like an employee paper'; }

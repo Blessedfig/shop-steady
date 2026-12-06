@@ -80,7 +80,6 @@ T.faire_order_lines = [{ line_key: 'a', order_no: 'F1', day: '2026-11-01', brand
 T.product_fix_rules = [{ rule: 'cost-case-total', auto: true }];
 
 let r = await tick();
-const show = () => T.product_fixes.map(f => [f.id, f.variant_id, f.rule, f.new_value, f.status, f.confidence].join(' '));
 assert.ok(r.ok, JSON.stringify(r));
 
 assert.equal(T.product_lookups.length, 1, 'one lookup (the book with no code)');
