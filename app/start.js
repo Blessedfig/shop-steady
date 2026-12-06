@@ -96,12 +96,14 @@
   // Today: "Start here" until quick start is done or hidden
   const HIDE = 'stube-quickstart-hidden';
   const hidden = () => { try { return localStorage.getItem(HIDE) === S().site; } catch(e){ return false; } };
+  // One path for a new owner (critique Dec 6): June's "Start here" card leads to quick start first (step 1 of 2),
+  // then the hand-over (step 2 of 2). Today keeps only a quiet "I'm already set up" link here.
+  A.quickStartLeft = () => isOwner() && !Q().done && !hidden() ? {step:Q().step || 0, of:STEPS.length} : null;
   A.ownerStart = v => {
-    if (!isOwner() || Q().done || hidden()) return false;
-    v.append(h('div',{class:'card qsstart'}, h('h2',null,'Start here: get your store running'),
-      h('p',null,'Five short steps, about 5 minutes. Skip anything and come back to it later.'),
-      h('div',{class:'row'}, h('a',{class:'btn',href:'#/start'}, Q().step ? 'Keep going (step '+(Q().step+1)+' of '+STEPS.length+')' : 'Start'),
-        h('button',{class:'linkbtn',type:'button',onclick:() => { try { localStorage.setItem(HIDE, S().site); } catch(e){} A.route(); }},'I\'m already set up'))));
+    if (!A.quickStartLeft()) return false;
+    if (!window.SSJune && !window.SSRamp) v.append(h('div',{class:'card qsstart'}, h('h2',null,'Start here: get your store running'),
+      h('p',null,'Five short steps, about 5 minutes. Skip anything and come back to it later.'), h('a',{class:'btn',href:'#/start'},'Start')));
+    v.append(h('p',{class:'small'}, h('button',{class:'linkbtn',type:'button',onclick:() => { try { localStorage.setItem(HIDE, S().site); } catch(e){} A.route(); }},'Already set up? Hide the quick start')));
     return true;
   };
   A.register({id:'setup', name:'Setup', what:'Location name, business type and role names.', tiers:['owner'],

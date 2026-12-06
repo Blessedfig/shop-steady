@@ -28,6 +28,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     page.errs = []; page.on('pageerror', e => page.errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') page.errs.push(m.text()); });
     await page.goto('https://shop.test/shop-steady/app/?demo#/home');
     await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
+    // A fresh owner's one "Start here" is quick start first (step 1 of 2); these scenarios begin after it.
+    if (!page.fresh0){ const t0 = await page.locator('main').innerText(); page.qsFirst = /Start here · 1 of 2/.test(t0) && /Get your store running/.test(t0) && (t0.match(/Start here/g) || []).length === 1; }
+    await page.evaluate(() => { const S = window.SSApp.state(); S.setup[S.site] = S.setup[S.site] || {}; S.setup[S.site].quick = {step:5, done:true}; window.SSApp.save(true); window.SSApp.route(); });
+    await page.waitForTimeout(150);
     return page;
   };
   let taps = 0;
@@ -38,6 +42,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- A. Manager quit: the consultant's setup ----------
   let page = await mk({ width: 1280, height: 900 });
+  ok(page.qsFirst, 'A0: a fresh owner sees one "Start here": quick start, 1 of 2');
   let t = await txt(page);
   ok(/Start here/i.test(t) && /Set the store up so anyone can run it/.test(t), 'A: Today leads with one "Start here" step on a store nobody wrote down');
   await shot(page, 'a0-today-start-here');
