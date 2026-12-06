@@ -109,7 +109,7 @@
   // Painted icons (critique Dec 6) in the comic style, art/icons/<id>.webp, keyed by view or area id
   // (list: art/icons/icons.json). Used on the tabs, the area doors and the Front desk buttons, where a whole row
   // can be painted; screen grids keep emoji so one row never mixes the two. Anything without one keeps its emoji.
-  const PAINTED = new Set(["home", "money", "people", "stock", "grow", "learn", "settings", "checklists", "cwant", "pickup", "checkin", "till", "schedule", "clock", "jot"]);
+  const PAINTED = new Set(["home", "money", "people", "stock", "grow", "learn", "settings", "checklists", "cwant", "pickup", "checkin", "till", "schedule", "clock", "jot", "ask", "handoff", "teamvoice", "quests", "training", "knowhow", "skills", "handbook", "scan", "orders", "vendors", "custmem", "bills", "taxlog", "safety"]);
   const icon = (key, emoji) => PAINTED.has(key)
     ? h('span',{class:'ic pic','aria-hidden':'true'}, h('img',{src:'art/icons/'+key+'.webp', alt:'', width:'64', height:'64', decoding:'async'}))
     : h('span',{class:'ic','aria-hidden':'true'}, emoji);
