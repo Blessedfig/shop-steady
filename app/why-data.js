@@ -119,7 +119,7 @@
       deep:['What sold here last month and what people asked for at the counter predict next month better than any national chart. Charts and buzz earn their keep on series you have never carried: that is where they help you find something new.',
         'When you are unsure, order one and reorder fast. People guessing order quantities lean the wrong way (too few of what pays well, too many of what doesn\'t), and responding to early sales beats one big bet.'],
       ev:(window.SSEvidence ? window.SSEvidence.evRows(['fisher1996','goel2010','sorensen2007','schweitzer2000','makridakis2018','viz2025']) : []),
-      unsure:['How strongly an anime or BookTok wave lifts a given series has not been measured in any study; publishers report it, and most bumps fade within months.']}
+      unsure:['How strongly an anime or BookTok wave lifts a given series has not been measured in any study; publishers report it, and most bumps fade within months.']},
     access: {ic:'🗝️', t:'Change what someone knew when they leave', strength:'some',
       deep:['Every shared password, door code and key a person had still works after they leave until someone changes it. A list of who can get into what turns "did we get everything?" into a checklist, and a named successor keeps the store from being locked out if the owner can\'t act.'],
       ev:[['NIST\'s password rules say not to make people change passwords on a schedule, but to force a change when there is evidence a password has been compromised. Someone who knew it leaving is the everyday case of that.', 'NIST SP 800-63B (SP 800-63-4), sec. 3.1.1.2', 'https://pages.nist.gov/800-63-4/sp800-63b.html'],
