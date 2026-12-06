@@ -110,7 +110,7 @@ const GEMINI = [{header:'Gemini Apps', title:'Prompted What is the busiest seaso
     ok(/No file for Copilot/.test(await main()), label + ': Copilot points to the paste box');
     await p.click('button[role=tab]:has-text("ChatGPT")'); await p.waitForTimeout(150);
     if (label === 'phone') await p.screenshot({path:OUT + '/aichats-1-start-phone.png', fullPage:true});
-    await p.setInputFiles('input[type=file]', zipPath); await p.waitForFunction(() => /Pick the chats/.test(document.querySelector('main').innerText));
+    await p.setInputFiles('input[type=file]', zipPath); await p.locator('main h2:has-text("Pick the chats")').first().waitFor({timeout:15000});
     t = await main();
     ok(/6 chats/.test(t) && /2 look personal or are picture prompts/.test(t), label + ': 6 read, 2 hidden');
     ok(!/Newborn Budget/.test(t) && !/Create Landscape/.test(t), label + ': hidden chats not listed');
