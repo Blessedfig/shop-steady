@@ -248,5 +248,5 @@
   ]};
   B.learnAt = Object.assign(B.learnAt || {}, {space:['space']});
   const add = () => { const A = window.SSApp; if (A && A.addScreenTips) A.addScreenTips({space:'Your building and rooms with their sizes (entered once, reused for taxes and licenses), a floor walk that turns into ranked moves with the why, and what each room could become.'}); };
-  if (typeof document !== 'undefined' && document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
+  if (window.SSApp && window.SSApp.afterAll) window.SSApp.afterAll(add); else add();
 })();

@@ -210,6 +210,10 @@
     clampTier();
     basicTier();
     const m = (location.hash||'').match(/^#\/([a-z]+)(?:\/(.*))?/);
+    rendered = true;
+    if (m && !VIEWS[m[1]] && !allDone){ renderNav('home'); const main = $('main'); main.textContent = '';
+      main.append(h('div',{class:'view'}, h('div',{class:'card',role:'status'}, h('b',null,'Loading this screen…'), h('span',{class:'small'},'The app is still arriving on this device. It opens by itself in a moment.'))));
+      return; }
     // A screen this person can't open right now: explain why on the screen itself, don't drop them Home quietly.
     const blocked = m && VIEWS[m[1]] && !viewOn(m[1]) ? m[1] : null;
     current = m && VIEWS[m[1]] && viewOn(m[1]) ? m[1] : 'home';
@@ -399,11 +403,29 @@
     v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/home'},'← Home')));
   }
 
+  // Core first (Dec 6): index.html loads only the core; later.js fetches every other module after it.
+  // afterAll(fn) runs fn once every module has run (at once if they already have). The first screen waits up to
+  // 1.5 s for them (a cached visit is done by then); on slow internet it shows the core and refreshes when they arrive.
+  let allDone = false, rendered = false; const afterQ = [], doneQ = [];
+  const afterAll = fn => { if (allDone) { try { fn(); } catch(e){ console.error(e); } } else afterQ.push(fn); };
+  const whenAll = ms => new Promise(res => { if (allDone) return res(); doneQ.push(res); if (ms) setTimeout(res, ms); });
+  function laterDone(){
+    if (allDone) return; allDone = true;
+    afterQ.splice(0).forEach(fn => { try { fn(); } catch(e){ console.error(e); } });
+    doneQ.splice(0).forEach(r => r());
+    if (!rendered || $('app').hidden) return;
+    try { window.SSApp.fillSwitchers(); } catch(e){ console.error(e); }
+    // Don't wipe what someone is typing: then only the menu refreshes.
+    const f = document.activeElement, typing = f && $('main').contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && f.value;
+    if (typing) renderNav(current); else route();
+  }
+  // A page without later.js (all scripts listed in the HTML) is complete once it has loaded.
+  window.addEventListener('load', () => { if (!window.SSLater) laterDone(); });
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
   window.SSApp = {D, h, me, state:()=>S, save, toast, emote, copy, site, tier, btype, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges,
-    needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks};
+    needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, afterAll, whenAll, laterDone, allLoaded:() => allDone};
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------
   function gate(msg, err){ $('app').hidden = true; $('gate').hidden = false; const m = $('gateMsg'); m.textContent = msg||''; m.hidden = !msg; m.className = 'msg'+(err?' err':''); }
@@ -416,7 +438,8 @@
   $('demoBtn') && $('demoBtn').addEventListener('click', () => { try { sessionStorage.setItem('shop-steady-demo','1'); } catch(e){} location.reload(); });
   if (window.SSApp.demo){
     $('gate').hidden = true; $('app').hidden = false; $('whoEmail').textContent = 'Demo with sample data';
-    document.addEventListener('DOMContentLoaded', () => { fillSwitchers(); route(); }); if (document.readyState !== 'loading'){ fillSwitchers(); route(); }
+    const show = () => whenAll(1500).then(() => { const fl = document.getElementById('firstload'); if (fl) fl.remove(); fillSwitchers(); route(); });
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
     return;
   }
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {auth:{flowType:'implicit',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -471,7 +494,7 @@
   }
   // Start once every module script has run: a quick sign-in check could otherwise finish before sync.js loads,
   // leaving the device unsynced and at whatever level it last showed.
-  const boot = () => { const fl = document.getElementById('firstload'); if (fl) fl.remove(); return bootIn(); };
+  const boot = () => whenAll(1500).then(() => { const fl = document.getElementById('firstload'); if (fl) fl.remove(); return bootIn(); });
   const bootIn = () => (window.SSIdle ? SSIdle.guard(sb) : Promise.resolve()).then(() => {
     sb.auth.onAuthStateChange((_e, session) => setTimeout(() => onSession(session), 0));
     sb.auth.getSession().then(({data}) => onSession(data.session));
