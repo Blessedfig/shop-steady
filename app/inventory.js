@@ -122,6 +122,7 @@
       h('button',{class:'btn',type:'submit'},'Add expense'));
     // Take the photo first and the app fills the form from it (receiptread.js); you check and press Add expense.
     let shot = null;
+    const pre = A.expPrefill ? A.expPrefill(form, cat) : null; // turnover supplies being bought (turnover.js)
     const rr = A.receiptReader ? A.receiptReader.attach({form, date:form.date, payee:form.payee, amt, cat, note:form.note, meal, list:() => ex, hasPhoto:() => !!shot}) : null;
     if (rr){ form.insertBefore(photo.parentNode, form.firstChild); photo.parentNode.firstChild.textContent = '📷 Receipt photo (the app reads it and fills in the rest)';
       form.insertBefore(h('p',{class:'small rrtip'}, h('b',null,'Quickest: '), 'take the receipt photo first. Check what it fills in, then press Add expense. The photo is kept as your proof for the IRS.'), form.firstChild);
@@ -131,11 +132,12 @@
       const x = {id:A.uid(), site:S().site, date:f.get('date'), cat:f.get('cat'), amt:+f.get('amt'), payee:String(f.get('payee')||'').trim(), note:String(f.get('note')||'')};
       if (isMeal){ x.meal = String(f.get('meal')||''); x.who = String(f.get('who')||'').trim(); x.why = String(f.get('why')||'').trim(); }
       if (rr){ rr.extras(x); rr.record(x); }
+      if (A.expSaved) A.expSaved(x);
       ex.push(x); A.save();
       if (shot || photo.files[0]) await addReceipt(x, shot || photo.files[0]);
       const need = missing(x); toast(need.length ? 'Saved. Still needed: ' + need.join(', ') : 'Saved with everything the IRS asks for');
       A.route(); });
-    upd(); v.append(form);
+    upd(); if (pre) v.append(pre); v.append(form);
     const mine = ex.filter(x => x.site === S().site).sort((a,b) => b.date.localeCompare(a.date));
     const line = x => { const m = mealOf(x), need = missing(x), fi = h('input',{type:'file',accept:'image/*',capture:'environment','aria-label':'Add receipt photo for '+x.cat+' '+money(x.amt),style:'display:none'});
       fi.addEventListener('change', async () => { if (fi.files[0]){ await addReceipt(x, fi.files[0]); A.route(); } });

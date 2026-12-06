@@ -39,6 +39,7 @@
     marketing:{n:18, t:'Local marketing: reviews and listings', report:'evidence/18-19-marketing-pivot.md'},
     pivot:{n:19, t:'Keep, fix or pivot', report:'evidence/18-19-marketing-pivot.md'},
     specialorders:{n:20, t:'Special orders: promises, waits and pickup', report:'evidence/20-special-orders.md'},
+    upkeep:{n:21, t:'Cleaning and building upkeep (official guidance and custodial methods)', report:null, checked:'2026-12-06'},
     checkout:{n:6, t:'Customer experience: words, cues, setting, music, color', report:'evidence/06-customer-experience.md', checked:'2026-12-05'}
   };
   // [id, topic, claim (plain words), source label, url, year, design, n, effect, grade, fit, seen, uses]
@@ -267,6 +268,13 @@
     ["gallino2014", "specialorders", "When a home-goods chain let shoppers buy online and pick up in store, store sales and store traffic rose and total sales went up, while online sales near stores fell.", "Gallino & Moreno, Management Science, 2014", "https://insight.kellogg.northwestern.edu/article/shop_online_pick_up_in_store/amp", 2014, "Natural experiment (US vs Canada stores)", "80+ stores, one year", "Store sales and traffic up (no size in summary)", "some", "partly", "summary", "round20"],
     ["maister1985", "specialorders", "Uncertain and unexplained waits feel longer than known, explained ones.", "Maister, The Psychology of Waiting Lines, 1985", "https://uen.pressbooks.pub/servicesmgt/chapter/chapter-12-the-psychology-of-waiting/", 1985, "Essay (practitioner principles)", "n/a", "No effect sizes", "concept", "partly", "full text", "round20"],
   ];
+  // Cleaning and upkeep (Dec 6 2026): the sources live once in upkeep-data.js (shared with the services app), each read
+  // on its own page; graded here as official guidance or a professional manual. Health-care and child-care guidance
+  // carries to a store in direction (fit 'partly').
+  if (window.SSUpkeepData){ const U = window.SSUpkeepData, PARTLY = ['cdcproc', 'cdcece'];
+    Object.entries(U.SRC).forEach(([k, [claim, src, url, st]]) => { const uses = U.GUIDES.filter(g => g.src.includes(k)).map(g => 'lesson:' + g.id);
+      ROWS.push(['up_' + k, 'upkeep', claim, src, url, null, st === 'official' ? 'Official rule or guidance' : 'Professional cleaning or conservation manual', 'n/a',
+        'How to do it, and how often', st, PARTLY.includes(k) ? 'partly' : 'direct', 'own page, Dec 6', uses.join(' ') || 'screen:upkeep']); }); }
   const FINDINGS = {};
   ROWS.forEach(([id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses]) => {
     FINDINGS[id] = {id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses:uses.split(' '), checked:'2026-12-05'};

@@ -163,7 +163,8 @@
     if (myRank() < (RANK[l.who] || 3)) { out.append(h('p',{class:'small muted'},'The rest of this lesson is for the owner and managers.')); return out; }
     out.append(h('div',{class:'card bas-short'}, h('h2',null,'The 30-second version'), ...l.short.map(p => h('p',null,p))));
     put('short');
-    out.append(h('div',{class:'card'}, h('h2',null,'Do this'), progressBar(l), stepList(l)));
+    out.append(h('div',{class:'card'}, h('h2',null,'Do this'), progressBar(l), stepList(l),
+      l.pic && A.upkeepDiagram ? A.upkeepDiagram(l.pic) : null)); // a technique diagram (cleaning guides), only where the picture shows the method
     put('steps');
     const c = calcFor(l.calc); if (c) out.append(c);
     const two = A.sitcomRoscoe && A.sitcomRoscoe('lesson:'+l.id); if (two) out.append(two);
