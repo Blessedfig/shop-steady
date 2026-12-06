@@ -1,0 +1,143 @@
+{
+  "_about": "Christian's key guidance moments: the rules, principles and ideas that shaped Downtown Stube. Themes only: no customer names, money figures or personal notes. Add one entry when he sets a new rule, then run: python3 tools/credits/build.py <raw folder> Items with \"site\": true also show on the public website.",
+  "kinds": {
+    "rule": "A rule the whole app follows",
+    "principle": "A design principle",
+    "idea": "A product or business idea",
+    "decision": "A decision that set the direction"
+  },
+  "items": [
+    {
+      "date": "2026-11-27",
+      "kind": "idea",
+      "t": "The starting idea",
+      "s": "Brick-and-mortar owners get almost no guidance and flounder until they succeed. Build the guide he wished he had."
+    },
+    {
+      "date": "2026-11-27",
+      "kind": "decision",
+      "t": "Downtown Stube, Supper Club look",
+      "s": "Picked a warm Wisconsin German name and pine, mustard and brandy colors instead of a milquetoast style."
+    },
+    {
+      "date": "2026-11-27",
+      "kind": "principle",
+      "t": "Made for any small business",
+      "s": "Easier management, happier staff with minimal training, better owner data, and customizable for retail or services."
+    },
+    {
+      "date": "2026-11-28",
+      "kind": "principle",
+      "t": "Every money decision shows its hidden effects",
+      "s": "Sliders for gross vs net, taxes, write-offs, break-even and risk. Accounting is live, not a year-end surprise."
+    },
+    {
+      "date": "2026-11-28",
+      "kind": "decision",
+      "t": "One fair price per store",
+      "s": "A set fee per store or location, never per person."
+    },
+    {
+      "date": "2026-11-28",
+      "kind": "rule",
+      "t": "Official connections only",
+      "s": "The back end runs itself with official APIs and feeds. No stored-password auto-logins."
+    },
+    {
+      "date": "2026-12-02",
+      "kind": "rule",
+      "t": "Cornerstone: guided learning",
+      "s": "The app teaches how to do everything, or hands you the tool right away. New and Expert modes for every role, taught game-style: only what you need, when you need it.",
+      "site": true
+    },
+    {
+      "date": "2026-12-02",
+      "kind": "principle",
+      "t": "Feel principle",
+      "s": "Small-business work is stressful, so the app warms people up and feels good through its design, and is aggressively easy to set up and use.",
+      "site": true
+    },
+    {
+      "date": "2026-12-02",
+      "kind": "rule",
+      "t": "The why rule",
+      "s": "Every task explains why it helps the person doing it, from their side, backed by real evidence.",
+      "site": true
+    },
+    {
+      "date": "2026-12-02",
+      "kind": "rule",
+      "t": "How-to on every screen",
+      "s": "Guides for every vendor and connection, per role, re-checked monthly with a last-checked date.",
+      "site": true
+    },
+    {
+      "date": "2026-12-02",
+      "kind": "rule",
+      "t": "Turn asks into features",
+      "s": "When a real need comes up in the store, it becomes part of the app for every owner.",
+      "site": true
+    },
+    {
+      "date": "2026-12-02",
+      "kind": "idea",
+      "t": "A cast and a story",
+      "s": "Mentors and staff characters teach lessons through 80s-90s sitcom comic stills, in a hand-painted, not-AI look."
+    },
+    {
+      "date": "2026-12-03",
+      "kind": "idea",
+      "t": "Apps for many kinds of small business",
+      "s": "Versions for retail, cleaning, car lots and rentals, shaped by talking with local owners about their pains."
+    },
+    {
+      "date": "2026-12-04",
+      "kind": "rule",
+      "t": "Art quality and consistency",
+      "s": "Triple-check every picture, keep every set and character constant, and redraw anything that fails."
+    },
+    {
+      "date": "2026-12-04",
+      "kind": "rule",
+      "t": "Characters with real personalities",
+      "s": "Each character's traits either fit their role or are a flaw the app helps solve."
+    },
+    {
+      "date": "2026-12-04",
+      "kind": "idea",
+      "t": "Regional flavors",
+      "s": "One core app tailored to how owners and staff in each region think and work, usefulness first."
+    },
+    {
+      "date": "2026-12-04",
+      "kind": "decision",
+      "t": "Freeze, combine, then improve",
+      "s": "Merge the whole stack into one release and build the top ten gaps from two independent reviews."
+    },
+    {
+      "date": "2026-12-04",
+      "kind": "rule",
+      "t": "Tutorials you can act on",
+      "s": "Each step offers fill it in here, connect, or show me, with a super-simple version and a full guided one."
+    },
+    {
+      "date": "2026-12-05",
+      "kind": "rule",
+      "t": "The data rule",
+      "s": "Store information goes into fixed structures that every feature reuses automatically. No AI-managed data.",
+      "site": true
+    },
+    {
+      "date": "2026-12-05",
+      "kind": "idea",
+      "t": "A store that can run without him",
+      "s": "Make the business replicable so the owner can step away: same results, fewer hours, a store that improves itself."
+    },
+    {
+      "date": "2026-12-05",
+      "kind": "idea",
+      "t": "Credit the person directing the work",
+      "s": "Show how many prompts and decisions it took to build this, right in the app and on the site."
+    }
+  ]
+}

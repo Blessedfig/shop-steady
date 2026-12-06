@@ -988,3 +988,14 @@ body:has(.junefab:not([hidden])) main{padding-bottom:96px}
 .stepdots i.on{background:var(--pine)}
 .knowhow-link{margin-left:.35rem}
 li.right{font-weight:600;color:var(--pine)}
+/* Credits (credits.js) */
+.crhero{border-top:4px solid var(--mustard)}
+.crwho{font-size:1.05rem}
+.crstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.9rem}
+.crstats .stat b{color:var(--pine)}
+.crlist{list-style:none;margin:0;padding:0;display:grid;gap:.7rem}
+.crrow{justify-content:space-between}
+.crbar i{background:var(--pine)}
+.crguide{margin:0;padding-left:1.3rem;display:grid;gap:.6rem}
+.crguide p{margin:.15rem 0 0}
+@media (prefers-color-scheme:dark){.crstats .stat b{color:#9FD3B5}.crbar i{background:#9FD3B5}}
