@@ -143,42 +143,53 @@
     return [l.now, ...(l.short || []), 'Steps:', ...(l.steps || []).map((o, i) => (i+1)+'. '+st(o)), ...(l.numbers || []).map(([k, v]) => k+': '+v),
       l.pro ? 'When to get a professional: '+l.pro : '', ...(l.unsure || []).map(x => 'Not confirmed: '+x),
       ...(l.deep || []).map(d => d.t+': '+(d.p || []).join(' ')+(d.list ? ' '+d.list.join('; ') : ''))].filter(Boolean).join('\n'); }
+  // The gem: a lesson's own one-liner if it has one, else the first sentence of its 30-second version.
+  function gemOf(l){ if (l.gem) return l.gem; const t = (l.short || [])[0] || l.now || ''; const m = t.match(/^.*?[.!?](\s|$)/); return (m ? m[0] : t).trim(); }
   function lessonBody(l){
     const out = h('div',{class:'bas-lesson grid'});
-    out.append(h('div',{class:'bas-now'}, h('span',{class:'bas-now-ic','aria-hidden':'true'}, l.ic), h('div',null, h('b',null,'Why it matters now'), h('p',null, l.now))));
     // Simple steps (learnkit.js, optional): plain words, one step at a time, no pictures or jokes
     const key = 'lesson:'+l.id, sw = A.learnSwitch && A.learnSwitch(key, () => A.route());
     if (sw) out.append(sw);
     if (A.learnSimpleOn && A.learnSimpleOn(key) && myRank() >= (RANK[l.who] || 3)){
       out.append(A.learnSimple(key, l.t, k => { doneOf(l.id)[k] = true; A.save(true); }), A.learnEnd(key, l.t, () => lessonText(l)));
       return out; }
-    const say = mentorSays(l); if (say) out.append(say);
-    // the owner's own reasoning behind a lesson (WHY rule), when a lesson carries it
-    if (l.owner) out.append(h('div',{class:'gpart bas-owner'}, h('div',null, h('b',null,'Why we do it this way'), h('span',{class:'small muted'}, ' · '+l.owner.by), ...l.owner.say.map(p => h('p',{class:'small'}, p)))));
-    // sitcom stills (sitcom.js) sit between the sections: one after "why", one after the 30-second version, one after the steps
-    const scene = at => A.sitcomAt && A.sitcomAt('lesson:'+l.id, at), put = at => { const n = scene(at); if (n) out.append(n); };
-    put('now');
+    // Gem first (Christian, Dec 6): the point in one line, the steps, one comic strip. Everything else, every bit of
+    // the depth, sits one tap below under "Tell me more"; nothing is cut.
+    const scene = at => A.sitcomAt && A.sitcomAt('lesson:'+l.id, at), put = (at, into) => { const n = scene(at); if (n) (into || out).append(n); };
     const part = l.roles && l.roles[S().tier];
+    if (myRank() < (RANK[l.who] || 3)) {
+      out.append(h('div',{class:'bas-now'}, h('span',{class:'bas-now-ic','aria-hidden':'true'}, l.ic), h('div',null, h('b',null,'Why it matters now'), h('p',null, l.now))));
+      put('now');
+      if (part) out.append(h('div',{class:'gpart'}, h('div',null, h('b',null,'Your part'), h('p',{class:'small'}, part))));
+      out.append(h('p',{class:'small muted'},'The rest of this lesson is for the owner and managers.')); return out; }
+    out.append(h('div',{class:'card bas-gem'}, h('span',{class:'eyebrow'},'In one line'), h('p',{class:'bas-gem-t'}, gemOf(l)),
+      h('h2',null,'Do this'), progressBar(l), stepList(l)));
     if (part) out.append(h('div',{class:'gpart'}, h('div',null, h('b',null,'Your part'), h('p',{class:'small'}, part))));
-    if (myRank() < (RANK[l.who] || 3)) { out.append(h('p',{class:'small muted'},'The rest of this lesson is for the owner and managers.')); return out; }
-    out.append(h('div',{class:'card bas-short'}, h('h2',null,'The 30-second version'), ...l.short.map(p => h('p',null,p))));
-    put('short');
-    out.append(h('div',{class:'card'}, h('h2',null,'Do this'), progressBar(l), stepList(l)));
-    put('steps');
-    const c = calcFor(l.calc); if (c) out.append(c);
-    const two = A.sitcomRoscoe && A.sitcomRoscoe('lesson:'+l.id); if (two) out.append(two);
-    // the reference parts stay folded: one tap each, so the page never turns into a wall
+    put('now');
+    const more = h('details',{class:'bas-more'}, h('summary',{class:'btn ghost'}, 'Tell me more: why, the numbers, the stories and the deep parts'));
+    out.append(more);
+    more.append(h('div',{class:'bas-now'}, h('span',{class:'bas-now-ic','aria-hidden':'true'}, l.ic), h('div',null, h('b',null,'Why it matters now'), h('p',null, l.now))));
+    const say = mentorSays(l); if (say) more.append(say);
+    // the owner's own reasoning behind a lesson (WHY rule), when a lesson carries it
+    if (l.owner) more.append(h('div',{class:'gpart bas-owner'}, h('div',null, h('b',null,'Why we do it this way'), h('span',{class:'small muted'}, ' · '+l.owner.by), ...l.owner.say.map(p => h('p',{class:'small'}, p)))));
+    more.append(h('div',{class:'card bas-short'}, h('h2',null,'The 30-second version'), ...l.short.map(p => h('p',null,p))));
+    put('short', more);
+    put('steps', more);
+    const c = calcFor(l.calc); if (c) more.append(c);
+    const two = A.sitcomRoscoe && A.sitcomRoscoe('lesson:'+l.id); if (two) more.append(two);
     const fold = (cls, title, sub, ...kids) => h('details',{class:'card gbox '+cls}, h('summary',null, h('b',null, title), h('span',{class:'small muted'}, ' · '+sub)), ...kids);
-    if (l.numbers && l.numbers.length) out.append(fold('bas-numcard', '📊 The real numbers', l.numbers.length+' facts', h('div',{class:'bas-nums'}, l.numbers.map(([k, v]) => row(k, v)))));
-    if (l.proof && l.proof.length) out.append(fold('bas-proof', '🔒 Proof to keep', l.proof.length+' things', h('ul',{class:'small'}, l.proof.map(x => h('li',null,x))), h('p',{class:'small muted'},'Why: if insurance, a lender or the IRS ever asks, this is what makes the answer "yes". Snap it into Business records or Expenses.')));
-    if (l.pro) out.append(fold('bas-pro', '🧑‍⚖️ When to get a professional', 'and free help', h('p',{class:'small'}, l.pro), h('a',{class:'small', href:'#/lesson/help'},'Free and low-cost help in Wisconsin →')));
-    const st = A.storyCard && A.storyCard({lesson:l.id}); if (st) out.append(st);
-    put('end');
+    if (l.numbers && l.numbers.length) more.append(fold('bas-numcard', '📊 The real numbers', l.numbers.length+' facts', h('div',{class:'bas-nums'}, l.numbers.map(([k, v]) => row(k, v)))));
+    if (l.proof && l.proof.length) more.append(fold('bas-proof', '🔒 Proof to keep', l.proof.length+' things', h('ul',{class:'small'}, l.proof.map(x => h('li',null,x))), h('p',{class:'small muted'},'Why: if insurance, a lender or the IRS ever asks, this is what makes the answer "yes". Snap it into Business records or Expenses.')));
+    if (l.pro) more.append(fold('bas-pro', '🧑‍⚖️ When to get a professional', 'and free help', h('p',{class:'small'}, l.pro), h('a',{class:'small', href:'#/lesson/help'},'Free and low-cost help in Wisconsin →')));
+    const st = A.storyCard && A.storyCard({lesson:l.id}); if (st) more.append(st);
+    put('end', more);
     if (l.deep && l.deep.length){
-      out.append(h('h2',{class:'bas-deep-h'},'Go deeper (optional)'));
-      l.deep.forEach(d => out.append(h('details',{class:'card gbox'}, h('summary',null, h('b',null, d.t)),
+      more.append(h('h2',{class:'bas-deep-h'},'Go deeper'));
+      l.deep.forEach(d => more.append(h('details',{class:'card gbox'}, h('summary',null, h('b',null, d.t)),
         ...(d.p || []).map(p => h('p',{class:'small'}, p)), d.list ? h('ul',{class:'small'}, d.list.map(x => h('li',null,x))) : null, d.table ? table(d.table) : null, d.calc && d.calc !== l.calc ? calcFor(d.calc) : null)));
     }
+    // A deep link (a step's "Go to step", a test, a search) can open "Tell me more" straight away.
+    if (/[?&]more\b/.test(location.hash) || S().lessonMore) more.open = true;
     if (A.learnEnd) out.append(A.learnEnd(key, l.t, () => lessonText(l)));
     if (l.links && l.links.length) out.append(h('div',{class:'row bas-links'}, l.links.map(([t, href]) => h('a',{class:'chip', href}, t))));
     if (l.unsure && l.unsure.length) out.append(h('div',{class:'gunsure small'}, h('b',null,'What we couldn\'t confirm: '), h('ul',null, l.unsure.map(x => h('li',null,x)))));
@@ -358,7 +369,7 @@
 
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('basics')) t.modules.push('basics'); });
   A.register({id:'basics', name:'How business works', what:'Plain-language lessons for new owners and staff: insurance, loans, write-offs, theft, taxes, hiring and more, with Wisconsin numbers, what proof to keep, and a "What am I missing?" checkup.', tiers:['staff','lead','manager','owner'],
-    views:{basics:{t:'How business works', ic:'🎓', render:listView, area:'grow', group:'Plans'},
-           checkup:{t:'What am I missing?', ic:'🩺', render:checkupView, area:'grow', group:'Plans', min:'manager'},
-           lesson:{t:'Lesson', ic:'🎓', render:lessonView, hidden:true, area:'grow'}}});
+    views:{basics:{t:'How business works', ic:'🎓', render:listView, area:'learn', group:'Lessons'},
+           checkup:{t:'What am I missing?', ic:'🩺', render:checkupView, area:'learn', group:'Lessons', min:'manager'},
+           lesson:{t:'Lesson', ic:'🎓', render:lessonView, hidden:true, area:'learn'}}});
 })();

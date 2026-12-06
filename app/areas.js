@@ -24,7 +24,8 @@
     {id:'money',  t:'Money',  ic:'💰', what:'How the week went, books, taxes, loans and owner pay'},
     {id:'people', t:'People', ic:'👥', what:'Schedule, time clock, pay, training and HR files'},
     {id:'stock',  t:'Stock',  ic:'📚', what:'Shelves, counts, ordering, receiving and vendors'},
-    {id:'grow',   t:'Grow',   ic:'🌱', what:'Customers, plans, decisions and opportunities'},
+    {id:'grow',   t:'Grow',   ic:'🌱', what:'Customers, getting the word out, plans and your space'},
+    {id:'learn',  t:'Learn',  ic:'🎓', what:'Lessons on running a business, owners\' stories and why the app works this way'},
     {id:'settings', t:'Settings', ic:'⚙️', what:'Store setup, modules and logins', owner:true}
   ];
   // Group order inside each area. Screens listed here that are not built yet (open pull requests) are simply skipped.
@@ -37,10 +38,11 @@
     stock:  {'Shelves':['inventory','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['titles','orders','catalogs','pricing','receiving','allin','wantbook','listorder','tobuy','testbuys','orderlog','keepstock','trends','mailwatch'],
              'Vendors':['vendors','vendorsetup']},
     grow:   {'Customers and community':['whois','customers','phone','custvoice','events','impact'], 'Get the word out':['social','post'], 'Plans':['decide','ripple','opps'], 'Your space':['space'], 'More':[]},
-    settings: {'This store':['start','setup','facts','bizinfo','papers','modules','logins','access','safety','scanner'], 'About this app':['credits']}
+    learn:  {'Lessons':['basics','checkup','stories'], 'Why it works':['why','backing']},
+    settings: {'This store':['start','setup','storeway','facts','bizinfo','papers','modules','logins','access','safety','scanner'], 'About this app':['credits']}
   };
   // Screens reached by link only, so the right area lights up and the back link goes there.
-  const HIDDEN_AREA = {shipment:'stock', decision:'grow', hrfile:'people', hirecand:'people', purchases:'money', course:'people', courseedit:'people', cashtrain:'home', opp:'grow', regular:'grow'};
+  const HIDDEN_AREA = {lesson:'learn', story:'learn', shipment:'stock', decision:'grow', hrfile:'people', hirecand:'people', purchases:'money', course:'people', courseedit:'people', cashtrain:'home', opp:'grow', regular:'grow'};
   // Home cards whose module lives elsewhere but belong on Today ("this week's money in one line", who's working, the drawer).
   const MOD_AREA = {weekly:'home', shifts:'home', till:'home', frontdesk:'home'};
   // Screens their module reaches by link only, worth a tile of their own in an area.
@@ -108,6 +110,9 @@
     const asked = ((S().voice && S().voice.cust) || []).filter(x => x.site === site() && x.kind === 'asked' && x.at >= addDays(isoDay(new Date()), -30)).length;
     return {n:String(open), label: open === 1 ? 'decision in the works' : 'decisions in the works', sub: asked+' customer request'+(asked === 1 ? '' : 's')+' for things we don\'t carry in the last 30 days.',
       act:ds.length ? null : {t:'Plan your first decision', href:'#/decide'}}; };
+  HEAD.learn = () => { const B = window.SSBasicsData, ids = B ? Object.keys(B.lessons || {}) : [];
+    const done = ids.filter(id => { const p = A.basicsProgress && A.basicsProgress(id); return p && p.total && p.done >= p.total; }).length;
+    return {n:done+' of '+ids.length, label:'lessons done', sub:'Each one is 30 seconds on top, and as deep as you want below.'}; };
   HEAD.settings = () => ({n:A.site().name, label:'', sub:A.btype().name});
 
   // ---------- things that need you (Today) ----------

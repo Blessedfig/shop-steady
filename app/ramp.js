@@ -372,7 +372,12 @@
         if (open){ open.remove(); open = null; q.setAttribute('aria-expanded','false'); return; }
         open = explain(id); (h1.closest('.head') || h1).after(open); q.setAttribute('aria-expanded','true'); }}, '?');
       h1.append(' ', q); }
-    const hs = document.getElementById('helpSel'); if (hs){ hs.value = mode(); if (!hs.dataset.on){ hs.dataset.on = '1'; hs.addEventListener('change', e => setMode(e.target.value)); } }
+    const hs = document.getElementById('helpSel'); if (hs){
+      // Until someone picks, the menu says so instead of showing a choice they never made.
+      const unset = !devMode() && !myPlan(); let o0 = hs.querySelector('option[value=""]');
+      if (unset && !o0){ o0 = document.createElement('option'); o0.value = ''; o0.disabled = true; o0.textContent = 'Not chosen yet'; hs.prepend(o0); }
+      if (!unset && o0) o0.remove();
+      hs.value = unset ? '' : mode(); if (!hs.dataset.on){ hs.dataset.on = '1'; hs.addEventListener('change', e => setMode(e.target.value)); } }
     if (mode() !== 'new') return;
     if (A.skills && A.skills.knows(id)) return; // they can already do this job alone (skills.js)
     const p = myPlan(), here = location.hash || '#/home';

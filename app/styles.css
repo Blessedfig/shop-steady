@@ -316,6 +316,15 @@ nav.side a.settings{margin-top:1rem;border-top:1px solid var(--line);border-radi
   body:not(.simple) nav.side a{flex-direction:column;gap:.15rem;padding:.4rem .1rem;font-size:.78rem;text-align:center;white-space:nowrap;min-height:56px;justify-content:center}
   body:not(.simple) nav.side .ic{font-size:1.2rem}
 }
+/* phones: the area tabs sit at the bottom, under the thumb (UX rule Nov 27, critique Dec 6); the floating Note and
+   Ask June buttons ride just above them, small, and the page leaves room so they never cover the last lines */
+@media (max-width:640px){
+  body:not(.simple):not(.kiosk) nav.side{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:29;background:var(--surface);border-top:1px solid var(--line);border-bottom:0;padding-bottom:max(.3rem,env(safe-area-inset-bottom));box-shadow:0 -6px 18px -12px rgba(20,50,35,.45)}
+  body:not(.simple):not(.kiosk) main{padding-bottom:170px}
+  body:not(.simple):not(.kiosk) .fab,body:not(.simple):not(.kiosk) .notefab{bottom:calc(76px + env(safe-area-inset-bottom))}
+  .fab,.notefab{padding:.45rem .85rem;min-height:44px;font-size:.9rem}
+  body.simple main{padding-bottom:110px}
+}
 /* scanners and camera (scan.js) */
 .camwrap:empty{display:none}
 .camwrap{margin-top:.6rem;display:grid;gap:.5rem;justify-items:start}
@@ -1009,3 +1018,9 @@ li.right{font-weight:600;color:var(--pine)}
 .rrtip{margin:0}
 /* a hidden grid stays hidden (Expenses' meal questions showed for every category: .grid's display beat [hidden]) */
 .grid[hidden]{display:none}
+/* lesson gem (Dec 6): the point in one line, the steps, then "Tell me more" */
+.bas-gem .bas-gem-t{font-size:1.15rem;font-weight:600;color:var(--pine);margin:.2rem 0 .6rem}
+.bas-more>summary{list-style:none;cursor:pointer;margin:.25rem 0;display:inline-flex}
+.bas-more>summary::-webkit-details-marker{display:none}
+.bas-more[open]>summary{margin-bottom:.75rem}
+.bas-more{display:grid;gap:1rem}
