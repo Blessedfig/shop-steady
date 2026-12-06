@@ -51,7 +51,7 @@
     now:'The checklist is what lets you go home and stop thinking about whether you locked up. A ticked step is on the record as done by you.',
     tip:'Tick each step as you do it, not all at the end. Can\'t do one? Tap "Report not done" and say why.',
     short:['Checklists aren\'t for beginners. They\'re for busy people. When the store is slammed, anyone can forget the one step that matters: the back door, the deposit, the special-order shelf.',
-      'Surgeons, pilots and nuclear plants use them for the same reason. A short list at the right moment catches the obvious thing a tired expert skips.'],
+      'Surgeons, pilots and nuclear plants use them for the same reason. A short list at the right moment catches the obvious thing a tired expert skips. It only works when it is short and fits how the store really runs: when hospitals were simply ordered to use one, nothing improved.'],
     steps:['Open the checklist at the start, not after you\'re done.',
       'Do the step, then tick it. One at a time, in order.',
       'Can\'t do a step? Tap "Report not done" and say why. That\'s not a failure; it\'s the list working.',

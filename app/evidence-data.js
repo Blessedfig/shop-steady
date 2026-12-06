@@ -31,7 +31,7 @@
     scheduling:{n:11, t:'Scheduling', report:'evidence/11-13-scheduling-hiring-training.md'},
     hiring:{n:12, t:'Hiring', report:'evidence/11-13-scheduling-hiring-training.md'},
     training:{n:13, t:'Training and skills', report:'evidence/11-13-scheduling-hiring-training.md'},
-    checklists:{n:16, t:'Checklists and handoffs', report:null},
+    checklists:{n:14, t:'Checklists and handoffs', report:'evidence/14-checklists.md'},
     staffvoice:{n:17, t:'Staff voice', report:null},
     events:{n:12, t:'Events and community', report:null},
     smalltown:{n:18, t:'Small-town retail', report:null},
@@ -230,6 +230,10 @@
     ["ingold2015", "hiring", "Situational interview questions (\"What would you do if...\") have meta-analytic validities around .41 to .47, about as good as past-behavior questions; both work when everyone gets the same ones and answers are scored.", "Ingold et al., Journal of Business and Psychology, 2015 (citing Taylor & Small 2002 and others)", "https://doc.rero.ch/record/332970/files/10869_2014_Article_9368.pdf", 2015, "Study plus meta-analytic citations", "Meta-analyses cited", "r = .41-.47", "some", "direct", "full text", "hire:interview"],
     ["adesope2017", "training", "Across 272 results from 15,427 people, answering practice questions beat re-reading the same material (g = 0.51), with or without feedback; the benefit was biggest when checked days later.", "Adesope, Trevisan & Sundararajan, Review of Educational Research, 2017 (meta-analysis)", "https://education.wsu.edu/documents/2018/01/rethinking-use-tests.pdf/", 2017, "Meta-analysis", "118 articles, 15,427 people", "g = 0.51 vs restudy", "solid", "partly", "full text", "lesson:skills"],
     ["kluger1996", "training", "Feedback improves performance on average (d = .41 across 131 studies), but results vary a lot and some feedback makes people worse, especially feedback that threatens self-esteem instead of pointing at the task.", "Kluger & DeNisi, Psychological Bulletin, 1996 (via CEBMA review)", "https://cebma.org/assets/Uploads/Files/REA-Feedback-Main-Findings.pdf", 1996, "Meta-analysis", "131 studies, 12,652 people", "d = .41, highly variable", "solid", "direct", "review summary", "lesson:skills"],
+    // Round 14 (Dec 6): checklists and handoffs
+    ["starmer2014", "checklists", "At nine hospitals (10,740 admissions), a standard handoff routine (a fixed format for spoken and written handoffs, plus training and observation) cut medical errors 23% and preventable harm 30%, without making handoffs longer.", "Starmer et al., New England Journal of Medicine, 2014 (I-PASS)", "https://pubmed.ncbi.nlm.nih.gov/25372088/", 2014, "Prospective before/after, 9 sites", "10,740 admissions", "-23% errors, same handoff time", "some", "partly", "abstract", "lesson:handoff"],
+    ["urbach2014", "checklists", "When Ontario required all 101 hospitals to use a surgical checklist, deaths, complications, stays and readmissions did not improve. The editorial blamed rollout by mandate: checklists work when adapted locally, trained and owned by the team.", "Urbach et al., New England Journal of Medicine, 2014 (with Leape editorial)", "https://psnet.ahrq.gov/issue/introduction-surgical-safety-checklists-ontario-canada", 2014, "Population before/after", "101 hospitals", "No improvement", "some", "partly", "summary", "lesson:checklist course:openclose"],
+    ["degani1993", "checklists", "NASA's checklist study: misused or skipped normal checklists show up often in aircraft accidents; design (length, order, format) and the work culture around them decide whether crews use them.", "Degani & Wiener, Human Factors, 1993 (NASA)", "https://ntrs.nasa.gov/citations/19930068509", 1993, "Field study and design review", "Airline crews", "Not measured", "thin", "partly", "abstract", "lesson:checklist"],
   ];
   const FINDINGS = {};
   ROWS.forEach(([id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses]) => {
@@ -268,7 +272,7 @@
     'lesson:greet':{ids:['hennig2006','grandey2005','fiske2007','kaltcheva2006'], vs:['gunnery2013','mehrabian2009'], note:'A real smile beats a big one; the eye crinkle can be faked, and "words are 7%" is a myth.'},
     'lesson:talkers':{ids:['sandstrom2014']},
     'lesson:drawer':{kind:'research', ids:['osha2009'], note:'Counting back is official guidance; how much it cuts errors has not been studied in stores. Keeping little cash in the drawer and using a drop safe is federal safety guidance.'},
-    'lesson:checklist':{ids:['tonhuckman2008','haynes2009','gollwitzer2006'], gap:'checklists', note:'The strongest checklist study is from hospitals, before and after, not randomized.'},
+    'lesson:checklist':{ids:['tonhuckman2008','haynes2009','gollwitzer2006','degani1993'], vs:['urbach2014'], note:'Checklists cut errors in hospital studies, but a checklist ordered from above and never made the team\'s own did nothing in Ontario. Keep it short and fitted to the store.'},
     'lesson:takeorder':{ids:['nccmerp','vanbaaren2003']},
     'lesson:findout':{vs:['dematos2007'], note:'Fix problems fast, but a fixed mistake rarely makes people more loyal than no mistake.'},
     'lesson:pickup':{ids:['redelmeier2003','bitner1990','howard1995','peck2009','victorino2012','rind1995'], vs:['dematos2007'], note:'Lines are starting points: heavy scripts hurt when the help is tailored, and a fixed mistake rarely beats no mistake.'},
@@ -283,7 +287,7 @@
     'lesson:checkin':{ids:['dehoratius2008','raman2001','fairedamage']},
     'lesson:outlist':{ids:['anderson2006','sloot2005','goel2010']},
     'lesson:schedule':{ids:['williams2018','kesavan2014','mani2015','harknett2020','choper2022','schneider2019','seattle2021'], note:'The sales gain comes from one randomized test (Gap); the worker-side studies are large surveys, so they show links, not proof. Too many part-timers can hurt as much as too few.'},
-    'lesson:handoff':{ids:['haynes2009'], gap:'checklists', note:'The "80% of serious errors" handoff figure has no data behind it on the page.'},
+    'lesson:handoff':{ids:['starmer2014','haynes2009'], note:'The "80% of serious errors" handoff figure has no data behind it. The best handoff evidence is from hospitals, before and after, not randomized.'},
     'lesson:rewards':{ids:['liu2007','kivetz2006','nunes2006','belli2022','leenheer2002'], vs:['reichheld','sharp1997'], note:'Programs help occasional customers most; the famous Bain profit figure has no data.'},
     'lesson:teamvoice':{ids:['detert2007','edmondson1999'], gap:'staffvoice', note:'A manager who really listens matters more than an open-door policy; the effects are modest.'},
     'lesson:events':{ids:['raffaelli2020'], gap:'events'},
@@ -291,7 +295,7 @@
     'course:frontdesk':{kind:'research', ids:['fiske2007','grammer1988','hennig2006','dehoratius2008','huang2017']},
     'course:specialorders':{kind:'research', ids:['nccmerp','vanbaaren2003','redelmeier2003','bitner1990']},
     'course:service':{kind:'research', ids:['bitner1990','hennig2006','huang2017','hulsheger2011'], vs:['dematos2007'], note:'A fixed mistake rarely beats no mistake; don\'t plan on it.'},
-    'course:openclose':{kind:'research', ids:['tonhuckman2008','haynes2009','gollwitzer2006'], gap:'checklists'},
+    'course:openclose':{kind:'research', ids:['tonhuckman2008','haynes2009','gollwitzer2006'], vs:['urbach2014']},
     'course:safety':{kind:'research', ids:['faulkner2001','osha2009','wellford1997','hunter1999'], vs:['tarkkleck2004'], note:'In store robberies, clerks who resisted were hurt more often, and OSHA says hand it over. National victim surveys find resisting cuts injury in personal attacks, but those are not robberies of a store\'s money, which insurance replaces.'},
     'course:pos':{kind:'howto'},
     'course:ordering':{kind:'research', ids:['fisher1996','schweitzer2000','dehoratius2008','fmi2002','brokesova2025','gaur2005']},

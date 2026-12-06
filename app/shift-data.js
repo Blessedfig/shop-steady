@@ -115,7 +115,7 @@
   handoff: {ch:'shift', ic:'🔁', t:'The note for the next shift: one minute at closing', min:2, who:'staff',
     now:'Whatever you promised a customer, or half-finished, lives only in your head until you write it down. The next person can\'t keep a promise they never heard.',
     tip:'Before you leave, fill in only what applies: not finished, promised a customer, coming in, anything odd. The next shift sees it first thing on Today.',
-    short:['Most dropped balls in a shop happen between shifts: a call nobody returned, a box nobody knew was coming. Hospitals found the same thing and fixed it with a short, standard handoff.',
+    short:['A lot of dropped balls in a shop happen between shifts: a call nobody returned, a box nobody knew was coming. Hospitals found the same thing, and a short, standard handoff cut their errors by about a quarter.',
       'This screen is that handoff: four prompts, all optional. The next person taps Got it, so you know they saw it.'],
     steps:['At closing, open Note for next shift.',
       'Not finished: what\'s half done.',
