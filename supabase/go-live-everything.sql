@@ -13,6 +13,7 @@
 --   customers.sql customer memory (manager and owner only)
 --   papers.sql    business papers kit (owner only, private file storage)
 --   facts.sql     store facts: rooms, hours, routines and settings every feature reads (Dec 5)
+--   rentals.sql   rental money per unit is manager and owner only (Dec 6)
 begin;
 
 -- ######################################################################
@@ -2132,7 +2133,7 @@ select public.is_owner() as you_are_owner, (select files_left from public.record
 -- ever saved where staff could read it.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 drop policy if exists "members read app data" on public.app_docs;
@@ -2176,7 +2177,7 @@ select public.private_doc('hr') as hr_private, public.private_doc('decisions') a
 -- owner's device.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 create or replace function public.owner_doc(k text) returns boolean language sql immutable as $$
@@ -2224,7 +2225,7 @@ select public.owner_doc('payroll') as payroll_owner_only;
 -- The app keeps 'opps' on the device until this has run (it asks private_doc('opps') first).
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 select public.private_doc('opps') as opps_private, public.private_doc('decisions') as decisions_private;
@@ -3814,7 +3815,7 @@ on conflict (id) do nothing;
 -- Every file that defines private_doc lists 'handmoney' too, so running an older file again keeps it private.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 select public.private_doc('handmoney') as handmoney_private;
@@ -4339,7 +4340,7 @@ select public.is_owner() as you_are_owner, (select count(*) from cron.job where 
 -- Every file that defines private_doc lists 'handmoney' too, so running an older file again keeps it private.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 select public.private_doc('handmoney') as handmoney_private;
@@ -4551,7 +4552,7 @@ grant execute on function public.security_status() to authenticated;
 -- Shift leads, managers and the owner see everything as before. The app reads through read_docs(), which does the
 -- hiding; Front desk logins can't read those three areas straight from the table any more.
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays') $$;
 grant execute on function public.private_doc(text) to authenticated;
 create or replace function public.masked_doc(k text) returns boolean language sql immutable as $$
   select k in ('inv','receiving','shifts') $$;
@@ -4676,7 +4677,7 @@ select require_mfa as two_step_required, exists (select 1 from pg_trigger where 
 
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 create table if not exists public.shopify_customers (
@@ -5125,5 +5126,20 @@ do $$ begin
   $f$;
 end $$;
 
+
+-- ######################################################################
+-- rentals.sql
+-- ######################################################################
+-- Rental money (app/staymoney.js), Dec 6 2026. Run once: Supabase > SQL Editor > New query > paste > Run. Safe to run again.
+-- (Also part of go-live-everything.sql.)
+--
+-- Airbnb and Vrbo income per unit (guest names, payouts, what each unit earned) is kept in the shared area 'stays'.
+-- Only a store manager or the owner can read or save it, like expenses and the cash forecast, so staff phones never get
+-- it. The app shares rental money only after this has run; until then it stays on the device where it was brought in.
+-- Every other file that lists the private areas (secure.sql, customers.sql...) lists 'stays' too, so running an older
+-- file again never makes it readable by staff.
+create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays') $$;
+grant execute on function public.private_doc(text) to authenticated;
 
 commit;

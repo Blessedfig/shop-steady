@@ -211,6 +211,8 @@
     ownerpay:['Pay yourself on a schedule, and set aside the tax, before the month eats it.', 'cash'],
     week:['Last week in five numbers. Watching weekly beats a surprise at year end.', 'cash'],
     cashflow:['Can the bank account cover what\'s coming? Know before the bill arrives.', 'cash'],
+    stays:['Each unit\'s money in and money out on one line, so you know which rooms pay for themselves and what a booked night really leaves you.', 'cash'],
+    lines:['The store, the rentals and anything else you run, side by side, so one doesn\'t quietly carry another.', 'cash'],
     heading:['An honest read on the next three years, while there is still time to steer: keep going, fix a gap, or change course.', 'decisions'],
     space:['Where things sit decides what gets found and bought, and how many questions you answer; your room sizes also fill the tax split and license forms.', 'decisions'],
     facts:['Tell the app once and every screen has it: no fact typed twice, no two screens disagreeing, and a new manager finds it all in one place.', 'handoffs'],

@@ -54,8 +54,17 @@ window.APP_DATA = {
     exp: [
       {site:'main', date:'2026-11-03', cat:'Inventory purchases', amt:412.50, note:'Publisher order (sample)'},
       {site:'main', date:'2026-11-10', cat:'Rent or mortgage', amt:1800, note:'Sample'},
-      {site:'stays', date:'2026-11-12', cat:'Supplies', amt:96.00, note:'Towels and coffee (sample)'}
-    ]
+      {site:'stays', date:'2026-11-12', cat:'Supplies', amt:96.00, note:'Towels and coffee (sample)'},
+      {site:'stays', date:'2026-11-14', cat:'Cleaning and janitorial', amt:45.00, unit:'Unit A', note:'Turnover clean (sample)'},
+      {site:'stays', date:'2026-11-21', cat:'Cleaning and janitorial', amt:45.00, unit:'Unit B', note:'Turnover clean (sample)'},
+      {site:'main', date:'2026-11-18', cat:'Utilities', amt:420.00, note:'Building electric and gas (sample)'}
+    ],
+    // Rental money (staymoney.js): sample stays, as an Airbnb or Vrbo download would bring them in
+    stays: {stays: {units:['Unit A', 'Unit B', 'Unit C'], map:{'Sample loft':'Unit A', 'Sample suite':'Unit B'}, split:'nights', alloc:[{id:'al1', cat:'Utilities', from:'main', pct:30}], imports:[], sales:{}, rates:{state:5, county:0.5, city:''},
+      inc:[
+        {id:'si1', src:'airbnb', kind:'stay', key:'airbnb|stay|HMSAMPLE1|', code:'HMSAMPLE1', listing:'Sample loft', unit:'Unit A', guest:'Sample Guest', checkIn:'2026-11-07', checkOut:'2026-11-09', nights:2, gross:250, cleaning:45, fees:7.50, tax:13.75, taxBy:'platform', payout:242.50, paidOn:'2026-11-08'},
+        {id:'si2', src:'airbnb', kind:'stay', key:'airbnb|stay|HMSAMPLE2|', code:'HMSAMPLE2', listing:'Sample loft', unit:'Unit A', guest:'Sample Guest', checkIn:'2026-11-20', checkOut:'2026-11-23', nights:3, gross:345, cleaning:45, fees:10.35, tax:18.98, taxBy:'platform', payout:334.65, paidOn:'2026-11-21'},
+        {id:'si3', src:'vrbo', kind:'stay', key:'vrbo|SAMPLE-VR1|r1', code:'SAMPLE-VR1', listing:'Sample suite', unit:'Unit B', guest:'Sample Guest', checkIn:'2026-11-14', checkOut:'2026-11-16', nights:2, gross:230, cleaning:0, fees:18.40, tax:12.65, taxBy:'platform', payout:211.60, paidOn:'2026-11-15'}]}}
   },
   EXP_CATS: ['Inventory purchases','Supplies','Shipping and postage','Rent or mortgage','Utilities','Phone and internet','Payroll','Payroll taxes','Insurance','Licenses and permits','Card processing fees','Software and subscriptions','Marketing and events','Meals (business)','Travel','Vehicle (actual costs)','Professional fees','Education and training','Repairs','Other']
 };
