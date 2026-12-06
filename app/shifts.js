@@ -467,6 +467,7 @@
     note = String(note || '').slice(0,300);
     X().reports = X().reports || [];
     X().reports.unshift({id:uid(), site:S().site, date:today(), task, by:who || A.me(), at:new Date().toISOString(), photo, note, status:'open'});
+    if (A.pushOut) A.pushOut('reports', 'Step not done', String(task).slice(0, 120), '#/checklists');
     if (X().reports.length > 60) X().reports.length = 60; // keeps this browser's storage small until photos move to the database
     A.save(); toast('Report sent to managers'); A.route();
   }

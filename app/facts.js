@@ -302,7 +302,7 @@
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') flush().then(pull).catch(() => {}); });
     window.addEventListener('online', () => flush().then(pull).catch(() => {}));
   }
-  if (A.demo) document.addEventListener('DOMContentLoaded', () => { migrate().catch(() => {}); });
+  if (A.demo) A.afterAll(() => { migrate().catch(() => {}); });
 
   // ---------- "Where this is used" ----------
   function usedBy(k){ return (FD.USED[k] || []).filter(v => A.VIEWS[v]).map(v => ({id:v, t:A.VIEWS[v].t, ic:A.VIEWS[v].ic})); }
@@ -547,5 +547,5 @@
   A.register({id:'facts', name:'Store facts', what:'Everything about your store told once (rooms and sizes, hours, place, margin target, routines) and reused by every screen.', tiers:['staff','lead','manager','owner'],
     views:{facts:{t:'Store facts', ic:'🧱', render:view, min:'lead', area:'settings', group:'This store'}}});
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('facts')) t.modules.push('facts'); });
-  document.addEventListener('DOMContentLoaded', () => { if (A.addScreenTips) A.addScreenTips({facts:'Each thing about your store, told once. Change it here and every screen that uses it follows. "Also used by" shows where.'}); });
+  A.afterAll(() => { if (A.addScreenTips) A.addScreenTips({facts:'Each thing about your store, told once. Change it here and every screen that uses it follows. "Also used by" shows where.'}); });
 })();

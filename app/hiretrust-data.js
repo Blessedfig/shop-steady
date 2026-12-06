@@ -89,9 +89,9 @@
   ];
 
   const CAST = {
-    margot:{name:'Margot Vance', role:'The MBA', ic:'📈'},
-    augustus:{name:'Augustus Harlan', role:'The old entrepreneur', ic:'🧭'},
-    roscoe:{name:'Roscoe Pell', role:'The lawyer', ic:'⚖️'},
+    margot:{name:'Margot Vance', role:'The MBA, in your corner', ic:'📈'},
+    augustus:{name:'Augustus Harlan', role:'Old entrepreneur, investing in downtown', ic:'🧭'},
+    roscoe:{name:'Roscoe Pell', role:'The lawyer who knows the lines', ic:'⚖️'},
     june:{name:'June', role:'Gets people using the tools', ic:'📱'},
     sam:{name:'Sam', role:'The new hire', ic:'🙋'}
   };

@@ -109,9 +109,30 @@
       sub:'Sales '+money(s.net)+' minus item costs '+money(s.cogs)+', labor about '+money(lab)+' and other spending '+money(o)+'.'+(s.missing ? ' '+s.missing+' sales lines have no cost yet.' : '')};
     monthCache = {key, at:Date.now(), x}; return x;
   }
+  // Today's good-news line: yesterday's sales, once Shopify sales sync (managers and owners).
+  async function yesterday(){
+    const today = isoDay(new Date()), y = addDays(today, -1), s = await sales(y, today);
+    if (!s || !s.lines || !(s.net > 0)) return null;
+    const g = window.SSAreas.greeting ? window.SSAreas.greeting() : 'Hello';
+    return {n:money(s.net).replace(/\.\d\d$/,''), label:'in sales yesterday', sub:g+'. Here\'s the one next step; the rest can wait a minute.'};
+  }
+  // Mondays (Christian, Dec 6): Today leads with how last week really went, next to the week before, one tap to the details.
+  // A week that came out ahead leads with what was left over; a short week leads with sales and says the shortfall plainly.
+  async function lastWeek(){
+    const wk = addDays(weekStart(isoDay(new Date())), -7), [a, b] = await Promise.all([week(wk), week(addDays(wk, -7))]);
+    if (!a.s || !a.s.lines) return yesterday();
+    const g = window.SSAreas.greeting ? window.SSAreas.greeting() : 'Hello', r = v => money(v).replace(/\.\d\d$/,'');
+    const before = b.s && b.s.lines ? ' The week before: sales '+r(b.s.net)+', left over '+r(b.left)+'.' : '';
+    const lab = a.s.net ? ' Labor was '+pct(a.l.cost, a.s.net)+' of sales.' : '';
+    const act = {t:'See last week', href:'#/week/'+wk};
+    if (a.left >= 0) return {n:r(a.left), label:'left over last week', sub:g+'. Sales '+r(a.s.net)+'.'+lab+before, act};
+    return {n:r(a.s.net), label:'in sales last week', sub:g+'. After item costs, labor and other costs the week came out '+r(-a.left)+' short.'+lab+before, act};
+  }
+  const monday = () => new Date().getDay() === 1;
+  if (window.SSAreas) window.SSAreas.headline('home', () => { if (A.demo || !A.sb || !isMgr()) return null; return monday() ? lastWeek() : yesterday(); });
   if (window.SSAreas) window.SSAreas.headline('money', () => { if (A.demo || !A.sb || !isMgr()) return null; return month(); });
 
-  A.ownerHooks.push(v => { if (A.demo || !A.sb) return;
+  A.ownerHooks.push(v => { if (A.demo || !A.sb || monday()) return; // on Mondays it is Today's headline instead
     const wk = addDays(weekStart(isoDay(new Date())), -7), c = h('div',{class:'card'}, h('h2',null,'Last week'), h('p',{class:'muted small'},'Adding it up…')); v.append(c);
     week(wk).then(a => { c.lastChild.remove(); if (!a.s || !a.s.lines){ c.append(h('p',{class:'small muted'},'No Shopify sales synced for last week yet. ', h('a',{href:'#/shopify'},'Shopify'))); return; }
       c.append(h('p',null, 'Sales '+money(a.s.net)+' · labor '+pct(a.l.cost, a.s.net)+' of sales · left over '+money(a.left)+'. ', h('a',{href:'#/week/'+wk},'Details'))); })

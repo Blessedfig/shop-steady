@@ -41,7 +41,10 @@
           const st = S().setup[here.id] = S().setup[here.id] || {};
           if (name.value.trim()) st.name = name.value.trim();
           if (type !== st.type && S().mods[here.id]) delete S().mods[here.id];
-          st.type = type; A.fillSwitchers(); go(1); }},'Next'), skip(0)));
+          st.type = type; A.fillSwitchers();
+          // Then the three questions for how the store talks (storeway.js), on the same step.
+          if (A.storeWay && !A.storeWay.answered()){ card.textContent = ''; card.append(dots(0), h('span',{class:'eyebrow'}, 'Step 1 of '+STEPS.length+' · '+STEPS[0]), A.storeWay.form(() => go(1), 'Next')); return; }
+          go(1); }},'Next'), skip(0)));
     }
     else if (i === 1){
       if (ownerOnTeam()){ card.append(h('h2',null,'You\'re already on the team'), h('p',null,'Your PIN works on the store tablet. Change it any time under People › Team.'),
@@ -96,12 +99,14 @@
   // Today: "Start here" until quick start is done or hidden
   const HIDE = 'stube-quickstart-hidden';
   const hidden = () => { try { return localStorage.getItem(HIDE) === S().site; } catch(e){ return false; } };
+  // One path for a new owner (critique Dec 6): June's "Start here" card leads to quick start first (step 1 of 2),
+  // then the hand-over (step 2 of 2). Today keeps only a quiet "I'm already set up" link here.
+  A.quickStartLeft = () => isOwner() && !Q().done && !hidden() ? {step:Q().step || 0, of:STEPS.length} : null;
   A.ownerStart = v => {
-    if (!isOwner() || Q().done || hidden()) return false;
-    v.append(h('div',{class:'card qsstart'}, h('h2',null,'Start here: get your store running'),
-      h('p',null,'Five short steps, about 5 minutes. Skip anything and come back to it later.'),
-      h('div',{class:'row'}, h('a',{class:'btn',href:'#/start'}, Q().step ? 'Keep going (step '+(Q().step+1)+' of '+STEPS.length+')' : 'Start'),
-        h('button',{class:'linkbtn',type:'button',onclick:() => { try { localStorage.setItem(HIDE, S().site); } catch(e){} A.route(); }},'I\'m already set up'))));
+    if (!A.quickStartLeft()) return false;
+    if (!window.SSJune && !window.SSRamp) v.append(h('div',{class:'card qsstart'}, h('h2',null,'Start here: get your store running'),
+      h('p',null,'Five short steps, about 5 minutes. Skip anything and come back to it later.'), h('a',{class:'btn',href:'#/start'},'Start')));
+    v.append(h('p',{class:'small'}, h('button',{class:'linkbtn',type:'button',onclick:() => { try { localStorage.setItem(HIDE, S().site); } catch(e){} A.route(); }},'Already set up? Hide the quick start')));
     return true;
   };
   A.register({id:'setup', name:'Setup', what:'Location name, business type and role names.', tiers:['owner'],

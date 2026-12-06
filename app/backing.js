@@ -85,5 +85,5 @@
   }
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('backing')) t.modules.push('backing'); });
   A.register({id:'backing', name:'The evidence behind every tutorial', what:'Every lesson, course and guide with how strong its research is, and which still need checking.', tiers:['manager','owner'],
-    views:{backing:{t:'The evidence behind every tutorial', ic:'🔬', render:view, area:'grow', group:'Plans'}}});
+    views:{backing:{t:'The evidence behind every tutorial', ic:'🔬', render:view, area:'learn', group:'Why it works'}}});
 })();

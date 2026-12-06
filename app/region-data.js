@@ -57,20 +57,20 @@ window.SSRegion = (function(){
         {q:'paying for papers in produce', src:'Dessureau 1922, p. 11', use:'barter and trade credit, then and now'}
       ],
       // Present-day speech. The research found dialect only at regional level (North Central English), and nothing on
-      // local humor, so every line waits for Christian. ok:false lines are never shown.
+      // local humor, so every line waited for Christian; he approved all 10 on Dec 6 2026. Use sparingly (Sam, Walt). ok:false lines are never shown.
       phrases:[
-        {say:'Come with?', src:'North Central dialect (Antigo regional culture and population studies, weak: region extrapolated to Antigo)', ok:false},
-        {say:'Bring it with.', src:'same', ok:false},
-        {say:'How goes it?', src:'same', ok:false},
+        {say:'Come with?', src:'North Central dialect (Antigo regional culture and population studies, weak: region extrapolated to Antigo)', ok:true, by:"Christian, Dec 6 2026"},
+        {say:'Bring it with.', src:'same', ok:true, by:"Christian, Dec 6 2026"},
+        {say:'How goes it?', src:'same', ok:true, by:"Christian, Dec 6 2026"},
         // Wisconsin Englishes Project and Salmons, via the Midwest research doc (claude.ai/artifact/5vTSaTcU9qtbdTBe4zbqt1).
         // Grammar features first; never spell an accent; the strongest local voice goes to the warmest, smartest character.
-        {say:'Come here once.', note:'"once" as a softener (German mal)', src:'Wisconsin Englishes Project', ok:false},
-        {say:'Is the coffee on yet?', note:'"yet" meaning still', src:'Wisconsin Englishes Project', ok:false},
-        {say:'Can you borrow me a pen?', note:'"borrow" meaning lend', src:'Wisconsin Englishes Project', ok:false},
-        {say:'Ope.', note:'northern Wisconsin and Minnesota; a fit for Sam\'s fumbles', src:'Wisconsin Englishes Project', ok:false},
-        {say:'bubbler', note:'drinking fountain', src:'Wisconsin Englishes Project', ok:false},
-        {say:'golden birthday', src:'Wisconsin Englishes Project', ok:false},
-        {say:'sheepshead', note:'the card game', src:'Wisconsin Englishes Project', ok:false}
+        {say:'Come here once.', note:'"once" as a softener (German mal)', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"},
+        {say:'Is the coffee on yet?', note:'"yet" meaning still', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"},
+        {say:'Can you borrow me a pen?', note:'"borrow" meaning lend', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"},
+        {say:'Ope.', note:'northern Wisconsin and Minnesota; a fit for Sam\'s fumbles', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"},
+        {say:'bubbler', note:'drinking fountain', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"},
+        {say:'golden birthday', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"},
+        {say:'sheepshead', note:'the card game', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"}
       ],
 
       lessons:{

@@ -43,6 +43,21 @@ begin
   select data into d from public.app_docs where key = 'shifts';
   if jsonb_array_length(d -> 'punches' -> 'main') <> 3 then raise exception 'shifts save lost punches: %', d -> 'punches'; end if;
 end $$;
+-- phone alerts: nobody signed in reads the push key; each person sees only their own devices
+reset role;
+insert into public.push_keys (id, public_key, private_key) values (1, 'pub', 'secret') on conflict (id) do nothing;
+insert into public.push_subs (email, endpoint, p256dh, auth) values ('owner@test.local', 'https://push.test/owner', 'k', 'a') on conflict do nothing;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"desk@test.local","sub":"00000000-0000-0000-0000-000000000001"}', true);
+do $$
+declare n int;
+begin
+  begin perform 1 from public.push_keys; raise exception 'staff could read the push key';
+  exception when insufficient_privilege then null; end;
+  select count(*) into n from public.push_subs; if n <> 0 then raise exception 'staff saw someone else''s alert devices'; end if;
+  insert into public.push_subs (endpoint, p256dh, auth) values ('https://push.test/desk', 'k', 'a');
+  select count(*) into n from public.push_subs; if n <> 1 then raise exception 'staff should see only their own device, saw %', n; end if;
+end $$;
 -- the owner still sees everything
 set local role authenticated;
 select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002"}', true);

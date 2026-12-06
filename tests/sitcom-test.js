@@ -64,15 +64,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   for (const [vp, tag] of [[{ width: 1280, height: 900 }, 'desktop'], [{ width: 390, height: 844 }, 'phone']]) {
     const page = await mk(vp);
     await view(page, 'owner', '#/lesson/insurance'); await settle(page);
+    await page.evaluate(() => { const m = document.querySelector('.bas-more'); if (m) m.open = true; }); await page.waitForTimeout(200);
     const n = await page.locator('.sc-still').count(); ok(n === 3, tag + ': owner sees 3 stills (' + n + ')');
     const loaded = await page.$$eval('.sc-frame img', a => a.filter(i => i.naturalWidth > 0).length); ok(loaded === 3, tag + ': all 3 pictures load');
-    // order: still 1 before the 30-second card, still 2 between it and Do this, still 3 after Do this
+    // Gem first (Dec 6): the gem and Do this, then still 1; "Tell me more" holds the 30-second card, then stills 2 and 3
     const order = await page.evaluate(() => { const kids = [...document.querySelector('.bas-lesson').children];
-      const ix = sel => kids.findIndex(k => k.matches(sel) || k.querySelector(sel));
-      const stills = kids.map((k, i) => k.classList.contains('sc-wrap') ? i : -1).filter(i => i >= 0);
-      const short = ix('.bas-short'), steps = kids.findIndex(k => /Do this/.test((k.querySelector('h2') || {}).textContent || ''));
-      return stills.length === 3 && stills[0] < short && short < stills[1] && stills[1] < steps && steps < stills[2]; });
-    ok(order, tag + ': stills sit between the sections (why, 30-second, steps)');
+      const gem = kids.findIndex(k => k.matches('.bas-gem')), first = kids.findIndex(k => k.classList.contains('sc-wrap')), moreIx = kids.findIndex(k => k.matches('.bas-more'));
+      const more = kids[moreIx]; if (!more) return false; const mk = [...more.children];
+      const short = mk.findIndex(k => k.matches('.bas-short')), rest = mk.map((k, i) => k.classList.contains('sc-wrap') ? i : -1).filter(i => i >= 0);
+      return gem >= 0 && /Do this/.test(kids[gem].textContent) && gem < first && first < moreIx && rest.length === 2 && short < rest[0]; });
+    ok(order, tag + ': gem and steps first, one still, the rest under Tell me more');
     ok(await page.locator('.sc-twoshops').count() === 1, tag + ': Roscoe\'s two shops card shows');
     ok(await page.locator('.sc-laugh').count() === 0, tag + ': no laugh-track sign');
     const wide = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1); ok(wide, tag + ': no sideways scroll');

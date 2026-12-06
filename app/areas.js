@@ -24,7 +24,8 @@
     {id:'money',  t:'Money',  ic:'💰', what:'How the week went, books, taxes, loans and owner pay'},
     {id:'people', t:'People', ic:'👥', what:'Schedule, time clock, pay, training and HR files'},
     {id:'stock',  t:'Stock',  ic:'📚', what:'Shelves, counts, ordering, receiving and vendors'},
-    {id:'grow',   t:'Grow',   ic:'🌱', what:'Customers, plans, decisions and opportunities'},
+    {id:'grow',   t:'Grow',   ic:'🌱', what:'Customers, getting the word out, plans and your space'},
+    {id:'learn',  t:'Learn',  ic:'🎓', what:'Lessons on running a business, owners\' stories and why the app works this way'},
     {id:'settings', t:'Settings', ic:'⚙️', what:'Store setup, modules and logins', owner:true}
   ];
   // Group order inside each area. Screens listed here that are not built yet (open pull requests) are simply skipped.
@@ -37,10 +38,11 @@
     stock:  {'Shelves':['inventory','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['titles','orders','catalogs','pricing','receiving','allin','wantbook','listorder','tobuy','testbuys','orderlog','keepstock','trends','mailwatch'],
              'Vendors':['vendors','vendorsetup']},
     grow:   {'Customers and community':['whois','customers','phone','custvoice','events','impact'], 'Get the word out':['social','post'], 'Plans':['decide','ripple','opps'], 'Your space':['space'], 'More':[]},
-    settings: {'This store':['start','setup','facts','bizinfo','papers','modules','logins','access','safety','scanner'], 'About this app':['credits']}
+    learn:  {'Lessons':['basics','checkup','stories'], 'Why it works':['why','backing']},
+    settings: {'This store':['start','setup','storeway','facts','bizinfo','papers','modules','logins','access','safety','scanner'], 'About this app':['credits']}
   };
   // Screens reached by link only, so the right area lights up and the back link goes there.
-  const HIDDEN_AREA = {shipment:'stock', decision:'grow', hrfile:'people', hirecand:'people', purchases:'money', course:'people', courseedit:'people', cashtrain:'home', opp:'grow', regular:'grow'};
+  const HIDDEN_AREA = {lesson:'learn', story:'learn', shipment:'stock', decision:'grow', hrfile:'people', hirecand:'people', purchases:'money', course:'people', courseedit:'people', cashtrain:'home', opp:'grow', regular:'grow'};
   // Home cards whose module lives elsewhere but belong on Today ("this week's money in one line", who's working, the drawer).
   const MOD_AREA = {weekly:'home', shifts:'home', till:'home', frontdesk:'home'};
   // Screens their module reaches by link only, worth a tile of their own in an area.
@@ -78,7 +80,20 @@
     SSAreas.needs.forEach(f => { try { (f() || []).forEach(x => out.push(x)); } catch(e){ console.error(e); } });
     return out.filter(x => !x.href || A.listed((x.href.match(/^#\/([a-z]+)/) || [])[1]));
   }
-  HEAD.home = () => { const n = needsList().length; return {n:String(n), label: n === 1 ? 'thing needs you' : 'things need you', sub: n ? 'Tap one to go straight there.' : 'Nothing waiting. Have a good shift.'}; };
+  // Today opens warm (Christian, Dec 6: "good news line, then next step"): a greeting and what went right lately,
+  // never a count of problems. weekly.js swaps in yesterday's Shopify sales once they sync. The waiting list sits lower.
+  const greeting = () => { const hr = new Date().getHours(); return hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening'; };
+  function wins(){
+    const since = A.addDays(isoDay(new Date()), -7), out = [];
+    const cust = ((S().people || {}).customers || {})[site()] || [];
+    const picked = cust.reduce((n, c) => n + (c.orders || []).filter(o => o.status === 'Picked up' && String(o.pickedAt || '').slice(0,10) >= since).length, 0);
+    if (picked) out.push(picked+' special order'+(picked > 1 ? 's' : '')+' picked up this week');
+    const shipped = (S().receiving || []).filter(x => x.site === site() && x.status === 'done' && String(x.doneAt || '').slice(0,10) >= since).length;
+    if (shipped) out.push(shipped+' deliver'+(shipped > 1 ? 'ies' : 'y')+' checked in');
+    return out;
+  }
+  HEAD.home = () => { const w = wins();
+    return {n:'', label:greeting()+'.', sub: w.length ? w.join(', ')+'. Nice work.' : 'Here\'s the one next step. Everything else can wait a minute.'}; };
   // Money: weekly.js replaces this with "left over so far this month" once Shopify sales come in.
   HEAD.money = () => { const list = (S().exp || []).filter(x => x.site === site() && String(x.date).startsWith(thisMonth())), ex = list.reduce((t,x) => t + (+x.amt || 0), 0);
     return {n:'$'+Math.round(ex).toLocaleString(), label:'spent this month', sub:list.length ? 'From the expenses logged for this store.' : 'Nothing logged this month yet.',
@@ -95,6 +110,9 @@
     const asked = ((S().voice && S().voice.cust) || []).filter(x => x.site === site() && x.kind === 'asked' && x.at >= addDays(isoDay(new Date()), -30)).length;
     return {n:String(open), label: open === 1 ? 'decision in the works' : 'decisions in the works', sub: asked+' customer request'+(asked === 1 ? '' : 's')+' for things we don\'t carry in the last 30 days.',
       act:ds.length ? null : {t:'Plan your first decision', href:'#/decide'}}; };
+  HEAD.learn = () => { const B = window.SSBasicsData, ids = B ? Object.keys(B.lessons || {}) : [];
+    const done = ids.filter(id => { const p = A.basicsProgress && A.basicsProgress(id); return p && p.total && p.done >= p.total; }).length;
+    return {n:done+' of '+ids.length, label:'lessons done', sub:'Each one is 30 seconds on top, and as deep as you want below.'}; };
   HEAD.settings = () => ({n:A.site().name, label:'', sub:A.btype().name});
 
   // ---------- things that need you (Today) ----------
@@ -120,7 +138,7 @@
   }
   function headEl(x){
     const act = x.act && A.listed((x.act.href.match(/^#\/([a-z]+)/) || [])[1]) ? x.act : null;
-    return h('div',{class:'headline'}, h('span',{class:'bignum'}, x.n), x.label ? h('span',{class:'biglabel'}, x.label) : null, x.sub ? h('p',{class:'small muted'}, x.sub) : null,
+    return h('div',{class:'headline'}, x.n ? h('span',{class:'bignum'}, x.n) : null, x.label ? h('span',{class:'biglabel'}, x.label) : null, x.sub ? h('p',{class:'small muted'}, x.sub) : null,
       act ? h('a',{class:'btn sm act',href:act.href}, act.t) : null);
   }
   function headline(area){
@@ -157,7 +175,7 @@
     const focusing = !!(window.SSRamp && SSRamp.focusing && SSRamp.focusing());
     const ul = () => h('ul',{class:'needlist'}, list.map(x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)))));
     if (list.length) v.append(focusing ? h('details',{class:'card needs'}, h('summary',null, h('b',null, list.length+' more thing'+(list.length > 1 ? 's' : '')+' waiting'), h('span',{class:'small muted'},' when you have a minute')), ul())
-      : h('div',{class:'card needs'}, h('h2',null,'Needs you'), ul()));
+      : h('div',{class:'card needs'}, h('h2',null,'When you have a minute'), ul()));
     if (isOwner() && !focusing && !(A.ownerStart && A.ownerStart(v))) setupCard(v);
     // Someone on their first-days plan sees only the tools the plan has reached (ramp.js); the rest is one tap away.
     if (window.SSRamp && SSRamp.focus(v)) return;
@@ -209,7 +227,7 @@
     let sp = null;
     const hd = headData(x.id, y => { const n = line(y); if (sp && sp.isConnected) sp.replaceWith(n); sp = n; });
     sp = line(hd);
-    return h('a',{class:'tile door',href:'#/'+x.id}, h('span',{class:'ic','aria-hidden':'true'},x.ic), h('b',null,x.t), sp);
+    return h('a',{class:'tile door',href:'#/'+x.id}, A.icon(x.id, x.ic), h('b',null,x.t), sp);
   }
   function areaView(id){
     return v => {
@@ -224,7 +242,7 @@
 
   function nav(el, view){
     const cur = view === 'home' || AREAS.some(a => a.id === view) ? view : areaOf(view);
-    visibleAreas().forEach(a => el.append(h('a',{href:'#/'+a.id,class:a.owner?'settings':null,'aria-current':a.id===cur?'page':null}, h('span',{class:'ic','aria-hidden':'true'},a.ic), a.t)));
+    visibleAreas().forEach(a => el.append(h('a',{href:'#/'+a.id,class:a.owner?'settings':null,'aria-current':a.id===cur?'page':null}, A.icon(a.id, a.ic), a.t)));
   }
   function crumb(v, view){
     if (view === 'home' || AREAS.some(a => a.id === view)) return;
@@ -232,5 +250,5 @@
     v.append(h('a',{class:'crumb',href:'#/'+a.id}, '← '+a.t));
   }
 
-  const SSAreas = window.SSAreas = {AREAS, GROUPS, AREA_OF, areaOf, today, nav, crumb, needs, needsList, heads:{}, headline:(area, f) => { SSAreas.heads[area] = f; }};
+  const SSAreas = window.SSAreas = {greeting, AREAS, GROUPS, AREA_OF, areaOf, today, nav, crumb, needs, needsList, heads:{}, headline:(area, f) => { SSAreas.heads[area] = f; }};
 })();

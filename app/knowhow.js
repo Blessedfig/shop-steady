@@ -391,7 +391,7 @@
     capture:'One question per screen. Only the steps are needed; skip anything else and come back later.',
     dump:'Paste or say today\'s work, one thing per line. Each becomes a draft, and the app asks why later.',
     know:'Read it, pass the quick check, do it once with help, then a manager signs you off.'};
-  document.addEventListener('DOMContentLoaded', () => { if (A.addScreenTips) A.addScreenTips(help); });
+  A.afterAll(() => { if (A.addScreenTips) A.addScreenTips(help); });
 
   A.register({id:'knowhow', name:'Teach your store', what:'The owner\'s know-how, captured one question at a time (type, talk or a quick list of the day\'s work), becomes lessons with a quick check, hands-on sign-offs, a "where" in the store, and answers June gives the team.', tiers:['staff','lead','manager','owner'],
     views:{knowhow:{t:'How we do it here', ic:'🏪', render:list, area:'people', group:'Training and files'}, know:{t:'How we do it here', ic:'🏪', render:lesson, hidden:true},

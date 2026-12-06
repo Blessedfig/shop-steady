@@ -87,6 +87,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(/What we couldn't confirm/.test(t), tag + ': says what could not be confirmed');
     await shot(page, '6-story-goodjobs-' + tag);
     await view(page, 'owner', '#/lesson/cash');
+    await page.evaluate(() => document.querySelectorAll('main details.bas-more').forEach(d => d.open = true));
     ok(/Owners who lived this/.test(await txt(page)) && /How much cash/.test(await txt(page)), tag + ': lessons link to their stories');
 
     // E. June

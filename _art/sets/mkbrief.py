@@ -5,7 +5,7 @@ import json, sys, os
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 data = json.load(open(sys.argv[1])); want = set(sys.argv[2:])
-lineup = Image.open(os.path.join(HERE, '..', 'guides', 'ref-lineup.png')).convert('RGB')
+lineup = Image.open(os.path.join(HERE, '..', '..', 'app', 'art', 'guides', 'ref-lineup.png')).convert('RGB')
 for fr in data['frames']:
     if fr['id'] not in want: continue
     st = Image.open(os.path.join(HERE, 'set-%s-%s.webp' % (fr['set'], fr['cam']))).convert('RGB').resize((1020, 680))
