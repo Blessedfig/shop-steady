@@ -190,7 +190,7 @@
       'Add a note while it\'s fresh: what they like, who they shop for.',
       'Notify-me: "Tell me when the next Black Butler comes in." The app watches the shelf and incoming boxes.',
       'Never write health, family troubles, money, religion or other private details. The app refuses them.'],
-    numbers:[['Customers kept','Reichheld & Sasser (HBR, 1990): keeping just 5% more customers can boost profits by almost 100% in some service businesses'],
+    numbers:[['Customers who came by a friend\'s referral (German bank)','16% to 25% more valuable over time (Schmitt, Skiera & Van den Bulte, 2011)'],
       ['One regular, one $18 book a month','$216 a year']],
     roles:{manager:'Add a note after each special order and each real conversation.',
       owner:'Bring in the old customer sheet once, then keep everything here.'},
@@ -198,10 +198,10 @@
       {t:'Why names work', p:['In brain scans, hearing your own first name lit up areas that other names did not. Using someone\'s name says "I know you"; forgetting it after years says the opposite.']},
       {t:'What never goes in', p:['Health, family loss, money troubles, religion and similar private details stay out of the app entirely. Notes like that are refused. Keep cards to what helps you serve them: what they read, who they buy for, what they\'re waiting on.']}],
     ev:[['Hearing one\'s own first name produced greater activation in several left-hemisphere regions (frontal, temporal, occipital) than hearing other people\'s names.', 'Carmody & Lewis, Brain Research, 2006', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC1647299/', 'thin'],
-      ['"Companies can boost profits by almost 100% by retaining just 5% more of their customers."', 'Reichheld & Sasser, "Zero Defections", Harvard Business Review, 1990 (Bain)', 'https://www.bain.com/el/insights/zero-defections-quality-comes-to-services-harvard-business-review-hbr/', 'some']],
+      ['At a German bank, customers who came in through a referral were worth 16% to 25% more over time and were about 18% more likely to stay than customers won by ads.', 'Schmitt, Skiera & Van den Bulte, Journal of Marketing, 2011 (Wharton summary)', 'https://knowledge.wharton.upenn.edu/article/turning-social-capital-into-economic-capital-straight-talk-about-word-of-mouth-marketing/', 'some']],
     links:[['Who\'s this?','#/whois']],
-    sources:['https://pmc.ncbi.nlm.nih.gov/articles/PMC1647299/','https://www.bain.com/el/insights/zero-defections-quality-comes-to-services-harvard-business-review-hbr/'],
-    unsure:['The retention figure comes from 1990 service businesses (banks, laundries, software), not bookstores. The name study measured brain activity, not sales.']},
+    sources:['https://pmc.ncbi.nlm.nih.gov/articles/PMC1647299/','https://knowledge.wharton.upenn.edu/article/turning-social-capital-into-economic-capital-straight-talk-about-word-of-mouth-marketing/'],
+    unsure:['The referral study is a bank, not a bookstore. The often-quoted "5% more customers kept, 25% to 95% more profit" (Bain) has no published data, so it isn\'t used. The name study measured brain activity, not sales.']},
 
   bills: {ch:'backroom', ic:'🧾', t:'Bills: know who you owe, pay on their site, never late', min:3, who:'manager',
     now:'A late payment costs a fee now and a credit hit later, and it usually happens because nobody was sure who held the card. This screen answers that first.',
@@ -372,8 +372,8 @@
         say:[['walt','Hey there... buddy! Chief! ...Pal!', 45], ['june','Augustus. Large print. Westerns.', 70], ['augustus','Thank you, June. Walt, we\'ve met eleven times.', 22]],
         numbers:{head:'One regular, one book a month: $216 a year.',
           rows:[['good','A regular, one $18 book a month for a year',216],['bad','One visit, never back',18]],
-          note:'Example numbers. Reichheld & Sasser (HBR, 1990): keeping 5% more customers can almost double profits in some service businesses.',
-          src:[['Bain: Zero Defections (HBR, 1990)','https://www.bain.com/el/insights/zero-defections-quality-comes-to-services-harvard-business-review-hbr/']]},
+          note:'Example numbers. Referred customers at a German bank were worth 16% to 25% more over time (Schmitt et al., 2011).',
+          src:[['Wharton: Schmitt, Skiera & Van den Bulte (2011)','https://knowledge.wharton.upenn.edu/article/turning-social-capital-into-economic-capital-straight-talk-about-word-of-mouth-marketing/']]},
         learn:'Search any scrap you remember, use their name, and mention what they\'re waiting for. Who\'s this? remembers so you don\'t have to.', step:2}
     ]},
     'lesson:bills': {ep:'Who Holds the Card?', trope:'The mystery creditor', scenes:[

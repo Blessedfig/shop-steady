@@ -84,11 +84,11 @@
       courses:['service','specialorders','frontdesk'], lessons:['shrink'], tags:'regulars loyalty retention repeat customers rewards new customers marketing',
       mba:'Retention is cheaper than acquisition. Small gains in keeping customers make large gains in profit.',
       owner:'Owners would put it as: know your regulars by name, remember what they asked for, and call when it comes in.',
-      evidence:'Fred Reichheld of Bain & Company, who did the best-known work on loyalty, reported that in financial services a 5% rise in customer retention produced more than a 25% rise in profit, and argued the pattern holds across many businesses.',
-      evSrc:[['Fred Reichheld, "Prescription for cutting costs", Bain & Company','https://media.bain.com/Images/BB_Prescription_cutting_costs.pdf']],
+      evidence:'The direction holds, but the famous "5% more customers kept, 25% more profit" (Bain) has no published data behind it. What is measured: at a German bank, customers who came by referral were worth 16% to 25% more over time and more likely to stay (Schmitt, Skiera & Van den Bulte, 2011), and store loyalty programs raised members\' spending about 5% (Leenheer et al., 2002), most among occasional buyers.',
+      evSrc:[['Schmitt, Skiera & Van den Bulte (2011), Wharton summary','https://knowledge.wharton.upenn.edu/article/turning-social-capital-into-economic-capital-straight-talk-about-word-of-mouth-marketing/'],['Leenheer et al., Tilburg CentER (2002)','https://core.ac.uk/download/420778285.pdf']],
       story:null,
       forYou:'Special orders, a remembered name and a "your book is here" text are your retention program. Fig Rewards just keeps count.',
-      unsure:['The famous 5% / 25% number comes from financial services, not retail. The direction holds; the exact size for a bookstore is unknown.']}
+      unsure:['Studies are from a bank and supermarkets, not bookstores. Keeping regulars clearly helps; the exact size for a bookstore is unknown.']}
   };
   Object.keys(STORIES).forEach(k => { STORIES[k].id = k; STORIES[k].checked = STORIES[k].checked || CHECKED; });
   const VERDICT = {agree:['Textbook and owners agree','calm'], conflict:['Textbook and owners clash','amber'], depends:['Both right, in different cases','grey']};

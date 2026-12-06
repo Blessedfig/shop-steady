@@ -246,7 +246,6 @@
   B.learnAt.receiving = ['checkin', 'shrink', 'allin'];
   // ---------- "Growing the store": rewards, team voice, events, skills (same fields) ----------
   B.chapters.push(['store', 'Growing the store', 'Regulars, your team\'s ideas, events and new skills: what keeps a small store alive for years.']);
-  const BAIN = 'https://media.bain.com/Images/MM_Loyalty_prescription_cutting_costs.pdf';
   const SFDC = 'https://www.inc.com/melanie-curtin/employees-who-feel-heard-are-46x-more-likely-to-feel-empowered-to-do-their-best-work.html';
   const CIVIC = 'https://www.bookweb.org/node/25783';
   const LILR = 'https://www.cnbc.com/amp/2019/02/27/94percent-of-employees-would-stay-at-a-company-for-this-one-reason.html';
@@ -260,24 +259,25 @@
       'Yes: find them by phone or email so the visit counts.',
       'No: offer to sign them up. Ask before you type anything.',
       'Tell them how close they are to the next reward.'],
-    numbers:[['Profit from 5% more customers kept (financial services)','more than 25% more'],['Cost to sign someone up','one question']],
+    numbers:[['Extra spending by members of a store loyalty program (average, Dutch supermarkets)','about 5%'],['Cost to sign someone up','one question']],
     roles:{staff:'Ask every time. Tell them how close they are.', manager:'Watch who stopped coming and invite them back.', owner:'Pick a reward you can afford on every customer, forever.'},
     deep:[{t:'Why ask every time', p:['People say yes when they\'re asked at the moment they\'re buying. A sign on the counter gets read by almost nobody.']}],
-    ev:[['A 5% increase in customer retention produced more than a 25% increase in profit, in financial services.', 'Reichheld & Detrick, Bain & Company, 2003', BAIN, 'some']],
-    links:[['Store rewards','#/rewards']], sources:[BAIN],
-    unsure:['The best-known numbers come from banks and insurers, not bookstores. The direction (keeping customers is cheaper than finding new ones) is widely agreed.']},
+    ev:[['Supermarket loyalty programs raised members\' share of spending about 5.3% on average; a new program in a crowded market added about 1.7%.', 'Leenheer et al., Tilburg CentER, 2002', 'https://core.ac.uk/download/420778285.pdf', 'some']],
+    links:[['Store rewards','#/rewards']], sources:['https://core.ac.uk/download/420778285.pdf'],
+    unsure:['The often-quoted "5% more customers kept means 25% more profit" (Bain) has no published data behind it, so it is not used here. Program effects were measured in supermarkets, not bookstores.']},
   teamvoice: {ch:'store', ic:'📣', t:'Team voice: say what\'s broken, where the owner sees it', min:2, who:'staff',
     now:'A problem everyone mentions to each other and nobody tells the owner stays broken for months. Here it reaches the person who can fix it.',
     tip:'When something gets in the way of your job, write one line here: what happened and, if you have one, an idea.',
     short:['Team voice is for the things you notice every shift: a sticking door, a confusing step, a customer request that keeps coming up.',
       'The owner reads it and answers. You can see what was done about each one.'],
     steps:['Open Team voice.','Write what happened in one or two lines.','Add an idea if you have one.','Check back: each one gets an answer.'],
-    numbers:[['Employees who feel heard: more likely to feel able to do their best work','4.6x']],
+    numbers:[['Link between feeling safe to speak up and job performance (136 studies)','ρ = .43']],
     roles:{staff:'One line when something gets in your way.', manager:'Answer every one within a week, even if the answer is "not now, because...".', owner:'An answered idea is the cheapest raise you can give.'},
     deep:[{t:'Why answer even the no\'s', p:['People stop speaking up when ideas vanish. A clear "not now, because..." keeps them talking.']}],
-    ev:[['Employees who feel their voice is heard are 4.6 times more likely to feel empowered to do their best work (survey of over 1,500 professionals).', 'Salesforce Research, reported by Inc.', SFDC, 'some']],
+    ev:[['Across 136 samples, feeling safe to speak up went with better task performance (ρ = .43), engagement and learning.', 'Frazier et al., Personnel Psychology, 2017', 'https://core.ac.uk/download/217291252.pdf', 'strong'],
+      ['Employees who feel their voice is heard are 4.6 times more likely to feel empowered to do their best work (survey of over 1,500 professionals).', 'Salesforce Research, reported by Inc.', SFDC, 'some']],
     links:[['Team voice','#/teamvoice']], sources:[SFDC],
-    unsure:['A survey of office professionals, not shop staff; it shows feeling heard and feeling able go together, not that one causes the other.']},
+    unsure:['Mostly correlational: people who feel heard do better, but which causes which is hard to prove. The Salesforce figure is from office professionals, not shop staff.']},
   events: {ch:'store', ic:'🎉', t:'Events: why a small store hosts the town', min:3, who:'lead',
     now:'An online store can\'t host story hour. Events are the one thing a big seller can\'t copy, and they bring in people who then buy.',
     tip:'Put every event on the calendar with a date, a host and what to sell with it, then log who came for the impact report.',
@@ -368,11 +368,11 @@
       {at:'now', title:'Cold open', art:'sitcom-rewards-1',
         feel:{augustus:'customer, deadpan: leaning on his cane at the counter', walt:'sentimental: hand on his heart, mug in the other hand', june:'practical: holding her tablet up toward Augustus'},
         say:[['augustus','Forty years I\'ve bought books here. What do I get?', 25], ['walt','Our deepest gratitude.', 55], ['june','And a free book. You\'re one visit away.', 80]],
-        numbers:{head:'Keeping customers pays, even a few more of them.', unit:'%',
-          rows:[['good','Profit increase from keeping 5% more customers (financial services)',25]],
-          note:'"More than 25%", Bain & Company, 2003. Bookstores weren\'t measured; the direction holds widely.',
-          src:[['Reichheld & Detrick, Bain & Company (PDF)','https://media.bain.com/Images/MM_Loyalty_prescription_cutting_costs.pdf']]},
-        learn:'Margot\'s rule: ask every customer at checkout, because keeping a regular costs far less than finding a new one. Store rewards counts the visit.', step:1}
+        numbers:{head:'A rewards program nudges regulars to spend a little more here.', unit:'%',
+          rows:[['good','Extra share of spending by program members (average)',5.3],['good','In a crowded market, a new program',1.7]],
+          note:'Leenheer et al. 2002, Dutch supermarkets. Light and occasional buyers gained most (Liu 2007). Bookstores weren\'t measured.',
+          src:[['Leenheer et al., Tilburg CentER (PDF)','https://core.ac.uk/download/420778285.pdf']]},
+        learn:'Margot\'s rule: ask every customer at checkout. Rewards help occasional customers come back most, and Store rewards counts the visit.', step:1}
     ]},
     'lesson:teamvoice': {ep:'The Sticky Door', trope:'Everybody knew but the boss', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-teamvoice-1',

@@ -1931,5 +1931,44 @@
    "no_text",
    "gaze"
   ]
+ },
+ "sitcom-reviews-1": {
+  "date": "2026-12-06",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Tablet screen faces June rather than Walt (minor; reads fine with the balloons)."
+ },
+ "sitcom-pivot-1": {
+  "date": "2026-12-06",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
  }
 }

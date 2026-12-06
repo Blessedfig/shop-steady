@@ -72,8 +72,7 @@
       'Then say it kindly and give a next step: "I\'ve loved this. I\'ve got to get these shelved. Come to book club Thursday and tell everyone!"',
       'If a customer is waiting, they come first. Turn to them with an open hand: "Let me help this person, I\'ll be right back."'],
     numbers:[['Referred customers (German bank study)','16% to 25% more valuable over time, and about 18% more likely to stay (Schmitt, Skiera & Van den Bulte, 2011)'],
-      ['A friendly minute with a stranger','People who chatted briefly with a barista felt better and more like they belonged than people who kept it efficient (Sandstrom & Dunn, 2014)'],
-      ['Customers you keep','A 5% rise in customers kept raised profit by more than 25% in financial services (Reichheld, Bain)']],
+      ['A friendly minute with a stranger','People who chatted briefly with a barista felt better and more like they belonged than people who kept it efficient (Sandstrom & Dunn, 2014)']],
     roles:{staff:'Greet every talker warmly, keep it to a few minutes when the store is busy, and use the wrap-up steps. Customers who are waiting always come first. Tell the owner about anyone who keeps sending people in.',
       lead:'Step in for a new hire who\'s stuck: "Can I borrow Sam for a second?" is a kind rescue.',
       manager:'Know your givers: the people who refer, host, post and buy. Invite them first to events and thank them by name. That\'s where your extra time goes.'},
@@ -91,10 +90,9 @@
         'Don\'t keep a customer waiting for a chat. That\'s the one rule with no exceptions.']},
       {t:'How strong is the evidence?', p:['Some: the referral study used real bank records for about 10,000 customers, but it was a bank in Germany, not a store. The barista study shows a friendly chat helps the customer feel good, which is why the hello is never wasted. The wrap-up cues are Van Edwards\'s practice advice, not tested in studies, so treat them as polite habits.']}],
     ev:[['At a German bank, customers who came in through a referral were worth 16% to 25% more over time and were about 18% more likely to stay than customers won by ads.', 'Schmitt, Skiera & Van den Bulte, Journal of Marketing, 2011 (Wharton summary)', 'https://knowledge.wharton.upenn.edu/article/turning-social-capital-into-economic-capital-straight-talk-about-word-of-mouth-marketing/', 'some'],
-      ['People told to have a brief, friendly exchange with a barista (smile, eye contact, a short chat) felt better and more like they belonged than people told to be efficient.', 'Sandstrom & Dunn, Social Psychological and Personality Science, 2014', 'https://repository.essex.ac.uk/15301/', 'some'],
-      ['In financial services, a 5% rise in customers kept raised profit by more than 25%.', 'Reichheld, Bain & Company', 'https://media.bain.com/Images/BB_Prescription_cutting_costs.pdf', 'some']],
+      ['People told to have a brief, friendly exchange with a barista (smile, eye contact, a short chat) felt better and more like they belonged than people told to be efficient.', 'Sandstrom & Dunn, Social Psychological and Personality Science, 2014', 'https://repository.essex.ac.uk/15301/', 'some']],
     links:[['Store calendar','#/calendar'],['Greeting a customer','#/lesson/greet']],
-    sources:['https://knowledge.wharton.upenn.edu/article/turning-social-capital-into-economic-capital-straight-talk-about-word-of-mouth-marketing/','https://repository.essex.ac.uk/15301/','https://media.bain.com/Images/BB_Prescription_cutting_costs.pdf'],
+    sources:['https://knowledge.wharton.upenn.edu/article/turning-social-capital-into-economic-capital-straight-talk-about-word-of-mouth-marketing/','https://repository.essex.ac.uk/15301/'],
     unsure:['We found no study on how much time small shops should give talkers. The giver/regular/talker split is the owner\'s experience, not research.']}
 
   };
