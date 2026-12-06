@@ -26,9 +26,8 @@
     regulars: {ic:'🤝', t:'Regulars are the business', strength:'some', story:'regulars',
       deep:['A small store can\'t win on price against Amazon. It wins on being known: the remembered name, the "you\'d love this one", the special order called in the day it arrives.',
         'Every note about what a customer wants, every pickup closed out on time and every reward point is a small deposit in that relationship. The app keeps count so you don\'t have to remember everything.'],
-      ev:[['Fred Reichheld of Bain & Company reported that in financial services a 5% rise in customer retention produced more than a 25% rise in profit.', 'Reichheld, Bain & Company', 'https://media.bain.com/Images/BB_Prescription_cutting_costs.pdf'],
-        ['Harvard\'s Ryan Raffaelli found the independent bookstores that came back did it through community, curation (booksellers as trusted guides) and convening.', 'HBS Working Knowledge, 2020', 'https://www.library.hbs.edu/working-knowledge/lessons-for-retailers-from-the-rebirth-of-indy-bookstores']],
-      unsure:['The 5% / 25% figure is from financial services, not bookstores. The direction holds; the size for a bookstore is unknown.']},
+      ev:(window.SSEvidence ? window.SSEvidence.evRows(['raffaelli2020','schmitt2011','belli2022','liu2007']) : []),
+      unsure:['Loyalty studies come from banks, grocers and convenience stores, not bookstores. Bain\'s famous "5% more customers kept, 25% more profit" is a consultant\'s figure for financial services with no published data, so we don\'t lean on it.']},
     community: {ic:'🎪', t:'Bringing people together is the moat', strength:'some', story:'community',
       deep:['Events, posts and partners aren\'t extra marketing. For an independent store they are the reason to come in person instead of clicking "buy".',
         'Logging them also builds the community impact report: proof for grants, the city and the local paper that the store matters to the town.'],
@@ -104,7 +103,23 @@
     signin: {ic:'🔐', t:'A second sign-in step makes break-ins much harder', strength:'some',
       deep:['The store\'s sales, pay and customer records are worth stealing. A password alone is easy to guess or phish. A second step (a code or a passkey) makes a stolen password far less useful.'],
       ev:[['CISA, the US cybersecurity agency, says users who turn on multifactor authentication are significantly less likely to get hacked, and that any MFA is better than none.', 'CISA, More than a Password', 'https://www.cisa.gov/MFA']],
-      unsure:['CISA doesn\'t give a single percentage on that page; we left the popular numbers out.']}
+      unsure:['CISA doesn\'t give a single percentage on that page; we left the popular numbers out.']},
+    // Evidence rows come from evidence-data.js (fixed records, each checked on its source; report evidence/01-store-layout.md).
+    layout: {ic:'🧭', t:'Where a book sits decides whether it gets found', strength:'strong',
+      deep:['About a third of book buyers decide in the store, and most of them find their book on a regular shelf. So where things sit, and how easy they are to see and reach, does a lot of quiet selling for you.',
+        'The best-tested moves are simple: put what you want found at eye level and toward the middle of the case, display titles where everyone walks past, keep the paths roomy, and put the section people come in for at the back so they walk past everything else.'],
+      ev:(window.SSEvidence ? window.SSEvidence.evRows(['dreze1994','goldhor1972','baker1986','booknet2025','larson2005','blut2020']) : []),
+      unsure:['Most of the hard numbers come from supermarkets and libraries, not bookstores. Trust the direction more than the size, and test changes in your own store one at a time.']},
+    selling: {ic:'🤝', t:'Selling is helping someone choose', strength:'strong',
+      deep:['People trust a bookseller\'s pick more than a friend\'s or an online review, and a recommendation lifts sales of almost anything, most of all cheaper, for-fun things like books. That makes hand-selling the best sales tool a small store has.',
+        'What works is honest and low-pressure: ask what they last loved and one follow-up question, offer two or three picks (not twenty), suggest one small add-on at the counter, fix problems on the spot, and end warmly. Pressure tricks get a polite yes and no purchase.'],
+      ev:(window.SSEvidence ? window.SSEvidence.evRows(['ba2024','hosanagar','huang2017','chernev2015','pai2023','feeley2012']) : []),
+      unsure:['Most of these studies are from restaurants, supermarkets and online shops. No controlled study of hand-selling in a bookstore exists yet.']},
+    forecast: {ic:'📈', t:'Your own customers are the best forecast', strength:'some',
+      deep:['What sold here last month and what people asked for at the counter predict next month better than any national chart. Charts and buzz earn their keep on series you have never carried: that is where they help you find something new.',
+        'When you are unsure, order one and reorder fast. People guessing order quantities lean the wrong way (too few of what pays well, too many of what doesn\'t), and responding to early sales beats one big bet.'],
+      ev:(window.SSEvidence ? window.SSEvidence.evRows(['fisher1996','goel2010','sorensen2007','schweitzer2000','makridakis2018','viz2025']) : []),
+      unsure:['How strongly an anime or BookTok wave lifts a given series has not been measured in any study; publishers report it, and most bumps fade within months.']}
   };
 
   // Each screen: [one-line why, for the person on it; the theme that backs it (optional)].
@@ -117,6 +132,7 @@
     orderlog:['Ordering a book you already ordered ties up cash in copies that sit; one list of what is coming from every vendor stops the double order before it happens.', 'counts'],
     trends:['A trend only helps you if your own customers would buy it, so this list starts from what sells and gets asked for here, then adds what is hot outside, and never forgets what is already on order.', 'outofstock'],
     wantbook:['A customer who asks for a book is most likely to say yes right then: when they need it, what it costs and when it gets here, all while they are still at the counter. And every "no" gets counted with its reason, so the store learns what loses sales.', 'speed'],
+    trends:['A trend only helps you if your own customers would buy it, so this list starts from what sells and gets asked for here, then adds what is hot outside, and never forgets what is already on order.', 'forecast'],
     listorder:['A whole list done in one sitting: what\'s on the shelf is pulled first, every book goes to the vendor that leaves you the margin, and you know before you order whether it gets here in time.', 'outofstock'],
     tobuy:['One list per vendor of everything waiting means one bigger order instead of five small ones: fewer shipping charges, opening minimums met, and nothing a customer asked for forgotten while an account is closed.', 'outofstock'],
     testbuys:['A small, fixed budget for new series, with a score after a few weeks, lets you find the next big seller without betting the shelf on a guess, and stop the ones that don\'t move before they cost more.', 'outofstock'],
@@ -211,6 +227,7 @@
     logins:['Everyone signs in as themselves, at their level: nobody sees more than they need.', 'signin'],
     alerts:['A notice when something needs you, instead of checking all day.', null],
     start:['The few things to set up first, in order. Everything else can wait.', null],
+    backing:['A tutorial is only as good as what it rests on. This shows which lessons are backed by real studies and which still need checking, so nobody teaches a myth.', null],
     why:['The reasons behind how the store works, with the research, so "because I said so" never has to be the answer.', null],
     modules:['Turn on only what this store needs; fewer buttons, less confusion.', null]
   };

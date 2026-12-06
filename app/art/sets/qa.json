@@ -1951,5 +1951,44 @@
    "gaze"
   ],
   "fixed": "First draw kept; a comment-edit to add the register to the counter's left end redrew the counter longer and dropped the window plant, so it was not used. The register sits under June's end of the counter, out of view."
+ },
+ "sitcom-reviews-1": {
+  "date": "2026-12-06",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Tablet screen faces June rather than Walt (minor; reads fine with the balloons)."
+ },
+ "sitcom-pivot-1": {
+  "date": "2026-12-06",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
  }
 }

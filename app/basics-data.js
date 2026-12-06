@@ -132,7 +132,7 @@
 
   // ======================= Money in, money out =======================
   cash: {ch:'money', ic:'💵', t:'Cash flow and a safety cushion', min:4, who:'manager',
-    now:'Stores close from running out of cash, not from being unprofitable. A cushion buys time to fix things.',
+    now:'Half of small businesses hold less than a month of cash, and a typical store about 19 days. A cushion buys time to fix things before a slow month turns into a closing.',
     tip:'Profit is on paper; cash is in the bank. A store can be profitable and still not make payroll in March.',
     short:['Cash flow is the timing of money in and out. In a bookstore, December brings cash in and January through March take it out. Stock you buy in September is cash gone until it sells.',
       'A cushion (reserve) is money set aside only for emergencies and slow months. A common goal is three months of fixed costs: rent, utilities, insurance, loan payments and payroll.'],
@@ -141,7 +141,7 @@
       'Set an automatic weekly transfer, even a small one. Raise it after the holiday rush.',
       {t:'Check "left over this month" every week.', href:'#/week'}],
     proof:['Bank statements','A simple monthly list: cash in, cash out, cushion balance'],
-    numbers:[['Common cushion goal','3 months of fixed costs (6 if sales swing a lot)'],['Tax set-aside on profit, rough rule','25% to 30% (income + self-employment tax)'],['Sales tax','Set aside 100%: it is the state\'s']],
+    numbers:[['Common cushion goal','3 months of fixed costs (6 if sales swing a lot)'],['What a typical store actually holds','About 19 days of cash (Chase bank data, 2016)'],['Tax set-aside on profit, rough rule','25% to 30% (income + self-employment tax)'],['Sales tax','Set aside 100%: it is the state\'s']],
     pro:'If you can\'t make a bill within 60 days: talk to the SBDC (free) and call the creditor before the due date, not after. Lenders and vendors work with owners who call early.',
     deep:[{t:'Why profit and cash differ', list:['Stock you buy is cash out now, but an expense only when it sells','Loan principal is cash out, but never an expense','Equipment is cash out now, but written off over years (unless you take Section 179)','Sales tax is cash in that isn\'t yours']},
       {t:'Your cushion with your numbers', calc:'reserve'}],
@@ -205,7 +205,7 @@
     unsure:['The IRS estimated tax page we read points to another page for the due dates and the 110% rule; the dates above are the standard ones, check them on Form 1040-ES each year.']},
 
   ownerpay: {ch:'money', ic:'🪺', t:'Paying yourself and retiring someday', min:4, who:'owner',
-    now:'Owners who never pay themselves burn out; owners with no retirement plan work forever.',
+    now:'A set draw on a set day shows you what the store really earns, and a retirement plan is how you stop working someday.',
     tip:'Pay yourself on purpose: a set draw on a set day, and a small retirement contribution, even in year one.',
     short:['Take a regular owner draw, sized to what the store can sustain, rather than grabbing cash when you need it. It makes the store\'s real profit visible.',
       'No employer is saving for your retirement. A SEP-IRA, Solo 401(k) or SIMPLE IRA lets you save from the business before tax, and the contribution lowers this year\'s tax bill.'],
@@ -245,8 +245,8 @@
     unsure:['Whether YOUR policy excludes inventory shortage or covers employee theft: read your policy or ask your agent. Exclusions differ.']},
 
   shrink: {ch:'protect', ic:'🧮', t:'Shrink: where stock disappears', min:3, who:'staff',
-    now:'Every missing item is profit gone. Most shrink is small mistakes, not thieves.',
-    tip:'Every item that goes missing is profit gone, and most of it is small counting mistakes, not thieves. Careful counts are the fix.',
+    now:'Every missing item is profit gone. In big-store surveys about two-thirds of it is theft and the rest is counting and paperwork mistakes. Both are fixable.',
+    tip:'Every item that goes missing is profit gone. Careful counts catch the mistakes, and a friendly hello to everyone who walks in puts off many would-be thieves.',
     short:['Shrink is the gap between what your records say you have and what\'s on the shelf. It comes from shoplifting, employee theft, vendor mistakes (short shipments), and paperwork errors (a sale rung wrong, a damaged book never written off).',
       'You can\'t fix what you don\'t measure: count regularly, check every box against the packing slip, and look at which sections run short.'],
     steps:[{t:'Check every delivery against the packing slip before shelving.', href:'#/receiving'},

@@ -2317,6 +2317,29 @@
     ],
     "Winter afternoon. Camera C, the counter. June: customer side of the counter, tablet held against her side in one hand, the other hand lightly raised toward Sam, palm open; gentle, already ahead of them: warm closed-mouth smile, eyebrows slightly raised, looking at Sam. Walt: behind the counter, a pen in one hand over a small blank order pad lying on the counter, the other hand flat on the counter, his cream mug on the counter beside the pad; pleased: small satisfied smile, nodding, looking at Sam's phone. Sam: behind the counter beside Walt, holding his phone up in one hand with its screen turned toward Walt (the screen faces away from the viewer), the other hand a proud open palm; proud, a little breathless: big lopsided grin, eyebrows up, chest out. Placement, left to right: June, then Walt, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
    ]
+  },
+  {
+   "id": "sitcom-reviews-1",
+   "size": "1536x1024",
+   "setting": "shop",
+   "cast": [
+    "walt",
+    "june"
+   ],
+   "where": "Reviews lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+   "prompt": "Winter afternoon. Camera C at the counter. Walt stands on the customer side of the counter on the left, his winter coat on, holding his car keys up in one hand and his cream mug in the other, turned toward June; indignant: brows down, jaw set, chest forward. June stands behind the counter on the right, holding her tablet out toward Walt in both hands with its screen turned toward him; calm: small patient closed-mouth smile, head tilted, shoulders relaxed. Walt and June look at each other."
+  },
+  {
+   "id": "sitcom-pivot-1",
+   "size": "1536x1024",
+   "setting": "shop",
+   "cast": [
+    "sam",
+    "augustus"
+   ],
+   "where": "Keep, fix or pivot lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+   "prompt": "Winter afternoon. Camera C at the counter. Augustus stands on the customer side of the counter on the left, leaning on his cane with one hand, the other hand resting flat on the countertop, turned toward Sam; deadpan: eyebrows raised, mouth flat, patient. Sam stands in front of the counter on the right, hugging a tall stack of six plain jigsaw puzzle boxes against his chest with both arms; stubborn: chin out, lips pressed, stack pulled in close. Augustus and Sam look at each other.",
+   "camera": "C"
   }
  ],
  "settings": {

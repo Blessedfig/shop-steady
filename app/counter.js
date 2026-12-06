@@ -32,7 +32,8 @@
         h('ol',{class:'small'}, l.get.map(([w, y]) => h('li',null, h('b',null,w), ' ', h('span',{class:'muted'}, y))))));
       if (l.body && l.body.length) box.append(h('div',{class:'lt-part'}, h('h3',null,'Body language'), h('ul',{class:'small'}, l.body.map(t => h('li',null,t)))));
       const ev = (l.ev || [])[0];
-      if (ev) box.append(h('p',{class:'small muted lt-ev'}, h('span',{class:'chip '+(ev[3] === 'strong' ? 'calm' : 'grey')}, STR[ev[3]] || ''), ' ', ev[0], ' ', h('a',{href:ev[2], target:'_blank', rel:'noopener'}, ev[1])));
+      if (A.researchLine) box.append(A.researchLine('lesson:'+l.id));
+      else if (ev) box.append(h('p',{class:'small muted lt-ev'}, h('span',{class:'chip '+(ev[3] === 'strong' ? 'calm' : 'grey')}, STR[ev[3]] || ''), ' ', ev[0], ' ', h('a',{href:ev[2], target:'_blank', rel:'noopener'}, ev[1])));
       box.append(h('div',{class:'row lt-links'},
         h('a',{class:'btn sm', href:'#/lesson/'+l.id}, 'Full lesson ('+l.min+' min)'),
         c ? h('a',{class:'btn quiet sm', href:'#/course/'+c}, 'Take the course') : null,

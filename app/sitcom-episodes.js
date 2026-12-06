@@ -378,7 +378,7 @@
             ],
             "note": "Example. Fixed costs are rent, utilities, insurance and loan payments: what you owe even in a month with no sales."
           },
-          "learn": "Stores close from running out of cash, not from being unprofitable. A cushion of one month's fixed costs buys time.",
+          "learn": "Half of small businesses hold less than a month of cash. A cushion of one month's fixed costs buys time.",
           "step": 3
         },
         {
@@ -659,7 +659,7 @@
             ],
             [
               "june",
-              "Owners who never pay themselves burn out. Time for an intervention.",
+              "No pay for the owner? That is a hobby. Time for an intervention.",
               72
             ]
           ],
@@ -690,7 +690,7 @@
               ]
             ]
           },
-          "learn": "Owners who never pay themselves burn out. Pick a draw amount and a day, like every other Friday.",
+          "learn": "A set draw shows what the store really earns. Pick a draw amount and a day, like every other Friday.",
           "step": 1
         },
         {
@@ -832,7 +832,7 @@
               ]
             ]
           },
-          "learn": "Most shrink is small mistakes, not thieves. Check every delivery against the packing slip before shelving.",
+          "learn": "Shrink is theft plus counting mistakes, and you can fix both. Check every delivery against the packing slip before shelving.",
           "step": 1
         },
         {
