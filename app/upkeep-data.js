@@ -57,6 +57,8 @@ window.SSUpkeepData = (function(){
       'U.S. EPA WaterSense, Fix a Leak Week', 'https://www.epa.gov/watersense/fix-leak-week', 'official'],
     okstate:['Gutters and downspouts clog with leaves in fall; water that sits there can freeze into an ice dam and damage the roof. Service the heat and change filters in fall.',
       'Oklahoma State University Extension, Fall home maintenance', 'https://extension.okstate.edu/articles/2021/home-maintenance_fall.html', 'official'],
+    airbnb:['Work from a routine and a checklist so nothing is forgotten; check under beds and inside drawers for things left behind; open windows rather than masking smells with sprays; keep spare clean sheets and towels for same-day turnovers; deep clean every two or three months.',
+      'Airbnb Resources, Putting the cleaning process into practice', 'https://www.airbnb.co.nz/resources/hosting-homes/a/airbnbs-5step-cleaning-process-explained-187', 'industry'],
     wadoh:['Know where the gas valve (and a wrench), the water main and the electrical panel are before you need them. Shut gas off only if you smell gas or hear hissing; the gas company turns it back on.',
       'Washington State Department of Health, Turning off the utilities', 'https://doh.wa.gov/ko/node/6451', 'official']
   };
@@ -298,6 +300,78 @@ window.SSUpkeepData = (function(){
     {id:'snowkit', area:'outside', t:'Stock the winter kit: shovel, ice melt, extra mats', every:365, season:[10,11], who:'lead', guide:'winter', src:['oshawinter']}
   ];
 
+  // ---------- Turnover: cleaning a rental between guests (Christian and Angelika, Dec 6 2026) ----------
+  // Angelika cleans the upstairs short-term rentals; there was no written checklist. Order follows the guides above:
+  // air out and look first, start laundry first (longest step), then high to low and clean to dirty, bathroom after the
+  // rooms, floors last, then reset, restock and the "anything low?" question that feeds the supply list.
+  // Each step: [id, room, what to do, why, guide (a lesson id) or null, sources]. by = who said it (the owner's own reasons).
+  const TURN_ROOMS = {arrive:['🚪','Walk in'], kitchen:['🍳','Kitchen'], rooms:['🛏️','Bedrooms and living room'], bath:['🛁','Bathroom'], floors:['🧹','Floors last'], reset:['✨','Reset and check']};
+  const TURNOVER = [
+    ['air', 'arrive', 'Open a window or run the fan.', 'Fresh air clears the last guest\'s smells better than any spray, and you\'ll be using cleaners.', null, ['airbnb', 'cdcbleach']],
+    ['look', 'arrive', 'Walk through every room before touching anything. Photo anything broken, stained or left behind.', 'Photos taken before you clean are the proof if something needs to be fixed, charged to the guest, or returned to them.', null, ['airbnb']],
+    ['strip', 'arrive', 'Strip the beds and gather every towel. Start the first load of laundry now.', 'Laundry is the longest part of a turnover. Started first, it\'s done by the time the rooms are.', null, ['airbnb']],
+    ['trash', 'arrive', 'Empty every trash can and recycling bin. New bags in.', 'Trash is the first smell a new guest notices.', null, []],
+    ['dishes', 'kitchen', 'Load and run the dishwasher. Check cupboards for dirty dishes put away.', 'Guests put dishes away dirty more often than you\'d think. The next guest finds them.', null, []],
+    ['fridge', 'kitchen', 'Empty the fridge and freezer of guest food and wipe the shelves.', 'Leftovers turn into a smell by the next stay.', null, []],
+    ['appliances', 'kitchen', 'Wipe the microwave inside, the stovetop and the coffee maker. Empty the coffee grounds.', 'The microwave and coffee maker are the first things a guest uses in the morning.', null, []],
+    ['counters', 'kitchen', 'Clean the counters, sink, faucet and cabinet handles, then disinfect them. Leave it wet for the label\'s time.', 'Clean first so the disinfectant can work; it only kills germs if it stays wet long enough.', 'chemicals', ['cdcfacility']],
+    ['dust', 'rooms', 'Dust from the top down: shelves, lamps, headboards, then tables (furniture polish on wood).', 'Dust falls, so top first means you only clean each surface once.', 'dust', ['cdcproc']],
+    ['under', 'rooms', 'Check under the beds, in drawers and closets, and behind the couch cushions.', 'That\'s where guests leave chargers, socks and earrings, and where the next guest looks first.', null, ['airbnb']],
+    ['beds', 'rooms', 'Check the mattress protector and pillows for stains. Make each bed with fresh sheets.', 'A clean-looking bed with a stained protector underneath is the review nobody wants.', null, []],
+    ['touch', 'rooms', 'Wipe the light switches, door handles, remotes, lamp switches and thermostat.', 'Every guest touches these; few people think to clean them.', null, ['cdcfacility']],
+    ['glass', 'rooms', 'Mirrors and glass: a light mist, wiped dry.', 'Smudges show up in every photo a guest takes.', 'glass', ['stolaf']],
+    ['bathroom', 'bath', 'Clean the bathroom in order: mirror, sink and faucet, tub or shower, toilet last.', 'Clean to dirty: the toilet cloth never touches the sink.', 'restroom', ['cdcproc']],
+    ['bathstock', 'bath', 'Fresh towels, two spare rolls of toilet paper, hand soap, shampoo and body wash.', 'Running out of toilet paper is the most common small complaint, and the easiest to prevent.', null, []],
+    ['sweep', 'floors', 'Sweep or vacuum every floor, from the far corner toward the door.', 'Floors last, because everything above them drops dust and crumbs while you clean.', 'sweep', ['stolaf']],
+    ['mop', 'floors', 'Mop the hard floors every turnover, the bathroom floor always, backing out the door.', 'Different people, different feet: the next guest walks barefoot on whatever the last one tracked in.', 'mop', ['cdcproc']],
+    ['restock', 'reset', 'Restock the kitchen and bathroom supplies, and put a clean set of sheets and towels back in the closet.', 'The next cleaner, or you on a same-day turnover, will need the spare set.', null, ['airbnb']],
+    ['setup', 'reset', 'Set the thermostat, close the windows, lights off, lock up.', 'A cold or stuffy room is the first impression; the lock is the last.', null, []],
+    ['final', 'reset', 'Last look from the door: does it look like the listing photos? Take a photo of each room.', 'After-photos show the unit was ready, if a guest ever says it wasn\'t.', null, ['airbnb']],
+    ['low', 'reset', 'Anything low, broken or left behind? Tell the app before you leave.', 'So the owner buys it before the next turnover, and nobody has to ask.', null, []]
+  ].map(([id, room, t, why, guide, src]) => ({id, room, t, why, guide, src}));
+  // What a unit needs on hand. kit = the cleaner's kit; guest = what the guest uses up. (Angelika, Dec 6: Pledge, a mop.)
+  const SUPPLIES = {
+    kit:['All-purpose cleaner', 'Disinfectant spray or wipes', 'Glass cleaner', 'Furniture polish (Pledge)', 'Toilet bowl cleaner', 'Scrub brush and toilet brush',
+      'Microfiber cloths', 'Mop and bucket', 'Broom and dustpan', 'Vacuum bags or filters', 'Gloves', 'Trash bags', 'Laundry detergent'],
+    guest:['Toilet paper', 'Paper towels', 'Hand soap', 'Dish soap', 'Dishwasher pods', 'Shampoo, conditioner, body wash', 'Coffee and filters', 'Sponges', 'Spare sheets and towels']};
+  // A rental cleaning kit and what each unit keeps on hand (par). [group, item, how many, rough price, why]. Prices are rough
+  // (Dec 2026, big-box or Amazon), for planning only. Linens: 2 to 3 sets per bed (Nest Bedding): one on the bed, one in
+  // the wash, one spare for a same-day turnover or a guest who needs to change them.
+  const KIT = [
+    ['carry', 'Cleaning caddy with a handle', '1 per cleaner', '$8-25', 'Everything in one trip from the supply area to the unit.'],
+    ['carry', 'Laundry bag or basket for dirty linens', '1 per unit', '$10-20', 'Dirty linens never sit on a clean floor or bed.'],
+    ['tools', 'Microfiber cloths, two colors', '24-pack', '$12-20', 'One color for kitchen and rooms, the other only for the bathroom.'],
+    ['tools', 'Mop and bucket with wringer (or a flat mop with washable pads)', '1 + 4 pads', '$25-45', 'Floors every turnover, bathroom floors always.'],
+    ['tools', 'Broom and dustpan', '1', '$15-25', 'Sweep before you mop.'],
+    ['tools', 'Toilet brush, kept in each unit', '1 per unit', '$5-10', 'One per bathroom, so it never travels.'],
+    ['tools', 'Scrub brush and non-scratch sponges', '1 + 6-pack', '$8-12', 'Tub, shower and sink.'],
+    ['tools', 'Gloves', '1 box', '$8-15', 'Bathrooms and anything a guest left.'],
+    ['tools', 'Step stool', '1', '$20-35', 'Dust the tops of things; check smoke alarms.'],
+    ['chem', 'All-purpose cleaner', '1 per caddy + 1 spare', '$4-8', 'Counters, handles, switches.'],
+    ['chem', 'Disinfectant spray or wipes (read the contact time)', '1 + 1 spare', '$5-10', 'Kitchen and bathroom after cleaning.'],
+    ['chem', 'Glass cleaner', '1', '$4-6', 'Mirrors and glass.'],
+    ['chem', 'Furniture polish (Pledge)', '1', '$5-8', 'Wood furniture and headboards.'],
+    ['chem', 'Toilet bowl cleaner', '1 per unit', '$3-5', 'Kept with the toilet brush.'],
+    ['chem', 'Laundry detergent', '1 big jug', '$12-20', 'Sheets and towels every turnover.'],
+    ['linen', 'Sheet sets, matching', '2-3 per bed', '$25-50 a set', 'One on, one in the wash, one spare.'],
+    ['linen', 'Bath towels, hand towels, washcloths', '3 sets per guest the unit sleeps', '$8-15 a set', 'Enough for the bed count, the wash and a spare.'],
+    ['linen', 'Mattress and pillow protectors', '1 on + 1 spare per bed', '$15-30', 'A stain stays on the protector, not the mattress.'],
+    ['guest', 'Toilet paper', '2 spare rolls in the unit + case in storage', '$20-30 a case', 'The most common small complaint.'],
+    ['guest', 'Paper towels, trash bags, dish soap, sponges, dishwasher pods', 'one in use + one spare each', '$30-45 to start', 'Running out mid-stay means a message to you.'],
+    ['guest', 'Hand soap, shampoo, conditioner, body wash', 'one full each', '$15-30', 'Refill from big bottles to save money.'],
+    ['guest', 'Coffee, filters, sugar, creamer', 'two mornings\' worth', '$10-20', 'The first thing a guest looks for.']];
+  const KIT_GROUPS = {carry:'To carry it', tools:'Tools', chem:'Cleaners', linen:'Linens (per unit)', guest:'Guest restock (per unit)'};
+  // Questions the person who cleans can answer by typing or talking (Teach your store, starters for service businesses).
+  const TURN_ASK = [
+    ['turnover', 'Walk me through a turnover, from opening the door to locking up. What do you do first?'],
+    ['turnlinens', 'Where do the clean and dirty sheets and towels go? How many sets does each unit have, and what washer settings do you use?'],
+    ['turnstock', 'What should each unit always have, and how many (toilet paper, coffee, soap)?'],
+    ['turnleft', 'What do you do with things guests leave behind, and with food in the fridge?'],
+    ['turndamage', 'What counts as damage, and who do you tell? What did the last broken thing look like?'],
+    ['turnquirks', 'What\'s different about each unit (a sticky lock, a fussy thermostat, a drain that clogs)?'],
+    ['turntime', 'How long does a turnover take, and what slows you down?'],
+    ['turndeep', 'What gets a deep clean, and how often (oven, under furniture, windows, mattress)?']];
+
   // ---------- pure helpers (tested in tests/upkeep-test.js) ----------
   const DAY = 864e5;
   const dt = s => new Date(s + 'T12:00:00');
@@ -325,7 +399,7 @@ window.SSUpkeepData = (function(){
   // only:'books' items show where the business sells books; everything else everywhere
   const fits = (x, kind) => !x.only || (x.only === 'books' && kind === 'books');
 
-  return {CHECKED, SRC, GUIDES, TASKS, AREAS, status, everyOf, everyLabel, seasonLabel, fits};
+  return {CHECKED, SRC, GUIDES, TASKS, AREAS, TURN_ROOMS, TURNOVER, SUPPLIES, TURN_ASK, KIT, KIT_GROUPS, status, everyOf, everyLabel, seasonLabel, fits};
 })();
 
 // ---------- the guides as lessons (chapter "Cleaning and upkeep") ----------

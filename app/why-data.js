@@ -190,6 +190,7 @@
     guides:['Exact steps for every vendor and connection, so nobody has to know it already.', 'training'],
     vendorbasics:['How wholesale works, so ordering stops feeling like a secret.', 'training'],
     skills:['What you can already do alone, so the app stops explaining it.', 'training'],
+    turnover:['Every step with its why, and your own way saved right where you do it, so the next person does it the same and nobody has to ask what to buy.', 'upkeep'],
     upkeep:['The steps for every cleaning job and a schedule for the building, so nothing depends on someone remembering.', 'upkeep'],
     knowhow:['The way this store does it, so you never have to guess or wait for the owner to answer.', 'training'],
     know:['Learn it once, do it with help once, and it stops being something you worry about.', 'training'],

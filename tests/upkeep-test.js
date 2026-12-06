@@ -101,6 +101,45 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
     // the checklist line
     await setTier('staff'); await go('#/checklists');
     if (/Cleaning and upkeep: \d+ thing/.test(await main())) ok(label + ': Today\'s checklist says what upkeep is due'); else bad(label + ' no due line on the checklist');
+    // ---------- turnover between guests (rental location) ----------
+    await setTier('staff'); await go('#/home');
+    if (await p.evaluate(() => SSApp.viewOn('turnover'))) bad(label + ' turnover is on for the bookstore'); else ok(label + ': turnover is off for the store');
+    await p.evaluate(() => { const s = SSApp.state(); s.site = 'stays'; SSApp.save(true); }); await go('#/home'); await go('#/turnover');
+    t = await main();
+    if (/Turnover between guests/.test(t) && /Start a turnover/.test(t)) ok(label + ': staff open Turnover on the rental location'); else bad(label + ' no turnover screen');
+    await p.fill('input[aria-label="Unit name"]', 'Unit B'); await p.click('button:has-text("Add")'); await p.waitForTimeout(150);
+    await p.click('button:has-text("Unit B")'); await p.waitForTimeout(200);
+    t = await main();
+    if (/Unit B · turnover/.test(t) && /Why: /.test(t) && /Different people, different feet/.test(t)) ok(label + ': steps show with their why'); else bad(label + ' turnover steps');
+    await p.click('input[aria-label^="Done: Open a window"]'); await p.waitForTimeout(150);
+    await p.locator('button:has-text("How I do it")').first().click();
+    await p.locator('textarea[aria-label^="How you do it: Open a window"]').fill('Bedroom window sticks: lift the latch first.');
+    await p.locator('.to-note:not([hidden]) button:has-text("Save")').click(); await p.waitForTimeout(150);
+    if (/Bedroom window sticks/.test(await main())) ok(label + ': "How I do it" saves the cleaner\'s own way under the step'); else bad(label + ' note not shown');
+    if (label === 'phone'){ await clearToasts(); await p.screenshot({path:OUT + '/turnover-1-steps-phone.png'}); }
+    await p.click('button.to-low:has-text("Furniture polish")'); await p.click('button.to-low:has-text("Mop and bucket")');
+    await p.fill('textarea[aria-label="Broken or left behind"]', 'Lamp shade bent in the bedroom');
+    if (label === 'phone'){ await p.evaluate(() => document.querySelector('.to-finish').scrollIntoView()); await clearToasts(); await p.screenshot({path:OUT + '/turnover-2-low-phone.png'}); }
+    await p.click('button:has-text("Finish turnover")'); await p.waitForTimeout(200);
+    const sup = await p.evaluate(() => { const s = SSApp.state(); return s.upkeep.stays.supplies.map(x => x.item + '|' + x.unit + '|' + x.status); });
+    if (sup.length === 2 && sup.every(x => /\|Unit B\|asked$/.test(x))) ok(label + ': tapped items go on the supply list for Unit B'); else bad(label + ' supplies ' + sup);
+    await setTier('owner'); await go('#/home');
+    const needs = await p.evaluate(() => SSAreas.needs.flatMap(f => { try { return f() || []; } catch(e){ return []; } }).map(n => n.t).join(' | '));
+    if (/2 supply items asked for/.test(needs) && /Lamp shade bent/.test(needs)) ok(label + ': owner sees supplies and the broken lamp under Things that need you'); else bad(label + ' needs ' + needs);
+    await go('#/turnover/supplies'); await p.click('button:has-text("OK all 2")'); await p.waitForTimeout(150);
+    await p.click('button:has-text("I bought these")'); await p.waitForTimeout(400);
+    const pre = await p.evaluate(() => ({hash:location.hash, note:document.querySelector('form [name=note]').value, cat:document.querySelector('form [name=cat]').value, msg:document.querySelector('main').textContent}));
+    if (pre.hash === '#/expenses' && /Turnover supplies: Furniture polish \(Pledge\), Mop and bucket \(Unit B\)/.test(pre.note) && pre.cat === 'Cleaning and janitorial') ok(label + ': Expenses opens filled in (category, items, unit)'); else bad(label + ' prefill ' + JSON.stringify(pre).slice(0, 300));
+    if (label === 'phone'){ await clearToasts(); await p.screenshot({path:OUT + '/turnover-3-expense-phone.png'}); }
+    await p.fill('form [name=amt]', '31.47'); await p.fill('form [name=payee]', 'Walmart'); await p.click('form.card button[type=submit]:has-text("Add expense")'); await p.waitForTimeout(300);
+    const bought = await p.evaluate(() => { const s = SSApp.state(), e = s.exp.find(x => x.supplies); return {e:e && {site:e.site, unit:e.unit, amt:e.amt}, st:s.upkeep.stays.supplies.map(x => x.status + ':' + (x.exp === (e && e.id))) }; });
+    if (bought.e && bought.e.site === 'stays' && bought.e.unit === 'Unit B' && bought.st.every(x => x === 'bought:true')) ok(label + ': receipt saved on the rental\'s books with the unit; both items marked bought against it'); else bad(label + ' bought ' + JSON.stringify(bought));
+    await go('#/turnover'); await p.evaluate(() => { const d = [...document.querySelectorAll('details')].find(x => /Asked vs bought/.test(x.textContent)); if (d) d.open = true; });
+    t = await main();
+    if (/Asked vs bought/.test(t) && /on a \$31\.47 receipt from Walmart/.test(t)) ok(label + ': Asked vs bought shows the receipt for each item'); else bad(label + ' history');
+    if (label === 'desktop'){ await clearToasts(); await p.screenshot({path:OUT + '/turnover-4-owner-desktop.png', fullPage:true}); }
+    const teach = await p.evaluate(() => { const K = SSKnowData; return K.STARTERS.filter(s => s[1] === 'rental' && s[7] && s[7].includes('services')).length; });
+    if (teach === 8) ok(label + ': 8 turnover questions in Teach your store for rental locations'); else bad(label + ' teach starters ' + teach);
     await ctx.close();
   }
   await b.close();
