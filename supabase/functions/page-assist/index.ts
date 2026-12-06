@@ -17,7 +17,10 @@ const FALLBACKS = !/haiku/.test(MODEL);
 // Set EXTENSION_IDS (comma separated) to allow only your installed helper's id; when unset any extension origin may call,
 // which is still safe because every call needs a signed-in staff member's token.
 const APP_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "https://blessedfig.github.io";
-const EXT_IDS = (Deno.env.get("EXTENSION_IDS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+const EXT_IDS = (Deno.env.get("EXTENSION_IDS") ?? "")
+  .split(",")
+  .map(s => s.trim())
+  .filter(Boolean);
 function corsFor(origin: string | null) {
   let ok = origin === APP_ORIGIN;
   const m = /^(chrome|moz|safari-web)-extension:\/\/([a-z0-9-]+)$/i.exec(origin ?? "");
@@ -26,7 +29,7 @@ function corsFor(origin: string | null) {
     "Access-Control-Allow-Origin": ok && origin ? origin : APP_ORIGIN,
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Vary": "Origin",
+    Vary: "Origin",
   };
 }
 
@@ -52,29 +55,55 @@ Never output Social Security numbers, tax ids, card or bank numbers, passwords o
 const str = { type: "string" };
 const num = { type: ["number", "null"] };
 const SCHEMA = {
-  type: "object", additionalProperties: false,
+  type: "object",
+  additionalProperties: false,
   required: ["kind", "summary", "vendor", "order_ref", "order_date", "items", "totals", "terms", "tips"],
   properties: {
     kind: { type: "string", enum: ["order", "cart", "product", "list", "vendor", "form", "other"] },
-    summary: str, vendor: str, order_ref: str, order_date: str,
-    items: { type: "array", items: { type: "object", additionalProperties: false, required: ["code", "title", "by", "qty", "cost", "list_price"],
-      properties: { code: str, title: str, by: str, qty: { type: ["integer", "null"] }, cost: num, list_price: num } } },
-    totals: { type: "object", additionalProperties: false, required: ["subtotal", "shipping", "tax", "total"],
-      properties: { subtotal: num, shipping: num, tax: num, total: num } },
-    terms: { type: "object", additionalProperties: false, required: ["payment", "minimum", "free_freight", "returns"],
-      properties: { payment: str, minimum: str, free_freight: str, returns: str } },
+    summary: str,
+    vendor: str,
+    order_ref: str,
+    order_date: str,
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["code", "title", "by", "qty", "cost", "list_price"],
+        properties: { code: str, title: str, by: str, qty: { type: ["integer", "null"] }, cost: num, list_price: num },
+      },
+    },
+    totals: {
+      type: "object",
+      additionalProperties: false,
+      required: ["subtotal", "shipping", "tax", "total"],
+      properties: { subtotal: num, shipping: num, tax: num, total: num },
+    },
+    terms: {
+      type: "object",
+      additionalProperties: false,
+      required: ["payment", "minimum", "free_freight", "returns"],
+      properties: { payment: str, minimum: str, free_freight: str, returns: str },
+    },
     tips: { type: "array", items: str },
   },
 };
 
 const PRIVATE = /\b\d{3}-\d{2}-\d{4}\b|\b\d{2}-\d{7}\b|\b(?:\d[ -]?){15,19}\b/g;
-const unprivate = (t: string) => t.replace(PRIVATE, (m) => /^97[89]\d{10}$/.test(m.replace(/\D/g, "")) ? m : "[removed]");
-const clip = (s: unknown, n: number) => unprivate(String(s ?? "")).replace(/\s+/g, " ").trim().slice(0, n);
-const money = (n: unknown) => typeof n === "number" && isFinite(n) && n >= 0 && n < 1e7 ? Math.round(n * 100) / 100 : null;
+const unprivate = (t: string) =>
+  t.replace(PRIVATE, m => (/^97[89]\d{10}$/.test(m.replace(/\D/g, "")) ? m : "[removed]"));
+const clip = (s: unknown, n: number) =>
+  unprivate(String(s ?? ""))
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, n);
+const money = (n: unknown) =>
+  typeof n === "number" && isFinite(n) && n >= 0 && n < 1e7 ? Math.round(n * 100) / 100 : null;
 
-Deno.serve(async (req) => {
+Deno.serve(async req => {
   const cors = corsFor(req.headers.get("Origin"));
-  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
@@ -86,15 +115,31 @@ Deno.serve(async (req) => {
 
   // deno-lint-ignore no-explicit-any
   let body: any;
-  try { body = await req.json(); } catch { return json({ error: "bad-json" }, 400); }
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "bad-json" }, 400);
+  }
   if (body.ping) return json({ ok: !!apiKey });
   if (!apiKey) return json({ error: "not-configured" }, 503);
-  const host = clip(body.host, 200), url = clip(body.url, 400), title = clip(body.title, 300);
+  const host = clip(body.host, 200),
+    url = clip(body.url, 400),
+    title = clip(body.title, 300);
   const text = unprivate(String(body.text ?? "")).slice(0, 30000);
   if (text.trim().length < 20) return json({ error: "no-input" }, 400);
 
   const { data: left, error: tErr } = await db.rpc("page_assist_take", { p_site: host, p_kind: null });
-  if (tErr) return json({ error: /daily-limit/.test(tErr.message) ? "daily-limit" : /lead-only/.test(tErr.message) ? "lead-only" : "not-set-up" }, 403);
+  if (tErr)
+    return json(
+      {
+        error: /daily-limit/.test(tErr.message)
+          ? "daily-limit"
+          : /lead-only/.test(tErr.message)
+            ? "lead-only"
+            : "not-set-up",
+      },
+      403,
+    );
 
   const client = new Anthropic({ apiKey });
   try {
@@ -105,25 +150,50 @@ Deno.serve(async (req) => {
       ...(FALLBACKS ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } : {}),
       output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
       system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
-      messages: [{ role: "user", content: `Address: ${url}\nPage title: ${title}\nThe store calls this supplier: ${clip(body.vendor, 80) || "(not linked yet)"}\n\nPage text:\n${text}` }],
+      messages: [
+        {
+          role: "user",
+          content: `Address: ${url}\nPage title: ${title}\nThe store calls this supplier: ${clip(body.vendor, 80) || "(not linked yet)"}\n\nPage text:\n${text}`,
+        },
+      ],
     };
     const res = FALLBACKS ? await client.beta.messages.create(params) : await client.messages.create(params);
     if (res.stop_reason === "refusal") return json({ error: "refused" }, 422);
     if (res.stop_reason === "max_tokens") return json({ error: "too-long" }, 502);
-    const block = res.content.find((b) => b.type === "text");
+    const block = res.content.find(b => b.type === "text");
     if (!block) return json({ error: "no-output" }, 502);
     // deno-lint-ignore no-explicit-any
     const o = JSON.parse((block as any).text);
     return json({
-      kind: o.kind, summary: clip(o.summary, 240), vendor: clip(o.vendor, 80), order_ref: clip(o.order_ref, 60),
+      kind: o.kind,
+      summary: clip(o.summary, 240),
+      vendor: clip(o.vendor, 80),
+      order_ref: clip(o.order_ref, 60),
       order_date: /^\d{4}-\d{2}-\d{2}$/.test(o.order_date) ? o.order_date : "",
       // deno-lint-ignore no-explicit-any
-      items: (o.items || []).slice(0, 200).map((i: any) => ({ code: clip(i.code, 80), title: clip(i.title, 300), by: clip(i.by, 200),
-        qty: Number.isInteger(i.qty) && i.qty > 0 && i.qty < 10000 ? i.qty : null, cost: money(i.cost), list_price: money(i.list_price) })),
-      totals: { subtotal: money(o.totals?.subtotal), shipping: money(o.totals?.shipping), tax: money(o.totals?.tax), total: money(o.totals?.total) },
-      terms: { payment: clip(o.terms?.payment, 200), minimum: clip(o.terms?.minimum, 120), free_freight: clip(o.terms?.free_freight, 120), returns: clip(o.terms?.returns, 200) },
+      items: (o.items || []).slice(0, 200).map((i: any) => ({
+        code: clip(i.code, 80),
+        title: clip(i.title, 300),
+        by: clip(i.by, 200),
+        qty: Number.isInteger(i.qty) && i.qty > 0 && i.qty < 10000 ? i.qty : null,
+        cost: money(i.cost),
+        list_price: money(i.list_price),
+      })),
+      totals: {
+        subtotal: money(o.totals?.subtotal),
+        shipping: money(o.totals?.shipping),
+        tax: money(o.totals?.tax),
+        total: money(o.totals?.total),
+      },
+      terms: {
+        payment: clip(o.terms?.payment, 200),
+        minimum: clip(o.terms?.minimum, 120),
+        free_freight: clip(o.terms?.free_freight, 120),
+        returns: clip(o.terms?.returns, 200),
+      },
       tips: (o.tips || []).slice(0, 3).map((t: string) => clip(t, 160)),
-      cut: String(body.text ?? "").length > 30000, left,
+      cut: String(body.text ?? "").length > 30000,
+      left,
     });
   } catch (e) {
     if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);

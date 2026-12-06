@@ -25,13 +25,19 @@ import * as P from "./persona.js";
 const MODEL = Deno.env.get("PHONE_MODEL") ?? "claude-haiku-5-5"; // fast: callers are waiting on every reply
 const VOICE = Deno.env.get("PHONE_VOICE") ?? "Polly.Matthew-Neural";
 const FN_URL = (Deno.env.get("PHONE_FN_URL") ?? "").replace(/\/$/, "");
-const SID = Deno.env.get("TWILIO_ACCOUNT_SID") ?? "", TOKEN = Deno.env.get("TWILIO_AUTH_TOKEN") ?? "";
+const SID = Deno.env.get("TWILIO_ACCOUNT_SID") ?? "",
+  TOKEN = Deno.env.get("TWILIO_AUTH_TOKEN") ?? "";
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "https://blessedfig.github.io";
 const MAX_TURNS = 24;
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-const cors = { "Access-Control-Allow-Origin": ALLOWED_ORIGIN, "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const cors = {
+  "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const xmlRes = (body: string) => new Response(body, { headers: { "Content-Type": "text/xml" } });
 const url = (step: string, extra = "") => `${FN_URL}?step=${step}${extra}`;
 // deno-lint-ignore no-explicit-any
@@ -44,17 +50,25 @@ async function twilioSignatureOk(req: Request, params: URLSearchParams): Promise
   if (!sig || !TOKEN || !FN_URL) return false;
   const u = new URL(req.url);
   let data = FN_URL + u.search; // Twilio signs the exact address it called
-  [...params.keys()].sort().forEach((k) => params.getAll(k).forEach((v) => (data += k + v)));
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(TOKEN), { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+  [...params.keys()].sort().forEach(k => params.getAll(k).forEach(v => (data += k + v)));
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(TOKEN),
+    { name: "HMAC", hash: "SHA-1" },
+    false,
+    ["sign"],
+  );
   const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data)));
   const want = btoa(String.fromCharCode(...mac));
   if (want.length !== sig.length) return false;
-  let diff = 0; for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ sig.charCodeAt(i);
+  let diff = 0;
+  for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ sig.charCodeAt(i);
   return diff === 0;
 }
 async function twilioApi(path: string, form: Record<string, string>) {
   const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${SID}/${path}`, {
-    method: "POST", body: new URLSearchParams(form),
+    method: "POST",
+    body: new URLSearchParams(form),
     headers: { Authorization: "Basic " + btoa(`${SID}:${TOKEN}`), "Content-Type": "application/x-www-form-urlencoded" },
   });
   if (!r.ok) throw new Error(`twilio ${r.status}: ${(await r.text()).slice(0, 200)}`);
@@ -75,22 +89,50 @@ async function callerFor(site: string, phone: string | null, bump: boolean) {
   let { data: c } = await admin.from("phone_callers").select("*").eq("site", site).eq("phone", phone).maybeSingle();
   if (!c && bump) ({ data: c } = await admin.from("phone_callers").insert({ site, phone }).select("*").single());
   if (!c) return null;
-  const { data: recent } = await admin.from("phone_requests").select("item,title,status,created_at").eq("caller_id", c.id)
-    .eq("kind", "order").order("created_at", { ascending: false }).limit(3);
-  const out = { ...c, recent: (recent ?? []).map((r: Any) => ({ item: r.item, title: r.title, status: r.status, at: String(r.created_at).slice(0, 10) })) };
-  if (bump) await admin.from("phone_callers").update({ calls: (c.calls ?? 0) + 1, last_call: new Date().toISOString() }).eq("id", c.id);
+  const { data: recent } = await admin
+    .from("phone_requests")
+    .select("item,title,status,created_at")
+    .eq("caller_id", c.id)
+    .eq("kind", "order")
+    .order("created_at", { ascending: false })
+    .limit(3);
+  const out = {
+    ...c,
+    recent: (recent ?? []).map((r: Any) => ({
+      item: r.item,
+      title: r.title,
+      status: r.status,
+      at: String(r.created_at).slice(0, 10),
+    })),
+  };
+  if (bump)
+    await admin
+      .from("phone_callers")
+      .update({ calls: (c.calls ?? 0) + 1, last_call: new Date().toISOString() })
+      .eq("id", c.id);
   return out;
 }
-const today = () => new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "America/Chicago" });
+const today = () =>
+  new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "America/Chicago",
+  });
 
 async function lookUp(site: string, q: string, qty = 1) {
   const { data } = await admin.rpc("phone_lookup", { p_site: site, p_q: q });
   const s = await settingsForSite(site);
-  return ((data ?? []) as Any[]).map((m) => ({
-    item_key: m.item_key, title: m.title, by: m.by, format: m.format,
+  return ((data ?? []) as Any[]).map(m => ({
+    item_key: m.item_key,
+    title: m.title,
+    by: m.by,
+    format: m.format,
     on_our_shelf: m.in_store ?? 0,
     can_order: !!m.vendor_id && m.price != null,
-    price_each: m.price, ...(m.price != null ? { for_qty: qty, ...P.feeMath(s, m.price, qty) } : {}),
+    price_each: m.price,
+    ...(m.price != null ? { for_qty: qty, ...P.feeMath(s, m.price, qty) } : {}),
     usual_wait_days: m.lead_days ?? null,
   }));
 }
@@ -102,18 +144,25 @@ async function think(s: Any, caller: Any, lines: Line[], site: string, lookups: 
   const client = new Anthropic({ apiKey });
   for (let hop = 0; hop < 3; hop++) {
     const res = await client.messages.create({
-      model: MODEL, max_tokens: 600, output_config: { effort: "low" },
+      model: MODEL,
+      max_tokens: 600,
+      output_config: { effort: "low" },
       system: [{ type: "text", text: P.systemPrompt(s, caller, today()), cache_control: { type: "ephemeral" } }],
-      tools: [P.RESPOND_TOOL as Any], tool_choice: { type: "tool", name: "respond" },
+      tools: [P.RESPOND_TOOL as Any],
+      tool_choice: { type: "tool", name: "respond" },
       messages: P.toMessages(lines) as Any,
     } as Any);
     const use = res.content.find((b: Any) => b.type === "tool_use") as Any;
     const out = (use?.input ?? { say: "", action: "voicemail" }) as Any;
     if (out.action === "look_up" && out.look_up && hop < 2) {
       const found = await lookUp(site, String(out.look_up).slice(0, 200), Number(out.request?.qty) || 1);
-      found.forEach((f) => lookups.set(f.item_key, f));
+      found.forEach(f => lookups.set(f.item_key, f));
       if (out.say) lines.push({ role: "robot", text: out.say });
-      lines.push({ role: "lookup", q: out.look_up, text: found.length ? JSON.stringify(found) : "nothing found in the catalog" });
+      lines.push({
+        role: "lookup",
+        q: out.look_up,
+        text: found.length ? JSON.stringify(found) : "nothing found in the catalog",
+      });
       continue;
     }
     if (out.action === "look_up") out.action = "continue";
@@ -122,29 +171,62 @@ async function think(s: Any, caller: Any, lines: Line[], site: string, lookups: 
   return { say: "", action: "voicemail" };
 }
 
-async function saveRequest(s: Any, site: string, callSid: string | null, caller: Any, fromPhone: string | null, r: Any, lookups: Map<string, Any>, callerName?: string) {
+async function saveRequest(
+  s: Any,
+  site: string,
+  callSid: string | null,
+  caller: Any,
+  fromPhone: string | null,
+  r: Any,
+  lookups: Map<string, Any>,
+  callerName?: string,
+) {
   const qty = Math.min(99, Math.max(1, Number(r.qty) || 1));
   const phone = r.callback && !/caller/i.test(String(r.callback)) ? (P.e164(r.callback) ?? fromPhone) : fromPhone;
   const m = r.item_key ? lookups.get(String(r.item_key)) : null;
   let match: Any = null;
-  if (m) { const { data } = await admin.rpc("phone_lookup", { p_site: site, p_q: m.item_key }); match = (data ?? []).find((x: Any) => x.item_key === m.item_key) ?? null; }
-  const { data: money } = match?.price != null ? await admin.rpc("phone_money", { p_site: site, p_price: match.price, p_qty: qty }) : { data: null };
+  if (m) {
+    const { data } = await admin.rpc("phone_lookup", { p_site: site, p_q: m.item_key });
+    match = (data ?? []).find((x: Any) => x.item_key === m.item_key) ?? null;
+  }
+  const { data: money } =
+    match?.price != null
+      ? await admin.rpc("phone_money", { p_site: site, p_price: match.price, p_qty: qty })
+      : { data: null };
   const row = {
-    site, kind: "order", call_sid: callSid, caller_id: caller?.id ?? null,
-    name: String(callerName ?? caller?.name ?? "").slice(0, 80) || null, phone,
-    item: String(r.item ?? "").slice(0, 400) || "(not clear, listen to the call)", qty,
+    site,
+    kind: "order",
+    call_sid: callSid,
+    caller_id: caller?.id ?? null,
+    name: String(callerName ?? caller?.name ?? "").slice(0, 80) || null,
+    phone,
+    item: String(r.item ?? "").slice(0, 400) || "(not clear, listen to the call)",
+    qty,
     budget: Number.isFinite(Number(r.budget)) && r.budget ? Number(r.budget) : null,
-    need_by: r.need_by ? String(r.need_by).slice(0, 80) : null, notes: r.notes ? String(r.notes).slice(0, 600) : null,
+    need_by: r.need_by ? String(r.need_by).slice(0, 80) : null,
+    notes: r.notes ? String(r.notes).slice(0, 600) : null,
     text_ok: r.text_ok === true && !!phone,
-    item_key: match?.item_key ?? null, title: match?.title ?? null, vendor_id: match?.vendor_id ?? null,
-    in_store: match?.in_store ?? null, unit_cost: match?.cost ?? null, price: match?.price ?? null,
-    fee: money?.fee ?? null, total: money?.total ?? null, deposit: money?.deposit ?? null,
+    item_key: match?.item_key ?? null,
+    title: match?.title ?? null,
+    vendor_id: match?.vendor_id ?? null,
+    in_store: match?.in_store ?? null,
+    unit_cost: match?.cost ?? null,
+    price: match?.price ?? null,
+    fee: money?.fee ?? null,
+    total: money?.total ?? null,
+    deposit: money?.deposit ?? null,
     status: match?.price != null && !(match?.in_store > 0) ? "quoted" : "new",
-    auto_note: match?.in_store > 0 ? "On the shelf when they called: pull it and set it aside." : match ? null : "No catalog match: find it and call back with a price.",
+    auto_note:
+      match?.in_store > 0
+        ? "On the shelf when they called: pull it and set it aside."
+        : match
+          ? null
+          : "No catalog match: find it and call back with a price.",
   };
   const { error } = await admin.from("phone_requests").insert(row);
   if (error) console.error("save request", error.message);
-  if (caller?.id && (r.text_ok === true || r.text_ok === false)) await admin.from("phone_callers").update({ text_ok: r.text_ok }).eq("id", caller.id);
+  if (caller?.id && (r.text_ok === true || r.text_ok === false))
+    await admin.from("phone_callers").update({ text_ok: r.text_ok }).eq("id", caller.id);
 }
 
 // ---------- deposit links ----------
@@ -154,32 +236,61 @@ async function depositLink(req: Any, s: Any) {
   const back = Deno.env.get("PHONE_PAID_URL") ?? "https://blessedfig.github.io/shop-steady/";
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
-    line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: Math.round(Number(req.deposit) * 100),
-      product_data: { name: `Deposit: ${String(req.title ?? req.item).slice(0, 120)}${req.qty > 1 ? ` (x${req.qty})` : ""}`,
-        description: `${s.store_name ?? "Store"} special order. The rest (plus tax) is due at pickup.` } } }],
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: "usd",
+          unit_amount: Math.round(Number(req.deposit) * 100),
+          product_data: {
+            name: `Deposit: ${String(req.title ?? req.item).slice(0, 120)}${req.qty > 1 ? ` (x${req.qty})` : ""}`,
+            description: `${s.store_name ?? "Store"} special order. The rest (plus tax) is due at pickup.`,
+          },
+        },
+      },
+    ],
     metadata: { kind: "phone_deposit", request_id: req.id },
     payment_intent_data: { metadata: { kind: "phone_deposit", request_id: req.id } },
-    success_url: back, cancel_url: back,
+    success_url: back,
+    cancel_url: back,
     expires_at: Math.floor(Date.now() / 1000) + 23 * 3600,
   });
-  await admin.from("phone_requests").update({ pay_session: session.id, pay_url: session.url, link_sent_at: new Date().toISOString(),
-    status: "awaiting_deposit", updated_at: new Date().toISOString() }).eq("id", req.id);
+  await admin
+    .from("phone_requests")
+    .update({
+      pay_session: session.id,
+      pay_url: session.url,
+      link_sent_at: new Date().toISOString(),
+      status: "awaiting_deposit",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", req.id);
   return session.url as string;
 }
 async function stripeClient() {
-  const key = Deno.env.get("PHONE_STRIPE_KEY"); if (!key) return null;
+  const key = Deno.env.get("PHONE_STRIPE_KEY");
+  if (!key) return null;
   const { default: Stripe } = await import("npm:stripe@17");
   return new Stripe(key);
 }
 async function stripeStep(req: Request) {
-  const stripe: Any = await stripeClient(); const whsec = Deno.env.get("PHONE_STRIPE_WEBHOOK_SECRET") ?? "";
+  const stripe: Any = await stripeClient();
+  const whsec = Deno.env.get("PHONE_STRIPE_WEBHOOK_SECRET") ?? "";
   if (!stripe || !whsec) return new Response("not set up", { status: 503 });
   const raw = await req.text();
   let event: Any;
-  try { event = await stripe.webhooks.constructEventAsync(raw, req.headers.get("stripe-signature") ?? "", whsec); }
-  catch (_e) { return new Response("Bad signature", { status: 400 }); }
+  try {
+    event = await stripe.webhooks.constructEventAsync(raw, req.headers.get("stripe-signature") ?? "", whsec);
+  } catch (_e) {
+    return new Response("Bad signature", { status: 400 });
+  }
   const s = event.data?.object ?? {};
-  if (event.type !== "checkout.session.completed" || s.metadata?.kind !== "phone_deposit" || s.payment_status !== "paid") return json({ received: true });
+  if (
+    event.type !== "checkout.session.completed" ||
+    s.metadata?.kind !== "phone_deposit" ||
+    s.payment_status !== "paid"
+  )
+    return json({ received: true });
   const id = String(s.metadata?.request_id ?? "");
   if (!/^[0-9a-f-]{36}$/.test(id)) return json({ received: true });
   const { data: res, error } = await admin.rpc("phone_after_paid", { p_id: id, p_how: "link" });
@@ -187,25 +298,41 @@ async function stripeStep(req: Request) {
   if (res === "already" || res === "missing") return json({ received: true });
   const { data: r } = await admin.from("phone_requests").select("title,item").eq("id", id).maybeSingle();
   const what = r?.title ?? r?.item ?? "your order";
-  await admin.rpc("phone_tell", { p_id: id,
-    p_sms: res === "ordered" ? `Deposit received, thank you! ${what} is ordered. I'll text again when it lands. (Beep boop, from the order robot.)`
-      : `Deposit received, thank you! A real human will place the order for ${what} shortly. (Beep boop, from the order robot.)`,
-    p_call: `Hello, this is the order robot. Your deposit came through. Thank you. We'll call again when ${what} arrives.` });
+  await admin.rpc("phone_tell", {
+    p_id: id,
+    p_sms:
+      res === "ordered"
+        ? `Deposit received, thank you! ${what} is ordered. I'll text again when it lands. (Beep boop, from the order robot.)`
+        : `Deposit received, thank you! A real human will place the order for ${what} shortly. (Beep boop, from the order robot.)`,
+    p_call: `Hello, this is the order robot. Your deposit came through. Thank you. We'll call again when ${what} arrives.`,
+  });
   return json({ received: true });
 }
 async function textDepositLink(req: Any, s: Any) {
   const link = await depositLink(req, s);
   if (!link || !req.phone) return link;
   const left = Number(req.total) - Number(req.deposit);
-  await admin.from("phone_outbox").insert({ site: req.site, request_id: req.id, to_phone: req.phone, channel: "sms",
-    body: `Hi${req.name ? " " + req.name : ""}, it's the order robot from ${s.store_name ?? "the store"}. ${req.title ?? req.item}: deposit $${Number(req.deposit).toFixed(2)}` +
-      `${left > 0 ? `, then $${left.toFixed(2)} plus tax at pickup` : ""}. Pay here (good for 23 hours): ${link} Rather pay at the counter? That works too.` });
+  await admin.from("phone_outbox").insert({
+    site: req.site,
+    request_id: req.id,
+    to_phone: req.phone,
+    channel: "sms",
+    body:
+      `Hi${req.name ? " " + req.name : ""}, it's the order robot from ${s.store_name ?? "the store"}. ${req.title ?? req.item}: deposit $${Number(req.deposit).toFixed(2)}` +
+      `${left > 0 ? `, then $${left.toFixed(2)} plus tax at pickup` : ""}. Pay here (good for 23 hours): ${link} Rather pay at the counter? That works too.`,
+  });
   return link;
 }
 
 // ---------- outbox ----------
 async function tick() {
-  const { data: rows } = await admin.from("phone_outbox").select("*").is("sent_at", null).lt("tries", 3).order("created_at").limit(30);
+  const { data: rows } = await admin
+    .from("phone_outbox")
+    .select("*")
+    .is("sent_at", null)
+    .lt("tries", 3)
+    .order("created_at")
+    .limit(30);
   let sent = 0;
   for (const m of (rows ?? []) as Any[]) {
     const s = await settingsForSite(m.site);
@@ -213,12 +340,22 @@ async function tick() {
     try {
       if (!from || !SID) throw new Error("no line number yet");
       if (m.channel === "sms") await twilioApi("Messages.json", { To: m.to_phone, From: from, Body: m.body });
-      else await twilioApi("Calls.json", { To: m.to_phone, From: from,
-        Twiml: `<Response><Pause length="1"/><Say voice="${P.xml(VOICE)}">${P.xml(m.body)}</Say><Pause length="1"/><Say voice="${P.xml(VOICE)}">Once more. ${P.xml(m.body)}</Say></Response>` });
-      await admin.from("phone_outbox").update({ sent_at: new Date().toISOString(), tries: m.tries + 1, error: null }).eq("id", m.id);
+      else
+        await twilioApi("Calls.json", {
+          To: m.to_phone,
+          From: from,
+          Twiml: `<Response><Pause length="1"/><Say voice="${P.xml(VOICE)}">${P.xml(m.body)}</Say><Pause length="1"/><Say voice="${P.xml(VOICE)}">Once more. ${P.xml(m.body)}</Say></Response>`,
+        });
+      await admin
+        .from("phone_outbox")
+        .update({ sent_at: new Date().toISOString(), tries: m.tries + 1, error: null })
+        .eq("id", m.id);
       sent++;
     } catch (e) {
-      await admin.from("phone_outbox").update({ tries: m.tries + 1, error: String((e as Error).message).slice(0, 300) }).eq("id", m.id);
+      await admin
+        .from("phone_outbox")
+        .update({ tries: m.tries + 1, error: String((e as Error).message).slice(0, 300) })
+        .eq("id", m.id);
     }
   }
   return sent;
@@ -226,10 +363,16 @@ async function tick() {
 
 // ---------- app steps (signed-in owner or store manager) ----------
 async function managerSite(req: Request, body: Any) {
-  const asUser = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
+  const asUser = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+  });
   const { data: role } = await asUser.rpc("my_role");
   if (!["manager", "owner"].includes(String(role))) return null;
-  return String(body.site ?? "main").replace(/[^a-z0-9_-]/gi, "").slice(0, 30) || "main";
+  return (
+    String(body.site ?? "main")
+      .replace(/[^a-z0-9_-]/gi, "")
+      .slice(0, 30) || "main"
+  );
 }
 
 async function appStep(req: Request, step: string) {
@@ -239,7 +382,12 @@ async function appStep(req: Request, step: string) {
   if (!site) return json({ error: "manager-only" }, 403);
   const s = await settingsForSite(site);
   if (step === "send-link") {
-    const { data: r } = await admin.from("phone_requests").select("*").eq("id", String(body.id ?? "")).eq("site", site).maybeSingle();
+    const { data: r } = await admin
+      .from("phone_requests")
+      .select("*")
+      .eq("id", String(body.id ?? ""))
+      .eq("site", site)
+      .maybeSingle();
     if (!r) return json({ error: "missing" }, 404);
     if (!(r.deposit > 0)) return json({ error: "no-price" }, 400);
     if (!Deno.env.get("PHONE_STRIPE_KEY")) return json({ error: "no-stripe" }, 503);
@@ -247,7 +395,9 @@ async function appStep(req: Request, step: string) {
     return json({ ok: true, url: link, texted: !!r.text_ok });
   }
   // step === "test": the robot by typing. Nothing is saved; look-ups are real.
-  const lines: Line[] = (Array.isArray(body.lines) ? body.lines : []).slice(-40).map((l: Any) => ({ role: l.role, text: String(l.text ?? "").slice(0, 600), q: l.q }))
+  const lines: Line[] = (Array.isArray(body.lines) ? body.lines : [])
+    .slice(-40)
+    .map((l: Any) => ({ role: l.role, text: String(l.text ?? "").slice(0, 600), q: l.q }))
     .filter((l: Line) => ["robot", "caller", "lookup", "note"].includes(l.role));
   const caller = body.as_name ? { name: String(body.as_name).slice(0, 40), calls: 3, recent: [] } : null;
   if (!lines.length) return json({ lines: [{ role: "robot", text: P.greeting(s, caller) }], action: "continue" });
@@ -256,8 +406,12 @@ async function appStep(req: Request, step: string) {
     const out = await think(s, caller, lines, site, lookups);
     if (out.say) lines.push({ role: "robot", text: out.say });
     if (out.action === "save_request" && out.request) {
-      const r = out.request; const m = r.item_key ? lookups.get(String(r.item_key)) ?? null : null;
-      lines.push({ role: "note", text: `Saved (test, not really): ${r.qty ?? 1} x ${m?.title ?? r.item}${m?.total ? `, total $${m.total}, deposit $${m.deposit}` : ", price to follow"}${r.text_ok ? ", text OK" : ""}` });
+      const r = out.request;
+      const m = r.item_key ? (lookups.get(String(r.item_key)) ?? null) : null;
+      lines.push({
+        role: "note",
+        text: `Saved (test, not really): ${r.qty ?? 1} x ${m?.title ?? r.item}${m?.total ? `, total $${m.total}, deposit $${m.deposit}` : ", price to follow"}${r.text_ok ? ", text OK" : ""}`,
+      });
     }
     if (out.action === "voicemail") lines.push({ role: "robot", text: P.VOICEMAIL(s) });
     return json({ lines, action: out.action });
@@ -271,15 +425,24 @@ async function callStep(req: Request, step: string) {
   const params = new URLSearchParams(await req.text());
   if (!(await twilioSignatureOk(req, params))) return new Response("Bad signature", { status: 403 });
   const callSid = params.get("CallSid") ?? "";
-  const to = params.get("To") ?? params.get("Called") ?? "", from = P.e164(params.get("From")) ?? null;
+  const to = params.get("To") ?? params.get("Called") ?? "",
+    from = P.e164(params.get("From")) ?? null;
 
   if (step === "voice") {
     const s = await settingsFor(to);
     if (!s || !s.line_on) return xmlRes(P.sayAndHangUp(VOICE, P.LINE_OFF(s ?? {})));
     const caller = await callerFor(s.site, from, true);
     const hello = P.greeting(s, caller);
-    await admin.from("phone_calls").upsert({ sid: callSid, site: s.site, caller_id: caller?.id ?? null, from_phone: from,
-      messages: [{ role: "note", text: `Call from ${from ?? "a hidden number"}` }, { role: "robot", text: hello }] });
+    await admin.from("phone_calls").upsert({
+      sid: callSid,
+      site: s.site,
+      caller_id: caller?.id ?? null,
+      from_phone: from,
+      messages: [
+        { role: "note", text: `Call from ${from ?? "a hidden number"}` },
+        { role: "robot", text: hello },
+      ],
+    });
     return xmlRes(P.sayAndListen(VOICE, hello, url("turn")));
   }
 
@@ -287,26 +450,56 @@ async function callStep(req: Request, step: string) {
   if (!call) return xmlRes(P.sayAndHangUp(VOICE, "Sorry, I lost track of this call. Please call back. Goodbye!"));
   const s = await settingsForSite(call.site);
   const lines: Line[] = Array.isArray(call.messages) ? call.messages : [];
-  const save = (patch: Any) => admin.from("phone_calls").update({ messages: lines, ...patch }).eq("sid", callSid);
+  const save = (patch: Any) =>
+    admin
+      .from("phone_calls")
+      .update({ messages: lines, ...patch })
+      .eq("sid", callSid);
 
   if (step === "turn") {
     const heard = (params.get("SpeechResult") ?? "").trim();
     if (!heard) {
       const quiet = (call.quiet ?? 0) + 1;
-      if (quiet >= 3) { lines.push({ role: "robot", text: P.BYE_QUIET }); await save({ quiet, outcome: call.outcome ?? "no-speech" }); return xmlRes(P.sayAndHangUp(VOICE, P.BYE_QUIET)); }
+      if (quiet >= 3) {
+        lines.push({ role: "robot", text: P.BYE_QUIET });
+        await save({ quiet, outcome: call.outcome ?? "no-speech" });
+        return xmlRes(P.sayAndHangUp(VOICE, P.BYE_QUIET));
+      }
       await save({ quiet });
       return xmlRes(P.sayAndListen(VOICE, P.NOBODY, url("turn")));
     }
     lines.push({ role: "caller", text: heard.slice(0, 600) });
     const caller = call.caller_id ? await callerFor(call.site, from, false) : null;
     const lookups = new Map<string, Any>();
-    lines.filter((l) => l.role === "lookup").forEach((l) => { try { (JSON.parse(l.text) as Any[]).forEach((f) => lookups.set(f.item_key, f)); } catch (_) { /* "nothing found" */ } });
+    lines
+      .filter(l => l.role === "lookup")
+      .forEach(l => {
+        try {
+          (JSON.parse(l.text) as Any[]).forEach(f => lookups.set(f.item_key, f));
+        } catch (_) {
+          /* "nothing found" */
+        }
+      });
     let out: Any;
-    try { out = await think(s, caller, lines, call.site, lookups); }
-    catch (e) { console.error("think", (e as Error).message); out = { say: P.HICCUP.replace("{owner}", s.owner_name ?? "the owner"), action: "voicemail" }; }
-    if (out.caller_name && call.caller_id) await admin.from("phone_callers").update({ name: String(out.caller_name).slice(0, 80) }).eq("id", call.caller_id).is("name", null);
-    if (out.nickname && call.caller_id) await admin.from("phone_callers").update({ nickname: String(out.nickname).slice(0, 40) }).eq("id", call.caller_id);
-    if (out.action === "save_request" && out.request) await saveRequest(s, call.site, callSid, caller, from, out.request, lookups, out.caller_name);
+    try {
+      out = await think(s, caller, lines, call.site, lookups);
+    } catch (e) {
+      console.error("think", (e as Error).message);
+      out = { say: P.HICCUP.replace("{owner}", s.owner_name ?? "the owner"), action: "voicemail" };
+    }
+    if (out.caller_name && call.caller_id)
+      await admin
+        .from("phone_callers")
+        .update({ name: String(out.caller_name).slice(0, 80) })
+        .eq("id", call.caller_id)
+        .is("name", null);
+    if (out.nickname && call.caller_id)
+      await admin
+        .from("phone_callers")
+        .update({ nickname: String(out.nickname).slice(0, 40) })
+        .eq("id", call.caller_id);
+    if (out.action === "save_request" && out.request)
+      await saveRequest(s, call.site, callSid, caller, from, out.request, lookups, out.caller_name);
     if (out.say) lines.push({ role: "robot", text: out.say });
     const turns = (call.turns ?? 0) + 1;
     if (out.action === "voicemail" || turns >= MAX_TURNS) {
@@ -329,9 +522,20 @@ async function callStep(req: Request, step: string) {
   if (step === "vm-text") {
     const text = (params.get("TranscriptionText") ?? "").trim();
     const rec = params.get("RecordingUrl") ?? "";
-    const caller = call.caller_id ? (await admin.from("phone_callers").select("name").eq("id", call.caller_id).maybeSingle()).data : null;
-    await admin.from("phone_requests").insert({ site: call.site, kind: "voicemail", call_sid: callSid, caller_id: call.caller_id, name: caller?.name ?? null, phone: from,
-      item: (text || "Voicemail (no transcript). Listen in Twilio.").slice(0, 400), notes: rec ? `Recording: ${rec}`.slice(0, 600) : null, status: "new" });
+    const caller = call.caller_id
+      ? (await admin.from("phone_callers").select("name").eq("id", call.caller_id).maybeSingle()).data
+      : null;
+    await admin.from("phone_requests").insert({
+      site: call.site,
+      kind: "voicemail",
+      call_sid: callSid,
+      caller_id: call.caller_id,
+      name: caller?.name ?? null,
+      phone: from,
+      item: (text || "Voicemail (no transcript). Listen in Twilio.").slice(0, 400),
+      notes: rec ? `Recording: ${rec}`.slice(0, 600) : null,
+      status: "new",
+    });
     lines.push({ role: "note", text: `Voicemail: ${text || "(no transcript)"}` });
     await save({});
     return new Response("ok");
@@ -340,15 +544,26 @@ async function callStep(req: Request, step: string) {
   if (step === "status") {
     await save({ ended_at: new Date().toISOString(), outcome: call.outcome ?? "hangup" });
     if (s.texts_on !== false && Deno.env.get("PHONE_STRIPE_KEY")) {
-      const { data: reqs } = await admin.from("phone_requests").select("*").eq("call_sid", callSid).eq("status", "quoted").eq("text_ok", true);
-      for (const r of (reqs ?? []) as Any[]) { try { await textDepositLink(r, s); } catch (e) { console.error("deposit link", (e as Error).message); } }
+      const { data: reqs } = await admin
+        .from("phone_requests")
+        .select("*")
+        .eq("call_sid", callSid)
+        .eq("status", "quoted")
+        .eq("text_ok", true);
+      for (const r of (reqs ?? []) as Any[]) {
+        try {
+          await textDepositLink(r, s);
+        } catch (e) {
+          console.error("deposit link", (e as Error).message);
+        }
+      }
     }
     return new Response("ok");
   }
   return new Response("unknown step", { status: 404 });
 }
 
-Deno.serve(async (req) => {
+Deno.serve(async req => {
   const step = new URL(req.url).searchParams.get("step") ?? "";
   try {
     if (step === "test" || step === "send-link") return await appStep(req, step);
@@ -362,7 +577,13 @@ Deno.serve(async (req) => {
     return await callStep(req, step);
   } catch (e) {
     console.error("phone-line", step, (e as Error).message);
-    if (["voice", "turn"].includes(step)) return xmlRes(P.sayAndHangUp(VOICE, "Sorry, the order robot tripped over its own cord. Please call the store directly. Goodbye!"));
+    if (["voice", "turn"].includes(step))
+      return xmlRes(
+        P.sayAndHangUp(
+          VOICE,
+          "Sorry, the order robot tripped over its own cord. Please call the store directly. Goodbye!",
+        ),
+      );
     return new Response("error", { status: 500 });
   }
 });
