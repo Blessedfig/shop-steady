@@ -7,7 +7,7 @@ import tseslint from 'typescript-eslint';
 
 // The app is plain <script> files with no build step. Each screen hands its public parts to the others on
 // `window` (window.SSApp, window.SSOrders, ...). Rather than keep that list by hand, read it from the code:
-// every `window.SSName =` (or `globalThis.Name =` in the browser helper) becomes a known name, so a new module
+// every `window.SSName =` (or `W.SSName =`, or `globalThis.Name =` in the browser helper) becomes a known name, so a new module
 // never needs a config change. Tests see the same names: they run code inside the page with Playwright.
 const sources = ['app', 'app/lib', 'extension'].flatMap(d =>
   readdirSync(d)
@@ -16,8 +16,10 @@ const sources = ['app', 'app/lib', 'extension'].flatMap(d =>
 );
 const shared = {};
 for (const f of sources) {
-  for (const m of readFileSync(f, 'utf8').matchAll(/(?:window|globalThis)\.([A-Z][A-Za-z_]+)\s*=[^=]/g)) {
-    shared[m[1]] = 'readonly';
+  for (const m of readFileSync(f, 'utf8').matchAll(
+    /(?:(?:window|globalThis)\.([A-Z][A-Za-z_]+)|\.(SS[A-Z][A-Za-z]+))\s*=[^=]/g,
+  )) {
+    shared[m[1] || m[2]] = 'readonly';
   }
 }
 
