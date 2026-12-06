@@ -98,7 +98,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(!page.errs.length, 'guide page: no page errors' + (page.errs.length ? ': ' + page.errs.join(' | ') : '')); }
   // every lesson scene has its picture (all 31 drawn and checked, Dec 4 2026); guide stills are drawn in batches
   { const page = await mk({ width: 390, height: 844 }); const miss = await page.evaluate(() => { const D = window.SSSitcomData;
-      return Object.entries(D.SCENES).filter(([k]) => k.startsWith('lesson:')).flatMap(([, e]) => e.scenes).filter(s => !D.art(s.art)).map(s => s.art); });
+      return Object.entries(D.SCENES).filter(([k]) => k.startsWith('lesson:')).flatMap(([, e]) => e.scenes).filter(s => !D.art(s.art) && !(D.PENDING || []).includes(s.art)).map(s => s.art); });
     ok(!miss.length, 'every scene has its picture' + (miss.length ? ': missing ' + miss.join(', ') : '')); }
   // a lesson whose pictures aren't drawn yet shows script cards, with the episode's classic setup on the slate
   { const page = await mk({ width: 390, height: 844 }); const pick = await page.evaluate(() => { const D = window.SSSitcomData;

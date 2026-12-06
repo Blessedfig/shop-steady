@@ -170,6 +170,24 @@
   // Sitcom stills (sitcom.js): one cold open per lesson. Script card until the picture is in ART.
   const SC = window.SSSitcomData;
   if (SC) Object.assign(SC.SCENES, {
+    'lesson:reviews': {ep:'One Star', trope:'Overreacting to a bad review', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-reviews-1',
+        feel:{walt:'indignant: car keys held up in one hand, coat half on', june:'calm: tablet held out toward Walt, small patient smile'},
+        say:[['walt','Somebody gave us one star. I\'m driving over there.', 28], ['june','Or answer it nicely, and ask happy people for reviews too.', 72]],
+        numbers:{head:'A star is worth real money to an independent.', unit:'%',
+          rows:[['good','Extra revenue per Yelp star, independent restaurants (high end)',9]],
+          note:'5% to 9% per star; chains were unaffected. Luca 2016, Seattle restaurants.',
+          src:[['HBS Working Knowledge: The Yelp factor','https://www.library.hbs.edu/working-knowledge/the-yelp-factor-are-consumer-reviews-good-for-business']]},
+        learn:'June\'s rule: answer every review calmly and ask happy customers for one, because stars count most for independents.', step:4}]},
+    'lesson:pivot': {ep:'The Puzzle Wall', trope:'Throwing good money after bad', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-pivot-1',
+        feel:{sam:'stubborn: arms wrapped around a tall stack of puzzle boxes', augustus:'deadpan: leaning on his cane, eyebrows raised'},
+        say:[['sam','We paid for all these puzzles. We have to keep them!', 30], ['augustus','The money\'s gone either way, son. The shelf isn\'t.', 70]],
+        numbers:{head:'Most stores that close aren\'t failures.', unit:'%',
+          rows:[['good','Retail stores still open 5 years after opening',58],['good','Closed businesses doing fine when they closed',33]],
+          note:'BLS, stores opened in 2013; Headd 2003 (Census data).',
+          src:[['BLS: establishment survival','https://www.bls.gov/opub/ted/2024/34-7-percent-of-business-establishments-born-in-2013-were-still-operating-in-2023.htm']]},
+        learn:'Augustus\'s rule: money already spent shouldn\'t decide what you do next. Set a test and a date, then decide.', step:3}]},
     'lesson:checkin': {ep:'Eleven of Twelve', trope:'The mystery of the missing item', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-checkin-1',
         feel:{sam:'confident: about to set an unopened stack of books on the shelf, box tucked under his arm', june:'unhurried: holding a packing slip up beside the open box, counting the books on the table with her pencil'},
@@ -283,12 +301,51 @@
     deep:[{t:'Why a sign-off', p:['It\'s proof for both of you: you can do it, and nobody wonders later.']}],
     ev:[['94% of employees said they would stay at a company longer if it invested in helping them learn.', 'LinkedIn Workplace Learning Report, reported by CNBC (2019)', LILR, 'some']],
     links:[['What I can do','#/skills']], sources:[LILR],
-    unsure:['A survey answer, not measured quitting; still, it matches what small-store owners report.']}
+    unsure:['A survey answer, not measured quitting; still, it matches what small-store owners report.']},
+  reviews: {ch:'store', ic:'⭐', t:'Reviews and your Google listing: the front window online', min:3, who:'manager',
+    now:'People in town search "bookstore near me" before they ever walk in. Your Google listing and its reviews are the front window most of them see first.',
+    tip:'When a customer thanks you, ask for a Google review right then. Answer every review, good or bad, within a week.',
+    short:['Google ranks local results by how well you match the search, how close you are, and how well known you are, which includes how many reviews you have and your rating. A verified, complete listing with current hours and photos shows up more often. You can\'t pay for a better spot.',
+      'Asking is allowed; buying is not. Ask every happy customer for an honest review. Never offer a discount or gift only for a good review, never write your own, and staff who review the store must say they work here. That is federal law since 2024.'],
+    steps:['Claim and verify your Google Business Profile (business.google.com).',
+      'Fill in everything: category, regular and holiday hours, and photos of the store and shelves.',
+      'When a customer says thanks, ask: "Would you mind putting that in a Google review?"',
+      'Answer every review within a week: thank the good ones; answer the bad ones calmly and offer to make it right.',
+      'Never pay or reward anyone for a good review, and never post one yourself.'],
+    numbers:[['Extra revenue per Yelp star (independent restaurants)','5% to 9%'],['Rating change after a business starts answering reviews (hotels)','+0.12 stars, 12% more reviews'],['Reviews before a rating settles down','about 20 to 30']],
+    roles:{staff:'When someone says thanks, ask for a review. That\'s all.', manager:'Answer every review within a week, the bad ones first.', owner:'Keep the listing complete: hours, holiday hours, photos.'},
+    deep:[{t:'Answering a bad review', p:['Thank them, say what you will do, and take it offline ("call me at the store"). People reading it judge your reply as much as the complaint. Never argue or threaten: using threats to get a review taken down is illegal under the FTC rule.']},
+      {t:'Why it matters more for a small store', p:['In the Seattle study, stars moved revenue for independent restaurants but not chains, because people already know what a chain is like. A small store is the unknown one, so its reviews do more of the work.']}],
+    ev:[['One more Yelp star raised revenue 5-9% for independent restaurants; chains were unaffected (Seattle, state tax data).', 'Luca, Harvard Business School, 2016', 'https://www.library.hbs.edu/working-knowledge/the-yelp-factor-are-consumer-reviews-good-for-business', 'strong'],
+      ['Hotels that started answering reviews gained about 0.12 stars and 12% more reviews.', 'Proserpio & Zervas, Marketing Science, 2017', 'https://www.informs.org/News-Room/INFORMS-Releases/News-Releases/Want-to-improve-your-business-s-online-ratings-Make-sure-to-respond-to-reviews', 'strong']],
+    links:[['Social posts','#/social']], sources:['https://support.google.com/business/answer/7091?hl=en','https://www.ftc.gov/news-events/news/press-releases/2024/08/federal-trade-commission-announces-final-rule-banning-fake-reviews-testimonials'],
+    unsure:['The star-to-sales numbers come from restaurants and hotels. No study has measured it for bookstores.']},
+  pivot: {ch:'store', ic:'🧭', t:'Keep going, fix it, or change course', min:4, who:'owner',
+    now:'Every store hits a stretch where the numbers don\'t add up. Decide what would make you change course before you are tired and worried, not in the middle of it.',
+    tip:'Write down today the number and the date that would make you change something big. Check it on that date.',
+    short:['Most changes aren\'t all or nothing. A store can keep its core and change one part: a section, the hours, the online side, the events. Test the change small, with a deadline, and look at what happened.',
+      'Money already spent is gone either way. Stock you paid for, a remodel or years of work shouldn\'t decide what you do next; only what happens from here counts. People find this hard: in one study, people who paid full price for season tickets kept going to plays they would otherwise have skipped.'],
+    steps:[{t:'Look at How you compare: sales, margin and what the store pays you.', href:'#/compare'},
+      'Name the one part that isn\'t working (a section, a day of the week, a channel).',
+      'Write a test: what you will change, for how long, and the number that means it worked.',
+      'Put the check date on the store calendar.',
+      'On that date, keep it, fix it or drop it, and write down why.'],
+    numbers:[['Retail stores still open 5 years after opening (2013 openings)','58%'],['Closed businesses that were doing fine when they closed','about 1 in 3']],
+    roles:{owner:'Set the number and the date before you need them.', manager:'Bring the numbers to the check date.'},
+    deep:[{t:'Why test before you leap', p:['In a randomized trial, startup founders taught to treat their plans as guesses to test (say it, test it, judge the result) earned more and were more willing to change course when the evidence said so. A small store can test one section or one evening at a time.']},
+      {t:'Where big stores hurt, and where they don\'t', p:['Big stores hurt small ones mainly when they open close by and sell the same narrow line. In Iowa towns that got a Wal-Mart, specialty and service shops held up or grew. If you change course, move toward what the big stores don\'t do well.']}],
+    ev:[['Startups trained to test their plans like scientists earned more revenue and pivoted more (randomized, about 100 startups).', 'Camuffo et al., Management Science, 2020', 'https://www.unibocconi.it/en/news/entrepreneurs-who-think-scientists-get-better-results', 'strong'],
+      ['People randomly sold full-price season tickets attended more plays than those given discounts: money already spent pulls people to keep going.', 'Arkes & Blumer, 1985', 'https://cognition.aau.at/bg/BA/Arkes%20%26%20Blumer%201985.pdf', 'strong'],
+      ['In Iowa towns that got a Wal-Mart, same-goods stores lost sales while specialty and service shops gained.', 'Stone & Artz, Iowa State, 2012', 'https://archive.news.iastate.edu/news/2012/may/WalMart', 'some']],
+    links:[['How you compare','#/compare'],['Store calendar','#/calendar']], sources:['https://www.bls.gov/opub/ted/2024/34-7-percent-of-business-establishments-born-in-2013-were-still-operating-in-2023.htm'],
+    unsure:['No study tells a small store exactly when to change course. This lesson teaches a way to decide, not the answer.']}
   };
   const GV = {rewards:['margot','Finding a new customer costs money. Keeping one costs a sentence: "Are you in our rewards?"'],
     teamvoice:['augustus','My best ideas came from the kid who swept the floor. I just had to ask him, and then do one.'],
     events:['augustus','A store that only sells things is a vending machine with rent. Give people a reason to come in.'],
-    skills:['margot','Nobody learns ten jobs at once. Everybody can learn the next one.']};
+    skills:['margot','Nobody learns ten jobs at once. Everybody can learn the next one.'],
+    reviews:['margot','Ask when they\'re smiling, answer when they\'re not. Both take one minute.'],
+    pivot:['augustus','Decide what would make you quit before you\'re tired. Tired people only see two choices.']};
   Object.entries(G).forEach(([k, l]) => { l.id = k; l.checked = CHECKED; const v = GV[k]; if (v) l.mentor = {lead:v[0], say:v[1], add:null};
     l.deep.push({t:'The research behind it', list:l.ev.map(([f, who, , st]) => f+' ('+who+'; '+S[st].toLowerCase()+')')}); B.lessons[k] = l; });
   Object.assign(window.SSShiftLearn, {
@@ -300,6 +357,11 @@
       simple:[{t:'Add the event to the calendar.'},{t:'Pick the books to have ready.'},{t:'Tell customers about it.'},{t:'On the day, count the people.'},{t:'Write the number in the event.'}]},
     'lesson:skills': {exec:['One skill at a time.','Do it once with a lead.','Ask for the sign-off.'],
       simple:[{t:'Open What I can do.'},{t:'Look at your next skill.'},{t:'Do it with a lead watching.'},{t:'Ask the lead to sign it off.'}]}
+,
+    'lesson:reviews': {exec:['Verified, complete Google listing.','Ask happy customers for a review.','Answer every review within a week.','Never pay or reward for good reviews.'],
+      simple:[{t:'Open your Google Business Profile.'},{t:'Check hours, holiday hours and photos.'},{t:'When someone thanks you, ask for a review.'},{t:'Answer each new review.'}]},
+    'lesson:pivot': {exec:['Look at the numbers.','Pick the one part that isn\'t working.','Test a change with a deadline.','Decide on the date, and write down why.'],
+      simple:[{t:'Open How you compare.'},{t:'Write the one part that isn\'t working.'},{t:'Write what you will try, and for how long.'},{t:'Put the check date on the calendar.'},{t:'On that date, keep it, fix it or drop it.'}]}
   });
   if (SC) Object.assign(SC.SCENES, {
     'lesson:rewards': {ep:'Forty Years', trope:'The unappreciated regular', scenes:[
@@ -343,7 +405,8 @@
         learn:'Margot\'s rule: one skill at a time, signed off by a lead, because a skill you did once with help isn\'t yet one you can do alone.', step:3}
     ]}
   });
-  Object.assign(B.learnAt, {rewards:['rewards','regulars'], teamvoice:['teamvoice'], events:['events'], calendar:['events'], impact:['events'],
+  Object.assign(B.learnAt, {social:['reviews'], compare:['compare','pivot'],
+    rewards:['rewards','regulars'], teamvoice:['teamvoice'], events:['events'], calendar:['events'], impact:['events'],
     skills:['skills'], training:['skills','checklist'], quests:['skills']});
   // More existing lessons on their screens (coverage audit, second pass)
   Object.entries({mileage:['writeoffs','records'], buyhistory:['orderonce'], orders:['takeorder','allin'], customers:['regulars'], titles:['listorder'],

@@ -2295,6 +2295,28 @@
     ],
     "Winter afternoon. Camera C, the counter. Sam: behind the counter, giving two big thumbs up with both hands, chest puffed out; proud: huge grin, chin up. June: behind the counter beside Sam, her tablet held in one hand at her side, looking at Sam; amused: one eyebrow up, small smile. Placement, left to right: Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
    ]
+  },
+  {
+   "id": "sitcom-reviews-1",
+   "size": "1536x1024",
+   "setting": "shop",
+   "cast": [
+    "walt",
+    "june"
+   ],
+   "where": "Reviews lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+   "prompt": "Winter afternoon. Camera C at the counter. Walt stands in front of the counter on the left, one arm in his coat and the other half out, holding his car keys up in one hand, indignant: brows down, mouth set. June stands at the right end of the counter holding her tablet out toward Walt with both hands, calm: small patient smile, head tilted. They react to each other; nobody looks at the viewer."
+  },
+  {
+   "id": "sitcom-pivot-1",
+   "size": "1536x1024",
+   "setting": "shop",
+   "cast": [
+    "sam",
+    "augustus"
+   ],
+   "where": "Keep, fix or pivot lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+   "prompt": "Winter afternoon. Camera B in the middle room by the white cube shelves. Sam stands on the left hugging a tall stack of plain jigsaw puzzle boxes against his chest with both arms, stubborn: chin out, lips pressed. Augustus stands on the right leaning on his cane with one hand, the other hand resting on his vest, deadpan: eyebrows raised, flat closed-mouth expression. They look at each other; nobody looks at the viewer."
   }
  ],
  "settings": {
