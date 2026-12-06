@@ -141,8 +141,19 @@
         h('div',{class:'row'}, ['Ordered','Not reordering'].map(t => h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ r.status = t === 'Ordered' ? 'ordered' : 'skip'; r.doneBy = A.me(); r.doneAt = isoDay(new Date()); A.save(); A.route(); }}, t))))))));
   });
 
+  // "Customer wants...": one door at the counter for every kind of ask, so nobody has to pick between five buttons.
+  const WANTS = [['wantbook','📚','A book we don\'t have','Look it up, see how fast it can come, take their name.'],
+    ['jot','✍️','Just jot it down','A title or idea to sort out later. Takes ten seconds.'],
+    ['out','📝','We ran out of something','It sold out or is running low. A manager reorders it.'],
+    ['custvoice','🗣️','A question, idea or complaint','Write it down so the owner hears it.']];
+  function cwant(v){
+    v.append(head('Front desk', 'Customer wants…', 'Pick the closest one.'));
+    const on = WANTS.filter(([k]) => A.VIEWS[k] && A.viewOn(k));
+    v.append(h('div',{class:'bigtiles'}, on.map(([k, ic, t, sub]) => h('a',{class:'tile big',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},ic), h('b',null,t), h('span',{class:'small'},sub)))));
+    v.append(h('p',{class:'small muted'}, 'Have it on the shelf? Walk them to it. A special order waiting for them? Use Customer pickup.'));
+  }
   A.register({id:'frontdesk', name:'Front desk', what:'The everyday counter jobs in a few taps: customer pickups, checking in deliveries, and telling managers what ran out.', tiers:['staff','lead','manager','owner'],
-    views:{pickup:{t:'Customer pickup', ic:'🛍️', render:pickup}, checkin:{t:'Check in a delivery', ic:'📦', render:checkin}, out:{t:'We\'re out of…', ic:'📝', render:out}}});
+    views:{pickup:{t:'Customer pickup', ic:'🛍️', render:pickup}, checkin:{t:'Check in a delivery', ic:'📦', render:checkin}, out:{t:'We\'re out of…', ic:'📝', render:out}, cwant:{t:'Customer wants…', ic:'🙋', render:cwant, hidden:true}}});
 
   // Counts on the Front desk tiles (shell.js): what is waiting behind each button.
   const plural = (n, one, many) => n+' '+(n === 1 ? one : many);
