@@ -79,7 +79,11 @@ mobile/ios/
 !app/trial.js
 !app/wantbook.js
 !app/yearend.js
-!app/lib/*.js
+!app/lib/code128.js
+!app/lib/fixrules.js
+!app/lib/idle.js
+!app/lib/pw.js
+!app/lib/ripple.js
 !supabase/functions/amazon-business-order/index.ts
 !supabase/functions/ask/index.ts
 !supabase/functions/doc-import/index.ts
@@ -119,7 +123,10 @@ mobile/ios/
 !tests/shelf-test.js
 !tests/trends-test.js
 !tests/wantbook-test.js
-!tests/*.mjs
+!tests/phone-line-fn-test.mjs
+!tests/phone-line-test.mjs
+!tests/product-fix-fn-test.mjs
+!tests/social-post-test.mjs
 !tools/art-prompt.js
 !tools/build-facts-sql.js
 !tools/emote-prompt.js
