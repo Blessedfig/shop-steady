@@ -1024,3 +1024,7 @@ li.right{font-weight:600;color:var(--pine)}
 .bas-more>summary::-webkit-details-marker{display:none}
 .bas-more[open]>summary{margin-bottom:.75rem}
 .bas-more{display:grid;gap:1rem}
+
+/* shown while the app's files arrive on a first visit */
+.firstload{display:flex;flex-direction:column;gap:.4rem;max-width:30rem;margin:20vh auto 0;padding:1.2rem 1.4rem;text-align:center;color:#2f3b33}
+.firstload b{font-size:1.15rem}

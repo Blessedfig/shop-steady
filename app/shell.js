@@ -471,7 +471,8 @@
   }
   // Start once every module script has run: a quick sign-in check could otherwise finish before sync.js loads,
   // leaving the device unsynced and at whatever level it last showed.
-  const boot = () => (window.SSIdle ? SSIdle.guard(sb) : Promise.resolve()).then(() => {
+  const boot = () => { const fl = document.getElementById('firstload'); if (fl) fl.remove(); return bootIn(); };
+  const bootIn = () => (window.SSIdle ? SSIdle.guard(sb) : Promise.resolve()).then(() => {
     sb.auth.onAuthStateChange((_e, session) => setTimeout(() => onSession(session), 0));
     sb.auth.getSession().then(({data}) => onSession(data.session));
   });
