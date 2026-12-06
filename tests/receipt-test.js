@@ -78,7 +78,7 @@ ok(pr.length === 5 && pr.filter(p => p[1]).length === 4 && !pr[3][1], 'the proof
   const n0 = await page.evaluate(() => SSApp.state().exp.length);
   await page.fill('input[name="note"]', 'for the back room'); // typed by the person: must stay
   await page.setInputFiles('input[name="photo"]', { name: 'r.png', mimeType: 'image/png', buffer: png });
-  await page.waitForFunction(() => /Read from the receipt/.test(document.querySelector('main').textContent), null, { timeout: 5000 }).catch(() => {});
+  await page.evaluate(() => new Promise(r => { const t0 = Date.now(); (function tick(){ if (/Read from the receipt/.test(document.querySelector('main').textContent) || Date.now() - t0 > 5000) r(); else setTimeout(tick, 50); })(); })); // not waitForFunction: CI's Playwright evaluates it as a string, which the app's CSP refuses
   let t = await txt();
   const vals = await page.evaluate(() => { const f = document.querySelector('main form'); return { payee: f.payee.value, amt: f.amt.value, cat: f.cat.value, date: f.date.value, note: f.note.value, marked: f.querySelectorAll('.rrfill').length }; });
   ok(vals.payee === 'Main Street Hardware' && vals.amt === '43.75' && vals.cat === 'Supplies' && vals.marked >= 3, 'the photo fills paid to, amount and category, and marks them');
