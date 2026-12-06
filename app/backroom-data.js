@@ -277,6 +277,27 @@
     links:[['Business papers','#/papers'],['Business details','#/bizinfo']],
     sources:['https://www.revenue.wi.gov/DORForms/s-211-inst.pdf'],
     unsure:['Other states use their own certificate forms and rules. Not tax advice; ask your accountant for anything unusual.']},
+  aichats: {ch:'backroom', ic:'🤖', t:'Bring in your AI chats: what you already worked out, where your team can find it', min:3, who:'owner',
+    now:'If you\'ve asked ChatGPT, Claude or Gemini about your store, the answers are sitting in your personal chat history where nobody else will ever look. Moving the good parts into the app takes an hour and turns them into lessons, facts and notes.',
+    tip:'Start with the chats you remember: a theft, a tax question, a vendor\'s terms, a slow month. Tick those first; skip anything that\'s only about you.',
+    short:['Your AI history mixes the store with your private life, and it lives on your account, not the store\'s. A new hire, a manager or whoever takes over can\'t use it.',
+      'This screen reads the export file on your device, hides chats that look personal, and lets you tap each useful line into a home: a store fact, a draft lesson, a vendor note, a town note, a post or an idea. Only what you keep is saved.'],
+    steps:['Ask your AI for your data: ChatGPT (Settings, Data controls, Export), Claude (Settings, Privacy, Export data) or Gemini (Google Takeout, My Activity, Gemini Apps).',
+      'Open the email and download the zip the same day: the ChatGPT and Claude links stop working after 24 hours.',
+      'Open Bring in your AI chats and drop the zip. Don\'t unzip it.',
+      'Pick a group (Store, Vendors, Money, Town) and tick the chats worth keeping.',
+      'For each chat, fix the wording if needed, choose where each line goes, and tap Keep. Skip the rest.',
+      'Finish the draft lessons in Teach your store: add the why and the steps in order.',
+      'From now on, keep store chats in one project and end them with the summary prompt, so the next import is quick.'],
+    numbers:[['ChatGPT and Claude download link','Lasts 24 hours'],['Google Takeout link (Gemini)','Lasts 7 days'],['How often to bring chats in','Every 3 months']],
+    roles:{owner:'Only the owner brings chats in. Keep personal chats out of the store\'s homes, and never keep a password or card number.'},
+    deep:[
+      {t:'Why the app doesn\'t just let an AI read everything', p:['A pile of chat text is hard to trust and hard to find things in. A fact the app knows its place for (open hours, a vendor minimum, a step in closing) is used by every screen that needs it, and you checked it on the way in.']},
+      {t:'Keeping your private life private', p:['Chats that look personal (health, family, relationships, faith) and picture prompts are hidden from the list by default and never leave your device. You can show them if the sort got one wrong. The chat text itself is never saved; only the lines you keep, with where they came from.']},
+      {t:'Make your AI answer for the store', p:['Give the AI a short store card (name, kind of store, town, hours) in a project\'s instructions, and ask it to end useful answers with labelled lines (FACT:, ROUTINE:, VENDOR:, TOWN:, CUSTOMER:, POST:, IDEA:). Paste those lines into the app and it files them with plain rules.']}],
+    links:[['Bring in your AI chats','#/aichats'],['Ideas and town notes','#/ideas'],['Teach your store','#/teach']],
+    sources:['https://help.openai.com/en/articles/7260999-how-can-i-export-my-data-from-chatgpt','https://support.claude.com/en/articles/9450526-how-can-i-export-my-data','https://support.google.com/gemini/answer/16920332'],
+    unsure:['Each AI changes its menus and export files from time to time; the steps were checked on Dec 6, 2026.']},
   access: {ch:'backroom', ic:'🗝️', t:'Keys and access: who can get in, and what to change when they leave', min:3, who:'manager',
     now:'Every password, key and code a person knew still works the day after they leave, until someone changes it. The list makes that a ten-minute checklist instead of a guess.',
     tip:'Keep the list current: when you give someone a key or a login, tick their name. That tick is what builds their checklist later.',
@@ -479,7 +500,7 @@
   });
 
   // Which screens offer which lessons: counter.js draws the optional "Learn this" strip from this (first = main lesson).
-  B.learnAt = Object.assign(B.learnAt || {}, {wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'],
+  B.learnAt = Object.assign(B.learnAt || {}, {aichats:['aichats'], wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'],
     mailwatch:['orderonce','allin'], orderlog:['orderonce','allin'], keepstock:['keepmin','orderonce'], whois:['regulars'], regular:['regulars'],
     trends:['trends','keepmin'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage'], expenses:['records','writeoffs']});
 
