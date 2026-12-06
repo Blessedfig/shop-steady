@@ -449,12 +449,12 @@
      ],
      [
       "june",
-      "That's Faire: small makers, one checkout. We're buying for the store, Walt.",
+      "That's Faire: small makers, one checkout, small minimums.",
       70
      ],
      [
       "walt",
-      "The store needs the library candle.",
+      "Mrs. Kowalski would buy that candle. Twice.",
       30
      ]
     ],
@@ -618,12 +618,12 @@
      ],
      [
       "walt",
-      "Do I have to be in it?",
+      "Put Sam's shelf picks in it. Folks here like seeing who works here.",
       70
      ],
      [
       "june",
-      "Only if you want twelve likes from your cousins.",
+      "Good call. Faces beat ads. And your cousins will still like it.",
       30
      ]
     ],

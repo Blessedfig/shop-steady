@@ -343,12 +343,12 @@
           "say": [
             [
               "walt",
-              "Three days snowed in. Can we still make rent?",
+              "Three days snowed in. Good thing I've set Saturday cash aside since June.",
               25
             ],
             [
               "june",
-              "Only because of a little habit I started in June.",
+              "That habit just paid the rent. Let's make it automatic.",
               72
             ],
             [
@@ -877,7 +877,7 @@
             ],
             [
               "walt",
-              "Okay. Where are they.",
+              "Behind the furnace. Which helps nobody when I'm in Wausau.",
               50
             ]
           ],
@@ -1063,12 +1063,12 @@
           "say": [
             [
               "walt",
-              "You're hired!",
+              "She's good. Her grandma ran the bakery for thirty years.",
               25
             ],
             [
               "june",
-              "Not yet. A hire costs more than the wage. Forms first.",
+              "Good pick. Forms first, though. A hire costs more than the wage.",
               55
             ],
             [
@@ -1134,17 +1134,17 @@
           "say": [
             [
               "walt",
-              "I don't need help.",
+              "Ed says the SBDC lady fixed his loan. Free.",
               30
             ],
             [
               "june",
-              "Wisconsin pays experts to help shops like yours. For free.",
+              "Ed's right. Wisconsin pays experts to help shops like yours.",
               68
             ],
             [
               "walt",
-              "...Free? What's the catch?",
+              "Then I'm calling before Ed takes all the appointments.",
               30
             ]
           ],

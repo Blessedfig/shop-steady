@@ -401,7 +401,7 @@
      ],
      [
       "walt",
-      "Do you still have the napkin?",
+      "That's how we got a manga wall. The kids kept asking.",
       80
      ]
     ],

@@ -64,7 +64,7 @@
           src:[['Insureon: what a business owner\'s policy costs','https://www.insureon.com/small-business-insurance/business-owners-policy/cost']]},
         learn:'Limit: the most they will pay. Deductible: what you pay first. Replacement cost pays new-for-old; actual cash value pays old-minus-wear. Ask for replacement cost.', step:3},
       {at:'steps', title:'The den', art:'sitcom-insurance-3',
-        say:[['augustus','1958, my store burned down. The insurance man asked for my copy of the policy.', 28], ['walt','Did you have one?', 66], ['augustus','I did. It was in the store.', 28]],
+        say:[['augustus','1958, my store burned down. The insurance man asked for my copy of the policy.', 28], ['walt','Let me guess. It was in the store.', 66], ['augustus','Right. Keep a copy somewhere that won\'t burn.', 28]],
         numbers:{head:'A 10-minute call each year can be worth $30,000.',
           rows:[['plain','What a total loss would cost to replace today',90000],['bad','What a limit set 5 years ago pays',59500],['good','What it pays after a yearly call to raise the limit',89500]],
           note:'Example: a shop whose stock and fixtures grew from $60,000 to $90,000 since the policy was written, with a $500 deductible. Your limit is the most the policy will ever pay.'},
