@@ -1046,3 +1046,13 @@ nav.side .ic.pic img{width:1.7rem;height:1.7rem}
 .tile.big .ic.pic img{width:3rem;height:3rem}
 @media (max-width:640px){nav.side .ic.pic img{width:1.6rem;height:1.6rem}}
 .tile .ic.pic{justify-content:flex-start}
+/* Critique Dec 6 (his OK): every tap target at least 44 px tall. Inline links inside text get an invisible
+   taller hit area (vertical padding on an inline link doesn't move the lines around it). */
+:where(main,header,.gate) :is(button,.btn,.linkbtn,a.btn,summary){min-height:44px}
+.btn.sm{min-height:44px}
+details > summary{min-height:44px}
+:where(main,.gate) a:not(.btn):not(.tile):not(.door):not(.crumb){position:relative}
+:where(main,.gate) a:not(.btn):not(.tile):not(.door):not(.crumb)::after{content:"";position:absolute;inset:-14px -3px}
+.top .brand{min-height:44px}
+.helpq{min-width:44px;min-height:44px}
+a.crumb,.backhome,.view > a:first-child{min-height:44px;display:inline-flex;align-items:center}
