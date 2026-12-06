@@ -1,0 +1,19 @@
+# Prettier formats a file only once it is listed below. The code was written before the formatter arrived,
+# so files join a few at a time, in small pull requests that change nothing but layout, and only after the
+# open pull requests that touch them have merged (docs/CLEANUP-PLAN.md has the order).
+# When a file is formatted, add a "!" line for it here. The goal is a short file that ends at "!**".
+*
+!*/
+
+# Third-party and generated files are never reformatted.
+app/vendor/
+app/art/
+supabase/go-live*.sql
+mobile/android/
+mobile/ios/
+
+# ---- formatted ----
+!package.json
+!.prettierrc.json
+!eslint.config.mjs
+!tools/lint-sql.mjs

@@ -58,7 +58,7 @@
 
   // ---------- reading the lenders' emails ----------
   const flat = t => String(t || '').replace(/<style[^]*?<\/style>/gi,' ').replace(/<br\s*\/?>/gi,'\n').replace(/<\/(td|tr|p|div|li|table)>/gi,' \n').replace(/<[^>]+>/g,' ')
-    .replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&#39;|&#x27;/g,"'").replace(/[͏‌​]+/g,'').replace(/[ \t\r]+/g,' ');
+    .replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&#39;|&#x27;/g,"'").replace(/[\u034f\u200c\u200b]+/g,'').replace(/[ \t\r]+/g,' ');
   const one = t => flat(t).replace(/\s+/g,' ').trim();
   const amt = s => { const m = /\$\s?([\d,]+\.\d\d)/.exec(s || ''); return m ? +m[1].replace(/,/g,'') : null; };
   const MON = {jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};

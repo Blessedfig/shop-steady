@@ -18,7 +18,7 @@
     return '';
   }
   function parseCsv(text){
-    text = String(text).replace(/^﻿/, '');
+    text = String(text).replace(/^\ufeff/, '');
     const first = text.split(/\r?\n/, 1)[0] || '';
     const sep = (first.match(/\t/g)||[]).length > (first.match(/,/g)||[]).length ? '\t' : ((first.match(/;/g)||[]).length > (first.match(/,/g)||[]).length ? ';' : ',');
     const rows = []; let row = [], cell = '', q = false;
@@ -179,7 +179,7 @@
   }
   function detect(name, text){
     const head = String(text).slice(0, 2000);
-    if (/<\s*(ONIXMessage|ONIXmessage)\b|<\s*Product\b[^>]*>|<\s*product\b/i.test(head) && /^\s*</.test(head.replace(/^﻿/, ''))) return 'onix';
+    if (/<\s*(ONIXMessage|ONIXmessage)\b|<\s*Product\b[^>]*>|<\s*product\b/i.test(head) && /^\s*</.test(head.replace(/^\ufeff/, ''))) return 'onix';
     if (/\.txt$/i.test(name) && /^\s*(97[89][\d-]{10,16}|\d{10})\D+([01YN]|yes|no)\s*$/im.test(head)) return 'stock';
     return /faire/i.test(name) ? 'faire' : 'csv';
   }

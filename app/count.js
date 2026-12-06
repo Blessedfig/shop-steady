@@ -14,7 +14,7 @@
   // ---------- CSV reading (handles quotes, commas and line breaks inside quotes) ----------
   function parseCsv(text){
     const rows = []; let row = [], cell = '', q = false;
-    text = text.replace(/^﻿/, '');
+    text = text.replace(/^\ufeff/, '');
     for (let i = 0; i < text.length; i++){
       const c = text[i];
       if (q){ if (c === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else q = false; } else cell += c; }
@@ -142,7 +142,7 @@
     const id = c.dev+'-'+Date.now(), who = A.me() + (c.area ? ' · '+c.area : '');
     return '# shop-steady-scans,'+id+','+who.replace(/[,\n]/g,' ')+'\r\nBarcode,Copies\r\n'+Object.entries(c.raw).map(([k,n]) => k+','+n).join('\r\n')+'\r\n'; }
   function addScans(text, name){
-    const lines = text.replace(/^﻿/,'').split(/\r?\n/), c = C();
+    const lines = text.replace(/^\ufeff/,'').split(/\r?\n/), c = C();
     const m = /^# shop-steady-scans,([^,]+),?(.*)$/.exec(lines[0] || '');
     if (!m) return 'That isn\'t a scans file from this app.';
     if (c.merged.some(x => x.id === m[1])) return 'Those scans were already added.';

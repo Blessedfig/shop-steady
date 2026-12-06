@@ -214,7 +214,6 @@
         else if (faire && k >= 3 && k <= 144 && near(cost, k * price / 2, 0.02)) { add('cost-keystone-multiple', money(cost), money(cost / k), 'medium', 'Cost $' + money(cost) + ' is exactly ' + k + ' × $' + money(price / 2) + ' (half the $' + money(price) + ' retail), so it looks like the total for ' + k + ' units.'); unitCost = cost / k; }
         else if (faire) { add('cost-estimate', money(cost), money(price / 2), 'low', 'Cost $' + money(cost) + ' is at or above the $' + money(price) + ' price. Faire items usually cost half of retail; a Faire order export makes this exact.'); unitCost = price / 2; }
         else if (cost > price) { add('check-cost', money(cost), null, 'medium', 'Cost $' + money(cost) + ' is at or above the selling price $' + money(price) + '. Check the invoice.'); unitCost = null; }
-        else if (cost === price && faire) add('check-cost', money(cost), null, 'medium', 'Cost and price are both $' + money(price) + ', so it sells with no margin. One of them is wrong; check the Faire invoice.');
       } else if (!cost && faire && price && price > 0) {
         add('cost-estimate', cost, money(price / 2), 'low', 'No cost. Faire items usually cost half of the $' + money(price) + ' retail; a Faire order export makes this exact.');
       }
@@ -276,7 +275,7 @@
     return out;
   }
   function parseCsv(text) {
-    const rows = []; let row = [], cell = '', q = false; text = String(text || '').replace(/^﻿/, '');
+    const rows = []; let row = [], cell = '', q = false; text = String(text || '').replace(/^\ufeff/, '');
     for (let i = 0; i < text.length; i++) {
       const ch = text[i];
       if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }

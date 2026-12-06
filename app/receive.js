@@ -45,7 +45,7 @@
   }
 
   // CSV order exports: match columns by common names.
-  function parseCsv(text){ const rows = []; let row = [], cell = '', q = false; text = text.replace(/^﻿/, '');
+  function parseCsv(text){ const rows = []; let row = [], cell = '', q = false; text = text.replace(/^\ufeff/, '');
     for (let i = 0; i < text.length; i++){ const c = text[i];
       if (q){ if (c === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else q = false; } else cell += c; }
       else if (c === '"') q = true; else if (c === ','){ row.push(cell); cell = ''; }

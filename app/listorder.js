@@ -191,7 +191,7 @@
     if (iI < 0 && iT < 0) return null;
     return rows.slice(1).map(r => {
       const raw = [iF, iA, iT, iI].filter(i => i >= 0).map(i => r[i]).join(' · ');
-      const isb = iI >= 0 ? (String(r[iI]).split(/[\/;]/).map(isbn13).find(Boolean) || '') : '';
+      const isb = iI >= 0 ? (String(r[iI]).split(/[/;]/).map(isbn13).find(Boolean) || '') : '';
       return {raw, forWho:iF >= 0 ? String(r[iF]).trim() : '', ask:iA >= 0 ? String(r[iA]).trim() : '', title:iT >= 0 ? String(r[iT]).trim() : '', isbn:isb,
         pub:iP >= 0 ? String(r[iP]).trim() : '', list:iL >= 0 ? (+(String(r[iL]).match(/\d+(\.\d+)?/) || [])[0] || 0) : 0, qty:iQ >= 0 ? Math.max(1, parseInt(r[iQ]) || 1) : 1};
     }).filter(x => x.title || x.isbn || x.ask);

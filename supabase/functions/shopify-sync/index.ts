@@ -295,7 +295,7 @@ Deno.serve(async (req) => {
         }
       } catch (e) { err = (e as Error).message; }
       await admin.from("shopify_changes").update(err ? { status: "failed", error: err.slice(0, 300) } : { status: "applied", applied_by: who, applied_at: new Date().toISOString(), error: null }).eq("id", c.id);
-      err ? failed++ : done++;
+      if (err) failed++; else done++;
     }
     if (done || failed || action === "apply") await log(action, failed === 0, `${done} applied, ${failed} failed, by ${who}`);
     return json({ applied: done, failed });
@@ -582,7 +582,7 @@ Deno.serve(async (req) => {
         const d = await gql(r.want ? PUBLISH : UNPUBLISH, { id: gid, pub });
         err = (d[r.want ? "publishablePublish" : "publishableUnpublish"].userErrors ?? []).map((x: { message: string }) => x.message).join("; ");
       } catch (e) { err = (e as Error).message; }
-      if (!err) { await admin.from("shopify_variants").update({ online: r.want }).eq("product_id", r.product_id); r.want ? shown++ : hidden++; } else failed++;
+      if (!err) { await admin.from("shopify_variants").update({ online: r.want }).eq("product_id", r.product_id); if (r.want) shown++; else hidden++; } else failed++;
       await admin.from("online_changes").insert({ product_id: r.product_id, title: r.title, action: r.want ? "show" : "hide", reason: r.reason,
         status: err ? "failed" : "applied", error: err ? err.slice(0, 300) : null, by_whom: by });
     }

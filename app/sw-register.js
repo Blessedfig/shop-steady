@@ -1,6 +1,14 @@
 // Registers the service worker so the app can be installed (PWA) and opens offline.
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
+// For whoever opens the developer console: a hello from the back room, and the way to the code.
+// (A tip of the hat to `hello, world`, Kernighan and Ritchie, 1978.)
+console.info(
+  '%cDowntown Stube%c\nPull up a chair, the back room is open.\n\nCurious how it works? Start with docs/ARCHITECTURE.md:\nhttps://github.com/Blessedfig/shop-steady/blob/main/docs/ARCHITECTURE.md\nThe people this stands on: THANKS.md. Prost!',
+  'font:20px Shrikhand, Georgia, serif; color:#F2C14E; background:#1B4332; padding:4px 12px; border-radius:6px',
+  'font:14px/1.5 system-ui, sans-serif; color:inherit',
+);
+
 // A tab left open for hours keeps running the version it loaded. Every few minutes, and when the app comes back to
 // the screen, check whether a new release is out (sw.js names it) and offer a one-tap reload.
 (function(){

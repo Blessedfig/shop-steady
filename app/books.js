@@ -303,7 +303,7 @@
       h('p',{class:'small muted'},'Sales tax you collect is not your income: Shopify keeps it out of these numbers, and you pay it to the Wisconsin Department of Revenue. Shipping you charge customers is income; add it if it is not in your Net sales.')));
   }
   function shopifyMonths(text, ys){
-    const rows = text.replace(/^﻿/, '').split(/\r?\n/).filter(Boolean).map(l => { const out = []; let cell = '', q = false;
+    const rows = text.replace(/^\ufeff/, '').split(/\r?\n/).filter(Boolean).map(l => { const out = []; let cell = '', q = false;
       for (let i = 0; i < l.length; i++){ const ch = l[i]; if (q){ if (ch === '"'){ if (l[i+1] === '"'){ cell += '"'; i++; } else q = false; } else cell += ch; } else if (ch === '"') q = true; else if (ch === ','){ out.push(cell); cell = ''; } else cell += ch; }
       out.push(cell); return out; });
     if (rows.length < 2) return {};
@@ -556,7 +556,7 @@
       h('li',null,'Credit card interest on business purchases counts; the purchases themselves are logged in Expenses.'))));
   }); }
   function payCsv(text){
-    const rows = text.replace(/^﻿/, '').split(/\r?\n/).filter(Boolean).map(l => { const out = []; let cell = '', q = false;
+    const rows = text.replace(/^\ufeff/, '').split(/\r?\n/).filter(Boolean).map(l => { const out = []; let cell = '', q = false;
       for (let i = 0; i < l.length; i++){ const ch = l[i]; if (q){ if (ch === '"'){ if (l[i+1] === '"'){ cell += '"'; i++; } else q = false; } else cell += ch; } else if (ch === '"') q = true; else if (ch === ','){ out.push(cell); cell = ''; } else cell += ch; }
       out.push(cell); return out; });
     if (rows.length < 2) return [];

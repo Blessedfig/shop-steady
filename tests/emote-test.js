@@ -25,7 +25,7 @@ for (const w of who) for (const m of E.moods){
 ok(!missing.length, 'all 36 emote pictures are in app/art/emotes' + (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''));
 ok(!odd.length, 'each is a square webp at least 128 px' + (odd.length ? ' (' + odd.join(', ') + ')' : ''));
 const shell = fs.readFileSync(path.join(root, 'app/shell.js'), 'utf8');
-const list = name => (shell.match(new RegExp(name + " = \\[([^\\]]*)\\]")) || [, ''])[1].replace(/'/g, '').split(',').map(s => s.trim()).filter(Boolean);
+const list = name => (shell.match(new RegExp(name + " = \\[([^\\]]*)\\]")) || [null, ''])[1].replace(/'/g, '').split(',').map(s => s.trim()).filter(Boolean);
 ok(JSON.stringify(list('EMO_WHO')) === JSON.stringify(who), 'A.emote knows the same six characters');
 ok(JSON.stringify(list('EMO_MOODS')) === JSON.stringify(E.moods), 'A.emote knows the same six moods');
 // moods used in comic balloons are real moods

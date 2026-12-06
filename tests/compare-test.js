@@ -29,7 +29,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(/What's real/.test(t) && /Sample/.test(t), tag + ': what\'s real table');
     ok(/Only you see this/.test(t), tag + ': private note');
     ok(await page.locator('.lt-mini, .lt-full, [class*="lt-"]').count() > 0 || /Learn this/.test(t), tag + ': Learn this strip');
-    const why = await page.evaluate(() => !!(window.SSWhyData || {}).SCREENS ? !!SSWhyData.SCREENS.compare : true);
+    const why = await page.evaluate(() => !!(window.SSWhy && window.SSWhy.screens.compare));
     ok(why, tag + ': why line');
     await page.screenshot({ path: path.join(OUT, 'compare-1-' + tag + '.png'), fullPage: false });
     await page.screenshot({ path: path.join(OUT, 'compare-2-full-' + tag + '.png'), fullPage: true });

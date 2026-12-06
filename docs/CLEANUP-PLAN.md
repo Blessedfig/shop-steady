@@ -1,0 +1,86 @@
+# Clean-up plan
+
+The app was built fast, by many hands working in parallel. It works, it is tested, and its database is careful.
+What it lacks is *one voice*: the same idea is written five ways, layout drifts from file to file, and a few
+files grew large. This plan fixes that in small steps that never change what the app does.
+
+**Ground rules**
+
+- Every step is its own pull request, says "no behavior change", and passes every test.
+- A step waits until no open pull request touches its files, so nobody's work collides.
+- Bugs found along the way get their own pull request and test; they never hide inside a clean-up.
+
+## What the audit found (December 6 2026)
+
+| | Finding | Size |
+| --- | --- | --- |
+| ✅ | **Every file already opens with a header** saying what it is for and who uses it. | 109 app scripts, 17 functions |
+| ✅ | **The database follows its own rules**: all 37 SQL files are safe to re-run, every table has row level security, every `security definer` function pins its search path. Now enforced by `tools/lint-sql.mjs`. | 0 issues |
+| ✅ | **Strong tests**: accessibility, every screen at every role level, SQL applied twice to a real Postgres. | 30+ test files |
+| 🔧 | **Real mistakes found by ESLint**, fixed in the first pull request (below). | 6 |
+| 🧹 | **No formatter.** Lines run to 300+ characters; 4,981 lines are over 160. | whole app |
+| 🧹 | **Helpers copied instead of shared**: a local `today()` in 18 files; "is this a manager?" written 6 different ways in 33 files; about 10 different money formatters (`$1,234` vs `$1234.00`). | ~60 files |
+| 🧹 | **A hand-copied SQL bundle**: `supabase/go-live.sql` (4,097 lines) is a hand-made copy of 22 part files, while `go-live-everything.sql` is properly built by a script. Copies drift. | 1 file |
+| 🧹 | **Large files** that mix data and screen code: `sitcom-episodes.js` (1,179 lines), `listorder.js` (724), `shifts.js` (688), `catalog.js` (671). | 4 files |
+| 🧹 | **Older data stored as JSON documents** (`app_docs`) rather than typed tables, against the data rule. Store facts already moved. | ~40 areas |
+| 🧹 | 22 names defined and never used. | 22 |
+| 🧹 | Small leftovers: `inventory.js` still calls itself an "example module"; the README's "Coming next" lists things already built; no `.gitignore` for `node_modules/`. | |
+
+## Step 1: foundation (this pull request)
+
+- `STYLE.md`, `docs/ARCHITECTURE.md` (a start-here tour), `THANKS.md`, `humans.txt`.
+- Checkers: ESLint, Prettier, the SQL house-rules checker, in a new `code-style.yml` workflow (a new file, so it
+  collides with no open pull request).
+- The real mistakes ESLint found, each a no-behavior-change fix:
+  1. `app/why-data.js`: the "trends" screen's why line was written twice; the first copy was dead
+     (JavaScript keeps the last). Removed the dead one.
+  2. `app/lib/fixrules.js` and `supabase/functions/product-fix/index.ts`: a "cost equals price" warning for
+     Faire items could never show, because the rule above it catches every Faire item first. Removed the
+     unreachable line. **If that warning is wanted, it needs the rules reordered: a behavior change for
+     its own pull request.**
+  3. `tests/compare-test.js`: the "why line" check looked for a name that doesn't exist (`SSWhyData`), so it
+     always passed. It now checks the real one (`SSWhy.screens.compare`), and passes for real.
+  4. Invisible characters typed straight into 12 search patterns (zero-width spaces, byte-order marks) are now
+     written as visible codes (`﻿`), so a reader can see what the pattern removes.
+  5. `shopify-sync`: two `a ? x++ : y++` lines rewritten as plain `if / else`.
+  6. Unneeded escapes and `[, x]` array holes rewritten the plain way.
+
+## Step 2: format what no open pull request touches (next)
+
+Run Prettier over the files nobody else is editing: `app/lib/`, most server functions, `tools/`, most tests,
+and about 60 screen files. Layout only; each file is added to `.prettierignore`'s "formatted" list.
+Remove the 22 unused names in those files, then make unused names fail the check.
+
+## Step 3: after the open pull requests merge (79 to 90)
+
+In this order, smallest risk first:
+
+1. **Format the rest**: `shell.js`, `sync.js`, `index.html`'s neighbours, the `*-data.js` files. Then delete
+   `.prettierignore`'s list: every file is formatted.
+2. **One helper kit** in `shell.js`: `A.today()`, `A.daysBetween()`, `A.money()` / `A.moneyWhole()`,
+   `A.atLeast('manager')`, `A.isOwner()`. Replace the local copies file by file.
+   The six "is this a manager?" versions differ slightly (some also check the signed-in role, some only the
+   "View as" switch). The database is the real lock either way, but the screens should agree: the helper uses
+   the stricter version everywhere. Before/after screenshots at every level prove nothing visible changed for
+   a correctly set-up store.
+3. **Build `go-live.sql` from its parts** with the same script as `go-live-everything.sql`, and test it
+   matches. No more hand copies.
+4. **One test command**: `npm test` runs every feature test, so `site-check.yml` shrinks from 60 lines of
+   names to one.
+5. **Split the four large files** into data (`*-data.js`) and screen code.
+6. Small leftovers: `.gitignore` with `node_modules/` (PR 82 adds the file), README "Coming next",
+   `inventory.js` header.
+
+## Step 4: the data rule, one area at a time (each its own feature-sized pull request)
+
+Move the busiest `app_docs` areas into typed tables, the way store facts moved: special orders, customer
+notes, vendors' ordering details, then the rest. Each move keeps a one-time migration on the first manager's
+device, exactly like `facts.js` does, so no store loses a record.
+This is the biggest step and the one that matters most for "set it up once, reused everywhere". It changes
+how data is stored, so each area gets the owner's OK first.
+
+## Later, maybe
+
+- **Supabase migrations folder** (`supabase/migrations/NNN_name.sql`) instead of the one-paste bundle, once
+  the database is set up from GitHub automatically (PR 79 starts this).
+- **Types from the database** for the server functions (`supabase gen types`), so `any` disappears.
