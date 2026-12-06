@@ -34,7 +34,7 @@
              'Loans and owner pay':['loans','ownerpay'], 'Cash':['safe']},
     people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payroll','payrollpaid','payrollsetup'],
              'Hiring':['hire'], 'Training and files':['training','skills','independence','hr'], 'Quests and bonuses':['quests'], 'Hear from the team':['teamvoice','voicesum']},
-    stock:  {'Shelves':['inventory','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['titles','orders','catalogs','pricing','receiving','allin','listorder','tobuy','orderlog','keepstock','trends','mailwatch'],
+    stock:  {'Shelves':['inventory','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['titles','orders','catalogs','pricing','receiving','allin','listorder','tobuy','testbuys','orderlog','keepstock','trends','mailwatch'],
              'Vendors':['vendors','vendorsetup']},
     grow:   {'Customers and community':['whois','customers','phone','custvoice','events','impact'], 'Get the word out':['social','post'], 'Plans':['decide','ripple','opps'], 'More':[]},
     settings: {'This store':['start','setup','bizinfo','papers','modules','logins','safety','scanner']}
