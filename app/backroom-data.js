@@ -288,13 +288,14 @@
       'Pick a group (Store, Vendors, Money, Town) and tick the chats worth keeping.',
       'For each chat, fix the wording if needed, choose where each line goes, and tap Keep. Skip the rest.',
       'Finish the draft lessons in Teach your store: add the why and the steps in order.',
-      'From now on, keep store chats in one project and end them with the summary prompt, so the next import is quick.'],
+      'From now on, keep store chats in one place (a Project in ChatGPT or Claude, a Skill in Gemini) and end them with the summary prompt, so the next import is quick. Copilot can\'t export a file the app reads, so paste its summaries instead.'],
     numbers:[['ChatGPT and Claude download link','Lasts 24 hours'],['Google Takeout link (Gemini)','Lasts 7 days'],['How often to bring chats in','Every 3 months']],
     roles:{owner:'Only the owner brings chats in. Keep personal chats out of the store\'s homes, and never keep a password or card number.'},
     deep:[
       {t:'Why the app doesn\'t just let an AI read everything', p:['A pile of chat text is hard to trust and hard to find things in. A fact the app knows its place for (open hours, a vendor minimum, a step in closing) is used by every screen that needs it, and you checked it on the way in.']},
       {t:'Keeping your private life private', p:['Chats that look personal (health, family, relationships, faith) and picture prompts are hidden from the list by default and never leave your device. You can show them if the sort got one wrong. The chat text itself is never saved; only the lines you keep, with where they came from.']},
-      {t:'Make your AI answer for the store', p:['Give the AI a short store card (name, kind of store, town, hours) in a project\'s instructions, and ask it to end useful answers with labelled lines (FACT:, ROUTINE:, VENDOR:, TOWN:, CUSTOMER:, POST:, IDEA:). Paste those lines into the app and it files them with plain rules.']}],
+      {t:'Make your AI answer for the store', p:['Give the AI a short store card (name, kind of store, town, hours) in a project\'s instructions, and ask it to end useful answers with labelled lines (FACT:, ROUTINE:, VENDOR:, TOWN:, CUSTOMER:, POST:, IDEA:). Paste those lines into the app and it files them with plain rules.']},
+      {t:'Ask business questions in a tested shape', p:['Tested side by side on the same January-sales question, a bare question got generic ideas and a coupon that broke the margin rule. Giving the AI a role, your facts, the goal and what you won\'t give up, and asking it to rank moves by money per hour of your time, show the math on any discount and mark its guesses, got answers you could act on. The setup card on Bring in your AI chats builds that question for you.']}],
     links:[['Bring in your AI chats','#/aichats'],['Ideas and town notes','#/ideas'],['Teach your store','#/teach']],
     sources:['https://help.openai.com/en/articles/7260999-how-can-i-export-my-data-from-chatgpt','https://support.claude.com/en/articles/9450526-how-can-i-export-my-data','https://support.google.com/gemini/answer/16920332'],
     unsure:['Each AI changes its menus and export files from time to time; the steps were checked on Dec 6, 2026.']},
@@ -496,6 +497,16 @@
           note:'Example: six people on one shared login. With their own logins, you turn off one and nobody else is bothered.',
           src:[['U.S. Chamber CO-: secure offboarding tips','https://www.uschamber.com/co/good-company/growth-studio/expert-secure-offboarding-tips']]},
         learn:'List every account, key and code with who can get in. When someone leaves, their checklist comes from that list.', step:2}
+    ]},
+    'lesson:aichats': {ep:'Somewhere in There', trope:'The lost brilliant plan', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-aichats-1',
+        feel:{walt:'proud, then sheepish: at the counter, scrolling his phone with his thumb, phone held out toward the others', sam:'eager: leaning over the counter with a pen and notepad ready', june:'deadpan: arms folded, tablet tucked under one arm, one eyebrow up'},
+        say:[['walt','ChatGPT and I worked out the whole January plan!', 30], ['sam','Great! Where is it?', 55], ['june','In one of his thousand chats. Next to his chili recipe.', 80]],
+        numbers:{head:'About 4 in 10 small businesses already use an AI chatbot. What it worked out stays in one person\'s account unless you move it.', unit:'%',
+          rows:[['good','Small businesses using a generative AI chatbot',41],['bad','Small businesses using no AI at all',34]],
+          note:'U.S. Chamber of Commerce and Teneo survey of 3,732 small businesses, July to August 2026 (66% use some AI).',
+          src:[['U.S. Chamber: Empowering Small Business 2026','https://www.uschamber.com/technology/empowering-small-business-the-impact-of-technology-on-u-s-small-business']]},
+        learn:'Keep what your AI worked out in the store, not in your account: export, keep the good lines, end new chats with the summary prompt.', step:3}
     ]}
   });
 
