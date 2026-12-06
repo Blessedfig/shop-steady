@@ -51,31 +51,35 @@ files grew large. This plan fixes that in small steps that never change what the
 - Prettier over 108 files nobody else is editing: 55 screen files, `app/lib/`, 18 server-function files, 5 tools,
   25 tests. Layout only, in one commit listed in `.git-blame-ignore-revs`, so `git blame` skips it.
 
-## Step 3: after the open pull requests merge (79 to 90)
+## Step 3: done early (no open pull request touches these)
+
+- **`go-live.sql` is built from its 22 parts** by `tools/build-go-live.sh`, like `go-live-everything.sql`. It had
+  been pasted together by hand; the SQL is identical, only separator comments changed. CI checks it stays current.
+- **Server-function tests fail loudly**: they accept either quote style and stop with a clear message if the
+  function gains an import the test has no stand-in for.
+- **`npm test`** finds and runs every `tests/*-test.js` (32 files) and prints a summary; `npm test -- bills`
+  runs just one. `npm run test:sql` runs the database check.
+
+## Step 4: after the open pull requests merge (79 to 90)
 
 In this order, smallest risk first:
 
-1. **Format the rest**: `shell.js`, `sync.js`, `index.html`'s neighbours, the `*-data.js` files. Then delete
+1. **Format the rest**: `shell.js`, `sync.js`, `sw.js`, the `*-data.js` files. Then delete
    `.prettierignore`'s list: every file is formatted.
 2. **One helper kit** in `shell.js`: `A.today()`, `A.daysBetween()`, `A.money()` / `A.moneyWhole()`,
    `A.atLeast('manager')`, `A.isOwner()`. Replace the local copies file by file.
    The six "is this a manager?" versions differ slightly (some also check the signed-in role, some only the
-   "View as" switch). The database is the real lock either way, but the screens should agree: the helper uses
-   the stricter version everywhere. Before/after screenshots at every level prove nothing visible changed for
-   a correctly set-up store.
-3. **Build `go-live.sql` from its parts** with the same script as `go-live-everything.sql`, and test it
-   matches. No more hand copies.
-4. **Sturdier server-function tests**: `product-fix-fn-test` and `phone-line-fn-test` find lines in the source
-   by exact text before running it, so a harmless layout change can break them. Export the pieces instead.
-   Likewise `product-fix/index.ts` holds a pasted copy of `app/lib/fixrules.js`; import the file instead,
-   then format it (it is the one server function left out of the formatter).
-5. **One test command**: `npm test` runs every feature test, so `site-check.yml` shrinks from 60 lines of
-   names to one.
-6. **Split the four large files** into data (`*-data.js`) and screen code.
-7. Small leftovers: `.gitignore` with `node_modules/` (PR 82 adds the file), README "Coming next",
-   `inventory.js` header.
+   "View as" switch). The database is the real lock either way, and `shell.js` already keeps "View as" at or
+   below the signed-in level, so the screens agree in practice; the helper makes that one line of code.
+3. **`site-check.yml` uses `npm test`** instead of naming 30 tests, and builds both SQL bundles with one script.
+4. **`product-fix/index.ts` imports the rules** instead of holding a pasted copy of `app/lib/fixrules.js`
+   (via `supabase/functions/_shared/`), then joins the formatter. It is the one server function left out.
+5. **Split the four large files** into data (`*-data.js`) and screen code (each needs a script tag in
+   `index.html` and a line in `sw.js`, which every open pull request edits).
+6. Small leftovers: `.gitignore` with `node_modules/` (PR 82 adds the file), README "Coming next",
+   `inventory.js` header, the 8 unused names left in files open pull requests touch.
 
-## Step 4: the data rule, one area at a time (each its own feature-sized pull request)
+## Step 5: the data rule, one area at a time (each its own feature-sized pull request)
 
 Move the busiest `app_docs` areas into typed tables, the way store facts moved: special orders, customer
 notes, vendors' ordering details, then the rest. Each move keeps a one-time migration on the first manager's

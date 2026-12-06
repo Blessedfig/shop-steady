@@ -17,16 +17,16 @@ Run every check locally with `npm install` once, then `npm run lint`.
 
 ## Files and layout
 
-| Where                        | What lives there                                                                              |
-| ---------------------------- | --------------------------------------------------------------------------------------------- |
-| `app/<screen>.js`            | One screen or feature. Plain browser script, one IIFE, no build step.                         |
-| `app/<screen>-data.js`       | That screen's fixed content (lessons, rules, lists). Data only, no DOM.                       |
-| `app/lib/`                   | Small shared pieces with no screen of their own (barcodes, password check, ripple sliders).   |
-| `supabase/<area>.sql`        | One database area. Safe to run twice.                                                         |
-| `supabase/go-live*.sql`      | **Built** bundles. Never edit by hand: change the part, then `bash tools/build-one-paste.sh`. |
-| `supabase/functions/<name>/` | One server function (Deno, TypeScript).                                                       |
-| `tests/<feature>-test.js`    | One feature's checks. SQL checks live in `tests/sql/`.                                        |
-| `tools/`                     | Scripts people run by hand or CI runs (builders, linters, backups).                           |
+| Where                        | What lives there                                                                                                             |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `app/<screen>.js`            | One screen or feature. Plain browser script, one IIFE, no build step.                                                        |
+| `app/<screen>-data.js`       | That screen's fixed content (lessons, rules, lists). Data only, no DOM.                                                      |
+| `app/lib/`                   | Small shared pieces with no screen of their own (barcodes, password check, ripple sliders).                                  |
+| `supabase/<area>.sql`        | One database area. Safe to run twice.                                                                                        |
+| `supabase/go-live*.sql`      | **Built** bundles. Never edit by hand: change the part, then `bash tools/build-go-live.sh && bash tools/build-one-paste.sh`. |
+| `supabase/functions/<name>/` | One server function (Deno, TypeScript).                                                                                      |
+| `tests/<feature>-test.js`    | One feature's checks. SQL checks live in `tests/sql/`.                                                                       |
+| `tools/`                     | Scripts people run by hand or CI runs (builders, linters, backups).                                                          |
 
 New file names are lowercase with dashes: `special-orders.js`, not `specialOrders.js` or `specord.js`.
 Older short names (`custmem.js`, `allin.js`) stay: renaming them would break history and saved links.
@@ -80,11 +80,11 @@ Older short names (`custmem.js`, `allin.js`) stay: renaming them would break his
 5. **Lowercase keywords, `snake_case` names.** Tables are plural nouns (`store_spaces`), functions are
    `area_verb` (`fact_set`, `space_save`).
 6. **Money is `numeric`, times are `timestamptz`, days are `date`.** Never store money as `float` or `real`.
-7. **One area per file.** When a part changes, rebuild the bundle: `bash tools/build-one-paste.sh`.
+7. **One area per file.** When a part changes, rebuild the bundles: `bash tools/build-go-live.sh && bash tools/build-one-paste.sh`.
 
 ## Tests
 
-- Every feature has a test file that runs in CI (`.github/workflows/site-check.yml`).
+- Every feature has a `tests/<feature>-test.js`. `npm test` finds and runs it; no list to update.
 - A test checks something that could actually fail. `ok(x || true)` is not a test.
 - Tests use made-up data only. Never commit a real customer, staff member or key.
 

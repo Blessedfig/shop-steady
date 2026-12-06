@@ -4,6 +4,8 @@
   "description": "Downtown Stube: the back room for a small brick-and-mortar shop. Code checks only; the app itself needs no build.",
   "license": "UNLICENSED",
   "scripts": {
+    "test": "node tools/run-tests.mjs",
+    "test:sql": "sudo bash tests/sql-apply.sh",
     "lint": "npm run lint:js && npm run lint:sql && npm run format:check",
     "lint:js": "eslint .",
     "lint:sql": "node tools/lint-sql.mjs",

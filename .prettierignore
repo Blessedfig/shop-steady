@@ -19,6 +19,7 @@ mobile/ios/
 !package.json
 !.prettierrc.json
 !eslint.config.mjs
+!tools/run-tests.mjs
 !.github/workflows/code-style.yml
 !STYLE.md
 !THANKS.md
