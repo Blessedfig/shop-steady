@@ -10,9 +10,12 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const src = fs
   .readFileSync(path.join(here, '../supabase/functions/product-fix/index.ts'), 'utf8')
   .replace(
-    /^import \{ createClient \} from "npm:@supabase\/supabase-js@2";/m,
+    /^import \{ createClient \} from ["']npm:@supabase\/supabase-js@2["'];/m,
     'const createClient = (globalThis as any).__createClient;',
   );
+// Every outside import must have been swapped for a stand-in above; if the function's imports change, say so here
+// instead of failing later with a confusing network or module error.
+assert.ok(!/["']npm:/.test(src), 'a new npm: import in the function needs a stand-in in this test');
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pfix-')), 'fn.ts');
 fs.writeFileSync(tmp, src);
 

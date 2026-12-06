@@ -12,13 +12,19 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const persona = pathToFileURL(path.join(here, '../supabase/functions/phone-line/persona.js')).href;
 const src = fs
   .readFileSync(path.join(here, '../supabase/functions/phone-line/index.ts'), 'utf8')
-  .replace(/^import Anthropic from "npm:@anthropic-ai\/sdk";/m, 'const Anthropic = (globalThis as any).__Anthropic;')
   .replace(
-    /^import \{ createClient \} from "npm:@supabase\/supabase-js@2";/m,
+    /^import Anthropic from ["']npm:@anthropic-ai\/sdk["'];/m,
+    'const Anthropic = (globalThis as any).__Anthropic;',
+  )
+  .replace(
+    /^import \{ createClient \} from ["']npm:@supabase\/supabase-js@2["'];/m,
     'const createClient = (globalThis as any).__createClient;',
   )
-  .replace(/from "\.\/persona\.js"/, `from "${persona}"`)
-  .replace(/await import\("npm:stripe@17"\)/, '(globalThis as any).__stripeMod');
+  .replace(/from ["']\.\/persona\.js["']/, `from "${persona}"`)
+  .replace(/await import\(["']npm:stripe@17["']\)/, '(globalThis as any).__stripeMod');
+// Every outside import must have been swapped for a stand-in above; if the function's imports change, say so here
+// instead of failing later with a confusing network or module error.
+assert.ok(!/["']npm:/.test(src), 'a new npm: import in the function needs a stand-in in this test');
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'phone-')), 'fn.ts');
 fs.writeFileSync(tmp, src);
 
