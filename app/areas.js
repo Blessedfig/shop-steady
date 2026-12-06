@@ -227,7 +227,7 @@
     let sp = null;
     const hd = headData(x.id, y => { const n = line(y); if (sp && sp.isConnected) sp.replaceWith(n); sp = n; });
     sp = line(hd);
-    return h('a',{class:'tile door',href:'#/'+x.id}, h('span',{class:'ic','aria-hidden':'true'},x.ic), h('b',null,x.t), sp);
+    return h('a',{class:'tile door',href:'#/'+x.id}, A.icon(x.id, x.ic), h('b',null,x.t), sp);
   }
   function areaView(id){
     return v => {
@@ -242,7 +242,7 @@
 
   function nav(el, view){
     const cur = view === 'home' || AREAS.some(a => a.id === view) ? view : areaOf(view);
-    visibleAreas().forEach(a => el.append(h('a',{href:'#/'+a.id,class:a.owner?'settings':null,'aria-current':a.id===cur?'page':null}, h('span',{class:'ic','aria-hidden':'true'},a.ic), a.t)));
+    visibleAreas().forEach(a => el.append(h('a',{href:'#/'+a.id,class:a.owner?'settings':null,'aria-current':a.id===cur?'page':null}, A.icon(a.id, a.ic), a.t)));
   }
   function crumb(v, view){
     if (view === 'home' || AREAS.some(a => a.id === view)) return;
