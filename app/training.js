@@ -88,13 +88,16 @@
   const VENDORS = {id:'vendorbasics', ic:'🤝', t:'How vendor accounts work', for:'staff', min:8, link:'#/vendorbasics'};
   // Body-language lessons ("Reading people" in How business works, cues-data.js), listed here so staff find them.
   const CUES = {id:'cues', ic:'👋', t:'Body language at the counter', for:'staff', min:4, link:'#/lesson/greet'};
+  // This store's own know-how (knowhow.js, Teach your store), listed so staff find it with the other courses.
+  const KNOW = {id:'knowhow', ic:'🏪', t:'How we do it here', for:'staff', min:10, link:'#/knowhow'};
+  const hasKnow = () => !!(A.knowDone && A.VIEWS.knowhow && A.viewOn('knowhow') && A.knowDone(A.me()).total);
   const hasCues = () => !!(window.SSBasicsData && window.SSBasicsData.lessons.greet);
 
   const courses = () => { const t = TR(), type = A.btype && A.btype().id;
-    return [CASH, ...(A.guideData ? [VENDORS] : []), ...(hasCues() ? [CUES] : []), ...BUILT.map(c => t.edits[c.id] ? {...c, ...t.edits[c.id], edited:true} : c), ...t.custom]
+    return [CASH, ...(A.guideData ? [VENDORS] : []), ...(hasCues() ? [CUES] : []), ...(hasKnow() ? [KNOW] : []), ...BUILT.map(c => t.edits[c.id] ? {...c, ...t.edits[c.id], edited:true} : c), ...t.custom]
       .filter(c => !c.types || !type || c.types.includes(type)); };
   const visible = c => !TR().hidden[c.id] && RANK[S().tier] >= RANK[c.for || 'staff'] && !(c.ownerFirst && !c.edited && !isOwner());
-  const passed = (c, n) => c.id === 'cash' ? (S().till && S().till.trained && S().till.trained[n]) : (TR().done[c.id] || {})[n];
+  const passed = (c, n) => c.id === 'knowhow' ? (d => d.total && d.passed === d.total)(A.knowDone(n)) : c.id === 'cash' ? (S().till && S().till.trained && S().till.trained[n]) : (TR().done[c.id] || {})[n];
 
   // ---------- the why behind each step ----------
   // Each course's evidence theme in why-data.js (the deep layer: reasoning, research, sources).
@@ -249,7 +252,7 @@
         h('div',{class:'small muted'}, rs.done ? 'Pick up where you left off. One step at a time.' : 'One quick question per step: why do you do it this way? Type or talk.')),
       h('div',{class:'list'}, courses().map(c => h('div',{class:'item'}, h('b',null,c.t), c.for !== 'staff' ? h('span',{class:'small muted'},' · '+A.tierName(c.for)+' and up') : null,
         h('div',{class:'row'},
-          c.link ? h('span',{class:'small muted'}, c.id === 'cash' ? 'Lives in Cash drawer' : c.id === 'cues' ? 'Lives in How business works' : 'Lives in the How-to area') : h('a',{class:'btn quiet sm',href:'#/courseedit/'+c.id},'Edit'),
+          c.link ? h('span',{class:'small muted'}, c.id === 'cash' ? 'Lives in Cash drawer' : c.id === 'cues' ? 'Lives in How business works' : c.id === 'knowhow' ? 'Lives in Teach your store' : 'Lives in the How-to area') : h('a',{class:'btn quiet sm',href:'#/courseedit/'+c.id},'Edit'),
           h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ if (t.hidden[c.id]) delete t.hidden[c.id]; else t.hidden[c.id] = true; A.save(); A.route(); }}, t.hidden[c.id] ? 'Show it' : 'Hide it'))))),
       h('a',{class:'btn',href:'#/courseedit/new'},'Add a course'));
   }
