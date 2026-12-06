@@ -1,6 +1,7 @@
 # Keeps the code tidy and honest on every change (house rules: STYLE.md).
 #   ESLint    real mistakes: a name that doesn't exist, a branch that can never run, a key written twice
-#   SQL       every database file is safe to run twice, locked by default, and pins its search path
+#   SQL       every database file is safe to run twice, locked by default, and pins its search path;
+#             go-live.sql matches its parts
 #   Prettier  layout, for the files that have joined the formatter (.prettierignore lists them)
 # Runs on its own so it never slows down the longer site check.
 name: Code style
@@ -30,5 +31,7 @@ jobs:
         run: npx eslint . --format stylish
       - name: SQL house rules
         run: node tools/lint-sql.mjs
+      - name: go-live.sql is built from its parts
+        run: bash tools/build-go-live.sh --check
       - name: Prettier
         run: npx prettier --check .

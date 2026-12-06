@@ -18,7 +18,9 @@ begin;
 -- ######################################################################
 -- go-live.sql
 -- ######################################################################
--- GO-LIVE RUN (updated Dec 1 2026): everything the merged app needs that is not in the live database yet, in one paste.
+-- GO-LIVE RUN (built by tools/build-go-live.sh; do not edit by hand, edit the part files and rebuild).
+-- Everything the merged app needs that was not in the live database on Dec 1 2026, in one paste. It is also the
+-- first part of go-live-everything.sql, which is the one to run today.
 -- Supabase > SQL Editor > New query > paste this whole file > Run. All or nothing: if any part fails, nothing changes.
 -- Running it again is safe. Already live before this (do not need to run again): setup, sync, private-areas,
 -- staff-safety, ask, morning-run (hr), books.
@@ -42,6 +44,10 @@ begin;
 --  16. checkout.sql      Checkout screen: every Shopify sale as a receipt
 --  17. receipts.sql      receipt photos for Expenses (store manager and owner)
 --  18. server-access.sql the server functions (Shopify connect/sync, invites, Ask) can read and write the app's tables
+--  19. arrivals.sql      each vendor's claim window for short or damaged boxes ("Are my orders all in?")
+--  20. vendor-feeds.sql  feed inbox: vendor files that arrive on their own (PRH ONIX and stock files)
+--  21. order-watch.sql   order and bill emails read automatically; received stock reaches Shopify after a person confirms
+--  22. shelf.sql         shelf count from photos, set in Shopify only after a manager or the owner confirms
 -- Timers it sets (pg_cron): shopify-sync every 5 min, catalog-from-shopify hourly, auto-receive every 15 min,
 -- mailbox every 30 min, product-fix hourly, phone-line every 5 min (only when texts are waiting). They do nothing until Shopify is connected.
 
@@ -3187,7 +3193,6 @@ do $$ begin
   end if;
 end $$;
 
-
 -- ======================================================================
 -- extension.sql
 -- ======================================================================
@@ -3818,6 +3823,7 @@ create or replace function public.private_doc(k text) returns boolean language s
 grant execute on function public.private_doc(text) to authenticated;
 
 select public.private_doc('handmoney') as handmoney_private;
+
 -- ======================================================================
 -- checkout.sql
 -- ======================================================================
@@ -3871,7 +3877,6 @@ alter table public.shopify_conn add column if not exists checkout_from timestamp
 select cron.unschedule(jobid) from cron.job where jobname = 'shopify-sync';
 select cron.schedule('shopify-sync', '*/5 * * * *', 'select public.shopify_tick()');
 
-
 -- ======================================================================
 -- receipts.sql
 -- ======================================================================
@@ -3916,8 +3921,9 @@ grant all on all sequences in schema public to service_role;
 alter default privileges in schema public grant all on tables to service_role;
 alter default privileges in schema public grant all on sequences to service_role;
 
--- ==========================================================================
+-- ======================================================================
 -- arrivals.sql
+-- ======================================================================
 -- "Are my orders all in?": each vendor's claim window, so the app can say "claim by <date>" for anything short or damaged.
 -- Run after catalog.sql (it is also inside go-live.sql). Supabase > SQL Editor > New query > paste > Run. Running it again is safe.
 --   claim_days : days the vendor gives you to report short or damaged books (counted from claim_from).
@@ -3957,8 +3963,9 @@ create view public.vendor_directory as
   from public.vendors where public.is_desk_member();
 grant select on public.vendor_directory to authenticated;
 
--- ==========================================================================
+-- ======================================================================
 -- vendor-feeds.sql
+-- ======================================================================
 -- Feed inbox: vendor files that arrive on their own (Penguin Random House's daily ONIX title file and in-stock file).
 -- Run after catalog.sql (it is also inside go-live.sql). Supabase > SQL Editor > New query > paste > Run. Running it again is safe.
 --
@@ -3997,7 +4004,9 @@ end $$;
 revoke all on function public.mark_feed_import(uuid, text) from public, anon;
 grant execute on function public.mark_feed_import(uuid, text) to authenticated;
 
+-- ======================================================================
 -- order-watch.sql
+-- ======================================================================
 -- Order and bill emails read automatically, and received stock added to Shopify only after someone confirms the box.
 -- Run after catalog.sql, shopify.sql and arrivals.sql (it is also inside go-live.sql). Supabase > SQL Editor > New query >
 -- paste > Run. Running it again is safe.
@@ -4081,7 +4090,9 @@ grant select on public.stock_adds to authenticated;
 drop policy if exists "managers read stock adds" on public.stock_adds;
 create policy "managers read stock adds" on public.stock_adds for select to authenticated using (public.role_rank(public.my_role()) >= 3);
 
+-- ======================================================================
 -- shelf.sql
+-- ======================================================================
 -- Shelf count (app/shelf.js): counts read from shelf photos, set in Shopify only after a manager or the owner confirms.
 -- Run after order-watch.sql (it is also inside go-live.sql). Supabase > SQL Editor > New query > paste > Run.
 -- Running it again is safe. Also run secure.sql again once, so the shelf reader gets its own daily limit (250 photos).
