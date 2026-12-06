@@ -43,7 +43,7 @@
       say:'Same questions, same order, scored right after. It feels stiff for a minute, and it is the single best guard against hiring the most likeable liar.',
       why:'Likeable people get less suspicion, which is unfair both ways. Scoring the same questions for everyone lets you see the person, not the charm.',
       steps:['Print the interview sheet','Ask every question, in order, to every candidate','Score each answer 1 to 5 right after they leave, before you talk it over with anyone'],
-      more:'Questions about what someone did before ("Tell me about a time...") predict better than "What would you do if...". Listen for specifics: names, places, what they did next. Vague answers to a trust question are an answer. Never ask about arrests, age, religion, health, pregnancy or family plans.',
+      more:'Both "Tell me about a time..." and "What would you do if..." questions predict well when everyone gets the same ones and you score them. Past-behavior questions give you names and places you can check with references. Listen for specifics: names, places, what they did next. Vague answers to a trust question are an answer. Never ask about arrests, age, religion, health, pregnancy or family plans.',
       tool:'interview'},
     {id:'refs', t:'References that actually say something', ic:'📞', lv:'standard', who:'margot',
       say:'Most references will only confirm dates. So ask the questions they can answer honestly without getting anyone in trouble.',

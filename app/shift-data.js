@@ -276,7 +276,7 @@
     now:'Each job you can do alone makes your shifts easier and makes you harder to replace. A lead signs off each one, so it counts.',
     tip:'Pick the next skill on your list, do it with a lead watching once, and ask them to sign it off.',
     short:['What I can do lists the store\'s jobs, which ones you can do alone and which is next. It never compares you with anyone else.',
-      'Learning on the job beats reading about it: do it once with a lead, then alone.'],
+      'Learning on the job beats reading about it: do it once with a lead, then alone. Leads: when you sign off, name what they did right and the one thing to change about the task, never about the person. Feedback aimed at the person can make people worse.'],
     steps:['Open What I can do.','Look at your next skill.','Do it once with a lead watching.','Ask the lead to sign it off.'],
     numbers:[['Employees who say they\'d stay longer if the company invested in their learning','94%']],
     roles:{staff:'One new skill at a time. Ask for the sign-off.', lead:'Sign off only what you saw done right, alone.', owner:'More skills on the team means fewer calls to you.'},

@@ -139,7 +139,8 @@
     const done = stepDone(s), ex = expert();
     const ticks = h('div',null, s.steps.map((t, i) => { const k = s.id+':'+i;
       return h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:!!T().ticks[k],onchange:e => { if (e.target.checked) T().ticks[k] = today(); else delete T().ticks[k]; A.save(); A.route(); }}), t); }));
-    const explain = [says(s), h('p',null, h('b',null,'Why it helps you: '), s.why), s.more ? h('p',{class:'small'}, s.more) : null, sources(s.src)];
+    const explain = [says(s), h('p',null, h('b',null,'Why it helps you: '), s.why), s.more ? h('p',{class:'small'}, s.more) : null, sources(s.src),
+      A.researchBox && window.SSEvidence && window.SSEvidence.links['hire:'+s.id] ? A.researchBox('hire:'+s.id) : null];
     const tool = TOOLS[s.tool] ? TOOLS[s.tool]() : null;
     const isOpen = OPEN.has(s.id) ? OPEN.get(s.id) : open;
     return h('details',{class:'card needs', open:isOpen || null, id:'hire-'+s.id, ontoggle:e => OPEN.set(s.id, e.target.open)},
