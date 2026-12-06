@@ -4536,6 +4536,46 @@
      ]
     }
    ]
+  },
+  {
+   "id": "sitcom-access-1",
+   "set": "roscoe",
+   "cam": "A",
+   "title": "Who has the keys?",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      160,
+      190
+     ],
+     "face": 330,
+     "does": "standing in front of the desk, left of center, holding the handset of the desk phone to his ear with one hand (its coiled cord runs to the desk phone on the near left corner of Roscoe's desk) and a small blank sticky note in the other hand, squinting at it",
+     "feel": "flustered: brow furrowed, mouth open mid-sentence, shoulders up",
+     "screen": [
+      0.33,
+      0.9,
+      0.44
+     ]
+    },
+    {
+     "name": "roscoe",
+     "at": [
+      200,
+      52
+     ],
+     "face": 90,
+     "does": "sitting back in his big chair behind the glossy desk, dangling a big ring of keys from one raised hand, the other hand resting on the armrest",
+     "feel": "knowing: half smile, one eyebrow up, looking at Walt",
+     "screen": [
+      0.58,
+      0.66,
+      0.42
+     ],
+     "pose": "sit"
+    }
+   ]
   }
  ]
 }

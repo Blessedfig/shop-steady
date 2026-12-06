@@ -120,6 +120,12 @@
         'When you are unsure, order one and reorder fast. People guessing order quantities lean the wrong way (too few of what pays well, too many of what doesn\'t), and responding to early sales beats one big bet.'],
       ev:(window.SSEvidence ? window.SSEvidence.evRows(['fisher1996','goel2010','sorensen2007','schweitzer2000','makridakis2018','viz2025']) : []),
       unsure:['How strongly an anime or BookTok wave lifts a given series has not been measured in any study; publishers report it, and most bumps fade within months.']}
+    access: {ic:'🗝️', t:'Change what someone knew when they leave', strength:'some',
+      deep:['Every shared password, door code and key a person had still works after they leave until someone changes it. A list of who can get into what turns "did we get everything?" into a checklist, and a named successor keeps the store from being locked out if the owner can\'t act.'],
+      ev:[['NIST\'s password rules say not to make people change passwords on a schedule, but to force a change when there is evidence a password has been compromised. Someone who knew it leaving is the everyday case of that.', 'NIST SP 800-63B (SP 800-63-4), sec. 3.1.1.2', 'https://pages.nist.gov/800-63-4/sp800-63b.html'],
+        ['Advice for small businesses: "As soon as an employee departs, remove their access," and when one leaves, change or reset a shared password immediately.', 'U.S. Chamber of Commerce CO-, 2025', 'https://www.uschamber.com/co/good-company/growth-studio/expert-secure-offboarding-tips'],
+        ['In Wisconsin, a will or power of attorney can allow your executor or agent into your online accounts; a company\'s own online tool (like a legacy contact), if you set one, overrides the will for that account.', 'Wis. Stat. 711.04', 'https://law.justia.com/codes/wisconsin/chapter-711/section-711-04/']],
+      unsure:['NIST writes rules for systems that check passwords; applying "change on compromise" to a person leaving is our reading. The U.S. Chamber piece is expert advice, not a study.']}
   };
 
   // Each screen: [one-line why, for the person on it; the theme that backs it (optional)].
@@ -224,6 +230,7 @@
     hr:['One file per person. Medical papers stay out of it, by law and by respect.', 'medical'],
     credits:['See who shaped this app and why: every rule behind these screens came from a working store owner, so the way it works is how a real store runs.', ''],
     safety:['A second sign-in step makes a stolen password far less useful.', 'signin'],
+    access:['When someone leaves, the list tells you exactly what to change, so nobody who left can still get in, and the next person isn\'t locked out.', 'access'],
     logins:['Everyone signs in as themselves, at their level: nobody sees more than they need.', 'signin'],
     alerts:['A notice when something needs you, instead of checking all day.', null],
     start:['The few things to set up first, in order. Everything else can wait.', null],

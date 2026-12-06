@@ -2340,6 +2340,26 @@
    "where": "Keep, fix or pivot lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
    "prompt": "Winter afternoon. Camera C at the counter. Augustus stands on the customer side of the counter on the left, leaning on his cane with one hand, the other hand resting flat on the countertop, turned toward Sam; deadpan: eyebrows raised, mouth flat, patient. Sam stands in front of the counter on the right, hugging a tall stack of six plain jigsaw puzzle boxes against his chest with both arms; stubborn: chin out, lips pressed, stack pulled in close. Augustus and Sam look at each other.",
    "camera": "C"
+  },
+  {
+   "id": "sitcom-access-1",
+   "size": "1536x1024",
+   "setting": "roscoe",
+   "cast": [
+    "roscoe",
+    "walt"
+   ],
+   "where": "Keys and access lesson, scene 1 (Cold open)",
+   "camera": "roscoe-A",
+   "storyboard": true,
+   "redraw_call": [
+    "roscoe-A",
+    [
+     "roscoe",
+     "walt"
+    ],
+    "Winter afternoon. Camera A, Roscoe's office facing his desk. Roscoe: sitting back in his big chair behind the glossy desk, dangling a big ring of keys from one raised hand, the other hand on the armrest; knowing: half smile, one eyebrow up, looking at Walt. Walt: standing in front of the desk holding the handset of Roscoe's desk phone to his ear with one hand (its coiled cord runs to the phone on the near left corner of the desk) and a small blank sticky note in the other, squinting at it; flustered: brow furrowed, mouth open. Placement, left to right: Walt, then Roscoe. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+   ]
   }
  ],
  "settings": {

@@ -1990,5 +1990,25 @@
    "no_text",
    "gaze"
   ]
+ },
+ "sitcom-access-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Phone stays on the right of the desk as the set plate has it; the long coiled cord crosses the desk (written into the call)."
  }
 }
