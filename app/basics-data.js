@@ -205,7 +205,7 @@
     unsure:['The IRS estimated tax page we read points to another page for the due dates and the 110% rule; the dates above are the standard ones, check them on Form 1040-ES each year.']},
 
   ownerpay: {ch:'money', ic:'🪺', t:'Paying yourself and retiring someday', min:4, who:'owner',
-    now:'Owners who never pay themselves burn out; owners with no retirement plan work forever.',
+    now:'A set draw on a set day shows you what the store really earns, and a retirement plan is how you stop working someday.',
     tip:'Pay yourself on purpose: a set draw on a set day, and a small retirement contribution, even in year one.',
     short:['Take a regular owner draw, sized to what the store can sustain, rather than grabbing cash when you need it. It makes the store\'s real profit visible.',
       'No employer is saving for your retirement. A SEP-IRA, Solo 401(k) or SIMPLE IRA lets you save from the business before tax, and the contribution lowers this year\'s tax bill.'],

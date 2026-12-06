@@ -659,7 +659,7 @@
             ],
             [
               "june",
-              "Owners who never pay themselves burn out. Time for an intervention.",
+              "No pay for the owner? That is a hobby. Time for an intervention.",
               72
             ]
           ],
@@ -690,7 +690,7 @@
               ]
             ]
           },
-          "learn": "Owners who never pay themselves burn out. Pick a draw amount and a day, like every other Friday.",
+          "learn": "A set draw shows what the store really earns. Pick a draw amount and a day, like every other Friday.",
           "step": 1
         },
         {

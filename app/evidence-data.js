@@ -34,7 +34,8 @@
     checklists:{n:14, t:'Checklists and handoffs', report:'evidence/14-checklists.md'},
     staffvoice:{n:15, t:'Staff voice', report:'evidence/15-voice-events.md'},
     events:{n:15, t:'Events and community', report:'evidence/15-voice-events.md'},
-    smalltown:{n:18, t:'Small-town retail', report:null},
+    smalltown:{n:16, t:'Small-town retail', report:'evidence/16-17-small-town-burnout.md'},
+    burnout:{n:17, t:'Owner burnout and recovery', report:'evidence/16-17-small-town-burnout.md'},
     checkout:{n:6, t:'Customer experience: words, cues, setting, music, color', report:'evidence/06-customer-experience.md', checked:'2026-12-05'}
   };
   // [id, topic, claim (plain words), source label, url, year, design, n, effect, grade, fit, seen, uses]
@@ -238,6 +239,12 @@
     ["frazier2017", "staffvoice", "Across 136 samples (22,000+ people), feeling safe to speak up went with better task performance (ρ = .43), engagement (.45), learning (.62) and information sharing (.52); clear roles and supportive coworkers and leaders went with feeling safe.", "Frazier et al., Personnel Psychology, 2017 (meta-analysis)", "https://core.ac.uk/download/217291252.pdf", 2017, "Meta-analysis (mostly correlational)", "136 samples, 22,000+ people", "ρ = .43 with performance", "solid", "partly", "full text", "lesson:teamvoice"],
     ["milliken2003", "staffvoice", "In interviews, 85% of working professionals said they had stayed quiet about a real work concern; the two reasons were fear of looking bad and believing it wouldn't change anything.", "Milliken, Morrison & Hewlin, Journal of Management Studies, 2003", "https://w4.stern.nyu.edu/sternbusiness/spring_summer_2004/soundsofsilence.html", 2003, "Interviews", "40 employees", "85% stayed silent at least once", "thin", "direct", "summary", "lesson:teamvoice"],
     ["pw2013events", "events", "Indie bookstores differ widely: events made at least 25% of sales at Malaprop's (one event a day) but about 5% at Parnassus, whose manager still called them essential for growing the store.", "Publishers Weekly, \"Events Help Boost Indies\", 2013", "https://www.publishersweekly.com/pw/print/20130225/56083-events-help-boost-indies.html", 2013, "Trade press, store reports", "4 stores", "5% to 25% of sales", "industry", "direct", "full text", "lesson:events"],
+    // Round 16 (Dec 6): small-town retail
+    ["stone2012", "smalltown", "Comparing 28 Iowa towns that got a Wal-Mart with 22 similar towns that didn't, over 15 years: stores selling the same things (general, toys, sporting goods) lost sales, small towns under 2,500 lost about 30% of retail sales, but specialty shops, service businesses and apparel gained, and hardware stores that specialized and served better did well.", "Stone & Artz, Iowa State University, 2012 (Iowa sales-tax records)", "https://archive.news.iastate.edu/news/2012/may/WalMart", 2012, "Matched towns, before/after", "28 host + 22 control towns", "Small towns -30%; niche stores gained", "some", "direct", "news summary", "lesson:events lesson:compare"],
+    ["haltiwanger2010", "smalltown", "Big-box stores cut job growth at independent and small-chain stores only when they opened close by and sold the same narrow kind of goods; farther away or in another line, no effect showed.", "Haltiwanger, Jarmin & Krizan, Journal of Urban Economics, 2010", "https://nber.org/papers/w15348", 2010, "Establishment data, one metro area", "Census store-level records", "\"Substantial\" when near and same line", "solid", "partly", "abstract", "lesson:events lesson:compare"],
+    // Round 17 (Dec 6): owner burnout and recovery
+    ["lemoal2026", "burnout", "In four surveys of French small business owners, owners got less recovery from work than employees in past studies, and switching off after work was the weakest. Better recovery, especially relaxing and having control over one's own time, went with better well-being and less burnout.", "Le Moal, Thurik, Torrès & Soenen, Small Business Economics, 2026", "https://pure.eur.nl/en/publications/mental-health-of-entrepreneurs-and-daily-recovery-experiences/", 2026, "Four surveys, regression and SEM", "French small business owners", "Recovery: less burnout", "some", "partly", "abstract", "lesson:ownerpay"],
+    ["stephan2018", "burnout", "A review of 144 studies on entrepreneurs' mental health: well-being shapes owners' decisions, motivation and action, and employee-based models don't simply carry over to owners.", "Stephan, Academy of Management Perspectives, 2018 (review)", "https://research.aston.ac.uk/en/publications/entrepreneurs-mental-health-and-well-being-a-review-and-research-/", 2018, "Systematic review", "144 studies", "Not measured", "thin", "partly", "abstract", "lesson:ownerpay"],
   ];
   const FINDINGS = {};
   ROWS.forEach(([id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses]) => {
@@ -287,14 +294,15 @@
     'lesson:shelfphoto':{ids:['dehoratius2008','raman2001']},
     'lesson:allin':{ids:['dehoratius2008','raman2001']},
     'lesson:regulars':{ids:['liu2007','raffaelli2020','schmitt2011'], vs:['reichheld','carmody2006'], note:'"5% more customers kept means 25% more profit" has no published data, and "people love their own name" rests on a brain scan of 4 people.'},
-    'lesson:compare':{ids:['gaur2005','bolton2003']},
+    'lesson:compare':{ids:['gaur2005','bolton2003','stone2012','haltiwanger2010'], note:'Big stores hurt the small ones that sell the same narrow line nearby; specialty and service shops held up or grew.'},
+    'lesson:ownerpay':{kind:'fact', ids:['drexler2014','lemoal2026','stephan2018'], note:'Draws, retirement accounts and taxes are official rules. Paying yourself a set amount was part of the money habits that worked in a randomized trial; its own effect was not measured separately.'},
     'lesson:checkin':{ids:['dehoratius2008','raman2001','fairedamage']},
     'lesson:outlist':{ids:['anderson2006','sloot2005','goel2010']},
     'lesson:schedule':{ids:['williams2018','kesavan2014','mani2015','harknett2020','choper2022','schneider2019','seattle2021'], note:'The sales gain comes from one randomized test (Gap); the worker-side studies are large surveys, so they show links, not proof. Too many part-timers can hurt as much as too few.'},
     'lesson:handoff':{ids:['starmer2014','haynes2009'], note:'The "80% of serious errors" handoff figure has no data behind it. The best handoff evidence is from hospitals, before and after, not randomized.'},
     'lesson:rewards':{ids:['liu2007','kivetz2006','nunes2006','belli2022','leenheer2002'], vs:['reichheld','sharp1997'], note:'Programs help occasional customers most; the famous Bain profit figure has no data.'},
     'lesson:teamvoice':{ids:['detert2007','edmondson1999','frazier2017','milliken2003'], note:'Most of this is correlational: safe-to-speak teams do better, but it is hard to prove which causes which. The answer matters most: people go quiet when they think nothing will change.'},
-    'lesson:events':{ids:['raffaelli2020','pw2013events'], note:'No controlled study measures what an event adds to a bookstore\'s sales; store reports range from 5% to 25% of sales.'},
+    'lesson:events':{ids:['raffaelli2020','stone2012','haltiwanger2010','pw2013events'], note:'No controlled study measures what an event adds to a bookstore\'s sales; store reports range from 5% to 25% of sales.'},
     'lesson:skills':{ids:['arthur2003','adesope2017','kluger1996'], note:'Training works on average, but gains shrink from the classroom to the job, and some feedback makes people worse. Quick quizzes beat re-reading.'},
     'course:frontdesk':{kind:'research', ids:['fiske2007','grammer1988','hennig2006','dehoratius2008','huang2017']},
     'course:specialorders':{kind:'research', ids:['nccmerp','vanbaaren2003','redelmeier2003','bitner1990']},
