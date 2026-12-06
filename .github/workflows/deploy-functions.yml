@@ -36,7 +36,7 @@ jobs:
       - name: Deploy
         if: steps.ready.outputs.ok == 'yes'
         run: |
-          NOVERIFY=" mailbox phone-line product-fix shopify-sync shopify-auth rewards stripe-webhook "
+          NOVERIFY=" mailbox phone-line product-fix shopify-sync shopify-auth rewards stripe-webhook store-mcp "
           for d in supabase/functions/*/; do
             f=$(basename "$d"); [ -f "$d/index.ts" ] || continue
             flag=""; case "$NOVERIFY" in *" $f "*) flag="--no-verify-jwt";; esac

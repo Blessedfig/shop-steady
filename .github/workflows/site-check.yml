@@ -46,6 +46,8 @@ jobs:
         run: |
           node shop-steady/tests/phone-line-test.mjs
           node --experimental-strip-types --no-warnings shop-steady/tests/phone-line-fn-test.mjs
+      - name: Connect your AI server (store-mcp)
+        run: node --experimental-strip-types --no-warnings shop-steady/tests/store-mcp-test.mjs
       - name: Database files apply cleanly (twice, on a throwaway Postgres)
         run: sudo bash shop-steady/tests/sql-apply.sh
       - name: Install checker
@@ -65,6 +67,6 @@ jobs:
       - name: Feature checks (bills, compare, store facts, hand-over, hiring, keep in stock, papers, shelf count, comics, trends, why, guides, teach your store)
         run: |
           set -e
-          for t in bills-test compare-test credits-test facts-test handover-test hire-test keepstock-test papers-test shelf-test sitcom-test trends-test why-test why-notes-test guides-test knowhow-test backing-test receipt-test access-test; do
+          for t in bills-test compare-test credits-test facts-test handover-test hire-test keepstock-test papers-test shelf-test sitcom-test trends-test why-test why-notes-test guides-test knowhow-test backing-test receipt-test access-test connectai-test; do
             echo "== $t"; NODE_PATH="$PWD/node_modules" node shop-steady/tests/$t.js
           done
