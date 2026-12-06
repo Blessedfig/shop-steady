@@ -361,8 +361,36 @@
     if (row.children.length) box.append(row);
     return box;
   }
+  // Help that fades as you learn (expertise reversal: the step-by-step that helps a beginner slows an expert down;
+  // Kalyuga 2007, evidence-data 'design:newexpert'). In guided mode, each person's uses of each screen are counted
+  // (at most once per 10 minutes); from the FADE_AT-th use the long help tucks itself away behind one tap. Per device.
+  const USEKEY = 'shop-steady-uses', KEEPKEY = 'shop-steady-keephelp', FADE_AT = 5, GAP = 10 * 60e3;
+  const ld = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch(e){ return {}; } };
+  const sv = (k, o) => { try { localStorage.setItem(k, JSON.stringify(o)); } catch(e){} };
+  const who = () => { try { return String((A.me && A.me()) || 'me'); } catch(e){ return 'me'; } };
+  const hereKey = () => (location.hash || '#/home').split('?')[0];
+  const uk = k => who()+'|'+k;
+  function noteUse(k){ const u = ld(USEKEY), x = u[uk(k)] || {n:0, t:0}, now = Date.now(); if (now - x.t < GAP) return; u[uk(k)] = {n:x.n + 1, t:now}; sv(USEKEY, u); }
+  const uses = k => (ld(USEKEY)[uk(k || hereKey())] || {n:0}).n;
+  A.helpUses = uses;
+  A.helpFaded = k => { k = k || hereKey(); return mode() === 'new' && uses(k) >= FADE_AT && !ld(KEEPKEY)[uk(k)]; };
+  A.keepHelp = (k, on) => { k = k || hereKey(); const x = ld(KEEPKEY); if (on) x[uk(k)] = 1; else delete x[uk(k)]; sv(KEEPKEY, x); A.route(); };
+  A.fadeNote = k => { k = k || hereKey();
+    return h('p',{class:'small muted fadenote'}, 'You have used this '+uses(k)+' times, so the step-by-step is tucked away. ',
+      h('button',{class:'linkbtn small',type:'button',onclick:() => A.keepHelp(k, true)},'Show the full help again')); };
+  // Once several screens have faded, Today offers Expert mode (dismissable).
+  const FADEOFFER = 'shop-steady-fadeoffer';
+  function fadeOffer(){
+    if (mode() !== 'new') return null; try { if (localStorage.getItem(FADEOFFER)) return null; } catch(e){}
+    const me = who()+'|', n = Object.entries(ld(USEKEY)).filter(([k, x]) => k.indexOf(me) === 0 && x.n >= FADE_AT).length; if (n < 6) return null;
+    const el = h('aside',{class:'card fadeoffer',role:'note'}, h('p',null, h('b',null,'You know your way around now. '), n+' screens have their long help tucked away already. Switch to "I know my way" to hide the rest of the tips?'),
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { try { localStorage.setItem(FADEOFFER, '1'); } catch(e){} setMode('expert'); }},'Switch to I know my way'),
+        h('button',{class:'btn quiet sm',type:'button',onclick:() => { try { localStorage.setItem(FADEOFFER, '1'); } catch(e){} el.remove(); }},'Keep the tips')));
+    return el;
+  }
   // Called by shell.js on every screen it draws: the "?" on the title, and (guided) the tip for this screen.
   function decorate(view, id){
+    try { noteUse(hereKey()); } catch(e){}
     const h1 = view.querySelector('.head h1, .simplehead h1, h1');
     if (h1 && id !== 'home'){ let open = null;
       const q = h('button',{class:'helpq',type:'button','aria-expanded':'false','aria-label':'Explain this screen',title:'Explain this screen',onclick:() => {
@@ -371,6 +399,8 @@
       h1.append(' ', q); }
     const hs = document.getElementById('helpSel'); if (hs){ hs.value = mode(); if (!hs.dataset.on){ hs.dataset.on = '1'; hs.addEventListener('change', e => setMode(e.target.value)); } }
     if (mode() !== 'new') return;
+    if (id === 'home'){ const fo = fadeOffer(); if (fo){ const hd = view.querySelector('.head, h1'); if (hd) hd.after(fo); else view.prepend(fo); } }
+    if (A.helpFaded()) return; // used it enough: no first-time tip
     if (A.skills && A.skills.knows(id)) return; // they can already do this job alone (skills.js)
     const p = myPlan(), here = location.hash || '#/home';
     let hit = null;
@@ -432,6 +462,6 @@
   A.badges.ramp = () => { const p = myPlan(); if (!p) return null; const st = status(p); return st.finished ? null : {t:st.tr.unit+' '+(st.cur+1)+' of '+st.days.length, hot:true}; };
 
   A.helpLevel = mode; A.setHelpLevel = setMode; // guides.js reads this: full steps (new) or a short checklist (expert)
-  window.SSRamp = {TRACKS, plans, add, myPlan, status, nextUp, card, mark, visit, focus, focusing, simpleLater, showAll, recap, decorate, explain, mode, setMode, askMode, tick, helpLines:() => HELP};
+  window.SSRamp = {fadeOffer, FADE_AT, TRACKS, plans, add, myPlan, status, nextUp, card, mark, visit, focus, focusing, simpleLater, showAll, recap, decorate, explain, mode, setMode, askMode, tick, helpLines:() => HELP};
   A.register({id:'handover', views:{ramp:{t:'First days', ic:'🧭', render:rampView, area:'home', group:'Start here'}}});
 })();
