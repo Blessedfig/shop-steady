@@ -398,5 +398,5 @@
       teach:{t:'Teach your store', ic:'🧑‍🏫', render:teach, min:'manager', area:'people', group:'Training and files'},
       capture:{t:'Teach your store', ic:'🧑‍🏫', render:capture, hidden:true, min:'manager'}, dump:{t:'Today\'s work, as a list', ic:'📝', render:dump, hidden:true, min:'manager'}}});
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('knowhow')) t.modules.push('knowhow'); });
-  window.SSKnow = {toSteps, matchStarter, quiz, search, nextUp, places, placeName};
+  window.SSKnow = {newItem, toSteps, matchStarter, quiz, search, nextUp, places, placeName};
 })();

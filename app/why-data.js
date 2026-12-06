@@ -236,6 +236,8 @@
     start:['The few things to set up first, in order. Everything else can wait.', null],
     backing:['A tutorial is only as good as what it rests on. This shows which lessons are backed by real studies and which still need checking, so nobody teaches a myth.', null],
     why:['The reasons behind how the store works, with the research, so "because I said so" never has to be the answer.', null],
+    aichats:['What you already worked out with an AI chat becomes something your team and the next owner can find, instead of staying buried in your personal history.', null],
+    ideas:['Town patterns and ideas written down once, so the next person doesn\'t have to learn them the hard way.', null],
     modules:['Turn on only what this store needs; fewer buttons, less confusion.', null]
   };
   Object.keys(THEMES).forEach(k => THEMES[k].id = k);
