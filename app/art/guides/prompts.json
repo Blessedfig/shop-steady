@@ -2305,7 +2305,7 @@
     "june"
    ],
    "where": "Reviews lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-   "prompt": "Winter afternoon. Camera C at the counter. Walt stands in front of the counter on the left, one arm in his coat and the other half out, holding his car keys up in one hand, indignant: brows down, mouth set. June stands at the right end of the counter holding her tablet out toward Walt with both hands, calm: small patient smile, head tilted. They react to each other; nobody looks at the viewer."
+   "prompt": "Winter afternoon. Camera C at the counter. Walt stands on the customer side of the counter on the left, his winter coat on, holding his car keys up in one hand and his cream mug in the other, turned toward June; indignant: brows down, jaw set, chest forward. June stands behind the counter on the right, holding her tablet out toward Walt in both hands with its screen turned toward him; calm: small patient closed-mouth smile, head tilted, shoulders relaxed. Walt and June look at each other."
   },
   {
    "id": "sitcom-pivot-1",
@@ -2316,7 +2316,8 @@
     "augustus"
    ],
    "where": "Keep, fix or pivot lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-   "prompt": "Winter afternoon. Camera B in the middle room by the white cube shelves. Sam stands on the left hugging a tall stack of plain jigsaw puzzle boxes against his chest with both arms, stubborn: chin out, lips pressed. Augustus stands on the right leaning on his cane with one hand, the other hand resting on his vest, deadpan: eyebrows raised, flat closed-mouth expression. They look at each other; nobody looks at the viewer."
+   "prompt": "Winter afternoon. Camera C at the counter. Augustus stands on the customer side of the counter on the left, leaning on his cane with one hand, the other hand resting flat on the countertop, turned toward Sam; deadpan: eyebrows raised, mouth flat, patient. Sam stands in front of the counter on the right, hugging a tall stack of six plain jigsaw puzzle boxes against his chest with both arms; stubborn: chin out, lips pressed, stack pulled in close. Augustus and Sam look at each other.",
+   "camera": "C"
   }
  ],
  "settings": {

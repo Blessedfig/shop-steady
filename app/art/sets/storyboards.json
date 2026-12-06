@@ -4404,6 +4404,84 @@
      ]
     }
    ]
+  },
+  {
+   "id": "sitcom-reviews-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Reviews: one star",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      478,
+      116
+     ],
+     "face": 0,
+     "does": "customer side of the counter, winter coat on, car keys held up in one hand, his cream mug in the other",
+     "feel": "indignant: brows down, jaw set, chest forward, eyes on June",
+     "screen": [
+      0.38,
+      0.84,
+      0.52
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      552,
+      162
+     ],
+     "face": 200,
+     "does": "behind the counter, holding her tablet out toward Walt in both hands, its screen turned toward him",
+     "feel": "calm: small patient closed-mouth smile, head tilted, shoulders relaxed",
+     "screen": [
+      0.64,
+      0.76,
+      0.4
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-pivot-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Pivot: the puzzle wall",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      300,
+      160
+     ],
+     "face": 0,
+     "does": "in front of the counter, hugging a tall stack of six plain jigsaw puzzle boxes against his chest with both arms",
+     "feel": "stubborn: chin out, lips pressed, stack pulled in close, eyes on Augustus",
+     "screen": [
+      0.6,
+      0.84,
+      0.62
+     ]
+    },
+    {
+     "name": "augustus",
+     "at": [
+      478,
+      116
+     ],
+     "face": 180,
+     "does": "customer side of the counter, leaning on his cane with one hand, the other hand resting flat on the countertop",
+     "feel": "deadpan: eyebrows raised, mouth flat, patient, eyes on Sam",
+     "screen": [
+      0.38,
+      0.84,
+      0.5
+     ]
+    }
+   ]
   }
  ]
 }
