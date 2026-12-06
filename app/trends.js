@@ -174,7 +174,7 @@
     if (keepBtn && kp && kp.v1 >= r.keep) keepBtn.disabled = true;
     return h('div',{class:'item trend'},
       h('b',null, '#' + r.rank + ' ', r.series, r.isNew ? h('span',{class:'chip'}, 'New for you') : null),
-      h('span',{class:'row small'}, h('span',{class:'chip ' + c[1], title:c[2]}, c[0]), h('span',{class:'chip ' + rt[1], title:r.route.note || ''}, rt[0]), h('span',{class:'muted'}, (r.pub ? r.pub + ' · ' : '') + 'order through ' + r.route.via)),
+      h('span',{class:'row small'}, h('span',{class:'chip ' + c[1], title:c[2]}, c[0]), h('span',{class:'chip ' + rt[1], title:r.route.note || ''}, rt[0]), h('span',{class:'muted'}, (r.pub ? r.pub + ' · ' : '') + 'order through ' + r.route.via), window.SSMix && SSMix.chip ? SSMix.chip(r.series + ' Vol. 1', '', r.keep) : null),
       h('ul',{class:'small'}, r.why.map(w => h('li',null, w.k === 'store' ? '🏪 ' : w.k === 'fit' ? '🎯 ' : '🌎 ', w.t, w.url ? [' ', h('a',{href:w.url, target:'_blank', rel:'noopener noreferrer'}, 'source')] : null))),
       h('p',{class:'small'}, h('b',null, 'Keep ' + r.keep + ' of ' + r.start), r.other > 1 ? ', ' + r.other + ' of later volumes' : '', kp ? ' (keep-in-stock now says ' + kp.v1 + ')' : '', '. ', r.conf === 'low' ? 'Try one first.' : ''),
       r.coming.length ? h('div',{class:'guard', role:'status'}, r.coming.slice(0, 4).map(l => h('p',{class:'guard-line'}, h('b',null,'⚠ '), K() ? K().lineText(l) : 'Already ordered ' + l.qty)), r.coming.length > 4 ? h('p',{class:'small'}, '…and ' + (r.coming.length - 4) + ' more lines. ' + r.comingQty + ' copies in all.') : null) : null,

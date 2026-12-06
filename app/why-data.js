@@ -142,6 +142,7 @@
     listorder:['A whole list done in one sitting: what\'s on the shelf is pulled first, every book goes to the vendor that leaves you the margin, and you know before you order whether it gets here in time.', 'outofstock'],
     tobuy:['One list per vendor of everything waiting means one bigger order instead of five small ones: fewer shipping charges, opening minimums met, and nothing a customer asked for forgotten while an account is closed.', 'outofstock'],
     testbuys:['A small, fixed budget for new series, with a score after a few weeks, lets you find the next big seller without betting the shelf on a guess, and stop the ones that don\'t move before they cost more.', 'outofstock'],
+    bookmix:['Writing down the share you want for each kind of book, and seeing what you really order, keeps the shelf the store you meant to build instead of whatever the last few orders made it; and the counts start from your own orders, not a chart.', 'forecast'],
     keepstock:['Writing down how many of each series to keep turns reordering from a guess into a check, so you neither run out of what sells nor pile up what doesn\'t.', 'counts'],
     mailwatch:['Vendors already tell you what they shipped and what you owe; letting the app read those emails means nobody has to retype them or remember to look.', 'counts'],
     checkin:['The box gets checked once. What you catch now, the vendor pays for.', 'counts'],
