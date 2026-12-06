@@ -95,6 +95,31 @@
     sources:['https://www.netsuite.com/portal/resource/articles/inventory-management/inventory-carrying-costs.shtml'],
     unsure:['The 20% to 30% figure is a software company\'s estimate for all kinds of businesses, not a study of bookstores. The double-order problem itself comes from this store\'s own orders.']},
 
+  bookmix: {ch:'backroom', ic:'🎯', t:'Your book mix: decide the shelf on purpose', min:3, who:'manager',
+    now:'Every order nudges what the store is. Without an aim, the shelf drifts toward whatever the last few orders happened to be. An aim in percent keeps it the store you meant to build.',
+    tip:'Start with one view (category is easiest). Watch it for a month before you set the other two.',
+    short:['Write down what share of your ordering you want each kind of book to get: say 30% manga, 20% kids. The screen puts that next to what you actually ordered, from the order log, and next to what is on the shelf.',
+      'Book age and viewpoint work the same way. Viewpoint labels are your own (a faith tradition, a school of thought, the manga guide\'s lenses). The app counts them and never judges them.',
+      'Untagged books are counted apart, so the numbers stay honest while you fill tags in as you go.'],
+    steps:['Open Your book mix. Look at what you ordered in the last 90 days before setting any aim.',
+      'Set your aim for Category. Percentages that add up to less than 100 leave room for anything else.',
+      'Tag the top few books in "Tag as you go": a category, a year, and a viewpoint if you use them. A tag on a series covers every volume.',
+      'On reorder screens and What will sell, a 🎯 chip says if a pick moves you toward your aim or away from it.',
+      'The chip is advice only. Margin rules (50% on customer orders) and the already-ordered guard still decide.'],
+    numbers:[['Blank tags','Left out of the percentages and counted on their own, so they never skew the mix'],
+      ['A series tag','Covers every volume, so one tag can cover a whole shelf of manga']],
+    roles:{lead:'Tag books as you check them in or order them. Leave a blank if you don\'t know.',
+      manager:'Read the mix each month. Points over or under the aim tell you where the next order should lean.',
+      owner:'Set the aim. It is the store\'s taste written down, so a new manager orders like you would.'},
+    deep:[
+      {t:'Why an aim and not a rule', p:['Customers still decide what sells. The aim says where you want to lean when two orders are equally good. That is why the chip never changes a quantity or a price.']},
+      {t:'Why viewpoint labels are yours', p:['Every store serves its own town. One store may want faith-based books to be a fifth of its orders, another may want a balance across many outlooks. The app just counts the labels you chose, the same way it counts categories.']}],
+    ev:[['Independent bookstores grew about 49% in number from 2009 over the next decade, by leaning on community, curation and convening (some held 500+ events a year).', 'Raffaelli, Harvard Business School (Working Knowledge), 2020', 'https://www.library.hbs.edu/working-knowledge/lessons-for-retailers-from-the-rebirth-of-indy-bookstores', 'some'],
+      ['Too much choice hurts when the choice is hard, the options are complex, the shopper is unsure what they want, or they want a quick pick.', 'Chernev, Böckenholt & Goodman, Journal of Consumer Psychology, 2015 (meta-analysis)', 'https://www.kellogg.northwestern.edu/faculty/research/detail/2015/when-product-assortment-leads-to-choice-overload-a-conceptual', 'strong']],
+    links:[['Your book mix','#/bookmix'],['What will sell','#/trends'],['Keep in stock','#/keepstock']],
+    sources:['https://www.library.hbs.edu/working-knowledge/lessons-for-retailers-from-the-rebirth-of-indy-bookstores','https://www.kellogg.northwestern.edu/faculty/research/detail/2015/when-product-assortment-leads-to-choice-overload-a-conceptual'],
+    unsure:['No study we found tests a percentage aim for a bookstore\'s mix. Curation helping independents comes from field interviews, not a trial; the percentages are this store\'s own choice.']},
+
   keepmin: {ch:'backroom', ic:'📚', t:'Keep-in-stock numbers: what should always be on the shelf', min:3, who:'lead',
     now:'"Keep 2 of volume 1" is a promise to every new reader who walks in. These numbers decide what gets reordered without anyone having to think about it.',
     tip:'Volume 1 matters most: it\'s where every new reader starts. Keep it deeper than the later volumes.',
@@ -310,6 +335,7 @@
     wantbook:['margot','Ask when they need it before you say a word about price. Then give two lines: the fast one and the good-deal one. People like to choose.'],
     listorder:['margot','Shelf, then vendors in order, then margin. In that order, every time. Nobody remembers fourteen books; everybody can follow three steps.'],
     orderonce:['augustus','I once owned nine copies of the same cookbook. Bought them one at a time, each one a good idea. Write it down, Walt.'],
+    bookmix:['margot','A shelf without an aim becomes whatever the last delivery was. Write the percent down; then argue with it.'],
     keepmin:['margot','A keep number is a decision you make once, on a calm day, so you don\'t have to make it on a busy one.'],
     trends:['augustus','Every fad I ever chased arrived the week after it ended. The ones I didn\'t chase were the ones my customers asked for.'],
     shelfphoto:['margot','Trust, then verify. The camera does the counting; you do the deciding.'],
@@ -337,6 +363,8 @@
       simple:[{t:'Ask: When do you need it?'},{t:'Tap the answer.'},{t:'Type or paste the book name.'},{t:'Tap Find it.'},{t:'Tap the right book.'},{t:'Read the words under Tell them.'},{t:'If they say yes, tap They want it.'},{t:'If they say no, tap why.'}]},
     'lesson:orderonce': {exec:['An empty shelf doesn\'t mean we\'re out: it may be in a box or on a truck.','Read "Already ordered" before you add anything.','Paste Faire\'s full order list once.','Check in boxes so the log moves them to "here".'],
       simple:[{t:'Before you order a book, look for "Already ordered".'},{t:'If it says already ordered, do not order it again.'},{t:'If you are not sure, ask a manager.'},{t:'When a box comes, check it in.'}]},
+    'lesson:bookmix': {exec:['Set an aim in percent: category first.','Read ordered vs aim; blanks are counted apart.','Tag the most-ordered books as you go; a series tag covers every volume.','The 🎯 chip advises; margins and the already-ordered guard still decide.'],
+      simple:[{t:'Open Your book mix.'},{t:'Look at the Ordered column next to Aim.'},{t:'Go to Tag as you go.'},{t:'Pick a category for the first book.'},{t:'Type the year if you know it.'},{t:'Tap Save.'}]},
     'lesson:keepmin': {exec:['Volume 1 matters most: keep it deeper.','Core series: 2-3 of vol 1, 1-2 of the rest. Others: 1.','Change numbers on the line; reorders use them.','Review monthly.'],
       simple:[{t:'Find the series.'},{t:'Look at "Vol 1 keep".'},{t:'Look at "Other vols keep".'},{t:'If a series keeps running out, tell a manager.'},{t:'The manager changes the number.'}]},
     'lesson:trends': {exec:['Your own sales and asks count most.','Read "why" and "how sure" on each line.','Sure: set a keep number. A guess: keep one.','Nothing is ordered from here.','Paste the newest chart monthly.'],
@@ -405,6 +433,15 @@
           rows:[['good','A guess: keep 1 copy at $6',6],['bad','Chase the trend: 10 copies at $6',60]],
           note:'Example numbers. Your counter asks and your own sales count most; outside charts are the tiebreaker.'},
         learn:'Your own customers first, the charts second. What will sell says why and how sure; a guess keeps one copy.', step:3}
+    ]},
+    'lesson:bookmix': {ep:'A Third, Give or Take', trope:'The slow takeover', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-bookmix-1',
+        feel:{walt:'proud, oblivious: both arms around a tall stack of manga up to his chin', june:'patient, amused: holding her tablet up toward Walt, small smile', margot:'customer, dry: holding a slim classic, looking from it to the manga stack'},
+        say:[['walt','Manga sells! I just keep ordering it.', 22], ['june','Your aim was a third. You\'re at three quarters.', 55], ['margot','I came in for a classic. Any left?', 82]],
+        numbers:{head:'Aim versus what got ordered, last 90 days.', unit:'%',
+          rows:[['good','Manga: the share you aimed for',30],['bad','Manga: the share you actually ordered',75]],
+          note:'Example numbers. Your book mix shows your own aim next to your real orders, and every tag you leave blank is counted apart.'},
+        learn:'Write the mix down as an aim, then let the 🎯 chip tell you when an order pulls the shelf away from it. The aim advises; margins and customers still decide.', step:4}
     ]},
     'lesson:shelfphoto': {ep:'Say Cheese', trope:'The newfangled gadget', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-shelfphoto-1',
@@ -481,7 +518,7 @@
   // Which screens offer which lessons: counter.js draws the optional "Learn this" strip from this (first = main lesson).
   B.learnAt = Object.assign(B.learnAt || {}, {wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'],
     mailwatch:['orderonce','allin'], orderlog:['orderonce','allin'], keepstock:['keepmin','orderonce'], whois:['regulars'], regular:['regulars'],
-    trends:['trends','keepmin'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage'], expenses:['records','writeoffs']});
+    trends:['trends','keepmin'], bookmix:['bookmix','trends'], reinvest:['keepmin','bookmix'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage'], expenses:['records','writeoffs']});
 
   // The missing "?" one-liners (ramp.js loads later, so add them once it has).
   // allin.js, keepstock.js and shelf.js add theirs before ramp.js has loaded, so those lines were lost; they're repeated here.
@@ -489,6 +526,8 @@
     allin:'Paste vendor emails (ship notices, confirmations, cancellations). The top line tells you if everything is in; below it, only what needs you, with claim dates.',
     expenses:'Take the receipt photo first: the app reads it and fills the form. Check the yellow fields, then Add expense.',
     keepstock:'Set how many of each series to keep. Reorders use these numbers.',
+    reinvest:'Type what you can spend; the list fills top down: manga vol 1 and 2, refills, new volumes in series you carry, then categories to grow. Tick and put them on the running order list.',
+    bookmix:'What share of your orders goes to each category, book age and viewpoint, next to your aim. Tag books as you go; blanks are fine.',
     orderlog:'Every order from every vendor. Open Faire orders whose full list isn\'t known are at the top.',
     shelf:'Photograph each shelf; the app reads the spines and shows what doesn\'t match Shopify. Nothing changes in Shopify until a manager says yes.',
     damage:'Scan or type the damaged book; the screen finds its order and walks you through that vendor\'s claim, with the deadline.',

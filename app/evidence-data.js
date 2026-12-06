@@ -311,6 +311,7 @@
     'lesson:listorder':{ids:['schweitzer2000','kahneman1986','bolton2003'], note:'Shoppers already think stores make about 30%; a price that follows real costs is seen as fair, a price that rides demand is not.'},
     'lesson:orderonce':{ids:['dehoratius2008','raman2001'], note:'Record accuracy is well studied; a single order log itself has not been tested.'},
     'lesson:wantbook':{gap:'sales'},
+    'lesson:bookmix':{ids:['raffaelli2020','chernev2015','fisher1996'], note:'Curation helping independents comes from field interviews; no study tests a percentage aim for a store\'s mix, so the aim is the owner\'s call.'},
     'lesson:keepmin':{ids:['dehoratius2008','fmi2002','anderson2006','sloot2005']},
     'lesson:trends':{ids:['fisher1996','sorensen2007','schweitzer2000','makridakis2018'], vs:['viz2025'], note:'The anime boost is an industry observation, and the screen\'s score weights are untested until the 90-day hit rate runs.'},
     'lesson:shelfphoto':{ids:['dehoratius2008','raman2001']},

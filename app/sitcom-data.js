@@ -44,7 +44,7 @@
   const art = id => ART.includes(id) ? 'art/guides/' + id + '.webp' : null;
   // Scripted and prompted, waiting to be drawn in ChatGPT and pass the art QA (fresh chat, hands, sheets). Until then the
   // scene shows its balloons and numbers without a picture. Move an id to ART once its checked .webp is saved.
-  const PENDING = [];
+  const PENDING = ['sitcom-bookmix-1'];
 
   // Keyed by where they're used: lesson:<id> (How business works), guide:<id>, course:<id>, plan:<id>
   const SCENES = {

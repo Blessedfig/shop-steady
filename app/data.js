@@ -14,7 +14,7 @@ window.APP_DATA = {
   // Add a type by copying one of these. "modules" lists the module ids that start switched on for that type.
   BUSINESS_TYPES: {
     bookstore: {name:'Bookstore', tiers:{staff:'Front desk', lead:'Shift lead', manager:'Store manager', owner:'Owner'},
-      items:'titles', usesIsbn:true, modules:['shifts','scanner','frontdesk','training','guides','till','shopify','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','listorder','wantbook','testbuys','notes','taxlog','receiving','allin','keepstock','trends','shelfcount','mailwatch','inventory','expenses','setup','logins','alerts','bizinfo','handover']},
+      items:'titles', usesIsbn:true, modules:['shifts','scanner','frontdesk','training','guides','till','shopify','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','listorder','wantbook','testbuys','notes','taxlog','receiving','allin','keepstock','trends','bookmix','reinvest','shelfcount','mailwatch','inventory','expenses','setup','logins','alerts','bizinfo','handover']},
     retail:    {name:'Retail shop', tiers:{staff:'Front desk', lead:'Shift lead', manager:'Store manager', owner:'Owner'},
       items:'products', usesIsbn:false, modules:['shifts','scanner','frontdesk','training','guides','till','shopify','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','notes','taxlog','receiving','allin','keepstock','trends','mailwatch','inventory','expenses','setup','logins','alerts','bizinfo','handover']},
     cafe:      {name:'Café or food counter', tiers:{staff:'Barista', lead:'Shift lead', manager:'Manager', owner:'Owner'},
