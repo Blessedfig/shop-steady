@@ -43,6 +43,7 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
     if (!(await main()).includes('for Lunar')) bad(label + ' S-211 for Lunar not listed'); else ok(label + ': S-211 kept per vendor');
     // signature pad
     await go('#/papers/signature');
+    await p.locator('#paper-signature canvas').evaluate(c => c.scrollIntoView({block:'center'})); await p.waitForTimeout(150);
     const box = await p.locator('#paper-signature canvas').boundingBox();
     await p.mouse.move(box.x + 20, box.y + 40); await p.mouse.down(); await p.mouse.move(box.x + 120, box.y + 80, {steps:8}); await p.mouse.move(box.x + 220, box.y + 30, {steps:8}); await p.mouse.up();
     if (label === 'phone') await p.screenshot({path:OUT + '/papers-2-signature-phone.png', fullPage:false});
