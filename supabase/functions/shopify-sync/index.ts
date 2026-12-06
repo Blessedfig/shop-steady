@@ -33,8 +33,13 @@ const cors = {
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
-const num = (gid: string | null | undefined) => gid ? Number(String(gid).split("/").pop()) : null;
-const sameText = (a: string, b: string) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+const num = (gid: string | null | undefined) => (gid ? Number(String(gid).split("/").pop()) : null);
+const sameText = (a: string, b: string) => {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+};
 
 // pub: the Online Store channel's publication id (online-store.sql); with it the export also says whether each
 // product is on the online store.
@@ -69,23 +74,31 @@ const payName = (t: { gateway?: string; formattedGateway?: string }) => {
   return t.formattedGateway || t.gateway || "Other";
 };
 
-Deno.serve(async (req) => {
+Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const { data: conn } = await admin.from("shopify_conn").select("*").eq("id", 1).single();
   // deno-lint-ignore no-explicit-any
-  let body: any; try { body = await req.json(); } catch { body = {}; }
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    body = {};
+  }
   const action = String(body.action ?? "sync");
 
   // who is calling: the timer (key) or a signed-in manager / owner
-  let who = "timer", role = "";
+  let who = "timer",
+    role = "";
   const key = req.headers.get("x-sync-key");
   if (key) {
     if (!conn?.cron_key || !sameText(key, conn.cron_key)) return json({ error: "bad-key" }, 401);
   } else {
-    const asUser = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
+    const asUser = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+    });
     const { data: u } = await asUser.auth.getUser();
     if (!u?.user?.email) return json({ error: "signin" }, 401);
     const { data: r } = await asUser.rpc("my_role");
@@ -94,20 +107,26 @@ Deno.serve(async (req) => {
     who = u.user.email.toLowerCase();
   }
   if (!conn?.access_token || !conn.shop) return json({ error: "not-connected" }, 409);
-  const log = (kind: string, ok: boolean, note: string) => admin.from("shopify_sync_log").insert({ kind, ok, note: note.slice(0, 500) });
+  const log = (kind: string, ok: boolean, note: string) =>
+    admin.from("shopify_sync_log").insert({ kind, ok, note: note.slice(0, 500) });
 
   // deno-lint-ignore no-explicit-any
   async function gql(query: string, variables: Record<string, unknown> = {}, tries = 0): Promise<any> {
     const r = await fetch(`https://${conn.shop}/admin/api/${API}/graphql.json`, {
-      method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": conn.access_token },
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": conn.access_token },
       body: JSON.stringify({ query, variables }),
     });
-    if (r.status === 401 || r.status === 403) throw new Error("Shopify refused the connection (" + r.status + "). Connect the store again.");
+    if (r.status === 401 || r.status === 403)
+      throw new Error("Shopify refused the connection (" + r.status + "). Connect the store again.");
     if (!r.ok) throw new Error("Shopify answered " + r.status);
     const j = await r.json();
     if (j.errors) {
       // Shopify's cost bucket ran low: wait a moment and ask again (up to 3 times).
-      if (JSON.stringify(j.errors).includes("THROTTLED") && tries < 3) { await new Promise((r) => setTimeout(r, 2000 * (tries + 1))); return gql(query, variables, tries + 1); }
+      if (JSON.stringify(j.errors).includes("THROTTLED") && tries < 3) {
+        await new Promise(r => setTimeout(r, 2000 * (tries + 1)));
+        return gql(query, variables, tries + 1);
+      }
       throw new Error(JSON.stringify(j.errors).slice(0, 300));
     }
     return j.data;
@@ -119,41 +138,100 @@ Deno.serve(async (req) => {
   // (or a retry) never adds twice; Shopify's own idempotency key and changeFromQuantity check guard the same thing there.
   if (action === "receive") {
     if (who === "timer") return json({ error: "manager-only" }, 403);
-    const box = String(body.box ?? "").slice(0, 80), ref = String(body.ref ?? "").slice(0, 120);
+    const box = String(body.box ?? "").slice(0, 80),
+      ref = String(body.ref ?? "").slice(0, 120);
     // deno-lint-ignore no-explicit-any
-    const lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, 200).map((l: any) => ({ code: String(l.code ?? "").replace(/[\s-]/g, "").slice(0, 60), qty: Math.round(Number(l.qty)) }))
+    const lines = (Array.isArray(body.lines) ? body.lines : [])
+      .slice(0, 200)
+      .map((l: any) => ({
+        code: String(l.code ?? "")
+          .replace(/[\s-]/g, "")
+          .slice(0, 60),
+        qty: Math.round(Number(l.qty)),
+      }))
       .filter((l: { code: string; qty: number }) => /^[A-Za-z0-9._]{1,60}$/.test(l.code) && l.qty > 0 && l.qty < 10000); // safe inside the .or() filter below
     if (!box || !lines.length) return json({ error: "nothing-to-add" }, 400);
-    const locs = await gql(`{ locations(first: 10, includeInactive: false) { nodes { id name isActive fulfillsOnlineOrders } } }`);
-    const loc = (locs.locations.nodes ?? []).find((l: { id: string }) => body.location && l.id.endsWith("/" + String(body.location))) ?? locs.locations.nodes?.[0];
+    const locs = await gql(
+      `{ locations(first: 10, includeInactive: false) { nodes { id name isActive fulfillsOnlineOrders } } }`,
+    );
+    const loc =
+      (locs.locations.nodes ?? []).find(
+        (l: { id: string }) => body.location && l.id.endsWith("/" + String(body.location)),
+      ) ?? locs.locations.nodes?.[0];
     if (!loc) return json({ error: "No Shopify location found." }, 409);
     const out: { code: string; qty: number; ok: boolean; note: string }[] = [];
     for (const l of lines) {
       const key = (box + ":" + l.code).slice(0, 200);
       const { data: done } = await admin.from("stock_adds").select("ok,note").eq("key", key).maybeSingle();
-      if (done?.ok) { out.push({ ...l, ok: true, note: "already added" }); continue; }
-      const { data: v } = await admin.from("shopify_variants").select("variant_id,inventory_item_id,product_title,tracked")
-        .or(`barcode.eq.${l.code},sku.eq.${l.code}`).limit(1).maybeSingle();
-      if (!v?.inventory_item_id) { out.push({ ...l, ok: false, note: "not in Shopify yet: add the product first" }); continue; }
-      let note = "", ok = false, before: number | null = null;
+      if (done?.ok) {
+        out.push({ ...l, ok: true, note: "already added" });
+        continue;
+      }
+      const { data: v } = await admin
+        .from("shopify_variants")
+        .select("variant_id,inventory_item_id,product_title,tracked")
+        .or(`barcode.eq.${l.code},sku.eq.${l.code}`)
+        .limit(1)
+        .maybeSingle();
+      if (!v?.inventory_item_id) {
+        out.push({ ...l, ok: false, note: "not in Shopify yet: add the product first" });
+        continue;
+      }
+      let note = "",
+        ok = false,
+        before: number | null = null;
       try {
         const item = "gid://shopify/InventoryItem/" + v.inventory_item_id;
-        const q = await gql(`query($id: ID!, $loc: ID!) { inventoryItem(id: $id) { tracked inventoryLevel(locationId: $loc) { quantities(names: ["available"]) { name quantity } } } }`, { id: item, loc: loc.id });
-        if (q.inventoryItem && q.inventoryItem.tracked === false) throw new Error("Shopify isn't tracking this item's stock");
+        const q = await gql(
+          `query($id: ID!, $loc: ID!) { inventoryItem(id: $id) { tracked inventoryLevel(locationId: $loc) { quantities(names: ["available"]) { name quantity } } } }`,
+          { id: item, loc: loc.id },
+        );
+        if (q.inventoryItem && q.inventoryItem.tracked === false)
+          throw new Error("Shopify isn't tracking this item's stock");
         before = q.inventoryItem?.inventoryLevel?.quantities?.[0]?.quantity ?? null;
         if (before === null) throw new Error("not stocked at " + loc.name);
-        const d = await gql(`mutation($input: InventoryAdjustQuantitiesInput!, $key: String!) {
+        const d = await gql(
+          `mutation($input: InventoryAdjustQuantitiesInput!, $key: String!) {
           inventoryAdjustQuantities(input: $input) @idempotent(key: $key) { inventoryAdjustmentGroup { id } userErrors { code field message } } }`,
-          { key, input: { name: "available", reason: "received", referenceDocumentUri: "downtown-stube://box/" + encodeURIComponent(box) + (ref ? "?ref=" + encodeURIComponent(ref) : ""),
-            changes: [{ delta: l.qty, inventoryItemId: item, locationId: loc.id, changeFromQuantity: before }] } });
+          {
+            key,
+            input: {
+              name: "available",
+              reason: "received",
+              referenceDocumentUri:
+                "downtown-stube://box/" + encodeURIComponent(box) + (ref ? "?ref=" + encodeURIComponent(ref) : ""),
+              changes: [{ delta: l.qty, inventoryItemId: item, locationId: loc.id, changeFromQuantity: before }],
+            },
+          },
+        );
         note = (d.inventoryAdjustQuantities.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
         ok = !note;
-        if (ok) await admin.from("shopify_variants").update({ available: before + l.qty }).eq("variant_id", v.variant_id);
-      } catch (e) { note = (e as Error).message; }
-      await admin.from("stock_adds").upsert({ key, item_key: l.code, qty: l.qty, ref, variant_id: v.variant_id, before_qty: before, ok, note: (ok ? "" : note).slice(0, 300), by_email: who });
+        if (ok)
+          await admin
+            .from("shopify_variants")
+            .update({ available: before + l.qty })
+            .eq("variant_id", v.variant_id);
+      } catch (e) {
+        note = (e as Error).message;
+      }
+      await admin.from("stock_adds").upsert({
+        key,
+        item_key: l.code,
+        qty: l.qty,
+        ref,
+        variant_id: v.variant_id,
+        before_qty: before,
+        ok,
+        note: (ok ? "" : note).slice(0, 300),
+        by_email: who,
+      });
       out.push({ ...l, ok, note: ok ? `${before} → ${before! + l.qty}` : note });
     }
-    await log("receive", out.every((x) => x.ok), `${out.filter((x) => x.ok).length} of ${out.length} titles added to ${loc.name} from ${ref || box}, by ${who}`);
+    await log(
+      "receive",
+      out.every(x => x.ok),
+      `${out.filter(x => x.ok).length} of ${out.length} titles added to ${loc.name} from ${ref || box}, by ${who}`,
+    );
     return json({ location: loc.name, lines: out });
   }
 
@@ -164,48 +242,119 @@ Deno.serve(async (req) => {
   // Logged once per count and title in stock_counts, so a second press or a retry never changes a count twice.
   if (action === "count") {
     if (who === "timer") return json({ error: "manager-only" }, 403);
-    const cid = String(body.count ?? "").replace(/[^\w-]/g, "").slice(0, 60), section = String(body.section ?? "").slice(0, 80);
+    const cid = String(body.count ?? "")
+        .replace(/[^\w-]/g, "")
+        .slice(0, 60),
+      section = String(body.section ?? "").slice(0, 80);
     // deno-lint-ignore no-explicit-any
-    const lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, 300).map((l: any) => ({ code: String(l.code ?? "").replace(/[\s-]/g, "").slice(0, 60), qty: Math.round(Number(l.qty)), was: Math.round(Number(l.was)) }))
-      .filter((l: { code: string; qty: number; was: number }) => /^[A-Za-z0-9._]{1,60}$/.test(l.code) && l.qty >= 0 && l.qty < 10000 && Number.isFinite(l.was));
+    const lines = (Array.isArray(body.lines) ? body.lines : [])
+      .slice(0, 300)
+      .map((l: any) => ({
+        code: String(l.code ?? "")
+          .replace(/[\s-]/g, "")
+          .slice(0, 60),
+        qty: Math.round(Number(l.qty)),
+        was: Math.round(Number(l.was)),
+      }))
+      .filter(
+        (l: { code: string; qty: number; was: number }) =>
+          /^[A-Za-z0-9._]{1,60}$/.test(l.code) && l.qty >= 0 && l.qty < 10000 && Number.isFinite(l.was),
+      );
     if (!cid || !lines.length) return json({ error: "nothing-to-set" }, 400);
     const locs = await gql(`{ locations(first: 10, includeInactive: false) { nodes { id name } } }`);
-    const loc = (locs.locations.nodes ?? []).find((l: { id: string }) => body.location && l.id.endsWith("/" + String(body.location))) ?? locs.locations.nodes?.[0];
+    const loc =
+      (locs.locations.nodes ?? []).find(
+        (l: { id: string }) => body.location && l.id.endsWith("/" + String(body.location)),
+      ) ?? locs.locations.nodes?.[0];
     if (!loc) return json({ error: "No Shopify location found." }, 409);
     const out: { code: string; qty: number; ok: boolean; note: string }[] = [];
     for (const l of lines) {
       const key = ("shelf:" + cid + ":" + l.code).slice(0, 200);
       const { data: done } = await admin.from("stock_counts").select("ok").eq("key", key).maybeSingle();
-      if (done?.ok) { out.push({ code: l.code, qty: l.qty, ok: true, note: "already set" }); continue; }
-      const { data: v } = await admin.from("shopify_variants").select("variant_id,inventory_item_id").or(`barcode.eq.${l.code},sku.eq.${l.code}`).limit(1).maybeSingle();
-      if (!v?.inventory_item_id) { out.push({ code: l.code, qty: l.qty, ok: false, note: "not in Shopify" }); continue; }
-      let note = "", ok = false, onHand: number | null = null;
+      if (done?.ok) {
+        out.push({ code: l.code, qty: l.qty, ok: true, note: "already set" });
+        continue;
+      }
+      const { data: v } = await admin
+        .from("shopify_variants")
+        .select("variant_id,inventory_item_id")
+        .or(`barcode.eq.${l.code},sku.eq.${l.code}`)
+        .limit(1)
+        .maybeSingle();
+      if (!v?.inventory_item_id) {
+        out.push({ code: l.code, qty: l.qty, ok: false, note: "not in Shopify" });
+        continue;
+      }
+      let note = "",
+        ok = false,
+        onHand: number | null = null;
       try {
         const item = "gid://shopify/InventoryItem/" + v.inventory_item_id;
-        const q = await gql(`query($id: ID!, $loc: ID!) { inventoryItem(id: $id) { tracked inventoryLevel(locationId: $loc) { quantities(names: ["available", "on_hand"]) { name quantity } } } }`, { id: item, loc: loc.id });
-        if (q.inventoryItem && q.inventoryItem.tracked === false) throw new Error("Shopify isn't tracking this item's stock");
+        const q = await gql(
+          `query($id: ID!, $loc: ID!) { inventoryItem(id: $id) { tracked inventoryLevel(locationId: $loc) { quantities(names: ["available", "on_hand"]) { name quantity } } } }`,
+          { id: item, loc: loc.id },
+        );
+        if (q.inventoryItem && q.inventoryItem.tracked === false)
+          throw new Error("Shopify isn't tracking this item's stock");
         const qs = q.inventoryItem?.inventoryLevel?.quantities ?? [];
         const avail = qs.find((x: { name: string }) => x.name === "available")?.quantity ?? null;
         onHand = qs.find((x: { name: string }) => x.name === "on_hand")?.quantity ?? avail;
         if (avail === null || onHand === null) throw new Error("not stocked at " + loc.name);
-        if (onHand !== l.was) throw new Error(`Shopify now says ${onHand}, not ${l.was} (a sale or delivery since the photo): recount this one`);
+        if (onHand !== l.was)
+          throw new Error(
+            `Shopify now says ${onHand}, not ${l.was} (a sale or delivery since the photo): recount this one`,
+          );
         const delta = l.qty - onHand;
-        if (delta === 0) { ok = true; note = "already right"; }
-        else {
+        if (delta === 0) {
+          ok = true;
+          note = "already right";
+        } else {
           // moving "available" by the difference moves on hand to the counted number; copies held for orders stay held
-          const d = await gql(`mutation($input: InventoryAdjustQuantitiesInput!, $key: String!) {
+          const d = await gql(
+            `mutation($input: InventoryAdjustQuantitiesInput!, $key: String!) {
             inventoryAdjustQuantities(input: $input) @idempotent(key: $key) { inventoryAdjustmentGroup { id } userErrors { code field message } } }`,
-            { key, input: { name: "available", reason: "correction", referenceDocumentUri: "downtown-stube://shelf-count/" + encodeURIComponent(cid) + (section ? "?section=" + encodeURIComponent(section) : ""),
-              changes: [{ delta, inventoryItemId: item, locationId: loc.id, changeFromQuantity: avail }] } });
+            {
+              key,
+              input: {
+                name: "available",
+                reason: "correction",
+                referenceDocumentUri:
+                  "downtown-stube://shelf-count/" +
+                  encodeURIComponent(cid) +
+                  (section ? "?section=" + encodeURIComponent(section) : ""),
+                changes: [{ delta, inventoryItemId: item, locationId: loc.id, changeFromQuantity: avail }],
+              },
+            },
+          );
           note = (d.inventoryAdjustQuantities.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
           ok = !note;
-          if (ok) await admin.from("shopify_variants").update({ available: avail + delta, on_hand: l.qty }).eq("variant_id", v.variant_id);
+          if (ok)
+            await admin
+              .from("shopify_variants")
+              .update({ available: avail + delta, on_hand: l.qty })
+              .eq("variant_id", v.variant_id);
         }
-      } catch (e) { note = (e as Error).message; }
-      await admin.from("stock_counts").upsert({ key, item_key: l.code, section, counted: l.qty, before_qty: onHand, variant_id: v.variant_id, ok, note: note.slice(0, 300), by_email: who });
-      out.push({ code: l.code, qty: l.qty, ok, note: ok ? (note || `${onHand} → ${l.qty}`) : note });
+      } catch (e) {
+        note = (e as Error).message;
+      }
+      await admin.from("stock_counts").upsert({
+        key,
+        item_key: l.code,
+        section,
+        counted: l.qty,
+        before_qty: onHand,
+        variant_id: v.variant_id,
+        ok,
+        note: note.slice(0, 300),
+        by_email: who,
+      });
+      out.push({ code: l.code, qty: l.qty, ok, note: ok ? note || `${onHand} → ${l.qty}` : note });
     }
-    await log("count", out.every((x) => x.ok), `${out.filter((x) => x.ok).length} of ${out.length} shelf counts set at ${loc.name}${section ? " (" + section + ")" : ""}, by ${who}`);
+    await log(
+      "count",
+      out.every(x => x.ok),
+      `${out.filter(x => x.ok).length} of ${out.length} shelf counts set at ${loc.name}${section ? " (" + section + ")" : ""}, by ${who}`,
+    );
     return json({ location: loc.name, lines: out });
   }
   // ---------- customer-push (manager or owner, from Customer memory) ----------
@@ -213,21 +362,43 @@ Deno.serve(async (req) => {
   // attach them at checkout and their purchases fill in. Sends only name, email, phone and group tags: never notes.
   if (action === "customer-push") {
     if (who === "timer") return json({ error: "manager-only" }, 403);
-    if (!/write_customers/.test(conn.scope ?? "")) return json({ error: "Connect Shopify again to allow adding customers (new permission: write customers)." }, 409);
-    const clean = (x: unknown, n: number) => String(x ?? "").trim().slice(0, n);
-    const tags = (Array.isArray(body.tags) ? body.tags : []).map((t: unknown) => clean(t, 40)).filter(Boolean).slice(0, 20);
+    if (!/write_customers/.test(conn.scope ?? ""))
+      return json({ error: "Connect Shopify again to allow adding customers (new permission: write customers)." }, 409);
+    const clean = (x: unknown, n: number) =>
+      String(x ?? "")
+        .trim()
+        .slice(0, n);
+    const tags = (Array.isArray(body.tags) ? body.tags : [])
+      .map((t: unknown) => clean(t, 40))
+      .filter(Boolean)
+      .slice(0, 20);
     const id = Number(body.shopify_id) || 0;
     if (id) {
-      if (tags.length) { const r = await gql(TAGS_ADD, { id: "gid://shopify/Customer/" + id, tags }); const e = r.tagsAdd?.userErrors?.[0]; if (e) return json({ error: e.message }, 400); }
+      if (tags.length) {
+        const r = await gql(TAGS_ADD, { id: "gid://shopify/Customer/" + id, tags });
+        const e = r.tagsAdd?.userErrors?.[0];
+        if (e) return json({ error: e.message }, 400);
+      }
       return json({ ok: true, id });
     }
-    const name = clean(body.name, 80); if (!name) return json({ error: "A name is needed." }, 400);
-    const parts = name.split(/\s+/), email = clean(body.email, 120), digits = clean(body.phone, 30).replace(/\D/g, "");
-    const input: Record<string, unknown> = { firstName: parts.length > 1 ? parts.slice(0, -1).join(" ") : name, lastName: parts.length > 1 ? parts[parts.length - 1] : "", tags };
+    const name = clean(body.name, 80);
+    if (!name) return json({ error: "A name is needed." }, 400);
+    const parts = name.split(/\s+/),
+      email = clean(body.email, 120),
+      digits = clean(body.phone, 30).replace(/\D/g, "");
+    const input: Record<string, unknown> = {
+      firstName: parts.length > 1 ? parts.slice(0, -1).join(" ") : name,
+      lastName: parts.length > 1 ? parts[parts.length - 1] : "",
+      tags,
+    };
     if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) input.email = email;
     if (digits.length >= 10) input.phone = "+1" + digits.slice(-10);
-    const r = await gql(`mutation($input: CustomerInput!) { customerCreate(input: $input) { customer { id } userErrors { field message } } }`, { input });
-    const e = r.customerCreate?.userErrors?.[0]; if (e) return json({ error: e.message }, 400);
+    const r = await gql(
+      `mutation($input: CustomerInput!) { customerCreate(input: $input) { customer { id } userErrors { field message } } }`,
+      { input },
+    );
+    const e = r.customerCreate?.userErrors?.[0];
+    if (e) return json({ error: e.message }, 400);
     await log("customer", true, "Added a customer to Shopify, by " + who);
     return json({ ok: true, id: num(r.customerCreate?.customer?.id) });
   }
@@ -243,15 +414,20 @@ Deno.serve(async (req) => {
     } else {
       if (who !== "timer") return json({ error: "timer-only" }, 403);
       const { data: on } = await admin.from("product_fix_rules").select("rule").eq("auto", true);
-      const rules = (on ?? []).map((r) => r.rule);
+      const rules = (on ?? []).map(r => r.rule);
       if (!rules.length) return json({ applied: 0, failed: 0 });
       q = q.in("auto_rule", rules);
       who = "automatic rule";
     }
     const { data: list } = await q;
-    let done = 0, failed = 0;
+    let done = 0,
+      failed = 0;
     for (const c of list ?? []) {
-      const { data: v } = await admin.from("shopify_variants").select("product_id,inventory_item_id").eq("variant_id", c.variant_id).maybeSingle();
+      const { data: v } = await admin
+        .from("shopify_variants")
+        .select("product_id,inventory_item_id")
+        .eq("variant_id", c.variant_id)
+        .maybeSingle();
       let err = "";
       try {
         if (!v) err = "That item is not in the synced product list.";
@@ -260,44 +436,80 @@ Deno.serve(async (req) => {
           if (c.kind === "price" && !(Number(val) > 0)) err = "Price must be more than 0.";
           else if (c.kind === "barcode" && !/^[0-9A-Za-z-]{0,40}$/.test(val)) err = "That is not a barcode.";
           else {
-            const d = await gql(`mutation($p: ID!, $v: [ProductVariantsBulkInput!]!) { productVariantsBulkUpdate(productId: $p, variants: $v) { userErrors { message } } }`,
-              { p: "gid://shopify/Product/" + v.product_id, v: [c.kind === "price" ? { id: "gid://shopify/ProductVariant/" + c.variant_id, price: Number(val).toFixed(2) } : { id: "gid://shopify/ProductVariant/" + c.variant_id, barcode: val }] });
+            const d = await gql(
+              `mutation($p: ID!, $v: [ProductVariantsBulkInput!]!) { productVariantsBulkUpdate(productId: $p, variants: $v) { userErrors { message } } }`,
+              {
+                p: "gid://shopify/Product/" + v.product_id,
+                v: [
+                  c.kind === "price"
+                    ? { id: "gid://shopify/ProductVariant/" + c.variant_id, price: Number(val).toFixed(2) }
+                    : { id: "gid://shopify/ProductVariant/" + c.variant_id, barcode: val },
+                ],
+              },
+            );
             err = (d.productVariantsBulkUpdate.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
-            if (!err) await admin.from("shopify_variants").update(c.kind === "price" ? { price: Number(val) } : { barcode: val }).eq("variant_id", c.variant_id);
+            if (!err)
+              await admin
+                .from("shopify_variants")
+                .update(c.kind === "price" ? { price: Number(val) } : { barcode: val })
+                .eq("variant_id", c.variant_id);
           }
         } else if (c.kind === "type") {
           const productType = String(c.new_value).trim().slice(0, 255);
-          const d = await gql(`mutation($p: ProductUpdateInput!) { productUpdate(product: $p) { userErrors { message } } }`,
-            { p: { id: "gid://shopify/Product/" + v.product_id, productType } });
+          const d = await gql(
+            `mutation($p: ProductUpdateInput!) { productUpdate(product: $p) { userErrors { message } } }`,
+            { p: { id: "gid://shopify/Product/" + v.product_id, productType } },
+          );
           err = (d.productUpdate.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
-          if (!err) await admin.from("shopify_variants").update({ product_type: productType }).eq("product_id", v.product_id);
+          if (!err)
+            await admin.from("shopify_variants").update({ product_type: productType }).eq("product_id", v.product_id);
         } else if (c.kind === "tracked") {
           const tracked = String(c.new_value) === "true";
-          const d = await gql(`mutation($id: ID!, $t: Boolean) { inventoryItemUpdate(id: $id, input: { tracked: $t }) { userErrors { message } } }`,
-            { id: "gid://shopify/InventoryItem/" + v.inventory_item_id, t: tracked });
+          const d = await gql(
+            `mutation($id: ID!, $t: Boolean) { inventoryItemUpdate(id: $id, input: { tracked: $t }) { userErrors { message } } }`,
+            { id: "gid://shopify/InventoryItem/" + v.inventory_item_id, t: tracked },
+          );
           err = (d.inventoryItemUpdate.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
           if (!err) await admin.from("shopify_variants").update({ tracked }).eq("variant_id", c.variant_id);
         } else if (c.kind === "cost") {
           const cost = Number(c.new_value);
           if (!(cost >= 0)) err = "Cost must be a number.";
           else {
-            const d = await gql(`mutation($id: ID!, $cost: Decimal) { inventoryItemUpdate(id: $id, input: { cost: $cost }) { userErrors { message } } }`,
-              { id: "gid://shopify/InventoryItem/" + v.inventory_item_id, cost: cost.toFixed(2) });
+            const d = await gql(
+              `mutation($id: ID!, $cost: Decimal) { inventoryItemUpdate(id: $id, input: { cost: $cost }) { userErrors { message } } }`,
+              { id: "gid://shopify/InventoryItem/" + v.inventory_item_id, cost: cost.toFixed(2) },
+            );
             err = (d.inventoryItemUpdate.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
-            if (!err) await admin.from("shopify_costs").upsert({ inventory_item_id: v.inventory_item_id, cost, updated_at: new Date().toISOString() });
+            if (!err)
+              await admin
+                .from("shopify_costs")
+                .upsert({ inventory_item_id: v.inventory_item_id, cost, updated_at: new Date().toISOString() });
           }
         } else {
           const vendor = String(c.new_value).trim().slice(0, 255);
-          const d = await gql(`mutation($p: ProductUpdateInput!) { productUpdate(product: $p) { userErrors { message } } }`,
-            { p: { id: "gid://shopify/Product/" + v.product_id, vendor } });
+          const d = await gql(
+            `mutation($p: ProductUpdateInput!) { productUpdate(product: $p) { userErrors { message } } }`,
+            { p: { id: "gid://shopify/Product/" + v.product_id, vendor } },
+          );
           err = (d.productUpdate.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
           if (!err) await admin.from("shopify_variants").update({ vendor }).eq("product_id", v.product_id);
         }
-      } catch (e) { err = (e as Error).message; }
-      await admin.from("shopify_changes").update(err ? { status: "failed", error: err.slice(0, 300) } : { status: "applied", applied_by: who, applied_at: new Date().toISOString(), error: null }).eq("id", c.id);
-      if (err) failed++; else done++;
+      } catch (e) {
+        err = (e as Error).message;
+      }
+      await admin
+        .from("shopify_changes")
+        .update(
+          err
+            ? { status: "failed", error: err.slice(0, 300) }
+            : { status: "applied", applied_by: who, applied_at: new Date().toISOString(), error: null },
+        )
+        .eq("id", c.id);
+      if (err) failed++;
+      else done++;
     }
-    if (done || failed || action === "apply") await log(action, failed === 0, `${done} applied, ${failed} failed, by ${who}`);
+    if (done || failed || action === "apply")
+      await log(action, failed === 0, `${done} applied, ${failed} failed, by ${who}`);
     return json({ applied: done, failed });
   }
 
@@ -305,23 +517,33 @@ Deno.serve(async (req) => {
   if (action === "online" || action === "online-undo") {
     if (role !== "owner") return json({ error: "owner-only" }, 403);
     const pub = await onlinePub();
-    if (!pub) return json({ error: "Connect Shopify again so the app may publish to the Online Store (Shopify page > Reconnect)." }, 409);
+    if (!pub)
+      return json(
+        { error: "Connect Shopify again so the app may publish to the Online Store (Shopify page > Reconnect)." },
+        409,
+      );
     if (action === "online") return json(await applyOnline(pub, who, 0));
     const ids: number[] = Array.isArray(body.ids) ? body.ids.map(Number).filter(Boolean).slice(0, 200) : [];
     const { data: list } = await admin.from("online_changes").select("*").in("id", ids).eq("status", "applied");
-    let done = 0; const errs: string[] = [];
+    let done = 0;
+    const errs: string[] = [];
     for (const c of list ?? []) {
       try {
-        const gid = "gid://shopify/Product/" + c.product_id, show = c.action === "hide";
+        const gid = "gid://shopify/Product/" + c.product_id,
+          show = c.action === "hide";
         // the tag keeps the next run from switching it back
         await gql(TAGS_ADD, { id: gid, tags: [show ? "online" : "not-online"] });
         const d = await gql(show ? PUBLISH : UNPUBLISH, { id: gid, pub });
-        const e = (d[show ? "publishablePublish" : "publishableUnpublish"].userErrors ?? []).map((x: { message: string }) => x.message).join("; ");
+        const e = (d[show ? "publishablePublish" : "publishableUnpublish"].userErrors ?? [])
+          .map((x: { message: string }) => x.message)
+          .join("; ");
         if (e) throw new Error(e);
         await admin.from("shopify_variants").update({ online: show }).eq("product_id", c.product_id);
         await admin.from("online_changes").update({ status: "undone" }).eq("id", c.id);
         done++;
-      } catch (e) { errs.push((e as Error).message); }
+      } catch (e) {
+        errs.push((e as Error).message);
+      }
     }
     await log("online-undo", !errs.length, `${done} undone by ${who}` + (errs.length ? " · " + errs[0] : ""));
     return json({ undone: done, failed: errs.length });
@@ -337,34 +559,73 @@ Deno.serve(async (req) => {
     if (!t) return json({ error: "That title is not in the catalog." }, 404);
     const isbn = t.isbn13 as string | null;
     const sku = isbn ?? key.replace(/^sku:/, "");
-    const { data: dup } = await admin.from("shopify_variants").select("product_id,product_title")
-      .or(isbn ? `barcode.eq.${isbn},sku.eq.${isbn}` : `sku.eq.${sku}`).limit(1);
-    if (dup?.length) return json({ error: `Already in Shopify as "${dup[0].product_title}".`, product_id: dup[0].product_id }, 409);
-    const price = Number(body.price), cost = body.cost == null || body.cost === "" ? null : Number(body.cost);
+    const { data: dup } = await admin
+      .from("shopify_variants")
+      .select("product_id,product_title")
+      .or(isbn ? `barcode.eq.${isbn},sku.eq.${isbn}` : `sku.eq.${sku}`)
+      .limit(1);
+    if (dup?.length)
+      return json({ error: `Already in Shopify as "${dup[0].product_title}".`, product_id: dup[0].product_id }, 409);
+    const price = Number(body.price),
+      cost = body.cost == null || body.cost === "" ? null : Number(body.cost);
     if (!(price > 0 && price < 10000)) return json({ error: "Enter a shelf price." }, 400);
     if (cost != null && !(cost >= 0 && cost < 10000)) return json({ error: "Cost must be a number." }, 400);
-    const vendor = String(body.vendor || t.publisher || t.imprint || "").trim().slice(0, 255) || "Unknown";
+    const vendor =
+      String(body.vendor || t.publisher || t.imprint || "")
+        .trim()
+        .slice(0, 255) || "Unknown";
     const esc = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    const lines = [t.contributors ? `By ${t.contributors}` : "", [t.imprint || t.publisher, t.format, t.pub_date ? String(t.pub_date).slice(0, 4) : ""].filter(Boolean).join(" · "),
-      t.series ? `Series: ${t.series}` : "", t.pages ? `${t.pages} pages` : ""].filter(Boolean);
-    const html = (t.description ? `<p>${esc(String(t.description)).replace(/\n+/g, "</p><p>")}</p>` : "") + (lines.length ? `<p>${lines.map(esc).join("<br>")}</p>` : "");
-    const cover = t.cover_url && /^https:\/\//.test(t.cover_url) ? t.cover_url : isbn ? `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false` : null;
-    const tags = [t.product_class, t.format, t.series ? "series:" + t.series : null, body.special_order ? "special order" : null]
-      .filter(Boolean).map((x) => String(x).slice(0, 40));
+    const lines = [
+      t.contributors ? `By ${t.contributors}` : "",
+      [t.imprint || t.publisher, t.format, t.pub_date ? String(t.pub_date).slice(0, 4) : ""]
+        .filter(Boolean)
+        .join(" · "),
+      t.series ? `Series: ${t.series}` : "",
+      t.pages ? `${t.pages} pages` : "",
+    ].filter(Boolean);
+    const html =
+      (t.description ? `<p>${esc(String(t.description)).replace(/\n+/g, "</p><p>")}</p>` : "") +
+      (lines.length ? `<p>${lines.map(esc).join("<br>")}</p>` : "");
+    const cover =
+      t.cover_url && /^https:\/\//.test(t.cover_url)
+        ? t.cover_url
+        : isbn
+          ? `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`
+          : null;
+    const tags = [
+      t.product_class,
+      t.format,
+      t.series ? "series:" + t.series : null,
+      body.special_order ? "special order" : null,
+    ]
+      .filter(Boolean)
+      .map(x => String(x).slice(0, 40));
     const input: Record<string, unknown> = {
       title: (t.title + (t.subtitle ? ": " + t.subtitle : "")).slice(0, 255),
-      descriptionHtml: html, vendor, productType: String(t.product_class || t.format || "Book").slice(0, 255),
-      status: body.status === "DRAFT" ? "DRAFT" : "ACTIVE", tags,
+      descriptionHtml: html,
+      vendor,
+      productType: String(t.product_class || t.format || "Book").slice(0, 255),
+      status: body.status === "DRAFT" ? "DRAFT" : "ACTIVE",
+      tags,
       productOptions: [{ name: "Title", values: [{ name: "Default Title" }] }],
-      variants: [{ optionValues: [{ optionName: "Title", name: "Default Title" }], price: price.toFixed(2), sku,
-        ...(isbn ? { barcode: isbn } : {}),
-        inventoryItem: { tracked: true, requiresShipping: true, ...(cost != null ? { cost: cost.toFixed(2) } : {}) } }],
+      variants: [
+        {
+          optionValues: [{ optionName: "Title", name: "Default Title" }],
+          price: price.toFixed(2),
+          sku,
+          ...(isbn ? { barcode: isbn } : {}),
+          inventoryItem: { tracked: true, requiresShipping: true, ...(cost != null ? { cost: cost.toFixed(2) } : {}) },
+        },
+      ],
     };
     if (cover) input.files = [{ originalSource: cover, contentType: "IMAGE", alt: String(t.title).slice(0, 200) }];
     let made;
     try {
-      const d = await gql(`mutation($input: ProductSetInput!) { productSet(synchronous: true, input: $input) {
-        product { id title status variants(first: 1) { nodes { id inventoryItem { id } } } } userErrors { field message } } }`, { input });
+      const d = await gql(
+        `mutation($input: ProductSetInput!) { productSet(synchronous: true, input: $input) {
+        product { id title status variants(first: 1) { nodes { id inventoryItem { id } } } } userErrors { field message } } }`,
+        { input },
+      );
       const errs = (d.productSet.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
       if (errs || !d.productSet.product) throw new Error(errs || "Shopify did not create the product.");
       made = d.productSet.product;
@@ -373,27 +634,61 @@ Deno.serve(async (req) => {
       return json({ error: (e as Error).message }, 502);
     }
     const variant = made.variants.nodes[0];
-    const row = { variant_id: num(variant.id), product_id: num(made.id), inventory_item_id: num(variant.inventoryItem.id),
-      product_title: made.title, variant_title: "Default Title", sku, barcode: isbn, vendor, product_type: input.productType,
-      status: made.status, price, tracked: true, available: 0, on_hand: 0, updated_at: new Date().toISOString() };
+    const row = {
+      variant_id: num(variant.id),
+      product_id: num(made.id),
+      inventory_item_id: num(variant.inventoryItem.id),
+      product_title: made.title,
+      variant_title: "Default Title",
+      sku,
+      barcode: isbn,
+      vendor,
+      product_type: input.productType,
+      status: made.status,
+      price,
+      tracked: true,
+      available: 0,
+      on_hand: 0,
+      updated_at: new Date().toISOString(),
+    };
     await admin.from("shopify_variants").upsert(row);
-    if (cost != null) await admin.from("shopify_costs").upsert({ inventory_item_id: row.inventory_item_id, cost, updated_at: new Date().toISOString() });
-    if (body.vendor_id) await admin.from("vendor_aliases").upsert({ shopify_vendor: vendor, vendor_id: String(body.vendor_id) }, { onConflict: "shopify_vendor", ignoreDuplicates: true });
+    if (cost != null)
+      await admin
+        .from("shopify_costs")
+        .upsert({ inventory_item_id: row.inventory_item_id, cost, updated_at: new Date().toISOString() });
+    if (body.vendor_id)
+      await admin
+        .from("vendor_aliases")
+        .upsert(
+          { shopify_vendor: vendor, vendor_id: String(body.vendor_id) },
+          { onConflict: "shopify_vendor", ignoreDuplicates: true },
+        );
     // sales channels: needs the read/write_publications permission (added Nov 2026; reconnect Shopify once if missing)
     let channels = "";
     try {
       const p = await gql(`{ publications(first: 20) { nodes { id name } } }`);
-      const want = (p.publications.nodes as { id: string; name: string }[])
-        .filter((x) => /point of sale/i.test(x.name) || (!body.pos_only && /online store/i.test(x.name)));
+      const want = (p.publications.nodes as { id: string; name: string }[]).filter(
+        x => /point of sale/i.test(x.name) || (!body.pos_only && /online store/i.test(x.name)),
+      );
       if (want.length) {
-        const r = await gql(`mutation($id: ID!, $input: [PublicationInput!]!) { publishablePublish(id: $id, input: $input) { userErrors { message } } }`,
-          { id: made.id, input: want.map((x) => ({ publicationId: x.id })) });
+        const r = await gql(
+          `mutation($id: ID!, $input: [PublicationInput!]!) { publishablePublish(id: $id, input: $input) { userErrors { message } } }`,
+          { id: made.id, input: want.map(x => ({ publicationId: x.id })) },
+        );
         const pe = (r.publishablePublish.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
-        channels = pe ? "not added to sales channels: " + pe : "on " + want.map((x) => x.name).join(" and ");
+        channels = pe ? "not added to sales channels: " + pe : "on " + want.map(x => x.name).join(" and ");
       }
-    } catch (_) { channels = "not added to sales channels (connect Shopify again to allow it)"; }
+    } catch (_) {
+      channels = "not added to sales channels (connect Shopify again to allow it)";
+    }
     await log("create", true, `Created ${made.title} (${sku}) by ${who}; ${channels}`);
-    return json({ created: true, product_id: row.product_id, variant_id: row.variant_id, admin_url: `https://${conn.shop}/admin/products/${row.product_id}`, channels });
+    return json({
+      created: true,
+      product_id: row.product_id,
+      variant_id: row.variant_id,
+      admin_url: `https://${conn.shop}/admin/products/${row.product_id}`,
+      channels,
+    });
   }
 
   // ---------- sync ----------
@@ -401,9 +696,13 @@ Deno.serve(async (req) => {
   let ok = true;
   try {
     // 1. products and stock through a bulk export (not for the Checkout screen's quick "orders" run)
-    if (action === "orders") { /* sales only */ }
-    else if (conn.bulk_id) {
-      const d = await gql(`query($id: ID!) { node(id: $id) { ... on BulkOperation { status url errorCode objectCount } } }`, { id: conn.bulk_id });
+    if (action === "orders") {
+      /* sales only */
+    } else if (conn.bulk_id) {
+      const d = await gql(
+        `query($id: ID!) { node(id: $id) { ... on BulkOperation { status url errorCode objectCount } } }`,
+        { id: conn.bulk_id },
+      );
       const b = d.node;
       if (b?.status === "COMPLETED") {
         const n = b.url ? await ingest(b.url) : 0;
@@ -411,97 +710,199 @@ Deno.serve(async (req) => {
         notes.push(`${n} products and stock updated`);
         const { data: rules } = await admin.from("online_rules").select("enabled,auto").eq("id", 1).maybeSingle();
         const pub = rules?.enabled && rules?.auto ? await onlinePub() : null;
-        if (pub) { const r = await applyOnline(pub, "rules (on its own)", 45000); notes.push(`Online store: ${r.shown} shown, ${r.hidden} hidden` + (r.failed ? `, ${r.failed} failed` : "") + (r.left ? `, ${r.left} next run` : "")); }
+        if (pub) {
+          const r = await applyOnline(pub, "rules (on its own)", 45000);
+          notes.push(
+            `Online store: ${r.shown} shown, ${r.hidden} hidden` +
+              (r.failed ? `, ${r.failed} failed` : "") +
+              (r.left ? `, ${r.left} next run` : ""),
+          );
+        }
       } else if (!b || ["FAILED", "CANCELED", "EXPIRED"].includes(b.status)) {
         await admin.from("shopify_conn").update({ bulk_id: null }).eq("id", 1);
-        notes.push("Product export " + (b?.status ?? "missing") + (b?.errorCode ? " (" + b.errorCode + ")" : "")); ok = false;
+        notes.push("Product export " + (b?.status ?? "missing") + (b?.errorCode ? " (" + b.errorCode + ")" : ""));
+        ok = false;
       } else notes.push("Product export still running");
     } else if (!conn.full_at || Date.now() - new Date(conn.full_at).getTime() > 55 * 60 * 1000 || action === "full") {
-      const d = await gql(`mutation($q: String!) { bulkOperationRunQuery(query: $q) { bulkOperation { id status } userErrors { message } } }`, { q: bulkQuery(await onlinePub()) });
+      const d = await gql(
+        `mutation($q: String!) { bulkOperationRunQuery(query: $q) { bulkOperation { id status } userErrors { message } } }`,
+        { q: bulkQuery(await onlinePub()) },
+      );
       const r = d.bulkOperationRunQuery;
-      if (r.userErrors?.length) { notes.push("Export not started: " + r.userErrors.map((e: { message: string }) => e.message).join("; ")); ok = false; }
-      else { await admin.from("shopify_conn").update({ bulk_id: r.bulkOperation.id, bulk_started: new Date().toISOString() }).eq("id", 1); notes.push("Product export started"); }
+      if (r.userErrors?.length) {
+        notes.push("Export not started: " + r.userErrors.map((e: { message: string }) => e.message).join("; "));
+        ok = false;
+      } else {
+        await admin
+          .from("shopify_conn")
+          .update({ bulk_id: r.bulkOperation.id, bulk_started: new Date().toISOString() })
+          .eq("id", 1);
+        notes.push("Product export started");
+      }
     }
 
     // 2. sales since the last run
     // Receipts (checkout.sql) start empty: the first run after it goes back 59 days once to fill them in.
     const back59 = new Date(Date.now() - 59 * 864e5).toISOString();
-    const receiptsOn = "checkout_from" in conn, backfill = receiptsOn && !conn.checkout_from;
+    const receiptsOn = "checkout_from" in conn,
+      backfill = receiptsOn && !conn.checkout_from;
     const since = backfill ? back59 : (conn.orders_at ?? back59);
-    let after: string | null = null, pages = 0, lines = 0, receipts = 0, newest = since, rewarded = 0, rewardsOn = true;
-    let withCustomer = /read_customers/.test(conn.scope ?? ""), custIdOn = true;
+    let after: string | null = null,
+      pages = 0,
+      lines = 0,
+      receipts = 0,
+      newest = since,
+      rewarded = 0,
+      rewardsOn = true;
+    let withCustomer = /read_customers/.test(conn.scope ?? ""),
+      custIdOn = true;
     const t0 = Date.now();
     do {
       // deno-lint-ignore no-explicit-any
       let d: any;
-      try { d = await gql(ORDERS(withCustomer), { q: `updated_at:>'${since}'`, after }); }
-      catch (e) { // customer names need Shopify's protected-data approval; carry on without them
+      try {
+        d = await gql(ORDERS(withCustomer), { q: `updated_at:>'${since}'`, after });
+      } catch (e) {
+        // customer names need Shopify's protected-data approval; carry on without them
         if (!withCustomer || !/customer|email|phone|access denied/i.test((e as Error).message)) throw e;
-        withCustomer = false; d = await gql(ORDERS(false), { q: `updated_at:>'${since}'`, after });
+        withCustomer = false;
+        d = await gql(ORDERS(false), { q: `updated_at:>'${since}'`, after });
       }
       const tz = d.shop.ianaTimezone || "America/Chicago";
-      const dayOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
-      const rows = [], orders = [], earn = [];
+      const dayOf = (iso: string) =>
+        new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(
+          new Date(iso),
+        );
+      const rows = [],
+        orders = [],
+        earn = [];
       const amt = (x: { shopMoney?: { amount?: string } } | null | undefined) => Number(x?.shopMoney?.amount ?? 0);
       for (const e of d.orders.edges) {
         const o = e.node;
         // store rewards (rewards.sql): who bought it and the net after discounts and refunds, before tax
-        earn.push({ order_id: num(o.id), order_name: o.name, at: o.createdAt, email: o.email ?? "", phone: o.phone ?? "",
-          customer_id: num(o.customer?.id), net: Number(o.currentSubtotalPriceSet?.shopMoney?.amount ?? 0),
-          cancelled: !!o.cancelledAt, used_codes: o.discountCodes ?? [] });
+        earn.push({
+          order_id: num(o.id),
+          order_name: o.name,
+          at: o.createdAt,
+          email: o.email ?? "",
+          phone: o.phone ?? "",
+          customer_id: num(o.customer?.id),
+          net: Number(o.currentSubtotalPriceSet?.shopMoney?.amount ?? 0),
+          cancelled: !!o.cancelledAt,
+          used_codes: o.discountCodes ?? [],
+        });
         const cash = (o.paymentGatewayNames ?? []).some((g: string) => /cash/i.test(g));
         if (o.updatedAt > newest) newest = o.updatedAt;
         // how it was paid: sales and captures in, change given and refunds out
         const pay: Record<string, number> = {};
         for (const t of o.transactions ?? []) {
           if (t.status !== "SUCCESS") continue;
-          const sign = t.kind === "SALE" || t.kind === "CAPTURE" ? 1 : t.kind === "CHANGE" || t.kind === "REFUND" ? -1 : 0;
+          const sign =
+            t.kind === "SALE" || t.kind === "CAPTURE" ? 1 : t.kind === "CHANGE" || t.kind === "REFUND" ? -1 : 0;
           if (!sign) continue;
-          const k = payName(t); pay[k] = Math.round(((pay[k] ?? 0) + sign * amt(t.amountSet)) * 100) / 100;
+          const k = payName(t);
+          pay[k] = Math.round(((pay[k] ?? 0) + sign * amt(t.amountSet)) * 100) / 100;
         }
-        orders.push({ order_id: num(o.id), name: o.name, day: dayOf(o.createdAt), at: o.createdAt, updated_at: o.updatedAt,
-          source: o.sourceName ?? "", location: o.retailLocation?.name ?? null, customer: o.customer?.displayName ?? null,
+        orders.push({
+          order_id: num(o.id),
+          name: o.name,
+          day: dayOf(o.createdAt),
+          at: o.createdAt,
+          updated_at: o.updatedAt,
+          source: o.sourceName ?? "",
+          location: o.retailLocation?.name ?? null,
+          customer: o.customer?.displayName ?? null,
           ...(custIdOn ? { customer_id: num(o.customer?.id) } : {}),
-          items: o.currentSubtotalLineItemsQuantity ?? 0, sales: amt(o.currentSubtotalPriceSet), discounts: amt(o.currentTotalDiscountsSet),
-          tax: amt(o.currentTotalTaxSet), tips: amt(o.totalTipReceivedSet), shipping: amt(o.currentShippingPriceSet),
-          total: amt(o.currentTotalPriceSet), refunded: amt(o.totalRefundedSet), status: o.displayFinancialStatus ?? null,
-          cancelled: !!o.cancelledAt, codes: o.discountCodes ?? [],
-          payments: Object.entries(pay).filter(([, a]) => a !== 0).map(([method, amount]) => ({ method, amount })) });
+          items: o.currentSubtotalLineItemsQuantity ?? 0,
+          sales: amt(o.currentSubtotalPriceSet),
+          discounts: amt(o.currentTotalDiscountsSet),
+          tax: amt(o.currentTotalTaxSet),
+          tips: amt(o.totalTipReceivedSet),
+          shipping: amt(o.currentShippingPriceSet),
+          total: amt(o.currentTotalPriceSet),
+          refunded: amt(o.totalRefundedSet),
+          status: o.displayFinancialStatus ?? null,
+          cancelled: !!o.cancelledAt,
+          codes: o.discountCodes ?? [],
+          payments: Object.entries(pay)
+            .filter(([, a]) => a !== 0)
+            .map(([method, amount]) => ({ method, amount })),
+        });
         for (const le of o.lineItems.edges) {
-          const l = le.node, qty = l.currentQuantity ?? 0;
-          const gross = Number(l.originalTotalSet?.shopMoney?.amount ?? 0), net = Number(l.discountedTotalSet?.shopMoney?.amount ?? 0);
-          rows.push({ line_id: num(l.id), order_id: num(o.id), order_name: o.name, day: dayOf(o.createdAt), at: o.createdAt,
-            variant_id: num(l.variant?.id), title: l.title, qty, gross: qty ? gross : 0, net: qty ? net : 0,
-            source: o.sourceName ?? "", cash, cancelled: !!o.cancelledAt });
+          const l = le.node,
+            qty = l.currentQuantity ?? 0;
+          const gross = Number(l.originalTotalSet?.shopMoney?.amount ?? 0),
+            net = Number(l.discountedTotalSet?.shopMoney?.amount ?? 0);
+          rows.push({
+            line_id: num(l.id),
+            order_id: num(o.id),
+            order_name: o.name,
+            day: dayOf(o.createdAt),
+            at: o.createdAt,
+            variant_id: num(l.variant?.id),
+            title: l.title,
+            qty,
+            gross: qty ? gross : 0,
+            net: qty ? net : 0,
+            source: o.sourceName ?? "",
+            cash,
+            cancelled: !!o.cancelledAt,
+          });
         }
       }
-      if (rows.length) { const { error } = await admin.from("shopify_order_lines").upsert(rows); if (error) throw new Error(error.message); }
+      if (rows.length) {
+        const { error } = await admin.from("shopify_order_lines").upsert(rows);
+        if (error) throw new Error(error.message);
+      }
       if (orders.length && receiptsOn) {
         let { error } = await admin.from("shopify_orders").upsert(orders);
         // customer_id comes with customers.sql; before that has run, save the receipts without it
-        if (error && /customer_id/.test(error.message)) { custIdOn = false; orders.forEach((x) => delete (x as Record<string, unknown>).customer_id); ({ error } = await admin.from("shopify_orders").upsert(orders)); }
+        if (error && /customer_id/.test(error.message)) {
+          custIdOn = false;
+          orders.forEach(x => delete (x as Record<string, unknown>).customer_id);
+          ({ error } = await admin.from("shopify_orders").upsert(orders));
+        }
         if (error) throw new Error(error.message);
       }
       if (earn.length && rewardsOn) {
         const { data: n, error } = await admin.rpc("rewards_earn", { orders: earn });
-        if (error) { rewardsOn = false; if (!/rewards_earn/.test(error.message)) notes.push("Rewards: " + error.message); } else rewarded += n ?? 0;
+        if (error) {
+          rewardsOn = false;
+          if (!/rewards_earn/.test(error.message)) notes.push("Rewards: " + error.message);
+        } else rewarded += n ?? 0;
       }
-      lines += rows.length; receipts += orders.length; pages++;
+      lines += rows.length;
+      receipts += orders.length;
+      pages++;
       after = d.orders.pageInfo.hasNextPage ? d.orders.pageInfo.endCursor : null;
     } while (after && pages < 150 && Date.now() - t0 < 60000);
     // orders come oldest change first, so "newest" is where the next run picks up, even mid-backfill
-    await admin.from("shopify_conn").update(backfill ? { orders_at: newest, checkout_from: back59 } : { orders_at: newest }).eq("id", 1);
-    notes.push(`${lines} sales lines` + (receiptsOn ? `, ${receipts} receipts` : "") + (after ? " (more next run)" : "") + (rewarded ? `, ${rewarded} rewards orders` : ""));
+    await admin
+      .from("shopify_conn")
+      .update(backfill ? { orders_at: newest, checkout_from: back59 } : { orders_at: newest })
+      .eq("id", 1);
+    notes.push(
+      `${lines} sales lines` +
+        (receiptsOn ? `, ${receipts} receipts` : "") +
+        (after ? " (more next run)" : "") +
+        (rewarded ? `, ${rewarded} rewards orders` : ""),
+    );
 
     // 3. Shopify Capital repayments out of Shopify Payments (needs the payments scopes; reconnect to grant them).
     //    Stored in shopify_capital_txns; books_capital_from_shopify() adds new ones to the owner's loan records.
     if (action !== "orders" && /read_shopify_payments/.test(conn.scope ?? "")) {
       try {
         const csince = conn.capital_at ?? "2025-01-01T00:00:00Z";
-        let cafter: string | null = null, cpages = 0, cn = 0, cnewest = csince;
+        let cafter: string | null = null,
+          cpages = 0,
+          cn = 0,
+          cnewest = csince;
         do {
-          const d = await gql(`query($q: String, $after: String) { shopifyPaymentsAccount { balanceTransactions(first: 100, after: $after, query: $q, hideTransfers: true, sortKey: PROCESSED_AT) {
-            pageInfo { hasNextPage endCursor } nodes { id type test transactionDate amount { amount } } } } }`, { q: `processed_at:>'${csince}'`, after: cafter });
+          const d = await gql(
+            `query($q: String, $after: String) { shopifyPaymentsAccount { balanceTransactions(first: 100, after: $after, query: $q, hideTransfers: true, sortKey: PROCESSED_AT) {
+            pageInfo { hasNextPage endCursor } nodes { id type test transactionDate amount { amount } } } } }`,
+            { q: `processed_at:>'${csince}'`, after: cafter },
+          );
           const bt = d.shopifyPaymentsAccount?.balanceTransactions;
           if (!bt) break;
           const rows = [];
@@ -510,14 +911,20 @@ Deno.serve(async (req) => {
             if (t.test || !String(t.type).startsWith("LENDING_CAPITAL")) continue;
             rows.push({ id: num(t.id), at: t.transactionDate, type: t.type, amount: Number(t.amount?.amount ?? 0) });
           }
-          if (rows.length) { const { error } = await admin.from("shopify_capital_txns").upsert(rows); if (error) throw new Error(error.message); }
-          cn += rows.length; cpages++;
+          if (rows.length) {
+            const { error } = await admin.from("shopify_capital_txns").upsert(rows);
+            if (error) throw new Error(error.message);
+          }
+          cn += rows.length;
+          cpages++;
           cafter = bt.pageInfo.hasNextPage ? bt.pageInfo.endCursor : null;
         } while (cafter && cpages < 20);
         await admin.from("shopify_conn").update({ capital_at: cnewest }).eq("id", 1);
         const { data: added } = await admin.rpc("books_capital_from_shopify");
         notes.push(`${cn} Capital repayments` + (added ? `, ${added} added to Loans` : ""));
-      } catch (e) { notes.push("Capital: " + (e as Error).message); }
+      } catch (e) {
+        notes.push("Capital: " + (e as Error).message);
+      }
     }
 
     // 4. Customers (customers.sql): Shopify's customer list for the customer memory screen. Name, email, phone, tags,
@@ -525,26 +932,54 @@ Deno.serve(async (req) => {
     if (action !== "orders" && /read_customers/.test(conn.scope ?? "")) {
       try {
         const csince = conn.customers_at ?? "2000-01-01T00:00:00Z";
-        let cafter: string | null = null, cpages = 0, cn = 0, cnewest = csince;
+        let cafter: string | null = null,
+          cpages = 0,
+          cn = 0,
+          cnewest = csince;
         do {
-          const d = await gql(`query($q: String, $after: String) { customers(first: 100, after: $after, query: $q, sortKey: UPDATED_AT) {
+          const d = await gql(
+            `query($q: String, $after: String) { customers(first: 100, after: $after, query: $q, sortKey: UPDATED_AT) {
             pageInfo { hasNextPage endCursor } nodes { id displayName firstName lastName tags numberOfOrders amountSpent { amount } createdAt updatedAt
-            defaultEmailAddress { emailAddress } defaultPhoneNumber { phoneNumber } } } }`, { q: `updated_at:>'${csince}'`, after: cafter });
-          const cs = d.customers; if (!cs) break;
+            defaultEmailAddress { emailAddress } defaultPhoneNumber { phoneNumber } } } }`,
+            { q: `updated_at:>'${csince}'`, after: cafter },
+          );
+          const cs = d.customers;
+          if (!cs) break;
           // deno-lint-ignore no-explicit-any
-          const rows = cs.nodes.map((c: any) => { if (c.updatedAt > cnewest) cnewest = c.updatedAt;
-            return { id: num(c.id), name: c.displayName ?? null, first_name: c.firstName ?? null, last_name: c.lastName ?? null,
-              email: c.defaultEmailAddress?.emailAddress ?? null, phone: c.defaultPhoneNumber?.phoneNumber ?? null, tags: c.tags ?? [],
-              orders: Number(c.numberOfOrders ?? 0), spent: Number(c.amountSpent?.amount ?? 0), created_at: c.createdAt, updated_at: c.updatedAt }; });
-          if (rows.length) { const { error } = await admin.from("shopify_customers").upsert(rows); if (error) throw new Error(error.message); }
-          cn += rows.length; cpages++;
+          const rows = cs.nodes.map((c: any) => {
+            if (c.updatedAt > cnewest) cnewest = c.updatedAt;
+            return {
+              id: num(c.id),
+              name: c.displayName ?? null,
+              first_name: c.firstName ?? null,
+              last_name: c.lastName ?? null,
+              email: c.defaultEmailAddress?.emailAddress ?? null,
+              phone: c.defaultPhoneNumber?.phoneNumber ?? null,
+              tags: c.tags ?? [],
+              orders: Number(c.numberOfOrders ?? 0),
+              spent: Number(c.amountSpent?.amount ?? 0),
+              created_at: c.createdAt,
+              updated_at: c.updatedAt,
+            };
+          });
+          if (rows.length) {
+            const { error } = await admin.from("shopify_customers").upsert(rows);
+            if (error) throw new Error(error.message);
+          }
+          cn += rows.length;
+          cpages++;
           cafter = cs.pageInfo.hasNextPage ? cs.pageInfo.endCursor : null;
         } while (cafter && cpages < 30);
         await admin.from("shopify_conn").update({ customers_at: cnewest }).eq("id", 1);
         if (cn) notes.push(`${cn} customers`);
-      } catch (e) { notes.push("Customers: " + (e as Error).message); }
+      } catch (e) {
+        notes.push("Customers: " + (e as Error).message);
+      }
     }
-  } catch (e) { ok = false; notes.push((e as Error).message); }
+  } catch (e) {
+    ok = false;
+    notes.push((e as Error).message);
+  }
   await log(action === "tick" ? "auto" : "sync", ok, notes.join(" · "));
   return json({ ok, notes });
 
@@ -559,13 +994,16 @@ Deno.serve(async (req) => {
       conn.online_pub_id = p.id;
       await admin.from("shopify_conn").update({ online_pub_id: p.id }).eq("id", 1);
       return p.id;
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   }
 
   // Switches products on or off for the Online Store where Shopify differs from the rules. Stops after per_run
   // changes or the time budget (ms; 0 = 60 s), and records each one so the owner can undo it.
   async function applyOnline(pub: string, by: string, budget: number) {
-    const t0 = Date.now(), limit = budget || 60000;
+    const t0 = Date.now(),
+      limit = budget || 60000;
     const { data: rules } = await admin.from("online_rules").select("per_run").eq("id", 1).maybeSingle();
     const { data: rows, error } = await admin.rpc("online_plan_rows");
     if (error) throw new Error(error.message);
@@ -574,19 +1012,42 @@ Deno.serve(async (req) => {
     // hide first: those are the ones customers could wrongly order
     // deno-lint-ignore no-explicit-any
     todo.sort((a: any, b: any) => Number(a.want) - Number(b.want));
-    let shown = 0, hidden = 0, failed = 0, i = 0;
+    let shown = 0,
+      hidden = 0,
+      failed = 0,
+      i = 0;
     for (; i < todo.length && i < (rules?.per_run ?? 300) && Date.now() - t0 < limit; i++) {
-      const r = todo[i], gid = "gid://shopify/Product/" + r.product_id;
+      const r = todo[i],
+        gid = "gid://shopify/Product/" + r.product_id;
       let err = "";
       try {
         const d = await gql(r.want ? PUBLISH : UNPUBLISH, { id: gid, pub });
-        err = (d[r.want ? "publishablePublish" : "publishableUnpublish"].userErrors ?? []).map((x: { message: string }) => x.message).join("; ");
-      } catch (e) { err = (e as Error).message; }
-      if (!err) { await admin.from("shopify_variants").update({ online: r.want }).eq("product_id", r.product_id); if (r.want) shown++; else hidden++; } else failed++;
-      await admin.from("online_changes").insert({ product_id: r.product_id, title: r.title, action: r.want ? "show" : "hide", reason: r.reason,
-        status: err ? "failed" : "applied", error: err ? err.slice(0, 300) : null, by_whom: by });
+        err = (d[r.want ? "publishablePublish" : "publishableUnpublish"].userErrors ?? [])
+          .map((x: { message: string }) => x.message)
+          .join("; ");
+      } catch (e) {
+        err = (e as Error).message;
+      }
+      if (!err) {
+        await admin.from("shopify_variants").update({ online: r.want }).eq("product_id", r.product_id);
+        if (r.want) shown++;
+        else hidden++;
+      } else failed++;
+      await admin.from("online_changes").insert({
+        product_id: r.product_id,
+        title: r.title,
+        action: r.want ? "show" : "hide",
+        reason: r.reason,
+        status: err ? "failed" : "applied",
+        error: err ? err.slice(0, 300) : null,
+        by_whom: by,
+      });
     }
-    await log("online", failed === 0, `${shown} shown, ${hidden} hidden, ${failed} failed, ${todo.length - i} left, by ${by}`);
+    await log(
+      "online",
+      failed === 0,
+      `${shown} shown, ${hidden} hidden, ${failed} failed, ${todo.length - i} left, by ${by}`,
+    );
     return { shown, hidden, failed, left: todo.length - i };
   }
 
@@ -594,33 +1055,68 @@ Deno.serve(async (req) => {
   async function ingest(fileUrl: string) {
     const text = await (await fetch(fileUrl)).text();
     // deno-lint-ignore no-explicit-any
-    const vars = new Map<string, any>(), costs = new Map<number, number | null>();
+    const vars = new Map<string, any>(),
+      costs = new Map<number, number | null>();
     for (const line of text.split("\n")) {
       if (!line) continue;
       const o = JSON.parse(line);
-      if (o.__parentId && o.quantities) { // a stock level row for the variant above it
-        const v = vars.get(o.__parentId); if (!v) continue;
-        for (const q of o.quantities) { if (q.name === "available") v.available += q.quantity ?? 0; if (q.name === "on_hand") v.on_hand += q.quantity ?? 0; }
+      if (o.__parentId && o.quantities) {
+        // a stock level row for the variant above it
+        const v = vars.get(o.__parentId);
+        if (!v) continue;
+        for (const q of o.quantities) {
+          if (q.name === "available") v.available += q.quantity ?? 0;
+          if (q.name === "on_hand") v.on_hand += q.quantity ?? 0;
+        }
         continue;
       }
       if (!String(o.id ?? "").includes("ProductVariant")) continue;
       const ii = o.inventoryItem ?? {};
-      vars.set(o.id, { variant_id: num(o.id), product_id: num(o.product?.id), inventory_item_id: num(ii.id),
-        product_title: o.product?.title ?? "", variant_title: o.title ?? "", sku: (o.sku ?? "").replace(/^'/, ""), barcode: o.barcode ?? "",
-        vendor: o.product?.vendor ?? "", product_type: o.product?.productType ?? "", status: o.product?.status ?? "",
-        price: o.price == null ? null : Number(o.price), tracked: !!ii.tracked, available: 0, on_hand: 0, updated_at: new Date().toISOString(),
-        tags: (o.product?.tags ?? []).join(", "), category: o.product?.category?.fullName ?? "", has_photo: !!o.product?.featuredMedia?.id,
-        online: typeof o.product?.publishedOnPublication === "boolean" ? o.product.publishedOnPublication : null });
+      vars.set(o.id, {
+        variant_id: num(o.id),
+        product_id: num(o.product?.id),
+        inventory_item_id: num(ii.id),
+        product_title: o.product?.title ?? "",
+        variant_title: o.title ?? "",
+        sku: (o.sku ?? "").replace(/^'/, ""),
+        barcode: o.barcode ?? "",
+        vendor: o.product?.vendor ?? "",
+        product_type: o.product?.productType ?? "",
+        status: o.product?.status ?? "",
+        price: o.price == null ? null : Number(o.price),
+        tracked: !!ii.tracked,
+        available: 0,
+        on_hand: 0,
+        updated_at: new Date().toISOString(),
+        tags: (o.product?.tags ?? []).join(", "),
+        category: o.product?.category?.fullName ?? "",
+        has_photo: !!o.product?.featuredMedia?.id,
+        online: typeof o.product?.publishedOnPublication === "boolean" ? o.product.publishedOnPublication : null,
+      });
       if (ii.id) costs.set(num(ii.id)!, ii.unitCost?.amount == null ? null : Number(ii.unitCost.amount));
     }
     const all = [...vars.values()];
-    for (let i = 0; i < all.length; i += 1000) { const { error } = await admin.from("shopify_variants").upsert(all.slice(i, i + 1000)); if (error) throw new Error(error.message); }
-    const cs = [...costs.entries()].map(([k, c]) => ({ inventory_item_id: k, cost: c, updated_at: new Date().toISOString() }));
-    for (let i = 0; i < cs.length; i += 1000) { const { error } = await admin.from("shopify_costs").upsert(cs.slice(i, i + 1000)); if (error) throw new Error(error.message); }
+    for (let i = 0; i < all.length; i += 1000) {
+      const { error } = await admin.from("shopify_variants").upsert(all.slice(i, i + 1000));
+      if (error) throw new Error(error.message);
+    }
+    const cs = [...costs.entries()].map(([k, c]) => ({
+      inventory_item_id: k,
+      cost: c,
+      updated_at: new Date().toISOString(),
+    }));
+    for (let i = 0; i < cs.length; i += 1000) {
+      const { error } = await admin.from("shopify_costs").upsert(cs.slice(i, i + 1000));
+      if (error) throw new Error(error.message);
+    }
     // variants deleted in Shopify drop out of the copy
-    const seen = new Set(all.map((v) => v.variant_id));
-    const { data: old } = await admin.from("shopify_variants").select("variant_id").lt("updated_at", new Date(Date.now() - 2 * 3600 * 1000).toISOString()).limit(5000);
-    const gone = (old ?? []).map((r) => r.variant_id).filter((id) => !seen.has(id));
+    const seen = new Set(all.map(v => v.variant_id));
+    const { data: old } = await admin
+      .from("shopify_variants")
+      .select("variant_id")
+      .lt("updated_at", new Date(Date.now() - 2 * 3600 * 1000).toISOString())
+      .limit(5000);
+    const gone = (old ?? []).map(r => r.variant_id).filter(id => !seen.has(id));
     if (gone.length && all.length > 100) await admin.from("shopify_variants").delete().in("variant_id", gone);
     return all.length;
   }

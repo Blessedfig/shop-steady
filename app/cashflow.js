@@ -5,193 +5,724 @@
 //              sales tax paid the month after, and any one-time purchase you're thinking about
 // Sliders show the hidden effect before you decide: sales up or down, and "Can I afford this?" for a big purchase.
 // Store manager and owner only (private area 'cashflow' = {bank, bankAt, sales, restockPct, payroll, payEvery, taxPct, cushion, bills:[{id,t,amt,every,next}]}).
-(function(){
-  const A = window.SSApp; if (!A) return;
-  const {h, head, toast, isoDay, addDays} = A;
+(function () {
+  const A = window.SSApp;
+  if (!A) return;
+  const { h, head, toast, isoDay, addDays } = A;
   const S = () => A.state();
   const isMgr = () => A.RANK[S().tier] >= A.RANK.manager;
-  const C = () => { const s = S(); s.cashflow = s.cashflow || {}; const c = s.cashflow[S().site] = s.cashflow[S().site] || {}; c.bills = c.bills || []; return c; };
-  const EVERY = {week:'Every week', '2weeks':'Every 2 weeks', month:'Every month', quarter:'Every 3 months', year:'Every year', once:'Once'};
-  const RECURRING_CATS = ['Rent or mortgage','Utilities','Phone and internet','Insurance','Software and subscriptions','Card processing fees'];
+  const C = () => {
+    const s = S();
+    s.cashflow = s.cashflow || {};
+    const c = (s.cashflow[S().site] = s.cashflow[S().site] || {});
+    c.bills = c.bills || [];
+    return c;
+  };
+  const EVERY = {
+    week: 'Every week',
+    '2weeks': 'Every 2 weeks',
+    month: 'Every month',
+    quarter: 'Every 3 months',
+    year: 'Every year',
+    once: 'Once',
+  };
+  const RECURRING_CATS = [
+    'Rent or mortgage',
+    'Utilities',
+    'Phone and internet',
+    'Insurance',
+    'Software and subscriptions',
+    'Card processing fees',
+  ];
   const whole = n => (n < 0 ? '-$' : '$') + Math.round(Math.abs(n)).toLocaleString();
   const today = () => isoDay(new Date());
-  function next(d, every){ const x = new Date(d+'T12:00:00');
-    if (every === 'week') x.setDate(x.getDate()+7); else if (every === '2weeks') x.setDate(x.getDate()+14);
-    else if (every === 'month') x.setMonth(x.getMonth()+1); else if (every === 'quarter') x.setMonth(x.getMonth()+3); else if (every === 'year') x.setFullYear(x.getFullYear()+1); else return null;
-    return isoDay(x); }
+  function next(d, every) {
+    const x = new Date(d + 'T12:00:00');
+    if (every === 'week') x.setDate(x.getDate() + 7);
+    else if (every === '2weeks') x.setDate(x.getDate() + 14);
+    else if (every === 'month') x.setMonth(x.getMonth() + 1);
+    else if (every === 'quarter') x.setMonth(x.getMonth() + 3);
+    else if (every === 'year') x.setFullYear(x.getFullYear() + 1);
+    else return null;
+    return isoDay(x);
+  }
 
   // ---------- defaults from what the app already knows ----------
   let shopSales = null; // average weekly sales from Shopify, loaded once
-  async function loadShopSales(){
+  async function loadShopSales() {
     if (shopSales !== null || A.demo || !A.sb) return;
     shopSales = 0;
-    try { const from = addDays(today(), -28), r = await A.sb.from('shopify_order_lines').select('net').gte('day', from).eq('cancelled', false).limit(20000);
-      if (!r.error && r.data && r.data.length){ shopSales = r.data.reduce((a, x) => a + (+x.net || 0), 0) / 4; A.route(); } } catch(e){}
+    try {
+      const from = addDays(today(), -28),
+        r = await A.sb.from('shopify_order_lines').select('net').gte('day', from).eq('cancelled', false).limit(20000);
+      if (!r.error && r.data && r.data.length) {
+        shopSales = r.data.reduce((a, x) => a + (+x.net || 0), 0) / 4;
+        A.route();
+      }
+    } catch (e) {}
   }
-  function scheduledPayroll(){ // next 7 days on the schedule x pay rates, plus about 11% employer taxes
-    const x = S().shifts; if (!x || !x.sched) return 0;
-    const team = (x.team && x.team[S().site]) || [], pay = (S().pay && S().pay.people) || {}, t0 = today(), t7 = addDays(t0, 7);
+  function scheduledPayroll() {
+    // next 7 days on the schedule x pay rates, plus about 11% employer taxes
+    const x = S().shifts;
+    if (!x || !x.sched) return 0;
+    const team = (x.team && x.team[S().site]) || [],
+      pay = (S().pay && S().pay.people) || {},
+      t0 = today(),
+      t7 = addDays(t0, 7);
     let sum = 0;
-    ((x.sched[S().site]) || []).filter(s => s.date >= t0 && s.date < t7).forEach(s => {
-      const p = team.find(q => q.n === s.who); if (!p || p.tier === 'owner') return;
-      const [a, b] = [s.start, s.end].map(t => { const [hh, mm] = String(t || '0:0').split(':').map(Number); return hh * 60 + (mm || 0); });
-      const rate = (pay[p.id] && +pay[p.id].rate) || +p.rate || 0; sum += Math.max(0, b - a) / 60 * rate; });
+    (x.sched[S().site] || [])
+      .filter(s => s.date >= t0 && s.date < t7)
+      .forEach(s => {
+        const p = team.find(q => q.n === s.who);
+        if (!p || p.tier === 'owner') return;
+        const [a, b] = [s.start, s.end].map(t => {
+          const [hh, mm] = String(t || '0:0')
+            .split(':')
+            .map(Number);
+          return hh * 60 + (mm || 0);
+        });
+        const rate = (pay[p.id] && +pay[p.id].rate) || +p.rate || 0;
+        sum += (Math.max(0, b - a) / 60) * rate;
+      });
     return Math.round(sum * 1.11);
   }
-  function suggestBills(){ // monthly-looking costs from the last 60 days of Expenses
-    const since = addDays(today(), -60), have = new Set(C().bills.map(b => b.t.toLowerCase())), by = {};
-    (S().exp || []).filter(e => e.site === S().site && e.date >= since && RECURRING_CATS.includes(e.cat)).forEach(e => { (by[e.cat] = by[e.cat] || []).push(e); });
-    return Object.entries(by).filter(([c]) => !have.has(c.toLowerCase())).map(([c, list]) => {
-      const last = list.sort((a, b) => a.date < b.date ? 1 : -1)[0]; let due = next(last.date, 'month'); while (due < today()) due = next(due, 'month');
-      return {t:c, amt:Math.round(Math.max(...list.map(e => +e.amt || 0))), every:'month', next:due}; });
+  function suggestBills() {
+    // monthly-looking costs from the last 60 days of Expenses
+    const since = addDays(today(), -60),
+      have = new Set(C().bills.map(b => b.t.toLowerCase())),
+      by = {};
+    (S().exp || [])
+      .filter(e => e.site === S().site && e.date >= since && RECURRING_CATS.includes(e.cat))
+      .forEach(e => {
+        (by[e.cat] = by[e.cat] || []).push(e);
+      });
+    return Object.entries(by)
+      .filter(([c]) => !have.has(c.toLowerCase()))
+      .map(([c, list]) => {
+        const last = list.sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+        let due = next(last.date, 'month');
+        while (due < today()) due = next(due, 'month');
+        return { t: c, amt: Math.round(Math.max(...list.map(e => +e.amt || 0))), every: 'month', next: due };
+      });
   }
-  const settings = () => { const c = C();
-    return {bank:+c.bank || 0, sales:c.sales != null && c.sales !== '' ? +c.sales : (shopSales || (A.demo ? 3200 : 0)), salesFrom:c.sales != null && c.sales !== '' ? 'you' : shopSales ? 'shopify' : A.demo ? 'sample' : 'none',
-      restockPct:c.restockPct != null ? +c.restockPct : 55, payroll:c.payroll != null && c.payroll !== '' ? +c.payroll : scheduledPayroll(), payEvery:c.payEvery || '2weeks',
-      taxPct:c.taxPct != null ? +c.taxPct : 5.5, cushion:c.cushion != null ? +c.cushion : 1000}; };
+  const settings = () => {
+    const c = C();
+    return {
+      bank: +c.bank || 0,
+      sales: c.sales != null && c.sales !== '' ? +c.sales : shopSales || (A.demo ? 3200 : 0),
+      salesFrom: c.sales != null && c.sales !== '' ? 'you' : shopSales ? 'shopify' : A.demo ? 'sample' : 'none',
+      restockPct: c.restockPct != null ? +c.restockPct : 55,
+      payroll: c.payroll != null && c.payroll !== '' ? +c.payroll : scheduledPayroll(),
+      payEvery: c.payEvery || '2weeks',
+      taxPct: c.taxPct != null ? +c.taxPct : 5.5,
+      cushion: c.cushion != null ? +c.cushion : 1000,
+    };
+  };
 
   // ---------- the forecast: day by day for 91 days ----------
-  function forecast(o){ // o: settings + {salesAdj, buy, buyOn}
-    const t0 = today(), days = [], events = [];
-    let bal = o.bank, monthTax = {}, payDay = (() => { const d = new Date(); d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7)); return isoDay(d); })(); // next Friday
+  function forecast(o) {
+    // o: settings + {salesAdj, buy, buyOn}
+    const t0 = today(),
+      days = [],
+      events = [];
+    let bal = o.bank,
+      monthTax = {},
+      payDay = (() => {
+        const d = new Date();
+        d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7));
+        return isoDay(d);
+      })(); // next Friday
     const dueByDay = {};
-    C().bills.forEach(b => { let d = b.next; let guard = 0; while (d && d < addDays(t0, 91) && guard++ < 200){ if (d >= t0) (dueByDay[d] = dueByDay[d] || []).push(b); if (b.every === 'once') break; d = next(d, b.every); } });
-    for (let i = 0; i < 91; i++){
-      const d = addDays(t0, i), dt = new Date(d+'T12:00:00');
-      const sales = o.sales * (1 + o.salesAdj / 100) / 7, tax = sales * o.taxPct / 100;
-      bal += sales + tax - sales * o.restockPct / 100;
-      const mk = d.slice(0, 7); monthTax[mk] = (monthTax[mk] || 0) + tax;
-      if (d === payDay){ const amt = o.payroll * (o.payEvery === 'week' ? 1 : 2); if (amt){ bal -= amt; events.push({d, t:'Payroll', amt}); } payDay = addDays(payDay, o.payEvery === 'week' ? 7 : 14); }
-      (dueByDay[d] || []).forEach(b => { bal -= +b.amt || 0; events.push({d, t:b.t, amt:+b.amt || 0}); });
+    C().bills.forEach(b => {
+      let d = b.next;
+      let guard = 0;
+      while (d && d < addDays(t0, 91) && guard++ < 200) {
+        if (d >= t0) (dueByDay[d] = dueByDay[d] || []).push(b);
+        if (b.every === 'once') break;
+        d = next(d, b.every);
+      }
+    });
+    for (let i = 0; i < 91; i++) {
+      const d = addDays(t0, i),
+        dt = new Date(d + 'T12:00:00');
+      const sales = (o.sales * (1 + o.salesAdj / 100)) / 7,
+        tax = (sales * o.taxPct) / 100;
+      bal += sales + tax - (sales * o.restockPct) / 100;
+      const mk = d.slice(0, 7);
+      monthTax[mk] = (monthTax[mk] || 0) + tax;
+      if (d === payDay) {
+        const amt = o.payroll * (o.payEvery === 'week' ? 1 : 2);
+        if (amt) {
+          bal -= amt;
+          events.push({ d, t: 'Payroll', amt });
+        }
+        payDay = addDays(payDay, o.payEvery === 'week' ? 7 : 14);
+      }
+      (dueByDay[d] || []).forEach(b => {
+        bal -= +b.amt || 0;
+        events.push({ d, t: b.t, amt: +b.amt || 0 });
+      });
       // sales tax for last month is paid at the end of this month (Wisconsin monthly filers)
-      const tomorrow = addDays(d, 1); if (tomorrow.slice(8) === '01'){ const prev = new Date(dt); prev.setDate(1); prev.setMonth(prev.getMonth() - 1); const pk = isoDay(prev).slice(0, 7);
-        const early = pk === t0.slice(0, 7) ? o.sales / 7 * o.taxPct / 100 * (+t0.slice(8) - 1) : 0; // collected this month before today
-        const owed = (pk >= t0.slice(0, 7) ? (monthTax[pk] || 0) + early : o.sales * 4.3 * o.taxPct / 100); if (owed){ bal -= owed; events.push({d, t:'Sales tax', amt:owed}); } }
-      if (o.buy && d === o.buyOn){ bal -= o.buy; events.push({d, t:'The purchase you\'re thinking about', amt:o.buy}); }
-      days.push({d, bal});
+      const tomorrow = addDays(d, 1);
+      if (tomorrow.slice(8) === '01') {
+        const prev = new Date(dt);
+        prev.setDate(1);
+        prev.setMonth(prev.getMonth() - 1);
+        const pk = isoDay(prev).slice(0, 7);
+        const early = pk === t0.slice(0, 7) ? (((o.sales / 7) * o.taxPct) / 100) * (+t0.slice(8) - 1) : 0; // collected this month before today
+        const owed = pk >= t0.slice(0, 7) ? (monthTax[pk] || 0) + early : (o.sales * 4.3 * o.taxPct) / 100;
+        if (owed) {
+          bal -= owed;
+          events.push({ d, t: 'Sales tax', amt: owed });
+        }
+      }
+      if (o.buy && d === o.buyOn) {
+        bal -= o.buy;
+        events.push({ d, t: "The purchase you're thinking about", amt: o.buy });
+      }
+      days.push({ d, bal });
     }
-    const low = (n) => days.slice(0, n).reduce((m, x) => x.bal < m.bal ? x : m, days[0]);
-    return {days, events, low30:low(30), low60:low(60), low90:low(91)};
+    const low = n => days.slice(0, n).reduce((m, x) => (x.bal < m.bal ? x : m), days[0]);
+    return { days, events, low30: low(30), low60: low(60), low90: low(91) };
   }
 
   // ---------- chart: balance at the end of each week, single series ----------
-  function chart(f, cushion){
-    const weeks = []; for (let i = 6; i < 91; i += 7) weeks.push(f.days[i]);
-    const W = 360, H = 190, padL = 46, padB = 22, padT = 14, vals = weeks.map(w => w.bal).concat([0, cushion]);
-    const max = Math.max(...vals), min = Math.min(...vals), span = (max - min) || 1, y = v => padT + (max - v) / span * (H - padT - padB);
-    const bw = (W - padL) / weeks.length, svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 '+W+' '+H); svg.setAttribute('class', 'cfchart'); svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', 'Cash at the end of each of the next 13 weeks, from '+whole(weeks[0].bal)+' to '+whole(weeks[weeks.length-1].bal)+'. The table below has every week.');
-    const el = (tag, at, txt) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; svg.append(e); return e; };
+  function chart(f, cushion) {
+    const weeks = [];
+    for (let i = 6; i < 91; i += 7) weeks.push(f.days[i]);
+    const W = 360,
+      H = 190,
+      padL = 46,
+      padB = 22,
+      padT = 14,
+      vals = weeks.map(w => w.bal).concat([0, cushion]);
+    const max = Math.max(...vals),
+      min = Math.min(...vals),
+      span = max - min || 1,
+      y = v => padT + ((max - v) / span) * (H - padT - padB);
+    const bw = (W - padL) / weeks.length,
+      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.setAttribute('class', 'cfchart');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute(
+      'aria-label',
+      'Cash at the end of each of the next 13 weeks, from ' +
+        whole(weeks[0].bal) +
+        ' to ' +
+        whole(weeks[weeks.length - 1].bal) +
+        '. The table below has every week.',
+    );
+    const el = (tag, at, txt) => {
+      const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const k in at) e.setAttribute(k, at[k]);
+      if (txt != null) e.textContent = txt;
+      svg.append(e);
+      return e;
+    };
     // recessive grid: zero and the cushion
-    el('line', {x1:padL, x2:W, y1:y(0), y2:y(0), class:'cfzero'});
-    if (cushion > 0) { el('line', {x1:padL, x2:W, y1:y(cushion), y2:y(cushion), class:'cfcush'}); el('text', {x:padL - 6, y:y(cushion) + 4, class:'cfax', 'text-anchor':'end'}, whole(cushion)); }
-    el('text', {x:padL - 6, y:y(0) + 4, class:'cfax', 'text-anchor':'end'}, '$0');
-    el('text', {x:padL - 6, y:y(max) + 8, class:'cfax', 'text-anchor':'end'}, whole(max));
+    el('line', { x1: padL, x2: W, y1: y(0), y2: y(0), class: 'cfzero' });
+    if (cushion > 0) {
+      el('line', { x1: padL, x2: W, y1: y(cushion), y2: y(cushion), class: 'cfcush' });
+      el('text', { x: padL - 6, y: y(cushion) + 4, class: 'cfax', 'text-anchor': 'end' }, whole(cushion));
+    }
+    el('text', { x: padL - 6, y: y(0) + 4, class: 'cfax', 'text-anchor': 'end' }, '$0');
+    el('text', { x: padL - 6, y: y(max) + 8, class: 'cfax', 'text-anchor': 'end' }, whole(max));
     weeks.forEach((w, i) => {
-      const x = padL + i * bw + 2, top = Math.min(y(w.bal), y(0)), hgt = Math.max(2, Math.abs(y(w.bal) - y(0)));
+      const x = padL + i * bw + 2,
+        top = Math.min(y(w.bal), y(0)),
+        hgt = Math.max(2, Math.abs(y(w.bal) - y(0)));
       const cls = w.bal < 0 ? 'short' : w.bal < cushion ? 'thin' : 'ok';
-      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'cfbar '+cls); g.setAttribute('tabindex', '0');
-      const t = document.createElementNS('http://www.w3.org/2000/svg', 'title'); t.textContent = 'Week ending '+A.fmtDate(w.d)+': '+whole(w.bal)+(cls === 'short' ? ' (short)' : cls === 'thin' ? ' (below your cushion)' : ''); g.append(t);
-      const hit = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); Object.entries({x:x - 2, y:padT, width:bw, height:H - padT - padB, class:'cfhit'}).forEach(([k, v]) => hit.setAttribute(k, v)); g.append(hit);
-      const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); Object.entries({x, y:top, width:bw - 4, height:hgt, rx:4}).forEach(([k, v]) => r.setAttribute(k, v)); g.append(r);
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('class', 'cfbar ' + cls);
+      g.setAttribute('tabindex', '0');
+      const t = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+      t.textContent =
+        'Week ending ' +
+        A.fmtDate(w.d) +
+        ': ' +
+        whole(w.bal) +
+        (cls === 'short' ? ' (short)' : cls === 'thin' ? ' (below your cushion)' : '');
+      g.append(t);
+      const hit = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      Object.entries({ x: x - 2, y: padT, width: bw, height: H - padT - padB, class: 'cfhit' }).forEach(([k, v]) =>
+        hit.setAttribute(k, v),
+      );
+      g.append(hit);
+      const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      Object.entries({ x, y: top, width: bw - 4, height: hgt, rx: 4 }).forEach(([k, v]) => r.setAttribute(k, v));
+      g.append(r);
       svg.append(g);
       // not by color alone: a mark over weeks below the cushion or short
-      if (cls !== 'ok') el('text', {x:x + (bw - 4) / 2, y:Math.max(padT + 10, top - 4), class:'cfax cfmark', 'text-anchor':'middle', 'aria-hidden':'true'}, cls === 'short' ? '✕' : '!');
-      if (i % 3 === 0) el('text', {x:x + (bw - 4) / 2, y:H - 8, class:'cfax', 'text-anchor':'middle'}, new Date(w.d+'T12:00:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}));
+      if (cls !== 'ok')
+        el(
+          'text',
+          {
+            x: x + (bw - 4) / 2,
+            y: Math.max(padT + 10, top - 4),
+            class: 'cfax cfmark',
+            'text-anchor': 'middle',
+            'aria-hidden': 'true',
+          },
+          cls === 'short' ? '✕' : '!',
+        );
+      if (i % 3 === 0)
+        el(
+          'text',
+          { x: x + (bw - 4) / 2, y: H - 8, class: 'cfax', 'text-anchor': 'middle' },
+          new Date(w.d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+        );
     });
-    return {svg, weeks};
+    return { svg, weeks };
   }
 
-  function view(v){
-    v.append(head('Money', 'Can I pay my bills?', 'Your cash for the next 90 days, week by week: money coming in from sales, and everything going out on the day it\'s due.'));
-    if (!isMgr()){ v.append(A.needLevel('manager','The cash forecast')); return; }
+  function view(v) {
+    v.append(
+      head(
+        'Money',
+        'Can I pay my bills?',
+        "Your cash for the next 90 days, week by week: money coming in from sales, and everything going out on the day it's due.",
+      ),
+    );
+    if (!isMgr()) {
+      v.append(A.needLevel('manager', 'The cash forecast'));
+      return;
+    }
     loadShopSales();
-    const c = C(), o = settings();
+    const c = C(),
+      o = settings();
     // the one number to start from
-    const bankIn = h('input',{type:'number',step:'1',min:'0',value:c.bank != null ? c.bank : '',placeholder:'e.g. 6200','aria-label':'Cash in the business bank account today'});
-    const start = h('div',{class:'card grid'}, h('h2',null,'Start here: what\'s in the business bank account today?'),
-      h('div',{class:'row'}, bankIn, h('button',{class:'btn sm',type:'button',onclick:() => { c.bank = +bankIn.value || 0; c.bankAt = today(); A.save(); A.route(); }},'Use this')),
-      c.bankAt ? h('p',{class:'small muted'},'Last updated '+A.fmtDate(c.bankAt)+'. Update it once a week for the best forecast.') : h('p',{class:'small muted'},'Look at your bank app. Leave out your personal account.'));
+    const bankIn = h('input', {
+      type: 'number',
+      step: '1',
+      min: '0',
+      value: c.bank != null ? c.bank : '',
+      placeholder: 'e.g. 6200',
+      'aria-label': 'Cash in the business bank account today',
+    });
+    const start = h(
+      'div',
+      { class: 'card grid' },
+      h('h2', null, "Start here: what's in the business bank account today?"),
+      h(
+        'div',
+        { class: 'row' },
+        bankIn,
+        h(
+          'button',
+          {
+            class: 'btn sm',
+            type: 'button',
+            onclick: () => {
+              c.bank = +bankIn.value || 0;
+              c.bankAt = today();
+              A.save();
+              A.route();
+            },
+          },
+          'Use this',
+        ),
+      ),
+      c.bankAt
+        ? h(
+            'p',
+            { class: 'small muted' },
+            'Last updated ' + A.fmtDate(c.bankAt) + '. Update it once a week for the best forecast.',
+          )
+        : h('p', { class: 'small muted' }, 'Look at your bank app. Leave out your personal account.'),
+    );
     v.append(start);
-    if (c.bank == null){ v.append(h('p',{class:'muted'},'Type it in above and the forecast appears.')); return; }
+    if (c.bank == null) {
+      v.append(h('p', { class: 'muted' }, 'Type it in above and the forecast appears.'));
+      return;
+    }
 
     // what-if state (not saved)
-    const st = view.st = view.st || {salesAdj:0, buy:0, buyOn:addDays(today(), 7)};
+    const st = (view.st = view.st || { salesAdj: 0, buy: 0, buyOn: addDays(today(), 7) });
     const box = h('div');
     const draw = () => {
-      const f = forecast(Object.assign({}, o, st)), {svg, weeks} = chart(f, o.cushion);
-      const worst = f.low90, ok = worst.bal >= 0, comfy = worst.bal >= o.cushion;
-      const head2 = h('div',{class:'card cfhead '+(ok ? comfy ? 'ok' : 'thin' : 'short')},
-        h('p',{class:'cfbig'}, ok ? (comfy ? '✓ You can pay every bill for the next 90 days.' : '⚠ You can pay every bill, but it gets tight.') : '✕ You\'d come up short.'),
-        h('p',null, 'Lowest point: ', h('b',null, whole(worst.bal)), ' around '+A.fmtDate(worst.d)+'.', !ok ? ' That\'s '+whole(-worst.bal)+' short.' : !comfy ? ' Below your '+whole(o.cushion)+' cushion.' : ''));
-      const tiles = h('div',{class:'cftiles'}, [['Next 30 days', f.low30], ['Next 60 days', f.low60], ['Next 90 days', f.low90]].map(([t, x]) =>
-        h('div',{class:'tile stat'}, h('span',null, t), h('b',null, whole(x.bal)), h('em',null, x.bal < 0 ? 'short' : 'lowest point'))));
-      const table = h('details',null, h('summary',null,'See it as a table'),
-        h('table',{class:'cftable'}, h('thead',null, h('tr',null, h('th',{scope:'col'},'Week ending'), h('th',{scope:'col'},'Cash'))), h('tbody',null, weeks.map(w => h('tr',null, h('td',null, A.fmtDate(w.d)), h('td',null, whole(w.bal)))))));
+      const f = forecast(Object.assign({}, o, st)),
+        { svg, weeks } = chart(f, o.cushion);
+      const worst = f.low90,
+        ok = worst.bal >= 0,
+        comfy = worst.bal >= o.cushion;
+      const head2 = h(
+        'div',
+        { class: 'card cfhead ' + (ok ? (comfy ? 'ok' : 'thin') : 'short') },
+        h(
+          'p',
+          { class: 'cfbig' },
+          ok
+            ? comfy
+              ? '✓ You can pay every bill for the next 90 days.'
+              : '⚠ You can pay every bill, but it gets tight.'
+            : "✕ You'd come up short.",
+        ),
+        h(
+          'p',
+          null,
+          'Lowest point: ',
+          h('b', null, whole(worst.bal)),
+          ' around ' + A.fmtDate(worst.d) + '.',
+          !ok
+            ? " That's " + whole(-worst.bal) + ' short.'
+            : !comfy
+              ? ' Below your ' + whole(o.cushion) + ' cushion.'
+              : '',
+        ),
+      );
+      const tiles = h(
+        'div',
+        { class: 'cftiles' },
+        [
+          ['Next 30 days', f.low30],
+          ['Next 60 days', f.low60],
+          ['Next 90 days', f.low90],
+        ].map(([t, x]) =>
+          h(
+            'div',
+            { class: 'tile stat' },
+            h('span', null, t),
+            h('b', null, whole(x.bal)),
+            h('em', null, x.bal < 0 ? 'short' : 'lowest point'),
+          ),
+        ),
+      );
+      const table = h(
+        'details',
+        null,
+        h('summary', null, 'See it as a table'),
+        h(
+          'table',
+          { class: 'cftable' },
+          h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Week ending'), h('th', { scope: 'col' }, 'Cash'))),
+          h(
+            'tbody',
+            null,
+            weeks.map(w => h('tr', null, h('td', null, A.fmtDate(w.d)), h('td', null, whole(w.bal)))),
+          ),
+        ),
+      );
       const big = f.events.filter(e => e.amt >= 200).slice(0, 12);
-      box.replaceChildren(head2, tiles, h('div',{class:'card'}, h('h2',null,'Cash at the end of each week'), svg,
-        h('p',{class:'small muted'},'Green: above your cushion. Gold with !: below it. Red with ✕: short. The dashed line is your cushion. Tap a bar for its number.'), table),
-        big.length ? h('div',{class:'card'}, h('h2',null,'Big payments coming'), h('ul',{class:'cfevents'}, big.map(e => h('li',null, h('span',null, A.fmtDate(e.d)+' · '+e.t), h('b',null, whole(e.amt)))))) : null);
+      box.replaceChildren(
+        head2,
+        tiles,
+        h(
+          'div',
+          { class: 'card' },
+          h('h2', null, 'Cash at the end of each week'),
+          svg,
+          h(
+            'p',
+            { class: 'small muted' },
+            'Green: above your cushion. Gold with !: below it. Red with ✕: short. The dashed line is your cushion. Tap a bar for its number.',
+          ),
+          table,
+        ),
+        big.length
+          ? h(
+              'div',
+              { class: 'card' },
+              h('h2', null, 'Big payments coming'),
+              h(
+                'ul',
+                { class: 'cfevents' },
+                big.map(e => h('li', null, h('span', null, A.fmtDate(e.d) + ' · ' + e.t), h('b', null, whole(e.amt)))),
+              ),
+            )
+          : null,
+      );
     };
     // sliders: the hidden effect before you decide
-    const salesOut = h('output',null, '');
-    const salesR = h('input',{type:'range',min:'-30',max:'30',step:'5',value:String(st.salesAdj),'aria-label':'Sales compared with usual, percent'});
-    const setSales = () => { st.salesAdj = +salesR.value; salesOut.textContent = (st.salesAdj > 0 ? '+' : '')+st.salesAdj+'% ('+whole(o.sales * (1 + st.salesAdj / 100))+' a week)'; draw(); };
+    const salesOut = h('output', null, '');
+    const salesR = h('input', {
+      type: 'range',
+      min: '-30',
+      max: '30',
+      step: '5',
+      value: String(st.salesAdj),
+      'aria-label': 'Sales compared with usual, percent',
+    });
+    const setSales = () => {
+      st.salesAdj = +salesR.value;
+      salesOut.textContent =
+        (st.salesAdj > 0 ? '+' : '') + st.salesAdj + '% (' + whole(o.sales * (1 + st.salesAdj / 100)) + ' a week)';
+      draw();
+    };
     salesR.addEventListener('input', setSales);
-    const buyIn = h('input',{type:'number',min:'0',step:'50',value:st.buy || '',placeholder:'e.g. 2500','aria-label':'One-time purchase amount'});
-    const buyOn = h('input',{type:'date',value:st.buyOn,'aria-label':'When you would pay it'});
-    const upd = () => { st.buy = +buyIn.value || 0; st.buyOn = buyOn.value || st.buyOn; draw(); };
-    buyIn.addEventListener('input', upd); buyOn.addEventListener('change', upd);
-    v.append(box, h('div',{class:'card grid'}, h('h2',null,'What if…'),
-      h('label',{class:'f'}, 'Sales compared with usual: ', salesOut, salesR),
-      h('div',{class:'f'}, h('span',null,'Can I afford a one-time purchase? (a big order, equipment, a repair)'), h('div',{class:'row'}, buyIn, buyOn)),
-      h('p',{class:'small muted'},'These don\'t save anything. Move them and watch the lowest point.')));
+    const buyIn = h('input', {
+      type: 'number',
+      min: '0',
+      step: '50',
+      value: st.buy || '',
+      placeholder: 'e.g. 2500',
+      'aria-label': 'One-time purchase amount',
+    });
+    const buyOn = h('input', { type: 'date', value: st.buyOn, 'aria-label': 'When you would pay it' });
+    const upd = () => {
+      st.buy = +buyIn.value || 0;
+      st.buyOn = buyOn.value || st.buyOn;
+      draw();
+    };
+    buyIn.addEventListener('input', upd);
+    buyOn.addEventListener('change', upd);
+    v.append(
+      box,
+      h(
+        'div',
+        { class: 'card grid' },
+        h('h2', null, 'What if…'),
+        h('label', { class: 'f' }, 'Sales compared with usual: ', salesOut, salesR),
+        h(
+          'div',
+          { class: 'f' },
+          h('span', null, 'Can I afford a one-time purchase? (a big order, equipment, a repair)'),
+          h('div', { class: 'row' }, buyIn, buyOn),
+        ),
+        h('p', { class: 'small muted' }, "These don't save anything. Move them and watch the lowest point."),
+      ),
+    );
     setSales();
 
     // what goes into it
-    const num = (k, label, val, help, step) => { const i = h('input',{type:'number',step:step || '1',value:val,'aria-label':label});
-      i.addEventListener('change', () => { c[k] = i.value === '' ? null : +i.value; A.save(); A.route(); });
-      return h('label',{class:'f'}, label, i, help ? h('span',{class:'small muted'}, help) : null); };
-    const from = {shopify:'From Shopify, the last 4 weeks.', sample:'Sample number for the demo.', you:'Your number.', none:'Connect Shopify, or type your usual week.'}[o.salesFrom];
-    const inputs = h('details',{class:'card'}, h('summary',null, h('b',null,'What goes into the forecast'), h('span',{class:'small muted'},' · tap to check or change')),
-      h('div',{class:'grid'},
+    const num = (k, label, val, help, step) => {
+      const i = h('input', { type: 'number', step: step || '1', value: val, 'aria-label': label });
+      i.addEventListener('change', () => {
+        c[k] = i.value === '' ? null : +i.value;
+        A.save();
+        A.route();
+      });
+      return h('label', { class: 'f' }, label, i, help ? h('span', { class: 'small muted' }, help) : null);
+    };
+    const from = {
+      shopify: 'From Shopify, the last 4 weeks.',
+      sample: 'Sample number for the demo.',
+      you: 'Your number.',
+      none: 'Connect Shopify, or type your usual week.',
+    }[o.salesFrom];
+    const inputs = h(
+      'details',
+      { class: 'card' },
+      h(
+        'summary',
+        null,
+        h('b', null, 'What goes into the forecast'),
+        h('span', { class: 'small muted' }, ' · tap to check or change'),
+      ),
+      h(
+        'div',
+        { class: 'grid' },
         num('sales', 'Sales in a usual week, before tax ($)', o.sales, from + ' Clear the box to go back to it.'),
-        num('restockPct', 'Restocking, as a share of sales (%)', o.restockPct, 'What you spend to put sold items back on the shelf. New books usually cost a store 54 to 60% of the cover price.'),
-        num('payroll', 'Payroll for a week, with employer taxes ($)', o.payroll, c.payroll != null && c.payroll !== '' ? 'Your number.' : 'From next week\'s schedule and pay rates.'),
-        h('label',{class:'f'}, 'Payday', (() => { const s = h('select',{'aria-label':'How often you pay'}, ['week','2weeks'].map(k => h('option',{value:k,selected:o.payEvery === k}, EVERY[k]+' (Fridays)')));
-          s.addEventListener('change', () => { c.payEvery = s.value; A.save(); A.route(); }); return s; })()),
-        num('taxPct', 'Sales tax rate (%)', o.taxPct, 'Langlade County is 5.5%. Paid at the end of the next month.', '0.1'),
-        num('cushion', 'Your cushion ($)', o.cushion, 'The least you want in the bank, for surprises. Many owners aim for two weeks of costs.')));
+        num(
+          'restockPct',
+          'Restocking, as a share of sales (%)',
+          o.restockPct,
+          'What you spend to put sold items back on the shelf. New books usually cost a store 54 to 60% of the cover price.',
+        ),
+        num(
+          'payroll',
+          'Payroll for a week, with employer taxes ($)',
+          o.payroll,
+          c.payroll != null && c.payroll !== '' ? 'Your number.' : "From next week's schedule and pay rates.",
+        ),
+        h(
+          'label',
+          { class: 'f' },
+          'Payday',
+          (() => {
+            const s = h(
+              'select',
+              { 'aria-label': 'How often you pay' },
+              ['week', '2weeks'].map(k =>
+                h('option', { value: k, selected: o.payEvery === k }, EVERY[k] + ' (Fridays)'),
+              ),
+            );
+            s.addEventListener('change', () => {
+              c.payEvery = s.value;
+              A.save();
+              A.route();
+            });
+            return s;
+          })(),
+        ),
+        num(
+          'taxPct',
+          'Sales tax rate (%)',
+          o.taxPct,
+          'Langlade County is 5.5%. Paid at the end of the next month.',
+          '0.1',
+        ),
+        num(
+          'cushion',
+          'Your cushion ($)',
+          o.cushion,
+          'The least you want in the bank, for surprises. Many owners aim for two weeks of costs.',
+        ),
+      ),
+    );
     // bills
     const sug = suggestBills();
-    const bills = h('div',{class:'card'}, h('h2',null,'Bills and due dates'),
-      h('p',{class:'small muted'},'Rent, loan payments, insurance, utilities, vendor invoices: anything with a date. Prepaid orders count when you pay them. Cards, loans and vendor terms come in from ', h('a',{href:'#/bills'},'Bills and accounts'), '.'),
-      c.bills.length ? h('ul',{class:'cfbills'}, c.bills.slice().sort((a, b) => a.next < b.next ? -1 : 1).map(b => h('li',null,
-        h('span',null, h('b',null, b.t), ' · '+whole(+b.amt)+' · '+EVERY[b.every]+', next '+A.fmtDate(b.next)),
-        b.fromBills ? h('a',{class:'linkbtn small',href:'#/bills'},'In Bills and accounts')
-          : h('button',{class:'linkbtn small',type:'button',onclick:() => { c.bills = c.bills.filter(x => x !== b); A.save(); A.route(); }},'Remove')))) : h('p',null,'No bills yet.'),
-      sug.length ? h('div',{class:'cfsug'}, h('p',{class:'small'},'From your Expenses, these look like regular bills:'),
-        sug.map(b => h('button',{class:'btn ghost sm',type:'button',onclick:() => { c.bills.push(Object.assign({id:A.uid()}, b)); A.save(); A.route(); }}, '+ '+b.t+' '+whole(b.amt)+' a month'))) : null);
-    const f2 = h('form',{class:'grid cfadd'},
-      h('label',{class:'f'},'What', h('input',{name:'t',required:true,maxlength:'60',placeholder:'Rent'})),
-      h('label',{class:'f'},'Amount ($)', h('input',{name:'amt',type:'number',min:'0',step:'1',required:true})),
-      h('label',{class:'f'},'How often', h('select',{name:'every'}, Object.entries(EVERY).map(([k, t]) => h('option',{value:k,selected:k === 'month'}, t)))),
-      h('label',{class:'f'},'Next due', h('input',{name:'next',type:'date',required:true,value:addDays(today(), 7)})),
-      h('button',{class:'btn sm',type:'submit'},'Add bill'));
-    f2.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f2);
-      c.bills.push({id:A.uid(), t:String(d.get('t')).trim(), amt:+d.get('amt') || 0, every:d.get('every'), next:d.get('next')}); A.save(); toast('Added'); A.route(); });
+    const bills = h(
+      'div',
+      { class: 'card' },
+      h('h2', null, 'Bills and due dates'),
+      h(
+        'p',
+        { class: 'small muted' },
+        'Rent, loan payments, insurance, utilities, vendor invoices: anything with a date. Prepaid orders count when you pay them. Cards, loans and vendor terms come in from ',
+        h('a', { href: '#/bills' }, 'Bills and accounts'),
+        '.',
+      ),
+      c.bills.length
+        ? h(
+            'ul',
+            { class: 'cfbills' },
+            c.bills
+              .slice()
+              .sort((a, b) => (a.next < b.next ? -1 : 1))
+              .map(b =>
+                h(
+                  'li',
+                  null,
+                  h(
+                    'span',
+                    null,
+                    h('b', null, b.t),
+                    ' · ' + whole(+b.amt) + ' · ' + EVERY[b.every] + ', next ' + A.fmtDate(b.next),
+                  ),
+                  b.fromBills
+                    ? h('a', { class: 'linkbtn small', href: '#/bills' }, 'In Bills and accounts')
+                    : h(
+                        'button',
+                        {
+                          class: 'linkbtn small',
+                          type: 'button',
+                          onclick: () => {
+                            c.bills = c.bills.filter(x => x !== b);
+                            A.save();
+                            A.route();
+                          },
+                        },
+                        'Remove',
+                      ),
+                ),
+              ),
+          )
+        : h('p', null, 'No bills yet.'),
+      sug.length
+        ? h(
+            'div',
+            { class: 'cfsug' },
+            h('p', { class: 'small' }, 'From your Expenses, these look like regular bills:'),
+            sug.map(b =>
+              h(
+                'button',
+                {
+                  class: 'btn ghost sm',
+                  type: 'button',
+                  onclick: () => {
+                    c.bills.push(Object.assign({ id: A.uid() }, b));
+                    A.save();
+                    A.route();
+                  },
+                },
+                '+ ' + b.t + ' ' + whole(b.amt) + ' a month',
+              ),
+            ),
+          )
+        : null,
+    );
+    const f2 = h(
+      'form',
+      { class: 'grid cfadd' },
+      h(
+        'label',
+        { class: 'f' },
+        'What',
+        h('input', { name: 't', required: true, maxlength: '60', placeholder: 'Rent' }),
+      ),
+      h(
+        'label',
+        { class: 'f' },
+        'Amount ($)',
+        h('input', { name: 'amt', type: 'number', min: '0', step: '1', required: true }),
+      ),
+      h(
+        'label',
+        { class: 'f' },
+        'How often',
+        h(
+          'select',
+          { name: 'every' },
+          Object.entries(EVERY).map(([k, t]) => h('option', { value: k, selected: k === 'month' }, t)),
+        ),
+      ),
+      h(
+        'label',
+        { class: 'f' },
+        'Next due',
+        h('input', { name: 'next', type: 'date', required: true, value: addDays(today(), 7) }),
+      ),
+      h('button', { class: 'btn sm', type: 'submit' }, 'Add bill'),
+    );
+    f2.addEventListener('submit', e => {
+      e.preventDefault();
+      const d = new FormData(f2);
+      c.bills.push({
+        id: A.uid(),
+        t: String(d.get('t')).trim(),
+        amt: +d.get('amt') || 0,
+        every: d.get('every'),
+        next: d.get('next'),
+      });
+      A.save();
+      toast('Added');
+      A.route();
+    });
     bills.append(f2);
-    v.append(bills, inputs,
-      h('p',{class:'small muted'},'A forecast is a best guess from the numbers above, not a promise. Sales swing with the seasons; update the bank number weekly and it stays close.'));
+    v.append(
+      bills,
+      inputs,
+      h(
+        'p',
+        { class: 'small muted' },
+        'A forecast is a best guess from the numbers above, not a promise. Sales swing with the seasons; update the bank number weekly and it stays close.',
+      ),
+    );
   }
 
   // For Bills and accounts: the lowest cash point in 90 days if you also pay `amt` on `on`. null until the bank number is in.
-  A.cashLowest = (amt, on) => { const c = (S().cashflow || {})[S().site]; if (!c || c.bank == null) return null;
-    try { return forecast(Object.assign({}, settings(), {salesAdj:0, buy:+amt || 0, buyOn:on || today()})).low90; } catch(e){ return null; } };
-  A.register({id:'cashflow', name:'Cash forecast', what:'Can I pay my bills in 30, 60 and 90 days? Sales in, restocking, payroll, bills and sales tax out, with what-if sliders.', tiers:['manager','owner'],
-    views:{cashflow:{t:'Can I pay my bills?', ic:'📆', render:view, area:'money', group:'How it\'s going'}}});
-  Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('cashflow')) t.modules.push('cashflow'); });
-  if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr()) return []; const c = (S().cashflow || {})[S().site]; if (!c || c.bank == null) return [];
-    try { const f = forecast(Object.assign({}, settings(), {salesAdj:0, buy:0})); return f.low30.bal < 0 ? [{t:'Cash runs short around '+A.fmtDate(f.low30.d), href:'#/cashflow', area:'money'}] : []; } catch(e){ return []; } });
+  A.cashLowest = (amt, on) => {
+    const c = (S().cashflow || {})[S().site];
+    if (!c || c.bank == null) return null;
+    try {
+      return forecast(Object.assign({}, settings(), { salesAdj: 0, buy: +amt || 0, buyOn: on || today() })).low90;
+    } catch (e) {
+      return null;
+    }
+  };
+  A.register({
+    id: 'cashflow',
+    name: 'Cash forecast',
+    what: 'Can I pay my bills in 30, 60 and 90 days? Sales in, restocking, payroll, bills and sales tax out, with what-if sliders.',
+    tiers: ['manager', 'owner'],
+    views: { cashflow: { t: 'Can I pay my bills?', ic: '📆', render: view, area: 'money', group: "How it's going" } },
+  });
+  Object.values(A.D.BUSINESS_TYPES).forEach(t => {
+    if (t.modules && !t.modules.includes('cashflow')) t.modules.push('cashflow');
+  });
+  if (window.SSAreas)
+    SSAreas.needs.push(() => {
+      if (!isMgr()) return [];
+      const c = (S().cashflow || {})[S().site];
+      if (!c || c.bank == null) return [];
+      try {
+        const f = forecast(Object.assign({}, settings(), { salesAdj: 0, buy: 0 }));
+        return f.low30.bal < 0
+          ? [{ t: 'Cash runs short around ' + A.fmtDate(f.low30.d), href: '#/cashflow', area: 'money' }]
+          : [];
+      } catch (e) {
+        return [];
+      }
+    });
 })();
