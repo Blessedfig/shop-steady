@@ -68,8 +68,8 @@
   }
   const DAYN = d => (A.handbook ? A.handbook.DAYS : []).find(x => x[0] === d);
   function hoursReply(){
-    const hb = A.handbook && A.handbook.HB(); if (!hb || !hb.hours) return {t:'Nobody has written the hours down yet.', acts:A.RANK[S().tier] >= 3 ? [['Add the hours','#/handover/hours']] : []};
-    const today = A.handbook.DAYKEY[new Date().getDay()], x = hb.hours[today], t12 = s => { const [hh, mm] = s.split(':').map(Number); return ((hh % 12) || 12)+(mm ? ':'+String(mm).padStart(2,'0') : '')+(hh < 12 ? ' AM' : ' PM'); };
+    const hrs = A.handbook && A.handbook.hoursOf(); if (!hrs) return {t:'Nobody has written the hours down yet.', acts:A.RANK[S().tier] >= 3 ? [['Add the hours','#/handover/hours']] : []};
+    const today = A.handbook.DAYKEY[new Date().getDay()], x = hrs[today], t12 = s => { const [hh, mm] = s.split(':').map(Number); return ((hh % 12) || 12)+(mm ? ':'+String(mm).padStart(2,'0') : '')+(hh < 12 ? ' AM' : ' PM'); };
     return {t: x ? 'Today we\'re open '+t12(x[0])+' to '+t12(x[1])+'.' : 'We\'re closed today.', acts:[['All the hours','#/handbook']]};
   }
   // The answer to one message: instant when the app knows it, else the Ask assistant (signed in), else an honest "don't know".

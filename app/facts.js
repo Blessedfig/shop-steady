@@ -1,0 +1,551 @@
+// Store facts (#/facts, "Your store, once"): every fact about the store is kept in one place and every feature reads
+// it from there. Christian, Dec 5 2026: "backend add it to a structure that is automated into its cross use that
+// the ai doesn't have to manage and keep personalized structure for".
+//
+// Read API for features (use these instead of keeping your own copy):
+//   A.facts.get('building.sales_floor_sqft')      the value (or the default), for the location being viewed
+//   A.facts.info(key)                              {val, src, at} src: typed, voice, migrated, rooms, linked, default, missing
+//   A.facts.set(key, value, {source})              manager/owner (owner-only facts: owner); checked like the database does
+//   A.facts.spaces({kind, use}) / saveSpace(o) / removeSpace(id) / floorZones()   rooms and sections (store_spaces)
+//   A.facts.shelfFeet('Manga') / setShelfFeet('Manga', 24)                          shelf feet by section
+//   A.facts.routines({when, role}) / saveRoutine(o) / removeRoutine(id)             jobs that repeat (store_routines)
+//   A.facts.checklist('open') / setChecklist('open', titles)                        opening and closing lists
+//   A.facts.usedBy(key) / A.facts.usedLine(key)                                     "Where this is used"
+// Facts and their types: app/facts-data.js. Database: supabase/facts.sql (typed tables, read by level, written by
+// managers and the owner). Signed in, a copy of what this login may read is kept on the device (not a shared area)
+// so screens work offline; changes made offline wait and go up when the connection is back.
+// Demo: everything stays in this browser (state 'facts').
+// Before supabase/facts.sql has run, features fall back to where each fact used to live (LEGACY below), and nothing
+// is moved. Once it has run, the first manager or owner device copies those old values in once (never over a value
+// that is already set), and from then on the fact lives only here.
+(function(){
+  const A = window.SSApp, FD = window.SSFactsData; if (!A || !FD) return;
+  const {h, head, toast} = A;
+  const S = () => A.state();
+  const F = FD.FACTS, RANK = {staff:1, lead:2, manager:3, owner:4};
+  const CKEY = 'shop-steady-facts';
+  const site0 = () => S().site;
+  const round1 = n => Math.round(n * 10) / 10;
+  let sb = null, live = false, cache = null;
+  try { cache = JSON.parse(localStorage.getItem(CKEY)) || null; } catch(e){ cache = null; }
+  const blank = () => ({rank:0, facts:{}, spaces:[], routines:[], pending:[], migrated:{}});
+  if (!cache || typeof cache !== 'object') cache = blank();
+  ['facts','migrated'].forEach(k => { if (!cache[k] || typeof cache[k] !== 'object') cache[k] = {}; });
+  ['spaces','routines','pending'].forEach(k => { if (!Array.isArray(cache[k])) cache[k] = []; });
+  // where the data is: the browser in the demo, the device copy of the server signed in
+  const store = () => { if (A.demo){ const s = S(); s.facts = s.facts || blank(); ['facts','migrated'].forEach(k => s.facts[k] = s.facts[k] || {}); ['spaces','routines'].forEach(k => s.facts[k] = s.facts[k] || []); return s.facts; } return cache; };
+  const keep = () => { if (A.demo) A.save(true); else try { localStorage.setItem(CKEY, JSON.stringify(cache)); } catch(e){} changed(); };
+  const ready = () => A.demo || live;
+  let fireT = null;
+  const changed = () => { clearTimeout(fireT); fireT = setTimeout(() => { try { document.dispatchEvent(new Event('ss-facts')); } catch(e){} }, 0); };
+
+  // the level used for showing and editing: the level you're viewing as, never above your real login
+  const rankNow = () => Math.min(RANK[S().tier] || 1, A.demo || !A.myRole ? 4 : (RANK[A.myRole] || 1));
+  const canSee = k => !F[k] || rankNow() >= (RANK[F[k].see] || 3);
+  const canWrite = k => ready() && rankNow() >= Math.max(3, RANK[(F[k] || {}).see] || 3);
+  const canEditPlaces = () => ready() && rankNow() >= 3;
+
+  // ---------- values: checked the same way the database checks them (supabase/facts.sql fact_problem) ----------
+  const TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+  function problem(k, v){
+    const f = F[k]; if (!f) return 'The app doesn\'t know a fact called ' + k + '.';
+    if (v == null) return null;
+    if (f.kind === 'text') return typeof v === 'string' && v.length <= 400 ? null : f.t + ' takes words (400 letters at most).';
+    if (['number','sqft','money','percent'].includes(f.kind)){
+      if (typeof v !== 'number' || !isFinite(v)) return f.t + ' takes a number.';
+      if (f.kind === 'sqft' && (v < 0 || v > 1e7)) return f.t + ' must be between 0 and 10,000,000 square feet.';
+      if (f.kind === 'percent' && (v < (f.min ?? 0) || v > (f.max ?? 1))) return f.t + ' must be between ' + Math.round((f.min ?? 0) * 100) + '% and ' + Math.round((f.max ?? 1) * 100) + '%.';
+      if ((f.min != null && v < f.min) || (f.max != null && v > f.max)) return f.t + ' must be between ' + f.min + ' and ' + f.max + '.';
+      return null; }
+    if (f.kind === 'boolean') return typeof v === 'boolean' ? null : f.t + ' takes yes or no.';
+    if (f.kind === 'choice') return f.opts.some(o => o[0] === v) ? null : f.t + ' takes one of: ' + f.opts.map(o => o[1]).join(', ') + '.';
+    if (f.kind === 'hours'){
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return f.t + ' takes a week of open and close times.';
+      for (const d in v){ if (!FD.DAYS.some(x => x[0] === d)) return 'Unknown day ' + d + '.';
+        const x = v[d]; if (x === null) continue;
+        if (!Array.isArray(x) || x.length !== 2 || !TIME.test(x[0]) || !TIME.test(x[1])) return 'Each open day needs an opening and closing time like 10:00.'; }
+      return null; }
+    return null;
+  }
+
+  // ---------- where each fact used to live (read before facts.sql runs, and copied in once after) ----------
+  const prof = () => { const o = S().opps; return (o && o.profile && o.profile[site0()]) || {}; };
+  const cmp = () => (S().compare || {})[site0()] || {};
+  const LEGACY = {
+    'business.state': () => prof().state || (/^[A-Z]{2}$/.test(cmp().state || '') ? cmp().state : null),
+    'business.county': () => prof().county || ((cmp().county || '').split('/')[1] || null),
+    'business.city': () => prof().city || null,
+    'business.downtown': () => ['yes','no'].includes(prof().downtown) ? prof().downtown : null,
+    'building.historic': () => ['yes','no'].includes(prof().historic) ? prof().historic : null,
+    'building.sales_floor_sqft': () => +cmp().sqft || null,
+    'hours.week': () => { const hb = (S().handbook || {})[site0()]; return (hb && hb.hours) || null; },
+    'money.margin_target': () => { const l = (S().listorders || {})[site0()]; return l && l.set && typeof l.set.target === 'number' ? l.set.target : null; },
+    'owner.hours_per_week': () => +cmp().hours || null
+  };
+  const legacyChecklist = () => { const sh = S().shifts; return (sh && sh.lists && sh.lists[site0()]) || null; };
+
+  // ---------- rooms and sections ----------
+  const num = x => x === '' || x == null || !isFinite(+x) ? null : +x;
+  const spacesOf = site => store().spaces.filter(x => x.site === (site || site0()));
+  function spaces(o){ o = o || {}; return spacesOf(o.site).filter(x => (!o.kind || x.kind === o.kind) && (!o.use || x.use === o.use))
+    .sort((a, b) => (a.sort || 0) - (b.sort || 0) || String(a.name).localeCompare(b.name)); }
+  const AREA_KINDS = ['room','floor'];
+  const rooms = site => spacesOf(site).filter(x => AREA_KINDS.includes(x.kind) && x.sqft != null);
+  const taxOf = x => x.taxUse || (FD.SPACE_USES[x.use] || FD.SPACE_USES.other).tax;
+  const sqftOf = x => x.sqft != null ? +x.sqft : (x.len && x.wid ? round1(x.len * x.wid) : null);
+  const CALC = {
+    'building.total_sqft': s => { const r = rooms(s); return r.length ? round1(r.reduce((t, x) => t + sqftOf(x), 0)) : undefined; },
+    'building.sales_floor_sqft': s => { const r = rooms(s).filter(x => x.use === 'sales'); return r.length ? round1(r.reduce((t, x) => t + sqftOf(x), 0)) : undefined; },
+    'building.shelf_ft': s => { const r = spacesOf(s).filter(x => x.shelfFt != null); return r.length ? round1(r.reduce((t, x) => t + +x.shelfFt, 0)) : undefined; },
+    'building.sqft_by_use': s => { const out = {}; rooms(s).forEach(x => out[x.use] = round1((out[x.use] || 0) + sqftOf(x))); return Object.keys(out).length ? out : undefined; },
+    'building.sqft_by_tax_use': s => { const out = {}; rooms(s).forEach(x => { const t = taxOf(x); out[t] = round1((out[t] || 0) + sqftOf(x)); }); return Object.keys(out).length ? out : undefined; }
+  };
+  const fromSpace = x => ({id:x.id, site:x.site, parent:x.parent_id ?? x.parent ?? null, kind:x.kind, name:x.name, use:x.use, sqft:num(x.sq_ft ?? x.sqft), shelfFt:num(x.shelf_ft ?? x.shelfFt),
+    len:num(x.len_ft ?? x.len), wid:num(x.wid_ft ?? x.wid), level:x.level ?? null, customer:!!(x.customer_facing ?? x.customer), taxUse:x.tax_use ?? x.taxUse ?? null,
+    ic:x.ic || null, notes:x.notes || '', photos:x.photos || [], meta:x.meta || {}, sort:x.sort || 0});
+  function floorZones(site){
+    const all = spacesOf(site), byId = {}; all.forEach(x => byId[x.id] = x);
+    return all.filter(x => ['room','section','spot'].includes(x.kind)).map(x => { const p = x.parent && byId[x.parent];
+      return {id:x.id, name:x.name, room:x.kind === 'room' ? x.name : (p ? p.name : ''), ic:x.ic || (FD.SPACE_USES[x.use] || {}).ic || '📍', kind:x.kind}; });
+  }
+  const norm = s => String(s || '').trim().toLowerCase();
+  const sectionFor = (name, site) => spacesOf(site).find(x => x.kind === 'section' && (norm(x.name) === norm(name) || ((x.meta && x.meta.types) || []).some(t => norm(t) === norm(name))));
+  const shelfFeet = (name, site) => { const x = sectionFor(name, site); return x && x.shelfFt != null ? +x.shelfFt : null; };
+  async function setShelfFeet(name, ft, site){
+    const x = sectionFor(name, site);
+    if (x) return saveSpace(Object.assign({}, x, {shelfFt:ft}));
+    if (ft == null) return null;
+    return saveSpace({site:site || site0(), kind:'section', name:String(name).slice(0, 80), use:'sales', shelfFt:ft, meta:{types:[name]}});
+  }
+
+  // ---------- routines ----------
+  const fromRoutine = x => ({id:x.id, site:x.site, title:x.title, when:x.when_kind ?? x.when, day:x.day || null, role:x.role || 'staff',
+    zone:x.space_id ?? x.zone ?? null, whereText:x.where_text ?? x.whereText ?? '', where:{zone:x.space_id ?? x.zone ?? null, text:x.where_text ?? x.whereText ?? ''},
+    area:x.area || '', minutes:x.minutes ?? null, why:x.why || '', steps:Array.isArray(x.steps) ? x.steps : [], check:x.done_check ?? x.check ?? '', whatif:x.whatif || '',
+    photo:x.photo || '', active:x.active !== false, source:x.source || 'typed', sort:x.sort || 0});
+  function routines(o){ o = o || {};
+    return store().routines.filter(x => x.site === (o.site || site0()) && (o.all || x.active !== false) && (!o.when || x.when === o.when) && (!o.role || (RANK[x.role] || 1) <= (RANK[o.role] || 4)))
+      .sort((a, b) => (a.sort || 0) - (b.sort || 0) || String(a.title).localeCompare(b.title)); }
+  // Opening and closing checklists are the routines marked open / close, in order. Before facts.sql, the old list.
+  const hasChecklist = () => ready() && store().routines.some(x => x.site === site0() && (x.when === 'open' || x.when === 'close'));
+  function checklist(part){
+    if (hasChecklist()) return routines({when:part}).map(x => x.title);
+    const l = legacyChecklist(); return l ? (l[part] || []).slice() : null;
+  }
+  // Save a checklist from a one-step-per-line editor: same titles keep their steps, why and where; new ones are added;
+  // ones taken off are switched off (their know-how stays, so putting a step back brings it all back).
+  async function setChecklist(part, titles){
+    if (!ready()){ const sh = S().shifts || (S().shifts = {}); sh.lists = sh.lists || {}; const cur = sh.lists[site0()] || {open:[], close:[]}; cur[part] = titles.slice(); sh.lists[site0()] = cur; A.save(); return; }
+    const all = store().routines.filter(x => x.site === site0() && x.when === part), used = new Set();
+    const jobs = titles.map((t, i) => { const old = all.find(x => !used.has(x.id) && norm(x.title) === norm(t));
+      if (old){ used.add(old.id); return old.active !== false && old.sort === i ? null : saveRoutine(Object.assign({}, old, {active:true, sort:i})); }
+      return saveRoutine({site:site0(), title:t, when:part, role:'staff', sort:i, source:'typed'}); });
+    all.filter(x => !used.has(x.id) && x.active !== false).forEach(x => jobs.push(saveRoutine(Object.assign({}, x, {active:false}))));
+    await Promise.all(jobs.filter(Boolean));
+  }
+
+  // ---------- reading ----------
+  const siteName = s => (A.setupOf ? A.setupOf(s || site0()).name : '');
+  const LINKED = {
+    'business.name': s => siteName(s),
+    'business.type': s => { const t = A.setupOf ? A.setupOf(s || site0()).type : ''; return ((A.D.BUSINESS_TYPES[t] || {}).name) || t; },
+    'people.team': s => { const x = S().shifts; return ((x && x.team && x.team[s || site0()]) || []).length; },
+    'vendors.list': s => { const p = S().people; return ((p && p.vendors && p.vendors[s || site0()]) || []).filter(v => !v.status || v.status === 'Active').length; },
+    'routines.open': () => (checklist('open') || []).length,
+    'routines.close': () => (checklist('close') || []).length,
+    'building.spaces': s => spacesOf(s).length
+  };
+  function info(k, site){
+    const f = F[k], s = site || site0(); if (!f) return {val:undefined, src:'missing'};
+    if (LINKED[k]) return {val:LINKED[k](s), src:'linked'};
+    if (f.linked) return {val:undefined, src:'linked'};
+    if (ready() && CALC[k]){ const v = CALC[k](s); if (v !== undefined) return {val:v, src:'rooms'}; }
+    if (ready()){ const x = (store().facts[s] || {})[k]; if (x && x.val != null) return {val:x.val, src:x.source || 'typed', at:x.at, by:x.by}; }
+    else if (LEGACY[k]){ const v = LEGACY[k](); if (v != null) return {val:v, src:'legacy'}; }
+    if (f.def !== undefined) return {val:f.def, src:'default'};
+    return {val:undefined, src:'missing'};
+  }
+  const get = (k, site) => info(k, site).val;
+  const has = (k, site) => !['missing','default'].includes(info(k, site).src);
+
+  // ---------- writing ----------
+  const errText = e => A.plain(String((e && e.message) || e || '')).replace(/^fact-(type|range|unknown): /, '');
+  async function call(fn, args){
+    if (!sb) throw new Error('Not signed in');
+    const r = await sb.rpc(fn, args); if (r.error) throw r.error; return r.data; }
+  const offline = e => navigator.onLine === false || /failed to fetch|network|load failed/i.test(String((e && e.message) || e));
+  async function send(op){
+    try { return await call(op.fn, op.args); }
+    catch(e){ if (offline(e)){ cache.pending.push(op); keep(); return op.args.p && op.args.p.id; } throw e; }
+  }
+  async function set(k, v, o){ o = o || {};
+    const s = o.site || site0(), f = F[k];
+    if (!f || f.linked || (f.calc && f.kind === 'map')) throw new Error(f ? f.t + ' is changed on its own screen.' : 'Unknown fact ' + k);
+    if (v === '' || (typeof v === 'number' && !isFinite(v))) v = null;
+    const why = problem(k, v); if (why) throw new Error(why);
+    if (!canWrite(k)) throw new Error(f.see === 'owner' ? 'Only the owner can change ' + f.t.toLowerCase() + '.' : 'A store manager or the owner can change this.');
+    const st = store(), by = st.facts[s] = st.facts[s] || {}, before = by[k];
+    if (v == null) delete by[k]; else by[k] = {val:v, source:o.source || 'typed', at:new Date().toISOString(), by:A.myEmail || null};
+    keep();
+    if (A.demo) return true;
+    try { await send({fn:'fact_set', args:{p_site:s, p_key:k, p_val:v, p_source:o.source || 'typed'}}); return true; }
+    catch(e){ if (before) by[k] = before; else delete by[k]; keep(); throw new Error(errText(e)); }
+  }
+  const toSpaceRow = x => ({id:x.id, site:x.site || site0(), parent:x.parent || '', kind:x.kind || 'room', name:x.name, use:x.use || 'other', sqft:x.sqft ?? '', shelfFt:x.shelfFt ?? '',
+    len:x.len ?? '', wid:x.wid ?? '', level:x.level ?? '', customer:!!x.customer, taxUse:x.taxUse || '', ic:x.ic || '', notes:x.notes || '', photos:x.photos || [], meta:x.meta || {}, sort:x.sort || 0});
+  async function saveSpace(o){
+    if (!canEditPlaces()) throw new Error('A store manager or the owner can change rooms.');
+    const x = fromSpace(Object.assign({}, o, {id:o.id || (crypto.randomUUID ? crypto.randomUUID() : A.uid()), site:o.site || site0()}));
+    if (!x.name || !String(x.name).trim()) throw new Error('Give it a name first.');
+    if (x.sqft == null && x.len && x.wid) x.sqft = round1(x.len * x.wid);
+    const st = store(), i = st.spaces.findIndex(y => y.id === x.id), before = i >= 0 ? st.spaces[i] : null;
+    if (i >= 0) st.spaces[i] = x; else st.spaces.push(x); keep();
+    if (A.demo) return x.id;
+    try { await send({fn:'space_save', args:{p:toSpaceRow(x)}}); return x.id; }
+    catch(e){ if (before) st.spaces[i] = before; else st.spaces = st.spaces.filter(y => y.id !== x.id); keep(); throw new Error(errText(e)); }
+  }
+  async function removeSpace(id){
+    if (!canEditPlaces()) throw new Error('A store manager or the owner can change rooms.');
+    const st = store(), x = st.spaces.find(y => y.id === id); if (!x) return;
+    st.spaces.forEach(y => { if (y.parent === id) y.parent = x.parent; }); st.spaces = st.spaces.filter(y => y.id !== id);
+    st.routines.forEach(r => { if (r.zone === id){ r.zone = null; r.where = {zone:null, text:r.whereText}; } }); keep();
+    if (!A.demo) await send({fn:'space_remove', args:{p_id:id}});
+  }
+  const toRoutineRow = x => ({id:x.id, site:x.site || site0(), title:x.title, when:x.when || 'daily', day:x.day || '', role:x.role || 'staff', zone:x.zone || '', whereText:x.whereText || '', area:x.area || '',
+    minutes:x.minutes ?? '', why:x.why || '', steps:x.steps || [], check:x.check || '', whatif:x.whatif || '', photo:x.photo || '', active:x.active !== false, source:x.source || 'typed', sort:x.sort || 0});
+  async function saveRoutine(o){
+    if (!canEditPlaces()) throw new Error('A store manager or the owner can change routines.');
+    const z = o.where && o.where.zone !== undefined ? o.where.zone : o.zone, t = o.where && o.where.text !== undefined ? o.where.text : o.whereText;
+    const x = fromRoutine(Object.assign({}, o, {id:o.id || (crypto.randomUUID ? crypto.randomUUID() : A.uid()), site:o.site || site0(), zone:z ?? null, whereText:t || ''}));
+    if (!x.title || !String(x.title).trim()) throw new Error('Give the job a name first.');
+    if (!FD.WHEN.some(w => w[0] === x.when)) x.when = 'daily';
+    const st = store(), i = st.routines.findIndex(y => y.id === x.id), before = i >= 0 ? st.routines[i] : null;
+    if (i >= 0) st.routines[i] = x; else st.routines.push(x); keep();
+    if (A.demo) return x.id;
+    try { await send({fn:'routine_save', args:{p:toRoutineRow(x)}}); return x.id; }
+    catch(e){ if (before) st.routines[i] = before; else st.routines = st.routines.filter(y => y.id !== x.id); keep(); throw new Error(errText(e)); }
+  }
+  async function removeRoutine(id){
+    if (!canEditPlaces()) throw new Error('A store manager or the owner can change routines.');
+    const st = store(); st.routines = st.routines.filter(y => y.id !== id); keep();
+    if (!A.demo) await send({fn:'routine_remove', args:{p_id:id}});
+  }
+
+  // ---------- server copy ----------
+  async function pull(){
+    if (!sb || A.demo) return false;
+    const r = await sb.rpc('facts_read');
+    if (r.error){ if (/could not find the function|schema cache|does not exist/i.test(r.error.message || '')){ live = false; return false; } throw r.error; }
+    const d = r.data || {}, facts = {};
+    (d.facts || []).forEach(x => { (facts[x.site] = facts[x.site] || {})[x.key] = {val:x.val, source:x.source, at:x.at, by:x.by || null}; });
+    // anything still waiting to go up stays on top of the server copy
+    const wait = cache.pending.slice();
+    cache.rank = d.rank || 0; cache.facts = facts; cache.spaces = (d.spaces || []).map(fromSpace); cache.routines = (d.routines || []).map(fromRoutine);
+    live = true;
+    wait.forEach(op => { const a = op.args;
+      if (op.fn === 'fact_set'){ const by = cache.facts[a.p_site] = cache.facts[a.p_site] || {}; if (a.p_val == null) delete by[a.p_key]; else by[a.p_key] = {val:a.p_val, source:a.p_source}; }
+      if (op.fn === 'space_save'){ const x = fromSpace(a.p); cache.spaces = cache.spaces.filter(y => y.id !== x.id).concat([x]); }
+      if (op.fn === 'routine_save'){ const x = fromRoutine(Object.assign({}, a.p, {when_kind:a.p.when, space_id:a.p.zone || null, where_text:a.p.whereText, done_check:a.p.check})); cache.routines = cache.routines.filter(y => y.id !== x.id).concat([x]); }
+      if (op.fn === 'space_remove') cache.spaces = cache.spaces.filter(y => y.id !== a.p_id);
+      if (op.fn === 'routine_remove') cache.routines = cache.routines.filter(y => y.id !== a.p_id); });
+    keep(); return true;
+  }
+  async function flush(){
+    if (!sb || !cache.pending.length) return;
+    const ops = cache.pending.splice(0); keep();
+    for (const op of ops){ try { await call(op.fn, op.args); } catch(e){ if (offline(e)){ cache.pending.push(op); } else toast('A change to your store facts could not be saved: ' + errText(e)); } }
+    keep();
+  }
+
+  // ---------- one-time move of old values into the facts ----------
+  async function migrate(){
+    if (!ready()) return 0;
+    const s = site0(), st = store(), mark = st.migrated[s] || {};
+    let n = 0;
+    for (const k in LEGACY){
+      if (mark[k] || !canWrite(k)) continue;
+      const v = LEGACY[k](), cur = (st.facts[s] || {})[k];
+      if (v != null && !cur && !problem(k, v)){ try { await set(k, v, {source:'migrated'}); n++; } catch(e){ continue; } }
+      mark[k] = 1;
+    }
+    if (!mark.checklist && canEditPlaces()){
+      const l = legacyChecklist();
+      if (l && !st.routines.some(x => x.site === s && (x.when === 'open' || x.when === 'close'))){
+        for (const part of ['open','close']) for (const [i, t] of (l[part] || []).entries()){ try { await saveRoutine({site:s, title:t, when:part, role:'staff', sort:i, source:'migrated'}); n++; } catch(e){} } }
+      mark.checklist = 1;
+    }
+    // rooms the Space screen (space.js) kept on this device before facts.sql ran: state.spaces[site]
+    if (!mark.spaces && canEditPlaces()){
+      const loc = ((S().spaces || {})[s] || []).filter(x => x && x.name), ids = {};
+      for (const x of loc){ if (st.spaces.some(y => y.id === x.id || (y.site === s && norm(y.name) === norm(x.name) && y.kind === (x.kind || 'room')))) continue;
+        const id = crypto.randomUUID ? crypto.randomUUID() : A.uid(); ids[x.id] = id; }
+      for (const x of loc){ if (!ids[x.id]) continue;
+        try { await saveSpace(Object.assign({}, x, {id:ids[x.id], site:s, parent:x.parent ? (ids[x.parent] || x.parent) : null, source:'migrated'})); n++; } catch(e){} }
+      mark.spaces = 1;
+    }
+    if (!mark.shelf && canEditPlaces()){
+      const sh = cmp().shelf || {};
+      for (const sec in sh){ if (sh[sec] != null && shelfFeet(sec) == null){ try { await setShelfFeet(sec, +sh[sec]); n++; } catch(e){} } }
+      mark.shelf = 1;
+    }
+    st.migrated[s] = mark; keep();
+    return n;
+  }
+
+  // ---------- start (called by sync.js once the login's level is known) ----------
+  async function start(client){
+    sb = client;
+    // a staff login never keeps a copy of facts above its level (for example after a manager used this phone)
+    try { await flush(); await pull(); } catch(e){ /* offline: the device copy keeps working */ live = !!(cache.rank); }
+    if (live){ const n = await migrate().catch(() => 0); if (n) toast('Moved ' + n + ' store fact' + (n === 1 ? '' : 's') + ' into one place. See Store facts.'); }
+    setInterval(() => { if (document.visibilityState === 'visible') pull().catch(() => {}); }, 60000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') flush().then(pull).catch(() => {}); });
+    window.addEventListener('online', () => flush().then(pull).catch(() => {}));
+  }
+  if (A.demo) document.addEventListener('DOMContentLoaded', () => { migrate().catch(() => {}); });
+
+  // ---------- "Where this is used" ----------
+  function usedBy(k){ return (FD.USED[k] || []).filter(v => A.VIEWS[v]).map(v => ({id:v, t:A.VIEWS[v].t, ic:A.VIEWS[v].ic})); }
+  function usedLine(k, here){
+    const u = usedBy(k).filter(x => x.id !== here); if (!u.length) return null;
+    return h('p',{class:'small muted factused'}, h('span',{'aria-hidden':'true'},'🔗 '), 'Also used by ', u.map((x, i) => [i ? (i === u.length - 1 ? ' and ' : ', ') : '', A.viewOn(x.id) ? h('a',{href:'#/'+x.id}, x.t) : x.t]), '. Change it once and they all follow.');
+  }
+
+  // ---------- showing values ----------
+  const t12 = t => { if (!t) return ''; const [hh, mm] = t.split(':').map(Number); return ((hh % 12) || 12) + (mm ? ':' + String(mm).padStart(2,'0') : '') + (hh < 12 ? ' AM' : ' PM'); };
+  function hoursText(w){
+    if (!w) return '';
+    const parts = []; let i = 0; const D = FD.DAYS;
+    while (i < D.length){ const x = w[D[i][0]], key = JSON.stringify(x || null); let j = i; while (j + 1 < D.length && JSON.stringify(w[D[j + 1][0]] || null) === key) j++;
+      const days = D[i][1].slice(0, 3) + (j > i ? '–' + D[j][1].slice(0, 3) : '');
+      parts.push(days + ' ' + (x ? t12(x[0]) + '–' + t12(x[1]) : 'closed')); i = j + 1; }
+    return parts.join(', ');
+  }
+  function show(k, v){
+    const f = F[k]; if (v == null || v === '') return '—';
+    if (f.kind === 'sqft') return Math.round(v).toLocaleString() + ' sq ft';
+    if (f.kind === 'percent') return Math.round(v * 1000) / 10 + '%';
+    if (f.kind === 'money') return '$' + (+v).toLocaleString();
+    if (f.kind === 'boolean') return v ? 'Yes' : 'No';
+    if (f.kind === 'choice') return (f.opts.find(o => o[0] === v) || [v, v])[1];
+    if (f.kind === 'hours') return hoursText(v);
+    if (f.kind === 'map') return Object.entries(v).map(([u, n]) => ((FD.SPACE_USES[u] || {}).t || (FD.TAX_USES.find(t => t[0] === u) || [u, u])[1]) + ' ' + Math.round(n).toLocaleString()).join(' · ') + ' sq ft';
+    if (k === 'people.team') return v + (v === 1 ? ' person' : ' people');
+    if (k === 'vendors.list') return v + ' active';
+    if (k === 'routines.open' || k === 'routines.close') return v + (v === 1 ? ' step' : ' steps');
+    if (k === 'building.spaces') return v ? v + (v === 1 ? ' place' : ' places') : 'None yet';
+    return String(v);
+  }
+  const SRCTXT = {typed:'✎ You typed it', voice:'🎙️ From what you said', photo:'📷 From a photo', import:'📥 Imported', migrated:'↪ Moved from an older screen', records:'🗂️ From your records',
+    rooms:'🏠 Added up from your rooms', linked:'🔗 Kept on its own screen', default:'Starting value', legacy:'Still on an older screen', missing:'○ Not set yet'};
+
+  // a small editor for one fact; calls done() after saving
+  function editor(k, done){
+    const f = F[k], cur = get(k), wrap = h('div',{class:'row facted'});
+    let inp;
+    if (f.kind === 'choice') inp = h('select',{'aria-label':f.t}, h('option',{value:''},'—'), f.opts.map(o => h('option',{value:o[0], selected:o[0] === cur}, o[1])));
+    else if (f.kind === 'percent') inp = h('input',{type:'number', min:'0', max:'95', step:'1', value:cur != null ? Math.round(cur * 100) : '', 'aria-label':f.t + ' (percent)', style:'width:6rem'});
+    else if (['number','sqft','money'].includes(f.kind)) inp = h('input',{type:'number', min:String(f.min ?? 0), step:'any', value:cur ?? '', 'aria-label':f.t, style:'width:8rem'});
+    else if (f.kind === 'hours') return hoursEditor(k, done);
+    else inp = h('input',{type:'text', maxlength:'400', value:cur ?? '', 'aria-label':f.t});
+    const save = async () => {
+      let v = inp.value.trim();
+      v = v === '' ? null : f.kind === 'percent' ? +v / 100 : ['number','sqft','money'].includes(f.kind) ? +v : v;
+      try { await set(k, v); toast('Saved. Everything that uses it now has it.'); done && done(); } catch(e){ toast(e.message); }
+    };
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); save(); } });
+    wrap.append(inp, f.kind === 'percent' ? h('span',{class:'small'},'%') : f.kind === 'sqft' ? h('span',{class:'small'},'sq ft') : null, h('button',{class:'btn sm', type:'button', onclick:save}, 'Save'));
+    return wrap;
+  }
+  function hoursEditor(k, done){
+    const cur = get(k) || {mon:['10:00','18:00'], tue:['10:00','18:00'], wed:['10:00','18:00'], thu:['10:00','18:00'], fri:['10:00','18:00'], sat:['10:00','16:00'], sun:null};
+    const w = JSON.parse(JSON.stringify(cur)), grid = h('div',{class:'hohours'});
+    FD.DAYS.forEach(([d, name]) => { const x = w[d];
+      const o = h('input',{type:'time', value:x ? x[0] : '10:00', 'aria-label':name + ' opens', disabled:!x}), c = h('input',{type:'time', value:x ? x[1] : '18:00', 'aria-label':name + ' closes', disabled:!x});
+      const cb = h('input',{type:'checkbox', checked:!!x});
+      const sync = () => { w[d] = cb.checked ? [o.value || '10:00', c.value || '18:00'] : null; o.disabled = c.disabled = !cb.checked; };
+      cb.onchange = o.onchange = c.onchange = sync;
+      grid.append(h('label',{class:'checkrow'}, cb, name), o, c); });
+    return h('div',{class:'grid'}, grid, h('div',{class:'row'}, h('button',{class:'btn sm', type:'button', onclick:async () => {
+      try { await set(k, w); toast('Hours saved. Checklists, the handbook and June use them now.'); done && done(); } catch(e){ toast(e.message); } }}, 'Save hours')));
+  }
+
+  // ---------- "Say it": typed or spoken sentences into fields, with plain rules (no AI) ----------
+  const DAYIX = {mon:0, tue:1, wed:2, thu:3, fri:4, sat:5, sun:6};
+  const dayKey = w => { const m = String(w).toLowerCase().slice(0, 3); return m in DAYIX ? m : (m === 'thr' || m === 'thu' ? 'thu' : null); };
+  const to24 = (hh, mm, ap, close, openH) => { hh = +hh; mm = +(mm || 0);
+    if (ap) { ap = ap.toLowerCase(); if (ap.startsWith('p') && hh < 12) hh += 12; if (ap.startsWith('a') && hh === 12) hh = 0; }
+    else if (close ? (hh <= 11 && (openH == null || hh <= openH)) || hh <= 9 : hh <= 6) hh += 12; // "10 to 6" means 10 AM to 6 PM
+    return String(hh).padStart(2,'0') + ':' + String(mm).padStart(2,'0'); };
+  const DAYRE = '(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)[a-z]*';
+  const TRE = '(\\d{1,2})(?::(\\d{2}))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?';
+  function parse(text, base){
+    const t = ' ' + String(text || '').replace(/\s+/g, ' ') + ' ', low = t.toLowerCase(), out = [];
+    const add = (key, val, said) => { if (F[key] && !problem(key, val) && !out.some(x => x.key === key)) out.push({key, val, said:said.trim()}); };
+    const numOf = s => +String(s).replace(/,/g, '');
+    // square feet
+    const sq = /(\d[\d,]*(?:\.\d+)?)\s*(?:sq\.?\s*f(?:ee)?t\.?|square\s*f(?:ee|oo)t|sf\b)/gi; let m;
+    while ((m = sq.exec(t))){ const before = low.slice(Math.max(0, m.index - 60), m.index), n = numOf(m[1]);
+      if (/sell|sales|store floor|shop floor|retail/.test(before)) add('building.sales_floor_sqft', n, m[0]);
+      else if (/building|total|whole|all/.test(before)) add('building.total_sqft', n, m[0]); }
+    // rooms: "the front room is 20 by 30"
+    const rm = /\b(?:the\s+)?([a-z][a-z ]{1,30}?\s(?:room|area|office|kitchen|basement|attic|apartment(?: [a-c])?|stockroom|back room))\s+(?:is\s+)?(?:about\s+)?(\d+(?:\.\d+)?)\s*(?:ft|feet|')?\s*(?:x|by)\s*(\d+(?:\.\d+)?)/gi;
+    while ((m = rm.exec(t))){ const name = m[1].trim().replace(/^((the|our|my|and|then|also|plus|a|an)\s+)+/i, ''); const len = +m[2], wid = +m[3];
+      if (len > 0 && wid > 0 && len < 1000 && wid < 1000) out.push({space:{name:name.charAt(0).toUpperCase() + name.slice(1), kind:'room', len, wid, sqft:round1(len * wid),
+        use:/apartment|airbnb|rental/i.test(name) ? 'rental' : /office/i.test(name) ? 'office' : /stock|back room|storage|basement|attic/i.test(name) ? 'stock' : /kitchen/i.test(name) ? 'kitchen' : 'sales'}, said:m[0].trim()}); }
+    // hours: "Monday through Friday 10 to 6", "Saturday 10-4", "closed Sundays"
+    const w = Object.assign({}, base || get('hours.week') || {}); let hoursHit = [];
+    const span = new RegExp(DAYRE + '(?:\\s*(?:-|–|to|through|thru)\\s*' + DAYRE + ')?\\s*(?:from\\s*)?' + TRE + '\\s*(?:-|–|to|until|till)\\s*' + TRE, 'gi');
+    while ((m = span.exec(t))){ const a = dayKey(m[1]), b = m[2] ? dayKey(m[2]) : a; if (a == null || b == null) continue;
+      const o = to24(m[3], m[4], m[5], false), c = to24(m[6], m[7], m[8], true, +o.slice(0, 2));
+      for (let i = DAYIX[a]; ; i = (i + 1) % 7){ w[FD.DAYS[i][0]] = [o, c]; if (i === DAYIX[b]) break; }
+      hoursHit.push(m[0]); }
+    const shut = new RegExp('closed\\s+(?:on\\s+)?' + DAYRE + '(?:\\s*(?:and|&|,)\\s*' + DAYRE + ')?', 'gi');
+    while ((m = shut.exec(t))){ [m[1], m[2]].filter(Boolean).forEach(d => { const k = dayKey(d); if (k) w[k] = null; }); hoursHit.push(m[0]); }
+    if (hoursHit.length){ FD.DAYS.forEach(([d]) => { if (!(d in w)) w[d] = null; }); add('hours.week', w, hoursHit.join('; ')); }
+    // margin
+    if ((m = /(\d{1,2}(?:\.\d)?)\s*%\s*(?:gross\s*)?margin|margin\s*(?:target\s*)?(?:of|is|at|to)?\s*(?:at\s*least\s*)?(\d{1,2}(?:\.\d)?)\s*%/i.exec(t))) add('money.margin_target', +(m[1] || m[2]) / 100, m[0]);
+    // place
+    if ((m = /\b([A-Z][a-z]+)\s+County\b/.exec(t))) add('business.county', m[1], m[0]);
+    if ((m = /\bin\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?),?\s+(A[KLRZ]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])\b/.exec(t))){ add('business.city', m[1], m[0]); add('business.state', m[2], m[0]); }
+    if ((m = /(?:opened|started|founded|since|open since)\s+(?:in\s+)?((?:18|19|20)\d\d)\b/i.exec(t))) add('business.year_started', +m[1], m[0]);
+    if ((m = /\bi\s+(?:usually\s+)?work\s+(?:about\s+|around\s+)?(\d{1,3})\s*hours/i.exec(t))) add('owner.hours_per_week', +m[1], m[0]);
+    if ((m = /\b(?:we|i)\s+own\s+(?:the|our|this)\s+building/i.exec(t))) add('building.ownership', 'own', m[0]);
+    else if ((m = /\b(?:we|i)\s+(?:rent|lease)\b/i.exec(t))) add('building.ownership', 'rent', m[0]);
+    if ((m = /\b(?:in|inside)\s+(?:the\s+)?downtown/i.exec(t))) add('business.downtown', 'yes', m[0]);
+    if ((m = /\bhistoric\s+(?:building|district)/i.exec(t))) add('building.historic', 'yes', m[0]);
+    return out;
+  }
+
+  function sayCard(done){
+    const ta = h('textarea',{rows:'3', maxlength:'2000', placeholder:'For example: The front room is 22 by 40, the middle room is 18 by 30. We\'re open Monday through Friday 10 to 6, Saturday 10 to 4, closed Sunday. We aim for 50% margin. We own the building, in Antigo, WI, Langlade County.', 'aria-label':'Say or type facts about your store'});
+    const res = h('div',{class:'grid'});
+    const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const mic = Rec ? h('button',{class:'btn ghost sm', type:'button', onclick:() => { try { const r = new Rec(); r.lang = 'en-US'; r.interimResults = false;
+      r.onresult = e => { ta.value = (ta.value ? ta.value + ' ' : '') + e.results[0][0].transcript; read(); }; r.onerror = () => toast('Couldn\'t hear that. Try again, or type it.'); r.start(); mic.textContent = '🎙️ Listening…'; r.onend = () => mic.textContent = '🎙️ Say it'; } catch(e){ toast('Talking isn\'t available in this browser. Type it instead.'); } }}, '🎙️ Say it') : null;
+    function read(){
+      const found = parse(ta.value); res.replaceChildren();
+      if (!ta.value.trim()) return;
+      if (!found.length){ res.append(h('p',{class:'small'},'Nothing the app recognizes yet. Try a size ("the front room is 20 by 30"), hours ("open Monday to Friday 10 to 6") or a margin ("50% margin").')); return; }
+      const ticks = found.map(x => { const cb = h('input',{type:'checkbox', checked:true}); const ok = x.key ? canWrite(x.key) : canEditPlaces();
+        if (!ok) cb.checked = cb.disabled = true;
+        return {x, cb, row:h('label',{class:'checkrow'}, cb, h('span',null, h('b',null, x.key ? F[x.key].t + ': ' : 'New room: '), x.key ? show(x.key, x.val) : x.space.name + ', ' + x.space.len + ' × ' + x.space.wid + ' ft = ' + x.space.sqft.toLocaleString() + ' sq ft (' + FD.SPACE_USES[x.space.use].t.toLowerCase() + ')',
+          h('span',{class:'small muted'}, ' · heard "' + x.said + '"'), ok ? null : h('span',{class:'small'}, ' (a manager or the owner saves this)')))}; });
+      res.append(h('p',{class:'small'}, h('b',null,'Here\'s what the app heard.'), ' Untick anything that\'s wrong, then save. Nothing is saved until you do.'), ...ticks.map(x => x.row),
+        h('button',{class:'btn', type:'button', onclick:async () => { let n = 0;
+          for (const {x, cb} of ticks){ if (!cb.checked || cb.disabled) continue;
+            try { if (x.key) await set(x.key, x.val, {source:'voice'}); else await saveSpace(Object.assign({site:site0(), source:'voice'}, x.space)); n++; } catch(e){ toast(e.message); } }
+          if (n){ toast('Saved ' + n + '. Every screen that uses them has them now.'); ta.value = ''; done && done(); } }}, 'Save these'));
+    }
+    ta.addEventListener('input', () => { clearTimeout(ta._t); ta._t = setTimeout(read, 500); });
+    return h('div',{class:'card grid factsay'}, h('h2',null,'Tell the app in your own words'),
+      h('p',{class:'small muted'}, 'Talk or type the way you\'d tell a new manager. The app picks out sizes, hours, margin and place with plain rules, shows you what it heard, and saves only what you tick.'),
+      ta, h('div',{class:'row'}, mic, h('button',{class:'btn ghost sm', type:'button', onclick:read}, 'Read it')), res);
+  }
+
+  // ---------- rooms editor (#/facts/rooms) ----------
+  function roomsView(v){
+    v.append(head('This store · ' + siteName(), 'Rooms and sections', 'Each room once, with its size and what it\'s used for. Every screen that needs a size adds it up from here: How you compare, the tax split, licenses, and where things are for training.'));
+    const back = h('p',null, h('a',{href:'#/facts'},'← All store facts'));
+    v.append(back);
+    if (!ready()){ v.append(notReady()); return; }
+    const list = spaces(), edit = canEditPlaces(), byId = {}; list.forEach(x => byId[x.id] = x);
+    const top = list.filter(x => !x.parent || !byId[x.parent]), kids = id => list.filter(x => x.parent === id);
+    const tot = info('building.total_sqft'), sales = info('building.sales_floor_sqft'), shelf = info('building.shelf_ft');
+    v.append(h('div',{class:'card factsum'}, h('div',{class:'row'},
+      h('div',null, h('span',{class:'small muted'},'Whole building'), h('b',{class:'big'}, show('building.total_sqft', tot.val))),
+      h('div',null, h('span',{class:'small muted'},'Selling floor'), h('b',{class:'big'}, show('building.sales_floor_sqft', sales.val))),
+      h('div',null, h('span',{class:'small muted'},'Feet of shelf'), h('b',{class:'big'}, shelf.val != null ? Math.round(shelf.val) + ' ft' : '—'))),
+      get('building.sqft_by_use') ? h('p',{class:'small'}, show('building.sqft_by_use', get('building.sqft_by_use'))) : null,
+      canSee('building.sqft_by_tax_use') && get('building.sqft_by_tax_use') ? h('p',{class:'small'}, h('b',null,'For the tax split: '), show('building.sqft_by_tax_use', get('building.sqft_by_tax_use')), h('span',{class:'muted'},' (ask your tax preparer before you rely on it)')) : null,
+      usedLine('building.sales_floor_sqft', 'facts')));
+    const row = (x, depth) => { const u = FD.SPACE_USES[x.use] || FD.SPACE_USES.other;
+      const bits = [x.sqft != null ? Math.round(x.sqft).toLocaleString() + ' sq ft' : null, x.len && x.wid ? x.len + ' × ' + x.wid + ' ft' : null, x.shelfFt != null ? x.shelfFt + ' ft of shelf' : null,
+        x.level != null ? (x.level <= 0 ? 'basement' : 'floor ' + x.level) : null, x.customer ? 'customers come here' : null].filter(Boolean).join(' · ');
+      return h('div',{class:'item factroom', style:'margin-left:' + (depth * 1.2) + 'rem'}, h('div',{class:'row'}, h('b',null, (x.ic || u.ic) + ' ' + x.name), h('span',{class:'chip'}, u.t)),
+        bits ? h('span',{class:'small muted'}, bits) : null, x.notes ? h('span',{class:'small'}, x.notes) : null,
+        edit ? h('div',{class:'row'}, h('button',{class:'linkbtn small', type:'button', onclick:() => form(x)}, 'Change'),
+          x.kind !== 'section' && x.kind !== 'spot' ? h('button',{class:'linkbtn small', type:'button', onclick:() => form({parent:x.id, kind:'section', use:x.use})}, '+ Section inside') : null,
+          h('button',{class:'linkbtn small', type:'button', onclick:async () => { if (!confirm('Remove ' + x.name + '? Anything inside it moves up a level.')) return; try { await removeSpace(x.id); A.route(); } catch(e){ toast(e.message); } }}, 'Remove')) : null); };
+    const tree = h('div',{class:'list'});
+    const walk = (x, d) => { tree.append(row(x, d)); kids(x.id).forEach(k => walk(k, d + 1)); };
+    top.forEach(x => walk(x, 0));
+    if (!list.length) tree.append(h('p',{class:'muted'}, 'No rooms yet. Start with the room customers walk into first. A tape measure and two numbers (length and width) is all it takes.'));
+    const box = h('div');
+    function form(x){
+      x = Object.assign({kind:'room', use:'sales'}, x || {});
+      const f = h('form',{class:'card grid'}, h('h2',null, x.id ? 'Change ' + x.name : x.kind === 'section' ? 'Add a section' : 'Add a room'),
+        h('div',{class:'grid g2'},
+          h('label',{class:'f'},'Name', h('input',{name:'name', type:'text', maxlength:'80', required:true, value:x.name || '', placeholder:x.kind === 'section' ? 'Manga wall' : 'Front room'})),
+          h('label',{class:'f'},'What it is', h('select',{name:'kind'}, FD.SPACE_KINDS.map(([k, t]) => h('option',{value:k, selected:k === x.kind}, t)))),
+          h('label',{class:'f'},'Used for', h('select',{name:'use'}, Object.entries(FD.SPACE_USES).map(([k, u]) => h('option',{value:k, selected:k === x.use}, u.ic + ' ' + u.t)))),
+          h('label',{class:'f'},'Inside', h('select',{name:'parent'}, h('option',{value:''},'Nothing (top level)'), list.filter(y => y.id !== x.id).map(y => h('option',{value:y.id, selected:y.id === x.parent}, y.name)))),
+          h('label',{class:'f'},'Length (ft)', h('input',{name:'len', type:'number', min:'0', step:'0.5', value:x.len ?? ''})),
+          h('label',{class:'f'},'Width (ft)', h('input',{name:'wid', type:'number', min:'0', step:'0.5', value:x.wid ?? ''})),
+          h('label',{class:'f'},'Square feet', h('input',{name:'sqft', type:'number', min:'0', step:'1', value:x.sqft ?? '', placeholder:'Length × width'}), h('span',{class:'small muted'},'Leave empty and the app multiplies length by width. Sections inside a room don\'t add to the building.')),
+          h('label',{class:'f'},'Feet of shelf', h('input',{name:'shelfFt', type:'number', min:'0', step:'1', value:x.shelfFt ?? ''}), h('span',{class:'small muted'},'Add up the shelf runs, one shelf high (a 3 ft bay with 6 shelves = 18 ft).')),
+          h('label',{class:'f'},'Floor', h('input',{name:'level', type:'number', min:'-3', max:'30', step:'1', value:x.level ?? '', placeholder:'1 = street level, 0 = basement'})),
+          canSee('building.sqft_by_tax_use') ? h('label',{class:'f'},'For taxes it counts as', h('select',{name:'taxUse'}, h('option',{value:''},'Same as its use'), FD.TAX_USES.map(([k, t]) => h('option',{value:k, selected:k === x.taxUse}, t)))) : null),
+        h('label',{class:'checkrow'}, h('input',{type:'checkbox', name:'customer', checked:!!x.customer}), 'Customers come in here'),
+        h('label',{class:'f'},'Notes', h('textarea',{name:'notes', rows:'2', maxlength:'1000'}, x.notes || '')),
+        h('div',{class:'row'}, h('button',{class:'btn', type:'submit'},'Save'), h('button',{class:'btn quiet', type:'button', onclick:() => box.replaceChildren()},'Cancel')));
+      f.addEventListener('submit', async e => { e.preventDefault(); const d = new FormData(f), n = k => d.get(k) === '' || d.get(k) == null ? null : +d.get(k);
+        const o = Object.assign({}, x, {name:String(d.get('name')).trim(), kind:d.get('kind'), use:d.get('use'), parent:d.get('parent') || null, len:n('len'), wid:n('wid'), sqft:n('sqft'),
+          shelfFt:n('shelfFt'), level:n('level'), customer:!!d.get('customer'), notes:String(d.get('notes') || '').trim()});
+        if (d.has('taxUse')) o.taxUse = d.get('taxUse') || null;
+        if (o.sqft == null && o.len && o.wid) o.sqft = round1(o.len * o.wid);
+        try { await saveSpace(o); toast('Saved. Sizes everywhere add up from it now.'); A.route(); } catch(err){ toast(err.message); } });
+      box.replaceChildren(f); f.querySelector('input[name=name]').focus();
+    }
+    v.append(h('div',{class:'card'}, h('h2',null,'Your building'), tree, edit ? h('div',{class:'row'}, h('button',{class:'btn', type:'button', onclick:() => form()}, '+ Add a room')) : h('p',{class:'small muted'},'A store manager or the owner adds and changes rooms.')), box);
+    if (edit) v.append(sayCard(() => A.route()));
+  }
+
+  function notReady(){
+    return h('div',{class:'card warn', role:'note'}, h('p',null, h('b',null,'One step left: '), 'store facts need their place in your database. The owner runs supabase/facts.sql once in Supabase (2 minutes). Until then each screen keeps using its own copy, and nothing is lost.'),
+      A.sqlLinks ? A.sqlLinks('facts.sql') : null);
+  }
+
+  // ---------- the screen ----------
+  function view(v){
+    if (A.param() === 'rooms') return roomsView(v);
+    v.append(head('This store · ' + siteName(), 'Your store, once', 'Tell the app each thing about your store one time. Every screen that needs it reads it from here, so nothing is typed twice and nothing drifts.'));
+    if (!ready()) v.append(notReady());
+    const mine = rankNow(), open = {};
+    const draw = () => A.route();
+    // how much the app knows: warm, never a scold
+    const told = Object.keys(F).filter(k => !F[k].linked && !F[k].secret && !(F[k].calc && F[k].kind === 'map') && canSee(k));
+    const have = told.filter(k => has(k)).length;
+    if (ready()) v.append(h('div',{class:'card factprog'}, h('div',{class:'row'}, h('b',null, have === told.length ? 'The app knows your store. 🎉' : 'The app knows ' + have + ' of ' + told.length + ' things about your store'),
+      h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:' + Math.round(100 * have / Math.max(1, told.length)) + '%'}))),
+      h('p',{class:'small muted'}, have === told.length ? 'Change anything here and every screen that uses it follows.' : 'No rush. Each one you add fills in the screens that use it, and you never type it again.')));
+    if (ready() && mine >= 3) v.append(sayCard(draw));
+    FD.GROUPS.forEach(g => {
+      const keys = Object.keys(F).filter(k => F[k].g === g.id && canSee(k) && !(F[k].calc && F[k].kind === 'map'));
+      if (!keys.length) return;
+      const card = h('div',{class:'card factgroup', id:'facts-' + g.id}, h('h2',null, h('span',{'aria-hidden':'true'}, g.ic + ' '), g.t), h('p',{class:'small muted'}, g.what));
+      if (g.id === 'building') card.append(h('p',null, h('a',{class:'btn ghost sm', href:A.VIEWS.space && A.viewOn('space') ? '#/space' : '#/facts/rooms'}, '🏠 Rooms and sections (' + spaces().length + ')'), ' ', h('span',{class:'small muted'}, 'Sizes below add up from your rooms.')));
+      keys.forEach(k => { const f = F[k], x = info(k), slot = h('div');
+        const value = f.secret ? h('span',{class:'muted'}, 'Kept private') : h('b',null, show(k, x.val));
+        const link = k === 'building.spaces' && A.VIEWS.space && A.viewOn('space') ? '#/space' : f.linked;
+        const act = f.linked ? (A.viewOn((f.linked.match(/^#\/([a-z]+)/) || [])[1] || '') || f.linked.startsWith('#/facts') ? h('a',{class:'linkbtn small', href:link}, 'Open') : null)
+          : (canWrite(k) && !(x.src === 'rooms') ? h('button',{class:'linkbtn small', type:'button', 'aria-expanded':'false', onclick:e => { const on = !open[k]; open[k] = on; e.target.setAttribute('aria-expanded', String(on)); slot.replaceChildren(on ? editor(k, draw) : ''); }}, x.val == null ? 'Add' : 'Change') : null);
+        const u = usedBy(k).filter(y => y.id !== 'facts');
+        card.append(h('div',{class:'factrow'}, h('div',{class:'factline'}, h('span',{class:'factlbl'}, f.t), value, act),
+          h('p',{class:'small muted factmeta'}, SRCTXT[x.src] || '', x.at && x.src !== 'linked' ? ' · ' + A.fmtDate(String(x.at).slice(0, 10)) : '',
+            u.length ? [' · 🔗 Used by ', u.map((y, i) => [i ? ', ' : '', A.viewOn(y.id) ? h('a',{href:'#/' + y.id}, y.t) : y.t])] : null),
+          f.help && helpNew() && !f.linked ? h('p',{class:'small factmeta'}, f.help) : null, slot)); });
+      v.append(card);
+    });
+    v.append(h('p',{class:'small muted'}, '🔒 Each fact shows only to the levels that need it: open hours and rooms to everyone, the margin target to shift leads and up, your own hours and whether you own the building to you only. Passwords, bank and card numbers never go here.'));
+  }
+  const helpNew = () => !(A.helpLevel && A.helpLevel() === 'expert');
+
+  A.facts = {get, info, has, set, ready, problem, parse, show, hoursText, spaces, saveSpace, removeSpace, floorZones, shelfFeet, setShelfFeet, sectionFor,
+    routines, saveRoutine, removeRoutine, checklist, setChecklist, usedBy, usedLine, canWrite, canEditPlaces, start, pull, flush, migrate, editor};
+  A.floorZones = floorZones;
+  A.register({id:'facts', name:'Store facts', what:'Everything about your store told once (rooms and sizes, hours, place, margin target, routines) and reused by every screen.', tiers:['staff','lead','manager','owner'],
+    views:{facts:{t:'Store facts', ic:'🧱', render:view, min:'lead', area:'settings', group:'This store'}}});
+  Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('facts')) t.modules.push('facts'); });
+  document.addEventListener('DOMContentLoaded', () => { if (A.addScreenTips) A.addScreenTips({facts:'Each thing about your store, told once. Change it here and every screen that uses it follows. "Also used by" shows where.'}); });
+})();

@@ -955,3 +955,18 @@ body:has(.junefab:not([hidden])) main{padding-bottom:96px}
 .spq{display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap}
 .spmove h3{margin-bottom:.3rem}
 .spidea summary{cursor:pointer;font-weight:600;padding:.3rem 0}
+
+/* Store facts (facts.js) */
+.factrow{display:grid;gap:.15rem;padding:.65rem 0;border-top:1px solid var(--line)}
+.factline{display:flex;flex-wrap:wrap;align-items:baseline;gap:.3rem .8rem}
+.factlbl{flex:1 1 13rem;color:var(--muted)}
+.factmeta{margin:0}
+.factused{margin:0}
+.factprog .row{justify-content:space-between;align-items:center}
+.factprog .bar{flex:1 1 10rem;max-width:20rem;height:10px;border-radius:99px;background:var(--sky-soft);overflow:hidden;display:block}
+.factprog .bar i{display:block;height:100%;background:var(--calm);border-radius:99px}
+.factsum .row{gap:1.5rem}
+.factsum .row > div{display:grid;gap:.1rem}
+.factsum .big{font-size:1.35rem}
+.factroom .row{justify-content:space-between}
+.cl-why{display:inline}
