@@ -36,7 +36,7 @@
              'Hiring':['hire'], 'Training and files':['training','skills','independence','hr'], 'Quests and bonuses':['quests'], 'Hear from the team':['teamvoice','voicesum']},
     stock:  {'Shelves':['inventory','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['titles','orders','catalogs','pricing','receiving','allin','wantbook','listorder','tobuy','testbuys','orderlog','keepstock','trends','mailwatch'],
              'Vendors':['vendors','vendorsetup']},
-    grow:   {'Customers and community':['whois','customers','phone','custvoice','events','impact'], 'Get the word out':['social','post'], 'Plans':['decide','ripple','opps'], 'More':[]},
+    grow:   {'Customers and community':['whois','customers','phone','custvoice','events','impact'], 'Get the word out':['social','post'], 'Plans':['decide','ripple','opps'], 'Your space':['space'], 'More':[]},
     settings: {'This store':['start','setup','bizinfo','papers','modules','logins','safety','scanner']}
   };
   // Screens reached by link only, so the right area lights up and the back link goes there.
