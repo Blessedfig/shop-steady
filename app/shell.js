@@ -445,10 +445,25 @@
     } catch(err){ gate(/invalid|expired|code/i.test(err.message||'') ? 'That code did not match. Codes change every 30 seconds: type the one showing now.' : 'Could not check the code. Try again in a moment.', true); $('mfaCode').select(); }
   });
   $('mfaCancel').addEventListener('click', () => { mfaStep(false); sb.auth.signOut(); });
-  $('signOut').addEventListener('click', () => sb.auth.signOut());
+  // Sign out: send anything not saved yet, then wipe this device's copy of the store (sync.js forget) so the next
+  // person on this phone or tablet, or whoever finds a lost one, can't read it. If changes can't be sent (offline),
+  // ask first: keeping the copy means they go out at the next sign-in.
+  $('signOut').addEventListener('click', async () => {
+    const sy = window.SSApp.sync;
+    if (sy && sy.flush){
+      const left = await sy.flush();
+      if (left && !confirm(left+' change'+(left === 1 ? ' has' : 's have')+' not reached the shared copy yet (no connection?).\n\nOK: sign out and keep them on this device until you sign in again.\nCancel: stay signed in and try again when you\'re online.')) return;
+      if (!left){ try { await sy.forget(); sy.clearWho(); } catch(e){} }
+    }
+    sb.auth.signOut();
+  });
   $('pwChange').addEventListener('click', () => { if (window.SSPw && user) SSPw.change(sb, user); });
   async function onSession(session){
-    if (!session){ user = null; mfaStep(false); gate(''); return; }
+    if (!session){
+      // signed out some other way (timed out, or 'sign out other devices' from another phone): wipe the copy if nothing is waiting to send
+      const sy = window.SSApp.sync;
+      if (user && sy && sy.waiting && !sy.waiting()) try { await sy.forget(); sy.clearWho(); } catch(e){}
+      user = null; mfaStep(false); gate(''); return; }
     if (user && user.id === session.user.id) return;
     const r = await sb.rpc('is_desk_member');
     if (r.error || !r.data){ gate(r.error ? 'Could not check access. Try reloading.' : 'This email is not on the staff list yet. Ask the owner to add you.', true); await sb.auth.signOut(); return; }
