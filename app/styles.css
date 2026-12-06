@@ -1009,3 +1009,7 @@ li.right{font-weight:600;color:var(--pine)}
 .rrtip{margin:0}
 /* a hidden grid stays hidden (Expenses' meal questions showed for every category: .grid's display beat [hidden]) */
 .grid[hidden]{display:none}
+/* post mistake checker (social.js): warns, never blocks */
+.postcheck{border-left:4px solid var(--mustard);background:#FFFBEE;border-radius:8px;padding:.45rem .7rem;margin:.2rem 0}
+.postcheck ul{margin:.3rem 0 0;padding-left:1.1rem}.postcheck li{margin:.2rem 0}
+.postcheck.ok{border-left-color:var(--pine,#2f5d46);background:transparent}
