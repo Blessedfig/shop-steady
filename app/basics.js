@@ -1,0 +1,364 @@
+// How business works: plain-language lessons for people new to running a business, and the "What am I missing?" checkup.
+// Paced like a good game tutorial: nothing up front, one idea at a time, taught on the screen where you need it,
+// learn by doing (your own numbers in the sliders, ticks that link to the real screen), and depth only if you ask.
+//   #/basics          every lesson by chapter, with the checkup at the top. Never required reading.
+//   #/lesson/<id>     one lesson: why now, the 30-second version, 3-5 "do this" steps to tick, your numbers,
+//                     proof to keep, when to get a professional, then optional "go deeper" parts and sources.
+//   #/checkup         "What am I missing?": one tap-to-answer question at a time, then what to look at first.
+//   Tips: the first time someone opens a screen in SSBasicsData.tipAt (Loans, Expenses, Till...), one line from the
+//   matching lesson shows at the top, once, with "Show me (N min)" and "Got it". When ramp.js's coach is in the build
+//   (A.addScreenTips), the coach shows them instead, so a screen never gets two tips. Tips can be turned off on #/basics.
+// For other screens and the new-owner plans (ramp.js):
+//   A.basicsLesson(id)   -> {id, t, ic, now, min} or null
+//   A.basicsProgress(id) -> {done, total} (core steps only; "go deeper" never counts)
+//   A.checkupGaps()      -> [{id, t, why, href, level}] most urgent first; level 'urgent' | 'soon' | 'later'
+//   A.basicsTip(id)      -> the tip card for a lesson, to drop into any screen by hand
+// Content: basics-data.js. Lesson ticks, tips seen and checkup answers stay on this device (like guide progress).
+(function(){
+  const A = window.SSApp, D = window.SSBasicsData; if (!A || !D) return;
+  const {h, head} = A;
+  const S = () => A.state();
+  const L = D.lessons;
+  const RANK = {staff:1, lead:2, manager:3, owner:4};
+  const myRank = () => RANK[S().tier] || 1;
+  const usd = n => (n < 0 ? '-$' : '$') + Math.round(Math.abs(n)).toLocaleString();
+  const ext = (url, t) => h('a',{href:url, target:'_blank', rel:'noopener'}, t || url.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''));
+  const fmtDay = d => { try { return new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short', day:'numeric', year:'numeric'}); } catch(_){ return d; } };
+  const NOTE = 'General education, not legal, tax or insurance advice. Your own policy, lease, lender and accountant have the last word.';
+
+  // ---------- who sees what ----------
+  const forMe = l => myRank() >= (RANK[l.who] || 3) || !!(l.roles && l.roles[S().tier]);
+  const artImg = (id, alt) => { const src = id && D.art(id); return src ? h('img',{class:'gart', src, alt:alt || '', loading:'lazy', onerror:e => e.target.remove()}) : null; };
+
+  // ---------- progress (ticks), kept on this device ----------
+  const P = () => { const s = S(); return s.basicsDone = s.basicsDone || {}; };
+  const doneOf = id => P()[id] || (P()[id] = {});
+  const total = l => (l.steps || []).length;
+  const doneN = l => Math.min(Object.values(P()[l.id] || {}).filter(Boolean).length, total(l));
+  const finished = l => total(l) > 0 && doneN(l) >= total(l);
+  function progressBar(l){
+    const n = total(l), d = doneN(l), all = d === n;
+    return h('div',{class:'gprog'+(all ? ' all' : ''), role:'status'},
+      h('div',{class:'gprog-bar'}, h('span',{style:'width:'+Math.round(d / Math.max(1, n) * 100)+'%'})),
+      h('span',{class:'small'}, all ? '🎉 Done. You now know more about this than most new owners.' : d ? d+' of '+n+' done. Come back any time; your ticks are saved.' : n+' small steps, about '+l.min+' minutes. Tick each one as you go.'));
+  }
+  function stepList(l){
+    const done = doneOf(l.id);
+    return h('ol',{class:'gsteps'}, l.steps.map((st, i) => {
+      const o = typeof st === 'string' ? {t:st} : st, k = 's'+i;
+      const li = h('li',{class:done[k] ? 'done' : ''});
+      const cb = h('input',{type:'checkbox', class:'gtick', checked:!!done[k], 'aria-label':'Done: '+o.t});
+      cb.addEventListener('change', () => { done[k] = cb.checked; li.classList.toggle('done', cb.checked); A.save(true);
+        const bar = li.closest('.bas-lesson') && li.closest('.bas-lesson').querySelector('.gprog'); if (bar) bar.replaceWith(progressBar(l));
+        if (cb.checked && finished(l)) A.toast('🎉 '+l.t+': done!'); });
+      li.append(h('label',{class:'gstep'}, cb, h('span',null, o.t)));
+      if (o.href) li.append(h('a',{class:'small bas-go', href:o.href}, 'Open it in the app →'));
+      // optional extras (learnkit.js): fill it in here, show me, and a playtest note
+      const tick = () => { if (!cb.checked){ cb.checked = true; cb.dispatchEvent(new Event('change')); } };
+      const act = A.stepActions && A.stepActions('lesson:'+l.id, k, tick); if (act) li.append(act);
+      const nb = A.learnNoteBtn && A.learnNoteBtn('lesson:'+l.id, l.t, String(i+1), o.t); if (nb) li.append(nb);
+      return li; }));
+  }
+
+  // ---------- "try it with your numbers" ----------
+  // Small sandboxes: move a slider, nothing real changes. The money ones (loan, hire, order, price, purchase) use the
+  // shared Ripple engine so the taxes, write-offs, break-even and risk match every other money screen.
+  function slider(label, min, max, step, val, fmt, hint){
+    const out = h('b',{class:'bas-val'}), r = h('input',{type:'range', min:String(min), max:String(max), step:String(step), value:String(val), 'aria-label':label});
+    const show = () => { out.textContent = fmt(+r.value); }; show();
+    r.addEventListener('input', show);
+    const wrap = h('label',{class:'bas-slider'}, h('span',{class:'bas-lab'}, label, ' ', out), r, hint ? h('span',{class:'small muted'}, hint) : null);
+    wrap.input = r; return wrap;
+  }
+  const pct = v => v+'%', dollars = v => usd(v), mo = v => v+(v === 1 ? ' month' : ' months');
+  const row = (k, v, cls) => h('div',{class:'bas-row'+(cls ? ' '+cls : '')}, h('span',null, k), h('b',null, v));
+  function sandbox(title, sliders, calc){
+    const out = h('div',{class:'bas-out', 'aria-live':'polite'});
+    const draw = () => out.replaceChildren(...calc(sliders.map(s => s.input ? +s.input.value : s.value)).filter(Boolean));
+    sliders.forEach(s => s.input && s.input.addEventListener('input', draw)); draw();
+    return h('div',{class:'card bas-calc'}, h('h3',null,'🎚️ '+title), h('p',{class:'small muted'},'Move the sliders. Nothing real changes; it\'s a safe place to try.'), h('div',{class:'bas-sliders'}, sliders), out);
+  }
+  const CALCS = {
+    // theft or damage: what insurance pays, what counts on your taxes, what it really costs
+    claim: () => { const cb = h('input',{type:'checkbox', checked:true});
+      const ins = h('label',{class:'checkrow'}, cb, 'This loss is covered by insurance (break-in, fire, burst pipe)');
+      ins.input = {get value(){ return cb.checked ? 1 : 0; }, addEventListener:(e, f) => cb.addEventListener('change', f)};
+      return sandbox('A loss: insurance, write-off and real cost', [
+        slider('What was lost, at your cost', 100, 20000, 100, 2000, dollars, 'Your cost, not the retail price'),
+        slider('Your deductible', 0, 5000, 250, 500, dollars), slider('Your tax rate on profit', 10, 45, 1, 30, pct, 'One-owner LLC: income tax + self-employment tax, often 25-35%'), ins],
+        ([loss, ded, rate, covered]) => { const pays = covered ? Math.max(0, loss - ded) : 0, wo = loss - pays, saved = wo*rate/100, real = loss - pays - saved;
+          return [row('Insurance pays', usd(pays), pays ? 'good' : ''), row('You can write off (the part insurance didn\'t pay)', usd(wo)), row('Tax that saves you', usd(saved), 'good'), row('What the loss really costs you', usd(real), 'total'),
+            h('p',{class:'small'}, covered ? (pays > 0 && pays < 1000 ? 'Small claim: it pays '+usd(pays)+' but may raise your premium for a few years. Ask your agent before filing. If you skip a claim on covered property, the IRS won\'t let you write off the part insurance would have paid.' : 'File promptly and keep the police report and receipts. Write off only after you know what insurance will pay.') : 'Not covered (for example shoplifting found at count time): the missing stock lowers your profit through cost of goods sold, so the write-off happens on its own at your year-end count. Don\'t also list it as a theft loss.')]; }); },
+    // three months of fixed costs, and how long to get there
+    reserve: () => sandbox('Your safety cushion', [
+        slider('Fixed costs a month (rent, utilities, insurance, loans, payroll)', 500, 30000, 100, 4000, dollars),
+        slider('Months of cushion you want', 1, 6, 1, 3, mo), slider('Saved for emergencies now', 0, 60000, 250, 1000, dollars), slider('You set aside each week', 0, 2000, 10, 75, dollars)],
+      ([fixed, months, have, week]) => { const goal = fixed*months, gap = Math.max(0, goal - have), weeks = week > 0 ? Math.ceil(gap/week) : Infinity;
+        return [row('Your goal', usd(goal), 'total'), row('Still to save', usd(gap)), row('At this pace', gap === 0 ? 'Done! 🎉' : !isFinite(weeks) ? 'Pick a weekly amount' : weeks < 104 ? weeks+' weeks' : (weeks/52).toFixed(1)+' years', gap === 0 ? 'good' : ''),
+          h('p',{class:'small'}, have >= fixed ? 'You could cover '+(have/fixed).toFixed(1)+' months of bills with no sales at all.' : 'Right now a slow month would come straight out of your pocket or a credit card. Even $25 a week builds up.')]; }),
+    // coinsurance: insure too little and every claim is cut
+    coins: () => sandbox('Coinsurance: are you insured enough?', [
+        slider('What your stock, fixtures and equipment are really worth', 5000, 300000, 1000, 80000, dollars), slider('Your policy\'s limit for them', 5000, 300000, 1000, 50000, dollars),
+        slider('Coinsurance clause', 80, 100, 10, 80, pct), slider('A loss (fire, water)', 500, 100000, 500, 10000, dollars), slider('Deductible', 0, 5000, 250, 500, dollars)],
+      ([worth, limit, ci, loss, ded]) => { const need = worth*ci/100, share = Math.min(1, limit/need), pays = Math.max(0, Math.min(limit, loss*share) - ded), cut = Math.max(0, Math.min(limit, loss) - ded - pays);
+        return [row('You need to insure at least', usd(need)), row('Insurance pays', usd(pays), share < 1 ? '' : 'good'), row('Cut for being under-insured', usd(cut), cut > 0 ? 'bad' : 'good'),
+          h('p',{class:'small'}, share < 1 ? 'You are insured for '+Math.round(share*100)+'% of what the policy expects, so every claim is cut to that share, even small ones. Raising the limit to '+usd(need)+' usually costs far less than one cut claim.' : 'You are insured enough: claims are paid in full, minus your deductible, up to the limit.')]; }),
+    // quarterly estimates: what to set aside
+    estimate: () => sandbox('Your quarterly tax payments', [
+        slider('Profit you expect this year', 0, 200000, 1000, 40000, dollars), slider('Set-aside rate', 10, 40, 1, 28, pct, 'A rough share for federal, Wisconsin and self-employment tax; the Year-end plan figures yours exactly')],
+      ([profit, rate]) => { const se = profit*0.9235*0.153, all = profit*rate/100;
+        return [row('Self-employment tax alone', usd(se)), row('Set aside for the year', usd(all), 'total'), row('Each quarter', usd(all/4)), row('Each week', usd(all/52), 'good'),
+          h('p',{class:'small'}, 'Moving '+usd(all/52)+' into a tax savings account every week means April is just a transfer. Safe and simple: pay last year\'s total tax in four equal parts, and there\'s no penalty.')]; })
+  };
+  function calcFor(kind){
+    if (!kind) return null;
+    if (kind.startsWith('ripple:')){
+      if (!A.ripplePanel) return null;
+      const k = kind.slice(7), box = h('div',{class:'bas-ripple'});
+      A.ripplePanel(box, k, (S().basicsRipple || {})[k], v => { (S().basicsRipple = S().basicsRipple || {})[k] = v; A.save(true); }, 'Try it with your numbers');
+      return box;
+    }
+    return CALCS[kind] ? CALCS[kind]() : null;
+  }
+
+  // ---------- the mentors: one line in the lead mentor's voice, plus an optional add-on from a second ----------
+  const M = D.mentors || {};
+  function face(id){ const m = M[id]; if (!m) return null;
+    const badge = h('span',{class:'bas-face bas-face-'+id, 'aria-hidden':'true'}, m.ic);
+    if (!m.art) return badge;
+    // The pictures are wide scenes (720x480): zoom the round badge onto the face. Until it loads, the emoji shows.
+    const [fx, fy] = m.face || [360, 120], Z = 4.8, u = fx/720, v = fy/480;
+    const img = new Image(); img.onload = () => { badge.textContent = ''; badge.style.cssText = 'background-image:url("'+m.art+'");background-size:'+(Z*100)+'% auto;background-position:'
+      +Math.max(0, Math.min(100, (Z*u - .5)/(Z - 1)*100)).toFixed(1)+'% '+Math.max(0, Math.min(100, (Z*2/3*v - .5)/(Z*2/3 - 1)*100)).toFixed(1)+'%'; };
+    img.src = m.art; return badge; }
+  function mentorSays(l){ const x = l.mentor, m = x && M[x.lead]; if (!m) return null;
+    const line = (id, t, small) => h('div',{class:'bas-say'+(small ? ' add' : '')}, face(id), h('div',null, h('b',{class:'small'}, M[id].name+' · '+M[id].role), h('p',null, '“'+t+'”')));
+    return h('div',{class:'bas-mentors'}, line(x.lead, x.say), x.add && M[x.add.id] ? line(x.add.id, x.add.say, true) : null); }
+
+  // ---------- one lesson ----------
+  function table(t){ return h('div',{style:'overflow-x:auto'}, h('table',{class:'tbl small'}, h('thead',null, h('tr',null, t[0].map(c => h('th',null,c)))), h('tbody',null, t.slice(1).map(r => h('tr',null, r.map(c => h('td',null,c))))))); }
+  // the lesson as plain text, for the "Ask about this" assistant
+  function lessonText(l){
+    const st = o => typeof o === 'string' ? o : o.t;
+    return [l.now, ...(l.short || []), 'Steps:', ...(l.steps || []).map((o, i) => (i+1)+'. '+st(o)), ...(l.numbers || []).map(([k, v]) => k+': '+v),
+      l.pro ? 'When to get a professional: '+l.pro : '', ...(l.unsure || []).map(x => 'Not confirmed: '+x),
+      ...(l.deep || []).map(d => d.t+': '+(d.p || []).join(' ')+(d.list ? ' '+d.list.join('; ') : ''))].filter(Boolean).join('\n'); }
+  function lessonBody(l){
+    const out = h('div',{class:'bas-lesson grid'});
+    out.append(h('div',{class:'bas-now'}, h('span',{class:'bas-now-ic','aria-hidden':'true'}, l.ic), h('div',null, h('b',null,'Why it matters now'), h('p',null, l.now))));
+    // Simple steps (learnkit.js, optional): plain words, one step at a time, no pictures or jokes
+    const key = 'lesson:'+l.id, sw = A.learnSwitch && A.learnSwitch(key, () => A.route());
+    if (sw) out.append(sw);
+    if (A.learnSimpleOn && A.learnSimpleOn(key) && myRank() >= (RANK[l.who] || 3)){
+      out.append(A.learnSimple(key, l.t, k => { doneOf(l.id)[k] = true; A.save(true); }), A.learnEnd(key, l.t, () => lessonText(l)));
+      return out; }
+    const say = mentorSays(l); if (say) out.append(say);
+    // the owner's own reasoning behind a lesson (WHY rule), when a lesson carries it
+    if (l.owner) out.append(h('div',{class:'gpart bas-owner'}, h('div',null, h('b',null,'Why we do it this way'), h('span',{class:'small muted'}, ' · '+l.owner.by), ...l.owner.say.map(p => h('p',{class:'small'}, p)))));
+    // sitcom stills (sitcom.js) sit between the sections: one after "why", one after the 30-second version, one after the steps
+    const scene = at => A.sitcomAt && A.sitcomAt('lesson:'+l.id, at), put = at => { const n = scene(at); if (n) out.append(n); };
+    put('now');
+    const part = l.roles && l.roles[S().tier];
+    if (part) out.append(h('div',{class:'gpart'}, h('div',null, h('b',null,'Your part'), h('p',{class:'small'}, part))));
+    if (myRank() < (RANK[l.who] || 3)) { out.append(h('p',{class:'small muted'},'The rest of this lesson is for the owner and managers.')); return out; }
+    out.append(h('div',{class:'card bas-short'}, h('h2',null,'The 30-second version'), ...l.short.map(p => h('p',null,p))));
+    put('short');
+    out.append(h('div',{class:'card'}, h('h2',null,'Do this'), progressBar(l), stepList(l)));
+    put('steps');
+    const c = calcFor(l.calc); if (c) out.append(c);
+    const two = A.sitcomRoscoe && A.sitcomRoscoe('lesson:'+l.id); if (two) out.append(two);
+    // the reference parts stay folded: one tap each, so the page never turns into a wall
+    const fold = (cls, title, sub, ...kids) => h('details',{class:'card gbox '+cls}, h('summary',null, h('b',null, title), h('span',{class:'small muted'}, ' · '+sub)), ...kids);
+    if (l.numbers && l.numbers.length) out.append(fold('bas-numcard', '📊 The real numbers', l.numbers.length+' facts', h('div',{class:'bas-nums'}, l.numbers.map(([k, v]) => row(k, v)))));
+    if (l.proof && l.proof.length) out.append(fold('bas-proof', '🔒 Proof to keep', l.proof.length+' things', h('ul',{class:'small'}, l.proof.map(x => h('li',null,x))), h('p',{class:'small muted'},'Why: if insurance, a lender or the IRS ever asks, this is what makes the answer "yes". Snap it into Business records or Expenses.')));
+    if (l.pro) out.append(fold('bas-pro', '🧑‍⚖️ When to get a professional', 'and free help', h('p',{class:'small'}, l.pro), h('a',{class:'small', href:'#/lesson/help'},'Free and low-cost help in Wisconsin →')));
+    const st = A.storyCard && A.storyCard({lesson:l.id}); if (st) out.append(st);
+    put('end');
+    if (l.deep && l.deep.length){
+      out.append(h('h2',{class:'bas-deep-h'},'Go deeper (optional)'));
+      l.deep.forEach(d => out.append(h('details',{class:'card gbox'}, h('summary',null, h('b',null, d.t)),
+        ...(d.p || []).map(p => h('p',{class:'small'}, p)), d.list ? h('ul',{class:'small'}, d.list.map(x => h('li',null,x))) : null, d.table ? table(d.table) : null, d.calc && d.calc !== l.calc ? calcFor(d.calc) : null)));
+    }
+    if (A.learnEnd) out.append(A.learnEnd(key, l.t, () => lessonText(l)));
+    if (l.links && l.links.length) out.append(h('div',{class:'row bas-links'}, l.links.map(([t, href]) => h('a',{class:'chip', href}, t))));
+    if (l.unsure && l.unsure.length) out.append(h('div',{class:'gunsure small'}, h('b',null,'What we couldn\'t confirm: '), h('ul',null, l.unsure.map(x => h('li',null,x)))));
+    out.append(h('p',{class:'small muted'}, 'Checked '+fmtDay(l.checked)+' against ', ...(l.sources || []).map((u, i) => [i ? ', ' : '', ext(u)]).flat(), '. '+NOTE));
+    return out;
+  }
+  // Region layer (region-data.js): say when a lesson is tuned to a region, with a one-tap switch to the plain version.
+  function regionLine(v, id){
+    const R = window.SSRegion; if (!R) return;
+    const tuned = Object.keys(R.REGIONS).filter(k => ((R.REGIONS[k].lessons || {})[id]));
+    if (!tuned.length) return;
+    const cur = R.current(), other = cur === 'neutral' ? tuned[0] : 'neutral';
+    const lab = cur === 'neutral' ? 'Plain version' : 'Tuned for ' + R.REGIONS[cur].name.replace(/^[^:]*:\s*/, '');
+    v.append(h('p',{class:'small muted bas-region'}, lab + ' · ',
+      h('a',{href:location.hash, onclick:e => { e.preventDefault(); R.set(other); window.dispatchEvent(new HashChangeEvent('hashchange')); }},
+        other === 'neutral' ? 'Show the plain version' : 'Show the ' + R.REGIONS[other].name.split(':')[0] + ' version')));
+  }
+
+  function lessonView(v){
+    const l = L[A.param()];
+    v.append(h('a',{class:'small', href:'#/basics'},'← How business works'));
+    if (!l){ v.append(h('div',{class:'card'},'That lesson was not found.')); return; }
+    seen(l.id);
+    v.append(head('How business works', l.ic+' '+l.t, '')); regionLine(v, l.id); const pic = artImg(l.id, ''); if (pic) v.append(pic); v.append(lessonBody(l));
+    const ids = Object.keys(L).filter(k => forMe(L[k])), i = ids.indexOf(l.id), next = L[ids[i+1]];
+    if (next) v.append(h('a',{class:'card bas-next', href:'#/lesson/'+next.id}, h('span',{class:'small muted'},'Next, when you\'re ready'), h('b',null, next.ic+' '+next.t)));
+  }
+
+  // ---------- the "What am I missing?" checkup ----------
+  // Each check: a one-tap question (or something the app can already see), and when the answer means a gap.
+  const team = () => (((S().shifts || {}).team || {})[S().site] || []).filter(p => p.tier !== 'owner').length;
+  const paidInsurance = () => { const since = A.addDays(A.isoDay(new Date()), -400); return (S().exp || []).some(x => x.site === S().site && x.cat === 'Insurance' && String(x.date) >= since); };
+  const guideDone = id => { const p = A.guideProgress && A.guideProgress(id); return !!(p && p.total && p.done >= p.total); };
+  const YN = [['yes','Yes'],['no','No'],['unsure','Not sure']];
+  const CHECKS = [
+    {id:'insurance', lesson:'insurance', t:'Business insurance', q:'Do you have business insurance (a BOP, or property + liability)?', o:YN, gap:['no','unsure'], level:'urgent',
+      why:'Without it, one fire, burst pipe or slip-and-fall can close the store.', seen:() => paidInsurance() ? 'We see insurance payments in Expenses.' : null},
+    {id:'space', lesson:'property', t:'Your space', q:'Do you rent or own your store\'s space?', o:[['rent','Rent'],['own','Own the building'],['home','Run it from home']], gap:[]},
+    {id:'building', lesson:'insurance', t:'Building insured to rebuild', if:a => a.space === 'own', q:'Is the building insured for what it would cost to rebuild, with "ordinance or law" coverage?', o:YN, gap:['no','unsure'], level:'urgent',
+      why:'Older buildings must be rebuilt to today\'s code, which can cost far more than the building sells for.'},
+    {id:'lease', lesson:'property', t:'Know your lease', if:a => a.space === 'rent', q:'Do you know when your lease ends and who pays for repairs?', o:YN, gap:['no','unsure'], level:'later',
+      why:'A surprise roof bill or rent jump is easier to plan for a year ahead.'},
+    {id:'permit', lesson:'salestax', t:'Seller\'s permit', q:'Do you have a Wisconsin seller\'s permit?', o:YN, gap:['no','unsure'], level:'urgent',
+      why:'Selling taxable goods without one can mean back tax and penalties.', auto:() => guideDone('permit') ? 'yes' : null},
+    {id:'salestax', lesson:'salestax', t:'Sales tax due dates', q:'Do you know how often you file sales tax, and is the next due date on your calendar?', o:YN, gap:['no','unsure'], level:'soon',
+      why:'Late returns cost interest even when you owe nothing.'},
+    {id:'bank', lesson:'structure', t:'Separate business bank account', q:'Does the business have its own bank account, used only for the business?', o:YN, gap:['no','unsure'], level:'soon',
+      why:'Mixing money weakens your LLC\'s protection and makes taxes harder.'},
+    {id:'annual', lesson:'structure', t:'LLC annual report', q:'Did you file your LLC\'s annual report with Wisconsin DFI this year?', o:[['yes','Yes'],['no','No'],['unsure','Not sure'],['na','Not an LLC']], gap:['no','unsure'], level:'soon',
+      why:'A missed report can end the LLC, and its protection with it.'},
+    {id:'estimates', lesson:'incometax', t:'Quarterly tax payments', q:'Are you paying estimated income tax each quarter?', o:[['yes','Yes'],['no','No'],['unsure','Not sure'],['na','No profit yet']], gap:['no','unsure'], level:'soon',
+      why:'Skipping them means a big April bill plus an underpayment penalty.'},
+    {id:'reserve', lesson:'cash', t:'Cash cushion', q:'How much emergency cash could the store live on?', o:[['0','None yet'],['1','About a month'],['3','3 months or more']], gap:['0','1'], level:a => a.reserve === '0' ? 'soon' : 'later',
+      why:'Half of small businesses hold less than a month of cash. A cushion buys time.'},
+    {id:'loans', lesson:'loans', t:'Loans and advances', q:'Do you have any loans, advances (like Shopify Capital) or card balances?', o:[['yes','Yes'],['no','No']], gap:[]},
+    {id:'apr', lesson:'loans', t:'True cost of each loan', if:a => a.loans === 'yes', q:'Do you know the yearly rate (APR) of each one?', o:YN, gap:['no','unsure'], level:'soon',
+      why:'Fast-repaid advances can cost 30% a year or more; paying the priciest first saves real money.'},
+    {id:'wc', lesson:'hiring', t:'Workers\' comp', if:a => team() > 0 || a.hire === 'yes', q:'Do you have workers\' compensation insurance?', o:YN, gap:['no','unsure'], level:'urgent',
+      why:'Wisconsin requires it once you pay $500 in a quarter or have 3 employees.', seen:() => team() ? 'You have '+team()+' '+(team() === 1 ? 'person' : 'people')+' on the Team.' : null},
+    {id:'hire', lesson:'hiring', t:'Planning to hire', if:() => team() === 0, q:'Are you planning to hire anyone in the next few months?', o:[['yes','Yes'],['no','No']], gap:[]},
+    {id:'ui', lesson:'hiring', t:'Unemployment insurance account', if:() => team() > 0, q:'Are you registered with Wisconsin for unemployment insurance and withholding?', o:YN, gap:['no','unsure'], level:'soon',
+      why:'Required once you pay $1,500 in a quarter; coverage counts back to January 1.'},
+    {id:'crime', lesson:'theft', t:'Employee theft coverage', if:() => team() > 0, q:'Does your insurance cover theft by an employee (crime coverage)?', o:YN, gap:['no','unsure'], level:'later',
+      why:'Most property policies don\'t; it\'s usually a cheap add-on.'},
+    {id:'video', lesson:'disaster', t:'Proof of what\'s in the store', q:'Do you have a recent video or photos of your stock and fixtures, saved off-site?', o:YN, gap:['no','unsure'], level:'later',
+      why:'After a fire, it\'s the fastest way to prove your claim.'},
+    {id:'backup', lesson:'disaster', t:'Records backed up', q:'Are your records and the app\'s data backed up somewhere outside the store?', o:YN, gap:['no','unsure'], level:'later',
+      why:'A dead laptop shouldn\'t erase your tax records.'},
+    {id:'contracts', lesson:'contracts', t:'Contracts in one place', q:'Do you have copies of your lease, loans and vendor agreements in one place?', o:YN, gap:['no','unsure'], level:'later',
+      why:'You can\'t cancel on time what you can\'t find.'},
+    {id:'retire', lesson:'ownerpay', t:'Saving for your own retirement', q:'Are you putting money into a retirement account for yourself?', o:YN, gap:['no','unsure'], level:'later',
+      why:'Contributions lower this year\'s tax, and no employer is doing it for you.'},
+    {id:'advisor', lesson:'help', t:'Someone to call about taxes', q:'Do you have an accountant or tax preparer you can call?', o:YN, gap:['no','unsure'], level:'later',
+      why:'Find one before you need one. The SBDC is free in the meantime.'}
+  ];
+  const ANS = () => { const s = S(); return (s.checkup = s.checkup || {a:{}}).a; };
+  const LEVELS = ['urgent','soon','later'];
+  const levelOf = (c, a) => typeof c.level === 'function' ? c.level(a) : c.level || 'later';
+  const answerOf = (c, a) => a[c.id] != null ? a[c.id] : c.auto ? c.auto() : null;
+  const active = a => CHECKS.filter(c => !c.if || c.if(a));
+  function status(c, a){ const x = answerOf(c, a); if (x == null) return 'ask'; return c.gap.includes(String(x)) ? 'gap' : 'ok'; }
+  A.checkupGaps = () => { const a = ANS();
+    return active(a).filter(c => c.gap.length && status(c, a) === 'gap').map(c => ({id:c.id, t:c.t, why:c.why, href:'#/lesson/'+c.lesson, level:levelOf(c, a)}))
+      .sort((x, y) => LEVELS.indexOf(x.level) - LEVELS.indexOf(y.level)); };
+
+  function checkupView(v){
+    v.append(h('a',{class:'small', href:'#/basics'},'← How business works'));
+    v.append(head('How business works', '🩺 What am I missing?', 'A quick look at the protections and paperwork a shop needs. No judgment: almost every owner finds a few. Tap an answer; we\'ll show what to look at first.'));
+    if (myRank() < RANK.manager){ v.append(A.needLevel('manager','The checkup')); return; }
+    const box = h('div',{class:'grid'}); v.append(box, h('p',{class:'small muted'}, 'Your answers stay on this device. '+NOTE));
+    const draw = () => {
+      const a = ANS(), list = active(a), ask = list.filter(c => status(c, a) === 'ask'), done = list.length - ask.length;
+      box.replaceChildren();
+      // one question at a time, like a game's next prompt: never the whole form at once
+      if (ask.length){
+        const c = ask[0];
+        const card = h('div',{class:'card bas-q'}, h('div',{class:'gprog'}, h('div',{class:'gprog-bar'}, h('span',{style:'width:'+Math.round(done/list.length*100)+'%'})), h('span',{class:'small'}, 'Question '+(done+1)+' of '+list.length+' · about '+Math.max(1, Math.ceil(ask.length/6))+' min left')),
+          h('h2',null, c.q), c.seen && c.seen() ? h('p',{class:'small muted'}, c.seen()) : null,
+          h('div',{class:'bas-opts'}, c.o.map(([val, t]) => h('button',{class:'btn'+(val === 'unsure' ? ' ghost' : ''), type:'button', onclick:() => { a[c.id] = val; A.save(true); draw(); }}, t))),
+          h('button',{class:'linkbtn small', type:'button', onclick:() => { a[c.id] = 'unsure'; A.save(true); draw(); }}, 'Skip for now'));
+        box.append(card);
+      }
+      const gaps = A.checkupGaps(), ok = list.filter(c => status(c, a) === 'ok' && c.gap.length);
+      if (!ask.length && !gaps.length) box.append(h('div',{class:'card bas-allgood'}, h('h2',null,'🎉 Nothing missing'), h('p',null,'You\'ve covered the basics most shops miss. Check back after big changes: a new hire, a loan, a move.')));
+      if (gaps.length){
+        const by = l => gaps.filter(g => g.level === l), T = {urgent:['Look at these first','Protections the law or a single bad day can demand.'], soon:['Soon','Worth an hour in the next few weeks.'], later:['When you have a moment','Good habits that pay off over time.']};
+        LEVELS.forEach(l => { const g = by(l); if (!g.length) return;
+          box.append(h('div',{class:'card bas-gaps '+l}, h('h2',null, T[l][0]), h('p',{class:'small muted'}, T[l][1]),
+            h('div',{class:'list'}, g.map(x => { const les = L[CHECKS.find(c => c.id === x.id).lesson];
+              return h('div',{class:'item bas-gap'}, h('div',null, h('b',null, x.t), h('div',{class:'small'}, x.why)),
+                h('div',{class:'row'}, h('a',{class:'btn sm', href:x.href}, 'Learn how ('+les.min+' min)'), h('button',{class:'linkbtn small', type:'button', onclick:() => { delete a[x.id]; A.save(true); draw(); }}, 'Change answer'))); })))); });
+      }
+      if (ok.length) box.append(h('details',{class:'card gbox'}, h('summary',null, h('b',null,'✓ Looking good ('+ok.length+')')),
+        h('div',{class:'list'}, ok.map(c => h('div',{class:'item row', style:'justify-content:space-between'}, h('span',null,'✓ '+c.t), h('button',{class:'linkbtn small', type:'button', onclick:() => { delete a[c.id]; A.save(true); draw(); }}, 'Change'))))));
+    };
+    draw();
+  }
+
+  // ---------- the list of lessons ----------
+  const chip = l => { const d = doneN(l), n = total(l); return d >= n ? h('span',{class:'chip calm'},'✓ Done') : d ? h('span',{class:'chip amber'}, d+' of '+n) : h('span',{class:'chip grey'}, l.min+' min'); };
+  function listView(v){
+    v.append(head('Learn the business', 'How business works', 'Insurance, loans, write-offs, taxes and the rest, in plain words, for people new to running a business. Take one when it comes up; nothing here is homework.'));
+    const cast = artImg('cast', 'Walt, Sam and June'); if (cast) v.append(cast);
+    if (myRank() >= RANK.manager){
+      const a = ANS(), list = active(a), asked = list.filter(c => status(c, a) !== 'ask').length, gaps = A.checkupGaps();
+      v.append(h('a',{class:'card bas-checkcard', href:'#/checkup'}, h('span',{class:'bas-now-ic','aria-hidden':'true'},'🩺'),
+        h('div',null, h('b',null,'What am I missing?'), h('div',{class:'small'}, !asked ? 'A two-minute checkup: one tap per question. We\'ll show what to look at first.' : gaps.length ? gaps.length+' thing'+(gaps.length === 1 ? '' : 's')+' to look at'+(gaps[0].level === 'urgent' ? ', starting with '+gaps[0].t.toLowerCase() : '')+'. '+(list.length - asked ? (list.length - asked)+' questions left.' : '') : asked < list.length ? (list.length - asked)+' questions left.' : 'Nothing missing right now. 🎉'))));
+    }
+    // One clear next step (like a game's next objective), then the chapters folded up until you want them.
+    const mine = Object.values(L).filter(forMe), gapL = myRank() >= RANK.manager ? A.checkupGaps().map(g => CHECKS.find(c => c.id === g.id).lesson) : [];
+    const next = mine.find(l => gapL.includes(l.id) && !finished(l)) || mine.find(l => doneN(l) && !finished(l)) || mine.find(l => !finished(l));
+    if (next) v.append(h('a',{class:'card bas-nextup', href:'#/lesson/'+next.id}, h('span',{class:'bas-now-ic','aria-hidden':'true'}, next.ic),
+      h('div',null, h('span',{class:'eyebrow'}, gapL.includes(next.id) ? 'Next for you (from your checkup)' : doneN(next) ? 'Pick up where you left off' : 'A good one to start with'),
+        h('b',{class:'bas-nextup-t'}, next.t), h('div',{class:'small'}, next.now), h('span',{class:'small muted'}, next.min+' minutes'))));
+    D.chapters.forEach(([k, t, what], i) => {
+      const ls = mine.filter(l => l.ch === k); if (!ls.length) return;
+      const d = ls.filter(finished).length;
+      v.append(h('details',{class:'card gbox bas-ch'}, h('summary',null, h('b',null, t), h('span',{class:'small muted'}, ' · '+(d ? d+' of '+ls.length+' done' : ls.length+' lesson'+(ls.length === 1 ? '' : 's')))),
+        h('p',{class:'small muted'}, what), h('div',{class:'list'}, ls.map(l => h('a',{class:'item bas-item', href:'#/lesson/'+l.id},
+        h('span',{class:'bas-ic','aria-hidden':'true'}, l.ic), h('div',null, h('b',null, l.t), h('div',{class:'small muted'}, l.now)), chip(l))))));
+    });
+    const T = tips(), off = h('label',{class:'checkrow small'}, h('input',{type:'checkbox', checked:!T.off, onchange:e => { T.off = !e.target.checked; A.save(true); }}), 'Show a one-line tip the first time I open a screen where a lesson helps (for example Loans or the Cash drawer)');
+    v.append(h('div',{class:'card'}, off, h('button',{class:'linkbtn small', type:'button', onclick:() => { T.seen = {}; A.save(true); A.toast('Tips will show again.'); }}, 'Show tips I\'ve already seen again')),
+      h('p',{class:'small muted'}, NOTE+' Wisconsin and federal rules, checked '+fmtDay(D.checked)+'.'));
+  }
+
+  // ---------- tips on the screen where they matter (once each) ----------
+  const tips = () => { const s = S(); return s.basicsTips = s.basicsTips || {seen:{}}; };
+  function seen(id){ tips().seen[id] = 1; A.save(true); }
+  A.basicsTip = id => { const l = L[id]; if (!l || !forMe(l)) return null;
+    const card = h('div',{class:'bas-tip', role:'note'}, h('span',{class:'bas-tip-ic','aria-hidden':'true'},'💡'),
+      h('div',null, h('p',null, l.tip), h('div',{class:'row'}, h('a',{class:'btn sm', href:'#/lesson/'+id, onclick:() => seen(id)}, 'Show me ('+l.min+' min)'),
+        h('button',{class:'btn quiet sm', type:'button', onclick:() => { seen(id); card.remove(); }}, 'Got it'))));
+    return card; };
+  function maybeTip(){
+    const m = (location.hash || '').match(/^#\/([a-z]+)/), view = m && m[1], id = view && D.tipAt[view];
+    const T = tips(); if (!id || T.off || T.seen[id] || A.simple && A.simple() && !(L[id].roles && L[id].roles.staff)) return;
+    const main = document.getElementById('main'), at = main && main.querySelector('.view'); if (!at || at.querySelector('.bas-tip')) return;
+    const card = A.basicsTip(id); if (!card) return;
+    const hd = at.querySelector('.head'); if (hd) hd.after(card); else at.prepend(card);
+  }
+  // One tip system for the whole app: when the new-owner coach (ramp.js) is loaded it shows these, once per screen,
+  // in "Show me around" mode, never stacked with a plan step, and always in that screen's "?" box. Our own card is only
+  // the fallback for builds without it. Registered after every script has loaded, since ramp.js may load after this one.
+  const coach = () => typeof A.addScreenTips === 'function';
+  setTimeout(() => { if (!coach()) return; const map = {};
+    Object.entries(D.tipAt).forEach(([view, id]) => { const l = L[id]; if (l) map[view] = {t:l.tip, href:'#/lesson/'+id, label:'The '+l.min+'-minute lesson'}; });
+    A.addScreenTips(map); }, 0);
+  // after the screen has drawn (shell.js routes on the same event, and registered first)
+  window.addEventListener('hashchange', () => setTimeout(() => { if (!coach()) maybeTip(); }, 0));
+  setTimeout(() => { if (!coach()) maybeTip(); }, 600);
+
+  // ---------- for other screens and the new-owner plans ----------
+  A.basicsLesson = id => { const l = L[id]; return l ? {id:l.id, t:l.t, ic:l.ic, now:l.now, min:l.min} : null; };
+  A.basicsProgress = id => L[id] ? {done:doneN(L[id]), total:total(L[id])} : null;
+  A.basicsData = D;
+
+  Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('basics')) t.modules.push('basics'); });
+  A.register({id:'basics', name:'How business works', what:'Plain-language lessons for new owners and staff: insurance, loans, write-offs, theft, taxes, hiring and more, with Wisconsin numbers, what proof to keep, and a "What am I missing?" checkup.', tiers:['staff','lead','manager','owner'],
+    views:{basics:{t:'How business works', ic:'🎓', render:listView, area:'grow', group:'Plans'},
+           checkup:{t:'What am I missing?', ic:'🩺', render:checkupView, area:'grow', group:'Plans', min:'manager'},
+           lesson:{t:'Lesson', ic:'🎓', render:lessonView, hidden:true, area:'grow'}}});
+})();

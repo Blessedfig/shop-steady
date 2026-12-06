@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; worker-src 'self' blob:; base-uri 'none'; form-action 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://openlibrary.org; worker-src 'self' blob:; base-uri 'none'; form-action 'self'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
@@ -12,11 +12,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Downtown Stube">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Work+Sans:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="lib/ripple.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
@@ -39,7 +42,14 @@
       <label class="f">Code from the email<input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required placeholder="123456"></label>
       <button class="btn" type="submit">Sign in with the code</button>
     </form>
-    <p id="gateMsg" class="msg" hidden></p>
+    <form id="mfaForm" class="grid" hidden>
+      <h2>One more step</h2>
+      <p class="small">Your login has two-step sign-in on. Open your authenticator app and type the 6-digit code it shows for Downtown Stube.</p>
+      <label class="f">6-digit code<input id="mfaCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required placeholder="123456"></label>
+      <button class="btn" type="submit">Finish signing in</button>
+      <button class="btn quiet sm" id="mfaCancel" type="button">Use a different login</button>
+    </form>
+    <p id="gateMsg" class="msg" role="alert" hidden></p>
     <div class="row"><button class="btn quiet sm" id="demoBtn" type="button">Just looking? Try the demo with sample data</button></div>
     <p class="small muted">You stay signed in on this device until you sign out or go 12 hours without using it.</p>
   </div>
@@ -49,11 +59,16 @@
   <header class="top">
     <div class="in">
       <a class="brand" href="#/home"><span class="mark" aria-hidden="true"></span>Downtown Stube</a>
+      <button class="menubtn" id="menuBtn" type="button" aria-expanded="false" aria-controls="topMore">☰ Menu</button>
+      <div class="topmore" id="topMore">
       <label class="switch">View as<select id="tierSel" aria-label="View the app as"></select></label>
+      <label class="switch">Help<select id="helpSel" aria-label="How much help"><option value="new">Show me around</option><option value="expert">I know my way</option></select></label>
       <label class="switch">Store<select id="siteSel" aria-label="Which store"></select></label>
-      <div class="who"><span id="whoEmail"></span><button class="linkbtn" id="pwChange" type="button">Password</button><button class="linkbtn" id="signOut" type="button">Sign out</button></div>
+      <div class="who"><span id="whoEmail"></span><button class="linkbtn" id="pwChange" type="button">Password</button><a class="linkbtn" id="safetyLink" href="#/safety" aria-label="Sign-in safety">Safety</a><button class="linkbtn" id="signOut" type="button">Sign out</button></div>
+      </div>
     </div>
   </header>
+  <div class="netbar" id="netbar" role="status" aria-live="polite" hidden></div>
   <div class="shell">
     <nav class="side" id="nav" aria-label="App sections"></nav>
     <main id="main" tabindex="-1"></main>
@@ -66,25 +81,108 @@
 <script src="lib/pw.js"></script>
 <script src="data.js"></script>
 <script src="shell.js"></script>
+<script src="areas.js"></script>
+  <script src="facts-data.js"></script>
+  <script src="facts.js"></script>
+<script src="scan.js"></script>
 <script src="inventory.js"></script>
+<script src="receiptread.js"></script>
 <script src="setup.js"></script>
+<script src="start.js"></script>
 <script src="shifts.js"></script>
 <script src="voice.js"></script>
 <script src="count.js"></script>
 <script src="people.js"></script>
+<script src="catalog.js"></script>
+<script src="orders.js"></script>
 <script src="notes.js"></script>
 <script src="taxlog.js"></script>
 <script src="receive.js"></script>
+<script src="allin.js"></script>
+<script src="keepstock.js"></script>
+<script src="trends-data.js"></script>
+<script src="trends.js"></script>
+<script src="shelf.js"></script>
 <script src="till.js"></script>
 <script src="inbox.js"></script>
 <script src="shopify.js"></script>
+<script src="lib/fixrules.js"></script>
+<script src="fix.js"></script>
+<script src="checkout.js"></script>
 <script src="ask.js"></script>
 <script src="hr.js"></script>
+<script src="hiretrust-data.js"></script>
+<script src="hiretrust.js"></script>
 <script src="decide.js"></script>
 <script src="weekly.js"></script>
 <script src="frontdesk.js"></script>
+<script src="jot.js"></script>
+<script src="phone.js"></script>
+<script src="bizinfo.js"></script>
+<script src="rewards.js"></script>
 <script src="training.js"></script>
+<script src="guides-data.js"></script>
+<script src="guides.js"></script>
+<script src="papers-data.js"></script>
+<script src="papers.js"></script>
+<script src="access.js"></script>
+<script src="sitcom-data.js"></script>
+<script src="sitcom-episodes.js"></script>
+<script src="sitcom-guides.js"></script>
+<script src="sitcom-ramp.js"></script>
+<script src="sitcom.js"></script>
+<script src="basics-data.js"></script>
+<script src="cues-data.js"></script>
+<script src="counter-data.js"></script>
+<script src="backroom-data.js"></script>
+<script src="compare-data.js"></script>
+<script src="space-data.js"></script>
+<script src="credits-data.js"></script>
+<script src="shift-data.js"></script>
+<script src="basics.js"></script>
+<script src="learn-data.js"></script>
+<script src="learnkit.js"></script>
+<script src="region-data.js"></script>
+<script src="stories-data.js"></script>
+<script src="stories.js"></script>
+<script src="evidence-data.js"></script>
+<script src="why-data.js"></script>
+<script src="why.js"></script>
+<script src="backing.js"></script>
 <script src="books.js"></script>
+<script src="events.js"></script>
+<script src="calendar.js"></script>
+<script src="quests.js"></script>
+<script src="social.js"></script>
+<script src="payroll.js"></script>
+<script src="lib/ripple.js"></script>
+<script src="ripple.js"></script>
+<script src="opps-data.js"></script>
+<script src="opportunities.js"></script>
+<script src="yearend.js"></script>
+<script src="records.js"></script>
+<script src="takeover.js"></script>
+<script src="ramp.js"></script>
+<script src="counter.js"></script>
+<script src="june.js"></script>
+<script src="notify.js"></script>
+<script src="safety.js"></script>
+<script src="handoff.js"></script>
+<script src="skills.js"></script>
+<script src="knowhow-data.js"></script>
+<script src="knowhow.js"></script>
+<script src="cashflow.js"></script>
+<script src="compare.js"></script>
+<script src="space.js"></script>
+<script src="credits.js"></script>
+<script src="bills.js"></script>
+<script src="mailwatch.js"></script>
+<script src="custmem.js"></script>
+<script src="listorder.js"></script>
+<script src="wantbook.js"></script>
+<script src="reorder.js"></script>
+<script src="independence.js"></script>
+<script src="trial.js"></script>
 <script src="sync.js"></script>
 <script src="sw-register.js"></script>
 </body>

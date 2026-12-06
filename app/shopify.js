@@ -1,6 +1,8 @@
 // Shopify (store manager and owner): the live link with the store's Shopify.
 //   - Status: connected or not, when it last synced (a timer syncs every 15 minutes; "Sync now" runs one at once).
 //   - Sales by day, top sellers of the last 30 days with what is left on the shelf, and stock value insights.
+//   - Online store: the owner's rules for what shows on the website (in stock with a buffer, photo, ISBN, ships);
+//     the app switches products on and off for the Online Store and every change can be undone.
 //   - Changes for Shopify: a manager proposes a new cost or vendor for an item; nothing goes to Shopify until the
 //     owner taps "Send to Shopify". Each change shows whether it worked.
 // The Shopify access token never reaches this page: it stays in the database, readable only by the server functions.
@@ -11,34 +13,39 @@
   const isOwner = () => S().tier === 'owner' && (A.demo || A.myRole === 'owner');
   const MSG = {connected:'Shopify is connected. The first sync starts now; products can take a few minutes.',
     'bad-signature':'Shopify\'s answer could not be verified. Try Connect again.', expired:'That approval took too long or was started twice. Tap Connect again.',
-    'token-failed':'Shopify did not hand over access. Check the app\'s settings and try again.', 'not-configured':'The app\'s Shopify keys are not saved in Supabase yet.'};
+    'token-failed':'Shopify did not hand over access. Check the app\'s settings and try again.', 'not-configured':'The app\'s Shopify keys are not saved in Supabase yet (secrets SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET, from the Shopify app\'s settings).'};
 
   async function call(fn, body){
     const {data, error} = await A.sb.functions.invoke(fn, {body});
-    if (error){ let m = error.message; try { const j = await error.context.json(); m = j.error || m; } catch(e){} throw new Error(m); }
+    if (error) await A.fnThrow(fn, error, null, MSG);
     return data;
   }
   const busy = async (btn, label, work) => { const t = btn.textContent; btn.disabled = true; btn.textContent = label;
-    try { await work(); } catch(e){ toast('Did not work: '+e.message); } finally { btn.disabled = false; btn.textContent = t; } };
+    try { await work(); } catch(e){ A.errToast(e, 'Did not work: '); } finally { btn.disabled = false; btn.textContent = t; } };
   const ago = at => { if (!at) return 'never'; const m = Math.round((Date.now() - new Date(at))/60000);
     return m < 1 ? 'just now' : m < 60 ? m+' min ago' : m < 1440 ? Math.round(m/60)+' h ago' : A.fmtDate(at); };
 
   const render = v => draw(v).catch(e => v.append(h('div',{class:'card'}, h('p',null,'Could not load Shopify data: '+e.message))));
   async function draw(v){
     v.append(head('Store manager and owner', 'Shopify', 'Sales and stock come in from Shopify every 15 minutes. Changes to Shopify wait for the owner.'));
-    if (A.demo || !A.sb){ v.append(h('div',{class:'card'}, h('p',null,'Shopify works in the signed-in app, not the demo.'))); return; }
-    const p = A.param(); if (p){ v.append(h('div',{class:'card'}, h('p',null, MSG[p] || p))); history.replaceState(null,'',location.pathname+'#/shopify'); }
+    if (A.demo || !A.sb){ v.append(h('div',{class:'card'}, h('p',null,'Shopify works in the signed-in app, not the demo.')), ...[A.guide && A.guide('shopify')].filter(Boolean)); return; }
+    const p = A.param(); if (p){ v.append(p === 'not-configured' ? A.whyCard('Shopify keys are missing', MSG[p], [['Open Supabase secrets', A.SUPA.secrets()]]) : h('div',{class:'card'}, h('p',null, MSG[p] || p))); history.replaceState(null,'',location.pathname+'#/shopify'); }
     const box = h('div',null, h('p',{class:'muted'},'Loading…')); v.append(box);
-    const st = (await A.sb.rpc('shopify_status')).data;
+    const sr = await A.sb.rpc('shopify_status'), st = sr.data;
     box.textContent = '';
+    if (sr.error){ box.append(h('div',{class:'card warn why'}, h('h2',null,'Shopify isn\'t set up in the database yet'),
+      h('p',null,'Run supabase/go-live.sql (or shopify.sql) once in Supabase, then reload.', A.sqlLinks('go-live.sql')), h('p',{class:'small muted'}, sr.error.message))); return; }
     box.append(statusCard(st));
     if (!st || !st.connected) return;
-    const [days, sellers, sum, changes] = await Promise.all([
+    const [days, sellers, sum, changes, online, recent] = await Promise.all([
       A.sb.from('shopify_sales_day').select('*').order('day',{ascending:false}).limit(14),
       A.sb.from('shopify_sellers_30').select('*').order('qty30',{ascending:false}).limit(200),
       A.sb.rpc('shopify_stock_summary'),
-      A.sb.from('shopify_changes').select('*').in('status',['pending','failed']).order('id',{ascending:false}).limit(100)]);
+      A.sb.from('shopify_changes').select('*').in('status',['pending','failed']).order('id',{ascending:false}).limit(100),
+      A.sb.rpc('online_review'),
+      A.sb.from('online_changes').select('*').order('id',{ascending:false}).limit(30)]);
     box.append(salesCard(days.data || []), insightsCard(sum.data, sellers.data || []), reorderCard(sellers.data || []), sellersCard(sellers.data || []), changesCard(changes.data || []));
+    if (!online.error && online.data) box.append(onlineCard(online.data, recent.data || []));
   }
 
   function statusCard(st){
@@ -54,15 +61,45 @@
       if (isOwner()) c.append(h('details',null, h('summary',{class:'small'},'Reconnect'), connectForm(st.shop)));
     } else {
       c.append(h('p',null,'Not connected yet.'));
-      c.append(isOwner() ? connectForm(st && st.shop) : h('p',{class:'small muted'},'The owner connects Shopify here.'));
+      c.append(isOwner() ? connectForm(st && st.shop) : A.needLevel('owner','Connecting Shopify',{inline:true, open:true}));
+      if (!isOwner() && A.myRole) c.append(whyNoConnect()); // signed in: the View as switch, or this login's level in the database
+      if (!isOwner() && A.guide) c.append(A.guide('shopify')); // anyone can read the steps and gather the answers ahead of time
     }
     return c;
+  }
+  // Say exactly why the Connect button is hidden: the "View as" switch, or this login's level in the database.
+  function whyNoConnect(){
+    if (A.myRole === 'owner') return h('p',{class:'small'},'You are viewing as '+(A.tierName ? A.tierName(S().tier) : S().tier)+'. Set "View as" at the top to Owner to see the Connect button.');
+    return h('p',{class:'small muted'},'Only an owner login can connect Shopify. This login is set as '+(A.myRole || 'staff')+' in the database. '
+      +'If you are the owner, run this once in Supabase > SQL Editor with your sign-in email: update public.desk_members set role = \'owner\' where email = \'you@example.com\'; then reload the app.');
   }
   function connectForm(shop){
     const inp = h('input',{type:'text',value:shop || '',placeholder:'yourstore.myshopify.com','aria-label':'Shopify store address',autocomplete:'off'});
     const b = h('button',{class:'btn',type:'button'},'Connect Shopify');
     b.onclick = () => busy(b, 'Opening Shopify…', async () => { const r = await call('shopify-auth',{action:'start', shop:inp.value}); if (!r.url) throw new Error(r.hint || r.error || 'no link'); location.href = r.url; });
-    return h('div',null, h('p',{class:'small muted'},'Type the store\'s .myshopify.com address (Shopify admin > Settings > Domains). Shopify asks you to approve; then you come back here.'), h('div',{class:'row'}, inp, b));
+    return h('div',null, h('p',{class:'small muted'},'Type the store\'s .myshopify.com address (Shopify admin > Settings > Domains). Shopify asks you to approve; then you come back here.'), h('div',{class:'row'}, inp, b), whereToFind(), A.guide ? A.guide('shopify') : null);
+  }
+  // "Where to find this info": the store address, and (one time) the app keys Supabase needs before Connect works.
+  function whereToFind(){
+    const fn = ((window.DESK_CONFIG || {}).supabaseUrl || 'https://YOUR-PROJECT.supabase.co').replace(/\/$/,'') + '/functions/v1/shopify-auth';
+    const ol = items => h('ol',{class:'small'}, items.map(x => h('li',null,x)));
+    return h('details',{class:'card',style:'margin-top:.75rem'}, h('summary',null, h('b',null,'Where to find this info')),
+      h('h3',null,'Your .myshopify.com address'),
+      ol(['Sign in to Shopify admin (admin.shopify.com) on a computer.',
+          'Click Settings at the bottom left, then Domains.',
+          'Find the address that ends in .myshopify.com (for example yourstore.myshopify.com) and copy it into the box above.',
+          'It never changes, even if your shop has its own web address.']),
+      h('h3',null,'If Connect says "Shopify keys are not saved"'),
+      h('p',{class:'small muted'},'One-time setup: Downtown Stube talks to your store through a private Shopify app that only your store uses.'),
+      ol(['Go to dev.shopify.com/dashboard (same Shopify login). Under Apps, open Downtown Stube, or click Create app and name it that.',
+          h('span',null,'Open Versions, then the Active version. application_url and redirect_urls must both be: ', h('code',{style:'word-break:break-all'},fn), ' If not, click Create version, fix them and release it.'),
+          'On the app\'s Overview (Credentials box), copy the Client ID and the Client secret.',
+          'In Supabase, go to Edge Functions > Secrets. Add SHOPIFY_CLIENT_ID (the Client ID) and SHOPIFY_CLIENT_SECRET (the Client secret), then Save.',
+          'In the Dev Dashboard, open the app\'s Settings and click Enable bulk queries (products and stock use them). Shopify may ask you to verify with your passkey.',
+          'Come back here, type the address and tap Connect Shopify. Shopify shows Install app (with a "hasn\'t been reviewed" note, normal for your own app). Tap Install.']),
+      h('h3',null,'If it comes back "took too long or was started twice"'),
+      h('p',{class:'small muted'},'The server could not save the sign-in check. Run supabase/server-access.sql once in Supabase > SQL Editor, then tap Connect again.'),
+      h('p',{class:'small muted'},'Never paste the Secret into the app, an email or a chat. It only goes in Supabase Secrets.'));
   }
 
   function salesCard(days){
@@ -110,10 +147,10 @@
   // ---------- changes for Shopify ----------
   function changesCard(list){
     const c = h('div',{class:'card'}, h('h2',null,'Changes for Shopify'),
-      h('p',{class:'small muted'}, 'Propose a new cost or vendor for an item. '+(isOwner() ? 'Nothing goes to Shopify until you tap Send to Shopify.' : 'The owner sends them to Shopify.')));
+      h('p',{class:'small muted'}, 'Find a product and change its price, cost, barcode or vendor. '+(isOwner() ? 'Your changes go straight to Shopify; changes from managers wait here for you.' : 'The owner approves them before they reach Shopify.')));
     const pending = list.filter(x => x.status === 'pending');
     if (list.length) c.append(h('div',{class:'list'}, list.map(x => h('div',{class:'item'},
-      h('span',{class:'small muted'}, h('b',null, x.kind === 'cost' ? 'Cost' : x.kind === 'vendor' ? 'Vendor' : 'Stock'), ' · '+(x.note || '#'+x.variant_id)+' · '+(x.created_by || '')),
+      h('span',{class:'small muted'}, h('b',null, ({cost:'Cost', vendor:'Vendor', stock:'Stock', barcode:'Barcode', price:'Price', type:'Product type', tracked:'Track stock'})[x.kind] || x.kind), ' · '+(x.note || '#'+x.variant_id)+' · '+(x.created_by || '')),
       h('p',null, (x.old_value ?? '—')+' → ', h('b',null, x.new_value)),
       x.status === 'failed' ? h('p',{class:'small'}, h('span',{class:'chip red'},'Failed'), ' '+(x.error || '')) : null,
       h('div',{class:'row'}, h('button',{class:'linkbtn small',type:'button',onclick:async()=>{ const r = await A.sb.from('shopify_changes').update({status:'dropped'}).eq('id',x.id); if (r.error) toast(r.error.message); A.route(); }},'Drop'))))));
@@ -123,7 +160,7 @@
       b.onclick = () => busy(b, 'Sending…', async () => { const r = await call('shopify-sync',{action:'apply', ids:pending.map(x => x.id)}); toast(r.applied+' sent'+(r.failed ? ', '+r.failed+' failed' : '')); A.route(); });
       c.append(h('div',{class:'row'}, b));
     }
-    c.append(h('details',null, h('summary',null,'Propose a change'), proposeForm()));
+    c.append(h('details',{open:true}, h('summary',null,'Change a product (price, cost, barcode, vendor)'), proposeForm()));
     return c;
   }
   function proposeForm(){
@@ -132,7 +169,7 @@
     q.oninput = () => { clearTimeout(t); t = setTimeout(find, 300); };
     async function find(){
       const s = q.value.trim().replace(/[%,()]/g,' '); out.textContent = ''; if (s.length < 3) return;
-      const r = await A.sb.from('shopify_variants').select('variant_id,inventory_item_id,product_title,variant_title,vendor,barcode,sku,price,available')
+      const r = await A.sb.from('shopify_variants').select('variant_id,inventory_item_id,product_title,variant_title,vendor,barcode,sku,price,available').neq('status','ARCHIVED')
         .or('product_title.ilike.%'+s+'%,barcode.eq.'+s+',sku.eq.'+s).limit(10);
       if (r.error) return out.append(h('p',{class:'small'}, r.error.message));
       const costs = {}; const ids = (r.data||[]).map(x => x.inventory_item_id).filter(Boolean);
@@ -142,18 +179,91 @@
     }
     function item(x, cost){
       const name = x.product_title+(x.variant_title && x.variant_title !== 'Default Title' ? ' · '+x.variant_title : '');
-      const ci = h('input',{type:'number',step:'0.01',min:'0',placeholder:'New cost',style:'max-width:8rem'}), vi = h('input',{type:'text',placeholder:'New vendor',style:'max-width:12rem'});
-      const add = async (kind, oldv, newv) => { if (newv === '' || newv == null) return toast('Type the new '+kind+' first');
-        const r = await A.sb.from('shopify_changes').insert({kind, variant_id:x.variant_id, old_value:oldv == null ? null : String(oldv), new_value:String(newv), note:name});
-        if (r.error) toast(r.error.message); else { toast('Waiting for the owner'); A.route(); } };
-      return h('div',{class:'item'}, h('b',null,name), h('span',{class:'small muted'}, ' '+(x.vendor || 'no vendor')+' · price '+money(x.price)+' · cost '+(cost != null ? money(cost) : 'none')+' · '+(x.available ?? '—')+' left'),
-        h('div',{class:'row'}, ci, h('button',{class:'btn quiet sm',type:'button',onclick:()=>add('cost', cost, ci.value)},'Propose cost')),
-        h('div',{class:'row'}, vi, h('button',{class:'btn quiet sm',type:'button',onclick:()=>add('vendor', x.vendor, vi.value.trim())},'Propose vendor')));
+      const num = v => v === '' || v == null ? null : Number(v);
+      const f = {
+        price: h('input',{type:'number',step:'0.01',min:'0',value:x.price ?? '','aria-label':'Price for '+name}),
+        cost: h('input',{type:'number',step:'0.01',min:'0',value:cost ?? '','aria-label':'Cost per item for '+name}),
+        barcode: h('input',{type:'text',inputmode:'numeric',value:x.barcode || '','aria-label':'Barcode for '+name}),
+        vendor: h('input',{type:'text',value:x.vendor || '','aria-label':'Vendor for '+name})};
+      const margin = h('p',{class:'small muted'});
+      const showMargin = () => { const p = num(f.price.value), c = num(f.cost.value);
+        margin.textContent = p > 0 && c != null ? 'Margin '+Math.round(100*(p-c)/p)+'% ('+money(p-c)+' an item)' : ''; };
+      f.price.oninput = f.cost.oninput = showMargin; showMargin();
+      const save = h('button',{class:'btn sm',type:'button'}, isOwner() ? 'Save to Shopify' : 'Send to the owner');
+      save.onclick = () => busy(save, 'Saving…', async () => {
+        const rows = [];
+        const p = num(f.price.value), c = num(f.cost.value), b = f.barcode.value.trim().replace(/[\s-]/g,''), v = f.vendor.value.trim();
+        if (p != null && p !== Number(x.price)) { if (!(p > 0)) throw new Error('Price must be more than 0'); rows.push({kind:'price', old:x.price, val:p.toFixed(2)}); }
+        if (c != null && c !== Number(cost)) { if (c < 0) throw new Error('Cost cannot be below 0'); rows.push({kind:'cost', old:cost, val:c.toFixed(2)}); }
+        if (b !== (x.barcode || '')) { if (b && !/^[0-9A-Za-z]{4,40}$/.test(b)) throw new Error('That barcode has odd characters'); rows.push({kind:'barcode', old:x.barcode, val:b}); }
+        if (v && v !== (x.vendor || '')) rows.push({kind:'vendor', old:x.vendor, val:v});
+        if (!rows.length) return toast('Nothing changed');
+        const r = await A.sb.from('shopify_changes').insert(rows.map(o => ({kind:o.kind, variant_id:x.variant_id, old_value:o.old == null ? null : String(o.old), new_value:o.val, note:name}))).select('id');
+        if (r.error) throw new Error(r.error.message);
+        if (isOwner()){ const a = await call('shopify-sync',{action:'apply', ids:(r.data||[]).map(y => y.id)}); toast(a.applied+' saved to Shopify'+(a.failed ? ', '+a.failed+' failed (see Changes)' : '')); }
+        else toast('Sent to the owner');
+        A.route(); });
+      const fld = (label, el) => h('label',{class:'small',style:'display:grid;gap:.2rem;min-width:0'}, label, el);
+      return h('div',{class:'item'}, h('b',null,name), h('span',{class:'small muted'}, (x.available ?? '—')+' on hand'+(x.sku ? ' · SKU '+x.sku : '')),
+        h('div',{class:'mapgrid'}, fld('Price', f.price), fld('Cost per item', f.cost), fld('Barcode', f.barcode), fld('Vendor', f.vendor)),
+        margin, h('div',{class:'row'}, save));
     }
     return h('div',null, q, out);
   }
 
-  A.register({id:'shopify', name:'Shopify live sync', what:'Sales and stock from Shopify every 15 minutes, top sellers, what to reorder, stock value, and cost and vendor changes that go to Shopify after the owner approves.', tiers:['manager','owner'],
+  // ---------- online store: only what passes the rules shows on the website ----------
+  function onlineCard(o, recent){
+    const r = o.rules || {};
+    const c = h('div',{class:'card'}, h('h2',null,'Online store'),
+      h('p',{class:'small muted'},'Every product stays on the register. The website only shows a product that passes these rules, so customers can\'t order what isn\'t on the shelf or shouldn\'t ship. Tag a product "online" in Shopify to always show it (with 1 or more), or "not-online" to never show it.'));
+    if (!o.connected_channel) c.append(h('p',null, h('span',{class:'chip red'},'Needs permission'), ' Connect Shopify again (Connection > Reconnect) so the app may switch products on and off for the Online Store.'));
+    c.append(h('p',null, h('b',null, String(o.want)), ' of '+o.products+' products pass the rules · ', h('b',null, String(o.online)), ' online now'));
+    if (o.known) c.append(h('p',null, h('b',null, String(o.to_hide)), ' to hide and ', h('b',null, String(o.to_show)), ' to show ',
+      h('span',{class:'chip '+(r.enabled ? (r.auto ? 'calm' : '') : '')}, !r.enabled ? 'Rules off: nothing changes' : r.auto ? 'Runs on its own after each sync' : 'Applies when the owner taps')));
+    else c.append(h('p',{class:'small muted'},'Which products are online now shows after the next product export.'));
+    const reasons = Object.entries(o.reasons || {}).sort((a,b) => b[1]-a[1]);
+    if (reasons.length) c.append(h('ul',{class:'small'}, reasons.map(([k,n]) => h('li',null, n+' online now but '+k.toLowerCase()))));
+    const list = (title, rows, withWhy) => rows.length ? h('details',null, h('summary',{class:'small'}, title+' (first '+rows.length+')'),
+      h('table',{class:'tbl'}, h('tbody',null, rows.map(x => h('tr',null, h('td',null, x.title), h('td',{class:'small muted'}, x.vendor || ''), h('td',null, String(x.available)), withWhy ? h('td',{class:'small'}, x.reason) : null))))) : null;
+    c.append(list('Would hide', o.hide_sample || [], true), list('Would show', o.show_sample || [], false));
+    if (isOwner()){
+      const f = {
+        enabled: h('input',{type:'checkbox'}), auto: h('input',{type:'checkbox'}),
+        min_available: h('input',{type:'number',min:'1',step:'1',value:String(r.min_available ?? 2),style:'max-width:5rem'}),
+        need_photo: h('input',{type:'checkbox'}), need_isbn: h('input',{type:'checkbox'}),
+        skip_vendors: h('textarea',{rows:'2'}), skip_types: h('textarea',{rows:'2'}), skip_tags: h('textarea',{rows:'2'}), skip_categories: h('textarea',{rows:'2'})};
+      ['enabled','auto','need_photo','need_isbn'].forEach(k => f[k].checked = !!r[k]);
+      ['skip_vendors','skip_types','skip_tags','skip_categories'].forEach(k => f[k].value = (r[k] || []).join(', '));
+      const lab = (el, text) => h('label',{class:'row small'}, el, ' '+text);
+      const area = (el, text) => h('label',{class:'small'}, text, el);
+      const save = h('button',{class:'btn quiet sm',type:'button'},'Save rules');
+      save.onclick = () => busy(save, 'Saving…', async () => {
+        const list = k => f[k].value.split(',').map(x => x.trim()).filter(Boolean);
+        const {error} = await A.sb.rpc('online_save_rules', {p:{enabled:f.enabled.checked, auto:f.auto.checked, min_available:Number(f.min_available.value)||2,
+          need_photo:f.need_photo.checked, need_isbn:f.need_isbn.checked, skip_vendors:list('skip_vendors'), skip_types:list('skip_types'), skip_tags:list('skip_tags'), skip_categories:list('skip_categories')}});
+        if (error) throw new Error(error.message); toast('Rules saved'); A.route(); });
+      c.append(h('details',null, h('summary',null,'Rules'),
+        lab(f.enabled,'Rules on (off: the app only shows what it would do)'), lab(f.auto,'Run on its own after each product sync'),
+        h('label',{class:'row small'}, 'Show online when at least ', f.min_available, ' available (the last copy stays on the shelf)'),
+        lab(f.need_photo,'Needs a photo'), lab(f.need_isbn,'Books need an ISBN or barcode'),
+        area(f.skip_vendors,'Never online from these vendors (food, candy)'), area(f.skip_types,'Never online: these product types'),
+        area(f.skip_tags,'Never online: products with these tags'), area(f.skip_categories,'Never online: categories starting with'),
+        h('div',{class:'row'}, save)));
+      if (r.enabled && (o.to_hide || o.to_show) && o.connected_channel){
+        const go = h('button',{class:'btn',type:'button'},'Apply to the online store now');
+        go.onclick = () => busy(go, 'Working…', async () => { const x = await call('shopify-sync',{action:'online'}); toast(x.hidden+' hidden, '+x.shown+' shown'+(x.failed ? ', '+x.failed+' failed' : '')+(x.left ? ', '+x.left+' left for the next run' : '')); A.route(); });
+        c.append(h('div',{class:'row'}, go));
+      }
+    }
+    if (recent.length) c.append(h('details',null, h('summary',{class:'small'},'Recent online store changes'),
+      h('div',{class:'list'}, recent.map(x => h('div',{class:'item'},
+        h('span',{class:'small'}, h('b',null, x.action === 'show' ? 'Shown' : 'Hidden'), ' · '+(x.title || '#'+x.product_id)+' · '+(x.reason || '')+' · '+A.fmtDate(x.at)),
+        x.status === 'failed' ? h('span',{class:'chip red'},'Failed: '+(x.error || '')) : x.status === 'undone' ? h('span',{class:'chip'},'Undone') : null,
+        isOwner() && x.status === 'applied' ? h('button',{class:'linkbtn small',type:'button',onclick:async(e)=>busy(e.target,'Undoing…',async()=>{ await call('shopify-sync',{action:'online-undo', ids:[x.id]}); toast('Undone; tagged so it stays that way'); A.route(); })},'Undo') : null)))));
+    return c;
+  }
+
+  A.register({id:'shopify', name:'Shopify live sync', what:'Sales and stock from Shopify every 15 minutes, top sellers, what to reorder, stock value, and price, cost, barcode and vendor changes that go to Shopify after the owner approves.', tiers:['manager','owner'],
     views:{shopify:{t:'Shopify', ic:'🛍️', render, min:'manager'}}});
   A.ownerHooks.push(v => { if (A.demo || !A.sb) return; const c = h('div',{class:'card'}, h('h2',null,'Shopify'), h('p',{class:'muted small'},'Checking…')); v.append(c);
     A.sb.rpc('shopify_status').then(({data:s}) => { c.lastChild.remove();

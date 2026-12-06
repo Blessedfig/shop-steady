@@ -14,7 +14,7 @@
   async function send(q, box, input, btn){
     q = q.trim(); if (!q) return;
     chat.push({role:'user', content:q}); input.value = ''; draw(box);
-    const wait = h('div',{class:'item askmsg bot'}, h('p',{class:'muted'},'Thinking…')); box.append(wait); wait.scrollIntoView({block:'end'});
+    const wait = h('div',{class:'item askmsg bot'}, h('span',{class:'small muted ask-who'}, A.emote('june','thinking',32), 'Ask'), h('p',{class:'muted'},'Thinking…')); box.append(wait); wait.scrollIntoView({block:'end'});
     btn.disabled = true;
     try {
       if (A.demo || !A.sb){ chat.push({role:'assistant', content:'Ask answers from your store\'s real data once you sign in. In the demo it can\'t look anything up.'}); return; }
@@ -22,16 +22,19 @@
       const {data, error} = await A.sb.functions.invoke('ask', {body:{messages:chat, site:S().site, today:now.toDateString()+' '+now.toTimeString().slice(0,5)}});
       if (error){ let j = {}; try { j = await error.context.json(); } catch(e){}
         chat.pop();
-        const m = j.error === 'limit' ? 'You\'ve used today\'s '+j.limit+' questions. It resets tomorrow; the owner can raise the limit.'
-          : j.error === 'not-configured' ? 'The assistant isn\'t switched on yet (the owner adds the AI key in Supabase).'
-          : j.error === 'busy' ? 'The assistant is busy. Try again in a minute.' : 'Could not reach the assistant. Check your internet and try again.';
-        toast(m); input.value = q; return; }
+        input.value = q;
+        if (j.error === 'limit') return toast('You\'ve used today\'s '+j.limit+' questions. It resets tomorrow; the owner can raise the limit.');
+        if (j.error === 'busy') return toast('The assistant is busy. Try again in a minute.');
+        const r = await A.fnErr('ask', error, j);
+        if (r.fix || /not-configured|bad-key/.test(r.code || '')) return A.fixToast(r);
+        toast(navigator.onLine === false ? 'You look offline. Try again when the internet is back.' : 'Could not reach the assistant: '+r.msg); return; }
       chat.push({role:'assistant', content:data.answer}); left = data.limit - data.used;
     } finally { btn.disabled = false; draw(box); }
   }
   function draw(box){
     box.replaceChildren(...(chat.length ? chat.map(m => h('div',{class:'item askmsg '+(m.role === 'user' ? 'me' : 'bot')},
-      h('span',{class:'small muted'}, m.role === 'user' ? 'You' : 'Ask'), h('p',{style:'white-space:pre-wrap'}, m.content)))
+      m.role === 'user' ? h('span',{class:'small muted'}, 'You') : h('span',{class:'small muted ask-who'}, A.emote('june','happy',32), 'Ask'),
+      h('p',{style:'white-space:pre-wrap'}, m.content)))
       : [h('p',{class:'muted'},'Ask anything about the store, the schedule, or how to do something in the app.')]));
     if (box.lastChild) box.lastChild.scrollIntoView({block:'end'});
   }

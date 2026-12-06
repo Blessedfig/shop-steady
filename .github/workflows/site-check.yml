@@ -14,7 +14,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,6 +24,30 @@ jobs:
           node-version: 22
       - name: JavaScript syntax
         run: for f in shop-steady/app/*.js shop-steady/app/lib/*.js; do node --check "$f"; done
+      - name: Product fixer tests
+        run: |
+          node shop-steady/tests/fixrules-test.js
+          node --experimental-strip-types --no-warnings shop-steady/tests/product-fix-fn-test.mjs
+      - name: Catalog file readers
+        run: node shop-steady/tests/catalog-test.js
+      - name: Orders all in? (vendor emails, matching, follow-ups)
+        run: node shop-steady/tests/allin-test.js
+      - name: Customer memory (search, sheet import, privacy)
+        run: node shop-steady/tests/custmem-test.js
+      - name: Order a customer's list (rules, no AI)
+        run: node shop-steady/tests/listorder-test.js
+      - name: Reorder as it sells (refill, manga 1 and 2, test buys)
+        run: node shop-steady/tests/reorder-test.js
+      - name: Order a book for a customer (needed-by, used, staff limits)
+        run: node shop-steady/tests/wantbook-test.js
+      - name: Emotes (6 cast x 6 faces)
+        run: node shop-steady/tests/emote-test.js
+      - name: Phone order line tests
+        run: |
+          node shop-steady/tests/phone-line-test.mjs
+          node --experimental-strip-types --no-warnings shop-steady/tests/phone-line-fn-test.mjs
+      - name: Database files apply cleanly (twice, on a throwaway Postgres)
+        run: sudo bash shop-steady/tests/sql-apply.sh
       - name: Install checker
         run: |
           npm init -y >/dev/null
@@ -34,3 +58,13 @@ jobs:
           python3 -m http.server 8765 >/dev/null 2>&1 &
           sleep 1
           NODE_PATH="$PWD/node_modules" node shop-steady/tests/a11y.js
+      - name: Every screen, every level, phone and computer
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/e2e-smoke.js
+      - name: Report a damaged shipment
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/damage-test.js
+      - name: Feature checks (bills, compare, store facts, hand-over, hiring, keep in stock, papers, shelf count, comics, trends, why, guides, teach your store)
+        run: |
+          set -e
+          for t in bills-test compare-test credits-test facts-test handover-test hire-test keepstock-test papers-test shelf-test sitcom-test trends-test why-test why-notes-test guides-test knowhow-test backing-test receipt-test access-test; do
+            echo "== $t"; NODE_PATH="$PWD/node_modules" node shop-steady/tests/$t.js
+          done

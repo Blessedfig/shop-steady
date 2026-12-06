@@ -12,9 +12,12 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const APP_URL = Deno.env.get("APP_URL") ?? "https://blessedfig.github.io/shop-steady/app/";
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "https://blessedfig.github.io";
-// read_shopify_payments_accounts + _payouts: Shopify Capital repayments for the owner's books (books.sql). Stores that
-// connected before must connect again once to grant them; the sync skips Capital until then.
-const SCOPES = "read_products,write_products,read_inventory,write_inventory,read_orders,read_locations,read_shopify_payments_accounts,read_shopify_payments_payouts";
+// read_shopify_payments_accounts + _payouts: Shopify Capital repayments for the owner's books (books.sql).
+// read/write_publications: the online-store rules (online-store.sql) publish and unpublish listings.
+// write_customers: Customer memory adds counter customers (name, email, phone, group tags; never notes) to Shopify.
+// read_customers + read/write_discounts: store rewards (rewards.sql) match sales to members and make single-use reward codes.
+// Stores that connected before must connect again once to grant the new scopes; the sync skips those parts until then.
+const SCOPES = "read_products,write_products,read_inventory,write_inventory,read_orders,read_locations,read_shopify_payments_accounts,read_shopify_payments_payouts,read_publications,write_publications,read_customers,write_customers,read_discounts,write_discounts";
 const cors = {
   "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",

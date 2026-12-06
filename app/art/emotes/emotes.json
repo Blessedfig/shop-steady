@@ -1,0 +1,72 @@
+{
+  "about": "Emote set (Christian chose 6 x 6, Dec 5 2026). One ChatGPT sheet per character, 3 x 2 grid, cut into 192 px icons <who>-<mood>.webp by tools/emote-cut.py. Build a sheet prompt with: node tools/emote-prompt.js <who>. cast_override replaces a cast line for head-and-shoulders sheets (keeps the framing on the face).",
+  "moods": [
+    "happy",
+    "proud",
+    "thinking",
+    "worried",
+    "surprised",
+    "celebrating"
+  ],
+  "labels": {
+    "happy": "Happy",
+    "proud": "Proud",
+    "thinking": "Thinking",
+    "worried": "Worried",
+    "surprised": "Surprised / aha",
+    "celebrating": "Celebrating"
+  },
+  "faces": {
+    "walt": {
+      "happy": "a big warm grin under his walrus mustache, crinkly smiling eyes, rosy cheeks lifted",
+      "proud": "chin up, chest puffed, thumbs hooked in his suspenders (both hands visible at the bottom), a satisfied closed-mouth smile",
+      "thinking": "one hand rubbing his mustache, eyes looking up and to the side, bushy brows pulled together",
+      "worried": "brows tilted up in the middle, a wobbly frown under the mustache, holding his cream mug close to his chest with both hands",
+      "surprised": "eyebrows shot up, eyes wide, mouth open in an O under the mustache, reading glasses slipping down off his crown",
+      "celebrating": "both fists raised, laughing with his mouth wide open, eyes squeezed happily shut"
+    },
+    "sam": {
+      "happy": "a huge goofy toothy grin, eyes bright",
+      "proud": "standing tall, lanyard badge held up in one hand next to his face, a shy proud smile",
+      "thinking": "scratching the back of his blond curls with one hand, mouth pulled to one side, eyes up",
+      "worried": "an awkward grimace showing teeth, shoulders hunched up to his ears, eyebrows up",
+      "surprised": "jaw dropped, eyes huge, eyebrows high, curls bouncing",
+      "celebrating": "both arms up in a big cheer, mouth wide open, eyes shut with joy"
+    },
+    "june": {
+      "happy": "a soft closed-mouth smile with warm eyes",
+      "proud": "a sly knowing half smile with one eyebrow raised, holding her tablet against her chest",
+      "thinking": "tapping her chin with one finger, eyes glancing up and to the side, lips pressed",
+      "worried": "brows drawn together, biting her lower lip, eyes looking to the side",
+      "surprised": "eyes wide, eyebrows up, mouth in a small open O, one hand raised with a finger up as if she just had an idea",
+      "celebrating": "a wide open-mouthed laugh, one fist pumped up, bun bouncing"
+    },
+    "margot": {
+      "happy": "a warm composed smile, head tilted slightly",
+      "proud": "an upright confident posture, arms folded, a crisp approving smile",
+      "thinking": "pushing her glasses up with one finger, eyes narrowed in focus, lips pursed",
+      "worried": "a small frown, brows knit, looking over the top of her glasses",
+      "surprised": "eyebrows high above her glasses, eyes wide, lips parted",
+      "celebrating": "a delighted laugh, one hand raised in a small elegant fist, eyes bright"
+    },
+    "augustus": {
+      "happy": "a gentle grandfatherly smile, crinkly eyes",
+      "proud": "a dignified deadpan look with a tiny satisfied smile, both hands resting on the brass knob of his cane just below his chin",
+      "thinking": "stroking his short white beard with one hand, eyes half closed, deep in thought",
+      "worried": "a dry deadpan frown with one eyebrow up, as if unimpressed",
+      "surprised": "both bushy white eyebrows up, eyes wide, mouth slightly open, deadpan",
+      "celebrating": "a rare wide laugh, one hand raised with an open palm, eyes squeezed shut"
+    },
+    "roscoe": {
+      "happy": "his big toothy grin, eyes lively",
+      "proud": "straightening his pine-green tie with one hand, a cocky confident grin, eyebrows up",
+      "thinking": "a finger tapping his temple, eyes narrowed shrewdly, a half smile",
+      "worried": "a nervous toothy grimace, eyes darting to the side, tugging at his collar with one finger",
+      "surprised": "eyebrows shot up, mouth open, leaning back, hair curl springing up",
+      "celebrating": "pointing up with both hands, a huge open grin, eyes bright"
+    }
+  },
+  "cast_override": {
+    "margot": "MARGOT VANCE (the MBA, 42): tall, upright confident posture, always drawn modestly and professionally: blazer buttoned, blouse closed to just below the collarbone, nothing tight, short or revealing, normal everyday poses, never a body-focused view. A warm, polished 'favorite professor' presence. Oval face with defined cheekbones, fair skin, light blush, sharp green eyes behind her glasses, a small knowing smile, one eyebrow often raised. Shoulder-length wavy chestnut-brunette hair with a side part. Large tortoiseshell round-square glasses, small gold stud earrings. ALWAYS wears: a tailored pine-green blazer with matching slim cropped trousers, a cream silk blouse with an open collar, a gold wristwatch, brown leather loafers. Prop: a brown leather portfolio. Poised, precise, nurturing and quietly warm. Proportions: 6 ft 0 in in loafers, clearly taller than Roscoe, level with stooped Augustus, a little shorter than Sam; about 6.5 heads tall; shoulders about 1.5 head-widths wide, hips as wide as her shoulders, defined waist; legs about 50% of her height; medium almond eyes set halfway down the face behind her glasses."
+  }
+}

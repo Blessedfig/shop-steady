@@ -13,7 +13,7 @@
   const CHECKIN = ['How was this week, 1 to 5?','What got in your way?','What would make your job easier?','Anything you want the owner to know?'];
 
   function V(){ const s = S(); s.voice = s.voice || {cust:[], staff:[], checkins:[]};
-    if (!s.voice.seeded){ s.voice.seeded = true; const d = isoDay(new Date()), site = 'main';
+    if (!s.voice.seeded && A.demo){ s.voice.seeded = true; const d = isoDay(new Date()), site = 'main';
       s.voice.cust.push({id:uid(), site, at:addDays(d,-3), kind:'asked', what:'Asked for volume 12 of a manga series (sample)', cat:'Manga', by:'Staff'},
                         {id:uid(), site, at:addDays(d,-2), kind:'passed', what:'Put back a hardcover at $32, said too pricey (sample)', cat:'Fiction', by:'Staff'},
                         {id:uid(), site, at:addDays(d,-1), kind:'asked', what:'Asked for volume 12 again, different customer (sample)', cat:'Manga', by:'Staff'});
@@ -73,7 +73,7 @@
   // Summary for owners and managers: patterns, not single complaints.
   function summary(v){
     v.append(head('Voice · '+A.site().name, 'Summary for decisions', 'What customers and staff keep telling you, counted. Use it for ordering, pricing, scheduling and reviews.'));
-    if (!isMgr()){ v.append(h('div',{class:'card'},'Only managers and owners see the summary.')); return; }
+    if (!isMgr()){ v.append(A.needLevel('manager','The summary')); return; }
     const since = addDays(isoDay(new Date()), -30), cust = here(V().cust).filter(x => x.at >= since), st = here(V().staff).filter(x => x.at >= since), ci = here(V().checkins).filter(x => x.at >= since);
     const count = (arr, key) => { const m = {}; arr.forEach(x => { const k = key(x); if (k) m[k] = (m[k]||0)+1; }); return Object.entries(m).sort((a,b) => b[1]-a[1]); };
     const asked = count(cust.filter(x => x.kind==='asked'), x => x.what.replace(/\s*\(sample\)$/,'').replace(/, different customer$/,'').replace(/ again$/,'').toLowerCase());

@@ -1,0 +1,27 @@
+AbeBooks.com - Passion for Books
+------
+Tracking Information Added
+------
+
+Dear Customer,
+
+Clausen Books, RMABA has provided tracking information for AbeBooks Sales Order Number 748893951.
+
+Shipping Company: usps
+Tracking Number: 9449050206204000406779
+
+Bookseller: Clausen Books, RMABA
+
+AbeBooks Purchase Order No.: 702764540
+Order Date: May 30, 2025
+
+Item(s) with Tracking Information Added:
+------
+
+Item Status: Shipped
+http://www.abebooks.com/my-account/purchases/
+Title: The Norsk Nightingale: Being the Lyrics of a Lumberyack
+Author: Kirk, William
+Quantity: 1
+
+Binding: Hardcover
