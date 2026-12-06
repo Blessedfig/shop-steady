@@ -36,7 +36,7 @@
     {id:'classic', t:'Classic (26 years or more)', max:Infinity}
   ];
   const ageOf = (year, nowYear) => { const y = +year; if (!y || y < 1400 || y > nowYear + 2) return null; const old = Math.max(0, nowYear - y); return AGE.find(a => old <= a.max).t; };
-  const DEF_CATS = ['Manga','Graphic novels and comics','Kids','Teen','Fiction','Nonfiction','Faith and religion','Local and Wisconsin','Gifts and other'];
+  const DEF_CATS = ['Manga','Graphic novels and comics','Kids','Teen','Fiction','Nonfiction','Faith and religion','Local and Wisconsin','Tabletop games and RPGs','Miniatures and hobby paints','Gifts and other'];
   // Starter viewpoint labels: the lenses and traditions the Fig Tree manga guide grades series by (Nov 2026).
   // The store picks the ones it wants, renames them, or types its own.
   const GUIDE_VIEWS = ['Christian','Techno-Puritan','Traditionalism','Classical virtue ethics','Stoicism','Confucian ethics','Pragmatism','Communitarianism',
@@ -49,6 +49,9 @@
     [/^ya[a-z]\d|^ya\b|young adult|\bteen/, /teen|young adult|\bya\b/],
     [/^rel|^bib|relig|bible|christian|faith|devotion|theolog/, /faith|relig|christian|bible/],
     [/wisconsin|antigo|langlade|local/, /local|wisconsin/],
+    // tabletop (Dec 6 2026): D&D and other RPGs, dice, board and card games; Warhammer minis and paints. BISAC GAM001/002 board and card, GAM010 role playing.
+    [/^gam010|^gam00[12]|role ?play|\brpg|dungeons and dragons|\bd and d\b|\bdnd\b|tabletop|board games?|card games?|\bdice\b|pathfinder/, /tabletop|rpg|\bgames?\b/],
+    [/warhammer|citadel|games workshop|miniatures?|\bminis\b|hobby paints?|army painter|kill team|age of sigmar/, /miniatur|hobby|paint/],
     [/gift|mug|sticker|puzzle|toy|candle|snack|food|card|journal|tote|shirt/, /gift|other/],
     [/^fic|^fiction|\bnovel/, /^fiction|^novels?$/],
     [/^[a-z]{3}\d{6}|nonfiction|history|biograph|science|self help|cook/, /nonfiction|non fiction/]
