@@ -78,7 +78,20 @@
     SSAreas.needs.forEach(f => { try { (f() || []).forEach(x => out.push(x)); } catch(e){ console.error(e); } });
     return out.filter(x => !x.href || A.listed((x.href.match(/^#\/([a-z]+)/) || [])[1]));
   }
-  HEAD.home = () => { const n = needsList().length; return {n:String(n), label: n === 1 ? 'thing needs you' : 'things need you', sub: n ? 'Tap one to go straight there.' : 'Nothing waiting. Have a good shift.'}; };
+  // Today opens warm (Christian, Dec 6: "good news line, then next step"): a greeting and what went right lately,
+  // never a count of problems. weekly.js swaps in yesterday's Shopify sales once they sync. The waiting list sits lower.
+  const greeting = () => { const hr = new Date().getHours(); return hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening'; };
+  function wins(){
+    const since = A.addDays(isoDay(new Date()), -7), out = [];
+    const cust = ((S().people || {}).customers || {})[site()] || [];
+    const picked = cust.reduce((n, c) => n + (c.orders || []).filter(o => o.status === 'Picked up' && String(o.pickedAt || '').slice(0,10) >= since).length, 0);
+    if (picked) out.push(picked+' special order'+(picked > 1 ? 's' : '')+' picked up this week');
+    const shipped = (S().receiving || []).filter(x => x.site === site() && x.status === 'done' && String(x.doneAt || '').slice(0,10) >= since).length;
+    if (shipped) out.push(shipped+' deliver'+(shipped > 1 ? 'ies' : 'y')+' checked in');
+    return out;
+  }
+  HEAD.home = () => { const w = wins();
+    return {n:'', label:greeting()+'.', sub: w.length ? w.join(', ')+'. Nice work.' : 'Here\'s the one next step. Everything else can wait a minute.'}; };
   // Money: weekly.js replaces this with "left over so far this month" once Shopify sales come in.
   HEAD.money = () => { const list = (S().exp || []).filter(x => x.site === site() && String(x.date).startsWith(thisMonth())), ex = list.reduce((t,x) => t + (+x.amt || 0), 0);
     return {n:'$'+Math.round(ex).toLocaleString(), label:'spent this month', sub:list.length ? 'From the expenses logged for this store.' : 'Nothing logged this month yet.',
@@ -120,7 +133,7 @@
   }
   function headEl(x){
     const act = x.act && A.listed((x.act.href.match(/^#\/([a-z]+)/) || [])[1]) ? x.act : null;
-    return h('div',{class:'headline'}, h('span',{class:'bignum'}, x.n), x.label ? h('span',{class:'biglabel'}, x.label) : null, x.sub ? h('p',{class:'small muted'}, x.sub) : null,
+    return h('div',{class:'headline'}, x.n ? h('span',{class:'bignum'}, x.n) : null, x.label ? h('span',{class:'biglabel'}, x.label) : null, x.sub ? h('p',{class:'small muted'}, x.sub) : null,
       act ? h('a',{class:'btn sm act',href:act.href}, act.t) : null);
   }
   function headline(area){
@@ -157,7 +170,7 @@
     const focusing = !!(window.SSRamp && SSRamp.focusing && SSRamp.focusing());
     const ul = () => h('ul',{class:'needlist'}, list.map(x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)))));
     if (list.length) v.append(focusing ? h('details',{class:'card needs'}, h('summary',null, h('b',null, list.length+' more thing'+(list.length > 1 ? 's' : '')+' waiting'), h('span',{class:'small muted'},' when you have a minute')), ul())
-      : h('div',{class:'card needs'}, h('h2',null,'Needs you'), ul()));
+      : h('div',{class:'card needs'}, h('h2',null,'When you have a minute'), ul()));
     if (isOwner() && !focusing && !(A.ownerStart && A.ownerStart(v))) setupCard(v);
     // Someone on their first-days plan sees only the tools the plan has reached (ramp.js); the rest is one tap away.
     if (window.SSRamp && SSRamp.focus(v)) return;
@@ -232,5 +245,5 @@
     v.append(h('a',{class:'crumb',href:'#/'+a.id}, '← '+a.t));
   }
 
-  const SSAreas = window.SSAreas = {AREAS, GROUPS, AREA_OF, areaOf, today, nav, crumb, needs, needsList, heads:{}, headline:(area, f) => { SSAreas.heads[area] = f; }};
+  const SSAreas = window.SSAreas = {greeting, AREAS, GROUPS, AREA_OF, areaOf, today, nav, crumb, needs, needsList, heads:{}, headline:(area, f) => { SSAreas.heads[area] = f; }};
 })();

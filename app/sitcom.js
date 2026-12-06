@@ -9,7 +9,11 @@
   const A = window.SSApp, D = window.SSSitcomData; if (!A || !D) return;
   const {h} = A;
   const S = () => A.state();
-  const off = () => !!S().sitcomOff;
+  // Hidden on this device, or the store chose no comics (How your store talks); "Show them" on a device wins.
+  const way = () => (A.storeWay ? A.storeWay.get().joke : 'full');
+  const off = () => S().sitcomOff === true || (S().sitcomOff !== false && way() === 'none');
+  // 'A little': only the opening scene, the rest one tap away.
+  const fewer = () => way() === 'some' && !S().sitcomAll;
   const name = who => D.WHO[who] || who;
 
   function balloons(say, cap){
@@ -54,6 +58,7 @@
     const ep = D.SCENES[key]; if (!ep) return null;
     if (off()) return at === 'now' ? h('p',{class:'small muted sc-toggle'}, '🎬 Comic scenes are hidden. ', h('button',{class:'linkbtn small',type:'button',onclick:() => { S().sitcomOff = false; A.save(true); A.route(); }}, 'Show them')) : null;
     const list = ep.scenes.map((sc, i) => [sc, i+1]).filter(([sc]) => sc.at === at); if (!list.length) return null;
+    if (fewer() && at !== 'now') return at === 'steps' ? h('p',{class:'small muted sc-toggle'}, h('button',{class:'linkbtn small',type:'button',onclick:() => { S().sitcomAll = true; A.save(true); A.route(); }}, '🎬 Show the rest of the comic scenes')) : null;
     const box = h('div',{class:'sc-wrap'}, list.map(([sc, i]) => still(sc, {ep:ep.ep, trope:ep.trope, i})));
     if (at === 'now') box.append(h('p',{class:'small muted sc-toggle'}, h('button',{class:'linkbtn small',type:'button',onclick:() => { S().sitcomOff = true; A.save(true); A.route(); }}, 'Hide comic scenes')));
     return box;

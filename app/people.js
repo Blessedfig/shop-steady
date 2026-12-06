@@ -195,7 +195,7 @@
   }
   function pickupText(c, o){
     const store = A.site().name, due = Math.max(0, +(o.price - (o.paid||0)).toFixed(2));
-    return 'Hi '+c.n.split(' ')[0]+', good news from '+store+': '+o.item+' is in and waiting for you at the counter. '+
+    return (A.storeWay ? A.storeWay.greet(c.n) : 'Hi '+c.n.split(' ')[0])+', good news from '+store+': '+o.item+' is in and waiting for you at the counter. '+
       (due > 0 ? 'The balance is '+money(due)+'. ' : 'It is already paid for. ')+'We\'ll hold it for '+HOLD_DAYS+' days. Thank you!';
   }
   function contactRow(c, o){

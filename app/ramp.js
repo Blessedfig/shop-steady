@@ -334,7 +334,7 @@
     books:'The tax year in one place, tied to Shopify sales.', social:'Draft a post with a photo; the owner says OK; it goes out.',
     rewards:'Points on every sale, rewards customers use at the register.', events:'Log events and partners; the impact report builds itself.',
     opps:'Grants, loans and credits that fit this store, with deadlines.', ripple:'Move a slider and see every effect a money decision has.',
-    quests:'Small jobs worth points and sometimes a bonus.', calendar:'Everything coming up, on Today and in one list.',
+    quests:'Small jobs worth points and sometimes a bonus.', storeway:'Three answers about how your store talks; every screen follows them.', cwant:'Pick the closest kind of ask and the right screen opens.', calendar:'Everything coming up, on Today and in one list.',
     team:'Add each person, link their login so they clock in with one tap on their phone, and give them a PIN for the store tablet.', clock:'Tap Clock in when you start working. Your pay comes from these times.', timesheets:'Fix missed punches, then export for payroll.',
     logins:'Who can sign in, and at what level.', access:'Every account, key and code, who can get in, and where each one is kept. Never the password itself. Someone leaving? Make their checklist here.', setup:'The store\'s name, type and role names, and a download of all your data.',
     bizinfo:'Your business numbers, saved once, filled into vendor forms when you click.', papers:'The papers vendors ask for (EIN letter, resale certificates, signature, storefront photos), each with why they ask. Upload once, attach anywhere.', records:'Leases, loans, insurance and tax papers, sorted.',

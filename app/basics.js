@@ -202,7 +202,7 @@
     v.append(h('a',{class:'small', href:'#/basics'},'← How business works'));
     if (!l){ v.append(h('div',{class:'card'},'That lesson was not found.')); return; }
     seen(l.id);
-    v.append(head('How business works', l.ic+' '+l.t, '')); regionLine(v, l.id); const pic = artImg(l.id, ''); if (pic) v.append(pic); v.append(lessonBody(l));
+    v.append(head('How business works', l.ic+' '+l.t, '')); regionLine(v, l.id); const mn = A.storeWay && A.storeWay.moneyNote(l.id); if (mn) v.append(mn); const pic = artImg(l.id, ''); if (pic) v.append(pic); v.append(lessonBody(l));
     const ids = Object.keys(L).filter(k => forMe(L[k])), i = ids.indexOf(l.id), next = L[ids[i+1]];
     if (next) v.append(h('a',{class:'card bas-next', href:'#/lesson/'+next.id}, h('span',{class:'small muted'},'Next, when you\'re ready'), h('b',null, next.ic+' '+next.t)));
   }

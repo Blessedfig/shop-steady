@@ -109,6 +109,14 @@
       sub:'Sales '+money(s.net)+' minus item costs '+money(s.cogs)+', labor about '+money(lab)+' and other spending '+money(o)+'.'+(s.missing ? ' '+s.missing+' sales lines have no cost yet.' : '')};
     monthCache = {key, at:Date.now(), x}; return x;
   }
+  // Today's good-news line: yesterday's sales, once Shopify sales sync (managers and owners).
+  async function yesterday(){
+    const today = isoDay(new Date()), y = addDays(today, -1), s = await sales(y, today);
+    if (!s || !s.lines || !(s.net > 0)) return null;
+    const g = window.SSAreas.greeting ? window.SSAreas.greeting() : 'Hello';
+    return {n:money(s.net).replace(/\.\d\d$/,''), label:'in sales yesterday', sub:g+'. Here\'s the one next step; the rest can wait a minute.'};
+  }
+  if (window.SSAreas) window.SSAreas.headline('home', () => { if (A.demo || !A.sb || !isMgr()) return null; return yesterday(); });
   if (window.SSAreas) window.SSAreas.headline('money', () => { if (A.demo || !A.sb || !isMgr()) return null; return month(); });
 
   A.ownerHooks.push(v => { if (A.demo || !A.sb) return;
