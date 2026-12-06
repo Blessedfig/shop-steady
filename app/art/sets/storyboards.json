@@ -290,7 +290,7 @@
    "id": "sitcom-structure-2",
    "set": "shop",
    "cam": "C",
-   "title": "Structure: so sure",
+   "title": "Structure: the bet",
    "when": "winter afternoon",
    "who": [
     {
@@ -300,13 +300,13 @@
       95
      ],
      "face": 180,
-     "does": "sits on the counter top swinging her boots, tablet in her lap, playful challenging grin at Walt",
+     "does": "sits on the counter top swinging her boots, holding up a five-dollar bill between two fingers of one hand, her other hand tapping the paper Walt holds",
+     "feel": "playful challenging grin, mouth closed",
      "screen": [
       0.3,
       0.72,
       0.4
-     ],
-     "feel": "playful challenge: leaning back on one hand, chin tilted, sly grin, eyes locked on Walt"
+     ]
     },
     {
      "name": "walt",
@@ -315,13 +315,13 @@
       150
      ],
      "face": 0,
-     "does": "customer side, chest puffed out, finger raised, very sure of himself",
+     "does": "customer side, chest puffed out, holding up a state filing paper upside down in both hands (an official-looking form with blank grey bars and a round gold seal, the seal at the bottom because it is upside down)",
+     "feel": "very sure of himself: chin up, smug",
      "screen": [
       0.5,
       0.88,
       0.5
-     ],
-     "feel": "overconfident: chest puffed, chin up, finger raised, feet planted wide"
+     ]
     },
     {
      "name": "sam",
@@ -330,13 +330,13 @@
       195
      ],
      "face": 340,
-     "does": "beside Walt, wincing, scratching the back of his head",
+     "does": "beside Walt, wincing, scratching the back of his head, tilting his head to read the upside-down paper",
+     "feel": "confused: one eye squinting",
      "screen": [
       0.7,
       0.88,
       0.62
-     ],
-     "feel": "doubtful: shoulders hunched, head tilted down, wince, hand at back of neck"
+     ]
     }
    ]
   },
@@ -604,12 +604,12 @@
      ],
      "face": 90,
      "does": "behind the counter, gently laying a plaid blanket over Walt's shoulders with both hands, whispering to June across Walt",
+     "feel": "worried: eyebrows together, lips pressed",
      "screen": [
       0.4,
       0.74,
       0.42
-     ],
-     "feel": "tender: soft eyes, careful slow hands, shoulders curved toward Walt"
+     ]
     },
     {
      "name": "walt",
@@ -618,13 +618,13 @@
       140
      ],
      "face": 180,
-     "does": "asleep on a stool behind the counter, head on his folded arms beside his mug",
+     "does": "asleep on a stool behind the counter, head on his folded arms beside his mug and the open ledger",
+     "feel": "exhausted: eyes shut, mouth slightly open",
      "screen": [
       0.53,
       0.74,
       0.3
-     ],
-     "feel": "exhausted: slumped, peaceful sleeping face"
+     ]
     },
     {
      "name": "june",
@@ -633,13 +633,13 @@
       185
      ],
      "face": 270,
-     "does": "behind the counter on the right, tablet held up against her chest in both hands, looking at Sam",
+     "does": "behind the counter on the right, holding up an empty, flat paper pay envelope in one hand, its flap open to show nothing inside, her tablet tucked under her other arm, looking at Sam",
+     "feel": "concerned and determined: brows down, small firm closed-mouth smile",
      "screen": [
       0.66,
       0.74,
       0.43
-     ],
-     "feel": "determined and caring: chin up, brows set and level, firm closed-mouth smile, steady eyes (no narrowed eyes, no one-sided smirk)"
+     ]
     }
    ]
   },
@@ -2155,9 +2155,24 @@
    "id": "sitcom-guide-orderin",
    "set": "shop",
    "cam": "C",
-   "title": "Order-in guide: not yet",
+   "title": "Ordering in: not yet",
    "when": "winter afternoon",
    "who": [
+    {
+     "name": "augustus",
+     "at": [
+      478,
+      116
+     ],
+     "face": 0,
+     "does": "a customer on the customer side of the counter, holding up a small blank paper slip in one hand (the book he wants), leaning on his cane with the other",
+     "feel": "hopeful but doubtful: eyebrows up",
+     "screen": [
+      0.3,
+      0.84,
+      0.5
+     ]
+    },
     {
      "name": "sam",
      "at": [
@@ -2165,10 +2180,10 @@
       125
      ],
      "face": 190,
-     "does": "behind the counter, both hands spread in an apologetic shrug, just realizing something",
-     "feel": "sudden realization: eyebrows shooting up, mouth a small O, shoulders up",
+     "does": "behind the counter facing Augustus, both hands spread in an apologetic shrug",
+     "feel": "sheepish: wincing smile",
      "screen": [
-      0.46,
+      0.48,
       0.74,
       0.56
      ]
@@ -2180,10 +2195,10 @@
       160
      ],
      "face": 200,
-     "does": "behind the counter beside Sam, nudging his arm with her elbow, holding her tablet in both hands",
-     "feel": "teasing: closed-mouth smile, side-eye at Sam",
+     "does": "behind the counter beside Sam, stepping in toward Augustus, holding a small blank order pad in one hand and a pencil in the other, ready to write",
+     "feel": "confident: warm closed-mouth smile",
      "screen": [
-      0.62,
+      0.64,
       0.74,
       0.42
      ]
@@ -4066,38 +4081,38 @@
   {
    "id": "sitcom-clockin-1",
    "set": "shop",
-   "cam": "C",
+   "cam": "D",
    "title": "Clock in: here since nine",
    "when": "winter morning",
    "who": [
     {
      "name": "sam",
      "at": [
-      478,
-      120
+      250,
+      765
      ],
-     "face": 0,
-     "does": "customer side of the counter, one hand flat on his chest, the other hand holding his barcode scanner down at his side",
-     "feel": "indignant: eyebrows up, mouth open mid-protest",
+     "face": 110,
+     "does": "standing at the back wall just right of the time clock, behind the far end of the receiving table, winter coat and scarf still on, holding a blank paper time card up beside the time clock in one hand, his other hand flat on his chest",
+     "feel": "indignant: eyebrows up, mouth open mid-protest, turned toward Walt",
      "screen": [
-      0.36,
-      0.86,
-      0.6
+      0.56,
+      0.64,
+      0.38
      ]
     },
     {
      "name": "walt",
      "at": [
-      552,
-      118
+      180,
+      758
      ],
-     "face": 180,
-     "does": "behind the counter beside the register tablet, his one pair of glasses pulled down onto his nose (no second pair on his head), looking over them at Sam, his cream mug in one hand",
+     "face": 10,
+     "does": "standing at the back wall under the coat hooks, between Sam and the alley door, his cream mug in one hand, the other hand on his hip, his one pair of glasses pulled down onto his nose (no second pair on his head), looking over them at Sam",
      "feel": "deadpan: flat face, one eyebrow slightly up",
      "screen": [
-      0.54,
-      0.76,
-      0.42
+      0.72,
+      0.66,
+      0.34
      ]
     }
    ]
@@ -4249,7 +4264,7 @@
      ],
      "face": 0,
      "does": "customer side of the counter, leaning on his cane with one hand, his other hand resting flat on the countertop",
-     "feel": "deadpan: one eyebrow up, mouth flat, patient",
+     "feel": "deadpan: flat face, one eyebrow up",
      "screen": [
       0.36,
       0.84,
@@ -4264,7 +4279,7 @@
      ],
      "face": 180,
      "does": "behind the counter, one hand pressed over his heart, his cream mug in the other hand",
-     "feel": "sentimental: eyes shining, warm wobbly smile",
+     "feel": "sentimental: misty eyes, soft smile",
      "screen": [
       0.52,
       0.76,
@@ -4278,8 +4293,8 @@
       162
      ],
      "face": 200,
-     "does": "behind the counter just beside Walt, holding her tablet up in both hands with its screen turned toward Augustus",
-     "feel": "practical: bright friendly smile, eyebrows up",
+     "does": "behind the counter just beside Walt, holding out toward Augustus in one hand a small paper loyalty card with a grid of ten round boxes, every box stamped with a little green fig stamp, and in her other hand a book wrapped in brown paper and tied with a red ribbon",
+     "feel": "practical and warm: closed-mouth smile",
      "screen": [
       0.66,
       0.76,
@@ -4330,38 +4345,38 @@
   {
    "id": "sitcom-events-1",
    "set": "shop",
-   "cam": "A",
+   "cam": "B",
    "title": "Events: story hour",
    "when": "winter afternoon",
    "who": [
     {
      "name": "walt",
      "at": [
-      245,
-      255
+      360,
+      330
      ],
-     "face": 0,
-     "does": "in the aisle beside the new releases table, arms crossed with his cream mug held in one crossed hand, facing June",
-     "feel": "skeptical: one eyebrow up, mouth pressed to one side",
+     "face": 200,
+     "does": "standing in the aisle beside the staff picks table, arms crossed with his cream mug held in one crossed hand, looking at the stools and then at June",
+     "feel": "skeptical: one eyebrow up, mouth pulled to one side",
      "screen": [
-      0.42,
-      0.86,
-      0.58
+      0.33,
+      0.72,
+      0.42
      ]
     },
     {
      "name": "june",
      "at": [
-      300,
-      255
+      200,
+      430
      ],
-     "face": 180,
-     "does": "facing Walt, hugging a stack of blank-covered picture books against her chest with both arms",
-     "feel": "excited: big smile, up on her toes, leaning toward Walt",
+     "face": 20,
+     "does": "standing in front of the red wingback at the head of the stool half circle, hugging a stack of blank-covered picture books against her chest with one arm, her other arm open toward the stools as if showing the room full of families to come",
+     "feel": "excited: bright eyes, closed-mouth smile, leaning forward",
      "screen": [
-      0.57,
-      0.86,
-      0.5
+      0.6,
+      0.56,
+      0.3
      ]
     }
    ]
@@ -4371,7 +4386,7 @@
    "set": "shop",
    "cam": "C",
    "title": "Skills: almost everything",
-   "when": "winter afternoon",
+   "when": "winter evening at closing, dark windows",
    "who": [
     {
      "name": "sam",
@@ -4380,8 +4395,8 @@
       128
      ],
      "face": 200,
-     "does": "behind the counter, giving two big thumbs up with both hands, chest puffed out",
-     "feel": "proud: huge grin, chin up",
+     "does": "behind the counter in front of the open cash drawer, one thumb still up but drooping, his other hand scratching the back of his head, staring down at the bills",
+     "feel": "confidence draining: grin frozen, eyes wide",
      "screen": [
       0.44,
       0.76,
@@ -4395,8 +4410,8 @@
       162
      ],
      "face": 160,
-     "does": "behind the counter beside Sam, her tablet held in one hand at her side, looking at Sam",
-     "feel": "amused: one eyebrow up, small smile",
+     "does": "behind the counter beside Sam, her tablet held in one hand at her side, her other hand resting on the edge of the open cash drawer, looking at Sam",
+     "feel": "amused: one eyebrow up, small closed-mouth smile",
      "screen": [
       0.64,
       0.76,
