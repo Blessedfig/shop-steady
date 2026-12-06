@@ -1,0 +1,359 @@
+// Cleaning and upkeep: how to clean each thing properly, and what the building needs and how often.
+// Christian, Dec 6 2026: "We need to add in cleaning and maintenance stuff that can also double as a cleaning guide for
+// the other app, like how to sweep in a pattern properly."
+//
+// SHARED DATA (data rule, Dec 5): this file is plain, fixed content with no store in it, so the services / home-cleaning
+// version of the app can load the same file. Nothing here says "bookstore" unless the item is only for books
+// (only:'books'). The store-side screen (upkeep.js) and the lessons library read it; nothing is generated at run time.
+//
+//   SRC     every source, read on its own page on CHECKED: [what it says, who, url, strength]. strength: official
+//           (government rule or guidance), industry (a cleaning or conservation manual, no study behind it).
+//           The same rows are graded in evidence-data.js (topic 'upkeep') so the evidence box can show them.
+//   GUIDES  technique guides. Each: gem (the point in one line), steps (short, in order), why (for the person
+//           doing it), store (why it matters to the place), mistakes, supplies, safety, client (what changes when
+//           you clean in someone else's home or a rental), src, part ('open'|'close') when it fits a daily
+//           checklist, pic (a diagram id drawn by upkeep.js, only where the picture shows the technique).
+//   TASKS   recurring upkeep with how often: every (days), busy {months, every} for a busier season, season
+//           (months it can be done in), who (staff|lead|manager|owner|pro), how (short steps), guide (the
+//           lesson that teaches it), src.
+// PURPOSE RULE (Christian, Dec 6): a picture only where it shows the technique. Two diagrams (sweep path, mop path),
+// no decorative art.
+window.SSUpkeepData = (function(){
+  const CHECKED = '2026-12-06';
+  const SRC = {
+    cdcproc:['Clean from cleaner to dirtier areas and from high to low, floors last. Mop in a figure-8 pattern with overlapping strokes, turning the mop head every 5 to 6 strokes. Put out wet floor signs, never shake mop heads or cloths, and keep a disinfectant wet for its full contact time.',
+      'CDC, Environmental Cleaning Procedures', 'https://www.cdc.gov/healthcare-associated-infections/hcp/cleaning-global/procedures.html', 'official'],
+    stolaf:['Sweep from a corner with the broom flush to the baseboard, in short strokes of two to four feet. Wet mop the edges first, then open floor in figure-eight strokes, turning the mop every four or five. Glass: a light spray that doesn\'t drip, wiped with a dry cloth. Vacuum along the traffic path, overlapping each pass.',
+      'St. Olaf College Facilities, Custodial Methods', 'https://wp.stolaf.edu/facilities/?p=194', 'industry'],
+    epaiaq:['Place barrier mats at all entrances to cut the dust and dirt that come in; vacuum with high-efficiency filters; remove dust with a damp cloth.',
+      'U.S. EPA, IAQ Tools for Schools', 'https://www.epa.gov/node/61507', 'official'],
+    oshawws:['Floors kept clean and, as far as feasible, dry; walking surfaces kept free of spills, leaks, snow and ice, inspected regularly, and a hazard fixed or guarded before anyone walks there again.',
+      'OSHA, 29 CFR 1910.22', 'https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.22', 'official'],
+    oshawinter:['Clear walking surfaces of snow and ice and spread deicer as quickly as possible after a storm. On slick ground, take short steps and walk slower; wear boots with good rubber treads.',
+      'OSHA, Winter Weather hazards', 'https://www.osha.gov/winter-weather/hazards', 'official'],
+    cmmice:['Ice melt leaves a high-pH haze, and dirt releases best near pH 7, so a plain mop smears it. Use an ice-melt remover, then a neutralizer near the mats.',
+      'Cleaning & Maintenance Management, Removing ice melt and salt', 'https://cmmonline.com/articles/quick-tip-removing-ice-melt-and-salt', 'industry'],
+    cdcbleach:['Never mix bleach (or any disinfectant) with other cleaners. Ventilate, check the label for gloves or eye protection, and clean visible dirt with soap or detergent before disinfecting.',
+      'CDC, Cleaning and Disinfecting with Bleach', 'https://www.cdc.gov/hygiene/cleaning/disinfecting-bleach.html', 'official'],
+    cdcfacility:['Clean high-touch surfaces (counters, door handles, rails, touchpads, restroom fixtures) regularly; clean before you disinfect; disinfect where someone was ill; keep chemicals out of reach of children.',
+      'CDC, When and How to Clean and Disinfect a Facility', 'https://cdc.gov/hygiene/cleaning/facility.html', 'official'],
+    cdcece:['Sanitize toys that go in children\'s mouths, after cleaning them. A bleach soak (1 tablespoon per gallon, at least 2 minutes) is not rinsed; air dry. Wash cloth toys in the warmest water allowed and dry completely. Keep a disinfectant wet for the label\'s contact time.',
+      'CDC, Cleaning and disinfecting early care and education settings', 'https://www.cdc.gov/hygiene/cleaning/early-care-education-settings.html', 'official'],
+    nedcc:['Hold a book firmly closed, clean the top edge first, and brush or vacuum away from the spine, never back and forth. Use a HEPA vacuum with a soft brush or a magnetic cloth; no feather dusters. Let washed shelves dry completely before books go back.',
+      'Northeast Document Conservation Center, Cleaning Books and Shelves (leaflet 4.3)', 'https://www.nedcc.org/assets/media/documents/Preservation Leaflets/4_03_CleanBksShelves_2021.pdf', 'industry'],
+    oshasan:['Workplaces kept clean as far as the work allows; every washroom sink has running water, hand soap and towels or a dryer.',
+      'OSHA, 29 CFR 1910.141', 'https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.141', 'official'],
+    energystar:['Inspect, clean or change furnace and air conditioner filters once a month; book a cooling check-up in spring and a heating check-up in fall.',
+      'ENERGY STAR, Maintenance checklist', 'https://www.energystar.gov/saveathome/heating-cooling/maintenance-checklist', 'official'],
+    usfa:['Test smoke alarms monthly, replace batteries at least once a year, and get new alarms 10 years from the manufacture date.',
+      'U.S. Fire Administration (FEMA), Smoke alarms', 'https://www.usfa.fema.gov/prevention/home-fires/prepare-for-fire/smoke-alarms/', 'official'],
+    oshafire:['Portable fire extinguishers are mounted where people can reach them, looked over every month, and given a maintenance check every year.',
+      'OSHA, 29 CFR 1910.157', 'https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.157', 'official'],
+    oshaexit:['Exit routes stay free of anything stored in them, even for a while; each exit is marked by a lit EXIT sign; the route is lit well enough to see along it.',
+      'OSHA, 29 CFR 1910.37', 'https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.37', 'official'],
+    mnemerg:['Battery emergency lights get a 30-second test every month and a 90-minute test every year (NFPA 101, 7.9.3).',
+      'Minnesota Department of Health, Battery emergency lighting', 'https://www.health.mn.gov/facilities/regulation/engineering/lscbatopliting.pdf', 'official'],
+    epaleak:['A faucet dripping once a second wastes more than 3,000 gallons a year. Toilet check: a few drops of food coloring in the tank; color in the bowl after 10 minutes means a leak. Replace toilet flappers at least every five years.',
+      'U.S. EPA WaterSense, Fix a Leak Week', 'https://www.epa.gov/watersense/fix-leak-week', 'official'],
+    okstate:['Gutters and downspouts clog with leaves in fall; water that sits there can freeze into an ice dam and damage the roof. Service the heat and change filters in fall.',
+      'Oklahoma State University Extension, Fall home maintenance', 'https://extension.okstate.edu/articles/2021/home-maintenance_fall.html', 'official'],
+    wadoh:['Know where the gas valve (and a wrench), the water main and the electrical panel are before you need them. Shut gas off only if you smell gas or hear hissing; the gas company turns it back on.',
+      'Washington State Department of Health, Turning off the utilities', 'https://doh.wa.gov/ko/node/6451', 'official']
+  };
+
+  const GUIDES = [
+    {id:'sweep', ic:'🧹', t:'Sweep in a pattern', min:3, part:'close', pic:'sweep', check:'Sweep the floor',
+      gem:'Start in the far corner, push short strokes along the walls, then sweep the open floor in lanes toward one pile by the door.',
+      supplies:['An angled broom', 'A dustpan with a rubber edge', 'A dust mop for big open floors'],
+      steps:['Pick up anything big first (paper, clips, receipts) and move small rugs out of the way.',
+        'Start in the corner farthest from the door. Put the broom flat against the baseboard.',
+        'Use short strokes, about 2 to 4 feet. Pull dirt out of the corners and along the walls first.',
+        'Sweep the open floor in lanes. Each lane overlaps the last a little, and every lane moves toward one pile near the door.',
+        'Keep the broom low and push. Don\'t flick: flicking throws dust into the air and onto the shelves.',
+        'Sweep the pile into the dustpan in short strokes, then back the pan up an inch and catch the last line.',
+        'Reach under shelves and displays with the broom or the dust mop. That\'s where dust collects.'],
+      why:'One pass, one pile. You never sweep the same spot twice, you never walk through what you already cleaned, and you finish at the door.',
+      store:'Grit on the floor is what people see first and what scratches floors and slips feet. The law asks a workplace to keep floors clean and dry.',
+      mistakes:['Sweeping toward the middle of the room, so the pile gets walked through', 'Long, fast strokes that send dust flying', 'Sweeping a wet spill (wipe or mop it instead)'],
+      client:'In someone\'s home, ask before moving furniture or rugs, and sweep before you mop or vacuum.',
+      src:['stolaf', 'cdcproc', 'oshawws']},
+
+    {id:'mop', ic:'🪣', t:'Mop in a figure 8, toward the door', min:3, part:'close', pic:'mop',
+      gem:'Sweep first, edge along the walls, then mop in figure 8s in small squares, backing toward the door so you never step on the wet floor.',
+      supplies:['A mop and a bucket with a wringer (two buckets is best: one cleaner, one rinse)', 'Floor cleaner, mixed as the label says', 'A wet floor sign'],
+      steps:['Sweep or dust mop first. Mopping over grit turns it into mud.',
+        'Put the wet floor sign out where people walk in.',
+        'Wring the mop well. A damp mop cleans; a dripping one leaves streaks and slips.',
+        'Start in the far corner. Run the mop along the baseboard first, without bumping it.',
+        'Mop the open floor in a figure 8, overlapping each stroke, in squares about the size of a parking space.',
+        'Turn the mop head over every 4 to 6 strokes. Rinse and wring it between squares.',
+        'Back toward the door as you go, so you never step on wet floor.',
+        'Change the water when it looks cloudy. Leave the sign out until the floor is dry.'],
+      why:'The figure 8 keeps the dirt in front of the mop instead of pushing it to the side, and backing toward the door means you never leave footprints or trap yourself.',
+      store:'Wet floors are a slip risk until they dry: the sign is your protection as much as the customer\'s.',
+      mistakes:['Mopping before sweeping', 'Shaking out a mop head (it spreads what you just picked up)', 'Too much water on wood floors'],
+      safety:['Never mix floor cleaner with bleach or any other cleaner.'],
+      client:'Ask what the floor is. Wood and laminate get a barely damp mop; follow the floor maker\'s cleaner.',
+      src:['cdcproc', 'stolaf', 'oshawws', 'cdcbleach']},
+
+    {id:'dust', ic:'🪶', t:'Dust from the top down', min:2,
+      gem:'High to low, clean to dirty, and floors last: dust falls, so you only clean each surface once.',
+      supplies:['A microfiber or slightly damp cloth (it holds dust instead of moving it)', 'A step stool for high shelves'],
+      steps:['Start at the highest point: light fixtures, the tops of tall shelves, vents.',
+        'Work down: shelf tops, then shelf fronts, then counters, then the base.',
+        'Fold the cloth in quarters. Turn to a clean side when one gets gray.',
+        'Wipe in one direction. Don\'t snap, flick or shake the cloth.',
+        'Do the floors last, after the dust has come down.'],
+      why:'Dust falls. Clean the low things first and you get to clean them again when the high ones drop their dust.',
+      store:'Dusty shelves tell a customer nobody has looked here in a while. Dust also makes the air worse for anyone with allergies.',
+      mistakes:['A dry feather duster (it moves dust into the air)', 'Spraying cleaner straight onto electronics'],
+      client:'Ask about anything fragile or valuable before you lift it; dust around it if they\'d rather you didn\'t touch it.',
+      src:['cdcproc', 'epaiaq', 'stolaf']},
+
+    {id:'glass', ic:'🪟', t:'Streak-free glass and the front door', min:2, part:'open', check:'Wipe the front door glass',
+      gem:'A light mist, never a drip; wipe top to bottom with a clean dry cloth, and finish the handle and the kid-height smudges.',
+      supplies:['Glass cleaner', 'Two microfiber cloths (one to wipe, one dry to buff) or paper towels'],
+      steps:['Spray lightly, just enough to wet the smudge. Stop before it runs.',
+        'Near a sign, a screen or a frame, spray the cloth instead of the glass.',
+        'Wipe from the top down in an S pattern, so drips land on glass you haven\'t done yet.',
+        'Buff with the dry cloth until nothing streaks.',
+        'Do the door handle and push plate last. Those are the most-touched spots in the building.'],
+      why:'Too much spray is what streaks. A light mist and a dry cloth do it in one pass.',
+      store:'The front door is the first thing a customer touches and looks through. Fingerprints there say more than a clean back room.',
+      mistakes:['Cleaning glass in hot direct sun (it dries before you wipe)', 'A dirty or fabric-softened cloth'],
+      client:'Same method on mirrors and shower doors; check before using anything on tinted or coated glass.',
+      src:['stolaf', 'cdcfacility']},
+
+    {id:'restroom', ic:'🚻', t:'Clean the restroom in the right order', min:4, part:'open', check:'Check and clean the restroom',
+      gem:'Restock first, then clean top to bottom and cleanest to dirtiest: mirror, sink, handles, then the toilet, then the floor out the door.',
+      supplies:['Gloves', 'Restroom cleaner-disinfectant', 'A toilet brush', 'Cloths in two colors (one for sinks, one only for the toilet)', 'Soap, paper towels and toilet paper to restock'],
+      steps:['Put on gloves. Restock soap, towels and toilet paper first, so you don\'t forget.',
+        'Empty the trash.',
+        'Spray the mirror, sink, faucet, door handle and light switch. Wipe them with the sink cloth.',
+        'Toilet last: spray the seat and outside, and let it sit as long as the label says. Flush, scrub the bowl along the water line with the brush.',
+        'Wipe the toilet top to bottom with the toilet cloth: handle, lid, seat, base.',
+        'Sweep, then mop the floor, backing out the door.',
+        'Wash your hands when you\'re done.'],
+      why:'Clean to dirty and top to bottom means the toilet cloth never touches the sink, and the floor catches everything last.',
+      store:'Customers judge a whole business by its restroom. The law also asks for soap, running water and towels at every sink.',
+      mistakes:['One cloth for everything', 'Wiping the disinfectant off before its contact time is up', 'Mixing bleach with another cleaner'],
+      safety:['Never mix bleach with ammonia or any other cleaner. The fumes are dangerous.', 'Open the door or run the fan while you clean.'],
+      client:'At a client\'s or rental, check what products are there and follow their labels; never mix two of them.',
+      src:['cdcproc', 'cdcbleach', 'oshasan', 'stolaf']},
+
+    {id:'kidswipe', ic:'🧸', t:'Wipe down the kids\' area', min:3,
+      gem:'Bag the toys that went in mouths, clean then sanitize every hard surface, keep it wet for the label time, let it air dry before toys go back.',
+      supplies:['A bag for mouthed or sticky toys', 'Disinfecting wipes or sanitizer approved for toys (read the label)', 'Clean towels to air dry on'],
+      steps:['Bag the hard toys that went in mouths or got sticky.',
+        'Wipe off visible dirt first. Sanitizer doesn\'t work well through grime.',
+        'Wipe every hard surface: play furniture, chairs, the toy crate, hard toys, board-book covers, door handles, the gate.',
+        'Leave the surface wet as long as the label says (its "contact time").',
+        'Let everything air dry before toys go back. Follow the label on whether to rinse toys kids put in their mouths.',
+        'Plush and cloth toys: machine wash in the warmest water the tag allows and dry completely, or rotate them out.',
+        'Log the date on the checklist.'],
+      why:'Kids put everything in their mouths, and colds and stomach bugs ride on hands and toys. A wipe that stays wet long enough actually kills germs; a quick swipe mostly moves them.',
+      store:'Parents notice a clean play area, and they come back where they trust it.',
+      mistakes:['Wiping it dry right away (the sanitizer never gets its time)', 'Putting wet toys back in a closed crate'],
+      safety:['Keep wipes and sprays where children can\'t reach them.'],
+      unsure:['Measles spreads through the air, so wiping doesn\'t stop it. Vaccination, staying home when sick and fresh air do.'],
+      client:'Same steps for a family\'s playroom or a rental with a toy shelf.',
+      src:['cdcece', 'cdcfacility', 'cdcproc']},
+
+    {id:'vacuum', ic:'🌀', t:'Vacuum rugs and carpet', min:2,
+      gem:'Pick up first, then slow, overlapping passes following the way people walk; the entry and the main path get the most.',
+      supplies:['A vacuum with a high-efficiency (HEPA) filter', 'The crevice tool for edges'],
+      steps:['Pick up coins, clips and anything that could jam the vacuum.',
+        'Start at the far end and follow the path people walk to the other end.',
+        'Push and pull slowly. Each pass overlaps the last by a couple of inches.',
+        'Do the edges and corners with the crevice tool.',
+        'Empty the canister or change the bag when it\'s full. A full one barely picks up.'],
+      why:'Slow passes give the vacuum time to pull grit out of the fibers; fast passes just comb the top.',
+      store:'Grit ground into carpet wears it out early, and a good filter keeps the dust from blowing back into the air.',
+      mistakes:['Racing over the carpet', 'Vacuuming up something wet'],
+      client:'Ask about delicate rugs (fringe, wool) before using the beater bar.',
+      src:['stolaf', 'epaiaq']},
+
+    {id:'mats', ic:'🚪', t:'Keep the entry mats working', min:2,
+      gem:'The mat catches the dirt before it reaches the floor, but only if it\'s cleaned, flat and dry.',
+      supplies:['The vacuum', 'A broom', 'A wet floor sign for winter days'],
+      steps:['Vacuum the mat. If it\'s heavy with dirt, take it outside and shake it.',
+        'Lift it and sweep (or mop) under it. Dirt and water hide there.',
+        'Let it dry flat. A wet mat is a slip risk and starts to smell.',
+        'Check the corners and edges. A curled corner is a trip waiting to happen: flip, tape or replace it.',
+        'In winter, add a second mat if you have one, and check them every few hours on a slushy day.'],
+      why:'Most dirt walks in on shoes. Cleaning one mat takes two minutes; cleaning what gets past it takes the whole floor.',
+      store:'Mats at every entrance keep dirt and dust out; a flat, dry mat also keeps people from tripping or slipping.',
+      mistakes:['Mopping around the mat and never under it', 'Leaving a soaked mat down'],
+      client:'At a rental turnover, shake the door mats and photograph any that need replacing.',
+      src:['epaiaq', 'oshawws']},
+
+    {id:'winter', ic:'❄️', t:'Snow, salt and slush', min:3, part:'open', check:'Clear and salt the walk (if it snowed)',
+      gem:'Outside: clear and salt the walk as soon as the snow stops. Inside: mats, a sign, and a dry mop by the door, then a neutral cleaner for the white salt haze.',
+      supplies:['A shovel and ice melt by the door', 'Extra mats', 'A wet floor sign', 'A dry mop or squeegee', 'Ice-melt remover or a neutral (pH 7) floor cleaner'],
+      steps:['After snow: shovel the walk and the entrance, then spread ice melt. Do it before people arrive if you can.',
+        'Take short steps and walk slowly on anything slick. Wear boots with good treads.',
+        'Put down the winter mats and the wet floor sign.',
+        'Every hour or two on a slushy day, dry mop the slush inside the door.',
+        'At closing, clean the white haze: ice-melt remover or neutral cleaner, then rinse the mop. Ordinary mopping just smears salt around.'],
+      why:'Salt left on the floor dulls and eats the finish, and a wet entry is the most likely place in the building for someone to fall, including you.',
+      store:'The law asks a workplace to keep walking surfaces free of snow and ice. Many towns also give you a set number of hours after a snowfall to clear the public sidewalk.',
+      mistakes:['Using rock salt indoors as a "quick fix"', 'Leaving slush to dry into salt crust'],
+      safety:['Ice melt can irritate skin and paws: keep the bag closed and away from kids and pets.'],
+      unsure:['Sidewalk clearing deadlines are set by each town. Check your city\'s rule and put it in the store facts.'],
+      client:'Rentals: the walk to the door is usually the host\'s job, not the guest\'s. Check before the guest arrives.',
+      src:['oshawinter', 'oshawws', 'cmmice']},
+
+    {id:'books', ic:'📚', t:'Dust books and shelves without damaging them', min:3, only:'books',
+      gem:'Hold the book closed, clean the top edge first, and brush away from the spine. A soft brush, a HEPA vacuum or a magnetic cloth; never a feather duster or a spray.',
+      supplies:['A soft brush, or a HEPA vacuum with a soft brush attachment', 'Magnetic (electrostatic) dust cloths for shelves', 'A cart to set books on'],
+      steps:['Take a few books off at a time and set them on the cart, in order.',
+        'Hold each book firmly closed, so no dust slips between the pages.',
+        'Clean the top edge first; it\'s usually the dirtiest.',
+        'Brush or vacuum outward, away from the spine, in one direction. Never back and forth.',
+        'Wipe the empty shelf with a magnetic cloth. If you wash it, let it dry completely before the books go back.',
+        'Put the books back in order, spines even with the shelf edge.'],
+      why:'Brushing toward the spine pushes grit into the binding, and back-and-forth rubbing grinds it into the cover. Away from the spine, one way, lifts it off.',
+      store:'Dusty books look old even when they\'re new. Water or spray on a shelf can stain the books or grow mold behind them.',
+      mistakes:['A feather duster (even a "magnetic" one)', 'Cleaning spray on the books or on a shelf with books still on it', 'Putting books back on a damp shelf'],
+      client:'The same method works on a family\'s bookshelves or a rental\'s book nook.',
+      src:['nedcc', 'epaiaq']},
+
+    {id:'chemicals', ic:'🧪', t:'Cleaning products: use them safely', min:2, who:'staff',
+      gem:'One product at a time, read the label, open a window, gloves if the label says, and clean before you disinfect.',
+      supplies:['Gloves', 'The products in their original labeled bottles'],
+      steps:['Read the label before you use a product for the first time: what it\'s for, gloves or goggles, and how long it stays wet.',
+        'Never mix two products, and never mix bleach with anything but water.',
+        'Open a door or window, or run the fan.',
+        'Clean off dirt first with soap or a regular cleaner. Disinfectant doesn\'t work through grime.',
+        'Keep every product in its original labeled bottle, out of children\'s reach.',
+        'Something splashed in your eyes or you feel sick from fumes: get fresh air, rinse with water, and call Poison Control (1-800-222-1222).'],
+      why:'Mixed cleaners can make a gas that hurts your lungs in seconds. One product, read once, is all it takes to never find out.',
+      store:'A clearly labeled shelf of a few products is safer and cheaper than a cupboard of half-used bottles.',
+      mistakes:['Pouring a product into an unlabeled spray bottle', 'Adding more product thinking it cleans better'],
+      client:'At a client\'s home, use their products only after reading the label, or bring your own labeled kit.',
+      src:['cdcbleach', 'cdcfacility']},
+
+    {id:'leaks', ic:'🔧', t:'Plumbing quick fixes and shutoffs', min:3, who:'staff',
+      gem:'Know where the water shutoffs are before you need them; a running toilet or a drip gets the dye test and a note, and water that won\'t stop gets the main shut off.',
+      supplies:['Food coloring', 'A flange plunger (for toilets)', 'A flashlight'],
+      steps:['Learn where the shutoffs are: the small valve under each sink and behind each toilet, and the water main. Turn right (clockwise) to close.',
+        'Toilet keeps running? Put a few drops of food coloring in the tank. Color in the bowl after 10 minutes means the flapper leaks. Flush, then report it.',
+        'Faucet drips? Close the valve under the sink if it\'s bad, and report it. One drip a second is more than 3,000 gallons a year.',
+        'Toilet clogged? Use a flange plunger: a good seal, then steady pushes. No chemical drain cleaner on top of a clog.',
+        'Water spraying or the floor flooding: close the nearest valve, or the main, then call the owner and a plumber.',
+        'Smell gas or hear hissing? Leave, then call the gas company from outside. Don\'t switch anything on or off.'],
+      why:'Thirty seconds at the right valve turns a flood into a mop job. Knowing where it is matters more than knowing how to fix anything.',
+      store:'Leaks raise the water bill every day they run, and a slow drip under a sink can rot a floor out of sight.',
+      mistakes:['Mixing drain cleaners or adding one after another', 'Ignoring a "little" running toilet'],
+      safety:['Only the gas company turns gas back on after it has been shut off.'],
+      client:'At a rental, keep the shutoff locations and the plumber\'s number in the turnover notes.',
+      src:['epaleak', 'wadoh', 'cdcbleach']}
+  ];
+
+  // Recurring upkeep. every = days. season = months (1-12) it is due in. busy = a busier season with its own days.
+  // who: the lowest role that usually does it ('pro' = book a professional). area groups the schedule.
+  const AREAS = {clean:['🧽','Deeper cleaning'], safety:['🧯','Safety checks'], air:['🌬️','Heat and air'], water:['🚰','Water and plumbing'], lights:['💡','Lights'], outside:['🏠','Outside and roof']};
+  const TASKS = [
+    {id:'kidswipe', area:'clean', t:'Wipe down the kids\' area', every:7, busy:{months:[11,12,1,2,3], every:3}, who:'staff', guide:'kidswipe', src:['cdcece'],
+      why:'Weekly; twice a week in cold and flu season.'},
+    {id:'mats', area:'clean', t:'Clean under the entry mats', every:7, who:'staff', guide:'mats', src:['epaiaq']},
+    {id:'deepdust', area:'clean', t:'Dust the high places: vents, light fixtures, tops of shelves', every:30, who:'staff', guide:'dust', src:['cdcproc']},
+    {id:'booksdust', area:'clean', t:'Dust one section of books and shelves', every:7, who:'staff', guide:'books', only:'books', src:['nedcc'],
+      why:'One section a week gets around the store without a dusting day.'},
+    {id:'windows', area:'clean', t:'Wash all the windows inside', every:30, who:'staff', guide:'glass', src:['stolaf']},
+    {id:'chemshelf', area:'clean', t:'Look over the cleaning shelf: labels on, lids tight, nothing mixed', every:90, who:'lead', guide:'chemicals', src:['cdcbleach']},
+
+    {id:'smoke', area:'safety', t:'Test the smoke and CO alarms', every:30, who:'lead', src:['usfa'],
+      how:['Press and hold each alarm\'s test button until it sounds.', 'One that stays quiet: new battery, test again, and tell the owner if it still won\'t.']},
+    {id:'smokebatt', area:'safety', t:'New alarm batteries, and check each alarm\'s date', every:365, who:'lead', src:['usfa'],
+      how:['Replace the batteries (or the backup battery in wired alarms).', 'Read the date on the back. Ten years old or more: replace the whole alarm.', 'Sealed 10-year alarms: follow the maker\'s directions.']},
+    {id:'extmonth', area:'safety', t:'Look over the fire extinguishers', every:30, who:'lead', src:['oshafire'],
+      how:['Each one is in its place, nothing in front of it.', 'Pin and seal in place, the gauge needle in the green.', 'No dents, rust or a cracked hose. Write the date on the tag.']},
+    {id:'extyear', area:'safety', t:'Yearly extinguisher service', every:365, who:'pro', src:['oshafire'],
+      how:['Book a fire extinguisher company. They tag each one.']},
+    {id:'exits', area:'safety', t:'Walk the exit routes', every:7, who:'staff', src:['oshaexit'],
+      how:['Nothing stored in the way, not even boxes "for a minute".', 'Exit doors open from the inside without a key.', 'Every EXIT sign is lit.']},
+    {id:'emlights', area:'safety', t:'Test the exit signs and emergency lights (30 seconds)', every:30, who:'lead', src:['mnemerg'],
+      how:['Hold each unit\'s test button for 30 seconds.', 'Every bulb stays on the whole time. Write down any that dim or go out.']},
+    {id:'emlights90', area:'safety', t:'Yearly 90-minute emergency light test', every:365, who:'manager', src:['mnemerg'],
+      how:['Switch off the circuit (or ask an electrician) and time 90 minutes.', 'Any light that fades early needs a new battery.']},
+    {id:'shutoffs', area:'safety', t:'Show everyone the shutoffs: water main, gas valve, electrical panel', every:365, who:'manager', guide:'leaks', src:['wadoh'],
+      how:['Label each one.', 'Hang the gas wrench by the gas valve.', 'Walk each new person past them in their first week.']},
+
+    {id:'filter', area:'air', t:'Check the furnace / AC filter', every:30, who:'lead', src:['energystar'],
+      how:['Slide the filter out and hold it to the light.', 'Can\'t see light through it: replace it with the same size (printed on the edge).', 'Write the date on the new one.']},
+    {id:'heatcheck', area:'air', t:'Heating check-up by a pro', every:365, season:[8,9,10], who:'pro', src:['energystar', 'okstate']},
+    {id:'coolcheck', area:'air', t:'Cooling check-up by a pro', every:365, season:[3,4,5], who:'pro', src:['energystar']},
+
+    {id:'undersink', area:'water', t:'Look under the sinks and around the water heater for drips', every:30, who:'staff', guide:'leaks', src:['epaleak']},
+    {id:'toiletdye', area:'water', t:'Toilet leak test (food coloring)', every:90, who:'staff', guide:'leaks', src:['epaleak'],
+      how:['A few drops of food coloring in the tank.', 'Wait 10 minutes without flushing.', 'Color in the bowl: the flapper leaks. Flush, and report it.']},
+    {id:'flapper', area:'water', t:'Replace the toilet flappers', every:1825, who:'manager', src:['epaleak']},
+
+    {id:'bulbs', area:'lights', t:'Walk the lights: replace burned-out or flickering bulbs', every:7, who:'staff', src:['oshaexit'],
+      how:['Look up in every room, the restroom, the back room and the exits.', 'Replace with the same kind (LED, same color warmth).', 'Out of bulbs: add them to the "We\'re out of" list.']},
+
+    {id:'gutters', area:'outside', t:'Clean the gutters and downspouts', every:150, season:[4,5,10,11], who:'pro', src:['okstate'],
+      how:['Spring and late fall, after the leaves drop.', 'Ladder work: two people, or book someone.', 'Check that each downspout runs away from the building.']},
+    {id:'snowkit', area:'outside', t:'Stock the winter kit: shovel, ice melt, extra mats', every:365, season:[10,11], who:'lead', guide:'winter', src:['oshawinter']}
+  ];
+
+  // ---------- pure helpers (tested in tests/upkeep-test.js) ----------
+  const DAY = 864e5;
+  const dt = s => new Date(s + 'T12:00:00');
+  const iso = d => d.toISOString().slice(0, 10);
+  const monthOf = s => dt(s).getMonth() + 1;
+  // the days between, in the season that applies today
+  function everyOf(task, today, own){ if (own && own > 0) return own;
+    const m = monthOf(today); return task.busy && task.busy.months.includes(m) ? task.busy.every : task.every; }
+  // {state:'due'|'soon'|'ok'|'new'|'off', next:'YYYY-MM-DD'|null, late:days}. last = 'YYYY-MM-DD' or null.
+  // Never logged: a safety check is due right away; anything else is 'new' (log it the next time it's done), so a new
+  // store doesn't open to twenty things due at once.
+  function status(task, last, today, own){
+    const inSeason = !task.season || task.season.includes(monthOf(today));
+    if (!last) return !inSeason ? {state:'off', next:null, late:0} : task.area === 'safety' ? {state:'due', next:today, late:0} : {state:'new', next:null, late:0};
+    const n = everyOf(task, today, own), next = iso(new Date(dt(last).getTime() + n * DAY));
+    const late = Math.round((dt(today) - dt(next)) / DAY);
+    if (!inSeason) return {state:'off', next, late:0};
+    if (late >= 0) return {state:'due', next, late};
+    return {state:late >= -Math.min(7, Math.ceil(n / 4)) ? 'soon' : 'ok', next, late};
+  }
+  const EVERY = [[1,'every day'],[3,'every few days'],[7,'every week'],[14,'every 2 weeks'],[30,'every month'],[90,'every 3 months'],[150,'twice a year'],[182,'twice a year'],[365,'every year'],[1825,'every 5 years']];
+  function everyLabel(n){ const x = EVERY.find(([d]) => d === n); return x ? x[1] : 'every ' + n + ' days'; }
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function seasonLabel(ms){ return ms ? ms.map(m => MONTHS[m - 1]).join(', ') : ''; }
+  // only:'books' items show where the business sells books; everything else everywhere
+  const fits = (x, kind) => !x.only || (x.only === 'books' && kind === 'books');
+
+  return {CHECKED, SRC, GUIDES, TASKS, AREAS, status, everyOf, everyLabel, seasonLabel, fits};
+})();
+
+// ---------- the guides as lessons (chapter "Cleaning and upkeep") ----------
+// Same lesson shape as shift-data.js, so they show in the lessons library, as "Learn this" on the upkeep screen and in
+// Simple steps (learnkit.js). Built from the shared data above; no text is repeated here.
+(function(){
+  const U = window.SSUpkeepData, B = window.SSBasicsData; if (!U || !B) return;
+  B.chapters.push(['upkeep', 'Cleaning and upkeep', 'How to clean each thing properly, and what the building needs and when: the same methods professional custodians use.']);
+  const STR = {official:'official guidance', industry:'cleaning manual'};
+  const learn = window.SSUpkeepLearn = window.SSUpkeepLearn || {};
+  U.GUIDES.forEach(g => {
+    const ev = g.src.map(k => U.SRC[k]).filter(Boolean).map(([claim, who, url, st]) => [claim, who, url, st === 'official' ? 'official' : 'industry']);
+    const deep = [];
+    if (g.supplies) deep.push({t:'What you need', list:g.supplies});
+    if (g.mistakes) deep.push({t:'Common mistakes', list:g.mistakes});
+    if (g.safety) deep.push({t:'Safety', list:g.safety});
+    if (g.client) deep.push({t:'In a client\'s home or a rental', p:[g.client]});
+    deep.push({t:'Where this comes from', list:ev.map(([f, who, , st]) => f + ' (' + who + '; ' + STR[st] + ')')});
+    B.lessons[g.id] = {id:g.id, ch:'upkeep', ic:g.ic, t:g.t, min:g.min, who:g.who || 'staff', gem:g.gem, tip:g.gem,
+      now:g.why, short:[g.gem, g.store].filter(Boolean), steps:g.steps.slice(), numbers:[],
+      roles:{staff:'You do it. The steps are the whole job.', lead:'Show a new person once, then watch them do it once.',
+        manager:'Put the daily ones on the checklist and the rest on the upkeep schedule.', owner:'The method is the standard; how often is your call.'},
+      deep, ev, pic:g.pic || null, unsure:g.unsure || [], comic:false, // no sitcom episode: these teach a physical method, and a
+      // still only earns its place where it shows the method (PURPOSE RULE); the sweep and mop paths are diagrams instead
+      links:[['Cleaning and upkeep', '#/upkeep']], sources:[...new Set(ev.map(e => e[2]))], checked:U.CHECKED};
+    learn['lesson:' + g.id] = {exec:[g.gem].concat(g.mistakes ? ['Avoid: ' + g.mistakes[0].toLowerCase() + '.'] : []),
+      simple:g.steps.map(t => ({t}))};
+  });
+  B.learnAt = B.learnAt || {};
+  B.learnAt.upkeep = ['sweep', 'mop', 'restroom'];
+})();

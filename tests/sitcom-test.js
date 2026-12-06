@@ -44,7 +44,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
         if (kind === 'lesson' && s.step && !L[id].steps[s.step-1]) bad.push(k + ' #' + (i+1) + ': no step ' + s.step); });
       if (kind === 'lesson' && !ep.scenes.some(s => s.numbers && s.numbers.head && s.numbers.rows.length)) bad.push(k + ': needs the numbers (what doing it right saves)');
       if (!ep.ep || !ep.trope) bad.push(k + ': needs an episode title and a classic setup (trope)'); });
-    Object.keys(L).forEach(id => { if (!D.SCENES['lesson:' + id]) bad.push('lesson ' + id + ' has no episode'); });
+    // comic:false = a lesson taught by a diagram instead (PURPOSE RULE, Dec 6: a picture only where it shows the method)
+    Object.keys(L).forEach(id => { if (!D.SCENES['lesson:' + id] && L[id].comic !== false) bad.push('lesson ' + id + ' has no episode'); });
     return bad; });
   ok(!data.length, 'scene data is well formed' + (data.length ? ': ' + data.join('; ') : ''));
   const P = JSON.parse(fs.readFileSync(path.join(ROOT, 'app/art/guides/prompts.json'), 'utf8')), pid = new Set(P.images.map(i => i.id));

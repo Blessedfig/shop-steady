@@ -1009,3 +1009,11 @@ li.right{font-weight:600;color:var(--pine)}
 .rrtip{margin:0}
 /* a hidden grid stays hidden (Expenses' meal questions showed for every category: .grid's display beat [hidden]) */
 .grid[hidden]{display:none}
+/* Cleaning and upkeep (upkeep.js) */
+.up-fig{margin:.8rem 0 0}
+.up-pic{width:100%;max-width:420px;height:auto;display:block}
+.up-guide-a{display:flex;gap:.7rem;align-items:flex-start;color:inherit;text-decoration:none}
+.up-guide-a:hover b,.up-guide-a:focus b{text-decoration:underline}
+.up-task summary{cursor:pointer}
+.up-task .up-mgr{margin-top:.4rem;align-items:center}
+.up-dueline{margin:.5rem 0 0}
