@@ -335,6 +335,7 @@
     wantbook:['margot','Ask when they need it before you say a word about price. Then give two lines: the fast one and the good-deal one. People like to choose.'],
     listorder:['margot','Shelf, then vendors in order, then margin. In that order, every time. Nobody remembers fourteen books; everybody can follow three steps.'],
     orderonce:['augustus','I once owned nine copies of the same cookbook. Bought them one at a time, each one a good idea. Write it down, Walt.'],
+    bookmix:['margot','A shelf without an aim becomes whatever the last delivery was. Write the percent down; then argue with it.'],
     keepmin:['margot','A keep number is a decision you make once, on a calm day, so you don\'t have to make it on a busy one.'],
     trends:['augustus','Every fad I ever chased arrived the week after it ended. The ones I didn\'t chase were the ones my customers asked for.'],
     shelfphoto:['margot','Trust, then verify. The camera does the counting; you do the deciding.'],
@@ -362,6 +363,8 @@
       simple:[{t:'Ask: When do you need it?'},{t:'Tap the answer.'},{t:'Type or paste the book name.'},{t:'Tap Find it.'},{t:'Tap the right book.'},{t:'Read the words under Tell them.'},{t:'If they say yes, tap They want it.'},{t:'If they say no, tap why.'}]},
     'lesson:orderonce': {exec:['An empty shelf doesn\'t mean we\'re out: it may be in a box or on a truck.','Read "Already ordered" before you add anything.','Paste Faire\'s full order list once.','Check in boxes so the log moves them to "here".'],
       simple:[{t:'Before you order a book, look for "Already ordered".'},{t:'If it says already ordered, do not order it again.'},{t:'If you are not sure, ask a manager.'},{t:'When a box comes, check it in.'}]},
+    'lesson:bookmix': {exec:['Set an aim in percent: category first.','Read ordered vs aim; blanks are counted apart.','Tag the most-ordered books as you go; a series tag covers every volume.','The 🎯 chip advises; margins and the already-ordered guard still decide.'],
+      simple:[{t:'Open Your book mix.'},{t:'Look at the Ordered column next to Aim.'},{t:'Go to Tag as you go.'},{t:'Pick a category for the first book.'},{t:'Type the year if you know it.'},{t:'Tap Save.'}]},
     'lesson:keepmin': {exec:['Volume 1 matters most: keep it deeper.','Core series: 2-3 of vol 1, 1-2 of the rest. Others: 1.','Change numbers on the line; reorders use them.','Review monthly.'],
       simple:[{t:'Find the series.'},{t:'Look at "Vol 1 keep".'},{t:'Look at "Other vols keep".'},{t:'If a series keeps running out, tell a manager.'},{t:'The manager changes the number.'}]},
     'lesson:trends': {exec:['Your own sales and asks count most.','Read "why" and "how sure" on each line.','Sure: set a keep number. A guess: keep one.','Nothing is ordered from here.','Paste the newest chart monthly.'],
@@ -430,6 +433,15 @@
           rows:[['good','A guess: keep 1 copy at $6',6],['bad','Chase the trend: 10 copies at $6',60]],
           note:'Example numbers. Your counter asks and your own sales count most; outside charts are the tiebreaker.'},
         learn:'Your own customers first, the charts second. What will sell says why and how sure; a guess keeps one copy.', step:3}
+    ]},
+    'lesson:bookmix': {ep:'A Third, Give or Take', trope:'The slow takeover', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-bookmix-1',
+        feel:{walt:'proud, oblivious: both arms around a tall stack of manga up to his chin', june:'patient, amused: holding her tablet up toward Walt, small smile', margot:'customer, dry: holding a slim classic, looking from it to the manga stack'},
+        say:[['walt','Manga sells! I just keep ordering it.', 22], ['june','Your aim was a third. You\'re at three quarters.', 55], ['margot','I came in for a classic. Any left?', 82]],
+        numbers:{head:'Aim versus what got ordered, last 90 days.', unit:'%',
+          rows:[['good','Manga: the share you aimed for',30],['bad','Manga: the share you actually ordered',75]],
+          note:'Example numbers. Your book mix shows your own aim next to your real orders, and every tag you leave blank is counted apart.'},
+        learn:'Write the mix down as an aim, then let the 🎯 chip tell you when an order pulls the shelf away from it. The aim advises; margins and customers still decide.', step:4}
     ]},
     'lesson:shelfphoto': {ep:'Say Cheese', trope:'The newfangled gadget', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-shelfphoto-1',
