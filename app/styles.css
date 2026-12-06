@@ -1028,3 +1028,13 @@ li.right{font-weight:600;color:var(--pine)}
 /* shown while the app's files arrive on a first visit */
 .firstload{display:flex;flex-direction:column;gap:.4rem;max-width:30rem;margin:20vh auto 0;padding:1.2rem 1.4rem;text-align:center;color:#2f3b33}
 .firstload b{font-size:1.15rem}
+/* Critique Dec 6 (Design 4): on phones every level gets the one Menu button; View as, Help, Store, Password,
+   Safety and Sign out fold behind it (they took about 300 of 844 px on an owner's phone). */
+@media (max-width:640px){
+  .menubtn{display:inline-flex;align-items:center;gap:.35rem;min-height:48px;padding:.4rem 1rem;border-radius:99px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font-weight:700;cursor:pointer}
+  .top:not(.open) .topmore{display:none}
+  .top.open .topmore{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.5rem .75rem;flex-basis:100%}
+  .top .in{display:flex;flex-wrap:wrap;align-items:center}
+  .top .brand{flex:0 1 auto;width:auto;margin-right:0}
+  .top .menubtn{margin-left:auto;min-height:44px;padding:.3rem .9rem}
+}
