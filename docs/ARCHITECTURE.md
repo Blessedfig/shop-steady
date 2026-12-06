@@ -1,6 +1,6 @@
 # How Downtown Stube is built
 
-*Pull up a chair.* This is the tour for anyone reading the code for the first time: a new developer, a reviewer,
+_Pull up a chair._ This is the tour for anyone reading the code for the first time: a new developer, a reviewer,
 or an AI handed the repository. Fifteen minutes here saves an afternoon of grepping.
 
 ## The short version
@@ -32,7 +32,7 @@ browser only. That is what the public test link shows.
 
 ## Start here: five files, in this order
 
-1. **`app/index.html`**: the script tags at the bottom *are* the load order. Each file adds itself to the app.
+1. **`app/index.html`**: the script tags at the bottom _are_ the load order. Each file adds itself to the app.
 2. **`app/shell.js`**: the core. `h()` builds the page safely (it never puts typed text into HTML), the hash
    router (`#/orders`) picks a screen, `register()` lets each module add screens, and role tiers
    (staff → lead → manager → owner) decide who sees what. Everything shared hangs off `window.SSApp`.
@@ -58,8 +58,8 @@ Two locks, on purpose:
 
 ## The data rule
 
-The owner's standing rule (December 2026): *facts go into typed tables and fields that features reuse
-automatically; AI may help a person fill a field in, but storage and reuse are plain, deterministic code.*
+The owner's standing rule (December 2026): _facts go into typed tables and fields that features reuse
+automatically; AI may help a person fill a field in, but storage and reuse are plain, deterministic code._
 `store_facts`, `catalog_*` and the rewards tables follow it. Older areas still live as JSON documents in
 `app_docs`; `docs/CLEANUP-PLAN.md` moves them over one at a time.
 
@@ -67,16 +67,16 @@ automatically; AI may help a person fill a field in, but storage and reuse are p
 
 The app's screens are grouped the way people find them, in five areas (`app/areas.js`).
 
-| Area | Files |
-| --- | --- |
-| **Front desk** (first level) | `frontdesk.js`, `till.js`, `jot.js`, `wantbook.js`, `counter.js` + `counter-data.js` |
-| **Today** | `areas.js`, `handoff.js`, `inbox.js`, `notify.js`, `calendar.js`, `quests.js`, `june.js` (the helper who texts you) |
-| **Money** | `weekly.js`, `cashflow.js`, `bills.js`, `books.js`, `yearend.js`, `taxlog.js`, `payroll.js`, `ripple.js` + `lib/ripple.js`, `compare.js`, `opportunities.js`, `decide.js` |
-| **People** | `shifts.js`, `people.js`, `hr.js`, `hiretrust.js`, `training.js`, `skills.js`, `voice.js`, `independence.js` |
-| **Stock** | `inventory.js`, `catalog.js`, `orders.js`, `receive.js`, `allin.js`, `keepstock.js`, `reorder.js`, `listorder.js`, `count.js`, `shelf.js`, `trends.js`, `fix.js` + `lib/fixrules.js`, `shopify.js`, `checkout.js`, `scan.js` |
-| **Grow** | `social.js`, `events.js`, `rewards.js` (staff side) + `rewards.html`/`rewards-app.js` (customer app), `phone.js`, `custmem.js` ("Who's this?") |
-| **Settings and setup** | `setup.js`, `start.js`, `facts.js`, `space.js`, `bizinfo.js`, `papers.js`, `access.js`, `safety.js`, `records.js`, `mailwatch.js`, `trial.js` |
-| **Hand-over and learning** | `takeover.js`, `ramp.js`, `guides.js`, `basics.js`, `learnkit.js`, `knowhow.js`, `why.js`, `backing.js`, `stories.js`, `sitcom.js`, `credits.js` |
+| Area                         | Files                                                                                                                                                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Front desk** (first level) | `frontdesk.js`, `till.js`, `jot.js`, `wantbook.js`, `counter.js` + `counter-data.js`                                                                                                                                         |
+| **Today**                    | `areas.js`, `handoff.js`, `inbox.js`, `notify.js`, `calendar.js`, `quests.js`, `june.js` (the helper who texts you)                                                                                                          |
+| **Money**                    | `weekly.js`, `cashflow.js`, `bills.js`, `books.js`, `yearend.js`, `taxlog.js`, `payroll.js`, `ripple.js` + `lib/ripple.js`, `compare.js`, `opportunities.js`, `decide.js`                                                    |
+| **People**                   | `shifts.js`, `people.js`, `hr.js`, `hiretrust.js`, `training.js`, `skills.js`, `voice.js`, `independence.js`                                                                                                                 |
+| **Stock**                    | `inventory.js`, `catalog.js`, `orders.js`, `receive.js`, `allin.js`, `keepstock.js`, `reorder.js`, `listorder.js`, `count.js`, `shelf.js`, `trends.js`, `fix.js` + `lib/fixrules.js`, `shopify.js`, `checkout.js`, `scan.js` |
+| **Grow**                     | `social.js`, `events.js`, `rewards.js` (staff side) + `rewards.html`/`rewards-app.js` (customer app), `phone.js`, `custmem.js` ("Who's this?")                                                                               |
+| **Settings and setup**       | `setup.js`, `start.js`, `facts.js`, `space.js`, `bizinfo.js`, `papers.js`, `access.js`, `safety.js`, `records.js`, `mailwatch.js`, `trial.js`                                                                                |
+| **Hand-over and learning**   | `takeover.js`, `ramp.js`, `guides.js`, `basics.js`, `learnkit.js`, `knowhow.js`, `why.js`, `backing.js`, `stories.js`, `sitcom.js`, `credits.js`                                                                             |
 
 **Short names, decoded:** `custmem` = customer memory, `allin` = "are my orders all in?", `listorder` = order a
 customer's list, `wantbook` = order one book for a customer, `keepstock` = keep-in-stock targets, `jot` = quick
@@ -103,12 +103,12 @@ phone line) are scheduled by `pg_cron` from the SQL files.
 
 ## Checks that run on every change
 
-| Workflow | What it proves |
-| --- | --- |
-| `code-style.yml` | ESLint (real mistakes), Prettier (layout, for files that have joined), SQL house rules |
-| `site-check.yml` | Syntax, feature tests, SQL applies twice, WCAG 2.2 AA accessibility, every screen at every level on phone and computer |
-| `guides-check.yml` | The how-to guides' outside links still work |
-| `android-test.yml` | The Android wrapper builds |
+| Workflow           | What it proves                                                                                                         |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `code-style.yml`   | ESLint (real mistakes), Prettier (layout, for files that have joined), SQL house rules                                 |
+| `site-check.yml`   | Syntax, feature tests, SQL applies twice, WCAG 2.2 AA accessibility, every screen at every level on phone and computer |
+| `guides-check.yml` | The how-to guides' outside links still work                                                                            |
+| `android-test.yml` | The Android wrapper builds                                                                                             |
 
 ## Where to go next
 

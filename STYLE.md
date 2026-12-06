@@ -10,23 +10,23 @@ Run every check locally with `npm install` once, then `npm run lint`.
 1. **Behavior first, then beauty.** A clean-up pull request changes layout or names, never what the app does.
    If you find a bug while tidying, fix it in its own pull request with its own test.
 2. **Typed data, deterministic code.** Store facts in typed tables and fields that every screen reuses
-   (`supabase/facts.sql`, `app/facts.js`). AI may help a person *fill in* a field; it never decides where data
+   (`supabase/facts.sql`, `app/facts.js`). AI may help a person _fill in_ a field; it never decides where data
    lives or how it is reused.
 3. **Say why, not what.** A comment explains the reason a line exists: the law, the owner's rule, the bug it
    prevents. The code already says what it does.
 
 ## Files and layout
 
-| Where | What lives there |
-| --- | --- |
-| `app/<screen>.js` | One screen or feature. Plain browser script, one IIFE, no build step. |
-| `app/<screen>-data.js` | That screen's fixed content (lessons, rules, lists). Data only, no DOM. |
-| `app/lib/` | Small shared pieces with no screen of their own (barcodes, password check, ripple sliders). |
-| `supabase/<area>.sql` | One database area. Safe to run twice. |
-| `supabase/go-live*.sql` | **Built** bundles. Never edit by hand: change the part, then `bash tools/build-one-paste.sh`. |
-| `supabase/functions/<name>/` | One server function (Deno, TypeScript). |
-| `tests/<feature>-test.js` | One feature's checks. SQL checks live in `tests/sql/`. |
-| `tools/` | Scripts people run by hand or CI runs (builders, linters, backups). |
+| Where                        | What lives there                                                                              |
+| ---------------------------- | --------------------------------------------------------------------------------------------- |
+| `app/<screen>.js`            | One screen or feature. Plain browser script, one IIFE, no build step.                         |
+| `app/<screen>-data.js`       | That screen's fixed content (lessons, rules, lists). Data only, no DOM.                       |
+| `app/lib/`                   | Small shared pieces with no screen of their own (barcodes, password check, ripple sliders).   |
+| `supabase/<area>.sql`        | One database area. Safe to run twice.                                                         |
+| `supabase/go-live*.sql`      | **Built** bundles. Never edit by hand: change the part, then `bash tools/build-one-paste.sh`. |
+| `supabase/functions/<name>/` | One server function (Deno, TypeScript).                                                       |
+| `tests/<feature>-test.js`    | One feature's checks. SQL checks live in `tests/sql/`.                                        |
+| `tools/`                     | Scripts people run by hand or CI runs (builders, linters, backups).                           |
 
 New file names are lowercase with dashes: `special-orders.js`, not `specialOrders.js` or `specord.js`.
 Older short names (`custmem.js`, `allin.js`) stay: renaming them would break history and saved links.
@@ -61,6 +61,7 @@ Older short names (`custmem.js`, `allin.js`) stay: renaming them would break his
 
 ## TypeScript (server functions)
 
+- Double quotes here (the Deno convention, and what `deno fmt` would do); single quotes in the app.
 - One `index.ts` per function. Shared logic goes in a sibling `.js` file that tests can import
   (see `phone-line/persona.js`).
 - Secrets come from `Deno.env.get()`, never from code or the request.

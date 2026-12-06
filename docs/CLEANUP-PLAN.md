@@ -1,7 +1,7 @@
 # Clean-up plan
 
 The app was built fast, by many hands working in parallel. It works, it is tested, and its database is careful.
-What it lacks is *one voice*: the same idea is written five ways, layout drifts from file to file, and a few
+What it lacks is _one voice_: the same idea is written five ways, layout drifts from file to file, and a few
 files grew large. This plan fixes that in small steps that never change what the app does.
 
 **Ground rules**
@@ -12,19 +12,19 @@ files grew large. This plan fixes that in small steps that never change what the
 
 ## What the audit found (December 6 2026)
 
-| | Finding | Size |
-| --- | --- | --- |
-| ✅ | **Every file already opens with a header** saying what it is for and who uses it. | 109 app scripts, 17 functions |
-| ✅ | **The database follows its own rules**: all 37 SQL files are safe to re-run, every table has row level security, every `security definer` function pins its search path. Now enforced by `tools/lint-sql.mjs`. | 0 issues |
-| ✅ | **Strong tests**: accessibility, every screen at every role level, SQL applied twice to a real Postgres. | 30+ test files |
-| 🔧 | **Real mistakes found by ESLint**, fixed in the first pull request (below). | 6 |
-| 🧹 | **No formatter.** Lines run to 300+ characters; 4,981 lines are over 160. | whole app |
-| 🧹 | **Helpers copied instead of shared**: a local `today()` in 18 files; "is this a manager?" written 6 different ways in 33 files; about 10 different money formatters (`$1,234` vs `$1234.00`). | ~60 files |
-| 🧹 | **A hand-copied SQL bundle**: `supabase/go-live.sql` (4,097 lines) is a hand-made copy of 22 part files, while `go-live-everything.sql` is properly built by a script. Copies drift. | 1 file |
-| 🧹 | **Large files** that mix data and screen code: `sitcom-episodes.js` (1,179 lines), `listorder.js` (724), `shifts.js` (688), `catalog.js` (671). | 4 files |
-| 🧹 | **Older data stored as JSON documents** (`app_docs`) rather than typed tables, against the data rule. Store facts already moved. | ~40 areas |
-| 🧹 | 22 names defined and never used. | 22 |
-| 🧹 | Small leftovers: `inventory.js` still calls itself an "example module"; the README's "Coming next" lists things already built; no `.gitignore` for `node_modules/`. | |
+|     | Finding                                                                                                                                                                                                        | Size                          |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| ✅  | **Every file already opens with a header** saying what it is for and who uses it.                                                                                                                              | 109 app scripts, 17 functions |
+| ✅  | **The database follows its own rules**: all 37 SQL files are safe to re-run, every table has row level security, every `security definer` function pins its search path. Now enforced by `tools/lint-sql.mjs`. | 0 issues                      |
+| ✅  | **Strong tests**: accessibility, every screen at every role level, SQL applied twice to a real Postgres.                                                                                                       | 30+ test files                |
+| 🔧  | **Real mistakes found by ESLint**, fixed in the first pull request (below).                                                                                                                                    | 6                             |
+| 🧹  | **No formatter.** Lines run to 300+ characters; 4,981 lines are over 160.                                                                                                                                      | whole app                     |
+| 🧹  | **Helpers copied instead of shared**: a local `today()` in 18 files; "is this a manager?" written 6 different ways in 33 files; about 10 different money formatters (`$1,234` vs `$1234.00`).                  | ~60 files                     |
+| 🧹  | **A hand-copied SQL bundle**: `supabase/go-live.sql` (4,097 lines) is a hand-made copy of 22 part files, while `go-live-everything.sql` is properly built by a script. Copies drift.                           | 1 file                        |
+| 🧹  | **Large files** that mix data and screen code: `sitcom-episodes.js` (1,179 lines), `listorder.js` (724), `shifts.js` (688), `catalog.js` (671).                                                                | 4 files                       |
+| 🧹  | **Older data stored as JSON documents** (`app_docs`) rather than typed tables, against the data rule. Store facts already moved.                                                                               | ~40 areas                     |
+| 🧹  | 22 names defined and never used.                                                                                                                                                                               | 22                            |
+| 🧹  | Small leftovers: `inventory.js` still calls itself an "example module"; the README's "Coming next" lists things already built; no `.gitignore` for `node_modules/`.                                            |                               |
 
 ## Step 1: foundation (this pull request)
 
@@ -41,15 +41,15 @@ files grew large. This plan fixes that in small steps that never change what the
   3. `tests/compare-test.js`: the "why line" check looked for a name that doesn't exist (`SSWhyData`), so it
      always passed. It now checks the real one (`SSWhy.screens.compare`), and passes for real.
   4. Invisible characters typed straight into 12 search patterns (zero-width spaces, byte-order marks) are now
-     written as visible codes (`﻿`), so a reader can see what the pattern removes.
+     written as visible codes (`\ufeff`), so a reader can see what the pattern removes.
   5. `shopify-sync`: two `a ? x++ : y++` lines rewritten as plain `if / else`.
   6. Unneeded escapes and `[, x]` array holes rewritten the plain way.
 
-## Step 2: format what no open pull request touches (next)
+## Step 2: format what no open pull request touches (done, same pull request, separate commits)
 
-Run Prettier over the files nobody else is editing: `app/lib/`, most server functions, `tools/`, most tests,
-and about 60 screen files. Layout only; each file is added to `.prettierignore`'s "formatted" list.
-Remove the 22 unused names in those files, then make unused names fail the check.
+- Removed the 14 unused names in files nobody else is editing (8 remain, in files open pull requests touch).
+- Prettier over 108 files nobody else is editing: 55 screen files, `app/lib/`, 18 server-function files, 5 tools,
+  25 tests. Layout only, in one commit listed in `.git-blame-ignore-revs`, so `git blame` skips it.
 
 ## Step 3: after the open pull requests merge (79 to 90)
 
@@ -65,10 +65,14 @@ In this order, smallest risk first:
    a correctly set-up store.
 3. **Build `go-live.sql` from its parts** with the same script as `go-live-everything.sql`, and test it
    matches. No more hand copies.
-4. **One test command**: `npm test` runs every feature test, so `site-check.yml` shrinks from 60 lines of
+4. **Sturdier server-function tests**: `product-fix-fn-test` and `phone-line-fn-test` find lines in the source
+   by exact text before running it, so a harmless layout change can break them. Export the pieces instead.
+   Likewise `product-fix/index.ts` holds a pasted copy of `app/lib/fixrules.js`; import the file instead,
+   then format it (it is the one server function left out of the formatter).
+5. **One test command**: `npm test` runs every feature test, so `site-check.yml` shrinks from 60 lines of
    names to one.
-5. **Split the four large files** into data (`*-data.js`) and screen code.
-6. Small leftovers: `.gitignore` with `node_modules/` (PR 82 adds the file), README "Coming next",
+6. **Split the four large files** into data (`*-data.js`) and screen code.
+7. Small leftovers: `.gitignore` with `node_modules/` (PR 82 adds the file), README "Coming next",
    `inventory.js` header.
 
 ## Step 4: the data rule, one area at a time (each its own feature-sized pull request)
