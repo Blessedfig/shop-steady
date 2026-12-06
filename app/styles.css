@@ -1009,3 +1009,6 @@ li.right{font-weight:600;color:var(--pine)}
 .rrtip{margin:0}
 /* a hidden grid stays hidden (Expenses' meal questions showed for every category: .grid's display beat [hidden]) */
 .grid[hidden]{display:none}
+
+/* Bring in your AI chats: prompts and store card wrap on phones */
+.aichat-prompt{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card2,#f6f3ea);border:1px solid rgba(0,0,0,.08);border-radius:10px;padding:.6rem .7rem;font-size:.85rem;max-width:100%}

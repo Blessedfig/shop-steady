@@ -73,6 +73,12 @@ const GEMINI = [{header:'Gemini Apps', title:'Prompted What is the busiest seaso
   const sum = AD.readSummary('Here you go:\nFACT: We open at 10, six days a week\n- VENDOR: Ingram ships free at 20 units\n**TOWN:** Jan-Mar is slow\nIDEA: Priced books in the rentals\nNOTE: ignored');
   ok(sum.length === 4 && sum.map(x => x.home).join() === 'fact,vendor,town,idea', 'summary lines read by label (' + sum.map(x => x.home).join() + ')');
   ok(AD.looksSecret('password: Fig2024!') && AD.looksSecret('card 4111 1111 1111 1111') && AD.looksSecret('EIN 12-3456789') && !AD.looksSecret('Ingram ships free at 20 units'), 'secret guard');
+  const sug = AD.readSummary('IDEA: Bundle three used mysteries (your suggestion)\nFACT: Ingram minimum is 20 units (check)');
+  ok(sug[0].who === 'ai' && sug[0].t === 'Bundle three used mysteries' && sug[1].check && sug[1].t === 'Ingram minimum is 20 units' && sug[1].who === 'me', 'AI suggestions and unsure lines are marked');
+  ok(/only what I told you or decided/.test(AD.SUM_PROMPT) && /not memory/.test(AD.SUM_PROMPT), 'summary prompt asks for only what the owner said, from this chat');
+  const ask = AD.askPrompt({name:'The Shop', kind:'bookstore', town:'Antigo, WI', margin:'50%'});
+  ok(/The Shop, bookstore/.test(ask) && /50% margin/.test(ask) && /\(guess\)/.test(ask) && /money per hour/.test(ask), 'question shape fills in store facts');
+  ok(AD.GUIDES.copilot && AD.GUIDES.copilot.paste && Object.values(AD.GUIDES).every(g => g.setup && g.checked), 'every AI has a setup line; Copilot uses the paste route');
   ok(/FACT:/.test(AD.storeCard({name:'The Shop', town:'Antigo, WI'})) && /The Shop/.test(AD.storeCard({name:'The Shop'})), 'store card');
 
   // ---------- C. the screen ----------
@@ -100,6 +106,9 @@ const GEMINI = [{header:'Gemini Apps', title:'Prompted What is the busiest seaso
     ok(/Get your chat history/.test(t) && /Data controls/.test(t) && /Drop the file here/.test(t), label + ': guide and drop box shown');
     await p.click('button[role=tab]:has-text("Gemini")'); await p.waitForTimeout(150);
     ok(/takeout\.google\.com/.test(await main()), label + ': Gemini steps switch in');
+    await p.click('button[role=tab]:has-text("Copilot")'); await p.waitForTimeout(150);
+    ok(/No file for Copilot/.test(await main()), label + ': Copilot points to the paste box');
+    await p.click('button[role=tab]:has-text("ChatGPT")'); await p.waitForTimeout(150);
     if (label === 'phone') await p.screenshot({path:OUT + '/aichats-1-start-phone.png', fullPage:true});
     await p.setInputFiles('input[type=file]', zipPath); await p.waitForFunction(() => /Pick the chats/.test(document.querySelector('main').innerText));
     t = await main();
@@ -148,7 +157,8 @@ const GEMINI = [{header:'Gemini Apps', title:'Prompted What is the busiest seaso
     await p.locator('.aichat-line', {has:p.locator('textarea', {hasText:'flea market'})}).locator('button:has-text("Keep")').click(); await p.waitForTimeout(200);
     ok(await p.evaluate(() => SSApp.state().aimport.town.length === 2), label + ': summary town line kept');
     await p.click('summary:has-text("Set your AI up")'); t = await main();
-    ok(/store card/i.test(t) && /Never ask me for passwords/.test(t), label + ': setup guide with store card');
+    ok(/store card/i.test(t) && /Never ask me for passwords/.test(t) && /Ask business questions in this shape/.test(t) && /Skills/.test(t), label + ': setup guide with store card, question shape, each AI');
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), label + ': nothing runs off the side of the screen');
     if (label === 'phone') await p.screenshot({path:OUT + '/aichats-4-setup-phone.png', fullPage:true});
     // Ideas and town notes, and What will sell shows the seasonal town notes
     await go('#/ideas'); t = await main();

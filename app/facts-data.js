@@ -85,7 +85,7 @@
     'hours.week':['handover','handbook','home','aichats'],
     'routines.open':['checklists','kiosk','handover','handbook'],
     'routines.close':['checklists','kiosk','handover','handbook'],
-    'money.margin_target':['listorder','tobuy'],
+    'money.margin_target':['listorder','tobuy','aichats'],
     'owner.hours_per_week':['heading'],
     'people.team':['team','schedule','timesheets'],
     'vendors.list':['vendors','checkin','listorder']

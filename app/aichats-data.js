@@ -141,14 +141,22 @@
   }
 
   // ---------- "Sum this up for my store app": the prompt, and the reader for its answer (no AI on our side) ----------
-  const SUM_PROMPT = 'Sum up everything useful for running my store from this chat, for my store app. One line each, ' +
-    'starting with exactly one of these labels: FACT: (about my store: hours, sizes, prices, margin), ROUTINE: (how we do a job, steps in order), ' +
-    'VENDOR: (a supplier, their terms, minimums, how to order), TOWN: (my town: seasons, events, local rules, people), CUSTOMER: (a customer\'s wishes; no private details), ' +
-    'POST: (a social post worth reusing), IDEA: (something to try later). Leave out anything personal, any password, card or tax ID number. Plain text, no other words.';
+  // Tested Dec 6 2026 in ChatGPT: the first version pulled in the AI's own advice and things from its memory (37 lines,
+  // mostly advice dressed as routines). Asking for only what the owner said or decided, from this chat only, with the
+  // AI's own ideas marked, gave 14 lines that were all true.
+  const SUM_PROMPT = 'For my store app, list only what I told you or decided in this chat, not your advice. Rules: one short line each, written the way I\'d say it. ' +
+    'Start each line with exactly one label: FACT: (a number or detail about my store), ROUTINE: (a job we do, steps in order), ' +
+    'VENDOR: (a supplier and its terms, minimums or how to order), TOWN: (a local season, event, rule or place), CUSTOMER: (what a customer wants, first name only), ' +
+    'POST: (post text I approved), IDEA: (something I said I might try). Add your best 3 suggestions at the end as IDEA: lines ending with (your suggestion). ' +
+    'If you are unsure of a line, end it with (check). Use only this chat, not memory. No personal or family details, passwords, card or tax ID numbers. Plain text, no headings, no other words.';
   const LABEL = {FACT:'fact', ROUTINE:'routine', HOW:'routine', VENDOR:'vendor', SUPPLIER:'vendor', TOWN:'town', LOCAL:'town', CUSTOMER:'customer', POST:'post', IDEA:'idea'};
   function readSummary(text){
     return String(text || '').split(/\n+/).map(s => s.replace(/^[\s>*•\-–\d.)]+/, '').replace(/\*\*/g, '').trim())
-      .map(s => { const m = s.match(/^([A-Z]+)\s*[:\-–]\s*(.+)$/); return m && LABEL[m[1]] ? {t:m[2].trim(), home:LABEL[m[1]], who:'me'} : null; })
+      .map(s => { const m = s.match(/^([A-Z]+)\s*[:\-–]\s*(.+)$/); if (!m || !LABEL[m[1]]) return null;
+        let t = m[2].trim(), who = 'me', check = false;
+        if (/\(\s*(your|ai'?s?)\s+suggestion\s*\)\s*$/i.test(t)){ who = 'ai'; t = t.replace(/\s*\(\s*(your|ai'?s?)\s+suggestion\s*\)\s*$/i, ''); }
+        if (/\(\s*check\s*\)\s*$/i.test(t)){ check = true; t = t.replace(/\s*\(\s*check\s*\)\s*$/i, ''); }
+        return {t, home:LABEL[m[1]], who, check}; })
       .filter(x => x && x.t.length >= 3);
   }
   // Nothing that looks like a password, card or ID number is ever kept (same idea as Keys and access).
@@ -161,25 +169,54 @@
   function storeCard(o){
     o = o || {};
     return ['I run ' + (o.name || 'a small store') + (o.kind ? ', ' + o.kind : '') + (o.town ? ', in ' + o.town : '') + '.',
-      o.hours ? 'Open: ' + o.hours + '.' : '', o.role ? 'I am the ' + o.role + '.' : '',
-      'Keep answers practical for a small independent shop with a small team. When something is worth keeping for the store, end with lines that start FACT:, ROUTINE:, VENDOR:, TOWN:, CUSTOMER:, POST: or IDEA: so I can paste them into my store app.',
+      o.hours ? 'Open: ' + o.hours + '.' : '', o.role ? 'I am the ' + o.role + '.' : '', o.margin ? 'Every sale or order keeps at least ' + o.margin + ' margin.' : '',
+      'Answer as an experienced small-shop operator. Keep it practical for a small independent store with a small team and little spare time.',
+      'Don\'t ask me questions unless the answer would change a lot; state your assumptions in one line each. Mark anything you\'re guessing with (guess).',
+      'Rank options by money per hour of my time, and show the math on any discount or price.',
+      'When something is worth keeping for the store, end with lines that start FACT:, ROUTINE:, VENDOR:, TOWN:, CUSTOMER:, POST: or IDEA: so I can paste them into my store app.',
       'Never ask me for passwords, card numbers or tax ID numbers.'].filter(Boolean).join(' ');
+  }
+  // How to ask a business question. Tested Dec 6 2026 in ChatGPT on the same January-sales question: the bare question
+  // got generic ideas, a coupon that never checked the margin rule and invented details; this shape got assumptions
+  // stated, guesses marked, the margin math on every discount, a ranked list and a calendar.
+  const ASK_PARTS = [
+    ['Who to be', 'Act as an experienced owner of a store like mine.'],
+    ['The facts', 'My store: [kind, town, hours, team size]. My margins: [books, gifts]. My rule: [for example, every order keeps 50% margin].'],
+    ['The goal', 'I want [result] without [what you can\'t give up: margin, hours, cash].'],
+    ['How to answer', 'Don\'t ask questions; state assumptions. Give the 5 best moves ranked by money per hour of my time, each with cost, likely effect and how sure you are. Show the math on any discount. Mark guesses with (guess).'],
+    ['What to skip', 'Then three things not to do.'],
+    ['For the app', 'End with FACT:, ROUTINE:, VENDOR:, TOWN: or IDEA: lines worth saving.']];
+  function askPrompt(o){
+    o = o || {};
+    const facts = [o.kind ? 'My store: ' + (o.name ? o.name + ', ' : '') + o.kind : 'My store: ' + (o.name || '[name, kind]'), o.town ? 'in ' + o.town : '', o.hours ? 'open ' + o.hours : ''].filter(Boolean).join(', ') + '.';
+    return ['Act as an experienced owner of a store like mine.', facts, o.margin ? 'My rule: every sale or order keeps at least ' + o.margin + ' margin.' : '',
+      'Goal: [what you want] without [what you can\'t give up: margin, hours, cash].',
+      'Don\'t ask me questions; state each assumption in one line. Give the 5 best moves ranked by money per hour of my time, each with cost, likely effect, and how sure you are (high/medium/low) and why.',
+      'Show the math on any discount or price. Mark anything you\'re guessing with (guess). Then three things not to do.',
+      'End with lines that start FACT:, ROUTINE:, VENDOR:, TOWN: or IDEA: worth saving in my store app.'].filter(Boolean).join(' ');
   }
 
   // ---------- how to get your file (tick-off guides; menus move, so each has a last-checked date) ----------
   const GUIDES = {
     chatgpt:{t:'ChatGPT', checked:'2026-12-06', url:'https://help.openai.com/en/articles/7260999-how-can-i-export-my-data-from-chatgpt', steps:[
       'On a computer, sign in at chatgpt.com.', 'Open your profile menu, then Settings, then Data controls.', 'Next to Export data, tap Export, then Confirm export.',
-      'Wait for the email (minutes, sometimes days). The download link lasts 24 hours.', 'Download the zip while signed in, then drop it below. You don\'t need to unzip it.']},
+      'Wait for the email (minutes, sometimes days). The download link lasts 24 hours.', 'Download the zip while signed in, then drop it below. You don\'t need to unzip it.'],
+      setup:'Make a Project called "The store" (sidebar, Projects, New project) and pick project-only memory if it offers it. Paste the store card into the project\'s instructions and add files like your price list. Ask every store question inside it.'},
     claude:{t:'Claude', checked:'2026-12-06', url:'https://support.claude.com/en/articles/9450526-how-can-i-export-my-data', steps:[
       'On a computer, sign in at claude.ai (the phone apps can\'t export).', 'Open Settings, then Privacy.', 'Tap Export data.',
-      'Wait for the email. The link lasts 24 hours and may only work once.', 'Download the zip, then drop it below.']},
+      'Wait for the email. The link lasts 24 hours and may only work once.', 'Download the zip, then drop it below.'],
+      setup:'Make a Project called "The store" (Projects, New project). Paste the store card into its instructions and add files like your price list. Ask every store question inside it.'},
     gemini:{t:'Gemini', checked:'2026-12-06', url:'https://support.google.com/gemini/answer/16920332', steps:[
       'Go to takeout.google.com, signed in to the Google account you use for Gemini.', 'Tap Deselect all.', 'Tick My Activity, open its settings, deselect everything, and tick only Gemini Apps.',
-      'Next step: pick "Send download link via email", .zip, then Create export.', 'When the email comes (the link lasts 7 days), download the zip and drop it below.']}
+      'Next step: pick "Send download link via email", .zip, then Create export.', 'When the email comes (the link lasts 7 days), download the zip and drop it below.'],
+      setup:'Gems on personal Google accounts became Skills in November 2026 (old Gems go away Dec 17, 2026). Make a skill called "The store", paste the store card as its instructions, and attach files like your price list.'},
+    copilot:{t:'Copilot', checked:'2026-12-06', url:'https://support.microsoft.com/en-us/privacy/manage-your-copilot-activity-history-in-the-privacy-dashboard', paste:true, steps:[
+      'Copilot\'s export is a spreadsheet file (account.microsoft.com/privacy, Copilot, Export all activity history). The app can\'t read that file yet.',
+      'Instead, open each useful Copilot chat and send it the summary prompt below.', 'Paste each answer into the box below. The app sorts the lines by itself.'],
+      setup:'Copilot has no project space for a personal account the way ChatGPT and Claude do. Paste the store card at the start of a store chat, and keep store questions in that one chat.'}
   };
 
-  const api = {unzip, readExport, readFile, fromChatGPT, fromClaude, fromGemini, GROUPS, sortChat, HOMES, HOME, guessHome, splitLines, linesOf, SUM_PROMPT, readSummary, looksSecret, storeCard, GUIDES};
+  const api = {unzip, readExport, readFile, fromChatGPT, fromClaude, fromGemini, GROUPS, sortChat, HOMES, HOME, guessHome, splitLines, linesOf, SUM_PROMPT, readSummary, looksSecret, storeCard, ASK_PARTS, askPrompt, GUIDES};
   if (typeof window !== 'undefined') window.SSAIChatsData = api;
   if (typeof module !== 'undefined') module.exports = api;
 })();

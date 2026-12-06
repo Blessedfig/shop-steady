@@ -78,6 +78,7 @@
       h('h2',null,'1. Get your chat history'),
       h('div',{class:'row', role:'tablist'}, Object.entries(AD.GUIDES).map(([k, x]) => h('button',{class:'btn sm' + (k === guide ? '' : ' ghost'), type:'button', role:'tab', 'aria-selected':String(k === guide), onclick:() => { guide = k; A.route(); }}, x.t))),
       h('ol',{class:'grid'}, g.steps.map(st => h('li',null, h('label',{class:'checkrow'}, h('input',{type:'checkbox'}), h('span',null, st))))),
+      g.paste ? h('p',{class:'small'}, h('b',null,'No file for ' + g.t + ': '), 'use "Paste a summary from any AI chat" below.') : null,
       h('p',{class:'small muted'}, h('a',{href:g.url, target:'_blank', rel:'noopener noreferrer'}, g.t + '\'s own help page'), ' · steps last checked ' + A.fmtDate(g.checked) + '. If a menu moved, the help page has the new path.'));
   }
 
@@ -136,7 +137,7 @@
       const okd = await keep(ta.value, sel.value, chat); if (okd){ row.classList.add('kept'); btn.textContent = 'Kept ✓'; done && done(); } else btn.disabled = false; }}, 'Keep');
     const hint = h('p',{class:'small muted'}, AD.HOME[ln.home][3]);
     sel.addEventListener('change', () => { hint.textContent = AD.HOME[sel.value][3]; });
-    const row = h('div',{class:'card inset grid aichat-line'}, h('div',{class:'small muted'}, ln.who === 'me' ? 'You wrote' : 'The AI said'), ta, h('div',{class:'row'}, sel, btn), hint);
+    const row = h('div',{class:'card inset grid aichat-line'}, h('div',{class:'small muted'}, (ln.who === 'me' ? 'You wrote' : 'The AI said') + (ln.check ? ' · the AI wasn\'t sure, so check it' : '')), ta, h('div',{class:'row'}, sel, btn), hint);
     return row;
   }
   function stepView(v){
@@ -168,7 +169,7 @@
     ta.addEventListener('input', () => { clearTimeout(ta._t); ta._t = setTimeout(read, 400); });
     return h('details',{class:'card'}, h('summary',null, h('b',null,'Or: paste a summary from any AI chat')),
       h('div',{class:'grid'},
-        h('p',{class:'small'}, 'At the end of a useful chat, send this. The answer comes back in labelled lines the app sorts by itself, no AI on our side.'),
+        h('p',{class:'small'}, 'At the end of a useful chat, send this. The answer comes back in labelled lines the app sorts by itself, no AI on our side. It asks for only what you said or decided; the AI\'s own ideas come back marked as its suggestions.'),
         h('pre',{class:'small aichat-prompt'}, AD.SUM_PROMPT),
         h('button',{class:'btn ghost sm', type:'button', onclick:e => A.copy ? A.copy(AD.SUM_PROMPT, e.target) : null}, 'Copy the prompt'),
         ta, out));
@@ -177,13 +178,18 @@
   // ---------- set your AI up so it feeds the store ----------
   function setupCard(){
     const f = k => { try { return A.facts && A.facts.get ? A.facts.get(k) : ''; } catch(e){ return ''; } };
-    const card = AD.storeCard({name:A.site().name, kind:f('business.store_type') || '', town:[f('business.city'), f('business.state')].filter(Boolean).join(', '),
-      hours:A.facts && A.facts.hoursText ? (() => { try { return A.facts.hoursText(f('hours.week')); } catch(e){ return ''; } })() : '', role:'owner'});
+    const mt = f('money.margin_target'), o = {name:A.site().name, kind:f('business.store_type') || '', town:[f('business.city'), f('business.state')].filter(Boolean).join(', '),
+      hours:A.facts && A.facts.hoursText ? (() => { try { return A.facts.hoursText(f('hours.week')); } catch(e){ return ''; } })() : '', role:'owner', margin:mt ? Math.round(mt * 100) + '%' : ''};
+    const card = AD.storeCard(o), ask = AD.askPrompt(o);
+    const where = Object.values(AD.GUIDES).map(g => h('li',null, h('b',null, g.t + ': '), g.setup));
     return h('details',{class:'card'}, h('summary',null, h('b',null,'Set your AI up so it feeds the store')),
       h('ol',{class:'grid small'},
-        h('li',null, h('b',null,'One home for store chats. '), 'Make a Project in ChatGPT or Claude called "The store" and ask store questions there. Personal chats stay outside it, so your next export sorts itself.'),
-        h('li',null, h('b',null,'Give it your store card. '), 'Paste this into that project\'s instructions, so answers fit your store and end with lines you can paste here:',
+        h('li',null, h('b',null,'One home for store chats. '), 'Ask store questions in one place, so personal chats stay out and your next export sorts itself:', h('ul',{class:'grid'}, where)),
+        h('li',null, h('b',null,'Give it your store card. '), 'Paste this into that place\'s instructions, so answers fit your store and end with lines you can paste here:',
           h('pre',{class:'aichat-prompt'}, card), h('button',{class:'btn ghost sm', type:'button', onclick:e => A.copy ? A.copy(card, e.target) : null}, 'Copy the store card')),
+        h('li',null, h('b',null,'Ask business questions in this shape. '), 'Fill in the goal. Tested side by side, the bare question got generic ideas and a coupon that broke the margin rule; this shape got stated assumptions, marked guesses and the math on every discount.',
+          h('ul',{class:'grid'}, AD.ASK_PARTS.map(([k, x]) => h('li',null, h('b',null, k + ': '), x))),
+          h('pre',{class:'aichat-prompt'}, ask), h('button',{class:'btn ghost sm', type:'button', onclick:e => A.copy ? A.copy(ask, e.target) : null}, 'Copy the question shape')),
         h('li',null, h('b',null,'End useful chats with the summary prompt '), '(above), and paste the answer here.'),
         h('li',null, h('b',null,'Export every 3 months '), 'and drop the new file here. Chats you already looked at are marked.'),
         h('li',null, h('b',null,'Keep private things out. '), 'Chatbot memory mixes your life with the business. Look over what it remembers now and then (ChatGPT: Settings, Personalization, Memory), and never paste passwords, card numbers or tax ID numbers into a chat.')));
