@@ -91,7 +91,12 @@
     ebay:{t:'eBay (new copies only)', off:null, lead:7, open:true, sheet:'list', market:true, site:q => 'https://www.ebay.com/sch/i.html?_sacat=267&LH_ItemCondition=1000&_nkw='+encodeURIComponent(q),
       note:'Only listings marked New, and ask the seller: no remainder mark.'},
     abebooks:{t:'AbeBooks (new copies only)', off:null, lead:8, open:false, sheet:'list', market:true, site:q => 'https://www.abebooks.com/servlet/SearchResults?n=100121501&kn='+encodeURIComponent(q),
-      note:'Only "New" condition.'}};
+      note:'Only "New" condition.'},
+    direct:{t:'Publisher direct', off:null, lead:5, open:true, sheet:'list', note:'Straight from a small press (email or their site): type the cost they quote.'},
+    // Used marketplaces, only for a customer who said used is fine (wantbook.js); never part of the new-copy check order.
+    thriftbooks:{t:'ThriftBooks (used)', off:null, lead:8, open:true, sheet:'list', market:true, usedOnly:true, site:q => 'https://www.thriftbooks.com/browse/?b.search='+encodeURIComponent(q), note:'Used copies only, for customers who said used is fine.'},
+    biblio:{t:'Biblio (used)', off:null, lead:9, open:true, sheet:'list', market:true, usedOnly:true, site:q => 'https://www.biblio.com/search.php?keyisbn='+encodeURIComponent(q), note:'Used copies only, for customers who said used is fine.'},
+    alibris:{t:'Alibris (used)', off:null, lead:9, open:true, sheet:'list', market:true, usedOnly:true, site:q => 'https://www.alibris.com/booksearch?keyword='+encodeURIComponent(q), note:'Used copies only, for customers who said used is fine.'}};
   // The order to try them in, per publisher group. The first open one is picked; the rest are fallbacks.
   const ROUTES = {prh:['prh','amazon'], viz:['ssd','faire','amazon'], yen:['hbg','faire','amazon'], hachette:['hbg','faire','amazon'], ss:['ssd','faire','amazon'],
     scholastic:['scholastic','faire','amazon'], harper:['faire','amazon','ebay'], macmillan:['amazon'], sourcebooks:['amazon'], other:['bookazine','amazon','ebay']};
@@ -247,7 +252,8 @@
     if (mg.cost == null) out.push('Type your cost from ' + c.t + '.');
     if (!mg.price) out.push('Type the list price.');
     if (mg.ok === false && !l.underOk) out.push('Under ' + Math.round(mg.target * 100) + '% margin: charge $' + mg.need.toFixed(2) + ', or tick "OK under target".');
-    if (c.market && !l.newOk) out.push('Tick "new copy, no remainder mark" after checking the listing.');
+    if (c.market && !l.newOk && !l.usedOk) out.push('Tick "new copy, no remainder mark" after checking the listing.');
+    if (c.usedOnly && !l.usedOk) out.push(c.t + ' sells used copies: only for a customer who said used is fine.');
     if (l.cond && l.cond !== 'new' && !l.usedOk) out.push('Customer orders are new copies only.');
     return out;
   }

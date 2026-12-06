@@ -50,6 +50,7 @@
   };
   function jot(v){
     v.append(head('Quick note · '+A.site().name, 'A customer wants…', 'Type or talk. Title, author, anything you caught. The rest can wait.'));
+    if (A.viewOn('wantbook') && !kiosk()) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/wantbook'},'⚡ Customer still here? Price it and get it ordered')));
     const what = h('textarea',{rows:'3',maxlength:'400',autocomplete:'off','aria-label':'What do they want','placeholder':'e.g. Abby wants I Have No Mouth and I Must Scream, Harlan Ellison',style:'font-size:1.25rem'});
     const name = h('input',{type:'text',maxlength:'80',autocomplete:'off',placeholder:'Their name (optional)','aria-label':'Customer name (optional)'});
     const contact = h('input',{type:'text',maxlength:'120',autocomplete:'off',inputmode:'tel',placeholder:'Phone or email (optional)','aria-label':'Phone or email (optional)'});
@@ -141,7 +142,7 @@
           act('Can\'t get it', () => { x.status = 'skip'; x.doneBy = A.me(); x.doneAt = isoDay(new Date()); A.save(); A.route(); }, 'ghost'))));
     });
     const past = here().filter(x => x.status !== 'new').slice(0, 30);
-    const LBL = {special:'Special order', reorder:'Reorder list', done:'Done', skip:'Can\'t get it'};
+    const LBL = {special:'Special order', reorder:'Reorder list', done:'Done', skip:'Can\'t get it', request:'Waiting for the owner\'s OK', buying:'Being ordered', declined:'Customer said no'};
     if (past.length) v.append(h('details',{class:'card'}, h('summary',null,'Sorted ('+past.length+')'),
       h('div',{class:'list'}, past.map(x => h('div',{class:'item'}, h('b',null, x.title || x.text), x.name ? ' · '+x.name : '', h('span',{class:'small muted'},' · '+(LBL[x.status]||x.status)+(x.doneBy ? ' · '+x.doneBy : '')+(x.doneAt ? ' · '+A.fmtDate(x.doneAt) : '')),
         h('button',{class:'linkbtn small',type:'button',onclick:()=>{ x.status = 'new'; A.save(); A.route(); }},' put back'))))));

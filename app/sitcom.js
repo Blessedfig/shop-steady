@@ -14,8 +14,8 @@
 
   function balloons(say, cap){
     const list = say || [];  // speaking order, top to bottom; each balloon leans toward its speaker's side of the picture
-    return h('div',{class:'sc-band'}, cap ? h('div',{class:'sc-cap'}, cap) : null, h('div',{class:'sc-bals'}, list.map(([who, t, x]) => h('div',{class:'sc-msg '+((x || 50) > 55 ? 'sc-r' : 'sc-l')},
-      h('img',{class:'sc-face', src:'art/faces/'+who+'.webp', alt:'', width:'40', height:'40', loading:'lazy'}),
+    return h('div',{class:'sc-band'}, cap ? h('div',{class:'sc-cap'}, cap) : null, h('div',{class:'sc-bals'}, list.map(([who, t, x, mood]) => h('div',{class:'sc-msg '+((x || 50) > 55 ? 'sc-r' : 'sc-l')},
+      mood && A.emote ? Object.assign(A.emote(who, mood, 40), {className:'sc-face emote'}) : h('img',{class:'sc-face', src:'art/faces/'+who+'.webp', alt:'', width:'40', height:'40', loading:'lazy'}),
       h('div',{class:'sc-bal sc-'+who}, h('b',{class:'sc-who'}, name(who)), h('span',null, t))))));
   }
   function still(sc, n){

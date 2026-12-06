@@ -4404,6 +4404,60 @@
      ]
     }
    ]
+  },
+  {
+   "id": "sitcom-wantbook-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "By Friday",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "june",
+     "at": [
+      478,
+      120
+     ],
+     "face": 0,
+     "does": "customer side of the counter, tablet held against her side in one hand, the other hand lightly raised toward Sam, palm open",
+     "feel": "gentle, already ahead of them: warm closed-mouth smile, eyebrows slightly raised, looking at Sam",
+     "screen": [
+      0.36,
+      0.86,
+      0.5
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      552,
+      118
+     ],
+     "face": 180,
+     "does": "behind the counter, a pen in one hand over a small blank order pad lying on the counter, the other hand flat on the counter, his cream mug on the counter beside the pad",
+     "feel": "pleased: small satisfied smile, nodding, looking at Sam's phone",
+     "screen": [
+      0.5,
+      0.74,
+      0.4
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      552,
+      158
+     ],
+     "face": 200,
+     "does": "behind the counter beside Walt, holding his phone up in one hand with its screen turned toward Walt (screen faces away from the viewer), the other hand a proud open palm",
+     "feel": "proud, a little breathless: big lopsided grin, eyebrows up, chest out",
+     "screen": [
+      0.64,
+      0.74,
+      0.36
+     ]
+    }
+   ]
   }
  ]
 }
