@@ -2717,6 +2717,10 @@ revoke all on function public.rewards_claim_pending(uuid) from public, anon, aut
 --                    new (owner looks) > quoted > waiting on deposit > paid > ordered > arrived > picked up.
 --   phone_outbox   : texts and robo-calls waiting to go out ("your deposit link", "it's here!"). Sent by the
 --                    phone-line function every 5 minutes.
+-- Day-off mode (Dec 7 2026): phone_settings says when the owner is off (a switch with an end date, or regular days
+-- off), what the robot tells callers (back when, who's at the counter, store hours), whether sales calls are turned
+-- away, and who may ring the owner's cell (emergencies, and callers marked "always ring"). Messages, sales calls and
+-- orders taken on a day off are phone_requests marked while_away, for the owner's "While you were away" list.
 -- Nobody can read these tables from the web directly. The phone-line function (server key) and the functions below
 -- (owner or store manager only) are the only ways in.
 --
@@ -2840,6 +2844,30 @@ alter table public.phone_calls    enable row level security;
 alter table public.phone_requests enable row level security;
 alter table public.phone_outbox   enable row level security;
 revoke all on public.phone_settings, public.phone_callers, public.phone_calls, public.phone_requests, public.phone_outbox from anon, authenticated;
+
+-- ---------- day-off mode (added Dec 7 2026; safe to run again) ----------
+alter table public.phone_settings
+  add column if not exists dayoff_on      boolean not null default false,           -- "I'm off" switch
+  add column if not exists dayoff_until   date,                                      -- last day off (null: until switched back)
+  add column if not exists dayoff_days    int[] not null default '{}' check (dayoff_days <@ array[0,1,2,3,4,5,6]), -- regular days off, 0 = Sunday
+  add column if not exists back_note      text check (length(back_note) <= 80),      -- "Tuesday at 10" (else worked out from the dates)
+  add column if not exists on_shift_note  text check (length(on_shift_note) <= 160), -- "Sam is at the counter until 5"
+  add column if not exists hours_note     text check (length(hours_note) <= 200),    -- store hours, as the robot says them
+  add column if not exists ring_number    text check (ring_number ~ '^\+1[0-9]{10}$'), -- the owner's cell (owner only)
+  add column if not exists ring_for       text not null default 'emergency_vip' check (ring_for in ('emergency_vip','emergency','nothing')),
+  add column if not exists filter_pitches boolean not null default true,             -- turn sales calls away politely
+  add column if not exists tz             text not null default 'America/Chicago' check (length(tz) <= 40);
+alter table public.phone_callers add column if not exists vip boolean not null default false; -- always ring the owner, even on a day off
+alter table public.phone_requests
+  add column if not exists while_away boolean not null default false,
+  add column if not exists urgent     boolean not null default false,
+  add column if not exists seen_at    timestamptz;
+alter table public.phone_requests drop constraint if exists phone_requests_kind_check;
+alter table public.phone_requests add constraint phone_requests_kind_check check (kind in ('order','voicemail','message','pitch'));
+alter table public.phone_calls drop constraint if exists phone_calls_outcome_check;
+alter table public.phone_calls add constraint phone_calls_outcome_check
+  check (outcome in ('request','voicemail','hangup','no-speech','test','error','message','pitch','rang-owner'));
+create index if not exists phone_requests_away on public.phone_requests (site, created_at desc) where while_away and seen_at is null;
 
 -- ---------- money ----------
 -- Price each: the same margin tiers as special orders (special_order_price), without the sign-in check so the
@@ -3018,6 +3046,7 @@ begin
   if public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if;
   select * into s from public.phone_settings where site = p_site;
   if s.site is null then return jsonb_build_object('site', p_site, 'new', true); end if;
+  if public.my_role() is distinct from 'owner' then return to_jsonb(s) - 'ring_number'; end if; -- the owner's cell stays theirs
   return to_jsonb(s);
 end $$;
 
@@ -3027,6 +3056,7 @@ begin
   if public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if;
   if coalesce(p_site,'') !~ '^[a-z0-9_-]{1,30}$' then raise exception 'bad-site'; end if;
   if (p ? 'auto_order' or p ? 'auto_limit') and public.my_role() is distinct from 'owner' then raise exception 'owner-only: auto-order'; end if;
+  if (p ? 'ring_number' or p ? 'ring_for') and public.my_role() is distinct from 'owner' then raise exception 'owner-only: who rings your cell'; end if;
   insert into public.phone_settings (site) values (p_site) on conflict (site) do nothing;
   update public.phone_settings set
     line_on       = coalesce((p->>'line_on')::boolean, line_on),
@@ -3045,6 +3075,15 @@ begin
     texts_on      = coalesce((p->>'texts_on')::boolean, texts_on),
     callback_when = coalesce(nullif(trim(p->>'callback_when'), ''), callback_when),
     pickup_note   = coalesce(nullif(trim(p->>'pickup_note'), ''), pickup_note),
+    dayoff_on     = coalesce((p->>'dayoff_on')::boolean, dayoff_on),
+    dayoff_until  = case when p ? 'dayoff_until' then nullif(p->>'dayoff_until', '')::date else dayoff_until end,
+    dayoff_days   = case when p ? 'dayoff_days' then coalesce((select array_agg(distinct x::int order by x::int) from jsonb_array_elements_text(p->'dayoff_days') x), '{}') else dayoff_days end,
+    back_note     = case when p ? 'back_note' then nullif(trim(p->>'back_note'), '') else back_note end,
+    on_shift_note = case when p ? 'on_shift_note' then nullif(trim(p->>'on_shift_note'), '') else on_shift_note end,
+    hours_note    = case when p ? 'hours_note' then nullif(trim(p->>'hours_note'), '') else hours_note end,
+    ring_number   = case when p ? 'ring_number' then public.phone_e164(p->>'ring_number') else ring_number end,
+    ring_for      = coalesce(p->>'ring_for', ring_for),
+    filter_pitches = coalesce((p->>'filter_pitches')::boolean, filter_pitches),
     updated_at = now(), updated_by = lower(coalesce(auth.jwt() ->> 'email', ''))
   where site = p_site;
 end $$;
@@ -3133,12 +3172,35 @@ begin
   elsif p_action = 'reopen' then
     update public.phone_requests set status = case when po_line_id is not null then 'ordered' when paid_at is not null then 'paid' when price is not null then 'quoted' else 'new' end,
       done_at = null, updated_at = now() where id = p_id;
+  elsif p_action = 'seen' then
+    update public.phone_requests set seen_at = coalesce(seen_at, now()) where id = p_id;
   elsif p_action = 'note' then
     update public.phone_requests set owner_note = left(nullif(trim(p->>'note'),''), 400), updated_at = now() where id = p_id;
   else raise exception 'unknown action';
   end if;
   return (select to_jsonb(x) from public.phone_requests x where id = p_id);
 end $$;
+
+-- Day off: the owner marks a caller "always ring me" (family, the alarm company, a key vendor). Owner only.
+create or replace function public.phone_caller_vip(p_id uuid, p_vip boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.my_role() is distinct from 'owner' then raise exception 'owner-only: always-ring list'; end if;
+  update public.phone_callers set vip = coalesce(p_vip, false) where id = p_id;
+end $$;
+
+-- "While you were away": mark everything from the day off as looked over, in one tap.
+create or replace function public.phone_away_seen(p_site text) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if;
+  update public.phone_requests set seen_at = now() where site = p_site and while_away and seen_at is null;
+  get diagnostics n = row_count; return n;
+end $$;
+
+revoke all on function public.phone_caller_vip(uuid, boolean), public.phone_away_seen(text) from public, anon;
+grant execute on function public.phone_caller_vip(uuid, boolean), public.phone_away_seen(text) to authenticated;
 
 revoke all on function public.phone_settings_get(text), public.phone_settings_save(text, jsonb), public.phone_requests_list(text),
   public.phone_calls_list(text), public.phone_callers_list(text), public.phone_caller_save(uuid, text, text, text, boolean),
