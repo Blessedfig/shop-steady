@@ -152,7 +152,7 @@
         h('p',{class:'small muted'},'Short or damaged items: '+ruleFor(x.ven).name+' gives you '+ruleFor(x.ven).days+' days from delivery to report them, so the app sets a claim date. Keep the box and take photos. Damaged stock you can\'t get credit for can be logged under Tax records as a write-off.'),
         h('a',{class:'btn ghost sm',href:'#/damage/'+x.id},'Report damage now'),
         h('button',{class:'btn',type:'button',onclick:()=>{ if (!x.lines.some(l => l.got)) return toast('Nothing has been checked in yet');
-          finish(x, showCost && toExp.checked); A.save(); toast('Checked in'); A.route(); }},'Check in shipment')));
+          finish(x, showCost && toExp.checked); A.timing && A.timing.unit(x.lines.reduce((a, l) => a + (l.got || 0), 0)); A.save(); toast('Checked in'); A.route(); }},'Check in shipment')));
     }
     if (x.status === 'done' && x.claimBy) v.append(claimCard(x));
     if (x.status === 'done') v.append(h('div',{class:'card grid'}, h('h2',null,'Update Shopify'),

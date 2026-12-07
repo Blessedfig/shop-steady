@@ -58,9 +58,14 @@
     ['first', 'A new store gets its first useful result in under 10 minutes', 'Timed from the first time the owner opens the app to the end of the setup path.'],
     ['daily', 'The owner\'s daily check takes under 3 minutes', 'Open Today, look at Needs you, done.'],
     ['train', 'A routine task can be taught in under 15 minutes', 'Pick one (opening, receiving) and time it with a new person.'],
-    ['saved', 'At least 2 hours a week saved', 'Your own estimate at the end of each week.'],
+    ['saved', 'At least 2 hours a week saved', 'Measured on Time back, not estimated: ticks itself once the measured time back reaches 2 hours a week.'],
     ['support', 'Under 30 minutes of your help per store per month', 'For outside stores later.']];
   function minutes(a, b){ return a && b ? Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000)) : null; }
+  // measured time back per week this month (timing.js), or null while nothing is measured yet
+  function savedWeek(){
+    if (!A.timing || !window.SSTiming) return null; const d = new Date(), from = isoDay(new Date(d.getFullYear(), d.getMonth(), 1));
+    const res = A.timing.compute((S().timing || {}).recs, {from}); if (!res.total) return null;
+    return res.total.mid / Math.max(1, (Date.now() - new Date(from).getTime()) / (7 * 86400000)); }
   function trialView(v){
     v.append(head('Store trial', 'What real use is teaching us', 'Two weeks of everyday use at your store, before anything new gets built. Notes come from the "Something here confusing?" link at the bottom of every screen.'));
     if (!isMgr()){ v.append(A.needLevel('manager','The store trial notes')); return; }
@@ -90,9 +95,9 @@
     const first = minutes(t.setup && t.setup.start, t.setup && t.setup.done);
     t.targets = t.targets || {};
     const tg = h('div',{class:'card'}, h('h2',null,'Trial targets'),
-      h('ul',{class:'setuplist'}, TARGETS.map(([k, txt, how]) => { const done = k === 'first' ? (first != null && first <= 10) : !!t.targets[k];
-        return h('li',null, h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:done,disabled:k === 'first',onchange:e => { t.targets[k] = e.target.checked; A.save(); }}),
-          h('span',null, txt, h('span',{class:'small muted'}, ' · '+(k === 'first' && first != null ? 'took '+first+' min' : how))))); })));
+      h('ul',{class:'setuplist'}, TARGETS.map(([k, txt, how]) => { const done = k === 'first' ? (first != null && first <= 10) : k === 'saved' ? savedWeek() >= 7200 : !!t.targets[k];
+        return h('li',null, h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:done,disabled:k === 'first' || k === 'saved',onchange:e => { t.targets[k] = e.target.checked; A.save(); }}),
+          h('span',null, txt, h('span',{class:'small muted'}, ' · '+(k === 'first' && first != null ? 'took '+first+' min' : k === 'saved' && savedWeek() != null ? 'measured: about '+window.SSTiming.hrs(savedWeek())+' a week' : how))))); })));
     v.append(list, hot.length ? h('div',{class:'card'}, h('h2',null,'Where people get stuck most'), h('ol',null, hot.map(([x, n]) => h('li',null, h('a',{href:'#/'+x}, title(x)), ' · '+n)))) : null, tg, useCard,
       h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:() => A.download('store-trial-notes.csv', 'text/csv', A.toCsv([['When','Screen','Level','Who','What','Note','Fixed']].concat(t.notes.map(n => [n.at, title(n.v), A.tierName(n.tier), n.who || '', kindName(n.kind), n.note || '', n.done ? 'yes' : '']))))},'Download the notes (CSV)')));
   }

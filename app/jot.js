@@ -34,6 +34,7 @@
   // ---------- one-box capture ----------
   function add(text, name, contact){
     const s = split(text, name, contact); if (!s.text) return null;
+    A.timing && A.timing.unit(1);
     W().unshift({id:uid(), site:S().site, at:new Date().toISOString(), by:A.me(), via:kiosk() ? 'store tablet' : 'app', text:s.text, name:s.name, contact:s.contact, status:'new'});
     if (W().length > 1000){ const keep = W().filter(x => x.status === 'new'); S().wants.list = keep.concat(W().filter(x => x.status !== 'new').slice(0, Math.max(0, 1000 - keep.length))); }
     A.save(); toast('Saved'+(s.name ? ' for '+s.name : '')+'. Sort it later.'); return s;

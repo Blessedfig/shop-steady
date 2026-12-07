@@ -309,7 +309,7 @@
       const {data, error} = await A.sb.functions.invoke('shopify-sync', {body:{action:'receive', box:x.sh.id, ref:x.sh.ven + ' ' + (x.g.order || x.g.po || ''), lines:lines.map(l => ({code:l.code, qty:l.qty}))}});
       if (error) throw error; if (data && data.error) throw new Error(data.error === 'not-connected' ? 'Shopify is not connected yet' : data.error);
       const bad = (data.lines || []).filter(l => !l.ok);
-      if (!bad.length){ x.sh.counted = {at:new Date().toISOString(), by:A.me(), shopify:true}; A.save(); toast('Added to Shopify at ' + data.location); A.route(); return; }
+      if (!bad.length){ x.sh.counted = {at:new Date().toISOString(), by:A.me(), shopify:true}; A.timing && A.timing.unit(1); A.save(); toast('Added to Shopify at ' + data.location); A.route(); return; }
       btn.disabled = false; btn.textContent = 'Add to Shopify now';
       alert('Added ' + ((data.lines || []).length - bad.length) + ' of ' + (data.lines || []).length + '. Not added:\n' + bad.map(l => l.code + ': ' + l.note).join('\n') + '\n\nPress again after fixing; titles already added are skipped.');
     } catch (e){ btn.disabled = false; btn.textContent = 'Add to Shopify now'; toast('Could not add: ' + (e.message || e)); }
@@ -342,7 +342,7 @@
         h('div',{class:'row'},
           x.recs[0] ? h('a',{class:'btn sm',href:'#/shipment/'+x.recs[0].id}, x.checked ? 'Open the check-in' : 'Check it in') : h('button',{class:'btn sm',type:'button',onclick:()=>startCheckIn(x.sh)},'Check it in'),
           x.checked && x.recs[0] && A.VIEWS.damage ? h('a',{class:'btn ghost sm',href:'#/damage/'+x.recs[0].id+(() => { const l = (x.recs[0].lines||[]).find(y => x.short.some(sl => sl.code === ncode(y.code))); return l ? '?line='+l.id : ''; })()},'Report short or damaged') : null,
-          h('button',{class:'linkbtn small',type:'button',onclick:()=>{ x.sh.handled = {at:new Date().toISOString(), by:A.me()}; if (!x.sh.deliveredOn) x.sh.deliveredOn = x.delivered; A.save(); toast('Marked all here'); A.route(); }},'It\'s all here'),
+          h('button',{class:'linkbtn small',type:'button',onclick:()=>{ x.sh.handled = {at:new Date().toISOString(), by:A.me()}; if (!x.sh.deliveredOn) x.sh.deliveredOn = x.delivered; A.timing && A.timing.unit(1); A.save(); toast('Marked all here'); A.route(); }},'It\'s all here'),
           h('button',{class:'linkbtn small',type:'button',onclick:()=>{ x.sh.deliveredOn = ''; A.save(); A.route(); }},'Not delivered yet')))))));
 
     if (r.after.length) v.append(h('div',{class:'card'}, h('h2',null,'Came in: finish up'),
@@ -350,14 +350,14 @@
       h('div',{class:'list'}, r.after.map(x => h('div',{class:'item'},
         h('b',null, x.sh.ven+(ref(x.g) ? ' · '+ref(x.g) : '')), h('span',{class:'small muted'}, 'In since '+A.fmtDate(x.delivered)),
         x.specials.map(sp => h('div',{class:'row'}, chip('Special order', 'amber'), h('span',null, ' '+(sp.line.t || sp.line.code)+' for '+sp.c.n+' '),
-          h('button',{class:'btn sm',type:'button',onclick:()=>{ sp.o.status = 'Arrived'; (sp.o.when = sp.o.when || {})['Arrived'] = today(); A.save(); toast(sp.c.n+'\'s order marked arrived'); A.go(A.custLink && A.custLink(sp.c) ? 'regular/'+encodeURIComponent(sp.c.id) : 'customers'); }},'Tell '+sp.c.n.split(' ')[0]))),
+          h('button',{class:'btn sm',type:'button',onclick:()=>{ sp.o.status = 'Arrived'; (sp.o.when = sp.o.when || {})['Arrived'] = today(); A.timing && A.timing.unit(1); A.save(); toast(sp.c.n+'\'s order marked arrived'); A.go(A.custLink && A.custLink(sp.c) ? 'regular/'+encodeURIComponent(sp.c.id) : 'customers'); }},'Tell '+sp.c.n.split(' ')[0]))),
         // someone asked to hear when this came in (customer memory, managers and owner)
         (A.custWatchMatch ? x.stock.flatMap(l => A.custWatchMatch(l.t || '').map(m => ({l, m}))) : []).map(({l, m}) => h('div',null, chip('Notify me', 'amber'),
           h('span',null, ' '+m.c.n+' asked for '+m.w.t+' ('+(l.t || l.code)+')'), A.custTellRow(m.c, m.w, l.t || m.w.t))),
         x.stock.length ? h('div',null, h('p',{class:'small'}, 'For the shelf: '+x.stock.map(l => (l.t || l.code)+' ×'+l.qty).join(' · ')),
           h('div',{class:'row'}, x.recs[0] ? h('a',{class:'btn ghost sm',href:'#/shipment/'+x.recs[0].id},'Get the Shopify file') : h('button',{class:'btn ghost sm',type:'button',onclick:()=>startCheckIn(x.sh)},'Check it in for the Shopify file'),
             x.recs.some(r0 => r0.status !== 'ordered') && !A.demo && A.sb ? h('button',{class:'btn sm',type:'button',onclick:e => toShopify(x, e.target)},'Add to Shopify now') : null,
-            h('button',{class:'btn '+(!A.demo && A.sb ? 'ghost ' : '')+'sm',type:'button',onclick:()=>{ x.sh.counted = {at:new Date().toISOString(), by:A.me()}; A.save(); toast('Shopify counts noted'); A.route(); }},'Added to Shopify counts'),
+            h('button',{class:'btn '+(!A.demo && A.sb ? 'ghost ' : '')+'sm',type:'button',onclick:()=>{ x.sh.counted = {at:new Date().toISOString(), by:A.me()}; A.timing && A.timing.unit(1); A.save(); toast('Shopify counts noted'); A.route(); }},'Added to Shopify counts'),
             A.VIEWS.customers ? h('a',{class:'linkbtn small',href:'#/customers'},'One of these is a special order') : null)) : null,
         !x.specials.length ? null : h('button',{class:'linkbtn small',type:'button',onclick:()=>{ x.sh.followed = {at:new Date().toISOString(), by:A.me()}; A.save(); A.route(); }},'All done with this box'))))));
 
@@ -381,7 +381,7 @@
 
     if (r.payments.length) v.append(h('div',{class:'card'}, h('h2',null,'Payment problems'),
       r.payments.map(x => h('div',{class:'item'}, h('b',null, x.n.ven+' · order '+x.n.order), h('p',{class:'small'}, x.n.why),
-        h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ x.n.done = {at:new Date().toISOString(), by:A.me()}; A.save(); A.route(); }},'Sorted it out')))));
+        h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ x.n.done = {at:new Date().toISOString(), by:A.me()}; A.timing && A.timing.unit(1); A.save(); A.route(); }},'Sorted it out')))));
 
     if (r.cancelled.length) v.append(h('div',{class:'card'}, h('h2',null,'Cancelled by the vendor'),
       h('p',{class:'small muted'},'These are not coming. Reorder what you still want (from this vendor or another), then clear it.'),

@@ -210,6 +210,8 @@
     compare:['Shopify shows what you sold; this shows whether that\'s good, next to stores like yours, so you fix the gap that pays most.', 'cash'],
     bills:['Every lender\'s due date and sign-in page in one place: a missed minimum brings a late fee, and sometimes a higher interest rate.', 'cash'],
     trial:['Try a change for a set time and measure it, instead of arguing about it.', 'decisions'],
+    oldway:['Time a task the way you do it today, so the app has to prove it is faster before anyone claims it.', 'decisions'],
+    timeback:['Time saved, measured at your store per task, never claimed: a number you can trust when deciding what to keep.', 'decisions'],
     learnnotes:['A note left on the exact step that confused someone is the fastest way to make the next person\'s first day easier.', 'decisions'],
     expenses:['Snap the receipt the day you pay: the app fills in the rest, and that\'s a write-off you keep.', 'records'],
     taxlog:['Logged as it happens is proof; remembered in March is a guess.', 'records'],

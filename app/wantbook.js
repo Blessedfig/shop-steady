@@ -385,7 +385,7 @@
       pick:o ? {id:o.id, t:o.t, cost:o.cost, margin:o.margin, at:o.at, email:o.email || '', used:!!o.used, cond:o.cond || ''} : null,
       seen:opts.filter(y => y.open).map(y => ({id:y.id, t:y.t, cost:y.cost, at:y.at}))};
     if (status === 'self'){ x.status = 'request'; x.selfBy = A.me(); W().unshift(x); draft = null; approve(x, true); return; }
-    W().unshift(x); A.save(); draft = null;
+    W().unshift(x); A.timing && A.timing.unit(1); A.save(); draft = null;
     toast(status === 'declined' ? 'Saved as declined: ' + REASONS[x.why] : isMgr() ? 'Saved. Approve it below to order.' : 'Sent to the owner for an OK', {mood: status === 'declined' ? 'worried' : 'happy'});
     A.route();
   }

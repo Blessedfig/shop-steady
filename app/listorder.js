@@ -591,7 +591,7 @@
     // one order in the order log, so the already-ordered guard, ship emails and "Tell the customer" all see it
     if (window.SSAllIn && SSAllIn.addNotices){ const rows = sheets(lines.map(l => Object.assign({}, l, {placed:false})), st)[k];
       SSAllIn.addNotices([{kind:'order', ven, order:ref, po:'', date:d, lines:(rows ? rows.rows : []).map(r => ({code:r.isbn || ('t:' + norm(r.title)), t:r.title, qty:r.qty})), special:x.cust}], 'list'); }
-    A.save(); toast(ven + ' order saved: ' + lines.length + ' special order' + (lines.length === 1 ? '' : 's') + ' for ' + x.cust); A.route();
+    A.timing && A.timing.unit(lines.length); A.save(); toast(ven + ' order saved: ' + lines.length + ' special order' + (lines.length === 1 ? '' : 's') + ' for ' + x.cust); A.route();
   }
   function pulled(x, shelf){
     const c = custFor(x), d = today();
@@ -618,6 +618,7 @@
     else it.it.ch = k;
   }
   function placeBatch(k, items, ref){
+    A.timing && A.timing.unit((items || []).length);
     if (!ref && !confirm('No order number? The app can still track it, but matching the ship email is easier with one. Save anyway?')) return;
     const st = set(), d = today(), ven = chan(st, k).t;
     const byList = new Map(); items.filter(i => i.kind === 'list').forEach(i => { if (!byList.has(i.x)) byList.set(i.x, []); byList.get(i.x).push(i.l); });

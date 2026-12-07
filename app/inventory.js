@@ -131,7 +131,7 @@
       const x = {id:A.uid(), site:S().site, date:f.get('date'), cat:f.get('cat'), amt:+f.get('amt'), payee:String(f.get('payee')||'').trim(), note:String(f.get('note')||'')};
       if (isMeal){ x.meal = String(f.get('meal')||''); x.who = String(f.get('who')||'').trim(); x.why = String(f.get('why')||'').trim(); }
       if (rr){ rr.extras(x); rr.record(x); }
-      ex.push(x); A.save();
+      ex.push(x); A.timing && A.timing.unit(1); A.save();
       if (shot || photo.files[0]) await addReceipt(x, shot || photo.files[0]);
       const need = missing(x); toast(need.length ? 'Saved. Still needed: ' + need.join(', ') : 'Saved with everything the IRS asks for');
       A.route(); });

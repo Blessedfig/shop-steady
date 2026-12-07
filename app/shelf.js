@@ -258,6 +258,7 @@
       try {
         if (!data) data = await readPhoto(img, c.section);
         const n = addShelf(c, data, await small(img, 420));
+        A.timing && A.timing.unit(data.spines.reduce((a, s) => a + (s.copies || 1), 0));
         toast('Shelf ' + n + ': ' + data.spines.reduce((a, s) => a + (s.copies || 1), 0) + ' books read' + (data.unread.length ? ', ' + data.unread.length + ' to scan by hand' : ''));
         await reload();
       } catch(e){ take.disabled = false; status.textContent = ''; A.errToast ? A.errToast(e) : toast(e.message || String(e)); }
@@ -303,7 +304,7 @@
       const g = it && a.unclear.find(u => u.kind === 'guess' && u.guess === it && !u.sp.ok);
       if (g){ g.sp.ok = true; note(c, 'guess confirmed by scan', readOf(g.sp), it.t); }
       else { c.scans = (c.scans || []).concat({code, at:new Date().toISOString(), by:A.me()}); const open = a.unclear.find(u => u.kind === 'unread' && !u.u.done); if (open){ open.u.done = true; note(c, 'unread spine scanned', open.u.where, it ? it.t : code); } }
-      A.save(); toast(it ? '+1 ' + it.t : 'Scanned ' + code + ' (not in Shopify)'); if (A.scanner.beep) A.scanner.beep(!!it); re(); },
+      A.timing && A.timing.unit(1); A.save(); toast(it ? '+1 ' + it.t : 'Scanned ' + code + ' (not in Shopify)'); if (A.scanner.beep) A.scanner.beep(!!it); re(); },
       {placeholder:'Scan each unclear book here, then Enter', inputmode:'text', label:'Scan an unclear book'});
     return h('div',{class:'card'},
       h('h2',null, 'Scan by hand (' + a.unclear.length + ')'),
