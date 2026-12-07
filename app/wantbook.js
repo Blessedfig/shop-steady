@@ -220,6 +220,7 @@
 
   function view(v){
     v.append(head('Customers · ' + A.site().name, 'Order a book for a customer', 'When they need it, what they asked for, then every way to get a new copy: price, margin and the day it gets here.'));
+    if (A.viewOn && A.viewOn('talk')) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/talk'},'🎙 Several books, or still talking? Talk it through')));
     if (!draft) draft = {id:uid(), need:'', needBy:'', ask:'', name:'', contact:'', cands:null, isbn:'', title:'', author:'', pub:'', list:0, typed:{}};
     const d = draft, redraw = () => A.route();
     // 1. needed by
@@ -414,13 +415,14 @@
     return 'mailto:' + e.to + '?subject=' + encodeURIComponent(e.subject) + '&body=' + encodeURIComponent(e.body);
   }
   // Approved -> a one-book customer list on "Order a customer's list", with the vendor and prices filled in.
-  function approve(x, self){
+  function approve(x, self, quiet){
     const s = S(); s.listorders = s.listorders || {}; const m = s.listorders[s.site] = s.listorders[s.site] || {lists:[], set:{target:0.5, channels:{}}}; m.lists = m.lists || [];
     const p = x.pick || {}, ch = p.id === 'amazonFast' ? 'amazon' : p.id === 'direct' ? 'direct' : String(p.id || '').replace(/^u_/, '');
-    const line = {id:uid(), do:'order', raw:x.text, ask:x.text, title:x.title, isbn:x.isbn, author:x.author, pub:x.pub, qty:1, list:x.list, price:x.price || null, forWho:x.name || '',
+    const line = {id:uid(), do:'order', raw:x.text, ask:x.text, title:x.title, isbn:x.isbn, author:x.author, pub:x.pub, qty:+x.qty || 1, list:x.list, price:x.price || null, forWho:x.name || '',
       ch:LO.CHANNELS[ch] ? ch : 'amazon', chPicked:true, costTyped:p.cost != null ? p.cost : null, usedOk:!!p.used, cond:p.used ? (p.cond || 'used') : '', note:p.t ? 'Picked at the counter: ' + p.t : ''};
     const list = {id:uid(), at:today(), by:A.me(), cust:x.name || 'Counter customer', needBy:x.needBy || '', lines:[line], fromWant:x.id};
     m.lists.push(list); x.status = self ? 'buying' : 'special'; x.list = list.id; x.doneBy = A.me(); x.doneAt = today(); A.save();
+    if (quiet) return list;
     if (self || !A.viewOn('listorder')){ toast('Approved: place the order, then type the order number.', {mood:'proud'}); A.route(); return; }
     toast('On the order list. Place it, then type the order number.', {mood:'celebrating'}); A.go('listorder/' + list.id);
   }
@@ -433,6 +435,7 @@
       h('div',{class:'list'}, here().filter(x => x.status === 'declined').slice(0, 10).map(x => h('div',{class:'item small'}, (x.title || x.text) + ' · ' + (REASONS[x.why] || 'Other') + ' · ' + A.fmtDate(x.at)))));
   }
 
+  window.SSWantBook.approve = approve; // talkorder.js: "Talk it through" puts approved books on the order list the same way
   A.register({id:'wantbook', name:'Order a book for a customer', what:'One book for a customer at the counter: when they need it, the edition, every way to get it new with cost, margin and arrival, the words to say, then the owner\'s OK. Declines are counted with the reason.', tiers:['staff','lead','manager','owner'],
     views:{wantbook:{t:'Order a book for a customer', ic:'⚡', render:view, area:'stock', group:'Ordering'}}});
   if (A.addScreenTips) A.addScreenTips({wantbook:'Ask when they need it first. Then type, paste or photograph what they asked for, pick the edition, and offer the fastest or the best-margin way. They say yes: it goes to the owner. They say no: tap why.'});
