@@ -115,7 +115,7 @@
   const listed = v => viewOn(v) && !VIEWS[v].hidden;
 
   // The first level (Front desk) gets a simple app: a few big buttons, no side menu, no level switcher.
-  const SIMPLE = [['jot','✍️','Customer wants a book'],['wantbook','⚡','Order a book for a customer'],['checklists','✅','Today\'s checklist'],['till','💵','Cash drawer'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
+  const SIMPLE = [['jot','✍️','Customer wants a book'],['wantbook','⚡','Order a book for a customer'],['usedin','🏷️','Price used books'],['checklists','✅','Today\'s checklist'],['till','💵','Cash drawer'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
                   ['out','📝','We\'re out of…'],['custvoice','🗣️','A customer asked'],['teamvoice','💬','Message the owner'],['schedule','📅','My schedule and pay'],
                   ['handoff','🔁','Note for next shift'],['quests','⭐','Quests and bonuses'],['ask','🙋','Ask a question'],['training','🎓','Training'],['knowhow','🏪','How we do it here'],['skills','🪜','What I can do'],['handbook','📖','How this store runs']];
   const simple = () => S.tier === 'staff';

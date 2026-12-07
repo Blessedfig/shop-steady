@@ -137,6 +137,7 @@
     allin:['Every box you paid for, matched to what came in, so nothing slips past the claim date.', 'counts'],
     orderlog:['Ordering a book you already ordered ties up cash in copies that sit; one list of what is coming from every vendor stops the double order before it happens.', 'counts'],
     trends:['A trend only helps you if your own customers would buy it, so this list starts from what sells and gets asked for here, then adds what is hot outside, and never forgets what is already on order.', 'outofstock'],
+    usedin:['A used book that isn\'t in the system can\'t be counted, found or reordered, and a price written in pencil is a guess every time. A sticker with a barcode means one scan at the register, the same price rule for everyone, and Shopify knowing what is on the shelf.', 'counts'],
     wantbook:['A customer who asks for a book is most likely to say yes right then: when they need it, what it costs and when it gets here, all while they are still at the counter. And every "no" gets counted with its reason, so the store learns what loses sales.', 'speed'],
     trends:['A trend only helps you if your own customers would buy it, so this list starts from what sells and gets asked for here, then adds what is hot outside, and never forgets what is already on order.', 'forecast'],
     listorder:['A whole list done in one sitting: what\'s on the shelf is pulled first, every book goes to the vendor that leaves you the margin, and you know before you order whether it gets here in time.', 'outofstock'],
