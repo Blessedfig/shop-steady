@@ -1009,3 +1009,23 @@ li.right{font-weight:600;color:var(--pine)}
 .rrtip{margin:0}
 /* a hidden grid stays hidden (Expenses' meal questions showed for every category: .grid's display beat [hidden]) */
 .grid[hidden]{display:none}
+/* Staying safe (staysafe.js): the Going downstairs bar, the edgy-post warning, the 5 x 7 no-weapons sign */
+.downbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top));z-index:70;width:max-content;display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;justify-content:center;
+  max-width:calc(100% - 24px);padding:.55rem .8rem;border-radius:14px;background:var(--pine,#24453a);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.25);font-weight:600}
+.downbar .btn.ghost{color:#fff;background:transparent;border-color:rgba(255,255,255,.7)}
+.downbar .linkbtn{color:#fff}
+.downbar.late{background:#9b2c1f;animation:downpulse 1.2s ease-in-out infinite}
+@keyframes downpulse{50%{box-shadow:0 0 0 6px rgba(155,44,31,.25)}}
+@media (prefers-reduced-motion:reduce){.downbar.late{animation:none}}
+.edgy{margin:.35rem 0 0;padding:.5rem .65rem;border-radius:10px;background:#fff4dc;border:1px solid #e7c46a;color:#4a3a10}
+dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:.35rem .9rem;margin:0}
+dl.kv dt{font-weight:600}dl.kv dd{margin:0}
+@media (max-width:560px){dl.kv{grid-template-columns:1fr;gap:.1rem}dl.kv dd{margin-bottom:.45rem}}
+.signsheet{display:flex;justify-content:center;margin:1rem 0}
+.nosign{width:5in;height:7in;box-sizing:border-box;border:.18in solid #b3261e;border-radius:.2in;background:#fff;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25in;padding:.35in;text-align:center;font-family:Arial,Helvetica,sans-serif}
+.nosign-ic{font-size:1.6in;line-height:1}
+.nosign-t{font-size:.62in;font-weight:800;text-transform:uppercase;letter-spacing:.02in}
+.nosign-s{font-size:.24in;line-height:1.25}
+.nosign-n{font-size:.2in;color:#444}
+@media (max-width:560px){.nosign{transform:scale(.62);transform-origin:top center;margin-bottom:-2.6in}}
+@media print{.downbar,.noprint{display:none!important}.nosign{transform:none;margin:0}.signview > :not(.signsheet){display:none!important}.signsheet{margin:0}}
