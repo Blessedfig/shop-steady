@@ -40,6 +40,8 @@ jobs:
         run: node shop-steady/tests/reorder-test.js
       - name: Order a book for a customer (needed-by, used, staff limits)
         run: node shop-steady/tests/wantbook-test.js
+      - name: Talk it through (counter conversation, lanes, postage at cost, auto-order limit)
+        run: node shop-steady/tests/talkorder-test.js
       - name: Emotes (6 cast x 6 faces)
         run: node shop-steady/tests/emote-test.js
       - name: Phone order line tests
