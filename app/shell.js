@@ -229,6 +229,8 @@
     if (!blocked && A.learnThis) try { A.learnThis(view, current); } catch(e){ console.error(e); }
     // "Something here confusing?" at the foot of the screen, and the private screen-use count (trial.js)
     if (!blocked && A.trial) A.trial.decorate(view, current);
+    // quiet per-task timing for Time back (timing.js): no names, owner sees totals only
+    if (A.timing) A.timing.decorate(view, blocked ? '' : current);
     main.append(view);
     window.scrollTo(0,0);
   }

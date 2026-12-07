@@ -77,7 +77,7 @@
         h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'rt',checked:true}), 'Round trip (doubles the miles)'),
         h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'save'}), 'Save this place for one tap next time'),
         h('button',{class:'btn',type:'submit'},'Log trip'));
-      f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), mi = +d.get('mi') * (d.get('rt') ? 2 : 1), to = String(d.get('to')).trim();
+      f.addEventListener('submit', e => { e.preventDefault(); A.timing && A.timing.unit(1); const d = new FormData(f), mi = +d.get('mi') * (d.get('rt') ? 2 : 1), to = String(d.get('to')).trim();
         S().trips.push({id:uid(), site:S().site, date:String(d.get('date')), to, why:String(d.get('why')).trim(), mi:Math.round(mi*10)/10, by:who(), status:status()});
         if (d.get('save') && !t.places.some(p => p.n.toLowerCase() === to.toLowerCase())) t.places.push({n:to, mi:+d.get('mi')});
         done('Trip logged: '+(Math.round(mi*10)/10)+' miles.'); });
@@ -99,7 +99,7 @@
       // reads the photo into the fields (receiptread.js); the person checks and saves
       const rr = A.receiptReader ? A.receiptReader.attach({form:f, date:f.date, payee:f.payee, amt:f.amt, cat:f.cat, note:f.note, list:() => S().exp, hasPhoto:() => !!photo}) : null;
       if (rr) f.insertBefore(rr.box, f.lastChild);
-      f.addEventListener('submit', async e => { e.preventDefault(); const d = new FormData(f), id = uid();
+      f.addEventListener('submit', async e => { e.preventDefault(); const d = new FormData(f), id = uid(); A.timing && A.timing.unit(1);
         let rid = null; if (photo){ try { await PH.put(id, photo); rid = id; } catch(err){ toast('The photo could not be saved on this device'); } }
         const x = {id, site:S().site, date:String(d.get('date')), cat:String(d.get('cat')), amt:+d.get('amt'), note:String(d.get('note')||''), payee:String(d.get('payee')).trim(), pay:String(d.get('pay')), receipt:rid, by:who(), status:status()};
         if (rr){ rr.extras(x); rr.record(x); }

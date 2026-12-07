@@ -117,11 +117,11 @@
   function scan(raw){
     const code = norm(raw); if (!code) return;
     const c = C(); c.raw[code] = (c.raw[code] || 0) + 1; c.last = {code, at:Date.now()}; c.n = (c.n||0) + 1;
-    publish(); A.save(); const known = !CAT || !Object.keys(CAT.codes).length ? null : !!CAT.codes[code];
+    publish(); A.timing && A.timing.unit(1); A.save(); const known = !CAT || !Object.keys(CAT.codes).length ? null : !!CAT.codes[code];
     feedback(known !== false); return known;
   }
 
-  function pick(key){ const c = C(), code = 'KEY:'+key; c.raw[code] = (c.raw[code] || 0) + 1; c.last = {code, at:Date.now()}; publish(); A.save(); feedback(true); }
+  function pick(key){ const c = C(), code = 'KEY:'+key; c.raw[code] = (c.raw[code] || 0) + 1; c.last = {code, at:Date.now()}; publish(); A.timing && A.timing.unit(1); A.save(); feedback(true); }
 
   // The product list is shared through the database too, so phones can look up items with no barcode by name.
   async function shareCat(){ if (!shared() || !CAT) return;

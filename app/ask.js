@@ -28,7 +28,7 @@
         const r = await A.fnErr('ask', error, j);
         if (r.fix || /not-configured|bad-key/.test(r.code || '')) return A.fixToast(r);
         toast(navigator.onLine === false ? 'You look offline. Try again when the internet is back.' : 'Could not reach the assistant: '+r.msg); return; }
-      chat.push({role:'assistant', content:data.answer}); left = data.limit - data.used;
+      chat.push({role:'assistant', content:data.answer}); A.timing && A.timing.unit(1); left = data.limit - data.used;
     } finally { btn.disabled = false; draw(box); }
   }
   function draw(box){
