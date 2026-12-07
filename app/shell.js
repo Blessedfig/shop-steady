@@ -117,7 +117,7 @@
   // The first level (Front desk) gets a simple app: a few big buttons, no side menu, no level switcher.
   const SIMPLE = [['jot','✍️','Customer wants a book'],['wantbook','⚡','Order a book for a customer'],['checklists','✅','Today\'s checklist'],['till','💵','Cash drawer'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
                   ['out','📝','We\'re out of…'],['custvoice','🗣️','A customer asked'],['teamvoice','💬','Message the owner'],['schedule','📅','My schedule and pay'],
-                  ['handoff','🔁','Note for next shift'],['quests','⭐','Quests and bonuses'],['ask','🙋','Ask a question'],['training','🎓','Training'],['knowhow','🏪','How we do it here'],['skills','🪜','What I can do'],['handbook','📖','How this store runs']];
+                  ['handoff','🔁','Note for next shift'],['quests','⭐','Quests and bonuses'],['ask','🙋','Ask a question'],['training','🎓','Training'],['knowhow','🏪','How we do it here'],['skills','🪜','What I can do'],['handbook','📖','How this store runs'],['away','🙋','Need a decision?'],['rules','⚖️','Store rules']];
   const simple = () => S.tier === 'staff';
   // Front desk tiles show what is waiting behind them ("2 on hold", "3 of 5 done"). A module adds one with
   // SSApp.badges.pickup = () => ({t:'2 on hold', hot:true}); hot ones stand out. Empty or null shows nothing.
@@ -131,6 +131,7 @@
       h('p',{class:'muted'}, new Date().toLocaleDateString(undefined, WEEKDAY) + (line ? ' · '+line : ''))));
     // Your own phone, linked on Team: clock in or out right here, one tap (shifts.js).
     const ho = window.SSApp.handoffCard ? window.SSApp.handoffCard() : null; if (ho) v.append(ho); // the last shift's note comes first
+    const aw = window.SSApp.awayCard ? window.SSApp.awayCard() : null; if (aw) v.append(aw); // the owner is away: who's in charge, ask the app first
     const mc = window.SSApp.myClock ? window.SSApp.myClock() : null; if (mc) v.append(mc);
     const tile = (k, ic, t, href, cls) => { const b = badgeOf(k);
       return h('a',{class:'tile big'+(cls ? ' '+cls : ''),href:href || '#/'+k,'aria-label':b ? t+', '+b.t : null}, h('span',{class:'ic','aria-hidden':'true'},ic), h('b',null,t),
