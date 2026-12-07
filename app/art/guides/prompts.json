@@ -2499,6 +2499,28 @@
       ],
       "where": "Turning-applicants-down lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
       "prompt": "Winter afternoon. Camera C, the counter. Walt stands behind the counter holding the store phone to his ear, soft kind smile, other hand resting on a short applicant list. June stands by a nearby shelf holding a stack of books, giving Walt a small thumbs-up. Placement, left to right: Walt, then June. Nobody looks at the viewer."
+    },
+    {
+      "id": "sitcom-buyused-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june"
+      ],
+      "where": "Buying used books lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon. Camera D, the back room by the broom closet. Walt stands with his arms full of a tall stack of cardboard boxes of old books, beaming. More boxes are piled around him on the floor. June stands beside an open box holding her nose with one hand and raising the other palm toward Walt, alarmed; a few books in that box have fuzzy grey spots. Placement, left to right: Walt, then June. They look at each other, nobody looks at the viewer."
+    },
+    {
+      "id": "sitcom-rarebooks-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "margot"
+      ],
+      "where": "Rare books lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon. Camera C, the counter. Sam stands behind the counter holding up an old hardcover book with both hands, thrilled. Margot stands on the customer side, calm and precise, pointing a pen at the open copyright page of the book. Placement, left to right: Margot, then Sam. They look at the book, nobody looks at the viewer."
     }
   ],
   "settings": {
