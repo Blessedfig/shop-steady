@@ -154,7 +154,7 @@
     {id:'below', ic:'📉', t:'Price below cost', fit:'Either the price or the cost is wrong. Check the invoice, then fix whichever one is off.'},
     {id:'zero', ic:'0️⃣', t:'In stock at $0', fit:'These ring up free. Add the price, or archive them if they are gone.'},
     {id:'dupe', ic:'👯', t:'Same barcode, different prices', fit:'A scan may pick either one. Keep one product, move the stock to it, and archive the other.'},
-    {id:'compare', ic:'↕️', t:'Price above its "compare at" price', fit:'The sale price is higher than the regular price. Usually the two numbers were swapped or one is old.'},
+    {id:'compare', ic:'↕️', t:'Price above its "compare at" price', fit:'The price is higher than the "compare at" price. Usually the two numbers were swapped, one is old, or an importer put your cost in the compare-at box (Book Depot imports do this). Move a cost into Cost per item and clear compare-at.'},
     {id:'far', ic:'🎯', t:'New book priced far from list', fit:'A new book at list price usually costs you 45-55% of the price, so the price is about 1.8 to 2.2 times cost. Far outside that, the price or the cost is off, or it is really a used copy that needs its own product.'}
   ];
   // Publishers and book distributors whose books are sold at list price (used for the "far from list" check).
