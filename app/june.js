@@ -82,6 +82,8 @@
     if (/\b(hours|open today|close today|when (do|are) we (open|close))\b/.test(s)) return hoursReply();
     if (/\b(broke|broken|leak|alarm|lock|power|internet|wifi|wi-fi|flood|emergency)\b/.test(s)) return brokenReply(q);
     if (/^a customer (is asking|wants)/.test(s)) return customerReply();
+    if (A.VIEWS.away && A.viewOn('away') && (/\b(owner|boss)('?s)?\b.*\b(away|gone|out|off|not here)\b|^need a decision|\bcan i (give|do|refund|discount|close|comp)\b|\b(close early|called in sick)\b/.test(s)))
+      return {t:(A.awayNow && A.awayNow() ? 'The owner is away, and already decided a lot of this. ' : '')+'Tap what\'s going on: inside the owner\'s limits the answer is yes, and over them I\'ll tell you who to ask.', acts:[['Need a decision?','#/away'], ['Store rules','#/rules']]};
     if (/^ask a mentor/.test(s)) return {t:'Who would you like? Each one has a different angle.', acts:Object.keys(MENT()).map(id => [MENT()[id].name.split(' ')[0]+' ('+MENT()[id].role.replace(/^The /,'')+')', {say:'Ask '+MENT()[id].name.split(' ')[0]}])};
     const who = Object.keys(MENT()).find(id => s === 'ask '+MENT()[id].name.split(' ')[0].toLowerCase()); if (who) return mentorIntro(who);
     const hits = search(q);
@@ -124,7 +126,7 @@
   function curView(){ const m = (location.hash || '').match(/^#\/([a-z]+)/); return m ? m[1] : 'home'; }
   function prompts(where){
     const p = [];
-    if (where === 'home'){ p.push('What\'s next?');
+    if (where === 'home'){ p.push('What\'s next?'); if (A.awayNow && A.awayNow()) p.push('Need a decision');
       if (A.simple()) p.push('A customer is asking…', 'Something\'s broken', 'When do we close?');
       else p.push('A customer is asking…', 'Something\'s broken', 'How do I place an order?');
       if (Object.keys(MENT()).length && A.RANK[S().tier] >= A.RANK.manager) p.push('Ask a mentor');
