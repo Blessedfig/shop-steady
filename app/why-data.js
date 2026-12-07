@@ -126,6 +126,16 @@
         ['Advice for small businesses: "As soon as an employee departs, remove their access," and when one leaves, change or reset a shared password immediately.', 'U.S. Chamber of Commerce CO-, 2025', 'https://www.uschamber.com/co/good-company/growth-studio/expert-secure-offboarding-tips'],
         ['In Wisconsin, a will or power of attorney can allow your executor or agent into your online accounts; a company\'s own online tool (like a legacy contact), if you set one, overrides the will for that account.', 'Wis. Stat. 711.04', 'https://law.justia.com/codes/wisconsin/chapter-711/section-711-04/']],
       unsure:['NIST writes rules for systems that check passwords; applying "change on compromise" to a person leaving is our reading. The U.S. Chamber piece is expert advice, not a study.']}
+,
+    lonework: {ic:'🔦', t:'When you work alone, the danger is that help comes late', strength:'some',
+      deep:['Almost every day alone in a store is a quiet one. The rare bad moment (a fall on the basement stairs, a sudden illness, someone who means harm) hurts most because nobody knows to come. A check-in, a timer and a clear plan fix that for minutes a day.',
+        'In robberies, the people who got hurt were more often the ones who resisted, or who had no low-cash rule and no easy way out. So the plan keeps cash low, paths clear, and the rule simple: hand it over.'],
+      ev:(window.SSEvidence ? window.SSEvidence.evRows(['niosh2024lone','osha2024','faulkner2001','wellford1997']) : []),
+      unsure:['Most robbery research is from late-night convenience stores, and there is little research on which lone-worker check-in works best.']},
+    agelimit: {ic:'📋', t:'Write it down: the law runs on dates and notices', strength:'strong',
+      deep:['Asking someone to leave, keeping kids out of an 18+ section and putting out a smoker all have rules behind them. A written note with the date (who was told not to come back, what happened, the police report number) is what lets the law back you up later.'],
+      ev:(window.SSEvidence ? window.SSEvidence.evRows(['wis94313','wis101123','wis94811']) : []),
+      unsure:['This is general information about Wisconsin law, not legal advice.']}
   };
 
   // Each screen: [one-line why, for the person on it; the theme that backs it (optional)].
@@ -230,6 +240,10 @@
     hr:['One file per person. Medical papers stay out of it, by law and by respect.', 'medical'],
     credits:['See who shaped this app and why: every rule behind these screens came from a working store owner, so the way it works is how a real store runs.', ''],
     safety:['A second sign-in step makes a stolen password far less useful.', 'signin'],
+    downstairs:['One tap before you go down means that if something goes wrong, your phone notices and somebody can come.', 'lonework'],
+    safetyplan:['Where the exits, the first aid and the panic button are, and the store\'s rules, so nobody has to think in the moment.', 'lonework'],
+    safetysign:['The sign at the size the law needs, so the store\'s no-weapons rule actually counts.', 'agelimit'],
+    incidents:['A dated note of what happened and who was told not to come back is what lets the law back you up next time.', 'agelimit'],
     access:['When someone leaves, the list tells you exactly what to change, so nobody who left can still get in, and the next person isn\'t locked out.', 'access'],
     logins:['Everyone signs in as themselves, at their level: nobody sees more than they need.', 'signin'],
     alerts:['A notice when something needs you, instead of checking all day.', null],
