@@ -769,6 +769,20 @@
    ]
   },
   {
+   "id": "sitcom-rulechange-1",
+   "size": "1536x1024",
+   "setting": "shop",
+   "cast": [
+    "walt",
+    "augustus",
+    "sam"
+   ],
+   "where": "When the rules change lesson, scene 1 (Cold open)",
+   "prompt": "Afternoon in the shop. Walt leans on the counter beside a small old radio, frowning at it, one hand rubbing his forehead. Augustus stands across the counter, calm, holding a short paper list with three lines on it toward Walt, one eyebrow up. Sam peeks over Walt's shoulder at a tablet on the counter, curious. Placement, left to right: Walt, then Augustus (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+   "camera": "shop-A",
+   "storyboard": false
+  },
+  {
    "id": "sitcom-help-1",
    "size": "1536x1024",
    "setting": "shop",

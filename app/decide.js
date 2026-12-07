@@ -44,6 +44,8 @@
       ask:['What do nearby stores and online charge?','Do regulars buy this for the price or for the store?','Try it for a month and compare units sold.']},
     loan: {t:'Take a loan or advance', ic:'🏦', fields:[], rk:'loan',
       ask:['What will the money buy, and how does that pay it back?','What happens in a slow month while it takes its share of sales?','Have you compared a bank, SBA or local revolving-loan fund?']},
+    future: {t:'Plan for a rule change', ic:'🔮', fields:[], rk:'future',
+      ask:['Which change would hurt most, and which could you live with?','What would you do first if it passed: prices, hours, a new service, a tool that takes the chores?','How many months of the extra cost could your cash cushion carry while you adjust?','Who will tell you early? (payroll service, the SBDC, your state legislator\'s newsletter)']},
     other: {t:'Something else', ic:'🤔', rk:'other', from:x => x, fields:[['oneTime','One-time cost ($)',0],['monthlyCost','Monthly cost ($)',0],['monthlyGain','Monthly gain ($)',0]],
       math: x => ({monthly:x.monthlyCost - x.monthlyGain, oneTime:x.oneTime, gain:x.monthlyGain}),
       ask:['What problem does this solve?','What is the cheapest way to try it first?','What would make you undo it?']}
