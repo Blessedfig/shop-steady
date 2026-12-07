@@ -4591,6 +4591,567 @@
      "pose": "sit"
     }
    ]
+  },
+  {
+   "id": "sitcom-approach-1",
+   "set": "shop",
+   "cam": "B",
+   "title": "Approach: hovering",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "june",
+     "at": [
+      250,
+      300
+     ],
+     "face": 160,
+     "does": "beside the near display table in the middle of the room, one open palm out calling Sam back",
+     "feel": "amused but firm: one eyebrow up, closed-mouth smile",
+     "screen": [
+      0.42,
+      0.8,
+      0.48
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      100,
+      265
+     ],
+     "face": 170,
+     "does": "one step behind the customer in the aisle, leaning in, hands clasped",
+     "feel": "over-eager: big hopeful grin, leaning forward, too close",
+     "screen": [
+      0.68,
+      0.72,
+      0.42
+     ]
+    },
+    {
+     "name": "customer",
+     "at": [
+      45,
+      245
+     ],
+     "face": 180,
+     "does": "at the tall bookcases on the right wall, holding one book, glancing back over her shoulder",
+     "feel": "uneasy: shoulders up, half turned away, tight smile",
+     "screen": [
+      0.86,
+      0.7,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-upset-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Upset: the wrong book",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      480,
+      120
+     ],
+     "face": 0,
+     "does": "customer side of the counter, holding up a paperback in one hand",
+     "feel": "upset but controlled: brows down, lips pressed, upright",
+     "screen": [
+      0.28,
+      0.92,
+      0.56
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      552,
+      140
+     ],
+     "face": 180,
+     "does": "behind the counter facing her, one hand on his chest, the other an open palm toward her; his cream mug sits on the counter beside the register",
+     "feel": "calm and sorry: brows lowered in concern, small apologetic face",
+     "screen": [
+      0.5,
+      0.62,
+      0.38
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      552,
+      185
+     ],
+     "face": 180,
+     "does": "behind the counter beside Walt, both arms thrown up",
+     "feel": "outraged, mirroring her anger: mouth open, eyes wide",
+     "screen": [
+      0.7,
+      0.62,
+      0.38
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-warmcap-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Warm and capable: the prize",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "customer",
+     "at": [
+      480,
+      120
+     ],
+     "face": 0,
+     "does": "older adult in a winter coat on the customer side, purse clutched",
+     "feel": "hesitant: shoulders in, half step back",
+     "screen": [
+      0.24,
+      0.92,
+      0.52
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      552,
+      140
+     ],
+     "face": 180,
+     "does": "behind the counter holding a manga box set up high like a game-show prize",
+     "feel": "too much: huge grin, arms up",
+     "screen": [
+      0.48,
+      0.62,
+      0.4
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      552,
+      185
+     ],
+     "face": 180,
+     "does": "behind the counter beside him, one hand palm-down in a small settle gesture toward Sam",
+     "feel": "calm: closed-mouth smile, relaxed shoulders",
+     "screen": [
+      0.68,
+      0.62,
+      0.37
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-voice-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Voice: ending it low",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "june",
+     "at": [
+      480,
+      150
+     ],
+     "face": 0,
+     "does": "customer side of the counter, turned three-quarters toward Sam, one flat palm moving downward",
+     "feel": "encouraging: warm smile, nodding",
+     "screen": [
+      0.34,
+      0.92,
+      0.54
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      552,
+      140
+     ],
+     "face": 180,
+     "does": "behind the counter, cream desk phone receiver at his ear",
+     "feel": "unsure: shoulders up, wincing",
+     "screen": [
+      0.58,
+      0.62,
+      0.4
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-staffmeet-1",
+   "set": "shop",
+   "cam": "D",
+   "title": "Staff meeting: the long list",
+   "when": "morning before opening",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      405,
+      700
+     ],
+     "face": 90,
+     "does": "leaning a shoulder against the metal stock shelving on the left, asleep standing up",
+     "feel": "asleep: head tipped, mouth open, arms limp",
+     "screen": [
+      0.16,
+      0.8,
+      0.5
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      320,
+      640
+     ],
+     "face": 60,
+     "does": "in front of the receiving table reading from a long clipboard list, glasses down his nose; his cream mug sits on the receiving table",
+     "feel": "droning: flat face, eyes on the list",
+     "screen": [
+      0.45,
+      0.88,
+      0.56
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      240,
+      700
+     ],
+     "face": 120,
+     "does": "on the right near the small desk holding her tablet",
+     "feel": "brisk: one eyebrow up at Walt, weight on one hip",
+     "screen": [
+      0.76,
+      0.8,
+      0.48
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-vendormeet-1",
+   "set": "den",
+   "cam": "A",
+   "title": "Vendor meeting: say your number first",
+   "when": "evening, fire lit",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      185,
+      225
+     ],
+     "face": 340,
+     "does": "perched on the front edge of wingback L, both hands open",
+     "feel": "agreeable, eager to be polite: leaning in, eyebrows up",
+     "screen": [
+      0.36,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "augustus",
+     "at": [
+      455,
+      220
+     ],
+     "face": 200,
+     "does": "sits back in wingback R by the globe, a short crystal glass in one hand, the other raising one finger",
+     "feel": "deadpan: still, half-lidded eyes",
+     "screen": [
+      0.72,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-interview-1",
+   "set": "shop",
+   "cam": "D",
+   "title": "Interview: the charmer",
+   "when": "afternoon",
+   "who": [
+    {
+     "name": "customer",
+     "at": [
+      345,
+      618
+     ],
+     "face": 0,
+     "does": "a job candidate in a neat sweater in front of the receiving table, mid-handshake with Walt",
+     "feel": "confident: big grin, chest out",
+     "screen": [
+      0.26,
+      0.88,
+      0.52
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      290,
+      618
+     ],
+     "face": 180,
+     "does": "mid-handshake, his other hand holding out the store key ring; his cream mug sits on the receiving table",
+     "feel": "charmed: beaming",
+     "screen": [
+      0.46,
+      0.88,
+      0.54
+     ]
+    },
+    {
+     "name": "margot",
+     "at": [
+      240,
+      690
+     ],
+     "face": 180,
+     "does": "just right of them, holding up a clipboard score sheet with five blank lines",
+     "feel": "by the book: eyebrows raised over her glasses",
+     "screen": [
+      0.7,
+      0.84,
+      0.52
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-oneboss-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "One voice: asking the other boss",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      480,
+      140
+     ],
+     "face": 0,
+     "does": "leaning on the counter from the customer side, phone in hand",
+     "feel": "sly: grin, eyes sideways",
+     "screen": [
+      0.3,
+      0.92,
+      0.54
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      552,
+      140
+     ],
+     "face": 180,
+     "does": "behind the counter shrugging, palms up; his cream mug sits on the counter beside the register",
+     "feel": "easygoing: soft smile, shoulders up",
+     "screen": [
+      0.52,
+      0.62,
+      0.38
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      552,
+      185
+     ],
+     "face": 180,
+     "does": "behind the counter beside Walt, arms folded",
+     "feel": "unimpressed: one eyebrow raised at Sam",
+     "screen": [
+      0.7,
+      0.62,
+      0.38
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-disclose-1",
+   "set": "shop",
+   "cam": "D",
+   "title": "Disclosure: the buzzing lights",
+   "when": "afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      330,
+      618
+     ],
+     "face": 60,
+     "does": "in front of the receiving table, hands in pockets, eyes half up toward the lamp",
+     "feel": "nervous but brave: shoulders in, chin up a little",
+     "screen": [
+      0.36,
+      0.84,
+      0.5
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      250,
+      700
+     ],
+     "face": 200,
+     "does": "sitting on the wooden desk chair pulled out from the small desk, at Sam's eye level, leaning forward, open hands; his cream mug sits on the small desk",
+     "feel": "warm and calm: soft eyes, nodding",
+     "screen": [
+      0.62,
+      0.86,
+      0.38
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-turndown-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Turning down: the kind call",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      552,
+      140
+     ],
+     "face": 180,
+     "does": "behind the counter, cream desk phone receiver at his ear, other hand on a short paper list on the countertop; his cream mug sits on the counter beside the register",
+     "feel": "kind: soft smile, relaxed",
+     "screen": [
+      0.45,
+      0.62,
+      0.4
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      430,
+      230
+     ],
+     "face": 200,
+     "does": "on the right by the foreground display table, holding a stack of books, small thumbs-up",
+     "feel": "supportive: small smile",
+     "screen": [
+      0.84,
+      0.88,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-buyused-1",
+   "set": "shop",
+   "cam": "D",
+   "title": "Buying used: all the boxes",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      430,
+      720
+     ],
+     "face": 60,
+     "does": "near the broom closet door on the back wall, arms full of a tall stack of cardboard boxes of old books, more boxes on the floor around him; his cream mug sits on the receiving table",
+     "feel": "beaming, proud: chest out",
+     "screen": [
+      0.3,
+      0.82,
+      0.5
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      360,
+      700
+     ],
+     "face": 200,
+     "does": "beside an open box on the receiving table holding her nose with one hand, other palm up toward Walt; some books in it have fuzzy grey spots",
+     "feel": "alarmed: eyes wide, leaning back",
+     "screen": [
+      0.56,
+      0.84,
+      0.48
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-rarebooks-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Rare books: check the copyright page",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      480,
+      120
+     ],
+     "face": 0,
+     "does": "customer side of the counter, pointing a pen at the open copyright page of the book",
+     "feel": "calm and precise: upright, small smile",
+     "screen": [
+      0.32,
+      0.92,
+      0.56
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      552,
+      140
+     ],
+     "face": 180,
+     "does": "behind the counter holding up an old hardcover with both hands, open",
+     "feel": "thrilled: big grin, eyes on the book",
+     "screen": [
+      0.56,
+      0.62,
+      0.4
+     ]
+    }
+   ]
   }
  ]
 }

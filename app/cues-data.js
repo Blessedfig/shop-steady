@@ -570,7 +570,7 @@
     ]},
     'lesson:approach': {ep:'The Shadow', trope:'The overeager new hire', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-approach-1',
-        feel:{sam:'over-eager: one step behind a browsing customer, leaning in, hands clasped, big hopeful grin', june:'amused, firm: at the front table, open palm calling Sam back, eyebrow raised'},
+        feel:{sam:'over-eager: one step behind a browsing customer, leaning in, hands clasped, big hopeful grin', june:'amused, firm: by the display table, open palm calling Sam back, eyebrow raised'},
         say:[['sam','Can I help you find anything? How about now? Now?', 25], ['june','Sam. Hello, then space. Go back when she looks up.', 72]],
         numbers:{head:'Shoppers who feel watched leave the aisle and buy less. A browser who asks when ready buys.',
           rows:[['bad','A browser who left the aisle, book not bought',0],['good','A browser who asked when ready: one $18 book',18],['good','The same browser back once a month for a year',216]],
@@ -615,7 +615,7 @@
     ]},
     'lesson:vendormeet': {ep:'First Offer', trope:'The mentor\'s fireside lesson', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-vendormeet-1',
-        feel:{walt:'agreeable: perched on the ottoman, hands open, eager to be polite', augustus:'deadpan: in his wingback by the globe, drink in hand, one finger raised'},
+        feel:{walt:'agreeable: perched on the edge of his wingback, hands open, eager to be polite', augustus:'deadpan: in his wingback by the globe, drink in hand, one finger raised'},
         say:[['walt','I\'ll let the rep name a price first. Seems polite.', 25], ['augustus','Polite just cost you ten points. Say yours first.', 72]],
         numbers:{head:'The first number on the table pulls the deal toward it.',
           rows:[['bad','$2,000 gift order at the rep\'s 40%',800],['good','Same order at your 50%, said first with a reason',1000]],

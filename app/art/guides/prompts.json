@@ -2396,7 +2396,7 @@
         "june"
       ],
       "where": "Approach lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-      "prompt": "Winter afternoon. Camera B, the reading nook. A customer: a plain made-up adult in a winter coat browsing a shelf, holding one book, glancing back over her shoulder, uneasy. Sam stands one step behind her, leaning in, hands clasped, big hopeful grin; over-eager. June stands at the front display table in the background, one open palm out calling Sam back, one eyebrow raised; amused but firm. Placement, left to right: June, then the customer, then Sam. Everyone plays to each other, nobody looks at the viewer."
+      "prompt": "Winter afternoon. Camera B, looking from the counter into the reading nook. A customer: a plain made-up adult in a winter coat standing at the tall bookcases on the right wall, holding one book, glancing back over her shoulder, uneasy. Sam stands one step behind her in the aisle, leaning in, hands clasped, big hopeful grin; over-eager. June stands farther left beside the near display table in the middle of the room, one open palm out calling Sam back, one eyebrow raised; amused but firm. Placement, left to right: June, then Sam, then the customer. Everyone plays to each other, nobody looks at the viewer."
     },
     {
       "id": "sitcom-upset-1",
@@ -2408,7 +2408,7 @@
         "walt"
       ],
       "where": "Upset lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-      "prompt": "Winter afternoon. Camera C, the counter. Margot stands on the customer side, holding up a paperback book in one hand, brows down, lips pressed; upset but controlled. Sam stands behind the counter beside Walt with both arms thrown up and an outraged face, mirroring her anger. Walt stands behind the counter facing Margot, one hand on his chest, the other an open palm toward her, calm and sorry: lowered brows of concern, small apologetic face. Placement, left to right: Margot, then Walt, then Sam. Everyone plays to each other, nobody looks at the viewer."
+      "prompt": "Winter afternoon. Camera C, the counter. Margot stands on the customer side, holding up a paperback book in one hand, brows down, lips pressed; upset but controlled. Sam stands behind the counter beside Walt with both arms thrown up and an outraged face, mirroring her anger. Walt stands behind the counter facing Margot, one hand on his chest, the other an open palm toward her, calm and sorry: lowered brows of concern, small apologetic face. Walt's cream mug sits on the counter beside the register. Placement, left to right: Margot, then Walt, then Sam. Everyone plays to each other, nobody looks at the viewer."
     },
     {
       "id": "sitcom-warmcap-1",
@@ -2430,7 +2430,7 @@
         "june"
       ],
       "where": "Voice lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-      "prompt": "Winter afternoon. Camera C, the counter. Sam stands behind the counter with the store phone to his ear, shoulders up, wincing, unsure. June stands on the customer side of the counter facing him, one flat palm moving downward (end it low), encouraging smile. Placement, left to right: June, then Sam. They look at each other, nobody looks at the viewer."
+      "prompt": "Winter afternoon. Camera C, the counter. Sam stands behind the counter with the cream desk phone receiver to his ear, shoulders up, wincing, unsure. June stands on the customer side of the counter, turned three-quarters toward him, one flat palm moving downward (end it low), encouraging smile. Placement, left to right: June, then Sam. They look at each other, nobody looks at the viewer."
     },
     {
       "id": "sitcom-staffmeet-1",
@@ -2442,7 +2442,7 @@
         "june"
       ],
       "where": "Staff meeting lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-      "prompt": "Morning before opening. Camera D, the back room by the time clock and the labor-law poster board. Walt stands reading from a long clipboard list, reading glasses down his nose, droning. Sam is asleep standing up, leaning against a shelf, mouth open. June stands holding her tablet, eyebrow raised at Walt, brisk. Placement, left to right: Sam, then Walt, then June. Nobody looks at the viewer."
+      "prompt": "Morning before opening. Camera D, the back room by the time clock and the labor-law poster board. Walt stands in front of the receiving table reading from a long clipboard list, his glasses down his nose, droning. Sam is asleep standing up, leaning a shoulder against the metal stock shelving on the left, mouth open. June stands on the right near the small desk holding her tablet, eyebrow raised at Walt, brisk. Walt's cream mug sits on the receiving table. Placement, left to right: Sam, then Walt, then June. Nobody looks at the viewer."
     },
     {
       "id": "sitcom-vendormeet-1",
@@ -2453,7 +2453,7 @@
         "augustus"
       ],
       "where": "Vendor meeting lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-      "prompt": "Evening. Den camera A, the fireplace. Augustus sits in his wingback by the globe, a short glass in one hand, the other hand raising one finger; deadpan. Walt perches on the ottoman facing him, hands open, eager to be polite. Placement, left to right: Walt, then Augustus. They look at each other, nobody looks at the viewer."
+      "prompt": "Evening, fire lit. Den camera A, the fireplace. Augustus sits back in wingback R by the globe, a short crystal glass in one hand, the other hand raising one finger; deadpan. Walt perches on the front edge of wingback L facing him, both hands open, eager to be polite. Placement, left to right: Walt, then Augustus. They look at each other, nobody looks at the viewer."
     },
     {
       "id": "sitcom-interview-1",
@@ -2464,7 +2464,7 @@
         "margot"
       ],
       "where": "Interview lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-      "prompt": "Afternoon. Camera D, the back room. A candidate: a plain made-up young adult in a neat sweater, mid-handshake with Walt, confident grin. Walt beams mid-handshake, his other hand already reaching for a key ring on the desk. Margot stands beside them holding up a clipboard score sheet with five lines, eyebrows raised over her glasses, by the book. Placement, left to right: the candidate, then Walt, then Margot. Everyone plays to each other, nobody looks at the viewer."
+      "prompt": "Afternoon. Camera D, the back room. A candidate: a plain made-up young adult in a neat sweater, standing in front of the receiving table mid-handshake with Walt, confident grin. Walt beams mid-handshake, his other hand already holding out the store key ring toward the candidate. Margot stands just to the right of them holding up a clipboard score sheet with five blank lines, eyebrows raised over her glasses, by the book. Walt's cream mug sits on the receiving table. Placement, left to right: the candidate, then Walt, then Margot. Everyone plays to each other, nobody looks at the viewer."
     },
     {
       "id": "sitcom-oneboss-1",
@@ -2476,7 +2476,7 @@
         "walt"
       ],
       "where": "One-voice lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-      "prompt": "Winter afternoon. Camera C, the counter. Sam leans on the counter from the customer side, sly grin, phone in hand. Walt stands behind the counter shrugging with palms up, easygoing. June stands beside Walt with arms folded and one eyebrow raised at Sam. Placement, left to right: Sam, then Walt, then June. Everyone plays to each other, nobody looks at the viewer."
+      "prompt": "Winter afternoon. Camera C, the counter. Sam leans on the counter from the customer side, sly grin, phone in hand. Walt stands behind the counter shrugging with palms up, easygoing. June stands beside Walt with arms folded and one eyebrow raised at Sam. Walt's cream mug sits on the counter beside the register. Placement, left to right: Sam, then Walt, then June. Everyone plays to each other, nobody looks at the viewer."
     },
     {
       "id": "sitcom-disclose-1",
@@ -2487,7 +2487,7 @@
         "walt"
       ],
       "where": "Disability conversation lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-      "prompt": "Afternoon. Camera D, the back room by the time clock and the labor-law poster board, the overhead fluorescent light visible. Sam stands with hands in pockets, eyes half up, nervous but brave. Walt sits on a stool at Sam's eye level, leaning slightly forward, open hands, warm and calm. Placement, left to right: Sam, then Walt. They look at each other, nobody looks at the viewer."
+      "prompt": "Afternoon. Camera D, the back room, the green pendant lamp lit overhead. Sam stands in front of the receiving table with hands in pockets, eyes half up toward the lamp, nervous but brave. Walt sits on the wooden desk chair, pulled out from the small desk, at Sam's eye level, leaning slightly forward, open hands, warm and calm. Walt's cream mug sits on the small desk. Placement, left to right: Sam, then Walt. They look at each other, nobody looks at the viewer."
     },
     {
       "id": "sitcom-turndown-1",
@@ -2498,7 +2498,7 @@
         "june"
       ],
       "where": "Turning-applicants-down lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-      "prompt": "Winter afternoon. Camera C, the counter. Walt stands behind the counter holding the store phone to his ear, soft kind smile, other hand resting on a short applicant list. June stands by a nearby shelf holding a stack of books, giving Walt a small thumbs-up. Placement, left to right: Walt, then June. Nobody looks at the viewer."
+      "prompt": "Winter afternoon. Camera C, the counter. Walt stands behind the counter holding the cream desk phone receiver to his ear, soft kind smile, his other hand resting on a short paper list on the countertop. June stands on the right beside the display table in the foreground, holding a stack of books, giving Walt a small thumbs-up. Walt's cream mug sits on the counter beside the register. Placement, left to right: Walt, then June. Nobody looks at the viewer."
     },
     {
       "id": "sitcom-buyused-1",
@@ -2509,7 +2509,7 @@
         "june"
       ],
       "where": "Buying used books lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-      "prompt": "Winter afternoon. Camera D, the back room by the broom closet. Walt stands with his arms full of a tall stack of cardboard boxes of old books, beaming. More boxes are piled around him on the floor. June stands beside an open box holding her nose with one hand and raising the other palm toward Walt, alarmed; a few books in that box have fuzzy grey spots. Placement, left to right: Walt, then June. They look at each other, nobody looks at the viewer."
+      "prompt": "Winter afternoon. Camera D, the back room by the broom closet. Walt stands with his arms full of a tall stack of cardboard boxes of old books, beaming. More boxes are piled around him on the floor. June stands beside an open box holding her nose with one hand and raising the other palm toward Walt, alarmed; a few books in that box have fuzzy grey spots. Walt's cream mug sits on the receiving table. Placement, left to right: Walt, then June. They look at each other, nobody looks at the viewer."
     },
     {
       "id": "sitcom-rarebooks-1",
