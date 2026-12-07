@@ -45,6 +45,8 @@ window.SSUpkeepData = (function(){
       'OSHA, 29 CFR 1910.141', 'https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.141', 'official'],
     energystar:['Inspect, clean or change furnace and air conditioner filters once a month; book a cooling check-up in spring and a heating check-up in fall.',
       'ENERGY STAR, Maintenance checklist', 'https://www.energystar.gov/saveathome/heating-cooling/maintenance-checklist', 'official'],
+    umnsick:['Vomit or diarrhea: keep people out; gloves, apron and mask; soak it up with paper towels or kitty litter and scrape it up; clean with soap and water; then disinfect with unscented bleach (1/3 cup of 5.25% bleach per gallon, or 1/4 cup of 6%) or a product labeled for norovirus, kept wet for the label time, over the area and about 25 feet around it. Carpets: don\'t vacuum; steam clean. Linens: kept apart, prewash, then the hottest wash and dry. Bag everything, wash hands.',
+      'University of Minnesota Extension, Cleaning up vomit and diarrhea', 'https://extension.umn.edu/sanitation-and-preventing-illness/clean-vomit-and-diarrhea', 'industry'],
     usfa:['Test smoke alarms monthly, replace batteries at least once a year, and get new alarms 10 years from the manufacture date.',
       'U.S. Fire Administration (FEMA), Smoke alarms', 'https://www.usfa.fema.gov/prevention/home-fires/prepare-for-fire/smoke-alarms/', 'official'],
     oshafire:['Portable fire extinguishers are mounted where people can reach them, looked over every month, and given a maintenance check every year.',
@@ -249,7 +251,24 @@ window.SSUpkeepData = (function(){
       mistakes:['Mixing drain cleaners or adding one after another', 'Ignoring a "little" running toilet'],
       safety:['Only the gas company turns gas back on after it has been shut off.'],
       client:'At a rental, keep the shutoff locations and the plumber\'s number in the turnover notes.',
-      src:['epaleak', 'wadoh', 'cdcbleach']}
+      src:['epaleak', 'wadoh', 'cdcbleach']},
+    {id:'sickclean', ic:'🤢', t:'Sick-guest cleanup: vomit or diarrhea', min:5, who:'staff',
+      gem:'Keep people out, soak it up, wash with soap, then bleach-disinfect the spot and about 25 feet around it, and keep it wet for the label time.',
+      supplies:['Disposable gloves, an apron and a mask', 'Paper towels, kitty litter or baking soda', 'A paper plate or cardboard to scrape with', 'Plain (unscented) bleach or a disinfectant labeled for norovirus', 'Trash bags'],
+      steps:['Keep everyone out of the area. Put on gloves, an apron and a mask.',
+        'Cover it with paper towels or kitty litter. Scrape it up with a paper plate or cardboard. Bag it.',
+        'New gloves. Wash the area with soap and water and throw those cloths away.',
+        'Mix plain bleach: 1/3 cup of regular (5.25%) bleach, or 1/4 cup of 6% bleach, in a gallon of water. Never mix it with anything else.',
+        'Wet the spot and everything within about 25 feet of it. Keep it wet for the time on the label, then wipe or air dry.',
+        'Carpet or a couch: don\'t vacuum. Soak it up, then steam clean.',
+        'Sheets and towels: bag them apart from other laundry; prewash, then the hottest wash and dry.',
+        'Tie up the bag, take it to the outside bin, wash your hands for 20 seconds. Tell the owner; the unit may need to stay closed a few hours.'],
+      why:'The stomach bug (norovirus) spreads from tiny drops for hours and survives ordinary cleaners. These steps are what stops it reaching you and the next guest.',
+      store:'Wisconsin\'s lodging rule asks for written steps for exactly this; this guide is those steps. A cleaner who has read it once won\'t panic the day it happens.',
+      mistakes:['Vacuuming it up (it sprays the germs into the air)', 'Cleaning only the spot you can see', 'Scented or "splash-less" bleach, which isn\'t made to disinfect'],
+      safety:['Never mix bleach with ammonia, vinegar or any other cleaner.', 'Open a window or run the fan.', 'If you get sick in the next two days, don\'t clean or handle food until 3 days after you feel better.'],
+      client:'In a client\'s home, use their bleach only if the label has disinfecting directions; otherwise use yours.',
+      src:['umnsick', 'cdcbleach']}
   ];
 
   // Recurring upkeep. every = days. season = months (1-12) it is due in. busy = a busier season with its own days.
