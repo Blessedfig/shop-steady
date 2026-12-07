@@ -538,8 +538,7 @@
   // Sitcom slot (sitcom.js). Script card until the comic-world thread draws the stills (ids sitcom-greet-<n>);
   // bodies follow the cast baselines in docs/ART-BIBLE.md.
   const SC = window.SSSitcomData;
-  // Round 23 lessons (Dec 7): stills prompted, not drawn yet; listed as pending so the scene shows balloons and numbers.
-  if (SC && SC.PENDING) SC.PENDING.push('sitcom-turndown-1');
+  // Round 23-24 lessons (Dec 7): stills drawn on locked sets and QA'd (qa.json).
   if (SC) Object.assign(SC.SCENES, {
     'lesson:oneboss': {ep:'Two Bosses', trope:'Asking the other parent', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-oneboss-1',

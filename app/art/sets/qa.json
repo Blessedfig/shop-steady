@@ -2216,5 +2216,45 @@
    "gaze"
   ],
   "note": "Passed first draw; mold spots visible, shows the cull step."
+ },
+ "sitcom-turndown-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn once: one phone, empty cradle, cord to the receiver."
+ },
+ "sitcom-rarebooks-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Passed first draw; pen on the copyright page shows the check step."
  }
 }

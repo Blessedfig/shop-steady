@@ -88,7 +88,6 @@
   };
   const SC = window.SSSitcomData;
   if (SC) {
-    if (SC.PENDING) SC.PENDING.push('sitcom-rarebooks-1');
     Object.assign(SC.SCENES, {
       'lesson:buyused': {ep:'Forty Boxes', trope:'The yes-man', scenes:[
         {at:'now', title:'Cold open', art:'sitcom-buyused-1',
