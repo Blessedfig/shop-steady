@@ -175,7 +175,7 @@
   A.guideProgress = id => G[id] ? {done:Math.min(doneCount(G[id]), stepCount(G[id])), total:stepCount(G[id])} : null; // for ramp plans and checklists
 
   // ---------- the list of every guide ----------
-  const GROUPS = [['customers','Helping customers'],['docs','Papers every vendor asks for'],['books','Book vendors'],['retail','Retail vendors and marketplaces'],['connect','Connect the app to your services']];
+  const GROUPS = [['customers','Helping customers'],['docs','Papers every vendor asks for'],['books','Book vendors'],['games','Game and hobby vendors (D&D, Warhammer, dice)'],['retail','Retail vendors and marketplaces'],['connect','Connect the app to your services']];
   const chipFor = g => { const n = stepCount(g), d = doneCount(g); return !n || !d ? null : d >= n ? h('span',{class:'chip calm'},' ✓ Done') : h('span',{class:'chip amber'},' '+d+' of '+n); };
   function listView(v){
     viewRole = null;
