@@ -154,4 +154,58 @@ assert(T.phone_requests.some(x => x.kind === 'voicemail' && x.item.includes('can
 
 // 10. Line switched off: says so and hangs up.
 T.phone_settings[0].line_on = false; r = await twilio('voice', { CallSid: 'CA5' }); assert(r.text.includes('<Hangup/>') && /nap/i.test(r.text));
+
+// 11. Day-off mode: every day is a day off for this test (Sunday through Saturday), the cell is set.
+Object.assign(T.phone_settings[0], { line_on: true, dayoff_days: [0, 1, 2, 3, 4, 5, 6], on_shift_note: 'Sam is at the counter', hours_note: 'Tuesday to Saturday 10 to 6',
+  ring_number: '+17155550199', ring_for: 'emergency_vip', filter_pitches: true });
+r = await twilio('voice', { CallSid: 'CA6', From: '+18005550155' });
+assert(/robot/i.test(r.text) && r.text.includes('Christian is off today') && r.text.includes('Sam is at the counter') && r.text.includes('<Gather'), r.text);
+// a) The bulletin-board ad call: turned away politely, filed as a sales call (done, nothing to call back), call ends.
+script.push({ say: "Thanks for thinking of us. The store doesn't buy anything by phone, but you're welcome to send it by mail. Have a good day!", action: 'pitch',
+  message: { about: 'Hometown Ad Boards: ad space on the grocery store bulletin board' } });
+r = await twilio('turn', { CallSid: 'CA6', From: '+18005550155', SpeechResult: "Hi, I'm calling about advertising on our community bulletin board." });
+assert(r.text.includes('<Hangup/>') && /by mail/.test(r.text), r.text);
+assert(/DAY OFF/.test(seen.at(-1).system[0].text), 'the AI gets the day-off rules');
+let pitch = T.phone_requests.find(x => x.kind === 'pitch');
+assert.deepStrictEqual([pitch.status, pitch.while_away, pitch.item.includes('bulletin board')], ['done', true, true]);
+assert.strictEqual(T.phone_calls.find(c => c.sid === 'CA6').outcome, 'pitch');
+// b) A message: saved for "While you were away", and the robot keeps listening.
+await twilio('voice', { CallSid: 'CA7', From: '+17155550144' });
+script.push({ say: 'Got it, Dale. Christian will see it first thing. Anything else?', action: 'take_message', caller_name: 'Dale',
+  message: { about: 'Scout troop reading night in January', callback: 'caller id', call_back_when: 'weekday mornings', said_important: true } });
+r = await twilio('turn', { CallSid: 'CA7', From: '+17155550144', SpeechResult: "It's Dale, about a Scout reading night. It's important." });
+assert(r.text.includes('<Gather') && !r.text.includes('<Dial'), r.text);
+const msg = T.phone_requests.find(x => x.kind === 'message');
+assert.deepStrictEqual([msg.status, msg.while_away, msg.urgent, msg.phone, msg.name], ['new', true, false, '+17155550144', 'Dale']);
+assert(/weekday mornings/.test(msg.notes) && /important/.test(msg.notes));
+assert(!sent.some(x => x.body.includes('To=%2B17155550199')), '"important" never rings or texts the owner');
+// c) An emergency: the safety net hints the AI, the owner's cell rings from the store's line.
+await twilio('voice', { CallSid: 'CA8', From: '+17155550177' });
+script.push({ say: 'If anyone is hurt, hang up and call nine one one first.', action: 'ring_owner', message: { about: 'Front window of the store is broken, glass on the sidewalk', urgent: true } });
+r = await twilio('turn', { CallSid: 'CA8', From: '+17155550177', SpeechResult: "Your front window's broken, there's glass all over the sidewalk." });
+assert(r.text.includes('<Dial') && r.text.includes('+17155550199') && r.text.includes('callerId="+17155550100"') && r.text.includes('why=emergency'), r.text);
+assert(seen.at(-1).messages.some(m => /emergency/.test(m.content)), 'the urgent-words note reached the AI');
+assert(T.phone_requests.some(x => x.kind === 'message' && x.urgent && x.while_away && /window/.test(x.item)));
+// d) Nobody picks up: the owner gets a text right away and the robot keeps the caller.
+r = await twilio('dial-done&why=emergency', { CallSid: 'CA8', From: '+17155550177', DialCallStatus: 'no-answer' });
+assert(r.text.includes('<Gather') && /urgent/.test(r.text), r.text);
+const ownerText = sent.find(x => x.u.includes('/Messages.json') && x.body.includes('To=%2B17155550199'));
+assert(ownerText && decodeURIComponent(ownerText.body.replace(/\+/g, ' ')).includes('window'), 'owner texted');
+// e) An always-ring caller goes straight through; a plain caller does not.
+T.phone_callers.find(c => c.phone === '+17155550111').vip = true;
+r = await twilio('voice', { CallSid: 'CA9' });
+assert(r.text.includes('<Dial') && /robot/i.test(r.text) && r.text.includes('always-ring') && r.text.includes('why=vip'), r.text);
+r = await twilio('dial-done&why=vip', { CallSid: 'CA9', DialCallStatus: 'completed' }); assert(r.text.includes('<Hangup/>'));
+// f) Ringing set to "nothing": an emergency becomes an urgent message, nothing rings.
+T.phone_settings[0].ring_for = 'nothing';
+await twilio('voice', { CallSid: 'CA10', From: '+17155550188' });
+script.push({ say: "I've marked that urgent.", action: 'ring_owner', message: { about: 'Water coming through the ceiling', urgent: true } });
+r = await twilio('turn', { CallSid: 'CA10', From: '+17155550188', SpeechResult: 'There is water pouring through your ceiling' });
+assert(!r.text.includes('<Dial') && r.text.includes('<Gather'), r.text);
+// g) Back at work: the usual greeting, and a sales call is just a message.
+T.phone_settings[0].dayoff_days = [];
+r = await twilio('voice', { CallSid: 'CA11', From: '+18005550156' }); assert(!r.text.includes('off today'), r.text);
+script.push({ say: 'I wrote that down.', action: 'pitch', message: { about: 'Card processing offer' } });
+r = await twilio('turn', { CallSid: 'CA11', From: '+18005550156', SpeechResult: 'I can lower your card fees' });
+assert(r.text.includes('<Gather') && T.phone_requests.some(x => x.kind === 'message' && x.item === 'Card processing offer' && !x.while_away));
 console.log('phone-line function: all checks passed');

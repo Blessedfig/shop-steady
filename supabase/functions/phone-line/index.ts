@@ -5,6 +5,8 @@
 //   ?step=turn     the caller said something: Claude decides what to say, looks titles up, saves requests
 //   ?step=vm-done / ?step=vm-text   a voicemail finished / its transcript is ready (becomes a request too)
 //   ?step=status   the call ended: requests that are priced and OK to text get a deposit link by text
+//   ?step=dial-done   day-off mode rang the owner's cell (emergency or an always-ring caller): answered, or back to
+//                     the robot for an urgent message (and a text to the owner)
 // Also:
 //   ?step=tick       every 5 minutes (pg_cron, supabase/phone.sql): sends waiting texts and "it's here" robo-calls
 //   ?step=test       the app's "Try the robot" box (owner or store manager signed in): same robot, by typing, saves nothing
@@ -96,14 +98,14 @@ async function lookUp(site: string, q: string, qty = 1) {
 }
 
 // ---------- the AI turn ----------
-async function think(s: Any, caller: Any, lines: Line[], site: string, lookups: Map<string, Any>) {
+async function think(s: Any, caller: Any, lines: Line[], site: string, lookups: Map<string, Any>, d: Any = null) {
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
   if (!apiKey) throw new Error("no-key");
   const client = new Anthropic({ apiKey });
   for (let hop = 0; hop < 3; hop++) {
     const res = await client.messages.create({
       model: MODEL, max_tokens: 600, output_config: { effort: "low" },
-      system: [{ type: "text", text: P.systemPrompt(s, caller, today()), cache_control: { type: "ephemeral" } }],
+      system: [{ type: "text", text: P.systemPrompt(s, caller, today(), d), cache_control: { type: "ephemeral" } }],
       tools: [P.RESPOND_TOOL as Any], tool_choice: { type: "tool", name: "respond" },
       messages: P.toMessages(lines) as Any,
     } as Any);
@@ -122,7 +124,7 @@ async function think(s: Any, caller: Any, lines: Line[], site: string, lookups: 
   return { say: "", action: "voicemail" };
 }
 
-async function saveRequest(s: Any, site: string, callSid: string | null, caller: Any, fromPhone: string | null, r: Any, lookups: Map<string, Any>, callerName?: string) {
+async function saveRequest(s: Any, site: string, callSid: string | null, caller: Any, fromPhone: string | null, r: Any, lookups: Map<string, Any>, callerName?: string, away = false) {
   const qty = Math.min(99, Math.max(1, Number(r.qty) || 1));
   const phone = r.callback && !/caller/i.test(String(r.callback)) ? (P.e164(r.callback) ?? fromPhone) : fromPhone;
   const m = r.item_key ? lookups.get(String(r.item_key)) : null;
@@ -130,7 +132,7 @@ async function saveRequest(s: Any, site: string, callSid: string | null, caller:
   if (m) { const { data } = await admin.rpc("phone_lookup", { p_site: site, p_q: m.item_key }); match = (data ?? []).find((x: Any) => x.item_key === m.item_key) ?? null; }
   const { data: money } = match?.price != null ? await admin.rpc("phone_money", { p_site: site, p_price: match.price, p_qty: qty }) : { data: null };
   const row = {
-    site, kind: "order", call_sid: callSid, caller_id: caller?.id ?? null,
+    site, kind: "order", call_sid: callSid, caller_id: caller?.id ?? null, while_away: away,
     name: String(callerName ?? caller?.name ?? "").slice(0, 80) || null, phone,
     item: String(r.item ?? "").slice(0, 400) || "(not clear, listen to the call)", qty,
     budget: Number.isFinite(Number(r.budget)) && r.budget ? Number(r.budget) : null,
@@ -145,6 +147,28 @@ async function saveRequest(s: Any, site: string, callSid: string | null, caller:
   const { error } = await admin.from("phone_requests").insert(row);
   if (error) console.error("save request", error.message);
   if (caller?.id && (r.text_ok === true || r.text_ok === false)) await admin.from("phone_callers").update({ text_ok: r.text_ok }).eq("id", caller.id);
+}
+
+// ---------- day off: messages, sales calls, ringing the owner ----------
+// A message the robot took (kind message), a sales call it turned away (kind pitch, filed as done so it never nags),
+// or an emergency (urgent). On a day off each one is marked while_away for the "While you were away" list.
+async function saveMessage(site: string, callSid: string, caller: Any, fromPhone: string | null, kind: "message" | "pitch", m: Any, away: boolean, urgent = false, name?: string) {
+  const phone = m?.callback && !/caller/i.test(String(m.callback)) ? (P.e164(m.callback) ?? fromPhone) : fromPhone;
+  const notes = [m?.call_back_when ? `Call back: ${m.call_back_when}` : "", m?.said_important ? "They said it's important (not an emergency)." : ""].filter(Boolean).join(" ");
+  const row = { site, kind, call_sid: callSid, caller_id: caller?.id ?? null, name: String(name ?? caller?.name ?? "").slice(0, 80) || null,
+    phone: kind === "pitch" ? fromPhone : phone, item: String(m?.about ?? "").slice(0, 400) || "(listen to the call)", notes: notes.slice(0, 600) || null,
+    status: kind === "pitch" ? "done" : "new", urgent: urgent || m?.urgent === true, while_away: away };
+  const { data, error } = await admin.from("phone_requests").insert(row).select("id").single();
+  if (error) console.error("save message", error.message);
+  return data?.id as string | undefined;
+}
+// Text the owner's cell right away (and keep a copy in the outbox), for an urgent message nobody answered.
+async function textOwner(s: Any, body: string) {
+  if (!s.ring_number || s.ring_for === "nothing") return;
+  const row: Any = { site: s.site, to_phone: s.ring_number, channel: "sms", body: body.slice(0, 900) };
+  try { if (!s.line_number || !SID) throw new Error("no line"); await twilioApi("Messages.json", { To: s.ring_number, From: s.line_number, Body: row.body }); row.sent_at = new Date().toISOString(); row.tries = 1; }
+  catch (e) { row.error = String((e as Error).message).slice(0, 300); }
+  await admin.from("phone_outbox").insert(row);
 }
 
 // ---------- deposit links ----------
@@ -250,11 +274,16 @@ async function appStep(req: Request, step: string) {
   const lines: Line[] = (Array.isArray(body.lines) ? body.lines : []).slice(-40).map((l: Any) => ({ role: l.role, text: String(l.text ?? "").slice(0, 600), q: l.q }))
     .filter((l: Line) => ["robot", "caller", "lookup", "note"].includes(l.role));
   const caller = body.as_name ? { name: String(body.as_name).slice(0, 40), calls: 3, recent: [] } : null;
-  if (!lines.length) return json({ lines: [{ role: "robot", text: P.greeting(s, caller) }], action: "continue" });
+  // "Try it as my day off" previews day-off mode whatever today is.
+  const d = body.dayoff ? { on: true, why: "switch", back: P.dayOff({ ...s, dayoff_on: true }).back ?? s.back_note ?? null } : P.dayOff(s);
+  if (!lines.length) return json({ lines: [{ role: "robot", text: d.on ? P.dayOffGreeting(s, caller, d) : P.greeting(s, caller) }], action: "continue" });
   const lookups = new Map<string, Any>();
   try {
-    const out = await think(s, caller, lines, site, lookups);
+    const out = await think(s, caller, lines, site, lookups, d);
     if (out.say) lines.push({ role: "robot", text: out.say });
+    if (["take_message", "pitch", "ring_owner"].includes(out.action) && out.message) {
+      lines.push({ role: "note", text: `${out.action === "pitch" ? "Sales call turned away (test, not saved)" : out.action === "ring_owner" ? "Would ring the owner's cell now (test, nothing rang)" : "Message saved (test, not really)"}: ${out.message.about}` });
+    }
     if (out.action === "save_request" && out.request) {
       const r = out.request; const m = r.item_key ? lookups.get(String(r.item_key)) ?? null : null;
       lines.push({ role: "note", text: `Saved (test, not really): ${r.qty ?? 1} x ${m?.title ?? r.item}${m?.total ? `, total $${m.total}, deposit $${m.deposit}` : ", price to follow"}${r.text_ok ? ", text OK" : ""}` });
@@ -277,9 +306,13 @@ async function callStep(req: Request, step: string) {
     const s = await settingsFor(to);
     if (!s || !s.line_on) return xmlRes(P.sayAndHangUp(VOICE, P.LINE_OFF(s ?? {})));
     const caller = await callerFor(s.site, from, true);
-    const hello = P.greeting(s, caller);
+    const d = P.dayOff(s);
+    const vip = d.on && caller?.vip && P.mayRing(s, "vip");
+    const hello = vip ? P.vipRing(s, caller) : d.on ? P.dayOffGreeting(s, caller, d) : P.greeting(s, caller);
     await admin.from("phone_calls").upsert({ sid: callSid, site: s.site, caller_id: caller?.id ?? null, from_phone: from,
-      messages: [{ role: "note", text: `Call from ${from ?? "a hidden number"}` }, { role: "robot", text: hello }] });
+      messages: [{ role: "note", text: `Call from ${from ?? "a hidden number"}${d.on ? " (day off)" : ""}` }, { role: "robot", text: hello }],
+      ...(vip ? { outcome: "rang-owner" } : {}) });
+    if (vip) return xmlRes(P.sayAndDial(VOICE, hello, s.ring_number, url("dial-done", "&why=vip"), s.line_number));
     return xmlRes(P.sayAndListen(VOICE, hello, url("turn")));
   }
 
@@ -298,17 +331,41 @@ async function callStep(req: Request, step: string) {
       return xmlRes(P.sayAndListen(VOICE, P.NOBODY, url("turn")));
     }
     lines.push({ role: "caller", text: heard.slice(0, 600) });
+    const d = P.dayOff(s);
+    const alarm = P.looksUrgent(heard);
+    if (alarm) lines.push({ role: "note", text: "The caller may be describing an emergency. If anyone could be in danger, tell them to call 911 first." });
     const caller = call.caller_id ? await callerFor(call.site, from, false) : null;
     const lookups = new Map<string, Any>();
     lines.filter((l) => l.role === "lookup").forEach((l) => { try { (JSON.parse(l.text) as Any[]).forEach((f) => lookups.set(f.item_key, f)); } catch (_) { /* "nothing found" */ } });
     let out: Any;
-    try { out = await think(s, caller, lines, call.site, lookups); }
+    try { out = await think(s, caller, lines, call.site, lookups, d); }
     catch (e) { console.error("think", (e as Error).message); out = { say: P.HICCUP.replace("{owner}", s.owner_name ?? "the owner"), action: "voicemail" }; }
     if (out.caller_name && call.caller_id) await admin.from("phone_callers").update({ name: String(out.caller_name).slice(0, 80) }).eq("id", call.caller_id).is("name", null);
     if (out.nickname && call.caller_id) await admin.from("phone_callers").update({ nickname: String(out.nickname).slice(0, 40) }).eq("id", call.caller_id);
-    if (out.action === "save_request" && out.request) await saveRequest(s, call.site, callSid, caller, from, out.request, lookups, out.caller_name);
+    if (out.action === "save_request" && out.request) await saveRequest(s, call.site, callSid, caller, from, out.request, lookups, out.caller_name, d.on);
     if (out.say) lines.push({ role: "robot", text: out.say });
     const turns = (call.turns ?? 0) + 1;
+    // Day off: a message (keep talking), a sales call (polite goodbye) or an emergency (ring the owner's cell).
+    if (out.action === "ring_owner" && !(d.on && P.mayRing(s, "emergency"))) out.action = "take_message"; // not allowed: urgent message instead
+    if (out.action === "pitch" && !d.on) out.action = "take_message";
+    if (["take_message", "pitch", "ring_owner"].includes(out.action)) {
+      const m = out.message ?? { about: heard };
+      const urgent = out.action === "ring_owner" || m.urgent === true;
+      await saveMessage(call.site, callSid, caller, from, out.action === "pitch" ? "pitch" : "message", m, d.on, urgent, out.caller_name);
+      if (out.action === "pitch") {
+        await save({ turns, quiet: 0, outcome: "pitch" });
+        return xmlRes(P.sayAndHangUp(VOICE, out.say || "Thanks for calling. We don't buy anything over the phone, but you're welcome to send something by mail. Goodbye!"));
+      }
+      if (out.action === "ring_owner") {
+        const ring = P.RING_EMERGENCY(s);
+        lines.push({ role: "robot", text: ring });
+        await save({ turns, quiet: 0, outcome: "rang-owner" });
+        return xmlRes(P.sayAndDial(VOICE, (out.say ? out.say + " " : "") + ring, s.ring_number, url("dial-done", "&why=emergency"), s.line_number));
+      }
+      if (urgent && d.on) await textOwner(s, `URGENT from the order line: ${out.caller_name ?? caller?.name ?? from ?? "a caller"}: ${m.about}`.slice(0, 300));
+      await save({ turns, quiet: 0, outcome: call.outcome === "request" ? "request" : "message" });
+      return xmlRes(P.sayAndListen(VOICE, out.say || "Got it. I've written that down. Anything else?", url("turn")));
+    }
     if (out.action === "voicemail" || turns >= MAX_TURNS) {
       const lead = out.action === "voicemail" && out.say ? out.say + " " : "That's a lot of talking, even for me. ";
       lines.push({ role: "robot", text: P.VOICEMAIL(s) });
@@ -321,6 +378,26 @@ async function callStep(req: Request, step: string) {
     return xmlRes(P.sayAndListen(VOICE, out.say || "Go ahead, I'm listening.", url("turn")));
   }
 
+  if (step === "dial-done") {
+    const status = params.get("DialCallStatus") ?? "";
+    const why = new URL(req.url).searchParams.get("why") === "vip" ? "vip" : "emergency";
+    if (status === "completed") {
+      lines.push({ role: "note", text: `Rang the owner (${why === "vip" ? "always-ring caller" : "emergency"}): they talked.` });
+      await save({ outcome: "rang-owner" });
+      return xmlRes(P.sayAndHangUp(VOICE, "Thanks for calling. Goodbye!"));
+    }
+    lines.push({ role: "note", text: `Rang the owner (${why === "vip" ? "always-ring caller" : "emergency"}): no answer (${status || "unknown"}).` });
+    let say: string;
+    if (why === "emergency") {
+      const { data: last } = await admin.from("phone_requests").select("item,name,phone").eq("call_sid", callSid).eq("kind", "message").order("created_at", { ascending: false }).limit(1).maybeSingle();
+      await textOwner(s, `URGENT from the order line, you didn't pick up: ${last?.name ?? last?.phone ?? from ?? "a caller"}: ${last?.item ?? "listen to the call"}`.slice(0, 300));
+      say = P.NO_ANSWER(s);
+    } else say = P.NO_ANSWER_VIP(s);
+    lines.push({ role: "robot", text: say });
+    await save({});
+    return xmlRes(P.sayAndListen(VOICE, say, url("turn")));
+  }
+
   if (step === "vm-done") {
     await save({ outcome: call.outcome === "request" ? "request" : "voicemail" });
     return xmlRes(P.sayAndHangUp(VOICE, P.VM_THANKS));
@@ -330,7 +407,7 @@ async function callStep(req: Request, step: string) {
     const text = (params.get("TranscriptionText") ?? "").trim();
     const rec = params.get("RecordingUrl") ?? "";
     const caller = call.caller_id ? (await admin.from("phone_callers").select("name").eq("id", call.caller_id).maybeSingle()).data : null;
-    await admin.from("phone_requests").insert({ site: call.site, kind: "voicemail", call_sid: callSid, caller_id: call.caller_id, name: caller?.name ?? null, phone: from,
+    await admin.from("phone_requests").insert({ site: call.site, kind: "voicemail", call_sid: callSid, caller_id: call.caller_id, name: caller?.name ?? null, phone: from, while_away: P.dayOff(s).on,
       item: (text || "Voicemail (no transcript). Listen in Twilio.").slice(0, 400), notes: rec ? `Recording: ${rec}`.slice(0, 600) : null, status: "new" });
     lines.push({ role: "note", text: `Voicemail: ${text || "(no transcript)"}` });
     await save({});

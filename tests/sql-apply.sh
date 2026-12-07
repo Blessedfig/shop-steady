@@ -29,6 +29,7 @@ done
 "${PSQL[@]}" < "$HERE/sql/privacy-test.sql" | grep -v "^ *[{(-]\|set_config\|^$"
 "${PSQL[@]}" < "$HERE/sql/papers-test.sql" | grep -v "^ *[{(-]\|set_config\|^$"
 "${PSQL[@]}" < "$HERE/sql/facts-test.sql" | grep -v "^ *[{(-]\|set_config\|^$"
+"${PSQL[@]}" < "$HERE/sql/phone-dayoff-test.sql" | grep -v "^ *[{(-]\|set_config\|^$"
 # The one-paste file: it must match its parts, then apply cleanly (twice) on a fresh database that has only the base files.
 cp "$SB/go-live-everything.sql" "$DIR/one-paste.sql"; bash "$REPO/tools/build-one-paste.sh" >/dev/null
 cmp -s "$SB/go-live-everything.sql" "$DIR/one-paste.sql" || { echo "FAIL: supabase/go-live-everything.sql is out of date; run: bash tools/build-one-paste.sh"; cp "$DIR/one-paste.sql" "$SB/go-live-everything.sql"; exit 1; }
