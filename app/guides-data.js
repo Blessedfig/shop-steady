@@ -618,6 +618,12 @@
       list:['Keep one folder per vendor: application, certificate, terms letter, rep contact.','Update a vendor\'s status in Vendor setup as it moves from Applying to Active.']}
   ];
 
+  // Know the crowd (Christian, Dec 7 2026): every product line comes with a culture. Who comes in, what earns their trust, what drives them off,
+  // and what role the store (and the person at the counter) has to play for them. Shown on the vendor guide that brings that product in.
+  const crowd = (who, trust, off, role) => ({t:'Know the crowd', p:'Who comes in: ' + who + ' What earns their trust: ' + trust + ' What drives them off: ' + off + ' The role you play: ' + role});
+  guides.gw.more = (guides.gw.more || []).concat([crowd('hobby painters and builders, mostly adults, loyal for years.', 'paints, glue and brushes always in stock, a spot to paint, knowing the Saturday announcements.', 'running out of paints, staff who shrug at the hobby.', 'the patient hobby supplier, not a hype shop. A painted model on the counter says more than a sign.')]);
+  guides.universal.more = (guides.universal.more || []).concat([crowd('new and returning D&D players, families, teens, readers. Magic players are a different crowd: competitive and price-checking on their phones.', 'someone who can explain how to start, a starter set in stock, a welcoming tone.', 'gatekeeping ("you\'re playing it wrong"), and for Magic: charging list price on boosters that sell below it online.', 'the friendly guide into the hobby. A bookstore can own "how to start"; a weekly Magic tournament night is a game store\'s role.')]);
+  guides.wpn.more = (guides.wpn.more || []).concat([crowd('regular players who come for a weekly night at a table.', 'the same night every week, a fair host, a rules person.', 'cancelled nights, no seats, cliques.', 'tournament host. Only take this role on if you want to run game nights for years.')]);
   guides.prh.more = (guides.prh.more || []).concat([{t:'D&D books you can already get here', p:'Penguin Random House no longer distributes Wizards of the Coast\'s rulebooks (since 2024: those come through game distributors like Universal), but it still publishes licensed D&D books: the Young Adventurer\'s Guides for kids (Ten Speed Press), Lore & Legends, the Heroes\' Feast cookbooks and more. They come on your normal PRH account at your PRH discount.'}]);
   guides.prh.tags += ' d&d dnd dungeons dragons';
   window.SSGuideData = {guides, basics, pictures, roles, art, basicsChecked:CHECKED};
