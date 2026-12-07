@@ -275,6 +275,12 @@
     Object.entries(U.SRC).forEach(([k, [claim, src, url, st]]) => { const uses = U.GUIDES.filter(g => g.src.includes(k)).map(g => 'lesson:' + g.id);
       ROWS.push(['up_' + k, 'upkeep', claim, src, url, null, st === 'official' ? 'Official rule or guidance' : 'Professional cleaning or conservation manual', 'n/a',
         'How to do it, and how often', st, PARTLY.includes(k) ? 'partly' : 'direct', 'own page, Dec 6', uses.join(' ') || 'screen:upkeep']); }); }
+  // Rental units (Dec 7 2026): the rule sources in rental-data.js (Wisconsin lodging rule, Airbnb/Vrbo policy, cleaning
+  // industry), graded the same way. A booking site's policy is graded like a manual: it binds the listing, not the science.
+  if (window.SSRentalData){ const R = window.SSRentalData;
+    Object.entries(R.SRC).forEach(([k, [claim, src, url, st]]) => { const uses = R.RULES.filter(r => r.src.includes(k)).map(r => 'rule:' + r.id);
+      ROWS.push(['rn_' + k, 'upkeep', claim, src, url, null, st === 'official' ? 'Official rule or guidance' : st === 'platform' ? 'Booking platform policy' : 'Cleaning industry program', 'n/a',
+        'What a rental must do', st === 'official' ? 'official' : 'industry', 'direct', 'own page, Dec 7', uses.join(' ') || 'screen:units']); }); }
   const FINDINGS = {};
   ROWS.forEach(([id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses]) => {
     FINDINGS[id] = {id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses:uses.split(' '), checked:'2026-12-05'};

@@ -1027,3 +1027,20 @@ li.right{font-weight:600;color:var(--pine)}
 .chip.to-low{cursor:pointer;border:1px solid var(--line,#ccc);background:#fff;padding:.45rem .7rem;min-height:44px}
 .chip.to-low.on{background:var(--amber-soft);color:var(--amber);border-color:var(--amber);font-weight:600}
 .gstep .to-why::before{content:none}
+/* Your units (units.js) */
+.un-list{display:grid;gap:.6rem;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.un-card{display:flex;flex-direction:column;gap:.25rem;text-decoration:none;color:inherit}
+.un-card:hover,.un-card:focus-visible{outline:2px solid var(--accent,#c9832e)}
+.un-lvl{font-size:.78rem;padding:.05rem .45rem;margin-left:.3rem;vertical-align:middle}
+.un-law{background:#f6e3c3;color:#6b3b0f}
+.un-platform{background:#dfeee4;color:#24452f}
+.un-best{background:#eee;color:#444}
+.un-rulelist{padding-left:1.1rem}.un-rulelist li{margin:.45rem 0}
+.un-facts{width:100%;table-layout:fixed}.un-facts th{text-align:left;vertical-align:top;padding-right:.6rem;width:38%;text-transform:none;letter-spacing:0}.un-facts td{overflow-wrap:anywhere}
+.un-feats{flex-wrap:wrap;gap:.35rem;margin-top:.5rem}
+.un-grp th{text-align:left;background:#f7f1e3}
+.un-deep.un-due{border-left:4px solid #b5512a;padding-left:.5rem}
+.un-plans{padding-left:1.1rem}.un-plans li{margin:.3rem 0}
+.un-edit .row{flex-wrap:wrap;gap:.5rem}.un-edit textarea{width:100%}
+.to-know{border-left:4px solid var(--accent,#c9832e)}
+@media print{.un-sheet .card{break-inside:avoid;border:1px solid #ccc}}
