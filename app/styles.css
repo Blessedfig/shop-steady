@@ -1009,3 +1009,16 @@ li.right{font-weight:600;color:var(--pine)}
 .rrtip{margin:0}
 /* a hidden grid stays hidden (Expenses' meal questions showed for every category: .grid's display beat [hidden]) */
 .grid[hidden]{display:none}
+/* Changing what you sell (changeline.js) */
+.cl-step>summary{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;cursor:pointer;min-height:48px}
+.cl-step>summary .chip{margin-left:auto}
+.cl-num{display:inline-grid;place-items:center;width:2rem;height:2rem;border-radius:50%;background:var(--bg);border:1px solid var(--line);font-weight:700;flex:none}
+.cl-why{background:var(--calm-soft);padding:.6rem .8rem;border-radius:12px}
+.cl-steps{display:grid;gap:.4rem;margin:.6rem 0}
+.cl-ev,.cl-owner{margin:.5rem 0;padding:.5rem .7rem;border:1px solid var(--line);border-radius:12px}
+.cl-ev summary,.cl-owner summary{cursor:pointer;min-height:44px;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.cl-ev li,.cl-owner li{margin:.35rem 0}
+.cl-vendors{overflow-x:auto}
+.cl-vendors input{min-width:6rem;width:100%}
+.cl-ladder li{margin:.3rem 0}
+@media (max-width:600px){.cl-vendors table,.cl-vendors tbody,.cl-vendors tr,.cl-vendors td{display:block}.cl-vendors thead{display:none}.cl-vendors tr{border:1px solid var(--line);border-radius:12px;padding:.5rem;margin:.5rem 0}.cl-vendors td::before{content:attr(data-l);display:block;font-size:.8rem;color:var(--muted)}}
