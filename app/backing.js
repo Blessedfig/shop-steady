@@ -51,7 +51,7 @@
     v.append(h('div',{class:'card'}, h('p',null, h('b',null, rows.length+' tutorials. '),
       count('strong')+' strong, '+count('some')+' some evidence, '+count('weak')+' weak, '+count('none')+' not backed yet. ',
       (count('fact') + count('official'))+' rest on law, tax or vendor rules checked on official pages, and '+(count('howto') + count('rule'))+' are how-to steps or store rules.'),
-      h('p',{class:'small muted'}, Object.keys(E.findings).length+' studies and sources checked, each read on its own page. Weak and unbacked ones are next in line for a research round.')));
+      h('p',{class:'small muted'}, Object.keys(E.findings).length+' studies and sources read and graded, each on its own page. Weak and unbacked ones are next in line for a research round. ', h('a',{href:'#/designwhy'},'Why the app is built this way'))));
     const group = (title, list) => list.length ? h('section',{class:'grid'}, h('h2',null, title), h('div',{class:'list'}, list.map(r =>
       h('a',{class:'item', href:r.href, 'data-key':r.key, style:'display:block;text-decoration:none;color:inherit'},
         h('div',{class:'row'}, h('b',null, r.ic+' '+r.t), chip(r.b)),
@@ -83,7 +83,18 @@
     }).catch(() => draw(100000, null, 'an example')); else draw(100000, null, 'an example');
     return box;
   }
+  // Why the app is built this way: each design choice with its research box (SSEvidence.design + LINKS 'design:*').
+  function designView(v){
+    v.append(head('Grow', 'Why the app is built this way', 'The research behind how the app teaches and looks: what each choice is, what the studies found, and where they disagree.'));
+    const n = Object.values(E.findings).filter(f => f.topic === 'design').length;
+    v.append(h('div',{class:'card'}, h('p',{class:'small muted'}, n+' studies on learning, design and behavior, each read on its own page and graded. Most were done in schools, labs or other apps, so they show the direction, not the exact size for a store.')));
+    v.append(h('div',{class:'list'}, E.design.map(d => h('div',{class:'item', 'data-design':d.id},
+      h('b',null, d.ic+' '+d.t),
+      h('p',{class:'small'}, d.app),
+      A.researchBox('design:'+d.id)))));
+  }
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('backing')) t.modules.push('backing'); });
   A.register({id:'backing', name:'The evidence behind every tutorial', what:'Every lesson, course and guide with how strong its research is, and which still need checking.', tiers:['manager','owner'],
-    views:{backing:{t:'The evidence behind every tutorial', ic:'🔬', render:view, area:'grow', group:'Plans'}}});
+    views:{backing:{t:'The evidence behind every tutorial', ic:'🔬', render:view, area:'grow', group:'Plans'},
+      designwhy:{t:'Why the app is built this way', ic:'🧪', render:designView, area:'grow', group:'Plans'}}});
 })();

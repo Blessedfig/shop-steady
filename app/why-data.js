@@ -235,6 +235,7 @@
     alerts:['A notice when something needs you, instead of checking all day.', null],
     start:['The few things to set up first, in order. Everything else can wait.', null],
     backing:['A tutorial is only as good as what it rests on. This shows which lessons are backed by real studies and which still need checking, so nobody teaches a myth.', null],
+    designwhy:['The app asks you to learn a lot. This shows the research behind how it teaches, so you can trust the method and see where the studies disagree.', null],
     why:['The reasons behind how the store works, with the research, so "because I said so" never has to be the answer.', null],
     modules:['Turn on only what this store needs; fewer buttons, less confusion.', null]
   };

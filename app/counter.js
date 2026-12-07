@@ -50,8 +50,8 @@
   A.learnThis = (view, id) => {
     const ids = (B.learnAt || {})[id]; if (!ids) return;
     const ls = ids.map(k => B.lessons[k]).filter(l => l && forMe(l)); if (!ls.length) return;
-    const l = ls[0], expert = A.helpLevel && A.helpLevel() === 'expert';
-    const el = expert || hidden()[id] ? mini(id, l) : full(view, id, ls, l);
+    const l = ls[0], expert = A.helpLevel && A.helpLevel() === 'expert', faded = !expert && A.helpFaded && A.helpFaded();
+    const el = expert || hidden()[id] ? mini(id, l) : faded ? h('div',null, mini(id, l), A.fadeNote()) : full(view, id, ls, l);
     const hd = view.querySelector('.head'); if (hd) hd.after(el); else view.prepend(el);
   };
 })();
