@@ -74,6 +74,18 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(share && share.reason && share.change && share.revisit, tag + ': reason, what would change it and a look-again date are kept');
     ok(await page.evaluate(() => !(SSApp.state().handbook[SSApp.state().site].calls)), tag + ': decisions stay in the private HR area, not the staff-readable handbook');
 
+    // B2. raises follow the work: the steps everyone reads, and the earned check on a raise decision
+    await view('staff', '#/rules');
+    ok(/How raises are earned/.test(await txt()) && !/Change the steps/.test(await txt()), tag + ': staff read the pay steps, cannot change them');
+    await view('owner', '#/calls/raiseno');
+    await page.selectOption('select[name="pid"]', who.id); await page.waitForTimeout(150);
+    t = await txt();
+    ok(/Has the work earned it\?/.test(t) && /still need/.test(t), tag + ': a raise decision shows the step reached and what is missing');
+    await shot('3b-raise-earned');
+    await page.fill('textarea[name="what"]', 'Not this month.'); await page.selectOption('select[name="same"]', 'Yes');
+    await page.locator('button:has-text("Save and make the page")').click(); await page.waitForTimeout(400);
+    ok(await page.evaluate(() => { const c = SSApp.state().hr.calls.slice(-1)[0]; return !!(c.step && c.step.at && c.step.missing.length); }), tag + ': the share page carries the pay step and what is still to do');
+
     // C. performance or personal?
     await view('owner', '#/hrfile/' + encodeURIComponent(who.id));
     ok(/Performance or personal\?/.test(await txt()), tag + ': HR file asks for the check before any warning');

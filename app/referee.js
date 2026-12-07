@@ -44,6 +44,7 @@
     let ticks = 0; for (const k in (x.checks || {})){ if (!k.startsWith(site+':') || k.slice(site.length + 1) < from) continue;
       for (const t in x.checks[k]) if (x.checks[k][t] && x.checks[k][t].by === p.n) ticks++; }
     const sk = A.skills ? A.skills.TASKS.filter(t => A.skills.levelOf(p.n, t[0]) >= 3).length : 0;
+    const teach = A.skills ? A.skills.TASKS.filter(t => A.skills.levelOf(p.n, t[0]) >= 4).length : 0;
     const f = file(p.id), last = f.reviews.slice().sort((a,b) => String(b.at).localeCompare(String(a.at)))[0];
     const open = f.actions.filter(a => ['verbal','written','final'].includes(a.kind) && !a.closed && a.at >= from).length;
     const praise = f.actions.filter(a => a.kind === 'praise' && a.at >= from).length;
@@ -55,7 +56,8 @@
     if (last && last.rating) (last.rating >= 3 ? goods : flags).push('Last review: '+['','Needs a lot of work','Needs some work','Meets expectations','Above expectations','Outstanding'][last.rating]);
     if (open) flags.push(open+' open warning'+(open > 1 ? 's' : ''));
     const known = (clockOn && sched.length) || ticks || sk || last;
-    return {days, shifts:sched.length, clockOn, onTime, late, missed, ticks, skills:sk, last, open, praise, flags, goods,
+    const weeks = f.start ? Math.floor((Date.now() - new Date(f.start+'T12:00:00')) / 6048e5) : null;
+    return {days, shifts:sched.length, clockOn, onTime, late, missed, ticks, skills:sk, teach, weeks, ontimePct:clockOn && sched.length ? Math.round(100 * onTime / sched.length) : null, last, open, praise, flags, goods,
       verdict: !known ? 'none' : flags.length ? 'concern' : goods.length ? 'good' : 'none'};
   }
   A.personNumbers = numbers;
@@ -74,6 +76,49 @@
         row('Open warnings', String(n.open)), row('Recognition given', String(n.praise))));
     c.append(h('p',{class:'small'}, h('b',null, n.verdict === 'good' ? '✓ The numbers look good. ' : n.verdict === 'concern' ? '⚠ The numbers show something: ' : 'Not enough numbers yet. '),
       n.verdict === 'good' ? n.goods.join(' · ') : n.verdict === 'concern' ? n.flags.join(' · ') : 'Lean on the facts you write below.'));
+    return c;
+  }
+
+  // ---------- pay steps: raises follow the work ----------
+  // Christian, Dec 7: raises given before the work felt random and blurred boss and friend. Each step says what earns
+  // it, read from the app's own numbers; the owner keeps the dollar amounts on the Team pay screen.
+  const steps = () => { const x = HB(); if (!Array.isArray(x.paySteps) || !x.paySteps.length) x.paySteps = R.PAY_STEPS.map(s => Object.assign({}, s)); return x.paySteps; };
+  function stepCheck(n, s){ // [{t, ok}] for one step's needs, from numbers()
+    const out = [];
+    if (s.tasks) out.push({t:s.tasks+' tasks they can do alone (has '+n.skills+')', ok:n.skills >= s.tasks});
+    if (s.teach) out.push({t:s.teach+' tasks they can teach (has '+n.teach+')', ok:n.teach >= s.teach});
+    if (s.ontime) out.push({t:s.ontime+'% on time (has '+(n.ontimePct == null ? 'no clock records yet' : n.ontimePct+'%')+')', ok:n.ontimePct == null ? null : n.ontimePct >= s.ontime});
+    if (s.weeks) out.push({t:s.weeks+' weeks on the team (has '+(n.weeks == null ? 'no start date in the HR file' : n.weeks)+')', ok:n.weeks == null ? null : n.weeks >= s.weeks});
+    if (s.tasks || s.teach) out.push({t:'No open warnings', ok:!n.open});
+    return out;
+  }
+  // The highest step whose needs are all met (unknowns don't count as met), and what the next one still needs.
+  function earned(p){
+    const n = numbers(p), L = steps(); let at = 0;
+    L.forEach((s, i) => { if (stepCheck(n, s).every(c => c.ok === true)) at = i; });
+    const next = L[at + 1] || null;
+    return {n, at:L[at], next, missing:next ? stepCheck(n, next).filter(c => c.ok !== true) : []};
+  }
+  A.payEarned = earned;
+  function earnedCard(p){
+    const e = earned(p);
+    return h('div',{class:'card '+(e.next && !e.missing.length ? 'ok' : ''),role:'status'}, h('h3',null,'Has the work earned it?'),
+      h('p',null, h('b',null, p.n+' has reached: '+e.at.t+'. '), e.next ? (e.missing.length ? 'For '+e.next.t+' they still need: ' : 'Everything for '+e.next.t+' is met.') : 'That\'s the top step.'),
+      e.missing.length ? h('ul',null, e.missing.map(c => h('li',null, (c.ok === null ? '? ' : '○ ')+c.t))) : null,
+      h('p',{class:'small muted'},'From skill levels, the time clock and the HR file. A raise for a step not reached yet has nothing to point to, so it reads as a favor. Say what\'s missing instead.'));
+  }
+  function stepsCard(){
+    const L = steps(), mgr = isMgr();
+    const c = h('div',{class:'card'}, h('h2',null,'How raises are earned'),
+      h('p',{class:'small muted'},'The same steps for everyone. Reach a step and keep it up, and the raise comes at the next review, if the store\'s numbers can carry it.'),
+      h('ol',null, L.map(s => h('li',null, h('b',null, s.t+': '), s.note || '', h('span',{class:'small muted'}, [s.tasks ? ' · '+s.tasks+' tasks alone' : '', s.teach ? ' · teaches '+s.teach : '', s.ontime ? ' · '+s.ontime+'% on time' : '', s.weeks ? ' · '+s.weeks+' weeks' : ''].join(''))))));
+    if (A.skills && A.VIEWS.skills) c.append(h('a',{class:'btn ghost sm',href:'#/skills'},'See your skill levels'));
+    if (mgr){ const f = h('form',{class:'grid'}, L.map((s, i) => h('fieldset',{class:'grid g2'}, h('legend',null, 'Step '+(i+1)),
+        h('label',{class:'f'},'Name', h('input',{name:'t'+i,value:s.t,maxlength:'30'})), h('label',{class:'f'},'What it looks like', h('input',{name:'note'+i,value:s.note||'',maxlength:'120'})),
+        ...['tasks','teach','ontime','weeks'].map(k => h('label',{class:'f'}, {tasks:'Tasks alone',teach:'Tasks they teach',ontime:'% on time',weeks:'Weeks on the team'}[k], h('input',{type:'number',min:'0',name:k+i,value:String(s[k]||0)}))))),
+        h('button',{class:'btn sm',type:'submit'},'Save the steps'));
+      f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); L.forEach((s, i) => { s.t = String(d.get('t'+i)||s.t).trim() || s.t; s.note = String(d.get('note'+i)||'').trim(); ['tasks','teach','ontime','weeks'].forEach(k => s[k] = Math.max(0, +d.get(k+i) || 0)); }); A.save(); toast('Saved'); A.route(); });
+      c.append(h('details',null, h('summary',null,'Change the steps'), f)); }
     return c;
   }
 
@@ -122,6 +167,7 @@
     if (!mine.length) v.append(h('div',{class:'card'}, h('p',null, mgr ? 'No rules written yet. Start from the suggestions below: keep, change or skip each one.' : 'The owner hasn\'t written the store rules down yet. Ask them, or use "Message the owner".')));
     const byArea = {}; mine.forEach(r => (byArea[r.area || 'Other'] = byArea[r.area || 'Other'] || []).push(r));
     for (const a in byArea){ v.append(h('h2',{class:'sect'}, a)); byArea[a].forEach(r => v.append(ruleCard(r, mgr))); }
+    v.append(stepsCard());
     if (!mgr) return;
     const left = R.RULES.filter(r => !mine.some(x => x.sid === r[0]) && !HB().rulesSkip[r[0]]);
     if (left.length){
@@ -142,6 +188,7 @@
       'What was decided: '+c.what];
     if (c.reason) lines.push('', 'Why: '+c.reason);
     if (c.nums) lines.push('', 'The numbers behind it: '+c.nums);
+    if (c.step) lines.push('', 'Pay step reached: '+c.step.at+'.'+(c.step.next ? (c.step.missing.length ? ' For '+c.step.next+', still to do: '+c.step.missing.join('; ')+'.' : ' Everything for '+c.step.next+' is met.') : ''));
     if (c.rid && ruleText(c.rid)){ const r = rules().find(x => x.id === c.rid); lines.push('', 'The store rule: '+r.rule+(r.you ? ' (Why: '+r.you+')' : '')); }
     if (c.change) lines.push('', 'What would change it: '+c.change);
     if (c.revisit) lines.push('We\'ll look at it again by: '+A.fmtDate(c.revisit));
@@ -170,6 +217,9 @@
       h('label',{class:'f'},'Option B', h('input',{name:'ob',maxlength:'200',placeholder:'e.g. Cut one person\'s hours more'})),
       h('label',{class:'f'},'If nothing changes', h('input',{name:'on',maxlength:'200',placeholder:'e.g. Payroll is $400 over what January sales carry'})),
       h('label',{class:'f'},'What it costs the store, and what it costs them', h('textarea',{name:'cost',rows:'3',maxlength:'1000',placeholder:'Store: saves $180 a month. Them: about $90 less a month; they may look for a second job.'})));
+    if (kind === 'raiseyes' || kind === 'raiseno'){ const slot = h('div'), sel = f.querySelector('select[name="pid"]');
+      const draw = () => { const p = findP(sel.value); slot.replaceChildren(p ? earnedCard(p) : h('p',{class:'small muted'},'Pick the person to see whether the work has earned the next pay step.')); };
+      sel.addEventListener('change', draw); draw(); f.insertBefore(slot, sel.closest('label').nextSibling); }
     const money = K.ripple && A.ripplePanel ? h('div') : null; let rv = null;
     if (money){ f.append(h('details',null, h('summary',null,'See the money (Ripple effects)'), money)); A.ripplePanel(money, K.ripple, null, vals => { rv = vals; }); }
     f.append(
@@ -185,6 +235,7 @@
       if (g('same') === 'No' && !confirm('You said you wouldn\'t decide the same for someone else. That\'s the moment to stop and ask why. Save anyway?')) return;
       const c = {id:'c'+uid(), site:S().site, kind, pid:p ? p.id : '', pname:p ? p.n : '', at:new Date().toISOString(), by:A.me(),
         options:{a:g('oa'), b:g('ob'), none:g('on'), cost:g('cost')}, what:g('what'), reason:g('reason'), nums:g('nums'), rid:g('rid'), change:g('change'), revisit:g('revisit'), same:g('same'), ripple:rv || null};
+      if (p && (kind === 'raiseyes' || kind === 'raiseno')){ const e = earned(p); c.step = {at:e.at.t, next:e.next ? e.next.t : '', missing:e.missing.map(m => m.t)}; }
       HR().calls.push(c); A.save(); toast('Saved. Share the page, then mark it explained.'); printCall(c); A.go('calls'); });
     v.append(f, guideCard());
   }

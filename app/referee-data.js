@@ -46,9 +46,9 @@
       'You can plan your life, and you know what earns more hours.',
       'Steady schedules mean fewer call-outs and less turnover.',
       'If hours have to change, the reason is written down and shown to the person.'],
-    ['raise', 'Pay', 'Pay is looked at once a year at your review, or when you take on a new skill level. A raise needs the store\'s numbers to carry it.',
-      'You know when pay is looked at and exactly what moves it, so it\'s never a guessing game or a favor.',
-      'Raises the store can\'t carry end in cut hours for everyone. Tying pay to skills and numbers keeps it fair.',
+    ['raise', 'Pay', 'Raises follow the work, not the other way around. Each pay step lists what you can do alone and how steady you\'ve been. Reach the step, keep it up, and the raise comes at your next review, if the store\'s numbers can carry it.',
+      'You know exactly what moves your pay, so it\'s never a guessing game, a mood or a favor.',
+      'A raise given before the work feels random to everyone, including the person who got it. Tying pay to skills and steadiness keeps it fair and keeps the boss a boss.',
       'Not a discipline rule. If it\'s "not now", you\'re told why and what would change it.']];
 
   // Decisions that land on a person. ask: the questions the owner answers before deciding. ripple: lib/ripple.js kind.
@@ -80,6 +80,9 @@
     ['Same rule, same result', 'Before acting, ask what happened the last time someone else did the same thing.'],
     ['Explain the why, even when the answer is no', 'People take bad news far better when the reason is real and told with respect. The reason is what the app keeps for you.'],
     ['Never act on a complaint against you', 'If someone complained, asked for an accommodation or took protected leave, wait, write down only facts, and if you\'re unsure talk to an employment lawyer before any discipline.'],
+    ['Same boss every day', 'Be warm, but let pay, hours and discipline follow the written rules, never the mood or the friendship. Switching between friend and boss confuses people more than a steady, kind boss ever does.'],
+    ['Raises follow the work', 'Pay for what someone already does, by the pay steps everyone can read. A raise given early, to be nice or to keep someone happy, has nothing to point to and sets the next one up as a negotiation.'],
+    ['Know why they\'re here', 'Some people want the work, some want to be part of the place, some want to impress you. Ask early. The ones there to impress you need the work itself to become the reward, or they fade once they have.'],
     ['Cool off before a write-up', 'A day changes nothing about facts, and a lot about feelings. Nothing in a write-up should be news written in anger.'],
     ['Steps, not surprises', 'A talk, then a written warning, then a final warning. Each says what\'s expected and by when.'],
     ['Medical stays out', 'Health papers never go in the HR file or this app. "Can\'t lift over 20 lb until 1/15" is enough for the schedule.'],
@@ -100,7 +103,15 @@
     ['money', '💵', 'The drawer is off, or a money question', 'rule', 'drawer', ''],
     ['hurt', '🚑', 'Someone got hurt, fire, break-in, or a threat', 'emergency', '', ''],
     ['other', '❓', 'Something else', 'other', '', '']];
+  // Pay steps: what earns each step, from the app's own numbers. tasks = everyday tasks at "I can do it" (skills.js
+  // level 3+), teach = tasks at "I can teach it" (level 4), ontime = % on time over 90 days, weeks = weeks on the team.
+  // No dollar amounts here (staff read this); the owner keeps amounts on the Team pay screen.
+  const PAY_STEPS = [
+    {id:'s1', t:'Starting', tasks:0, teach:0, ontime:0, weeks:0, note:'Learning the basics with someone beside you.'},
+    {id:'s2', t:'Step 2', tasks:3, teach:0, ontime:90, weeks:8, note:'Opens or closes, counts the drawer and checks in a delivery alone.'},
+    {id:'s3', t:'Step 3', tasks:5, teach:0, ontime:90, weeks:26, note:'Runs a shift alone, handles the odd cases.'},
+    {id:'s4', t:'Lead', tasks:6, teach:2, ontime:95, weeks:40, note:'Trains others and is trusted to be in charge.'}];
   const LIMIT_DEFAULTS = {refund:25, discount:10, comp:15, special:40, supplies:40, early:'ask'};
 
-  window.SSReferee = {RULES, CALLS, FAIR, HR_GUIDE, SITUATIONS, LIMIT_DEFAULTS};
+  window.SSReferee = {RULES, CALLS, FAIR, HR_GUIDE, SITUATIONS, LIMIT_DEFAULTS, PAY_STEPS};
 })();
