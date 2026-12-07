@@ -146,7 +146,8 @@
     ['old', 'Printed before 1970'],
     ['jacket', 'Hardcover with its original dust jacket, price not clipped'],
     ['set', 'Out-of-print manga or a complete set'],
-    ['odd', 'Something else looks special (maps, plates, a known collectible)']];
+    ['odd', 'Something else looks special (maps, plates, a known collectible)'],
+    ['novel', 'Nothing turns up when we look it up']];
   const lookLinks = (l) => {
     const q = encodeURIComponent(l.isbn || [l.title, l.author].filter(Boolean).join(' '));
     return [['eBay sold', 'https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw=' + q],
@@ -197,6 +198,9 @@
     if (A.scanner && A.scanner.lookup){ try { const r = await A.scanner.lookup(isbn || code); if (r && r.title){ d.title = r.title; d.author = r.author || ''; if (!d.list && r.price && r.from === 'titles') d.list = +r.price; d.from = d.from || r.from; d.newOnHand = r.onhand; } } catch(e){} }
     if (!d.title && isbn){ try { const r = await Promise.race([fetch('https://openlibrary.org/search.json?limit=1&fields=title,author_name,first_publish_year&isbn=' + isbn), new Promise(res => setTimeout(() => res(null), 6000))]);
       const j = r && r.ok ? await r.json() : null, b = j && j.docs && j.docs[0]; if (b){ d.title = b.title || ''; d.author = (b.author_name || [])[0] || ''; d.year = b.first_publish_year || ''; d.from = 'Open Library'; } } catch(e){} }
+    // Nothing anywhere knows it (Christian, Dec 7: "when it's not anywhere, it's either very rare, which might be worth nothing, or
+    // it's very valuable"). Not a dead end: it goes to the person who has seen the most books.
+    if (!d.title){ d.novel = true; d.look = ['novel']; }
     return d;
   }
   async function onScan(code, how, raw){
@@ -219,6 +223,7 @@
     v.append(scanCard());
     if (draft) v.append(draftCard(set));
     if (looks().length) v.append(lookCard());
+    const learned = learnedCard(); if (learned) v.append(learned);
     v.append(pileCard(m));
     v.append(tierCard(m));
     if (isMgr()) v.append(settingsCard(m));
@@ -245,6 +250,7 @@
     list.addEventListener('change', () => { d.list = +list.value || null; if (d.list === drawn) return; d.price = null; if (list.isConnected) redraw(); });
     box.append(h('h2',null,'2. ' + (d.title || 'This book')), h('p',{class:'small muted'}, 'ISBN ' + d.isbn + (d.from ? ' · found in ' + d.from : ' · not found: type the title')),
       d.newOnHand > 0 ? h('p',{class:'small'}, 'You also have ' + d.newOnHand + ' new on the shelf. The used sticker keeps them apart at the register.') : '',
+      d.novel ? h('div',{class:'card soft', role:'note'}, h('b',null,'🔎 Nothing knows this one'), h('p',{class:'small'}, 'Shopify, our title list and Open Library have no record of it. That usually means one of two things: it\'s very rare and worth a lot, or it\'s obscure and worth little. Only someone who has seen a lot of books can tell, so it goes to the owner for a look. Type what you can see below.')) : '',
       h('div',{class:'grid small'}, h('label',null,'Title ', title), h('label',null,'Author ', author), h('label',null,'New price on the back ', list)));
     const chips = h('div',{class:'row', role:'radiogroup', 'aria-label':'Condition'});
     CONDS.forEach(c => chips.append(h('button',{type:'button', class:'btn sm ' + (d.cond === c.id ? '' : 'ghost'), role:'radio', 'aria-checked':String(d.cond === c.id), title:c.d,
@@ -262,6 +268,8 @@
       const looksBox = h('details',{class:'small', open:d.look.length ? '' : null}, h('summary',null, 'Worth a closer look? ' + (d.look.length ? '(' + d.look.length + ' ticked)' : '')));
       LOOK.forEach(([k, t]) => { const cb = h('input',{type:'checkbox', checked:d.look.includes(k)}); cb.addEventListener('change', () => { d.look = cb.checked ? d.look.concat(k) : d.look.filter(x => x !== k); });
         looksBox.append(h('label',{style:'display:block'}, cb, ' ' + t)); });
+      const why = h('textarea',{rows:2, 'aria-label':'What made you stop on this one?', placeholder:'What made you stop? e.g. "leather spine, no price anywhere, 1890s?"'}, d.lookWhy || ''); why.addEventListener('input', () => { d.lookWhy = why.value; });
+      looksBox.append(h('label',{class:'small', style:'display:block'}, 'What made you stop on this one? ', why));
       looksBox.append(hint('Anything ticked goes to the owner with price-check links, instead of getting a sticker now. Most books have none of these.'));
       box.append(looksBox);
       box.append(h('div',{class:'row'}, h('button',{class:'btn', type:'button', onclick:() => add(d, set)}, 'Add to the pile'),
@@ -275,7 +283,7 @@
     if (!d.title.trim()){ toast('Type the title, so the sticker and Shopify can say what it is.', {mood:'thinking'}); return; }
     const look = d.look.length || (!isMgr() && +d.price > set.staffMax);
     const l = {id:d.id, kind:'used', code:usedCode(d.isbn, d.cond), isbn:d.isbn, title:d.title.trim(), author:d.author.trim(), list:d.list, cond:d.cond, price:+(+d.price).toFixed(2),
-      qty:d.qty || 1, cost:d.cost === '' ? null : +d.cost, look:d.look.slice(), status:look ? 'look' : 'pile', by:A.me(), at:new Date().toISOString(), printed:0};
+      qty:d.qty || 1, cost:d.cost === '' ? null : +d.cost, look:d.look.slice(), lookWhy:(d.lookWhy || '').trim().slice(0, 500), novel:!!d.novel, status:look ? 'look' : 'pile', by:A.me(), at:new Date().toISOString(), printed:0};
     const same = U().lines.find(x => x.status === 'pile' && x.code === l.code);
     if (same && !look){ same.qty += l.qty; if (same.price !== l.price) toast('Same book, same condition: it keeps one price ($' + same.price.toFixed(2) + ') so the sticker code matches. Change it in the pile if needed.'); }
     else U().lines.unshift(l);
@@ -289,13 +297,23 @@
       hint('Check sold prices first: sold listings say what people really pay. Asking prices on AbeBooks are usually high. Then set the price and put it in the pile.'));
     looks().forEach(l => {
       const price = h('input',{type:'number', step:'0.01', min:'0', value:l.price.toFixed(2), 'aria-label':'Price for ' + l.title, style:'max-width:7em'});
+      const verdict = h('input',{type:'text', value:l.verdict || '', 'aria-label':'What it turned out to be', placeholder:'What it turned out to be, and how you could tell'});
+      const keep = () => { l.verdict = verdict.value.trim().slice(0, 500); };
       box.append(h('div',{class:'item'}, h('b',null, l.title), h('span',{class:'small'}, [condOf(l.cond).t, l.look.map(k => (LOOK.find(x => x[0] === k) || [0, k])[1].split(' (')[0]).join(', '), 'by ' + (l.by || '?')].filter(Boolean).join(' · ')),
+        l.lookWhy ? h('p',{class:'small'}, '“' + l.lookWhy + '”') : '',
         h('div',{class:'row small'}, lookLinks(l).map(([t, u]) => h('a',{href:u, target:'_blank', rel:'noopener'}, t))),
+        isMgr() ? h('label',{class:'small', style:'display:block'}, 'What it turned out to be ', verdict) : '',
         isMgr() ? h('div',{class:'row'}, h('label',{class:'small'},'Price $ ', price),
-          h('button',{class:'btn sm', type:'button', onclick:() => { l.price = +price.value || l.price; l.status = 'pile'; l.okBy = A.me(); A.save(); A.route(); }}, 'OK, into the pile'),
-          h('button',{class:'btn ghost sm', type:'button', onclick:() => { l.status = 'kept'; A.save(); toast('Kept out of the pile. List it on its own (Book Intake, eBay) if it\'s worth it.'); A.route(); }}, 'Sell it another way')) : null));
+          h('button',{class:'btn sm', type:'button', onclick:() => { keep(); l.price = +price.value || l.price; l.status = 'pile'; l.okBy = A.me(); A.save(); A.route(); }}, 'OK, into the pile'),
+          h('button',{class:'btn ghost sm', type:'button', onclick:() => { keep(); l.status = 'kept'; A.save(); toast('Kept out of the pile. List it on its own (Book Intake, eBay) if it\'s worth it.'); A.route(); }}, 'Sell it another way')) : null));
     });
     return box;
+  }
+  // What the owner found out about the odd ones: staff learn what to stop for (siloed know-how, written down).
+  function learnedCard(){
+    const L = U().lines.filter(l => l.verdict).slice(0, 15); if (!L.length) return null;
+    return h('details',{class:'card soft'}, h('summary',null,'What we learned from the odd ones (' + L.length + ')'),
+      h('ul',{class:'small'}, L.map(l => h('li',null, h('b',null, l.title), (l.lookWhy ? ' · spotted: ' + l.lookWhy : '') + ' · turned out: ' + l.verdict + (l.status === 'kept' ? ' (sold another way)' : ' (' + money(l.price) + ')')))));
   }
 
   function pileCard(m){

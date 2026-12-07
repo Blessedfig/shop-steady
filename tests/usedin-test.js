@@ -98,9 +98,21 @@ ok(csv.length === 2 && csv[1][9] === 'U9780140449136G' && csv[1][11] === 3 && cs
       const r = await new BD({ formats: ['code_128'] }).detect(c); return r.map(x => x.rawValue);
     }).catch(e => 'error: ' + e.message);
     ok(Array.isArray(read) && read[0] === 'U9780140449136G', tag + ': the sticker barcode reads back as U9780140449136G (' + JSON.stringify(read) + ')');
+    // nothing knows it: set aside as possibly novel, with the reason
+    await ctx.route('https://openlibrary.org/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"docs":[]}' }));
+    await box.fill('9780000000002'); await box.press('Enter'); await page.waitForSelector('#ub-draft input[aria-label="Title"]');
+    ok(/Nothing knows this one/.test(await txt()), tag + ': an unknown ISBN is flagged as possibly rare, not a dead end');
+    await page.locator('#ub-draft input[aria-label="Title"]').fill('Odd Leather Atlas');
+    await page.getByRole('radio', { name: 'Fair' }).click();
+    await page.getByLabel('What made you stop on this one?').fill('leather spine, no price anywhere');
+    await page.getByRole('button', { name: 'Add to the pile' }).click(); await page.waitForTimeout(200);
+    ok(/Set aside for a closer look \(2\)/.test(await txt()) && /leather spine, no price anywhere/.test(await txt()), tag + ': it waits for the owner with what made staff stop');
     // manager
     await go('manager', '#/usedin');
-    ok(/Download a Shopify import file/.test(await txt()) && await page.getByRole('button', { name: 'OK, into the pile' }).count() === 1, tag + ': manager gets the Shopify file and the price check');
+    ok(/Download a Shopify import file/.test(await txt()) && await page.getByRole('button', { name: 'OK, into the pile' }).count() === 2, tag + ': manager gets the Shopify file and the price check');
+    await page.getByLabel('What it turned out to be').last().fill('1890s county atlas, about $150 sold');
+    await page.getByRole('button', { name: 'Sell it another way' }).last().click(); await page.waitForTimeout(200);
+    ok(/What we learned from the odd ones \(1\)/.test(await txt()), tag + ': the owner\'s answer is kept so staff learn what to stop for');
     await page.getByRole('button', { name: 'OK, into the pile' }).click(); await page.waitForTimeout(200);
     ok(/The pile: 5 books/.test(await txt()), tag + ': checked copy joins the pile');
     if (OUT) await page.screenshot({ path: path.join(OUT, 'usedin-2-pile-' + tag + '.png'), fullPage: true });
