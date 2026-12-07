@@ -7,7 +7,8 @@
 //         far a finding carries: much body-language research is small lab studies, and some popular claims don't hold up.
 // The cast's body-language baselines for the comic stills live in docs/ART-BIBLE.md ("Body language matches the feeling").
 // Lessons: greet, talkers (Dec 4) and approach, upset, warmcap, voice, staffmeet, vendormeet, interview (Dec 7), built on
-// research round 23 (evidence/23-counter-engagement.md; records topic 'counter' in evidence-data.js).
+// research round 23 (evidence/23-counter-engagement.md; records topic 'counter' in evidence-data.js), plus oneboss, disclose,
+// turndown (Dec 7, round 24: evidence/24-hiring-and-team.md, topic 'staff').
 (function(){
   const B = window.SSBasicsData; if (!B) return;
   const CHECKED = '2026-12-04';
@@ -307,13 +308,115 @@
       ['"What would you do if" and past-behavior questions both work well.', 'Ingold et al., Journal of Business and Psychology, 2015', 'https://doc.rero.ch/record/332970/files/10869_2014_Article_9368.pdf', 'some']],
     links:[['Hiring you can trust','#/hire']],
     sources:['https://www.siop.org/tip-article/is-cognitive-ability-the-best-predictor-of-job-performance','https://doc.rero.ch/record/332970/files/10869_2014_Article_9368.pdf'],
-    unsure:['The studies are of bigger employers and many jobs; none are bookstores.']}
+    unsure:['The studies are of bigger employers and many jobs; none are bookstores.']},
+
+  oneboss: {ch:'people', ic:'🧭', t:'One voice: leading a small team fairly', min:5, who:'manager',
+    now:'Staff can only do it your way if "your way" is one way. Clear, consistent answers make people calmer and keep them longer, and they keep the store\'s decisions about the work, not about who\'s charming that day.',
+    tip:'Two owners or a lead and an owner? Before answering a staff question you haven\'t settled, say "Let me check our rule" and look it up in the app, instead of giving a new answer on the spot.',
+    owner:{by:'From the bookstore owner who built this app', say:['When two of us ran the store, staff learned to ask whichever owner would say yes, and we gave different answers. It was confusing for everyone, and I ended up being the strict one.',
+      'People you like, and who know how to make you feel good, can be the hardest to judge. Being kind to someone\'s hard situation is good; keeping a job open that the store can\'t afford isn\'t kindness to anyone in the long run.']},
+    short:['Across 96 studies, staff who get conflicting instructions or unclear roles are much less satisfied, more tense and more likely to want to leave (Jackson & Schuler, 1985). A boss who avoids decisions causes the same thing (Barling & Frone, 2017). So the first job of a small-store leader is one set of rules, written down, that every owner and lead gives the same way.',
+      'The second is judging the work, not the warmth. Flattery and favors raise how much a boss likes someone far more than how good their work is (Gordon, 1996), and friendships at work make honest feedback harder (Pillemer & Rothbard, 2018). Clear written criteria protect both you and them.'],
+    steps:['Write the house rules once (hours, breaks, phones, discounts, who decides what) and keep them in the app where everyone can see them.',
+      'Co-owners: agree who decides which areas. When a staffer asks one of you about the other\'s area, send them to the other.',
+      'When something new comes up, don\'t decide it alone in the moment. "Let me check and get back to you today," then decide together and add it to the rules.',
+      'Judge work by a short list you set ahead (on time, tasks done, customers helped, mistakes fixed), not by how a shift felt.',
+      'Cross-train so no one person is the only one who can do a job. Then a weak performer is a choice you can make, not a hostage situation.',
+      'Keep humor warm and never at someone\'s expense. Joke with the team, then be clear and plain when it\'s about the work.',
+      'If someone\'s life is hard, help in ways that don\'t depend on the job staying the same: flexible hours if the work allows, a reference, a warm goodbye if it can\'t.'],
+    numbers:[['Conflicting instructions','Strongly tied to lower satisfaction (-.48), more tension (.43) and wanting to quit (.34) across 96 studies (Jackson & Schuler, 1985)'],
+      ['Flattery','Raises a boss\'s performance ratings (r .23) much more than pay or promotion (.09) (Higgins et al., 2003)'],
+      ['Agreeableness and leading','Barely related (r .08); extraversion .31, conscientiousness .28 (Judge et al., 2002)']],
+    roles:{staff:'If two bosses tell you different things, say so kindly and ask which one to follow. That helps them.',
+      lead:'When you don\'t know the rule, check the app or ask; don\'t make one up for the shift.',
+      manager:'Hold a short monthly check of the rules list with the other owner. Add every new decision the same day.'},
+    deep:[
+      {t:'Why one voice matters so much', p:['Unclear and conflicting roles are among the most studied stressors at work. The effects on how people feel are large; the effects on rated performance are small. In a tiny store that still matters: tense people quit, and every quit costs weeks of training.',
+        'Couples who run a business together report more conflict over work and family decisions than other owners (Lee et al., 2024), so a written split of who decides what helps the marriage as much as the staff.']},
+      {t:'Liking vs the work', p:['Ingratiation works: across studies it raises how much a boss likes someone a lot, and their ratings somewhat. It works less when it\'s obvious. This isn\'t about suspecting people of manipulation; most charm is just friendliness. It\'s about deciding on a list you wrote before the shift.']},
+      {t:'The over-agreeable manager', p:['Being agreeable is a lovely trait at the counter and a hard one in a manager\'s chair: it is barely related to leading well (Judge et al., 2002). Nice managers do best with written rules and set check-ins, so the hard conversations happen on a schedule instead of only when things blow up.']},
+      {t:'How strong is the evidence?', p:['Strong for the cost of conflicting instructions and for how flattery sways bosses (meta-analyses). Some for cross-training and humor. Very little research is on 2-to-5-person shops or couples; the owner\'s experience above fits the research but is one store.']}],
+    ev:[['Unclear roles and conflicting instructions go with much lower satisfaction, more tension and more wanting to quit.', 'Jackson & Schuler, 1985 (meta-analysis, 96 articles)', 'https://www.smlr.rutgers.edu/sites/default/files/Documents/Faculty-Staff-Docs/AMetaAnalysisandConceptualCritique.pdf', 'strong'],
+      ['A boss who avoids decisions leaves staff with unclear and conflicting roles and more fatigue.', 'Barling & Frone, Stress and Health, 2017 (2,467 U.S. workers)', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5791740', 'some'],
+      ['Flattery and favors raise liking a lot more than performance ratings, and work less when obvious.', 'Gordon, Journal of Personality and Social Psychology, 1996 (meta-analysis)', 'https://experts.umn.edu/en/publications/impact-of-ingratiation-on-judgments-and-evaluations-a-meta-analyt/', 'strong'],
+      ['Work friendships make honest criticism harder and can look like favoritism; written decision criteria help.', 'Pillemer & Rothbard, Academy of Management Review, 2018 (Wharton summary)', 'https://knowledge.wharton.upenn.edu/article/managing-the-dark-side-of-workplace-friendships/', 'thin'],
+      ['Cross-training improved coordination and team results.', 'Marks et al., Journal of Applied Psychology, 2002', 'https://academicnewsletter.sufe.edu.cn/info/372606', 'some']],
+    links:[['Checklists','#/checklists'],['Team','#/team'],['Handbook','#/handbook']],
+    sources:['https://www.smlr.rutgers.edu/sites/default/files/Documents/Faculty-Staff-Docs/AMetaAnalysisandConceptualCritique.pdf','https://pmc.ncbi.nlm.nih.gov/articles/PMC5791740','https://experts.umn.edu/en/publications/impact-of-ingratiation-on-judgments-and-evaluations-a-meta-analyt/','https://knowledge.wharton.upenn.edu/article/managing-the-dark-side-of-workplace-friendships/','https://academicnewsletter.sufe.edu.cn/info/372606'],
+    unsure:['Most studies are in bigger workplaces; we found almost none on co-owned shops of 2 to 5 people.']},
+
+  disclose: {ch:'people', ic:'🫱', t:'When someone tells you about a disability or mental illness', min:4, who:'manager',
+    now:'Handled kindly and by the rules, this conversation keeps a good worker, protects the store legally, and makes your workplace one people trust. No HR department needed; just a few steps.',
+    tip:'Someone tells you about autism, anxiety, depression or another condition? Thank them, ask "What would help you do the job well?", and keep what they said private.',
+    short:['In Wisconsin, disability law covers any employer with even one employee (Wis. Stat. 111.32), not just the 15+ that federal ADA law covers. If someone asks for a change at work for a health reason, in any words, you talk it through together and make a reasonable change unless it\'s a real hardship for a business your size (Wisconsin DWD; EEOC).',
+      'Most fixes are small: different lighting, written instead of spoken instructions, a quieter task, a set break. You can ask what would help; you don\'t need a diagnosis, and you shouldn\'t ask for one unless the need isn\'t clear. People often fear telling an employer, so how you respond matters (Brohan et al., 2012).'],
+    steps:['Thank them for telling you. Keep your face and voice calm and warm.',
+      'Ask about the job, not the condition: "What would help you do the job well?" Don\'t guess what they need from what you\'ve read.',
+      'Talk options through together. Try their idea if it works for the store; if not, offer another that does.',
+      'If the need isn\'t obvious, you may ask for a short note from their doctor saying they need a change at work. Only what\'s needed, never their whole record.',
+      'Write down the change and the date, and keep any medical note in a separate private file, not with their regular papers.',
+      'Tell coworkers only what they need to know to make the change work ("Pat starts with the written list"), never why.',
+      'Check back in a couple of weeks: is it working? Adjust together.',
+      'Unsure what\'s required? The Job Accommodation Network (askjan.org) gives free advice, and the owner can call a lawyer.'],
+    numbers:[['Who Wisconsin\'s law covers','Employers with 1 or more employees (federal ADA: 15 or more)'],
+      ['Before a job offer','Ask only whether they can do the job\'s essential duties, with or without changes; no health questions']],
+    roles:{staff:'If you tell a boss about a condition, you can say it in plain words and ask for what helps. You don\'t have to share a diagnosis to start.',
+      lead:'If someone tells you, thank them and pass it to the owner privately. Don\'t share it with the team.',
+      manager:'Follow the steps, keep the note private, and decide within days, not weeks. A delay can itself break the rules.'},
+    deep:[
+      {t:'What you can and can\'t ask', list:['Before an offer: only whether they can do the essential parts of the job.',
+        'After they ask for a change: questions about what would help and, if it isn\'t obvious, a short note showing the need.',
+        'Never: their full medical history, or questions to coworkers about them.',
+        'You choose among changes that work; their preference counts, but the store doesn\'t have to pick the most expensive one.']},
+      {t:'Why kindness here is also good business', p:['People often hide conditions at work for fear of being treated differently, and hiding is draining (Brohan et al., 2012). An employee who feels safe telling you is one who stays, and the fix is often free.']},
+      {t:'How strong is the evidence?', p:['The rules are official federal and Wisconsin law, re-checked each January. How people feel about disclosing comes from a review of 48 studies. This is general information, not legal advice for a specific case.']}],
+    ev:[['Wisconsin\'s Fair Employment Act covers any employer with at least one employee.', 'Wisconsin Statutes 111.32(6)(a)', 'https://docs.legis.wisconsin.gov/document/statutes/111.31(3)', 'strong'],
+      ['Employers must make a reasonable accommodation unless it is a hardship for a business of that size; the employer picks among options that work.', 'Wisconsin Department of Workforce Development', 'https://dwd.wisconsin.gov/er/civilrights/discrimination/disability.htm', 'strong'],
+      ['A request can be in plain words; the employer talks it through, may ask for limited documentation if the need isn\'t obvious, and should act promptly.', 'EEOC, Enforcement Guidance on Reasonable Accommodation', 'https://www.eeoc.gov/node/130111', 'strong'],
+      ['Keep medical information confidential in a separate file; no disability questions before a job offer.', 'EEOC, ADA guide for small businesses', 'https://www.eeoc.gov/laws/guidance/ada-primer-small-business', 'strong'],
+      ['People fear disclosing mental illness at work; employers who know the law and have contact with people with mental illness respond better.', 'Brohan et al., BMC Psychiatry, 2012 (review of 48 studies)', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3298486', 'some']],
+    links:[['HR files','#/hr'],['Team','#/team']],
+    sources:['https://docs.legis.wisconsin.gov/document/statutes/111.31(3)','https://dwd.wisconsin.gov/er/civilrights/discrimination/disability.htm','https://www.eeoc.gov/node/130111','https://www.eeoc.gov/laws/guidance/ada-primer-small-business','https://pmc.ncbi.nlm.nih.gov/articles/PMC3298486'],
+    unsure:['Rules differ by state; these are federal and Wisconsin. For a hard case, call the Job Accommodation Network or a lawyer.']},
+
+  turndown: {ch:'people', ic:'✉️', t:'Turning applicants down kindly', min:3, who:'manager',
+    now:'In a small town, every applicant is also a customer, a neighbor and someone\'s cousin. A kind, quick no keeps them as all three.',
+    tip:'Decided against someone? Tell them within a few days, thank them by name, and give one honest, kind reason if you can.',
+    owner:{by:'From the bookstore owner who built this app', say:['We lost customers over how we handled people we didn\'t hire: some heard nothing back, and a hiring post made it worse. In a small town that gets around.']},
+    short:['Explaining your process and your decision makes applicants feel treated fairly and think better of the business, even when the answer is no (Truxillo et al., 2009, 26 studies). Applicants also see interviews and work tryouts as fairer than personality quizzes (Hausknecht et al., 2004).',
+      'Industry surveys add that rejected candidates with a good experience are more likely to apply again, send friends and keep shopping, and about half share a bad experience with others (Talent Board, 2020). Ghosting is the one sure way to lose them.'],
+    steps:['Tell everyone who applied what happens next and by when, and keep to it.',
+      'Say no within a few days of deciding. A short call for anyone you interviewed; a note for the rest.',
+      'Thank them by name, and give one honest, kind reason if you can ("We needed someone for weekday mornings").',
+      'Never compare them to who you picked, and don\'t post about the hire in a way that singles anyone out.',
+      'If they were close, say so, and ask if you can keep them in mind.',
+      'Welcome them back as a customer: "We\'d love to keep seeing you in the store."'],
+    numbers:[['Explanations','Raised applicants\' sense of fairness across 26 samples and 3,481 people (Truxillo et al., 2009)'],
+      ['Sharing a bad experience','About 52% of North American candidates (Talent Board, 2020; industry survey)']],
+    roles:{staff:'If a friend applied and didn\'t get it, let the owner tell them. Don\'t share hiring talk.',
+      lead:'Keep the applicant list and make sure everyone hears back.',
+      manager:'Put "everyone hears back within a week" in your hiring policy.'},
+    deep:[
+      {t:'What to say', list:['"Thank you for coming in, Jamie. We\'ve decided to go with someone whose hours fit what we need right now."',
+        '"You were a close second. Can I keep your name for the next opening?"',
+        '"We\'d love to keep seeing you in the store."']},
+      {t:'How strong is the evidence?', p:['Strong that explanations raise fairness (meta-analysis of experiments and field studies). The customer-loss numbers are industry surveys from bigger employers; no study we found looked at small towns, where the effect is likely bigger, not smaller.']}],
+    ev:[['Explaining the process and the decision raised applicants\' sense of fairness and their view of the employer.', 'Truxillo et al., International Journal of Selection and Assessment, 2009 (meta-analysis)', 'https://pure.ul.ie/en/publications/effects-of-explanations-on-applicant-reactions-a-meta-analytic-re/', 'strong'],
+      ['Applicants see interviews and work samples as the fairest hiring steps; fairness goes with liking and recommending the employer.', 'Hausknecht, Day & Thomas, Personnel Psychology, 2004 (meta-analysis)', 'https://web.pdx.edu/~mccunee/quant_621/Outlines/Hausknecht%202004%20Applicant%20Reactions.doc', 'some'],
+      ['Rejected candidates with a good experience are more likely to reapply, refer and buy; about half share bad experiences.', 'Talent Board CandE research, 2020', 'https://www.recruitingnewsnetwork.com/posts/cande-research-takeaway-10-the-business-impact-of-the-candidate-experience', 'thin']],
+    links:[['Hiring you can trust','#/hire']],
+    sources:['https://pure.ul.ie/en/publications/effects-of-explanations-on-applicant-reactions-a-meta-analytic-re/','https://web.pdx.edu/~mccunee/quant_621/Outlines/Hausknecht%202004%20Applicant%20Reactions.doc','https://www.recruitingnewsnetwork.com/posts/cande-research-takeaway-10-the-business-impact-of-the-candidate-experience'],
+    unsure:['"A few days" and "within a week" are our rules of thumb; studies show that explaining helps, not the best timing.']}
+
 
 
   };
 
   // the lead mentor's line, and an optional add-on (same shape as VOICE in basics-data.js)
   const VOICE = {
+    oneboss:['margot','Write it down once, and both of you say it the same way. Staff can\'t follow two maps.', 'augustus','I liked everyone who laughed at my jokes. That\'s why I stopped grading on laughter.'],
+    disclose:['margot','Thank them, ask what helps, keep it private. That\'s the whole policy, and it\'s the law.', 'roscoe','Easy one. Kind, quick, written down, and nobody else\'s business. You\'re already doing it right.'],
+    turndown:['augustus','In a town this size, the fellow you didn\'t hire is buying your books next week. Tell him no like you\'d want to be told.'],
     approach:['augustus','My wife browsed a hardware store for an hour once. Nobody bothered her. She bought a hammer to make a point. Say hello, then let them wander.', 'margot','Ignoring a customer and hovering over one cost you the same sale. The hello is the fix for the first; distance is the fix for the second.'],
     upset:['margot','Fix it, then explain it. In that order, every time.', 'augustus','A man once yelled at me about a book for ten minutes. I said sorry in the first one. The other nine were for him.'],
     warmcap:['margot','Friendly gets them in the door. Knowing the answer is what gets the order.', 'augustus','I smiled less when I sold the expensive ones. Not because I was sad. Because they were.'],
@@ -338,6 +441,26 @@
 
   // Simple steps + executive summary (learnkit.js; merged into SSLearnData by learn-data.js)
   window.SSCuesLearn = {
+    'lesson:oneboss': {
+      exec:['Conflicting instructions and an avoidant boss are strongly tied to tense, unhappy staff who quit (meta-analysis, strong).',
+        'One written set of rules; co-owners split who decides what and send staff to the right one.',
+        'Judge work on a list set ahead; flattery sways liking more than ratings (strong). Cross-train so no one is irreplaceable (some).',
+        'Owner evidence: two owners giving different answers led staff to play one against the other.'],
+      simple:[{t:'Write the house rules in the app.'},{t:'Agree with the other owner who decides what.'},{t:'If a rule is missing, say "Let me check," then decide together.'},
+        {t:'Judge work on a short list, not on feelings.'},{t:'Teach each job to at least two people.'},{t:'Joke kindly, then be clear about the work.'}]},
+    'lesson:disclose': {
+      exec:['Wisconsin disability law covers employers with even one employee (official).',
+        'Thank them, ask what helps, talk it through, make a reasonable change, act within days (official).',
+        'Ask for a short doctor\'s note only if the need isn\'t clear; keep it in a private separate file.',
+        'People often fear disclosing (review of 48 studies); a kind response keeps good workers.'],
+      simple:[{t:'Say thank you.'},{t:'Ask: "What would help you do the job well?"'},{t:'Agree on a change together.'},
+        {t:'Write it down. Keep any medical note in a private file.'},{t:'Tell coworkers only what they need, never why.'},{t:'Check back in two weeks.'}]},
+    'lesson:turndown': {
+      exec:['Explaining your process and decision makes applicants feel fairly treated (meta-analysis, strong).',
+        'In a small town, a rejected applicant is still a customer; ghosting loses them (industry surveys).',
+        'Say no within days, by name, with one kind reason; never compare them to who you picked.'],
+      simple:[{t:'Tell applicants when they will hear back.'},{t:'Say no within a few days.'},{t:'Thank them by name.'},
+        {t:'Give one kind reason if you can.'},{t:'Invite them to keep shopping with you.'}]},
     'lesson:approach': {
       exec:['Never ignore anyone: a quick, direct hello within seconds (the most-told complaint is being ignored).',
         'Then give room. Shoppers who feel watched leave the area and buy less.',
@@ -416,8 +539,35 @@
   // bodies follow the cast baselines in docs/ART-BIBLE.md.
   const SC = window.SSSitcomData;
   // Round 23 lessons (Dec 7): stills prompted, not drawn yet; listed as pending so the scene shows balloons and numbers.
-  if (SC && SC.PENDING) SC.PENDING.push('sitcom-approach-1','sitcom-upset-1','sitcom-warmcap-1','sitcom-voice-1','sitcom-staffmeet-1','sitcom-vendormeet-1','sitcom-interview-1');
+  if (SC && SC.PENDING) SC.PENDING.push('sitcom-approach-1','sitcom-upset-1','sitcom-warmcap-1','sitcom-voice-1','sitcom-staffmeet-1','sitcom-vendormeet-1','sitcom-interview-1','sitcom-oneboss-1','sitcom-disclose-1','sitcom-turndown-1');
   if (SC) Object.assign(SC.SCENES, {
+    'lesson:oneboss': {ep:'Two Bosses', trope:'Asking the other parent', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-oneboss-1',
+        feel:{sam:'sly: leaning on the counter, grinning, having just gotten a yes', walt:'easygoing: shrugging, palms up', june:'arms folded, eyebrow raised: she already said no'},
+        say:[['june','I said no phone breaks on Saturdays.', 22], ['sam','Walt said yes!', 50], ['walt','Did I? I might have. Is there a rule?', 80]],
+        numbers:{head:'Two answers to one question cost more than an awkward talk.',
+          rows:[['bad','A good staffer who quits over mixed messages: 20 hours of training at $15',300],['good','Ten minutes writing the rule in the app',3]],
+          note:'Example numbers. Conflicting instructions are strongly tied to tense staff who quit.'},
+        learn:'One written set of rules, said the same way by every boss. New question? "Let me check our rule."', step:3}
+    ]},
+    'lesson:disclose': {ep:'The Lights', trope:'The heart-to-heart in the back room', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-disclose-1',
+        feel:{sam:'nervous but brave: hands in pockets, eyes half up, telling something hard', walt:'warm and calm: sitting at Sam\'s level, nodding, open hands'},
+        say:[['sam','The buzzing lights in here... they make it really hard for me.', 25], ['walt','Thanks for telling me. What would help you do the job well?', 72]],
+        numbers:{head:'Most changes that keep a good worker are small.',
+          rows:[['bad','Replacing a good worker who quietly leaves',300],['good','A different bulb or task',8]],
+          note:'Example numbers. In Wisconsin, disability law covers employers with even one employee.'},
+        learn:'Thank them, ask what helps, agree on a change, keep it private.', step:2}
+    ]},
+    'lesson:turndown': {ep:'The Cousin', trope:'The small-town grapevine', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-turndown-1',
+        feel:{walt:'kind and direct: on the phone at the counter, soft smile', june:'approving: thumbs-up from the shelf'},
+        say:[['walt','You were a close second, Jamie. Can I keep your name?', 25], ['june','And now Jamie\'s mom still buys her mysteries here.', 75]],
+        numbers:{head:'In a small town, the applicant you turn down is still a customer.',
+          rows:[['bad','A family that stops shopping after being ghosted, a year',432],['good','A two-minute kind call',0]],
+          note:'Example numbers: two family members, one $18 book a month. Explaining your decision makes people feel fairly treated.'},
+        learn:'Say no within days, by name, with one kind reason; never compare them to who you picked.', step:3}
+    ]},
     'lesson:approach': {ep:'The Shadow', trope:'The overeager new hire', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-approach-1',
         feel:{sam:'over-eager: one step behind a browsing customer, leaning in, hands clasped, big hopeful grin', june:'amused, firm: at the front table, open palm calling Sam back, eyebrow raised'},
