@@ -539,7 +539,7 @@
   // bodies follow the cast baselines in docs/ART-BIBLE.md.
   const SC = window.SSSitcomData;
   // Round 23 lessons (Dec 7): stills prompted, not drawn yet; listed as pending so the scene shows balloons and numbers.
-  if (SC && SC.PENDING) SC.PENDING.push('sitcom-approach-1','sitcom-upset-1','sitcom-warmcap-1','sitcom-voice-1','sitcom-staffmeet-1','sitcom-vendormeet-1','sitcom-interview-1','sitcom-oneboss-1','sitcom-disclose-1','sitcom-turndown-1');
+  if (SC && SC.PENDING) SC.PENDING.push('sitcom-turndown-1');
   if (SC) Object.assign(SC.SCENES, {
     'lesson:oneboss': {ep:'Two Bosses', trope:'Asking the other parent', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-oneboss-1',

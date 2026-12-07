@@ -2016,5 +2016,205 @@
    "gaze"
   ],
   "note": "Phone stays on the right of the desk as the set plate has it; the long coiled cord crosses the desk (written into the call)."
+ },
+ "sitcom-approach-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn once: left wall bookcases (no window), June palm-out call-back."
+ },
+ "sitcom-upset-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Passed first draw."
+ },
+ "sitcom-warmcap-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn once: June palm-down settle, plain box set."
+ },
+ "sitcom-voice-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Passed first draw."
+ },
+ "sitcom-staffmeet-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Passed first draw; Sam asleep against stock shelving."
+ },
+ "sitcom-vendormeet-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn once: Walt bald crown + glasses on top per sheet."
+ },
+ "sitcom-interview-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn once: candidate made distinct from Sam."
+ },
+ "sitcom-oneboss-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Passed first draw."
+ },
+ "sitcom-disclose-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn once: Sam nervous-brave face; desk chair, no stool."
+ },
+ "sitcom-buyused-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Passed first draw; mold spots visible, shows the cull step."
  }
 }
