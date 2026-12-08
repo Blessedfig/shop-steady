@@ -2,6 +2,24 @@
 
 Newest first. One entry per run: date, item, what changed, tests run, anything unsure.
 
+## 2026-12-08, run 2 (1:43 PM Central)
+- Item 1, slice 1: merged PRs 79, 80, 81, 82, 83 into this branch, in order.
+- How the clashes were settled:
+  - `app/sw.js`: highest cache number, file list = both sides joined, stray cache names dropped; bumped to v127.
+  - `app/index.html`: PR 82's core-first page kept. New modules (golive.js, stock-data.js, connectai.js, connectai-data.js) went into `app/later.js`.
+  - `site-check.yml`: test lists joined.
+  - One-paste SQL: parts are now setup-status, push and ai-connect, in that order; `go-live-everything.sql` rebuilt.
+  - PR 79 deletes `deploy-functions.yml`, so PR 83's `store-mcp` no-verify flag moved into `go-live.yml`.
+  - `areas.js`: Learn tab (PR 82) plus golive (79), storeway (82) and connectai (83) in Settings; "Why the app is built this way" (81) sits under Learn > Why it works.
+  - `styles.css`: PR 82's phone header kept, plus PR 80's bottom padding.
+  - `prompts.json`: merged picture by picture; storyboard paths follow PR 82's move to `_art/sets`.
+- Tests on the combined branch:
+  - sql-apply: both passes clean, all SQL checks.
+  - e2e-smoke: 1096 screen checks, 0 failed.
+  - Also pass: sw-shell (174 offline files, 0 problems), why-notes, golive, fade-refresh, connectai, why, guides (29 guides x 4 roles), sitcom, backing.
+- Unsure: no phone screenshot taken this run (smoke test covers every screen at phone size). The original PRs 79-83 stay open until merge day; close them after this one merges.
+- Next run: slice 84-88.
+
 ## 2026-12-08, run 1 (9:43 PM Central, Dec 7 local)
 - Item 2a (Christian asked for it that evening, so it went ahead of item 1): mapped all 120 story cards from his Dec 7 talks
   to the lesson, course or screen each should appear in, and to the evidence round that backs or contradicts it.
