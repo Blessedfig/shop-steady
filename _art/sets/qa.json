@@ -2256,5 +2256,45 @@
    "gaze"
   ],
   "note": "Passed first draw; pen on the copyright page shows the check step."
+ },
+ "sitcom-postright-1": {
+  "date": "2026-12-08",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Passed first draw. Storyboard updated to the drawn pose (Sam's free hand in his pocket). June has a pencil tucked in her hair, not on her sheet; small, left in."
+ },
+ "sitcom-sellsocial-1": {
+  "date": "2026-12-08",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Passed first draw. ChatGPT put June behind the counter (staff side) instead of the customer side; the lesson still reads, so the storyboard was updated to match. Pencil in June's hair again (not on her sheet)."
  }
 }

@@ -166,7 +166,7 @@
   // Purpose rule: each gag is the lesson's mistake, and the takeaway line is the fix.
   const SC = window.SSSitcomData;
   // Not drawn yet: the script card shows until each still is drawn, checked (art QA rule) and added to ART.
-  if (SC && SC.PENDING) SC.PENDING.push('sitcom-postright-1', 'sitcom-socialmistakes-1', 'sitcom-sellsocial-1', 'sitcom-whichplatforms-1');
+  if (SC && SC.PENDING) SC.PENDING.push('sitcom-socialmistakes-1', 'sitcom-whichplatforms-1');
   if (SC) Object.assign(SC.SCENES, {
     'lesson:postright': {ep:'The Stock Photo', trope:'The makeover nobody asked for', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-postright-1',
