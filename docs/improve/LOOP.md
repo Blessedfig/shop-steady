@@ -52,4 +52,6 @@ not trickle reviews at him. Everything a run builds lands in **one draft pull re
   he writes the Midwest owner stories himself; quests off for new stores; book margin 50%, tabletop ~40-47%.
 - **Purpose rule:** no decorative art, jokes or copy that doesn't serve the lesson.
 - **Small:** one item, a diff a person can review in a few minutes. Never skip, weaken or delete a test to get green.
-- **Privacy:** no customer names, family or money details in code, commits or PR text.
+- **Privacy: this repository is public.** No customer or staff names, family, health or money details in code, commits or PR
+  text. Christian's story cards and anything from his private files stay in `/mnt/project-files/` until he OKs a card for
+  the app, knowing it becomes public.
