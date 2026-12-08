@@ -39,3 +39,23 @@ quietly cost you the records.
 4. **A mistake or an angry employee wiping records** (occasional, moderate). Staff are blocked; managers are logged; owner can undo.
 5. **A key leaking** (unlikely). Keys only in Supabase/GitHub secrets; rotate the service key if it ever appears anywhere else.
 6. **A bug in the access rules** (unlikely, tested on every change by tests/sql-apply.sh).
+
+## Dec 8 2026: end-to-end test before real use (tests/data-safety/)
+Tested signed in against a local copy of the live database, two devices at once, plus a Front desk login.
+Found and fixed (this PR, on top of the safekeep change above):
+1. **A Front desk login could not sync at all.** The database's masking read the team list as one flat list, but the
+   app keeps one per location, so every staff read failed; staff entries never left the device. (secure.sql)
+2. **A save that failed on bad wifi waited for the next edit** (or a tab switch) instead of trying again. Now it
+   retries by itself, and every 30 seconds.
+3. **Reloading with no connection signed the person out** and locked them out until the wifi was back. Now the same
+   person opens their copy offline and it syncs when the connection returns.
+4. **Sign-out right after an edit** left it unsent; the next person on a shared tablet could have it wiped. Now
+   sign-out sends first, and a different person signing in keeps the last person's unsent changes aside.
+5. **Expense list could drop an entry** when two devices added at once and one older entry had no id. Lists now merge
+   record by record either way.
+6. **Photos were only on the phone that took them** (receipts, damage claims, checklist proof). Now also in the shared
+   copy (app_photos), sent later if taken offline.
+7. **Guide ticks, "What will sell" likes, How you compare numbers and the What am I missing? answers** stayed on one
+   device. Now shared (compare/checkup manager-and-owner only).
+8. One area the database turned down stopped every other area from saving; now the rest still go.
+Still device-only on purpose: lesson progress, display preferences, an unfinished stock count or shelf photo count.
