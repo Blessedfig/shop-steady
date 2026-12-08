@@ -316,6 +316,15 @@ nav.side a.settings{margin-top:1rem;border-top:1px solid var(--line);border-radi
   body:not(.simple) nav.side a{flex-direction:column;gap:.15rem;padding:.4rem .1rem;font-size:.78rem;text-align:center;white-space:nowrap;min-height:56px;justify-content:center}
   body:not(.simple) nav.side .ic{font-size:1.2rem}
 }
+/* phones: the area tabs sit at the bottom, under the thumb (UX rule Nov 27, critique Dec 6); the floating Note and
+   Ask June buttons ride just above them, small, and the page leaves room so they never cover the last lines */
+@media (max-width:640px){
+  body:not(.simple):not(.kiosk) nav.side{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:29;background:var(--surface);border-top:1px solid var(--line);border-bottom:0;padding-bottom:max(.3rem,env(safe-area-inset-bottom));box-shadow:0 -6px 18px -12px rgba(20,50,35,.45)}
+  body:not(.simple):not(.kiosk) main{padding-bottom:170px}
+  body:not(.simple):not(.kiosk) .fab,body:not(.simple):not(.kiosk) .notefab{bottom:calc(76px + env(safe-area-inset-bottom))}
+  .fab,.notefab{padding:.45rem .85rem;min-height:44px;font-size:.9rem}
+  body.simple main{padding-bottom:110px}
+}
 /* scanners and camera (scan.js) */
 .camwrap:empty{display:none}
 .camwrap{margin-top:.6rem;display:grid;gap:.5rem;justify-items:start}
@@ -1009,12 +1018,43 @@ li.right{font-weight:600;color:var(--pine)}
 .rrtip{margin:0}
 /* a hidden grid stays hidden (Expenses' meal questions showed for every category: .grid's display beat [hidden]) */
 .grid[hidden]{display:none}
-/* Phones: every level gets the slim header (Dec 6 site review). The switchers, Password and Sign out sit behind Menu,
-   so the first screen shows the work, not the settings. Room at the bottom so the Note button never covers the last card. */
+/* lesson gem (Dec 6): the point in one line, the steps, then "Tell me more" */
+.bas-gem .bas-gem-t{font-size:1.15rem;font-weight:600;color:var(--pine);margin:.2rem 0 .6rem}
+.bas-more>summary{list-style:none;cursor:pointer;margin:.25rem 0;display:inline-flex}
+.bas-more>summary::-webkit-details-marker{display:none}
+.bas-more[open]>summary{margin-bottom:.75rem}
+.bas-more{display:grid;gap:1rem}
+
+/* shown while the app's files arrive on a first visit */
+.firstload{display:flex;flex-direction:column;gap:.4rem;max-width:30rem;margin:20vh auto 0;padding:1.2rem 1.4rem;text-align:center;color:#2f3b33}
+.firstload b{font-size:1.15rem}
+/* Critique Dec 6 (Design 4): on phones every level gets the one Menu button; View as, Help, Store, Password,
+   Safety and Sign out fold behind it (they took about 300 of 844 px on an owner's phone). */
 @media (max-width:640px){
-  .menubtn{display:inline-flex;align-items:center;gap:.35rem;min-height:48px;padding:.4rem 1rem;border-radius:99px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font-weight:700;cursor:pointer;margin-left:auto}
+  .menubtn{display:inline-flex;align-items:center;gap:.35rem;min-height:48px;padding:.4rem 1rem;border-radius:99px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font-weight:700;cursor:pointer}
   .top:not(.open) .topmore{display:none}
   .top.open .topmore{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.5rem .75rem;flex-basis:100%}
-  .top .brand{width:auto}
-  main{padding-bottom:96px}
+  .top .in{display:flex;flex-wrap:wrap;align-items:center}
+  .top .brand{flex:0 1 auto;width:auto;margin-right:0}
+  .top .menubtn{margin-left:auto;min-height:44px;padding:.3rem .9rem}
 }
+/* Painted icons (critique Dec 6): same footprint as the emoji they replace */
+.ic.pic{display:inline-flex;align-items:center;justify-content:center;line-height:0}
+.ic.pic img{width:1.6rem;height:1.6rem;object-fit:contain}
+nav.side .ic.pic img{width:1.7rem;height:1.7rem}
+.tile .ic.pic img{width:2.2rem;height:2.2rem}
+.tile.big .ic.pic img{width:3rem;height:3rem}
+@media (max-width:640px){nav.side .ic.pic img{width:1.6rem;height:1.6rem}}
+.tile .ic.pic{justify-content:flex-start}
+/* Critique Dec 6 (his OK): every tap target at least 44 px tall. Inline links inside text get an invisible
+   taller hit area (vertical padding on an inline link doesn't move the lines around it). */
+:where(main,header,.gate) :is(button,.btn,.linkbtn,a.btn,summary){min-height:44px}
+.btn.sm{min-height:44px}
+details > summary{min-height:44px}
+:where(main,.gate) a:not(.btn):not(.tile):not(.door):not(.crumb){position:relative}
+:where(main,.gate) a:not(.btn):not(.tile):not(.door):not(.crumb)::after{content:"";position:absolute;inset:-14px -3px}
+.top .brand{min-height:44px}
+.helpq{min-width:44px;min-height:44px}
+a.crumb,.backhome,.view > a:first-child{min-height:44px;display:inline-flex;align-items:center}
+/* Room at the bottom so the Note button never covers the last card (PR 80) */
+@media (max-width:640px){main{padding-bottom:96px}}

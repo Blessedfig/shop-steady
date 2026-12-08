@@ -188,6 +188,9 @@
     if (p){ const st = status(p); if (!st.finished){ const x = st.days[st.cur], t = x.left[0];
       return {kind:'plan', kicker:st.tr.unit+' '+(st.cur+1)+' of '+st.days.length+' · '+x.d.t, t:t.t, why:t.why, href:t.href || '#/ramp', min:t.min, task:t, plan:p,
         progress:{done:st.done, all:st.all}}; } }
+    // 1a. A new owner: quick start first (5 minutes), then the hand-over. One "Start here", never two.
+    const qs = A.quickStartLeft && A.quickStartLeft();
+    if (qs) return {kind:'start', kicker:'Start here · 1 of 2', t:qs.step ? 'Finish getting your store running (step '+(qs.step+1)+' of '+qs.of+')' : 'Get your store running', why:'Five short steps, about 5 minutes: your store, you, a helper and your register.', href:'#/start'};
     // 1b. A store nobody has written down yet: the hand-over is the first thing to do (owner and managers).
     if (isMgr() && !plans().length && A.handbook && !A.handbook.HB().who && A.viewOn('handover'))
       return {kind:'start', kicker:'Start here', t:'Set the store up so anyone can run it', why:'About 20 minutes. For taking over a store, opening a new one, or someone new joining.', href:'#/handover'};
@@ -331,7 +334,7 @@
     books:'The tax year in one place, tied to Shopify sales.', social:'Draft a post with a photo; the owner says OK; it goes out.',
     rewards:'Points on every sale, rewards customers use at the register.', events:'Log events and partners; the impact report builds itself.',
     opps:'Grants, loans and credits that fit this store, with deadlines.', ripple:'Move a slider and see every effect a money decision has.',
-    quests:'Small jobs worth points and sometimes a bonus.', calendar:'Everything coming up, on Today and in one list.',
+    quests:'Small jobs worth points and sometimes a bonus.', storeway:'Three answers about how your store talks; every screen follows them.', cwant:'Pick the closest kind of ask and the right screen opens.', calendar:'Everything coming up, on Today and in one list.',
     team:'Add each person, link their login so they clock in with one tap on their phone, and give them a PIN for the store tablet.', clock:'Tap Clock in when you start working. Your pay comes from these times.', timesheets:'Fix missed punches, then export for payroll.',
     logins:'Who can sign in, and at what level.', access:'Every account, key and code, who can get in, and where each one is kept. Never the password itself. Someone leaving? Make their checklist here.', setup:'The store\'s name, type and role names, and a download of all your data.',
     bizinfo:'Your business numbers, saved once, filled into vendor forms when you click.', papers:'The papers vendors ask for (EIN letter, resale certificates, signature, storefront photos), each with why they ask. Upload once, attach anywhere.', records:'Leases, loans, insurance and tax papers, sorted.',
@@ -397,7 +400,12 @@
         if (open){ open.remove(); open = null; q.setAttribute('aria-expanded','false'); return; }
         open = explain(id); (h1.closest('.head') || h1).after(open); q.setAttribute('aria-expanded','true'); }}, '?');
       h1.append(' ', q); }
-    const hs = document.getElementById('helpSel'); if (hs){ hs.value = mode(); if (!hs.dataset.on){ hs.dataset.on = '1'; hs.addEventListener('change', e => setMode(e.target.value)); } }
+    const hs = document.getElementById('helpSel'); if (hs){
+      // Until someone picks, the menu says so instead of showing a choice they never made.
+      const unset = !devMode() && !myPlan(); let o0 = hs.querySelector('option[value=""]');
+      if (unset && !o0){ o0 = document.createElement('option'); o0.value = ''; o0.disabled = true; o0.textContent = 'Not chosen yet'; hs.prepend(o0); }
+      if (!unset && o0) o0.remove();
+      hs.value = unset ? '' : mode(); if (!hs.dataset.on){ hs.dataset.on = '1'; hs.addEventListener('change', e => setMode(e.target.value)); } }
     if (mode() !== 'new') return;
     if (id === 'home'){ const fo = fadeOffer(); if (fo){ const hd = view.querySelector('.head, h1'); if (hd) hd.after(fo); else view.prepend(fo); } }
     if (A.helpFaded()) return; // used it enough: no first-time tip

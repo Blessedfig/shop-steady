@@ -106,6 +106,13 @@
   }
   // A module starts on when the location's business type lists it (or lists no modules at all); the owner can change it.
   const modState = m => ((S.mods[S.site]||{})[m]) || {on:!btype().modules || btype().modules.includes(m), tiers:(D.MODULES[m]||{}).tiers || D.TIERS.map(t=>t.id)};
+  // Painted icons (critique Dec 6) in the comic style, art/icons/<id>.webp, keyed by view or area id
+  // (list: art/icons/icons.json). Used on the tabs, the area doors and the Front desk buttons, where a whole row
+  // can be painted; screen grids keep emoji so one row never mixes the two. Anything without one keeps its emoji.
+  const PAINTED = new Set(["home", "money", "people", "stock", "grow", "learn", "settings", "checklists", "cwant", "pickup", "checkin", "till", "schedule", "clock", "jot", "ask", "handoff", "teamvoice", "quests", "training", "knowhow", "skills", "handbook", "scan", "orders", "vendors", "custmem", "bills", "taxlog", "safety"]);
+  const icon = (key, emoji) => PAINTED.has(key)
+    ? h('span',{class:'ic pic','aria-hidden':'true'}, h('img',{src:'art/icons/'+key+'.webp', alt:'', width:'64', height:'64', decoding:'async'}))
+    : h('span',{class:'ic','aria-hidden':'true'}, emoji);
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   // Signed in, "View as" offers only your own level and below (the database says which level you have).
   const myRank = () => window.SSApp && window.SSApp.myRole ? (RANK[window.SSApp.myRole] || 1) : 4;
@@ -115,9 +122,12 @@
   const listed = v => viewOn(v) && !VIEWS[v].hidden;
 
   // The first level (Front desk) gets a simple app: a few big buttons, no side menu, no level switcher.
-  const SIMPLE = [['jot','✍️','Customer wants a book'],['wantbook','⚡','Order a book for a customer'],['checklists','✅','Today\'s checklist'],['till','💵','Cash drawer'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
-                  ['out','📝','We\'re out of…'],['custvoice','🗣️','A customer asked'],['teamvoice','💬','Message the owner'],['schedule','📅','My schedule and pay'],
-                  ['handoff','🔁','Note for next shift'],['quests','⭐','Quests and bonuses'],['ask','🙋','Ask a question'],['training','🎓','Training'],['knowhow','🏪','How we do it here'],['skills','🪜','What I can do'],['handbook','📖','How this store runs']];
+  // Six daily buttons; the rest wait under "More" (critique Dec 6: 17 tiles was too many for the counter).
+  // "Customer wants…" is one door for books to order, quick notes, sold-out items and customer comments.
+  const SIMPLE = [['checklists','✅','Today\'s checklist'],['cwant','🙋','Customer wants…'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
+                  ['till','💵','Cash drawer'],['schedule','📅','My schedule and pay']];
+  const SIMPLE_MORE = [['handoff','🔁','Note for next shift'],['teamvoice','💬','Message the owner'],['ask','🙋','Ask a question'],['quests','⭐','Quests and bonuses'],
+                  ['training','🎓','Training'],['knowhow','🏪','How we do it here'],['skills','🪜','What I can do'],['handbook','📖','How this store runs']];
   const simple = () => S.tier === 'staff';
   // Front desk tiles show what is waiting behind them ("2 on hold", "3 of 5 done"). A module adds one with
   // SSApp.badges.pickup = () => ({t:'2 on hold', hot:true}); hot ones stand out. Empty or null shows nothing.
@@ -133,21 +143,23 @@
     const ho = window.SSApp.handoffCard ? window.SSApp.handoffCard() : null; if (ho) v.append(ho); // the last shift's note comes first
     const mc = window.SSApp.myClock ? window.SSApp.myClock() : null; if (mc) v.append(mc);
     const tile = (k, ic, t, href, cls) => { const b = badgeOf(k);
-      return h('a',{class:'tile big'+(cls ? ' '+cls : ''),href:href || '#/'+k,'aria-label':b ? t+', '+b.t : null}, h('span',{class:'ic','aria-hidden':'true'},ic), h('b',null,t),
+      return h('a',{class:'tile big'+(cls ? ' '+cls : ''),href:href || '#/'+k,'aria-label':b ? t+', '+b.t : null}, icon(k, ic), h('b',null,t),
         b ? h('span',{class:'badge'+(b.hot ? ' hot' : ''),'aria-hidden':'true'}, b.t) : null); };
     // One thing at a time: the end-of-day recap and "Do this next" (ramp.js) sit above the buttons.
     if (window.SSRamp){ const m = SSRamp.askMode && SSRamp.askMode(); if (m) v.append(m); const r = SSRamp.recap(); if (r) v.append(r); const c = window.SSJune ? SSJune.home() : SSRamp.card(); if (c) v.append(c); }
     const rf = window.SSTraining && SSTraining.refreshCard ? SSTraining.refreshCard() : null; if (rf) v.append(rf); // spaced quick-check refresher (training.js)
     // On a new person's first days, buttons their plan hasn't reached yet wait under "More" (never locked).
     const later = window.SSRamp && SSRamp.simpleLater ? SSRamp.simpleLater() : null;
-    const keys = SIMPLE.filter(([k]) => VIEWS[k] && viewOn(k));
+    const keys = SIMPLE.filter(([k]) => VIEWS[k] && viewOn(k)), moreKeys = SIMPLE_MORE.filter(([k]) => VIEWS[k] && viewOn(k));
     const tiles = keys.filter(([k]) => !later || !later.has(k)).map(([k,ic,t]) => tile(k, ic, t));
-    const waiting = later ? keys.filter(([k]) => later.has(k)).map(([k,ic,t]) => tile(k, ic, t)) : [];
+    const waiting = later ? [...keys, ...moreKeys].filter(([k]) => later.has(k)).map(([k,ic,t]) => tile(k, ic, t)) : [];
+    const more = moreKeys.filter(([k]) => !later || !later.has(k)).map(([k,ic,t]) => tile(k, ic, t));
     // Clock in right here on a tablet; phones keep the store tablet as the time clock.
     const tablet = Math.min(screen.width, screen.height) >= 600 && (navigator.maxTouchPoints > 0 || matchMedia('(any-pointer:coarse)').matches);
     const clock = VIEWS.clock && viewOn('kiosk');
     if (clock && (tablet || (window.SSApp.clockShared && window.SSApp.clockShared())) && !mc) tiles.unshift(tile('clock', '⏱️', 'Clock in or out', '#/clock'));
     v.append(h('div',{class:'bigtiles'}, tiles));
+    if (more.length) v.append(h('details',{class:'card later'}, h('summary',null, 'More: notes, training and your store\'s how-tos'), h('div',{class:'bigtiles'}, more)));
     if (waiting.length) v.append(h('details',{class:'card later'}, h('summary',null, waiting.length+' more buttons open up as your first days go'),
       h('div',{class:'bigtiles'}, waiting), h('button',{class:'linkbtn small',type:'button',onclick:()=>window.SSRamp.showAll()},'Show them all now')));
     const hint = clock && !tablet && !mc && window.SSApp.clockHint ? window.SSApp.clockHint() : null;
@@ -181,7 +193,7 @@
     const nav = $('nav'); nav.textContent = '';
     if (window.SSAreas && !simple()) return window.SSAreas.nav(nav, view);
     Object.keys(VIEWS).filter(listed).filter(k => k !== 'modules' || S.tier === 'owner')
-      .forEach(k => nav.append(h('a',{href:'#/'+k,'aria-current':k===view?'page':null}, h('span',{class:'ic','aria-hidden':'true'},VIEWS[k].ic), VIEWS[k].t)));
+      .forEach(k => nav.append(h('a',{href:'#/'+k,'aria-current':k===view?'page':null}, icon(k, VIEWS[k].ic), VIEWS[k].t)));
   }
   function fillSwitchers(){
     const ts = $('tierSel'), ss = $('siteSel'); ts.textContent = ''; ss.textContent = '';
@@ -206,6 +218,10 @@
     clampTier();
     basicTier();
     const m = (location.hash||'').match(/^#\/([a-z]+)(?:\/(.*))?/);
+    rendered = true;
+    if (m && !VIEWS[m[1]] && !allDone){ renderNav('home'); const main = $('main'); main.textContent = '';
+      main.append(h('div',{class:'view'}, h('div',{class:'card',role:'status'}, h('b',null,'Loading this screen…'), h('span',{class:'small'},'The app is still arriving on this device. It opens by itself in a moment.'))));
+      return; }
     // A screen this person can't open right now: explain why on the screen itself, don't drop them Home quietly.
     const blocked = m && VIEWS[m[1]] && !viewOn(m[1]) ? m[1] : null;
     current = m && VIEWS[m[1]] && viewOn(m[1]) ? m[1] : 'home';
@@ -397,11 +413,29 @@
     v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/home'},'← Home')));
   }
 
+  // Core first (Dec 6): index.html loads only the core; later.js fetches every other module after it.
+  // afterAll(fn) runs fn once every module has run (at once if they already have). The first screen waits up to
+  // 1.5 s for them (a cached visit is done by then); on slow internet it shows the core and refreshes when they arrive.
+  let allDone = false, rendered = false; const afterQ = [], doneQ = [];
+  const afterAll = fn => { if (allDone) { try { fn(); } catch(e){ console.error(e); } } else afterQ.push(fn); };
+  const whenAll = ms => new Promise(res => { if (allDone) return res(); doneQ.push(res); if (ms) setTimeout(res, ms); });
+  function laterDone(){
+    if (allDone) return; allDone = true;
+    afterQ.splice(0).forEach(fn => { try { fn(); } catch(e){ console.error(e); } });
+    doneQ.splice(0).forEach(r => r());
+    if (!rendered || $('app').hidden) return;
+    try { window.SSApp.fillSwitchers(); } catch(e){ console.error(e); }
+    // Don't wipe what someone is typing: then only the menu refreshes.
+    const f = document.activeElement, typing = f && $('main').contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && f.value;
+    if (typing) renderNav(current); else route();
+  }
+  // A page without later.js (all scripts listed in the HTML) is complete once it has loaded.
+  window.addEventListener('load', () => { if (!window.SSLater) laterDone(); });
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
   window.SSApp = {D, h, me, state:()=>S, save, toast, emote, copy, site, tier, btype, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges,
-    needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks};
+    needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone};
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------
   function gate(msg, err){ $('app').hidden = true; $('gate').hidden = false; const m = $('gateMsg'); m.textContent = msg||''; m.hidden = !msg; m.className = 'msg'+(err?' err':''); }
@@ -414,7 +448,8 @@
   $('demoBtn') && $('demoBtn').addEventListener('click', () => { try { sessionStorage.setItem('shop-steady-demo','1'); } catch(e){} location.reload(); });
   if (window.SSApp.demo){
     $('gate').hidden = true; $('app').hidden = false; $('whoEmail').textContent = 'Demo with sample data';
-    document.addEventListener('DOMContentLoaded', () => { fillSwitchers(); route(); }); if (document.readyState !== 'loading'){ fillSwitchers(); route(); }
+    const show = () => whenAll(1500).then(() => { const fl = document.getElementById('firstload'); if (fl) fl.remove(); fillSwitchers(); route(); });
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
     return;
   }
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {auth:{flowType:'implicit',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -469,7 +504,8 @@
   }
   // Start once every module script has run: a quick sign-in check could otherwise finish before sync.js loads,
   // leaving the device unsynced and at whatever level it last showed.
-  const boot = () => (window.SSIdle ? SSIdle.guard(sb) : Promise.resolve()).then(() => {
+  const boot = () => whenAll(1500).then(() => { const fl = document.getElementById('firstload'); if (fl) fl.remove(); return bootIn(); });
+  const bootIn = () => (window.SSIdle ? SSIdle.guard(sb) : Promise.resolve()).then(() => {
     sb.auth.onAuthStateChange((_e, session) => setTimeout(() => onSession(session), 0));
     sb.auth.getSession().then(({data}) => onSession(data.session));
   });

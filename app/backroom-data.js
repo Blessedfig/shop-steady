@@ -523,5 +523,5 @@
   };
   // After every script has run (a setTimeout here can fire before ramp.js has loaded).
   const addHelp = () => { if (A && A.addScreenTips) A.addScreenTips(HELP); };
-  if (typeof document !== 'undefined' && document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addHelp); else addHelp();
+  if (A && A.afterAll) A.afterAll(addHelp); else addHelp();
 })();

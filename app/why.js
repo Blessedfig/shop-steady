@@ -51,5 +51,5 @@
 
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('why')) t.modules.push('why'); });
   A.register({id:'why', name:'The reasons behind the app', what:'Why the store does each thing the way it does, with the research and sources behind it.', tiers:['staff','lead','manager','owner'],
-    views:{why:{t:'The reasons behind the app', ic:'🔬', render:libView, area:'grow', group:'Plans'}}});
+    views:{why:{t:'The reasons behind the app', ic:'🔬', render:libView, area:'learn', group:'Why it works'}}});
 })();

@@ -1,5 +1,7 @@
 // Sample data for Downtown Stube. Everything here is made up except the demo store's public name.
 // Replace with your own, or load from Supabase.
+// Sample dates are counted from today, so the demo never goes stale: day d of this month (never later than today).
+const SAMPLE_DAY = d => { const t = new Date(), day = Math.min(d, t.getDate()); return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(day).padStart(2,'0'); };
 window.APP_DATA = {
   TIMEZONE: 'America/Chicago',
   // Role tiers, lowest to highest. Owners manage managers, managers manage staff.
@@ -52,9 +54,9 @@ window.APP_DATA = {
       ]
     },
     exp: [
-      {site:'main', date:'2026-11-03', cat:'Inventory purchases', amt:412.50, note:'Publisher order (sample)'},
-      {site:'main', date:'2026-11-10', cat:'Rent or mortgage', amt:1800, note:'Sample'},
-      {site:'stays', date:'2026-11-12', cat:'Supplies', amt:96.00, note:'Towels and coffee (sample)'}
+      {site:'main', date:SAMPLE_DAY(3), cat:'Inventory purchases', amt:412.50, note:'Publisher order (sample)'},
+      {site:'main', date:SAMPLE_DAY(1), cat:'Rent or mortgage', amt:1800, note:'Sample'},
+      {site:'stays', date:SAMPLE_DAY(5), cat:'Supplies', amt:96.00, note:'Towels and coffee (sample)'}
     ]
   },
   EXP_CATS: ['Inventory purchases','Supplies','Shipping and postage','Rent or mortgage','Utilities','Phone and internet','Payroll','Payroll taxes','Insurance','Licenses and permits','Card processing fees','Software and subscriptions','Marketing and events','Meals (business)','Travel','Vehicle (actual costs)','Professional fees','Education and training','Repairs','Other']

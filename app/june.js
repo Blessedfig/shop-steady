@@ -205,7 +205,7 @@
     fab.hidden = !app || app.hidden || curView() === 'home' || !!(sheet && !sheet.hidden);
   }
   window.addEventListener('hashchange', () => { if (sheet && !sheet.hidden) sheet.hidden = true; setTimeout(placeFab, 0); });
-  document.addEventListener('DOMContentLoaded', () => setTimeout(placeFab, 300));
+  window.SSApp.afterAll(() => setTimeout(placeFab, 300));
   setTimeout(placeFab, 600);
 
   window.SSJune = {home, openSheet, answer, search};

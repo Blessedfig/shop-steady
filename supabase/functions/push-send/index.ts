@@ -1,0 +1,79 @@
+// Supabase Edge Function "push-send": phone alerts that arrive even with the app closed (Web Push).
+//   {action:"key"}  -> {key}  the store's public push key (the app needs it to turn alerts on). The key pair is made
+//                     here the first time and kept in public.push_keys, which only the server can read.
+//   {action:"send", kind, title, body, href}  -> {sent}  the device where something happened calls this; every OTHER
+//                     person whose level gets that kind and who turned it on gets it. Who gets what:
+//                       pickup  (a special order is on the hold shelf)  shift lead and up
+//                       reports (a checklist step reported not done)    manager and owner
+//                       team    (a new team post)                       manager and owner
+// Only signed-in people on the staff list can call it. Text is cut short and never includes customer details
+// beyond what the caller sends (the app sends a book title, not a customer's name).
+import { createClient } from "npm:@supabase/supabase-js@2";
+import webpush from "npm:web-push@3.6.7";
+
+const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "https://blessedfig.github.io";
+const cors = {
+  "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const RANK: Record<string, number> = { staff: 1, lead: 2, manager: 3, owner: 4 };
+const MIN: Record<string, number> = { pickup: 2, reports: 3, team: 3 };
+const cut = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "method" }, 405);
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const asUser = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+  });
+  const { data: u } = await asUser.auth.getUser();
+  const me = u?.user?.email?.toLowerCase();
+  if (!me) return json({ error: "signin" }, 401);
+  const { data: member } = await asUser.rpc("is_desk_member");
+  if (!member) return json({ error: "not-staff" }, 403);
+  // deno-lint-ignore no-explicit-any
+  let body: any;
+  try { body = await req.json(); } catch { return json({ error: "bad-json" }, 400); }
+
+  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  let { data: keys } = await admin.from("push_keys").select("public_key, private_key").eq("id", 1).maybeSingle();
+  if (!keys) {
+    const k = webpush.generateVAPIDKeys();
+    await admin.from("push_keys").insert({ id: 1, public_key: k.publicKey, private_key: k.privateKey });
+    ({ data: keys } = await admin.from("push_keys").select("public_key, private_key").eq("id", 1).maybeSingle());
+    if (!keys) return json({ error: "no-keys", detail: "Run the one-paste SQL (push.sql part) first." }, 500);
+  }
+  if (body.action === "key") return json({ key: keys.public_key });
+  if (body.action !== "send") return json({ error: "action" }, 400);
+
+  const kind = String(body.kind ?? "");
+  if (!(kind in MIN)) return json({ error: "kind" }, 400);
+  const payload = JSON.stringify({
+    title: cut(body.title, 60) || "Downtown Stube",
+    body: cut(body.body, 140),
+    href: /^#\/[a-z]+(\/[\w-]*)?$/.test(String(body.href ?? "")) ? body.href : "#/home",
+    tag: kind,
+  });
+  const { data: people } = await admin.from("desk_members").select("email, role");
+  const ok = new Set((people ?? []).filter((p) => (RANK[p.role] ?? 1) >= MIN[kind] && p.email !== me).map((p) => p.email));
+  const { data: subs } = await admin.from("push_subs").select("id, email, endpoint, p256dh, auth, kinds").contains("kinds", [kind]);
+  webpush.setVapidDetails(Deno.env.get("PUSH_CONTACT") ?? "mailto:alerts@example.com", keys.public_key, keys.private_key);
+  let sent = 0;
+  for (const s of (subs ?? []).filter((s) => ok.has(s.email))) {
+    try {
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 6 * 3600, urgency: "normal" });
+      sent++;
+      await admin.from("push_subs").update({ last_ok: new Date().toISOString() }).eq("id", s.id);
+    } catch (e) {
+      // 404/410: the device turned alerts off or the app was removed; forget it
+      // deno-lint-ignore no-explicit-any
+      const code = (e as any)?.statusCode;
+      if (code === 404 || code === 410) await admin.from("push_subs").delete().eq("id", s.id);
+    }
+  }
+  return json({ sent });
+});

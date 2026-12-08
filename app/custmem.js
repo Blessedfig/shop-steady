@@ -35,6 +35,8 @@
       owes:[{id:uid(), t:'Local History Sampler, $20 (sample)', at:today(), status:'open', by:'Sample'}]};
   }
   const peek = id => (A.demo ? M().cards : (((S().custmem || {})[site()] || {}).cards || {}))[id] || {};
+  // On the shared counter tablet, payment notes never show: customers stand right there (Christian, Dec 6).
+  const counter = () => !!(A.clockShared && A.clockShared());
   function card(id){ const c = M().cards[id] = M().cards[id] || {}; ['aka','likes','traits','notes','watch','tags','owes'].forEach(k => c[k] = c[k] || []); return c; }
   function custs(){ if (A.peopleData) { const P = A.peopleData(); return P.customers[site()] = P.customers[site()] || []; }
     const s = S(); s.people = s.people || {vendors:{}, customers:{}}; s.people.customers = s.people.customers || {}; return s.people.customers[site()] = s.people.customers[site()] || []; }
@@ -86,7 +88,7 @@
       ...String(c.likes||'').split(/[,;]/).map(x => ['likes', x.trim()]), ...(k.likes||[]).map(x => ['likes', x.t]),
       ...(k.traits||[]).map(t => ['trait', (TRAITS[t] || {}).t || t]), ...(k.notes||[]).map(x => ['note', x.t]), c.notes ? ['note', c.notes] : null,
       ...(k.watch||[]).filter(x => x.status !== 'done').map(x => ['notify', x.t]), ...(c.orders||[]).map(o => ['order', o.item]),
-      ...wants.map(x => ['wants', x.title || x.text]), ...(k.bought||[]).map(x => ['bought', x.t]), ...(k.tags||[]).map(t => ['tag', t]), ...(k.owes||[]).filter(x => !DONE.includes(x.status)).map(x => ['owes', x.t])];
+      ...wants.map(x => ['wants', x.title || x.text]), ...(k.bought||[]).map(x => ['bought', x.t]), ...(k.tags||[]).map(t => ['tag', t]), ...(counter() ? [] : (k.owes||[]).filter(x => !DONE.includes(x.status)).map(x => ['owes', x.t]))];
     return out.filter(f => f && f[1]).map(([f, t]) => ({f, t:String(t), w:norm(t).split(' ').filter(Boolean)}));
   }
   function search(q){
@@ -119,7 +121,7 @@
     if (held) bits.push(held+' waiting for pickup'); if (open) bits.push(open+' on order');
     const w = (k.watch||[]).filter(x => x.status === 'waiting').length; if (w) bits.push(w+' notify-me');
     const ow = (k.owes||[]).filter(x => x.status === 'open').length, ck = (k.owes||[]).filter(x => x.status === 'check').length;
-    if (ow) bits.push('not paid: '+ow); if (ck) bits.push('old unpaid to check: '+ck);
+    if (!counter()){ if (ow) bits.push('not paid: '+ow); if (ck) bits.push('old unpaid to check: '+ck); }
     if (k.pref) bits.push(PREF[k.pref] || k.pref);
     (k.traits||[]).slice(0, 2).forEach(t => bits.push(((TRAITS[t]||{}).t || t).toLowerCase()));
     return bits.join(' · ');
@@ -135,7 +137,7 @@
     custs().forEach(c => (peek(c.id).watch||[]).forEach(w => { if (w.status !== 'waiting') return; const it = inv.find(x => (+x.have||0) > 0 && covers(w.t, x.t)); if (it) out.push({c, w, it}); }));
     return out;
   }
-  function tellText(c, what){ return 'Hi '+first(c.n)+', it\'s '+A.site().name+'. '+what+' is in! We\'re holding it at the counter for you.'; }
+  function tellText(c, what){ return (A.storeWay ? A.storeWay.greet(c.n) : 'Hi '+first(c.n))+', it\'s '+A.site().name+'. '+what+' is in! We\'re holding it at the counter for you.'; }
   function tellRow(c, w, what){
     const t = tellText(c, what), sms = c.phone && c.updates !== false ? 'sms:'+c.phone.replace(/[^\d+]/g,'')+'?&body='+encodeURIComponent(t) : null,
       mail = c.email && c.updates !== false ? 'mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('It\'s in')+'&body='+encodeURIComponent(t) : null;
@@ -267,7 +269,9 @@
     const past = orders.filter(o => !live.includes(o)); if (past.length) ordCard.append(h('details',null, h('summary',null, past.length+' earlier'), h('p',{class:'small'}, past.map(o => o.item+' ('+o.status+', '+A.fmtDate(o.at)+')').join(' · '))));
     ordCard.append(h('a',{class:'btn ghost sm',href:'#/customers'},'Start a special order'));
     v.append(ordCard);
-    // not paid yet
+    // not paid yet (hidden on the shared counter tablet)
+    if (counter()) v.append(h('p',{class:'card soft small'},'Payment notes stay off the shared counter tablet, where customers can see the screen. Open this card on your own phone to see them.'));
+    else {
     const oIn = h('input',{type:'text',maxlength:'120','aria-label':'What they owe for',placeholder:'e.g. Count of Monte Cristo, $18'});
     const addO = () => { const t = oIn.value.trim(); if (!t) return oIn.focus(); k.owes.unshift({id:uid(), t, at:today(), status:'open', by:A.me()}); A.save(); A.route(); };
     oIn.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); addO(); } });
@@ -279,6 +283,7 @@
           x.status === 'check' ? h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ x.status = 'open'; x.checked = today(); A.save(); toast('Kept: still owed'); A.route(); }},'Still owed') : null,
           h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ x.status = 'off'; x.offAt = today(); x.offBy = A.me(); A.save(); toast('Let go'); A.route(); }},'Let it go'))))) : h('p',{class:'muted'},'They don\'t owe anything.'),
       h('div',{class:'quickjot'}, oIn, h('button',{class:'btn sm',type:'button',onclick:addO},'Add'))));
+    }
     // notify me
     const wIn = h('input',{type:'text',maxlength:'120','aria-label':'Tell them when this comes in',placeholder:'e.g. Black Butler 4, or anything new by Junji Ito'});
     const addW = () => { const t = wIn.value.trim(); if (!t) return wIn.focus(); k.watch.unshift({id:uid(), t, at:today(), status:'waiting', by:A.me()}); A.save(); toast('We\'ll remind you when it\'s in'); A.route(); };
@@ -440,6 +445,9 @@
   // ---------- the lookup screen ----------
   function whois(v){
     v.append(head('Customers · '+A.site().name, 'Who\'s this?', 'Type anything you remember about them. Their card comes up with what they ordered, what they like and your notes.'));
+    v.append(h('details',{class:'card soft small policy'}, h('summary',null,'What we keep about customers, and why'),
+      h('p',null,'Only what helps us serve them: what they ordered, what they like, how they want to hear from us, and anything they still owe. Nothing about health, family, money troubles, religion or politics, and no gossip.'),
+      h('p',null,'Only the manager and owner can see these cards. Payment notes never show on the shared counter tablet. A customer who asks can see what we keep about them, and we take it off if they want.')));
     if (!isMgr()){ v.append(h('div',{class:'card'}, 'Customer memory is for the store manager and the owner, so customers\' notes stay private. To find a special order, use ', h('a',{href:'#/customers'},'Customers'), '.')); return; }
     const sb = searchBox(); v.append(h('div',{class:'card'}, sb.el));
     { const q = (location.hash.split('?')[1] || ''); if (q){ sb.inp.value = decodeURIComponent(q); sb.show(); } }

@@ -146,7 +146,7 @@ declare
   em text := lower(coalesce(auth.jwt() ->> 'email', ''));
   t  public.trials;
 begin
-  if p_plan not in ('family', 'home', 'facility', 'agency', 'group', 'nurse', 'reduced', 'more_time', 'not_now') then
+  if p_plan not in ('store', 'family', 'home', 'facility', 'agency', 'group', 'nurse', 'reduced', 'more_time', 'not_now') then
     raise exception 'unknown plan';
   end if;
   update public.trials

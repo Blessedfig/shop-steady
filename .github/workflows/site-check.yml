@@ -24,6 +24,8 @@ jobs:
           node-version: 22
       - name: JavaScript syntax
         run: for f in shop-steady/app/*.js shop-steady/app/lib/*.js; do node --check "$f"; done
+      - name: Offline file list (every cached file exists)
+        run: node shop-steady/tests/sw-shell-test.js
       - name: Product fixer tests
         run: |
           node shop-steady/tests/fixrules-test.js
