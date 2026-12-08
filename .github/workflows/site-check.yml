@@ -28,6 +28,8 @@ jobs:
         run: |
           node shop-steady/tests/fixrules-test.js
           node --experimental-strip-types --no-warnings shop-steady/tests/product-fix-fn-test.mjs
+      - name: Owner money math (health coverage, write-off, hiring)
+        run: node shop-steady/tests/owner-money-test.js
       - name: Catalog file readers
         run: node shop-steady/tests/catalog-test.js
       - name: Orders all in? (vendor emails, matching, follow-ups)

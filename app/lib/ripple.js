@@ -491,10 +491,14 @@
   // effects anywhere a money decision happens (Decision planner, Loans, Equipment, Tax year).
   // opts: {kinds, start, only, title, values, onValues(v), onRecord(kind, rec), store, settings, onSettings(s), firstHire, auto, fromNote}
   let CFG = {};
+  const TABS = ['raise','hire','order','leftover','price','hours','purchase','loan','line','event'];
+  // add(kind, {kind, render, proof, stake, tab}) lets another file bring its own explainer (lib/ripple-owner.js:
+  // owner health insurance, its write-off, hiring to grow) without growing this file.
+  function add(k, d){ KINDS[k] = d.kind; RENDER[k] = d.render; if (d.proof) PROOF[k] = d.proof; if (d.stake) STAKE[k] = d.stake; if (d.tab !== false && !TABS.includes(k)) TABS.push(k); }
   function use(cfg){ CFG = Object.assign({}, CFG, cfg || {}); }
   function mount(el, opts){
     opts = Object.assign({}, CFG, opts || {});
-    const kinds = opts.only ? [opts.only] : (opts.kinds || ['raise','hire','order','leftover','price','hours','purchase','loan','line','event']).filter(k => KINDS[k]);
+    const kinds = opts.only ? [opts.only] : (opts.kinds || TABS).filter(k => KINDS[k]);
     const s = Object.assign({}, DEFAULTS, {cardFee:RATES.cardFee, itemize:false}, opts.settings || {});
     const st = opts.store || {}, touched = new Set(s.touched || []);
     // the store's own margin and average sale win, unless the owner typed their own
@@ -605,5 +609,6 @@
   }
   const panel = (el, kind, opts) => mount(el, Object.assign({}, opts || {}, {only:kind}));
 
-  window.Ripple = {RATES, KINDS, DEFAULTS, AUDIT, taxRate, payYear, employerCost, use, mount, panel};
+  window.Ripple = {RATES, KINDS, DEFAULTS, AUDIT, taxRate, payYear, employerCost, use, mount, panel, add,
+    ui:{h, $$, pct, num, step, bar, tiles, PER, PER_T}};
 })();
