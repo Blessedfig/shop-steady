@@ -45,6 +45,8 @@
     'guides.js',
     'papers-data.js',
     'papers.js',
+    'govpath-data.js',
+    'govpath.js',
     'access.js',
     'connectai.js',
     'sitcom-data.js',

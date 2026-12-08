@@ -39,7 +39,7 @@
              'Vendors':['vendors','vendorsetup']},
     grow:   {'Customers and community':['whois','customers','phone','custvoice','events','impact'], 'Get the word out':['social','post'], 'Plans':['decide','ripple','opps'], 'Your space':['space'], 'More':[]},
     learn:  {'Lessons':['basics','checkup','stories'], 'Why it works':['why','backing']},
-    settings: {'This store':['golive','start','setup','storeway','facts','bizinfo','papers','modules','logins','access','connectai','safety','scanner'], 'About this app':['credits']}
+    settings: {'This store':['golive','start','setup','storeway','facts','bizinfo','papers','govpath','modules','logins','access','connectai','safety','scanner'], 'About this app':['credits']}
   };
   // Screens reached by link only, so the right area lights up and the back link goes there.
   const HIDDEN_AREA = {lesson:'learn', story:'learn', shipment:'stock', decision:'grow', hrfile:'people', hirecand:'people', purchases:'money', course:'people', courseedit:'people', cashtrain:'home', opp:'grow', regular:'grow'};
