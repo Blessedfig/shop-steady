@@ -2336,5 +2336,25 @@
    "gaze"
   ],
   "note": "Walt cheers behind counter with the premium letter, Sam confused on customer side, June doubtful with tablet at counter end; hands 5 fingers, no pencil, set C matches."
+ },
+ "sitcom-socialmistakes-1": {
+  "date": "2026-12-08",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Walt behind counter shows his phone post with mug in other hand, Roscoe leans on counter end palm-out 'stop', briefcase on floor; hands 5 fingers, set C matches."
  }
 }
