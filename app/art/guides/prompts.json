@@ -2665,6 +2665,66 @@
         ],
         "Winter evening after closing, dark outside the windows. Camera A, to the window. Walt: in front of the window display table, holding up a blank help-wanted card in both hands at chest height, about to put it in the window, his cream mug on the window display table; pleased with himself: chin up, big smile. Margot: standing in the aisle near the counter, holding a calculator out toward Walt in one hand, the forefinger of her other hand tapping its screen; firm and warm: eyebrows raised, closed-mouth smile. Augustus: sitting on a stool in front of the counter's corner, one hand resting on his cane, the other raised with one finger up as if making a point; dry and knowing: half-lidded eyes, small closed smile. Placement, left to right: Walt, then Margot, then Augustus. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
       ]
+    },
+    {
+      "id": "sitcom-govorder-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "roscoe"
+      ],
+      "where": "Government paperwork lesson, scene 1 (Cold open)",
+      "camera": "shop-C",
+      "storyboard": true,
+      "redraw_call": [
+        "shop-C",
+        [
+          "walt",
+          "roscoe"
+        ],
+        "Winter afternoon. Camera C, at the counter. Walt: behind the counter, holding up an official-looking letter in both hands at chest height (a cream sheet with a gold foil seal and blank gray lines, no readable words), an opened envelope on the counter beside his cream mug; alarmed: eyebrows high, mouth open. Roscoe: on the customer side of the counter, leaning in toward the letter, one hand lifting his glasses to look closer, his briefcase in the other hand; knowing: one eyebrow up, small closed-mouth smile. Placement, left to right: Walt, then Roscoe. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+      ]
+    },
+    {
+      "id": "sitcom-shopifyconnect-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "margot"
+      ],
+      "where": "Shopify logins lesson, scene 1 (Cold open)",
+      "camera": "shop-C",
+      "storyboard": true,
+      "redraw_call": [
+        "shop-C",
+        [
+          "sam",
+          "margot"
+        ],
+        "Winter afternoon. Camera C, at the counter. Sam: behind the counter, tilting the register tablet up with one hand to show a small blank yellow sticky note stuck under it, pointing at the note with his other hand; proud and helpful: big grin. Margot: on the customer side of the counter, one hand on her hip, leather folio under the other arm, looking at the note over her glasses; patient disbelief: eyebrows raised, closed smile, head tilted. Placement, left to right: Sam, then Margot. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+      ]
+    },
+    {
+      "id": "sitcom-scanner-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june"
+      ],
+      "where": "Barcode scanner lesson, scene 1 (Cold open)",
+      "camera": "shop-B",
+      "storyboard": true,
+      "redraw_call": [
+        "shop-B",
+        [
+          "walt",
+          "june"
+        ],
+        "Winter afternoon. Camera B, to the nook. Walt: just past the staff picks table, aiming a handheld pistol-grip barcode scanner at a book he holds in his other hand, his cream mug on the staff picks table; frustrated: brow furrowed, glaring at the scanner. June: beside Walt, tablet tucked under one arm, her other hand open, palm up, gesturing toward the swing door to the back room; amused: one eyebrow up, closed-mouth smile. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+      ]
     }
   ],
   "settings": {

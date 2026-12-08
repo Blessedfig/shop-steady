@@ -66,6 +66,7 @@
     'credits-data.js',
     'shift-data.js',
     'social-learn-data.js',
+    'setup-learn-data.js',
     'stock-data.js',
     'basics.js',
     'learn-data.js',

@@ -5456,6 +5456,123 @@
      "feel": "dry, knowing: still, half-lidded eyes, small closed smile"
     }
    ]
+  },
+  {
+   "id": "sitcom-govorder-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Paperwork: the look-alike letter",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      552,
+      140
+     ],
+     "face": 180,
+     "does": "behind the counter, holding up an official-looking letter in both hands at chest height (a cream sheet with a gold foil seal and blank gray lines, no readable words), an opened envelope on the counter beside his cream mug",
+     "screen": [
+      0.58,
+      0.74,
+      0.42
+     ],
+     "feel": "alarmed: eyebrows high, mouth open, shoulders up, eyes on Roscoe"
+    },
+    {
+     "name": "roscoe",
+     "at": [
+      492,
+      175
+     ],
+     "face": 20,
+     "does": "on the customer side, leaning in toward the letter, one hand lifting his reading glasses to look closer, briefcase in the other hand",
+     "screen": [
+      0.72,
+      0.84,
+      0.56
+     ],
+     "feel": "knowing: one eyebrow up, small closed-mouth smile, unhurried lean"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-shopifyconnect-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Shopify: the sticky note",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      552,
+      140
+     ],
+     "face": 180,
+     "does": "behind the counter, tilting the register tablet up with one hand to show a small blank yellow sticky note stuck under it, pointing at the note with the other hand",
+     "screen": [
+      0.58,
+      0.74,
+      0.56
+     ],
+     "feel": "proud and helpful: big grin, eyebrows up, eyes on Margot"
+    },
+    {
+     "name": "margot",
+     "at": [
+      490,
+      170
+     ],
+     "face": 10,
+     "does": "on the customer side, one hand on her hip, leather folio under the other arm, looking at the note over her glasses",
+     "screen": [
+      0.72,
+      0.84,
+      0.62
+     ],
+     "feel": "patient disbelief: eyebrows raised, lips pressed in a closed smile, head tilted"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-scanner-1",
+   "set": "shop",
+   "cam": "B",
+   "title": "Scanner: beep",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      340,
+      365
+     ],
+     "face": 100,
+     "does": "just past the staff picks table, aiming a handheld pistol-grip barcode scanner at a book he holds in his other hand, his cream mug on the staff picks table",
+     "screen": [
+      0.45,
+      0.86,
+      0.5
+     ],
+     "feel": "frustrated: brow furrowed, lips pushed out, glaring at the scanner"
+    },
+    {
+     "name": "june",
+     "at": [
+      255,
+      378
+     ],
+     "face": 200,
+     "does": "beside Walt, tablet tucked under one arm, her other hand open, palm up, gesturing back toward the swing door to the back room",
+     "screen": [
+      0.62,
+      0.86,
+      0.46
+     ],
+     "feel": "amused: one eyebrow up, closed-mouth smile, head tilted toward the swing door"
+    }
+   ]
   }
  ]
 }
