@@ -10,17 +10,22 @@
 (function(){
   const A = window.SSApp; if (!A) return;
   const {h, head, toast} = A;
-  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow']; // 'catalog' is shared separately by count.js
+  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow','guideDone','guideReports','trends','compare','checkup']; // 'catalog' is shared separately by count.js
+  // Dec 8: guideDone/guideReports (ticks and "this step changed" reports on the how-to guides), trends (what you
+  // told What will sell) and the owner's compare/checkup answers used to stay on the device they were typed on.
   // Only a store manager or the owner can read or save these (supabase/private-areas.sql): staff phones never get them.
-  const PRIVATE = ['writeoffs','trips','pay','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem'];
+  const PRIVATE = ['writeoffs','trips','pay','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup'];
   // Only the owner can read or save these (supabase/payroll.sql). Shared only once the database says so.
   const OWNER_ONLY = ['payroll'];
   let ownerGateOk = false;
   // Newer private areas are shared only after the database confirms it keeps them private (supabase/hr.sql has run);
   // until then they stay on this device, so a manager's notes can never land somewhere staff could read them.
   const GATED = ['hr','decisions'];
+  // The areas shared since Dec 8 wait for supabase/photos.sql (it makes compare/checkup manager-and-owner only and
+  // lets the database take the new names); until it has run they stay on this device, as before.
+  const LATE = ['guideDone','guideReports','trends','compare','checkup']; let lateOk = false;
   let gateOk = false, oppsOk = false, hmOk = false, cmOk = false; // 'opps' waits for supabase/opportunities.sql, 'handmoney' for supabase/handover.sql, 'custmem' (customer memory) for supabase/secure.sql of Dec 4
-  const shareable = k => k === 'opps' ? oppsOk : k === 'handmoney' ? hmOk : k === 'custmem' ? cmOk : ((!GATED.includes(k) || gateOk) && (!OWNER_ONLY.includes(k) || ownerGateOk));
+  const shareable = k => LATE.includes(k) ? lateOk : k === 'opps' ? oppsOk : k === 'handmoney' ? hmOk : k === 'custmem' ? cmOk : ((!GATED.includes(k) || gateOk) && (!OWNER_ONLY.includes(k) || ownerGateOk));
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const REFUSED = /\b(big-removal|punch-changed|punch-removed|punch-time)\b/; // saves the database turns down for staff (secure.sql)
   const VKEY = 'shop-steady-sync';
@@ -35,21 +40,31 @@
     async put(k, v){ const db = await this.open(); return new Promise(ok => { const t = db.transaction('b','readwrite'); t.objectStore('b').put(v, k); t.oncomplete = ok; t.onerror = ok; }); } };
   const clone = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const saveVer = () => { try { localStorage.setItem(VKEY, JSON.stringify(ver)); } catch(e){} };
+  // The versions say "this device's copy matches the server's version N". If the copy itself could not be written
+  // (storage full, see shell.js), don't record the newer versions: an old copy plus a new version number would
+  // later be sent as if it were current and undo newer work.
+  const saveVer = () => { if (A.storageFull && A.storageFull()) return; try { localStorage.setItem(VKEY, JSON.stringify(ver)); } catch(e){} };
 
   // three-way merge: base = last agreed copy, l = this device, r = server
   const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
   const idList = a => Array.isArray(a) && a.length > 0 && a.every(x => isObj(x) && x.id != null);
+  // A list of records (objects). Records with an id merge one by one; a record without one (older entries, or a
+  // screen that forgot to give one) is matched by its whole contents, so two devices adding to the same list both
+  // keep their entries. (Before Dec 8 one record without an id made the whole list "this device wins", and the
+  // other device's new entries were dropped.)
+  const recList = a => Array.isArray(a) && a.length > 0 && a.every(isObj);
+  const keysOf = a => { const n = {}; return (Array.isArray(a) ? a : []).map(x => { if (x.id != null) return 'i:' + x.id; const s = 'j:' + JSON.stringify(x); n[s] = (n[s] || 0) + 1; return s + '#' + n[s]; }); };
   function merge(b, l, r){
     if (same(l, b)) return clone(r);
     if (same(r, b) || same(l, r)) return clone(l);
     if (isObj(l) && isObj(r)){ const out = {}, bb = isObj(b) ? b : {};
       new Set([...Object.keys(r), ...Object.keys(l)]).forEach(k => { const v = merge(bb[k], l[k], r[k]); if (v !== undefined) out[k] = v; }); return out; }
-    if ((idList(l) || Array.isArray(l) && !l.length) && (idList(r) || Array.isArray(r) && !r.length) && (l.length || r.length)){
-      const by = a => { const m = new Map(); (Array.isArray(a) ? a : []).forEach(x => isObj(x) && x.id != null && m.set(String(x.id), x)); return m; };
-      const B = by(b), L = by(l), R = by(r), out = [], seen = new Set();
+    if ((recList(l) || Array.isArray(l) && !l.length) && (recList(r) || Array.isArray(r) && !r.length) && (l.length || r.length)){
+      const by = a => { const m = new Map(), ks = keysOf(a); (Array.isArray(a) ? a : []).forEach((x, i) => isObj(x) && m.set(ks[i], x)); return m; };
+      const bl = Array.isArray(b) && b.every(isObj) ? b : [];
+      const B = by(bl), L = by(l), R = by(r), out = [], seen = new Set();
       const add = id => { if (seen.has(id)) return; seen.add(id); const v = merge(B.get(id), L.get(id), R.get(id)); if (v !== undefined) out.push(v); };
-      r.forEach(x => add(String(x.id))); l.forEach(x => add(String(x.id)));
+      keysOf(r).forEach(add); keysOf(l).forEach(add);
       return out; }
     return clone(l === undefined ? r : l); // both changed the same thing: this device's edit wins
   }
@@ -62,9 +77,9 @@
     if (r === undefined) return clone(l);
     if (l === undefined) return clone(r);
     if (isObj(l) && isObj(r)){ const out = {}; new Set([...Object.keys(r), ...Object.keys(l)]).forEach(k => { const v = mergeFirst(l[k], r[k]); if (v !== undefined) out[k] = v; }); return out; }
-    if ((idList(l) || Array.isArray(l) && !l.length) && (idList(r) || Array.isArray(r) && !r.length)){
-      const ids = new Set(r.map(x => String(x.id))), out = clone(r);
-      l.forEach(x => { if (!ids.has(String(x.id)) && !sample(x)) out.push(clone(x)); }); return out; }
+    if ((recList(l) || Array.isArray(l) && !l.length) && (recList(r) || Array.isArray(r) && !r.length)){
+      const ids = new Set(keysOf(r)), lk = keysOf(l), out = clone(r);
+      l.forEach((x, i) => { if (!ids.has(lk[i]) && !sample(x)) out.push(clone(x)); }); return out; }
     return clone(r);
   }
   function status(t, err){ lastErr = err ? t : ''; if (statusEl){ statusEl.textContent = t; statusEl.className = 'syncst'+(err ? ' err' : ''); }
@@ -96,6 +111,7 @@
   }
   async function readOne(k){ const r = await readDocs([k]); if (r.error) return r; const row = (r.data || [])[0]; return row ? {data:row} : {error:{message:'not found'}}; }
   async function pull(first){
+    await whenReady();
     const {data, error} = await readDocs(SHARED);
     if (error) throw error;
     const S = A.state(); let changed = false; const remote = {};
@@ -112,9 +128,11 @@
     return changed;
   }
   async function push(){
-    if (busy){ again = true; return; } busy = true;
-    let sentAny = false;
+    if (busy){ again = true; return busyDone; } busy = true;
+    let sentAny = false, stuck = '', bad = '', release; busyDone = new Promise(r => release = r);
+    clearTimeout(timer); clearTimeout(retryT);
     try {
+      await whenReady();
       const S = A.state();
       for (const k of SHARED){
         if (!mine(k)) continue;
@@ -130,18 +148,32 @@
             S[k] = clone(row.data); base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
             toast(error.message); sentAny = true; break;
           }
+          if (error && !/fetch|network|load failed|timed? ?out|jwt|auth|not-member/i.test(error.message || '') && error.code !== 'PGRST301'){
+            // the database turned down this one area (a rule it checks): keep it here, say so, and still send the others
+            bad = bad || (k + ': ' + error.message); break;
+          }
           if (error) throw error;
           if (nv > 0){ ver[k] = nv; base[k] = snap; IDB.put(k, snap); sentAny = true; break; }
           // someone else saved first: get theirs, merge, try again
           const {data:row, error:e2} = await readOne(k);
           if (e2) throw e2;
           S[k] = merge(base[k], S[k], row.data); base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
+          if (tries === 3) stuck = k; // four people saving this area at the same moment: keep it here and try again shortly
         }
       }
-      saveVer(); A.save(true); status('Saved'); if (sentAny) refresh(); // shows the ✓ Sent marks
-    } catch(e){ status(navigator.onLine === false ? 'Offline: changes are kept here and sync later' : 'Not synced yet: '+A.plain(e.message||'try again in a moment'), true); }
-    finally { busy = false; if (again){ again = false; schedule(); } }
+      saveVer(); A.save(true);
+      if (stuck) throw new Error('busy');
+      if (bad){ console.error('Not saved: ' + bad); throw new Error(bad.replace(/^\w+: /, '')); }
+      status('Saved'); retryIn = 0; if (sentAny) refresh(); // shows the ✓ Sent marks
+      if (A.photoQueue) A.photoQueue.pump();
+    } catch(e){
+      status(navigator.onLine === false ? 'Offline: changes are kept here and sync later' : 'Not synced yet: '+A.plain(e.message||'try again in a moment')+' Trying again by itself.', true);
+      // try again by itself: 5 s, 10 s, 20 s ... up to every 2 minutes, until it goes through
+      retryIn = Math.min(120000, retryIn ? retryIn * 2 : 5000); clearTimeout(retryT); retryT = setTimeout(() => { if (waiting()) push(); }, retryIn);
+    }
+    finally { busy = false; release(); if (again){ again = false; schedule(); } }
   }
+  let retryIn = 0, retryT = null, busyDone = Promise.resolve();
   function schedule(){ clearTimeout(timer); timer = setTimeout(push, 1200); }
 
   // roles
@@ -173,22 +205,24 @@
   // a short fingerprint of the email, so the device remembers whose copy it holds without keeping the address
   const tag = e => { let x = 5381; for (const c of String(e || '').toLowerCase()) x = ((x * 33) ^ c.charCodeAt(0)) >>> 0; return 'u' + x.toString(36); };
 
-  async function start(client){
-    sb = client;
-    try {
-      const me = tag(A.myEmail), was = localStorage.getItem(WHO);
-      if (was && was !== me){ await forget(); toast('This device had another person\'s copy of the store. It was cleared before loading yours.'); }
-      localStorage.setItem(WHO, me);
-    } catch(e){}
-    const who = document.getElementById('whoEmail');
-    if (who && !statusEl){ statusEl = h('span',{class:'syncst','aria-live':'polite'},''); who.after(statusEl); }
-    status('Connecting…');
+  // Who this person is and which areas their login may send. Asked once the connection works; if the app opened
+  // offline (a reload with no wifi), it asks again before the first save goes out, so nothing waits for a reload.
+  let ready = false;
+  const ROLEKEY = 'shop-steady-role'; // last level the database gave this device's person, for opening offline
+  async function init(){
     let r; try { r = await sb.rpc('my_role'); } catch(e){ r = {error:e}; }
-    A.myRole = r.error || !r.data ? 'staff' : r.data;
-    if (r.error) toast('Could not check your access level yet. Showing staff screens until it connects.');
+    if (r.error){
+      // offline: keep the level the database gave this person last time on this device, else staff screens
+      let last = null; try { const x = JSON.parse(localStorage.getItem(ROLEKEY) || 'null'); if (x && x.who === tag(A.myEmail)) last = x.role; } catch(e){}
+      A.myRole = last || 'staff';
+      if (!last) toast('Could not check your access level yet. Showing staff screens until it connects.');
+      applyRole(); throw r.error;
+    }
+    A.myRole = r.data || 'staff';
+    try { localStorage.setItem(ROLEKEY, JSON.stringify({who:tag(A.myEmail), role:A.myRole})); } catch(e){}
     // nothing private stays on a staff phone (only when the database really says staff, not on a network error)
-    if (!r.error && !(A.myRole === 'owner' || A.myRole === 'manager')){ const S = A.state(); PRIVATE.forEach(k => { delete S[k]; delete ver[k]; }); A.save(true); }
-    if (!r.error && A.myRole !== 'owner'){ const S = A.state(); OWNER_ONLY.forEach(k => { delete S[k]; delete ver[k]; }); A.save(true); }
+    if (!(A.myRole === 'owner' || A.myRole === 'manager')){ const S = A.state(); PRIVATE.forEach(k => { delete S[k]; delete ver[k]; }); A.save(true); }
+    if (A.myRole !== 'owner'){ const S = A.state(); OWNER_ONLY.forEach(k => { delete S[k]; delete ver[k]; }); A.save(true); }
     try { const n = await sb.rpc('my_name'); A.myName = n.error ? null : n.data; } catch(e){ A.myName = null; }
     // Two-step sign-in required (supabase/secure.sql) but not finished on this login: the database treats it as staff.
     try { const m = await sb.rpc('mfa_status'); A.mfa = m.error ? null : m.data; } catch(e){ A.mfa = null; }
@@ -196,21 +230,70 @@
       A.fixToast({msg:'Your '+A.tierName(A.mfa.listed_role)+' screens are locked until you turn on two-step sign-in for this login. It takes about 2 minutes.', fix:'#/safety', fixText:'Set it up'});
     // this person's own pay rate, if a manager linked their sign-in on the Team screen
     try { const p = await sb.rpc('my_pay'); A.myPay = p.error ? null : p.data; } catch(e){ A.myPay = null; }
-    try { const g = await sb.rpc('private_doc', {k:'hr'}), g2 = await sb.rpc('private_doc', {k:'decisions'}); gateOk = !g.error && g.data === true && !g2.error && g2.data === true; } catch(e){ gateOk = false; }
-    try { const g = await sb.rpc('owner_doc', {k:'payroll'}); ownerGateOk = !g.error && g.data === true; } catch(e){ ownerGateOk = false; }
-    try { const g3 = await sb.rpc('private_doc', {k:'opps'}); oppsOk = !g3.error && g3.data === true; } catch(e){ oppsOk = false; }
-    try { const g4 = await sb.rpc('private_doc', {k:'handmoney'}); hmOk = !g4.error && g4.data === true; } catch(e){ hmOk = false; }
-    try { const g5 = await sb.rpc('private_doc', {k:'custmem'}); cmOk = !g5.error && g5.data === true; } catch(e){ cmOk = false; }
+    const yes = async (fn, k) => { const g = await sb.rpc(fn, {k}); if (g.error && /fetch|network|load failed/i.test(g.error.message || '')) throw g.error; return !g.error && g.data === true; };
+    gateOk = (await yes('private_doc', 'hr')) && (await yes('private_doc', 'decisions'));
+    ownerGateOk = await yes('owner_doc', 'payroll');
+    oppsOk = await yes('private_doc', 'opps');
+    hmOk = await yes('private_doc', 'handmoney');
+    cmOk = await yes('private_doc', 'custmem');
+    lateOk = await yes('private_doc', 'compare');
     A.custmemShared = cmOk;
-    applyRole();
+    applyRole(); ready = true;
+  }
+  const whenReady = async () => { if (!ready) await init(); };
+
+  // Unsent changes of someone who signed out without a connection, kept aside when a different person signs in on
+  // the same device (the store tablet), and put back when they sign in again. Never wiped.
+  const PARK = 'shop-steady-parked';
+  const parked = () => { try { return JSON.parse(localStorage.getItem(PARK) || '{}') || {}; } catch(e){ return {}; } };
+  function park(was){
+    const S = A.state(), keep = {};
+    SHARED.forEach(k => { if (S[k] !== undefined && !same(S[k], base[k])) keep[k] = {data:clone(S[k]), base:clone(base[k]), ver:ver[k] || 0}; });
+    if (!Object.keys(keep).length) return 0;
+    const all = parked(); all[was] = Object.assign(all[was] || {}, keep, {});
+    try { localStorage.setItem(PARK, JSON.stringify(all)); } catch(e){ return -1; }
+    return Object.keys(keep).length;
+  }
+  function unpark(me){
+    const all = parked(), mine = all[me]; if (!mine) return 0;
+    const S = A.state(); let n = 0;
+    for (const k of Object.keys(mine)){ const x = mine[k]; if (!x || !SHARED.includes(k)) continue;
+      // put it back as an unsent change made on top of the copy it was made from; the next pull merges it with today's
+      S[k] = x.data; base[k] = x.base; if (x.ver) ver[k] = x.ver; else delete ver[k]; n++; }
+    delete all[me]; try { localStorage.setItem(PARK, JSON.stringify(all)); } catch(e){}
+    Object.keys(base).forEach(k => IDB.put(k, base[k])); saveVer(); A.save(true);
+    return n;
+  }
+
+  async function start(client){
+    sb = client;
+    const me = tag(A.myEmail);
     try { base = await IDB.all(); } catch(e){ base = {}; }
-    try { status('Loading…'); await pull(true); await push(); status('Saved'); }
-    catch(e){ status(/app_docs|save_doc|schema cache/.test(e.message||'') ? 'Shared saving is not set up yet' : 'Working offline for now', true); }
+    try {
+      const was = localStorage.getItem(WHO);
+      if (was && was !== me){
+        const n = park(was);
+        if (n < 0) toast('This device is full: the last person\'s unsent changes could not be kept aside. Ask them to sign in here first.');
+        else { await forget(); toast('This device had another person\'s copy of the store. It was cleared before loading yours'+(n ? ' (their '+n+' unsent change'+(n === 1 ? ' is' : 's are')+' kept aside for their next sign-in here).' : '.')); }
+      }
+      localStorage.setItem(WHO, me);
+    } catch(e){}
+    try { if (unpark(me)) toast('Your changes from last time on this device are being sent now.'); } catch(e){}
+    const who = document.getElementById('whoEmail');
+    if (who && !statusEl){ statusEl = h('span',{class:'syncst','aria-live':'polite'},''); who.after(statusEl); }
+    status('Connecting…');
+    try { await init(); } catch(e){}
+    applyRole();
+    try { status('Loading…'); await pull(true); await push(); }
+    catch(e){ status(/app_docs|save_doc|schema cache/.test(e.message||'') ? 'Shared saving is not set up yet' : 'Working offline for now: changes are kept here and sync later', true); }
     if (A.facts) A.facts.start(sb).catch(() => {}); // store facts have their own tables (facts.js, supabase/facts.sql)
     A.onSave = schedule; // every later save also goes to the server (see save() in shell.js)
-    setInterval(() => { if (document.visibilityState === 'visible' && !busy) pull().catch(() => {}); }, 30000);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull().then(() => push()).catch(() => {}); });
-    window.addEventListener('online', () => push());
+    // Every 30 seconds: pick up other people's changes, and send anything still waiting here (a save that failed on
+    // bad wifi tries again by itself; it doesn't wait for the next edit).
+    setInterval(() => { if (busy) return; if (document.visibilityState === 'visible') pull().then(() => waiting() && push()).catch(() => {}); else if (waiting()) push(); }, 30000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull().then(() => push()).catch(() => {}); else if (waiting()) push(); });
+    window.addEventListener('online', () => pull().then(() => push()).catch(() => push()));
+    window.addEventListener('pagehide', () => { if (waiting()) push(); });
   }
   // is this record (by id) on the server's copy yet? Used for the ✓ Sent marks.
   const seenCache = {};
@@ -219,8 +302,9 @@
     return seenCache[k].s.includes('"id":"'+id+'"'); }
   window.addEventListener('offline', () => status('Offline: changes are kept here and sync later', true));
   A.sync = {waiting, failing:() => !!lastErr, gateOk:()=>gateOk, oppsOk:()=>oppsOk, start, merge, mergeFirst, pull:() => pull(), push, onServer, forget,
-    flush: async () => { if (sb && waiting()) { try { await push(); } catch(e){} } return waiting(); },
-    clearWho: () => { try { localStorage.removeItem(WHO); } catch(e){} }};
+    // send what is waiting now (used before signing out); waits for a save already on its way
+    flush: async () => { if (!sb) return 0; clearTimeout(timer); for (let i = 0; i < 3 && (busy || waiting()); i++){ try { await busyDone; if (waiting()) await push(); } catch(e){} if (!busy && waiting() && lastErr) break; } return waiting(); },
+    clearWho: () => { try { localStorage.removeItem(WHO); } catch(e){} }, tag};
 
   // ---------- owner: Team logins ----------
   const NAMES = () => ({staff:A.tierName('staff'), lead:A.tierName('lead'), manager:A.tierName('manager'), owner:A.tierName('owner')});

@@ -80,7 +80,15 @@
   let S; try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch(e){ S = fresh(); }
   S.setup = S.setup || {};
   // save(true) stores on this device only; a plain save() also tells sync.js to send the change to the server.
-  function save(localOnly){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} if (!localOnly && window.SSApp && window.SSApp.onSave) window.SSApp.onSave(); }
+  // If this device's storage is full the write fails: say so plainly (once a minute at most) instead of silently
+  // losing it; the change still goes to the server when signed in, and sync.js stops trusting this device's copy.
+  let full = false, fullSaid = 0;
+  function save(localOnly){
+    try { localStorage.setItem(KEY, JSON.stringify(S)); full = false; }
+    catch(e){ full = true; if (Date.now() - fullSaid > 60000){ fullSaid = Date.now(); try { window.SSApp.toast('This device\'s storage is full, so changes can\'t be kept on it. Stay online so they reach the shared copy, and free up space (Settings > Storage).'); } catch(_){} } }
+    if (!localOnly && window.SSApp && window.SSApp.onSave) window.SSApp.onSave();
+    return !full;
+  }
   // Setup per location: the owner's name for it, its business type and any renamed tiers.
   const setupOf = id => { const base = D.SITES.find(x => x.id === id) || D.SITES[0]; const o = S.setup[base.id] || {};
     return {id:base.id, name:o.name || base.name, type:(D.BUSINESS_TYPES[o.type] ? o.type : base.type) || 'retail', tiers:o.tiers || {}}; };
@@ -398,7 +406,7 @@
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
   window.SSApp = {D, h, me, state:()=>S, save, toast, emote, copy, site, tier, btype, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges,
-    needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks};
+    needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, storageFull:() => full};
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------
   function gate(msg, err){ $('app').hidden = true; $('gate').hidden = false; const m = $('gateMsg'); m.textContent = msg||''; m.hidden = !msg; m.className = 'msg'+(err?' err':''); }
@@ -466,7 +474,12 @@
       user = null; mfaStep(false); gate(''); return; }
     if (user && user.id === session.user.id) return;
     const r = await sb.rpc('is_desk_member');
-    if (r.error || !r.data){ gate(r.error ? 'Could not check access. Try reloading.' : 'This email is not on the staff list yet. Ask the owner to add you.', true); await sb.auth.signOut(); return; }
+    // No connection (a reload on bad wifi): the same person who used this device last opens their copy and works
+    // offline; it syncs once the connection is back. Signing them out here used to lock them out until the wifi came back.
+    const net = r.error && (navigator.onLine === false || /fetch|network|load failed|timed? ?out/i.test(r.error.message || ''));
+    const sy = window.SSApp.sync, mine = sy && sy.tag && localStorage.getItem('shop-steady-who') === sy.tag(session.user.email);
+    if (net && !mine){ gate('No connection right now. Sign-in needs the internet the first time on this device; try again when you\'re back online.', true); return; }
+    if (!net && (r.error || !r.data)){ gate(r.error ? 'Could not check access. Try reloading.' : 'This email is not on the staff list yet. Ask the owner to add you.', true); await sb.auth.signOut(); return; }
     // Two-step sign-in: a login with an authenticator app set up types its code before the app opens.
     try { const {data:al} = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
       if (al && al.nextLevel === 'aal2' && al.currentLevel !== 'aal2'){ gate(''); mfaStep(true); return; } } catch(e){}

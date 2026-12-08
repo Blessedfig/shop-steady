@@ -81,7 +81,7 @@
           renews_on:d.get('renews_on') || null, ends_on:null, file_path:String(d.get('file_path') || '').trim() || null, facts:{}, sorted_by:'owner'};
         if (local()){ S().ownrec = S().ownrec || []; S().ownrec.push(Object.assign({id:A.uid(), created_at:new Date().toISOString()}, row)); }
         else { const r = await A.sb.from('owner_records').insert(row); if (r.error) return toast(/owner_records|schema cache|relation/.test(r.error.message) ? 'Business records aren\'t set up yet: run supabase/records.sql once.' : r.error.message); }
-        if (d.get('exp') && row.amount) (S().exp = S().exp || []).push({site:S().site, date:today(), cat:'Insurance', amt:row.amount, note:row.title+' · '+row.party});
+        if (d.get('exp') && row.amount) (S().exp = S().exp || []).push({id:A.uid(), site:S().site, date:today(), cat:'Insurance', amt:row.amount, note:row.title+' · '+row.party});
         if (d.get('cal') && row.renews_on) (S().cal = S().cal || []).push({id:A.uid(), site:S().site, date:row.renews_on, time:'', dur:30, t:'Insurance renews: '+row.title, kind:'event', note:'Call '+row.party+' a month before. Ask what changed.', by:A.me ? A.me() : ''});
         A.save(); toast('Saved to Business records'); f.reset(); load(); done(); });
       box.append(f, h('p',{class:'small muted'}, 'Saved in ', h('a',{href:'#/records'},'Business records'), '. Never type card or bank numbers here.'));

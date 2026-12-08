@@ -14,6 +14,7 @@
 --   papers.sql    business papers kit (owner only, private file storage)
 --   facts.sql     store facts: rooms, hours, routines and settings every feature reads (Dec 5)
 --   safekeep.sql  change log, delete and empty-table guards, 14-day undo, backup record (Dec 6)
+--   photos.sql    photos taken in the app kept in the shared copy, not only on one phone (Dec 8)
 begin;
 
 -- ######################################################################
@@ -4607,7 +4608,14 @@ begin
   if k in ('inv','receiving') then return public.strip_keys(d, array['cost','unitCost','margin']); end if;
   -- shifts: keep my own punches and anyone still clocked in; drop other people's finished punches
   ids := public.my_people();
-  select coalesce(array_agg(t ->> 'n'), '{}') into names from jsonb_array_elements(coalesce(d -> 'team', '[]'::jsonb)) t where t ->> 'id' = any(ids);
+  -- the team list is kept per location ({"main":[...]}); older copies had one flat list (Dec 8 fix: reading the
+  -- per-location list as a flat one made every Front desk read fail, so staff devices could not sync at all)
+  select coalesce(array_agg(t ->> 'n'), '{}') into names from (
+      select t from jsonb_each(case when jsonb_typeof(d -> 'team') = 'object' then d -> 'team' else '{}'::jsonb end) e,
+                    jsonb_array_elements(case when jsonb_typeof(e.value) = 'array' then e.value else '[]'::jsonb end) t
+      union all
+      select t from jsonb_array_elements(case when jsonb_typeof(d -> 'team') = 'array' then d -> 'team' else '[]'::jsonb end) t) z
+    where t ->> 'id' = any(ids);
   out := '{}'::jsonb;
   for s in select * from jsonb_each(coalesce(d -> 'punches', '{}'::jsonb)) loop
     out := out || jsonb_build_object(s.key, (select coalesce(jsonb_agg(p order by i), '[]'::jsonb) from jsonb_array_elements(case when jsonb_typeof(s.value) = 'array' then s.value else '[]'::jsonb end) with ordinality x(p, i)
@@ -5390,5 +5398,51 @@ revoke all on function public.safekeep_status() from public, anon;
 grant execute on function public.safekeep_status() to authenticated;
 
 select public.safekeep_status() is null as owner_only_ok;
+
+-- ######################################################################
+-- photos.sql
+-- ######################################################################
+-- Photos taken in the app (receipts on Tax records, damaged-shipment photos, checklist proof, imported paper scans)
+-- also kept in the shared database, so they are not only on the phone that took them (Dec 8 2026).
+-- Before this file they lived only in that device's browser storage: a lost phone, a cleared browser or a new tablet
+-- meant the photo was gone. The app keeps its own copy too and sends any photo still waiting when it is back online.
+-- Who can do what:
+--   anyone on the team adds the photos they take (staff photograph damage and checklist proof);
+--   a store manager or the owner sees every photo; others see the ones they took;
+--   only the owner removes one, and safekeep.sql's change log notes it.
+-- Running it again is safe.
+create table if not exists public.app_photos (
+  id         text primary key check (length(id) between 1 and 80),
+  data       text not null check (data like 'data:image/%' and length(data) < 3000000),
+  taken_by   text not null default lower(coalesce(auth.jwt() ->> 'email', '')),
+  created_at timestamptz not null default now()
+);
+alter table public.app_photos enable row level security;
+revoke all on public.app_photos from anon;
+grant select, insert, delete on public.app_photos to authenticated;
+
+drop policy if exists "team adds photos" on public.app_photos;
+create policy "team adds photos" on public.app_photos for insert to authenticated
+  with check (public.is_desk_member() and taken_by = lower(coalesce(auth.jwt() ->> 'email', '')));
+drop policy if exists "managers see all photos, others their own" on public.app_photos;
+create policy "managers see all photos, others their own" on public.app_photos for select to authenticated
+  using (public.is_desk_member() and (public.role_rank(public.my_role()) >= 3 or taken_by = lower(coalesce(auth.jwt() ->> 'email', ''))));
+drop policy if exists "owner removes photos" on public.app_photos;
+create policy "owner removes photos" on public.app_photos for delete to authenticated
+  using (public.is_desk_member() and public.my_role() = 'owner');
+
+-- Two owner screens whose answers used to stay on one device now go to the shared copy, readable by a store
+-- manager and the owner only: 'compare' (your own numbers on How you compare) and 'checkup' (What am I missing?).
+-- This is the full list of manager-and-owner areas (the one in customers.sql plus these two); a later file that
+-- redefines private_doc must keep them.
+create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup') $$;
+grant execute on function public.private_doc(text) to authenticated;
+
+-- Area names may have capitals now (guideDone, guideReports); the old check (lowercase only) turned them away.
+alter table public.app_docs drop constraint if exists app_docs_key_check;
+alter table public.app_docs add constraint app_docs_key_check check (key ~ '^[A-Za-z]{2,24}$');
+
+select count(*) as photos_saved from public.app_photos;
 
 commit;
