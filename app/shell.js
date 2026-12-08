@@ -234,7 +234,7 @@
   }
   window.addEventListener('hashchange', () => { if (!$('app').hidden) route(); });
 
-  // Front desk gets a slim header: the level and store switchers, Password and Sign out sit behind one Menu button.
+  // Front desk (and everyone on a phone, see styles.css) gets a slim header: the level and store switchers, Password and Sign out sit behind one Menu button.
   { const mb = $('menuBtn'), top = document.querySelector('header.top');
     if (mb && top){ mb.addEventListener('click', () => { const open = !top.classList.contains('open'); top.classList.toggle('open', open); mb.setAttribute('aria-expanded', String(open)); });
       window.addEventListener('hashchange', () => { top.classList.remove('open'); mb.setAttribute('aria-expanded','false'); }); } }
