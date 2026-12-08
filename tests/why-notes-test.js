@@ -64,7 +64,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await set({ sb: 'notables', tier: 'owner', hash: '#/shopify' });
   await page.waitForTimeout(300);
   t = await txt();
-  ok(/isn't set up in the database yet/.test(t) && /Open the SQL Editor/.test(t), 'Shopify with no tables says run go-live.sql, with links');
+  ok(/isn't set up in the database yet/.test(t) && /Open Finish setup/.test(t) && /SQL Editor/.test(t), 'Shopify with no tables points to Finish setup, with the by-hand SQL link');
 
   // 5. Module switched off: says so, with Modules link for the owner.
   await page.evaluate(() => { const A = window.SSApp, S = A.state(); S.mods[S.site] = S.mods[S.site] || {}; S.mods[S.site].weekly = { on: false, tiers: ['manager', 'owner'] }; A.save(true); });

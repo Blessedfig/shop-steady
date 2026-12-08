@@ -5,11 +5,12 @@
 # tests/sql-apply.sh checks that the built file matches its parts and applies cleanly, twice.
 set -euo pipefail
 SB="$(cd "$(dirname "$0")/.." && pwd)/supabase"
-PARTS=(go-live books handover secure customers papers facts)
+PARTS=(go-live books handover secure customers papers facts setup-status)
 OUT="$SB/go-live-everything.sql"
 {
 cat <<'HEAD'
 -- ONE PASTE FOR EVERYTHING (built by tools/build-one-paste.sh; do not edit by hand, edit the part files and rebuild).
+-- GitHub applies this by itself on every merge to main (.github/workflows/go-live.yml). By hand, if ever needed:
 -- Supabase > SQL Editor > New query > paste this whole file > Run. All or nothing: if any part fails, nothing changes.
 -- Running it again is safe. It assumes the base files are already live: setup, sync, private-areas, staff-safety,
 -- ask, morning-run. (They have been since November. If this is a brand-new Supabase project, run those six first.)
@@ -24,6 +25,7 @@ cat <<'HEAD'
 --   customers.sql customer memory (manager and owner only)
 --   papers.sql    business papers kit (owner only, private file storage)
 --   facts.sql     store facts: rooms, hours, routines and settings every feature reads (Dec 5)
+--   setup-status.sql what the owner's Finish setup screen reads (database version, Shopify connected, scopes)
 begin;
 HEAD
 for p in "${PARTS[@]}"; do

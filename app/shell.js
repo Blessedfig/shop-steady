@@ -327,11 +327,13 @@
     } else box.append(h('p',null,'Pick '+tierName(min)+' in "View as" at the top.'));
     return box;
   }
-  // "Run supabase/x.sql": the SQL Editor and the file itself, one tap each (the owner's job; others are told to ask).
+  // "Run supabase/x.sql": Finish setup (automatic updates), or the SQL Editor and the file itself, one tap each (the owner's job; others are told to ask).
   const REPO = 'https://github.com/blessedfig/shop-steady/blob/main/supabase/';
   function sqlLinks(file){
     if (window.SSApp.myRole && window.SSApp.myRole !== 'owner') return h('span',{class:'small'},' Ask the owner to do this.');
-    return h('span',{class:'sqllinks small'}, ' ', ext(SUPA.sql(),'Open the SQL Editor','linkbtn'), file ? [' · ', ext(REPO+file, 'Open '+file, 'linkbtn')] : null);
+    // Since Dec 6 GitHub applies every database file by itself (Finish setup turns that on), so lead with that;
+    // the SQL Editor stays as the by-hand fallback.
+    return h('span',{class:'sqllinks small'}, ' ', h('a',{class:'linkbtn',href:'#/golive'},'Open Finish setup'), ' · by hand: ', ext(SUPA.sql(),'SQL Editor','linkbtn'), file ? [' · ', ext(REPO+file, file, 'linkbtn')] : null);
   }
   // A thing that needs a setting outside the app (a Supabase secret, a SQL file, a deployed function).
   // whyCard('The AI key is not set', 'Add ANTHROPIC_API_KEY ...', [['Open Supabase secrets', SUPA.secrets()]])
@@ -355,7 +357,7 @@
     if (/not-configured|no-key/.test(code || '')) { msg = 'This needs a key that is not saved in Supabase yet ('+(SECRET[name] || 'see the setup notes')+').'+(owner ? '' : ask); fix = SUPA.secrets(); }
     else if (code === 'bad-key') { msg = 'Supabase has a key for this, but the provider turned it down ('+(SECRET[name] || 'key')+'). Paste a fresh one.'+(owner ? '' : ask); fix = SUPA.secrets(); }
     else if (code === 'limit') msg = 'That\'s today\'s limit for this login. It resets tomorrow.';
-    else if (code === 'not-set-up') { msg = 'This needs one database step first (a setup file run once in Supabase).'+(owner ? '' : ask); fix = SUPA.sql(); }
+    else if (code === 'not-set-up') { msg = 'This needs the latest database update. Finish setup shows the one-time step that makes updates automatic.'+(owner ? '' : ask); fix = '#/golive'; }
     else if (code === 'no-stripe') { msg = 'The store\'s Stripe key is not saved yet (Supabase secret PHONE_STRIPE_KEY).'+(owner ? '' : ask); fix = SUPA.secrets(); }
     else if (code === 'owner-only') msg = 'Only the '+tierName('owner')+' can do this. Your login is set as '+tierName(A.myRole || S.tier)+'.';
     else if (code === 'manager-only') msg = 'Only a '+tierName('manager')+' or the '+tierName('owner')+' can do this. Your login is set as '+tierName(A.myRole || S.tier)+'.';
