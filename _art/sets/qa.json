@@ -2296,5 +2296,25 @@
    "gaze"
   ],
   "note": "Passed first draw. ChatGPT put June behind the counter (staff side) instead of the customer side; the lesson still reads, so the storyboard was updated to match. Pencil in June's hair again (not on her sheet)."
+ },
+ "sitcom-whichplatforms-1": {
+  "date": "2026-12-08",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Passed first draw: two phones in two hands, Margot's folio held under her folded arm."
  }
 }
