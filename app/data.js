@@ -2,6 +2,15 @@
 // Replace with your own, or load from Supabase.
 // Sample dates are counted from today, so the demo never goes stale: day d of this month (never later than today).
 const SAMPLE_DAY = d => { const t = new Date(), day = Math.min(d, t.getDate()); return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(day).padStart(2,'0'); };
+// The demo store's regular bills for each earlier month of this year, so its tax year and history read like a real store's.
+const SAMPLE_MONTHS = () => { const t = new Date(), out = [];
+  for (let m = 0; m < t.getMonth(); m++){ const d = day => t.getFullYear()+'-'+String(m+1).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+    out.push({site:'main', date:d(1), cat:'Rent or mortgage', amt:1800, note:'Sample'},
+      {site:'main', date:d(12), cat:'Utilities', amt:[310,290,240,180,150,170,210,215,160,190,260,320][m], note:'Electric and heat (sample)'},
+      {site:'main', date:d(15), cat:'Phone and internet', amt:89.99, note:'Sample'},
+      {site:'main', date:d(20), cat:'Insurance', amt:96, note:'Business owner\'s policy (sample)'},
+      {site:'main', date:d(28), cat:'Card processing fees', amt:[260,240,300,310,330,350,360,340,320,330,380,520][m], note:'Sample'}); }
+  return out; };
 window.APP_DATA = {
   TIMEZONE: 'America/Chicago',
   // Role tiers, lowest to highest. Owners manage managers, managers manage staff.
@@ -42,11 +51,11 @@ window.APP_DATA = {
   SEED: {
     inv: {
       main: [
-        {isbn:'9780000000101', t:'Sample Novel', a:'A. Author', cat:'Fiction', cond:'new', have:2, min:3, sold30:9, cost:10.80, price:18.00, vendor:'Publisher A (direct)', lead:4, src:'stock'},
-        {isbn:'9780000000200', t:'Sample Manga, Vol. 1', a:'B. Author', cat:'Manga', cond:'new', have:6, min:4, sold30:14, cost:6.00, price:11.99, vendor:'Publisher A (direct)', lead:4, src:'stock'},
-        {isbn:'', sku:'GIFT-MUG-01', t:'Sample mug', a:'', cat:'Gifts', cond:'new', have:1, min:3, sold30:4, cost:7.00, price:16.00, vendor:'Faire: Sample Maker', lead:7, src:'stock', pack:4},
-        {isbn:'9780000000309', t:'Local History Sampler', a:'C. Author', cat:'Local', cond:'new', have:1, min:2, sold30:3, cost:0, price:20.00, vendor:'Consignor 001', lead:0, src:'consign', split:0.6},
-        {isbn:'9780000000408', t:'Used Classic (good)', a:'D. Author', cat:'Used', cond:'used', have:1, min:0, sold30:1, cost:2.00, price:6.50, vendor:'Buyback', lead:0, src:'used'}
+        {isbn:'9780000000101', t:'Little Women', a:'Louisa May Alcott', cat:'Fiction', cond:'new', have:2, min:3, sold30:9, cost:10.80, price:18.00, vendor:'Penguin Random House (direct)', lead:4, src:'stock'},
+        {isbn:'9780000000200', t:'Spy x Family, Vol. 1', a:'Tatsuya Endo', cat:'Manga', cond:'new', have:6, min:4, sold30:14, cost:6.00, price:11.99, vendor:'Faire: VIZ Media', lead:4, src:'stock'},
+        {isbn:'', sku:'GIFT-MUG-01', t:'Enamel camp mug', a:'', cat:'Gifts', cond:'new', have:1, min:3, sold30:4, cost:7.00, price:16.00, vendor:'Faire: Camp Goods Co.', lead:7, src:'stock', pack:4},
+        {isbn:'9780000000309', t:'Northwoods Logging Days', a:'Local author', cat:'Local', cond:'new', have:1, min:2, sold30:3, cost:0, price:20.00, vendor:'Consignor: local author', lead:0, src:'consign', split:0.6},
+        {isbn:'9780000000408', t:'The Old Man and the Sea (used, good)', a:'Ernest Hemingway', cat:'Used', cond:'used', have:1, min:0, sold30:1, cost:2.00, price:6.50, vendor:'Buyback', lead:0, src:'used'}
       ],
       stays: [
         {isbn:'', sku:'STAY-TOWEL-SET', t:'Bath towel set', a:'', cat:'Linens', cond:'new', have:4, min:6, sold30:2, cost:18.00, price:0, vendor:'Supply B', lead:5, src:'supply'},
@@ -57,7 +66,7 @@ window.APP_DATA = {
       {site:'main', date:SAMPLE_DAY(3), cat:'Inventory purchases', amt:412.50, note:'Publisher order (sample)'},
       {site:'main', date:SAMPLE_DAY(1), cat:'Rent or mortgage', amt:1800, note:'Sample'},
       {site:'stays', date:SAMPLE_DAY(5), cat:'Supplies', amt:96.00, note:'Towels and coffee (sample)'}
-    ]
+    ].concat(SAMPLE_MONTHS())
   },
   EXP_CATS: ['Inventory purchases','Supplies','Shipping and postage','Rent or mortgage','Utilities','Phone and internet','Payroll','Payroll taxes','Insurance','Licenses and permits','Card processing fees','Software and subscriptions','Marketing and events','Meals (business)','Travel','Vehicle (actual costs)','Professional fees','Education and training','Repairs','Other']
 };

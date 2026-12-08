@@ -5241,14 +5241,14 @@
     {
      "name": "june",
      "at": [
-      485,
-      115
+      552,
+      110
      ],
      "face": 30,
-     "does": "on the customer side at the counter, holding her tablet in both hands and frowning down at it, screen toward her",
+     "does": "behind the counter beside the register, holding her tablet in both hands and frowning down at it, screen toward her",
      "screen": [
-      0.46,
-      0.84,
+      0.45,
+      0.74,
       0.46
      ],
      "feel": "frustrated: brows pulled together, lips pressed, shoulders tight, head bowed to the tablet"
@@ -5256,11 +5256,11 @@
     {
      "name": "augustus",
      "at": [
-      492,
-      180
+      505,
+      190
      ],
      "face": 250,
-     "does": "beside June on the customer side, his cane in one hand, the fingertips of his other hand tapping the counter top; his flat cap on",
+     "does": "at the end of the counter, his cane in one hand, the fingertips of his other hand on the counter top, leaning toward June",
      "screen": [
       0.7,
       0.84,
