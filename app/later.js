@@ -61,6 +61,7 @@
     'connectai-data.js',
     'credits-data.js',
     'shift-data.js',
+    'social-learn-data.js',
     'stock-data.js',
     'basics.js',
     'learn-data.js',

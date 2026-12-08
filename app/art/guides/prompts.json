@@ -2521,6 +2521,86 @@
       ],
       "where": "Rare books lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
       "prompt": "Winter afternoon. Camera C, the counter. Sam stands behind the counter holding up an old hardcover book with both hands, thrilled. Margot stands on the customer side, calm and precise, pointing a pen at the open copyright page of the book. Placement, left to right: Margot, then Sam. They look at the book, nobody looks at the viewer."
+    },
+    {
+      "id": "sitcom-postright-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "june"
+      ],
+      "where": "Posting lesson, scene 1 (Cold open)",
+      "camera": "shop-A",
+      "storyboard": true,
+      "redraw_call": [
+        "shop-A",
+        [
+          "sam",
+          "june"
+        ],
+        "Winter afternoon. Camera A, the shop floor. Sam: by the new releases table, holding his phone up toward June with one hand, screen facing her, proud grin. June: facing Sam, holding up one real book from the table in one hand, the other hand on her hip; amused: one eyebrow up, half smile. Placement, left to right: Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+      ]
+    },
+    {
+      "id": "sitcom-socialmistakes-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "roscoe"
+      ],
+      "where": "Social mistakes lesson, scene 1 (Cold open)",
+      "camera": "shop-A",
+      "storyboard": true,
+      "redraw_call": [
+        "shop-A",
+        [
+          "walt",
+          "roscoe"
+        ],
+        "Winter afternoon. Camera A, the shop floor near the counter. Walt: behind the counter, holding his phone out at arm's length in one hand, cream mug in the other, delighted: big grin. Roscoe: in front of the counter, leaning one elbow on it, the other hand raised palm out in a 'stop' gesture; knowing: tight smile, eyes half closed. Placement, left to right: Walt, then Roscoe. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+      ]
+    },
+    {
+      "id": "sitcom-sellsocial-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "june",
+        "augustus"
+      ],
+      "where": "Selling on social lesson, scene 1 (Cold open)",
+      "camera": "shop-A",
+      "storyboard": true,
+      "redraw_call": [
+        "shop-A",
+        [
+          "june",
+          "augustus"
+        ],
+        "Winter afternoon. Camera A, the shop floor near the counter. June: in front of the counter, holding her tablet in both hands, frowning down at it; frustrated: brows pulled together. Augustus: beside her, leaning on his cane with one hand and tapping the countertop with the other; deadpan: calm, small dry smile. Placement, left to right: June, then Augustus. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+      ]
+    },
+    {
+      "id": "sitcom-whichplatforms-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "margot"
+      ],
+      "where": "Which platforms lesson, scene 1 (Cold open)",
+      "camera": "shop-A",
+      "storyboard": true,
+      "redraw_call": [
+        "shop-A",
+        [
+          "sam",
+          "margot"
+        ],
+        "Winter afternoon. Camera A, the shop floor. Sam: in the aisle, one phone in each hand held up at odd angles, sweaty and frazzled: wide eyes, tongue out in concentration. Margot: facing Sam, arms folded, glasses on, one eyebrow raised; patient but pointed: slight smile. Placement, left to right: Sam, then Margot. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+      ]
     }
   ],
   "settings": {

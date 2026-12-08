@@ -1058,3 +1058,7 @@ details > summary{min-height:44px}
 a.crumb,.backhome,.view > a:first-child{min-height:44px;display:inline-flex;align-items:center}
 /* Room at the bottom so the Note button never covers the last card (PR 80) */
 @media (max-width:640px){main{padding-bottom:96px}}
+/* post mistake checker (social.js): warns, never blocks */
+.postcheck{border-left:4px solid var(--mustard);background:#FFFBEE;border-radius:8px;padding:.45rem .7rem;margin:.2rem 0}
+.postcheck ul{margin:.3rem 0 0;padding-left:1.1rem}.postcheck li{margin:.2rem 0}
+.postcheck.ok{border-left-color:var(--pine,#2f5d46);background:transparent}
