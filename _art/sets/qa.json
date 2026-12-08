@@ -2316,5 +2316,25 @@
    "gaze"
   ],
   "note": "Passed first draw: two phones in two hands, Margot's folio held under her folded arm."
+ },
+ "sitcom-ownerhealth-1": {
+  "date": "2026-12-08",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Walt cheers behind counter with the premium letter, Sam confused on customer side, June doubtful with tablet at counter end; hands 5 fingers, no pencil, set C matches."
  }
 }
