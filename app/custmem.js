@@ -27,12 +27,12 @@
   function M(){ const s = S(); s.custmem = s.custmem || {}; const m = s.custmem[site()] = s.custmem[site()] || {}; m.cards = m.cards || {}; m.imports = m.imports || [];
     if (A.demo && !m.seeded){ m.seeded = true; seed(m); } return m; }
   function seed(m){ // the sample store only: something to look at on the first visit
-    const list = custs(), a = list.find(c => /Sample Customer A/.test(c.n)), b = list.find(c => /Sample Customer B/.test(c.n)); if (!a) return;
-    m.cards[a.id] = {aka:['Manga kid (sample)'], likes:[{id:uid(), t:'Sample Manga'}], traits:['talker','friends'], tags:['Manga club (sample)'], pref:'text', owes:[],
-      notes:[{id:uid(), at:new Date().toISOString(), by:'Sample', t:'Reading the Sample Manga series, wants the next volume the day it lands (sample)'}],
-      watch:[{id:uid(), t:'Sample Manga', at:today(), status:'waiting', by:'Sample'}]};
+    const list = custs(), a = list.find(c => /Maya Thao/.test(c.n)), b = list.find(c => /Dale Kowalski/.test(c.n)); if (!a) return;
+    m.cards[a.id] = {aka:['Manga kid (sample)'], likes:[{id:uid(), t:'Spy x Family'}], traits:['talker','friends'], tags:['Manga club (sample)'], pref:'text', owes:[],
+      notes:[{id:uid(), at:new Date().toISOString(), by:'Sample', t:'Reading the Spy x Family series, wants the next volume the day it lands (sample)'}],
+      watch:[{id:uid(), t:'Spy x Family', at:today(), status:'waiting', by:'Sample'}]};
     if (b) m.cards[b.id] = {aka:[], likes:[{id:uid(), t:'Wisconsin history'}], traits:['gives'], tags:[], pref:'call', notes:[], watch:[],
-      owes:[{id:uid(), t:'Local History Sampler, $20 (sample)', at:today(), status:'open', by:'Sample'}]};
+      owes:[{id:uid(), t:'Northwoods Logging Days, $20 (sample)', at:today(), status:'open', by:'Sample'}]};
   }
   const peek = id => (A.demo ? M().cards : (((S().custmem || {})[site()] || {}).cards || {}))[id] || {};
   // On the shared counter tablet, payment notes never show: customers stand right there (Christian, Dec 6).

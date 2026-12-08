@@ -62,7 +62,7 @@
         h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>download('order-'+ven.replace(/\W+/g,'-').toLowerCase()+'-'+isoDay(new Date())+'.csv','text/csv',toCsv([['ISBN or SKU','Title','Quantity','Unit cost'], ...rows]))},'Download order (.csv)'))));
     }
     v.append(card);
-    v.append(h('p',{class:'small muted'},'Consignment example: selling "Local History Sampler" at '+money(20)+' means the consignor is owed '+money(owed(list.find(i=>i.src==='consign')||{split:0.6},20))+' at the next payout.'));
+    v.append(h('p',{class:'small muted'},'Consignment example: selling "Northwoods Logging Days" at '+money(20)+' means the consignor is owed '+money(owed(list.find(i=>i.src==='consign')||{split:0.6},20))+' at the next payout.'));
   }
 
   // Meals: who the food was for decides how much counts (2026 federal rules). The app applies the share in Tax year.

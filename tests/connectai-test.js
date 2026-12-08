@@ -38,7 +38,7 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
 
     // owner: switch, cap, all three, the learn strip
     await setTier('owner'); await go('#/home'); await go('#/connectai'); t = await main();
-    for (const w of ['AI connections', 'Highest level an AI may act at', 'Waiting for you', 'Menards', 'Sample Manga, Vol. 2', 'puzzle of Antigo', 'Claude', 'ChatGPT', 'Last checked']) if (!t.includes(w)) bad(label + ' owner missing "' + w + '"');
+    for (const w of ['AI connections', 'Highest level an AI may act at', 'Waiting for you', 'Menards', 'Spy x Family, Vol. 2', 'puzzle of Antigo', 'Claude', 'ChatGPT', 'Last checked']) if (!t.includes(w)) bad(label + ' owner missing "' + w + '"');
     if (!(await p.evaluate(() => !!document.querySelector('main .learnthis, main .lt-mini')))) bad(label + ' no Learn this strip'); else ok(label + ': Learn this strip on the screen');
     await p.screenshot({path:OUT + '/connectai-1-owner-' + label + '.png', fullPage:label === 'phone'});
     const before = await st();
@@ -46,7 +46,7 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
     if ((await st()).d.cap !== 'lead') bad(label + ' cap not saved'); else ok(label + ': level cap saved');
     // accept the note, the order line and the expense
     const acceptOn = async text => { await p.locator('main .item', {hasText:text}).locator('button', {hasText:'Accept'}).click(); await p.waitForTimeout(400); };
-    await acceptOn('puzzle of Antigo'); await acceptOn('Sample Manga, Vol. 2'); await acceptOn('Menards');
+    await acceptOn('puzzle of Antigo'); await acceptOn('Spy x Family, Vol. 2'); await acceptOn('Menards');
     const after = await st();
     if (after.wants !== before.wants + 1) bad(label + ' note not added to Quick notes'); else ok(label + ': accepted note joins Quick notes');
     if (after.q !== before.q + 1) bad(label + ' order line not on the running order list'); else ok(label + ': accepted line joins the running order list');

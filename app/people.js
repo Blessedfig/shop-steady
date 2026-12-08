@@ -32,8 +32,8 @@
     if (!s.people.customers[site] && !A.demo){ s.people.customers[site] = []; }
     if (!s.people.customers[site]){ const d = isoDay(new Date());
       s.people.customers[site] = [
-        {id:uid(), n:'Sample Customer A', email:'', phone:'', bday:addDays(d,9).slice(5), likes:'Manga (shonen), fantasy', consent:true, notes:'Prefers a text when orders arrive (sample)', orders:[], since:addDays(d,-200)},
-        {id:uid(), n:'Sample Customer B', email:'', phone:'', bday:'', likes:'Local history, cookbooks', consent:false, notes:'', orders:[], since:addDays(d,-40)}];
+        {id:uid(), n:'Maya Thao', email:'', phone:'', bday:addDays(d,9).slice(5), likes:'Manga (shonen), fantasy', consent:true, notes:'Prefers a text when orders arrive (sample)', orders:[], since:addDays(d,-200)},
+        {id:uid(), n:'Dale Kowalski', email:'', phone:'', bday:'', likes:'Local history, cookbooks', consent:false, notes:'Asks about new local history books (sample)', orders:[], since:addDays(d,-40)}];
       A.save(); }
     return s.people; }
   const vendors = () => P().vendors[S().site];

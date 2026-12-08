@@ -419,7 +419,7 @@
         h('li',null, 'Pay per hour compared with BLS mean wages for ' + W.place + ' (' + W.year + '). Your profit also has to cover the risk you carry and money you\'ve put in, so a little above a wage is the floor, not the goal.')),
       h('p',{class:'small muted'},'A forecast can\'t see a new competitor, a road closure or a great year. Check back each quarter; the further out, the rougher the guess.')));
   }
-  const money2 = n => n == null || !isFinite(n) ? '—' : (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2);
+  const money2 = n => n == null || !isFinite(n) ? '—' : A.money(n);
 
   A.register({id:'compare', name:'How you compare', what:'Owner only. Your sales, margin, profit, growth, turns and income rank next to public numbers for stores like yours, with the source of every number.', tiers:['owner'],
     views:{compare:{t:'How you compare', ic:'📊', render:view, area:'money', group:'How it\'s going'},

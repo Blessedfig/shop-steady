@@ -205,7 +205,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- E. June: help as a conversation ----------
   const j = await mk({ width: 1280, height: 900 });
   const last = p => p.locator('.junelog .junerow').last().innerText();
-  ok(await j.locator('main .june .junelog .junerow').count() >= 2 && /Start here/i.test(await j.locator('main .june').innerText()), 'E: Today opens with June: a greeting and the one next step');
+  ok(await j.locator('main .june .junelog .junerow').count() >= 1 && /Start here/i.test(await j.locator('main .june').innerText()), 'E: Today opens with June: the one next step (the heading already says hello)');
   await j.locator('.june .chat-chips button', { hasText: 'What\'s next?' }).click(); await j.waitForTimeout(150);
   ok(/Set the store up so anyone can run it/.test(await last(j)), 'E: tapping "What\'s next?" answers in the chat');
   await j.locator('.june input').fill('do we need insurance'); await j.locator('.june input').press('Enter'); await j.waitForTimeout(150);

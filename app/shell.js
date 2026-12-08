@@ -33,8 +33,23 @@
   function addDays(s, n){ const d = new Date(s+'T12:00:00'); d.setDate(d.getDate()+n); return isoDay(d); }
   const fmtDate = s => { if(!s) return ''; const d = new Date(s.length === 10 ? s+'T12:00:00' : s); return isNaN(d) ? s : d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}); };
   const fmtTime = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}); };
-  const money = n => (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2);
+  // $1,800.00 with thousands commas, the same way on every screen (en-US, whatever the device's language).
+  const money = n => (n < 0 ? '-$' : '$') + Math.abs(+n || 0).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
   const uid = () => Math.random().toString(36).slice(2,9);
+  // Demo only: believable daily sales for a small-town bookstore, the same numbers every time for a given day, so the
+  // demo's Money, weekly summary and tax year look like a real store instead of $0. Never used once signed in.
+  // About $300-700 a day, busier Fridays and Saturdays and in December, closed Sundays; items cost about half of sales.
+  function demoSales(from, to){
+    let net = 0, cogs = 0, orders = 0;
+    for (let d = new Date(from+'T12:00:00'), end = new Date(to+'T12:00:00'), now = Date.now(); d < end && d.getTime() <= now; d.setDate(d.getDate()+1)){
+      const wd = d.getDay(); if (wd === 0) continue;
+      const k = d.getFullYear()*372 + d.getMonth()*31 + d.getDate(), r = ((Math.sin(k)*10000) % 1 + 1) % 1;
+      const day = (330 + 240*r) * (wd === 5 ? 1.25 : wd === 6 ? 1.45 : 1) * (d.getMonth() === 11 ? 1.7 : d.getMonth() === 0 ? 0.75 : 1);
+      net += day; cogs += day * (0.46 + 0.06*r); orders += Math.round(day / 24);
+    }
+    net = Math.round(net*100)/100; cogs = Math.round(cogs*100)/100;
+    return {net, cogs, covered:net, missing:0, orders, lines:orders ? Math.round(orders*1.6) : 0};
+  }
   // Database and network messages in plain words, so nobody sees "JWT expired" or "violates check constraint".
   const PLAIN = [
     [/failed to fetch|networkerror|load failed|network request failed/i, 'No connection right now. Your change is kept on this device and goes through when you\'re back online.'],
@@ -433,7 +448,7 @@
   window.addEventListener('load', () => { if (!window.SSLater) laterDone(); });
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
-  window.SSApp = {D, h, me, state:()=>S, save, toast, emote, copy, site, tier, btype, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {D, h, me, demoSales, state:()=>S, save, toast, emote, copy, site, tier, btype, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges,
     needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone};
 

@@ -93,7 +93,12 @@
         for (const p of SEED_TEAM[site]) team[site].push({id:uid(), n:p.n, tier:p.tier, rate:p.rate, pinHash:await hashPin(site, p.pin)});
         sched[site] = seedShifts(site, SEED_TEAM[site]);
       }
-      s.shifts = {v:1, team, sched, punches:{}, checks:{}, lists:{}, published:{}};
+      // Demo: the shifts already worked this week and last show as clock punches, so hours and labor aren't all zero.
+      const punches = {};
+      if (A.demo) for (const site in sched){ const today = isoDay(new Date());
+        punches[site] = sched[site].filter(x => x.date < today).map(x => { const per = team[site].find(p => p.n === x.who);
+          return {id:uid(), pid:per && per.id, who:x.who, in:new Date(x.date+'T'+x.start+':00').toISOString(), out:new Date(x.date+'T'+x.end+':00').toISOString(), brk:0, via:'sample'}; }); }
+      s.shifts = {v:1, team, sched, punches, checks:{}, lists:{}, published:{}};
       A.save(); ready = null; return s.shifts;
     })();
     return ready;
