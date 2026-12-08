@@ -5,7 +5,7 @@
 # tests/sql-apply.sh checks that the built file matches its parts and applies cleanly, twice.
 set -euo pipefail
 SB="$(cd "$(dirname "$0")/.." && pwd)/supabase"
-PARTS=(go-live books handover secure customers papers facts setup-status push)
+PARTS=(go-live books handover secure customers papers facts setup-status push ai-connect)
 OUT="$SB/go-live-everything.sql"
 {
 cat <<'HEAD'
@@ -27,6 +27,7 @@ cat <<'HEAD'
 --   facts.sql     store facts: rooms, hours, routines and settings every feature reads (Dec 5)
 --   setup-status.sql what the owner's Finish setup screen reads (database version, Shopify connected, scopes)
 --   push.sql      phone alerts with the app closed: each person's devices, the store's push key (Dec 6)
+--   ai-connect.sql connect your own Claude or ChatGPT: owner switch, level cap, suggested changes, log (Dec 6)
 begin;
 HEAD
 for p in "${PARTS[@]}"; do
