@@ -3,7 +3,7 @@
 Newest first. One entry per run: date, item, what changed, tests run, anything unsure.
 
 ## 2026-12-08 (setup)
-- Set up the loop: `LOOP.md` (how each run works), `BACKLOG.md` (ranked list, 18 items), this log.
+- Set up the loop: `LOOP.md` (how each run works), `BACKLOG.md` (ranked list, 19 items, item 2 added the same evening at Christian's ask), this log.
 - Found while building the backlog: 24 open PRs (79-102) are each clean against `main` and green, but they overlap
   heavily (17 touch `app/sw.js`, 15 `app/index.html`, 15 `app/why-data.js`, 18 `site-check.yml`), so they will
   conflict with each other on merge day. That is item 1.
