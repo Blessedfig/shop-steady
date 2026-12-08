@@ -40,6 +40,16 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
     // food
     await ans({food:'packaged'}); l = await ids(); e = has(l, ['snacks'], ['foodlic']); if (e) bad(label + ' packaged snacks: ' + e); else ok(label + ': sealed snacks need no license');
     await ans({food:'made', used:'yes'}); l = await ids(); e = has(l, ['foodlic','foodmgr','secondhand'], ['snacks']); if (e) bad(label + ' coffee + used discs: ' + e); else ok(label + ': coffee adds the food license, used discs the secondhand license');
+    // "anything else" toggles: music, home baking, herbal, foraged, firewood, scales, raffles, online
+    l = await ids(); e = has(l, ['tmwi','tmus','tradename','proptax','fire'], ['music','homebake','herbal','forage','firewood','scales','raffle','nexus']);
+    if (e) bad(label + ' extras off: ' + e); else ok(label + ': trademarks, DBA, property tax and fire steps show; extras stay off');
+    for (const x of ['Play music','home-baked','Herbal teas','Foraged','Firewood','by weight','Raffles','Ship orders']) await p.click('button:has-text("' + x + '")').then(() => p.waitForTimeout(150));
+    l = await ids(); e = has(l, ['music','homebake','herbal','forage','firewood','scales','raffle','nexus']); if (e) bad(label + ' extras on: ' + e); else ok(label + ': all eight extras add their steps');
+    await p.evaluate(() => { const d = document.getElementById('gp-herbal'); d.open = true; }); await p.click('#gp-herbal button:has-text("Walk me through it")'); await p.waitForTimeout(250);
+    t = await p.evaluate(() => document.querySelector('#gp-herbal').textContent);
+    if (!/not been evaluated by the Food and Drug Administration/.test(t)) bad(label + ' herbal step missing the FDA disclaimer'); else ok(label + ': herbal step teaches the FDA disclaimer');
+    if (label === 'desktop') await p.screenshot({path:OUT + '/govpath-4-extras-desktop.png', fullPage:false});
+    await ans({music:false, bake:false, herbal:false, forage:false, wood:false, weigh:false, raffle:false, online:false});
     // copy panel from Business details, EIN masked
     await p.evaluate(() => { const d = document.getElementById('gp-permit'); d.open = true; d.scrollIntoView(); }); await p.waitForTimeout(200);
     const panel = await p.evaluate(() => document.querySelector('#gp-permit .card.soft').textContent);

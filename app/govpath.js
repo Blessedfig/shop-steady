@@ -20,7 +20,8 @@
     if (!g.a.type){ const st = A.site && A.site().type, t = D.TYPES.find(x => x.site && x.site === st); if (t) g.a.type = t.id; }
     return g; };
   const answers = () => { const g = G(), a = Object.assign({}, g.a);
-    D.QUESTIONS.forEach(q => { if (!(q[0] in a) || !q[3](a)) a[q[0]] = q[3](a) ? q[4] : undefined; }); return a; };
+    D.QUESTIONS.forEach(q => { if (!(q[0] in a) || !q[3](a)) a[q[0]] = q[3](a) ? q[4] : undefined; });
+    (D.EXTRAS || []).forEach(x => { a[x[0]] = a[x[0]] === true && x[2](a); }); return a; };
   const steps = () => { const a = answers(); return a.type ? D.STEPS.filter(s => s.show(a)) : []; };
   const status = s => (G().done[s.id] || {}).st || '';
   const finished = s => ['done','have','na'].includes(status(s));
@@ -142,16 +143,19 @@
 
     // 2. a few questions
     const a = answers();
-    const qs = D.QUESTIONS.filter(q => q[3](a));
+    const qs = D.QUESTIONS.filter(q => q[3](a)), extras = (D.EXTRAS || []).filter(x => x[2](a));
     // open until the first step is ticked; after that it folds to one line so the list comes first
     const started = Object.keys(g.done).length > 0;
-    const summary = qs.map(([id, , opts]) => (opts.find(o => o[0] === a[id]) || [,''])[1]).filter(Boolean).join(' · ');
+    const summary = qs.map(([id, , opts]) => (opts.find(o => o[0] === a[id]) || [,''])[1]).concat(extras.filter(x => a[x[0]] === true).map(x => x[1])).filter(Boolean).join(' · ');
     v.append(h('details',{class:'card gp-qs', open:(!started || OPEN.get('_qs')) || null, ontoggle:e => OPEN.set('_qs', e.target.open)},
       h('summary',null, h('h2',{style:'display:inline'}, 'A few quick questions'), started ? h('div',{class:'small muted'}, summary) : null),
       h('p',{class:'small muted'}, 'Each answer adds or removes steps. Not sure? Leave the first choice; you can change it later.'),
       ...qs.map(([id, q, opts]) => h('div',{class:'gp-q'}, h('b',{class:'small'}, q),
         h('div',{class:'seg', role:'group', 'aria-label':q}, opts.map(([k, l]) =>
-          h('button',{type:'button', 'aria-pressed':String(a[id] === k), onclick:() => { g.a[id] = k; A.save(); A.route(); }}, l)))))));
+          h('button',{type:'button', 'aria-pressed':String(a[id] === k), onclick:() => { g.a[id] = k; A.save(); A.route(); }}, l))))),
+      extras.length ? h('div',{class:'gp-q'}, h('b',{class:'small'}, 'Anything else you do or sell? Tap all that fit.'),
+        h('div',{class:'seg', role:'group', 'aria-label':'Anything else you do or sell'}, extras.map(([k, l]) =>
+          h('button',{type:'button', 'aria-pressed':String(a[k] === true), onclick:() => { g.a[k] = !(a[k] === true); A.save(); A.route(); }}, l)))) : null));
 
     const list = steps(), left = list.filter(s => !finished(s)), next = left[0];
     const pct = list.length ? Math.round((list.length - left.length) / list.length * 100) : 0;
