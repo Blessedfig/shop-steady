@@ -6,8 +6,9 @@ what to work on is [BACKLOG.md](BACKLOG.md); what each run did is in [LOG.md](LO
 
 ## Schedule
 
-Three runs a week, Monday, Wednesday and Friday evenings (Central time), in the "Run regular self-improvement
-passes on the app" project thread. Modest on purpose: each run is one small, finished thing.
+Twice a day, 1:43 PM and 9:43 PM Central, in the "Run regular self-improvement passes on the app" project thread
+(Christian, Dec 8: "polish this thing up as much as possible, repeatedly, on cycles, and often"). Each run is still
+one small, finished thing.
 
 ## The shape: one batch toward merge day
 
@@ -16,9 +17,9 @@ not trickle reviews at him. Everything a run builds lands in **one draft pull re
 `claude/project-thread-ohphyp`, the "merge day" PR. On merge day he reviews and merges that one PR.
 
 - While the batch is open, runs stay quiet. They update the thread's checklist, not his inbox.
-- The Friday run posts one short digest: what the batch now holds, and what is waiting on him.
+- The Friday evening run posts one short digest: what the batch now holds, and what is waiting on him.
 - A run speaks up on another day only for something broken or urgent (a failing check on main, a security issue).
-- **Batch full:** once the batch holds 8 finished items, runs stop building and only refresh and re-test it,
+- **Batch full:** once the batch holds 20 finished items, runs stop building and only refresh and re-test it,
   until he holds merge day. Then a new batch starts from the new `main`.
 
 ## Each run, step by step
