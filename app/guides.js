@@ -16,12 +16,14 @@
   // New or Expert: everyone picks how much help they want, at any role. New = every step with pictures, open.
   // Expert = the short checklist and where each answer is; the full walkthrough stays one tap away.
   // The setting itself lives with each person's first-days plan (ramp.js: A.helpLevel / A.setHelpLevel); 'new' until it loads.
-  const level = () => A.helpLevel && A.helpLevel() === 'expert' ? 'expert' : 'new';
+  // A guide you have opened often enough fades to the short version by itself (ramp.js A.helpFaded).
+  const level = () => A.helpLevel && A.helpLevel() === 'expert' ? 'expert' : A.helpFaded && A.helpFaded() && /^#\/guide\//.test(location.hash) ? 'expert' : 'new';
   function levelSwitch(onChange){
     if (!A.setHelpLevel) return null;
     const mk = (l, t) => h('button',{type:'button', class:'gseg'+(level() === l ? ' on' : ''), 'aria-pressed':String(level() === l),
-      onclick:e => { e.preventDefault(); A.setHelpLevel(l); onChange && onChange(); }}, t);
-    return h('div',{class:'gsegs', role:'group', 'aria-label':'How much help'}, mk('new','🌱 New to this'), mk('expert','⚡ I know this'));
+      onclick:e => { e.preventDefault(); if (l === 'new' && A.helpFaded && A.helpFaded()) return A.keepHelp(null, true); A.setHelpLevel(l); onChange && onChange(); }}, t);
+    const seg = h('div',{class:'gsegs', role:'group', 'aria-label':'How much help'}, mk('new','🌱 New to this'), mk('expert','⚡ I know this'));
+    return A.helpFaded && A.helpFaded() && A.helpLevel() !== 'expert' && /^#\/guide\//.test(location.hash) ? h('div',null, seg, A.fadeNote()) : seg;
   }
   // A small "How-to" link to drop next to any button or heading anywhere in the app.
   A.guideLink = (id, label) => { const g = G[id] || (id === 'vendorbasics' ? {name:'How vendor accounts work'} : null); if (!g) return null;

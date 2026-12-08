@@ -210,7 +210,7 @@
     ]},
     'lesson:clockin': {ep:'Here Since Nine', trope:'The invisible man', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-clockin-1',
-        feel:{sam:'indignant: hand on his chest, the other hand holding the barcode scanner, coat still on', walt:'deadpan: behind the counter, reading glasses down, looking at the register tablet, mug in hand'},
+        feel:{sam:'indignant: at the back-room time clock, coat still on, blank time card held up, hand on his chest', walt:'deadpan: by the coat hooks, glasses down, mug in hand'},
         say:[['sam','I\'ve been here since nine!', 30], ['walt','The clock says you got here never.', 70], ['sam','...Can the clock say nine?', 30]],
         numbers:{head:'The time record is your paycheck.', unit:'hours',
           rows:[['good','Clocked in on arrival: hours paid for an 8-hour shift',8],['bad','Clocked in an hour late: hours on the record',7]],
@@ -366,7 +366,7 @@
   if (SC) Object.assign(SC.SCENES, {
     'lesson:rewards': {ep:'Forty Years', trope:'The unappreciated regular', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-rewards-1',
-        feel:{augustus:'customer, deadpan: leaning on his cane at the counter', walt:'sentimental: hand on his heart, mug in the other hand', june:'practical: holding her tablet up toward Augustus'},
+        feel:{augustus:'customer, deadpan: leaning on his cane at the counter', walt:'sentimental: hand on his heart, mug in the other hand', june:'practical: holding out a full stamp card and a wrapped free book'},
         say:[['augustus','Forty years I\'ve bought books here. What do I get?', 25], ['walt','Our deepest gratitude.', 55], ['june','And a free book. You\'re one visit away.', 80]],
         numbers:{head:'A rewards program nudges regulars to spend a little more here.', unit:'%',
           rows:[['good','Extra share of spending by program members (average)',5.3],['good','In a crowded market, a new program',1.7]],
@@ -386,7 +386,7 @@
     ]},
     'lesson:events': {ep:'Story Hour', trope:'The reluctant host', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-events-1',
-        feel:{walt:'skeptical: arms crossed around his mug', june:'excited: holding a stack of picture books against her chest'},
+        feel:{walt:'skeptical: arms crossed around his mug', june:'excited: picture books in one arm, showing the story-hour stools in the reading nook'},
         say:[['walt','An event? We\'ll lose a whole evening.', 30], ['june','Story hour brings twenty families through that door.', 70], ['walt','Twenty families... with wallets?', 30]],
         numbers:{head:'Money spent at local independents stays in town more.', unit:'%',
           rows:[['good','Revenue local independents recirculate locally',47.7],['bad','Revenue chains recirculate locally',13.6]],
@@ -396,7 +396,7 @@
     ]},
     'lesson:skills': {ep:'Almost Everything', trope:'Overconfidence', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-skills-1',
-        feel:{sam:'proud: thumbs up with both hands', june:'amused: tablet in hand, one eyebrow up'},
+        feel:{sam:'thumbs-up faltering at the open cash drawer at closing', june:'amused: tablet in hand, one eyebrow up'},
         say:[['sam','I can do everything in this store now!', 30], ['june','Can you count the drawer at closing?', 70], ['sam','...I can do almost everything.', 30]],
         numbers:{head:'People stay where they keep learning.', unit:'%',
           rows:[['good','Would stay longer if the company invested in their learning',94]],

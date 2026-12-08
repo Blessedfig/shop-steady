@@ -258,7 +258,52 @@
       h('a',{class:'btn',href:'#/courseedit/new'},'Add a course'));
   }
 
+  // ---------- refreshers ----------
+  // Spaced quick checks (testing beats re-reading, more with the answer explained; spacing beats cramming:
+  // Rowland 2014, Cepeda 2006, Wisniewski 2020; evidence-data 'design:quiz'). A week after someone passes a course
+  // with questions, Today offers two of its questions; a month after that, two more; then it stops.
+  const GAPS = [7, 30];
+  const RF = () => { const t = TR(); return t.refresh = t.refresh || {}; };
+  function refreshDue(n){
+    n = n || actor().n; const now = Date.now();
+    return courses().filter(c => visible(c) && !c.link && (c.quiz||[]).length).map(c => {
+      const done = (TR().done[c.id] || {})[n]; if (!done) return null;
+      const r = (RF()[c.id] || {})[n] || {k:0, at:done}; if (r.k >= GAPS.length) return null;
+      const due = Date.parse(r.at) + GAPS[r.k] * 864e5; return due <= now ? {c, r, due} : null; }).filter(Boolean).sort((a, b) => a.due - b.due)[0] || null;
+  }
+  // The lesson a question comes from: the one sharing the most words with the question and its right answer.
+  const words = t => new Set(String(t).toLowerCase().match(/[a-z]{4,}/g) || []);
+  function lessonFor(c, text){ const w = words(text); let best = null, top = 0;
+    (c.lessons || []).forEach(l => { const lw = words(l[0]+' '+l[1]); let n = 0; w.forEach(x => { if (lw.has(x)) n++; }); if (n > top){ top = n; best = l; } });
+    return top >= 2 ? best : null; }
+  const pick = (c, k) => { const q = c.quiz.map((x, i) => i); const seed = (c.id.length * 7 + k * 3) % q.length; return [q[seed], q[(seed + 1) % q.length]].filter((x, i, a) => a.indexOf(x) === i); };
+  function refreshCard(){ const d = refreshDue(); if (!d) return null;
+    return h('a',{class:'card refreshcard', href:'#/refresh/'+d.c.id, style:'display:block;text-decoration:none;color:inherit'},
+      h('b',null,'🔁 Quick refresher: '+d.c.t), h('p',{class:'small muted'}, 'Two questions from a course you passed '+(d.r.k ? 'a while' : 'a week')+' ago. About a minute. Answering again is what makes it stick.')); }
+  A.homeHooks.push(v => { if (A.simple && A.simple()) return; const c = refreshCard(); if (c) v.append(c); });
+  function refresh(v){
+    const c = courses().find(x => x.id === A.param()), me = actor();
+    v.append(h('a',{class:'small',href:'#/home'},'← Today'));
+    if (!c || !(c.quiz||[]).length){ v.append(h('div',{class:'card'},'That refresher was not found.')); return; }
+    const r = (RF()[c.id] || {})[me.n] || {k:0}, qs = pick(c, r.k);
+    v.append(head('Training', 'Quick refresher: '+c.t, 'Two questions. You see the right answer and why right after.'));
+    const f = h('form',{class:'card grid'}, qs.map(i => { const [q, opts] = c.quiz[i]; return h('fieldset',{class:'grid', 'data-q':String(i)}, h('legend',null, q),
+      opts.map((o, j) => h('label',{class:'checkrow'}, h('input',{type:'radio',name:'q'+i,value:String(j),required:true}), o))); }),
+      h('button',{class:'btn',type:'submit'},'Check my answers'));
+    f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); let right = 0;
+      qs.forEach(i => { const [, opts, a] = c.quiz[i], got = +d.get('q'+i), ok = got === a; if (ok) right++;
+        const fs = f.querySelector('[data-q="'+i+'"]'), les = lessonFor(c, c.quiz[i][0]+' '+opts[a]);
+        fs.append(h('p',{class:'small '+(ok ? 'ok' : 'warn')}, ok ? '✓ Right. ' : '✗ The answer is: '+opts[a]+'. ', les && les[2] ? 'Why it matters: '+les[2] : '')); });
+      const t = RF(); t[c.id] = t[c.id] || {}; t[c.id][me.n] = {k:r.k + 1, at:new Date().toISOString(), right, of:qs.length}; A.save();
+      f.querySelector('button[type=submit]').replaceWith(h('div',{class:'msg'}, right === qs.length ? 'Both right. Nice: that one is sticking.' : 'Now you have it. '+(r.k + 1 < GAPS.length ? 'One more refresher comes in about a month.' : 'That was the last refresher for this course.'),
+        ' ', h('a',{href:'#/course/'+c.id},'Read the course again')));
+    });
+    v.append(f);
+  }
+  window.SSTraining = Object.assign(window.SSTraining || {}, {refreshDue, refreshCard, GAPS});
+
   A.register({id:'training', name:'Training', what:'Short courses for every job, each step with why it helps the person doing it, and a quick check: front desk, special orders, customer service, opening and closing, safety, the register, cash and ordering. The owner can edit them and add their own.', tiers:['staff','lead','manager','owner'],
     views:{training:{t:'Training', ic:'🎓', render:list}, course:{t:'Course', ic:'🎓', render:course, hidden:true}, courseedit:{t:'Edit course', ic:'🎓', render:edit, hidden:true, min:'owner'},
-      reasons:{t:'Why you do it this way', ic:'✍️', render:reasons, hidden:true, min:'owner'}}});
+      reasons:{t:'Why you do it this way', ic:'✍️', render:reasons, hidden:true, min:'owner'},
+      refresh:{t:'Quick refresher', ic:'🔁', render:refresh, hidden:true}}});
 })();

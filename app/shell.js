@@ -137,6 +137,7 @@
         b ? h('span',{class:'badge'+(b.hot ? ' hot' : ''),'aria-hidden':'true'}, b.t) : null); };
     // One thing at a time: the end-of-day recap and "Do this next" (ramp.js) sit above the buttons.
     if (window.SSRamp){ const m = SSRamp.askMode && SSRamp.askMode(); if (m) v.append(m); const r = SSRamp.recap(); if (r) v.append(r); const c = window.SSJune ? SSJune.home() : SSRamp.card(); if (c) v.append(c); }
+    const rf = window.SSTraining && SSTraining.refreshCard ? SSTraining.refreshCard() : null; if (rf) v.append(rf); // spaced quick-check refresher (training.js)
     // On a new person's first days, buttons their plan hasn't reached yet wait under "More" (never locked).
     const later = window.SSRamp && SSRamp.simpleLater ? SSRamp.simpleLater() : null;
     const keys = SIMPLE.filter(([k]) => VIEWS[k] && viewOn(k));
