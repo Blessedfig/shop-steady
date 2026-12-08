@@ -54,7 +54,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.waitForTimeout(150); t = await txt();
   ok(!/There is a web link/.test(t) && /No photo yet/.test(t), 'warnings clear when fixed (photo still missing)');
 
-  await view('owner', '#/lesson/socialmistakes'); t = await txt();
+  await view('owner', '#/lesson/socialmistakes'); await page.evaluate(() => document.querySelectorAll('main details').forEach(d => d.open = true)); t = await txt();
   ok(/Social mistakes owners make/.test(t) && /What the research says/.test(t) && /Myths to ignore/.test(t), 'mistakes lesson with research box and myths');
   await page.screenshot({ path: path.join(OUT, 'lesson-socialmistakes.png'), fullPage: false });
   await view('owner', '#/social'); t = await txt();
