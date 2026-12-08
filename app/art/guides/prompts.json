@@ -2601,6 +2601,41 @@
         ],
         "Winter afternoon. Camera A, the shop floor. Sam: in the aisle, one phone in each hand held up at odd angles, sweaty and frazzled: wide eyes, tongue out in concentration. Margot: facing Sam, arms folded, glasses on, one eyebrow raised; patient but pointed: slight smile. Placement, left to right: Sam, then Margot. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
       ]
+    },
+    {
+      "id": "sitcom-ownerhealth-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june",
+        "sam"
+      ],
+      "where": "Owner health insurance lesson, scene 1 (Cold open)",
+      "prompt": "Winter afternoon in the shop. Walt stands behind the counter with both arms raised in celebration, beaming, a blank paper report in one hand. June stands at the end of the counter holding her tablet with both hands, wincing: eyebrows up, lips pressed. Sam stands in front of the counter scratching his head with one hand, puzzled: brow furrowed, mouth slightly open. Placement, left to right: Sam, then Walt, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-healthwriteoff-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "margot"
+      ],
+      "where": "Insurance write-offs lesson, scene 1 (Cold open)",
+      "prompt": "Morning in the shop. Sam stands beside the counter holding a blank envelope up proudly with both hands, hopeful grin. Margot stands facing him, one hand holding a closed folder at her side, the other hand raised with thumb and finger a small distance apart to show 'a little'; patient, warm half smile over her glasses. Placement, left to right: Sam, then Margot. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-hiremath-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "margot",
+        "augustus"
+      ],
+      "where": "Hiring math lesson, scene 1 (Cold open)",
+      "prompt": "Evening in the shop after closing. Walt stands by the front window holding up a blank help-wanted card with both hands, pleased with himself. Margot stands beside the counter holding a calculator in one hand and pointing at it with the other; firm, eyebrows raised. Augustus sits on a stool at the counter end, one hand resting on his cane, the other raised with one finger up as if making a point; dry, knowing smile. Placement, left to right: Walt, then Margot, then Augustus. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
     }
   ],
   "settings": {
