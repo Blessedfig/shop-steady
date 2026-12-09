@@ -53,3 +53,14 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
   conflict with each other on merge day. That is item 1.
 - Fast checks on `main`: why-test, why-notes-test (129 screens x 4 levels), guides-test (28 guides x 4 roles),
   sitcom-test all pass.
+
+## 2026-12-09 (merge day, at Christian's "yes")
+- Folded every open app PR into this batch: 79-102, 104-110, 113, 117-120 (dependabot PRs left alone). Repaired the
+  data files that auto-merge broke (why, learn, backroom, evidence, facts) and checked every JS file parses after each merge.
+- Christian asked to stop signing in every time: added "Stay signed in on this device" (Sign-in safety, on by default).
+  Shared devices (store mode, or marked shared) keep the 12-hour sign-out and the PIN clock. tests/stay-signed-in-test.js.
+- Lit Window icon links carry `?v=lit` so phones fetch the new picture. Offline cache v134.
+- Checks: sql-apply clean twice; e2e 1320 screen checks 0 failed; a11y 26 pages ok; 55 feature tests; data-safety
+  engine/staff/photos/every-form; playtest regressions; prettier, eslint, SQL lint clean. future-test updated for
+  gem-first lessons (numbers sit under Tell me more).
+
