@@ -48,21 +48,45 @@
     const id = A.param();
     if (!id){
       const open = ships().filter(x => x.status !== 'done');
+      // Boxes the vendors' emails say are coming (Are my orders all in? / Email watch), not started yet: they fill
+      // this list by themselves. Opening one starts its check-in with the list of what should be inside.
+      const AI = window.SSAllIn, exp = AI && AI.expected ? AI.expected() : [];
+      const startExp = e => { const nid = AI.startCheckIn(e.sh, e.lines, true); if (e.partial) { const r = ships().find(y => y.id === nid); if (r) r.partial = {size:e.size || 0}; A.save(); } return nid; };
       // scan any item from the box and the app opens the delivery it belongs to
       const findShip = code => { const c = norm(code), hit = open.find(x => x.lines.some(l => norm(l.code) === c));
-        if (hit) A.scanner.open('checkin/'+hit.id, code); else toast(open.length === 1 ? 'Not on that slip. Open the delivery and scan it there.' : 'That item is not on any expected delivery. Pick the shipment below.'); };
-      const carried = A.scanner.take(); if (carried){ const c = norm(carried), hit = open.find(x => x.lines.some(l => norm(l.code) === c)); if (hit){ A.scanner.open('checkin/'+hit.id, carried); return; } }
+        if (hit) return A.scanner.open('checkin/'+hit.id, code);
+        const e = exp.find(y => y.lines.some(l => norm(l.code) === c)); if (e) return A.scanner.open('checkin/'+startExp(e), code);
+        toast(open.length + exp.length === 1 ? 'Not on that slip. Open the delivery and scan it there.' : 'That item is not on any expected delivery. Pick the shipment below.'); };
+      const carried = A.scanner.take(); if (carried){ const c = norm(carried), hit = open.find(x => x.lines.some(l => norm(l.code) === c)); if (hit){ A.scanner.open('checkin/'+hit.id, carried); return; }
+        const e = exp.find(y => y.lines.some(l => norm(l.code) === c)); if (e){ A.scanner.open('checkin/'+startExp(e), carried); return; } }
       v.append(head('Front desk', 'Check in a delivery', 'Pick the shipment that matches the box (look at the packing slip), or scan any item from the box.'));
       A.scanner.listen(v, findShip);
-      v.append(h('div',{class:'card'}, open.length ? h('div',{class:'list'}, open.map(x => { const exp = x.lines.reduce((a,l) => a + (l.qty||0), 0), got = x.lines.reduce((a,l) => a + (l.got||0), 0);
+      const lead = LEAD.includes(S().tier);
+      const rowOpen = x => { const ex = x.lines.reduce((a,l) => a + (l.qty||0), 0), got = x.lines.reduce((a,l) => a + (l.got||0), 0);
         return h('a',{class:'item',href:'#/checkin/'+x.id,style:'display:block;text-decoration:none;color:inherit;padding:.8rem'}, h('b',{style:'font-size:1.1rem'}, x.ven+(x.ref ? ' · '+x.ref : '')),
-          h('div',{class:'small muted'}, got+' of '+exp+' checked in'+(x.desk ? ' · done by '+x.desk.by : ''))); }))
-        : h('p',{class:'muted'},'No deliveries expected. If a box came anyway, tell a shift lead.')));
+          h('div',{class:'small muted'}, got+' of '+ex+' checked in'+(x.desk ? ' · done by '+x.desk.by : ''))); };
+      const rowExp = e => h('button',{type:'button',class:'item',style:'display:block;width:100%;text-align:left;background:none;border:0;padding:.8rem;cursor:pointer;color:inherit;font:inherit',onclick:()=>{ location.hash = '#/checkin/'+startExp(e); }},
+        h('b',{style:'font-size:1.1rem'}, e.ven+(e.brand ? ' · '+e.brand : '')+(e.ref ? ' · '+e.ref : '')),
+        h('div',{class:'small muted'}, [e.delivered ? 'Delivered '+A.fmtDate(e.delivered) : e.eta ? 'Due '+e.eta : 'On its way',
+          e.units ? e.units+' item'+(e.units === 1 ? '' : 's')+' on the list' : 'no item list yet', e.tracking ? 'tracking '+e.tracking : ''].filter(Boolean).join(' · ')),
+        e.partial ? h('span',{class:'chip amber'}, 'Faire emails show only part of this order'+(e.size ? ' ('+e.size+' items in all)' : '')) : h('span',{class:'chip calm'},'From email'));
+      v.append(h('div',{class:'card'}, open.length || exp.length ? h('div',{class:'list'}, open.map(rowOpen), exp.map(rowExp))
+        : h('p',{class:'muted'}, lead ? 'No deliveries expected yet. They fill in from your vendor emails (Email watch). A box with no email? Add it under Receiving.' : 'No deliveries expected. If a box came anyway, tell a shift lead.')));
+      if (lead && exp.some(e => e.partial)) v.append(h('div',{class:'card'}, h('p',{class:'small'}, h('b',null,'Faire order: get the whole list. '),
+        'Faire\'s emails name only the first 5 products. On faire.com open Orders, then View details on the order, select the whole page (Ctrl+A, or long-press and Select all on a phone), copy it, and paste it into the box on ',
+        h('a',{href:'#/allin'},'Are my orders all in?'),'. Every product and quantity fills in, here too.')));
+      if (lead && window.SSMailWatch && !A.demo) window.SSMailWatch.pull().then(st => { if (st && st.added) A.route(); }, () => {});
       return;
     }
     const x = ships().find(s => s.id === id);
     v.append(h('a',{class:'small',href:'#/checkin'},'← Other deliveries'));
     if (!x){ v.append(h('div',{class:'card'},'That delivery was not found.')); return; }
+    // started from a partial Faire email and the full order page was pasted since: bring in the products that were missing
+    if (x.fromArrival && x.partial && window.SSAllIn && window.SSAllIn.linesFor){ const full = window.SSAllIn.linesFor(x.fromArrival) || [];
+      if (full.length && !full.some(l => /^t:/.test(l.code))){ const have = new Set(x.lines.map(l => norm(l.code)));
+        x.lines = x.lines.filter(l => !(/^t:/i.test(l.code) && !(l.got||0)));
+        full.forEach(l => { if (!have.has(norm(l.code))) x.lines.push({id:uid(), code:l.code, t:l.t, a:'', qty:l.qty, cost:null, price:null, got:0, bad:0, quote:'', check:''}); });
+        delete x.partial; A.save(); } }
     v.append(head('Front desk', x.ven+(x.ref ? ' · '+x.ref : ''), 'Scan each item. If it is damaged, tap + damaged on its line.'));
     const last = h('div',{class:'msg big','aria-live':'assertive'},'Ready to scan');
     const sf = A.scanner.field(code => checkIn(code), {style:'font-size:1.3rem'}), scan = sf.input;

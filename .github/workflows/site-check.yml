@@ -72,6 +72,8 @@ jobs:
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/e2e-smoke.js
       - name: Report a damaged shipment
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/damage-test.js
+      - name: Check in a delivery fills itself from vendor emails
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/checkin-auto-test.js
       - name: Safekeeping (sign-out wipe, undo, backups, change log screens)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/safekeep-app-test.js
       - name: Backup and restore tools

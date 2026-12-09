@@ -213,7 +213,27 @@
     if (/working on your order|will ship on|received your order|thanks for your order/i.test(t)) return [Object.assign(base, size ? {size} : {}, {kind:'order', lines:lines.length ? lines : [tline('Faire order '+order, 1)]})];
     return [];
   }
-  function readNotices(text){ return [...prhAsn(text), ...prhConfirm(text), ...prhCancel(text), ...prhPayment(text), ...amazonMail(text), ...ebayMail(text), ...abeMail(text), ...faireMail(text)]; }
+  // Faire's own order page (faire.com > Orders > View details), selected and copied whole: the ONLY place with every
+  // product of a Faire order (the emails stop at 5). Each product prints its name, then "SKU <isbn>" twice (or SKU then GTIN), then the
+  // quantity and the price. A 0 quantity is a product the brand took off. The notice is marked full, so it replaces
+  // the email's partial list instead of adding to it.
+  function faireOrderPage(text){
+    const L = String(text||'').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    const oi = L.findIndex(x => /^Order #[A-Z0-9]{10}$/.test(x)); if (oi < 0 || !L.some(x => /^SKU \S+$/.test(x))) return [];
+    const order = L[oi].slice(7), brand = L[oi+1] && !/^(Shipment|Order|Ship to)\b/.test(L[oi+1]) ? L[oi+1] : '', lines = [];
+    for (let i = 1; i < L.length; i++){
+      const m = /^SKU (\S+)$/.exec(L[i]); if (!m || (L[i+1] !== L[i] && !/^GTIN \S+$/.test(L[i+1] || ''))) continue;
+      let j = i + 2; while (j < L.length && j < i + 8 && !/^\d{1,4}$/.test(L[j])) j++;
+      if (!/^\d{1,4}$/.test(L[j] || '')) continue;
+      const qty = +L[j], name = L[i-1] || m[1]; i = j;
+      if (qty > 0) lines.push({code:ncode(m[1]), t:title(name), qty});
+    }
+    if (!lines.length) return [];
+    const placed = (/^Ordered ([A-Z][a-z]+ \d{1,2})/m.exec(L.join('\n')) || [])[1] || '';
+    const eta = (/estimated delivery ([A-Z][a-z]+ \d{1,2}(?:[–-]\d{1,2})?)/i.exec(L.join(' ')) || [])[1] || '';
+    return [{kind:'order', ven:'Faire', order, po:'', ref:brand, date:today(), eta, whole:true, autoCounted:true, full:true, placed, lines}];
+  }
+  function readNotices(text){ return [...prhAsn(text), ...prhConfirm(text), ...prhCancel(text), ...prhPayment(text), ...amazonMail(text), ...ebayMail(text), ...abeMail(text), ...faireMail(text), ...faireOrderPage(text)]; }
 
   // same notice twice (pasted again, or in two emails) is kept once
   const keyOf = n => [n.kind, lc(n.ven), n.order || '', n.po || '', n.ref || '', n.tracking || '', n.date || '', (n.lines||[]).map(l => l.code+'x'+l.qty).join(',')].join('|');
@@ -252,9 +272,37 @@
     return specials.find(x => { const it = String(x.o.item||''), iw = ' '+words(it).join(' ')+' ';
       return (code && !/^t:/.test(code) && it.replace(/[\s-]/g,'').includes(code)) || (w.length >= 2 && w.every(k => iw.includes(' '+k+' '))); });
   }
+  // What should be in a box: the ship notice's own lines, or for a Faire order followed as a whole, the order's list
+  // (the full Faire order page when it was pasted, else the email's first few), less anything cancelled.
+  function bestLines(g){
+    const ords = g.orders.some(o => o.full) ? g.orders.filter(o => o.full).slice(-1) : g.orders, m = {};
+    ords.forEach(o => (o.lines||[]).forEach(l => { const c = ncode(l.code); m[c] = m[c] || {code:c, t:l.t, qty:0}; m[c].qty += l.qty || 0; }));
+    g.cancels.forEach(o => (o.lines||[]).forEach(l => { const c = ncode(l.code); if (m[c]) m[c].qty -= l.qty || 0; }));
+    return Object.values(m).filter(l => l.qty > 0 && !/^t:faire order /i.test(l.code));
+  }
+  // Every box the vendors said is coming (or came) that nobody has started checking in yet, newest first.
+  // Check in a delivery (Front desk) lists these next to the ones a manager typed in, so the list fills itself from email.
+  function expected(){
+    const out = [];
+    check().groups.forEach(g => g.ships.forEach(sh => {
+      if (sh.handled || sh.followed || sh.counted || received(sh).length) return;
+      const when = sh.deliveredOn || sh.date || g.date || today(); if (days(when, today()) > 21) return;
+      const own = (sh.lines||[]).length ? sh.lines.map(l => ({code:ncode(l.code), t:l.t, qty:l.qty})) : sh.whole ? bestLines(g) : [];
+      const size = Math.max(0, ...g.orders.map(o => +o.size || 0)), units = own.reduce((a, l) => a + (l.qty||0), 0);
+      out.push({sh, g, ven:sh.ven, brand:sh.ven === 'Faire' ? (sh.ref || (g.orders.find(o => o.ref) || {}).ref || '') : '', ref:g.order || g.po || '',
+        lines:own, units, size, partial:!!sh.whole && !g.orders.some(o => o.full), delivered:sh.deliveredOn || '',
+        eta:sh.eta || (g.orders.map(o => o.eta).filter(Boolean).slice(-1)[0] || ''), tracking:sh.tracking || ''});
+    }));
+    return out.sort((a, b) => (b.delivered ? 1 : 0) - (a.delivered ? 1 : 0) || String(b.sh.date||'').localeCompare(String(a.sh.date||'')));
+  }
+  // The list for a check-in started from a notice, read again later (a Faire order page pasted after the box was opened)
+  function linesFor(arrivalId){
+    const sh = here().find(n => n.id === arrivalId); if (!sh) return null;
+    const g = check().groups.find(x => x.ships.includes(sh)); return g ? ((sh.lines||[]).length ? sh.lines : bestLines(g)) : null;
+  }
   function followUps(sh, got, g){
     const sp = openSpecials(), specials = [], stock = [];
-    const lines = (sh.lines||[]).length ? sh.lines : sh.whole && g ? g.orders.flatMap(o => o.lines || []) : [];
+    const lines = (sh.lines||[]).length ? sh.lines : sh.whole && g ? bestLines(g) : [];
     lines.forEach(l => { const m = matchSpecial(l, sp, sh); if (m){ specials.push({line:l, c:m.c, o:m.o}); sp.splice(sp.indexOf(m), 1); } else if (!sh.counted && !sh.autoCounted) stock.push(l); });
     return {specials, stock};
   }
@@ -267,11 +315,13 @@
       const g = groups[gk(n)] = groups[gk(n)] || {ven:n.ven, po:n.po, order:n.order, date:n.date, orders:[], ships:[], cancels:[], pays:[]};
       if (n.order && !g.order) g.order = n.order; if (n.date && (!g.date || n.date < g.date)) g.date = n.date;
       ({order:g.orders, ship:g.ships, cancel:g.cancels, payment:g.pays})[n.kind].push(n); });
-    const res = {ontheway:[], tocheck:[], after:[], back:[], cancelled:[], payments:[], allin:[]};
+    const res = {ontheway:[], tocheck:[], after:[], back:[], cancelled:[], payments:[], allin:[], groups:Object.values(groups)};
     Object.values(groups).forEach(g => {
       const sum = (arr, f) => arr.reduce((m, n) => { (n.lines||[]).forEach(l => { m[l.code] = (m[l.code]||0) + l.qty; if (f) f(l); }); return m; }, {});
       const names = {}, nm = l => { if (l.t && !names[l.code]) names[l.code] = l.t; };
-      const ordered = sum(g.orders, nm), shipped = sum(g.ships, nm), cancelled = sum(g.cancels, nm);
+      // a full list (the Faire order page) replaces the emails' partial ones, so the 5 email items aren't counted twice
+      const ords = g.orders.some(o => o.full) ? g.orders.filter(o => o.full).slice(-1) : g.orders;
+      const ordered = sum(ords, nm), shipped = sum(g.ships, nm), cancelled = sum(g.cancels, nm);
       if (g.ships.some(x => x.whole && !(x.lines||[]).length)) Object.keys(ordered).forEach(c => { shipped[c] = Math.max(shipped[c]||0, ordered[c] - (cancelled[c]||0)); });
       let open = 0;
       // what never shipped and wasn't cancelled
@@ -347,11 +397,12 @@
   }
   const ref = g => [g.po ? 'PO '+g.po : '', g.order ? 'order '+g.order : ''].filter(Boolean).join(' · ');
   const chip = (txt, cls) => h('span',{class:'chip '+(cls||'')}, txt);
-  function startCheckIn(sh){
-    const id = uid();
-    (S().receiving = S().receiving || []).unshift({id, site:site(), ven:sh.ven, ref:sh.po || sh.order || sh.ref, eta:'', at:today(), status:'ordered', fromArrival:sh.id,
-      tracking:sh.tracking || '', lines:(sh.lines||[]).map(l => ({id:uid(), code:l.code, t:l.t, a:'', qty:l.qty, cost:null, price:null, got:0, bad:0, quote:'', check:''})), charges:[], by:A.me()});
-    A.save(); A.go('shipment/'+id);
+  function startCheckIn(sh, lines, stay){
+    const id = uid(), g = lines ? null : check().groups.find(x => x.ships.includes(sh));
+    lines = lines || ((sh.lines||[]).length ? sh.lines : g && sh.whole ? bestLines(g) : []);
+    (S().receiving = S().receiving || []).unshift({id, site:site(), ven:sh.ven === 'Faire' && sh.ref ? 'Faire · '+sh.ref : sh.ven, ref:sh.po || sh.order || sh.ref, eta:'', at:today(), status:'ordered', fromArrival:sh.id,
+      tracking:sh.tracking || '', lines:lines.map(l => ({id:uid(), code:l.code, t:l.t, a:'', qty:l.qty, cost:null, price:null, got:0, bad:0, quote:'', check:''})), charges:[], by:A.me()});
+    A.save(); if (!stay) A.go('shipment/'+id); return id;
   }
   function view(v){
     loadClaims().then(() => {}, () => {});
@@ -492,5 +543,5 @@
     if (!(r.tocheck.length + r.cancelled.length + r.payments.length)) return;
     v.append(h('div',{class:'card'}, h('h2',null,'Are my orders all in?'), h('p',null, answer(r)), h('a',{href:'#/allin'},'Open'))); });
 
-  window.SSAllIn = {countedLines, readNotices, faireMail, prhAsn, prhConfirm, prhCancel, prhPayment, amazonMail, ebayMail, abeMail, matchSpecial, openSpecials, check, claimDays, trackUrl, addNotices};
+  window.SSAllIn = {countedLines, readNotices, faireMail, faireOrderPage, expected, linesFor, startCheckIn, bestLines, prhAsn, prhConfirm, prhCancel, prhPayment, amazonMail, ebayMail, abeMail, matchSpecial, openSpecials, check, claimDays, trackUrl, addNotices};
 })();
