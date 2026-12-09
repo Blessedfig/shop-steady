@@ -2356,5 +2356,25 @@
    "gaze"
   ],
   "note": "Walt behind counter shows his phone post with mug in other hand, Roscoe leans on counter end palm-out 'stop', briefcase on floor; hands 5 fingers, set C matches."
+ },
+ "sitcom-healthwriteoff-1": {
+  "date": "2026-12-09",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Sam proudly holds the envelope up on customer side, Margot faces him with folio at side and 'a little bit' finger gap; hands 5 fingers, set C matches."
  }
 }
