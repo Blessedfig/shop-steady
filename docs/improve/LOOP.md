@@ -28,7 +28,7 @@ not trickle reviews at him. Everything a run builds lands in **one draft pull re
    run (new rules from Christian win over this file).
 2. **Refresh:** fetch `main` and the open PRs. If the merge-day branch is behind, bring it up to date first.
 3. **Health sweep (10 minutes at most):** run the fast checks (`node tests/why-notes-test.js`,
-   `node tests/guides-test.js`, `node tests/why-test.js`, `node tests/e2e-smoke.js` when the app changed). A new
+   `node tests/guides-test.js`, `node tests/why-test.js`, `node tests/e2e-smoke.js` when the app changed, and `node tests/playtest/fixes-test.js` once PR 109 is in). A new
    failure goes to the top of the backlog as a bug.
 4. **Pick ONE item:** the highest-ranked item marked `ready`. Skip items marked `needs Christian` or `after merge`.
    Big items are cut into slices; do one slice.
