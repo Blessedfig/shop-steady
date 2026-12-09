@@ -39,7 +39,7 @@
              'Vendors':['vendors','vendorsetup']},
     grow:   {'Customers and community':['whois','customers','phone','custvoice','events','impact'], 'Get the word out':['social','post'], 'Plans':['decide','ripple','opps'], 'Your space':['space'], 'More':[]},
     learn:  {'Lessons':['basics','checkup','stories'], 'Why it works':['why','backing']},
-    settings: {'This store':['golive','start','setup','storeway','facts','bizinfo','papers','modules','logins','access','connectai','safety','scanner'], 'About this app':['credits']}
+    settings: {'This store':['golive','start','setup','storeway','facts','bizinfo','papers','govpath','modules','logins','access','connectai','safety','scanner'], 'About this app':['credits']}
   };
   // Screens reached by link only, so the right area lights up and the back link goes there.
   const HIDDEN_AREA = {lesson:'learn', story:'learn', shipment:'stock', decision:'grow', hrfile:'people', hirecand:'people', purchases:'money', course:'people', courseedit:'people', cashtrain:'home', opp:'grow', regular:'grow'};
@@ -99,7 +99,7 @@
     return {n:'$'+Math.round(ex).toLocaleString(), label:'spent this month', sub:list.length ? 'From the expenses logged for this store.' : 'Nothing logged this month yet.',
       act:list.length ? null : {t:'Log an expense', href:'#/expenses'}}; };
   HEAD.people = () => { const x = S().shifts || {}, on = ((x.punches && x.punches[site()]) || []).filter(p => !p.out).length;
-    let hrs = 0; try { const d = new Date(); const wk = addDays(isoDay(d), -d.getDay()); const by = window.SSShifts ? window.SSShifts.weekHours(site(), wk) : {}; hrs = Object.values(by).reduce((t,v) => t + (+v || 0), 0); } catch(e){}
+    let hrs = 0; try { const d = new Date(); const wk = addDays(isoDay(d), -d.getDay()); const by = window.SSShifts ? window.SSShifts.weekHours(site(), wk) : {}; hrs = Object.values(by).reduce((t,v) => t + (+v || 0), 0) / 60; } catch(e){} // weekHours gives minutes
     const people = ((x.team && x.team[site()]) || []).filter(p => p.tier !== 'owner').length;
     if (!people) return {n:'0', label:'people on the team yet', sub:'Add each person with a PIN for the store tablet, and their schedule and pay follow.', act:{t:'Add your team', href:'#/team'}};
     return {n:String(on), label: on === 1 ? 'person on the clock' : 'people on the clock', sub: Math.round(hrs*10)/10+' hours worked this week so far.'}; };
@@ -147,12 +147,13 @@
     if (!x) return null;
     el = headEl(x); return el;
   }
-  function tiles(area){
-    const sc = screens(area), wrap = h('div',{class:'areagroups'});
-    for (const g in sc) wrap.append(h('section',{class:'areagroup','aria-label':g}, h('h2',null,g),
-      h('div',{class:'grid g3 tiles'}, sc[g].map(k => h('a',{class:'tile',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},VIEWS[k].ic), h('b',null,VIEWS[k].t))))));
+  const tileGrid = list => h('div',{class:'grid g3 tiles'}, list.map(k => h('a',{class:'tile',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},VIEWS[k].ic), h('b',null,VIEWS[k].t))));
+  function groupTiles(sc){
+    const wrap = h('div',{class:'areagroups'});
+    for (const g in sc) wrap.append(h('section',{class:'areagroup','aria-label':g}, h('h2',null,g), tileGrid(sc[g])));
     return wrap;
   }
+  const tiles = area => groupTiles(screens(area));
   function cards(v, area){
     const box = h('div',{class:'grid g2 glance'});
     const run = f => { const a = MOD_AREA[f.mod] || modArea(f.mod) || 'home'; if (a !== area) return; try { f(box); } catch(e){ console.error(e); } };
@@ -180,10 +181,27 @@
     if (isOwner() && !focusing && !(A.ownerStart && A.ownerStart(v))) setupCard(v);
     // Someone on their first-days plan sees only the tools the plan has reached (ramp.js); the rest is one tap away.
     if (window.SSRamp && SSRamp.focus(v)) return;
-    v.append(tiles('home'));
-    cards(v, 'home');
+    // About six everyday buttons, the area doors with their one number each, and everything else folded under
+    // "More on Today" (Christian's plan, Dec 6: each role's home is ~6 daily buttons plus More). Nothing is removed:
+    // every screen is still one tap away here and in its area.
+    const sc = screens('home'), all = [].concat(...Object.values(sc));
+    const daily = DAILY.filter(k => all.includes(k)).slice(0, 6), rest = {};
+    for (const g in sc){ const l = sc[g].filter(k => !daily.includes(k)); if (l.length) rest[g] = l; }
+    if (daily.length) v.append(h('section',{class:'areagroup','aria-label':'Every day'}, h('h2',null,'Every day'), tileGrid(daily)));
     v.append(h('nav',{class:'areadoors','aria-label':'Areas'}, visibleAreas().filter(x => x.id !== 'home' && !x.owner).map(x => door(x))));
+    const more = h('details',{class:'card todaymore'}), box = h('div',{class:'grid g2 glance'});
+    const n = Object.values(rest).reduce((t, l) => t + l.length, 0);
+    more.append(h('summary',null, h('b',null,'More on Today'), h('span',{class:'small muted'},' '+n+' more tools, the team inbox, the drawer and who\'s working')),
+      groupTiles(rest), box);
+    A.homeHooks.forEach(f => { try { f(box); } catch(e){ console.error(e); } });
+    if (isOwner()) A.ownerHooks.forEach(f => { const a = MOD_AREA[f.mod] || modArea(f.mod) || 'home'; if (a !== 'home') return; try { f(box); } catch(e){ console.error(e); } });
+    try { if (sessionStorage.getItem(MORE_OPEN) === '1') more.open = true; } catch(e){}
+    more.addEventListener('toggle', () => { try { sessionStorage.setItem(MORE_OPEN, more.open ? '1' : '0'); } catch(e){} });
+    v.append(more);
   }
+  // The everyday buttons on Today for shift leads, managers and the owner, in order; the first six that this person can open show.
+  const DAILY = ['checklists','till','pickup','checkin','handoff','calendar','notes','out'];
+  const MORE_OPEN = 'shop-steady-today-more';
   // ---------- getting started (owner, Today) ----------
   // A short list for a new store, ticked off by itself as things get done. Hidden for good once done or dismissed.
   const HIDE = 'shop-steady-setup-hidden';

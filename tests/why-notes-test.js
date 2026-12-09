@@ -82,8 +82,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     A.myRole = 'manager'; const m = await A.fnErr('ask', err);
     return { a, nf, m };
   });
-  ok(/ANTHROPIC_API_KEY/.test(r.a.msg) && /functions\/secrets$/.test(r.a.fix), 'missing AI key: names the secret, links to Supabase secrets');
-  ok(/not deployed/.test(r.nf.msg) && /\/functions$/.test(r.nf.fix), 'function not deployed: says so, links to Functions');
+  ok(!/ANTHROPIC_API_KEY|Supabase/.test(r.a.msg) && /ANTHROPIC_API_KEY/.test(r.a.fixText) && /functions\/secrets$/.test(r.a.fix), 'missing AI key: plain words; the secret name is on the owner\'s fix link');
+  ok(/switched on/.test(r.nf.msg) && /\/functions$/.test(r.nf.fix), 'function not deployed: says so, links to Functions');
   ok(/Ask the owner/.test(r.m.msg) && !r.m.fix, 'a manager is told to ask the owner, no Supabase link');
 
   // 7. Every owner/manager screen at every level: no crash, and nothing silently lands on Home.

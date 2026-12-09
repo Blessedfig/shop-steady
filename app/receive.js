@@ -127,10 +127,14 @@
       h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }},'Everything on the list arrived'))));
     // lines table
     const box = h('div',{class:'tablewrap',tabindex:'0',role:'region','aria-label':'Shipment lines'});
+    // Typing Received then tapping Damaged: redrawing the table at once would replace the box just tapped and lose
+    // what's typed next (playtest Dec 9). Redraw only once the focus has left the table.
+    const redraw = () => setTimeout(() => { if (box.contains(document.activeElement) && document.activeElement !== box) tot.textContent = summary(); else draw(); }, 0);
+    box.addEventListener('focusout', () => setTimeout(() => { if (!box.contains(document.activeElement)) draw(); }, 0));
     function draw(){
       const tb = h('tbody');
       x.lines.forEach(l => { const short = (l.qty||0) - (l.got||0);
-        const numIn = (k, w) => h('input',{type:'number',min:'0',step:k==='cost'?'0.01':'1',value:l[k] == null ? '' : String(l[k]),style:'width:'+w,'aria-label':k+' for '+(l.t||l.code),disabled:x.status === 'done',onchange:e=>{ l[k] = e.target.value === '' ? null : +e.target.value; A.save(); draw(); }});
+        const numIn = (k, w) => h('input',{type:'number',min:'0',step:k==='cost'?'0.01':'1',value:l[k] == null ? '' : String(l[k]),style:'width:'+w,'aria-label':k+' for '+(l.t||l.code),disabled:x.status === 'done',onchange:e=>{ l[k] = e.target.value === '' ? null : +e.target.value; A.save(); redraw(); }});
         tb.append(h('tr',null,
           h('td',null, h('div',null, l.t || h('i',null,'Unknown item')), h('div',{class:'small muted'}, [l.code, l.a].filter(Boolean).join(' · ')), l.check ? h('span',{class:'chip amber'}, l.check) : null, l.quote ? h('div',{class:'small muted'},'“'+l.quote+'”') : null),
           h('td',null, numIn('qty','4.5em')), h('td',null, numIn('got','4.5em')), h('td',null, numIn('bad','4em')),
@@ -196,7 +200,8 @@
   const deliveredOn = x => (x.arrivedAt || x.doneAt || x.at || isoDay(new Date())).slice(0,10);
   const claimDue = x => A.addDays(deliveredOn(x), ruleFor(x.ven).days);
   const daysLeft = day => Math.round((new Date(day+'T12:00:00') - new Date(isoDay(new Date())+'T12:00:00')) / 864e5);
-  const problems = x => x.lines.reduce((a,l) => ({short:a.short + Math.max(0,(l.qty||0)-(l.got||0)), bad:a.bad + (l.bad||0), extra:a.extra + Math.max(0,(l.got||0)-(l.qty||0))}), {short:0, bad:0, extra:0});
+  // With no packing list or order on file (every Ordered is 0) nothing is "extra": the box is simply what came.
+  const problems = x => { const listed = x.lines.some(l => l.qty); return x.lines.reduce((a,l) => ({short:a.short + Math.max(0,(l.qty||0)-(l.got||0)), bad:a.bad + (l.bad||0), extra:a.extra + (listed ? Math.max(0,(l.got||0)-(l.qty||0)) : 0)}), {short:0, bad:0, extra:0}); };
   function claimCard(x){
     const p = problems(x), left = Math.round((new Date(x.claimBy+'T12:00:00') - new Date(isoDay(new Date())+'T12:00:00')) / 864e5);
     const card = h('div',{class:'card grid'}, h('h2',null, x.claimed ? 'Claim sent' : 'Claim with the vendor'),
@@ -328,7 +333,7 @@
     return c.n+' '+(c.n === 1 ? 'copy' : 'copies')+' of '+(c.t || 'this item')+(c.code ? ' ('+c.code+')' : '')+' '+(c.why === 'missing' ? 'were missing from' : 'arrived '+WHY[c.why]+' in')+' the shipment delivered '+A.fmtDate(deliveredOn(x))
       +(x.ref ? ', order '+x.ref : '')+(c.box ? ' ('+c.box+')' : '')+'. '+(c.why === 'missing' ? '' : 'They can\'t be sold as new. ')+(c.note ? c.note.replace(/\.?$/,'. ') : '')
       +(c.photos && c.photos.length ? 'Photos attached. ' : '')+(c.want === 'refund' ? 'Please credit '+(c.n === 1 ? 'it' : 'them')+'.' : 'Please send '+c.n+' replacement '+(c.n === 1 ? 'copy' : 'copies')+'.')
-      +(c.why === 'missing' ? '' : ' We\'re keeping the damaged '+(c.n === 1 ? 'copy' : 'copies')+' and the box in case you need them.')+(r.id === 'faire' ? '' : '\n\nThe Blessed Fig Tree');
+      +(c.why === 'missing' ? '' : ' We\'re keeping the damaged '+(c.n === 1 ? 'copy' : 'copies')+' and the box in case you need them.')+(r.id === 'faire' ? '' : '\n\n'+A.site().name);
   }
   function damageClaim(v){
     const [pid, qs] = String(A.param()).split('?'), wantLine = (/(?:^|&)line=([^&]+)/.exec(qs || '') || [])[1] || '';

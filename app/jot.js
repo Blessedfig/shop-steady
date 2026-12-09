@@ -110,6 +110,7 @@
     return true;
   }
 
+  let sortedAt = 0;
   function wants(v){
     v.append(head('Customers · '+A.site().name, 'Customer wants', 'Quick notes from the counter. Match each one to a title, then make it a special order or put it on the reorder list.'));
     v.append(h('div',{class:'row'}, h('a',{class:'btn',href:'#/jot'},'+ New quick note')));
@@ -126,7 +127,11 @@
       cost.addEventListener('input', () => { const c = +cost.value; if (!(c > 0) || !A.specialQuote) { price.textContent = ''; return; }
         const q = A.specialQuote(c, 0); price.textContent = 'Charge '+money(q.price)+' · margin '+Math.round(q.m*100)+'% · you make '+money(q.profit)+'. Your target is 40 to 50% on single books.'; });
       title.addEventListener('input', look); look();
-      const act = (t, fn, cls) => h('button',{class:'btn sm '+(cls||''),type:'button',onclick:fn}, t);
+      // Sorting one want moves the next card up under the finger: a double tap must not sort that one too (playtest Dec 9).
+      // Each sort also offers Undo for a few seconds.
+      const act = (t, fn, cls) => h('button',{class:'btn sm '+(cls||''),type:'button',onclick:() => { if (Date.now() - sortedAt < 1500) return;
+        const was = JSON.stringify(x); fn(); if (x.status === 'new') return; sortedAt = Date.now();
+        if (A.undoToast && (x.status === 'done' || x.status === 'skip')) A.undoToast('Sorted: '+(x.title || x.text).slice(0, 40)+'.', () => { Object.keys(x).forEach(k => delete x[k]); Object.assign(x, JSON.parse(was)); A.save(); A.route(); }, 8000); }}, t);
       v.append(h('div',{class:'card'},
         h('div',null, h('b',{style:'font-size:1.1rem'}, x.text), x.name ? h('span',null,' · for ', h('b',null,x.name)) : null),
         h('p',{class:'small muted'}, [x.contact, x.by ? 'noted by '+x.by : '', x.via === 'link' ? 'via quick-note link' : '', A.fmtTime(x.at)].filter(Boolean).join(' · ')),
@@ -191,4 +196,5 @@
   let kioskDev = false; try { kioskDev = !!localStorage.getItem('shop-steady-kiosk'); } catch(e){}
   if (firstOn() && !kioskDev && (!location.hash || location.hash === '#/' || location.hash === '#/home')) location.replace('#/jot');
   A.jotSplit = split; // for tests
+  A.jotAdd = add; // other screens save a request here when they can't finish (wantbook.js: lookup down)
 })();

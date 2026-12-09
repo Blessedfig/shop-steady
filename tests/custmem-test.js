@@ -71,16 +71,16 @@ ok(C.prefOf("Call don't text") === 'call' && C.prefOf('Text is fine') === 'text'
   ok(/On the shelf for someone who asked/.test(await txt()), 'Notify-me request on the shelf shows at the top');
   ok(/Not paid yet: 1/.test(await txt()), 'Not-paid list shows');
   await page.fill('input.whois-q', 'manga kid'); await page.waitForTimeout(150);
-  ok(await page.locator('a.whois-hit', { hasText: 'Sample Customer A' }).count() === 1, 'A nickname finds the customer');
+  ok(await page.locator('a.whois-hit', { hasText: 'Maya Thao' }).count() === 1, 'A nickname finds the customer');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'custmem-1-search-phone.png') });
   await page.locator('a.whois-hit').first().click(); await page.waitForTimeout(300);
-  ok(/Tell them when it's in/.test(await txt()) && /On the shelf: Sample Manga/.test(await txt()), 'The card shows the notify-me hit');
+  ok(/Tell them when it's in/.test(await txt()) && /On the shelf: Spy x Family/.test(await txt()), 'The card shows the notify-me hit');
   ok(/Talks a lot/.test(await txt()) && /Text them/.test(await page.textContent('main select')), 'Traits and how they like to hear from you');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'custmem-2-card-phone.png'), fullPage: true });
   // quick note from the button
   ok(await page.locator('button.notefab').count() === 1, '🧠 Note button is on the screen for the owner');
-  await page.click('button.notefab'); await page.fill('.notesheet textarea', 'Sample Customer A loved the new volume');
-  await page.waitForTimeout(100); ok(/Goes on Sample Customer A/.test(await page.textContent('.notesheet')), 'The note knows who it is about from the first words');
+  await page.click('button.notefab'); await page.fill('.notesheet textarea', 'Maya Thao loved the new volume');
+  await page.waitForTimeout(100); ok(/Goes on Maya Thao/.test(await page.textContent('.notesheet')), 'The note knows who it is about from the first words');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'custmem-3-quick-note-phone.png') });
   await page.click('.notesheet button:has-text("Save")'); await page.waitForTimeout(300);
   ok(/loved the new volume/.test(await txt()), 'Quick note lands on the card');

@@ -17,8 +17,9 @@
   const pct = (a, b) => b ? Math.round(1000*a/b)/10+'%' : '—';
 
   async function sales(wk, end){
-    if (A.demo || !A.sb) return null;
     end = end || addDays(wk, 7);
+    if (A.demo) return A.demoSales(wk, end); // the demo's made-up store, so the summary reads like a real week
+    if (!A.sb) return null;
     const r = await A.sb.from('shopify_order_lines').select('order_id,variant_id,qty,net').gte('day', wk).lt('day', end).eq('cancelled', false).limit(5000);
     if (r.error) throw r.error;
     const lines = r.data || [], ids = [...new Set(lines.map(l => l.variant_id).filter(Boolean))];
@@ -84,7 +85,7 @@
     const pick = h('input',{type:'date',value:A.param() || addDays(weekStart(isoDay(new Date())), -7),'aria-label':'Week starting',onchange:e=>{ location.hash = '#/week/'+weekStart(e.target.value); }});
     v.append(h('div',{class:'row'}, h('span',null,'Week starting '), pick));
     const box = h('div',{class:'card'}, h('p',{class:'muted'},'Adding it up…')); v.append(box);
-    if (A.demo){ box.replaceChildren(h('p',null,'The weekly summary uses your real Shopify sales once you sign in.')); return; }
+    if (A.demo) v.insertBefore(h('p',{class:'small muted'},'Demo: made-up sales. Signed in, this uses your real Shopify sales.'), box);
     try {
       const wk = weekStart(pick.value), [a, b] = await Promise.all([week(wk), week(addDays(wk, -7))]);
       box.replaceChildren(table(a, b), notes(a));
@@ -106,7 +107,7 @@
     const o = (S().exp || []).filter(x => x.site === S().site && x.date >= start && x.date <= today && !SKIP_EXP.includes(x.cat)).reduce((a, x) => a + (+x.amt || 0), 0);
     const left = s.net - s.cogs - lab - o;
     const x = {n:money(left).replace(/\.\d\d$/,''), label:left >= 0 ? 'left over so far this month' : 'short so far this month',
-      sub:'Sales '+money(s.net)+' minus item costs '+money(s.cogs)+', labor about '+money(lab)+' and other spending '+money(o)+'.'+(s.missing ? ' '+s.missing+' sales lines have no cost yet.' : '')};
+      sub:'Sales '+money(s.net)+' minus item costs '+money(s.cogs)+(lab ? ', labor about '+money(lab) : '')+' and other spending '+money(o)+'.'+(s.missing ? ' '+s.missing+' sales lines have no cost yet.' : '')};
     monthCache = {key, at:Date.now(), x}; return x;
   }
   // Today's good-news line: yesterday's sales, once Shopify sales sync (managers and owners).
@@ -129,10 +130,10 @@
     return {n:r(a.s.net), label:'in sales last week', sub:g+'. After item costs, labor and other costs the week came out '+r(-a.left)+' short.'+lab+before, act};
   }
   const monday = () => new Date().getDay() === 1;
-  if (window.SSAreas) window.SSAreas.headline('home', () => { if (A.demo || !A.sb || !isMgr()) return null; return monday() ? lastWeek() : yesterday(); });
-  if (window.SSAreas) window.SSAreas.headline('money', () => { if (A.demo || !A.sb || !isMgr()) return null; return month(); });
+  if (window.SSAreas) window.SSAreas.headline('home', () => { if ((!A.demo && !A.sb) || !isMgr()) return null; return monday() ? lastWeek() : yesterday(); });
+  if (window.SSAreas) window.SSAreas.headline('money', () => { if ((!A.demo && !A.sb) || !isMgr()) return null; return month(); });
 
-  A.ownerHooks.push(v => { if (A.demo || !A.sb || monday()) return; // on Mondays it is Today's headline instead
+  A.ownerHooks.push(v => { if ((!A.demo && !A.sb) || monday()) return; // on Mondays it is Today's headline instead
     const wk = addDays(weekStart(isoDay(new Date())), -7), c = h('div',{class:'card'}, h('h2',null,'Last week'), h('p',{class:'muted small'},'Adding it up…')); v.append(c);
     week(wk).then(a => { c.lastChild.remove(); if (!a.s || !a.s.lines){ c.append(h('p',{class:'small muted'},'No Shopify sales synced for last week yet. ', h('a',{href:'#/shopify'},'Shopify'))); return; }
       c.append(h('p',null, 'Sales '+money(a.s.net)+' · labor '+pct(a.l.cost, a.s.net)+' of sales · left over '+money(a.left)+'. ', h('a',{href:'#/week/'+wk},'Details'))); })

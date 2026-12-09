@@ -51,12 +51,17 @@
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => go(2)},'Next'))); return; }
       const n = h('input',{type:'text',maxlength:'40',autocomplete:'given-name',placeholder:'Your first name','aria-label':'Your name'});
       const pin = h('input',{type:'password',inputmode:'numeric',pattern:'\\d{4,6}',maxlength:'6',autocomplete:'off','aria-label':'Your PIN, 4 to 6 digits'});
+      let nextBtn;
       card.append(h('h2',null,'And you are?'), n,
         h('h2',null,'Pick a PIN for the store tablet'), pin,
         h('p',{class:'small muted'},'4 to 6 digits. You use it to clock in and to open owner tools on the shared tablet. Nobody can read it, not even you, so pick one you\'ll remember.'),
-        h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:async e => { e.target.disabled = true;
+        h('div',{class:'row'}, nextBtn = h('button',{class:'btn',type:'button',onclick:async e => { e.target.disabled = true;
           const r = await A.teamAdd({n:n.value, tier:'owner', pin:pin.value, email:A.myEmail || ''}); e.target.disabled = false;
-          if (r !== 'ok') return toast(r); toast('You\'re on the team'); go(2); }},'Next'), skip(1)));
+          if (r !== 'ok') return toast(r);
+          // The name typed here is the owner's name everywhere (playtest Dec 9: the login kept showing an old name).
+          if (A.sb && !A.demo && A.myEmail && A.myRole === 'owner'){ A.myName = n.value.trim(); A.sb.rpc('set_member', {p_email:A.myEmail, p_role:'owner', p_name:n.value.trim()}).then(() => {}, () => {}); }
+          toast('You\'re on the team'); go(2); }},'Next'), skip(1)));
+      [n, pin].forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); nextBtn.click(); } }));
     }
     else if (i === 2){
       const n = h('input',{type:'text',maxlength:'40',placeholder:'Their first name','aria-label':'Their name'});

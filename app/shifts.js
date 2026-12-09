@@ -93,7 +93,12 @@
         for (const p of SEED_TEAM[site]) team[site].push({id:uid(), n:p.n, tier:p.tier, rate:p.rate, pinHash:await hashPin(site, p.pin)});
         sched[site] = seedShifts(site, SEED_TEAM[site]);
       }
-      s.shifts = {v:1, team, sched, punches:{}, checks:{}, lists:{}, published:{}};
+      // Demo: the shifts already worked this week and last show as clock punches, so hours and labor aren't all zero.
+      const punches = {};
+      if (A.demo) for (const site in sched){ const today = isoDay(new Date());
+        punches[site] = sched[site].filter(x => x.date < today).map(x => { const per = team[site].find(p => p.n === x.who);
+          return {id:uid(), pid:per && per.id, who:x.who, in:new Date(x.date+'T'+x.start+':00').toISOString(), out:new Date(x.date+'T'+x.end+':00').toISOString(), brk:0, via:'sample'}; }); }
+      s.shifts = {v:1, team, sched, punches, checks:{}, lists:{}, published:{}};
       A.save(); ready = null; return s.shifts;
     })();
     return ready;
@@ -168,6 +173,8 @@
     const id = A.myPay && A.myPay.id; return id ? team().find(p => p.id === id) || null : null;
   }
   const myClockOn = () => !!(S().shifts && S().shifts.v === 1 && A.VIEWS.clock && A.viewOn('kiosk') && !sharedDevice() && phoneAllowed() && (mePerson() || {}).tier && mePerson().tier !== 'owner');
+  // A double tap on Clock in must not clock you in and straight back out (playtest Dec 9): ignore taps 2.5 s apart or less.
+  let clockTapAt = 0; const tapOnce = () => { if (Date.now() - clockTapAt < 2500) return false; clockTapAt = Date.now(); return true; };
   const helpNew = () => !(A.helpLevel && A.helpLevel() === 'expert');
   const WHY_CLOCK = 'The clock is your pay. Every minute you tap in is a minute you get paid for, with nobody\'s memory involved.';
   // The card: where you stand and one big button. big = the Clock screen; otherwise the compact card on Today.
@@ -176,7 +183,7 @@
     const per = mePerson(), open = openPunch(per), br = open && onBreak(open);
     const todayMin = punches().filter(pu => mine(pu, per) && dayOf(pu.in) === today()).reduce((a, pu) => a + minutesOf(pu), 0);
     const sch = sched().filter(s => s.date === today() && s.who === per.n);
-    const act = (fn, msg) => () => { const err = fn(); if (err) return toast(err); toast(msg); A.route(); };
+    const act = (fn, msg) => () => { if (!tapOnce()) return; const err = fn(); if (err) return toast(err); toast(msg); A.route(); };
     const status = open ? (br ? 'On break since '+clockT(br.s) : 'Clocked in since '+clockT(open.in)) : 'You are clocked out';
     const sub = [todayMin ? hrs(todayMin)+' h today' : '', sch.length ? 'Your shift: '+sch.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ') : ''].filter(Boolean).join(' · ');
     const btns = h('div',{class:'row myclock-btns'},
@@ -317,17 +324,19 @@
       if (!isMgr()){ v.append(myWeek(wk)); return; }
       // add a shift
       const f = h('form',{class:'card grid'}, h('h2',null,'Add a shift'),
-        h('label',{class:'f'},'Day', h('select',{name:'date'}, days.map(d => h('option',{value:d}, DOW[new Date(d+'T12:00:00').getDay()]+' '+A.fmtDate(d))))),
-        h('label',{class:'f'},'Start', h('input',{type:'time',name:'start',value:'10:00',required:true})),
-        h('label',{class:'f'},'End', h('input',{type:'time',name:'end',value:'15:00',required:true})),
-        h('label',{class:'f'},'Who', h('select',{name:'who'}, h('option',{value:''},'Open shift (anyone can pick it up)'), team().filter(p=>p.tier!=='owner').map(p => h('option',{value:p.n},p.n)))),
+        h('label',{class:'f'},'Day', h('select',{name:'date'}, days.map(d => h('option',{value:d,selected:d === lastShift.date || null}, DOW[new Date(d+'T12:00:00').getDay()]+' '+A.fmtDate(d))))),
+        h('label',{class:'f'},'Start', h('input',{type:'time',name:'start',value:lastShift.start || '10:00',required:true})),
+        h('label',{class:'f'},'End', h('input',{type:'time',name:'end',value:lastShift.end || '15:00',required:true})),
+        h('label',{class:'f'},'Who', h('select',{name:'who'}, h('option',{value:''},'Open shift (anyone can pick it up)'), team().filter(p=>p.tier!=='owner').map(p => h('option',{value:p.n,selected:p.n === lastShift.who || null},p.n)))),
         h('button',{class:'btn',type:'submit'},'Add shift'));
       f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f);
         const sh = {id:uid(), date:d.get('date'), start:d.get('start'), end:d.get('end'), who:d.get('who')||null};
+        if (sh.end <= sh.start) return toast('That shift ends before it starts ('+tShort(sh.start)+' to '+tShort(sh.end)+'). Check AM and PM.');
         const bad = sh.who && minorProblem(person(sh.who), sh, sched()); if (bad) return toast(bad);
         sched().push(sh); A.save();
+        lastShift = {date:sh.date, start:sh.start, end:sh.end, who:sh.who}; // the next shift starts from this one: most weeks repeat the same hours
         const notice = Math.round((new Date(sh.date+'T12:00:00') - new Date(isoDay(new Date())+'T12:00:00')) / 864e5), gap = sh.who && restProblem(sh.who, sched(), null, sh.id);
-        toast(gap ? 'Shift added. '+gap : notice >= 0 && notice < NOTICE_DAYS && sh.who ? 'Shift added with '+Math.max(0,notice)+' days\' notice. Two weeks is the good-practice standard, so check it works for '+sh.who+'.' : 'Shift added'); A.route(); });
+        toast(gap ? 'Shift added. '+gap : notice >= 0 && notice < NOTICE_DAYS && sh.who ? 'Shift added with '+Math.max(0,notice)+' days\' notice. Check it works for '+sh.who+' (two weeks\' notice is kind when you can).' : 'Shift added'); A.route(); });
       v.append(f);
       // week totals against overtime
       const planned = {}; sched().filter(s => s.date >= wk && s.date < addDays(wk,7) && s.who).forEach(s => planned[s.who] = (planned[s.who]||0) + shiftMin(s));
@@ -475,6 +484,7 @@
   // Each step is one big row to tap. Anything wrong goes through one "Something's wrong" button, with a photo.
   const partNow = () => new Date().getHours() < 14 ? 'open' : 'close';
   let partPick = null; // this screen only, never saved
+  let lastShift = {}; // the shift just added, so adding a week of similar shifts is quick (this screen only)
   const PARTS = {open:'Opening', close:'Closing'};
   function checkCount(part){ const done = (X().checks[S().site+':'+today()]) || {}, L = lists()[part] || [];
     return {done:L.filter((_,i) => done[part+i]).length, total:L.length}; }
@@ -493,10 +503,13 @@
     const list = h('div',{class:'cl-steps'});
     steps.forEach((task,i) => { const id = part+i, x = done[id];
       const tick = h('input',{type:'checkbox',checked:!!x,onchange:async e=>{
-        if (!e.target.checked){ delete done[id]; A.save(); return A.route(); }
+        // Read today's ticks fresh: the shared copy may have changed since this screen was drawn (someone else ticked it).
+        const now = X().checks[key] = X().checks[key] || {};
+        if (!e.target.checked){ delete now[id]; A.save(); return A.route(); }
+        if (now[id]){ toast('Already ticked by '+String(now[id].by || 'someone').replace(' (sample)','')); return A.route(); } // the first person keeps the credit
         let photo = null;
         if (needPhoto){ photo = await takePhoto(); if (!photo){ e.target.checked = false; return toast('Add a photo to tick this off'); } }
-        done[id] = {by:who, at:new Date().toISOString(), photo}; A.save(); A.route(); }});
+        now[id] = {by:who, at:new Date().toISOString(), photo}; A.save(); A.route(); }});
       const why = A.facts && A.facts.ready() ? (A.facts.routines({when:part}).find(r => r.title === task) || {}).why : ''; // the why from Teach your store
       list.append(h('label',{class:'checkrow'+(x ? ' done' : '')}, tick,
         h('span',null, h('span',null,task), A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, why ? h('span',{class:'small muted cl-why'},' · '+why) : null, x ? h('span',{class:'small muted'},' · '+x.by.replace(' (sample)','')+' '+A.fmtTime(x.at)+(x.photo ? ' · photo' : '')) : null))); });
@@ -566,9 +579,9 @@
         h('p',{class:'small muted'},'This week so far: '+hrs(weekHours(S().site, weekStart(today()))[who] || 0)+' h'),
         sch.length ? h('p',{class:'small muted'},'Scheduled today: '+sch.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ')) : null,
         h('div',{class:'row'},
-          open ? h('button',{class:'btn',type:'button',onclick:()=>{ const err = clockOut(p, 'tablet'); if (err) return toast(err);
+          open ? h('button',{class:'btn',type:'button',onclick:()=>{ if (!tapOnce()) return; const err = clockOut(p, 'tablet'); if (err) return toast(err);
             toast('Clocked out. Thanks!'); S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); }},'Clock out')
-               : h('button',{class:'btn',type:'button',onclick:()=>{ const err = clockIn(p, 'tablet'); if (err) return toast(err); toast('Clocked in'); A.route(); }},'Clock in'),
+               : h('button',{class:'btn',type:'button',onclick:()=>{ if (!tapOnce()) return; const err = clockIn(p, 'tablet'); if (err) return toast(err); toast('Clocked in'); A.route(); }},'Clock in'),
           open ? h('button',{class:'btn ghost',type:'button',onclick:()=>{ toast(breakToggle(p)); A.route(); }}, onBreak(open) ? 'End break' : 'Start meal break') : null,
           h('button',{class:'btn quiet',type:'button',onclick:()=>{ S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); }},'Done')));
       v.append(card); if (A.tillCard) v.append(A.tillCard(who)); v.append(checklistCard(who));
@@ -628,7 +641,7 @@
   function checklists(v){
     v.append(head('Daily · '+A.site().name, 'Checklists', isMgr() ? 'Opening and closing steps your team ticks off each day. One step per line.' : 'Tap each step when it\'s done.'));
     ensure().then(() => {
-      if (!isMgr()){ v.append(checklistCard(whoAmI())); return; }
+      if (!isMgr()){ v.append(checklistCard(meName())); return; }
       const L = lists();
       const f = h('form',{class:'card grid'},
         h('label',{class:'f'},'Opening steps', h('textarea',{name:'open',rows:'6'}, L.open.join('\n'))),
@@ -639,7 +652,7 @@
         else { X().lists[S().site] = {open:split(d.get('open')), close:split(d.get('close'))}; A.save(); toast('Saved'); A.route(); } });
       const long = ['open','close'].filter(k => (L[k]||[]).length > 9);
       if (long.length) f.append(h('p',{class:'msg'}, 'Your '+long.map(k => k === 'open' ? 'opening' : 'closing').join(' and ')+' list has more than 9 steps. Short lists get done: keep the 5 to 9 steps that really matter, and move the rest to a how-to note.'));
-      v.append(f, checklistCard(whoAmI()));
+      v.append(f, checklistCard(meName()));
       const reps = (X().reports || []).filter(r => r.site === S().site);
       v.append(h('div',{class:'card'}, h('h2',null,'Reports of steps not done'),
         h('p',{class:'small muted'},'Each report has a photo, so it is a record, not hearsay. Talk it through with the person before it goes in their file.'),

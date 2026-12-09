@@ -16,6 +16,22 @@ The copy is locked with your passphrase before it leaves the job, because this r
 2. On a computer: `openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in stube-db-YYYY-MM-DD.tar.gz.enc -out backup.tar.gz` (it asks for the passphrase), then `tar -xzf backup.tar.gz`.
 3. You get one `.json` file per table. `app_docs.json` holds the app's shared areas (schedule, checklists, notes, team, money records).
 
-## What is not in it
+## Put a backup back
+Most mistakes don't need a backup: the owner's **Sign-in safety > Undo a wipe** puts any shared area back to an earlier copy
+(the last 15 saves, plus one a day for 14 days, plus anything a big removal replaced, kept 60 days).
+
+For bigger trouble (a lost or wiped database), on a computer with Node 20+:
+1. Open the backup (above), so you have the `db-backup` folder.
+2. Set `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` in the terminal for this one session.
+3. Look first, nothing changes: `node tools/restore-db.mjs ./db-backup --tables app_docs,store_facts,vendors`
+4. Put back: add `--apply`. Add `--files` to upload the saved files again. Rows go back on top of what is live; live rows the
+   backup doesn't have stay. Each shared area keeps its current copy in Undo first, so a restore can be undone too.
+The change log, undo copies and connection tokens are never restored.
+
+## How you know it's working
+Each run is recorded in the database (`backup_runs`, supabase/safekeep.sql). The owner's Sign-in safety screen shows when the
+last good backup was and turns into a warning if none ran in the last 36 hours.
+
+## What is in it
+Every table, plus every uploaded file (business papers, receipt photos, vendor feeds, social pictures) under `storage/`.
 Connection tokens (Shopify, Facebook/Instagram/Pinterest, phone line) are left out on purpose: reconnect those instead.
-Uploaded files (receipt photos, records) live in Supabase Storage and are not copied yet.

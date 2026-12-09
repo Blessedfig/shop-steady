@@ -158,16 +158,16 @@
     return demoItems.concat(fromInv().filter(i => i.type === 'Manga'));
   }
   const DEMO_READ = {note:'Clear photo. One thin spine near the right end has glare.', spines:[
-    {pos:1, title:'Moonlit Bakery', vol:1, author:'R. Hoshi', publisher:'Sample Press', isbn:'', copies:3, sure:'high', seen:'MOONLIT BAKERY 1 Hoshi'},
-    {pos:2, title:'Moonlit Bakery', vol:2, author:'R. Hoshi', publisher:'Sample Press', isbn:'', copies:1, sure:'high', seen:'MOONLIT BAKERY 2'},
-    {pos:3, title:'Moonlit Bakery', vol:4, author:'R. Hoshi', publisher:'Sample Press', isbn:'', copies:2, sure:'high', seen:'MOONLIT BAKERY 4'},
-    {pos:4, title:'Moonlit Bakery', vol:5, author:'R. Hoshi', publisher:'Sample Press', isbn:'', copies:1, sure:'high', seen:'MOONLIT BAKERY 5'},
+    {pos:1, title:'Moonlit Bakery', vol:1, author:'R. Hoshi', publisher:'Kodama Press', isbn:'', copies:3, sure:'high', seen:'MOONLIT BAKERY 1 Hoshi'},
+    {pos:2, title:'Moonlit Bakery', vol:2, author:'R. Hoshi', publisher:'Kodama Press', isbn:'', copies:1, sure:'high', seen:'MOONLIT BAKERY 2'},
+    {pos:3, title:'Moonlit Bakery', vol:4, author:'R. Hoshi', publisher:'Kodama Press', isbn:'', copies:2, sure:'high', seen:'MOONLIT BAKERY 4'},
+    {pos:4, title:'Moonlit Bakery', vol:5, author:'R. Hoshi', publisher:'Kodama Press', isbn:'', copies:1, sure:'high', seen:'MOONLIT BAKERY 5'},
     {pos:5, title:'Paper Kite', vol:2, author:'M. Arai', publisher:'Kite House', isbn:'', copies:1, sure:'high', seen:'PAPER KITE 2 Arai'},
     {pos:6, title:'Paper Kite', vol:1, author:'M. Arai', publisher:'Kite House', isbn:'', copies:2, sure:'high', seen:'PAPER KITE 1 Arai'},
     {pos:7, title:'Paper Kite', vol:3, author:'', publisher:'Kite House', isbn:'', copies:1, sure:'medium', seen:'PAPER KI.. 3'},
     {pos:8, title:'The Prairie Witch', vol:null, author:'J. Lund', publisher:'', isbn:'', copies:1, sure:'high', seen:'The Prairie Witch  J. LUND'},
-    {pos:9, title:'Iron Lantern', vol:1, author:'K. Ito', publisher:'Sample Press', isbn:'', copies:1, sure:'high', seen:'IRON LANTERN 01'},
-    {pos:10, title:'Iron Lantern', vol:3, author:'K. Ito', publisher:'Sample Press', isbn:'', copies:1, sure:'high', seen:'IRON LANTERN 03'},
+    {pos:9, title:'Iron Lantern', vol:1, author:'K. Ito', publisher:'Kodama Press', isbn:'', copies:1, sure:'high', seen:'IRON LANTERN 01'},
+    {pos:10, title:'Iron Lantern', vol:3, author:'K. Ito', publisher:'Kodama Press', isbn:'', copies:1, sure:'high', seen:'IRON LANTERN 03'},
     {pos:12, title:'Starfall Courier', vol:1, author:'', publisher:'', isbn:'', copies:1, sure:'high', seen:'STARFALL COURIER 1'},
     {pos:13, title:'Garden of Small Gods', vol:1, author:'', publisher:'', isbn:'', copies:2, sure:'low', seen:'GARD.. ..ODS 1'}],
     unread:[{pos:11, where:'between Iron Lantern 3 and Starfall Courier 1', why:'thin white spine with glare'}]};

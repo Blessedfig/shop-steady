@@ -1,0 +1,136 @@
+// Bot playtest driver (Dec 9 2026). Holds one signed-in browser for one persona and takes plain commands over
+// a local port, so an AI agent (or a person) can use the real app the way a user would: look at the screen,
+// tap what they see, type into what they see. It never reads the app's code or jumps to hidden addresses.
+//
+//   node tests/playtest/driver.js <persona-id>        (start; keep running in the background)
+//   node tests/playtest/pt.js <persona-id> look       (then send commands, see pt.js)
+//
+// Data: local Postgres from tests/data-safety/db.sh (database per persona, see run.sh). Never live data.
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '../..');
+const PERSONAS = require('./personas.js');
+const id = process.argv[2]; const P = PERSONAS[id];
+if (!P) { console.error('unknown persona ' + id + '; one of: ' + Object.keys(PERSONAS).join(', ')); process.exit(1); }
+process.env.PGDATABASE = process.env.PGDATABASE || P.db || 'pt_' + id;
+const B = require('../data-safety/bridge.js');
+const OUT = path.join(__dirname, 'out', id); fs.mkdirSync(OUT, {recursive:true});
+const PORT = Number(process.env.PT_PORT || P.port);
+let br, ctx, page, n = 0, errs = [], shots = 0;
+const log = o => fs.appendFileSync(path.join(OUT, 'steps.jsonl'), JSON.stringify(Object.assign({t:new Date().toISOString(), n}, o)) + '\n');
+
+async function open(fresh){
+  if (ctx) await ctx.close().catch(() => {});
+  ctx = await B.newDevice(br, ROOT, P.device.mobile ? {viewport:P.device.viewport, hasTouch:true, isMobile:true, deviceScaleFactor:1} : {viewport:P.device.viewport});
+  page = await ctx.newPage();
+  page.on('dialog', async d => { errs.push('[browser pop-up ' + d.type() + '] ' + d.message()); log({dialog:d.message()}); d.type() === 'prompt' ? await d.accept(P.promptAnswer || '') : await d.accept(); });
+  page.on('pageerror', e => { errs.push('[page error] ' + e.message); });
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errs.push('[console] ' + m.text().slice(0, 200)); });
+  await B.signIn(page, P.email, '#/home');
+  if (P.setupDevice) await page.evaluate(P.setupDevice).catch(e => errs.push('setup ' + e.message));
+  await page.waitForTimeout(800);
+}
+
+// What a person can see: headings, short text, toasts, and every visible control numbered.
+async function look(full){
+  return page.evaluate(full => {
+    const vis = el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !el.closest('[hidden]'); };
+    const onScreen = el => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
+    document.querySelectorAll('[data-pt]').forEach(e => e.removeAttribute('data-pt'));
+    const lines = []; let k = 0;
+    const label = el => {
+      if (el.labels && el.labels[0]) return el.labels[0].innerText.trim();
+      const l = el.closest('label'); if (l) return l.innerText.trim();
+      return el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.getAttribute('title') || el.name || '';
+    };
+    const ctrls = [...document.querySelectorAll('a[href], button, input:not([type=hidden]), textarea, select, [role=button], summary, [onclick], [tabindex="0"]')].filter(vis);
+    const seen = new Set();
+    for (const el of ctrls){
+      if (seen.has(el)) continue; seen.add(el);
+      if (!full && !onScreen(el)) continue;
+      const tag = el.tagName.toLowerCase(); k++; el.setAttribute('data-pt', k);
+      let d;
+      if (tag === 'input' || tag === 'textarea'){
+        const t = el.type || 'text';
+        if (t === 'checkbox' || t === 'radio') d = `[${t}${el.checked ? ' ✓' : ''}] ${label(el).slice(0, 90)}`;
+        else if (t === 'file') d = `[file picker] ${label(el).slice(0, 80)}`;
+        else d = `[${tag === 'textarea' ? 'text box' : t + ' field'}] ${label(el).slice(0, 80)}${el.value ? ' = "' + el.value.slice(0, 40) + '"' : ''}`;
+      } else if (tag === 'select'){
+        d = `[dropdown] ${label(el).slice(0, 60)} = "${(el.selectedOptions[0] || {}).text || ''}" options: ${[...el.options].slice(0, 12).map(o => o.text.trim()).join(' | ')}`;
+      } else {
+        const tx = (el.innerText || el.getAttribute('aria-label') || el.title || '').replace(/\s+/g, ' ').trim();
+        d = `[${tag === 'a' ? 'link' : 'button'}${el.disabled ? ', greyed out' : ''}] ${tx.slice(0, 90) || '(no words: ' + (el.className || tag) + ')'}`;
+      }
+      lines.push(`  ${k}. ${d}`);
+    }
+    const text = [];
+    const main = document.querySelector('#app:not([hidden])') || document.body;
+    const walker = document.createTreeWalker(main, NodeFilter.SHOW_ELEMENT);
+    let node; const took = new Set();
+    while ((node = walker.nextNode())){
+      if (!/^(H1|H2|H3|H4|P|LI|SPAN|DIV|SMALL|STRONG|B|EM|TD|TH|SUMMARY|LABEL|FIGCAPTION|BLOCKQUOTE)$/.test(node.tagName)) continue;
+      if (!vis(node) || (!full && !onScreen(node))) continue;
+      const own = [...node.childNodes].filter(c => c.nodeType === 3).map(c => c.textContent).join(' ').replace(/\s+/g, ' ').trim();
+      if (!own || own.length < 2 || took.has(own)) continue; took.add(own);
+      const pre = /^H[1-4]$/.test(node.tagName) ? '# ' : '';
+      text.push(pre + own.slice(0, 220));
+    }
+    const toasts = [...document.querySelectorAll('.toast, [role=status], [role=alert]')].filter(vis).map(t => t.innerText.trim()).filter(Boolean);
+    const sc = document.scrollingElement;
+    return [`Screen: ${document.title}  (scrolled ${Math.round(sc.scrollTop)} of ${Math.max(0, sc.scrollHeight - innerHeight)}px${full ? ', whole page' : ', visible part only'})`,
+      toasts.length ? 'Messages popping up: ' + toasts.join(' / ') : '',
+      'Words on screen:', ...text.slice(0, full ? 400 : 120).map(t => '  ' + t),
+      'Things you can tap or type in:', ...lines].filter(Boolean).join('\n');
+  }, !!full);
+}
+
+const el = async ref => {
+  if (/^\d+$/.test(ref)) { const h = await page.$(`[data-pt="${ref}"]`); if (!h) throw new Error('No item ' + ref + ' on screen now. Use look again.'); return h; }
+  const l = page.getByText(ref, {exact:false}).filter({visible:true}).first();
+  if (!(await l.count())) throw new Error('Nothing on screen says "' + ref + '"');
+  return l.elementHandle();
+};
+async function shot(name){
+  const f = path.join(OUT, String(++shots).padStart(3, '0') + '-' + (name || 'step').replace(/[^\w-]+/g, '-').slice(0, 40) + '.png');
+  await page.screenshot({path:f}); return f;
+}
+
+async function run(cmd, args){
+  errs = [];
+  const settle = () => page.waitForTimeout(700);
+  switch (cmd){
+    case 'look': return look(false);
+    case 'lookall': return look(true);
+    case 'click': case 'tap': { const h = await el(args[0]); await h.scrollIntoViewIfNeeded().catch(() => {}); await h.click({timeout:4000}).catch(async e => { await h.evaluate(x => x.click()); errs.push('(that was hard to tap: something covered it)'); }); await settle(); return look(false); }
+    case 'fill': case 'type': { const h = await el(args[0]); await h.fill(args.slice(1).join(' ')); await settle(); return 'Typed. ' + (await look(false)); }
+    case 'choose': { const h = await el(args[0]); await h.selectOption({label:args.slice(1).join(' ')}).catch(() => h.selectOption(args.slice(1).join(' '))); await settle(); return look(false); }
+    case 'check': { const h = await el(args[0]); await h.click(); await settle(); return look(false); }
+    case 'upload': { const h = await el(args[0]); await h.setInputFiles(path.join(__dirname, 'fixtures', args[1] || 'receipt.png')); await page.waitForTimeout(1500); return look(false); }
+    case 'key': await page.keyboard.press(args[0] || 'Enter'); await settle(); return look(false);
+    case 'scroll': await page.mouse.wheel(0, (args[0] === 'up' ? -1 : 1) * (P.device.viewport.height * 0.8)); await page.waitForTimeout(300); return look(false);
+    case 'top': await page.evaluate(() => scrollTo(0, 0)); return look(false);
+    case 'back': await page.goBack(); await settle(); return look(false);
+    case 'wait': await page.waitForTimeout(Math.min(15000, Number(args[0] || 2) * 1000)); return look(false);
+    case 'reload': await page.reload(); await page.waitForFunction(() => window.SSApp && !document.getElementById('app').hidden, null, {timeout:20000}).catch(() => {}); await page.waitForTimeout(1500); return 'Closed and reopened the app. ' + (await look(false));
+    case 'newdevice': await page.waitForTimeout(3000); await open(); return 'Picked up a different device and signed in. ' + (await look(false));
+    case 'shot': return 'Saved picture: ' + (await shot(args.join(' ')));
+    case 'note': { const [sev, ...rest] = args; const o = {sev, text:rest.join(' '), hash:await page.evaluate(() => location.hash), shot:await shot('note-' + sev)};
+      fs.appendFileSync(path.join(OUT, 'notes.jsonl'), JSON.stringify(Object.assign({t:new Date().toISOString(), persona:id}, o)) + '\n'); return 'Noted, with a picture: ' + o.shot; }
+    case 'quit': setTimeout(async () => { await br.close(); await B.pool.end(); process.exit(0); }, 100); return 'bye';
+    default: throw new Error('Unknown command. Use: look, lookall, tap N|"words", type N text, choose N option, check N, upload N, key Enter, scroll [up], top, back, wait S, reload, newdevice, shot name, note <stuck|confused|deadend|nosave|feelsbad|bug|good> text');
+  }
+}
+
+(async () => {
+  br = await chromium.launch();
+  await open(true);
+  http.createServer((req, res) => {
+    let body = ''; req.on('data', c => body += c); req.on('end', async () => {
+      let out, a; try { a = JSON.parse(body); n++; out = await run(a.cmd, a.args || []); }
+      catch(e){ out = 'Could not do that: ' + e.message.split('\n')[0]; }
+      if (errs.length) out += '\n(Behind the scenes: ' + errs.slice(0, 5).join(' | ') + ')';
+      log({cmd:a && a.cmd, args:a && a.args, hash:await page.evaluate(() => location.hash).catch(() => '?'), errs});
+      res.end(out);
+    });
+  }).listen(PORT, '127.0.0.1', () => { console.log('playtest driver for ' + id + ' on ' + PORT); fs.writeFileSync(path.join(OUT, 'ready'), String(PORT)); });
+})().catch(e => { console.error(e); process.exit(1); });

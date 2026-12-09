@@ -33,8 +33,23 @@
   function addDays(s, n){ const d = new Date(s+'T12:00:00'); d.setDate(d.getDate()+n); return isoDay(d); }
   const fmtDate = s => { if(!s) return ''; const d = new Date(s.length === 10 ? s+'T12:00:00' : s); return isNaN(d) ? s : d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}); };
   const fmtTime = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}); };
-  const money = n => (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2);
+  // $1,800.00 with thousands commas, the same way on every screen (en-US, whatever the device's language).
+  const money = n => (n < 0 ? '-$' : '$') + Math.abs(+n || 0).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
   const uid = () => Math.random().toString(36).slice(2,9);
+  // Demo only: believable daily sales for a small-town bookstore, the same numbers every time for a given day, so the
+  // demo's Money, weekly summary and tax year look like a real store instead of $0. Never used once signed in.
+  // About $300-700 a day, busier Fridays and Saturdays and in December, closed Sundays; items cost about half of sales.
+  function demoSales(from, to){
+    let net = 0, cogs = 0, orders = 0;
+    for (let d = new Date(from+'T12:00:00'), end = new Date(to+'T12:00:00'), now = Date.now(); d < end && d.getTime() <= now; d.setDate(d.getDate()+1)){
+      const wd = d.getDay(); if (wd === 0) continue;
+      const k = d.getFullYear()*372 + d.getMonth()*31 + d.getDate(), r = ((Math.sin(k)*10000) % 1 + 1) % 1;
+      const day = (330 + 240*r) * (wd === 5 ? 1.25 : wd === 6 ? 1.45 : 1) * (d.getMonth() === 11 ? 1.7 : d.getMonth() === 0 ? 0.75 : 1);
+      net += day; cogs += day * (0.46 + 0.06*r); orders += Math.round(day / 24);
+    }
+    net = Math.round(net*100)/100; cogs = Math.round(cogs*100)/100;
+    return {net, cogs, covered:net, missing:0, orders, lines:orders ? Math.round(orders*1.6) : 0};
+  }
   // Database and network messages in plain words, so nobody sees "JWT expired" or "violates check constraint".
   const PLAIN = [
     [/failed to fetch|networkerror|load failed|network request failed/i, 'No connection right now. Your change is kept on this device and goes through when you\'re back online.'],
@@ -63,6 +78,11 @@
     const face = o && o.mood ? emote(o.who || 'june', o.mood, 32) : /🎉/.test(text) ? emote('june','celebrating',32) : hit ? emote('june','worried',32) : null;
     const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); document.body.append(t);
     setTimeout(()=>t.remove(), Math.min(9000, Math.max(2600, text.length * 55))); } // long messages stay long enough to read
+  // "Done · Undo" for a few seconds after something is removed or changed by one tap (playtest Dec 9: a slip had no way back).
+  function undoToast(text, fn, ms){
+    const t = h('div',{class:'toast long',role:'status'}, text+' ', h('button',{class:'linkbtn',type:'button',onclick:() => { t.remove(); try { fn(); } catch(e){ console.error(e); } }},'Undo'));
+    document.body.append(t); setTimeout(() => t.remove(), ms || 10000); return t;
+  }
   function copy(text, btn){
     const done = () => { if(btn){ const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(()=>btn.textContent=o,1500);} else toast('Copied'); };
     try { navigator.clipboard.writeText(text).then(done, ()=>toast('Select the text and copy it')); } catch(e){ toast('Select the text and copy it'); }
@@ -80,7 +100,15 @@
   let S; try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch(e){ S = fresh(); }
   S.setup = S.setup || {};
   // save(true) stores on this device only; a plain save() also tells sync.js to send the change to the server.
-  function save(localOnly){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} if (!localOnly && window.SSApp && window.SSApp.onSave) window.SSApp.onSave(); }
+  // If this device's storage is full the write fails: say so plainly (once a minute at most) instead of silently
+  // losing it; the change still goes to the server when signed in, and sync.js stops trusting this device's copy.
+  let full = false, fullSaid = 0;
+  function save(localOnly){
+    try { localStorage.setItem(KEY, JSON.stringify(S)); full = false; }
+    catch(e){ full = true; if (Date.now() - fullSaid > 60000){ fullSaid = Date.now(); try { window.SSApp.toast('This device\'s storage is full, so changes can\'t be kept on it. Stay online so they reach the shared copy, and free up space (Settings > Storage).'); } catch(_){} } }
+    if (!localOnly && window.SSApp && window.SSApp.onSave) window.SSApp.onSave();
+    return !full;
+  }
   // Setup per location: the owner's name for it, its business type and any renamed tiers.
   const setupOf = id => { const base = D.SITES.find(x => x.id === id) || D.SITES[0]; const o = S.setup[base.id] || {};
     return {id:base.id, name:o.name || base.name, type:(D.BUSINESS_TYPES[o.type] ? o.type : base.type) || 'retail', tiers:o.tiers || {}}; };
@@ -214,7 +242,19 @@
     for (const site in S.mods) if (site !== '_basic2' && S.mods[site]) BASIC_OFF.forEach(m => { const st = S.mods[site][m]; if (st && st.tiers) st.tiers = st.tiers.filter(t => t !== 'staff'); });
     S.mods._basic2 = true; save();
   }
+  function storeLocked(v){
+    let on = false; try { on = !!localStorage.getItem('shop-steady-kiosk'); } catch(e){}
+    if (!on || !VIEWS[v] || v === 'kiosk' || v === 'clock') return false;
+    const t = S.tier; let ok; S.tier = 'staff'; try { ok = viewOn(v); } finally { S.tier = t; }
+    if (ok) return false;
+    const kw = S.kioskWho; if (kw && Date.now() - kw.at < 120000){
+      const p = ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
+      if (p && (p.tier === 'manager' || p.tier === 'owner')) return false; }
+    return true;
+  }
+  let lastHash = null; // re-drawing the same screen (a tick, an add) keeps your place; a new screen starts at the top
   function route(){
+    const same = rendered && location.hash === lastHash, y = window.scrollY;
     clampTier();
     basicTier();
     const m = (location.hash||'').match(/^#\/([a-z]+)(?:\/(.*))?/);
@@ -239,6 +279,11 @@
     if (A.myRole && !simple() && (RANK[A.myRole]||1) > (RANK[S.tier]||1))
       view.append(h('div',{class:'viewbar',role:'note'}, h('span',null,'You are viewing as '+tier().name+'. Some '+tierName(A.myRole)+' tools are hidden.'),
         h('button',{class:'linkbtn',type:'button',onclick:()=>{ S.tier = A.myRole; save(true); A.fillSwitchers(); route(); }},'Back to '+tierName(A.myRole)+' view')));
+    // Store mode (the shared counter tablet): screens above Front desk wait for a manager's PIN (playtest Dec 9: one tap
+    // on a menu opened Money and pay on the counter tablet).
+    if (!blocked && storeLocked(current)){ view.append(h('div',{class:'card soft',role:'note'}, h('h2',null,'🔒 A manager opens this one'),
+        h('p',null,'This tablet is the store tablet, so money, pay and team screens open only after a manager or the owner taps in with their PIN.'),
+        h('a',{class:'btn',href:'#/kiosk'},'Tap in with a PIN'))); main.append(view); lastHash = location.hash; window.scrollTo(0,0); return; }
     if (blocked) cantOpen(view, blocked); else (R[current] || R.home)(view);
     // "?" explain-this on every title, and (guided mode) a first-time tip (ramp.js)
     if (!blocked && window.SSRamp && window.SSRamp.decorate) try { window.SSRamp.decorate(view, current); } catch(e){ console.error(e); }
@@ -247,7 +292,8 @@
     // "Something here confusing?" at the foot of the screen, and the private screen-use count (trial.js)
     if (!blocked && A.trial) A.trial.decorate(view, current);
     main.append(view);
-    window.scrollTo(0,0);
+    lastHash = location.hash;
+    window.scrollTo(0, same ? y : 0);
   }
   window.addEventListener('hashchange', () => { if (!$('app').hidden) route(); });
 
@@ -365,28 +411,34 @@
   // What a Supabase function's error means, in words: not deployed, a missing secret, or the person's level.
   const SECRET = {ask:'ANTHROPIC_API_KEY', 'doc-import':'ANTHROPIC_API_KEY', 'note-polish':'ANTHROPIC_API_KEY', 'records-import':'ANTHROPIC_API_KEY', 'page-assist':'ANTHROPIC_API_KEY',
     'phone-line':'ANTHROPIC_API_KEY (and TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)', mailbox:'ANTHROPIC_API_KEY', 'send-order':'RESEND_API_KEY and ORDER_FROM', 'amazon-business-order':'AMAZON_LWA_CLIENT_ID, AMAZON_LWA_CLIENT_SECRET, AMAZON_REFRESH_TOKEN, AMAZON_GROUP_ID and AMAZON_BUYER_EMAIL (after Amazon approves the app)', 'shopify-auth':'SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET'};
+  const FEATURE = {ask:'Full answers from June', 'doc-import':'Reading photos and papers', 'note-polish':'Tidying up notes', 'records-import':'Sorting business records', 'page-assist':'The page helper',
+    'phone-line':'The phone order line', mailbox:'Reading the store email', 'send-order':'Sending orders by email', 'amazon-business-order':'Ordering from Amazon Business', 'shopify-auth':'Connecting Shopify'};
   async function fnErr(fn, error, data){
     let code = data && data.error, status = 0;
     if (error){ status = error.context && error.context.status || 0; if (!code) try { code = (await error.context.json()).error; } catch(e){} }
     const name = String(fn).split('?')[0], A = window.SSApp;
     const owner = !A.myRole || A.myRole === 'owner', ask = ' Ask the owner to set it up.';
     let msg = code || (error && error.message) || 'Something went wrong', fix = null;
-    if (/not-configured|no-key/.test(code || '')) { msg = 'This needs a key that is not saved in Supabase yet ('+(SECRET[name] || 'see the setup notes')+').'+(owner ? '' : ask); fix = SUPA.secrets(); }
-    else if (code === 'bad-key') { msg = 'Supabase has a key for this, but the provider turned it down ('+(SECRET[name] || 'key')+'). Paste a fresh one.'+(owner ? '' : ask); fix = SUPA.secrets(); }
+    // Plain words first (playtest Dec 9: "doc-import ... not deployed" read as "I broke it"); the setup detail sits behind the owner's link.
+    const feat = FEATURE[name] || 'This part of the app', soon = ' Everything else works, and you can do this by hand meanwhile.';
+    if (/not-configured|no-key/.test(code || '')) { msg = feat+' isn\'t switched on for this store yet.'+soon+(owner ? '' : ask); fix = SUPA.secrets(); }
+    else if (code === 'bad-key') { msg = feat+' stopped working: its account key was turned down. It needs a fresh key.'+(owner ? '' : ask); fix = SUPA.secrets(); }
     else if (code === 'limit') msg = 'That\'s today\'s limit for this login. It resets tomorrow.';
     else if (code === 'not-set-up') { msg = 'This needs the latest database update. Finish setup shows the one-time step that makes updates automatic.'+(owner ? '' : ask); fix = '#/golive'; }
     else if (code === 'no-stripe') { msg = 'The store\'s Stripe key is not saved yet (Supabase secret PHONE_STRIPE_KEY).'+(owner ? '' : ask); fix = SUPA.secrets(); }
     else if (code === 'owner-only') msg = 'Only the '+tierName('owner')+' can do this. Your login is set as '+tierName(A.myRole || S.tier)+'.';
     else if (code === 'manager-only') msg = 'Only a '+tierName('manager')+' or the '+tierName('owner')+' can do this. Your login is set as '+tierName(A.myRole || S.tier)+'.';
-    else if (status === 404 || (error && /FunctionsFetchError|Failed to send a request/i.test(error.name+' '+error.message))) { msg = 'The "'+name+'" service is not running in Supabase yet (the function is not deployed).'+(owner ? '' : ask); fix = SUPA.functions(); }
-    return {code, msg, fix: owner ? fix : null};
+    else if (status === 404 || (error && /FunctionsFetchError|Failed to send a request/i.test(error.name+' '+error.message))) { msg = feat+' isn\'t switched on for this store yet.'+soon+(owner ? '' : ask); fix = SUPA.functions(); }
+    // The owner (who sets the app up) gets the exact key name on the link, not in the message.
+    const fixText = owner && fix && /secrets$/.test(fix) && SECRET[name] ? 'Set it up: Supabase secret '+SECRET[name] : null;
+    return {code, msg, fix: owner ? fix : null, fixText};
   }
   // fnErr as a toast with a way to fix it: the message, then (for the owner) the Supabase page that fixes it.
   function fixToast(r){
     if (!r.fix) return toast(r.msg);
     r = Object.assign({}, r, {msg:plain(r.msg)});
     const web = /^https?:/.test(r.fix);
-    const t = h('div',{class:'toast long',role:'status'}, r.msg+' ', h('a',{href:r.fix,target:web ? '_blank' : null,rel:web ? 'noopener' : null,onclick:()=>t.remove()}, r.fixText || (web ? 'Fix it in Supabase' : 'Fix it')));
+    const t = h('div',{class:'toast long',role:'status'}, r.msg+' ', h('a',{href:r.fix,target:web ? '_blank' : null,rel:web ? 'noopener' : null,onclick:()=>t.remove()}, r.fixText || (web ? 'How to switch it on (for whoever set up the app)' : 'Fix it')));
     document.body.append(t); setTimeout(()=>t.remove(), 9000);
   }
   async function fnToast(fn, error, data){ const r = await fnErr(fn, error, data); fixToast(r); return r; }
@@ -433,9 +485,9 @@
   window.addEventListener('load', () => { if (!window.SSLater) laterDone(); });
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
-  window.SSApp = {D, h, me, state:()=>S, save, toast, emote, copy, site, tier, btype, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {D, h, me, demoSales, state:()=>S, save, toast, undoToast, emote, copy, site, tier, btype, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges,
-    needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone};
+    needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------
   function gate(msg, err){ $('app').hidden = true; $('gate').hidden = false; const m = $('gateMsg'); m.textContent = msg||''; m.hidden = !msg; m.className = 'msg'+(err?' err':''); }
@@ -483,13 +535,33 @@
     } catch(err){ gate(/invalid|expired|code/i.test(err.message||'') ? 'That code did not match. Codes change every 30 seconds: type the one showing now.' : 'Could not check the code. Try again in a moment.', true); $('mfaCode').select(); }
   });
   $('mfaCancel').addEventListener('click', () => { mfaStep(false); sb.auth.signOut(); });
-  $('signOut').addEventListener('click', () => sb.auth.signOut());
+  // Sign out: send anything not saved yet, then wipe this device's copy of the store (sync.js forget) so the next
+  // person on this phone or tablet, or whoever finds a lost one, can't read it. If changes can't be sent (offline),
+  // ask first: keeping the copy means they go out at the next sign-in.
+  $('signOut').addEventListener('click', async () => {
+    const sy = window.SSApp.sync;
+    if (sy && sy.flush){
+      const left = await sy.flush();
+      if (left && !confirm(left+' change'+(left === 1 ? ' has' : 's have')+' not reached the shared copy yet (no connection?).\n\nOK: sign out and keep them on this device until you sign in again.\nCancel: stay signed in and try again when you\'re online.')) return;
+      if (!left){ try { await sy.forget(); sy.clearWho(); } catch(e){} }
+    }
+    sb.auth.signOut();
+  });
   $('pwChange').addEventListener('click', () => { if (window.SSPw && user) SSPw.change(sb, user); });
   async function onSession(session){
-    if (!session){ user = null; mfaStep(false); gate(''); return; }
+    if (!session){
+      // signed out some other way (timed out, or 'sign out other devices' from another phone): wipe the copy if nothing is waiting to send
+      const sy = window.SSApp.sync;
+      if (user && sy && sy.waiting && !sy.waiting()) try { await sy.forget(); sy.clearWho(); } catch(e){}
+      user = null; mfaStep(false); gate(''); return; }
     if (user && user.id === session.user.id) return;
     const r = await sb.rpc('is_desk_member');
-    if (r.error || !r.data){ gate(r.error ? 'Could not check access. Try reloading.' : 'This email is not on the staff list yet. Ask the owner to add you.', true); await sb.auth.signOut(); return; }
+    // No connection (a reload on bad wifi): the same person who used this device last opens their copy and works
+    // offline; it syncs once the connection is back. Signing them out here used to lock them out until the wifi came back.
+    const net = r.error && (navigator.onLine === false || /fetch|network|load failed|timed? ?out/i.test(r.error.message || ''));
+    const sy = window.SSApp.sync, mine = sy && sy.tag && localStorage.getItem('shop-steady-who') === sy.tag(session.user.email);
+    if (net && !mine){ gate('No connection right now. Sign-in needs the internet the first time on this device; try again when you\'re back online.', true); return; }
+    if (!net && (r.error || !r.data)){ gate(r.error ? 'Could not check access. Try reloading.' : 'This email is not on the staff list yet. Ask the owner to add you.', true); await sb.auth.signOut(); return; }
     // Two-step sign-in: a login with an authenticator app set up types its code before the app opens.
     try { const {data:al} = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
       if (al && al.nextLevel === 'aal2' && al.currentLevel !== 'aal2'){ gate(''); mfaStep(true); return; } } catch(e){}

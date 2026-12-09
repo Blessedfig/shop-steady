@@ -54,7 +54,7 @@
     const msg = el('div',{class:'msg',hidden:true,role:'status'});
     const show = el('button',{type:'button',class:'show',onclick:()=>{ const t = p1.type === 'password' ? 'text' : 'password'; p1.type = t; p2.type = t; show.textContent = t === 'password' ? 'Show' : 'Hide'; }},'Show');
     const save = el('button',{type:'submit',class:'go'},'Save password');
-    const later = el('button',{type:'button',class:'later',onclick:()=>{ if (mode === 'first') { try { sessionStorage.setItem('sspw-later','1'); } catch(e){} } close(); }}, mode === 'first' ? 'Not now' : 'Cancel');
+    const later = el('button',{type:'button',class:'later',onclick:()=>{ if (mode === 'first') { try { localStorage.setItem('sspw-later', String(Date.now())); } catch(e){} } close(); }}, mode === 'first' ? 'Not now' : 'Cancel');
     const form = el('form',{class:'sspw',role:'dialog','aria-modal':'true','aria-labelledby':'sspw-h'},
       el('h2',{id:'sspw-h'}, mode === 'first' ? 'Choose a password for next time' : 'Change your password'),
       el('p',null, mode === 'first' ? 'Then you can sign in with your email and password on any device, including the phone app. Pick at least '+MIN+' characters. Only you will know it.' : 'Pick at least '+MIN+' characters. Only you will know it.'),
@@ -63,7 +63,18 @@
       el('label',{for:'sspw-again'},'Type it again', p2),
       show, msg, el('div',{class:'row'}, save, later));
     const back = el('div',{class:'sspw-back'}, form);
-    function close(){ back.remove(); if (done) done(); }
+    function close(){ back.remove(); document.removeEventListener('keydown', keys, true); if (done) done(); }
+    // Escape means "Not now"; Tab stays inside the box (playtest Dec 9: it leaked to the screen behind the grey cover).
+    function keys(e){
+      if (!back.isConnected) return document.removeEventListener('keydown', keys, true);
+      if (e.key === 'Escape'){ e.preventDefault(); later.click(); return; }
+      if (e.key !== 'Tab') return;
+      const f = [...form.querySelectorAll('input:not([hidden]),button')].filter(x => !x.disabled); if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (document.activeElement === last || !form.contains(document.activeElement))){ e.preventDefault(); first.focus(); }
+    }
+    document.addEventListener('keydown', keys, true);
     form.addEventListener('submit', async e => {
       e.preventDefault(); msg.hidden = true; msg.className = 'msg';
       if (p1.value.length < MIN){ msg.textContent = 'Please use at least '+MIN+' characters.'; msg.hidden = false; return; }
@@ -85,7 +96,7 @@
       if (!hasPassword(user)) sb.auth.updateUser({data:{password_set:true}});
       return;
     }
-    let later = false; try { later = !!sessionStorage.getItem('sspw-later'); } catch(e){}
+    let later = false; try { later = Date.now() - (+localStorage.getItem('sspw-later') || 0) < 7 * 864e5; } catch(e){} // "Not now" holds a week on this device
     if (!hasPassword(user) && !later) dialog(sb, user, 'first');
   }
 
