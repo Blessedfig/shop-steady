@@ -119,6 +119,7 @@
     'aichats.js',
     'listorder.js',
     'wantbook.js',
+    'talkorder.js',
     'reorder.js',
     'independence.js',
     'trial.js'

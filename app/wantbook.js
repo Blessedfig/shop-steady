@@ -529,6 +529,14 @@
         'When they need it, what they asked for, then every way to get a new copy: price, margin and the day it gets here.',
       ),
     );
+    if (A.viewOn && A.viewOn('talk'))
+      v.append(
+        h(
+          'p',
+          null,
+          h('a', { class: 'btn ghost sm', href: '#/talk' }, '🎙 Several books, or still talking? Talk it through'),
+        ),
+      );
     if (!draft)
       draft = {
         id: uid(),
@@ -1459,7 +1467,7 @@
     return 'mailto:' + e.to + '?subject=' + encodeURIComponent(e.subject) + '&body=' + encodeURIComponent(e.body);
   }
   // Approved -> a one-book customer list on "Order a customer's list", with the vendor and prices filled in.
-  function approve(x, self) {
+  function approve(x, self, quiet) {
     const s = S();
     s.listorders = s.listorders || {};
     const m = (s.listorders[s.site] = s.listorders[s.site] || { lists: [], set: { target: 0.5, channels: {} } });
@@ -1475,7 +1483,7 @@
       isbn: x.isbn,
       author: x.author,
       pub: x.pub,
-      qty: 1,
+      qty: +x.qty || 1,
       list: x.list,
       price: x.price || null,
       forWho: x.name || '',
@@ -1501,6 +1509,7 @@
     x.doneBy = A.me();
     x.doneAt = today();
     A.save();
+    if (quiet) return list;
     if (self || !A.viewOn('listorder')) {
       toast('Approved: place the order, then type the order number.', { mood: 'proud' });
       A.route();
@@ -1544,6 +1553,7 @@
     );
   }
 
+  window.SSWantBook.approve = approve; // talkorder.js: "Talk it through" puts approved books on the order list the same way
   A.register({
     id: 'wantbook',
     name: 'Order a book for a customer',
