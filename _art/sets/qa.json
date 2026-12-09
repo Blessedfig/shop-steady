@@ -2436,5 +2436,25 @@
    "gaze"
   ],
   "note": "Sam behind counter tilts the register tablet to show the yellow sticky note and points at it; Margot on customer side, hand on hip, folio under arm, looking over her glasses; hands 5 fingers. Minor: pen cup not drawn and a small box sits at the counter's window end (tablet moved to Sam's hands); accepted."
+ },
+ "sitcom-scanner-1": {
+  "date": "2026-12-09",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Walt by staff picks scowls, aiming the pistol scanner at a book, mug on table; June beside him, tablet under arm, palm up toward the swing door; hands 5 fingers, no pencil, set B matches."
  }
 }
