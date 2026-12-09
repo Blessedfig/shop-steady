@@ -105,7 +105,7 @@ ok(csv.length === 2 && csv[1][9] === 'U9780140449136G' && csv[1][11] === 3 && cs
     await page.locator('#ub-draft input[aria-label="Title"]').fill('Odd Leather Atlas');
     await page.getByRole('radio', { name: 'Fair' }).click();
     await page.getByLabel('What made you stop on this one?').fill('leather spine, no price anywhere');
-    await page.getByRole('button', { name: 'Add to the pile' }).click(); await page.waitForTimeout(200);
+    await page.locator('#ub-draft').getByRole('button', { name: 'Add to the pile' }).click(); await page.waitForTimeout(200);
     ok(/Set aside for a closer look \(2\)/.test(await txt()) && /leather spine, no price anywhere/.test(await txt()), tag + ': it waits for the owner with what made staff stop');
     // manager
     await go('manager', '#/usedin');

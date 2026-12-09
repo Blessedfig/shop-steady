@@ -276,7 +276,13 @@ ok(
     SSApp.route();
   });
   await page.waitForTimeout(300);
-  await page.click('summary:has-text("How the calls did")');
+  // a redraw keeps an open section open (scroll-keep, Dec 9), so open it only if it is closed
+  await page.evaluate(() => {
+    const d = [...document.querySelectorAll('main details')].find(x =>
+      /How the calls did/.test(x.querySelector('summary').textContent),
+    );
+    if (d) d.open = true;
+  });
   await page.waitForTimeout(200);
   ok(
     /first check is on/.test(await page.locator('.tr-score').innerText()),
