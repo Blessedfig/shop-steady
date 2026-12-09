@@ -2,6 +2,24 @@
 
 Newest first. One entry per run: date, item, what changed, tests run, anything unsure.
 
+## 2026-12-09, run 3 (9:43 PM Central, Dec 8 local)
+- Item 1: merged PR 109 (bot-playtest fixes). That also brings in PRs 106, 107 (data-loss fixes, includes PR 90),
+  108 (comic stills, 3 tutorials, Learn this coverage; includes 86, 104, 105). Clean merge, no conflicts (the other
+  threads had already resolved them against this branch). Offline cache v131.
+- Tests on the combined branch:
+  - sql-apply: both passes clean.
+  - e2e-smoke: 1104 screen checks, 0 failed.
+  - Playtest regressions (fixes-test, database seeded "lived"): all passed.
+  - Data-safety: engine 0 of 18 failed, staff 0 of 7, photos passed.
+  - Also pass: sw-shell (181 offline files), why-notes, golive, backing (110 tutorials, none unbacked), sitcom.
+- Unsure:
+  - engine-test logs one page error ("receiving.filter is not a function"). It comes from the test's own generic add() turning an
+    empty `receiving` list into an object, not from the app; it didn't fail any check.
+  - staff-test needs a fresh database (`db.sh`) when run after other data-safety tests.
+- How to run the database tests: `PG_MODULE=<dir>/node_modules/pg`, `bash tests/data-safety/db.sh`, then each test; for fixes-test, seed a
+  `pt_fix` copy with `tests/playtest/seed.js lived` (see tests/playtest/PLAYBOOK.md).
+- Next run: PR 84.
+
 ## 2026-12-08, run 2 (1:43 PM Central)
 - Item 1, slice 1: merged PRs 79, 80, 81, 82, 83 into this branch, in order.
 - How the clashes were settled:
