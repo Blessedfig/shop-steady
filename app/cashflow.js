@@ -122,8 +122,9 @@
     const draw = () => {
       const f = forecast(Object.assign({}, o, st)), {svg, weeks} = chart(f, o.cushion);
       const worst = f.low90, ok = worst.bal >= 0, comfy = worst.bal >= o.cushion;
-      const head2 = h('div',{class:'card cfhead '+(ok ? comfy ? 'ok' : 'thin' : 'short')},
-        h('p',{class:'cfbig'}, ok ? (comfy ? '✓ You can pay every bill for the next 90 days.' : '⚠ You can pay every bill, but it gets tight.') : '✕ You\'d come up short.'),
+      const head2 = h('div',{class:'card cfhead '+(!(c.bills || []).length ? 'thin' : ok ? comfy ? 'ok' : 'thin' : 'short')},
+        h('p',{class:'cfbig'}, !(c.bills || []).length ? 'No bills are written down yet, so this can\'t tell if you can pay them. Add rent, utilities and loans below.'
+          : ok ? (comfy ? '✓ You can pay every bill for the next 90 days.' : '⚠ You can pay every bill, but it gets tight.') : '✕ You\'d come up short.'),
         h('p',null, 'Lowest point: ', h('b',null, whole(worst.bal)), ' around '+A.fmtDate(worst.d)+'.', !ok ? ' That\'s '+whole(-worst.bal)+' short.' : !comfy ? ' Below your '+whole(o.cushion)+' cushion.' : ''));
       const tiles = h('div',{class:'cftiles'}, [['Next 30 days', f.low30], ['Next 60 days', f.low60], ['Next 90 days', f.low90]].map(([t, x]) =>
         h('div',{class:'tile stat'}, h('span',null, t), h('b',null, whole(x.bal)), h('em',null, x.bal < 0 ? 'short' : 'lowest point'))));

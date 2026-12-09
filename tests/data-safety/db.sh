@@ -18,6 +18,6 @@ for x in ${EXTRA:-}; do "${P[@]}" < "$SB/$x.sql" >/dev/null 2>&1 || { echo "FAIL
 # team: owner, manager, staff
 "${P[@]}" <<'SQL'
 insert into auth.users(id,email) values ('00000000-0000-0000-0000-00000000000a','owner@test.local'),('00000000-0000-0000-0000-00000000000b','mgr@test.local'),('00000000-0000-0000-0000-00000000000c','staff@test.local') on conflict do nothing;
-insert into public.desk_members(email, role, name) values ('owner@test.local','owner','Olive Owner'),('mgr@test.local','manager','Max Manager'),('staff@test.local','staff','Sam Staff') on conflict (email) do update set role=excluded.role;
+insert into public.desk_members(email, role, name) values ('owner@test.local','owner','Olive Owner'),('mgr@test.local','manager','Max Ruiz'),('staff@test.local','staff','Kayla Berg') on conflict (email) do update set role=excluded.role;
 SQL
 echo "db ready on 127.0.0.1:54330"

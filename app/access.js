@@ -29,7 +29,7 @@
   // Christian's referral link for a password manager, once a program approves him. Empty = plain links, no commission.
   const REFERRAL = {url:'', name:''};
 
-  const KIND = {online:['💻','Online account'], key:['🔑','Key'], code:['🔢','Code (door, alarm, safe)'], device:['📱','Device']};
+  const KIND = {online:['💻','Online account'], key:['🔑','Key'], code:['🔢','Code (door, alarm, safe)','Codes (door, alarm, safe)'], device:['📱','Device']};
   // The usual list for a small shop. "Shared" = one login several people use (change it when anyone leaves);
   // "own" = each person has their own login (take the leaver off it).
   const USUAL = [
@@ -227,7 +227,7 @@
         const it = {id:uid(), kind:kd.value, name:n, mode:kd.value === 'online' ? 'shared' : '', holders:[]}; x.items.push(it); A.save(true); redraw(it.id); }}, 'Add'));
       out.push(addRow);
       Object.keys(KIND).forEach(k => { const list = x.items.filter(it => it.kind === k); if (!list.length) return;
-        out.push(h('h3',{class:'small muted'}, KIND[k][1] + 's'), ...list.map(it => itemCard(it, redraw))); });
+        out.push(h('h3',{class:'small muted'}, KIND[k][2] || KIND[k][1] + 's'), ...list.map(it => itemCard(it, redraw))); });
       // 2. leaving
       out.push(h('h2',null,'Someone\'s leaving'));
       x.leaving.forEach(L => out.push(leavingCard(L, redraw)));

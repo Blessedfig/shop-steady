@@ -78,6 +78,11 @@
     const face = o && o.mood ? emote(o.who || 'june', o.mood, 32) : /🎉/.test(text) ? emote('june','celebrating',32) : hit ? emote('june','worried',32) : null;
     const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); document.body.append(t);
     setTimeout(()=>t.remove(), Math.min(9000, Math.max(2600, text.length * 55))); } // long messages stay long enough to read
+  // "Done · Undo" for a few seconds after something is removed or changed by one tap (playtest Dec 9: a slip had no way back).
+  function undoToast(text, fn, ms){
+    const t = h('div',{class:'toast long',role:'status'}, text+' ', h('button',{class:'linkbtn',type:'button',onclick:() => { t.remove(); try { fn(); } catch(e){ console.error(e); } }},'Undo'));
+    document.body.append(t); setTimeout(() => t.remove(), ms || 10000); return t;
+  }
   function copy(text, btn){
     const done = () => { if(btn){ const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(()=>btn.textContent=o,1500);} else toast('Copied'); };
     try { navigator.clipboard.writeText(text).then(done, ()=>toast('Select the text and copy it')); } catch(e){ toast('Select the text and copy it'); }
@@ -237,7 +242,19 @@
     for (const site in S.mods) if (site !== '_basic2' && S.mods[site]) BASIC_OFF.forEach(m => { const st = S.mods[site][m]; if (st && st.tiers) st.tiers = st.tiers.filter(t => t !== 'staff'); });
     S.mods._basic2 = true; save();
   }
+  function storeLocked(v){
+    let on = false; try { on = !!localStorage.getItem('shop-steady-kiosk'); } catch(e){}
+    if (!on || !VIEWS[v] || v === 'kiosk' || v === 'clock') return false;
+    const t = S.tier; let ok; S.tier = 'staff'; try { ok = viewOn(v); } finally { S.tier = t; }
+    if (ok) return false;
+    const kw = S.kioskWho; if (kw && Date.now() - kw.at < 120000){
+      const p = ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
+      if (p && (p.tier === 'manager' || p.tier === 'owner')) return false; }
+    return true;
+  }
+  let lastHash = null; // re-drawing the same screen (a tick, an add) keeps your place; a new screen starts at the top
   function route(){
+    const same = rendered && location.hash === lastHash, y = window.scrollY;
     clampTier();
     basicTier();
     const m = (location.hash||'').match(/^#\/([a-z]+)(?:\/(.*))?/);
@@ -262,6 +279,11 @@
     if (A.myRole && !simple() && (RANK[A.myRole]||1) > (RANK[S.tier]||1))
       view.append(h('div',{class:'viewbar',role:'note'}, h('span',null,'You are viewing as '+tier().name+'. Some '+tierName(A.myRole)+' tools are hidden.'),
         h('button',{class:'linkbtn',type:'button',onclick:()=>{ S.tier = A.myRole; save(true); A.fillSwitchers(); route(); }},'Back to '+tierName(A.myRole)+' view')));
+    // Store mode (the shared counter tablet): screens above Front desk wait for a manager's PIN (playtest Dec 9: one tap
+    // on a menu opened Money and pay on the counter tablet).
+    if (!blocked && storeLocked(current)){ view.append(h('div',{class:'card soft',role:'note'}, h('h2',null,'🔒 A manager opens this one'),
+        h('p',null,'This tablet is the store tablet, so money, pay and team screens open only after a manager or the owner taps in with their PIN.'),
+        h('a',{class:'btn',href:'#/kiosk'},'Tap in with a PIN'))); main.append(view); lastHash = location.hash; window.scrollTo(0,0); return; }
     if (blocked) cantOpen(view, blocked); else (R[current] || R.home)(view);
     // "?" explain-this on every title, and (guided mode) a first-time tip (ramp.js)
     if (!blocked && window.SSRamp && window.SSRamp.decorate) try { window.SSRamp.decorate(view, current); } catch(e){ console.error(e); }
@@ -270,7 +292,8 @@
     // "Something here confusing?" at the foot of the screen, and the private screen-use count (trial.js)
     if (!blocked && A.trial) A.trial.decorate(view, current);
     main.append(view);
-    window.scrollTo(0,0);
+    lastHash = location.hash;
+    window.scrollTo(0, same ? y : 0);
   }
   window.addEventListener('hashchange', () => { if (!$('app').hidden) route(); });
 
@@ -388,28 +411,34 @@
   // What a Supabase function's error means, in words: not deployed, a missing secret, or the person's level.
   const SECRET = {ask:'ANTHROPIC_API_KEY', 'doc-import':'ANTHROPIC_API_KEY', 'note-polish':'ANTHROPIC_API_KEY', 'records-import':'ANTHROPIC_API_KEY', 'page-assist':'ANTHROPIC_API_KEY',
     'phone-line':'ANTHROPIC_API_KEY (and TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)', mailbox:'ANTHROPIC_API_KEY', 'send-order':'RESEND_API_KEY and ORDER_FROM', 'amazon-business-order':'AMAZON_LWA_CLIENT_ID, AMAZON_LWA_CLIENT_SECRET, AMAZON_REFRESH_TOKEN, AMAZON_GROUP_ID and AMAZON_BUYER_EMAIL (after Amazon approves the app)', 'shopify-auth':'SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET'};
+  const FEATURE = {ask:'Full answers from June', 'doc-import':'Reading photos and papers', 'note-polish':'Tidying up notes', 'records-import':'Sorting business records', 'page-assist':'The page helper',
+    'phone-line':'The phone order line', mailbox:'Reading the store email', 'send-order':'Sending orders by email', 'amazon-business-order':'Ordering from Amazon Business', 'shopify-auth':'Connecting Shopify'};
   async function fnErr(fn, error, data){
     let code = data && data.error, status = 0;
     if (error){ status = error.context && error.context.status || 0; if (!code) try { code = (await error.context.json()).error; } catch(e){} }
     const name = String(fn).split('?')[0], A = window.SSApp;
     const owner = !A.myRole || A.myRole === 'owner', ask = ' Ask the owner to set it up.';
     let msg = code || (error && error.message) || 'Something went wrong', fix = null;
-    if (/not-configured|no-key/.test(code || '')) { msg = 'This needs a key that is not saved in Supabase yet ('+(SECRET[name] || 'see the setup notes')+').'+(owner ? '' : ask); fix = SUPA.secrets(); }
-    else if (code === 'bad-key') { msg = 'Supabase has a key for this, but the provider turned it down ('+(SECRET[name] || 'key')+'). Paste a fresh one.'+(owner ? '' : ask); fix = SUPA.secrets(); }
+    // Plain words first (playtest Dec 9: "doc-import ... not deployed" read as "I broke it"); the setup detail sits behind the owner's link.
+    const feat = FEATURE[name] || 'This part of the app', soon = ' Everything else works, and you can do this by hand meanwhile.';
+    if (/not-configured|no-key/.test(code || '')) { msg = feat+' isn\'t switched on for this store yet.'+soon+(owner ? '' : ask); fix = SUPA.secrets(); }
+    else if (code === 'bad-key') { msg = feat+' stopped working: its account key was turned down. It needs a fresh key.'+(owner ? '' : ask); fix = SUPA.secrets(); }
     else if (code === 'limit') msg = 'That\'s today\'s limit for this login. It resets tomorrow.';
     else if (code === 'not-set-up') { msg = 'This needs the latest database update. Finish setup shows the one-time step that makes updates automatic.'+(owner ? '' : ask); fix = '#/golive'; }
     else if (code === 'no-stripe') { msg = 'The store\'s Stripe key is not saved yet (Supabase secret PHONE_STRIPE_KEY).'+(owner ? '' : ask); fix = SUPA.secrets(); }
     else if (code === 'owner-only') msg = 'Only the '+tierName('owner')+' can do this. Your login is set as '+tierName(A.myRole || S.tier)+'.';
     else if (code === 'manager-only') msg = 'Only a '+tierName('manager')+' or the '+tierName('owner')+' can do this. Your login is set as '+tierName(A.myRole || S.tier)+'.';
-    else if (status === 404 || (error && /FunctionsFetchError|Failed to send a request/i.test(error.name+' '+error.message))) { msg = 'The "'+name+'" service is not running in Supabase yet (the function is not deployed).'+(owner ? '' : ask); fix = SUPA.functions(); }
-    return {code, msg, fix: owner ? fix : null};
+    else if (status === 404 || (error && /FunctionsFetchError|Failed to send a request/i.test(error.name+' '+error.message))) { msg = feat+' isn\'t switched on for this store yet.'+soon+(owner ? '' : ask); fix = SUPA.functions(); }
+    // The owner (who sets the app up) gets the exact key name on the link, not in the message.
+    const fixText = owner && fix && /secrets$/.test(fix) && SECRET[name] ? 'Set it up: Supabase secret '+SECRET[name] : null;
+    return {code, msg, fix: owner ? fix : null, fixText};
   }
   // fnErr as a toast with a way to fix it: the message, then (for the owner) the Supabase page that fixes it.
   function fixToast(r){
     if (!r.fix) return toast(r.msg);
     r = Object.assign({}, r, {msg:plain(r.msg)});
     const web = /^https?:/.test(r.fix);
-    const t = h('div',{class:'toast long',role:'status'}, r.msg+' ', h('a',{href:r.fix,target:web ? '_blank' : null,rel:web ? 'noopener' : null,onclick:()=>t.remove()}, r.fixText || (web ? 'Fix it in Supabase' : 'Fix it')));
+    const t = h('div',{class:'toast long',role:'status'}, r.msg+' ', h('a',{href:r.fix,target:web ? '_blank' : null,rel:web ? 'noopener' : null,onclick:()=>t.remove()}, r.fixText || (web ? 'How to switch it on (for whoever set up the app)' : 'Fix it')));
     document.body.append(t); setTimeout(()=>t.remove(), 9000);
   }
   async function fnToast(fn, error, data){ const r = await fnErr(fn, error, data); fixToast(r); return r; }
@@ -456,7 +485,7 @@
   window.addEventListener('load', () => { if (!window.SSLater) laterDone(); });
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
-  window.SSApp = {D, h, me, demoSales, state:()=>S, save, toast, emote, copy, site, tier, btype, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {D, h, me, demoSales, state:()=>S, save, toast, undoToast, emote, copy, site, tier, btype, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges,
     needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 

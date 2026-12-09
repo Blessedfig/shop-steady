@@ -236,7 +236,7 @@
     if (!sb || A.demo) return false;
     const r = await sb.rpc('facts_read');
     if (r.error){ if (/could not find the function|schema cache|does not exist/i.test(r.error.message || '')){ live = false; return false; } throw r.error; }
-    const d = r.data || {}, facts = {};
+    const d = r.data || {}, facts = {}, wasLive = live, before = JSON.stringify([cache.facts, cache.spaces, cache.routines]);
     (d.facts || []).forEach(x => { (facts[x.site] = facts[x.site] || {})[x.key] = {val:x.val, source:x.source, at:x.at, by:x.by || null}; });
     // anything still waiting to go up stays on top of the server copy
     const wait = cache.pending.slice();
@@ -248,7 +248,13 @@
       if (op.fn === 'routine_save'){ const x = fromRoutine(Object.assign({}, a.p, {when_kind:a.p.when, space_id:a.p.zone || null, where_text:a.p.whereText, done_check:a.p.check})); cache.routines = cache.routines.filter(y => y.id !== x.id).concat([x]); }
       if (op.fn === 'space_remove') cache.spaces = cache.spaces.filter(y => y.id !== a.p_id);
       if (op.fn === 'routine_remove') cache.routines = cache.routines.filter(y => y.id !== a.p_id); });
-    keep(); return true;
+    keep();
+    // The screen may have been drawn from the older device copy (or before the facts arrived at all): draw it again,
+    // unless someone is typing (then the next screen change shows it). Playtest Dec 9: a saved checklist looked lost after reopening.
+    if (!wasLive || before !== JSON.stringify([cache.facts, cache.spaces, cache.routines])) setTimeout(() => {
+      const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button' && a.value;
+      const app = document.getElementById('app'); if (!typing && app && !app.hidden) { try { A.route(); } catch(e){ console.error(e); } } }, 0);
+    return true;
   }
   async function flush(){
     if (!sb || !cache.pending.length) return;

@@ -187,7 +187,7 @@
           h('tbody',null, lines.slice(0, 5).map(l => h('tr',null, h('td',null, l.product+(l.option ? ' · '+l.option : '')), h('td',null,String(l.units)),
             h('td',null, l.unit_cost == null ? '—' : money(l.unit_cost)), h('td',null, l.msrp == null ? '—' : money(l.msrp)), h('td',null, l.order_no || '—')))))));
       if (!lines.length) return;
-      const b = h('button',{class:'btn',type:'button'},'Add '+lines.length+' lines');
+      const b = h('button',{class:'btn',type:'button'},'Add '+lines.length+' line'+(lines.length === 1 ? '' : 's'));
       b.onclick = () => busy(b, 'Adding…', async () => {
         if (A.demo || !A.sb){ demo.faire = demo.faire.concat(lines); demoScan(); toast(lines.length+' lines added (this browser only)'); return A.route(); }
         let added = 0; for (let i = 0; i < lines.length; i += 1000){ const {data, error} = await A.sb.rpc('import_faire_rows', {p_file:name, p_rows:lines.slice(i, i+1000)}); if (error) throw new Error(error.message); added += data.added || 0; }

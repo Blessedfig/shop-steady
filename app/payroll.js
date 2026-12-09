@@ -147,7 +147,7 @@
   const ready = () => (window.SSShifts ? window.SSShifts.ensure() : Promise.resolve());
 
   function runView(v){
-    v.append(head('Owner · '+A.site().name, 'Payroll', 'Hours from the time clock become a pay run. '+providerName()+' withholds the taxes, pays your team and files the forms.'), tabs('payroll'));
+    v.append(head('Owner · '+A.site().name, 'Payroll', 'Hours from the time clock become a pay run. '+(P().settings.provider === 'self' ? 'You withhold the taxes, pay your team and file the forms; the app does the math.' : providerName()+' withholds the taxes, pays your team and files the forms.')), tabs('payroll'));
     if (ownerOnly(v)) return;
     ready().then(() => {
       const st = P().settings;

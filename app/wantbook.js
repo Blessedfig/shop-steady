@@ -203,10 +203,10 @@
 
   async function olFind(q){
     try { const r = await Promise.race([fetch('https://openlibrary.org/search.json?limit=6&fields=key,title,author_name,isbn,publisher,first_publish_year&q=' + encodeURIComponent(q)), new Promise(res => setTimeout(() => res(null), 8000))]);
-      if (!r || !r.ok) return []; const docs = (await r.json()).docs || [];
+      if (!r || !r.ok) return null; const docs = (await r.json()).docs || [];
       return docs.map(d => ({title:d.title, author:(d.author_name || []).slice(0, 2).join(', '), pub:(d.publisher || [])[0] || '', year:d.first_publish_year || '',
         isbns:[...new Set((d.isbn || []).map(LO.isbn13).filter(Boolean))].slice(0, 6)})).filter(x => x.isbns.length);
-    } catch(e){ return []; }
+    } catch(e){ return null; }
   }
   async function readShot(image){
     const {data, error} = await A.sb.functions.invoke('doc-import', {body:{mode:'searchshot', image}});
@@ -241,7 +241,7 @@
       if (p.isbn){ d.isbn = p.isbn; d.cands = null; await fill(d); return redraw(); }
       status.textContent = 'Looking it up…';
       const c = A.demo ? [] : await olFind([p.title, p.author].filter(Boolean).join(' '));
-      d.cands = c; if (p.author && c.length){ const mine = c.filter(x => x.author.toLowerCase().includes(p.author.split(' ').pop().toLowerCase())); if (mine.length) d.cands = mine.concat(c.filter(x => !mine.includes(x))); }
+      d.down = c === null; d.cands = c || []; if (p.author && d.cands.length){ const c2 = d.cands; const mine = c2.filter(x => x.author.toLowerCase().includes(p.author.split(' ').pop().toLowerCase())); if (mine.length) d.cands = mine.concat(c2.filter(x => !mine.includes(x))); }
       redraw();
     };
     file.addEventListener('change', async () => { const f = file.files && file.files[0]; if (!f) return; status.textContent = 'Reading the photo…';
@@ -261,7 +261,12 @@
       const p = d.parsed || {};
       const box = h('div',{class:'card'}, h('h2',null,'3. Which book?'));
       if (ambiguous(d.cands) || (p.others && p.others.length)) box.append(h('p',{class:'small'}, h('b',null,'Different books share this title. '), 'Ask which one they mean: show them the author and the year.'));
-      if (!d.cands.length) box.append(h('p',{class:'small'},'Nothing found. Check the spelling, or type the ISBN.'));
+      // The customer is standing there: never a dead end. Lookup down or nothing found, the request is saved with their name and number.
+      if (!d.cands.length) box.append(h('p',{class:'small'}, d.down ? 'The book lookup can\'t be reached right now (no internet, or the lookup site is down). Your words are fine.'
+          : 'The lookup didn\'t find that one. It may be new, spelled differently, or not listed yet.'),
+        A.jotAdd ? h('button',{class:'btn',type:'button',onclick:() => { const need = d.needBy ? ' (needed by '+A.fmtDate(d.needBy)+')' : '';
+          if (A.jotAdd(d.ask+need, d.name, d.contact)){ d.cands = null; d.ask = ''; d.name = ''; d.contact = ''; redraw(); } }}, 'Save it as a request for '+(d.name || 'this customer')) : null,
+        h('p',{class:'small muted'},'Saved requests wait under Customer wants, with the name and number, so someone can look it up and order it later.'));
       box.append(h('div',{class:'list'}, d.cands.map(c => h('div',{class:'item'}, h('span',null, h('b',null, c.title), (c.author ? ', ' + c.author : '') + (c.pub ? ' · ' + c.pub : '') + (c.year ? ' · ' + c.year : '')),
         h('div',{class:'row'}, c.isbns.slice(0, 3).map(i => h('button',{class:'btn quiet sm',type:'button',onclick:async () => { d.isbn = i; d.title = c.title; d.author = c.author; d.pub = c.pub; await fill(d); redraw(); }}, i)))))));
       v.append(box);

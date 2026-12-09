@@ -3,12 +3,13 @@
 // the app's SQL functions behave as they do live.
 const { Pool } = require(process.env.PG_MODULE || 'pg');
 const REF = 'rtgpxuiwcdfdpnepfnoy', SUPA = 'https://' + REF + '.supabase.co';
-const pool = new Pool({host:'127.0.0.1', port:54330, user:'postgres', database:'postgres', max:8});
+const pool = new Pool({host:'127.0.0.1', port:54330, user:'postgres', database:process.env.PGDATABASE || 'postgres', max:8});
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const USERS = {'owner@test.local':'00000000-0000-0000-0000-00000000000a', 'mgr@test.local':'00000000-0000-0000-0000-00000000000b', 'staff@test.local':'00000000-0000-0000-0000-00000000000c'};
 const jwt = email => b64({alg:'HS256', typ:'JWT'}) + '.' + b64({sub:USERS[email], email, role:'authenticated', aal:'aal1', exp:Math.floor(Date.now()/1000) + 3600, aud:'authenticated', session_id:'s-'+email}) + '.sig';
 const session = email => ({access_token:jwt(email), token_type:'bearer', expires_in:3600, expires_at:Math.floor(Date.now()/1000) + 3600, refresh_token:'r|' + email,
-  user:{id:USERS[email], email, aud:'authenticated', role:'authenticated', app_metadata:{}, user_metadata:{}, factors:[]}});
+  user:{id:USERS[email], email, aud:'authenticated', role:'authenticated', app_metadata:{}, user_metadata:Object.assign({}, meta[email]), factors:[]}});
+const meta = {}; // user_metadata per login (e.g. password_set), kept while this process runs
 const fnCache = {};
 async function fnInfo(name){
   if (fnCache[name]) return fnCache[name];
@@ -57,6 +58,7 @@ async function handle(route){
   let body = null; try { body = req.postData() ? JSON.parse(req.postData()) : null; } catch(e){ body = null; }
   try {
     if (p.startsWith('/auth/v1/')){
+      if (p === '/auth/v1/user' && method === 'PUT' && email && body && body.data) meta[email] = Object.assign(meta[email] || {}, body.data);
       if (p === '/auth/v1/user') return email ? j(session(email).user) : j({message:'no'}, 401);
       if (p === '/auth/v1/token'){ const rt = (body && body.refresh_token) || ''; const e = rt.split('|')[1]; return e ? j(session(e)) : j({error:'invalid_grant', error_description:'bad'}, 400); }
       if (p === '/auth/v1/logout') return route.fulfill({status:204, body:''});
