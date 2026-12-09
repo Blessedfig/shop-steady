@@ -108,7 +108,7 @@ const ok = (c, m) => {
 
   // D
   const before = await page.evaluate(() => window.SSApp.state().receiving.length);
-  await page.evaluate(() => { const v = document.querySelector('main'); const ev = c => { for (const ch of c) document.dispatchEvent(new KeyboardEvent('keydown', {key:ch, bubbles:true})); document.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true})); }; ev('9780593853979'); });
+  await page.evaluate(() => { const ev = c => { for (const ch of c) document.dispatchEvent(new KeyboardEvent('keydown', {key:ch, bubbles:true})); document.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true})); }; ev('9780593853979'); });
   await page.waitForTimeout(500);
   const after = await page.evaluate(() => ({n: window.SSApp.state().receiving.length, h: location.hash}));
   ok(after.n === before + 1 && /#\/checkin\/./.test(after.h), 'scanning a PRH ISBN opens that box (' + JSON.stringify(after) + ')');
