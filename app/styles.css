@@ -1123,3 +1123,15 @@ a.crumb,.backhome,.view > a:first-child{min-height:44px;display:inline-flex;alig
 
 /* Bring in your AI chats: prompts and store card wrap on phones */
 .aichat-prompt{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card2,#f6f3ea);border:1px solid rgba(0,0,0,.08);border-radius:10px;padding:.6rem .7rem;font-size:.85rem;max-width:100%}
+
+/* Fair and clear (referee.js, away.js): store rules shown full screen, the check's answer, the owner-away card. */
+.card.ok{background:var(--calm-soft);border-color:#B9D9C8;box-shadow:none}
+.rulecard h2{font-size:1.05rem}
+dialog.rule-show{max-width:560px;width:calc(100% - 2rem);border:0;border-radius:20px;padding:1.5rem;box-shadow:var(--shadow)}
+dialog.rule-show h1{font-size:1.5rem;line-height:1.3}
+dialog.rule-show::backdrop{background:rgba(20,30,25,.55)}
+.card blockquote{margin:.5rem 0;padding:.6rem .9rem;border-left:4px solid var(--calm);background:var(--surface);border-radius:8px}
+.sit-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:.6rem}
+.sit-grid button{display:flex;gap:.5rem;align-items:center;text-align:left;min-height:56px;padding:.7rem .9rem;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.sit-grid button[aria-pressed="true"]{border-color:var(--calm);background:var(--calm-soft)}
+.card.away{border-left:5px solid var(--calm)}

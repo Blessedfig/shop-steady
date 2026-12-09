@@ -107,6 +107,7 @@
     ['work','Tell me about a customer who was hard to please. What did you do?'],
     ['home','Tell me about a time you were trusted with someone\'s keys, home or money. How did it go?'],
     ['home','A client leaves cash on the counter you need to wipe. What do you do?','Good: clean around it, don\'t touch, mention it. Moving it "to be safe" is the wrong habit.'],
+    ['fit','Why here, of all places? What do you picture doing on a good day?','Listen for the work itself (helping someone find a book, a tidy shelf), not only wanting to be seen as part of the place or to impress the owner. Both are fine to have; only the first lasts once the newness wears off.'],
     ['fit','What would make this the best job you\'ve had?'],
     ['fit','Is there anything about the schedule or the work that would be hard for you?']
   ];

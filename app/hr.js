@@ -379,6 +379,34 @@
         'Write what happened in plain facts (date, time, what was seen or said), what is expected from now on, and the next step. Tell the person, and have them sign the printed copy.',
       ),
     );
+    // Before a warning: performance or personal? (referee.js). The last check's answer shows here too.
+    if (A.fairLink) {
+      const last = A.fairLast(p.id),
+        V = {
+          go: 'about the work',
+          coach: 'start with a coaching talk',
+          rule: 'write the rule first',
+          personal: 'looked personal',
+          facts: 'not enough facts yet',
+          wait: 'pause and get advice',
+        };
+      ac.append(
+        h(
+          'div',
+          { class: 'why small', role: 'note' },
+          h('b', null, 'Before any warning: '),
+          'two minutes with their numbers and five honest questions, so how you feel today stays out of the file. ',
+          last
+            ? h(
+                'span',
+                { class: 'muted' },
+                'Last check ' + A.fmtDate(last.at.slice(0, 10)) + ': ' + (V[last.verdict] || last.verdict) + '. ',
+              )
+            : null,
+          A.fairLink(p.id),
+        ),
+      );
+    }
     f.actions
       .slice()
       .sort((a, b) => String(b.at).localeCompare(String(a.at)))
@@ -512,7 +540,21 @@
       toast('Saved');
       A.route();
     });
-    ac.append(h('details', null, h('summary', null, 'Add an entry'), af));
+    const det = h('details', null, h('summary', null, 'Add an entry'), af);
+    ac.append(det);
+    // Filled in from the "performance or personal?" check: the facts and the rule, ready to read over and save.
+    let pre = null;
+    try {
+      pre = JSON.parse(sessionStorage.getItem('ss-hr-prefill') || 'null');
+    } catch (e) {}
+    if (pre && pre.pid === p.id) {
+      sessionStorage.removeItem('ss-hr-prefill');
+      det.open = true;
+      af.elements.kind.value = pre.kind;
+      what.value = pre.what || '';
+      af.elements.expect.value = pre.expect || '';
+      setTimeout(() => det.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    }
     v.append(ac);
 
     // employee file notes written in Notes
