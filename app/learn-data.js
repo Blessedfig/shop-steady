@@ -82,4 +82,5 @@ window.SSLearnData = (function(){
         s2:[{fill:'vendor', name:'Faire', terms:'Net 60'}],
         s3:[{connect:'shopify'}]}}
   }, window.SSCuesLearn || {}, window.SSCounterLearn || {}, window.SSBackroomLearn || {}, window.SSShiftLearn || {}, window.SSStockLearn || {}, window.SSUpkeepLearn || {}, window.SSStaySafeLearn || {});
+  }, window.SSCuesLearn || {}, window.SSCounterLearn || {}, window.SSBackroomLearn || {}, window.SSShiftLearn || {}, window.SSSecurityLearn || {});
 })();

@@ -1232,3 +1232,27 @@ dl.kv dt{font-weight:600}dl.kv dd{margin:0}
 a.qstype{text-decoration:none}
 .biztable{width:100%;border-collapse:collapse}.biztable th,.biztable td{text-align:left;vertical-align:top;padding:.45rem .3rem;border-top:1px solid #EEE6D8}
 .biztable th{width:38%;font-weight:600}
+/* Cameras and security (security.js) */
+.sec-part summary{cursor:pointer;list-style-position:outside}
+.sec-part h3{font-size:1rem;margin:.9rem 0 .3rem}
+.sec-chips{display:inline-flex;gap:.25rem;flex-wrap:wrap;vertical-align:middle}
+.sec-chips .chip{min-height:26px;font-size:.72rem;text-decoration:none;margin:.1rem 0}
+.sec-nums{display:grid;gap:.35rem;margin:.4rem 0}
+.sec-big{font-size:1.3rem;color:var(--brandy, #b5522b)}
+.sec-two{display:grid;gap:.8rem;grid-template-columns:1fr}
+@media (min-width:720px){.sec-two{grid-template-columns:1fr 1fr}}
+.sec-plan{list-style:none;padding:0;margin:.3rem 0;display:grid;gap:.55rem}
+.sec-plan label{display:flex;gap:.5rem;align-items:flex-start;min-height:44px}
+.sec-plan input{width:22px;height:22px;flex:none;margin-top:.1rem}
+.sec-never{border-left:4px solid var(--red, #b42318);padding-left:.7rem;margin-top:.6rem}
+.sec-who{margin-bottom:.4rem}
+.sec-who p{margin:.15rem 0}
+.sec-lessons{list-style:none;padding:0;margin:.3rem 0;display:grid;gap:.5rem}
+.sec-lessons a{font-weight:700}
+.sec-lede{display:block;margin-top:.25rem;font-weight:400}
+.sec-inputs{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.sec-inputs input{width:100%}
+.sec-why summary{cursor:pointer}
+.card ul.sec-plan,.card ul.sec-lessons{padding-left:0}
+.sec-part details>summary{min-height:28px;padding:.25rem 0;cursor:pointer}
+.sec-chips{margin-left:.35rem}

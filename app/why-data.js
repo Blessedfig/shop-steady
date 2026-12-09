@@ -153,6 +153,11 @@
       deep:['Asking someone to leave, keeping kids out of an 18+ section and putting out a smoker all have rules behind them. A written note with the date (who was told not to come back, what happened, the police report number) is what lets the law back you up later.'],
       ev:(window.SSEvidence ? window.SSEvidence.evRows(['wis94313','wis101123','wis94811']) : []),
       unsure:['This is general information about Wisconsin law, not legal advice.']}
+    security: {ic:'📹', t:'Take away the chance, not the customer', strength:'strong',
+      deep:['Most shoplifting is a chance taken in a busy moment, in a corner nobody sees. A hello, a counter that sees the room and a camera with a screen by the door take the chance away. None of it needs suspecting anyone.',
+        'Watching people for how they look does the opposite: it misses the people who really steal and drives off the good customers you were trying to protect.'],
+      ev:(window.SSEvidence ? window.SSEvidence.evRows(['hayes2011','dabney2004','blanco2008','piza2019','nrf2023','riteaid2023']) : []),
+      unsure:['Almost all of this research is from chains and drugstores; no one has measured theft or cameras in small downtown stores. Your own counts are the test.']}
   };
 
   // Each screen: [one-line why, for the person on it; the theme that backs it (optional)].
@@ -282,6 +287,7 @@
     safetyplan:['Where the exits, the first aid and the panic button are, and the store\'s rules, so nobody has to think in the moment.', 'lonework'],
     safetysign:['The sign at the size the law needs, so the store\'s no-weapons rule actually counts.', 'agelimit'],
     incidents:['A dated note of what happened and who was told not to come back is what lets the law back you up next time.', 'agelimit'],
+    security:['Know what theft really costs, put cameras where they help, and watch what people do, not who they are: fewer losses without treating a single customer like a suspect.', 'security'],
     access:['When someone leaves, the list tells you exactly what to change, so nobody who left can still get in, and the next person isn\'t locked out.', 'access'],
     connectai:['Ask your own AI and get answers from the store\'s real records instead of guesses, without giving it the keys: it reads at your level and every change waits for a person.', 'aiagent'],
     logins:['Everyone signs in as themselves, at their level: nobody sees more than they need.', 'signin'],

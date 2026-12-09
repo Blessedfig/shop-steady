@@ -47,6 +47,8 @@
     upkeep:{n:21, t:'Cleaning and building upkeep (official guidance and custodial methods)', report:null, checked:'2026-12-06'},
     safety:{n:23, t:'Personal safety, age-limited products and reputation', report:'evidence/23-safety-pushback.md', checked:'2026-12-07'},
     checkout:{n:6, t:'Customer experience: words, cues, setting, music, color', report:'evidence/06-customer-experience.md', checked:'2026-12-05'}
+    checkout:{n:6, t:'Customer experience: words, cues, setting, music, color', report:'evidence/06-customer-experience.md', checked:'2026-12-05'},
+    security:{n:26, t:'Cameras and security: theft trends, who steals, cameras, the law', report:'evidence/26-cameras-security.md', checked:'2026-12-09'}
   };
   // [id, topic, claim (plain words), source label, url, year, design, n, effect, grade, fit, seen, uses]
   const ROWS = [
@@ -438,6 +440,7 @@
     Object.entries(R.SRC).forEach(([k, [claim, src, url, st]]) => { const uses = R.RULES.filter(r => r.src.includes(k)).map(r => 'rule:' + r.id);
       ROWS.push(['rn_' + k, 'upkeep', claim, src, url, null, st === 'official' ? 'Official rule or guidance' : st === 'platform' ? 'Booking platform policy' : 'Cleaning industry program', 'n/a',
         'What a rental must do', st === 'official' ? 'official' : 'industry', 'direct', 'own page, Dec 7', uses.join(' ') || 'screen:units']); }); }
+  ].concat((window.SSSecurityData && window.SSSecurityData.rows) || []);   // round 26 records live in security-data.js
   const FINDINGS = {};
   ROWS.forEach(([id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses]) => {
     FINDINGS[id] = {id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses:uses.split(' '), checked:'2026-12-05'};
@@ -553,6 +556,7 @@
     'course:policies':{kind:'rule'},
     'course:cash':{kind:'research', ids:['uscurrency','ilpolice','osha2009'], note:'Spotting fake bills and counting back are official guidance; keeping the drawer low and dropping cash to a safe is federal safety advice. Neither has been tested for how much it saves.'}
   };
+  if (window.SSSecurityData) Object.assign(LINKS, window.SSSecurityData.links);
   const RANKG = {solid:5, some:4, official:3, thin:2, industry:2, thumb:1, concept:1, myth:0};
   const LEVEL = {
     strong:['Strong evidence', 'Backed by solid studies.', 'calm'],
