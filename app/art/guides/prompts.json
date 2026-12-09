@@ -2942,6 +2942,26 @@
       ],
       "where": "When people push back lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
       "prompt": "Winter afternoon. Camera C at the counter. Walt holds up a blank paper flyer with both hands; rattled: brows up, mouth open. Augustus stands beside him on the customer side, one hand patting Walt's arm, the other on his cane; calm: soft deadpan smile. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-dayoff-1",
+      "size": "1536x1024",
+      "setting": "den",
+      "cast": [
+        "augustus",
+        "walt"
+      ],
+      "where": "Your day off lesson, scene 1 (Cold open)",
+      "camera": "den-A",
+      "storyboard": true,
+      "redraw_call": [
+        "den-A",
+        [
+          "augustus",
+          "walt"
+        ],
+        "Winter afternoon. Camera A, Augustus's den facing the fireplace. Augustus: sits in wingback R by the globe, a crystal glass in one hand and an open book in the other, not looking up from the book; deadpan: flat face, eyebrows slightly raised. Walt: in a flannel shirt (his day off), perched on the front edge of wingback L, holding his ringing cell phone out at arm's length in one hand with its glowing screen facing him, the fingers of his other hand pinching the bridge of his nose; harried: eyes shut tight, mouth pulled to one side. Placement, left to right: Walt, then Augustus. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+      ]
     }
   ],
   "settings": {

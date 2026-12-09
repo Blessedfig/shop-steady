@@ -88,4 +88,38 @@ for (let i = 1; i < msgs.length; i++) assert.notStrictEqual(msgs[i].role, msgs[i
 assert.strictEqual(msgs.at(-1).role, 'user');
 assert(msgs.at(-1).content.includes('look_up results for "Dune"'));
 assert.strictEqual(P.toMessages([{ role: 'robot', text: 'Hi' }]).at(-1).content, '[silence]');
+
+// 7. Day-off mode (Dec 7 2026). Monday Dec 7 2026, noon in Wisconsin.
+const MON = new Date('2026-12-07T18:00:00Z');
+assert.strictEqual(P.localDay(MON, 'America/Chicago').dow, 1);
+assert.strictEqual(P.dayOff({ ...s }, MON).on, false, 'no days off set: not off');
+let d = P.dayOff({ ...s, dayoff_days: [1] }, MON);
+assert.deepStrictEqual(d, { on: true, why: 'schedule', back: 'tomorrow' }, 'Monday is a regular day off, back Tuesday');
+d = P.dayOff({ ...s, dayoff_days: [0, 1] }, new Date('2026-12-06T18:00:00Z'));
+assert.strictEqual(d.back, 'on Tuesday', 'Sunday and Monday off: back on Tuesday');
+d = P.dayOff({ ...s, dayoff_on: true, dayoff_until: '2026-12-08', dayoff_days: [3] }, MON);
+assert.deepStrictEqual([d.on, d.why, d.back], [true, 'switch', 'on Thursday'], 'off through Tuesday, Wednesday is a day off too: back Thursday');
+assert.strictEqual(P.dayOff({ ...s, dayoff_on: true, dayoff_until: '2026-12-06' }, MON).on, false, 'the switch ends after its last day');
+assert.strictEqual(P.dayOff({ ...s, dayoff_on: true }, MON).back, null, 'switched on with no end date: no guess at when');
+assert.strictEqual(P.dayOff({ ...s, dayoff_on: true, dayoff_until: '2026-12-20' }, MON).back, 'on Monday, December 21');
+assert.strictEqual(P.dayOff({ ...s, dayoff_days: [1], back_note: 'Tuesday at 10' }, MON).back, 'Tuesday at 10');
+const off = { ...s, dayoff_days: [1], on_shift_note: 'Sam is at the counter until 5', hours_note: 'Tuesday to Saturday 10 to 6', ring_number: '+17155550199' };
+const dg = P.dayOffGreeting(off, null, P.dayOff(off, MON));
+assert(/robot/i.test(dg.split(/(?<=[.!?])\s/).slice(0, 2).join(' ')) && dg.includes('Christian is off today and back tomorrow') && dg.includes('Sam is at the counter until 5.'), dg);
+assert(/robot/i.test(P.vipRing(off, { name: 'Mom', calls: 2 })) && P.vipRing(off, { name: 'Mom' }).includes('Mom'));
+const dp = P.systemPrompt(off, null, 'Monday', P.dayOff(off, MON));
+assert(/DAY OFF/.test(dp) && dp.includes('Tuesday to Saturday 10 to 6') && /call nine one one/.test(dp) && /use pitch/.test(dp) && /ring_owner/.test(dp) && /Never give out Christian's personal number/.test(dp));
+assert(/never pretend to be human/i.test(dp), 'honesty rule still there on a day off');
+assert(!/DAY OFF/.test(P.systemPrompt(off, null, 'Tuesday', { on: false })), 'work days: no day-off rules');
+assert(!/use ring_owner/.test(P.systemPrompt({ ...off, ring_for: 'nothing' }, null, 'Monday', P.dayOff(off, MON))), 'ring nothing: no ringing in the rules');
+assert(/take a message like any other/.test(P.systemPrompt({ ...off, filter_pitches: false }, null, 'x', { on: true, back: null })));
+// Who may ring the cell.
+assert.deepStrictEqual([P.mayRing(off, 'emergency'), P.mayRing(off, 'vip')], [true, true]);
+assert.deepStrictEqual([P.mayRing({ ...off, ring_for: 'emergency' }, 'vip'), P.mayRing({ ...off, ring_for: 'nothing' }, 'emergency'), P.mayRing({ ...off, ring_number: null }, 'emergency')], [false, false, false]);
+// The safety net and the ring.
+assert(P.looksUrgent('the window is broken and the alarm is going') && P.looksUrgent('I smell gas in the store') && !P.looksUrgent('do you have The Firm by John Grisham'));
+assert(!P.looksUrgent("it's really important I talk to him"), 'important is not an emergency');
+const dial = P.sayAndDial('v', 'Ringing now', '+17155550199', 'https://x?step=dial-done&why=vip', '+17155550100');
+assert(dial.includes('<Dial timeout="20" action="https://x?step=dial-done&amp;why=vip"') && dial.includes('callerId="+17155550100"') && dial.includes('<Number>+17155550199</Number>'));
+assert(P.RESPOND_TOOL.input_schema.properties.action.enum.includes('pitch') && P.RESPOND_TOOL.input_schema.properties.message);
 console.log('phone-line: all checks passed');

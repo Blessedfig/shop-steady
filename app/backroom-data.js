@@ -349,11 +349,49 @@
       ['A Wisconsin user may allow disclosure of digital property to a fiduciary in a will or power of attorney; a custodian\'s online tool direction overrides a contrary will.', 'Wis. Stat. 711.04', 'https://law.justia.com/codes/wisconsin/chapter-711/section-711-04/', 'strong']],
     links:[['Keys and access','#/access'],['Team logins','#/logins']],
     sources:['https://pages.nist.gov/800-63-4/sp800-63b.html','https://www.uschamber.com/co/good-company/growth-studio/expert-secure-offboarding-tips','https://www.ftc.gov/system/files/attachments/cybersecurity-small-business/cybersecuirty_sb_factsheets_all.pdf','https://law.justia.com/codes/wisconsin/chapter-711/section-711-04/'],
-    unsure:['Applying NIST\'s "change on compromise" to a person leaving is our reading. The succession steps are general; a lawyer licensed in your state should write the operating agreement and will.']}
+    unsure:['Applying NIST\'s "change on compromise" to a person leaving is our reading. The succession steps are general; a lawyer licensed in your state should write the operating agreement and will.']},
+
+  // Christian, Dec 7 2026: a bulletin-board ad call reached him on his day off. In a small town, everyone wants the
+  // owner, every day; boundaries have to be built into the store, kindly, or there are none.
+  dayoff: {ch:'team', ic:'🌙', t:'Your day off: phone boundaries that stay friendly', min:4, who:'staff',
+    now:'A day off that the phone can break isn\'t a day off. Rest is part of the job: a tired owner makes worse calls on the days that count.',
+    tip:'Someone asks for the owner on their day off? "They\'re off today and back tomorrow. I can help, or I\'ll write it down so it\'s the first thing they see."',
+    short:['In a small town, people want the owner. They know your name, sometimes your cell, and a new store gets a rush of goodwill that comes with a lot of "can I talk to him?". That\'s a compliment, and it will still eat every day off you have unless the store has a plan for it.',
+      'The plan is simple: on a day off, the phone and the counter handle the routine (hours, "is my order in?", ordering something), take a message for everything else, turn sales calls away politely, and only reach the owner for a real emergency or the few people on the always-ring list. Said warmly, with when they\'re back, nobody feels brushed off.'],
+    steps:[{t:'Owner: tick your regular days off and set who rings your cell (emergencies, plus a short always-ring list).', href:'#/phone'},
+      'Owner: write the store hours and "who\'s at the counter" the way you want them said.',
+      'Everyone: learn the line. "They\'re off today and back [day]. I can help with that, or I\'ll write it down so it\'s the first thing they see."',
+      'Sales calls (ads, bulletin boards, listings, card processing): "Thanks, we don\'t buy anything by phone. Send it by mail and the owner will look." Then a friendly goodbye.',
+      'A real emergency (fire, flooding, a break-in, someone hurt): 911 first if anyone could be in danger, then the owner. "It\'s important" from a caller is a message marked important, not an emergency.',
+      {t:'Owner, the day after: read "While you were away" in one sitting and call back in order.', href:'#/phone'}],
+    numbers:[['Microbusiness owners who took no vacation days in a year','20% (Gallup, 2014); another 21% took a week or less'],
+      ['Switching off from work and feeling fatigued','Strong link (r = -0.42) across 17 samples, 12,510 people (Wendsche & Lohmann-Haislah, 2017)'],
+      ['Who decides what reaches the owner','The owner, once, on a calm day: not the caller, in the moment']],
+    roles:{staff:'Use the line above, write the message down fully (name, number, what, when to call back), and never give out the owner\'s cell. You\'re not hiding the owner; you\'re the person who can help today.',
+      lead:'Handle what you can: you know more than the caller thinks. Anything over your limit is a message, not a call to the owner, unless it\'s an emergency.',
+      manager:'Keep the always-ring list short and the "who\'s at the counter" note current. If the same question keeps reaching the owner, write the answer down so it stops.',
+      owner:'Decide the rules once and keep them, even when it feels rude. People here are watching for years whether the store lasts; a rested owner who calls back the next morning lasts longer than one who answers every call.'},
+    deep:[
+      {t:'Why "off, and back tomorrow" beats "unavailable"', p:['People mostly mind not knowing. "They\'re off today and back Tuesday" gives them a when, which is what they really asked for. "Unavailable" sounds like a door shut. The robot and the counter both say the day.']},
+      {t:'Small town versus city: what\'s different', p:['In a city, a shop is a place. In a small town, a shop is a person, and people expect to reach that person: at the store, at church, at the grocery store, by cell. Being from somewhere else and holding a firm boundary can read as standoffish at first.',
+        'What works here: keep the boundary, but make it warm and visible. Post your days off on the door and say them on the phone ("back Tuesday"), call back when you said you would, and let the counter help with real answers. Over time the town learns the rhythm, and the store earns the "they\'re reliable" reputation that matters more than being reachable every hour.'],
+        list:['Post the days off on the door and in your Google listing hours note.','Say when you\'re back, every time.','Call back on the day you said, first thing.','Keep the always-ring list to family, the alarm company and a key person or two.']},
+      {t:'Sales calls: why the robot turns them away', p:['Ad boards, placemats, directory listings and "your Google listing" calls are built to catch an owner at a weak moment. The store\'s rule is simple: nothing is bought over the phone. If an offer is worth a look, it can come by mail and be judged on a work day, with the numbers in front of you.']},
+      {t:'What counts as an emergency', list:['Fire or smoke, a gas smell','Water where it shouldn\'t be: flooding, a burst pipe','A break-in, broken glass, the alarm going off, police at the store','Someone hurt at the store','A family emergency'],
+        p:['Everything else, however upset the caller is, is a message the owner reads first thing the next work day. Marking it "they said it\'s important" is honest and kind, and it keeps the cell for the calls that really can\'t wait.']}],
+    ev:[['Switching off from work in time off went with less fatigue (r = -0.42; 17 samples, 12,510 people), less exhaustion (r = -0.36) and better well-being (r = 0.32); results varied a lot between studies.', 'Wendsche & Lohmann-Haislah, Frontiers in Psychology, 2017 (meta-analysis, 91 samples, 38,124 employees)', 'https://www.frontiersin.org/articles/10.3389/fpsyg.2016.02072/full', 'strong'],
+      ['In four surveys of small business owners, owners recovered less from work than employees in earlier studies, and switching off was the weakest part; better recovery, especially control over one\'s own time, went with less burnout.', 'Le Moal, Thurik, Torrès & Soenen, Small Business Economics, 2026', 'https://pure.eur.nl/en/publications/mental-health-of-entrepreneurs-and-daily-recovery-experiences/', 'some'],
+      ['20% of U.S. microbusiness owners (five or fewer workers) took no vacation days in the past 12 months; another 21% took a week or less (1,004 owners, May 2014).', 'Sam\'s Club/Gallup Microbusiness Tracker, 2014', 'https://news.gallup.com/poll/172889/one-five-microbusiness-owners-took-no-vacation-last-year.aspx', 'some']],
+    links:[['Phone orders: Day off','#/phone'],['Need a decision?','#/away']],
+    sources:['https://www.frontiersin.org/articles/10.3389/fpsyg.2016.02072/full','https://pure.eur.nl/en/publications/mental-health-of-entrepreneurs-and-daily-recovery-experiences/','https://news.gallup.com/poll/172889/one-five-microbusiness-owners-took-no-vacation-last-year.aspx'],
+    unsure:['The small-town part (everyone wants the owner, the opening rush of goodwill, years of being watched) is this store\'s owner\'s own experience in one Wisconsin town; no study we checked measures it, and it may differ in your town.',
+      'The detachment studies are mostly about employees; the one owner study is French and done by survey, so it shows a link, not proof that days off cause less burnout.',
+      'Which calls count as an emergency is this store\'s rule, not a law.']}
   };
 
   // the lead mentor's line (same shape as VOICE in basics-data.js)
   const VOICE = {
+    dayoff:['augustus','For eleven years I answered every call myself. My customers loved it. My doctor less so. The store didn\'t need me on Mondays; I just never asked it.'],
     wantbook:['margot','Ask when they need it before you say a word about price. Then give two lines: the fast one and the good-deal one. People like to choose.'],
     listorder:['margot','Shelf, then vendors in order, then margin. In that order, every time. Nobody remembers fourteen books; everybody can follow three steps.'],
     orderonce:['augustus','I once owned nine copies of the same cookbook. Bought them one at a time, each one a good idea. Write it down, Walt.'],
@@ -403,6 +441,8 @@
       simple:[{t:'Find the bill on the list.'},{t:'Look at the due date.'},{t:'Tap Pay on the lender\'s site.'},{t:'Sign in on their site. Pay.'},{t:'Come back. Tap I paid.'}]},
     'lesson:papers': {exec:['EIN letter and a signed resale certificate first.','One certificate per vendor.','Upload once; vendor guides tick what\'s on file.','Never upload bank numbers, SSNs or IDs.'],
       simple:[{t:'Open Business papers.'},{t:'Find the EIN letter. Upload it.'},{t:'Fill in a resale certificate. Sign it. Upload it.'},{t:'Draw your signature once.'},{t:'Take two photos of the storefront.'},{t:'Do not upload bank numbers or IDs.'}]},
+    'lesson:dayoff': {exec:['Owner: set your days off and who can ring your cell, once.','Say "off today, back [day]", never "unavailable".','Routine questions: answer them. Everything else: a full message.','Sales calls: "we don\'t buy by phone; send it by mail."','Emergency: 911 first if anyone could be hurt, then the owner.'],
+      simple:[{t:'Open Phone orders, then Settings.'},{t:'Tick your days off.'},{t:'Pick who can ring your cell.'},{t:'Type the store hours and who is at the counter.'},{t:'Tap Save.'},{t:'The day after, open While you were away.'},{t:'Call people back, urgent first.'}]},
     'lesson:access': {exec:['List every account, key and code; tick who can get in.','Write where each secret is kept, never the secret.','Someone leaving: make their checklist and finish it the same day.','Owner: name a successor and keep the plan current.'],
       simple:[{t:'Open Keys and access.'},{t:'Tap Add the usual list.'},{t:'For each one, tick who can get in.'},{t:'Write where the password or key is kept. Do not write the password.'},{t:'When someone leaves, type their name under Someone\'s leaving.'},{t:'Do every step on their list today.'}]}
   };
@@ -525,6 +565,16 @@
           src:[['Wisconsin DOR: S-211 instructions','https://www.revenue.wi.gov/DORForms/s-211-inst.pdf']]},
         learn:'Find each paper once and keep it in Business papers. Each vendor guide ticks what\'s already on file.', step:2}
     ]},
+    'lesson:dayoff': {ep:'Gone Fishin\'', trope:'The vacation that keeps getting interrupted', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-dayoff-1',
+        feel:{walt:'harried: perched on wingback L, his ringing cell phone held out at arm\'s length, the other hand pinching the bridge of his nose', augustus:'deadpan: in wingback R, glass in hand, not looking up from his book'},
+        say:[['walt','Fourth call on my day off. Somebody selling bulletin board ads.', 35], ['augustus','Let the robot take it. It doesn\'t need a day off. You do.', 72]],
+        numbers:{head:'One example day off: what reached Walt, and what needed him.',
+          rows:[['bad','Calls that reached his cell',4],['bad','Of those, sales calls',2],['good','Calls that really needed him that day',0],['good','Messages waiting for him the next morning, in order',2]],
+          note:'Example day. In Gallup\'s 2014 survey, 1 in 5 microbusiness owners took no vacation days at all in a year.',
+          src:[['Gallup: one in five microbusiness owners took no vacation','https://news.gallup.com/poll/172889/one-five-microbusiness-owners-took-no-vacation-last-year.aspx']]},
+        learn:'Decide once, on a calm day, what reaches you on a day off. The phone and the counter handle the rest, warmly.', step:1}
+    ]},
     'lesson:access': {ep:'The Last Key', trope:'Locked out of your own store', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-access-1',
         feel:{walt:'flustered: on the store phone, holding a blank sticky note close to his face, squinting at it', roscoe:'sitting back behind his desk, dangling a big ring of keys from one finger'},
@@ -549,6 +599,7 @@
 
   // Which screens offer which lessons: counter.js draws the optional "Learn this" strip from this (first = main lesson).
   B.learnAt = Object.assign(B.learnAt || {}, {aichats:['aichats'], wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'],
+  B.learnAt = Object.assign(B.learnAt || {}, {phone:['dayoff','takeorder'], away:['dayoff'], wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'],
     mailwatch:['orderonce','allin'], orderlog:['orderonce','allin'], keepstock:['keepmin','orderonce'], whois:['regulars'], regular:['regulars'],
     trends:['trends','keepmin'], bookmix:['bookmix','trends'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage'], expenses:['records','writeoffs']});
 
