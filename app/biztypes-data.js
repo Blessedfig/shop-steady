@@ -31,7 +31,7 @@
     ['lots', 'Lots and rentals']
   ];
   // Tools that only make sense for books (ISBN search, edition picker, manga test buys, spine reading, book mix).
-  const BOOKISH = ['listorder', 'wantbook', 'testbuys', 'trends', 'shelfcount', 'bookmix', 'usedbooks', 'intake'];
+  const BOOKISH = ['listorder', 'wantbook', 'testbuys', 'trends', 'shelfcount', 'bookmix', 'usedbooks', 'intake', 'stackprice'];
   // Screens inside shared tools that are about books (ISBN title search, publisher catalog imports); Vendor setup stays.
   const BOOK_VIEWS = ['titles', 'catalogs'];
   // Shelf tools a business without a shop floor doesn't need on day one.
