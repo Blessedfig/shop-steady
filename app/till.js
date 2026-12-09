@@ -348,9 +348,18 @@
             if (sales.value === '') sales.value = String(r2(+x.cash || 0));
             refunds.value = '0';
             fromPos.textContent =
-              'Filled from Shopify POS: ' + money(+x.cash || 0) + ' cash on ' + (x.orders || 0) + ' order' + (x.orders === 1 ? '' : 's') +
-              ' since ' + A.fmtTime(o.inAt) + ', after change and cash refunds. Check it matches the register, then count.' +
-              (x.synced_to && Date.now() - new Date(x.synced_to) > 15 * 60000 ? ' (Last synced ' + A.fmtTime(x.synced_to) + ', so the newest sales may be missing.)' : '');
+              'Filled from Shopify POS: ' +
+              money(+x.cash || 0) +
+              ' cash on ' +
+              (x.orders || 0) +
+              ' order' +
+              (x.orders === 1 ? '' : 's') +
+              ' since ' +
+              A.fmtTime(o.inAt) +
+              ', after change and cash refunds. Check it matches the register, then count.' +
+              (x.synced_to && Date.now() - new Date(x.synced_to) > 15 * 60000
+                ? ' (Last synced ' + A.fmtTime(x.synced_to) + ', so the newest sales may be missing.)'
+                : '');
           })
           .catch(() => {});
       outCard.append(
