@@ -255,34 +255,91 @@ ok(
 //    A Faire order page pasted from faire.com gives the whole list, and replaces the email's first-5 list.
 const fp = X.readNotices(fx('faire-order-page.txt'));
 ok(
-  fp.length === 1 && fp[0].full && fp[0].order === 'TESTORD123' && fp[0].ref === 'Sample Book Clearance' &&
-    fp[0].lines.length === 3 && fp[0].lines.map(l => l.qty).join() === '3,2,4' &&
-    fp[0].lines[0].code === '9781800694651' && fp[0].lines[0].t === 'Book of Bears: Small and Mighty' &&
+  fp.length === 1 &&
+    fp[0].full &&
+    fp[0].order === 'TESTORD123' &&
+    fp[0].ref === 'Sample Book Clearance' &&
+    fp[0].lines.length === 3 &&
+    fp[0].lines.map(l => l.qty).join() === '3,2,4' &&
+    fp[0].lines[0].code === '9781800694651' &&
+    fp[0].lines[0].t === 'Book of Bears: Small and Mighty' &&
     !fp[0].lines.some(l => /Kitten/.test(l.t)),
   'Faire order page: every product with ISBN/UPC and quantity, removed (0) ones left out',
 );
 state.arrivals = [];
 state.receiving = [];
-X.addNotices([{kind:'order', ven:'Faire', order:'TESTORD123', ref:'Sample Book Clearance', whole:true, autoCounted:true, size:9,
-  lines:[{code:'t:book of bears', t:'Book of Bears', qty:3}], date:iso(new Date())}], 'test');
-X.addNotices([{kind:'ship', ven:'Faire', order:'TESTORD123', ref:'Sample Book Clearance', whole:true, autoCounted:true, lines:[], tracking:'1Z2GF3460337144418', merge:true, date:iso(new Date())}], 'test');
+X.addNotices(
+  [
+    {
+      kind: 'order',
+      ven: 'Faire',
+      order: 'TESTORD123',
+      ref: 'Sample Book Clearance',
+      whole: true,
+      autoCounted: true,
+      size: 9,
+      lines: [{ code: 't:book of bears', t: 'Book of Bears', qty: 3 }],
+      date: iso(new Date()),
+    },
+  ],
+  'test',
+);
+X.addNotices(
+  [
+    {
+      kind: 'ship',
+      ven: 'Faire',
+      order: 'TESTORD123',
+      ref: 'Sample Book Clearance',
+      whole: true,
+      autoCounted: true,
+      lines: [],
+      tracking: '1Z2GF3460337144418',
+      merge: true,
+      date: iso(new Date()),
+    },
+  ],
+  'test',
+);
 let ex = X.expected();
-ok(ex.length === 1 && ex[0].partial && ex[0].lines.length === 1 && ex[0].size === 9 && ex[0].tracking === '1Z2GF3460337144418',
-  'Faire shipped email alone: the box is expected, marked as a partial list (' + (ex[0] && ex[0].units) + ' of 9 items)');
+ok(
+  ex.length === 1 &&
+    ex[0].partial &&
+    ex[0].lines.length === 1 &&
+    ex[0].size === 9 &&
+    ex[0].tracking === '1Z2GF3460337144418',
+  'Faire shipped email alone: the box is expected, marked as a partial list (' +
+    (ex[0] && ex[0].units) +
+    ' of 9 items)',
+);
 X.addNotices(fp, 'test');
 ex = X.expected();
-ok(ex.length === 1 && !ex[0].partial && ex[0].units === 9 && ex[0].lines.length === 3 && !ex[0].lines.some(l => /^t:/.test(l.code)),
-  'Faire order page pasted: the expected box now lists all 9 items, and the email items are not counted twice');
+ok(
+  ex.length === 1 &&
+    !ex[0].partial &&
+    ex[0].units === 9 &&
+    ex[0].lines.length === 3 &&
+    !ex[0].lines.some(l => /^t:/.test(l.code)),
+  'Faire order page pasted: the expected box now lists all 9 items, and the email items are not counted twice',
+);
 ok(X.check().back.length === 0, 'Faire shipped whole: nothing shows as backordered');
 X.addNotices(X.readNotices(fx('prh-asn-dolly.html')), 'test');
 ex = X.expected();
 const prhBox = ex.find(e => /penguin|prh/i.test(e.ven));
-ok(!!prhBox && prhBox.lines[0].code === '9780593853979' && prhBox.lines[0].qty === 3 && prhBox.ref === '12220261411',
-  'PRH ship notice: the box is expected with its ISBN and quantity');
+ok(
+  !!prhBox && prhBox.lines[0].code === '9780593853979' && prhBox.lines[0].qty === 3 && prhBox.ref === '12220261411',
+  'PRH ship notice: the box is expected with its ISBN and quantity',
+);
 const rid = X.startCheckIn(prhBox.sh, prhBox.lines, true);
-ok(state.receiving.some(x => x.id === rid && x.fromArrival === prhBox.sh.id && x.lines[0].qty === 3) && !X.expected().some(e => e.sh === prhBox.sh),
-  'Opening it starts the check-in with that list, and it leaves the expected list (no double entry)');
-ok(X.linesFor(ex.find(e => e.ven === 'Faire').sh.id).length === 3, 'a check-in started from the partial email can pick up the full list later');
+ok(
+  state.receiving.some(x => x.id === rid && x.fromArrival === prhBox.sh.id && x.lines[0].qty === 3) &&
+    !X.expected().some(e => e.sh === prhBox.sh),
+  'Opening it starts the check-in with that list, and it leaves the expected list (no double entry)',
+);
+ok(
+  X.linesFor(ex.find(e => e.ven === 'Faire').sh.id).length === 3,
+  'a check-in started from the partial email can pick up the full list later',
+);
 
 // D
 ok(X.claimDays('Penguin Random House').days === 10, 'PRH reminds at 10 days');
