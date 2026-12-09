@@ -346,7 +346,7 @@
 
   // ---------- import: the old Google Sheet, Shopify's customer export, any CSV ----------
   function parseCsv(text){
-    const rows = []; let row = [], cell = '', q = false; text = String(text||'').replace(/^﻿/, '');
+    const rows = []; let row = [], cell = '', q = false; text = String(text||'').replace(/^\ufeff/, '');
     const tab = !/,/.test(text.split('\n')[0]) && /\t/.test(text.split('\n')[0]);
     for (let i = 0; i < text.length; i++){ const ch = text[i];
       if (q){ if (ch === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else q = false; } else cell += ch; continue; }
@@ -495,7 +495,7 @@
       const first2 = ta.value.trim().split(/\s+/).slice(0, 2).join(' '); who.textContent = first2 ? 'No match yet. Pick who it\'s about:' : 'Start with their name, or pick them below.';
       if (!first2) return;
       search(first2).slice(0, 4).forEach(({c}) => pick.append(h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ chosen = c; update(); }}, c.n)));
-      const nm = ta.value.trim().split(/\s+(wants|asked|likes|needs|is|was|-|:)\b|[,:\-]/i)[0].trim().slice(0, 40);
+      const nm = ta.value.trim().split(/\s+(wants|asked|likes|needs|is|was|-|:)\b|[,:-]/i)[0].trim().slice(0, 40);
       if (nm) pick.append(h('button',{class:'linkbtn small',type:'button',onclick:()=>{ const c2 = addCustomer(nm); if (c2){ chosen = c2; update(); } }},'+ New customer "'+nm+'"'));
     };
     ta.addEventListener('input', () => { chosen = null; update(); });

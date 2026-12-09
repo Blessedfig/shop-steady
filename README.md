@@ -9,6 +9,10 @@ Built first for The Blessed Fig Tree (an independent bookstore with rooms upstai
 
 Live test version: https://blessedfig.github.io/shop-steady/app/ (made-up sample data, kept in your browser only).
 
+## Reading the code
+New here? Start with **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**, a fifteen-minute tour, then **[STYLE.md](STYLE.md)** for the house rules.
+`npm install` once, then `npm run lint` runs the same style checks as CI. What is being tidied next, and why, is in [docs/CLEANUP-PLAN.md](docs/CLEANUP-PLAN.md).
+
 ## What's here now
 - **Sign-in and roles:** invite-only sign-in (password or emailed code), stays signed in. Four role tiers (staff, shift lead, manager, owner); the owner switches each module on or off per role.
 - **Business types:** each location picks a type (bookstore, retail shop, café, services or rentals) under **Setup**. The type sets the role names and which modules start on. The owner can rename any role.
@@ -44,3 +48,4 @@ Live test version: https://blessedfig.github.io/shop-steady/app/ (made-up sample
 - Business and legal notes are best readings, not legal, tax or financial advice. Each links to the agency to confirm with.
 
 Built from the reusable parts of Steady Shift (github.com/Blessedfig/steady-shift).
+Standing on the shoulders of many: see [THANKS.md](THANKS.md).

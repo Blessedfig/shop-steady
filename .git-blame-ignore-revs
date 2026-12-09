@@ -1,0 +1,5 @@
+# Commits that only change layout. GitHub's blame view skips these automatically;
+# locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format 109 files with Prettier (layout only)
+f018e948316e3334c91a0647f49606581c0827e6

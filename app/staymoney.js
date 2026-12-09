@@ -24,7 +24,7 @@
 
   // ---------- pure: reading the platforms' files ----------
   function parseCsv(text){
-    const rows = []; let row = [], cell = '', q = false; text = String(text || '').replace(/^﻿/, '');
+    const rows = []; let row = [], cell = '', q = false; text = String(text || '').replace(/^\ufeff/, '');
     for (let i = 0; i < text.length; i++){ const ch = text[i];
       if (q){ if (ch === '"'){ if (text[i + 1] === '"'){ cell += '"'; i++; } else q = false; } else cell += ch; continue; }
       if (ch === '"') q = true; else if (ch === ','){ row.push(cell); cell = ''; }

@@ -130,7 +130,7 @@
   // These carry no ISBN, so a line's code is made from its title: the order, ship and delivered emails all use the same title.
   const tkey = t => 't:'+String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean).slice(0, 8).join('-');
   const tline = (t, qty) => ({code:tkey(t), t:title(t), qty:qty || 1});
-  const plain = t => String(t||'').replace(/[͏​-‏‪-‮]/g,'');
+  const plain = t => String(t||'').replace(/[\u034f\u200b-\u200f\u202a-\u202e]/g,'');
   function amazonMail(text){
     const raw = plain(flat(text)), t = raw.replace(/\s+/g,' ');
     if (!/amazon/i.test(t)) return [];

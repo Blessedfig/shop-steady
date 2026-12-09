@@ -146,7 +146,7 @@
     const qs = D.QUESTIONS.filter(q => q[3](a)), extras = (D.EXTRAS || []).filter(x => x[2](a));
     // open until the first step is ticked; after that it folds to one line so the list comes first
     const started = Object.keys(g.done).length > 0;
-    const summary = qs.map(([id, , opts]) => (opts.find(o => o[0] === a[id]) || [,''])[1]).concat(extras.filter(x => a[x[0]] === true).map(x => x[1])).filter(Boolean).join(' · ');
+    const summary = qs.map(([id, , opts]) => (opts.find(o => o[0] === a[id]) || [null, ''])[1]).concat(extras.filter(x => a[x[0]] === true).map(x => x[1])).filter(Boolean).join(' · ');
     v.append(h('details',{class:'card gp-qs', open:(!started || OPEN.get('_qs')) || null, ontoggle:e => OPEN.set('_qs', e.target.open)},
       h('summary',null, h('h2',{style:'display:inline'}, 'A few quick questions'), started ? h('div',{class:'small muted'}, summary) : null),
       h('p',{class:'small muted'}, 'Each answer adds or removes steps. Not sure? Leave the first choice; you can change it later.'),
