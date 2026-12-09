@@ -329,6 +329,7 @@
       tabs('payroll'),
     );
     if (ownerOnly(v)) return;
+    if (A.backupNote) A.backupNote(v, 'each pay run (the payroll file and the hours)');
     ready().then(() => {
       const st = P().settings;
       if (!st.anchor) return setupFirst(v);
@@ -829,6 +830,7 @@
       tabs('payrollpaid'),
     );
     if (ownerOnly(v)) return;
+    if (A.backupNote) A.backupNote(v, 'your paid pay runs');
     const y = S().payYear || new Date().getFullYear(),
       runs = P()
         .runs.filter(r => r.site === site() && r.payday.slice(0, 4) === String(y))

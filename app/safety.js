@@ -234,6 +234,29 @@
     return card;
   }
 
+  // ---- early access note (backlog 6): until nightly backups run, pay screens say to keep your own copy ----
+  // Owner only, signed in, calm. Asks the database once every 10 minutes; says nothing when backups are working
+  // or when it can't tell (sample store, no safekeep.sql yet).
+  let bk = null;
+  const backupsOk = () => {
+    if (bk && Date.now() - bk.at < 10 * 60e3) return bk.p;
+    const p = A.sb.rpc('safekeep_status').then(({data, error}) => {
+      if (error || !data) return null;
+      const last = data.last_backup; return !!(last && (Date.now() - new Date(last.at)) / 36e5 < 36);
+    }, () => null);
+    bk = {at:Date.now(), p}; return p;
+  };
+  A.backupNote = (v, what) => {
+    if (A.demo || !A.sb || A.myRole !== 'owner') return;
+    const slot = h('div'); v.append(slot);
+    backupsOk().then(ok => { if (ok !== false) return;
+      slot.replaceWith(h('div',{class:'card soft early',role:'note'},
+        h('p',null, h('b',null,'Early access: '), 'nightly backups aren\'t running yet, so keep your own copy of '+(what || 'this')+'.'),
+        h('p',{class:'small'}, 'Download the file each time you finish, and keep it with your records. Once backups run, this note goes away. ',
+          h('a',{href:'#/safety'},'Set up backups ›')))); });
+  };
+  A.backupNoteReset = () => { bk = null; };
+
   A.register({id:'safety', name:'Sign-in safety', what:'Two-step sign-in, signing out other devices, and what the database protects.', tiers:['staff','lead','manager','owner'],
     views:{safety:{t:'Sign-in safety', ic:'🛡️', render}}});
 })();

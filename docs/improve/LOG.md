@@ -64,3 +64,10 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
   engine/staff/photos/every-form; playtest regressions; prettier, eslint, SQL lint clean. future-test updated for
   gem-first lessons (numbers sit under Tell me more).
 
+## 2026-12-09 run 4 (1:43 PM)
+- Item 6, early-access note: Payroll, Paid pay runs and Timesheets show the owner a calm "nightly backups aren't
+  running yet, keep your own copy" card (with a link to Sign-in safety) until the last backup is under 36 hours old.
+  Hidden for managers, the sample store, and when the database can't tell yet. Asks `safekeep_status` at most every
+  10 minutes. tests/early-access-test.js (8 checks) in site-check; e2e 1344 checks 0 failed; data-safety staff and
+  every-form pass. Offline cache v138.
+
