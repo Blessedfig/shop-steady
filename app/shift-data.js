@@ -174,9 +174,9 @@
       {at:'now', title:'Cold open', art:'sitcom-reviews-1',
         feel:{walt:'indignant: car keys held up in one hand, coat half on', june:'calm: tablet held out toward Walt, small patient smile'},
         say:[['walt','Somebody gave us one star. I\'m driving over there.', 28], ['june','Or answer it nicely, and ask happy people for reviews too.', 72]],
-        numbers:{head:'A star is worth real money to an independent.', unit:'%',
-          rows:[['good','Extra revenue per Yelp star, independent restaurants (high end)',9]],
-          note:'5% to 9% per star; chains were unaffected. Luca 2016, Seattle restaurants.',
+        numbers:{head:'A star is worth real money to an independent.', unit:'%', big:'+5% to 9%',
+          rows:[['good','more sales for each extra Yelp star, at independent restaurants',9]],
+          note:'Chains saw no change: people already know what they\'ll get. Luca 2016, Seattle restaurants.',
           src:[['HBS Working Knowledge: The Yelp factor','https://www.library.hbs.edu/working-knowledge/the-yelp-factor-are-consumer-reviews-good-for-business']]},
         learn:'June\'s rule: answer every review calmly and ask happy customers for one, because stars count most for independents.', step:4}]},
     'lesson:pivot': {ep:'The Puzzle Wall', trope:'Throwing good money after bad', scenes:[

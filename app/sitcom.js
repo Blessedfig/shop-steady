@@ -37,21 +37,40 @@
         h('div',null, h('b',null,'What this means for you'), h('p',null, sc.learn), sc.step ? h('a',{class:'small', href:'#sc-step-'+sc.step, onclick:e => { e.preventDefault(); goStep(sc.step); }}, 'Go to step '+sc.step+' →') : null)) : null);
   }
   const money = n => '$' + Math.round(n).toLocaleString('en-US');
-  // The numbers next to the picture: one headline, then one bar per row, every bar labeled with its words and its dollars
+  // The numbers next to the picture: one headline, then one bar per row, every bar labeled with its words and its value
   // (so the colors are never the only clue). 'good' = what doing it right costs or pays you, 'bad' = what skipping it costs.
+  // Bars are true to scale: a percent fills out of 100, "out of 7" out of 7; other units compare the rows with each
+  // other. One number alone is shown big with its words, never as a bar (Christian, Dec 9: a 9% bar drawn full read as 90%).
+  const UNIT_WORD = {x:'×', times:' times'};
+  function fmtFor(unit){
+    if (unit === '%') return v => v + '%';
+    if (!unit || unit === '$') return money;
+    const w = UNIT_WORD[unit];
+    return v => (+v).toLocaleString('en-US') + (w != null ? w : ' ' + unit);
+  }
+  function scaleMax(n){
+    if (n.unit === '%') return 100;
+    const of = /^out of (\d+(?:\.\d+)?)$/.exec(n.unit || ''); if (of) return +of[1];
+    return Math.max(...n.rows.map(r => r[2])) || 1;
+  }
   function numbers(n){
-    const fmt = n.unit === '%' ? v => v + '%' : money;
-    const max = Math.max(...n.rows.map(r => r[2])) || 1;
-    const legend = [['good','Doing it right'], ['bad','Skipping it']].filter(([k]) => n.rows.some(r => r[0] === k));
+    const fmt = fmtFor(n.unit), max = scaleMax(n), one = n.rows.length === 1;
+    const legend = one ? [] : [['good','Doing it right'], ['bad','Skipping it']].filter(([k]) => n.rows.some(r => r[0] === k));
+    const tag = k => (k === 'good' ? 'Doing it right. ' : k === 'bad' ? 'Skipping it. ' : '');
+    const body = one
+      ? (([k, t, v]) => h('div',{class:'sc-big sc-'+k, tabindex:'0', 'aria-label':tag(k)+(n.big || fmt(v))+' '+t},
+          h('b',{class:'sc-big-n'}, n.big || fmt(v)), h('span',{class:'sc-big-t'}, t)))(n.rows[0])
+      : h('ul',{class:'sc-bars'}, n.rows.map(([k, t, v]) => h('li',{class:'sc-row sc-'+k, tabindex:'0', title:t+': '+fmt(v), 'aria-label':tag(k)+t+': '+fmt(v)},
+          h('span',{class:'sc-row-t'}, t),
+          h('span',{class:'sc-track'}, h('span',{class:'sc-lane'}, h('span',{class:'sc-fill', style:'width:'+Math.min(100, Math.max(2, v / max * 100)).toFixed(1)+'%'})), h('b',{class:'sc-val'}, fmt(v))))));
     return h('div',{class:'sc-nums'},
       h('p',{class:'sc-nums-head'}, n.head),
-      h('div',{class:'sc-nums-key small', 'aria-hidden':'true'}, legend.map(([k, t]) => h('span',null, h('i',{class:'sc-sw sc-'+k}), t))),
-      h('ul',{class:'sc-bars'}, n.rows.map(([k, t, v]) => h('li',{class:'sc-row sc-'+k, tabindex:'0', title:t+': '+fmt(v), 'aria-label':(k === 'good' ? 'Doing it right. ' : k === 'bad' ? 'Skipping it. ' : '')+t+': '+fmt(v)},
-        h('span',{class:'sc-row-t'}, t),
-        h('span',{class:'sc-track'}, h('span',{class:'sc-lane'}, h('span',{class:'sc-fill', style:'width:'+Math.max(2, v / max * 100).toFixed(1)+'%'})), h('b',{class:'sc-val'}, fmt(v)))))),
+      legend.length ? h('div',{class:'sc-nums-key small', 'aria-hidden':'true'}, legend.map(([k, t]) => h('span',null, h('i',{class:'sc-sw sc-'+k}), t))) : null,
+      body,
       n.note ? h('p',{class:'small muted sc-nums-note'}, n.note) : null,
       n.src && n.src.length ? h('p',{class:'small muted sc-nums-src'}, 'Sources: ', n.src.map(([t, u]) => h('a',{href:u, target:'_blank', rel:'noopener'}, t))) : null);
   }
+  A.sitcomNumbers = numbers; // for tests
   function goStep(i){ const el = document.querySelectorAll('.bas-lesson .gsteps li, .bas-lesson ol li, .bas-lesson .gstep')[i-1]; if (el){ el.scrollIntoView({behavior:'smooth', block:'center'}); el.classList.add('sc-flash'); setTimeout(() => el.classList.remove('sc-flash'), 1600); } }
 
   A.sitcomAt = (key, at) => {

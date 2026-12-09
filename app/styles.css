@@ -823,6 +823,10 @@ body:has(.junefab:not([hidden])) main{padding-bottom:80px}
 .sc-fill{display:block;height:.9rem;border-radius:0 4px 4px 0}
 .sc-val{min-width:4.6rem}
 .sc-val{font-size:.92rem;color:var(--ink);white-space:nowrap}
+.sc-big{display:flex;flex-direction:column;gap:.15rem;margin:.4rem 0 .2rem;padding:.6rem .8rem;border-left:4px solid #1A8A5A;background:rgba(26,138,90,.07);border-radius:0 8px 8px 0}
+.sc-big.sc-bad{border-left-color:#B5462B;background:rgba(181,70,43,.07)}
+.sc-big-n{font-size:1.9rem;line-height:1.1;color:var(--ink)}
+.sc-big-t{font-size:.95rem;color:var(--ink)}
 .sc-good .sc-fill,.sc-sw.sc-good{background:#1A8A5A}
 .sc-bad .sc-fill,.sc-sw.sc-bad{background:#C0461C repeating-linear-gradient(135deg,rgba(255,255,255,.28) 0 3px,transparent 3px 7px)}
 .sc-plain .sc-fill{background:#8A9A91}

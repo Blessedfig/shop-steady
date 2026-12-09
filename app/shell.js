@@ -305,8 +305,21 @@
     return true;
   }
   let lastHash = null; // re-drawing the same screen (a tick, an add) keeps your place; a new screen starts at the top
+  // Coming back to the app after the phone closed it (switching apps can do that): the first draw puts back the
+  // screen's place and open sections, if it is the same screen and under an hour old (Christian, Dec 9).
+  const PLACE = 'ss-place';
+  let pendingPlace; // read once, kept until the screen itself (not "Loading this screen…") is drawn
+  function savePlace(){ if (!rendered || $('app').hidden) return;
+    try { localStorage.setItem(PLACE, JSON.stringify({hash:location.hash, y:window.scrollY, open:[...openParts($('main'))], at:Date.now()})); } catch(e){} }
+  function takePlace(){ let p = null;
+    try { p = JSON.parse(localStorage.getItem(PLACE) || 'null'); localStorage.removeItem(PLACE); } catch(e){}
+    return p && p.hash === location.hash && Date.now() - p.at < 60 * 60e3 && p.y > 0 ? p : null; }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') savePlace(); });
+  window.addEventListener('pagehide', savePlace);
   function route(){
-    const same = rendered && location.hash === lastHash, y = window.scrollY;
+    if (pendingPlace === undefined) pendingPlace = takePlace();
+    const back = pendingPlace && pendingPlace.hash === location.hash ? pendingPlace : null;
+    const same = (rendered && location.hash === lastHash) || !!back, y = back ? back.y : window.scrollY;
     clampTier();
     basicTier();
     retitle();
@@ -315,6 +328,7 @@
     if (m && !VIEWS[m[1]] && !allDone){ renderNav('home'); const main = $('main'); main.textContent = '';
       main.append(h('div',{class:'view'}, h('div',{class:'card',role:'status'}, h('b',null,'Loading this screen…'), h('span',{class:'small'},'The app is still arriving on this device. It opens by itself in a moment.'))));
       return; }
+    pendingPlace = null;
     // A screen this person can't open right now: explain why on the screen itself, don't drop them Home quietly.
     const blocked = m && VIEWS[m[1]] && !viewOn(m[1]) ? m[1] : null;
     current = m && VIEWS[m[1]] && viewOn(m[1]) ? m[1] : 'home';
@@ -323,8 +337,9 @@
     const main = $('main');
     // Redrawing the screen someone is on (a sync, a save): keep the sections they opened and the page height,
     // so the page doesn't jump back up while they read (Christian, Dec 9: a lesson jumped to the top).
-    const keep = same ? openParts(main) : null;
-    if (same) main.style.minHeight = main.offsetHeight + 'px';
+    const keep = back ? new Set(back.open || []) : same ? openParts(main) : null;
+    if (back) main.style.minHeight = (back.y + innerHeight) + 'px';
+    else if (same) main.style.minHeight = main.offsetHeight + 'px';
     main.textContent = '';
     document.body.classList.toggle('simple', simple());
     document.body.classList.toggle('stafflogin', window.SSApp.myRole === 'staff');
@@ -357,7 +372,7 @@
     lastHash = location.hash;
     if (keep) reopen(main, keep);
     window.scrollTo(0, same ? y : 0);
-    if (same) setTimeout(() => { main.style.minHeight = ''; }, 2000); else main.style.minHeight = '';
+    if (same) setTimeout(() => { main.style.minHeight = ''; }, back ? 4000 : 2000); else main.style.minHeight = '';
   }
   // Open <details> sections, named by their summary text (and which one of that name), so a redraw can open them again.
   const partKey = (d, seen) => { const t = ((d.querySelector('summary') || {}).textContent || '').trim().slice(0, 80);

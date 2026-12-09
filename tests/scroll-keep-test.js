@@ -35,6 +35,15 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok((await page.evaluate(() => document.querySelectorAll('main details[open]').length)) === opened, 'the sections that were open stay open (' + opened + ')');
   await page.waitForTimeout(2500);
   ok(Math.abs((await page.evaluate(() => scrollY)) - y) < 5, 'still in place once the pictures arrive');
+  // switching apps and coming back: the app pulls fresh data and redraws; the place stays
+  await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); SSApp.route(); }); await page.waitForTimeout(300);
+  ok(Math.abs((await page.evaluate(() => scrollY)) - y) < 5, 'back from another app: still in place');
+  // the phone closed the app while it was in the background: it opens again at the same place, sections open
+  await page.reload(); await page.waitForFunction(() => window.SSApp && document.querySelector('main .bas-lesson')); await page.waitForTimeout(1500);
+  ok(Math.abs((await page.evaluate(() => scrollY)) - y) < 5, 'app reopened after the phone closed it: same place (' + (await page.evaluate(() => scrollY)) + ')');
+  ok((await page.evaluate(() => document.querySelectorAll('main details[open]').length)) === opened, 'and the same sections open');
+  await page.waitForTimeout(3500);
+  ok(Math.abs((await page.evaluate(() => scrollY)) - y) < 5, 'still in place once the pictures arrive after reopening');
   // a new screen still starts at the top
   await page.evaluate(() => { location.hash = '#/home'; }); await page.waitForTimeout(400);
   ok((await page.evaluate(() => scrollY)) === 0, 'opening another screen starts at the top');
