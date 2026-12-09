@@ -227,6 +227,7 @@
     bizinfo:['Type your business numbers once; every vendor form fills itself.', 'records'],
     papers:['Get each paper vendors ask for once and keep it here, and every new vendor application is a few minutes of attaching files instead of a day of hunting for an EIN letter or a signature.', 'records'],
     govpath:['Every government form for your kind of business, in the order you need it, so you open on time and never pay a stranger to file a free form.', 'records'],
+    whatittakes:['See what a kind of business really takes, a normal day, the money and what trips new owners, before you sign a lease or buy a thing.', 'decisions'],
     setup:['Your store\'s basics, and a download of all your data: it belongs to you.', 'records'],
     decide:['See the hidden effects of a money decision before you make it.', 'decisions'],
     ripple:['Move a slider and watch every effect: tax, cash and risk, not just the price.', 'decisions'],
