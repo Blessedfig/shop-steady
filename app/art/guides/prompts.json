@@ -2962,6 +2962,50 @@
         ],
         "Winter afternoon. Camera A, Augustus's den facing the fireplace. Augustus: sits in wingback R by the globe, a crystal glass in one hand and an open book in the other, not looking up from the book; deadpan: flat face, eyebrows slightly raised. Walt: in a flannel shirt (his day off), perched on the front edge of wingback L, holding his ringing cell phone out at arm's length in one hand with its glowing screen facing him, the fingers of his other hand pinching the bridge of his nose; harried: eyes shut tight, mouth pulled to one side. Placement, left to right: Walt, then Augustus. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
       ]
+    },
+    {
+      "id": "sitcom-caught-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "june"
+      ],
+      "where": "When someone pockets something lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Afternoon. Camera B from the middle of the shop. Two young teens (one with a backpack half open) stand by the manga shelf, one holding a comic half into the backpack, caught mid-motion, sheepish. Sam stands beside them at arm's length, to the side so the aisle to the door stays open, one hand open and palm up toward the comic; friendly, a little nervous: easy smile. June stands behind the counter in the background, holding a phone up toward the camera screen by the register; calm: small approving nod. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-aftertheft-1",
+      "size": "1536x1024",
+      "setting": "augustus",
+      "cast": [
+        "walt",
+        "augustus"
+      ],
+      "where": "After a theft lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Evening in Augustus's den. Walt sits on the edge of wingback L holding a phone in both hands, thumb hovering over the screen, frowning; fuming: jaw set, leaning forward. Augustus sits in wingback R and holds out an old desk telephone receiver toward Walt on its curly cord, the telephone on the side table; deadpan: one eyebrow up, not smiling. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-shooter-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "margot",
+        "sam"
+      ],
+      "where": "If someone starts shooting lesson, cold open (calm training moment, no weapon and no attacker shown) (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Morning before opening, shop lights on, sign still turned to closed. Camera C from the counter toward the back of the shop. Margot stands by the counter holding a single printed page in one hand and pointing toward the back door with the other; serious but warm: steady eye contact with Sam. Sam stands facing her, holding up three fingers of one hand, counting; paying attention for once: eyebrows up, mouth set. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-emergplan-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june"
+      ],
+      "where": "Plan your building for a bad day lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Afternoon. Camera C near the back of the shop. Walt stands by the back door holding a clipboard against his chest with one hand and pointing at the door with the other; curious: head tilted. June stands beside him holding a tablet in one hand and pointing with the other toward the back room; organized: confident half smile. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
     }
   ],
   "settings": {
