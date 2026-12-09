@@ -177,7 +177,7 @@
     const wrap = h('div',{class:'todayhelp'});
     if (x){
       const clear = x.kind === 'clear', acts = [];
-      if (x.href && x.href !== '#/home') acts.push(h('a',{class:'btn nextgo',href:x.href}, clear ? 'How this store runs' : 'Go'));
+      if (x.href && x.href !== '#/home') acts.push(h('a',{class:'btn nextgo',href:x.href}, clear ? 'How this store runs' : x.go || 'Go'));
       if (x.kind === 'plan') acts.push(h('button',{class:'btn ghost nextdid',type:'button',onclick:() => { R.tick(x.plan, x.task.id, true); toast('Ticked off. On to the next one.'); A.route(); }}, x.task.href === '#/home' ? 'Done for today' : 'I did this'));
       if (x.kind === 'rhythm') acts.push(h('button',{class:'btn ghost nextdid',type:'button',onclick:() => { A.handbook.HB().rhythmDone[x.rhythm.id] = A.isoDay(new Date()); A.save(); A.route(); }}, 'Done'));
       const why = clear ? x.why : [x.why, x.min ? 'About '+x.min+' minutes.' : '', x.more ? 'Then '+x.more+' more after this.' : ''].filter(Boolean).join(' ');
@@ -187,7 +187,7 @@
         h('h2',{class:'nexttitle'}, clear ? 'Nothing waiting right now' : x.t),
         why ? h('p',{class:'nextwhy'}, why) : '',
         pr ? h('div',{class:'nextbar'}, h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+Math.round(100*pr.done/pr.all)+'%'})), h('a',{href:'#/ramp',class:'small'}, pr.done+' of '+pr.all+' done')) : '',
-        acts.length ? h('div',{class:'row'}, acts) : ''));
+        acts.length ? h('div',{class:'row'}, acts, x.alt ? h('a',{class:'nextalt small',href:x.alt[1]}, x.alt[0]) : '') : ''));
     }
     // Questions go through the small "?" in the corner, on Today too: one main thing on the opening screen (Dec 9).
     return wrap.childNodes.length ? wrap : null;

@@ -213,6 +213,10 @@
   };
   A.teamNow = () => (S().shifts && S().shifts.team && S().shifts.team[S().site]) || [];
   A.myClock = () => myClockCard(false);
+  // Where this person is in their day, for Today's "what do I do right now" (shell.js): on their own phone's clock,
+  // clocked in or not, and whether they have a shift today.
+  A.clockState = () => { if (!myClockOn()) return null; const per = mePerson();
+    return {in:!!openPunch(per), shiftToday:sched().some(s => s.date === today() && s.who === per.n), card:big => myClockCard(big)}; };
   A.clockShared = () => sharedDevice();
   // One line on Front desk when there is no card: why, and how to get one tap.
   A.clockHint = () => {
@@ -644,7 +648,7 @@
     ensure().then(() => {
       if (!isMgr()){ v.append(checklistCard(meName())); return; }
       const L = lists();
-      const f = h('form',{class:'card grid'},
+      const f = h('form',{class:'grid'},
         h('label',{class:'f'},'Opening steps', h('textarea',{name:'open',rows:'6'}, L.open.join('\n'))),
         h('label',{class:'f'},'Closing steps', h('textarea',{name:'close',rows:'6'}, L.close.join('\n'))),
         h('button',{class:'btn',type:'submit'},'Save checklists'));
@@ -653,7 +657,8 @@
         else { X().lists[S().site] = {open:split(d.get('open')), close:split(d.get('close'))}; A.save(); toast('Saved'); A.route(); } });
       const long = ['open','close'].filter(k => (L[k]||[]).length > 9);
       if (long.length) f.append(h('p',{class:'msg'}, 'Your '+long.map(k => k === 'open' ? 'opening' : 'closing').join(' and ')+' list has more than 9 steps. Short lists get done: keep the 5 to 9 steps that really matter, and move the rest to a how-to note.'));
-      v.append(f, checklistCard(meName()));
+      // Ticking comes first, editing one tap below (bot playtest, Dec 9: the owner tapped "Open the store" and landed in an editor).
+      v.append(checklistCard(meName()), h('details',{class:'card'}, h('summary',null, h('b',null,'Change the steps')), f));
       const reps = (X().reports || []).filter(r => r.site === S().site);
       v.append(h('div',{class:'card'}, h('h2',null,'Reports of steps not done'),
         h('p',{class:'small muted'},'Each report has a photo, so it is a record, not hearsay. Talk it through with the person before it goes in their file.'),

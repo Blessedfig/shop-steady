@@ -639,6 +639,8 @@ details.card.needs summary{cursor:pointer;min-height:44px;display:flex;align-ite
 /* Help as a conversation (june.js). On Today it opens as a plain "Next up" card, no character (Christian, Dec 9). */
 .june{display:grid;gap:.6rem}
 .todayhelp{display:grid;gap:.75rem}
+.jotcard{display:grid;gap:.5rem}.jothead{font-size:1.05rem}
+.jotcard .quickjot{flex-wrap:wrap}.jotcard .quickjot input{flex:1 1 100%;min-width:0}
 .needmore summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--sky)}
 /* phones: the area tabs are already at the bottom, so Today doesn't repeat them as doors (calm opening, Dec 9) */
 @media (max-width:640px){body:not(.simple) .areadoors{display:none}}

@@ -93,7 +93,7 @@
     return out;
   }
   HEAD.home = () => { const w = wins();
-    return {n:'', label:greeting()+'.', sub: w.length ? w.join(', ')+'. Nice work.' : 'Here\'s the one next step. Everything else can wait a minute.'}; };
+    return {n:'', label:greeting()+'.', sub: w.length ? w.join(', ')+'. Nice work.' : isOwner() && A.quickStartLeft && A.quickStartLeft() ? 'One step to get your store going. Everything else can wait.' : isOwner() ? 'Here\'s what needs you today. Yesterday\'s sales show here once Shopify sales come in.' : 'Here\'s the one next step. Everything else can wait a minute.'}; };
   // Money: weekly.js replaces this with "left over so far this month" once Shopify sales come in.
   HEAD.money = () => { const list = (S().exp || []).filter(x => x.site === site() && String(x.date).startsWith(thisMonth())), ex = list.reduce((t,x) => t + (+x.amt || 0), 0);
     return {n:'$'+Math.round(ex).toLocaleString(), label:'spent this month', sub:list.length ? 'From the expenses logged for this store.' : 'Nothing logged this month yet.',
@@ -167,14 +167,26 @@
   function today(v){
     const a = AREAS[0];
     v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'}, A.site().name+' · Today'), headline('home')));
-    // One thing at a time: the end-of-day recap, then "Do this next" (ramp.js).
-    let nx = null;
-    if (window.SSRamp){ const m = SSRamp.askMode && SSRamp.askMode(); if (m) v.append(m); const r = SSRamp.recap(); if (r) v.append(r); try { nx = SSRamp.nextUp(); } catch(e){} const c = window.SSJune ? SSJune.home() : SSRamp.card(); if (c) v.append(c); }
+    // "What do I do right now?" one answer, by moment (Christian, Dec 9):
+    //   a brand-new store       -> one step: Connect Shopify (everything else stays in the tabs)
+    //   starting a shift        -> a big Clock in, then the checklist
+    //   the owner               -> yesterday's sales vs last week (above), then at most 3 "Needs you" lines
+    //   a job waiting           -> the one next step;  nothing waiting -> "A customer wants…" with Scan
+    let nx = null; try { nx = window.SSRamp && SSRamp.nextUp(); } catch(e){}
+    const card = () => window.SSJune ? SSJune.home() : window.SSRamp ? SSRamp.card() : null;
+    const add = el => { if (el) v.append(el); };
+    const later = () => { if (!window.SSRamp) return; add(SSRamp.askMode && SSRamp.askMode()); add(SSRamp.recap()); };
+    if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ add(card()); if (A.ownerStart) A.ownerStart(v); later(); return; }
+    const cs = A.clockState ? A.clockState() : null, starting = !!(cs && !cs.in && cs.shiftToday);
+    if (starting) add(cs.card(true));
+    const big = nx && (isOwner() ? ['start','plan'].includes(nx.kind) : nx.kind !== 'clear') ? nx : null; // the owner's checklist is a line in Needs you
+    if (big) add(card());
+    if (!big && !isOwner() && A.quickJot) add(A.quickJot()); // the counter: nothing waiting, so the customer box leads
     if (A.handoffCard){ const ho = A.handoffCard(); if (ho) v.append(ho); } // the last shift's note (handoff.js)
-    if (A.myClock){ const mc = A.myClock(); if (mc) v.append(mc); } // shift leads and managers: clock in from their own phone
-    if (A.quickJot){ const q = A.quickJot(); if (q) v.append(q); }
+    if (!starting && A.myClock){ const mc = A.myClock(); if (mc) v.append(mc); } // shift leads and managers: clock in from their own phone
     let list = needsList();
-    if (nx && nx.kind === 'need') list = list.slice(1); // already the big card above
+    if (nx && nx.kind === 'need' && big) list = list.slice(1); // already the big card above
+    if (nx && ['list','rhythm','gap'].includes(nx.kind) && !big) list.unshift({t:nx.t, href:nx.href || '#/checklists', area:'home'});
     // On someone's first days (guided), the plan leads: the rest of the list and the setup list fold away, one tap to open.
     const focusing = !!(window.SSRamp && SSRamp.focusing && SSRamp.focusing());
     // Calm opening (Christian, Dec 9: "a lot for opening the app"): the top three, the rest one tap away.
@@ -184,7 +196,9 @@
       list.length > SHOW ? h('details',{class:'needmore'}, h('summary',null, (list.length - SHOW)+' more'), h('ul',{class:'needlist'}, list.slice(SHOW).map(li))) : null];
     const ul = () => h('ul',{class:'needlist'}, list.map(x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)))));
     if (list.length) v.append(focusing ? h('details',{class:'card needs'}, h('summary',null, h('b',null, list.length+' more thing'+(list.length > 1 ? 's' : '')+' waiting'), h('span',{class:'small muted'},' when you have a minute')), ul())
-      : h('div',{class:'card needs'}, h('h2',null,'When you have a minute'), shortList()));
+      : h('div',{class:'card needs'}, h('h2',null, isOwner() ? 'Needs you' : 'When you have a minute'), shortList()));
+    if ((big || isOwner()) && A.quickJot) add(A.quickJot());
+    later(); // the one-time "how much help?" choice and the end-of-day recap come after the main thing
     if (A.glanceLine) A.glanceLine(v); // managers and the owner: everything the app watches, one tap (glance.js)
     if (isOwner() && !focusing && A.goliveCard) A.goliveCard(v); // one-time setup clicks still left (golive.js)
     // The "Get set up" list only for a store that isn't running yet; once it is, it lives under Settings (Dec 9).

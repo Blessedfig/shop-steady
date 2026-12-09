@@ -192,7 +192,11 @@
         progress:{done:st.done, all:st.all}}; } }
     // 1a. A new owner: quick start first (5 minutes), then the hand-over. One "Start here", never two.
     const qs = A.quickStartLeft && A.quickStartLeft();
-    if (qs) return {kind:'start', kicker:'Start here · 1 of 2', t:qs.step ? 'Finish getting your store running (step '+(qs.step+1)+' of '+qs.of+')' : 'Get your store running', why:'Five short steps, about 5 minutes: your store, you, a helper and your register.', href:'#/start'};
+    // A brand-new store (Christian, Dec 9): one step, connect the register; sales, stock and the store's name come in with it.
+    if (qs){ const shop = A.VIEWS.shopify && A.viewOn('shopify');
+      return {kind:'start', kicker:'Start here', t:shop ? 'Connect Shopify' : 'Get your store running',
+        why:shop ? 'Your sales and stock come in by themselves, so the app knows your store from day one. About 5 minutes.' : 'Five short steps, about 5 minutes: your store, you, a helper and your register.',
+        href:shop ? '#/shopify' : '#/start', go:shop ? 'Connect Shopify' : 'Start', alt:shop ? ['No Shopify? Set up without it', '#/start'] : null}; }
     // 1b. A store nobody has written down yet: the hand-over is the first thing to do (owner and managers).
     if (isMgr() && !plans().length && A.handbook && !A.handbook.HB().who && A.viewOn('handover') && !(A.storeRunning && A.storeRunning()))
       return {kind:'start', kicker:'Start here', t:'Set the store up so anyone can run it', why:'About 20 minutes. For taking over a store, opening a new one, or someone new joining.', href:'#/handover'};
