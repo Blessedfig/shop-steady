@@ -219,7 +219,7 @@
         h('div',{class:'row'}, h('button',{class:'btn',type:'submit'},'Next'), mic(box), h('button',{class:'btn quiet',type:'button',onclick:() => skip(x.x.id)},'Skip for now'))); }
     if (x.kind === 'ask'){ const a = x.a;
       return h('div',{class:'card grid knowask'}, h('span',{class:'small muted'}, '🙋 '+(a.by || 'Someone').replace(' (sample)','')+' asked'), h('h2',null,'“'+a.q+'”'),
-        h('p',{class:'small muted'},'Answer it once and everyone can find it. June will answer it next time.'),
+        h('p',{class:'small muted'},'Answer it once and everyone can find it. Ask a question will answer it next time.'),
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { const it = newItem({t:cut(a.q.replace(/\?$/,''), 70), area:'counter'}); a.done = it.id; A.save(); location.hash = '#/capture/'+it.id+'/0'; }},'Answer it'),
           h('button',{class:'btn quiet',type:'button',onclick:() => { a.done = 'dismissed'; A.save(); A.route(); }},'Not needed'))); }
     const s = x.s, a = areaOf(s[1]), box = h('textarea',{rows:compact ? '3' : '5','aria-label':s[3],placeholder:'For example: '+s[4]});
@@ -231,7 +231,7 @@
         h('button',{class:'btn quiet',type:'button',onclick:() => { const k = KH().skip[site()] = KH().skip[site()] || {}; k[s[0]] = true; A.save(); toast('Got it. It won\'t come up again.'); A.route(); }},'Not something we do')));
   }
   function teach(v){
-    v.append(head('Training', 'Teach your store', 'What you know, one question at a time. Each answer becomes a lesson your team can read, practice, get signed off on, and ask June about.'));
+    v.append(head('Training', 'Teach your store', 'What you know, one question at a time. Each answer becomes a lesson your team can read, practice, get signed off on, and ask questions about.'));
     if (!isMgr()){ v.append(A.needLevel('manager','Teaching the store')); return; }
     const st = starters(), have = new Set(all().map(x => x.task).filter(Boolean)), r = ready();
     const day1 = st.filter(s => s[5] <= 1), d1 = day1.filter(s => r.some(x => x.task === s[0])).length;
@@ -326,7 +326,7 @@
         x.status !== 'ready' ? h('button',{class:'btn quiet',type:'button',onclick:() => { x.when = when.value; x.for = forSel.value; A.save(); toast('Kept as a draft'); A.go('teach'); }},'Keep as a draft') : null,
         h('button',{class:'btn quiet',type:'button',onclick:() => { if (!confirm('Delete "'+x.t+'"?')) return; KH().items = KH().items.filter(y => y.id !== x.id); A.save(); dropFacts(x); A.go('teach'); }},'Delete')));
     f.addEventListener('submit', e => { e.preventDefault(); const first = x.status !== 'ready'; Object.assign(x, {when:when.value, for:forSel.value, status:'ready', upd:now()}); A.save(); toFacts(x);
-      toast(first ? 'Ready. Your team can learn it now, and June knows it.' : 'Saved'); location.hash = first ? '#/teach' : '#/know/'+x.id; });
+      toast(first ? 'Ready. Your team can learn it now, and Ask a question knows it.' : 'Saved'); location.hash = first ? '#/teach' : '#/know/'+x.id; });
     v.append(f);
     const cb = checklistBtn(Object.assign({}, x)); if (cb && x.status === 'ready') v.append(h('p',null, cb));
   }

@@ -4,7 +4,7 @@
 //   B. a new hire's first days on the Front desk home
 //   C. a first-time founder opening a new store
 //   D. an expert (no hand-holding, "?" still explains)
-//   E. June: asking for help like texting, on Today and on any screen
+//   E. Help like texting, on Today and on any screen: plain "Next up" + "Ask a question", no unexplained character (Dec 9)
 // Counts taps per persona and fails on any page error.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -29,7 +29,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.goto('https://shop.test/shop-steady/app/?demo#/home');
     await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
     // A fresh owner's one "Start here" is quick start first (step 1 of 2); these scenarios begin after it.
-    if (!page.fresh0){ const t0 = await page.locator('main').innerText(); page.qsFirst = /Start here · 1 of 2/.test(t0) && /Get your store running/.test(t0) && (t0.match(/Start here/g) || []).length === 1; }
+    if (!page.fresh0){ const t0 = await page.locator('main').innerText(); page.qsFirst = /Start here · 1 of 2/i.test(t0) && /Get your store running/.test(t0) && (t0.match(/Start here/gi) || []).length === 1; }
     await page.evaluate(() => { const S = window.SSApp.state(); S.setup[S.site] = S.setup[S.site] || {}; S.setup[S.site].quick = {step:5, done:true}; window.SSApp.save(true); window.SSApp.route(); });
     await page.waitForTimeout(150);
     return page;
@@ -47,7 +47,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Start here/i.test(t) && /Set the store up so anyone can run it/.test(t), 'A: Today leads with one "Start here" step on a store nobody wrote down');
   await shot(page, 'a0-today-start-here');
   taps = 0;
-  await tap(page, page.locator('.june a.nextgo'));
+  await tap(page, page.locator('.todayhelp a.nextgo'));
   ok(/Who is taking over/.test(await txt(page)), 'A: Go opens the hand-over');
   await tap(page, page.getByRole('radio', { name: /Taking over a store/ }));
   await page.locator('main input[list=hoteam]').fill('Dana'); taps++;
@@ -113,17 +113,17 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Day 1 of 5/i.test(t) && /Look at the money picture/.test(t), 'A: Today: next is Day 1 step 2 (handbook already read)');
   ok(/Your tools so far/i.test(t) && !/Run the shift/i.test(t), 'A: Today shows only the tools Day 1 needs');
   await shot(page, 'a12-today-day1');
-  await tap(page, page.locator('.june a.nextgo'));
+  await tap(page, page.locator('.todayhelp a.nextgo'));
   ok(await page.locator('.coach').count() === 1, 'A: a coach tip waits on the screen the step points to');
   await shot(page, 'a13-coach-week');
   await page.evaluate(() => location.hash = '#/home'); await page.waitForTimeout(200); taps++;
   t = await txt(page);
   ok(/Open the store with the checklist/.test(t), 'A: visiting the screen ticked the step off; next is the opening checklist');
-  await tap(page, page.locator('.june a.nextgo'));
+  await tap(page, page.locator('.todayhelp a.nextgo'));
   await tap(page, page.locator('.seg button', { hasText: 'Opening' }));
   for (let i = 0; i < 8; i++){ const box = page.locator('.cl-steps input[type=checkbox]:not(:checked)'); if (!(await box.count())) break; await tap(page, box); }
   await page.evaluate(() => location.hash = '#/home'); await page.waitForTimeout(200); taps++;
-  await tap(page, page.locator('.june a.nextgo')); // schedule
+  await tap(page, page.locator('.todayhelp a.nextgo')); // schedule
   await page.evaluate(() => location.hash = '#/home'); await page.waitForTimeout(250); taps++;
   t = await txt(page);
   ok(/Day 1 done/i.test(t) && /Day 2 of 5/i.test(t), 'A: end of Day 1 shows a recap, then Day 2 is next');
@@ -147,12 +147,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/more buttons open up as your first days go/.test(t), 'B: buttons for later days wait under More');
   await shot(phone, 'b1-frontdesk-day1-phone');
   taps = 0;
-  await tap(phone, phone.locator('.june a.nextgo'));
+  await tap(phone, phone.locator('.todayhelp a.nextgo'));
   await shot(phone, 'b2-handbook-phone');
   await phone.evaluate(() => location.hash = '#/home'); await phone.waitForTimeout(200); taps++;
   t = await txt(phone);
   ok(/Front desk basics/.test(t), 'B: next is the Front desk basics course');
-  await tap(phone, phone.locator('.june a.nextgo'));
+  await tap(phone, phone.locator('.todayhelp a.nextgo'));
   await shot(phone, 'b3-course-coach-phone');
   console.log('INFO B taps to reach the first course: ' + taps);
   ok(!phone.errs.length, 'B: no page errors ' + phone.errs.join(' | '));
@@ -205,9 +205,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- E. June: help as a conversation ----------
   const j = await mk({ width: 1280, height: 900 });
   const last = p => p.locator('.junelog .junerow').last().innerText();
-  ok(await j.locator('main .june .junelog .junerow').count() >= 1 && /Start here/i.test(await j.locator('main .june').innerText()), 'E: Today opens with June: the one next step (the heading already says hello)');
-  await j.locator('.june .chat-chips button', { hasText: 'What\'s next?' }).click(); await j.waitForTimeout(150);
-  ok(/Set the store up so anyone can run it/.test(await last(j)), 'E: tapping "What\'s next?" answers in the chat');
+  ok(/Start here/i.test(await j.locator('main .todayhelp .nextup').innerText()), 'E: Today opens with the one next step, as a plain card');
+  ok(!/June/.test(await j.locator('main').innerText()) && !/June/.test(await j.locator('.junefab').count() ? await j.locator('.junefab').getAttribute('aria-label') : ''), 'E: no unexplained character on Today (Christian, Dec 9)');
+  ok(await j.locator('.june .chat-chips').isHidden(), 'E: the question chips wait until the box is tapped');
+  await j.locator('.june input').focus(); await j.waitForTimeout(100);
+  ok(await j.locator('.june .chat-chips').isVisible(), 'E: tapping the box shows the quick questions');
+  await j.locator('.june input').fill('what\'s next'); await j.locator('.june input').press('Enter'); await j.waitForTimeout(150);
+  ok(/Set the store up so anyone can run it/.test(await last(j)), 'E: asking "what\'s next" answers in the chat');
   await j.locator('.june input').fill('do we need insurance'); await j.locator('.june input').press('Enter'); await j.waitForTimeout(150);
   ok(await j.locator('.june .junehit').count() >= 1 && /Insurance/.test(await j.locator('.june .junehit').first().innerText()), 'E: a typed question finds the lesson');
   ok(await j.locator('.june .bub.mentor').count() === 1 && /Margot|Augustus|Roscoe/.test(await last(j)), 'E: a mentor chimes in with their own bubble and face');
@@ -218,16 +222,17 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await j.locator('.june input').fill('zzqx flibber'); await j.locator('.june input').press('Enter'); await j.waitForTimeout(150);
   ok(/I don't know that one yet/.test(await last(j)), 'E: says honestly when it doesn\'t know');
   await j.evaluate(() => location.hash = '#/orders'); await j.waitForTimeout(300);
-  ok(await j.locator('.junefab').isVisible(), 'E: "Ask June" waits on every other screen');
+  ok(await j.locator('.junefab').isVisible(), 'E: the small "?" button waits on every other screen');
   await j.locator('.junefab').click(); await j.waitForTimeout(150);
   await j.locator('.junesheet .chat-chips button', { hasText: 'What is this screen for?' }).click(); await j.waitForTimeout(150);
-  ok(/Nothing goes to the vendor until you press Send/.test(await last(j)), 'E: June explains the screen you are on');
+  ok(/Nothing goes to the vendor until you press Send/.test(await last(j)), 'E: the helper explains the screen you are on');
   await shot(j, 'e2-june-sheet-orders');
   await j.keyboard.press('Escape'); await j.waitForTimeout(100);
-  ok(await j.locator('.junesheet').isHidden() && await j.locator('.junefab').isVisible(), 'E: Escape closes June');
+  ok(await j.locator('.junesheet').isHidden() && await j.locator('.junefab').isVisible(), 'E: Escape closes the helper');
   const jp = await mk({ width: 390, height: 844 });
   await view(jp, 'staff', '#/home'); await jp.waitForTimeout(200);
-  ok(await jp.locator('.june .chat-chips button', { hasText: 'Ask a mentor' }).count() === 0, 'E: Front desk sees June without the mentors');
+  await jp.locator('.june input').focus(); await jp.waitForTimeout(100);
+  ok(await jp.locator('.june .chat-chips button', { hasText: 'Ask a mentor' }).count() === 0, 'E: Front desk gets help without the mentors');
   await jp.locator('.june .chat-chips button', { hasText: 'Something\'s broken' }).click(); await jp.waitForTimeout(150);
   ok(/call 911 first/.test(await last(jp)), 'E: "Something\'s broken" starts with safety');
   await shot(jp, 'e3-june-frontdesk-phone');

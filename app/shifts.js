@@ -648,7 +648,7 @@
         h('label',{class:'f'},'Closing steps', h('textarea',{name:'close',rows:'6'}, L.close.join('\n'))),
         h('button',{class:'btn',type:'submit'},'Save checklists'));
       f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), split = s => String(s).split('\n').map(x => x.trim()).filter(Boolean);
-        if (A.facts) A.facts.setChecklist('open', split(d.get('open'))).then(() => A.facts.setChecklist('close', split(d.get('close')))).then(() => { toast('Saved. The handbook, June and training use the same steps.'); A.route(); }, e => toast(e.message));
+        if (A.facts) A.facts.setChecklist('open', split(d.get('open'))).then(() => A.facts.setChecklist('close', split(d.get('close')))).then(() => { toast('Saved. The handbook, Ask a question and training use the same steps.'); A.route(); }, e => toast(e.message));
         else { X().lists[S().site] = {open:split(d.get('open')), close:split(d.get('close'))}; A.save(); toast('Saved'); A.route(); } });
       const long = ['open','close'].filter(k => (L[k]||[]).length > 9);
       if (long.length) f.append(h('p',{class:'msg'}, 'Your '+long.map(k => k === 'open' ? 'opening' : 'closing').join(' and ')+' list has more than 9 steps. Short lists get done: keep the 5 to 9 steps that really matter, and move the rest to a how-to note.'));

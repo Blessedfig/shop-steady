@@ -373,7 +373,7 @@
       cb.onchange = o.onchange = c.onchange = sync;
       grid.append(h('label',{class:'checkrow'}, cb, name), o, c); });
     return h('div',{class:'grid'}, grid, h('div',{class:'row'}, h('button',{class:'btn sm', type:'button', onclick:async () => {
-      try { await set(k, w); toast('Hours saved. Checklists, the handbook and June use them now.'); done && done(); } catch(e){ toast(e.message); } }}, 'Save hours')));
+      try { await set(k, w); toast('Hours saved. Checklists, the handbook and Ask a question use them now.'); done && done(); } catch(e){ toast(e.message); } }}, 'Save hours')));
   }
 
   // ---------- "Say it": typed or spoken sentences into fields, with plain rules (no AI) ----------

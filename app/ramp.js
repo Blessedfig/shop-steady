@@ -415,8 +415,8 @@
     if (p){ const st = status(p); st.days.some((x, i) => x.left.some(t => { if (t.href && t.href !== '#/home' && (here === t.href || here.startsWith(t.href+'/'))){ hit = {t, i, st}; return true; } return false; })); }
     const k = hit ? p.id+':'+hit.t.id : 'screen:'+id, s0 = seen(); if (s0[k]) return;
     const hx = id !== 'home' ? HELP[id] : null, tip = hit ? (hit.t.tip || TIPS[hit.t.href] || hit.t.why) : tipText(hx); if (!tip) return;
-    const el = h('aside',{class:'coach',role:'note','aria-label':'Tip'}, h('span',{class:'coachface','aria-hidden':'true'},'J'),
-      h('div',null, h('span',{class:'coachwho'}, hit ? 'June · '+hit.st.tr.unit+' '+(hit.i+1)+': '+hit.t.t : 'June · first time here'), h('p',null, tip, !hit && hx && hx.href ? [' ', h('a',{href:hx.href}, hx.label || 'Learn more')] : null)),
+    const el = h('aside',{class:'coach',role:'note','aria-label':'Tip'}, h('span',{class:'coachface','aria-hidden':'true'},'💡'),
+      h('div',null, h('span',{class:'coachwho'}, hit ? 'Tip · '+hit.st.tr.unit+' '+(hit.i+1)+': '+hit.t.t : 'Tip · first time here'), h('p',null, tip, !hit && hx && hx.href ? [' ', h('a',{href:hx.href}, hx.label || 'Learn more')] : null)),
       h('button',{class:'linkbtn small',type:'button',onclick:() => { const s1 = seen(); s1[k] = 1; try { localStorage.setItem(TIPKEY, JSON.stringify(s1)); } catch(e){} el.remove(); }},'Got it'));
     const after = view.querySelector('.crumb, .backhome, .viewbar'); if (after) after.after(el); else view.prepend(el);
   }

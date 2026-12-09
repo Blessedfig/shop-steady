@@ -1,7 +1,10 @@
-// June: the app's help, as a conversation. Like texting someone who knows the store.
-// - On Today and the Front desk home, June opens the day: a greeting, the one next step (ramp.js nextUp), and
-//   tap-to-reply prompts ("What's next?", "A customer is asking…", "Something's broken"), plus "Ask June anything".
-// - On every other screen, an "Ask June" button opens the same conversation with prompts for that screen.
+// The app's help, as a conversation. Like texting someone who knows the store.
+// No character on the opening screen (Christian, Dec 9: "who the hell is June?"): the cast is met in the lessons, so
+// the helper here is plain and generic. The file keeps its old name (SSJune) so the rest of the app needs no change.
+// - On Today and the Front desk home: a "Next up" card (ramp.js nextUp, with Go) and a one-line "Ask a question" box;
+//   tap-to-reply prompts ("A customer is asking…", "Something's broken"…) show once the box is tapped.
+// - On every other screen, a small round "?" button in the corner opens the same conversation in a sheet. It tucks
+//   away while the page scrolls so it never sits on a lesson, a comic or a quote (Christian, Dec 9: "it's in the way").
 // - Answers come instantly from what the app already knows (no internet or AI needed): the person's plan, "How this
 //   store runs" (hours, who to call, what the old manager knew), each screen's how-to, the guides and the lessons.
 //   When none of that fits and the person is signed in, June hands the question to the Ask assistant (store data, AI).
@@ -27,7 +30,7 @@
         +Math.max(0, Math.min(100, (Z*u - .5)/(Z - 1)*100)).toFixed(1)+'% '+Math.max(0, Math.min(100, (Z*2/3*v - .5)/(Z*2/3 - 1)*100)).toFixed(1)+'%'; };
       img.src = m.art; }
     return badge; }
-  const nameOf = id => { const m = MENT()[id]; return m ? m.name.split(' ')[0]+' · '+m.role : 'June'; };
+  const nameOf = id => { const m = MENT()[id]; return m ? m.name.split(' ')[0]+' · '+m.role : ''; };
   // A mentor's line for a lesson that came up, as its own bubble.
   function mentorFor(lessonId){ const l = LESS()[lessonId], x = l && l.mentor; if (!x || !MENT()[x.lead] || !A.VIEWS.lesson) return null;
     return {who:'june', as:x.lead, t:'“'+x.say+'”', acts:[['The '+(l.min || 5)+'-minute lesson', '#/lesson/'+lessonId]]}; }
@@ -136,7 +139,7 @@
   function bubble(m){
     if (m.who === 'me') return h('div',{class:'bub me'}, m.t);
     const b = h('div',{class:'bub bot'+(m.as ? ' mentor' : '')}, m.t);
-    const row = h('div',{class:'junerow'}, faceOf(m.as), h('div',{class:'junebody'}, m.as || m.named ? h('span',{class:'junewho'}, nameOf(m.as)) : null, b));
+    const row = h('div',{class:'junerow'}, m.as ? faceOf(m.as) : null, h('div',{class:'junebody'}, m.as ? h('span',{class:'junewho'}, nameOf(m.as)) : null, b));
     const body = row.lastChild;
     (m.list || []).forEach(x => body.append(h('div',{class:'junehit'}, h('b',null,x.t), x.body ? h('span',{class:'small'}, x.body) : null, x.href ? h('a',{class:'btn ghost sm',href:x.href}, x.label || 'Go') : null)));
     if (m.acts && m.acts.length) body.append(h('div',{class:'row'}, m.acts.map(([label, act, cls], i) => typeof act === 'function'
@@ -146,65 +149,79 @@
     return row;
   }
   // A conversation panel (used inline on Home and in the sheet). opener: the first messages June says here.
-  function panel(where, opener){
-    const box = h('div',{class:'junelog',role:'log','aria-live':'polite','aria-label':'Conversation with June'});
-    const chips = h('div',{class:'chat-chips'});
-    const input = h('input',{type:'text',maxlength:'500',placeholder:'Ask June anything…','aria-label':'Ask June anything',enterkeyhint:'send',autocomplete:'off'});
+  function panel(where, opener, o){
+    o = o || {};
+    const box = h('div',{class:'junelog',role:'log','aria-live':'polite','aria-label':'Questions and answers'});
+    const chips = h('div',{class:'chat-chips', hidden:!!o.chipsLater});
+    const reveal = () => { chips.hidden = false; };
+    const input = h('input',{type:'text',maxlength:'500',placeholder:'Ask a question…','aria-label':'Ask a question',enterkeyhint:'send',autocomplete:'off'});
     const send = h('button',{class:'btn sm',type:'submit'},'Send');
-    const draw = () => { box.replaceChildren(...opener().map(bubble), ...log.map(m => bubble(Object.assign(m, {say})))); chips.replaceChildren(...prompts(where).map(t => h('button',{type:'button',onclick:() => say(t)}, t))); };
+    const draw = () => { box.replaceChildren(...opener().map(bubble), ...log.map(m => bubble(Object.assign(m, {say})))); chips.replaceChildren(...prompts(where).filter(t => !(o.noNext && t === 'What\'s next?')).map(t => h('button',{type:'button',onclick:() => say(t)}, t))); };
     async function say(t){
       t = String(t || '').trim(); if (!t || busy) return; busy = true; input.value = '';
-      log.push({who:'me', t}); const think = {who:'june', t:'…'}; log.push(think); draw(); box.lastChild && box.lastChild.scrollIntoView({block:'nearest'});
+      reveal(); log.push({who:'me', t}); const think = {who:'june', t:'…'}; log.push(think); draw(); box.lastChild && box.lastChild.scrollIntoView({block:'nearest'});
       try { const r = await answer(t); Object.assign(think, {t:r.t, acts:r.acts, list:r.list, ai:r.ai, as:r.as}); (r.more || []).forEach(x => log.push(x)); }
       catch(e){ console.error(e); think.t = 'Something went wrong on my side. Try again?'; }
       busy = false; draw(); const last = box.lastChild; if (last) last.scrollIntoView({block:'nearest'});
     }
     draw();
+    input.addEventListener('focus', reveal);
     const form = h('form',{class:'chat-input junein',onsubmit:e => { e.preventDefault(); say(input.value); }}, input, send);
-    return {el:h('div',{class:'junepanel'}, box, chips, form), say};
+    return {el:h('div',{class:'junepanel'}, o.inputFirst ? [form, chips, box] : [box, chips, form]), say};
   }
 
-  // Home: June opens the day with the one next step.
-  function greet(){ const hr = new Date().getHours(), n = (A.myName || '').split(/[ @]/)[0] || ((window.SSRamp && SSRamp.myPlan()) || {}).who || '';
-    return (hr < 12 ? 'Good morning' : hr < 17 ? 'Hi' : 'Good evening')+(n && !/^(owner|front desk)$/i.test(n) ? ', '+n : '')+'!'; }
+  // Home: the one next step in plain words, then a one-line "Ask a question" box. No character, no chat bubbles to start.
   function home(){
     const R = window.SSRamp; let x = null; try { x = R && R.nextUp(); } catch(e){}
-    const opener = () => {
-      // The screen's own heading already says hello, so June leads with the next step and greets only when there is none.
-      const out = x ? [] : [{who:'june', t:greet()}];
-      if (x){ const acts = [];
-        if (x.href && x.href !== '#/home') acts.push([x.kind === 'clear' ? 'How this store runs' : 'Go', x.href, 'nextgo']);
-        if (x.kind === 'plan') acts.push([x.task.href === '#/home' ? 'Done for today' : 'I did this', () => { R.tick(x.plan, x.task.id, true); toast('Ticked off. On to the next one.'); A.route(); }]);
-        if (x.kind === 'rhythm') acts.push(['Done', () => { A.handbook.HB().rhythmDone[x.rhythm.id] = A.isoDay(new Date()); A.save(); A.route(); }]);
-        out.push({who:'june', t:(x.kind === 'clear' ? 'You\'re all caught up. ' : (x.kicker ? x.kicker+'. ' : ''))+(x.kind === 'clear' ? x.why : 'Next: '+x.t+(x.why ? '\n'+x.why : '')+(x.min ? '\nAbout '+x.min+' minutes.' : '')+(x.more ? ' Then '+x.more+' more after this.' : '')), acts});
-      }
-      return out; };
-    const pn = panel('home', opener);
-    const prog = x && x.progress ? h('a',{class:'juneprog',href:'#/ramp'}, h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+Math.round(100*x.progress.done/x.progress.all)+'%'})), h('span',{class:'small'}, x.progress.done+' of '+x.progress.all+' done · your plan')) : null;
-    return h('section',{class:'card june','aria-label':'June'}, h('div',{class:'junehead'}, h('b',null,'June'), h('span',{class:'small muted'},'Here to help. Tap a question or type your own.')), prog, pn.el);
+    const wrap = h('div',{class:'todayhelp'});
+    if (x){
+      const clear = x.kind === 'clear', acts = [];
+      if (x.href && x.href !== '#/home') acts.push(h('a',{class:'btn nextgo',href:x.href}, clear ? 'How this store runs' : 'Go'));
+      if (x.kind === 'plan') acts.push(h('button',{class:'btn ghost nextdid',type:'button',onclick:() => { R.tick(x.plan, x.task.id, true); toast('Ticked off. On to the next one.'); A.route(); }}, x.task.href === '#/home' ? 'Done for today' : 'I did this'));
+      if (x.kind === 'rhythm') acts.push(h('button',{class:'btn ghost nextdid',type:'button',onclick:() => { A.handbook.HB().rhythmDone[x.rhythm.id] = A.isoDay(new Date()); A.save(); A.route(); }}, 'Done'));
+      const why = clear ? x.why : [x.why, x.min ? 'About '+x.min+' minutes.' : '', x.more ? 'Then '+x.more+' more after this.' : ''].filter(Boolean).join(' ');
+      const pr = x.progress;
+      wrap.append(h('section',{class:'card nextup'+(clear ? ' calm' : ''),'aria-label':'Next up'},
+        h('span',{class:'nextkick'}, clear ? 'All caught up' : (x.kicker || 'Next up')),
+        h('h2',{class:'nexttitle'}, clear ? 'Nothing waiting right now' : x.t),
+        why ? h('p',{class:'nextwhy'}, why) : '',
+        pr ? h('div',{class:'nextbar'}, h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+Math.round(100*pr.done/pr.all)+'%'})), h('a',{href:'#/ramp',class:'small'}, pr.done+' of '+pr.all+' done')) : '',
+        acts.length ? h('div',{class:'row'}, acts) : ''));
+    }
+    const pn = panel('home', () => [], {chipsLater:true, inputFirst:true, noNext:!!x});
+    wrap.append(h('section',{class:'card june askcard','aria-label':'Ask a question'}, pn.el));
+    return wrap;
   }
 
-  // Every other screen: "Ask June" opens the same conversation in a sheet.
+  // Every other screen: a small round "?" in the corner opens the same conversation in a sheet.
   let sheet = null, fab = null;
   function openSheet(){
     if (!sheet){
-      sheet = h('div',{class:'chat junesheet',role:'dialog','aria-label':'Ask June',hidden:true});
+      sheet = h('div',{class:'chat junesheet',role:'dialog','aria-label':'Ask a question',hidden:true});
       document.body.append(sheet);
       document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet && !sheet.hidden) closeSheet(); });
     }
     const where = curView(), VI = A.VIEWS[where] || {};
-    const pn = panel(where === 'home' ? 'home' : 'screen', () => [{who:'june', t:'Hi! '+(VI.t && where !== 'home' ? 'You\'re on '+VI.t+'. ' : '')+'What can I help with?'}]);
-    sheet.replaceChildren(h('div',{class:'chat-head'}, h('div',null, h('b',null,'June'), h('span',{class:'small muted'},'Your guide to the store and the app')),
+    const pn = panel(where === 'home' ? 'home' : 'screen', () => [{who:'june', t:(VI.t && where !== 'home' ? 'You\'re on '+VI.t+'. ' : '')+'What do you need?'}]);
+    sheet.replaceChildren(h('div',{class:'chat-head'}, h('div',null, h('b',null,'Ask a question'), h('span',{class:'small muted'},'About this store, this screen or the app')),
       h('button',{class:'btn quiet sm',type:'button',onclick:closeSheet,'aria-label':'Close'},'Close')), pn.el);
     sheet.hidden = false; if (fab) fab.hidden = true;
     const inp = sheet.querySelector('input'); if (inp && matchMedia('(pointer:fine)').matches) inp.focus();
   }
   function closeSheet(){ if (sheet) sheet.hidden = true; placeFab(); if (fab && !fab.hidden) fab.focus(); }
   function placeFab(){
-    if (!fab){ fab = h('button',{class:'btn fab junefab',type:'button','aria-label':'Ask June',onclick:openSheet}, h('span',{class:'coachface','aria-hidden':'true'},'J'), 'Ask June'); document.body.append(fab); }
+    if (!fab){ fab = h('button',{class:'btn fab junefab',type:'button','aria-label':'Ask a question',title:'Ask a question',onclick:openSheet}, h('span',{'aria-hidden':'true'},'?')); document.body.append(fab); }
     const app = document.getElementById('app');
     fab.hidden = !app || app.hidden || curView() === 'home' || !!(sheet && !sheet.hidden);
   }
+  // Tuck the corner buttons away while the page moves, so they never sit on top of what someone is reading;
+  // they come back when scrolling stops (and at the very bottom of the page, where nothing is left under them).
+  let lastY = scrollY, still = null;
+  addEventListener('scroll', () => {
+    const y = scrollY, down = y > lastY + 2; lastY = y;
+    if (down) document.body.classList.add('fabsaway');
+    clearTimeout(still); still = setTimeout(() => document.body.classList.remove('fabsaway'), 900);
+  }, {passive:true});
   window.addEventListener('hashchange', () => { if (sheet && !sheet.hidden) sheet.hidden = true; setTimeout(placeFab, 0); });
   window.SSApp.afterAll(() => setTimeout(placeFab, 300));
   setTimeout(placeFab, 600);
