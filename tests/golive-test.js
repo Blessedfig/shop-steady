@@ -41,7 +41,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(/Finish setup: 5 steps left/.test(t), tag + ': Today card while steps are left');
 
     const allKeys = { shopify: { SHOPIFY_CLIENT_ID: true, SHOPIFY_CLIENT_SECRET: true }, ai: { ANTHROPIC_API_KEY: true }, email_orders: { RESEND_API_KEY: false, ORDER_FROM: false }, zoho_watch: {}, gmail_watch: {}, phone: {} };
-    await fake({ db_version: '2026-12-06', applied_at: '2026-12-06T17:00:00Z', shopify: { connected: true, shop: 'x', missing_scopes: ['read_discounts'] }, two_step_required: false },
+    await fake({ db_version: '2026-12-09', applied_at: '2026-12-06T17:00:00Z', shopify: { connected: true, shop: 'x', missing_scopes: ['read_discounts'] }, two_step_required: false },
       { ok: true, keys: { ...allKeys, ai: { ANTHROPIC_API_KEY: false } } });
     await view('owner', '#/golive'); t = await txt();
     ok(/3 steps left/.test(t) || /2 steps left/.test(t), tag + ': half done counts what is left (' + (t.match(/\d steps? left/) || [''])[0] + ')');
@@ -49,7 +49,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(/Database last updated/.test(t), tag + ': shows when the database was updated');
 
     await page.evaluate(() => { const A = window.SSApp; const tm = A.state().shifts.team[A.state().site]; tm.push({ id: 'me', n: 'Christian', tier: 'owner' }); A.save(true); });
-    await fake({ db_version: '2026-12-06', applied_at: '2026-12-06T17:00:00Z', shopify: { connected: true, shop: 'x', missing_scopes: [] }, two_step_required: false }, { ok: true, keys: allKeys });
+    await fake({ db_version: '2026-12-09', applied_at: '2026-12-06T17:00:00Z', shopify: { connected: true, shop: 'x', missing_scopes: [] }, two_step_required: false }, { ok: true, keys: allKeys });
     await view('owner', '#/golive'); t = await txt();
     ok(/All set/.test(t), tag + ': all done');
     await page.screenshot({ path: path.join(OUT, 'golive-done-' + tag + '.png'), fullPage: false });

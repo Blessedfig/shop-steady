@@ -9,7 +9,7 @@
   const A = window.SSApp; if (!A) return;
   const {h} = A;
   const S = () => A.state();
-  const DB_VERSION = '2026-12-06'; // keep equal to supabase/setup-status.sql
+  const DB_VERSION = '2026-12-09'; // keep equal to supabase/setup-status.sql
   const GH = 'https://github.com/blessedfig/shop-steady';
   const cfg = window.DESK_CONFIG || {};
   const REF = (/https:\/\/([a-z0-9]+)\.supabase\.co/.exec(cfg.supabaseUrl || '') || [])[1] || 'your-project-ref';

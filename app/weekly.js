@@ -55,26 +55,43 @@
     return {wk, s, l, o, gross, left: s ? gross - l.cost - o : null};
   }
 
-  function table(a, b){
+  // noShop: Shopify isn't connected, so the sales rows say so instead of showing $0.00 (Christian, Dec 9 2026).
+  function table(a, b, noShop){
     const row = (t, x, y, strong) => h('tr',null, h('td',null, strong ? h('b',null,t) : t), h('td',null, strong ? h('b',null,x) : x), h('td',{class:'muted'}, y));
     const m = v => v == null ? '—' : money(v);
+    const ns = noShop ? h('a',{class:'small', href:'#/shopify'},'Connect Shopify') : null, sh = (x, y) => noShop ? [ns.cloneNode(true), h('span',{class:'small muted'},'—')] : [x, y];
+    const r = (t, pair, strong) => row(t, pair[0], pair[1], strong);
     return h('table',{class:'tbl'}, h('thead',null, h('tr',null, h('th',null,''), h('th',null,'Week of '+A.fmtDate(a.wk)), h('th',null,'Week before'))),
       h('tbody',null,
-        row('Sales', m(a.s && a.s.net), m(b.s && b.s.net), true),
-        row('Orders', a.s ? String(a.s.orders) : '—', b.s ? String(b.s.orders) : '—'),
-        row('Cost of items sold', m(a.s && a.s.cogs), m(b.s && b.s.cogs)),
-        row('Gross profit', m(a.gross), m(b.gross)),
-        row('Gross margin', a.s ? pct(a.s.covered - a.s.cogs, a.s.covered) : '—', b.s ? pct(b.s.covered - b.s.cogs, b.s.covered) : '—'),
+        r('Sales', sh(m(a.s && a.s.net), m(b.s && b.s.net)), true),
+        r('Orders', sh(a.s ? String(a.s.orders) : '—', b.s ? String(b.s.orders) : '—')),
+        r('Cost of items sold', sh(m(a.s && a.s.cogs), m(b.s && b.s.cogs))),
+        r('Gross profit', sh(m(a.gross), m(b.gross))),
+        r('Gross margin', sh(a.s ? pct(a.s.covered - a.s.cogs, a.s.covered) : '—', b.s ? pct(b.s.covered - b.s.cogs, b.s.covered) : '—')),
         row('Labor ('+Math.round(a.l.hours)+' h)', m(a.l.cost), m(b.l.cost)),
-        row('Labor as % of sales', a.s ? pct(a.l.cost, a.s.net) : '—', b.s ? pct(b.l.cost, b.s.net) : '—', true),
+        r('Labor as % of sales', sh(a.s ? pct(a.l.cost, a.s.net) : '—', b.s ? pct(b.l.cost, b.s.net) : '—'), true),
         row('Other costs (Expenses)', m(a.o), m(b.o)),
-        row('Left over', m(a.left), m(b.left), true)));
+        r('Left over', noShop ? ['—', h('span',{class:'small muted'},'—')] : [m(a.left), m(b.left)], true)));
+  }
+  // A made-up week, only behind a tap and labelled, so the rows make sense before your own numbers come in.
+  function example(){
+    const x = (window.SSFillIn.sections.week || {}).example; if (!x) return null;
+    const v = Object.fromEntries(x.rows), gross = v['Sales'] - v['Cost of items sold'], left = gross - v['Labor (40 h)'] - v['Other costs (Expenses)'];
+    const row = (t, val, strong) => h('tr',null, h('td',null, strong ? h('b',null,t) : t), h('td',null, strong ? h('b',null,val) : val));
+    return h('details',{class:'card gbox'}, h('summary',null, h('b',null,'See an example week'), h('span',{class:'chip grey'},'Example, not your store')),
+      h('p',{class:'small muted'}, x.note),
+      h('table',{class:'tbl'}, h('tbody',null,
+        row('Sales', money(v['Sales']), true), row('Orders', String(v['Orders'])), row('Cost of items sold', money(v['Cost of items sold'])),
+        row('Gross profit', money(gross)), row('Gross margin', pct(gross, v['Sales'])), row('Labor (40 h)', money(v['Labor (40 h)'])),
+        row('Labor as % of sales', pct(v['Labor (40 h)'], v['Sales']), true), row('Other costs (Expenses)', money(v['Other costs (Expenses)'])),
+        row('Left over', money(left), true))),
+      h('p',{class:'small'}, 'Read it top to bottom: what came in, minus what the books cost you, is gross profit. Take out pay and the bills, and what\'s left is the week\'s real result.'));
   }
   function notes(a){
     const out = [];
     if (a.s && a.s.missing) out.push(a.s.missing+' sales lines had no cost in Shopify, so cost and margin are only for the rest. Receiving fills costs in.');
     if (a.l.unknown.length) out.push('No pay rate for '+a.l.unknown.join(', ')+' (Team screen), so their hours count as $0.');
-    if (a.s && a.s.net && a.l.cost / a.s.net > 0.25) out.push('Labor is over 25% of sales. Many small bookstores aim for 15 to 20%.');
+    if (a.s && a.s.net && a.l.cost / a.s.net > 0.25) out.push('Labor is over 25% of sales. In the ABA\'s ABACUS study (2018 data) the typical independent bookstore\'s payroll was about 24% of sales.');
     out.push('Rent, utilities and other monthly bills count only in the week you log them in Expenses.');
     return h('ul',{class:'small muted'}, out.map(x => h('li',null,x)));
   }
@@ -88,7 +105,16 @@
     if (A.demo) v.insertBefore(h('p',{class:'small muted'},'Demo: made-up sales. Signed in, this uses your real Shopify sales.'), box);
     try {
       const wk = weekStart(pick.value), [a, b] = await Promise.all([week(wk), week(addDays(wk, -7))]);
-      box.replaceChildren(table(a, b), notes(a));
+      const src = A.fillIn && !A.demo ? await A.fillIn.status('week') : [], shop = src.find(x => x.id === 'shopify'), noShop = !!(shop && shop.state === 'missing');
+      const empty = (!a.s || !a.s.lines) && !a.l.cost && !a.o && (!b.s || !b.s.lines) && !b.l.cost && !b.o;
+      if (empty && !A.demo){ // nothing in at all: say what fills it instead of a table of $0.00
+        box.replaceChildren(h('h2',null,'Nothing to add up for this week yet'),
+          h('p',null, noShop ? 'Sales, item costs and margin come from Shopify, which isn\'t connected yet. Labor comes from the time clock and other costs from Expenses. As soon as any of them is in, this fills itself.'
+            : 'No sales, hours or expenses landed in the week of '+A.fmtDate(wk)+'. Pick another week above, or check that the store was open.'),
+          noShop ? h('div',{class:'row'}, h('a',{class:'btn', href:'#/shopify'},'Connect Shopify'), h('a',{class:'btn ghost', href:'#/expenses'},'Add an expense')) : null);
+        const ex = example(); if (ex) v.append(ex); return; }
+      box.replaceChildren(table(a, b, noShop), notes(a));
+      if (noShop){ const ex = example(); if (ex) v.append(ex); }
     } catch(e){ box.replaceChildren(h('p',null,'Could not load sales: '+(e.message || e)+'. Is Shopify connected? ', h('a',{href:'#/shopify'},'Check Shopify'))); }
   }
 

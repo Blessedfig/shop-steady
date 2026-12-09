@@ -74,7 +74,7 @@
   // First sync on a device: keep what is already on it (for example a Team voice post made before syncing existed)
   // by adding its records to the shared copy. Sample records from the demo are left out, and for plain settings the
   // shared copy wins.
-  const sample = x => /\(sample\)|Sample (Customer|Novel|Manga|mug)/.test(JSON.stringify(x));
+  const sample = x => (A.isSample && A.isSample(x)) || /\(sample\)|Sample (Customer|Novel|Manga|mug)/.test(JSON.stringify(x));
   function mergeFirst(l, r){
     if (r === undefined) return clone(l);
     if (l === undefined) return clone(r);
@@ -125,6 +125,8 @@
       if (!same(merged, S[k])){ S[k] = merged; changed = true; }
       base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
     }
+    // The demo's made-up records never stay in a real store, even if an older device synced them up (shell.js).
+    if (!A.demo && A.scrubSamples && A.scrubSamples(S, SHARED)) changed = true;
     saveVer(); A.save(true);
     if (changed && !first) refresh();
     return changed;
