@@ -30,7 +30,7 @@
   ];
   // Group order inside each area. Screens listed here that are not built yet (open pull requests) are simply skipped.
   const GROUPS = {
-    home:   {'Start here','glance','duties':['ramp','handbook','rules','handover'], 'Run the shift':['away','handoff','checklists','kiosk','till','pickup','checkin','out'], 'Coming up':['calendar'], 'Write it down':['notes','ask'], 'This device':['alerts']},
+    home:   {'Start here':['glance','duties','ramp','handbook','rules','handover'], 'Run the shift':['away','handoff','checklists','kiosk','till','pickup','checkin','out'], 'Coming up':['calendar'], 'Write it down':['notes','ask'], 'This device':['alerts']},
     money:  {'How it\'s going':['week','compare','heading','cashflow','bills','yearend'], 'Books and taxes':['books','taxsum','taxlog','expenses','mileage','equipment','records','importrec'],
              'Loans and owner pay':['loans','ownerpay'], 'Cash':['safe']},
     people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payroll','payrollpaid','payrollsetup'],

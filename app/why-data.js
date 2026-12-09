@@ -152,7 +152,7 @@
     agelimit: {ic:'📋', t:'Write it down: the law runs on dates and notices', strength:'strong',
       deep:['Asking someone to leave, keeping kids out of an 18+ section and putting out a smoker all have rules behind them. A written note with the date (who was told not to come back, what happened, the police report number) is what lets the law back you up later.'],
       ev:(window.SSEvidence ? window.SSEvidence.evRows(['wis94313','wis101123','wis94811']) : []),
-      unsure:['This is general information about Wisconsin law, not legal advice.']}
+      unsure:['This is general information about Wisconsin law, not legal advice.']},
     security: {ic:'📹', t:'Take away the chance, not the customer', strength:'strong',
       deep:['Most shoplifting is a chance taken in a busy moment, in a corner nobody sees. A hello, a counter that sees the room and a camera with a screen by the door take the chance away. None of it needs suspecting anyone.',
         'Watching people for how they look does the opposite: it misses the people who really steal and drives off the good customers you were trying to protect.'],

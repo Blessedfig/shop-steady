@@ -54,7 +54,7 @@
     const times = /Check-?in\s+Check-?out\s+.*?(\d{1,2}:\d\d\s*[AP]M)\s+(\d{1,2}:\d\d\s*[AP]M)/i.exec(t.slice(0, 4000));
     const guest = ((/Reservation confirmed\s*[-–]\s*(.+?)\s+arrives/i.exec(subj) || [])[1] || (/BOOKING CONFIRMED!?\s+(.+?)\s+ARRIVES/i.exec(t) || [])[1] || '').replace(/\b([A-Z])([A-Z]+)\b/g, (m, a, b) => a + b.toLowerCase()).trim();
     const listingId = (/airbnb\.com\/rooms\/(\d+)/i.exec(t) || [])[1] || '';
-    const listing = ((/rooms\/\d+[^ ]*\s+([^\[]{3,90}?)\s+(?:Entire home|Private room|Shared room|Hotel room|Entire)/i.exec(t) || [])[1] || '').replace(/^https?:\S+\s*/, '').trim();
+    const listing = ((/rooms\/\d+[^ ]*\s+([^[]{3,90}?)\s+(?:Entire home|Private room|Shared room|Hotel room|Entire)/i.exec(t) || [])[1] || '').replace(/^https?:\S+\s*/, '').trim();
     const guests = (/GUESTS\s+(\d+\s+(?:adults?|guests?)(?:,\s*\d+\s+\w+)*)/i.exec(t) || [])[1] || '';
     const earn = /YOU EARN\s+\$\s?([\d,]+\.\d\d)/i.exec(t), nights = checkIn && checkOut ? Math.max(0, days(checkIn, checkOut)) : 0;
     return [{src:'airbnb', kind:'stay', code, key:'airbnb|stay|'+code+'|', guest, listing, listingId, checkIn, checkOut, nights,

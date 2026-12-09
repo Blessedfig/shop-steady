@@ -46,7 +46,6 @@
     design:{n:21, t:'Why the app is built this way (learning science and design)', report:'evidence/21-app-design.md'},
     upkeep:{n:21, t:'Cleaning and building upkeep (official guidance and custodial methods)', report:null, checked:'2026-12-06'},
     safety:{n:23, t:'Personal safety, age-limited products and reputation', report:'evidence/23-safety-pushback.md', checked:'2026-12-07'},
-    checkout:{n:6, t:'Customer experience: words, cues, setting, music, color', report:'evidence/06-customer-experience.md', checked:'2026-12-05'}
     checkout:{n:6, t:'Customer experience: words, cues, setting, music, color', report:'evidence/06-customer-experience.md', checked:'2026-12-05'},
     security:{n:26, t:'Cameras and security: theft trends, who steals, cameras, the law', report:'evidence/26-cameras-security.md', checked:'2026-12-09'}
   };
@@ -426,7 +425,7 @@
     ['shopsec','facts','Shopify: the store owner should not share their login with anyone, including staff; each user should have a unique staff account with specific permissions; two-step authentication is required for Shopify Payments.','Shopify Help Center, Account security','https://help.shopify.com/manual/your-account/account-security',2026,'Vendor help page','n/a','One login per person','official','direct','full text, Dec 8 2026','lesson:shopifyconnect'],
     ['shopperm','facts','Shopify lets the owner set each staff member\'s permissions, so each person sees only what their job needs.','Shopify Help Center, Setting staff account permissions','https://help.shopify.com/manual/your-account/staff-accounts/staff-permissions',2026,'Vendor help page','n/a','Per-person permissions','official','direct','page, Dec 8 2026','lesson:shopifyconnect'],
     ['shophid','facts','HID barcode scanners emulate a keyboard: pair in system settings, test by scanning into a text field; the on-screen keyboard is hidden while one is connected; one barcode per scan.','Shopify Help Center, HID barcode scanners','https://help.shopify.com/en/manual/sell-in-person/hardware/barcode-scanners/hid-scanners',2026,'Vendor help page','n/a','Scanner acts as a keyboard','official','direct','full text, Dec 8 2026','lesson:scanner']
-  ];
+  ].concat((window.SSSecurityData && window.SSSecurityData.rows) || []);   // round 26 records live in security-data.js
   // Cleaning and upkeep (Dec 6 2026): the sources live once in upkeep-data.js (shared with the services app), each read
   // on its own page; graded here as official guidance or a professional manual. Health-care and child-care guidance
   // carries to a store in direction (fit 'partly').
@@ -440,7 +439,6 @@
     Object.entries(R.SRC).forEach(([k, [claim, src, url, st]]) => { const uses = R.RULES.filter(r => r.src.includes(k)).map(r => 'rule:' + r.id);
       ROWS.push(['rn_' + k, 'upkeep', claim, src, url, null, st === 'official' ? 'Official rule or guidance' : st === 'platform' ? 'Booking platform policy' : 'Cleaning industry program', 'n/a',
         'What a rental must do', st === 'official' ? 'official' : 'industry', 'direct', 'own page, Dec 7', uses.join(' ') || 'screen:units']); }); }
-  ].concat((window.SSSecurityData && window.SSSecurityData.rows) || []);   // round 26 records live in security-data.js
   const FINDINGS = {};
   ROWS.forEach(([id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses]) => {
     FINDINGS[id] = {id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses:uses.split(' '), checked:'2026-12-05'};

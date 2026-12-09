@@ -53,6 +53,7 @@
     'govpath-data.js',
     'govpath.js',
     'access.js',
+    'ownerexit.js',
     'connectai.js',
     'sitcom-data.js',
     'sitcom-episodes.js',
