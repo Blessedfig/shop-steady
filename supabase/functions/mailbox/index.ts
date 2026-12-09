@@ -248,7 +248,8 @@ export const WATCH = [
   "covantagecu.org",
   "shopify.com",
   "paymentservicenetwork.com",
-];
+  "automated@airbnb.com",
+]; // room bookings (glance.js reads "Reservation confirmed" and cancellations)
 const DAYS = 45;
 // deno-lint-ignore no-explicit-any
 async function collectOrderMail(admin: any, mail: any, gm: any, cap = 80) {

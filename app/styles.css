@@ -1184,3 +1184,44 @@ dl.kv dt{font-weight:600}dl.kv dd{margin:0}
 .wb-star{border-color:var(--calm);box-shadow:0 0 0 2px var(--calm-soft)}
 .wb-cover{width:56px;height:84px;object-fit:cover;border-radius:6px;background:var(--sky-soft)}
 .wb-nocover{display:grid;place-items:center;font-size:1.6rem}
+/* Everything at a glance (glance.js): calm list, soonest first; "needs you" lines get a warm left edge, never red */
+.gltoday{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .6rem;text-decoration:none;color:var(--ink);min-height:56px}
+.gltoday b{font-size:1.02rem}
+.glsum{font:600 1.05rem/1.4 var(--body);margin:.2rem 0 .8rem}
+.glsec h2{display:flex;align-items:baseline;gap:.3rem}
+.glcount{font:700 .85rem/1 var(--body);color:var(--muted)}
+.gllist{list-style:none;margin:.4rem 0 0;padding:0;display:grid;gap:.45rem}
+.glrow{border-radius:12px;background:var(--bg);border-left:4px solid transparent}
+.glrow.hot{border-left-color:var(--amber)}
+.glrow>a{display:flex;justify-content:space-between;align-items:flex-start;gap:.75rem;min-height:48px;padding:.6rem .75rem;text-decoration:none;color:var(--ink)}
+.gltext{display:grid;gap:.15rem}
+.glacts{padding:0 .75rem .6rem;gap:.4rem}
+.glclear{color:var(--calm)}
+.glauto{list-style:none;margin:.3rem 0 .5rem;padding:0;display:grid;gap:.55rem}
+.glauto li{display:grid;grid-template-columns:auto 1fr;gap:.6rem;align-items:start}
+.glsec input[type=search]{width:100%;margin:.3rem 0}
+.glfrom{font:700 .72rem/1 var(--body);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.glgo{font-size:1.4rem;line-height:1;color:var(--muted);align-self:center}
+.glauto li .chip{min-width:6.5rem;justify-content:center}
+/* Owner duties (#/duties) */
+.dtseg{margin:.2rem 0 .8rem}
+.dtseg a{display:inline-flex;align-items:center;text-decoration:none}
+.dtrow{border-radius:12px;background:var(--bg);border-left:4px solid transparent;padding:.6rem .75rem;display:grid;gap:.4rem}
+.dtrow.late{border-left-color:var(--amber)}
+.dtrow.did{opacity:.75}
+.dttext{display:grid;gap:.15rem}
+.dtacts{gap:.4rem;align-items:center}
+.dtok{color:var(--calm)}
+.dtdate input{min-height:40px}
+.dtadd{gap:.4rem}
+.dtadd input[type=text]{flex:1 1 14rem;min-height:44px}
+.dtduty{border-top:1px solid var(--line,#e5dfd2);padding:.55rem 0}
+.dtduty:first-child{border-top:0}
+.dtduty summary{display:flex;justify-content:space-between;align-items:flex-start;gap:.6rem;cursor:pointer;min-height:44px}
+.dtduty.off summary b{text-decoration:line-through;color:var(--muted)}
+.dtduty ol{margin:.2rem 0 .4rem 1.1rem;padding:0}
+.dtlevels p{margin:.2rem 0}
+.dtq .seg{margin-top:.35rem}
+.dtown{display:grid;gap:.45rem}
+.dtown textarea,.dtown input{width:100%}
+.dtsrc{margin:.2rem 0 0 1rem;padding:0}

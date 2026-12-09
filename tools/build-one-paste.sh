@@ -5,7 +5,7 @@
 # tests/sql-apply.sh checks that the built file matches its parts and applies cleanly, twice.
 set -euo pipefail
 SB="$(cd "$(dirname "$0")/.." && pwd)/supabase"
-PARTS=(go-live books handover secure customers papers facts setup-status push ai-connect safekeep photos rentals bookmix book-intake)
+PARTS=(go-live books handover secure customers papers facts setup-status push ai-connect safekeep photos rentals bookmix book-intake duties)
 OUT="$SB/go-live-everything.sql"
 {
 cat <<'HEAD'
@@ -33,6 +33,7 @@ cat <<'HEAD'
 --   rentals.sql   rental money per unit is manager and owner only (Dec 6)
 --   bookmix.sql   your book mix: what is on the shelf, for the category / age / viewpoint view (Dec 6)
 --   book-intake.sql  old and rare books: private photo storage and the owner's knowledge file (Dec 9)
+--   duties.sql    owner duties and the owner's own to-dos: owner only (Dec 9)
 begin;
 HEAD
 for p in "${PARTS[@]}"; do

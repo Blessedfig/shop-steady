@@ -48,6 +48,16 @@
         out.bills = [];
       }
     }
+    // Airbnb booking confirmations and cancellations -> the stay list and Everything at a glance (glance.js)
+    out.stays = [];
+    if (window.SSGlance) {
+      try {
+        out.stays =
+          window.SSGlance.readBooking(text, { at: meta.at || day, from: meta.from, subject: meta.subject }) || [];
+      } catch (e) {
+        out.stays = [];
+      }
+    }
     // a forwarding or sign-in check from Zoho or Google: show the code so it can be typed in
     const c = /(?:verification|confirmation) code[^0-9]{0,60}?(\d{4,9})\b/i.exec(plain(text));
     if (c && /zoho|google|gmail/i.test((meta.from || '') + ' ' + text.slice(0, 4000))) out.code = c[1];
@@ -64,6 +74,13 @@
         ((n.lines || []).length ? ' (' + n.lines.length + ' title' + (n.lines.length > 1 ? 's' : '') + ')' : ''),
     );
     r.bills.forEach(b => parts.push(b.problem ? b.problem.t : 'Bill: ' + (b.note || b.acct)));
+    (r.stays || []).forEach(b =>
+      parts.push(
+        b.cancelled
+          ? 'Booking ' + b.code + ' cancelled'
+          : 'Booking: ' + (b.guest || 'guest') + ' ' + b.checkIn + ' to ' + b.checkOut,
+      ),
+    );
     if (r.code) parts.push('Code ' + r.code);
     return parts.join(' · ') || 'Nothing to do in this one';
   }
@@ -71,6 +88,7 @@
   function useEmail(r, how) {
     let n = 0;
     if (r.notices.length && window.SSAllIn) n += window.SSAllIn.addNotices(r.notices, how);
+    if ((r.stays || []).length && window.SSGlance) n += window.SSGlance.addBookings(r.stays);
     if (r.bills.length && window.SSBills) {
       r.bills.forEach(window.SSBills.apply);
       window.SSBills.syncForecast();
@@ -316,7 +334,7 @@
               onclick: () => {
                 const r = readEmail(ta.value, {});
                 res.replaceChildren(h('p', { class: 'small' }, summary(r)));
-                if (r.notices.length || r.bills.length)
+                if (r.notices.length || r.bills.length || (r.stays || []).length)
                   res.append(
                     h(
                       'button',
