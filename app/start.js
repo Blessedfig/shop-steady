@@ -111,7 +111,14 @@
   const hidden = () => { try { return localStorage.getItem(HIDE) === S().site; } catch(e){ return false; } };
   // One path for a new owner (critique Dec 6): June's "Start here" card leads to quick start first (step 1 of 2),
   // then the hand-over (step 2 of 2). Today keeps only a quiet "I'm already set up" link here.
-  A.quickStartLeft = () => isOwner() && !Q().done && !hidden() ? {step:Q().step || 0, of:STEPS.length} : null;
+  // A store that is clearly already running (signed in, with its owner or a helper on the team, or Shopify sales coming in)
+  // counts as set up: no "Start here" for an owner who has been running it for years (Christian, Dec 9: "a lot for opening").
+  const running = () => !A.demo && (ownerOnTeam() || A.teamNow().some(p => p.tier !== 'owner' && real(p)) || !!(S().sales && Object.keys(S().sales).length));
+  // storeRunning: already running before this app (so skip "Start here" and the big hand-over card);
+  // storeSetUp: that, or quick start finished (then the hand-over is step 2 of 2).
+  A.storeRunning = () => !!(hidden() || running());
+  A.storeSetUp = () => !!(Q().done || A.storeRunning());
+  A.quickStartLeft = () => isOwner() && !A.storeSetUp() ? {step:Q().step || 0, of:STEPS.length} : null;
   A.ownerStart = v => {
     if (!A.quickStartLeft()) return false;
     if (!window.SSJune && !window.SSRamp) v.append(h('div',{class:'card qsstart'}, h('h2',null,'Start here: get your store running'),
