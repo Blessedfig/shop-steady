@@ -43,6 +43,31 @@
   const onNets = () => Object.keys(NETS).filter(n => st().nets[n]);
   const full = p => [p.caption.trim(), st().signoff, st().tags].map(s => String(s || '').trim()).filter(Boolean).join('\n\n');
 
+  // ---------- mistake checker (Christian, Dec 6 2026: "people making social and algorithm issues constantly") ----------
+  // Warns, never blocks: each flag says why in one line and how to fix it. Rules from the Dec 6 research (lesson
+  // socialmistakes, social-learn-data.js; evidence records metabait, metalinkcap, metaorig2026, mosseri2025).
+  const LINK_RE = /(https?:\/\/|www\.)\S+|\b[\w-]+\.(com|org|net|shop|store|co|us|io|link|ly)(\/\S*)?\b/i;
+  const BAIT_RE = /\b(like\s*(and|&|\+)\s*share|share\s+(this\s+)?to\s+win|share\s+if|like\s+if|tag\s+(a|your|\d+|two|three|some)\s*(friends?|one|someone|people)?|tag\s+someone|comment\s+(yes|below|["'][^"']{1,12}["'])\s*(to|if)?|react\s+with|vote\s+with\s+(a\s+)?(like|heart|reaction))\b/i;
+  const NEXT_RE = /\b(hold|message|dm|call|stop\s+(in|by)|come\s+(in|by|see)|visit|pick\s*(it\s+)?up|on\s+the\s+(front\s+)?(table|shelf|shelves|counter)|in\s+(the\s+)?store|open\s+(today|till|until|at)|ask\s+(us|at)|reserve|save\s+(one|a\s+copy)|join\s+us|see\s+you)\b/i;
+  function check(text, photo){
+    const t = String(text || ''), out = [];
+    if (LINK_RE.test(t)) out.push(['link', 'There is a web link in the post.', 'Facebook shows link posts the least, and many Pages get only about 2 free link posts a month. Say "message us to hold one" instead, or add the link as the first comment after it posts.']);
+    if (BAIT_RE.test(t)) out.push(['bait', 'It asks people to like, share, tag or comment to win.', 'Facebook pushes these posts down. Ask a real question instead ("Which one should we stock next?"), or run the giveaway in the store.']);
+    if (!photo) out.push(['photo', 'No photo yet.', 'Your own photo or short clip from the store is what Facebook and Instagram favor, and Instagram needs one.']);
+    const tags = (t.match(/#[\w\u00C0-\u024F]+/g) || []).length;
+    if (tags > 5) out.push(['tags', tags+' hashtags.', 'Instagram allows 5 at most, and hashtags don\'t raise Facebook reach. Keep 0 to 3 local or topic tags.']);
+    const letters = t.replace(/[^A-Za-z]/g, ''), caps = letters.replace(/[^A-Z]/g, '').length;
+    if ((letters.length > 20 && caps / letters.length > 0.6) || /!{3,}|you won'?t believe/i.test(t)) out.push(['shout', 'It reads like clickbait (all capitals, "!!!" or "you won\'t believe").', 'Facebook pushes clickbait down. Say it plainly; the photo does the shouting.']);
+    if (t.trim().length > 15 && !NEXT_RE.test(t)) out.push(['next', 'No next step.', 'End with one thing to do: "message us to hold one", "on the front table now", or the store phone number.']);
+    return out;
+  }
+  function checkBox(list){
+    if (!list.length) return h('p',{class:'small postcheck ok'}, '✓ No common mistakes found.');
+    return h('div',{class:'postcheck', role:'status'}, h('p',{class:'small'}, h('b',null,'Before it goes out'), ' · tips, not rules: you can still send it. ', h('a',{href:'#/lesson/socialmistakes'},'Why?')),
+      h('ul',{class:'small'}, list.map(([k, w, fix]) => h('li',{'data-check':k}, h('b',null,w), ' ', fix))));
+  }
+  A.socialCheck = check;
+
   // ---------- make a post ----------
   function prm(){ const out = {}; String(A.param() || '').split('&').forEach(kv => { const [k, v] = kv.split('='); if (k) out[k] = decodeURIComponent(v || ''); }); return out; }
   function composer(v){
@@ -57,17 +82,20 @@
     const dl = h('datalist',{id:'postitems'}, inv.slice(0, 600).map(i => h('option',{value:i.t + (i.a ? ' by '+i.a : '')})));
     const f = h('form',{class:'card grid'},
       h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:async()=>{ if (!A.scanner) return toast('The camera isn\'t available here');
-        const d = await A.scanner.photo({max:1080, quality:0.72}); if (d){ photo = d; prev.replaceChildren(h('img',{src:d,alt:'Photo for the post'})); } }},'📷 Take or pick a photo')),
+        const d = await A.scanner.photo({max:1080, quality:0.72}); if (d){ photo = d; prev.replaceChildren(h('img',{src:d,alt:'Photo for the post'})); recheck(); } }},'📷 Take or pick a photo')),
       prev,
       h('label',{class:'f'},'What is it?', h('select',{name:'kind'}, Object.entries(KINDS).map(([k,t]) => h('option',{value:k, selected:(editing ? editing.kind : cal ? 'event' : q && /pick/i.test(q.t) ? 'pick' : q && /behind/i.test(q.t) ? 'behind' : 'arrival') === k}, t)))),
       h('label',{class:'f'},'The book, item or event (optional)', h('input',{type:'text',name:'item',list:'postitems',maxlength:'140',value:editing ? editing.item || '' : cal ? cal.t+' · '+window.SSCalendar.when(cal.date)+(cal.time ? ' at '+window.SSCalendar.fmtTime(cal.time) : '') : ''})), dl,
       h('label',{class:'f'},'What you want to say', h('textarea',{name:'caption',rows:'5',maxlength:'1800',required:true,placeholder:'Two or three lines in your own words. Why would someone love it?'}, editing ? editing.caption : '')),
       h('button',{class:'linkbtn',type:'button',onclick:()=>{ const d = new FormData(f), ta = f.elements.caption; if (ta.value.trim() && !confirm('Replace what you wrote with a starting line?')) return;
         ta.value = (STARTS[d.get('kind')] || STARTS.other)(String(d.get('item') || '').trim()); ta.focus(); }},'Start me off'),
+      h('div',{class:'postcheckwrap'}),
       h('fieldset',{class:'f'}, h('legend',null,'Where it should go'), onNets().map(n => h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'net_'+n,checked:editing ? editing.nets.includes(n) : true}), NETS[n][1]+' '+NETS[n][0]))),
       st().checks.length ? h('fieldset',{class:'f'}, h('legend',null,'Before you send it'), st().checks.map((c, i) => h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'chk_'+i,required:true}), c))) : null,
       h('p',{class:'small muted'},'Added at the end when it posts: '+([st().signoff, st().tags].filter(Boolean).join(' · ') || 'nothing yet (the owner can add hashtags under Settings).')),
       h('div',{class:'row'}, h('button',{class:'btn',type:'submit'}, isOwner() ? 'Save, ready to go out' : 'Send for OK'), h('a',{class:'btn ghost',href:'#/'+(A.viewOn('quests') && !isOwner() ? 'quests' : 'social')},'Cancel')));
+    const recheck = () => { const w = f.querySelector('.postcheckwrap'); if (w) w.replaceChildren(checkBox(check(f.elements.caption.value+'\n'+[st().signoff, st().tags].join('\n'), photo))); };
+    f.elements.caption.addEventListener('input', recheck); f.addEventListener('click', () => setTimeout(recheck, 0)); f.addEventListener('change', recheck); recheck();
     f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f);
       const nets = onNets().filter(n => d.get('net_'+n));
       if (!photo && !confirm('Send it without a photo? Posts with a photo do much better, and Instagram and Pinterest need one.')) return;
@@ -105,6 +133,7 @@
     const q = p.qid && A.quests ? A.quests.byId(p.qid) : null;
     return h('div',{class:'card'}, postLine(p),
       q ? h('p',{class:'small muted'},'Quest: '+q.t+' · '+A.quests.reward(q)+(q.bonus ? '. Your OK counts the quest; you add the bonus to pay under Quests.' : '')) : null,
+      checkBox(check(full(p), p.photo)),
       h('label',{class:'f'},'Caption (you can fix it here)', cap), note,
       h('div',{class:'row'},
         h('button',{class:'btn sm',type:'button',onclick:()=>{ p.caption = cap.value.trim(); p.status = 'approved'; p.okBy = A.me(); p.okAt = new Date().toISOString(); p.note = note.value.trim();
