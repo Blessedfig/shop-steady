@@ -19,6 +19,7 @@
 --   ai-connect.sql connect your own Claude or ChatGPT: owner switch, level cap, suggested changes, log (Dec 6)
 --   safekeep.sql  change log, delete and empty-table guards, 14-day undo, backup record (Dec 6)
 --   photos.sql    photos taken in the app kept in the shared copy, not only on one phone (Dec 8)
+--   duties.sql    owner duties and the owner's own to-dos: owner only (Dec 9)
 begin;
 
 -- ######################################################################
@@ -2186,7 +2187,7 @@ create or replace function public.private_doc(k text) returns boolean language s
 grant execute on function public.private_doc(text) to authenticated;
 
 create or replace function public.owner_doc(k text) returns boolean language sql immutable as $$
-  select k in ('payroll') $$;
+  select k in ('payroll','duties') $$;
 grant execute on function public.owner_doc(text) to authenticated;
 
 drop policy if exists "members read app data" on public.app_docs;
@@ -5789,5 +5790,18 @@ alter table public.app_docs drop constraint if exists app_docs_key_check;
 alter table public.app_docs add constraint app_docs_key_check check (key ~ '^[A-Za-z]{2,24}$');
 
 select count(*) as photos_saved from public.app_photos;
+
+-- ######################################################################
+-- duties.sql
+-- ######################################################################
+-- Owner duties (app/duties.js, #/duties): the owner's standing checklist, its ticks and dates, and the owner's own
+-- to-dos live in the shared area 'duties'. OWNER ONLY: store managers and staff can't read or save it.
+-- The app keeps it on the owner's device until this has run (it asks owner_doc('duties') first).
+-- Running it again is safe. payroll.sql defines the same list; keep both in step.
+create or replace function public.owner_doc(k text) returns boolean language sql immutable as $$
+  select k in ('payroll','duties') $$;
+grant execute on function public.owner_doc(text) to authenticated;
+
+select public.owner_doc('duties') as duties_owner_only;
 
 commit;
