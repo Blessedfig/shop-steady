@@ -2132,6 +2132,7 @@
         'list',
       );
     }
+    A.timing && A.timing.unit(lines.length);
     A.save();
     toast(
       ven + ' order saved: ' + lines.length + ' special order' + (lines.length === 1 ? '' : 's') + ' for ' + x.cust,
@@ -2249,6 +2250,7 @@
     else it.it.ch = k;
   }
   function placeBatch(k, items, ref) {
+    A.timing && A.timing.unit((items || []).length);
     if (
       !ref &&
       !confirm(

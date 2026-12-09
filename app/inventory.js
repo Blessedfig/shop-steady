@@ -146,7 +146,7 @@
       if (f.get('unit')) x.unit = String(f.get('unit'));
       if (rr){ rr.extras(x); rr.record(x); }
       if (A.expSaved) A.expSaved(x);
-      ex.push(x); A.save();
+      ex.push(x); A.timing && A.timing.unit(1); A.save();
       if (shot || photo.files[0]) await addReceipt(x, shot || photo.files[0]);
       const need = missing(x); toast(need.length ? 'Saved. Still needed: ' + need.join(', ') : 'Saved with everything the IRS asks for');
       A.route(); });

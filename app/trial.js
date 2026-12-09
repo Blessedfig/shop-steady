@@ -184,11 +184,24 @@
       'A routine task can be taught in under 15 minutes',
       'Pick one (opening, receiving) and time it with a new person.',
     ],
-    ['saved', 'At least 2 hours a week saved', 'Your own estimate at the end of each week.'],
+    [
+      'saved',
+      'At least 2 hours a week saved',
+      'Measured on Time back, not estimated: ticks itself once the measured time back reaches 2 hours a week.',
+    ],
     ['support', 'Under 30 minutes of your help per store per month', 'For outside stores later.'],
   ];
   function minutes(a, b) {
     return a && b ? Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000)) : null;
+  }
+  // measured time back per week this month (timing.js), or null while nothing is measured yet
+  function savedWeek() {
+    if (!A.timing || !window.SSTiming) return null;
+    const d = new Date(),
+      from = isoDay(new Date(d.getFullYear(), d.getMonth(), 1));
+    const res = A.timing.compute((S().timing || {}).recs, { from });
+    if (!res.total) return null;
+    return res.total.mid / Math.max(1, (Date.now() - new Date(from).getTime()) / (7 * 86400000));
   }
   function trialView(v) {
     v.append(
@@ -313,7 +326,8 @@
         'ul',
         { class: 'setuplist' },
         TARGETS.map(([k, txt, how]) => {
-          const done = k === 'first' ? first != null && first <= 10 : !!t.targets[k];
+          const done =
+            k === 'first' ? first != null && first <= 10 : k === 'saved' ? savedWeek() >= 7200 : !!t.targets[k];
           return h(
             'li',
             null,
@@ -323,7 +337,7 @@
               h('input', {
                 type: 'checkbox',
                 checked: done,
-                disabled: k === 'first',
+                disabled: k === 'first' || k === 'saved',
                 onchange: e => {
                   t.targets[k] = e.target.checked;
                   A.save();
@@ -336,7 +350,12 @@
                 h(
                   'span',
                   { class: 'small muted' },
-                  ' · ' + (k === 'first' && first != null ? 'took ' + first + ' min' : how),
+                  ' · ' +
+                    (k === 'first' && first != null
+                      ? 'took ' + first + ' min'
+                      : k === 'saved' && savedWeek() != null
+                        ? 'measured: about ' + window.SSTiming.hrs(savedWeek()) + ' a week'
+                        : how),
                 ),
               ),
             ),

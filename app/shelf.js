@@ -900,6 +900,7 @@
       try {
         if (!data) data = await readPhoto(img, c.section);
         const n = addShelf(c, data, await small(img, 420));
+        A.timing && A.timing.unit(data.spines.reduce((a, s) => a + (s.copies || 1), 0));
         toast(
           'Shelf ' +
             n +
@@ -1044,6 +1045,7 @@
             note(c, 'unread spine scanned', open.u.where, it ? it.t : code);
           }
         }
+        A.timing && A.timing.unit(1);
         A.save();
         toast(it ? '+1 ' + it.t : 'Scanned ' + code + ' (not in Shopify)');
         if (A.scanner.beep) A.scanner.beep(!!it);

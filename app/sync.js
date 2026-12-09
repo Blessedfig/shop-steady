@@ -10,7 +10,7 @@
 (function(){
   const A = window.SSApp; if (!A) return;
   const {h, head, toast} = A;
-  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow','guideDone','guideReports','trends','compare','checkup','upkeep','stays','aimport','bookmix','usedin','intake']; // 'catalog' is shared separately by count.js
+  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow','guideDone','guideReports','trends','compare','checkup','upkeep','stays','aimport','bookmix','usedin','intake','timing']; // 'catalog' is shared separately by count.js
   // Dec 8: guideDone/guideReports (ticks and "this step changed" reports on the how-to guides), trends (what you
   // told What will sell) and the owner's compare/checkup answers used to stay on the device they were typed on.
   // Only a store manager or the owner can read or save these (supabase/private-areas.sql): staff phones never get them.

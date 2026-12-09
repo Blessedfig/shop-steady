@@ -103,7 +103,7 @@
 
   // ---------- learning progress ----------
   const lvl = (n, id) => (((KH().learn[n] || {})[id]) || {}).lvl || 0;
-  function setLvl(n, id, l){ const L = KH().learn[n] = KH().learn[n] || {}; if ((L[id] || {}).lvl >= l) return; L[id] = {lvl:l, at:now(), by:A.me()}; A.save(); }
+  function setLvl(n, id, l){ const L = KH().learn[n] = KH().learn[n] || {}; if ((L[id] || {}).lvl >= l) return; L[id] = {lvl:l, at:now(), by:A.me()}; if (l === 2) A.timing && A.timing.unit(1); A.save(); }
   const team = () => ((S().shifts && S().shifts.team && S().shifts.team[site()]) || []).filter(p => p.tier !== 'owner').map(p => p.n);
   const tierOf = n => { const p = ((S().shifts && S().shifts.team && S().shifts.team[site()]) || []).find(y => y.n === n); return p ? p.tier : n === me() ? S().tier : 'staff'; };
   A.knowDone = n => { const t = RANK[tierOf(n)] || 1, r = ready().filter(x => t >= RANK[x.for || 'staff']);

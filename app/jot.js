@@ -69,6 +69,7 @@
   function add(text, name, contact) {
     const s = split(text, name, contact);
     if (!s.text) return null;
+    A.timing && A.timing.unit(1);
     W().unshift({
       id: uid(),
       site: S().site,

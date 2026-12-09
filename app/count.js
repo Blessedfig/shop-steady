@@ -302,6 +302,7 @@
     c.last = { code, at: Date.now() };
     c.n = (c.n || 0) + 1;
     publish();
+    A.timing && A.timing.unit(1);
     A.save();
     const known = !CAT || !Object.keys(CAT.codes).length ? null : !!CAT.codes[code];
     feedback(known !== false);
@@ -314,6 +315,7 @@
     c.raw[code] = (c.raw[code] || 0) + 1;
     c.last = { code, at: Date.now() };
     publish();
+    A.timing && A.timing.unit(1);
     A.save();
     feedback(true);
   }

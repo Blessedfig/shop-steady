@@ -1370,6 +1370,7 @@
       return;
     }
     W().unshift(x);
+    A.timing && A.timing.unit(1);
     A.save();
     draft = null;
     toast(

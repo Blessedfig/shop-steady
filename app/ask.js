@@ -66,6 +66,7 @@
         return;
       }
       chat.push({ role: 'assistant', content: data.answer });
+      A.timing && A.timing.unit(1);
       left = data.limit - data.used;
     } finally {
       btn.disabled = false;

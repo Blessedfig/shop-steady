@@ -340,6 +340,7 @@
       );
       f.addEventListener('submit', e => {
         e.preventDefault();
+        A.timing && A.timing.unit(1);
         const d = new FormData(f),
           mi = +d.get('mi') * (d.get('rt') ? 2 : 1),
           to = String(d.get('to')).trim();
@@ -451,6 +452,7 @@
         e.preventDefault();
         const d = new FormData(f),
           id = uid();
+        A.timing && A.timing.unit(1);
         let rid = null;
         if (photo) {
           try {

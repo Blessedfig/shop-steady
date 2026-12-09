@@ -617,6 +617,7 @@
               onclick: () => {
                 if (!x.lines.some(l => l.got)) return toast('Nothing has been checked in yet');
                 finish(x, showCost && toExp.checked);
+                A.timing && A.timing.unit(x.lines.reduce((a, l) => a + (l.got || 0), 0));
                 A.save();
                 toast('Checked in');
                 A.route();

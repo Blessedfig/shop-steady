@@ -107,7 +107,7 @@
       if (isOwner()){ p.okBy = A.me(); p.okAt = new Date().toISOString(); }
       if (q && !A.quests.recFor(p.id)) A.quests.submit(q.id, {postId:p.id, calId:p.calId, note:p.item || KINDS[p.kind], by:p.by});
       const rq = A.quests && A.quests.recFor(p.id); if (rq && isOwner()) A.quests.check(rq, true);
-      A.save(); toast(isOwner() ? 'Ready to go out' : 'Sent for OK. You\'ll see it under Quests.');
+      A.timing && A.timing.unit(1); A.save(); toast(isOwner() ? 'Ready to go out' : 'Sent for OK. You\'ll see it under Quests.');
       A.go(isOwner() ? 'social' : (A.viewOn('quests') ? 'quests' : 'post'));
     });
     v.append(f);
