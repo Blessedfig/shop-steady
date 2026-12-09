@@ -38,7 +38,7 @@
   };
 
   async function show(n){
-    const opts = {body:n.body, tag:n.tag || n.id, icon:'icons/icon-192.png', badge:'icons/favicon-32.png', data:{href:n.href || '#/home'}};
+    const opts = {body:n.body, tag:n.tag || n.id, icon:'icons/icon-192.png?v=lit', badge:'icons/favicon-32.png?v=lit', data:{href:n.href || '#/home'}};
     try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg){ await reg.showNotification(n.title, opts); return; } } catch(e){}
     try { const x = new Notification(n.title, opts); x.onclick = () => { window.focus(); location.hash = opts.data.href; x.close(); }; } catch(e){}
   }

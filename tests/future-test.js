@@ -48,7 +48,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.screenshot({ path: path.join(OUT, 'future-ripple-15-phone.png'), fullPage: false });
 
   await view('owner', '#/lesson/rulechange'); t = await txt();
-  ok(/When the rules change/.test(t) && /\$7\.25/.test(t), 'lesson opens with today\'s baseline');
+  // Gem first (Dec 6): today's numbers sit under "Tell me more".
+  const deep = await page.$eval('.bas-more', e => e.textContent).catch(() => '');
+  ok(/When the rules change/.test(t) && /\$7\.25/.test(t + deep), 'lesson opens with today\'s baseline');
   await page.screenshot({ path: path.join(OUT, 'future-lesson-phone.png'), fullPage: true });
   await view('staff', '#/ripple/future'); t = await txt();
   ok(!/Way 1: sell more/.test(t), 'staff do not see the money what-ifs');

@@ -1,6 +1,8 @@
 // Shared safety guard for the Owner Desk and the test app.
 // 1) Automatic sign-out after a long stretch without use (security habit; set to one shift for now).
 //    Activity is shared across tabs on this device. Sign-out is "local": other devices stay signed in.
+//    "Stay signed in on this device" (on by default, Sign-in safety screen) skips it on a personal phone or
+//    computer. A shared device (store mode, or marked shared on the time clock) always keeps the limit.
 // 2) Refuses to run inside another site's frame (clickjacking guard; GitHub Pages cannot send a frame header).
 (function () {
   if (window.top !== window.self) {
@@ -12,6 +14,22 @@
   const LIMIT_MS = 12 * 60 * 60 * 1000; // 12 hours. Shorten (for example to 15 minutes plus a quick unlock) before storing any customer or payment data.
   const KEY = 'ss-last-active';
   const NOTE = 'ss-idle-signed-out';
+  const STAY = 'ss-stay-signed-in'; // '0' = off. Missing = on.
+  const flag = k => {
+    try {
+      return localStorage.getItem(k);
+    } catch (e) {
+      return null;
+    }
+  };
+  const shared = () => !!flag('shop-steady-kiosk') || flag('shop-steady-shared') === '1';
+  const stayOn = () => flag(STAY) !== '0';
+  const keeps = () => stayOn() && !shared();
+  const setStay = on => {
+    try {
+      on ? localStorage.removeItem(STAY) : localStorage.setItem(STAY, '0');
+    } catch (e) {}
+  };
   const now = () => Date.now();
   const last = () => {
     try {
@@ -31,7 +49,7 @@
   };
   const stale = () => {
     const l = last();
-    return l > 0 && now() - l > LIMIT_MS;
+    return !keeps() && l > 0 && now() - l > LIMIT_MS;
   };
 
   function notice() {
@@ -108,5 +126,5 @@
       } catch (e) {}
     }
   }
-  window.SSIdle = { guard, LIMIT_MS };
+  window.SSIdle = { guard, LIMIT_MS, stayOn, setStay, shared, keeps };
 })();

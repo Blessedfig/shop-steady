@@ -247,9 +247,9 @@ Deno.serve(async req => {
         .replace(/[^\w-]/g, "")
         .slice(0, 60),
       section = String(body.section ?? "").slice(0, 80);
-    // deno-lint-ignore no-explicit-any
     const lines = (Array.isArray(body.lines) ? body.lines : [])
       .slice(0, 300)
+      // deno-lint-ignore no-explicit-any
       .map((l: any) => ({
         code: String(l.code ?? "")
           .replace(/[\s-]/g, "")
@@ -557,75 +557,193 @@ Deno.serve(async req => {
   if (action === "used-add") {
     if (who === "timer") return json({ error: "manager-only" }, 403);
     const batch = String(body.batch ?? "").slice(0, 60);
-    // deno-lint-ignore no-explicit-any
-    const lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, 300).map((l: any) => ({
-      code: String(l.code ?? "").toUpperCase(), isbn: String(l.isbn ?? "").replace(/\D/g, "").slice(0, 13),
-      title: String(l.title ?? "").trim().slice(0, 200), author: String(l.author ?? "").trim().slice(0, 120), cond: String(l.cond ?? "Used").slice(0, 30),
-      price: Number(l.price), qty: Math.round(Number(l.qty)), cost: l.cost == null || l.cost === "" ? null : Number(l.cost),
-    })).filter((l: { code: string; price: number; qty: number; title: string }) =>
-      /^U97[89]\d{10}[LVGFR]$/.test(l.code) && l.price > 0 && l.price < 10000 && l.qty > 0 && l.qty < 1000 && l.title);
+    const lines = (Array.isArray(body.lines) ? body.lines : [])
+      .slice(0, 300)
+      // deno-lint-ignore no-explicit-any
+      .map((l: any) => ({
+        code: String(l.code ?? "").toUpperCase(),
+        isbn: String(l.isbn ?? "")
+          .replace(/\D/g, "")
+          .slice(0, 13),
+        title: String(l.title ?? "")
+          .trim()
+          .slice(0, 200),
+        author: String(l.author ?? "")
+          .trim()
+          .slice(0, 120),
+        cond: String(l.cond ?? "Used").slice(0, 30),
+        price: Number(l.price),
+        qty: Math.round(Number(l.qty)),
+        cost: l.cost == null || l.cost === "" ? null : Number(l.cost),
+      }))
+      .filter(
+        (l: { code: string; price: number; qty: number; title: string }) =>
+          /^U97[89]\d{10}[LVGFR]$/.test(l.code) &&
+          l.price > 0 &&
+          l.price < 10000 &&
+          l.qty > 0 &&
+          l.qty < 1000 &&
+          l.title,
+      );
     if (!batch || !lines.length) return json({ error: "nothing-to-add" }, 400);
     const locs = await gql(`{ locations(first: 10, includeInactive: false) { nodes { id name } } }`);
     const loc = locs.locations.nodes?.[0];
     if (!loc) return json({ error: "No Shopify location found." }, 409);
     let pos: { id: string }[] = [];
-    try { pos = ((await gql(`{ publications(first: 20) { nodes { id name } } }`)).publications.nodes as { id: string; name: string }[]).filter((x) => /point of sale/i.test(x.name)); } catch (_) { /* reconnect for channels */ }
+    try {
+      pos = (
+        (await gql(`{ publications(first: 20) { nodes { id name } } }`)).publications.nodes as {
+          id: string;
+          name: string;
+        }[]
+      ).filter(x => /point of sale/i.test(x.name));
+    } catch (_) {
+      /* reconnect for channels */
+    }
     const esc = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const out: { code: string; qty: number; ok: boolean; note: string }[] = [];
     for (const l of lines) {
       const key = ("used:" + batch + ":" + l.code).slice(0, 200);
       const { data: done } = await admin.from("stock_adds").select("ok").eq("key", key).maybeSingle();
-      if (done?.ok) { out.push({ code: l.code, qty: l.qty, ok: true, note: "already added" }); continue; }
-      let ok = false, note = "", variantId: number | null = null, before: number | null = null;
+      if (done?.ok) {
+        out.push({ code: l.code, qty: l.qty, ok: true, note: "already added" });
+        continue;
+      }
+      let ok = false,
+        note = "",
+        variantId: number | null = null,
+        before: number | null = null;
       try {
-        let { data: v } = await admin.from("shopify_variants").select("variant_id,inventory_item_id").eq("sku", l.code).limit(1).maybeSingle();
+        let { data: v } = await admin
+          .from("shopify_variants")
+          .select("variant_id,inventory_item_id")
+          .eq("sku", l.code)
+          .limit(1)
+          .maybeSingle();
         let made = false;
         if (!v) {
           const input = {
-            title: `${l.title} (used, ${l.cond})`.slice(0, 255), vendor: "Used books", productType: "Used book", status: "ACTIVE",
-            descriptionHtml: (l.author ? `<p>By ${esc(l.author)}</p>` : "") + `<p>Used, ${esc(l.cond.toLowerCase())}.</p>`,
+            title: `${l.title} (used, ${l.cond})`.slice(0, 255),
+            vendor: "Used books",
+            productType: "Used book",
+            status: "ACTIVE",
+            descriptionHtml:
+              (l.author ? `<p>By ${esc(l.author)}</p>` : "") + `<p>Used, ${esc(l.cond.toLowerCase())}.</p>`,
             tags: ["used", "condition:" + l.cond.toLowerCase()],
             productOptions: [{ name: "Title", values: [{ name: "Default Title" }] }],
-            variants: [{ optionValues: [{ optionName: "Title", name: "Default Title" }], price: l.price.toFixed(2), sku: l.code, barcode: l.code, inventoryPolicy: "DENY",
-              inventoryItem: { tracked: true, requiresShipping: true, ...(l.cost != null && l.cost >= 0 && l.cost < 10000 ? { cost: l.cost.toFixed(2) } : {}) } }],
+            variants: [
+              {
+                optionValues: [{ optionName: "Title", name: "Default Title" }],
+                price: l.price.toFixed(2),
+                sku: l.code,
+                barcode: l.code,
+                inventoryPolicy: "DENY",
+                inventoryItem: {
+                  tracked: true,
+                  requiresShipping: true,
+                  ...(l.cost != null && l.cost >= 0 && l.cost < 10000 ? { cost: l.cost.toFixed(2) } : {}),
+                },
+              },
+            ],
           };
-          const d = await gql(`mutation($input: ProductSetInput!) { productSet(synchronous: true, input: $input) {
-            product { id title variants(first: 1) { nodes { id inventoryItem { id } } } } userErrors { message } } }`, { input });
+          const d = await gql(
+            `mutation($input: ProductSetInput!) { productSet(synchronous: true, input: $input) {
+            product { id title variants(first: 1) { nodes { id inventoryItem { id } } } } userErrors { message } } }`,
+            { input },
+          );
           const errs = (d.productSet.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
           if (errs || !d.productSet.product) throw new Error(errs || "Shopify did not create the product.");
-          const p = d.productSet.product, pv = p.variants.nodes[0];
+          const p = d.productSet.product,
+            pv = p.variants.nodes[0];
           v = { variant_id: num(pv.id), inventory_item_id: num(pv.inventoryItem.id) };
-          await admin.from("shopify_variants").upsert({ variant_id: v.variant_id, product_id: num(p.id), inventory_item_id: v.inventory_item_id, product_title: p.title,
-            variant_title: "Default Title", sku: l.code, barcode: l.code, vendor: "Used books", product_type: "Used book", status: "ACTIVE", price: l.price, tracked: true,
-            available: 0, on_hand: 0, updated_at: new Date().toISOString() });
+          await admin.from("shopify_variants").upsert({
+            variant_id: v.variant_id,
+            product_id: num(p.id),
+            inventory_item_id: v.inventory_item_id,
+            product_title: p.title,
+            variant_title: "Default Title",
+            sku: l.code,
+            barcode: l.code,
+            vendor: "Used books",
+            product_type: "Used book",
+            status: "ACTIVE",
+            price: l.price,
+            tracked: true,
+            available: 0,
+            on_hand: 0,
+            updated_at: new Date().toISOString(),
+          });
           if (pos.length) {
-            try { await gql(`mutation($id: ID!, $input: [PublicationInput!]!) { publishablePublish(id: $id, input: $input) { userErrors { message } } }`,
-              { id: p.id, input: pos.map((x) => ({ publicationId: x.id })) }); } catch (_) { /* still sellable once added to POS by hand */ }
+            try {
+              await gql(
+                `mutation($id: ID!, $input: [PublicationInput!]!) { publishablePublish(id: $id, input: $input) { userErrors { message } } }`,
+                { id: p.id, input: pos.map(x => ({ publicationId: x.id })) },
+              );
+            } catch (_) {
+              /* still sellable once added to POS by hand */
+            }
           }
           made = true;
         }
         variantId = v.variant_id;
         const item = "gid://shopify/InventoryItem/" + v.inventory_item_id;
-        const q = await gql(`query($id: ID!, $loc: ID!) { inventoryItem(id: $id) { inventoryLevel(locationId: $loc) { quantities(names: ["available"]) { quantity } } } }`, { id: item, loc: loc.id });
+        const q = await gql(
+          `query($id: ID!, $loc: ID!) { inventoryItem(id: $id) { inventoryLevel(locationId: $loc) { quantities(names: ["available"]) { quantity } } } }`,
+          { id: item, loc: loc.id },
+        );
         before = q.inventoryItem?.inventoryLevel?.quantities?.[0]?.quantity ?? null;
         if (before === null) {
-          const a = await gql(`mutation($id: ID!, $loc: ID!) { inventoryActivate(inventoryItemId: $id, locationId: $loc) { inventoryLevel { id } userErrors { message } } }`, { id: item, loc: loc.id });
+          const a = await gql(
+            `mutation($id: ID!, $loc: ID!) { inventoryActivate(inventoryItemId: $id, locationId: $loc) { inventoryLevel { id } userErrors { message } } }`,
+            { id: item, loc: loc.id },
+          );
           const ae = (a.inventoryActivate.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
           if (ae) throw new Error(ae);
           before = 0;
         }
-        const d = await gql(`mutation($input: InventoryAdjustQuantitiesInput!, $key: String!) {
+        const d = await gql(
+          `mutation($input: InventoryAdjustQuantitiesInput!, $key: String!) {
           inventoryAdjustQuantities(input: $input) @idempotent(key: $key) { inventoryAdjustmentGroup { id } userErrors { message } } }`,
-          { key, input: { name: "available", reason: "received", referenceDocumentUri: "downtown-stube://used/" + encodeURIComponent(batch),
-            changes: [{ delta: l.qty, inventoryItemId: item, locationId: loc.id, changeFromQuantity: before }] } });
+          {
+            key,
+            input: {
+              name: "available",
+              reason: "received",
+              referenceDocumentUri: "downtown-stube://used/" + encodeURIComponent(batch),
+              changes: [{ delta: l.qty, inventoryItemId: item, locationId: loc.id, changeFromQuantity: before }],
+            },
+          },
+        );
         note = (d.inventoryAdjustQuantities.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
         ok = !note;
-        if (ok) { await admin.from("shopify_variants").update({ available: before + l.qty }).eq("variant_id", v.variant_id); note = (made ? "new in Shopify, " : "") + `${before} → ${before + l.qty}`; }
-      } catch (e) { note = (e as Error).message; }
-      await admin.from("stock_adds").upsert({ key, item_key: l.code, qty: l.qty, ref: "Used books", variant_id: variantId, before_qty: before, ok, note: (ok ? "" : note).slice(0, 300), by_email: who });
+        if (ok) {
+          await admin
+            .from("shopify_variants")
+            .update({ available: before + l.qty })
+            .eq("variant_id", v.variant_id);
+          note = (made ? "new in Shopify, " : "") + `${before} → ${before + l.qty}`;
+        }
+      } catch (e) {
+        note = (e as Error).message;
+      }
+      await admin.from("stock_adds").upsert({
+        key,
+        item_key: l.code,
+        qty: l.qty,
+        ref: "Used books",
+        variant_id: variantId,
+        before_qty: before,
+        ok,
+        note: (ok ? "" : note).slice(0, 300),
+        by_email: who,
+      });
       out.push({ code: l.code, qty: l.qty, ok, note });
     }
-    await log("used-add", out.every((x) => x.ok), `${out.filter((x) => x.ok).length} of ${out.length} used books into ${loc.name}, by ${who}`);
+    await log(
+      "used-add",
+      out.every(x => x.ok),
+      `${out.filter(x => x.ok).length} of ${out.length} used books into ${loc.name}, by ${who}`,
+    );
     return json({ location: loc.name, lines: out });
   }
 
@@ -633,31 +751,94 @@ Deno.serve(async req => {
   // Not tracked: the sticker says the price, Shopify rings it up, nobody counts $1 paperbacks one by one.
   if (action === "used-tiers") {
     if (who === "timer") return json({ error: "manager-only" }, 403);
-    const tiers = (Array.isArray(body.tiers) ? body.tiers : []).map(Number).filter((p: number) => p > 0 && p < 1000).slice(0, 30);
+    const tiers = (Array.isArray(body.tiers) ? body.tiers : [])
+      .map(Number)
+      .filter((p: number) => p > 0 && p < 1000)
+      .slice(0, 30);
     if (!tiers.length) return json({ error: "nothing-to-add" }, 400);
     let pos: { id: string }[] = [];
-    try { pos = ((await gql(`{ publications(first: 20) { nodes { id name } } }`)).publications.nodes as { id: string; name: string }[]).filter((x) => /point of sale/i.test(x.name)); } catch (_) { /* */ }
-    let made = 0, had = 0; const errs: string[] = [];
+    try {
+      pos = (
+        (await gql(`{ publications(first: 20) { nodes { id name } } }`)).publications.nodes as {
+          id: string;
+          name: string;
+        }[]
+      ).filter(x => /point of sale/i.test(x.name));
+    } catch (_) {
+      /* */
+    }
+    let made = 0,
+      had = 0;
+    const errs: string[] = [];
     for (const p of tiers) {
       const code = "UT" + String(Math.round(p * 100)).padStart(4, "0");
-      const { data: v } = await admin.from("shopify_variants").select("variant_id").eq("sku", code).limit(1).maybeSingle();
-      if (v) { had++; continue; }
+      const { data: v } = await admin
+        .from("shopify_variants")
+        .select("variant_id")
+        .eq("sku", code)
+        .limit(1)
+        .maybeSingle();
+      if (v) {
+        had++;
+        continue;
+      }
       try {
-        const d = await gql(`mutation($input: ProductSetInput!) { productSet(synchronous: true, input: $input) { product { id title variants(first: 1) { nodes { id inventoryItem { id } } } } userErrors { message } } }`,
-          { input: { title: `Used book $${p}`, vendor: "Used books", productType: "Used book", status: "ACTIVE", tags: ["used", "price-tier"],
-            productOptions: [{ name: "Title", values: [{ name: "Default Title" }] }],
-            variants: [{ optionValues: [{ optionName: "Title", name: "Default Title" }], price: p.toFixed(2), sku: code, barcode: code, inventoryItem: { tracked: false } }] } });
+        const d = await gql(
+          `mutation($input: ProductSetInput!) { productSet(synchronous: true, input: $input) { product { id title variants(first: 1) { nodes { id inventoryItem { id } } } } userErrors { message } } }`,
+          {
+            input: {
+              title: `Used book $${p}`,
+              vendor: "Used books",
+              productType: "Used book",
+              status: "ACTIVE",
+              tags: ["used", "price-tier"],
+              productOptions: [{ name: "Title", values: [{ name: "Default Title" }] }],
+              variants: [
+                {
+                  optionValues: [{ optionName: "Title", name: "Default Title" }],
+                  price: p.toFixed(2),
+                  sku: code,
+                  barcode: code,
+                  inventoryItem: { tracked: false },
+                },
+              ],
+            },
+          },
+        );
         const e = (d.productSet.userErrors ?? []).map((x: { message: string }) => x.message).join("; ");
         if (e || !d.productSet.product) throw new Error(e || "not created");
-        const pr = d.productSet.product, pv = pr.variants.nodes[0];
-        await admin.from("shopify_variants").upsert({ variant_id: num(pv.id), product_id: num(pr.id), inventory_item_id: num(pv.inventoryItem.id), product_title: pr.title,
-          variant_title: "Default Title", sku: code, barcode: code, vendor: "Used books", product_type: "Used book", status: "ACTIVE", price: p, tracked: false, updated_at: new Date().toISOString() });
-        if (pos.length) await gql(`mutation($id: ID!, $input: [PublicationInput!]!) { publishablePublish(id: $id, input: $input) { userErrors { message } } }`,
-          { id: pr.id, input: pos.map((x) => ({ publicationId: x.id })) });
+        const pr = d.productSet.product,
+          pv = pr.variants.nodes[0];
+        await admin.from("shopify_variants").upsert({
+          variant_id: num(pv.id),
+          product_id: num(pr.id),
+          inventory_item_id: num(pv.inventoryItem.id),
+          product_title: pr.title,
+          variant_title: "Default Title",
+          sku: code,
+          barcode: code,
+          vendor: "Used books",
+          product_type: "Used book",
+          status: "ACTIVE",
+          price: p,
+          tracked: false,
+          updated_at: new Date().toISOString(),
+        });
+        if (pos.length)
+          await gql(
+            `mutation($id: ID!, $input: [PublicationInput!]!) { publishablePublish(id: $id, input: $input) { userErrors { message } } }`,
+            { id: pr.id, input: pos.map(x => ({ publicationId: x.id })) },
+          );
         made++;
-      } catch (e) { errs.push(code + ": " + (e as Error).message); }
+      } catch (e) {
+        errs.push(code + ": " + (e as Error).message);
+      }
     }
-    await log("used-tiers", !errs.length, `${made} made, ${had} already there, by ${who}` + (errs.length ? " · " + errs[0] : ""));
+    await log(
+      "used-tiers",
+      !errs.length,
+      `${made} made, ${had} already there, by ${who}` + (errs.length ? " · " + errs[0] : ""),
+    );
     return json({ made, had, failed: errs.length, error: errs.length && !made ? errs[0] : undefined });
   }
 
@@ -672,43 +853,86 @@ Deno.serve(async req => {
     // deno-lint-ignore no-explicit-any
     const b: any = body.book ?? {};
     const code = String(b.code ?? "").toUpperCase();
-    const price = Number(b.price), cost = b.cost == null || b.cost === "" ? null : Number(b.cost), qty = Math.max(1, Math.min(50, Math.round(Number(b.qty) || 1)));
-    const title = String(b.title ?? "").trim().slice(0, 255);
+    const price = Number(b.price),
+      cost = b.cost == null || b.cost === "" ? null : Number(b.cost),
+      qty = Math.max(1, Math.min(50, Math.round(Number(b.qty) || 1)));
+    const title = String(b.title ?? "")
+      .trim()
+      .slice(0, 255);
     if (!/^BK-\d{1,6}$/.test(code) || !title) return json({ error: "The book needs a title and its BK number." }, 400);
     if (!(price > 0 && price < 1000000)) return json({ error: "Set a final price first." }, 400);
     if (cost != null && !(cost >= 0 && cost < 1000000)) return json({ error: "Cost must be a number." }, 400);
-    const { data: dup } = await admin.from("shopify_variants").select("product_id,product_title").eq("sku", code).limit(1);
-    if (dup?.length) return json({ already: true, product_id: dup[0].product_id, admin_url: `https://${conn.shop}/admin/products/${dup[0].product_id}` });
+    const { data: dup } = await admin
+      .from("shopify_variants")
+      .select("product_id,product_title")
+      .eq("sku", code)
+      .limit(1);
+    if (dup?.length)
+      return json({
+        already: true,
+        product_id: dup[0].product_id,
+        admin_url: `https://${conn.shop}/admin/products/${dup[0].product_id}`,
+      });
     // deno-lint-ignore no-explicit-any
-    const paths = (Array.isArray(b.photos) ? b.photos : []).slice(0, 20).filter((p: any) => /^photos\/[A-Za-z0-9_-]{1,40}\/[A-Za-z0-9._-]{1,80}$/.test(String(p?.path ?? "")));
+    const paths = (Array.isArray(b.photos) ? b.photos : [])
+      .slice(0, 20)
+      .filter((p: any) => /^photos\/[A-Za-z0-9_-]{1,40}\/[A-Za-z0-9._-]{1,80}$/.test(String(p?.path ?? "")));
     const files: { originalSource: string; contentType: string; alt: string }[] = [];
     for (const p of paths) {
       const { data: su } = await admin.storage.from("book-intake").createSignedUrl(String(p.path), 900);
-      if (su?.signedUrl) files.push({ originalSource: su.signedUrl, contentType: "IMAGE", alt: String(p.alt ?? title).slice(0, 250) });
+      if (su?.signedUrl)
+        files.push({ originalSource: su.signedUrl, contentType: "IMAGE", alt: String(p.alt ?? title).slice(0, 250) });
     }
     const isbn = String(b.isbn ?? "").replace(/[^0-9X]/gi, "");
-    const tags = (Array.isArray(b.tags) ? b.tags : []).map((t: unknown) => String(t).replace(/,/g, "").trim().slice(0, 60)).filter(Boolean).slice(0, 40);
+    const tags = (Array.isArray(b.tags) ? b.tags : [])
+      .map((t: unknown) => String(t).replace(/,/g, "").trim().slice(0, 60))
+      .filter(Boolean)
+      .slice(0, 40);
     const weight = Number(b.weight);
     const locs = await gql(`{ locations(first: 10, includeInactive: false) { nodes { id name } } }`);
     const loc = locs.locations.nodes?.[0];
     const variant: Record<string, unknown> = {
-      optionValues: [{ optionName: "Title", name: "Default Title" }], price: price.toFixed(2), sku: code, inventoryPolicy: "DENY",
+      optionValues: [{ optionName: "Title", name: "Default Title" }],
+      price: price.toFixed(2),
+      sku: code,
+      inventoryPolicy: "DENY",
       ...(/^\d{10}(\d{3})?$|^\d{9}X$/.test(isbn) ? { barcode: isbn } : {}),
-      inventoryItem: { tracked: true, requiresShipping: true, ...(cost != null ? { cost: cost.toFixed(2) } : {}),
-        ...(weight > 0 && weight < 100000 ? { measurement: { weight: { value: weight, unit: "GRAMS" } } } : {}) },
+      inventoryItem: {
+        tracked: true,
+        requiresShipping: true,
+        ...(cost != null ? { cost: cost.toFixed(2) } : {}),
+        ...(weight > 0 && weight < 100000 ? { measurement: { weight: { value: weight, unit: "GRAMS" } } } : {}),
+      },
       ...(loc ? { inventoryQuantities: [{ locationId: loc.id, name: "available", quantity: qty }] } : {}),
     };
     const input: Record<string, unknown> = {
-      title, descriptionHtml: String(b.html ?? "").slice(0, 20000), vendor: String(b.vendor ?? "").trim().slice(0, 255) || "Bookstore",
-      productType: String(b.type ?? "Books").slice(0, 255), tags, status: "DRAFT",
-      ...(b.handle ? { handle: String(b.handle).replace(/[^a-z0-9-]/g, "").slice(0, 200) } : {}),
-      productOptions: [{ name: "Title", values: [{ name: "Default Title" }] }], variants: [variant],
+      title,
+      descriptionHtml: String(b.html ?? "").slice(0, 20000),
+      vendor:
+        String(b.vendor ?? "")
+          .trim()
+          .slice(0, 255) || "Bookstore",
+      productType: String(b.type ?? "Books").slice(0, 255),
+      tags,
+      status: "DRAFT",
+      ...(b.handle
+        ? {
+            handle: String(b.handle)
+              .replace(/[^a-z0-9-]/g, "")
+              .slice(0, 200),
+          }
+        : {}),
+      productOptions: [{ name: "Title", values: [{ name: "Default Title" }] }],
+      variants: [variant],
       ...(files.length ? { files } : {}),
     };
     let made;
     try {
-      const d = await gql(`mutation($input: ProductSetInput!) { productSet(synchronous: true, input: $input) {
-        product { id title status variants(first: 1) { nodes { id inventoryItem { id } } } } userErrors { field message } } }`, { input });
+      const d = await gql(
+        `mutation($input: ProductSetInput!) { productSet(synchronous: true, input: $input) {
+        product { id title status variants(first: 1) { nodes { id inventoryItem { id } } } } userErrors { field message } } }`,
+        { input },
+      );
       const errs = (d.productSet.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
       if (errs || !d.productSet.product) throw new Error(errs || "Shopify did not create the product.");
       made = d.productSet.product;
@@ -717,12 +941,33 @@ Deno.serve(async req => {
       return json({ error: (e as Error).message }, 502);
     }
     const v = made.variants.nodes[0];
-    await admin.from("shopify_variants").upsert({ variant_id: num(v.id), product_id: num(made.id), inventory_item_id: num(v.inventoryItem.id), product_title: made.title,
-      variant_title: "Default Title", sku: code, barcode: isbn || null, vendor: input.vendor, product_type: input.productType, status: made.status, price, tracked: true,
-      available: qty, on_hand: qty, updated_at: new Date().toISOString() });
-    if (cost != null) await admin.from("shopify_costs").upsert({ inventory_item_id: num(v.inventoryItem.id), cost, updated_at: new Date().toISOString() });
+    await admin.from("shopify_variants").upsert({
+      variant_id: num(v.id),
+      product_id: num(made.id),
+      inventory_item_id: num(v.inventoryItem.id),
+      product_title: made.title,
+      variant_title: "Default Title",
+      sku: code,
+      barcode: isbn || null,
+      vendor: input.vendor,
+      product_type: input.productType,
+      status: made.status,
+      price,
+      tracked: true,
+      available: qty,
+      on_hand: qty,
+      updated_at: new Date().toISOString(),
+    });
+    if (cost != null)
+      await admin
+        .from("shopify_costs")
+        .upsert({ inventory_item_id: num(v.inventoryItem.id), cost, updated_at: new Date().toISOString() });
     await log("intake-draft", true, `Draft ${made.title} (${code}), ${files.length} photo(s), by ${who}`);
-    return json({ product_id: num(made.id), admin_url: `https://${conn.shop}/admin/products/${num(made.id)}`, photos: files.length });
+    return json({
+      product_id: num(made.id),
+      admin_url: `https://${conn.shop}/admin/products/${num(made.id)}`,
+      photos: files.length,
+    });
   }
 
   // ---------- create a product from a catalog title (manager or owner) ----------

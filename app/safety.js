@@ -87,6 +87,24 @@
         toast(error ? 'Could not do that right now: '+error.message : 'Done. Every other device is signed out.'); }}, 'Sign out other devices')),
       helpNew() ? h('p',{class:'small muted'},'If you think someone knows your password, change it too (Password, at the top).') : null));
 
+    // ---- stay signed in ----
+    if (window.SSIdle && SSIdle.setStay) {
+      const I = SSIdle, box = h('div',{class:'card'});
+      const drawStay = () => {
+        const sh = I.shared(), on = I.stayOn();
+        const tick = h('input',{type:'checkbox',checked:on && !sh,disabled:sh});
+        tick.addEventListener('change', () => { I.setStay(tick.checked); toast(tick.checked ? 'This device stays signed in until you sign out.' : 'This device signs out after 12 hours without use.'); drawStay(); });
+        box.replaceChildren(h('h2',null,'Stay signed in on this device'),
+          h('label',{class:'row'}, tick, h('span',null,'Keep me signed in here until I sign out')),
+          h('p',{class:'small muted'}, sh
+            ? 'This is a shared device (store mode, or marked shared), so it signs out after 12 hours without use and the time clock asks for a PIN.'
+            : on ? 'On: your own phone or computer stays signed in, even after you close the app. Turn it off on a device other people use.'
+                 : 'Off: this device signs out after 12 hours without use.'),
+          helpNew() ? h('p',{class:'small muted'},'On iPhone, the app on your home screen keeps its own sign-in, separate from Safari: sign in once inside it. Two-step sign-in still asks for a code when you sign in fresh.') : null);
+      };
+      drawStay(); v.append(box);
+    }
+
     // ---- this device ----
     v.append(h('div',{class:'card'}, h('h2',null,'This device\'s copy'),
       h('p',null,'So the app works without internet, this device keeps a copy of the store\'s records you can see. Signing out wipes it, and so does someone else signing in here.'),
