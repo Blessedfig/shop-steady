@@ -1460,7 +1460,7 @@
   ]
  },
  "sitcom-drawer-1": {
-  "date": "2026-12-05",
+  "date": "2026-12-09",
   "by": "Claude triple-check",
   "passed": [
    "hands",
@@ -1476,7 +1476,8 @@
    "continuity",
    "no_text",
    "gaze"
-  ]
+  ],
+  "note": "Redrawn Dec 9 after Christian spotted Roscoe's two hands coming out of one sleeve. Roscoe now fans the bills with his near hand and points at the drawer (a thing, not a person) with his far hand, each from its own sleeve; Sam two bills; June hand on drawer + tablet; every hand 5 fingers; set C matches."
  },
  "sitcom-checklist-1": {
   "date": "2026-12-05",
