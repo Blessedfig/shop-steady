@@ -2376,5 +2376,25 @@
    "gaze"
   ],
   "note": "Sam proudly holds the envelope up on customer side, Margot faces him with folio at side and 'a little bit' finger gap; hands 5 fingers, set C matches."
+ },
+ "sitcom-hiremath-1": {
+  "date": "2026-12-09",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Evening, dark windows: Walt by window table holding blank help-wanted card, Margot taps calculator toward him, Augustus on stool at counter corner with cane, finger up; hands 5 fingers, set A matches."
  }
 }
