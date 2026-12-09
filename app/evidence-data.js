@@ -39,7 +39,8 @@
     marketing:{n:18, t:'Local marketing: reviews and listings', report:'evidence/18-19-marketing-pivot.md'},
     pivot:{n:19, t:'Keep, fix or pivot', report:'evidence/18-19-marketing-pivot.md'},
     specialorders:{n:20, t:'Special orders: promises, waits and pickup', report:'evidence/20-special-orders.md'},
-    checkout:{n:6, t:'Customer experience: words, cues, setting, music, color', report:'evidence/06-customer-experience.md', checked:'2026-12-05'}
+    checkout:{n:6, t:'Customer experience: words, cues, setting, music, color', report:'evidence/06-customer-experience.md', checked:'2026-12-05'},
+    security:{n:26, t:'Cameras and security: theft trends, who steals, cameras, the law', report:'evidence/26-cameras-security.md', checked:'2026-12-09'}
   };
   // [id, topic, claim (plain words), source label, url, year, design, n, effect, grade, fit, seen, uses]
   const ROWS = [
@@ -266,7 +267,7 @@
     ["robotham2016", "specialorders", "Text message reminders raised clinic attendance from 54% to 67% and cut no-shows from 21% to 15% (risk ratio 0.75) across 21 studies.", "Robotham et al., BMJ Open, 2016", "https://bmjopen.bmj.com/content/6/10/e012116.full", 2016, "Meta-analysis of trials", "21 studies, about 16,000 patients", "No-shows RR 0.75", "solid", "partly", "full text", "round20"],
     ["gallino2014", "specialorders", "When a home-goods chain let shoppers buy online and pick up in store, store sales and store traffic rose and total sales went up, while online sales near stores fell.", "Gallino & Moreno, Management Science, 2014", "https://insight.kellogg.northwestern.edu/article/shop_online_pick_up_in_store/amp", 2014, "Natural experiment (US vs Canada stores)", "80+ stores, one year", "Store sales and traffic up (no size in summary)", "some", "partly", "summary", "round20"],
     ["maister1985", "specialorders", "Uncertain and unexplained waits feel longer than known, explained ones.", "Maister, The Psychology of Waiting Lines, 1985", "https://uen.pressbooks.pub/servicesmgt/chapter/chapter-12-the-psychology-of-waiting/", 1985, "Essay (practitioner principles)", "n/a", "No effect sizes", "concept", "partly", "full text", "round20"],
-  ];
+  ].concat((window.SSSecurityData && window.SSSecurityData.rows) || []);   // round 26 records live in security-data.js
   const FINDINGS = {};
   ROWS.forEach(([id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses]) => {
     FINDINGS[id] = {id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses:uses.split(' '), checked:'2026-12-05'};
@@ -338,6 +339,7 @@
     'course:policies':{kind:'rule'},
     'course:cash':{kind:'research', ids:['uscurrency','ilpolice','osha2009'], note:'Spotting fake bills and counting back are official guidance; keeping the drawer low and dropping cash to a safe is federal safety advice. Neither has been tested for how much it saves.'}
   };
+  if (window.SSSecurityData) Object.assign(LINKS, window.SSSecurityData.links);
   const RANKG = {solid:5, some:4, official:3, thin:2, industry:2, thumb:1, concept:1, myth:0};
   const LEVEL = {
     strong:['Strong evidence', 'Backed by solid studies.', 'calm'],
