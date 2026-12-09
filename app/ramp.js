@@ -194,7 +194,7 @@
     const qs = A.quickStartLeft && A.quickStartLeft();
     if (qs) return {kind:'start', kicker:'Start here · 1 of 2', t:qs.step ? 'Finish getting your store running (step '+(qs.step+1)+' of '+qs.of+')' : 'Get your store running', why:'Five short steps, about 5 minutes: your store, you, a helper and your register.', href:'#/start'};
     // 1b. A store nobody has written down yet: the hand-over is the first thing to do (owner and managers).
-    if (isMgr() && !plans().length && A.handbook && !A.handbook.HB().who && A.viewOn('handover'))
+    if (isMgr() && !plans().length && A.handbook && !A.handbook.HB().who && A.viewOn('handover') && !(A.storeRunning && A.storeRunning()))
       return {kind:'start', kicker:'Start here', t:'Set the store up so anyone can run it', why:'About 20 minutes. For taking over a store, opening a new one, or someone new joining.', href:'#/handover'};
     // 2. The checklist the time of day calls for.
     const hrs = A.handbook && A.handbook.todayHours(), now = new Date(), m = now.getHours()*60 + now.getMinutes();

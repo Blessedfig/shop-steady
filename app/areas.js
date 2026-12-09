@@ -117,6 +117,9 @@
 
   // ---------- things that need you (Today) ----------
   const needs = [];
+  // The hand-over is a 20-minute job: for a store that's already running it waits in this list, not as the big card.
+  needs.push(() => { const hb = A.handbook && A.handbook.HB(); return isOwner() && hb && !hb.who && A.viewOn('handover') && A.storeRunning && A.storeRunning()
+    ? [{t:'Write down how the store runs, so anyone can step in (20 minutes)', href:'#/handover', area:'settings'}] : []; });
   needs.push(() => { const n = inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length; return n ? [{t:n+' item'+(n>1?'s':'')+' below the reorder point', href:'#/inventory', area:'stock'}] : []; });
   needs.push(() => { const n = (S().requests || []).filter(r => r.site === site() && r.status === 'open').length; return n ? [{t:n+' "we\'re out of" note'+(n>1?'s':'')+' from the counter', href:'#/out', area:'stock'}] : []; });
   needs.push(() => { const n = (S().receiving || []).filter(x => x.site === site() && x.status !== 'done').length; return n ? [{t:n+' shipment'+(n>1?'s':'')+' not checked in yet', href:'#/receiving', area:'stock'}] : []; });
@@ -164,7 +167,6 @@
   function today(v){
     const a = AREAS[0];
     v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'}, A.site().name+' · Today'), headline('home')));
-    if (A.glanceLine) A.glanceLine(v); // managers and the owner: everything the app watches, one tap (glance.js)
     // One thing at a time: the end-of-day recap, then "Do this next" (ramp.js).
     let nx = null;
     if (window.SSRamp){ const m = SSRamp.askMode && SSRamp.askMode(); if (m) v.append(m); const r = SSRamp.recap(); if (r) v.append(r); try { nx = SSRamp.nextUp(); } catch(e){} const c = window.SSJune ? SSJune.home() : SSRamp.card(); if (c) v.append(c); }
@@ -175,11 +177,18 @@
     if (nx && nx.kind === 'need') list = list.slice(1); // already the big card above
     // On someone's first days (guided), the plan leads: the rest of the list and the setup list fold away, one tap to open.
     const focusing = !!(window.SSRamp && SSRamp.focusing && SSRamp.focusing());
+    // Calm opening (Christian, Dec 9: "a lot for opening the app"): the top three, the rest one tap away.
+    const SHOW = 3;
+    const li = x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)));
+    const shortList = () => [h('ul',{class:'needlist'}, list.slice(0, SHOW).map(li)),
+      list.length > SHOW ? h('details',{class:'needmore'}, h('summary',null, (list.length - SHOW)+' more'), h('ul',{class:'needlist'}, list.slice(SHOW).map(li))) : null];
     const ul = () => h('ul',{class:'needlist'}, list.map(x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)))));
     if (list.length) v.append(focusing ? h('details',{class:'card needs'}, h('summary',null, h('b',null, list.length+' more thing'+(list.length > 1 ? 's' : '')+' waiting'), h('span',{class:'small muted'},' when you have a minute')), ul())
-      : h('div',{class:'card needs'}, h('h2',null,'When you have a minute'), ul()));
+      : h('div',{class:'card needs'}, h('h2',null,'When you have a minute'), shortList()));
+    if (A.glanceLine) A.glanceLine(v); // managers and the owner: everything the app watches, one tap (glance.js)
     if (isOwner() && !focusing && A.goliveCard) A.goliveCard(v); // one-time setup clicks still left (golive.js)
-    if (isOwner() && !focusing && !(A.ownerStart && A.ownerStart(v))) setupCard(v);
+    // The "Get set up" list only for a store that isn't running yet; once it is, it lives under Settings (Dec 9).
+    if (isOwner() && !focusing && !(A.ownerStart && A.ownerStart(v)) && !(A.storeRunning && A.storeRunning())) setupCard(v);
     // Someone on their first-days plan sees only the tools the plan has reached (ramp.js); the rest is one tap away.
     if (window.SSRamp && SSRamp.focus(v)) return;
     // About six everyday buttons, the area doors with their one number each, and everything else folded under
