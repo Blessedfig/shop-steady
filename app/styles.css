@@ -1085,3 +1085,10 @@ a.crumb,.backhome,.view > a:first-child{min-height:44px;display:inline-flex;alig
 .chip.gp-county{background:var(--amber-soft);color:var(--amber)}
 .chip.gp-city{background:var(--sky-soft);color:var(--sky)}
 @media (max-width:520px){.gp-copy{grid-template-columns:1fr auto}.gp-copy>.small.muted{grid-column:1/-1}}
+/* Order a book: edition cards (cover, format, publisher, year, why it's on top) */
+.wb-ed{grid-template-columns:56px 1fr;align-items:start;gap:.8rem}
+.wb-ed .wb-edtext{display:grid;gap:.2rem;min-width:0}
+.wb-ed .chip{justify-self:start}
+.wb-star{border-color:var(--calm);box-shadow:0 0 0 2px var(--calm-soft)}
+.wb-cover{width:56px;height:84px;object-fit:cover;border-radius:6px;background:var(--sky-soft)}
+.wb-nocover{display:grid;place-items:center;font-size:1.6rem}

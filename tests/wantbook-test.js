@@ -63,4 +63,28 @@ ok(W.needDate('2026-12-05', '2d') === '2026-12-07' && W.needDate('2026-12-05', '
 const e = W.directEmail({email:'customercare@schifferbooks.com', title:'A Tale of Two Rivers', isbn:'9780764344404', needBy:'2026-12-10'}, {name:'The Store', addr:'1 Main St'});
 ok(/9780764344404/.test(e.subject) && /2026-12-10/.test(e.body) && !/\n\n\n/.test(e.body), 'publisher email drafted with ISBN and needed-by');
 
+// G. Which book, which edition: the real Huck Finn test at the counter (Dec 9 2026). The old screen showed the 1885 first
+// edition with three random ISBNs, Tom Sawyer Detective and a two-novel collection as if they were the same book.
+const HF = require(path.join(__dirname, 'fixtures', 'huckfinn-openlibrary.json'));
+const ws = W.worksFrom(HF.search.docs, 'Huckleberry Finn');
+ok(ws[0].title === 'Adventures of Huckleberry Finn' && ws[0].same && ws[0].keys.length === 2, 'the book itself is first; its duplicate record is folded in');
+ok(ws.filter(w => w.same).length === 1, 'only one "same book": Tom Sawyer Detective, the collection, the study guide and Huck Finn\'s America are other books');
+ok(ws.find(w => /Novels/.test(w.title)).collection, 'the two-novel volume is marked as a collection');
+ok(!W.ambiguous(ws.filter(w => w.same)), 'one author: no "which book?" question, editions open straight away');
+const set2 = {target:0.5, channels:{}};
+const ed = W.cleanEditions(HF.editions.entries, {}, set2);
+const isb = ed.top.map(x => x.isbn);
+ok(ed.top[0].isbn === '9780143107323' && ed.top[0].fmt === 'Paperback', 'best pick: Penguin Classics paperback (PRH account, 50% off)');
+ok(isb.includes('9780553210798') && isb.includes('9780451530943'), 'Bantam and Signet mass market (also PRH) are on top');
+ok(ed.top.length <= 4, 'at most 4 cards up top; the rest are one tap away');
+ok(![...ed.top, ...ed.more].some(x => /^979885|^9781505|^978849|^9781101663950/.test(x.isbn)), 'no print-on-demand, Spanish or ebook editions');
+ok(ed.hidden.noIsbn === 1 && ed.hidden.pod === 2 && ed.hidden.lang === 1 && ed.hidden.notPrint === 1, 'what was left out is counted, with the reason');
+ok(ed.hidden.old === 0 && isb.length + ed.more.length === 6, 'older printings from known publishers (Dover 1994, Wordsworth 1992) are kept, just lower');
+ok(W.cleanEditions([{isbn_13:['9781234567897'], publishers:['Some Small House'], publish_date:'1971'}], {}, set2).hidden.old === 1, 'an old printing from an unknown publisher is left out');
+ok(/Penguin Random House \(our account\) · 50% off/.test(W.whyEd(ed.top[0])), 'the card says why: our PRH account, 50% off');
+const shelf = W.cleanEditions(HF.editions.entries, {'9780486280615':{title:'Adventures of Huckleberry Finn', onhand:2, price:4.99, offers:[]}}, set2);
+ok(shelf.top[0].isbn === '9780486280615' && /2 on our shelf/.test(W.whyEd(shelf.top[0])) && shelf.top[0].list === 4.99, 'our shelf comes first, even for an older printing');
+const feed = W.cleanEditions(HF.editions.entries, {'9780393966404':{title:'Adventures of Huckleberry Finn', offers:[{vendor:'Bookazine', availability:'in_stock'}]}}, set2);
+ok(feed.top.some(x => x.isbn === '9780393966404' && /In stock at Bookazine/.test(W.whyEd(x))), 'an edition in our own vendor list is kept and says where');
+
 console.log(fails ? fails + ' failed' : 'All passed'); process.exit(fails ? 1 : 0);
