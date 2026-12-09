@@ -1,0 +1,131 @@
+// "What fills this screen" and "Why this section is here", on every number screen (data: fillin-data.js).
+// Christian, Dec 9 2026, on the weekly summary showing only $0.00: "How do I populate this page?" and
+// "perhaps a guide to why it's even a section".
+//   Why card  : folded strip under the title. The tip shows; tap for the 30-second version, what good looks like,
+//               and a go-deeper with the research (why-data.js theme). Expert mode: one line.
+//   Fill card : each source this screen reads (Shopify, time clock, Expenses, ...) with its live status and one
+//               button to connect or fill it. All connected: one quiet line, "Filled from ...".
+// shell.js calls A.fillIn.decorate(view, id) after each screen draws. Screens can also call A.fillIn.status(id)
+// to swap a table of zeros for an empty state (weekly.js does).
+(function(){
+  'use strict';
+  const A = window.SSApp, D = window.SSFillIn; if (!A || !D) return;
+  const {h, isoDay, addDays} = A;
+  const S = () => A.state();
+  const site = () => S().site;
+  const RANK = {staff:1, lead:2, manager:3, owner:4};
+  const isOwner = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
+  const LS = 'ss-fillin-folded';
+  const folded = () => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch(e){ return {}; } };
+  const setFolded = (id, on) => { const f = folded(); if (on) f[id] = 1; else delete f[id]; try { localStorage.setItem(LS, JSON.stringify(f)); } catch(e){} };
+
+  // ---------- live status per source: {state:'ok'|'missing'|'na'|'optional', note} ----------
+  let shopCache = null;
+  async function shopify(){
+    if (A.demo) return {state:'ok', note:'Demo: made-up sales.'};
+    if (!A.sb) return {state:'missing', note:'Sign in to your store first.'};
+    if (shopCache && Date.now() - shopCache.at < 3*60000) return shopCache.x;
+    let x;
+    try { const r = await A.sb.rpc('shopify_status');
+      if (r.error) x = {state:'missing', note:'Shopify isn\'t set up in the database yet. It is part of the merge-day setup.'};
+      else { const st = r.data || {};
+        x = st.connected ? {state:'ok', note:'Connected'+(st.shop ? ' to '+st.shop : '')+(st.orders_at ? ', sales checked '+A.fmtDate(st.orders_at) : '')+'.'}
+          : {state:'missing', note:'Not connected yet, so sales, orders and item costs stay at zero.'}; } }
+    catch(e){ x = {state:'missing', note:'Couldn\'t check Shopify just now.'}; }
+    shopCache = {at:Date.now(), x}; return x;
+  }
+  const team = () => ((S().shifts && S().shifts.team && S().shifts.team[site()]) || []);
+  const helpers = () => team().filter(p => p.tier !== 'owner');
+  function clock(){
+    const since = addDays(isoDay(new Date()), -14);
+    const punches = ((S().shifts && S().shifts.punches && S().shifts.punches[site()]) || []).filter(p => String(p.in || '').slice(0,10) >= since);
+    if (punches.length) return {state:'ok', note:punches.length+' clock-in'+(punches.length > 1 ? 's' : '')+' in the last two weeks.'};
+    if (!helpers().length) return {state:'na', note:'No one else is on the team, so labor is $0. Running it yourself, that is right, not missing.'};
+    return {state:'missing', note:'Nobody has clocked in during the last two weeks.'};
+  }
+  function teamSt(){
+    if (!helpers().length) return {state:'na', note:'Just you for now. Add people when you hire.'};
+    const pay = (S().pay && S().pay.people) || {}, noRate = helpers().filter(p => !(pay[p.id] && +pay[p.id].rate));
+    return noRate.length && isOwner() ? {state:'missing', note:'No pay rate yet for '+noRate.map(p => String(p.n).split(' ')[0]).join(', ')+'.'}
+      : {state:'ok', note:helpers().length+' on the team.'};
+  }
+  function expenses(){
+    const since = addDays(isoDay(new Date()), -45), n = (S().exp || []).filter(x => x.site === site() && x.date >= since).length;
+    return n ? {state:'ok', note:n+' logged in the last six weeks.'} : {state:'missing', note:'Nothing logged in the last six weeks.'};
+  }
+  function stays(){
+    const x = (S().stays || {})[site()] || {};
+    return (x.inc || []).length ? {state:'ok', note:(x.inc || []).length+' stays brought in.'} : {state:'missing', note:'No Airbnb or Vrbo download brought in yet.'};
+  }
+  const CHECK = {shopify, clock, team:teamSt, expenses, stays,
+    history:() => ({state:'optional', note:'Only for months before Shopify was connected.'}),
+    bank:() => ({state:'optional', note:'Typed on that screen, a minute a week.'})};
+
+  async function status(id){
+    const sec = D.sections[id]; if (!sec) return [];
+    return Promise.all(sec.sources.map(async ([src, fills]) => {
+      const s = D.sources[src]; let st;
+      try { st = await CHECK[src](); } catch(e){ st = {state:'missing', note:''}; }
+      return Object.assign({id:src, fills, src:s}, st); }));
+  }
+
+  // ---------- drawing ----------
+  const CHIP = {ok:['✓ In', 'calm'], missing:['Not yet', 'amber'], na:['Not needed', 'grey'], optional:['Optional', 'grey']};
+  function srcRow(x, here){
+    const [t, cls] = CHIP[x.state] || CHIP.missing, s = x.src;
+    const canAct = s.act && x.state !== 'ok' && x.state !== 'na' && !(s.act.href === '#/'+here);
+    const ownerOnly = s.owner && !isOwner();
+    return h('div',{class:'item fillrow'},
+      h('div',null, h('span',{class:'chip '+cls}, t), ' ', h('b',null, s.ic+' '+s.name),
+        h('div',{class:'small'}, 'Fills: '+x.fills+'.'),
+        x.note ? h('div',{class:'small muted'}, x.note) : null,
+        x.state === 'missing' || x.state === 'optional' ? h('details',{class:'small'}, h('summary',null,'How'), h('ol',null, s.how.map(t => h('li',null,t))), s.fix ? h('p',{class:'muted'}, s.fix) : null) : null),
+      canAct ? (ownerOnly ? h('span',{class:'small muted'}, 'The owner does this one.') : h('a',{class:'btn sm', href:s.act.href}, s.act.t)) : null);
+  }
+  // The card itself. opts.title overrides the heading (weekly.js uses it for its empty state).
+  function card(id, list, opts){
+    opts = opts || {};
+    const need = list.filter(x => x.state === 'missing');
+    if (!need.length && !opts.force){
+      const ins = list.filter(x => x.state === 'ok').map(x => x.src.name);
+      return h('p',{class:'small muted fillok'}, ins.length ? '✓ Filled from '+ins.join(', ')+'.' : '', ' ',
+        h('details',{class:'inline'}, h('summary',null,'Where these numbers come from'), h('div',{class:'list'}, list.map(x => srcRow(x, id)))));
+    }
+    return h('div',{class:'card soft fillcard', role:'note'},
+      h('h2',null, opts.title || 'What fills this screen'),
+      opts.lede ? h('p',{class:'small'}, opts.lede) : need.length ? h('p',{class:'small'}, 'Some numbers here stay at zero until '+(need.length === 1 ? 'this is' : 'these are')+' in. Nothing for you to fix by hand: connect or add it once, and the screen fills itself from then on.') : null,
+      h('div',{class:'list'}, list.map(x => srcRow(x, id))));
+  }
+
+  function whyCard(id){
+    const sec = D.sections[id]; if (!sec) return null;
+    const expert = A.helpLevel && A.helpLevel() === 'expert', fold = folded()[id];
+    const th = sec.theme && A.whyDeep ? A.whyDeep(sec.theme, 'The research behind it') : null;
+    const body = [
+      ...sec.short.map(p => h('p',{class:'small'}, p)),
+      sec.good && sec.good.length ? h('div',null, h('h3',{class:'whyh'},'What good looks like'),
+        h('table',{class:'tbl small'}, h('tbody',null, sec.good.map(([k, v]) => h('tr',null, h('td',null, h('b',null,k)), h('td',null,v)))))) : null,
+      h('details',{class:'whydeep'}, h('summary',{class:'small'}, h('b',null,'Go deeper')),
+        ...sec.deep.map(p => h('p',{class:'small'}, p)),
+        sec.ev ? h('ul',{class:'whyev'}, sec.ev.map(([f, label, url]) => h('li',{class:'small'}, f, ' ', h('span',{class:'muted'},'Source: '), h('a',{href:url, target:'_blank', rel:'noopener'}, label)))) : null,
+        th),
+      h('p',{class:'small'}, h('button',{class:'linkbtn small', type:'button', onclick:() => { setFolded(id, !fold); A.route(); }}, fold ? 'Show the tip open again' : 'Fold this to one line'))];
+    if (expert || fold) return h('details',{class:'small fillwhy-mini'}, h('summary',null, '💡 Why '+sec.t+' is here'), h('p',{class:'small'}, sec.tip), ...body);
+    return h('details',{class:'card gbox fillwhy'},
+      h('summary',null, h('b',null,'💡 Why '+sec.t+' is here'), h('span',{class:'small', style:'flex-basis:100%'}, sec.tip), h('span',{class:'small muted'},'30 seconds ▾')),
+      ...body);
+  }
+
+  // After a screen draws: why first, then what fills it (async; a quiet line once everything is in).
+  function decorate(view, id){
+    const sec = D.sections[id]; if (!sec) return;
+    if (!A.demo && !A.sb && !id) return;
+    if ((RANK[S().tier] || 1) < 3 && id !== 'timesheets') return; // money screens are manager and owner
+    const hd = view.querySelector('.head'); if (!hd) return;
+    const why = whyCard(id), slot = h('div',{class:'fillslot'});
+    hd.after(slot); if (why) hd.after(why);
+    status(id).then(list => { slot.append(card(id, list)); }).catch(() => {});
+  }
+
+  A.fillIn = {decorate, status, card, whyCard, sections:D.sections, sources:D.sources, reset:() => { shopCache = null; }};
+})();

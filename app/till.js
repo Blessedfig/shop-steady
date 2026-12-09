@@ -330,6 +330,29 @@
         h('label', { class: 'f' }, 'Cash sales on the register this shift ($)', sales),
         h('label', { class: 'f' }, 'Cash refunds given ($)', refunds),
       );
+      // Shopify connected: fill the cash sales from the POS orders since this drawer was counted in (one total,
+      // through till_cash() in supabase/till-cash.sql, so staff never read the orders themselves). The person checks
+      // it against Shopify POS before finishing. Christian, Dec 9 2026: "Is it synced with Shopify?"
+      const fromPos = h('p', { class: 'small muted' }, '');
+      outCard.insertBefore(fromPos, sales.closest('label'));
+      if (!A.demo && A.sb)
+        A.sb
+          .rpc('till_cash', { p_from: o.inAt, p_to: new Date().toISOString() })
+          .then(r => {
+            const x = r && !r.error && r.data;
+            if (!x) {
+              fromPos.textContent =
+                'Type it from Shopify POS. Once Shopify is connected, this box fills itself with the cash the register took since you counted in.';
+              return;
+            }
+            if (sales.value === '') sales.value = String(r2(+x.cash || 0));
+            refunds.value = '0';
+            fromPos.textContent =
+              'Filled from Shopify POS: ' + money(+x.cash || 0) + ' cash on ' + (x.orders || 0) + ' order' + (x.orders === 1 ? '' : 's') +
+              ' since ' + A.fmtTime(o.inAt) + ', after change and cash refunds. Check it matches the register, then count.' +
+              (x.synced_to && Date.now() - new Date(x.synced_to) > 15 * 60000 ? ' (Last synced ' + A.fmtTime(x.synced_to) + ', so the newest sales may be missing.)' : '');
+          })
+          .catch(() => {});
       outCard.append(
         countForm(
           'Finish my drawer',

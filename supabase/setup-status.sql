@@ -13,7 +13,7 @@ create table if not exists public.setup_applied (
 );
 alter table public.setup_applied enable row level security;
 revoke all on public.setup_applied from anon, authenticated;
-insert into public.setup_applied (id, db_version, applied_at) values (1, '2026-12-06', now())
+insert into public.setup_applied (id, db_version, applied_at) values (1, '2026-12-09', now())
   on conflict (id) do update set db_version = excluded.db_version, applied_at = excluded.applied_at;
 
 -- Owner only. Says yes/no for each step; never returns a token, key or address book entry.

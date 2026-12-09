@@ -28,9 +28,17 @@
   const owed = (it, salePrice) => +(salePrice * (it.split || 0)).toFixed(2);
 
   function inventory(v){
-    v.append(head('Stock · '+A.site().name, 'Inventory and reorders', 'What you have, what is running low, and a suggested order per vendor. Sample data.'));
+    v.append(head('Stock · '+A.site().name, 'Inventory and reorders', 'What you have, what is running low, and a suggested order per vendor.'+(A.demo ? ' Demo: made-up stock.' : '')));
     const days = S().cover || 14;
     const list = items();
+    // A real store with nothing in yet: no wall of zeros, just what fills it (the card above, fillin.js) and the
+    // two ways in (Christian, Dec 9 2026). The demo's made-up stock never shows in a real store (shell.js).
+    if (!list.length && !A.demo){
+      v.append(h('div',{class:'card'}, h('h2',null,'No stock in the app yet'),
+        h('p',null,'Your titles, counts and costs come in from Shopify once it is connected, and stay in step every 15 minutes. No Shopify? Count a shelf and add what you find.'),
+        h('div',{class:'row'}, h('a',{class:'btn',href:'#/shopify'},'Connect Shopify'), A.VIEWS.count ? h('a',{class:'btn ghost',href:'#/count'},'Count a shelf') : null)));
+      return;
+    }
     const low = list.filter(it => it.have <= it.min && it.src !== 'used');
     const value = list.reduce((t,it) => t + it.have * (it.cost || 0), 0);
     v.append(h('div',{class:'grid g3'},
@@ -62,7 +70,7 @@
         h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>download('order-'+ven.replace(/\W+/g,'-').toLowerCase()+'-'+isoDay(new Date())+'.csv','text/csv',toCsv([['ISBN or SKU','Title','Quantity','Unit cost'], ...rows]))},'Download order (.csv)'))));
     }
     v.append(card);
-    v.append(h('p',{class:'small muted'},'Consignment example: selling "Northwoods Logging Days" at '+money(20)+' means the consignor is owed '+money(owed(list.find(i=>i.src==='consign')||{split:0.6},20))+' at the next payout.'));
+    if (A.demo || list.some(i => i.src === 'consign')) v.append(h('p',{class:'small muted'},'Consignment example: selling "'+((list.find(i=>i.src==='consign')||{}).t || 'a consigned book')+'" at '+money(20)+' means the consignor is owed '+money(owed(list.find(i=>i.src==='consign')||{split:0.6},20))+' at the next payout.'));
   }
 
   // Meals: who the food was for decides how much counts (2026 federal rules). The app applies the share in Tax year.

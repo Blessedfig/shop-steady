@@ -23,6 +23,7 @@
 --   bookmix.sql   your book mix: what is on the shelf, for the category / age / viewpoint view (Dec 6)
 --   book-intake.sql  old and rare books: private photo storage and the owner's knowledge file (Dec 9)
 --   duties.sql    owner duties and the owner's own to-dos: owner only (Dec 9)
+--   till-cash.sql the cash Shopify POS took during a drawer shift, one total, for the count-out (Dec 9)
 begin;
 
 -- ######################################################################
@@ -5235,7 +5236,7 @@ create table if not exists public.setup_applied (
 );
 alter table public.setup_applied enable row level security;
 revoke all on public.setup_applied from anon, authenticated;
-insert into public.setup_applied (id, db_version, applied_at) values (1, '2026-12-06', now())
+insert into public.setup_applied (id, db_version, applied_at) values (1, '2026-12-09', now())
   on conflict (id) do update set db_version = excluded.db_version, applied_at = excluded.applied_at;
 
 -- Owner only. Says yes/no for each step; never returns a token, key or address book entry.
@@ -5994,5 +5995,27 @@ create or replace function public.owner_doc(k text) returns boolean language sql
 grant execute on function public.owner_doc(text) to authenticated;
 
 select public.owner_doc('duties') as duties_owner_only;
+
+-- ######################################################################
+-- till-cash.sql
+-- ######################################################################
+-- Cash drawer: the cash Shopify POS took in during one person's shift, so the count-out box fills itself (Dec 9 2026).
+-- Christian asked "How does the app do this? Is it synced with Shopify?" about "The app does the math".
+-- Staff can't read shopify_orders (manager and owner only), so this hands back only one total for a time window:
+-- cash taken minus change given and cash refunds on POS orders in that window. No orders, names or items.
+create or replace function public.till_cash(p_from timestamptz, p_to timestamptz default now())
+returns json language sql stable security definer set search_path = public as $$
+  select case when public.my_role() is null then null else json_build_object(
+    'cash', coalesce(sum((p->>'amount')::numeric), 0),
+    'orders', count(distinct o.order_id),
+    'synced_to', (select max(at) from public.shopify_orders))
+  end
+  from public.shopify_orders o, jsonb_array_elements(o.payments) p
+  where o.at >= p_from and o.at <= coalesce(p_to, now()) and not o.cancelled
+    and coalesce(o.source, '') = 'pos' and p->>'method' = 'Cash'
+    and p_to - p_from <= interval '2 days';
+$$;
+revoke all on function public.till_cash(timestamptz, timestamptz) from public, anon;
+grant execute on function public.till_cash(timestamptz, timestamptz) to authenticated;
 
 commit;

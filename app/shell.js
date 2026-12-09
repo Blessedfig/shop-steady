@@ -99,6 +99,27 @@
   const fresh = () => Object.assign(demo ? JSON.parse(JSON.stringify(D.SEED)) : {inv:{}, exp:[]}, {tier:'owner', site:D.SITES[0].id, mods:{}, setup:{}});
   let S; try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch(e){ S = fresh(); }
   S.setup = S.setup || {};
+  // A real store never shows the demo's made-up records (Christian, Dec 9 2026: Stock in his own store listed
+  // "Sample Novel", "Sample mug" and $66.60 at cost). They came from a phone that had opened the demo earlier, and
+  // the first sync carried them into the shared copy. Signed in, they are taken out of this device's copy at start
+  // and after every pull (sync.js), and that removal syncs, so the shared copy is cleaned too.
+  // Only the demo's own records match: its placeholder ISBNs and SKUs, its booking codes, and the "(sample)" /
+  // "Sample" labels it puts on everything else. Each record is judged on its own fields, so a real record that only
+  // contains a sample note loses the note, not itself.
+  const SAMPLE_CODES = new Set(['9780000000101','9780000000200','9780000000309','9780000000408','9780000000217','9780000000224',
+    'GIFT-MUG-01','STAY-TOWEL-SET','STAY-COFFEE-24']);
+  const isSample = x => { if (!x || typeof x !== 'object' || Array.isArray(x)) return false;
+    if (SAMPLE_CODES.has(String(x.isbn || '')) || SAMPLE_CODES.has(String(x.sku || ''))) return true;
+    if (x.via === 'sample' || x.src === 'sample' || /^(HMSAMPLE|SAMPLE-)/.test(String(x.code || ''))) return true;
+    if (['note','by','who','from'].some(k => String(x[k] || '').trim() === 'Sample')) return true;
+    return Object.values(x).some(v => typeof v === 'string' && (/\(sample\)/i.test(v) || /^(Sample Guest|Sample Bank|Sample Credit Union)$/.test(v.trim()))); };
+  function scrubSamples(st, keys){ let n = 0;
+    const walk = (v, d) => { if (d > 6 || !v || typeof v !== 'object') return v;
+      if (Array.isArray(v)){ for (let i = v.length - 1; i >= 0; i--){ if (isSample(v[i])){ v.splice(i, 1); n++; } else walk(v[i], d + 1); } return v; }
+      Object.keys(v).forEach(k => { if (/^Sample (loft|suite)$/.test(k)){ delete v[k]; n++; } else walk(v[k], d + 1); }); return v; };
+    (keys || Object.keys(st)).forEach(k => { if (!['tier','site','setup','mods'].includes(k) && st[k] && typeof st[k] === 'object') walk(st[k], 0); });
+    return n; }
+  if (!demo && scrubSamples(S)) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
   // save(true) stores on this device only; a plain save() also tells sync.js to send the change to the server.
   // If this device's storage is full the write fails: say so plainly (once a minute at most) instead of silently
   // losing it; the change still goes to the server when signed in, and sync.js stops trusting this device's copy.
@@ -321,6 +342,8 @@
     if (!blocked && window.SSRamp && window.SSRamp.decorate) try { window.SSRamp.decorate(view, current); } catch(e){ console.error(e); }
     // optional "Learn this" strip on the everyday Front desk screens (counter.js)
     if (!blocked && A.learnThis) try { A.learnThis(view, current); } catch(e){ console.error(e); }
+    // number screens: why the section is here, and what fills it with one button to connect it (fillin.js)
+    if (!blocked && A.fillIn) try { A.fillIn.decorate(view, current); } catch(e){ console.error(e); }
     // "Something here confusing?" at the foot of the screen, and the private screen-use count (trial.js)
     if (!blocked && A.trial) A.trial.decorate(view, current);
     // quiet per-task timing for Time back (timing.js): no names, owner sees totals only
@@ -519,7 +542,7 @@
   window.addEventListener('load', () => { if (!window.SSLater) laterDone(); });
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
-  window.SSApp = {D, h, me, demoSales, state:()=>S, save, toast, undoToast, emote, copy, site, tier, btype, word, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {D, h, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, firstName,
     needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
