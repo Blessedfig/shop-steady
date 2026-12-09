@@ -140,7 +140,8 @@
     'independence.js',
     'changeline-data.js',
     'changeline.js',
-    'trial.js'
+    'trial.js',
+    'timing.js'
   ];
   window.SSLater = LATER;
   let left = LATER.length;

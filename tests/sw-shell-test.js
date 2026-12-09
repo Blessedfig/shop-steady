@@ -27,5 +27,10 @@ for (const s of scripts.map(x => [null, x])) {
   if (/^\.\/(https?:)?\/\//.test(u)) continue;
   if (!seen.has(u.split('?')[0])) { console.log('loaded by index.html but not cached offline:', u); bad++; }
 }
+// Every app module is loaded by something: index.html, later.js, or its own page (a merge once dropped timing.js).
+const pages = fs.readdirSync(APP).filter(f => f.endsWith('.html')).map(f => fs.readFileSync(path.join(APP, f), 'utf8')).join('\n');
+for (const f of fs.readdirSync(APP).filter(f => f.endsWith('.js') && !['sw.js', 'config.example.js'].includes(f))) {
+  if (!once.has(f) && !once.has('./' + f) && !pages.includes('src="' + f)) { console.log('never loaded:', f); bad++; }
+}
 console.log(`${shell.length} offline files checked, ${bad} problems`);
 process.exit(bad ? 1 : 0);

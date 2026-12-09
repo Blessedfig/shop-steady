@@ -61,7 +61,9 @@ ok(L('Frieren, Vol. 1').step === 'grow' && L('Frieren, Vol. 1').state === 'find'
   page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errs.push(m.text()); });
   page.on('dialog', d => d.accept());
   await page.goto('https://shop.test/shop-steady/app/?demo#/home'); await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
-  await page.evaluate(() => { const S = SSApp.state(); S.tier = 'owner'; S.keep = [{id:'k1', site:S.site, series:'Sample Manga', v1:8, other:2, tier:'Core'}]; SSApp.save(true); location.hash = '#/reinvest'; });
+  await page.evaluate(() => { const S = SSApp.state(); S.tier = 'owner'; S.keep = [{id:'k1', site:S.site, series:'Sample Manga', v1:8, other:2, tier:'Core'}];
+    // The sample shelf's manga vol 1 (6 on hand) stands in for the made-up series the sample new volumes belong to.
+    (S.inv[S.site] || []).forEach(x => { if (x.isbn === '9780000000200') x.t = 'Sample Manga, Vol. 1'; }); SSApp.save(true); location.hash = '#/reinvest'; });
   await page.waitForTimeout(700);
   const txt = () => page.innerText('main');
   let t = await txt();
