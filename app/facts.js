@@ -400,15 +400,16 @@
       if (len > 0 && wid > 0 && len < 1000 && wid < 1000) out.push({space:{name:name.charAt(0).toUpperCase() + name.slice(1), kind:'room', len, wid, sqft:round1(len * wid),
         use:/apartment|airbnb|rental/i.test(name) ? 'rental' : /office/i.test(name) ? 'office' : /stock|back room|storage|basement|attic/i.test(name) ? 'stock' : /kitchen/i.test(name) ? 'kitchen' : 'sales'}, said:m[0].trim()}); }
     // hours: "Monday through Friday 10 to 6", "Saturday 10-4", "closed Sundays"
-    const w = Object.assign({}, base || get('hours.week') || {}); let hoursHit = [];
+    const had = base || get('hours.week'), w = Object.assign({}, had || {}); let hoursHit = [], spans = 0;
     const span = new RegExp(DAYRE + '(?:\\s*(?:-|–|to|through|thru)\\s*' + DAYRE + ')?\\s*(?:from\\s*)?' + TRE + '\\s*(?:-|–|to|until|till)\\s*' + TRE, 'gi');
     while ((m = span.exec(t))){ const a = dayKey(m[1]), b = m[2] ? dayKey(m[2]) : a; if (a == null || b == null) continue;
       const o = to24(m[3], m[4], m[5], false), c = to24(m[6], m[7], m[8], true, +o.slice(0, 2));
       for (let i = DAYIX[a]; ; i = (i + 1) % 7){ w[FD.DAYS[i][0]] = [o, c]; if (i === DAYIX[b]) break; }
-      hoursHit.push(m[0]); }
+      hoursHit.push(m[0]); spans++; }
     const shut = new RegExp('closed\\s+(?:on\\s+)?' + DAYRE + '(?:\\s*(?:and|&|,)\\s*' + DAYRE + ')?', 'gi');
     while ((m = shut.exec(t))){ [m[1], m[2]].filter(Boolean).forEach(d => { const k = dayKey(d); if (k) w[k] = null; }); hoursHit.push(m[0]); }
-    if (hoursHit.length){ FD.DAYS.forEach(([d]) => { if (!(d in w)) w[d] = null; }); add('hours.week', w, hoursHit.join('; ')); }
+    // "closed Monday" alone, with no hours known yet, must not mark every other day closed
+    if (hoursHit.length && (spans || had)){ FD.DAYS.forEach(([d]) => { if (!(d in w)) w[d] = null; }); add('hours.week', w, hoursHit.join('; ')); }
     // margin
     if ((m = /(\d{1,2}(?:\.\d)?)\s*%\s*(?:gross\s*)?margin|margin\s*(?:target\s*)?(?:of|is|at|to)?\s*(?:at\s*least\s*)?(\d{1,2}(?:\.\d)?)\s*%/i.exec(t))) add('money.margin_target', +(m[1] || m[2]) / 100, m[0]);
     // place

@@ -207,7 +207,7 @@
               ...shown.map(r => [r.rank, r.series, r.pub, r.score, r.conf, r.keep, r.other, r.start, r.comingQty, r.route.via, r.route.status, r.why.map(w => w.t).join(' | ')])]))}, 'Download (.csv)'))),
         K() ? K().partialBanner() : null,
         list,
-        scorecard(), settings(), sourcesCard());
+        A.townNotesCard ? A.townNotesCard() : null, scorecard(), settings(), sourcesCard());
     };
     paint(salesCache && salesCache.rows);
     if (isMgr() && !A.demo && !(salesCache && salesCache.at === today())) loadSales().then(s => { if (s && v.isConnected) paint(s); });

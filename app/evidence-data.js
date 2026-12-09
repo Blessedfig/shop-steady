@@ -510,6 +510,7 @@
     'course:openclose':{kind:'research', ids:['tonhuckman2008','haynes2009','gollwitzer2006'], vs:['urbach2014']},
     'course:safety':{kind:'research', ids:['faulkner2001','osha2009','wellford1997','hunter1999'], vs:['tarkkleck2004'], note:'In store robberies, clerks who resisted were hurt more often, and OSHA says hand it over. National victim surveys find resisting cuts injury in personal attacks, but those are not robberies of a store\'s money, which insurance replaces.'},
     'course:pos':{kind:'howto'},
+    'lesson:aichats':{kind:'howto'},
     'course:ordering':{kind:'research', ids:['fisher1996','schweitzer2000','dehoratius2008','fmi2002','brokesova2025','gaur2005']},
     'course:policies':{kind:'rule'},
     'course:cash':{kind:'research', ids:['uscurrency','ilpolice','osha2009'], note:'Spotting fake bills and counting back are official guidance; keeping the drawer low and dropping cash to a safe is federal safety advice. Neither has been tested for how much it saves.'}

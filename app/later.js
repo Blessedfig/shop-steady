@@ -114,6 +114,8 @@
     'bills.js',
     'mailwatch.js',
     'custmem.js',
+    'aichats-data.js',
+    'aichats.js',
     'listorder.js',
     'wantbook.js',
     'reorder.js',

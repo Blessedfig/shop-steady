@@ -1120,3 +1120,6 @@ a.crumb,.backhome,.view > a:first-child{min-height:44px;display:inline-flex;alig
 .un-edit .row{flex-wrap:wrap;gap:.5rem}.un-edit textarea{width:100%}
 .to-know{border-left:4px solid var(--accent,#c9832e)}
 @media print{.un-sheet .card{break-inside:avoid;border:1px solid #ccc}}
+
+/* Bring in your AI chats: prompts and store card wrap on phones */
+.aichat-prompt{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card2,#f6f3ea);border:1px solid rgba(0,0,0,.08);border-radius:10px;padding:.6rem .7rem;font-size:.85rem;max-width:100%}

@@ -2725,6 +2725,28 @@
         ],
         "Winter afternoon. Camera B, to the nook. Walt: just past the staff picks table, aiming a handheld pistol-grip barcode scanner at a book he holds in his other hand, his cream mug on the staff picks table; frustrated: brow furrowed, glaring at the scanner. June: beside Walt, tablet tucked under one arm, her other hand open, palm up, gesturing toward the swing door to the back room; amused: one eyebrow up, closed-mouth smile. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
       ]
+    },
+    {
+      "id": "sitcom-aichats-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "sam",
+        "june"
+      ],
+      "where": "Bring in your AI chats lesson, scene 1 (Cold open)",
+      "camera": "shop-C",
+      "storyboard": true,
+      "redraw_call": [
+        "shop-C",
+        [
+          "walt",
+          "sam",
+          "june"
+        ],
+        "Winter afternoon. Camera C, the counter. Walt: standing behind the counter, his phone in one hand held out toward the others, scrolling with his thumb; proud turning sheepish: big grin starting to slip, eyebrows rising. Sam: leaning over the customer side of the counter, a pen in one hand and a small notepad in the other, ready to write; eager: wide eyes, open smile. June: standing just behind the counter beside Walt, arms folded with her tablet tucked under one arm; deadpan: one eyebrow up, flat mouth, looking at Walt's phone. Placement, left to right: Sam, then Walt, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture, including on the phone screen."
+      ]
     }
   ],
   "settings": {
