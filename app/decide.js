@@ -205,6 +205,18 @@
         'Have you compared a bank, SBA or local revolving-loan fund?',
       ],
     },
+    future: {
+      t: 'Plan for a rule change',
+      ic: '🔮',
+      fields: [],
+      rk: 'future',
+      ask: [
+        'Which change would hurt most, and which could you live with?',
+        'What would you do first if it passed: prices, hours, a new service, a tool that takes the chores?',
+        'How many months of the extra cost could your cash cushion carry while you adjust?',
+        "Who will tell you early? (payroll service, the SBDC, your state legislator's newsletter)",
+      ],
+    },
     other: {
       t: 'Something else',
       ic: '🤔',

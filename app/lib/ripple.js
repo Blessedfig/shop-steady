@@ -7,6 +7,7 @@
 //   price  - change a price: how many sales you can lose (or must gain) before profit moves.
 //   leftover - stock that isn't selling: hold, mark down (even below cost), return, donate, give away, write off.
 //   hours, purchase, loan, line, event, other - the Decision planner's kinds, also used on Loans and Equipment.
+//   future - if the rules change: a higher minimum wage, new payroll or benefit costs, paid sick time, a tax on automation.
 // Every decision also lists the proof to keep and what skipping it could cost in an audit.
 // Shared by the app (app/ripple.js passes the store's own numbers) and the website demo (ripple.html, sample numbers).
 // Estimates for learning, not tax advice. Yearly figures live in RATES: check them every January.
@@ -1737,6 +1738,388 @@
     },
   });
 
+  // ---------- if the rules change: minimum wage, hiring costs, automation taxes (Christian, Dec 7 2026) ----------
+  // Scenarios, not predictions: nobody knows which way the rules go, so the owner can try any direction on their own
+  // numbers and see the cost, the write-off, and the ways to cover it (sales, prices, hours, automation).
+  // Today's baselines checked 2026-12-07: Wisconsin and federal minimum $7.25 (DWD); no Wisconsin paid sick leave law
+  // or paid-leave payroll tax; no US tax on automation (proposals only, e.g. Oct 2026); 16 states raise their minimum on
+  // Jan 1 2027 (EPI), Washington highest at $17.73; 18 states + DC require paid sick leave (KFF, Jul 2026).
+  const FUTURE_CHECKED = '2026-12-07';
+  KINDS.future = {
+    t: 'If the rules change',
+    ic: '🔮',
+    periodic: true,
+    intro:
+      'Wage laws, hiring costs and taxes on automation can change after any election. Nobody knows which way, so try a few futures on your own numbers and see what each would cost, and the ways you could cover it. These are what-ifs, not predictions.',
+    presets: [
+      { t: "Today's Wisconsin rules", v: { newMin: 7.25, payTax: 0, benefit: 0, sick: 0, autoTax: 0 } },
+      { t: '$15 minimum (like Michigan, 2027)', v: { newMin: 15, payTax: 0, benefit: 0, sick: 0, autoTax: 0 } },
+      {
+        t: 'West Coast style: $17.73 + paid sick time',
+        v: { newMin: 17.73, payTax: 0, benefit: 0, sick: 1, autoTax: 0 },
+      },
+      { t: 'Big shift (made-up test)', v: { newMin: 20, payTax: 2, benefit: 200, sick: 1, autoTax: 10 } },
+    ],
+    sliders: [
+      'Your store today',
+      ['rate', "Your team's average pay now", RATES.minWage, 30, 0.25, 13, '$'],
+      ['teamHours', 'Paid staff hours a week, whole team', 0, 300, 5, 40, 'hrs', 'Not your own hours as the owner'],
+      ['workers', 'People on payroll', 0, 30, 1, 2, ''],
+      ['sales', 'Your sales a year', 10000, 2000000, 5000, 150000, '$'],
+      'Wages',
+      [
+        'newMin',
+        'Minimum wage in this future',
+        RATES.minWage,
+        25,
+        0.25,
+        15,
+        '$',
+        'Wisconsin and federal: $7.25 today. Michigan reaches $15 and Washington $17.73 on Jan 1, 2027',
+      ],
+      'Hiring and payroll costs',
+      [
+        'payTax',
+        'New employer payroll tax',
+        0,
+        5,
+        0.25,
+        0,
+        '%',
+        'On all wages, like a state paid-leave fund. Wisconsin has none today',
+      ],
+      [
+        'benefit',
+        'Required benefit per person, a month',
+        0,
+        800,
+        10,
+        0,
+        '$',
+        'A health, retirement or leave rule. None is required of a shop this size in Wisconsin today',
+      ],
+      [
+        'sick',
+        'Paid sick time: hours earned per 40 worked',
+        0,
+        2,
+        0.25,
+        0,
+        'hrs',
+        '18 states and DC require some, often 1 hour per 30 or 40 worked. Wisconsin does not. Counted as if all of it is used and covered',
+      ],
+      'Automation',
+      [
+        'autoSpend',
+        'What you spend on automation, a month',
+        0,
+        3000,
+        10,
+        100,
+        '$',
+        'Software, self-checkout, AI tools, robots',
+      ],
+      ['autoTax', 'Tax on automation', 0, 30, 1, 0, '%', 'None in the US today; only proposals'],
+      [
+        'autoHours',
+        'Staff hours a week automation could take over',
+        0,
+        60,
+        1,
+        0,
+        'hrs',
+        'Drudge work like data entry, counts and reorders',
+      ],
+    ],
+    calc(v, s) {
+      const tr = taxRate(s),
+        W = 52,
+        n = Math.max(1, v.workers),
+        wcR = s.wc / 100;
+      const newRate = Math.max(v.rate, v.newMin),
+        up = newRate - v.rate;
+      const before = v.rate * v.teamHours * W,
+        after = newRate * v.teamHours * W;
+      const ec = employerCost(before / n, after / n, s),
+        wage = { wages: ec.wages * n, taxes: (ec.fica + ec.futa + ec.suta) * n, wc: ec.wc * n };
+      wage.total = ec.total * n;
+      const payTax = (after * v.payTax) / 100;
+      const benefit = v.benefit * 12 * v.workers;
+      const sickHrs = (v.teamHours * W * v.sick) / 40,
+        sick = sickHrs * newRate * (1 + RATES.ss + RATES.medicare + wcR);
+      const autoTax = (v.autoSpend * 12 * v.autoTax) / 100;
+      const total = wage.total + payTax + benefit + sick + autoTax;
+      const hourCost = newRate * (1 + RATES.ss + RATES.medicare + wcR + v.payTax / 100);
+      const laborNow = employerCost(0, before / n, s).total * n,
+        laborThen = laborNow + total - autoTax;
+      const gp = (v.sales * s.margin) / 100,
+        salesNeed = total / (s.margin / 100),
+        priceUp = v.sales ? total / (v.sales * (1 - s.cardFee / 100)) : Infinity;
+      const autoSave = v.autoHours * W * hourCost,
+        autoCost = v.autoSpend * 12 * (1 + v.autoTax / 100),
+        autoSaveNow = v.autoHours * W * v.rate * (1 + RATES.ss + RATES.medicare + wcR);
+      const autoBreakTax = v.autoSpend ? autoSave / (v.autoSpend * 12) - 1 : Infinity;
+      return {
+        tr,
+        newRate,
+        up,
+        wage,
+        after,
+        payTax,
+        benefit,
+        sick,
+        sickHrs,
+        autoTax,
+        total,
+        saved: total * tr.all,
+        real: total * (1 - tr.all),
+        hourCost,
+        laborNow,
+        laborThen,
+        gp,
+        salesNeed,
+        priceUp,
+        cutHrs: hourCost > 0 ? total / W / hourCost : 0,
+        autoSave,
+        autoSaveNow,
+        autoCost,
+        autoBreakTax,
+      };
+    },
+  };
+  KINDS.future.checked = FUTURE_CHECKED;
+  RENDER.future = (v, s, r, per) => {
+    const d = PER[per],
+      none = r.total < 0.5;
+    const say = none
+      ? 'At these settings nothing changes for your store: your pay is already at or above this minimum and no new costs are switched on. Pick a future above or move a slider.'
+      : 'In this future the store would pay about ' +
+        $$(r.total / d) +
+        ' more ' +
+        PER_T[per] +
+        '. After the write-off that is about ' +
+        $$(r.real / d) +
+        '. You could cover it with about ' +
+        $$(r.salesNeed / d) +
+        ' more in sales, prices about ' +
+        pct(r.priceUp, 1) +
+        ' higher on everything, or about ' +
+        num(r.cutHrs) +
+        ' fewer paid staff hours a week. A what-if, not a prediction.';
+    const avg = Math.max(1, s.avgSale),
+      team = v.teamHours ? v.teamHours + ' staff hours a week' : 'no staff hours';
+    return {
+      say,
+      chain: [
+        step(
+          '💵',
+          'Minimum wage',
+          r.up > 0 ? $$(r.wage.total / d) : '$0',
+          r.up > 0
+            ? 'Average pay goes from ' +
+                $$(v.rate) +
+                ' to ' +
+                $$(r.newRate) +
+                ' an hour on ' +
+                team +
+                ", plus Social Security, Medicare, unemployment and workers' comp on the extra (" +
+                $$((r.wage.taxes + r.wage.wc) / d) +
+                ').'
+            : 'Your average ' +
+                $$(v.rate) +
+                ' is already at or above ' +
+                $$(v.newMin) +
+                '. People paid near the old minimum may still expect a raise to keep the pay ladder: try the Raise tab.',
+          r.up > 0 ? 'cost' : 'good',
+          0,
+        ),
+        v.payTax
+          ? step(
+              '🏛️',
+              'New payroll tax',
+              $$(r.payTax / d),
+              v.payTax + '% of ' + $$(r.after / d) + ' in wages ' + PER_T[per] + '.',
+              'tax',
+              1,
+            )
+          : null,
+        v.benefit
+          ? step(
+              '🩺',
+              'Required benefits',
+              $$(r.benefit / d),
+              $$(v.benefit) +
+                ' a month × ' +
+                v.workers +
+                (v.workers === 1 ? ' person' : ' people') +
+                '. Many rules like this exempt very small employers; the real one would say.',
+              'cost',
+              2,
+            )
+          : null,
+        v.sick
+          ? step(
+              '🤒',
+              'Paid sick time',
+              $$(r.sick / d),
+              num(r.sickHrs) +
+                ' hours a year earned (' +
+                v.sick +
+                ' per 40 worked), counted as if every hour is used and someone covers the shift. Often less in practice.',
+              'cost',
+              2,
+            )
+          : null,
+        v.autoTax
+          ? step(
+              '🤖',
+              'Tax on automation',
+              $$(r.autoTax / d),
+              v.autoTax + '% on ' + $$(v.autoSpend) + ' a month of software, machines and AI tools.',
+              'tax',
+              3,
+            )
+          : null,
+        step(
+          '🧾',
+          'Extra cost to the store',
+          $$(r.total / d),
+          none
+            ? 'Nothing extra at these settings.'
+            : $$(r.total / 52) +
+                ' a week, ' +
+                $$(r.total / 12) +
+                ' a month, ' +
+                $$(r.total, false) +
+                ' a year. That is ' +
+                pct(r.total / Math.max(1, r.gp), 1) +
+                ' of your gross profit' +
+                (r.laborNow > 0
+                  ? ', and staff costs go from ' + $$(r.laborNow, false) + ' to ' + $$(r.laborThen, false) + ' a year'
+                  : '') +
+                '.',
+          'cost total',
+          3,
+        ),
+        step(
+          '✂️',
+          'Tax write-off',
+          '-' + $$(r.saved / d),
+          'Wages, payroll taxes and benefits are all deductible. At your combined rate of ' +
+            pct(r.tr.all, 1) +
+            ' you owe about this much less tax.',
+          'save',
+          4,
+        ),
+        step(
+          '💡',
+          'Real cost to you',
+          $$(r.real / d),
+          'What actually leaves your pocket after the write-off.',
+          'bad',
+          4,
+        ),
+        step(
+          '🛒',
+          'Way 1: sell more',
+          $$(r.salesNeed / d),
+          'At your ' +
+            s.margin +
+            '% margin: about ' +
+            num(r.salesNeed / avg / d) +
+            ' more ' +
+            $$(avg, false) +
+            ' sales ' +
+            PER_T[per] +
+            ', or ' +
+            pct(r.salesNeed / Math.max(1, v.sales), 1) +
+            ' more than now.',
+          'good',
+          5,
+        ),
+        step(
+          '🏷️',
+          'Way 2: raise prices',
+          pct(r.priceUp, 1),
+          'On everything you sell, about ' +
+            $$(avg * r.priceUp, true) +
+            ' on a ' +
+            $$(avg, false) +
+            ' sale, if just as many still buy. New books carry a printed price, so most of this would land on gifts, used books, events and services.',
+          'good',
+          5,
+        ),
+        step(
+          '⏳',
+          'Way 3: fewer paid hours',
+          num(r.cutHrs) + ' hrs/wk',
+          'Each staff hour would cost about ' +
+            $$(r.hourCost, true) +
+            ' with taxes. Cutting hours usually means you work them yourself, so weigh your own time too.',
+          'tax',
+          6,
+        ),
+        v.autoHours
+          ? step(
+              '⚙️',
+              'Way 4: let machines take the drudge work',
+              (r.autoSave - r.autoCost >= 0 ? '+' : '') + $$((r.autoSave - r.autoCost) / d),
+              v.autoHours +
+                ' hours a week of chores handed to software or machines would save ' +
+                $$(r.autoSave / d) +
+                ' ' +
+                PER_T[per] +
+                ' at the new pay (it saves ' +
+                $$(r.autoSaveNow / d) +
+                " at today's pay), against " +
+                $$(r.autoCost / d) +
+                ' for the tools' +
+                (v.autoTax ? ' with the tax' : '') +
+                '. ' +
+                (isFinite(r.autoBreakTax)
+                  ? r.autoBreakTax > 0
+                    ? 'It would still pay off under a tax on automation of up to ' + pct(r.autoBreakTax, 0) + '.'
+                    : 'At this cost it does not pay off even with no tax.'
+                  : '') +
+                ' Higher wages make automation pay sooner; a tax on it pushes the other way. Move those hours to the work only people do: the welcome, the recommendation, events.',
+              r.autoSave >= r.autoCost ? 'good' : 'bad',
+              6,
+            )
+          : null,
+      ],
+      visuals: none
+        ? []
+        : [
+            tiles('Extra cost', r.total),
+            bar(
+              'Where the extra cost comes from',
+              [
+                { l: 'Minimum wage', v: r.wage.total, t: 'pine' },
+                { l: 'Payroll tax', v: r.payTax, t: 'brandy' },
+                { l: 'Benefits', v: r.benefit, t: 'pinesoft' },
+                { l: 'Sick time', v: r.sick, t: 'line' },
+                { l: 'Automation tax', v: r.autoTax, t: 'mustard' },
+              ].filter(p => p.v > 0.5),
+            ),
+            bar('Who carries it', [
+              { l: 'Lower taxes', v: r.saved, t: 'mustard' },
+              { l: 'You', v: r.real, t: 'brandy' },
+            ]),
+          ],
+      learn: [
+        'These are what-ifs, not predictions. People disagree about which way these rules should go; the app only shows what each would do to your numbers so you can plan for any of them.',
+        'Today in Wisconsin (checked ' +
+          FUTURE_CHECKED +
+          '): minimum wage $7.25, the same as federal and unchanged since 2009; no state paid sick leave law; no paid-leave payroll tax; no tax on automation anywhere in the US (only proposals, like one floated in the Senate in October 2026).',
+        'Around you on January 1, 2027: Michigan $15.00, Nebraska $15.26, South Dakota $12.30, Minnesota $11.87, Ohio $11.40. Sixteen states raise their minimum that day; Washington is highest at $17.73. 18 states and DC require paid sick leave.',
+        'Big changes usually phase in over a few years with months of notice. Michigan reached $15 in steps from 2025 to 2027. Running the numbers early turns a surprise into a plan.',
+        'When the minimum rises, people paid a little above it usually expect a raise too, so the pay ladder stays fair. Try the Raise tab for them.',
+        'What helps in any future: a cash cushion, knowing staff costs as a share of sales, cross-trained people, prices reviewed every year, and letting software do the computer chores while people do what only people can.',
+        'Each January the app re-checks these baselines. Sources: Wisconsin DWD minimum wage page, Economic Policy Institute (2027 increases), KFF (paid leave by state).',
+      ],
+    };
+  };
+
   // ---------- stock that isn't selling: compare every way out ----------
   KINDS.leftover = {
     t: "Stock that isn't selling",
@@ -2148,7 +2531,7 @@
   // effects anywhere a money decision happens (Decision planner, Loans, Equipment, Tax year).
   // opts: {kinds, start, only, title, values, onValues(v), onRecord(kind, rec), store, settings, onSettings(s), firstHire, auto, fromNote}
   let CFG = {};
-  const TABS = ['raise', 'hire', 'order', 'leftover', 'price', 'hours', 'purchase', 'loan', 'line', 'event'];
+  const TABS = ['raise', 'hire', 'order', 'leftover', 'price', 'hours', 'purchase', 'loan', 'line', 'event', 'future'];
   // add(kind, {kind, render, proof, stake, tab}) lets another file bring its own explainer (lib/ripple-owner.js:
   // owner health insurance, its write-off, hiring to grow) without growing this file.
   function add(k, d) {
@@ -2175,7 +2558,7 @@
     const vals = {};
     kinds.forEach(k => {
       vals[k] = {};
-      KINDS[k].sliders.forEach(([key, , , , , d]) => (vals[k][key] = d));
+      KINDS[k].sliders.filter(Array.isArray).forEach(([key, , , , , d]) => (vals[k][key] = d));
     });
     if (st.rate) {
       ['raise', 'hire', 'hours', 'event'].forEach(k => {
@@ -2184,6 +2567,11 @@
     }
     if (st.people && vals.raise) vals.raise.people = Math.min(15, st.people);
     if (st.avgDay && vals.loan) vals.loan.sales = Math.round((st.avgDay * 30) / 100) * 100;
+    if (vals.future) {
+      if (st.rate) vals.future.rate = Math.max(RATES.minWage, Math.round(st.rate * 4) / 4);
+      if (st.people) vals.future.workers = Math.min(30, st.people);
+      if (st.avgDay) vals.future.sales = Math.round((st.avgDay * 312) / 5000) * 5000;
+    }
     if (opts.values && vals[kind])
       for (const k in opts.values) if (k in vals[kind] && isFinite(+opts.values[k])) vals[kind][k] = +opts.values[k];
     const firstHire = opts.firstHire != null ? opts.firstHire : !(st.people > 0);
@@ -2253,7 +2641,37 @@
         h('p', { class: 'rp-intro' }, K.intro),
       );
       const left = h('div', { class: 'rp-sliders' });
-      K.sliders.forEach(([key, label, min, max, stp, , unit, hint]) => {
+      // ready-made futures (or any set of values) one tap away; they only move sliders, the owner can change any of them
+      if (K.presets)
+        left.append(
+          h(
+            'div',
+            { class: 'rp-presets', role: 'group', 'aria-label': 'Try a ready-made what-if' },
+            h('span', { class: 'rp-fine' }, 'Try one:'),
+            K.presets.map(p =>
+              h(
+                'button',
+                {
+                  type: 'button',
+                  class: 'rp-btn rp-pre',
+                  'aria-pressed': String(Object.keys(p.v).every(k => v[k] === p.v[k])),
+                  onclick: () => {
+                    Object.assign(v, p.v);
+                    draw();
+                    if (opts.onValues) opts.onValues(Object.assign({}, v));
+                  },
+                },
+                p.t,
+              ),
+            ),
+          ),
+        );
+      K.sliders.forEach(row => {
+        if (!Array.isArray(row)) {
+          left.append(h('h4', { class: 'rp-group' }, row));
+          return;
+        }
+        const [key, label, min, max, stp, , unit, hint] = row;
         const id = uidp + '-' + kind + '-' + key,
           nid = id + '-n';
         const range = h('input', {

@@ -75,6 +75,6 @@ jobs:
       - name: Feature checks (business paperwork, bills, compare, store facts, hand-over, hiring, keep in stock, papers, shelf count, comics, trends, why, guides, teach your store)
         run: |
           set -e
-          for t in bills-test bookmix-test compare-test credits-test facts-test handover-test hire-test keepstock-test papers-test shelf-test sitcom-test trends-test why-test why-notes-test guides-test knowhow-test backing-test receipt-test access-test golive-test fade-refresh-test connectai-test social-learn-test govpath-test upkeep-test staymoney-test units-test aichats-test; do
+          for t in bills-test bookmix-test compare-test credits-test facts-test handover-test hire-test keepstock-test papers-test shelf-test sitcom-test trends-test why-test why-notes-test guides-test knowhow-test backing-test receipt-test access-test golive-test fade-refresh-test connectai-test social-learn-test govpath-test upkeep-test staymoney-test units-test aichats-test future-test; do
             echo "== $t"; NODE_PATH="$PWD/node_modules" node shop-steady/tests/$t.js
           done

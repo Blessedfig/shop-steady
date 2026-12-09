@@ -105,3 +105,8 @@
 .rp-tbl th,.rp-tbl td{padding:.35rem .5rem;border-bottom:1px solid var(--rp-line);text-align:right;white-space:nowrap}
 .rp-tbl th[scope=row],.rp-tbl thead th:first-child{text-align:left}
 .rp-tbl tr.best{background:var(--rp-mustard-soft);font-weight:600}
+/* ready-made what-ifs (If the rules change) and slider group headings */
+.rp-presets{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.rp-btn.rp-pre{background:var(--rp-bg);color:var(--rp-pine);font-weight:600;font-size:.88rem;line-height:1.2;padding:.45rem .8rem;text-align:left}
+.rp-btn.rp-pre[aria-pressed="true"]{background:var(--rp-pine);color:var(--rp-on)}
+.rp-group{margin:.6rem 0 0;font-size:.8rem;letter-spacing:.04em;text-transform:uppercase;color:var(--rp-muted)}
