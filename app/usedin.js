@@ -305,7 +305,8 @@
         isMgr() ? h('label',{class:'small', style:'display:block'}, 'What it turned out to be ', verdict) : '',
         isMgr() ? h('div',{class:'row'}, h('label',{class:'small'},'Price $ ', price),
           h('button',{class:'btn sm', type:'button', onclick:() => { keep(); l.price = +price.value || l.price; l.status = 'pile'; l.okBy = A.me(); A.save(); A.route(); }}, 'OK, into the pile'),
-          h('button',{class:'btn ghost sm', type:'button', onclick:() => { keep(); l.status = 'kept'; A.save(); toast('Kept out of the pile. List it on its own (Book Intake, eBay) if it\'s worth it.'); A.route(); }}, 'Sell it another way')) : null));
+          A.intakeFromUsed ? h('button',{class:'btn ghost sm', type:'button', onclick:() => { keep(); l.status = 'kept'; l.verdict = l.verdict || 'Moved to Old and rare books'; A.save(); A.intakeFromUsed(l); }}, '📜 Research it in Old and rare books') : null,
+          h('button',{class:'btn ghost sm', type:'button', onclick:() => { keep(); l.status = 'kept'; A.save(); toast('Kept out of the pile. List it on its own (Old and rare books, eBay) if it\'s worth it.'); A.route(); }}, 'Sell it another way')) : null));
     });
     return box;
   }
