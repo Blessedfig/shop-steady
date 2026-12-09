@@ -130,6 +130,8 @@
     'talkorder.js',
     'reorder.js',
     'independence.js',
+    'changeline-data.js',
+    'changeline.js',
     'trial.js'
   ];
   window.SSLater = LATER;

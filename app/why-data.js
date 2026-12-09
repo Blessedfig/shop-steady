@@ -143,9 +143,7 @@
       deep:['Professional cleaning follows two rules: high to low and clean to dirty, so nothing gets cleaned twice and nothing dirty touches something clean. The rest is a method for each job (sweep lanes toward one pile, mop figure 8s backing out the door) that a new person can learn in a minute.',
         'Building upkeep is mostly small checks done on time: alarms monthly, filters monthly, extinguishers monthly and yearly. Each is cheap; missing one is how a small problem becomes a closed day.'],
       ev:(window.SSUpkeepData ? ['cdcproc','oshawws','usfa','oshafire','energystar','epaleak'].map(k => SSUpkeepData.SRC[k]).map(([c, w, u]) => [c, w, u]) : []),
-      unsure:['These are official guidance and professional methods, not studies of how much a clean store sells. The CDC cleaning order is written for health care; it carries to a store in direction.']}
-      unsure:['NIST writes rules for systems that check passwords; applying "change on compromise" to a person leaving is our reading. The U.S. Chamber piece is expert advice, not a study.']}
-,
+      unsure:['These are official guidance and professional methods, not studies of how much a clean store sells. The CDC cleaning order is written for health care; it carries to a store in direction.']},
     lonework: {ic:'🔦', t:'When you work alone, the danger is that help comes late', strength:'some',
       deep:['Almost every day alone in a store is a quiet one. The rare bad moment (a fall on the basement stairs, a sudden illness, someone who means harm) hurts most because nobody knows to come. A check-in, a timer and a clear plan fix that for minutes a day.',
         'In robberies, the people who got hurt were more often the ones who resisted, or who had no low-cash rule and no easy way out. So the plan keeps cash low, paths clear, and the rule simple: hand it over.'],
