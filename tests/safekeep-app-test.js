@@ -51,7 +51,8 @@ const session = (email, sub) => ({access_token:jwt(email, sub), token_type:'bear
     await p.goto('https://shop.test/shop-steady/app/');
     await p.evaluate(([k, s, extra]) => { localStorage.setItem(k, JSON.stringify(s)); for (const [a, v] of Object.entries(extra || {})) localStorage.setItem(a, v); }, ['sb-' + REF + '-auth-token', session(email, sub), extra]);
     await p.reload();
-    await p.waitForFunction(() => window.SSApp && SSApp.myRole === 'owner' && !document.getElementById('app').hidden, null, {timeout:15000}).catch(() => {});
+    // a page-side loop, not waitForFunction: CI's Playwright polls with a string, which the app's CSP refuses
+    await p.evaluate(() => new Promise(res => { const t0 = Date.now(), tick = () => (window.SSApp && SSApp.myRole === 'owner' && !document.getElementById('app').hidden) || Date.now() - t0 > 15000 ? res() : setTimeout(tick, 100); tick(); })).catch(() => {});
     await p.waitForTimeout(800);
     await p.evaluate(() => document.querySelectorAll('.sspw-back').forEach(x => x.remove())); // the 'choose a password' offer
   };
