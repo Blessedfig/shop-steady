@@ -2396,5 +2396,25 @@
    "gaze"
   ],
   "note": "Evening, dark windows: Walt by window table holding blank help-wanted card, Margot taps calculator toward him, Augustus on stool at counter corner with cane, finger up; hands 5 fingers, set A matches."
+ },
+ "sitcom-govorder-1": {
+  "date": "2026-12-09",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Walt behind counter alarmed, holding the gold-seal look-alike letter (no readable words), Roscoe leans in lifting his reading glasses, briefcase in hand; hands 5 fingers, set C matches."
  }
 }
