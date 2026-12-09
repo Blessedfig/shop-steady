@@ -2161,7 +2161,7 @@ create or replace function public.private_doc(k text) returns boolean language s
 grant execute on function public.private_doc(text) to authenticated;
 
 create or replace function public.owner_doc(k text) returns boolean language sql immutable as $$
-  select k in ('payroll') $$;
+  select k in ('payroll','duties') $$;
 grant execute on function public.owner_doc(text) to authenticated;
 
 drop policy if exists "members read app data" on public.app_docs;

@@ -108,6 +108,8 @@
     'bills.js',
     'mailwatch.js',
     'glance.js',
+    'duties-data.js',
+    'duties.js',
     'custmem.js',
     'listorder.js',
     'wantbook.js',

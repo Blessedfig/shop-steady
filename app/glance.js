@@ -138,6 +138,8 @@
       else if (r.checkIn > t0 && days(t0, r.checkIn) <= 7) add({kind:'info', due:r.checkIn, from:'Bookings', href:A.VIEWS.units ? '#/units' : '#/glance', t:who+' arrives at '+where+' '+A.fmtDate(r.checkIn), sub:r.nights ? r.nights+' night'+(r.nights > 1 ? 's' : '') : ''});
       if (r.checkOut === t0) add({kind:'do', due:t0, from:'Bookings', href:A.VIEWS.turnover ? '#/turnover' : '#/glance', t:'Turnover today: '+where+(r.outAt ? ' after '+r.outAt+' check-out' : ''), acts:todo});
     });
+    // the owner's duties and to-dos: missed, today and this week (duties.js)
+    if (window.SSDuties) try { SSDuties.forGlance().forEach(add); } catch(e){ console.error(e); }
     // everything else on Today's "When you have a minute" list
     if (window.SSAreas && SSAreas.needsList) SSAreas.needsList().filter(x => !/^#\/(allin|bills|stays)\b/.test(x.href || ''))
       .forEach(x => add({kind:'do', due:'', from:((SSAreas.AREAS || []).find(a => a.id === x.area) || {}).t || '', href:x.href, t:x.t}));
@@ -200,6 +202,7 @@
   function view(v){
     v.append(head('Today · '+A.site().name, 'Everything at a glance', 'What the app is watching for you, in one place. Tap any line to open its screen.'));
     if (!isMgr()){ v.append(A.needLevel('manager', 'Everything at a glance')); return; }
+    if (window.SSDuties && S().tier === 'owner') SSDuties.saw('glance'); // ticks the owner's daily "look at Everything at a glance" duty
     const all = gather(), by = {now:[], today:[], week:[]};
     all.forEach(x => { const b = bucket(x); if (b) by[b].push(x); });
     const quiet = !by.now.length && !by.today.length;
