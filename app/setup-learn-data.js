@@ -135,9 +135,10 @@
     testbuys:['trends','keepmin'],
     trial:['pivot'],
     golive:['shopifyconnect','disaster'],
-    storeway:['greet','teamvoice']
+    storeway:['greet','teamvoice'],
+    glance:['allin','bills']
   });
-  if (B.tipAt) ['govpath','shopify','scanner','ripple','golive','storeway'].forEach(k => delete B.tipAt[k]);
+  if (B.tipAt) ['govpath','shopify','scanner','ripple','golive','storeway','glance'].forEach(k => delete B.tipAt[k]);
 
   // "?" lines for screens that had none (ramp.js loads late, so register after the page is built; see backroom-data.js).
   const HELP = {

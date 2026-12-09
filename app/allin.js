@@ -121,7 +121,18 @@
     return out;
   }
   function prhPayment(text){
-    const t = one(text); if (!/(credit card|payment).{0,80}(rejected|declined)/i.test(t)) return [];
+    const t = one(text);
+    // "Order # requires prepayment ... If payment is not received the order will cancel on 12/14/2026" (Customer Solutions,
+    // subject "Cancelled Orders"): not cancelled yet. Pay by phone before that day and the books still come.
+    if (/requires prepayment/i.test(t)){
+      const ord = (/Order #:\s*(\d{6,9})/i.exec(t) || [])[1] || '', po = (/PO #:\s*(\d+)/i.exec(t) || [])[1] || '';
+      const m = /will cancel on\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i.exec(t), cancelOn = m ? m[3]+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0') : '';
+      const phone = (/call customer service at\s*([\d-]{12})/i.exec(t) || [])[1] || '';
+      const lines = [...t.matchAll(/Qty:\s*(\d+)\s*\|\s*ISBN:\s*(97[89]\d{10})\s*\|\s*Title:\s*(.+?)\s*\|/gi)].map(x => ({code:x[2], t:title(x[3]), qty:+x[1]}));
+      if (ord) return [{kind:'payment', ven:'Penguin Random House', order:ord, po, ref:'prepay', date:'', cancelOn, phone, lines,
+        why:'Needs prepayment'+(cancelOn ? ': pay by '+A.fmtDate(cancelOn)+' or it cancels' : ' or it cancels')+'. Call '+(phone || 'customer service')+' to pay, and ask them to remove the cancel date.'}];
+    }
+    if (!/(credit card|payment).{0,80}(rejected|declined)/i.test(t)) return [];
     const orders = [...t.matchAll(/Order #?\s*(\d{6,9})/gi)].map(m => m[1]), dlv = (/delivery number\s*(\d+)/i.exec(t) || [])[1] || '';
     return orders.length ? [{kind:'payment', ven:'Penguin Random House', order:orders[0], po:'', ref:dlv, date:'', lines:[], why:'The card on file was declined. Call the vendor with another way to pay, or the order may be cancelled.'}] : [];
   }
@@ -381,6 +392,8 @@
 
     if (r.payments.length) v.append(h('div',{class:'card'}, h('h2',null,'Payment problems'),
       r.payments.map(x => h('div',{class:'item'}, h('b',null, x.n.ven+' · order '+x.n.order), h('p',{class:'small'}, x.n.why),
+        (x.n.lines||[]).length ? h('p',{class:'small muted'}, x.n.lines.map(l => (l.t || l.code)+' ×'+l.qty).join(' · ')) : null,
+        x.n.phone ? h('a',{class:'btn sm',href:'tel:'+x.n.phone.replace(/[^\d]/g,'')},'Call '+x.n.phone) : null,
         h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ x.n.done = {at:new Date().toISOString(), by:A.me()}; A.save(); A.route(); }},'Sorted it out')))));
 
     if (r.cancelled.length) v.append(h('div',{class:'card'}, h('h2',null,'Cancelled by the vendor'),

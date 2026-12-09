@@ -147,6 +147,7 @@
     tobuy:['One list per vendor of everything waiting means one bigger order instead of five small ones: fewer shipping charges, opening minimums met, and nothing a customer asked for forgotten while an account is closed.', 'outofstock'],
     testbuys:['A small, fixed budget for new series, with a score after a few weeks, lets you find the next big seller without betting the shelf on a guess, and stop the ones that don\'t move before they cost more.', 'outofstock'],
     keepstock:['Writing down how many of each series to keep turns reordering from a guess into a check, so you neither run out of what sells nor pile up what doesn\'t.', 'counts'],
+    glance:['Deadlines hide in a dozen inboxes and screens; one list, soonest first, means a cancel date or a past-due bill gets seen while there is still time to act, and everything else can wait without worry.', 'counts'],
     mailwatch:['Vendors already tell you what they shipped and what you owe; letting the app read those emails means nobody has to retype them or remember to look.', 'counts'],
     checkin:['The box gets checked once. What you catch now, the vendor pays for.', 'counts'],
     damage:['A dirty or crushed book you report in time is a free replacement; one you don\'t is money off your margin.', 'counts'],

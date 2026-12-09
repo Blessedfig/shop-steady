@@ -115,7 +115,8 @@ async function gmail() {
 
 // Who sends order, shipping, receipt and bill emails. One list for both mailboxes; the app decides what each one says.
 export const WATCH = ["faire.com", "prh.com", "penguinrandomhouse.com", "amazon.com", "ebay.com", "abebooks.com",
-  "usbank.com", "covantagecu.org", "shopify.com", "paymentservicenetwork.com"];
+  "usbank.com", "covantagecu.org", "shopify.com", "paymentservicenetwork.com",
+  "automated@airbnb.com"]; // room bookings (glance.js reads "Reservation confirmed" and cancellations)
 const DAYS = 45;
 // deno-lint-ignore no-explicit-any
 async function collectOrderMail(admin: any, mail: any, gm: any, cap = 80) {

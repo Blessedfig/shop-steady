@@ -1085,3 +1085,22 @@ a.crumb,.backhome,.view > a:first-child{min-height:44px;display:inline-flex;alig
 .chip.gp-county{background:var(--amber-soft);color:var(--amber)}
 .chip.gp-city{background:var(--sky-soft);color:var(--sky)}
 @media (max-width:520px){.gp-copy{grid-template-columns:1fr auto}.gp-copy>.small.muted{grid-column:1/-1}}
+/* Everything at a glance (glance.js): calm list, soonest first; "needs you" lines get a warm left edge, never red */
+.gltoday{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .6rem;text-decoration:none;color:var(--ink);min-height:56px}
+.gltoday b{font-size:1.02rem}
+.glsum{font:600 1.05rem/1.4 var(--body);margin:.2rem 0 .8rem}
+.glsec h2{display:flex;align-items:baseline;gap:.3rem}
+.glcount{font:700 .85rem/1 var(--body);color:var(--muted)}
+.gllist{list-style:none;margin:.4rem 0 0;padding:0;display:grid;gap:.45rem}
+.glrow{border-radius:12px;background:var(--bg);border-left:4px solid transparent}
+.glrow.hot{border-left-color:var(--amber)}
+.glrow>a{display:flex;justify-content:space-between;align-items:flex-start;gap:.75rem;min-height:48px;padding:.6rem .75rem;text-decoration:none;color:var(--ink)}
+.gltext{display:grid;gap:.15rem}
+.glacts{padding:0 .75rem .6rem;gap:.4rem}
+.glclear{color:var(--calm)}
+.glauto{list-style:none;margin:.3rem 0 .5rem;padding:0;display:grid;gap:.55rem}
+.glauto li{display:grid;grid-template-columns:auto 1fr;gap:.6rem;align-items:start}
+.glsec input[type=search]{width:100%;margin:.3rem 0}
+.glfrom{font:700 .72rem/1 var(--body);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.glgo{font-size:1.4rem;line-height:1;color:var(--muted);align-self:center}
+.glauto li .chip{min-width:6.5rem;justify-content:center}

@@ -107,6 +107,7 @@
     'credits.js',
     'bills.js',
     'mailwatch.js',
+    'glance.js',
     'custmem.js',
     'listorder.js',
     'wantbook.js',
