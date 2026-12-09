@@ -804,6 +804,151 @@
     "learn": "When a customer wants a book we don't have, offer to order it in."
    }
   ]
+ },
+ "guide:gw": {
+  "ep": "Games Workshop (Warhammer, direct)",
+  "trope": "The big plan",
+  "scenes": [
+   {
+    "at": "now",
+    "title": "Pre-order Tuesday",
+    "art": "sitcom-guide-gw",
+    "say": [
+     [
+      "sam",
+      "New Warhammer drops Saturday! We'll order it Monday.",
+      30
+     ],
+     [
+      "june",
+      "Pre-orders close Tuesday night. Calendar reminder, every week.",
+      70
+     ],
+     [
+      "sam",
+      "So the tiny soldiers have a deadline too.",
+      30
+     ]
+    ],
+    "learn": "Games Workshop sells to stores directly. New releases are announced Saturday and the store's pre-order is due by Tuesday."
+   }
+  ]
+ },
+ "guide:universal": {
+  "ep": "Universal Distribution (was Alliance Games)",
+  "trope": "The name change",
+  "scenes": [
+   {
+    "at": "now",
+    "title": "Same dragon, new sign",
+    "art": "sitcom-guide-universal",
+    "say": [
+     [
+      "walt",
+      "Who's Universal? I wanted Alliance for the D&D books.",
+      30
+     ],
+     [
+      "june",
+      "Same company. New name since last winter. Sign by hand, pay by card.",
+      70
+     ],
+     [
+      "walt",
+      "A new name and they still want my ink. I respect that.",
+      30
+     ]
+    ],
+    "learn": "Universal (formerly Alliance) carries D&D books, dice and games. Its forms must be signed by hand; start on card payment."
+   }
+  ]
+ },
+ "guide:acd": {
+  "ep": "ACD Distribution (Wisconsin)",
+  "trope": "The neighbor",
+  "scenes": [
+   {
+    "at": "now",
+    "title": "Down the road",
+    "art": "sitcom-guide-acd",
+    "say": [
+     [
+      "sam",
+      "Why order dice from Wisconsin when there's the whole internet?",
+      30
+     ],
+     [
+      "june",
+      "ACD is in Middleton. Short trip, fast boxes, one bill.",
+      70
+     ],
+     [
+      "sam",
+      "Local dice. Grass-fed.",
+      30
+     ]
+    ],
+    "learn": "ACD Distribution is a Wisconsin game distributor: a close-by source for board games, RPGs and dice."
+   }
+  ]
+ },
+ "guide:phd": {
+  "ep": "PHD Games (distributor)",
+  "trope": "The backup plan",
+  "scenes": [
+   {
+    "at": "now",
+    "title": "Plan B",
+    "art": "sitcom-guide-phd",
+    "say": [
+     [
+      "walt",
+      "Universal's out of the dungeon book. Again.",
+      30
+     ],
+     [
+      "june",
+      "PHD is our second source. Short form first, then the real one.",
+      70
+     ],
+     [
+      "walt",
+      "A doctor for the dungeon. Fine.",
+      30
+     ]
+    ],
+    "learn": "Keep a second game distributor, like PHD, for when the first is out of stock."
+   }
+  ]
+ },
+ "guide:wpn": {
+  "ep": "Wizards Play Network (D&D and Magic store program)",
+  "trope": "The overcommitment",
+  "scenes": [
+   {
+    "at": "now",
+    "title": "Eight chairs",
+    "art": "sitcom-guide-wpn",
+    "say": [
+     [
+      "sam",
+      "Let's join the wizard network! We sell D&D now!",
+      30
+     ],
+     [
+      "june",
+      "Selling just needs a distributor. The network wants eight seats to play.",
+      70
+     ],
+     [
+      "sam",
+      "...I'll count our chairs.",
+      30
+     ]
+    ],
+    "learn": "You can sell D&D without the Wizards Play Network. Join it only if the store will host games in a real play space."
+   }
+  ]
  }
 });
 })();

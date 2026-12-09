@@ -18,7 +18,7 @@ PSQL=(as_pg psql -h "$DIR" -p 54329 -U postgres -d postgres -v ON_ERROR_STOP=1 -
 "${PSQL[@]}" -c 'create extension if not exists pgcrypto with schema public' >/dev/null
 "${PSQL[@]}" < "$HERE/sql/stub-supabase.sql" >/dev/null
 # The order from supabase/README and go-live.sql: what was live before go-live, then go-live, then books, then secure last.
-ORDER=(setup sync private-areas staff-safety ask morning-run go-live books handover secure customers papers facts setup-status push ai-connect safekeep photos rentals ${EXTRA_SQL:-})
+ORDER=(setup sync private-areas staff-safety ask morning-run go-live books handover secure customers papers facts setup-status push ai-connect safekeep photos rentals bookmix ${EXTRA_SQL:-})
 for round in 1 2; do
   for f in "${ORDER[@]}"; do
     [ -f "$SB/$f.sql" ] || { echo "missing supabase/$f.sql"; exit 1; }
@@ -32,6 +32,7 @@ done
 "${PSQL[@]}" < "$HERE/sql/setup-status-test.sql" | grep -v "^ *[{(-]\|set_config\|^$"
 "${PSQL[@]}" < "$HERE/sql/ai-connect-test.sql" | grep -v "^ *[{(-]\|set_config\|^$"
 "${PSQL[@]}" < "$HERE/sql/safekeep-test.sql" | grep -v "^ *[{(-]\|set_config\|^$"
+"${PSQL[@]}" < "$HERE/sql/bookmix-test.sql" | grep -v "^ *[{(-]\|set_config\|^$"
 # The one-paste file: it must match its parts, then apply cleanly (twice) on a fresh database that has only the base files.
 cp "$SB/go-live-everything.sql" "$DIR/one-paste.sql"; bash "$REPO/tools/build-one-paste.sh" >/dev/null
 cmp -s "$SB/go-live-everything.sql" "$DIR/one-paste.sql" || { echo "FAIL: supabase/go-live-everything.sql is out of date; run: bash tools/build-one-paste.sh"; cp "$DIR/one-paste.sql" "$SB/go-live-everything.sql"; exit 1; }

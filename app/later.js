@@ -22,6 +22,7 @@
     'keepstock.js',
     'trends-data.js',
     'trends.js',
+    'bookmix.js',
     'shelf.js',
     'till.js',
     'inbox.js',
