@@ -514,6 +514,7 @@
       list.append(h('label',{class:'checkrow'+(x ? ' done' : '')}, tick,
         h('span',null, h('span',null,task), A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, why ? h('span',{class:'small muted cl-why'},' · '+why) : null, x ? h('span',{class:'small muted'},' · '+x.by.replace(' (sample)','')+' '+A.fmtTime(x.at)+(x.photo ? ' · photo' : '')) : null))); });
     card.append(list);
+    const upk = A.upkeepDueLine && A.upkeepDueLine(); if (upk) card.append(upk); // upkeep.js: cleaning and building upkeep that's due
     // one way to say something is wrong, instead of a link under every step
     const box = h('div',{class:'wrongbox',hidden:true});
     const pick = h('select',{'aria-label':'Which step'}, steps.map(t => h('option',{value:t},t)), h('option',{value:'Something else'},'Something else'));

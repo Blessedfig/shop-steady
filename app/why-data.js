@@ -129,7 +129,12 @@
       ev:[['NIST\'s password rules say not to make people change passwords on a schedule, but to force a change when there is evidence a password has been compromised. Someone who knew it leaving is the everyday case of that.', 'NIST SP 800-63B (SP 800-63-4), sec. 3.1.1.2', 'https://pages.nist.gov/800-63-4/sp800-63b.html'],
         ['Advice for small businesses: "As soon as an employee departs, remove their access," and when one leaves, change or reset a shared password immediately.', 'U.S. Chamber of Commerce CO-, 2025', 'https://www.uschamber.com/co/good-company/growth-studio/expert-secure-offboarding-tips'],
         ['In Wisconsin, a will or power of attorney can allow your executor or agent into your online accounts; a company\'s own online tool (like a legacy contact), if you set one, overrides the will for that account.', 'Wis. Stat. 711.04', 'https://law.justia.com/codes/wisconsin/chapter-711/section-711-04/']],
-      unsure:['NIST writes rules for systems that check passwords; applying "change on compromise" to a person leaving is our reading. The U.S. Chamber piece is expert advice, not a study.']}
+      unsure:['NIST writes rules for systems that check passwords; applying "change on compromise" to a person leaving is our reading. The U.S. Chamber piece is expert advice, not a study.']},
+    upkeep: {ic:'🧹', t:'Clean in the right order, check the building on a schedule', strength:'some',
+      deep:['Professional cleaning follows two rules: high to low and clean to dirty, so nothing gets cleaned twice and nothing dirty touches something clean. The rest is a method for each job (sweep lanes toward one pile, mop figure 8s backing out the door) that a new person can learn in a minute.',
+        'Building upkeep is mostly small checks done on time: alarms monthly, filters monthly, extinguishers monthly and yearly. Each is cheap; missing one is how a small problem becomes a closed day.'],
+      ev:(window.SSUpkeepData ? ['cdcproc','oshawws','usfa','oshafire','energystar','epaleak'].map(k => SSUpkeepData.SRC[k]).map(([c, w, u]) => [c, w, u]) : []),
+      unsure:['These are official guidance and professional methods, not studies of how much a clean store sells. The CDC cleaning order is written for health care; it carries to a store in direction.']}
   };
 
   // Each screen: [one-line why, for the person on it; the theme that backs it (optional)].
@@ -189,6 +194,9 @@
     guides:['Exact steps for every vendor and connection, so nobody has to know it already.', 'training'],
     vendorbasics:['How wholesale works, so ordering stops feeling like a secret.', 'training'],
     skills:['What you can already do alone, so the app stops explaining it.', 'training'],
+    turnover:['Every step with its why, and your own way saved right where you do it, so the next person does it the same and nobody has to ask what to buy.', 'upkeep'],
+    units:['One page per place: how to get in, what\'s different, what\'s planned and what it keeps on hand, so a stand-in can do it right the first time and the law and booking-site rules are already covered.', 'upkeep'],
+    upkeep:['The steps for every cleaning job and a schedule for the building, so nothing depends on someone remembering.', 'upkeep'],
     knowhow:['The way this store does it, so you never have to guess or wait for the owner to answer.', 'training'],
     know:['Learn it once, do it with help once, and it stops being something you worry about.', 'training'],
     teach:['Say it once and the app teaches it for you, every time, to every new person.', 'handoffs'],
@@ -210,6 +218,8 @@
     ownerpay:['Pay yourself on a schedule, and set aside the tax, before the month eats it.', 'cash'],
     week:['Last week in five numbers. Watching weekly beats a surprise at year end.', 'cash'],
     cashflow:['Can the bank account cover what\'s coming? Know before the bill arrives.', 'cash'],
+    stays:['Each unit\'s money in and money out on one line, so you know which rooms pay for themselves and what a booked night really leaves you.', 'cash'],
+    lines:['The store, the rentals and anything else you run, side by side, so one doesn\'t quietly carry another.', 'cash'],
     heading:['An honest read on the next three years, while there is still time to steer: keep going, fix a gap, or change course.', 'decisions'],
     space:['Where things sit decides what gets found and bought, and how many questions you answer; your room sizes also fill the tax split and license forms.', 'decisions'],
     facts:['Tell the app once and every screen has it: no fact typed twice, no two screens disagreeing, and a new manager finds it all in one place.', 'handoffs'],

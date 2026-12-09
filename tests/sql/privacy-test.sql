@@ -6,7 +6,7 @@
 \set ON_ERROR_STOP 1
 begin;
 insert into public.desk_members (email, role) values ('owner@test.local','owner'), ('desk@test.local','staff') on conflict (email) do update set role = excluded.role;
-delete from public.app_docs where key in ('shifts','inv','exp','pay');
+delete from public.app_docs where key in ('shifts','inv','exp','pay','stays');
 insert into public.app_docs (key, data, version) values
  ('pay',    '{"people":{"p1":{"rate":15,"email":"desk@test.local"},"p2":{"rate":18,"email":"other@test.local"}}}', 1),
  ('shifts', '{"v":1,"team":{"main":[{"id":"p1","n":"Dee"},{"id":"p2","n":"Ollie"}]},"punches":{"main":[
@@ -14,7 +14,8 @@ insert into public.app_docs (key, data, version) values
      {"id":"b","pid":"p2","who":"Ollie","in":"2026-12-01T15:00:00Z","out":"2026-12-01T21:00:00Z"},
      {"id":"c","pid":"p2","who":"Ollie","in":"2026-12-02T15:00:00Z","out":null}]}}', 1),
  ('inv',    '{"main":[{"isbn":"9780000000101","t":"Novel","cost":10.8,"price":18,"have":2}]}', 1),
- ('exp',    '[{"id":"e1","amt":40}]', 1);
+ ('exp',    '[{"id":"e1","amt":40}]', 1),
+ ('stays',  '{"stays":{"inc":[{"id":"s1","guest":"Pat","payout":242.5}]}}', 1);
 
 -- as the Front desk login
 set local role authenticated;
@@ -29,6 +30,8 @@ begin
   if d::text like '%cost%' then raise exception 'staff saw item costs: %', d; end if;
   select count(*) into n from public.read_docs(array['exp']);
   if n <> 0 then raise exception 'staff read expenses'; end if;
+  select count(*) into n from public.read_docs(array['stays']);
+  if n <> 0 then raise exception 'staff read rental money'; end if;
   select count(*) into n from public.app_docs where key in ('shifts','inv','exp');
   if n <> 0 then raise exception 'staff read masked areas straight from the table (% rows)', n; end if;
   -- saves keep what staff couldn't see

@@ -163,7 +163,8 @@
       if (part) out.append(h('div',{class:'gpart'}, h('div',null, h('b',null,'Your part'), h('p',{class:'small'}, part))));
       out.append(h('p',{class:'small muted'},'The rest of this lesson is for the owner and managers.')); return out; }
     out.append(h('div',{class:'card bas-gem'}, h('span',{class:'eyebrow'},'In one line'), h('p',{class:'bas-gem-t'}, gemOf(l)),
-      h('h2',null,'Do this'), progressBar(l), stepList(l)));
+      h('h2',null,'Do this'), progressBar(l), stepList(l),
+      l.pic && A.upkeepDiagram ? A.upkeepDiagram(l.pic) : null)); // a technique diagram (cleaning guides), only where the picture shows the method
     if (part) out.append(h('div',{class:'gpart'}, h('div',null, h('b',null,'Your part'), h('p',{class:'small'}, part))));
     put('now');
     const more = h('details',{class:'bas-more'}, h('summary',{class:'btn ghost'}, 'Tell me more: why, the numbers, the stories and the deep parts'));

@@ -203,7 +203,7 @@ grant execute on function public.security_status() to authenticated;
 -- Shift leads, managers and the owner see everything as before. The app reads through read_docs(), which does the
 -- hiding; Front desk logins can't read those three areas straight from the table any more.
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays') $$;
 grant execute on function public.private_doc(text) to authenticated;
 create or replace function public.masked_doc(k text) returns boolean language sql immutable as $$
   select k in ('inv','receiving','shifts') $$;

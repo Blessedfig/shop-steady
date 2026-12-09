@@ -44,6 +44,7 @@
     staff:{n:24, t:'Hiring, fit and leading a small team (personality, co-owners, disclosure, turning people down)', report:'evidence/24-hiring-and-team.md', checked:'2026-12-07'},
     counter:{n:23, t:'Talking with customers at the counter (approach, greeting, upset customers, voice, meetings)', report:'evidence/23-counter-engagement.md', checked:'2026-12-07'},
     design:{n:21, t:'Why the app is built this way (learning science and design)', report:'evidence/21-app-design.md'},
+    upkeep:{n:21, t:'Cleaning and building upkeep (official guidance and custodial methods)', report:null, checked:'2026-12-06'},
     checkout:{n:6, t:'Customer experience: words, cues, setting, music, color', report:'evidence/06-customer-experience.md', checked:'2026-12-05'}
   };
   // [id, topic, claim (plain words), source label, url, year, design, n, effect, grade, fit, seen, uses]
@@ -398,6 +399,19 @@
     ['shopperm','facts','Shopify lets the owner set each staff member\'s permissions, so each person sees only what their job needs.','Shopify Help Center, Setting staff account permissions','https://help.shopify.com/manual/your-account/staff-accounts/staff-permissions',2026,'Vendor help page','n/a','Per-person permissions','official','direct','page, Dec 8 2026','lesson:shopifyconnect'],
     ['shophid','facts','HID barcode scanners emulate a keyboard: pair in system settings, test by scanning into a text field; the on-screen keyboard is hidden while one is connected; one barcode per scan.','Shopify Help Center, HID barcode scanners','https://help.shopify.com/en/manual/sell-in-person/hardware/barcode-scanners/hid-scanners',2026,'Vendor help page','n/a','Scanner acts as a keyboard','official','direct','full text, Dec 8 2026','lesson:scanner']
   ];
+  // Cleaning and upkeep (Dec 6 2026): the sources live once in upkeep-data.js (shared with the services app), each read
+  // on its own page; graded here as official guidance or a professional manual. Health-care and child-care guidance
+  // carries to a store in direction (fit 'partly').
+  if (window.SSUpkeepData){ const U = window.SSUpkeepData, PARTLY = ['cdcproc', 'cdcece'];
+    Object.entries(U.SRC).forEach(([k, [claim, src, url, st]]) => { const uses = U.GUIDES.filter(g => g.src.includes(k)).map(g => 'lesson:' + g.id);
+      ROWS.push(['up_' + k, 'upkeep', claim, src, url, null, st === 'official' ? 'Official rule or guidance' : 'Professional cleaning or conservation manual', 'n/a',
+        'How to do it, and how often', st, PARTLY.includes(k) ? 'partly' : 'direct', 'own page, Dec 6', uses.join(' ') || 'screen:upkeep']); }); }
+  // Rental units (Dec 7 2026): the rule sources in rental-data.js (Wisconsin lodging rule, Airbnb/Vrbo policy, cleaning
+  // industry), graded the same way. A booking site's policy is graded like a manual: it binds the listing, not the science.
+  if (window.SSRentalData){ const R = window.SSRentalData;
+    Object.entries(R.SRC).forEach(([k, [claim, src, url, st]]) => { const uses = R.RULES.filter(r => r.src.includes(k)).map(r => 'rule:' + r.id);
+      ROWS.push(['rn_' + k, 'upkeep', claim, src, url, null, st === 'official' ? 'Official rule or guidance' : st === 'platform' ? 'Booking platform policy' : 'Cleaning industry program', 'n/a',
+        'What a rental must do', st === 'official' ? 'official' : 'industry', 'direct', 'own page, Dec 7', uses.join(' ') || 'screen:units']); }); }
   const FINDINGS = {};
   ROWS.forEach(([id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses]) => {
     FINDINGS[id] = {id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses:uses.split(' '), checked:'2026-12-05'};
