@@ -2843,6 +2843,105 @@
       "prompt": "Afternoon in the shop. Walt leans on the counter beside a small old radio, frowning at it, one hand rubbing his forehead. Augustus stands across the counter, calm, holding a short paper list with three lines on it toward Walt, one eyebrow up. Sam peeks over Walt's shoulder at a tablet on the counter, curious. Placement, left to right: Walt, then Augustus (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
       "camera": "shop-A",
       "storyboard": false
+    },
+    {
+      "id": "sitcom-alone-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "june",
+        "margot"
+      ],
+      "where": "Working alone lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter evening, closing time. Camera C at the counter. June stands behind the counter on the right, store keys in one hand and her phone in the other, thumb over the screen; relaxed but alert: small closed-mouth smile, eyes on the phone. Margot stands in the front doorway on the left in her coat, gloves in one hand; approving: a small nod, warm half smile. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-downstairs-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june"
+      ],
+      "where": "Going downstairs lesson, cold open (NEEDS a basement-stairs set sheet before drawing) (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon. The top of old stone basement stairs behind a heavy wooden door in the back room. Walt is two steps down, flashlight in one hand, the other hand waving someone on behind him; cheerful, trusting: big open smile. June stands at the top of the stairs holding her tablet with its screen turned toward Walt; calm, firm: one eyebrow up, closed-mouth smile. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-kidsback-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "margot"
+      ],
+      "where": "Kids and closed rooms lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon. Camera B in the middle room by the back-room door. Sam crouches to a small child's eye level by the door, pointing down the hall; eager to help: wide grin. Margot stands to the right, one hand raised gently, smiling warmly at the child, glancing toward a parent browsing the shelves in the background. The child is seen from behind, only a small figure in a winter hat. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-protect-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "roscoe",
+        "walt"
+      ],
+      "where": "Protecting yourself lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon. Camera C at the counter. Roscoe stands on the customer side of the counter on the left, drawing a single line on a paper napkin with a pen, pressing hard; earnest for once: brows together, no grin. Walt leans on the counter from behind it on the right, arms folded, his cream mug beside him; thoughtful: head tilted, listening. No weapons shown anywhere. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-adult18-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "roscoe"
+      ],
+      "where": "A kid in the 18+ area lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon. Camera B in the middle room. Sam steps between a teenager (seen from behind, hoodie and backpack) and a shelf behind a short curtain, hands open, polite flustered smile. Roscoe stands to the right holding up a plain blank card between two fingers like an ID; deadpan: eyebrows up. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-askleave-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "margot"
+      ],
+      "where": "Asking someone to leave lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon. Camera A from the front door. Sam stands to the side of the open front door, not blocking it, one arm pointing outside; nervous but trying: shoulders squared, small brave smile. A customer seen from behind holds a cigarette by the window. Margot stands a few steps behind Sam, arms relaxed; calm backup: steady gaze. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-townsees-1",
+      "size": "1536x1024",
+      "setting": "augustus",
+      "cast": [
+        "walt",
+        "augustus"
+      ],
+      "where": "How the town sees your business lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Evening in Augustus's den. Walt sits on the edge of wingback L with an open cardboard carton on his knees, lifting out a plain wrapped box; excited: big grin. Augustus sits in wingback R, glass in hand; deadpan: one eyebrow up, not smiling. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-edgeposts-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "june",
+        "roscoe"
+      ],
+      "where": "Posting near the edge lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon. Camera C at the counter. June holds her phone up toward Roscoe, its screen a blur of notification bubbles with no readable text; gleeful: wide smile. Roscoe stands on the customer side, one thumb up, the other hand counting on his fingers; two-faced grin. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-pushback-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "augustus"
+      ],
+      "where": "When people push back lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon. Camera C at the counter. Walt holds up a blank paper flyer with both hands; rattled: brows up, mouth open. Augustus stands beside him on the customer side, one hand patting Walt's arm, the other on his cane; calm: soft deadpan smile. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
     }
   ],
   "settings": {

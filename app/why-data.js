@@ -144,6 +144,17 @@
         'Building upkeep is mostly small checks done on time: alarms monthly, filters monthly, extinguishers monthly and yearly. Each is cheap; missing one is how a small problem becomes a closed day.'],
       ev:(window.SSUpkeepData ? ['cdcproc','oshawws','usfa','oshafire','energystar','epaleak'].map(k => SSUpkeepData.SRC[k]).map(([c, w, u]) => [c, w, u]) : []),
       unsure:['These are official guidance and professional methods, not studies of how much a clean store sells. The CDC cleaning order is written for health care; it carries to a store in direction.']}
+      unsure:['NIST writes rules for systems that check passwords; applying "change on compromise" to a person leaving is our reading. The U.S. Chamber piece is expert advice, not a study.']}
+,
+    lonework: {ic:'🔦', t:'When you work alone, the danger is that help comes late', strength:'some',
+      deep:['Almost every day alone in a store is a quiet one. The rare bad moment (a fall on the basement stairs, a sudden illness, someone who means harm) hurts most because nobody knows to come. A check-in, a timer and a clear plan fix that for minutes a day.',
+        'In robberies, the people who got hurt were more often the ones who resisted, or who had no low-cash rule and no easy way out. So the plan keeps cash low, paths clear, and the rule simple: hand it over.'],
+      ev:(window.SSEvidence ? window.SSEvidence.evRows(['niosh2024lone','osha2024','faulkner2001','wellford1997']) : []),
+      unsure:['Most robbery research is from late-night convenience stores, and there is little research on which lone-worker check-in works best.']},
+    agelimit: {ic:'📋', t:'Write it down: the law runs on dates and notices', strength:'strong',
+      deep:['Asking someone to leave, keeping kids out of an 18+ section and putting out a smoker all have rules behind them. A written note with the date (who was told not to come back, what happened, the police report number) is what lets the law back you up later.'],
+      ev:(window.SSEvidence ? window.SSEvidence.evRows(['wis94313','wis101123','wis94811']) : []),
+      unsure:['This is general information about Wisconsin law, not legal advice.']}
   };
 
   // Each screen: [one-line why, for the person on it; the theme that backs it (optional)].
@@ -265,6 +276,10 @@
     away:['The owner already decided the everyday calls, so you can say yes without waiting, and the owner gets to be off for real.', 'fairness'],
     credits:['See who shaped this app and why: every rule behind these screens came from a working store owner, so the way it works is how a real store runs.', ''],
     safety:['A second sign-in step makes a stolen password far less useful.', 'signin'],
+    downstairs:['One tap before you go down means that if something goes wrong, your phone notices and somebody can come.', 'lonework'],
+    safetyplan:['Where the exits, the first aid and the panic button are, and the store\'s rules, so nobody has to think in the moment.', 'lonework'],
+    safetysign:['The sign at the size the law needs, so the store\'s no-weapons rule actually counts.', 'agelimit'],
+    incidents:['A dated note of what happened and who was told not to come back is what lets the law back you up next time.', 'agelimit'],
     access:['When someone leaves, the list tells you exactly what to change, so nobody who left can still get in, and the next person isn\'t locked out.', 'access'],
     connectai:['Ask your own AI and get answers from the store\'s real records instead of guesses, without giving it the keys: it reads at your level and every change waits for a person.', 'aiagent'],
     logins:['Everyone signs in as themselves, at their level: nobody sees more than they need.', 'signin'],

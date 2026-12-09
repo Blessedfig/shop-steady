@@ -111,6 +111,7 @@
       A.go(isOwner() ? 'social' : (A.viewOn('quests') ? 'quests' : 'post'));
     });
     v.append(f);
+    if (A.edgyWatch) A.edgyWatch(f.elements.caption); // staysafe.js: a warning (never a block) on political or edgy wording
     const mine = posts().filter(p => p.by === who && p.id !== (editing && editing.id)).sort((a,b) => b.at.localeCompare(a.at)).slice(0, 6);
     if (!editing && mine.length) v.append(h('div',{class:'card'}, h('h2',null,'Your posts'), h('div',{class:'list'}, mine.map(p => postLine(p, {mine:true})))));
   }
@@ -131,6 +132,7 @@
   function reviewCard(p){
     const cap = h('textarea',{rows:'4',maxlength:'1800','aria-label':'Caption'}, p.caption), note = h('input',{type:'text',maxlength:'200',placeholder:'Note for '+first(p.by)+' (what to change, or a thank-you)','aria-label':'Note'});
     const q = p.qid && A.quests ? A.quests.byId(p.qid) : null;
+    if (A.edgyWatch) setTimeout(() => A.edgyWatch(cap), 0);
     return h('div',{class:'card'}, postLine(p),
       q ? h('p',{class:'small muted'},'Quest: '+q.t+' · '+A.quests.reward(q)+(q.bonus ? '. Your OK counts the quest; you add the bonus to pay under Quests.' : '')) : null,
       checkBox(check(full(p), p.photo)),
