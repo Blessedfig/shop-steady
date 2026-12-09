@@ -330,6 +330,7 @@ ok(
 
     // checklists: the editor saves routines; the handbook and the checklist read the same steps
     await view('manager', '#/checklists');
+    await page.locator('summary', { hasText: 'Change the steps' }).click(); // ticking comes first, editing is one tap below (Dec 9)
     await page.locator('textarea[name=open]').fill('Count the drawer\nOpen sign on\nCheck the holds shelf');
     await page.locator('button', { hasText: 'Save checklists' }).click();
     await page.waitForTimeout(600);
