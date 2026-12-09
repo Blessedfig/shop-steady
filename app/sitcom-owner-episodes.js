@@ -4,7 +4,7 @@
 (function(){
   const D = window.SSSitcomData; if (!D) return;
   // drawn later (fresh ChatGPT chat per picture, art QA); listed as pending until each checked .webp is in ART
-  ['sitcom-hiremath-1'].forEach(id => { if (D.PENDING && !D.PENDING.includes(id)) D.PENDING.push(id); });
+  // All drawn and checked (Dec 8): nothing pending here.
   Object.assign(D.SCENES, {
     'lesson:ownerhealth': {ep:'The Cliff', trope:'The windfall that backfires', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-ownerhealth-1',

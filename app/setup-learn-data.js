@@ -96,7 +96,7 @@
   // Cold opens (sitcom.js). Script card until each still is drawn and checked; storyboards in _art/sets/storyboards.json.
   // Purpose rule: each gag is the lesson's mistake, and the takeaway is the fix.
   const SC = window.SSSitcomData;
-  if (SC && SC.PENDING) ['sitcom-scanner-1'].forEach(id => { if (!SC.PENDING.includes(id)) SC.PENDING.push(id); });
+  // All three cold opens drawn and checked (Dec 8): nothing pending here.
   if (SC) Object.assign(SC.SCENES, {
     'lesson:govorder': {ep:'Official Business', trope:'The con artist at the door', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-govorder-1',
