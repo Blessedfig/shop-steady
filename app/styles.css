@@ -1256,3 +1256,6 @@ a.qstype{text-decoration:none}
 .card ul.sec-plan,.card ul.sec-lessons{padding-left:0}
 .sec-part details>summary{min-height:28px;padding:.25rem 0;cursor:pointer}
 .sec-chips{margin-left:.35rem}
+/* Teach your store: the big talk button (Dec 9 2026) */
+.btn.knowmic{font-size:1.15rem;min-height:60px;padding:.8em 1.4em;width:100%;justify-content:center}
+.knowempty .row .btn{flex:1 1 auto}
