@@ -35,7 +35,7 @@
              'Loans and owner pay':['loans','ownerpay'], 'Cash':['safe']},
     people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payroll','payrollpaid','payrollsetup'],
              'Hiring':['hire'], 'Training and files':['training','skills','independence','hr'], 'Fair and clear':['calls'], 'Quests and bonuses':['quests'], 'Hear from the team':['teamvoice','voicesum']},
-    stock:  {'Shelves':['inventory','usedin','intake','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['titles','orders','catalogs','pricing','receiving','allin','talk','wantbook','listorder','tobuy','testbuys','orderlog','keepstock','trends','bookmix','mailwatch'],
+    stock:  {'Shelves':['inventory','usedin','intake','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['titles','orders','catalogs','pricing','receiving','allin','talk','wantbook','listorder','tobuy','testbuys','orderlog','keepstock','trends','bookmix','reinvest','mailwatch'],
              'Vendors':['vendors','vendorsetup'], 'Theft and cameras':['security']},
     grow:   {'Customers and community':['whois','customers','phone','custvoice','events','impact'], 'Get the word out':['social','post'], 'Plans':['decide','ripple','opps'], 'Your space':['space'], 'More':[]},
     learn:  {'Lessons':['basics','checkup','stories'], 'Why it works':['why','backing']},

@@ -136,6 +136,7 @@
     'intake.js',
     'talkorder.js',
     'reorder.js',
+    'reinvest.js',
     'independence.js',
     'changeline-data.js',
     'changeline.js',
