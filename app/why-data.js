@@ -231,6 +231,7 @@
     credits:['See who shaped this app and why: every rule behind these screens came from a working store owner, so the way it works is how a real store runs.', ''],
     safety:['A second sign-in step makes a stolen password far less useful.', 'signin'],
     access:['When someone leaves, the list tells you exactly what to change, so nobody who left can still get in, and the next person isn\'t locked out.', 'access'],
+    ownerexit:['Whose name is on the deed, the bank, the state filing and the logins is the store\'s real ownership. Set it up right once, and when someone leaves, take them off every one so nobody is left holding a key to your business.', 'access'],
     logins:['Everyone signs in as themselves, at their level: nobody sees more than they need.', 'signin'],
     alerts:['A notice when something needs you, instead of checking all day.', null],
     start:['The few things to set up first, in order. Everything else can wait.', null],

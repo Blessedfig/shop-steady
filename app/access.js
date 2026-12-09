@@ -232,6 +232,7 @@
       out.push(h('h2',null,'Someone\'s leaving'));
       x.leaving.forEach(L => out.push(leavingCard(L, redraw)));
       out.push(startLeaving(redraw));
+      if (isOwner()) out.push(h('p',{class:'small'}, 'An owner, partner or spouse leaving? The paper side (deed, bank, state and IRS filings) is in ', h('a',{href:'#/ownerexit'}, 'When an owner leaves'), '.'));
       // 3. plan
       out.push(h('h2',null,'If I can\'t run the store'));
       if (!expert) out.push(h('p',{class:'small'}, 'If something happens to the owner, the store\'s money, bills and customers still need someone with the right to act. This is who, and where everything is.'));
