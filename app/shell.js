@@ -299,7 +299,12 @@
     current = m && VIEWS[m[1]] && viewOn(m[1]) ? m[1] : 'home';
     param = m && m[2] ? decodeURIComponent(m[2]) : '';
     renderNav(current); netbar();
-    const main = $('main'); main.textContent = '';
+    const main = $('main');
+    // Redrawing the screen someone is on (a sync, a save): keep the sections they opened and the page height,
+    // so the page doesn't jump back up while they read (Christian, Dec 9: a lesson jumped to the top).
+    const keep = same ? openParts(main) : null;
+    if (same) main.style.minHeight = main.offsetHeight + 'px';
+    main.textContent = '';
     document.body.classList.toggle('simple', simple());
     document.body.classList.toggle('stafflogin', window.SSApp.myRole === 'staff');
     const view = h('div',{class:'view'});
@@ -327,8 +332,17 @@
     if (A.timing) A.timing.decorate(view, blocked ? '' : current);
     main.append(view);
     lastHash = location.hash;
+    if (keep) reopen(main, keep);
     window.scrollTo(0, same ? y : 0);
+    if (same) setTimeout(() => { main.style.minHeight = ''; }, 2000); else main.style.minHeight = '';
   }
+  // Open <details> sections, named by their summary text (and which one of that name), so a redraw can open them again.
+  const partKey = (d, seen) => { const t = ((d.querySelector('summary') || {}).textContent || '').trim().slice(0, 80);
+    seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };
+  function openParts(main){ const seen = {}, out = new Set();
+    main.querySelectorAll('details').forEach(d => { const k = partKey(d, seen); if (d.open) out.add(k); }); return out; }
+  function reopen(main, keep){ if (!keep.size) return; const seen = {};
+    main.querySelectorAll('details').forEach(d => { if (keep.has(partKey(d, seen)) && !d.open) d.open = true; }); }
   window.addEventListener('hashchange', () => { if (!$('app').hidden) route(); });
 
   // Front desk (and everyone on a phone, see styles.css) gets a slim header: the level and store switchers, Password and Sign out sit behind one Menu button.
