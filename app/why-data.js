@@ -125,7 +125,12 @@
       ev:[['NIST\'s password rules say not to make people change passwords on a schedule, but to force a change when there is evidence a password has been compromised. Someone who knew it leaving is the everyday case of that.', 'NIST SP 800-63B (SP 800-63-4), sec. 3.1.1.2', 'https://pages.nist.gov/800-63-4/sp800-63b.html'],
         ['Advice for small businesses: "As soon as an employee departs, remove their access," and when one leaves, change or reset a shared password immediately.', 'U.S. Chamber of Commerce CO-, 2025', 'https://www.uschamber.com/co/good-company/growth-studio/expert-secure-offboarding-tips'],
         ['In Wisconsin, a will or power of attorney can allow your executor or agent into your online accounts; a company\'s own online tool (like a legacy contact), if you set one, overrides the will for that account.', 'Wis. Stat. 711.04', 'https://law.justia.com/codes/wisconsin/chapter-711/section-711-04/']],
-      unsure:['NIST writes rules for systems that check passwords; applying "change on compromise" to a person leaving is our reading. The U.S. Chamber piece is expert advice, not a study.']}
+      unsure:['NIST writes rules for systems that check passwords; applying "change on compromise" to a person leaving is our reading. The U.S. Chamber piece is expert advice, not a study.']},
+    security: {ic:'📹', t:'Take away the chance, not the customer', strength:'strong',
+      deep:['Most shoplifting is a chance taken in a busy moment, in a corner nobody sees. A hello, a counter that sees the room and a camera with a screen by the door take the chance away. None of it needs suspecting anyone.',
+        'Watching people for how they look does the opposite: it misses the people who really steal and drives off the good customers you were trying to protect.'],
+      ev:(window.SSEvidence ? window.SSEvidence.evRows(['hayes2011','dabney2004','blanco2008','piza2019','nrf2023','riteaid2023']) : []),
+      unsure:['Almost all of this research is from chains and drugstores; no one has measured theft or cameras in small downtown stores. Your own counts are the test.']}
   };
 
   // Each screen: [one-line why, for the person on it; the theme that backs it (optional)].
@@ -230,6 +235,7 @@
     hr:['One file per person. Medical papers stay out of it, by law and by respect.', 'medical'],
     credits:['See who shaped this app and why: every rule behind these screens came from a working store owner, so the way it works is how a real store runs.', ''],
     safety:['A second sign-in step makes a stolen password far less useful.', 'signin'],
+    security:['Know what theft really costs, put cameras where they help, and watch what people do, not who they are: fewer losses without treating a single customer like a suspect.', 'security'],
     access:['When someone leaves, the list tells you exactly what to change, so nobody who left can still get in, and the next person isn\'t locked out.', 'access'],
     logins:['Everyone signs in as themselves, at their level: nobody sees more than they need.', 'signin'],
     alerts:['A notice when something needs you, instead of checking all day.', null],
