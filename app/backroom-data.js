@@ -598,8 +598,7 @@
   });
 
   // Which screens offer which lessons: counter.js draws the optional "Learn this" strip from this (first = main lesson).
-  B.learnAt = Object.assign(B.learnAt || {}, {aichats:['aichats'], wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'],
-  B.learnAt = Object.assign(B.learnAt || {}, {phone:['dayoff','takeorder'], away:['dayoff'], wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'],
+  B.learnAt = Object.assign(B.learnAt || {}, {aichats:['aichats'], phone:['dayoff','takeorder'], away:['dayoff'], wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'],
     mailwatch:['orderonce','allin'], orderlog:['orderonce','allin'], keepstock:['keepmin','orderonce'], whois:['regulars'], regular:['regulars'],
     trends:['trends','keepmin'], bookmix:['bookmix','trends'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage'], expenses:['records','writeoffs']});
 
