@@ -174,6 +174,7 @@
       c.raw = {};
       c.merged = [];
       c.last = null;
+      c.done = [];
       c.round = sc.round || '';
       delete sc.devices[DEV];
     }
@@ -182,7 +183,13 @@
     if (!shared()) return;
     const c = C(),
       sc = SC();
-    sc.devices[DEV] = { who: A.me(), area: c.area || '', raw: Object.assign({}, c.raw), at: new Date().toISOString() };
+    sc.devices[DEV] = {
+      who: A.me(),
+      area: c.area || '',
+      raw: Object.assign({}, c.raw),
+      done: (c.done || []).slice(),
+      at: new Date().toISOString(),
+    };
   }
   function allRaw() {
     if (!shared()) return C().raw;
@@ -527,6 +534,9 @@
             : null,
         ),
       );
+    // step 1b: scan-in day. The whole-store count doubles as a new person's tour of the store:
+    // they pick the next section, read what the manager wrote about it, scan it shelf by shelf, then say one thing they noticed.
+    scanDay(v, c, isMgr);
     // step 2: scan
     // a paired scanner counts here even when the box doesn't have focus; the camera button uses scan.js
     const scanF = A.scanner.field(code => doScan(code), {
@@ -963,6 +973,7 @@
                 c.merged = [];
                 c.last = null;
                 c.n = 0;
+                c.done = [];
                 if (shared()) {
                   const sc = SC();
                   sc.round = Math.random().toString(36).slice(2, 10);
@@ -1016,6 +1027,244 @@
         ),
       );
     }
+  }
+
+  // ---------- scan-in day (the count as an onboarding ritual) ----------
+  // Sections and their "learn while you scan" notes live in S().scans.plan (shared, written by managers).
+  // Each phone keeps its own finished sections in c.done and publishes them with its scans, so two people
+  // finishing sections at the same moment never overwrite each other.
+  const DEFAULT_SECTIONS = [
+    [
+      'Front table and new releases',
+      'What we feature and why. Notice which books have the most copies: those are the bets.',
+    ],
+    ['Manga', 'Shelved by publisher, then series, then volume number. Gaps in a series are the reorder list.'],
+    ['Graphic novels and comics', 'Notice which series have volume 1 in stock. New readers always start there.'],
+    [
+      'Kids and young adult',
+      'Picture books, early readers, middle grade, teen. Parents ask by age, so learn the age bands.',
+    ],
+    ['Fiction', 'By author last name. Notice the authors with a whole run of books: regulars ask for them by name.'],
+    ['Mystery, sci-fi and fantasy', 'By author. Series order matters here, the same as manga.'],
+    [
+      'Nonfiction sections',
+      'History, local and Wisconsin, nature, faith, self-help. Learn which shelf answers which question.',
+    ],
+    [
+      'Gifts and non-book items',
+      'Most have no barcode: use "Find it by name" and tap +1. Notice what is priced where.',
+    ],
+    [
+      'Back stock and holds',
+      'Extra copies and customer holds. Holds get counted too: they are still ours until picked up.',
+    ],
+    [
+      'Used books (stickered)',
+      'Only books with a used sticker. Unstickered used books are not in Shopify yet: leave them.',
+    ],
+  ];
+  function plan() {
+    const sc = SC();
+    if (!sc.plan || !Array.isArray(sc.plan.sections))
+      sc.plan = { sections: DEFAULT_SECTIONS.map(([n, tip]) => ({ n, tip })) };
+    return sc.plan;
+  }
+  function doneMap() {
+    const out = {};
+    const add = d =>
+      (d.done || []).forEach(x => {
+        if (x && x.n) out[x.n] = x;
+      });
+    if (shared()) Object.values(SC().devices).forEach(add);
+    else add(C());
+    return out;
+  }
+  function scanDay(v, c, isMgr) {
+    const p = plan(),
+      done = doneMap(),
+      secs = p.sections,
+      left = secs.filter(x => !done[x.n]),
+      cur = secs.find(x => x.n === c.area);
+    const startN = () => Object.values(c.raw).reduce((a, b) => a + b, 0);
+    const choose = x => {
+      c.area = x.n;
+      c.secStart = startN();
+      c.secAt = Date.now();
+      publish();
+      A.save();
+      A.route();
+    };
+    const card = h(
+      'details',
+      { class: 'card', open: !!cur || left.length > 0 },
+      h(
+        'summary',
+        null,
+        h('b', null, 'Scan-in day: learn the store by counting it'),
+        ' · ' + Object.keys(done).length + ' of ' + secs.length + ' sections done',
+      ),
+      h(
+        'p',
+        { class: 'small muted' },
+        'New on the team? Counting the store is how you learn it. Take the next section, read the note, scan every copy shelf by shelf, then tell us one thing you noticed. By the end you will know where everything lives.',
+      ),
+    );
+    if (cur && !done[cur.n]) {
+      const note = h('textarea', {
+        rows: '2',
+        maxlength: '300',
+        placeholder: 'e.g. Volume 3 of Spy x Family is missing; three cookbooks were in fiction',
+        'aria-label': 'One thing you noticed',
+      });
+      const n = startN() - (c.secStart || 0);
+      card.append(
+        h(
+          'div',
+          { class: 'item' },
+          h('b', null, 'Now scanning: ' + cur.n),
+          cur.tip ? h('p', null, cur.tip) : null,
+          h(
+            'ul',
+            { class: 'small' },
+            h('li', null, 'Go left to right, top shelf to bottom, the way people read.'),
+            h('li', null, "Anything in the wrong section: put it on the cart, don't scan it here."),
+            h('li', null, 'A beep means it counted. A low buzz means it is not in Shopify: set it aside.'),
+          ),
+          h('p', { class: 'small muted' }, n.toLocaleString() + ' scanned in this section so far.'),
+          h('label', { class: 'f' }, 'One thing you noticed (optional)', note),
+          h(
+            'div',
+            { class: 'row' },
+            h(
+              'button',
+              {
+                class: 'btn',
+                type: 'button',
+                onclick: () => {
+                  c.done = (c.done || [])
+                    .filter(x => x.n !== cur.n)
+                    .concat([
+                      {
+                        n: cur.n,
+                        who: A.me(),
+                        items: startN() - (c.secStart || 0),
+                        min: c.secAt ? Math.round((Date.now() - c.secAt) / 60000) : null,
+                        note: note.value.trim(),
+                        at: new Date().toISOString(),
+                      },
+                    ]);
+                  c.area = '';
+                  publish();
+                  A.save();
+                  toast(cur.n + ' done. Thank you!');
+                  A.route();
+                },
+              },
+              'This section is done',
+            ),
+            h(
+              'button',
+              {
+                class: 'btn quiet sm',
+                type: 'button',
+                onclick: () => {
+                  c.area = '';
+                  A.save();
+                  A.route();
+                },
+              },
+              'Pick a different one',
+            ),
+          ),
+        ),
+      );
+    } else if (left.length) {
+      card.append(
+        h('p', null, 'Pick a section nobody has done yet:'),
+        h(
+          'div',
+          { class: 'row' },
+          left.map(x => h('button', { class: 'btn ghost sm', type: 'button', onclick: () => choose(x) }, x.n)),
+        ),
+      );
+    } else
+      card.append(
+        h(
+          'p',
+          { class: 'msg' },
+          'Every section is counted. A manager can now check the differences below and update Shopify.',
+        ),
+      );
+    const fin = secs.filter(x => done[x.n]);
+    if (fin.length)
+      card.append(
+        h(
+          'ul',
+          { class: 'small' },
+          fin.map(x => {
+            const d = done[x.n];
+            return h(
+              'li',
+              null,
+              '✓ ' +
+                x.n +
+                ' · ' +
+                (d.who || 'Someone') +
+                ' · ' +
+                (d.items || 0).toLocaleString() +
+                ' scanned' +
+                (d.min ? ' in ' + d.min + ' min' : '') +
+                (isMgr && d.note ? ' · "' + d.note + '"' : ''),
+            );
+          }),
+        ),
+      );
+    if (isMgr) {
+      const ta = h(
+        'textarea',
+        { rows: '8', 'aria-label': 'Sections, one per line' },
+        secs.map(x => x.n + (x.tip ? ' | ' + x.tip : '')).join('\n'),
+      );
+      card.append(
+        h(
+          'details',
+          null,
+          h('summary', { class: 'small' }, 'Change the sections and notes (managers)'),
+          h(
+            'p',
+            { class: 'small muted' },
+            'One section per line, in the order you want them counted. After a | write what a new person should learn while scanning it.',
+          ),
+          ta,
+          h(
+            'button',
+            {
+              class: 'btn sm',
+              type: 'button',
+              onclick: () => {
+                const rows = ta.value
+                  .split('\n')
+                  .map(l => l.split('|'))
+                  .map(([n, ...t]) => ({
+                    n: String(n || '')
+                      .trim()
+                      .slice(0, 40),
+                    tip: t.join('|').trim().slice(0, 300),
+                  }))
+                  .filter(x => x.n);
+                if (!rows.length) return toast('Add at least one section');
+                SC().plan = { sections: rows };
+                A.save();
+                toast('Sections saved');
+                A.route();
+              },
+            },
+            'Save sections',
+          ),
+        ),
+      );
+    }
+    v.append(card);
   }
 
   A.countCatalog = async () => {

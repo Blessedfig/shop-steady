@@ -39,7 +39,8 @@
         T('reorder','See what needs reordering','The reorder list is built from what sold. Empty shelves are lost sales you never see.','#/inventory',10,{visit:true}),
         T('vendors','Learn how each vendor takes orders','Every vendor works differently: a website, an email to a rep, Faire. This is the list.','#/vendors',10,{visit:true}),
         T('order1','Build one order','Start one order from the reorder list. It waits as a draft until you send it.','#/orders',15,{visit:true}),
-        T('receive1','Check in a delivery','Counting boxes against the packing slip is how you catch short or damaged shipments in time to claim them.','#/receiving',10,{visit:true})]},
+        T('receive1','Check in a delivery','Counting boxes against the packing slip is how you catch short or damaged shipments in time to claim them.','#/receiving',10,{visit:true}),
+        T('scanday','Run a scan-in day with a new person','Counting the store section by section teaches a new person where everything lives, and fixes the numbers your reorder list is built from.','#/count',240,{visit:true})]},
       {t:'Customers', tasks:[
         T('so','Take the special orders course','Ordering a book in for someone is the quickest way to win a regular.','#/course/specialorders',4,{basic:true,auto:trained('specialorders')}),
         T('asked','Read what customers asked for','The things people asked for and you didn\'t have are your next best sellers.','#/voicesum',5,{visit:true}),
@@ -67,6 +68,7 @@
         T('reorder','See what needs reordering','Built from what sold, so you order what actually moves.','#/inventory',10,{visit:true}),
         T('vendors','Learn how each vendor takes orders','A website, a rep, Faire: each one is different.','#/vendors',10,{visit:true}),
         T('ordering','Take the ordering course','Minimums, terms and when to order for the holidays.','#/course/ordering',4,{basic:true,auto:trained('ordering')}),
+        T('scanday','Run a scan-in day with a new person','Each new person counts a few sections: they learn the store, and Shopify\'s numbers get fixed.','#/count',240,{visit:true}),
         T('receive1','Check in a delivery','Catch short or damaged boxes while you can still claim them.','#/receiving',10,{visit:true})]},
       {t:'Your team', tasks:[
         T('training','See who has finished which training','Gaps here are the mistakes you will see at the counter.','#/training',5,{visit:true}),
