@@ -26,6 +26,8 @@ jobs:
         run: for f in shop-steady/app/*.js shop-steady/app/lib/*.js; do node --check "$f"; done
       - name: Offline file list (every cached file exists)
         run: node shop-steady/tests/sw-shell-test.js
+      - name: Kinds of business (every kind complete, every number sourced)
+        run: node shop-steady/tests/biztypes-test.js
       - name: Product fixer tests
         run: |
           node shop-steady/tests/fixrules-test.js

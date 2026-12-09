@@ -1225,3 +1225,10 @@ dl.kv dt{font-weight:600}dl.kv dd{margin:0}
 .dtown{display:grid;gap:.45rem}
 .dtown textarea,.dtown input{width:100%}
 .dtsrc{margin:.2rem 0 0 1rem;padding:0}
+/* What do you run? (biztypes) */
+.bizfam{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:#6B5E48;margin:1rem 0 .1rem}
+.bizpick .qstypes,.view>.qstypes{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.bizpick .qstype{min-height:52px;padding:.6rem .75rem}
+a.qstype{text-decoration:none}
+.biztable{width:100%;border-collapse:collapse}.biztable th,.biztable td{text-align:left;vertical-align:top;padding:.45rem .3rem;border-top:1px solid #EEE6D8}
+.biztable th{width:38%;font-weight:600}

@@ -25,7 +25,7 @@
     Q.forEach(([k, q, opts]) => {
       const g = h('div',{class:'qstypes',role:'radiogroup','aria-label':q}, opts.map(([v, t, sub]) => {
         const b = h('button',{type:'button',class:'qstype',role:'radio','aria-checked':String(pick[k] === v),onclick:() => { pick[k] = v; g.querySelectorAll('.qstype').forEach(x => x.setAttribute('aria-checked', String(x === b))); }},
-          h('b',null,t), h('span',{class:'small'},sub)); return b; }));
+          h('b',null,t), h('span',{class:'small'}, A.word ? sub.replace('your book is in', A.word('ready')) : sub)); return b; }));
       box.append(h('h2',null,q), g);
     });
     box.append(h('p',{class:'small muted'},'Every person in the store sees the app this way. Change it any time under Settings › How your store talks.'),

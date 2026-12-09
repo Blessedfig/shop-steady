@@ -17,7 +17,7 @@
   const today = () => A.isoDay(new Date());
   const G = () => { const s = S(); const g = s.govpath = s.govpath && typeof s.govpath === 'object' ? s.govpath : {};
     g.a = g.a || {}; g.done = g.done || {}; g.view = g.view || 'order'; g.tab = g.tab || {};
-    if (!g.a.type){ const st = A.site && A.site().type, t = D.TYPES.find(x => x.site && x.site === st); if (t) g.a.type = t.id; }
+    if (!g.a.type){ const st = A.site && A.site().type, gv = A.btype && A.btype().gov, t = (gv && D.TYPES.find(x => x.id === gv)) || D.TYPES.find(x => x.site && x.site === st); if (t) g.a.type = t.id; }
     return g; };
   const answers = () => { const g = G(), a = Object.assign({}, g.a);
     D.QUESTIONS.forEach(q => { if (!(q[0] in a) || !q[3](a)) a[q[0]] = q[3](a) ? q[4] : undefined; });

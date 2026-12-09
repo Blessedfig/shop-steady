@@ -124,7 +124,7 @@
   // Opening and closing lists are store routines (facts.js, table store_routines) once supabase/facts.sql has run:
   // the same rows the training database, the handbook and June read. Before that, the list saved here.
   const lists = () => { const f = A.facts && A.facts.checklist('open'); if (f && (f.length || (A.facts.checklist('close') || []).length)) return {open:f, close:A.facts.checklist('close') || []};
-    return X().lists[S().site] || CHECKLISTS[A.site().type] || CHECKLISTS.retail; };
+    return X().lists[S().site] || A.btype().checklists || CHECKLISTS[A.site().type] || CHECKLISTS[A.btype().base] || CHECKLISTS.retail; };
   const person = n => team().find(p => p.n === n);
   const whoAmI = () => { // in the test version, "View as" picks a sample person of that tier
     const t = team().find(p => p.tier === S().tier) || team()[0]; return t ? t.n : '';
@@ -554,7 +554,7 @@
           else { const hint = A.clockHint(); if (hint) v.append(h('p',{class:'small muted'}, hint)); }
           return; }
         // No PIN needed: it can only add a quick note (jot.js), then it comes straight back here.
-        if (A.VIEWS.jot && A.viewOn('jot')) v.append(h('a',{class:'btn ghost kioskcard',href:'#/jot',style:'display:block;text-align:center;min-height:3rem;font-size:1.1rem'},'✍️ A customer wants a book'));
+        if (A.VIEWS.jot && A.viewOn('jot')) v.append(h('a',{class:'btn ghost kioskcard',href:'#/jot',style:'display:block;text-align:center;min-height:3rem;font-size:1.1rem'},'✍️ ' + ((A.VIEWS.jot && A.VIEWS.jot.t) || 'A customer wants a book')));
         if (A.demo) v.append(h('p',{class:'small muted'},'Sample PINs: 1111 or 2222 staff, 3333 manager, 9999 owner.'));
         // Ways out: a manager taps in with their PIN. If no manager or owner has a PIN yet, leave right here.
         // Anyone can sign the device out, which also ends store mode (getting back in needs the email sign-in).

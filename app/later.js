@@ -8,6 +8,7 @@
     'receiptread.js',
     'setup.js',
     'start.js',
+    'biztypes.js',
     'golive.js',
     'shifts.js',
     'voice.js',

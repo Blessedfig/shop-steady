@@ -27,16 +27,21 @@
     if (A.trial) A.trial.setupStart();
     const i = Math.min(Q().step || 0, STEPS.length - 1), here = A.site();
     const card = h('div',{class:'card qs'}, dots(i), h('span',{class:'eyebrow'}, 'Step '+(i+1)+' of '+STEPS.length+' · '+STEPS[i]));
-    v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'},'Quick start'), h('h1',null,'Get your store running')), card);
+    v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'},'Quick start'), h('h1',null,'Get your business running')), card);
 
     if (i === 0){
       let type = here.type;
-      const name = h('input',{type:'text',maxlength:'60',value:/Blessed Fig|Upstairs stays/.test(here.name) && !A.demo ? '' : here.name,placeholder:'Main Street Books','aria-label':'Store name'});
-      const pick = h('div',{class:'qstypes',role:'radiogroup','aria-label':'What kind of business'}, Object.entries(D.BUSINESS_TYPES).map(([id, t]) => {
-        const b = h('button',{type:'button',class:'qstype',role:'radio','aria-checked':String(id === type),onclick:() => { type = id; pick.querySelectorAll('.qstype').forEach(x => x.setAttribute('aria-checked', String(x === b))); }},
-          h('span',{class:'ic','aria-hidden':'true'}, TYPE_ICON[id] || '🏪'), t.name); return b; }));
-      card.append(h('h2',null,'What\'s your store called?'), name, h('h2',null,'What kind of business is it?'), pick,
-        h('p',{class:'small muted'},'This picks the words the app uses and which tools start switched on. You can change it later under Setup.'),
+      const name = h('input',{type:'text',maxlength:'60',value:/Blessed Fig|Upstairs stays/.test(here.name) && !A.demo ? '' : here.name,placeholder:'Main Street Books','aria-label':'Business name'});
+      // What do you run? Grouped by family (biztypes-data.js), with an honest tag on kinds still in their starter version.
+      const fams = (D.BIZ && D.BIZ.FAMILIES) || [['', '']];
+      const pick = h('div',{class:'bizpick',role:'radiogroup','aria-label':'What do you run?'});
+      const typeBtn = (id, t) => { const b = h('button',{type:'button',class:'qstype',role:'radio','aria-checked':String(id === type),onclick:() => { type = id; pick.querySelectorAll('.qstype').forEach(x => x.setAttribute('aria-checked', String(x === b))); }},
+          h('span',{class:'ic','aria-hidden':'true'}, t.ic || TYPE_ICON[id] || '🏪'), t.name, t.depth === 'starter' ? h('span',{class:'small muted'},'Starter version') : null); return b; };
+      fams.forEach(([f, label]) => { const ids = Object.keys(D.BUSINESS_TYPES).filter(id => (D.BUSINESS_TYPES[id].fam || '') === f); if (!ids.length) return;
+        pick.append(h('h3',{class:'bizfam'}, label), h('div',{class:'qstypes'}, ids.map(id => typeBtn(id, D.BUSINESS_TYPES[id])))); });
+      card.append(h('h2',null,'What\'s your business called?'), name, h('h2',null,'What do you run?'),
+        h('p',{class:'small'}, 'Not open yet? ', h('a',{href:'#/whatittakes'},'See what it takes to run one'), ' before you set anything up.'), pick,
+        h('p',{class:'small muted'},'This picks the words the app uses, today\'s checklist and which tools start switched on. You can change it later under Setup.'),
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => {
           const st = S().setup[here.id] = S().setup[here.id] || {};
           if (name.value.trim()) st.name = name.value.trim();
@@ -91,9 +96,9 @@
       if (A.trial) A.trial.setupDone();
       Q().done = true; A.save(true);
       const url = location.origin + location.pathname.replace(/index\.html$/, '');
-      card.append(h('h2',null,'🎉 Your store is running'),
+      card.append(h('h2',null,'🎉 Your '+A.word('place')+' is running'),
         h('ol',{class:'qsnext'},
-          h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for a '+(A.btype().name || 'shop').toLowerCase()+'. Change any step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),
+          h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for '+(/^[aeiou]/i.test(A.btype().name || 's') ? 'an ' : 'a ')+(A.btype().name || 'shop').toLowerCase()+'. Change any step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),
           h('li',null, h('b',null,'Set up the store tablet. '), 'Open this link on it, sign in, and tap Store mode. Everyone clocks in there with their PIN. ',
             h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy(url, e.target)},'Copy the link')),
           h('li',null, h('b',null,'Tell your team about the link at the bottom of every screen. '), '"Something here confusing?" sends you a note, so you find out what to explain or fix.')),
