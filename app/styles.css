@@ -1085,3 +1085,10 @@ a.crumb,.backhome,.view > a:first-child{min-height:44px;display:inline-flex;alig
 .chip.gp-county{background:var(--amber-soft);color:var(--amber)}
 .chip.gp-city{background:var(--sky-soft);color:var(--sky)}
 @media (max-width:520px){.gp-copy{grid-template-columns:1fr auto}.gp-copy>.small.muted{grid-column:1/-1}}
+/* What do you run? (biztypes) */
+.bizfam{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:#6B5E48;margin:1rem 0 .1rem}
+.bizpick .qstypes,.view>.qstypes{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.bizpick .qstype{min-height:52px;padding:.6rem .75rem}
+a.qstype{text-decoration:none}
+.biztable{width:100%;border-collapse:collapse}.biztable th,.biztable td{text-align:left;vertical-align:top;padding:.45rem .3rem;border-top:1px solid #EEE6D8}
+.biztable th{width:38%;font-weight:600}
