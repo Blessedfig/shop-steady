@@ -1177,3 +1177,10 @@ dl.kv dt{font-weight:600}dl.kv dd{margin:0}
 .cl-vendors input{min-width:6rem;width:100%}
 .cl-ladder li{margin:.3rem 0}
 @media (max-width:600px){.cl-vendors table,.cl-vendors tbody,.cl-vendors tr,.cl-vendors td{display:block}.cl-vendors thead{display:none}.cl-vendors tr{border:1px solid var(--line);border-radius:12px;padding:.5rem;margin:.5rem 0}.cl-vendors td::before{content:attr(data-l);display:block;font-size:.8rem;color:var(--muted)}}
+/* Order a book: edition cards (cover, format, publisher, year, why it's on top) */
+.wb-ed{grid-template-columns:56px 1fr;align-items:start;gap:.8rem}
+.wb-ed .wb-edtext{display:grid;gap:.2rem;min-width:0}
+.wb-ed .chip{justify-self:start}
+.wb-star{border-color:var(--calm);box-shadow:0 0 0 2px var(--calm-soft)}
+.wb-cover{width:56px;height:84px;object-fit:cover;border-radius:6px;background:var(--sky-soft)}
+.wb-nocover{display:grid;place-items:center;font-size:1.6rem}

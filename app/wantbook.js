@@ -400,6 +400,206 @@
     if (o && o.id === 'direct' && o.cost == null) no.push("Wait for the publisher's quote.");
     return { ok: !no.length, why: no };
   }
+  // ---------- which book, which edition (Christian, Dec 9 2026, testing Huck Finn for a customer) ----------
+  // "There's so many versions it is a confusing mess. We should probably scan our publishers and vendors first."
+  // So: the store's own shelf and vendor lists come first; then different BOOKS are kept apart from EDITIONS of the
+  // same book; then only editions a store can actually order new are shown (an ISBN, printed recently, in English,
+  // a print book, not a print-on-demand reprint of an old public-domain text), with the ones from the store's open
+  // accounts on top. Everything else is one tap away, never hidden for good.
+  const normT = t =>
+    String(t || '')
+      .toLowerCase()
+      .replace(/&/g, ' and ')
+      .replace(/[^a-z0-9 ]+/g, ' ')
+      .replace(/\b(the|a|an)\b/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const COLLECTION =
+    /\b(novels|works|collected|complete|omnibus|box(ed)? set|collection|selected|three|trilogy|stories)\b|\/| and other /i;
+  // Different books behind a title search. same = this IS the book they asked for (title match), other = a different book.
+  function worksFrom(docs, q) {
+    const want = normT(q),
+      out = [];
+    (docs || []).forEach(d => {
+      const t = normT(d.title),
+        author = (d.author_name || [])[0] || '';
+      const guide =
+        /notes|study guide|sparknotes|cliffs|summary|analysis|teacher|workbook|lesson plan|unit plan|quiz/i.test(
+          (d.title || '') + ' ' + author,
+        );
+      const same =
+        !!want &&
+        !guide &&
+        (t === want ||
+          (t.length > 3 && want.includes(t) && t.split(' ').length >= 2) ||
+          (want.length > 3 &&
+            (' ' + t + ' ').includes(' ' + want + ' ') &&
+            !COLLECTION.test(d.title) &&
+            t.split(' ').length - want.split(' ').length <= 3));
+      const w = {
+        key: d.key,
+        keys: [d.key],
+        title: d.title,
+        author,
+        year: d.first_publish_year || '',
+        editions: +d.edition_count || 0,
+        same,
+        collection: COLLECTION.test(d.title || '') && !same,
+      };
+      // Open Library often has the same book twice (two "works"): fold them into one.
+      const twin = out.find(x => normT(x.title) === t && normT(x.author) === normT(author));
+      if (twin) {
+        twin.keys.push(d.key);
+        if (w.editions > twin.editions) {
+          twin.key = d.key;
+        }
+        twin.editions += w.editions;
+        return;
+      }
+      out.push(w);
+    });
+    return out.sort((a, b) => b.same - a.same || b.editions - a.editions);
+  }
+  // Publishers that reprint old public-domain books on demand: no returns, no trade discount, often poor copies.
+  const POD =
+    /createspace|independently published|lulu|wentworth|creative media partners|legare street|forgotten books|hansebooks|alpha editions|bibliolife|biblio ?bazaar|kessinger|nabu|fb ?& ?c|gale,? ecco|outlook verlag|prabhat|sagwan|digireads|dalmatian|blurb|book on demand|books on demand|createspace|kindle direct|wildside|tredition|reprint services|pantianos|chump change|samaira|maple press|grapevine india|fingerprint|general books|nuvision|echo library|1st world|aegitas|sovereign|wisehouse|anboco|mint editions|bottom of the hill/i;
+  // Trade publishers outside the big groups whose classics stay in print for decades.
+  const TRADE =
+    /norton|oxford|cambridge|dover|wordsworth|barnes|bedford|modern library|library of america|everyman|vintage|signet|bantam|puffin|scribner|harper|penguin|chronicle|candlewick|bloomsbury|graywolf|new directions|nyrb|new york review/i;
+  const NOT_PRINT = /e-?book|electronic|kindle|audio|cd|cassette|mp3|braille|microform|online/i;
+  const yearOf = s => {
+    const m = /(1[5-9]\d\d|20\d\d)/.exec(String(s || ''));
+    return m ? +m[1] : 0;
+  };
+  function fmtOf(e) {
+    const f = String(e.physical_format || '').toLowerCase();
+    if (/mass/.test(f)) return 'Mass market paperback';
+    if (/hard|cloth|library binding/.test(f)) return 'Hardcover';
+    if (/paper|soft|trade/.test(f)) return 'Paperback';
+    if (/board/.test(f)) return 'Board book';
+    return f ? f.replace(/^./, c => c.toUpperCase()) : '';
+  }
+  // The store's own facts for one ISBN: on the shelf (inventory / Shopify) and in its vendor lists (catalog search).
+  // mine: {[isbn13]: {onhand, price, cover, offers:[{vendor, availability}], fmt, pub, year, title}}
+  // set: the list-order settings (which accounts are open, discounts).
+  function vendorOf(isbn, pub, set) {
+    const g = LO.groupOf(isbn, pub).g,
+      r = LO.routeOf(g, set),
+      c = LO.chan(set, r.pick);
+    return {
+      g,
+      ch: r.pick,
+      t: c.t.replace(/ \(.*\)$/, ''),
+      off: c.off,
+      direct: /direct/.test(c.t) && r.pick !== 'direct',
+    };
+  }
+  function cleanEditions(entries, mine, set) {
+    mine = mine || {};
+    set = set || { target: 0.5, channels: {} };
+    const seen = new Set(),
+      keep = [],
+      hidden = { noIsbn: 0, old: 0, pod: 0, lang: 0, notPrint: 0 };
+    const thisYear = new Date().getFullYear();
+    (entries || []).forEach(e => {
+      const isbn =
+        []
+          .concat(e.isbn_13 || [], e.isbn_10 || [])
+          .map(LO.isbn13)
+          .find(Boolean) || '';
+      const pub = (e.publishers || [])[0] || '',
+        year = yearOf(e.publish_date),
+        m = isbn && mine[isbn];
+      if (!isbn) {
+        hidden.noIsbn++;
+        return;
+      }
+      if (seen.has(isbn)) return;
+      seen.add(isbn);
+      if (!m) {
+        // what the store already has or can get from its own vendors is never hidden
+        if (NOT_PRINT.test(e.physical_format || '')) {
+          hidden.notPrint++;
+          return;
+        }
+        const langs = (e.languages || []).map(l =>
+          String(l.key || l)
+            .split('/')
+            .pop(),
+        );
+        if (langs.length && !langs.includes('eng')) {
+          hidden.lang++;
+          return;
+        }
+        if (POD.test(pub) || (/^9798/.test(isbn) && !pub)) {
+          hidden.pod++;
+          return;
+        }
+        // Old printings: only from publishers we don't know (a 1994 Dover Thrift is still sold new; a 1950 one-off isn't).
+        const known = LO.groupOf(isbn, pub).g !== 'other' || pressOf(isbn, pub) || TRADE.test(pub);
+        if (!year || (year < thisYear - 30 && !known)) {
+          hidden.old++;
+          return;
+        }
+      }
+      const v = vendorOf(isbn, pub || (m && m.pub), set),
+        fmt = (m && m.fmt) || fmtOf(e);
+      const onhand = m && m.onhand > 0 ? m.onhand : 0,
+        offers = (m && m.offers) || [];
+      const inFeed = offers.some(o => o.availability === 'in_stock' || o.availability === 'low');
+      const score =
+        (onhand ? 100 : 0) +
+        (inFeed ? 60 : offers.length ? 30 : 0) +
+        (v.direct ? 40 : v.off != null && v.ch !== 'amazon' ? 25 : 0) +
+        (v.g !== 'other' ? 10 : 0) +
+        (/^Paperback/.test(fmt) ? 6 : /^Mass/.test(fmt) ? 4 : /^Hard/.test(fmt) ? 2 : 0) +
+        Math.max(0, (year || 0) - (thisYear - 30)) / 10;
+      keep.push({
+        isbn,
+        title: (m && m.title) || e.title || '',
+        sub: e.subtitle || '',
+        pub: pub || (m && m.pub) || '',
+        year: year || (m && m.year) || '',
+        fmt,
+        pages: +e.number_of_pages || 0,
+        cover:
+          (m && m.cover) ||
+          (e.covers && e.covers[0] > 0 ? 'https://covers.openlibrary.org/b/id/' + e.covers[0] + '-M.jpg' : ''),
+        list: (m && m.price) || 0,
+        onhand,
+        offers,
+        inFeed,
+        v,
+        score,
+      });
+    });
+    keep.sort((a, b) => b.score - a.score || (+b.year || 0) - (+a.year || 0));
+    // One card per publisher + format: the newest printing stands for the rest (they are the same book to the customer).
+    const top = [],
+      more = [],
+      key = x => normT(x.pub).split(' ').slice(0, 2).join(' ') + '|' + x.fmt;
+    const used = new Set();
+    keep.forEach(x => {
+      if (top.length < 4 && !used.has(key(x))) {
+        used.add(key(x));
+        top.push(x);
+      } else more.push(x);
+    });
+    return { top, more, hidden, hiddenN: Object.values(hidden).reduce((a, b) => a + b, 0) };
+  }
+  // The short reason a card is on top, in counter words.
+  function whyEd(x) {
+    if (x.onhand) return '📚 ' + x.onhand + ' on our shelf';
+    if (x.inFeed) return '✓ In stock at ' + (x.offers[0].vendor || x.v.t);
+    if (x.v.direct)
+      return (
+        'Order from ' + x.v.t + ' (our account)' + (x.v.off != null ? ' · ' + Math.round(x.v.off * 100) + '% off' : '')
+      );
+    if (x.v.ch !== 'amazon' && x.v.off != null)
+      return 'Through ' + x.v.t + (x.v.off ? ' · about ' + Math.round(x.v.off * 100) + '% off' : '');
+    return 'Amazon or by hand (no account for this publisher)';
+  }
+
   const NEED = [
     ['today', 'Today', 0],
     ['2d', 'In 2 days', 2],
@@ -413,6 +613,11 @@
   };
 
   const api = {
+    worksFrom,
+    cleanEditions,
+    whyEd,
+    fmtOf,
+    POD,
     canBuy,
     baseCh,
     USED,
@@ -471,29 +676,79 @@
       .filter(x => x.selfBy === who && x.doneAt === today() && x.pick && x.pick.cost != null)
       .reduce((a, x) => a + x.pick.cost, 0);
 
-  async function olFind(q) {
+  const timed = (p, ms) => Promise.race([p, new Promise(res => setTimeout(() => res(null), ms))]);
+  // Different books behind the words (Open Library "works"). null = lookup unreachable.
+  async function olWorks(q) {
     try {
-      const r = await Promise.race([
+      const r = await timed(
         fetch(
-          'https://openlibrary.org/search.json?limit=6&fields=key,title,author_name,isbn,publisher,first_publish_year&q=' +
+          'https://openlibrary.org/search.json?limit=12&fields=key,title,author_name,edition_count,first_publish_year&q=' +
             encodeURIComponent(q),
         ),
-        new Promise(res => setTimeout(() => res(null), 8000)),
-      ]);
+        8000,
+      );
       if (!r || !r.ok) return null;
-      const docs = (await r.json()).docs || [];
-      return docs
-        .map(d => ({
-          title: d.title,
-          author: (d.author_name || []).slice(0, 2).join(', '),
-          pub: (d.publisher || [])[0] || '',
-          year: d.first_publish_year || '',
-          isbns: [...new Set((d.isbn || []).map(LO.isbn13).filter(Boolean))].slice(0, 6),
-        }))
-        .filter(x => x.isbns.length);
+      return (await r.json()).docs || [];
     } catch (e) {
       return null;
     }
+  }
+  // Every edition of one book (all of Open Library's records for it, up to 2,000).
+  async function olEditions(keys) {
+    const get = (k, off) =>
+      timed(
+        fetch('https://openlibrary.org' + k + '/editions.json?limit=1000&offset=' + off).then(r =>
+          r.ok ? r.json() : null,
+        ),
+        12000,
+      ).catch(() => null);
+    const first = await Promise.all(keys.slice(0, 3).map(k => get(k, 0)));
+    const out = [];
+    const extra = [];
+    first.forEach((j, n) => {
+      if (!j) return;
+      out.push(...(j.entries || []));
+      if ((j.size || 0) > 1000) extra.push(get(keys[n], 1000));
+    });
+    (await Promise.all(extra)).forEach(j => {
+      if (j) out.push(...(j.entries || []));
+    });
+    return out;
+  }
+  // What the store itself has or can get from its own vendor lists, for these words: shelf first, then vendor feeds.
+  async function storeHits(q) {
+    const mine = {},
+      words = normT(q);
+    const inv = (S().inv && S().inv[S().site]) || [];
+    if (Array.isArray(inv))
+      inv.forEach(x => {
+        const i = LO.isbn13(x.isbn);
+        if (i && words && normT(x.t).includes(words))
+          mine[i] = { title: x.t, onhand: +x.have || 0, price: +x.price || 0, offers: [], pub: x.vendor || '' };
+      });
+    if (A.sb && !A.demo) {
+      try {
+        const r = await timed(A.sb.rpc('search_titles', { p_q: q, p_limit: 40, p_qty: 1 }), 3500);
+        ((r && r.data) || []).forEach(t => {
+          const i = LO.isbn13(t.isbn13 || t.item_key);
+          if (!i) return;
+          const o = mine[i] || (mine[i] = { offers: [] });
+          Object.assign(o, {
+            title: o.title || t.title,
+            pub: t.imprint || t.publisher || o.pub || '',
+            fmt: t.format || '',
+            year: t.pub_date ? +String(t.pub_date).slice(0, 4) : '',
+            cover: t.cover_url || '',
+            price: o.price || +(t.store && t.store.price) || +t.list_price || 0,
+            onhand: Math.max(o.onhand || 0, +(t.store && t.store.available) || 0),
+            offers: (t.offers || [])
+              .filter(f => f.status !== 'Closed')
+              .map(f => ({ vendor: f.vendor, availability: f.availability })),
+          });
+        });
+      } catch (e) {}
+    }
+    return mine;
   }
   async function readShot(image) {
     const { data, error } = await A.sb.functions.invoke('doc-import', { body: { mode: 'searchshot', image } });
@@ -633,15 +888,34 @@
         await fill(d);
         return redraw();
       }
-      status.textContent = 'Looking it up…';
-      const c = A.demo ? [] : await olFind([p.title, p.author].filter(Boolean).join(' '));
-      d.down = c === null;
-      d.cands = c || [];
-      if (p.author && d.cands.length) {
-        const c2 = d.cands;
-        const mine = c2.filter(x => x.author.toLowerCase().includes(p.author.split(' ').pop().toLowerCase()));
-        if (mine.length) d.cands = mine.concat(c2.filter(x => !mine.includes(x)));
+      status.textContent = 'Looking in our store and vendor lists, then everywhere…';
+      const q = [p.title, p.author].filter(Boolean).join(' ');
+      const [mine, docs] = A.demo ? [{}, []] : await Promise.all([storeHits(p.title || q), olWorks(q)]);
+      d.mine = mine;
+      d.down = docs === null;
+      d.work = null;
+      d.eds = null;
+      let ws = worksFrom(docs || [], p.title || q);
+      if (p.author) {
+        const last = p.author.split(' ').pop().toLowerCase();
+        ws = ws
+          .filter(w => w.author.toLowerCase().includes(last))
+          .concat(ws.filter(w => !w.author.toLowerCase().includes(last)));
       }
+      d.cands = ws;
+      // One book clearly matches (one author among the same-titled books): open its editions straight away.
+      const same = ws.filter(w => w.same);
+      // (Also when one of them is plainly THE book: ten times the printings of any other same-titled one.)
+      const plain = same.length > 1 && same[0].editions >= 10 * Math.max(...same.slice(1).map(w => w.editions));
+      if (same.length && (plain || !ambiguous(same)) && !(p.others && p.others.length))
+        await openWork(d, same[0], status);
+      // Lookup down or nothing there, but our shelf or vendor lists have it: show those.
+      else if (!ws.length && Object.keys(mine).length)
+        d.eds = cleanEditions(
+          Object.entries(mine).map(([i, m]) => ({ isbn_13: [i], title: m.title, publishers: m.pub ? [m.pub] : [] })),
+          mine,
+          loSet(),
+        );
       redraw();
     };
     file.addEventListener('change', async () => {
@@ -704,21 +978,98 @@
         h('button', { class: 'btn', type: 'button', onclick: find }, 'Find it'),
       ),
     );
-    // 3. edition
-    if (d.cands && !d.isbn) {
-      const p = d.parsed || {};
-      const box = h('div', { class: 'card' }, h('h2', null, '3. Which book?'));
-      if (ambiguous(d.cands) || (p.others && p.others.length))
+    // 3. which book, then which edition
+    if (d.cands && !d.isbn) v.append(pickCard(d, redraw, status));
+    if (d.isbn) v.append(compareCard(d, redraw));
+    [placeCard(), queueCard()].filter(Boolean).forEach(c => v.append(c));
+    const dc = declinesCard();
+    if (dc) v.append(dc);
+    if (S().tier === 'owner') v.append(permsCard());
+  }
+  async function openWork(d, w, status) {
+    d.work = w;
+    if (status) status.textContent = 'Finding the editions you can order…';
+    const entries = await olEditions(w.keys || [w.key]),
+      wt = normT(w.title);
+    // Store copies and vendor-feed editions of this book that Open Library doesn't list still count.
+    const have = new Set(entries.flatMap(e => [].concat(e.isbn_13 || [], e.isbn_10 || []).map(LO.isbn13)));
+    Object.entries(d.mine || {}).forEach(([i, m]) => {
+      if (!have.has(i) && normT(m.title).includes(wt))
+        entries.push({ isbn_13: [i], title: m.title, publishers: m.pub ? [m.pub] : [] });
+    });
+    d.eds = cleanEditions(entries, d.mine, loSet());
+    if (status) status.textContent = '';
+  }
+  const choose = async (d, x, redraw) => {
+    d.isbn = x.isbn;
+    d.title = x.title || (d.work && d.work.title) || '';
+    d.author = (d.work && d.work.author) || d.author || '';
+    d.pub = x.pub;
+    d.fmt = x.fmt;
+    d.cover = x.cover;
+    if (x.list) d.list = x.list;
+    await fill(d);
+    redraw();
+  };
+  function edCard(d, x, redraw, star) {
+    const img = x.cover
+      ? h('img', { class: 'wb-cover', src: x.cover, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })
+      : h('span', { class: 'wb-cover wb-nocover', 'aria-hidden': 'true' }, '📕');
+    if (img.tagName === 'IMG') {
+      img.addEventListener('error', () =>
+        img.replaceWith(h('span', { class: 'wb-cover wb-nocover', 'aria-hidden': 'true' }, '📕')),
+      );
+    }
+    const facts = [x.fmt || 'Format not listed', x.pub || 'Publisher not listed', x.year ? 'printed ' + x.year : '']
+      .filter(Boolean)
+      .join(' · ');
+    return h(
+      'button',
+      {
+        class: 'item wb-ed' + (star ? ' wb-star' : ''),
+        type: 'button',
+        onclick: () => choose(d, x, redraw),
+        'aria-label': 'Pick ' + facts,
+      },
+      img,
+      h(
+        'span',
+        { class: 'wb-edtext' },
+        star ? h('span', { class: 'chip' }, 'Best pick') : null,
+        h('b', null, (x.pub || x.title || 'Publisher not listed') + (x.sub && x.sub.length < 40 ? ' · ' + x.sub : '')),
+        x.fmt || x.year
+          ? h(
+              'span',
+              null,
+              [x.fmt, x.year ? 'printed ' + x.year : '', x.pages ? x.pages + ' pages' : ''].filter(Boolean).join(' · '),
+            )
+          : null,
+        h('span', { class: 'small' }, whyEd(x) + (x.list ? ' · list ' + money(x.list) : '')),
+        h('span', { class: 'small muted' }, 'ISBN ' + x.isbn),
+      ),
+    );
+  }
+  function pickCard(d, redraw, status) {
+    const p = d.parsed || {},
+      ws = d.cands || [],
+      same = ws.filter(w => w.same),
+      others = ws.filter(w => !w.same);
+    const box = h('div', { class: 'card grid' }, h('h2', null, '3. Which book?'));
+    const pickWork = async w => {
+      await openWork(d, w, status);
+      redraw();
+    };
+    if (!d.work) {
+      if (ambiguous(same) || (p.others && p.others.length))
         box.append(
           h(
             'p',
             { class: 'small' },
             h('b', null, 'Different books share this title. '),
-            'Ask which one they mean: show them the author and the year.',
+            'Ask which one they mean by the author.',
           ),
         );
-      // The customer is standing there: never a dead end. Lookup down or nothing found, the request is saved with their name and number.
-      if (!d.cands.length)
+      if (!ws.length && !(d.eds && d.eds.top.length)) {
         box.append(
           h(
             'p',
@@ -753,53 +1104,124 @@
             'Saved requests wait under Customer wants, with the name and number, so someone can look it up and order it later.',
           ),
         );
+        return box;
+      }
+      const wBtn = w =>
+        h(
+          'button',
+          { class: 'item', type: 'button', onclick: () => pickWork(w) },
+          h('b', null, w.title),
+          h(
+            'span',
+            { class: 'small' },
+            (w.author || 'Author not listed') + (w.collection ? ' · a collection with other books in it' : ''),
+          ),
+        );
+      if (same.length) box.append(h('div', { class: 'list' }, same.slice(0, 4).map(wBtn)));
+      if (d.eds && d.eds.top.length)
+        box.append(
+          h('p', { class: 'small' }, h('b', null, 'In our store or vendor lists:')),
+          h(
+            'div',
+            { class: 'list' },
+            d.eds.top.map((x, n) => edCard(d, x, redraw, n === 0)),
+          ),
+        );
+      if (others.length)
+        box.append(
+          h(
+            'details',
+            null,
+            h(
+              'summary',
+              { class: 'small' },
+              (same.length ? 'Not it? ' : '') +
+                others.length +
+                ' other book' +
+                (others.length === 1 ? '' : 's') +
+                ' with similar words',
+            ),
+            h('div', { class: 'list' }, others.slice(0, 8).map(wBtn)),
+          ),
+        );
+      return box;
+    }
+    const w = d.work,
+      e = d.eds || { top: [], more: [], hidden: {}, hiddenN: 0 };
+    box.append(
+      h('p', null, h('b', null, w.title), ', ' + (w.author || 'author not listed')),
+      hint(
+        'Same book, different printings. The top one is the easiest to get: on our shelf, in stock at our vendors, or from a publisher we have an account with. Ask if they want a paperback or a hardcover.',
+      ),
+    );
+    if (!e.top.length)
       box.append(
         h(
-          'div',
-          { class: 'list' },
-          d.cands.map(c =>
-            h(
-              'div',
-              { class: 'item' },
-              h(
-                'span',
-                null,
-                h('b', null, c.title),
-                (c.author ? ', ' + c.author : '') + (c.pub ? ' · ' + c.pub : '') + (c.year ? ' · ' + c.year : ''),
-              ),
-              h(
-                'div',
-                { class: 'row' },
-                c.isbns.slice(0, 3).map(i =>
-                  h(
-                    'button',
-                    {
-                      class: 'btn quiet sm',
-                      type: 'button',
-                      onclick: async () => {
-                        d.isbn = i;
-                        d.title = c.title;
-                        d.author = c.author;
-                        d.pub = c.pub;
-                        await fill(d);
-                        redraw();
-                      },
-                    },
-                    i,
-                  ),
-                ),
-              ),
-            ),
+          'p',
+          { class: 'small' },
+          "No edition you can order new turned up. Look at all of them below, or type the ISBN from the customer's phone.",
+        ),
+      );
+    box.append(
+      h(
+        'div',
+        { class: 'list' },
+        e.top.map((x, n) => edCard(d, x, redraw, n === 0)),
+      ),
+    );
+    if (e.more.length)
+      box.append(
+        h(
+          'details',
+          null,
+          h(
+            'summary',
+            { class: 'small' },
+            e.more.length + ' more printing' + (e.more.length === 1 ? '' : 's') + ' you could order',
+          ),
+          h(
+            'div',
+            { class: 'list' },
+            e.more.slice(0, 40).map(x => edCard(d, x, redraw, false)),
           ),
         ),
       );
-      v.append(box);
-    }
-    if (d.isbn) v.append(compareCard(d, redraw));
-    [placeCard(), queueCard()].filter(Boolean).forEach(c => v.append(c));
-    const dc = declinesCard();
-    if (dc) v.append(dc);
-    if (S().tier === 'owner') v.append(permsCard());
+    if (e.hiddenN)
+      box.append(
+        h(
+          'p',
+          { class: 'small muted' },
+          'Left out ' +
+            e.hiddenN +
+            " you can't order new: " +
+            [
+              e.hidden.old ? e.hidden.old + ' printed more than 30 years ago' : '',
+              e.hidden.pod ? e.hidden.pod + ' print-on-demand reprints' : '',
+              e.hidden.noIsbn ? e.hidden.noIsbn + ' with no ISBN (old printings)' : '',
+              e.hidden.lang ? e.hidden.lang + ' not in English' : '',
+              e.hidden.notPrint ? e.hidden.notPrint + ' ebooks or audio' : '',
+            ]
+              .filter(Boolean)
+              .join(', ') +
+            '.',
+        ),
+      );
+    box.append(
+      h(
+        'button',
+        {
+          class: 'linkbtn small',
+          type: 'button',
+          onclick: () => {
+            d.work = null;
+            d.eds = null;
+            redraw();
+          },
+        },
+        '← A different book',
+      ),
+    );
+    return box;
   }
   // A person ordering inside their limits places it here (they may not see the full list screen).
   function placeCard() {
@@ -1043,7 +1465,16 @@
       'div',
       { class: 'card' },
       h('h2', null, '3. Ways to get it new'),
-      h('p', null, h('b', null, d.title || d.isbn), d.author ? ', ' + d.author : '', ' · ', d.isbn),
+      h(
+        'p',
+        null,
+        h('b', null, d.title || d.isbn),
+        d.author ? ', ' + d.author : '',
+        d.pub ? ' · ' + d.pub : '',
+        d.fmt ? ' · ' + d.fmt : '',
+        ' · ',
+        d.isbn,
+      ),
     );
     if (d.shelf > 0)
       card.append(
