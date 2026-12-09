@@ -1,13 +1,15 @@
 -- Checks secure.sql part 6 on the throwaway test database (run by tests/sql-apply.sh after every file has applied).
 -- A Front desk login must not read other people's finished punches, item costs or expenses, and its saves must
 -- keep what it couldn't see.
+-- The team list uses the app's real shape (one list per location); Dec 8: a flat list here hid a bug that made every
+-- Front desk read fail.
 \set ON_ERROR_STOP 1
 begin;
 insert into public.desk_members (email, role) values ('owner@test.local','owner'), ('desk@test.local','staff') on conflict (email) do update set role = excluded.role;
 delete from public.app_docs where key in ('shifts','inv','exp','pay');
 insert into public.app_docs (key, data, version) values
  ('pay',    '{"people":{"p1":{"rate":15,"email":"desk@test.local"},"p2":{"rate":18,"email":"other@test.local"}}}', 1),
- ('shifts', '{"v":1,"team":[{"id":"p1","n":"Dee"},{"id":"p2","n":"Ollie"}],"punches":{"main":[
+ ('shifts', '{"v":1,"team":{"main":[{"id":"p1","n":"Dee"},{"id":"p2","n":"Ollie"}]},"punches":{"main":[
      {"id":"a","pid":"p1","who":"Dee","in":"2026-12-01T15:00:00Z","out":"2026-12-01T20:00:00Z"},
      {"id":"b","pid":"p2","who":"Ollie","in":"2026-12-01T15:00:00Z","out":"2026-12-01T21:00:00Z"},
      {"id":"c","pid":"p2","who":"Ollie","in":"2026-12-02T15:00:00Z","out":null}]}}', 1),

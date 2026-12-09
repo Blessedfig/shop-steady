@@ -48,7 +48,32 @@
   const PH = { db:null,
     open(){ return this.db || (this.db = new Promise((ok, no) => { try { const r = indexedDB.open('shop-steady-photos', 1); r.onupgradeneeded = () => r.result.createObjectStore('p'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch(e){ no(e); } })); },
     async put(id, data){ const db = await this.open(); return new Promise((ok, no) => { const t = db.transaction('p','readwrite'); t.objectStore('p').put(data, id); t.oncomplete = ok; t.onerror = () => no(t.error); }); },
-    async get(id){ const db = await this.open(); return new Promise(ok => { const q = db.transaction('p').objectStore('p').get(id); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); }); } };
+    async local(id){ const db = await this.open(); return new Promise(ok => { const q = db.transaction('p').objectStore('p').get(id); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); }); },
+    // this device first, then the shared copy (supabase/photos.sql), so a photo taken on the phone shows on the tablet
+    async get(id){ const d = await this.local(id); if (d || A.demo || !A.sb || !id) return d;
+      try { const r = await A.sb.from('app_photos').select('data').eq('id', String(id)).maybeSingle(); if (r.data && r.data.data){ this.cache(id, r.data.data); return r.data.data; } } catch(e){}
+      return null; },
+    async cache(id, data){ try { const db = await this.open(); db.transaction('p','readwrite').objectStore('p').put(data, id); } catch(e){} } };
+  // Every photo also goes to the shared copy. Until it is there its id waits in a list on this device (it survives a
+  // reload or sign-out) and is sent again after each sync, so a photo taken with no wifi isn't stuck on one phone.
+  const PQ = 'shop-steady-photoq';
+  const queue = () => { try { return JSON.parse(localStorage.getItem(PQ) || '[]') || []; } catch(e){ return []; } };
+  const setQueue = q => { try { localStorage.setItem(PQ, JSON.stringify(q)); } catch(e){} };
+  let pumping = false;
+  A.photoQueue = {
+    waiting: () => queue().length,
+    async pump(){
+      if (pumping || A.demo || !A.sb || !A.myEmail) return; pumping = true;
+      try { for (const id of queue()){
+        const data = await PH.local(id);
+        if (data){ const r = await A.sb.from('app_photos').upsert({id:String(id), data}, {onConflict:'id', ignoreDuplicates:true});
+          if (r.error){ if (/relation|app_photos|schema cache/i.test(r.error.message || '')) break; // photos.sql not run yet: they stay here
+            if (/fetch|network|load failed/i.test(r.error.message || '')) break; continue; } }
+        setQueue(queue().filter(x => x !== id)); }
+      } finally { pumping = false; }
+    }};
+  const put0 = PH.put.bind(PH);
+  PH.put = async (id, data) => { await put0(id, data); if (!A.demo){ const q = queue(); if (!q.includes(id)){ q.push(id); setQueue(q); } setTimeout(() => A.photoQueue.pump(), 50); } };
   A.photos = PH;
   // camera on a phone or tablet, photo picker on a computer; null if cancelled (scan.js)
   function takePhoto(){ return A.scanner.photo({max:1400, quality:0.75}); }

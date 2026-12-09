@@ -258,7 +258,14 @@ begin
   if k in ('inv','receiving') then return public.strip_keys(d, array['cost','unitCost','margin']); end if;
   -- shifts: keep my own punches and anyone still clocked in; drop other people's finished punches
   ids := public.my_people();
-  select coalesce(array_agg(t ->> 'n'), '{}') into names from jsonb_array_elements(coalesce(d -> 'team', '[]'::jsonb)) t where t ->> 'id' = any(ids);
+  -- the team list is kept per location ({"main":[...]}); older copies had one flat list (Dec 8 fix: reading the
+  -- per-location list as a flat one made every Front desk read fail, so staff devices could not sync at all)
+  select coalesce(array_agg(t ->> 'n'), '{}') into names from (
+      select t from jsonb_each(case when jsonb_typeof(d -> 'team') = 'object' then d -> 'team' else '{}'::jsonb end) e,
+                    jsonb_array_elements(case when jsonb_typeof(e.value) = 'array' then e.value else '[]'::jsonb end) t
+      union all
+      select t from jsonb_array_elements(case when jsonb_typeof(d -> 'team') = 'array' then d -> 'team' else '[]'::jsonb end) t) z
+    where t ->> 'id' = any(ids);
   out := '{}'::jsonb;
   for s in select * from jsonb_each(coalesce(d -> 'punches', '{}'::jsonb)) loop
     out := out || jsonb_build_object(s.key, (select coalesce(jsonb_agg(p order by i), '[]'::jsonb) from jsonb_array_elements(case when jsonb_typeof(s.value) = 'array' then s.value else '[]'::jsonb end) with ordinality x(p, i)

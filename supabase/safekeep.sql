@@ -1,0 +1,260 @@
+-- Safekeeping for the store's core records (Dec 6 2026). Part of go-live-everything.sql (tools/build-one-paste.sh).
+-- Running it again is safe. Nothing here changes what anyone can see or save in the app.
+--
+-- What it adds on top of lockdown.sql (undo copies) and secure.sql (no wipe-outs by staff):
+--   1. A change log (audit_log) of who changed what and when: every shared-area save, every login or level change,
+--      every change to store facts, books, papers, vendors, receipts and connections. It records WHICH record and
+--      WHICH fields changed, never the contents (no pay amounts, notes or tokens are copied into it).
+--      Nobody can edit or remove log rows from the app; only the owner can read it (audit_recent()).
+--   2. Delete and empty-table guards: shared areas, their undo copies and the change log can't be deleted, and the
+--      core tables can't be emptied (TRUNCATE), not even with the server key or from the SQL Editor by accident.
+--      On purpose, in the SQL Editor:  select set_config('stube.allow_delete', 'on', false);  then do it.
+--   3. Longer undo: the newest 15 copies of each area as before, plus the last copy of each day for 14 days, plus any
+--      copy that a big removal replaced (kept 60 days), so a wipe found days later can still be undone.
+--   4. backup_runs: the nightly backup job records each run here, so the app can say when the last good backup was.
+--   5. safekeep_status(): what of the above is on, and the last backup (owner only, shown on Sign-in safety).
+
+-- 0. Who did it: the signed-in email, or 'server' for Edge Functions and timers, or the database user (SQL Editor).
+create or replace function public.actor() returns text language sql stable set search_path = public as $$
+  select coalesce(nullif(lower(auth.jwt() ->> 'email'), ''),
+                  case when auth.role() = 'service_role' then 'server' end,
+                  'db:' || current_user) $$;
+revoke all on function public.actor() from public, anon;
+
+-- 1. Change log ------------------------------------------------------------------------------------------------------
+create table if not exists public.audit_log (
+  id      bigint generated always as identity primary key,
+  at      timestamptz not null default now(),
+  actor   text not null,
+  role    text,
+  tbl     text not null,
+  op      text not null check (op in ('insert','update','delete','restore')),
+  ref     text,               -- which record: area name, id, email or site:key
+  fields  text[],             -- which fields changed (update only); never their values
+  size_before int,            -- shared areas: size before and after, so a big removal stands out
+  size_after  int,
+  note    text
+);
+create index if not exists audit_log_at on public.audit_log (at desc);
+create index if not exists audit_log_tbl on public.audit_log (tbl, at desc);
+alter table public.audit_log enable row level security;
+revoke all on public.audit_log from anon, authenticated;
+-- no policies, no grants: written only by the triggers below, read only through audit_recent()
+
+create or replace function public.audit_write(p_tbl text, p_op text, p_ref text, p_fields text[], p_before int, p_after int, p_note text)
+returns void language plpgsql security definer set search_path = public as $$
+declare was text := coalesce(current_setting('stube.allow_delete', true), '');
+begin
+  insert into public.audit_log (actor, role, tbl, op, ref, fields, size_before, size_after, note)
+  values (public.actor(), public.my_role(), p_tbl, p_op, left(p_ref, 200), p_fields, p_before, p_after, left(p_note, 200));
+  -- keep about 13 months; tidy up now and then rather than on every write
+  if random() < 0.002 then
+    perform set_config('stube.allow_delete', 'on', true);
+    delete from public.audit_log where at < now() - interval '400 days';
+    perform set_config('stube.allow_delete', was, true);
+  end if;
+end $$;
+revoke all on function public.audit_write(text,text,text,text[],int,int,text) from public, anon, authenticated;
+
+-- shared areas (app_docs): one line per save, with the size before and after
+create or replace function public.audit_app_docs() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare b int; a int; why text;
+begin
+  if tg_op = 'UPDATE' and old.data is not distinct from new.data then return null; end if;
+  b := case when tg_op = 'INSERT' then null else length(old.data::text) end;
+  a := length(new.data::text);
+  if b > 4000 and a < b / 2 then why := 'big removal'; end if;
+  if current_setting('stube.restoring', true) = 'on' then
+    perform public.audit_write('app_docs', 'restore', new.key, null, b, a, 'put back an earlier copy');
+  else
+    perform public.audit_write('app_docs', lower(tg_op), new.key, null, b, a, why);
+  end if;
+  return null;
+end $$;
+drop trigger if exists zz_audit on public.app_docs;
+create trigger zz_audit after insert or update on public.app_docs for each row execute function public.audit_app_docs();
+
+-- any other table: which record, which fields. Secrets tables log only that something changed.
+create or replace function public.audit_row() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare o jsonb; n jsonb; j jsonb; ref text; f text[];
+begin
+  o := case when tg_op <> 'INSERT' then to_jsonb(old) end;
+  n := case when tg_op <> 'DELETE' then to_jsonb(new) end;
+  j := coalesce(n, o);
+  ref := coalesce(j ->> 'id', nullif(concat_ws(':', j ->> 'site', j ->> 'key'), ''), j ->> 'email', j ->> 'paper', j ->> 'shop', j ->> 'name');
+  if tg_table_name in ('desk_members') then ref := j ->> 'email'; end if;
+  if tg_op = 'UPDATE' then
+    select array_agg(k order by k) into f from jsonb_object_keys(n) k
+     where k not in ('updated_at','updated_by','version','last_sync','synced_at') and (o -> k) is distinct from (n -> k);
+    if f is null then return null; end if;   -- only timestamps moved
+  end if;
+  perform public.audit_write(tg_table_name, lower(tg_op), ref, f, null, null,
+    case when tg_table_name = 'desk_members' and tg_op <> 'DELETE' and (o ->> 'role') is distinct from (n ->> 'role')
+         then coalesce(o ->> 'role', 'new') || ' -> ' || (n ->> 'role') end);
+  return null;
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array[
+    'desk_members','desk_pins','security_settings',                                     -- who can get in
+    'store_facts','store_spaces','store_routines','business_profile','business_papers',  -- the store's own facts
+    'books_years','books_assets','books_inventory','books_loans','books_loan_payments',  -- the books
+    'receipts','owner_records','shopify_capital_txns',
+    'vendors','vendor_discounts','vendor_aliases','vendor_docs','purchase_orders',       -- buying
+    'online_rules','product_fix_rules','rewards_program','jot_links',                    -- settings that act on their own
+    'shopify_conn','social_accounts','phone_settings']                                   -- connections (values never logged)
+  loop
+    if to_regclass('public.' || t) is not null then
+      execute format('drop trigger if exists zz_audit on public.%I', t);
+      execute format('create trigger zz_audit after insert or update or delete on public.%I for each row execute function public.audit_row()', t);
+    end if;
+  end loop;
+end $$;
+
+-- The owner reads the log (newest first), optionally for one table or area.
+create or replace function public.audit_recent(p_limit int default 100, p_tbl text default null, p_ref text default null)
+returns table (at timestamptz, actor text, role text, tbl text, op text, ref text, fields text[], size_before int, size_after int, note text)
+language sql stable security definer set search_path = public as $$
+  select l.at, l.actor, l.role, l.tbl, l.op, l.ref, l.fields, l.size_before, l.size_after, l.note
+    from public.audit_log l
+   where public.my_role() = 'owner'
+     and (p_tbl is null or l.tbl = p_tbl) and (p_ref is null or l.ref = p_ref)
+   order by l.id desc
+   limit least(greatest(coalesce(p_limit, 100), 1), 500) $$;
+revoke all on function public.audit_recent(int,text,text) from public, anon;
+grant execute on function public.audit_recent(int,text,text) to authenticated;
+
+-- 2. Delete and empty-table guards -----------------------------------------------------------------------------------
+create or replace function public.no_delete() returns trigger language plpgsql set search_path = public as $$
+begin
+  if current_setting('stube.allow_delete', true) = 'on' then return coalesce(old, new); end if;
+  raise exception 'protected: % rows are not deleted. To do it on purpose in the SQL Editor, first run: select set_config(''stube.allow_delete'', ''on'', false);', tg_table_name;
+end $$;
+
+do $$
+declare t text;
+begin
+  -- rows that are never removed one by one
+  foreach t in array array['app_docs','app_docs_history','audit_log','backup_runs'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('drop trigger if exists a_no_delete on public.%I', t);
+      execute format('create trigger a_no_delete before delete on public.%I for each row execute function public.no_delete()', t);
+    end if;
+  end loop;
+  -- tables that are never emptied in one go
+  foreach t in array array['app_docs','app_docs_history','audit_log','desk_members','desk_pins','security_settings',
+    'store_facts','store_spaces','store_routines','business_profile','business_papers',
+    'books_years','books_assets','books_inventory','books_loans','books_loan_payments','receipts','owner_records',
+    'vendors','vendor_discounts','purchase_orders','purchase_order_lines','catalog_titles',
+    'rewards_members','rewards_ledger','shopify_customers','shopify_orders','shopify_order_lines','shopify_costs'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('drop trigger if exists a_no_truncate on public.%I', t);
+      execute format('create trigger a_no_truncate before truncate on public.%I for each statement execute function public.no_delete()', t);
+    end if;
+  end loop;
+end $$;
+
+-- 3. Longer undo -----------------------------------------------------------------------------------------------------
+alter table public.app_docs_history add column if not exists pinned boolean not null default false;
+
+create or replace function public.app_docs_keep()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare big boolean; was text := coalesce(current_setting('stube.allow_delete', true), '');
+begin
+  if old.data is distinct from new.data then
+    big := length(old.data::text) > 4000 and length(new.data::text) < length(old.data::text) / 2;
+    insert into public.app_docs_history (key, version, data, saved_at, saved_by, replaced_by, pinned)
+    values (old.key, old.version, old.data, old.updated_at, old.updated_by, public.actor(), big);
+    -- keep: the newest 15; the last copy of each of the past 14 days; big-removal copies for 60 days
+    perform set_config('stube.allow_delete', 'on', true);
+    delete from public.app_docs_history h
+     where h.key = old.key
+       and h.id not in (select id from public.app_docs_history where key = old.key order by id desc limit 15)
+       and not (h.pinned and h.replaced_at > now() - interval '60 days')
+       and not (h.replaced_at > now() - interval '14 days'
+                and h.id = (select max(x.id) from public.app_docs_history x
+                             where x.key = h.key and x.replaced_at::date = h.replaced_at::date));
+    perform set_config('stube.allow_delete', was, true);
+  end if;
+  return new;
+end $$;
+
+-- the owner's list of copies, also saying which ones a big removal replaced (doc_history() stays as it was)
+create or replace function public.doc_copies(p_key text)
+returns table (id bigint, version bigint, saved_at timestamptz, saved_by text, replaced_at timestamptz, replaced_by text, size int, pinned boolean)
+language sql stable security definer set search_path = public as $$
+  select h.id, h.version, h.saved_at, h.saved_by, h.replaced_at, h.replaced_by, pg_column_size(h.data), h.pinned
+    from public.app_docs_history h
+   where h.key = p_key and public.my_role() = 'owner'
+   order by h.id desc $$;
+revoke all on function public.doc_copies(text) from public, anon;
+grant execute on function public.doc_copies(text) to authenticated;
+
+-- which areas have copies (for the owner's Undo picker)
+create or replace function public.doc_history_keys()
+returns table (key text, copies int, newest timestamptz)
+language sql stable security definer set search_path = public as $$
+  select h.key, count(*)::int, max(h.replaced_at) from public.app_docs_history h
+   where public.my_role() = 'owner' group by h.key order by h.key $$;
+revoke all on function public.doc_history_keys() from public, anon;
+grant execute on function public.doc_history_keys() to authenticated;
+
+-- restore marks itself in the change log; the copy it replaces is kept, so a restore can be undone too
+create or replace function public.restore_doc(p_id bigint) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare h public.app_docs_history; v bigint;
+begin
+  if public.my_role() is distinct from 'owner' then raise exception 'owner-only'; end if;
+  select * into h from public.app_docs_history where id = p_id;
+  if not found then raise exception 'not-found'; end if;
+  perform set_config('stube.restoring', 'on', true);
+  update public.app_docs set data = h.data, version = version + 1, updated_at = now(), updated_by = public.actor()
+   where key = h.key returning version into v;
+  perform set_config('stube.restoring', '', true);
+  return v;
+end $$;
+revoke all on function public.restore_doc(bigint) from public, anon;
+grant execute on function public.restore_doc(bigint) to authenticated;
+
+-- 4. Backup runs -----------------------------------------------------------------------------------------------------
+create table if not exists public.backup_runs (
+  id      bigint generated always as identity primary key,
+  at      timestamptz not null default now(),
+  tables  int,
+  rows_n  bigint,
+  files   int,
+  ok      boolean not null default true,
+  note    text check (note is null or length(note) <= 500)
+);
+alter table public.backup_runs enable row level security;
+revoke all on public.backup_runs from anon, authenticated;
+grant insert, select on public.backup_runs to service_role;
+do $$ begin
+  if to_regclass('public.backup_runs') is not null then
+    execute 'drop trigger if exists a_no_delete on public.backup_runs';
+    execute 'create trigger a_no_delete before delete on public.backup_runs for each row execute function public.no_delete()';
+  end if;
+end $$;
+
+-- 5. Status for the owner's Sign-in safety screen ------------------------------------------------------------------
+create or replace function public.safekeep_status() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when public.my_role() is distinct from 'owner' then null else jsonb_build_object(
+    'audit',        exists (select 1 from pg_trigger where tgname = 'zz_audit' and tgrelid = 'public.app_docs'::regclass),
+    'audit_rows',   (select count(*) from public.audit_log),
+    'no_delete',    exists (select 1 from pg_trigger where tgname = 'a_no_delete' and tgrelid = 'public.app_docs'::regclass),
+    'no_truncate',  exists (select 1 from pg_trigger where tgname = 'a_no_truncate' and tgrelid = 'public.app_docs'::regclass),
+    'undo_days',    14,
+    'last_backup',  (select to_jsonb(b) - 'id' from public.backup_runs b where b.ok order by b.id desc limit 1),
+    'last_failed',  (select to_jsonb(b) - 'id' from public.backup_runs b where not b.ok and b.id > coalesce((select max(id) from public.backup_runs where ok), 0) order by b.id desc limit 1),
+    'role_changes_30d', (select count(*) from public.audit_log where tbl = 'desk_members' and at > now() - interval '30 days'),
+    'big_removals_30d', (select count(*) from public.audit_log where tbl = 'app_docs' and note = 'big removal' and at > now() - interval '30 days')
+  ) end $$;
+revoke all on function public.safekeep_status() from public, anon;
+grant execute on function public.safekeep_status() to authenticated;
+
+select public.safekeep_status() is null as owner_only_ok;
