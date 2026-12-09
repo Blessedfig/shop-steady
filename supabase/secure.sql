@@ -198,6 +198,7 @@ grant execute on function public.security_status() to authenticated;
 -- custmem   : customer memory (Dec 4 2026, app/custmem.js): notes, likes, notify-me and not-paid lists, manager and owner only.
 --   exp        : expenses are store manager and owner only (like pay and the safe). So is the cash forecast (cashflow).
 --   inv, receiving : a Front desk login reads them without "cost" (what the store pays). Its saves keep the costs.
+--   usedin, intake : the same for used books and old and rare books (Dec 9): no "cost" for Front desk; saves keep it.
 --   shifts     : a Front desk login sees its own clock punches and who is clocked in right now, not other people's
 --                finished hours. Its saves keep everyone else's punches.
 -- Shift leads, managers and the owner see everything as before. The app reads through read_docs(), which does the
@@ -206,7 +207,7 @@ create or replace function public.private_doc(k text) returns boolean language s
   select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays') $$;
 grant execute on function public.private_doc(text) to authenticated;
 create or replace function public.masked_doc(k text) returns boolean language sql immutable as $$
-  select k in ('inv','receiving','shifts') $$;
+  select k in ('inv','receiving','shifts','usedin','intake') $$;
 grant execute on function public.masked_doc(text) to authenticated;
 
 -- removes these keys from every object, at any depth
@@ -255,7 +256,7 @@ create or replace function public.mask_doc(k text, d jsonb) returns jsonb langua
 declare ids text[]; names text[]; out jsonb; s record;
 begin
   if public.role_rank(public.my_role()) >= 2 or not public.masked_doc(k) or d is null then return d; end if;
-  if k in ('inv','receiving') then return public.strip_keys(d, array['cost','unitCost','margin']); end if;
+  if k in ('inv','receiving','usedin','intake') then return public.strip_keys(d, array['cost','unitCost','margin']); end if;
   -- shifts: keep my own punches and anyone still clocked in; drop other people's finished punches
   ids := public.my_people();
   -- the team list is kept per location ({"main":[...]}); older copies had one flat list (Dec 8 fix: reading the
@@ -297,7 +298,7 @@ create or replace function public.app_docs_unmask() returns trigger language plp
 declare s record; keep jsonb;
 begin
   if public.role_rank(public.my_role()) <> 1 or not public.masked_doc(new.key) or old.data is null then return new; end if;
-  if new.key in ('inv','receiving') then new.data := public.restore_keys(old.data, new.data, array['cost','unitCost','margin']); end if;
+  if new.key in ('inv','receiving','usedin','intake') then new.data := public.restore_keys(old.data, new.data, array['cost','unitCost','margin']); end if;
   if new.key = 'shifts' and old.data ? 'punches' then
     keep := coalesce(new.data -> 'punches', '{}'::jsonb);
     for s in select * from jsonb_each(old.data -> 'punches') where jsonb_typeof(value) = 'array' loop

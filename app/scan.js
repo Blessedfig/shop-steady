@@ -100,7 +100,7 @@
     const l = current();
     if (l) {
       try {
-        l.fn(code, how);
+        l.fn(code, how, norm(raw));
       } catch (e) {
         console.error(e);
       }
