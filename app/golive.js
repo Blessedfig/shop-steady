@@ -51,7 +51,7 @@
     return [
       {id:'auto', t:'Let GitHub keep the app up to date', done:auto, body:() => autoBody(st, dbOk, fnOk)},
       {id:'shopkeys', t:'Save your Shopify app keys', done:fnOk ? allSet(keys.shopify) : null, body:shopKeysBody},
-      {id:'aikey', t:'Save the AI key (Ask June, receipt reader, shelf count)', done:fnOk ? allSet(keys.ai) : null, body:aiBody},
+      {id:'aikey', t:'Save the AI key (Ask a question, receipt reader, shelf count)', done:fnOk ? allSet(keys.ai) : null, body:aiBody},
       {id:'connect', t:sh.connected && (sh.missing_scopes || []).length ? 'Approve Shopify\'s new permissions (once)' : 'Connect Shopify',
         done:st.db ? !!sh.connected && !(sh.missing_scopes || []).length : null, body:() => connectBody(sh)},
       {id:'you', t:'Put yourself on the team with a PIN', done:ownerOnTeam(), body:youBody},

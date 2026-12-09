@@ -73,9 +73,9 @@
     return h('img',{class:'emote', src:'art/emotes/'+who+'-'+mood+'.webp', alt:'', width:String(size), height:String(size), loading:'lazy', decoding:'async',
       onerror:e => { if (!/faces\//.test(e.target.src)) e.target.src = 'art/faces/'+who+'.webp'; }});
   }
-  // toast(msg) or toast(msg, {who, mood}). A 🎉 message gets June celebrating, a plain-English fix of an error gets June worried.
-  function toast(msg, o){ const text = plain(msg), hit = PLAIN.some(([re]) => re.test(String(msg == null ? '' : msg)));
-    const face = o && o.mood ? emote(o.who || 'june', o.mood, 32) : /🎉/.test(text) ? emote('june','celebrating',32) : hit ? emote('june','worried',32) : null;
+  // toast(msg) or toast(msg, {who, mood}). A face shows only when the caller names a cast member (no unexplained character, Dec 9).
+  function toast(msg, o){ const text = plain(msg);
+    const face = o && o.who && o.mood ? emote(o.who, o.mood, 32) : null;
     const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); document.body.append(t);
     setTimeout(()=>t.remove(), Math.min(9000, Math.max(2600, text.length * 55))); } // long messages stay long enough to read
   // "Done · Undo" for a few seconds after something is removed or changed by one tap (playtest Dec 9: a slip had no way back).
@@ -162,11 +162,35 @@
   const badges = {};
   const badgeOf = k => { try { const b = badges[k] && badges[k](); return b && b.t ? b : null; } catch(e){ console.error(e); return null; } };
   const WEEKDAY = {weekday:'long', month:'long', day:'numeric'};
+  // The person's first name for "Good morning, Christian". The sign-in name falls back to the email when nobody typed a
+  // name, and "owner@…" read as "Hi, owner" (Christian, Dec 9): an email is never a name. Then their own row on the team list.
+  function firstName(){
+    const A = window.SSApp, ok = n => (n = String(n || '').replace(/ \(sample\)$/,'').trim()) && !/@/.test(n) ? n.split(/\s+/)[0] : '';
+    let n = ok(A.myName); if (n) return n;
+    const em = String(A.myEmail || (/@/.test(A.myName || '') ? A.myName : '')).toLowerCase();
+    const team = ((S.shifts || {}).team || {})[S.site] || [];
+    const me = em && team.find(p => String(p.email || '').toLowerCase() === em);
+    return me ? ok(me.n) : '';
+  }
+  const hello = () => { const hr = new Date().getHours(), n = firstName(); return (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening')+(n ? ', '+n : ''); };
+  // No name yet (signed in as the owner): one small link to add it, right under the hello.
+  function nameAsk(){
+    const A = window.SSApp; if (firstName() || A.demo || !A.sb || A.myRole !== 'owner' || !A.myEmail) return null;
+    const box = h('span',{class:'nameask'});
+    const open = () => { const inp = h('input',{type:'text',maxlength:'40',autocomplete:'given-name',placeholder:'Your first name','aria-label':'Your first name'});
+      const save = async e => { e.preventDefault(); const n = inp.value.trim(); if (!n) return;
+        const r = await A.sb.rpc('set_member', {p_email:A.myEmail, p_role:'owner', p_name:n}); if (r.error) return toast(r.error.message);
+        A.myName = n; toast('Nice to meet you, '+n.split(/\s+/)[0]+'.'); route(); };
+      box.replaceChildren(h('form',{class:'row nameform',onsubmit:save}, inp, h('button',{class:'btn sm',type:'submit'},'Save'))); inp.focus(); };
+    box.append(h('button',{class:'linkbtn small',type:'button',onclick:open},'What should we call you?'));
+    return box;
+  }
   function simpleHome(v){
-    const name = (window.SSApp.myName || '').split(/[ @]/)[0];
-    const line = badges._today ? (() => { try { return badges._today(); } catch(e){ return ''; } })() : '';
-    v.append(h('div',{class:'simplehead'}, h('h1',{class:'simplehi'}, name ? 'Hi, '+name : 'Hi!'),
-      h('p',{class:'muted'}, new Date().toLocaleDateString(undefined, WEEKDAY) + (line ? ' · '+line : ''))));
+    const owner = window.SSApp.myRole === 'owner' || (window.SSApp.demo && RANK[S.tier] >= RANK.owner);
+    let line = badges._today ? (() => { try { return badges._today(); } catch(e){ return ''; } })() : '';
+    if (owner && /^No shift/.test(line)) line = ''; // owners aren't on the schedule; "No shift for you today" read as wrong (Dec 9)
+    v.append(h('div',{class:'simplehead'}, h('h1',{class:'simplehi'}, hello()),
+      h('p',{class:'muted'}, new Date().toLocaleDateString(undefined, WEEKDAY) + (line ? ' · '+line : '')), nameAsk()));
     // Your own phone, linked on Team: clock in or out right here, one tap (shifts.js).
     const ho = window.SSApp.handoffCard ? window.SSApp.handoffCard() : null; if (ho) v.append(ho); // the last shift's note comes first
     const aw = window.SSApp.awayCard ? window.SSApp.awayCard() : null; if (aw) v.append(aw); // the owner is away: who's in charge, ask the app first
@@ -414,7 +438,7 @@
   // What a Supabase function's error means, in words: not deployed, a missing secret, or the person's level.
   const SECRET = {ask:'ANTHROPIC_API_KEY', 'doc-import':'ANTHROPIC_API_KEY', 'note-polish':'ANTHROPIC_API_KEY', 'records-import':'ANTHROPIC_API_KEY', 'page-assist':'ANTHROPIC_API_KEY',
     'phone-line':'ANTHROPIC_API_KEY (and TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)', mailbox:'ANTHROPIC_API_KEY', 'send-order':'RESEND_API_KEY and ORDER_FROM', 'amazon-business-order':'AMAZON_LWA_CLIENT_ID, AMAZON_LWA_CLIENT_SECRET, AMAZON_REFRESH_TOKEN, AMAZON_GROUP_ID and AMAZON_BUYER_EMAIL (after Amazon approves the app)', 'shopify-auth':'SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET'};
-  const FEATURE = {ask:'Full answers from June', 'doc-import':'Reading photos and papers', 'note-polish':'Tidying up notes', 'records-import':'Sorting business records', 'page-assist':'The page helper',
+  const FEATURE = {ask:'Full answers to questions', 'doc-import':'Reading photos and papers', 'note-polish':'Tidying up notes', 'records-import':'Sorting business records', 'page-assist':'The page helper',
     'phone-line':'The phone order line', mailbox:'Reading the store email', 'send-order':'Sending orders by email', 'amazon-business-order':'Ordering from Amazon Business', 'shopify-auth':'Connecting Shopify'};
   async function fnErr(fn, error, data){
     let code = data && data.error, status = 0;
@@ -489,7 +513,7 @@
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
   window.SSApp = {D, h, me, demoSales, state:()=>S, save, toast, undoToast, emote, copy, site, tier, btype, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
-    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges,
+    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, firstName,
     needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------

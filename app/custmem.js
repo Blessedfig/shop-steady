@@ -516,7 +516,7 @@
   function placeFab(){
     if (typeof document === 'undefined') return;
     const want = isMgr() && A.viewOn && A.viewOn('whois') && !(document.getElementById('app') || {}).hidden;
-    if (want && !fab){ fab = h('button',{class:'btn notefab noprint',type:'button','aria-label':'Quick customer note',onclick:openSheet},'🧠 Note'); document.body.append(fab); }
+    if (want && !fab){ fab = h('button',{class:'btn notefab roundfab noprint',type:'button','aria-label':'Quick customer note',title:'Quick customer note',onclick:openSheet},'🧠'); document.body.append(fab); }
     if (!want && fab){ fab.remove(); fab = null; if (sheet){ sheet.remove(); sheet = null; } }
   }
   if (window.addEventListener) window.addEventListener('hashchange', () => setTimeout(placeFab, 0));

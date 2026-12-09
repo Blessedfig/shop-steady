@@ -82,7 +82,7 @@
   }
   // Today opens warm (Christian, Dec 6: "good news line, then next step"): a greeting and what went right lately,
   // never a count of problems. weekly.js swaps in yesterday's Shopify sales once they sync. The waiting list sits lower.
-  const greeting = () => { const hr = new Date().getHours(); return hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening'; };
+  const greeting = () => { const hr = new Date().getHours(), n = A.firstName ? A.firstName() : ''; return (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening')+(n ? ', '+n : ''); };
   function wins(){
     const since = A.addDays(isoDay(new Date()), -7), out = [];
     const cust = ((S().people || {}).customers || {})[site()] || [];
