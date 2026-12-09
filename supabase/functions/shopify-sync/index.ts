@@ -13,6 +13,7 @@
 //   count  (manager or owner, from Shelf count): sets the on-hand count of each ticked title to what was counted on the
 //          shelf. Skips a title whose Shopify count moved since the photo (a sale), logged once per count in stock_counts.
 //   create (manager or owner): makes a Shopify product from a catalog title (Title search > Create in Shopify).
+//   intake-draft (owner only): an old or rare book from Book Intake (app/intake.js), always as a DRAFT product with its photos.
 //   apply  (owner only): sends pending changes (cost, vendor, barcode, price, product type, stock tracking) from
 //          shopify_changes to Shopify, one by one, and records what happened.
 //   apply-auto (the product-fix timer, header x-sync-key): sends only changes made by a product-fix rule the owner
@@ -436,6 +437,70 @@ Deno.serve(async (req) => {
     }
     await log("used-tiers", !errs.length, `${made} made, ${had} already there, by ${who}` + (errs.length ? " · " + errs[0] : ""));
     return json({ made, had, failed: errs.length, error: errs.length && !made ? errs[0] : undefined });
+  }
+
+  // ---------- an old or rare book from Book Intake (app/intake.js), OWNER ONLY, always as a DRAFT ----------
+  // body: { action:"intake-draft", book:{ code:"BK-0042", title, html, type, tags[], handle, price, cost, weight, qty, isbn,
+  //         photos:[{ path:"photos/<id>/<slot>.jpg", alt }] } }
+  // Christian's rule: a book from Book Intake is created as a DRAFT, never live; he sets it Active in Shopify himself.
+  // Photos come from the private book-intake bucket through 15-minute signed links that Shopify copies.
+  // The BK number is the SKU, so a second press finds the first product instead of making another one.
+  if (action === "intake-draft") {
+    if (role !== "owner") return json({ error: "owner-only" }, 403);
+    // deno-lint-ignore no-explicit-any
+    const b: any = body.book ?? {};
+    const code = String(b.code ?? "").toUpperCase();
+    const price = Number(b.price), cost = b.cost == null || b.cost === "" ? null : Number(b.cost), qty = Math.max(1, Math.min(50, Math.round(Number(b.qty) || 1)));
+    const title = String(b.title ?? "").trim().slice(0, 255);
+    if (!/^BK-\d{1,6}$/.test(code) || !title) return json({ error: "The book needs a title and its BK number." }, 400);
+    if (!(price > 0 && price < 1000000)) return json({ error: "Set a final price first." }, 400);
+    if (cost != null && !(cost >= 0 && cost < 1000000)) return json({ error: "Cost must be a number." }, 400);
+    const { data: dup } = await admin.from("shopify_variants").select("product_id,product_title").eq("sku", code).limit(1);
+    if (dup?.length) return json({ already: true, product_id: dup[0].product_id, admin_url: `https://${conn.shop}/admin/products/${dup[0].product_id}` });
+    // deno-lint-ignore no-explicit-any
+    const paths = (Array.isArray(b.photos) ? b.photos : []).slice(0, 20).filter((p: any) => /^photos\/[A-Za-z0-9_-]{1,40}\/[A-Za-z0-9._-]{1,80}$/.test(String(p?.path ?? "")));
+    const files: { originalSource: string; contentType: string; alt: string }[] = [];
+    for (const p of paths) {
+      const { data: su } = await admin.storage.from("book-intake").createSignedUrl(String(p.path), 900);
+      if (su?.signedUrl) files.push({ originalSource: su.signedUrl, contentType: "IMAGE", alt: String(p.alt ?? title).slice(0, 250) });
+    }
+    const isbn = String(b.isbn ?? "").replace(/[^0-9X]/gi, "");
+    const tags = (Array.isArray(b.tags) ? b.tags : []).map((t: unknown) => String(t).replace(/,/g, "").trim().slice(0, 60)).filter(Boolean).slice(0, 40);
+    const weight = Number(b.weight);
+    const locs = await gql(`{ locations(first: 10, includeInactive: false) { nodes { id name } } }`);
+    const loc = locs.locations.nodes?.[0];
+    const variant: Record<string, unknown> = {
+      optionValues: [{ optionName: "Title", name: "Default Title" }], price: price.toFixed(2), sku: code, inventoryPolicy: "DENY",
+      ...(/^\d{10}(\d{3})?$|^\d{9}X$/.test(isbn) ? { barcode: isbn } : {}),
+      inventoryItem: { tracked: true, requiresShipping: true, ...(cost != null ? { cost: cost.toFixed(2) } : {}),
+        ...(weight > 0 && weight < 100000 ? { measurement: { weight: { value: weight, unit: "GRAMS" } } } : {}) },
+      ...(loc ? { inventoryQuantities: [{ locationId: loc.id, name: "available", quantity: qty }] } : {}),
+    };
+    const input: Record<string, unknown> = {
+      title, descriptionHtml: String(b.html ?? "").slice(0, 20000), vendor: String(b.vendor ?? "").trim().slice(0, 255) || "Bookstore",
+      productType: String(b.type ?? "Books").slice(0, 255), tags, status: "DRAFT",
+      ...(b.handle ? { handle: String(b.handle).replace(/[^a-z0-9-]/g, "").slice(0, 200) } : {}),
+      productOptions: [{ name: "Title", values: [{ name: "Default Title" }] }], variants: [variant],
+      ...(files.length ? { files } : {}),
+    };
+    let made;
+    try {
+      const d = await gql(`mutation($input: ProductSetInput!) { productSet(synchronous: true, input: $input) {
+        product { id title status variants(first: 1) { nodes { id inventoryItem { id } } } } userErrors { field message } } }`, { input });
+      const errs = (d.productSet.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
+      if (errs || !d.productSet.product) throw new Error(errs || "Shopify did not create the product.");
+      made = d.productSet.product;
+    } catch (e) {
+      await log("intake-draft", false, `${code}: ${(e as Error).message}`);
+      return json({ error: (e as Error).message }, 502);
+    }
+    const v = made.variants.nodes[0];
+    await admin.from("shopify_variants").upsert({ variant_id: num(v.id), product_id: num(made.id), inventory_item_id: num(v.inventoryItem.id), product_title: made.title,
+      variant_title: "Default Title", sku: code, barcode: isbn || null, vendor: input.vendor, product_type: input.productType, status: made.status, price, tracked: true,
+      available: qty, on_hand: qty, updated_at: new Date().toISOString() });
+    if (cost != null) await admin.from("shopify_costs").upsert({ inventory_item_id: num(v.inventoryItem.id), cost, updated_at: new Date().toISOString() });
+    await log("intake-draft", true, `Draft ${made.title} (${code}), ${files.length} photo(s), by ${who}`);
+    return json({ product_id: num(made.id), admin_url: `https://${conn.shop}/admin/products/${num(made.id)}`, photos: files.length });
   }
 
   // ---------- create a product from a catalog title (manager or owner) ----------
