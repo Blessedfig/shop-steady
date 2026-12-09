@@ -161,7 +161,11 @@
       const r = await A.sb.from('books_loan_payments').insert(rows); if (r.error) throw r.error; },
     async delPay(id){ if (local()){ L().pays = (L().pays || []).filter(p => p.id !== id); A.save(true); return; }
       const r = await A.sb.from('books_loan_payments').delete().eq('id', id); if (r.error) throw r.error; },
-    async sales(y){ if (local()) return [];
+    async sales(y){
+      // Demo: made-up monthly sales (shell.js demoSales) so the tax year reads like a real store. Signed in with no server: none.
+      if (A.demo) return Array.from({length:12}, (_, i) => { const m = y+'-'+String(i+1).padStart(2,'0'), nx = i === 11 ? (y+1)+'-01' : y+'-'+String(i+2).padStart(2,'0');
+        const x = A.demoSales(m+'-01', nx+'-01'); return x.net ? {month:m, net:x.net, cost:x.cogs, net_with_cost:x.net, lines_no_cost:0, first_day:y+'-01-01'} : null; }).filter(Boolean);
+      if (local()) return [];
       const r = await A.sb.rpc('books_sales_year', {p_year:y}); if (r.error) throw r.error; return r.data || []; }
   };
 

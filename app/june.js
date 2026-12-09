@@ -170,7 +170,8 @@
   function home(){
     const R = window.SSRamp; let x = null; try { x = R && R.nextUp(); } catch(e){}
     const opener = () => {
-      const out = [{who:'june', t:greet()}];
+      // The screen's own heading already says hello, so June leads with the next step and greets only when there is none.
+      const out = x ? [] : [{who:'june', t:greet()}];
       if (x){ const acts = [];
         if (x.href && x.href !== '#/home') acts.push([x.kind === 'clear' ? 'How this store runs' : 'Go', x.href, 'nextgo']);
         if (x.kind === 'plan') acts.push([x.task.href === '#/home' ? 'Done for today' : 'I did this', () => { R.tick(x.plan, x.task.id, true); toast('Ticked off. On to the next one.'); A.route(); }]);

@@ -23,7 +23,7 @@
   function demoData(){ const s = S(); if (!s.aiDemo){ const t = isoDay(new Date());
     s.aiDemo = {on:true, cap:'owner', suggest:true, log:[], drafts:[
       {id:1, site:s.site, kind:'note', note_text:'Wants a 1000-piece puzzle of Antigo (sample)', cust_name:'Cal (sample)', by_name:'Pat', client_id:'claude', made_at:t + 'T15:04:00Z', status:'waiting'},
-      {id:2, site:s.site, kind:'order_line', item:'Sample Manga, Vol. 2', isbn:'9780000000217', qty:2, vendor_name:'Publisher A', why:'Vol. 1 sold 14 in 30 days (sample)', by_name:'Owner', client_id:'claude', made_at:t + 'T15:10:00Z', status:'waiting'},
+      {id:2, site:s.site, kind:'order_line', item:'Spy x Family, Vol. 2', isbn:'9780000000217', qty:2, vendor_name:'VIZ Media (Faire)', why:'Vol. 1 sold 14 in 30 days (sample)', by_name:'Owner', client_id:'claude', made_at:t + 'T15:10:00Z', status:'waiting'},
       {id:3, site:s.site, kind:'expense', exp_date:t, exp_amount:42.5, exp_cat:'Supplies', exp_payee:'Menards (sample)', why:'Shelf brackets', by_name:'Owner', client_id:'chatgpt', made_at:t + 'T15:20:00Z', status:'waiting'}]};
     A.save(true); } return s.aiDemo; }
 
