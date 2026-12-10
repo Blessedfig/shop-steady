@@ -59,3 +59,5 @@ not trickle reviews at him. Everything a run builds lands in **one draft pull re
 ## Priority note (Christian, Dec 10)
 He keeps finding bugs on his phone himself. Until he says otherwise, every run spends its build slot on backlog 2.5 (phone sweep: confusing displays, scroll jumps, empty screens, scanning) unless something on main is broken. Each fix ships with a test that would have caught it.
 
+Update (Dec 10, afternoon): backlog 2.4 (beginner blockers: real-register cash sale, surprise delivery, deposit prompt) goes before 2.5.
+
