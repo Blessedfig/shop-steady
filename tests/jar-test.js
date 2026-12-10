@@ -23,7 +23,7 @@ const jar = J.plays.find(p => p.id === 'jar');
 ok(jar && /not tax-deductible/i.test(jar.steps.rules.join(' ')), 'book jar playbook: says gifts are not tax-deductible');
 ok(/Charge tax/.test(jar.steps.online.join(' ')) && /physical product/.test(jar.steps.online.join(' ')), 'book jar playbook: Shopify product steps (no tax, no shipping)');
 ok(['price','cost'].every(r => /not a charity/.test(J.wording('Test Books', r).page) && /not tax-deductible/.test(J.wording('Test Books', r).card)), 'product page and counter card wording say it (both price rules)');
-ok(/like any customer would/.test(J.wording('Test Books','price').page) && !/our cost/.test(J.wording('Test Books','price').page) && /at our cost/.test(J.wording('Test Books','cost').page), 'shelf-price wording never promises "at our cost"; at-cost wording does');
+ok(/regular shelf price plus sales tax, just like any customer/.test(J.wording('Test Books','price').page) && !/our cost/.test(J.wording('Test Books','price').page) && /at our cost/.test(J.wording('Test Books','cost').page), 'shelf-price wording never promises "at our cost"; at-cost wording does');
 
 // B
 const j = J.J('s1');
@@ -48,10 +48,10 @@ ok(J.tally(j).shelf === 1, 'another bought book waits on the gift shelf');
 ok(/gift shelf/.test(jar.steps.counter.join(' ')) && /for the book jar/.test(jar.steps.online.join(' ')), 'playbook: buy a book to give, at the counter and online');
 
 // D
-ok(/keeps a local bookstore going/.test(J.tallyPost(j,'Test Books')) && !/at our cost/.test(J.tallyPost(j,'Test Books')), 'post at shelf price: no at-cost promise');
+ok(/regular shelf price plus sales tax/.test(J.tallyPost(j,'Test Books')) && !/at our cost/.test(J.tallyPost(j,'Test Books')), 'post at shelf price: no at-cost promise');
 j.set.rule = 'cost'; ok(/at our cost/.test(J.tallyPost(j,'Test Books')), 'post at cost says so'); j.set.rule = 'price';
 const post = J.tallyPost(j, 'Test Books', 'https://example.com/products/book-jar');
-ok(/4 books have gone home|3 books have gone home/.test(post) && /\$53\.00 still in the jar/.test(post), 'post: books given and what\'s left');
+ok(/Money in: \$62\.50\. Spent on books: \$9\.50\. Left in the jar: \$53\.00\. Books given: 3\./.test(post), 'post: money in, spent, left, books given');
 ok(/Thank you, Pat, and everyone who gave quietly\./.test(post) && !/Lee/.test(post), 'post: names Pat once (said yes), never Lee (said no)');
 ok(/not a charity/.test(post) && /https:\/\/example\.com/.test(post), 'post: not a charity, with the link');
 ok(!/Dog Man/.test(post), 'post: no titles or kids, only numbers');
