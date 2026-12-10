@@ -8,6 +8,8 @@
 //   #/safetyplan  The store safety plan: exits, first aid, panic buttons, cameras, cash limit, who staff text, the
 //                 basement rule, the store's weapons policy (owner picks; the app never recommends one), whether the
 //                 store carries 18+ items. Everyone can read it; a manager or the owner edits it (weapons policy: owner).
+//   #/safetyprint One-page emergency plan to print: 911 address line, shooter / fire / robbery / theft / hurt, and this
+//                 store's exits, hide room, meet spot and people upstairs from the plan (Dec 9 2026).
 //   #/safetysign  The no-weapons sign at the size Wisconsin law needs (at least 5 x 7 inches), to print.
 //   #/incidents   Incident and trespass log. Managers and the owner keep the full log (private area: handmoney, never
 //                 on staff phones). Staff see only the "Please get a manager" list (a short description, no notes),
@@ -117,7 +119,36 @@
     licensed:['Licensed carry allowed','Anyone with a Wisconsin carry license may carry, concealed. Staff tell the owner if they do.'], unset:['Not decided yet','']};
   const FIELDS = [['exits','Exits','Front door; back door to the alley'],['firstAid','First aid kit','Under the counter'],['extinguisher','Fire extinguishers','By the back door and at the basement stairs'],
     ['panic','Panic buttons or alarm','Under the counter; basement stairs'],['cameras','Cameras','Front door, counter, basement stairs (screen at the counter)'],
-    ['cashLimit','Most cash in the drawer','$100; extra goes in the drop safe'],['checkin','Who staff text at open and close','The owner']];
+    ['cashLimit','Most cash in the drawer','$100; extra goes in the drop safe'],['checkin','Who staff text at open and close','The owner'],
+    ['address','Address to tell 911','100 Main St, at the corner of Elm; front door on Main'],['policeLine','Police non-emergency number','555-555-0100'],
+    ['hide','Hide room (locks from inside)','Back office: solid door, lock, desk to push against it'],['basementHide','If you\'re downstairs','Far corner behind the last shelf, out of sight of the stairs'],
+    ['meet','Meet spot outside','Across the street by the bank'],['upstairs','People upstairs or next door, and how to warn them','Guests in the apartments: text them, knock on their door']];
+  // The one-page emergency plan (#/safetyprint, Dec 9 2026): what to do, with this store's own places filled in.
+  const PRINT_DO = [
+    ['🚨 Someone shooting or threatening with a gun', ['Run: get out the nearest safe way. Leave your things.', 'Can\'t? Hide: lock and block the door, lights off, phone silent, stay quiet.', 'Fight only as a last resort, with others, all in.', 'Call 911 when safe. Police come: empty hands up, do what they say.'], ['hide','basementHide','exits']],
+    ['🔥 Fire or smoke', ['Get everyone out, people upstairs too. Don\'t stop for stock.', 'Call 911 from outside.', 'Go to the meet spot and count heads.'], ['exits','meet','extinguisher']],
+    ['💵 Robbery', ['Hand it over. Stay calm, hands visible.', 'Call 911 when they\'re gone, then the manager.', 'Write down what they looked like and which way they went.'], ['panic']],
+    ['🫳 Someone pockets something', ['Offer: "Want me to ring that up, or should I put it back?"', 'They run? Let them go. Never grab, block or chase.', 'Write it down, save the clip, tell the person in charge.'], []],
+    ['🩹 Someone is hurt', ['Call 911 for anything serious.', 'Bleeding: press hard with anything and keep pressing.', 'Tell the manager the same day.'], ['firstAid']]];
+  function printView(v){
+    const P = X().plan, lbl = Object.fromEntries(FIELDS.map(([k, t]) => [k, t]));
+    v.classList.add('signview', 'planprint');
+    v.append(h('div',{class:'row noprint'}, h('button',{class:'btn', type:'button', onclick:() => window.print()}, '🖨️ Print'),
+      h('a',{class:'btn ghost', href:'#/safetyplan'}, 'Back to the plan'), isMgr() ? h('a',{class:'btn ghost', href:'#/safetyplan/edit'}, 'Fill in the blanks') : null));
+    const missing = ['address','exits','hide','meet'].filter(k => !P[k]);
+    if (missing.length && isMgr()) v.append(h('p',{class:'small muted noprint'}, 'Still blank: ' + missing.map(k => lbl[k].toLowerCase()).join(', ') + '. Fill them in on the safety plan so the printed page shows them.'));
+    const blank = '____________________';
+    const sheet = h('div',{class:'signsheet pp'},
+      h('h1',{class:'pp-t'}, 'Emergency plan: ' + storeName()),
+      h('div',{class:'pp-911'}, h('b',null,'911: '), 'say "', h('b',null, P.address || blank), '"', P.policeLine ? h('span',null, ' · Police non-emergency: ', h('b',null, P.policeLine)) : null),
+      h('div',{class:'pp-grid'}, PRINT_DO.map(([t, list, keys]) => h('section',{class:'pp-box'}, h('h2',null,t), h('ol',null, list.map(x => h('li',null,x))),
+        keys.filter(k => P[k]).map(k => h('p',{class:'pp-here'}, h('b',null, lbl[k] + ': '), P[k]))))),
+      h('div',{class:'pp-where'}, h('h2',null,'Where things are'), h('dl',null,
+        ['exits','hide','basementHide','meet','firstAid','extinguisher','panic','upstairs','checkin'].flatMap(k => [h('dt',null,lbl[k]), h('dd',null, P[k] || blank)]))),
+      h('p',{class:'pp-rules'}, h('b',null,'Always: '), 'Never alone with a child out of sight. ', BASEMENT[P.basement] || 'Use the Going downstairs timer.', ' Exits are never locked or blocked while people are inside.'),
+      h('p',{class:'pp-foot'}, (P.reviewed ? 'Plan last looked over ' + P.reviewed + '. ' : '') + 'Walk it through with every new person, and once a year.'));
+    v.append(sheet);
+  }
 
   function planView(v){
     const x = X(), P = x.plan, edit = isMgr() && (A.param && A.param() === 'edit');
@@ -137,10 +168,11 @@
         h('p',{class:'small muted'}, [P.reviewed ? 'Last looked over ' + P.reviewed + '.' : null, P.police ? 'Police security walk-through: ' + P.police + '.' : null].filter(Boolean).join(' ') || null),
         h('div',{class:'row'},
           h('a',{class:'btn ghost sm', href:'#/downstairs'}, '🔦 Going downstairs'),
+          h('a',{class:'btn ghost sm', href:'#/safetyprint'}, '🗺️ One-page emergency plan'),
           isMgr() ? h('a',{class:'btn ghost sm', href:'#/incidents'}, 'Incident log') : null,
           P.weapons === 'none' && isMgr() ? h('a',{class:'btn ghost sm', href:'#/safetysign'}, '🖨️ Print the no-weapons sign') : null,
           isMgr() ? h('a',{class:'btn sm', href:'#/safetyplan/edit'}, 'Edit the plan') : null)));
-      if (isMgr() && helpNew() && !P.police) v.append(h('p',{class:'small muted'}, 'Free help: many police departments will walk through a store and suggest lighting, camera and layout fixes. Call the non-emergency line and ask for a business security check.'));
+      if (isMgr() && helpNew() && !P.police) v.append(h('p',{class:'small muted'}, 'Free help: many police departments will walk through a store and suggest lighting, camera and layout fixes. Call the non-emergency line and ask for a business security check. CISA also does a free walk-through (SAFE), and local police can teach a free Avoid, Deny, Defend class. ', h('a',{href:'#/lesson/emergplan'}, 'Plan your building')));
       return;
     }
     const f = h('form',{class:'card grid'}, h('h2',null,'Edit the plan'),
@@ -250,10 +282,11 @@
   };
 
   // ---------- register ----------
-  A.register({id:'staysafe', name:'Staying safe', what:'Going downstairs check-in timer, the store safety plan (exits, panic buttons, basement rule, weapons policy), the no-weapons sign, and the incident and trespass log.', tiers:['staff','lead','manager','owner'],
+  A.register({id:'staysafe', name:'Staying safe', what:'Going downstairs check-in timer, the store safety plan (exits, hide room, panic buttons, basement rule, weapons policy), the one-page emergency plan to print, the no-weapons sign, and the incident and trespass log.', tiers:['staff','lead','manager','owner'],
     views:{downstairs:{t:'Going downstairs', ic:'🔦', render:downView, area:'home', group:'Run the shift'},
       safetyplan:{t:'Store safety plan', ic:'🧯', render:planView, area:'settings', group:'This store'},
       safetysign:{t:'No-weapons sign', ic:'🚫', render:signView, min:'manager', hidden:true, area:'settings'},
+      safetyprint:{t:'One-page emergency plan', ic:'🗺️', render:printView, area:'settings', group:'This store'},
       incidents:{t:'Incidents and trespass', ic:'📋', render:incView, area:'home', group:'Write it down'}}});
   Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => { if (Array.isArray(t.modules) && !t.modules.includes('staysafe')) t.modules.push('staysafe'); });
   if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr()) return [];

@@ -1268,3 +1268,18 @@ a.qstype{text-decoration:none}
 /* Teach your store: the big talk button (Dec 9 2026) */
 .btn.knowmic{font-size:1.15rem;min-height:60px;padding:.8em 1.4em;width:100%;justify-content:center}
 .knowempty .row .btn{flex:1 1 auto}
+
+/* One-page emergency plan (staysafe.js #/safetyprint) */
+.pp{background:#fff;color:#111;border:2px solid #1B4332;border-radius:12px;padding:1rem;max-width:8in;font-family:Arial,Helvetica,sans-serif}
+.pp-t{font-size:1.4rem;margin:0 0 .4rem}
+.pp-911{font-size:1.05rem;background:#FFF4E0;border:2px solid #b3261e;border-radius:8px;padding:.5rem .7rem;margin-bottom:.6rem}
+.pp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.5rem}
+.pp-box{border:1px solid #bbb;border-radius:8px;padding:.45rem .6rem}
+.pp-box h2,.pp-where h2{font-size:1rem;margin:0 0 .25rem}
+.pp-box ol{margin:0;padding-left:1.1rem;font-size:.88rem;gap:.15rem}
+.pp-here{margin:.3rem 0 0;font-size:.85rem}
+.pp-where{margin-top:.6rem}.pp-where dl{display:grid;grid-template-columns:max-content 1fr;gap:.15rem .6rem;margin:0;font-size:.88rem}.pp-where dt{font-weight:700}.pp-where dd{margin:0}
+.pp-rules,.pp-foot{font-size:.85rem;margin:.5rem 0 0}.pp-foot{color:#555}
+@media print{.pp{border:none;padding:0;max-width:none}.pp-grid{grid-template-columns:1fr 1fr}.planprint .pp{font-size:11pt}}
+.signsheet.pp{display:block;width:auto;height:auto}
+@media print{.pp .helpq{display:none!important}}
