@@ -3006,6 +3006,28 @@
       ],
       "where": "Plan your building for a bad day lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
       "prompt": "Afternoon. Camera C near the back of the shop. Walt stands by the back door holding a clipboard against his chest with one hand and pointing at the door with the other; curious: head tilted. June stands beside him holding a tablet in one hand and pointing with the other toward the back room; organized: confident half smile. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-paperplan-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "walt"
+      ],
+      "where": "If the app goes down: the paper binder lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Afternoon. Camera A from the front of the shop toward the counter. Sam stands behind the counter holding a dark, blank tablet up in both hands, frozen in panic: wide eyes, mouth open. A customer waits patiently at the counter holding one book. Walt stands beside Sam, calm, pulling a thick plain green ring binder out from under the counter with both hands. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-handsin-1",
+      "size": "1536x1024",
+      "setting": "augustus",
+      "cast": [
+        "walt",
+        "augustus"
+      ],
+      "where": "Keep your hands in: freed time and the crutch lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Evening. Augustus's den. Walt sits on the edge of a chair holding a sheet of paper in one hand and a pencil in the other, stumped: brow furrowed, staring at the blank paper. Augustus sits in his wingback chair holding a short glass with a classic drink in one hand, the other hand resting on the armrest; deadpan: not helping, faint smile. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
     }
   ],
   "settings": {

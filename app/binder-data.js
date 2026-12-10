@@ -220,3 +220,30 @@
   }
   window.SSBinderData = {CHECKED, U, FAILS, AUTOMATIONS, DRILLS, FREED, STEADY_QUESTIONS, FORMS, LESSONS, ROWS};
 })();
+
+// Sitcom cold opens (sitcom.js), one per lesson, PENDING until drawn and checked (PURPOSE RULE: each shows the step).
+(function(){
+  const SC = window.SSSitcomData; if (!SC) return;
+  const SCN = {
+    'lesson:paperplan': {ep:'The Day the Wi-Fi Died', trope:'The blackout episode', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-paperplan-1',
+        feel:{sam:'frozen in panic: holding the dark store tablet up like it\'s a dead fish, a customer waiting at the counter', walt:'calm: pulling a thick labelled binder from under the counter and flipping it open'},
+        say:[['sam','Shopify\'s down! How do I sell a book?!', 28], ['walt','Page two. Paper sales log. Cash or check, and no card numbers.', 72]],
+        numbers:{head:'What still works with no internet.', unit:'things',
+          rows:[['good','Shopify POS offline: cash and custom payments still ring up',1],['bad','Things that wait for the internet: returns, gift cards, codes, customer lookup',4]],
+          note:'Shopify Help Center, POS offline features and offline card payments (checked Dec 10 2026).',
+          src:[['Shopify: offline features','https://help.shopify.com/en/manual/sell-in-person/shopify-pos/selling-offline/offline-features']]},
+        learn:'Print the binder before you need it, because the day the system goes down is the day you can\'t look anything up.', step:4}]},
+    'lesson:handsin': {ep:'Autopilot', trope:'The dad who forgot how to drive stick', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-handsin-1',
+        feel:{walt:'stumped: pencil behind his ear, staring at a paper order form with a vendor\'s catalog open', augustus:'deadpan: in the wingback, swirling a drink, not helping'},
+        say:[['walt','The app always picks the reorder. I forgot how many I sell.', 28], ['augustus','Then do it by hand once a month. Like push-ups. Less sweating.', 72]],
+        numbers:{head:'Skills you stop using fade, thinking skills fastest.', unit:'d',
+          rows:[['plain','Skill loss after a year unused (effect size, 53 studies)',1.4],['good','Minutes a month for one drill',20]],
+          note:'Arthur et al. 1998 meta-analysis; Casner et al. 2014 (pilots on autopilot).',
+          src:[['Arthur et al. 1998','https://doi.org/10.1207/s15327043hup1101_3']]},
+        learn:'Do one drill a month by hand, then compare with the app, because the store needs someone who knows how it works underneath.', step:2}]}
+  };
+  Object.assign(SC.SCENES, SCN);
+  Object.values(SCN).forEach(e => e.scenes.forEach(s => { if (!SC.ART.includes(s.art) && !SC.PENDING.includes(s.art)) SC.PENDING.push(s.art); }));
+})();
