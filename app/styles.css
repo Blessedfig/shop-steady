@@ -1287,3 +1287,6 @@ a.qstype{text-decoration:none}
 .brand .brand-txt{display:grid;gap:.15rem;min-width:0}
 .brand .brand-store{font-size:1.15rem;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brand .brand-app{font:600 .62rem/1 var(--body);letter-spacing:.06em;text-transform:uppercase;opacity:.8}
+.nextup .btn.nextdid{background:transparent}
+.nextup.calm .btn.nextdid{color:var(--ink)}
+.nextup .rw-askbox{color:var(--ink)}

@@ -357,6 +357,9 @@
     // Redrawing the screen someone is on (a sync, a save): keep the sections they opened and the page height,
     // so the page doesn't jump back up while they read (Christian, Dec 9: a lesson jumped to the top).
     const keep = back ? new Set(back.open || []) : same ? openParts(main) : null;
+    // A sync redraw (sync.js) keeps what someone typed but hadn't saved yet (round 3: a box's sender, typed then
+    // the button tapped, came out as "Box with no order yet").
+    const typed = same && window.SSApp.keepTyped ? typedNow(main) : null; window.SSApp.keepTyped = false;
     if (back) main.style.minHeight = (back.y + innerHeight) + 'px';
     else if (same) main.style.minHeight = main.offsetHeight + 'px';
     main.textContent = '';
@@ -390,9 +393,15 @@
     main.append(view);
     lastHash = location.hash;
     if (keep) reopen(main, keep);
+    if (typed) putTyped(main, typed);
     window.scrollTo(0, same ? y : 0);
     if (same) setTimeout(() => { main.style.minHeight = ''; }, back ? 4000 : 2000); else main.style.minHeight = '';
   }
+  const TYPED = 'input:not([type]),input[type=text],input[type=search],input[type=tel],input[type=email],input[type=number],input[type=date],textarea';
+  const fieldKey = (el, seen) => { const t = el.getAttribute('aria-label') || el.name || el.placeholder || el.id || ''; seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };
+  function typedNow(main){ const seen = {}, out = {}; main.querySelectorAll(TYPED).forEach(el => { const k = fieldKey(el, seen); if (el.value !== '' && el.value !== el.defaultValue) out[k] = el.value; }); return out; }
+  function putTyped(main, vals){ const seen = {}; main.querySelectorAll(TYPED).forEach(el => { const k = fieldKey(el, seen);
+    if (vals[k] != null && (el.value === '' || el.value === el.defaultValue)){ el.value = vals[k]; el.dispatchEvent(new Event('input', {bubbles:true})); } }); }
   // Open <details> sections, named by their summary text (and which one of that name), so a redraw can open them again.
   const partKey = (d, seen) => { const t = ((d.querySelector('summary') || {}).textContent || '').trim().slice(0, 80);
     seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };

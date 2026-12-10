@@ -25,9 +25,16 @@
   const byName = (o, who) => !!o && (!!o[who] || Object.keys(o).some(k => o[k] && first(k) === first(who)));
   const trained = id => c => byName((((S().training || {}).done || {})[id]), c.who);
   const cashOk = c => byName(((S().till || {}).trained), c.who);
+  // A whole list ticked on one day (same rule as ramp.js).
   const checklist = part => () => {
     const ch = (S().shifts || {}).checks || {}, site = S().site;
-    return Object.keys(ch).some(k => k.startsWith(site + ':') && Object.keys(ch[k] || {}).some(x => x.startsWith(part)));
+    const n = window.SSShifts && SSShifts.lists ? (SSShifts.lists()[part] || []).length : 0;
+    return Object.keys(ch).some(k => k.startsWith(site + ':') && Object.keys(ch[k] || {}).filter(x => x.startsWith(part)).length >= Math.max(1, n));
+  };
+  // A drawer counted in and out by this person (it used to tick when the screen was only opened).
+  const drawerDone = c => {
+    const f = x => String(x || '').split(' ')[0].toLowerCase(), t = (S().till && S().till.sites && S().till.sites[S().site]) || {};
+    return (t.sessions || []).some(x => x.closeAt && f(x.who) === f(c.plan.who));
   };
   const roomDone = id => c => { const r = ((c.plan.wk || {}).rooms || {})[id]; return !!(r && r.at); };
   const T = (id, t, why, href, min, o) => Object.assign({ id, t, why, href, min }, o || {});
@@ -38,13 +45,13 @@
   // say: one mentor line that sets up the day's job (purpose rule: it points at the task, nothing else).
   const DAYS = [
     { t: 'Counter and cash', say: ['june', 'Every sale is a few taps. Do five with me beside you, then five on your own. Count the drawer the same way every time and it can never be blamed on you.'],
-      pass: 'Rang 5 sales with no help, and counted a drawer out within $1.', count: 'Sales rung alone', skills: ['drawer'],
+      pass: 'Rang 5 sales with no help, and counted a drawer out within the store\'s limit (shown on Cash drawer).', count: 'Sales rung alone', skills: ['drawer'],
       tasks: [
         T('wfd', 'Front desk basics', 'The everyday counter jobs, in 5 minutes.', '#/course/frontdesk', 5, { auto: trained('frontdesk') }),
         T('wpos', 'The register', 'Ringing up, returns and gift cards.', '#/course/pos', 3, { auto: trained('pos') }),
         T('wcash', 'Cash training', 'Pass it and the cash drawer opens for you.', '#/cashtrain', 5, { auto: cashOk }),
         T('wroom0', 'Practice room: First sale', 'Ring up, make change and count it back, on made-up numbers.', '#/room/sale', 10, { auto: roomDone('sale') }),
-        T('wtill', 'Count a drawer in and out', 'With someone watching the first time.', '#/till', 10, { visit: true }),
+        T('wtill', 'Count a drawer in and out', 'With someone watching the first time.', '#/till', 10, { auto: drawerDone }),
         T('wsell', 'Ring 5 sales with someone beside you', 'Then 5 alone. Ask out loud when you\'re not sure; that\'s how it sticks.', '', 30),
       ] },
     { t: 'Opening and closing', say: ['roscoe', 'Close in this order: money, doors, alarm. Do it backwards once and you\'ll find out why the hard way. Don\'t.'],
@@ -359,7 +366,8 @@
   const run = {};
   function roomView(v) {
     const id = A.param() || 'closing', room = ROOMS[id]; if (!room) return A.go('runweek');
-    const g = run[id] = run[id] && !run[id].won ? run[id] : { i: 0, stars: 5, right: 0, start: Date.now(), hints: {}, picked: [], answered: {} };
+    // A finished game stays on its results for a few minutes: any redraw used to start it over at 1 of 5 ("0 of 0").
+    const g = run[id] = run[id] && (!run[id].won || Date.now() - run[id].wonAt < 5 * 60000) ? run[id] : { i: 0, stars: 5, right: 0, start: Date.now(), hints: {}, picked: [], answered: {} };
     const p = myWeek();
     v.append(head('Practice room', room.ic + ' ' + room.t, room.story));
     v.append(h('p', { class: 'small muted' }, 'Made-up numbers, nothing real changes. ' + (id !== 'whatifs' ? 'Stars: ' + '★'.repeat(g.stars) + '☆'.repeat(5 - g.stars) + ' · a hint costs one.' : 'Right so far: ' + g.right + ' of ' + Object.keys(g.answered).length + '.')));
@@ -392,7 +400,7 @@
   }
   function finish(v, id, room, g, p) {
     const secs = Math.round((Date.now() - g.start) / 1000), best = id !== 'whatifs' ? g.stars : g.right;
-    if (!g.won) { g.won = true; g.secs = secs;
+    if (!g.won) { g.won = true; g.wonAt = Date.now(); g.secs = secs;
       if (p) { const r = wk(p).rooms[id] = wk(p).rooms[id] || {}; r.at = new Date().toISOString(); r.tries = (r.tries || 0) + 1; r.best = Math.max(r.best || 0, best); r.secs = r.secs ? Math.min(r.secs, secs) : secs; A.save(); } }
     const mins = Math.floor(g.secs / 60) + ':' + String(g.secs % 60).padStart(2, '0');
     v.append(h('div', { class: 'card rw-win' + (id === 'closing' ? ' rw-dark' : '') }, h('h2', null, id === 'closing' ? '🌙 Lights out.' : id === 'sale' ? '🧾 First sale, done right.' : (g.right >= 4 ? '⚡ Handled.' : '⚡ Good practice.')),
@@ -456,5 +464,7 @@
   });
   if (window.SSWhy) Object.assign(SSWhy.screens, { runweek: ['If anyone coming in can run the store with this app, it no longer depends on one person, and you can finally step away.', 'training'] });
   if (window.SSBasicsData) SSBasicsData.learnAt = Object.assign(SSBasicsData.learnAt || {}, { runweek: ['skills'] });
-  A.runWeek = { DAYS, ROOMS, score, passed, wk, myWeek };
+  // Home's "Do this next" card offers it too (round 3: four of four bots only found it on the challenge page).
+  const askHere = near => { const p = myWeek(); if (p) askBox(near.closest('main') || document.body, p, near); };
+  A.runWeek = { DAYS, ROOMS, score, passed, wk, myWeek, askHere };
 })();

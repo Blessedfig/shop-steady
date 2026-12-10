@@ -129,6 +129,37 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/Saved requests/.test(t) && /Ruth Ann/.test(t) && /\$10\.00 deposit taken/.test(t), 'the saved request is listed under Customer wants, with the deposit');
   await shot('beginner-saved-requests-phone');
 
+  // Round 3 (four more variants, Dec 10)
+  await open('staff', '#/ringup');
+  t = await page.evaluate(() => document.querySelector('main').textContent);
+  ok(/card reader stops working/.test(t) && /big bill/i.test(t) && !/Those wait for them/.test(t), 'Ring up: Stuck? covers a dead card reader and a big bill; returns point to the owner\'s rule');
+  await open('staff', '#/ask');
+  a = await ask('the card reader is not working and a customer is waiting');
+  ok(/Offer cash/.test(a), 'Ask: card reader down gets 1-2-3 steps');
+  a = await ask('someone paid for a $4 bookmark with a $100 bill');
+  ok(/Feel it, tilt it/.test(a), 'Ask: a $100 bill gets what to do');
+  await open('staff', '#/pickup');
+  await page.fill('input[aria-label="Customer name or phone"]', 'Zebulon Nobody'); await page.waitForTimeout(300);
+  t = await txt();
+  ok(/Another name in the household/.test(t) && /hold shelf/.test(t) && !/Ask a shift lead to add them/.test(t), 'pickup not found: tries other names, the title and the hold shelf');
+  // count-out survives a reload, and an empty count is checked first
+  await page.evaluate(() => { const S = SSApp.state(), st = S.till.sites[S.site]; st.sessions = [{ id: 'd1', site: S.site, who: SSApp.me(), inAt: new Date(Date.now() - 36e5).toISOString(), inTotal: 150, inWant: 150, events: [], sales: null, refunds: null }]; SSApp.save(true); });
+  await open('staff', '#/till');
+  await page.fill('input[name="sales"]', '0'); await page.fill('input[name="b20"]', '3');
+  await page.reload(); await page.waitForFunction(() => window.SSApp && document.querySelector('main .view')); await page.waitForTimeout(1200);
+  await open('staff', '#/till');
+  ok(await page.inputValue('input[name="b20"]') === '3' && /Picked up where you left off/.test(await txt()), 'a reload mid count-out keeps what was typed');
+  await page.fill('input[name="b20"]', ''); await page.locator('input[name="b20"]').dispatchEvent('input');
+  await page.click('button:has-text("Finish my drawer")'); await page.waitForTimeout(300);
+  const closed = () => page.evaluate(() => { const S = SSApp.state(); return !!S.till.sites[S.site].sessions[0].closeAt; });
+  ok(!(await closed()), 'an empty count-out is checked before it is saved as short');
+  // What-ifs: the results stay on screen after a redraw
+  await open('staff', '#/room/whatifs');
+  for (let i = 0; i < 5; i++) { await page.locator('.rw-choices button').first().click(); await page.waitForTimeout(150); await page.locator('.rw-lock button.btn:not(.ghost):not(.quiet)').last().click(); await page.waitForTimeout(150); }
+  ok(/of 5 right/.test(await txt()), 'What-ifs ends on a results screen');
+  await page.evaluate(() => SSApp.route()); await page.waitForTimeout(300);
+  ok(/of 5 right/.test(await txt()) && !/What-if 1 of 5/.test(await txt()), 'the results stay after a redraw (no jump back to 1 of 5)');
+
   // 6. Need a decision? opens its answer where you are looking
   await open('staff', '#/away');
   const btn = page.locator('.sit-grid button').first();

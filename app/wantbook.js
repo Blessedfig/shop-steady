@@ -1794,7 +1794,7 @@
         'p',
         null,
         h('b', null, 'What to tell them: '),
-        '"We\'ll look it up and call you ' +
+        '"We\'ll look it up and call or text you ' +
           (soon ? 'today' : 'within a day') +
           ' with the price' +
           (d.needBy ? ' and whether it can be here by ' + A.fmtDate(d.needBy) : '') +

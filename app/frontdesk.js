@@ -27,7 +27,9 @@
     const draw = () => {
       const t = q.value.trim().toLowerCase(), digits = t.replace(/\D/g,'');
       let list = custs().filter(c => (c.orders||[]).some(o => OPEN.includes(o.status)));
-      if (t) list = custs().filter(c => c.n.toLowerCase().includes(t) || (digits.length >= 3 && String(c.phone||'').replace(/\D/g,'').includes(digits)));
+      // Name, phone, or the book's title (round 3: an order under someone else's name in the household).
+      if (t) list = custs().filter(c => c.n.toLowerCase().includes(t) || (digits.length >= 3 && String(c.phone||'').replace(/\D/g,'').includes(digits))
+        || (t.length >= 3 && (c.orders||[]).some(o => OPEN.includes(o.status) && String(o.item||'').toLowerCase().includes(t))));
       out.replaceChildren(...(list.length ? list.slice(0, 20).map(c => {
         const orders = (c.orders||[]).filter(o => o.status !== 'Picked up');
         return h('div',{class:'item'}, h('b',null,c.n), c.phone ? h('span',{class:'small'},' · ', h('a',{href:'tel:'+String(c.phone).replace(/[^\d+]/g,'')}, c.phone)) : null,
@@ -36,7 +38,11 @@
             h('div',{class:'row'},
               o.status !== 'Arrived, customer told' ? big('It\'s here, told them', () => { o.status = 'Arrived, customer told'; o.toldAt = new Date().toISOString(); o.toldBy = A.me(); A.save(); toast('Marked as here'); draw(); }, 'quiet') : null,
               big('Picked up', () => { o.status = 'Picked up'; o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); toast('Picked up. Now ring it up on the register (Ring up a sale shows how).'); draw(); }))))) : h('p',{class:'small muted'},'Nothing waiting for them.'));
-      }) : [h('p',{class:'muted'}, t ? 'No customer found. Ask a shift lead to add them.' : 'No special orders waiting.')]));
+      }) : t ? [h('div',{class:'card soft'}, h('p',null, h('b',null,'Not found under "'+q.value.trim()+'". Try:')),
+          h('ol',{class:'small'}, h('li',null,'Their phone number, or just the last name.'), h('li',null,'Another name in the household: "Could it be under your husband\'s, wife\'s or parent\'s name?"'),
+            h('li',null,'The book\'s title (type it here).'), h('li',null,'The hold shelf: orders sit there by last name with a slip. If you find it, hand it over and ring it up.')),
+          h('p',{class:'small'}, 'Still nothing? Take their name and number and tell them the store will get back to them today. ', h('a',{href:'#/teamvoice'},'Tell the owner or a manager ›')))]
+        : [h('p',{class:'muted'}, 'No special orders waiting.')]));
     };
     q.addEventListener('input', draw); draw();
     v.append(h('div',{class:'card'}, q, out), h('p',{class:'small muted'},'Picked up only marks it here. Then ring up the sale on the register: ', h('a',{href:'#/ringup'},'how to ring up a sale ›')));
@@ -225,8 +231,10 @@
       'Tap Print if they want a paper receipt, then tap Done.'],
     stuck:['Wrong item in the cart? Tap it in the cart and remove it before Checkout.',
       'Card declined twice? Ask for another card or cash. Never type card numbers by hand.',
+      'The card reader stops working? 1. Tell the customer it\'s the reader, not their card. 2. Offer cash. 3. No cash? Write the sale on paper (title, price, their name and number) and hold the item for them, or let the owner know by text. Never type card numbers by hand.',
       'The register app won\'t open, or the internet is down? Write the sale on paper (title, price, cash or card) and tell a shift lead. Shopify POS can take some payments offline; a lead knows if yours does.',
-      'A return or a refund? Ask a shift lead. Those wait for them.']};
+      'A big bill ($50 or $100) for a small sale? Feel it, tilt it, check the strip (Cash training shows how). Leave it on top of the drawer until you have counted their change back, then put it under the tray. Doesn\'t feel right? Politely say you can\'t take it, and ask for a smaller bill or a card.',
+      'A return or a refund? Open Need a decision? and tap the refund one: it says what you can do yourself and up to how much.']};
   function ringup(v){
     v.append(head('Front desk', 'Ring up a sale', 'On the store\'s register, step by step. This app doesn\'t take the payment; the register does.'));
     const list = steps => h('ol',{class:'gsteps ringsteps'}, steps.map(t => h('li',null,t)));

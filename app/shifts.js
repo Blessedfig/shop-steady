@@ -522,6 +522,12 @@
         const now = X().checks[key] = X().checks[key] || {};
         if (!e.target.checked){ delete now[id]; A.save(); return A.route(); }
         if (now[id]){ toast('Already ticked by '+String(now[id].by || 'someone').replace(' (sample)','')); return A.route(); } // the first person keeps the credit
+        // A clock step does the real thing (round 3: ticking "Clock out" left a person on the clock, and their pay with it).
+        const ck = /\bclock in\b/i.test(task) ? 'in' : /\bclock out\b/i.test(task) ? 'out' : null;
+        if (ck){ const per = myClockOn() ? mePerson() : null, isIn = per ? !!openPunch(per) : false;
+          if (!per) toast(ck === 'in' ? 'Ticked. This tick doesn\'t clock you in: use your PIN on the Time clock.' : 'Ticked. This tick doesn\'t clock you out: use your PIN on the Time clock.');
+          else if (ck === 'in' && !isIn){ const err = clockIn(per, 'phone'); if (err){ e.target.checked = false; return toast(err); } toast('Clocked in at '+clockT(new Date().toISOString())); }
+          else if (ck === 'out' && isIn){ const err = clockOut(per, 'phone'); if (err){ e.target.checked = false; return toast(err); } toast('Clocked out. Thanks, '+per.n.split(' ')[0]+'!'); } }
         let photo = null;
         if (needPhoto){ photo = await takePhoto(); if (!photo){ e.target.checked = false; return toast('Add a photo to tick this off'); } }
         now[id] = {by:who, at:new Date().toISOString(), photo}; A.save(); A.route(); }});

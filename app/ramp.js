@@ -16,8 +16,11 @@
   const byName = (o, who) => !!o && (!!o[who] || Object.keys(o).some(k => o[k] && first(k) === first(who)));
   const trained = id => c => byName(((S().training || {}).done || {})[id], c.who);
   const cashOk = c => byName((S().till || {}).trained, c.who);
+  // Done when a whole opening (or closing) list was ticked on one day, not one step (round 3: counting the drawer in
+  // ticked "Open the store" before the store was opened).
   const checklist = part => () => { const ch = (S().shifts || {}).checks || {}, site = S().site;
-    return Object.keys(ch).some(k => k.startsWith(site+':') && Object.keys(ch[k] || {}).some(x => x.startsWith(part))); };
+    const n = window.SSShifts && SSShifts.lists ? (SSShifts.lists()[part] || []).length : 0;
+    return Object.keys(ch).some(k => k.startsWith(site+':') && Object.keys(ch[k] || {}).filter(x => x.startsWith(part)).length >= Math.max(1, n)); };
   const lastExport = () => !!S().lastExport;
   const decided = () => (S().decisions || []).some(x => x.site === S().site);
   const teamAdded = () => (((S().shifts || {}).team || {})[S().site] || []).some(p => p.tier !== 'owner' && !/\(sample\)/.test(p.n));
@@ -224,7 +227,8 @@
       h('div',{class:'row'}, go,
         x.kind === 'plan' ? h('button',{class:'btn quiet sm nextdid',type:'button',onclick:() => { tick(x.plan, x.task.id, true); toast('Ticked off. On to the next one.'); A.route(); }}, x.task.href === '#/home' ? 'Done for today' : 'I did this') : null,
         x.kind === 'rhythm' ? h('button',{class:'btn quiet sm nextdid',type:'button',onclick:() => { A.handbook.HB().rhythmDone[x.rhythm.id] = isoDay(new Date()); A.save(); A.route(); }}, 'Done') : null,
-        x.min ? h('span',{class:'small nextmin'}, 'About '+x.min+' min') : null),
+        x.min ? h('span',{class:'small nextmin'}, 'About '+x.min+' min') : null,
+        A.runWeek && A.runWeek.myWeek() ? h('button',{class:'btn quiet sm nextdid',type:'button',onclick:e => A.runWeek.askHere(e.currentTarget)}, '🙋 I had to ask the owner') : null),
       x.progress ? h('div',{class:'nextbar'}, h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+Math.round(100*x.progress.done/x.progress.all)+'%'})),
         h('a',{class:'small',href:'#/ramp'}, x.progress.done+' of '+x.progress.all+' done · see the whole plan')) : null,
       x.more ? h('p',{class:'small nextmore'}, '+ '+x.more+' more after this') : null);

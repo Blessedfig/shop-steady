@@ -167,9 +167,33 @@
     return !!(o && o.who === n);
   };
 
-  function countForm(label, onDone, hint) {
+  // draft: a localStorage key. What's typed survives a reload or a locked phone mid-count (round 3: a power blink
+  // wiped a half-done count-out); extra inputs (cash sales, refunds) are kept with it.
+  const loadDraft = k => {
+    try {
+      return JSON.parse(localStorage.getItem(k) || 'null');
+    } catch (e) {
+      return null;
+    }
+  };
+  const dropDraft = k => {
+    try {
+      localStorage.removeItem(k);
+    } catch (e) {}
+  };
+  function countForm(label, onDone, hint, draft, extra) {
     const total = h('b', null, '$0.00'),
       f = h('form', { class: 'grid' });
+    const keep = () => {
+      if (!draft) return;
+      const d = {};
+      f.querySelectorAll('input[name]').forEach(i => i.value !== '' && (d[i.name] = i.value));
+      (extra || []).forEach(i => i.value !== '' && (d['x:' + i.name] = i.value));
+      try {
+        localStorage.setItem(draft, JSON.stringify(d));
+      } catch (e) {}
+    };
+    (extra || []).forEach(i => i.addEventListener('input', keep));
     const calc = () => {
       const d = new FormData(f);
       let t = 0;
@@ -196,6 +220,7 @@
               oninput: () => {
                 calc();
                 touch();
+                keep();
               },
             }),
           ),
@@ -214,6 +239,13 @@
       });
       onDone(calc(), c);
     });
+    const was = draft && loadDraft(draft);
+    if (was) {
+      f.querySelectorAll('input[name]').forEach(i => was[i.name] != null && (i.value = was[i.name]));
+      (extra || []).forEach(i => was['x:' + i.name] != null && (i.value = was['x:' + i.name]));
+      calc();
+      f.prepend(h('p', { class: 'msg' }, 'Picked up where you left off. Check the numbers, then carry on.'));
+    }
     return f;
   }
 
@@ -489,7 +521,8 @@
         }),
         refunds = h('input', { type: 'number', name: 'refunds', min: '0', step: '0.01', value: '0', oninput: touch });
       let posCash = null,
-        warned = false; // the register's own cash figure, when Shopify is connected
+        warned = false,
+        offWarned = -1; // the register's own cash figure, when Shopify is connected
       const outCard = h(
         'div',
         { class: 'card grid' },
@@ -555,6 +588,18 @@
                   '. Check the register. Tap Finish again to keep your number; a manager will see it.',
               );
             }
+            // An empty or far-off count is checked once before it goes down as over or short (round 3: an empty
+            // form became "$150 short" for good).
+            const want = expected(Object.assign({}, o, { sales: r2(+sales.value), refunds: r2(+refunds.value || 0) }));
+            if (Math.abs(tot - want) > Math.max(st.allow, 0.004) && offWarned !== tot) {
+              offWarned = tot;
+              return toast(
+                (tot === 0 ? 'Nothing counted yet. ' : 'You counted ' + money(tot) + '; ') +
+                  'the drawer should hold about ' +
+                  money(want) +
+                  '. Count again, bill by bill. Tap Finish my drawer again to keep your count.',
+              );
+            }
             o.sales = r2(+sales.value);
             if (posCash != null && Math.abs(o.sales - posCash) > 0.009)
               o.salesFlag = 'Cash sales typed as ' + money(o.sales) + '; the register said ' + money(posCash) + '.';
@@ -565,6 +610,7 @@
             o.diff = r2(tot - o.expected);
             o.closeAt = new Date().toISOString();
             o.closedBy = me.n;
+            dropDraft('ss-till-out-' + o.id);
             if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
             // leave the float for the next shift; the rest goes to the safe in a deposit envelope
             o.left = Math.min(tot, st.float);
@@ -589,6 +635,8 @@
             A.route();
           },
           'Count after you take the reading from the register.',
+          'ss-till-out-' + o.id,
+          [sales, refunds],
         ),
       );
       v.append(outCard);

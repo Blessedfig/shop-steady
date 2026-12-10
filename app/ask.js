@@ -50,6 +50,21 @@
       say: () =>
         "Take the order on Customer wants… It shows whether this order needs a deposit and how much, using the owner's rule.",
     },
+    // Round 3 (Dec 10): a dead card reader and a $100 bill mid-rush.
+    {
+      re: /\b(card reader|reader|card machine|tap to pay|chip)\b.*\b(down|broken|not working|won'?t|stopped|dead|offline)\b|\b(can'?t|cannot) take cards?\b/i,
+      href: '#/ringup',
+      t: 'Ring up a sale',
+      say: () =>
+        "1. Tell the customer it's the reader, not their card. 2. Offer cash. 3. No cash? Write the sale on paper (title, price, their name and number) and hold the item, then text the owner. Never type card numbers by hand. More under Stuck? on Ring up a sale.",
+    },
+    {
+      re: /\$?\b(50|100|hundred|fifty)\b.*\b(bill|note)\b|\b(big|large|fake|counterfeit) (bill|bills|money|note)\b/i,
+      href: '#/ringup',
+      t: 'Ring up a sale',
+      say: () =>
+        "Feel it, tilt it, check the strip (Cash training shows how). Leave the bill on top of the drawer until you've counted their change back, then put it under the tray. If it doesn't feel right, politely say you can't take it and ask for a smaller bill or a card.",
+    },
     // Bot playtest round 2 (Dec 10): returns and a short drawer were answered nowhere a new person looked.
     {
       re: /\b(return|refund|exchange|no receipt|store credit|money back)\b/i,
@@ -95,6 +110,7 @@
     return k ? { say: () => WORDS[k] } : null;
   };
   const howto = q => word(q) || HOWTO.find(x => x.re.test(q));
+  A.askLocal = howto; // away.js "Something else" answers from the same list
 
   // What the assistant sees: real turns only (no failed tries, and no links).
   const sendable = () =>
