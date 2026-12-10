@@ -35,11 +35,11 @@
             o.price ? h('span',{class:'small muted'},' · '+A.money(o.price)) : null,
             h('div',{class:'row'},
               o.status !== 'Arrived, customer told' ? big('It\'s here, told them', () => { o.status = 'Arrived, customer told'; o.toldAt = new Date().toISOString(); o.toldBy = A.me(); A.save(); toast('Marked as here'); draw(); }, 'quiet') : null,
-              big('Picked up', () => { o.status = 'Picked up'; o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); toast('Picked up. Ring it up on the register.'); draw(); }))))) : h('p',{class:'small muted'},'Nothing waiting for them.'));
+              big('Picked up', () => { o.status = 'Picked up'; o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); toast('Picked up. Now ring it up on the register (Ring up a sale shows how).'); draw(); }))))) : h('p',{class:'small muted'},'Nothing waiting for them.'));
       }) : [h('p',{class:'muted'}, t ? 'No customer found. Ask a shift lead to add them.' : 'No special orders waiting.')]));
     };
     q.addEventListener('input', draw); draw();
-    v.append(h('div',{class:'card'}, q, out), tip('Picked up only marks it here. Ring up the sale on the register as usual.'));
+    v.append(h('div',{class:'card'}, q, out), h('p',{class:'small muted'},'Picked up only marks it here. Then ring up the sale on the register: ', h('a',{href:'#/ringup'},'how to ring up a sale ›')));
     setTimeout(() => q.focus(), 50);
   }
 
@@ -71,7 +71,17 @@
           e.units ? e.units+' item'+(e.units === 1 ? '' : 's')+' on the list' : 'no item list yet', e.tracking ? 'tracking '+e.tracking : ''].filter(Boolean).join(' · ')),
         e.partial ? h('span',{class:'chip amber'}, 'Faire emails show only part of this order'+(e.size ? ' ('+e.size+' items in all)' : '')) : h('span',{class:'chip calm'},'From email'));
       v.append(h('div',{class:'card'}, open.length || exp.length ? h('div',{class:'list'}, open.map(rowOpen), exp.map(rowExp))
-        : h('p',{class:'muted'}, lead ? 'No deliveries expected yet. They fill in from your vendor emails (Email watch). A box with no email? Add it under Receiving.' : 'No deliveries expected. If a box came anyway, tell a shift lead.')));
+        : h('p',{class:'muted'}, lead ? 'No deliveries expected yet. They fill in from your vendor emails (Email watch).' : 'No deliveries expected right now.')));
+      // A box nobody expected (zero-experience test, Dec 10: this was a dead end). Anyone can start it: name who it's
+      // from, scan what's inside, and a manager matches it to an order later. Nothing is priced or sent to Shopify here.
+      const from = h('input',{type:'text',placeholder:'Who is it from? (on the label or packing slip)','aria-label':'Who the box is from',autocomplete:'off'});
+      const surprise = () => { const id = uid(), ven = from.value.trim() || 'Box with no order yet';
+        (S().receiving = S().receiving || []).unshift({id, site:S().site, ven, ref:'', eta:'', at:isoDay(new Date()), status:'arrived', surprise:true,
+          lines:[], charges:[], by:A.me()});
+        A.save(); toast('Started. Scan each item in the box.'); location.hash = '#/checkin/'+id; };
+      v.append(h('details',{class:'card surprisebox',open:!(open.length || exp.length)}, h('summary',null, h('b',null,'A box nobody expected?')),
+        h('p',{class:'small'},'Check it in anyway. Write who it is from, then scan each item. A manager matches it to an order later.'),
+        from, h('div',{class:'row'}, big('Start checking it in', surprise))));
       if (lead && exp.some(e => e.partial)) v.append(h('div',{class:'card'}, h('p',{class:'small'}, h('b',null,'Faire order: get the whole list. '),
         'Faire\'s emails name only the first 5 products. On faire.com open Orders, then View details on the order, select the whole page (Ctrl+A, or long-press and Select all on a phone), copy it, and paste it into the box on ',
         h('a',{href:'#/allin'},'Are my orders all in?'),'. Every product and quantity fills in, here too.')));
@@ -87,7 +97,7 @@
         x.lines = x.lines.filter(l => !(/^t:/i.test(l.code) && !(l.got||0)));
         full.forEach(l => { if (!have.has(norm(l.code))) x.lines.push({id:uid(), code:l.code, t:l.t, a:'', qty:l.qty, cost:null, price:null, got:0, bad:0, quote:'', check:''}); });
         delete x.partial; A.save(); } }
-    v.append(head('Front desk', x.ven+(x.ref ? ' · '+x.ref : ''), 'Scan each item. If it is damaged, tap + damaged on its line.'));
+    v.append(head('Front desk', x.ven+(x.ref ? ' · '+x.ref : ''), x.surprise ? 'A box nobody expected: scan each item in it. If one is damaged, tap + damaged on its line. A manager matches it to an order.' : 'Scan each item. If it is damaged, tap + damaged on its line.'));
     const last = h('div',{class:'msg big','aria-live':'assertive'},'Ready to scan');
     const sf = A.scanner.field(code => checkIn(code), {style:'font-size:1.3rem'}), scan = sf.input;
     const box = h('div',{class:'list'});
@@ -96,7 +106,7 @@
         if ((c && it.replace(/[\s-]/g,'').toUpperCase().includes(c)) || (t && t.length > 3 && (it.includes(t) || t.includes(it)))) hits.push({cu, o}); })); return hits; };
     const draw = () => box.replaceChildren(...x.lines.map(l => { const short = (l.qty||0) - (l.got||0);
       return h('div',{class:'item'}, h('b',null, l.t || l.code || 'Item'), h('div',{class:'small muted'}, (l.got||0)+(l.qty ? ' of '+l.qty : '')+' in'+(l.bad ? ' · '+l.bad+' damaged' : '')),
-        short > 0 && x.desk ? h('span',{class:'chip amber'}, short+' short') : short < 0 ? h('span',{class:'chip amber'}, (-short)+' extra') : l.qty && !short ? h('span',{class:'chip calm'},'All here') : null,
+        x.surprise ? null : short > 0 && x.desk ? h('span',{class:'chip amber'}, short+' short') : short < 0 ? h('span',{class:'chip amber'}, (-short)+' extra') : l.qty && !short ? h('span',{class:'chip calm'},'All here') : null,
         h('div',{class:'row'},
           h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ l.got = (l.got||0) + 1; A.save(); draw(); }},'+1'),
           h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ l.bad = (l.bad||0) + 1; A.save(); toast('Marked damaged. Set it aside for the manager.'); draw(); }},'+ damaged'),
@@ -112,8 +122,8 @@
       if (!l){ l = {id:uid(), code, t:titleOf(code) || '', a:'', qty:0, cost:null, price:null, got:0, bad:0, quote:'', check:'Not on the order'}; x.lines.push(l); }
       l.got = (l.got||0) + 1; if (x.status === 'ordered') x.status = 'arrived'; A.save();
       const hits = so(code, l.t);
-      last.replaceChildren(document.createTextNode((!l.qty ? '⚠ Not on the slip: ' : l.got > l.qty ? '⚠ Extra: ' : '✓ ')+(l.t || code)+' · '+l.got+(l.qty ? ' of '+l.qty : '')));
-      last.className = 'msg big'+(!l.qty || l.got > l.qty ? ' err' : '');
+      last.replaceChildren(document.createTextNode((x.surprise ? '✓ ' : !l.qty ? '⚠ Not on the slip: ' : l.got > l.qty ? '⚠ Extra: ' : '✓ ')+(l.t || code)+' · '+l.got+(l.qty ? ' of '+l.qty : '')));
+      last.className = 'msg big'+(!x.surprise && (!l.qty || l.got > l.qty) ? ' err' : '');
       if (hits.length){ const {cu, o} = hits[0];
         last.append(h('div',{style:'margin-top:.5rem'}, h('b',null,'Special order for '+cu.n+'. '), 'Put it on the hold shelf. ',
           h('button',{class:'btn sm',type:'button',onclick:()=>{ o.status = 'Arrived, customer told'; o.arrivedAt = new Date().toISOString(); A.save(); if (A.pushOut) A.pushOut('pickup', 'A special order arrived', (l.t || 'A book')+' is on the hold shelf.', '#/pickup'); toast('On hold for '+cu.n+(cu.phone ? '. Call or text '+cu.phone : '')); }},'On the hold shelf'))); }
@@ -121,7 +131,7 @@
     draw();
     const carried = A.scanner.take(); if (carried) checkIn(carried);
     v.append(h('div',{class:'card'}, last, scan, h('div',{class:'row'}, sf.cam), sf.box,
-      h('div',{class:'row'}, big('Everything on the slip is here', () => { x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost'))),
+      x.surprise ? null : h('div',{class:'row'}, big('Everything on the slip is here', () => { x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost'))),
       h('div',{class:'card'}, box),
       h('div',{class:'row'}, big(x.desk ? 'Checked in ✓ (tap to redo)' : 'Done checking in', () => {
         if (x.status === 'ordered') x.status = 'arrived'; x.desk = {at:new Date().toISOString(), by:A.me()}; A.save();
@@ -176,8 +186,48 @@
     v.append(h('div',{class:'bigtiles'}, on.map(([k, ic, t, sub]) => h('a',{class:'tile big',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},ic), h('b',null,t), h('span',{class:'small'},sub)))));
     v.append(h('p',{class:'small muted'}, 'Have it on the shelf? Walk them to it. A special order waiting for them? Use Customer pickup.'));
   }
+  // ---------- ring up a sale on the real register (Shopify POS) ----------
+  // Zero-experience test, Dec 10: the #1 blocker was "which button for cash?". Steps and button names follow Shopify's
+  // own help pages (checked below); the app never touches the sale, it only shows the way.
+  const POS_CHECKED = '2026-12-10';
+  const POS_SRC = [['Shopify Help: cash payments','https://help.shopify.com/en/manual/sell-in-person/shopify-pos/payment-management/cash-payments'],
+    ['Shopify Help: card payments','https://help.shopify.com/en/manual/sell-in-person/shopify-pos/payment-management/card-payments']];
+  const RING = {
+    start:['On the register (the Shopify POS app), scan each item\'s barcode, or search the title and tap it. Each one goes in the cart.',
+      'Check the cart with the customer: the right books, the right number of each.',
+      'Tap Checkout.'],
+    cash:['Tap Cash. The full total is already filled in.',
+      'They handed you more than the total? Tap one of the amounts under the Cash box, or tap the Cash box, type what they handed you, and tap Done.',
+      'Tap Accept. The screen shows the change to give back.',
+      'Leave their bills on top of the drawer, not inside, until the change is in their hand.',
+      'Count the change into their hand, starting from the total: "That\'s $17.50... $18, $19, $20."',
+      'Ask "Would you like a receipt?", pick their answer on the screen, then tap Done.',
+      'Now put their bills in the drawer and close it.'],
+    card:['Tap Card.',
+      'The customer taps their card or phone on the reader, or puts the chip card in and follows the screen. Swipe only if the chip fails.',
+      'If it asks, they type their PIN. If the card fails or they cancel, you may need to type your own POS PIN again.',
+      'Tap Print if they want a paper receipt, then tap Done.'],
+    stuck:['Wrong item in the cart? Tap it in the cart and remove it before Checkout.',
+      'Card declined twice? Ask for another card or cash. Never type card numbers by hand.',
+      'The register app won\'t open, or the internet is down? Write the sale on paper (title, price, cash or card) and tell a shift lead. Shopify POS can take some payments offline; a lead knows if yours does.',
+      'A return or a refund? Ask a shift lead. Those wait for them.']};
+  function ringup(v){
+    v.append(head('Front desk', 'Ring up a sale', 'On the store\'s register, step by step. This app doesn\'t take the payment; the register does.'));
+    const list = steps => h('ol',{class:'gsteps ringsteps'}, steps.map(t => h('li',null,t)));
+    const how = h('div');
+    const pick = k => { how.replaceChildren(h('div',{class:'card'}, h('h2',null, k === 'cash' ? '💵 Paying cash' : '💳 Paying by card'), list(RING[k]))); tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k))); };
+    const tabs = [['cash','💵 Cash'],['card','💳 Card']].map(([k, t]) => h('button',{class:'btn ghost',type:'button','data-k':k,'aria-pressed':'false',style:'min-height:3rem;font-size:1.05rem;flex:1',onclick:()=>pick(k)}, t));
+    v.append(h('div',{class:'card'}, h('h2',null,'1. Ring it up'), list(RING.start)),
+      h('div',{class:'card'}, h('h2',null,'2. How are they paying?'), h('div',{class:'row'}, tabs)), how,
+      h('details',{class:'card'}, h('summary',null, h('b',null,'Stuck?')), list(RING.stuck)),
+      h('p',{class:'small muted'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. Steps checked against Shopify\'s help pages on '+A.fmtDate(POS_CHECKED)+': ',
+        POS_SRC.map(([t, u], i) => [i ? ', ' : '', h('a',{href:u,target:'_blank',rel:'noopener'}, t)])));
+    pick('cash');
+  }
+  A.ringSteps = RING; // Ask and the tests read the same steps
+
   A.register({id:'frontdesk', name:'Front desk', what:'The everyday counter jobs in a few taps: customer pickups, checking in deliveries, and telling managers what ran out.', tiers:['staff','lead','manager','owner'],
-    views:{pickup:{t:'Customer pickup', ic:'🛍️', render:pickup}, checkin:{t:'Check in a delivery', ic:'📦', render:checkin}, out:{t:'We\'re out of…', ic:'📝', render:out}, cwant:{t:'Customer wants…', ic:'🙋', render:cwant, hidden:true}}});
+    views:{ringup:{t:'Ring up a sale', ic:'🧾', render:ringup}, pickup:{t:'Customer pickup', ic:'🛍️', render:pickup}, checkin:{t:'Check in a delivery', ic:'📦', render:checkin}, out:{t:'We\'re out of…', ic:'📝', render:out}, cwant:{t:'Customer wants…', ic:'🙋', render:cwant, hidden:true}}});
 
   // Counts on the Front desk tiles (shell.js): what is waiting behind each button.
   const plural = (n, one, many) => n+' '+(n === 1 ? one : many);

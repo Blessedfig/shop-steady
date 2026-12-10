@@ -12,16 +12,83 @@
   let left = null;
   const EXAMPLES = [
     'Who is working this Saturday?',
+    'How do I ring up a cash sale?',
     'How do I count the drawer out?',
     'What is on the closing checklist?',
     'What should we reorder this week?',
   ];
+
+  // How-to questions the app already answers step by step (zero-experience test, Dec 10: "which button for cash?" got a
+  // vague answer). These are answered right here, from the same steps the screen shows, without using a question.
+  const HOWTO = [
+    {
+      re: /\b(ring(ing)? (it |them |this |a sale )?up|cash (sale|button)|pay(ing|s)? (with |in |by )?(cash|card)|which button|register|checkout|check out a customer|take (a )?payment|pos)\b/i,
+      href: '#/ringup',
+      t: 'Ring up a sale',
+      say: () => {
+        const R = A.ringSteps;
+        return R
+          ? 'On the register: ' +
+              R.start[2] +
+              ' Then for cash: ' +
+              R.cash.slice(0, 3).join(' ') +
+              ' For a card: tap Card and the customer taps or inserts it.'
+          : 'The register steps are on Ring up a sale.';
+      },
+    },
+    {
+      re: /\b(box|delivery|shipment|package)\b.*\b(not expected|nobody expected|unexpected|surprise|no order|didn'?t expect|wasn'?t expecting)|\b(unexpected|surprise) (box|delivery|shipment|package)/i,
+      href: '#/checkin',
+      t: 'Check in a delivery',
+      say: () =>
+        'Open Check in a delivery and tap "A box nobody expected?". Write who it is from, then scan each item. A manager matches it to an order later.',
+    },
+    {
+      re: /\bdeposit\b/i,
+      href: '#/cwant',
+      t: 'Customer wants…',
+      say: () =>
+        "Take the order on Customer wants… It shows whether this order needs a deposit and how much, using the owner's rule.",
+    },
+  ];
+  // Store words, in plain English (same test: float, paid-out, drop limit, margin, shrink were never explained).
+  const WORDS = {
+    float: 'The float is the cash that stays in the drawer to make change, the same amount every morning.',
+    'paid-out':
+      'A paid-out is cash taken from the drawer to pay for something for the store, like stamps. Keep the receipt and log it on Cash drawer.',
+    'drop limit':
+      'The drop limit is how much cash in bills the drawer may hold. Over it, put the extra big bills in a marked envelope in the safe and log the drop.',
+    drop: 'A drop is taking extra big bills out of the drawer during the shift, into a marked envelope in the safe.',
+    'count in': 'Counting in is counting the drawer when your shift starts, on the Cash drawer screen.',
+    'count out':
+      'Counting out is counting the drawer when your shift ends. The app says if it is over or short and how much goes in the deposit envelope.',
+    margin:
+      'Margin is the share of the price the store keeps after paying for the item. A $20 book that cost $10 has a 50% margin.',
+    shrink: 'Shrink is stock that disappears without being sold: theft, damage, or counting mistakes.',
+  };
+  const word = q => {
+    const m = /\b(what('?s| is| does| do)|define|meaning of|mean by)\b/i.test(q) || /\bmean\??$/i.test(q);
+    if (!m) return null;
+    const k = Object.keys(WORDS).find(w => new RegExp('\\b' + w.replace('-', '[- ]?') + 's?\\b', 'i').test(q));
+    return k ? { say: () => WORDS[k] } : null;
+  };
+  const howto = q => word(q) || HOWTO.find(x => x.re.test(q));
 
   async function send(q, box, input, btn) {
     q = q.trim();
     if (!q) return;
     chat.push({ role: 'user', content: q });
     input.value = '';
+    const local = howto(q);
+    if (local) {
+      chat.push({
+        role: 'assistant',
+        content: local.say(),
+        link: local.href ? { href: local.href, t: local.t } : null,
+      });
+      draw(box);
+      return;
+    }
     draw(box);
     const wait = h(
       'div',
@@ -84,6 +151,7 @@
                 ? h('span', { class: 'small muted' }, 'You')
                 : h('span', { class: 'small muted ask-who' }, A.emote('june', 'happy', 32), 'Ask'),
               h('p', { style: 'white-space:pre-wrap' }, m.content),
+              m.link ? h('a', { class: 'btn sm', href: m.link.href }, 'Open ' + m.link.t + ' ›') : null,
             ),
           )
         : [

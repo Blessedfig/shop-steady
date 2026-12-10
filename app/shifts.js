@@ -31,10 +31,10 @@
 
   // ---------- sample team and checklists, by business type ----------
   const CHECKLISTS = {
-    bookstore: {open:['Count the cash drawer and note the starting amount','Lights, music and open sign on','Check the special-order and holds shelf','Straighten the front tables and new releases','Check messages and online orders'],
-                close:['Count the drawer and fill in the cash sheet','Reshelve books left out','Note anything sold out for reordering','Tidy the register area','Lights off, doors locked, alarm set']},
-    retail:    {open:['Count the cash drawer','Lights, music and open sign on','Walk the floor and face the shelves','Check online orders and holds'],
-                close:['Count the drawer and fill in the cash sheet','Note low stock for reordering','Tidy the floor and fitting area','Lights off, doors locked, alarm set']},
+    bookstore: {open:['Unlock the door and turn off the alarm (a shift lead gives you the code)','Clock in on Today (or tap your PIN on the store tablet)','Count the cash drawer in on the Cash drawer screen','Lights, music and open sign on','Check the special-order and holds shelf','Straighten the front tables and new releases','Check messages and online orders'],
+                close:['Count the drawer out on the Cash drawer screen and put the cash in the deposit envelope','Reshelve books left out','Note anything sold out for reordering','Tidy the register area','Clock out','Lights off, alarm set, doors locked behind you']},
+    retail:    {open:['Unlock the door and turn off the alarm (a shift lead gives you the code)','Clock in on Today (or tap your PIN on the store tablet)','Count the cash drawer in on the Cash drawer screen','Lights, music and open sign on','Walk the floor and face the shelves','Check online orders and holds'],
+                close:['Count the drawer out on the Cash drawer screen and put the cash in the deposit envelope','Note low stock for reordering','Tidy the floor and fitting area','Clock out','Lights off, alarm set, doors locked behind you']},
     cafe:      {open:['Count the cash drawer','Turn on and check equipment temperatures','Prep and date-label today\'s items','Restock cups, lids and napkins'],
                 close:['Count the drawer','Clean and sanitize all surfaces and equipment','Log waste and low supplies','Lights off, doors locked']},
     services:  {open:['Check today\'s bookings and arrivals','Confirm rooms or spaces are ready','Check messages and reviews'],
@@ -705,7 +705,7 @@
   A.checklistAdd = (part, t) => { if (A.checklistHas(part, t)) return; const next = curList(part).concat(String(t).trim());
     if (A.facts && A.facts.setChecklist) return A.facts.setChecklist(part, next);
     const L = lists(); X().lists[S().site] = {open:(L.open || []).slice(), close:(L.close || []).slice()}; X().lists[S().site][part] = next; A.save(); };
-  window.SSShifts = {ensure, weekHours, payFor, hashPin, minutesOf, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow())};
+  window.SSShifts = {ensure, clockedIn:name => punches().some(p => !p.out && whoOf(S().site, p) === name), weekHours, payFor, hashPin, minutesOf, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow())};
 
   // Front desk tiles: checklist progress, the next shift, who is on the clock (shell.js badges).
   const ready2 = () => S().shifts && S().shifts.v === 1;

@@ -1,0 +1,99 @@
+// Fixes from the zero-experience bot test (Dec 10): a 19-year-old with no store experience couldn't run the store
+// alone. Each check is one of her dead ends.
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+
+const ROOT = path.join(__dirname, '..');
+const OUT = process.argv[2] || '';
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
+let fails = 0;
+const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: OUT ? 2 : 1, serviceWorkers: 'block', hasTouch: true });
+  await ctx.route('https://shop.test/**', r => {
+    const u = new URL(r.request().url()); let f = decodeURIComponent(u.pathname.replace(/^\/shop-steady/, '')); if (f.endsWith('/')) f += 'index.html';
+    f = path.join(ROOT, f); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: 'nf' });
+    r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: types[path.extname(f)] || 'application/octet-stream' });
+  });
+  const page = await ctx.newPage(); const errs = [];
+  page.on('pageerror', e => errs.push(e.message));
+  await page.goto('https://shop.test/shop-steady/app/?demo#/home');
+  await page.waitForFunction(() => window.SSApp && window.SSApp.depositFor && window.SSApp.ringSteps && document.querySelector('main .view'));
+  await page.waitForTimeout(1500);
+  const txt = () => page.locator('main').innerText();
+  const open = (tier, hash) => page.evaluate(([t, hs]) => { const A = SSApp; A.state().tier = t; A.save(true); A.fillSwitchers && A.fillSwitchers(); if (location.hash === hs) A.route(); else location.hash = hs; }, [tier, hash]).then(() => page.waitForTimeout(500));
+  const shot = n => OUT ? page.screenshot({ path: path.join(OUT, n + '.png'), fullPage: true }) : null;
+
+  // 1. ring up a cash sale on the real register
+  await open('staff', '#/home');
+  ok(await page.locator('main a[href="#/ringup"]').count() > 0, 'Front desk home has a "Ring up a sale" button (under More)');
+  await open('staff', '#/ringup');
+  let t = await txt();
+  ok(/Tap Checkout/.test(t) && /Tap Cash/.test(t) && /Tap Accept/.test(t) && /Count the change into their hand/.test(t), 'cash steps name the register\'s buttons: Checkout, Cash, Accept, then count back the change');
+  await shot('beginner-ringup-phone');
+  await page.getByRole('button', { name: '💳 Card' }).click(); await page.waitForTimeout(150);
+  ok(/Tap Card/.test(await txt()), 'card steps switch in');
+  await open('staff', '#/till');
+  ok(/Step by step on the register/.test(await txt()), 'the Cash drawer links to the register steps');
+  // Ask answers it right here (demo too, no question used)
+  await open('staff', '#/ask');
+  const ask = async q => { await page.fill('textarea[aria-label="Your question"]', q); await page.click('button:has-text("Ask")'); await page.waitForTimeout(300); return page.locator('.askmsg.bot').last().innerText(); };
+  let a = await ask('which button do I press for cash?');
+  ok(/Tap Checkout/.test(a) && /Tap Cash/.test(a) && /Open Ring up a sale/.test(a), 'Ask: "which button for cash" gets the register steps and a link');
+  a = await ask('what is a float?');
+  ok(/stays in the drawer to make change/.test(a), 'Ask: "what is a float" in plain words');
+  a = await ask('what does shrink mean');
+  ok(/disappears without being sold/.test(a), 'Ask: shrink in plain words');
+
+  // 2. a box nobody expected
+  await page.evaluate(() => { const S = SSApp.state(); S.receiving = (S.receiving || []).filter(x => x.site !== S.site); SSApp.save(true); if (window.SSAllIn) SSAllIn.expected = () => []; });
+  await open('staff', '#/checkin');
+  t = await txt();
+  ok(!/tell a shift lead/i.test(t) && /A box nobody expected/.test(t), 'no dead end: "A box nobody expected?" is right there');
+  await shot('beginner-surprise-phone');
+  await page.fill('input[aria-label="Who the box is from"]', 'Faire');
+  await page.click('button:has-text("Start checking it in")'); await page.waitForTimeout(500);
+  ok(/#\/checkin\/.+/.test(await page.evaluate(() => location.hash)) && /A box nobody expected/.test(await txt()), 'it starts a check-in for the box');
+  await page.fill('main input[type="text"], main input[inputmode]', '9780000000200'); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+  const msg = await page.locator('main .msg.big').innerText();
+  ok(/✓/.test(msg) && !/Not on the slip/.test(msg), 'scanning an item counts it, without "not on the slip" alarms');
+
+  // 3. the deposit
+  const dep = await page.evaluate(() => { const A = SSApp; A.depositFor(1); const m = A.state().people.margin; delete m.depUnder; delete m.depPct;
+    const r = [A.depositFor(40).amount, A.depositFor(8).amount];
+    m.depUnder = 20; m.depPct = 0.5; r.push(A.depositFor(15).amount, A.depositFor(40).amount, A.depositFor(15).text); delete m.depUnder; delete m.depPct; return r; });
+  ok(dep[0] === 8 && dep[1] === 5, 'default rule: 20% with a $5 floor ($40 -> $8, $8 -> $5)');
+  ok(dep[2] === 0 && dep[3] === 20 && /no deposit under \$20/.test(dep[4]), 'owner rule "none under $20, 50% otherwise" is followed and said');
+  await open('owner', '#/pricing');
+  ok(/No deposit for orders under/.test(await txt()), 'owner sets the deposit rule on Order pricing');
+
+  // 4. opening and closing
+  const shiftSrc = fs.readFileSync(path.join(ROOT, 'app/shifts.js'), 'utf8');
+  ok(/open:\['Unlock[^\]]*[Cc]lock in/.test(shiftSrc), 'opening list (new stores) includes clock-in');
+  ok(/close:\[[^\]]*[Cc]lock out/.test(shiftSrc), 'closing list (new stores) ends with clock-out');
+  ok(/alarm/i.test(shiftSrc.match(/open:\['Unlock[^\]]*\]/)[0]), 'opening steps start with the door and the alarm');
+
+  // 5. drawer: words, and what to do with the cash after counting out
+  await open('staff', '#/till');
+  ok(/What do these words mean/.test(await txt()), 'Cash drawer explains float, drop, paid-out');
+  await page.evaluate(() => { const S = SSApp.state(); S.till = S.till || {}; S.till.sites = S.till.sites || {}; const st = (S.till.sites[S.site] = S.till.sites[S.site] || {}); const me = SSApp.me(); (S.till.trained = S.till.trained || {})[me] = new Date().toISOString();
+    (st.sessions = st.sessions || []).push({ id: 'x1', site: S.site, who: me, inAt: new Date(Date.now() - 4 * 36e5).toISOString(), inTotal: 150, events: [], sales: 3.5, refunds: 0, outTotal: 153.5, expected: 153.5, diff: 0, closeAt: new Date().toISOString(), closedBy: me, left: 150, toSafe: 3.5 }); SSApp.save(true); });
+  await open('staff', '#/till');
+  t = await txt(); if (!/deposit envelope/.test(t)) console.log(t.slice(0, 900));
+  ok(/Put \$3\.50 in the deposit envelope/.test(t) && /Leave \$150(\.00)? in the drawer/.test(t), 'after counting out: "Put $3.50 in the deposit envelope... Leave $150 in the drawer" stays on screen');
+
+  // 6. Need a decision? opens its answer where you are looking
+  await open('staff', '#/away');
+  const btn = page.locator('.sit-grid button').first();
+  await btn.click(); await page.waitForTimeout(900);
+  const vis = await page.evaluate(() => { const r = document.querySelector('.away-ans').getBoundingClientRect(); return r.top >= -2 && r.top < innerHeight * 0.6; });
+  ok(vis, 'the answer scrolls into view after a tap');
+
+  ok(!errs.length, 'no page errors ' + errs.join(' | '));
+  await b.close();
+  console.log(fails ? fails + ' failed' : 'all passed');
+  process.exit(fails ? 1 : 0);
+})();

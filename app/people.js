@@ -189,11 +189,20 @@
   const daysSince = d => d ? Math.max(0, Math.round((new Date(isoDay(new Date())+'T12:00:00') - new Date(d+'T12:00:00')) / 864e5)) : 0;
   const arrivedOn = o => (o.when && (o.when['Arrived'] || o.when['Customer told'])) || o.at || ''; // older records: order date
   const waited = o => HOLD.includes(statusOf(o)) ? daysSince(arrivedOn(o)) : OPEN.includes(statusOf(o)) ? daysSince(o.at) : '';
-  function depositTip(price, noret){
-    if (noret) return 'Take full payment now (they can\'t send it back)';
-    const dep = Math.min(price, Math.max(5, Math.ceil(price * 0.2)));
-    return 'Suggested deposit '+money(dep);
+  // The store's deposit rule, one place for every order screen (zero-experience test, Dec 10: the order form never
+  // asked for a deposit). Owner sets it on Order pricing: no deposit under $X, otherwise Y% (at least $5);
+  // a book the vendor won't take back is paid in full.
+  const depRule = () => { const m = P().margin; return {under:m.depUnder != null ? +m.depUnder : 0, pct:m.depPct != null ? +m.depPct : 0.2}; };
+  function depositFor(price, noret){
+    price = +price || 0; const r = depRule();
+    if (!price) return {amount:0, text:'Add the price to see the deposit.'};
+    if (noret) return {amount:price, full:true, text:'Take full payment now: the vendor won\'t take it back.'};
+    if (price < r.under) return {amount:0, text:'No deposit needed: the store\'s rule is no deposit under '+money(r.under)+'.'};
+    const amount = Math.min(price, Math.max(5, Math.ceil(price * r.pct)));
+    return {amount, text:'Take a '+money(amount)+' deposit now ('+Math.round(r.pct * 100)+'% of '+money(price)+(r.under ? '; none under '+money(r.under) : '')+').'};
   }
+  A.depositFor = depositFor;
+  function depositTip(price, noret){ const d = depositFor(price, noret); return d.full ? 'Take full payment now (they can\'t send it back)' : d.amount ? 'Suggested deposit '+money(d.amount) : 'No deposit needed'; }
   function pickupText(c, o){
     const store = A.site().name, due = Math.max(0, +(o.price - (o.paid||0)).toFixed(2));
     return (A.storeWay ? A.storeWay.greet(c.n) : 'Hi '+c.n.split(' ')[0])+', good news from '+store+': '+o.item+' is in and waiting for you at the counter. '+
@@ -245,8 +254,15 @@
     const T = P().margin.tiers, f = h('form',{class:'card grid'});
     T.forEach(([upTo,m],i) => f.append(h('label',{class:'f'}, (i === T.length-1 ? 'Orders over '+money(T[i-1][0]) : 'Orders up to '+money(upTo))+': margin %',
       h('input',{type:'number',name:'m'+i,min:'0',max:'80',value:String(Math.round(m*100))}))));
-    f.append(h('p',{class:'small muted'},'Example: a $20 cost at 45% margin is priced at $36.49. Margin is profit as a share of the price.'), h('button',{class:'btn',type:'submit'},'Save pricing'));
-    f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); T.forEach((t,i) => t[1] = Math.min(0.8, Math.max(0, (+d.get('m'+i)||0)/100))); A.save(); toast('Saved'); A.route(); });
+    const r = depRule();
+    f.append(h('p',{class:'small muted'},'Example: a $20 cost at 45% margin is priced at $36.49. Margin is profit as a share of the price.'),
+      h('h3',null,'Deposits on special orders'),
+      h('label',{class:'f'},'No deposit for orders under ($)', h('input',{type:'number',name:'depUnder',min:'0',step:'1',value:String(r.under)})),
+      h('label',{class:'f'},'Deposit on everything else (%)', h('input',{type:'number',name:'depPct',min:'0',max:'100',step:'5',value:String(Math.round(r.pct * 100))})),
+      h('p',{class:'small muted'},'Staff see this on every order form: "Take a $X deposit now". Books the vendor won\'t take back are always paid in full.'),
+      h('button',{class:'btn',type:'submit'},'Save pricing'));
+    f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); T.forEach((t,i) => t[1] = Math.min(0.8, Math.max(0, (+d.get('m'+i)||0)/100)));
+      P().margin.depUnder = Math.max(0, +d.get('depUnder') || 0); P().margin.depPct = Math.min(1, Math.max(0, (+d.get('depPct') || 0) / 100)); A.save(); toast('Saved'); A.route(); });
     v.append(f);
   }
 

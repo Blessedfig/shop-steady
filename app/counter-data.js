@@ -631,6 +631,7 @@
   B.learnAt = Object.assign(B.learnAt || {}, {
     cashtrain: ['drawer'],
     till: ['drawer', 'shrink'],
+    ringup: ['drawer'],
     checklists: ['checklist'],
     pickup: ['pickup', 'greet'],
     jot: ['takeorder', 'findout'],

@@ -24,7 +24,7 @@
   const owner = () => AW().who || 'The owner';
   const inCharge = () => AW().charge || 'the person in charge';
   const fmtLim = (k, v) => k === 'discount' ? v+'%' : money(+v || 0);
-  let pick = null;
+  let pick = null, jump = false;
 
   // ---------- staff: tap the situation ----------
   function answerFor(sit){
@@ -130,8 +130,11 @@
     const a = AW();
     v.append(head('Today', 'Need a decision?', awayNow() ? owner()+' is away'+(a.until ? ' until '+A.fmtDate(a.until) : '')+'. '+(a.charge ? a.charge+' is in charge. ' : '')+'Tap what\'s going on; the app answers the way the owner set it up.'
       : 'Tap what\'s going on. The app answers the way the owner set it up, so you don\'t have to wait for anyone.'));
-    v.append(h('div',{class:'sit-grid',role:'group','aria-label':'What\'s going on'}, R.SITUATIONS.map(s => h('button',{type:'button','aria-pressed':String(pick === s[0]),onclick:() => { pick = pick === s[0] ? null : s[0]; A.route(); }}, h('span',{'aria-hidden':'true'}, s[1]), s[2]))));
-    const s = pick && R.SITUATIONS.find(x => x[0] === pick); if (s) v.append(answerFor(s));
+    v.append(h('div',{class:'sit-grid',role:'group','aria-label':'What\'s going on'}, R.SITUATIONS.map(s => h('button',{type:'button','aria-pressed':String(pick === s[0]),onclick:() => { pick = pick === s[0] ? null : s[0]; jump = !!pick; A.route(); }}, h('span',{'aria-hidden':'true'}, s[1]), s[2]))));
+    const s = pick && R.SITUATIONS.find(x => x[0] === pick);
+    // The answer opens where the eye is (zero-experience test, Dec 10: it drew far below the tapped button).
+    if (s){ const ans = answerFor(s); ans.classList.add('away-ans'); ans.setAttribute('tabindex','-1'); v.append(ans);
+      if (jump){ jump = false; setTimeout(() => { ans.scrollIntoView({block:'start', behavior:'smooth'}); ans.focus({preventScroll:true}); }, 30); } }
     if (isMgr()) ownerPart(v);
   }
   // The card on Today (and the Front desk home) while the owner is away; for the owner, what waits for them.

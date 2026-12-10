@@ -135,6 +135,28 @@
   }
 
   // ---------- the drawer ----------
+  // Plain words for the cash words (zero-experience test, Dec 10: float, paid-out, drop limit, count in/out were unexplained).
+  const WORDS = [
+    ['Float', 'The cash that stays in the drawer to make change, the same amount every morning.'],
+    ['Count in', 'Counting the drawer when your shift starts, so you know what you started with.'],
+    ['Count out', 'Counting it again when your shift ends. The app says if it is over or short.'],
+    ['Drop', 'Taking extra big bills out of the drawer during the shift, into a marked envelope in the safe.'],
+    ['Drop limit', 'When the drawer has more than this in bills, do a drop. Less cash in the drawer is safer.'],
+    ['Paid-out', 'Cash taken from the drawer to pay for something for the store, like stamps. Keep the receipt.'],
+    ['Over / short', 'More or less cash than there should be. Small amounts happen; write a note if it is big.'],
+  ];
+  function words() {
+    return h(
+      'details',
+      { class: 'card soft words' },
+      h('summary', null, h('b', null, 'What do these words mean?')),
+      h(
+        'dl',
+        null,
+        WORDS.map(([t, d]) => [h('dt', null, t), h('dd', null, d)]),
+      ),
+    );
+  }
   function drawer(v) {
     const st = T(),
       me = actor(),
@@ -145,6 +167,8 @@
         'Cash drawer',
         'Count in at the start of your shift, count out at the end. One person per drawer per shift.',
       ),
+      h('p', { class: 'small' }, 'Ringing up a sale? ', h('a', { href: '#/ringup' }, 'Step by step on the register ›')),
+      words(),
     );
     if (!trained(me.n) && !(o && o.who === me.n)) {
       v.append(
@@ -160,6 +184,45 @@
     }
     if (!o) {
       const prev = st.sessions.filter(x => x.closeAt).slice(-1)[0];
+      // Just counted out: what to do with the cash stays on the screen (a toast was gone before anyone read it).
+      if (prev && prev.closedBy === me.n && Date.now() - new Date(prev.closeAt) < 30 * 60000 && prev.toSafe != null)
+        v.append(
+          h(
+            'div',
+            { class: 'card calm', role: 'status' },
+            h(
+              'h2',
+              null,
+              Math.abs(prev.diff) < 0.005
+                ? '✅ Balanced'
+                : money(Math.abs(prev.diff)) + (prev.diff > 0 ? ' over' : ' short'),
+            ),
+            prev.toSafe > 0
+              ? h(
+                  'p',
+                  { class: 'big' },
+                  'Put ' +
+                    money(prev.toSafe) +
+                    ' in the deposit envelope and the envelope in the safe. Leave ' +
+                    money(prev.left) +
+                    ' in the drawer.',
+                )
+              : h('p', { class: 'big' }, 'Leave all ' + money(prev.left) + ' in the drawer for the next shift.'),
+            h('p', { class: 'small muted' }, 'Write the date, the amount and your initials on the envelope.'),
+          ),
+        );
+      // Opening order (zero-experience test, Dec 10): clock in first, then the drawer.
+      const SH = window.SSShifts;
+      if (SH && SH.clockedIn && !SH.clockedIn(me.n) && A.VIEWS.clock)
+        v.append(
+          h(
+            'p',
+            { class: 'card soft small', role: 'note' },
+            h('b', null, 'Clocked in yet? '),
+            'Clock in first, so your hours count from now. ',
+            h('a', { href: '#/clock' }, 'Clock in ›'),
+          ),
+        );
       const card = h(
         'div',
         { class: 'card grid' },
@@ -318,6 +381,8 @@
           oninput: touch,
         }),
         refunds = h('input', { type: 'number', name: 'refunds', min: '0', step: '0.01', value: '0', oninput: touch });
+      let posCash = null,
+        warned = false; // the register's own cash figure, when Shopify is connected
       const outCard = h(
         'div',
         { class: 'card grid' },
@@ -325,7 +390,7 @@
         h(
           'p',
           { class: 'small muted' },
-          'From the register (Shopify POS): the cash taken in and cash refunds given during your shift. Then count everything in the drawer.',
+          'From the register (Shopify POS): the cash taken in and cash refunds given during your shift, exactly as the register shows them. Then count everything in the drawer.',
         ),
         h('label', { class: 'f' }, 'Cash sales on the register this shift ($)', sales),
         h('label', { class: 'f' }, 'Cash refunds given ($)', refunds),
@@ -345,7 +410,8 @@
                 'Type it from Shopify POS. Once Shopify is connected, this box fills itself with the cash the register took since you counted in.';
               return;
             }
-            if (sales.value === '') sales.value = String(r2(+x.cash || 0));
+            posCash = r2(+x.cash || 0);
+            if (sales.value === '') sales.value = String(posCash);
             refunds.value = '0';
             fromPos.textContent =
               'Filled from Shopify POS: ' +
@@ -370,7 +436,21 @@
               sales.focus();
               return toast('Add the cash sales from the register first');
             }
+            // A typed figure that isn't the register's would make a short drawer look balanced.
+            if (posCash != null && Math.abs(r2(+sales.value) - posCash) > 0.009 && !warned) {
+              warned = true;
+              sales.focus();
+              return toast(
+                'The register says ' +
+                  money(posCash) +
+                  ' in cash sales, not ' +
+                  money(r2(+sales.value)) +
+                  '. Check the register. Tap Finish again to keep your number; a manager will see it.',
+              );
+            }
             o.sales = r2(+sales.value);
+            if (posCash != null && Math.abs(o.sales - posCash) > 0.009)
+              o.salesFlag = 'Cash sales typed as ' + money(o.sales) + '; the register said ' + money(posCash) + '.';
             o.refunds = r2(+refunds.value || 0);
             o.outTotal = tot;
             o.outCount = c;
@@ -453,6 +533,7 @@
                         : money(Math.abs(x.diff)) + (x.diff > 0 ? ' over' : ' short'),
                     ),
                     x.note ? h('span', { class: 'small muted' }, ' ' + x.note) : null,
+                    x.salesFlag ? h('span', { class: 'chip amber' }, '⚠ ' + x.salesFlag) : null,
                   ),
                   isMgr() && Math.abs(x.diff) > st.allow && !x.note
                     ? h(

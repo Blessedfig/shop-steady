@@ -1669,6 +1669,7 @@
           price
             ? h('p', { style: 'font-size:1.15rem' }, '“' + quoteText(choice, price, A.fmtDate) + '”')
             : hint('Add the list price to get the words to say.'),
+          price && A.depositFor ? depositBox(d, price, choice) : null,
           r.fastest && r.fastest !== choice
             ? h(
                 'p',
@@ -1760,6 +1761,38 @@
     }
     return card;
   }
+  // The deposit, by the store's rule (people.js depositFor): what to take, and a box for what was taken. Ringing it up
+  // happens on the register like any sale; this only records it on the order.
+  function depositBox(d, price, o) {
+    const dep = A.depositFor(price, !!(o && o.noReturn));
+    const got = h('input', {
+      type: 'number',
+      min: '0',
+      step: '0.01',
+      inputmode: 'decimal',
+      value: d.paid != null ? String(d.paid) : dep.amount ? String(dep.amount) : '0',
+      'aria-label': 'Deposit taken, in dollars',
+      oninput: e => {
+        d.paid = Math.max(0, +e.target.value || 0);
+      },
+    });
+    if (d.paid == null) d.paid = dep.amount;
+    return h(
+      'div',
+      { class: 'card ' + (dep.amount ? 'warn' : 'soft'), role: 'note' },
+      h('p', null, h('b', null, '💵 Deposit: '), dep.text),
+      dep.amount
+        ? h(
+            'p',
+            { class: 'small' },
+            'Ring it up on the register like a sale (',
+            h('a', { href: '#/ringup' }, 'how'),
+            '), then write what they paid here.',
+          )
+        : null,
+      h('label', { class: 'f' }, 'Deposit taken ($)', got),
+    );
+  }
   function save(d, o, opts, status) {
     const price = +d.price || +d.list || 0;
     const x = {
@@ -1779,6 +1812,7 @@
       list: +d.list || 0,
       price,
       needBy: d.needBy || '',
+      paid: status === 'declined' ? 0 : +d.paid || 0,
       why: status === 'declined' ? d.why || 'other' : '',
       pick: o
         ? {
@@ -1934,6 +1968,7 @@
       by: A.me(),
       cust: x.name || 'Counter customer',
       needBy: x.needBy || '',
+      paid: +x.paid || 0,
       lines: [line],
       fromWant: x.id,
     };
