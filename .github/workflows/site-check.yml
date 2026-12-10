@@ -71,7 +71,7 @@ jobs:
       - name: Every screen, every level, phone and computer
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/e2e-smoke.js
       - name: Run the store in a week (checks, practice rooms, solo day, scorecard)
-        run: node shop-steady/tests/runweek-test.js
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/runweek-test.js
       - name: Report a damaged shipment
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/damage-test.js
       - name: Check in a delivery fills itself from vendor emails
