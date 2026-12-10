@@ -3,6 +3,7 @@
 // not to index.html, unless the first screen needs it. sw.js keeps all of them for offline use.
 (() => {
   const LATER = [
+    'lib/bookprice.js',
     'scan.js',
     'inventory.js',
     'receiptread.js',
@@ -138,6 +139,7 @@
     'intake-data.js',
     'intake.js',
     'stack.js',
+    'pricelook.js',
     'talkorder.js',
     'reorder.js',
     'reinvest.js',

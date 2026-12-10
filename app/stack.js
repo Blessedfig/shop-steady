@@ -17,28 +17,22 @@
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const UB = isNode ? require('./usedin.js') : window.SSUsed;
+  const BP = isNode ? require('./lib/bookprice.js') : window.SSBookPrice; // the shared pricing core
   const DEF_SET = {bundleOff:0.15, bundleRound:5, oldYear:1990};
 
   // ---------- pricing rules (pure: tests run these without a browser) ----------
-  const nums = s => String(s == null ? '' : s).split(/[\s,;/]+/).map(x => +x.replace(/^\$/, '')).filter(x => x > 0 && x < 100000);
+  const nums = BP.nums;
   // Comps typed as lists: sold "12, 15", asking "20 35". Sold count soldWeight times; asking is cut by discount first.
   function compsPrice(sold, asking, o){
-    o = Object.assign({discount:0.2, soldWeight:2}, o || {});
-    const S = nums(sold), K = nums(asking); if (!S.length && !K.length) return null;
-    const d = Math.max(0, Math.min(0.9, +o.discount || 0)), w = +o.soldWeight || 2;
-    let sum = 0, n = 0; S.forEach(p => { sum += p * w; n += w; }); K.forEach(p => { sum += p * (1 - d); n += 1; });
-    const price = Math.max(1, Math.round(sum / n));
-    const parts = []; if (S.length) parts.push(S.length + ' sold (' + S.map(p => '$' + p).join(', ') + ', count ' + w + '×)');
-    if (K.length) parts.push(K.length + ' asking (' + K.map(p => '$' + p).join(', ') + ', cut ' + Math.round(d * 100) + '%)');
-    return {price, why:parts.join(' + ') + ' → $' + price, n:S.length + K.length, sold:S.length};
+    const S = nums(sold), K = nums(asking);
+    const c = BP.weighComps(S.map(price => ({sold:true, price})).concat(K.map(price => ({sold:false, price}))), o); if (!c) return null;
+    const price = Math.max(1, Math.round(c.avg));
+    const parts = []; if (S.length) parts.push(S.length + ' sold (' + S.map(p => '$' + p).join(', ') + ', count ' + c.soldWeight + '×)');
+    if (K.length) parts.push(K.length + ' asking (' + K.map(p => '$' + p).join(', ') + ', cut ' + Math.round(c.discount * 100) + '%)');
+    return {price, why:parts.join(' + ') + ' → $' + price, n:c.n, sold:c.sold};
   }
   // Old enough that the cover price says nothing about today's value.
-  function isOld(b, set){
-    set = Object.assign({}, DEF_SET, set || {});
-    const y = parseInt(b.year, 10); if (y > 0) return y < set.oldYear;
-    const raw = String(b.isbnRaw || b.isbn || '').replace(/[\s-]/g, '');
-    return /^\d{9}[\dX]$/.test(raw) || (!raw && !b.list);
-  }
+  const isOld = (b, set) => BP.isOld(b, Object.assign({}, DEF_SET, set || {}).oldYear);
   // {price, why, basis: 'comps' | 'cover' | 'guess', check}
   function priceOf(b, o){
     o = o || {};
@@ -73,13 +67,7 @@
     return out;
   }
   // The searches a person runs (no scraping): sold first, because sold prices count double.
-  function searchLinks(b){
-    const q = [b.title, b.author].filter(Boolean).join(' ') || b.isbn || '', e = encodeURIComponent(q);
-    return [['eBay sold', 'https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw=' + e],
-      ['AbeBooks', b.isbn ? 'https://www.abebooks.com/servlet/SearchResults?isbn=' + b.isbn : 'https://www.abebooks.com/servlet/SearchResults?kn=' + e],
-      ['Biblio', 'https://www.biblio.com/search.php?keyisbn=' + e],
-      ['viaLibri', 'https://www.vialibri.net/?all_text=' + e]];
-  }
+  const searchLinks = b => BP.pick(BP.searches({title:b.title, author:b.author, isbn:b.isbn}), ['eBay sold', 'AbeBooks', 'Biblio', 'viaLibri']);
   const tierFor = (price, tiers) => { const t = (tiers || []).slice().sort((a, b) => a - b); return t.find(x => x >= price) || t[t.length - 1] || price; };
 
   const api = {DEF_SET, nums, compsPrice, isOld, priceOf, bundle, key, merge, fromSpines, searchLinks, tierFor};

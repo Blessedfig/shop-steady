@@ -1082,7 +1082,7 @@ a.crumb,.backhome,.view > a:first-child{min-height:44px;display:inline-flex;alig
 /* post mistake checker (social.js): warns, never blocks */
 .postcheck{border-left:4px solid var(--mustard);background:#FFFBEE;border-radius:8px;padding:.45rem .7rem;margin:.2rem 0}
 .postcheck ul{margin:.3rem 0 0;padding-left:1.1rem}.postcheck li{margin:.2rem 0}
-.postcheck.ok{border-left-color:var(--pine,#2f5d46);background:transparent}
+.postcheck.ok{border-left-color:var(--pine);background:transparent}
 
 /* Start or register a business (govpath.js) */
 .gp-types button{text-align:left}
@@ -1290,3 +1290,18 @@ a.qstype{text-decoration:none}
 .nextup .btn.nextdid{background:transparent}
 .nextup.calm .btn.nextdid{color:var(--ink)}
 .nextup .rw-askbox{color:var(--ink)}
+
+/* Price check (app/pricelook.js): four ways in, one big price, and a turn-around view for the customer */
+.pl-methods{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;margin-bottom:.75rem}
+@media (max-width:640px){.pl-methods{grid-template-columns:1fr 1fr}}
+.pl-method{display:flex;flex-direction:column;align-items:flex-start;gap:.15rem;min-height:44px;padding:.6rem .7rem;border:2px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.pl-method.on{border-color:var(--pine);box-shadow:inset 0 0 0 1px var(--pine)}
+.pl-method .pl-ic{font-size:1.3rem;line-height:1}
+.pl-area{display:flex;flex-direction:column;gap:.5rem}
+.pl-price{font:700 2.4rem/1.1 var(--display);margin:.3rem 0 0}
+.pl-customer{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;padding:2rem;background:var(--pine);color:#fff;text-align:center;cursor:pointer}
+.pl-customer .pl-ct{font:700 1.6rem/1.2 var(--display);margin:0;max-width:30ch}
+.pl-customer .pl-ca{font-size:1.1rem;opacity:.85;margin:0}
+.pl-customer .pl-cp{font:800 clamp(4rem,18vw,9rem)/1 var(--display);margin:.5rem 0}
+.pl-customer .pl-cw{font-size:1.2rem;margin:0}
+.pl-customer .pl-cx{font-size:.9rem;opacity:.7;margin-top:2rem}

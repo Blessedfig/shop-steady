@@ -18,48 +18,14 @@
 (function(){
   'use strict';
 
-  // ---------- conditions and pricing ----------
-  // Shares of the new (list) price. Common used-bookstore practice is a third to a half of cover; the store changes these.
-  const CONDS = [
-    {id:'L', t:'Like new', pct:0.5, d:'Looks unread. No marks, tight spine, clean pages.'},
-    {id:'V', t:'Very good', pct:0.4, d:'Read once or twice. A little shelf wear, no writing.'},
-    {id:'G', t:'Good', pct:0.33, d:'Clearly read. Creased spine or worn corners, still complete and clean inside.'},
-    {id:'F', t:'Fair', pct:0.25, d:'Heavily read: loose spine, some writing or stains, but every page there.'},
-    {id:'R', t:'Reading copy', pct:0.15, d:'Rough but readable. Priced to move.'}];
-  const condOf = id => CONDS.find(c => c.id === id) || null;
-  const DEF_SET = {pct:{L:0.5, V:0.4, G:0.33, F:0.25, R:0.15}, floor:2, round:'whole', guess:12, layout:'avery5160', tiers:[1,2,3,4,5,6,8,10,12,15,20],
-    staffMax:25, start:1};
-
-  function roundPrice(x, how){
-    if (!(x > 0)) return 0;
-    if (how === 'half') return Math.round(x * 2) / 2;
-    if (how === '99') return Math.max(0.99, Math.round(x) - 0.01);
-    return Math.max(1, Math.round(x));
-  }
+  // ---------- conditions, pricing and ISBNs: the shared pricing core (lib/bookprice.js) ----------
+  const BP = typeof module !== 'undefined' && module.exports ? require('./lib/bookprice.js') : window.SSBookPrice;
+  const {CONDS, condOf, roundPrice, isbn13, addonPrice} = BP;
+  const DEF_SET = Object.assign({}, BP.COND_SET, {layout:'avery5160', tiers:[1,2,3,4,5,6,8,10,12,15,20], staffMax:25, start:1});
   // {price, why}: why is the sum in words, so staff can say it to a customer who asks.
-  function suggest(list, cond, set){
-    set = Object.assign({}, DEF_SET, set || {}); const c = condOf(cond); if (!c) return {price:0, why:'Pick the condition.'};
-    const pct = set.pct && set.pct[cond] != null ? +set.pct[cond] : c.pct, floor = +set.floor || 0;
-    const base = +list > 0 ? +list : 0;
-    if (!base) return {price:roundPrice(Math.max(floor, (+set.guess || 0) * pct), set.round), why:'No new price known: ' + Math.round(pct * 100) + '% of a typical $' + (+set.guess || 0) + ' book. Type the price printed on the back for a better number.', guessed:true};
-    const raw = base * pct, p = roundPrice(Math.max(floor, raw), set.round);
-    const why = c.t + ' = ' + Math.round(pct * 100) + '% of $' + base.toFixed(2) + ' new' + (raw < floor ? ', raised to the $' + floor + ' floor' : '') + ' → $' + p.toFixed(2);
-    return {price:p, why};
-  }
+  const suggest = (list, cond, set) => BP.conditionPrice(list, cond, Object.assign({}, DEF_SET, set || {}));
 
   // ---------- codes ----------
-  function isbn13(raw){
-    const s = String(raw || '').replace(/[\s-]/g, '').toUpperCase();
-    if (/^97[89]\d{10}$/.test(s)){ let t = 0; for (let i = 0; i < 12; i++) t += +s[i] * (i % 2 ? 3 : 1); return (10 - t % 10) % 10 === +s[12] ? s : ''; }
-    if (/^\d{9}[\dX]$/.test(s)){ let t = 0; for (let i = 0; i < 10; i++) t += (s[i] === 'X' ? 10 : +s[i]) * (10 - i); if (t % 11) return '';
-      const b = '978' + s.slice(0, 9); let u = 0; for (let i = 0; i < 12; i++) u += +b[i] * (i % 2 ? 3 : 1); return b + ((10 - u % 10) % 10); }
-    return '';
-  }
-  // EAN-5 price add-on on a book barcode: "5" + price in US cents ("51799" = $17.99). 90000 / 99999 = no price.
-  function addonPrice(raw){
-    const s = String(raw || '').replace(/[\s-]/g, ''), m = /^97[89]\d{10}(\d{5})$/.exec(s); if (!m) return null;
-    const a = m[1]; if (a[0] !== '5' || a === '59999') return null; const c = +a.slice(1); return c > 0 ? c / 100 : null;
-  }
   // The sticker code for one used book in one condition: U + ISBN + condition letter ("U9780140449136G").
   // Different from the ISBN on purpose, so scanning the book's own barcode at the register still finds the NEW copy.
   const usedCode = (isbn, cond) => 'U' + isbn + cond;
@@ -148,12 +114,7 @@
     ['set', 'Out-of-print manga or a complete set'],
     ['odd', 'Something else looks special (maps, plates, a known collectible)'],
     ['novel', 'Nothing turns up when we look it up']];
-  const lookLinks = (l) => {
-    const q = encodeURIComponent(l.isbn || [l.title, l.author].filter(Boolean).join(' '));
-    return [['eBay sold', 'https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw=' + q],
-      ['AbeBooks', l.isbn ? 'https://www.abebooks.com/servlet/SearchResults?isbn=' + l.isbn : 'https://www.abebooks.com/servlet/SearchResults?kn=' + q],
-      ['BookFinder', l.isbn ? 'https://www.bookfinder.com/search/?isbn=' + l.isbn : 'https://www.bookfinder.com/search/?keywords=' + q]];
-  };
+  const lookLinks = (l) => BP.pick(BP.searches({title:l.title, author:l.author, isbn:l.isbn}), ['eBay sold', 'AbeBooks', 'BookFinder']);
 
   // ---------- a file Shopify can import (when Shopify isn't connected) ----------
   const handle = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);

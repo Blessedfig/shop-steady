@@ -496,6 +496,7 @@
       open.length && can('checkin')
         ? btn('📦 Check in (' + open[0].ven + ')', () => send('checkin/' + open[0].id, code), 'primary')
         : null,
+      can('pricelook') ? btn('💲 Price check', () => send('pricelook', code)) : null,
       can('jot') ? btn('✍️ Customer wants it', () => send('jot', code)) : null,
       can('out') ? btn("📝 We're out or low", () => send('out', code)) : null,
       can('customers') ? btn('🛍️ Special order', () => send('customers', code)) : null,

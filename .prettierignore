@@ -80,6 +80,7 @@ mobile/ios/
 !app/trial.js
 !app/wantbook.js
 !app/yearend.js
+!app/lib/bookprice.js
 !app/lib/code128.js
 !app/lib/fixrules.js
 !app/lib/idle.js

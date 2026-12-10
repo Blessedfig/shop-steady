@@ -2,6 +2,7 @@
 // mode "shelf": a photo of one store shelf -> the spines on it, left to right, for app/shelf.js;
 // mode "stack": a photo of a stack of used books a customer brings to the counter -> each book in it, for app/stack.js;
 // mode "searchshot": a screenshot of a web or AI search a customer shows at the counter -> the books named in it, for app/wantbook.js;
+// mode "item": a photo of one book or product (cover, spine, back or label) -> what it is, for the price checker app/pricelook.js;
 // mode "receipt": a photo of one store receipt -> the fields of the expense form, for app/receiptread.js)
 // turn a document's text (distributor invoice, packing slip,
 // publisher catalog, consignment agreement list, vendor price sheet) into structured inventory rows.
@@ -234,6 +235,50 @@ from partial text or a known cover, "low" when mostly a guess), and seen (the ex
 80 characters, so a person can check you). When copies > 1, list the book once, at the first place it shows.
 Books you cannot read at all go in "unread": pos, where (e.g. "third from the bottom"), and why.
 Never invent a title, number or ISBN: the store prices from what you say.`;
+// mode "item": one book or product held up at the counter (front cover, spine, back cover or a price label) for the price
+// checker (app/pricelook.js). It only says what the thing is; the app finds the price in Shopify, the catalog and comps.
+const ITEM_SYSTEM = `You read a photo of ONE item someone in a shop wants a price for: usually a book (front cover, spine,
+back cover or copyright page), sometimes a gift, game or other product. Say what it is so the shop can look it up.
+Give: kind ("book", "other" for any non-book product), title (as printed; for a product, its name), author ("" if not
+printed; for a product ""), publisher (or the brand for a product; "" if not printed), year (4 digits only if printed,
+else ""), edition (e.g. "First Edition", "Book Club Edition", "Mass Market"; "" if nothing printed says so), isbn (only if
+every digit of an ISBN is printed and readable, no dashes, else ""), upc (a product barcode number only if every digit is
+readable, else ""), printed_price (a cover or tag price printed on the item, digits only like "7.99", else ""), sure
+("high" when the title is clearly readable, "medium" from partial text, "low" when mostly a guess), seen (the exact words
+you can read, under 120 characters, so a person can check you) and note (photo advice if it was hard to read, else "").
+Never invent an ISBN, year, edition or price: the shop prices from what you say. Never judge what it is worth.`;
+const ITEM_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "kind",
+    "title",
+    "author",
+    "publisher",
+    "year",
+    "edition",
+    "isbn",
+    "upc",
+    "printed_price",
+    "sure",
+    "seen",
+    "note",
+  ],
+  properties: {
+    kind: { type: "string", enum: ["book", "other"] },
+    title: { type: "string" },
+    author: { type: "string" },
+    publisher: { type: "string" },
+    year: { type: "string" },
+    edition: { type: "string" },
+    isbn: { type: "string" },
+    upc: { type: "string" },
+    printed_price: { type: "string" },
+    sure: { type: "string", enum: ["high", "medium", "low"] },
+    seen: { type: "string" },
+    note: { type: "string" },
+  },
+};
 // mode "searchshot": a phone screenshot of a search (Google, an AI answer, Amazon, Goodreads) that a customer shows at the
 // counter -> every distinct book it names. A person picks the edition afterwards; the app looks up ISBNs itself.
 const SHOT_SYSTEM = `You read a screenshot of a search result that a bookstore customer is showing to staff. List every distinct
@@ -378,7 +423,11 @@ Deno.serve(async req => {
   // daily limit per person (supabase/secure.sql): a stolen or runaway login can't run up the AI bill
   const { data: take, error: takeErr } = await db.rpc("ai_take", {
     p_kind:
-      body.mode === "shelf" || body.mode === "stack" ? "shelf" : body.mode === "receipt" ? "receipt" : "doc-import",
+      body.mode === "shelf" || body.mode === "stack" || body.mode === "item"
+        ? "shelf"
+        : body.mode === "receipt"
+          ? "receipt"
+          : "doc-import",
   });
   if (takeErr) return json({ error: "not-set-up", hint: "Run supabase/secure.sql in Supabase once." }, 503);
   if (!take?.ok)
@@ -440,6 +489,66 @@ Deno.serve(async req => {
         })
         .filter((x: { title: string }) => x.title);
       return json({ books, note: clip(out.note, 300) });
+    } catch (e) {
+      if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
+      if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
+      if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
+      if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);
+      return json({ error: "server" }, 500);
+    }
+  }
+  if (body.mode === "item") {
+    // Any team member: it only reads the photo. Counts toward the same daily photo limit as shelf and stack photos.
+    if (!img) return json({ error: "no-input" }, 400);
+    try {
+      // deno-lint-ignore no-explicit-any
+      const params: any = {
+        model: MODEL,
+        max_tokens: 2000,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: { effort: "low", format: { type: "json_schema", schema: ITEM_SCHEMA } },
+        system: [{ type: "text", text: ITEM_SYSTEM, cache_control: { type: "ephemeral" } }],
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "image", source: { type: "base64", media_type: `image/${img[1]}`, data: img[2] } },
+              { type: "text", text: "What is this item? A customer wants its price." },
+            ],
+          },
+        ],
+      };
+      const res = await client.beta.messages.create(params);
+      if (res.stop_reason === "refusal") return json({ error: "refused" }, 422);
+      const block = res.content.find(b => b.type === "text");
+      if (!block) return json({ error: "no-output" }, 502);
+      // deno-lint-ignore no-explicit-any
+      const x: any = JSON.parse((block as any).text);
+      const clip = (v: unknown, n: number) =>
+        unprivate(
+          String(v ?? "")
+            .replace(/[\u0000-\u001f]/g, " ")
+            .trim()
+            .slice(0, n),
+        );
+      const isbn = clip(x.isbn, 20).replace(/[\s-]/g, "");
+      const upc = clip(x.upc, 20).replace(/\D/g, "");
+      const pp = Number(String(x.printed_price ?? "").replace(/[^0-9.]/g, ""));
+      return json({
+        kind: x.kind === "other" ? "other" : "book",
+        title: clip(x.title, 160),
+        author: clip(x.author, 80),
+        publisher: clip(x.publisher, 60),
+        year: /^\d{4}$/.test(String(x.year)) ? String(x.year) : "",
+        edition: clip(x.edition, 60),
+        isbn: isbn && isbnOk(isbn) ? isbn : "",
+        upc: upc.length >= 8 && upc.length <= 14 ? upc : "",
+        printed_price: pp > 0 && pp < 10000 ? pp : null,
+        sure: ["high", "medium", "low"].includes(x.sure) ? x.sure : "low",
+        seen: clip(x.seen, 140),
+        note: clip(x.note, 200),
+      });
     } catch (e) {
       if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
       if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
