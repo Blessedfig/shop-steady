@@ -247,12 +247,12 @@
   function addForm(v, fold){
     const team = ((S().shifts && S().shifts.team && S().shifts.team[S().site]) || []).map(p => p.n.replace(' (sample)',''));
     const n = h('input',{type:'text',maxlength:'60',placeholder:'Their first name',list:'rampteam',required:true});
-    const tr = h('select',null, [['staff','New hire (3 days)'],['manager','New manager (4 days)'],['owner','Taking over as owner (5 days)'],['founder','Opening a new store (6 stages)']].map(([k, t]) => h('option',{value:k}, t)));
+    const tr = h('select',null, [['staff','New hire (3 days)'],['manager','New manager (4 days)'],['owner','Taking over as owner (5 days)'],['founder','Opening a new store (6 stages)']].concat(TRACKS.week ? [['week','Run the store in a week (7 days, ends with a solo day)']] : []).map(([k, t]) => h('option',{value:k}, t)));
     const d = h('input',{type:'date',value:isoDay(new Date())});
     const md = h('select',null, h('option',{value:'new'},'New to this: show them around'), h('option',{value:'expert'},'Has done this job before: skip the basics'));
     const out = fold ? h('details',{class:'card'}, h('summary',{class:'rampadd'},'Someone new starting? Make them a plan')) : null;
     (out ? (v.append(out), out) : v).append(h('form',{class:fold ? 'grid' : 'card grid',onsubmit:e => { e.preventDefault(); const who = n.value.trim(); if (!who) return;
-      const tier = tr.value === 'founder' || tr.value === 'owner' ? 'owner' : tr.value; const p = add({who, tier, track:tr.value, start:d.value, mode:md.value});
+      const tier = tr.value === 'founder' || tr.value === 'owner' ? 'owner' : tr.value === 'week' ? 'staff' : tr.value; const p = add({who, tier, track:tr.value, start:d.value, mode:md.value});
       toast(who+'\'s plan is ready'); A.go('ramp/'+p.id); }},
       h('h2',null,'Someone new starting?'), h('p',{class:'small muted'},'Taking over a whole store? Use the ', h('a',{href:'#/handover'},'hand-over'), ' first: it writes down how the store runs, then makes the plan.'),
       h('div',{class:'grid g3'}, h('label',{class:'f'},'Name', n, h('datalist',{id:'rampteam'}, team.map(x => h('option',{value:x})))), h('label',{class:'f'},'Plan', tr), h('label',{class:'f'},'First day', d)), h('label',{class:'f'},'Experience', md),
@@ -271,6 +271,7 @@
     v.append(h('div',{class:'seg modeseg',role:'group','aria-label':'How much help'}, [['new','🌱 Show me around'],['expert','🧭 I know my way']].map(([k, t]) =>
       h('button',{type:'button','aria-pressed':String((p.mode || 'new') === k),onclick:() => { p.mode = k; A.save(); if (mine) setMode(k); else A.route(); }}, t))),
       ...(p.mode === 'expert' ? [h('p',{class:'small muted'},'Expert: the basics are skipped and tips stay hidden. The "?" by any title still explains that screen.')] : []));
+    if (p.track === 'week' && A.VIEWS.runweek) v.append(h('div',{class:'card'}, h('b',null,'🏁 Daily checks, practice rooms and the scorecard are on '), h('a',{href:'#/runweek/'+p.id},'the challenge page'), '.'));
     if (st.finished) v.append(h('div',{class:'card rampdone'}, h('h2',null,'🎉 '+(mine ? 'You\'re ready' : p.who+' is ready')),
       h('p',null, p.track === 'founder' ? 'You have built the store most people only dream about, and you know how every part of it works.'
         : 'You know how this store runs, and it\'s written down, so it never depends on one person\'s memory again.'),
