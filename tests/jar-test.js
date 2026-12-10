@@ -22,10 +22,12 @@ ok(J.plays.length >= 6 && J.plays.every(p => KEYS.every(k => Array.isArray(p.ste
 const jar = J.plays.find(p => p.id === 'jar');
 ok(jar && /not tax-deductible/i.test(jar.steps.rules.join(' ')), 'book jar playbook: says gifts are not tax-deductible');
 ok(/Charge tax/.test(jar.steps.online.join(' ')) && /physical product/.test(jar.steps.online.join(' ')), 'book jar playbook: Shopify product steps (no tax, no shipping)');
-ok(/not a charity/.test(J.wording('Test Books').page) && /not tax-deductible/.test(J.wording('Test Books').card), 'product page and counter card wording say it');
+ok(['price','cost'].every(r => /not a charity/.test(J.wording('Test Books', r).page) && /not tax-deductible/.test(J.wording('Test Books', r).card)), 'product page and counter card wording say it (both price rules)');
+ok(/like any customer would/.test(J.wording('Test Books','price').page) && !/our cost/.test(J.wording('Test Books','price').page) && /at our cost/.test(J.wording('Test Books','cost').page), 'shelf-price wording never promises "at our cost"; at-cost wording does');
 
 // B
 const j = J.J('s1');
+ok(j.set.rule === 'price', 'new jar defaults to shelf price');
 j.gifts.push({ id: 'g1', amt: 25, from: 'Pat', public: true, how: 'online' }, { id: 'g2', amt: 10, from: 'pat ', public: true, how: 'online' }, { id: 'g3', amt: 20, from: 'Lee', public: false, how: 'hand' }, { id: 'g4', amt: 7.5, from: '', how: 'jar' });
 j.books.push({ id: 'b1', title: 'Dog Man', paid: 5.28 }, { id: 'b2', title: 'Wings of Fire 1', paid: 4.22 });
 const t = J.tally(j);
@@ -46,6 +48,8 @@ ok(J.tally(j).shelf === 1, 'another bought book waits on the gift shelf');
 ok(/gift shelf/.test(jar.steps.counter.join(' ')) && /for the book jar/.test(jar.steps.online.join(' ')), 'playbook: buy a book to give, at the counter and online');
 
 // D
+ok(/keeps a local bookstore going/.test(J.tallyPost(j,'Test Books')) && !/at our cost/.test(J.tallyPost(j,'Test Books')), 'post at shelf price: no at-cost promise');
+j.set.rule = 'cost'; ok(/at our cost/.test(J.tallyPost(j,'Test Books')), 'post at cost says so'); j.set.rule = 'price';
 const post = J.tallyPost(j, 'Test Books', 'https://example.com/products/book-jar');
 ok(/4 books have gone home|3 books have gone home/.test(post) && /\$53\.00 still in the jar/.test(post), 'post: books given and what\'s left');
 ok(/Thank you, Pat, and everyone who gave quietly\./.test(post) && !/Lee/.test(post), 'post: names Pat once (said yes), never Lee (said no)');

@@ -28,7 +28,7 @@
   const CHECKED = '2026-12-10';
 
   function J(site){ const s = S(); s.jar = s.jar || {}; const k = site || s.site; const j = s.jar[k] = s.jar[k] || {};
-    j.gifts = j.gifts || []; j.books = j.books || []; j.set = j.set || {rule:'cost'}; return j; }
+    j.gifts = j.gifts || []; j.books = j.books || []; j.set = j.set || {rule:'price'}; return j; }
   // The jar's numbers. Pure, so tests can check them.
   function tally(j){
     // A book someone bought to give (how 'book') is a normal sale: it sits on the gift shelf, it isn't jar money.
@@ -52,7 +52,7 @@
       'Book jar update: ' + t.books + (t.books === 1 ? ' book has' : ' books have') + ' gone home with kids who couldn\'t afford one.',
       t.inn ? cash(t.inn) + ' given so far' + (t.left > 0 ? ', ' + cash(t.left) + ' still in the jar for the next kid.' : ', and the jar is empty, so every dollar is already on a shelf at someone\'s house.') : '',
       uniq.length ? 'Thank you, ' + (uniq.length > 1 ? uniq.slice(0, -1).join(', ') + ' and ' + uniq[uniq.length - 1] : uniq[0]) + (t.people > uniq.length ? ', and everyone who gave quietly.' : '.') : 'Thank you to everyone who chipped in.',
-      'Every dollar buys books at our cost, so the store doesn\'t make anything on it. ' + (storeName || 'We') + (storeName ? ' is' : '\'re') + ' a small business, not a charity, so gifts aren\'t tax-deductible.',
+      (j.set && j.set.rule === 'cost' ? 'Every dollar buys books at our cost, so the store doesn\'t make anything on it. ' : 'Every dollar buys a kid a book off our shelves, and keeps a local bookstore going too. ') + (storeName || 'We') + (storeName ? ' is' : '\'re') + ' a small business, not a charity, so gifts aren\'t tax-deductible.',
       link ? 'Add to the jar: ' + link : 'There\'s a jar at the counter if you want to add to it.'
     ];
     return lines.filter(Boolean).join('\n');
@@ -67,7 +67,7 @@
       story:'Dec 10 2026: a post about kids and shoplifting drew three people offering to fund a jar so a kid who can\'t afford a book can just have one.',
       steps:{
         yes:['Decide who it\'s for, in one sentence you can say at the counter: "Any kid who wants a book and can\'t pay for it." No forms, no proof, no questions: asking a kid to prove they\'re poor costs more than the book.',
-          'Decide what a jar book costs the jar. At our cost means the store makes nothing on it, which is the easiest thing to defend in public. The price is set below (Jar rules).',
+          'Decide what a jar book costs the jar: shelf price (the store keeps its normal margin, and the wording says the gift also keeps a local store going) or our cost (the store makes nothing, and the wording says so). Either is honest; what matters is that the page says which. Set it below (Jar rules).',
           'Pick a cap per visit (one book per kid per visit is normal) so the jar lasts.',
           'Two ways to give: money in the jar, or buy a book to give. A bought book goes on a small "gift shelf" (a basket by the register works) and a kid can pick from it first.'],
         online:['In Shopify admin: Products, then Add product. Title "Book jar: give a kid a book". Type "Donation".',
@@ -80,7 +80,7 @@
         counter:['A clear jar by the register with a small card (printed from this screen\'s wording). Clear, so people see it working.',
           'Once a week, count it with a second person if you can, write the total here ("Money in", from: counter jar), and ring it in Shopify POS as the Book jar product paid with cash, so it lands in the same report as the online gifts.',
           'Someone buys a book to give: ring it as a normal sale (they pay the tax), put it on the gift shelf, and log it here under "Money in" as "Bought a book to give". A kid who takes it from the gift shelf is logged with "From the gift shelf" ticked: the jar pays nothing.',
-          'When a kid picks a book: ring it like any sale, take it down to the jar price, and pay with the custom payment "Book jar" (Shopify admin: Point of Sale, Settings, POS app, Checkout, Add custom payment type, name it Book jar; not under Payments, which would show it to online shoppers). Shopify\'s stock count stays right. Then log it here under "Books out". Hand it over quietly, like any other sale.'],
+          'When a kid picks a book: ring it like any sale (at shelf price, or take it down to cost if that is your jar rule), and pay with the custom payment "Book jar" (Shopify admin: Point of Sale, Settings, POS app, Checkout, Add custom payment type, name it Book jar; not under Payments, which would show it to online shoppers). Shopify\'s stock count stays right. Then log it here under "Books out". Hand it over quietly, like any other sale.'],
         money:['Gifts are income to the store (your LLC), not sales. They go on the tax return like other income; this screen\'s .csv is the record.',
           'The books are your inventory sold the normal way, so their cost is already in your cost of goods sold. At our cost, money in and cost out cancel: the store neither makes nor loses on the jar.',
           'A book someone bought to give is just a sale to them; nothing changes in your books when it goes home with a kid.',
@@ -172,8 +172,12 @@
     'Where does the money go in the books: a sale, income, a deposit, a cost?', 'What do you need to keep, and where?', 'Is there a tax or legal rule (sales tax, use tax, charity wording, privacy)?', 'Who do you tell, and when?'];
 
   // Plain wording for the product page and the counter card.
-  function wording(storeName){
+  function wording(storeName, rule){
     const n = storeName || 'our store';
+    if (rule !== 'cost') return {
+      page:'Give a kid a book.\nAny kid who wants a book and can\'t pay for it can pick one from our shelves, no questions asked. The book jar pays for it like any customer would, so your gift also keeps a local bookstore going. We post how many books have gone home.\n\nYou can also buy a specific book to give: add it to your cart, choose in-store pickup, and write "for the book jar" in the order note. It goes on our gift shelf for the next kid.\n\nPlease note: ' + n + ' is a small business, not a charity, so this gift isn\'t tax-deductible.',
+      card:'BOOK JAR\nIf a kid wants a book and can\'t pay, the jar pays.\nYour gift buys a kid a book and keeps a local bookstore going.\n(We\'re a small business, not a charity: not tax-deductible.)'
+    };
     return {
       page:'Give a kid a book.\nAny kid who wants a book and can\'t pay for it can pick one from our shelves, no questions asked. Your gift goes in the book jar and pays for those books at our cost, so ' + n + ' doesn\'t make anything on it. We post how many books have gone home.\n\nPlease note: ' + n + ' is a small business, not a charity, so this gift isn\'t tax-deductible. Card fees come out like any purchase.',
       card:'BOOK JAR\nIf a kid wants a book and can\'t pay, the jar pays.\nEvery dollar buys books at our cost.\n(We\'re a small business, not a charity: not tax-deductible.)'
@@ -210,14 +214,14 @@
       h('p',{class:'small muted'},'How it works, start to finish: ', h('a',{href:'#/sudden/jar'},'When something comes up: the book jar'), '.')));
 
     // give a book (anyone at the counter)
-    const rule = j.set.rule === 'price' ? 'price' : 'cost';
+    const rule = j.set.rule === 'cost' ? 'cost' : 'price';
     const bt = h('input',{type:'text',name:'title',maxlength:'140',required:true,placeholder:'Title, or scan the barcode'});
     const bc = h('input',{type:'number',name:'cost',min:'0',step:'0.01',inputmode:'decimal',placeholder:rule === 'cost' ? 'Our cost' : 'Shelf price'});
     const bp = h('input',{type:'number',name:'paid',min:'0',step:'0.01',inputmode:'decimal',required:true,placeholder:'What the jar paid, with tax'});
     const taxRate = 0.055;
     bc.addEventListener('input', () => { if (bc.value) bp.value = jarPrice(rule, bc.value, bc.value, taxRate).toFixed(2); });
     const bf = h('form',{class:'card grid'}, h('h2',null,'📕 A kid got a book'),
-      h('p',{class:'small muted'}, 'Ring it at the register at the jar price ('+(rule === 'cost' ? 'our cost' : 'shelf price')+' plus tax) and pay with "Book jar". Then write it here. Hand it over like any sale.'),
+      h('p',{class:'small muted'}, 'Ring it at the register at '+(rule === 'cost' ? 'our cost' : 'the shelf price')+' plus tax and pay with "Book jar". Then write it here. Hand it over like any sale.'),
       h('label',{class:'f'},'Book', bt),
       h('label',{class:'f'}, rule === 'cost' ? 'Our cost (fills the next line)' : 'Shelf price (fills the next line)', bc),
       h('label',{class:'f'},'The jar paid', bp),
@@ -263,11 +267,11 @@
       link.addEventListener('change', () => { j.set.link = /^https:\/\//.test(link.value) ? link.value.trim() : ''; A.save(); out.value = tallyPost(j, store, j.set.link); });
       v.append(h('div',{class:'card'}, h('h2',null,'📣 Thank-you tally to post'), h('p',{class:'small muted'},'Numbers, never kids. Donors are named only if they said yes. Edit before you post.'),
         h('label',{class:'f'},'Link', link), out, h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:()=>A.copy(out.value)},'Copy'))));
-      const w = wording(store);
+      const w = wording(store, rule);
       v.append(h('details',{class:'card gbox'}, h('summary',null, h('b',null,'Wording for the product page and the counter card')),
         h('label',{class:'f'},'Shopify product description', h('textarea',{rows:'7',readonly:true}, w.page)), h('button',{class:'btn quiet sm',type:'button',onclick:()=>A.copy(w.page)},'Copy'),
         h('label',{class:'f'},'Counter card', h('textarea',{rows:'4',readonly:true}, w.card)), h('button',{class:'btn quiet sm',type:'button',onclick:()=>A.copy(w.card)},'Copy')));
-      const sel = h('select',{'aria-label':'What a jar book costs the jar'}, [['cost','Our cost (the store makes nothing)'],['price','Shelf price (the store keeps its usual margin)']].map(([k, t]) => h('option',{value:k, selected:rule === k ? '' : null},t)));
+      const sel = h('select',{'aria-label':'What a jar book costs the jar'}, [['price','Shelf price (the store keeps its usual margin)'],['cost','Our cost (the store makes nothing)']].map(([k, t]) => h('option',{value:k, selected:rule === k ? '' : null},t)));
       sel.addEventListener('change', () => { j.set.rule = sel.value; A.save(); A.route(); });
       v.append(h('div',{class:'card'}, h('h2',null,'Jar rules'), h('label',{class:'f'},'A jar book costs the jar', sel),
         h('p',{class:'small muted'},'Gifts are income to the store, not sales; books are rung up as normal sales paid by the jar, so sales tax and Shopify\'s stock count stay right. Not a charity: gifts aren\'t tax-deductible.'),
