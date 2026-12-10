@@ -351,6 +351,36 @@
     sources:['https://pages.nist.gov/800-63-4/sp800-63b.html','https://www.uschamber.com/co/good-company/growth-studio/expert-secure-offboarding-tips','https://www.ftc.gov/system/files/attachments/cybersecurity-small-business/cybersecuirty_sb_factsheets_all.pdf','https://law.justia.com/codes/wisconsin/chapter-711/section-711-04/'],
     unsure:['Applying NIST\'s "change on compromise" to a person leaving is our reading. The succession steps are general; a lawyer licensed in your state should write the operating agreement and will.']},
 
+  // Christian, Dec 10 2026: "give me back a reorder list based on what gets scanned out or a budget for rebuying";
+  // restock first, then what's left for new stock; batch each vendor from its minimum up to free shipping.
+  buybudget: {ch:'backroom', ic:'🧮', t:'Buying budget: put back what sold first, then spend what\'s left', min:3, who:'manager',
+    now:'Every sale at the register is a copy that has to come back, or a gap someone notices next week. This screen turns the month\'s sales into the month\'s buying money, restock first.',
+    tip:'Read the three numbers at the top: restock first, already on the list, free for new stock. Only the last one is yours to try new things with.',
+    short:['What sold already proved it sells here. The money those copies cost comes back out of the sales and goes straight back on the shelf. A share of what the store kept after cost (you pick it) is for growing: new volumes, new series, new categories.',
+      'Restock is counted first, top down: Keep in stock series (Core first), then anything that sold 2 or more, back to a month\'s worth. Copies already ordered or already on the running order list come off. What is left is free money, checked against your cash cushion.',
+      'Vendors ship cheaper in bigger boxes. Each vendor\'s box is filled from its minimum up to its free-shipping line with titles from that same vendor, paid from the free money, before anything else.'],
+    steps:['Open Buying budget. Read the top number: this month\'s buying money, from real sales.',
+      'Look at "Put back what sold". Keep in stock and steady sellers are ticked. "Sold once" lines wait for your yes.',
+      'Tap "Put ticked restock on the running order list".',
+      'Look at each vendor\'s box. Under the minimum or the free-shipping line? Keep the suggested top-ups ticked and put them on the list.',
+      'Move the spend slider. Read break-even, cash and "if it doesn\'t sell" before you spend the rest.',
+      'Tap Spend in Reorder and reinvest. Place each vendor\'s order from the running order list when you\'re ready.'],
+    numbers:[['Book margin rule','50%: sell half the copies and the money is back'],
+      ['Holding stock that doesn\'t sell','About 20% to 30% of its cost a year'],
+      ['Shopper who finds the shelf empty','About 3 in 10 go to another store']],
+    roles:{manager:'Put the restock on the list every week; keep each vendor\'s minimum and free-shipping line typed in.',
+      owner:'Pick the growth share and the margin rule. Approve each vendor\'s order before it goes.'},
+    deep:[
+      {t:'Why restock comes first', p:['A missing copy of something that sells is a sale you can\'t see: the shopper just leaves. New titles are a bet. Paying for the sure thing first means a bet can never empty the shelf of what people came for.']},
+      {t:'Why the growth money has a ceiling', p:['Growth money is a share of what the store kept after cost, and it stops at your cash forecast\'s room above the cushion. A month of slow sales shrinks it by itself, so a good idea can\'t outrun the bank account.']},
+      {t:'Free shipping is money, but only if the top-ups sell', p:['Topping a box up to the free-shipping line saves the shipping charge only if what you add would have sold anyway. That\'s why top-ups come from the sold-once list and new volumes of series you carry, never from random stock.']}],
+    ev:[['When an item was missing, 31% of shoppers went to another store and 9% bought nothing.', 'Gruen, Corsten & Bharadwaj, 2002', 'https://www.fmi.org/newsroom/news-archive/view/2002/10/14/new-industry-study-explores-root-causes-of-global-out-of-stock-dilemma', 'strong'],
+      ['Typical inventory holding costs often make up 20% to 30% of total inventory value (storage, money tied up, damage, books that go out of date).', 'NetSuite, Inventory carrying costs', 'https://www.netsuite.com/portal/resource/articles/inventory-management/inventory-carrying-costs.shtml', 'some'],
+      ['The typical independent bookstore\'s gross margin was 46.6% in ABA\'s ABACUS-18 report.', 'ABA, Highlights from the ABACUS-18 report', 'https://bookweb.org/node/574653', 'some']],
+    links:[['Buying budget','#/buybudget'],['Reorder and reinvest','#/reinvest'],['Running order list','#/tobuy'],['Can I pay my bills?','#/cashflow']],
+    sources:['https://www.fmi.org/newsroom/news-archive/view/2002/10/14/new-industry-study-explores-root-causes-of-global-out-of-stock-dilemma','https://www.netsuite.com/portal/resource/articles/inventory-management/inventory-carrying-costs.shtml','https://bookweb.org/node/574653'],
+    unsure:['The growth share and "a month\'s worth" for steady sellers are this store\'s own rules, not industry numbers. Out-of-stock behavior comes from grocery and general retail; bookstores may differ.']},
+
   // Christian, Dec 7 2026: a bulletin-board ad call reached him on his day off. In a small town, everyone wants the
   // owner, every day; boundaries have to be built into the store, kindly, or there are none.
   dayoff: {ch:'team', ic:'🌙', t:'Your day off: phone boundaries that stay friendly', min:4, who:'staff',
@@ -396,6 +426,7 @@
     listorder:['margot','Shelf, then vendors in order, then margin. In that order, every time. Nobody remembers fourteen books; everybody can follow three steps.'],
     orderonce:['augustus','I once owned nine copies of the same cookbook. Bought them one at a time, each one a good idea. Write it down, Walt.'],
     bookmix:['margot','A shelf without an aim becomes whatever the last delivery was. Write the percent down; then argue with it.'],
+    buybudget:['augustus','My first store, I bought what I liked and restocked what was left over. Took me a year to notice I had it backwards.'],
     keepmin:['margot','A keep number is a decision you make once, on a calm day, so you don\'t have to make it on a busy one.'],
     trends:['augustus','Every fad I ever chased arrived the week after it ended. The ones I didn\'t chase were the ones my customers asked for.'],
     shelfphoto:['margot','Trust, then verify. The camera does the counting; you do the deciding.'],
@@ -425,6 +456,8 @@
       simple:[{t:'Before you order a book, look for "Already ordered".'},{t:'If it says already ordered, do not order it again.'},{t:'If you are not sure, ask a manager.'},{t:'When a box comes, check it in.'}]},
     'lesson:bookmix': {exec:['Set an aim in percent: category first.','Read ordered vs aim; blanks are counted apart.','Tag the most-ordered books as you go; a series tag covers every volume.','The 🎯 chip advises; margins and the already-ordered guard still decide.'],
       simple:[{t:'Open Your book mix.'},{t:'Look at the Ordered column next to Aim.'},{t:'Go to Tag as you go.'},{t:'Pick a category for the first book.'},{t:'Type the year if you know it.'},{t:'Tap Save.'}]},
+    'lesson:buybudget': {exec:['What sold comes back first: restock is reserved before anything new.','Fill each vendor\'s box to its minimum, then free shipping, from that vendor.','Only the free money tries new things.','Read break-even and cash before you spend it.','The owner approves each order.'],
+      simple:[{t:'Open Buying budget.'},{t:'Read the three numbers at the top.'},{t:'Tap Put ticked restock on the running order list.'},{t:'Look at each vendor box.'},{t:'Keep the top-ups ticked. Tap Put ticked top-ups on the running order list.'},{t:'Ask the owner before you spend the free money.'}]},
     'lesson:keepmin': {exec:['Volume 1 matters most: keep it deeper.','Core series: 2-3 of vol 1, 1-2 of the rest. Others: 1.','Change numbers on the line; reorders use them.','Review monthly.'],
       simple:[{t:'Find the series.'},{t:'Look at "Vol 1 keep".'},{t:'Look at "Other vols keep".'},{t:'If a series keeps running out, tell a manager.'},{t:'The manager changes the number.'}]},
     'lesson:trends': {exec:['Your own sales and asks count most.','Read "why" and "how sure" on each line.','Sure: set a keep number. A guess: keep one.','Nothing is ordered from here.','Paste the newest chart monthly.'],
@@ -600,7 +633,7 @@
   // Which screens offer which lessons: counter.js draws the optional "Learn this" strip from this (first = main lesson).
   B.learnAt = Object.assign(B.learnAt || {}, {aichats:['aichats'], phone:['dayoff','takeorder'], away:['dayoff'], wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'],
     mailwatch:['orderonce','allin'], orderlog:['orderonce','allin'], keepstock:['keepmin','orderonce'], whois:['regulars'], regular:['regulars'],
-    trends:['trends','keepmin'], bookmix:['bookmix','trends'], reinvest:['keepmin','bookmix'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage'], expenses:['records','writeoffs']});
+    trends:['trends','keepmin'], bookmix:['bookmix','trends'], buybudget:['buybudget','keepmin'], reinvest:['buybudget','keepmin','bookmix'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage'], expenses:['records','writeoffs']});
 
   // The missing "?" one-liners (ramp.js loads later, so add them once it has).
   // allin.js, keepstock.js and shelf.js add theirs before ramp.js has loaded, so those lines were lost; they're repeated here.
@@ -609,6 +642,7 @@
     allin:'Paste vendor emails (ship notices, confirmations, cancellations). The top line tells you if everything is in; below it, only what needs you, with claim dates.',
     expenses:'Take the receipt photo first: the app reads it and fills the form. Check the yellow fields, then Add expense.',
     keepstock:'Set how many of each series to keep. Reorders use these numbers.',
+    buybudget:'Top: this month\'s buying money from real sales. Restock what sold comes first, then each vendor\'s box to free shipping; the rest is free for new stock.',
     reinvest:'Type what you can spend; the list fills top down: manga vol 1 and 2, refills, new volumes in series you carry, then categories to grow. Tick and put them on the running order list.',
     bookmix:'What share of your orders goes to each category, book age and viewpoint, next to your aim. Tag books as you go; blanks are fine.',
     orderlog:'Every order from every vendor. Open Faire orders whose full list isn\'t known are at the top.',

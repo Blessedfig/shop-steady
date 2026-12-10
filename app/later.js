@@ -141,6 +141,7 @@
     'talkorder.js',
     'reorder.js',
     'reinvest.js',
+    'buybudget.js',
     'independence.js',
     'changeline-data.js',
     'changeline.js',

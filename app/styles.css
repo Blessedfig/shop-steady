@@ -1290,3 +1290,7 @@ a.qstype{text-decoration:none}
 .nextup .btn.nextdid{background:transparent}
 .nextup.calm .btn.nextdid{color:var(--ink)}
 .nextup .rw-askbox{color:var(--ink)}
+/* Buying budget: restock / already listed / free, one bar */
+.bbbar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line,#e5e1d8);margin:.6rem 0}
+.bbbar span{display:block;height:100%}
+.bb-r{background:var(--pine)}.bb-p{background:var(--mustard)}.bb-f{background:var(--brandy)}
