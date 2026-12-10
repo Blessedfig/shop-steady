@@ -79,3 +79,8 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
   e.g. used books -> Buying used books, turnover -> sweep/restroom/sick cleanup, store rules -> One voice).
   New tests/help-coverage-test.js keeps it that way for every future screen. e2e 1360 checks 0 failed.
 
+## 2026-12-10 (between runs)
+- Folded PR 128 (phone check run: store mode asks before locking, no fake loss with no sales, no stray "null",
+  Bluetooth scanner on Order a book, Customer wants a book keeps its place); its leftovers went to backlog 2.5.
+  checkrun-test, playtest fixes-test, every feature test and e2e (1360 checks) pass. Offline cache v143.
+
