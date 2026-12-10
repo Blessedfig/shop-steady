@@ -170,6 +170,8 @@
     phone:['Orders by phone get taken even when everyone is busy, and the deposit comes first.', 'regulars'],
     events:['Events are why people come in person. Logging them builds your impact report.', 'community'],
     impact:['Proof that the store matters to the town, for grants, the city and the paper.', 'community'],
+    sudden:['When something pops up, the seven steps keep a good surprise from turning into a mess: the website, the counter, the money and the rules are sorted before you say yes in public.', 'community'],
+    jar:['Every dollar in and every book out, written down, so you can show the people who gave exactly where their money went.', 'community'],
     social:['Posts keep the store in people\'s week between visits.', 'community'],
     post:['One good photo and a sentence is enough. The owner says OK before it goes out.', 'community'],
     calendar:['Everything coming up in one list, so nothing sneaks up on the store.', 'handoffs'],
