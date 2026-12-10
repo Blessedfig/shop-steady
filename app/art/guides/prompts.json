@@ -3006,6 +3006,28 @@
       ],
       "where": "Plan your building for a bad day lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
       "prompt": "Afternoon. Camera C near the back of the shop. Walt stands by the back door holding a clipboard against his chest with one hand and pointing at the door with the other; curious: head tilted. June stands beside him holding a tablet in one hand and pointing with the other toward the back room; organized: confident half smile. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-brokeit-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "walt"
+      ],
+      "where": "You broke something: say so right away lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Morning. Camera A near the front of the shop by the gift table. Sam stands at the gift table holding a phone up in one hand to photograph a cracked snow globe lying on the table, with a few glass pieces in his other open palm; sheepish: eyebrows up, small apologetic smile, not hiding anything. Walt walks over from the counter carrying a broom in one hand, the other hand relaxed; calm: no frown, easy expression. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-brokereply-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "margot"
+      ],
+      "where": "When someone tells you they broke something lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Afternoon. Camera B in the middle of the shop beside the front display case, which has a long crack across its glass top. Walt stands behind the case pointing at the crack with one hand, the other hand open palm up; relieved: big grin, like it is good news. Margot stands across from him holding a pocket calculator up toward him in one hand, the other hand on her hip; warm but firm: one eyebrow raised, patient smile. The calculator screen is blank. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
     }
   ],
   "settings": {

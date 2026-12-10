@@ -236,6 +236,13 @@
       .concat(mgr ? [['writeoff', '🎁 Write-off or giveaway']] : [])
       .concat([['other', '📝 Other']]);
     let cur = tabs[0][0];
+    // another screen can open the receipt form filled in (brokeit.js: a repair after a break): read once, then cleared
+    let pre = null;
+    try {
+      pre = JSON.parse(sessionStorage.getItem('ss-exp-prefill') || 'null');
+      sessionStorage.removeItem('ss-exp-prefill');
+    } catch (e) {}
+    if (pre && tabs.some(t => t[0] === pre.tab)) cur = pre.tab;
     const bar = h('div', { class: 'row', role: 'tablist' }),
       body = h('div');
     const draw = () => {
@@ -448,6 +455,13 @@
           })
         : null;
       if (rr) f.insertBefore(rr.box, f.lastChild);
+      const fill = pre && pre.tab === 'receipt' ? pre : null;
+      if (fill) {
+        if (fill.cat && A.D.EXP_CATS.includes(fill.cat)) f.cat.value = fill.cat;
+        if (fill.amt) f.amt.value = String(fill.amt);
+        if (fill.note) f.note.value = String(fill.note).slice(0, 120);
+        pre = null;
+      }
       f.addEventListener('submit', async e => {
         e.preventDefault();
         const d = new FormData(f),
@@ -475,6 +489,7 @@
           by: who(),
           status: status(),
         };
+        if (fill && fill.broke) x.broke = fill.broke;
         if (rr) {
           rr.extras(x);
           rr.record(x);
