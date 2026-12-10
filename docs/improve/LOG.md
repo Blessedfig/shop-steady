@@ -90,3 +90,6 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
   past the step and log it. Round 1 fixes, then 4 variants (zv1-4), fixes, then 4 fresh variants (zv5-8), fixes.
   Averages went up (never a dead end 3 -> 4.5, intuitive 5 -> 6.3); every bot still said "not alone yet" (alarm code,
   unwritten store rules, Ask not connected). New tests/beginner-fixes-test.js (in site check). Offline cache v148.
+
+## 2026-12-10 1:43 PM run
+- Bot round 3 leftover: a sync redraw now keeps unsaved picks in dropdowns too (Team voice "Question" came back as "Idea"). beginner-fixes-test covers it; e2e 1400 checks pass. Offline cache v149.

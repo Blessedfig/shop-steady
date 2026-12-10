@@ -399,9 +399,11 @@
   }
   const TYPED = 'input:not([type]),input[type=text],input[type=search],input[type=tel],input[type=email],input[type=number],input[type=date],textarea';
   const fieldKey = (el, seen) => { const t = el.getAttribute('aria-label') || el.name || el.placeholder || el.id || ''; seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };
-  function typedNow(main){ const seen = {}, out = {}; main.querySelectorAll(TYPED).forEach(el => { const k = fieldKey(el, seen); if (el.value !== '' && el.value !== el.defaultValue) out[k] = el.value; }); return out; }
-  function putTyped(main, vals){ const seen = {}; main.querySelectorAll(TYPED).forEach(el => { const k = fieldKey(el, seen);
-    if (vals[k] != null && (el.value === '' || el.value === el.defaultValue)){ el.value = vals[k]; el.dispatchEvent(new Event('input', {bubbles:true})); } }); }
+  // Selects count too (a bot's "Question" pick on Team voice came back as "Idea" after a sync redraw).
+  const dflt = el => el.tagName === 'SELECT' ? ([...el.options].find(o => o.defaultSelected) || el.options[0] || {}).value : el.defaultValue;
+  function typedNow(main){ const seen = {}, out = {}; main.querySelectorAll(TYPED+',select').forEach(el => { const k = fieldKey(el, seen); if (el.value !== '' && el.value !== dflt(el)) out[k] = el.value; }); return out; }
+  function putTyped(main, vals){ const seen = {}; main.querySelectorAll(TYPED+',select').forEach(el => { const k = fieldKey(el, seen);
+    if (vals[k] != null && (el.value === '' || el.value === dflt(el))){ el.value = vals[k]; if (el.tagName !== 'SELECT') el.dispatchEvent(new Event('input', {bubbles:true})); } /* no change event: some selects act on change */ }); }
   // Open <details> sections, named by their summary text (and which one of that name), so a redraw can open them again.
   const partKey = (d, seen) => { const t = ((d.querySelector('summary') || {}).textContent || '').trim().slice(0, 80);
     seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };

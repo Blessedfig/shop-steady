@@ -160,6 +160,13 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => SSApp.route()); await page.waitForTimeout(300);
   ok(/of 5 right/.test(await txt()) && !/What-if 1 of 5/.test(await txt()), 'the results stay after a redraw (no jump back to 1 of 5)');
 
+  // a sync redraw keeps unsaved typing and picks (Team voice: "Question" came back as "Idea")
+  await open('staff', '#/teamvoice');
+  const kind = await page.locator('main select[name="kind"] option').nth(1).getAttribute('value');
+  await page.selectOption('main select[name="kind"]', kind); await page.fill('main textarea[name="what"]', 'Where is the alarm code kept?');
+  await page.evaluate(() => { SSApp.keepTyped = true; SSApp.route(); }); await page.waitForTimeout(300);
+  ok(await page.inputValue('main textarea[name="what"]') === 'Where is the alarm code kept?' && await page.inputValue('main select[name="kind"]') === kind, 'a sync redraw keeps what was typed and picked');
+
   // 6. Need a decision? opens its answer where you are looking
   await open('staff', '#/away');
   const btn = page.locator('.sit-grid button').first();
