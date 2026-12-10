@@ -139,7 +139,10 @@ async function signIn(page, email, hash = '#/home'){
   await page.reload();
   await page.waitForFunction(() => window.SSApp && SSApp.myRole && !document.getElementById('app').hidden, null, {timeout:20000});
   await page.waitForFunction(() => { const s = document.querySelector('.syncst'); return s && /Saved|offline|Not synced|not set up/i.test(s.textContent); }, null, {timeout:20000}).catch(() => {});
-  await page.evaluate(() => document.querySelectorAll('.sspw-back').forEach(x => x.remove()));
+  await page.evaluate(() => {
+    document.querySelectorAll('.sspw-back').forEach(x => x.remove());
+    try { localStorage.setItem('sspw-later', String(Date.now())); } catch (e) {} // the offer waits for Home: "Not now"
+  });
 }
 const q = (sql, v) => pool.query(sql, v);
 module.exports = {attach, newDevice, signIn, session, q, log, state, storage, pool, REF, SUPA};

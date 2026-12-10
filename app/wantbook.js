@@ -872,6 +872,10 @@
       placeholder: 'Phone or email (optional)',
       'aria-label': 'Phone or email',
     });
+    // Keep what's typed through a redraw (bot playtest round 2: picking the date wiped the title, name and phone).
+    ta.addEventListener('input', () => (d.ask = ta.value));
+    name.addEventListener('input', () => (d.name = name.value));
+    contact.addEventListener('input', () => (d.contact = contact.value));
     const file = h('input', { type: 'file', accept: 'image/*', style: 'display:none' });
     const cam = h('div', { class: 'camwrap' });
     const status = h('p', { class: 'small muted', 'aria-live': 'polite' });
@@ -1088,7 +1092,9 @@
                   type: 'button',
                   onclick: () => {
                     const need = d.needBy ? ' (needed by ' + A.fmtDate(d.needBy) + ')' : '';
-                    if (A.jotAdd(d.ask + need, d.name, d.contact)) {
+                    const extra = { needBy: d.needBy || '', paid: +d.paid || 0 };
+                    if (A.jotAdd(d.ask + need, d.name, d.contact, extra)) {
+                      d.paid = null;
                       d.cands = null;
                       d.ask = '';
                       d.name = '';
@@ -1106,6 +1112,7 @@
             'Saved requests wait under Customer wants, with the name and number, so someone can look it up and order it later.',
           ),
         );
+        box.insertBefore(noPriceYet(d), box.querySelector('button.btn'));
         return box;
       }
       const wBtn = w =>
@@ -1763,6 +1770,63 @@
   }
   // The deposit, by the store's rule (people.js depositFor): what to take, and a box for what was taken. Ringing it up
   // happens on the register like any sale; this only records it on the order.
+  // Lookup down (bot playtest round 2, Dec 10: all four bots stopped here): no price yet, so say the store's deposit
+  // rule, what to tell the customer, and let them write down any money taken now.
+  function noPriceYet(d) {
+    const rule = A.depositRule ? A.depositRule() : null;
+    const soon = d.needBy && new Date(d.needBy + 'T23:59') - Date.now() < 4 * 864e5;
+    const got = h('input', {
+      type: 'number',
+      min: '0',
+      step: '0.01',
+      inputmode: 'decimal',
+      value: d.paid ? String(d.paid) : '',
+      placeholder: '0',
+      'aria-label': 'Deposit taken now, in dollars',
+      oninput: e => {
+        d.paid = Math.max(0, +e.target.value || 0);
+      },
+    });
+    return h(
+      'div',
+      { class: 'card soft', role: 'note' },
+      h(
+        'p',
+        null,
+        h('b', null, 'What to tell them: '),
+        '"We\'ll look it up and call you ' +
+          (soon ? 'today' : 'within a day') +
+          ' with the price' +
+          (d.needBy ? ' and whether it can be here by ' + A.fmtDate(d.needBy) : '') +
+          '."',
+      ),
+      h(
+        'p',
+        null,
+        h('b', null, '💵 Deposit: '),
+        'no price yet, so none is needed now. ' +
+          (rule && rule.pct
+            ? "When the price is known, the store's rule is " +
+              Math.round(rule.pct * 100) +
+              '% of it up front (at least $5' +
+              (rule.under ? '; none under $' + rule.under : '') +
+              '). '
+            : '') +
+          'If they want to leave money anyway, ring it up on the register (',
+        h('a', { href: '#/ringup' }, 'how'),
+        ') and write it here.',
+      ),
+      h('label', { class: 'f' }, 'Deposit taken now ($, leave blank if none)', got),
+      soon
+        ? h(
+            'p',
+            { class: 'small' },
+            h('b', null, 'Soon: '),
+            'needed in the next few days, so tell a shift lead or the owner today (Tell the owner or a manager).',
+          )
+        : null,
+    );
+  }
   function depositBox(d, price, o) {
     const dep = A.depositFor(price, !!(o && o.noReturn));
     const got = h('input', {

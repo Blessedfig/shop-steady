@@ -64,7 +64,7 @@
       const lead = LEAD.includes(S().tier);
       const rowOpen = x => { const ex = x.lines.reduce((a,l) => a + (l.qty||0), 0), got = x.lines.reduce((a,l) => a + (l.got||0), 0);
         return h('a',{class:'item',href:'#/checkin/'+x.id,style:'display:block;text-decoration:none;color:inherit;padding:.8rem'}, h('b',{style:'font-size:1.1rem'}, x.ven+(x.ref ? ' · '+x.ref : '')),
-          h('div',{class:'small muted'}, got+' of '+ex+' checked in'+(x.desk ? ' · done by '+x.desk.by : ''))); };
+          h('div',{class:'small muted'}, (ex ? got+' of '+ex : got+' item'+(got === 1 ? '' : 's'))+' checked in'+(x.desk ? ' · done by '+x.desk.by : ''))); };
       const rowExp = e => h('button',{type:'button',class:'item',style:'display:block;width:100%;text-align:left;background:none;border:0;padding:.8rem;cursor:pointer;color:inherit;font:inherit',onclick:()=>{ location.hash = '#/checkin/'+startExp(e); }},
         h('b',{style:'font-size:1.1rem'}, e.ven+(e.brand ? ' · '+e.brand : '')+(e.ref ? ' · '+e.ref : '')),
         h('div',{class:'small muted'}, [e.delivered ? 'Delivered '+A.fmtDate(e.delivered) : e.eta ? 'Due '+e.eta : 'On its way',
@@ -104,12 +104,12 @@
     const so = (code, title) => { const c = norm(code), t = (title || titleOf(c) || '').toLowerCase(); const hits = [];
       custs().forEach(cu => (cu.orders||[]).forEach(o => { if (!OPEN.slice(0,2).includes(o.status)) return; const it = String(o.item||'').toLowerCase();
         if ((c && it.replace(/[\s-]/g,'').toUpperCase().includes(c)) || (t && t.length > 3 && (it.includes(t) || t.includes(it)))) hits.push({cu, o}); })); return hits; };
-    const draw = () => box.replaceChildren(...x.lines.map(l => { const short = (l.qty||0) - (l.got||0);
+    const draw = () => box.replaceChildren(...x.lines.map(l => { const short = (l.qty||0) - (l.got||0), nm = l.t || l.code || 'this item';
       return h('div',{class:'item'}, h('b',null, l.t || l.code || 'Item'), h('div',{class:'small muted'}, (l.got||0)+(l.qty ? ' of '+l.qty : '')+' in'+(l.bad ? ' · '+l.bad+' damaged' : '')),
         x.surprise ? null : short > 0 && x.desk ? h('span',{class:'chip amber'}, short+' short') : short < 0 ? h('span',{class:'chip amber'}, (-short)+' extra') : l.qty && !short ? h('span',{class:'chip calm'},'All here') : null,
         h('div',{class:'row'},
-          h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ l.got = (l.got||0) + 1; A.save(); draw(); }},'+1'),
-          h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ l.bad = (l.bad||0) + 1; A.save(); toast('Marked damaged. Set it aside for the manager.'); draw(); }},'+ damaged'),
+          h('button',{class:'btn quiet sm',type:'button','aria-label':'One more of '+nm,onclick:()=>{ l.got = (l.got||0) + 1; A.save(); draw(); }},'+1'),
+          h('button',{class:'btn quiet sm',type:'button','aria-label':nm+' is damaged',onclick:()=>{ l.bad = (l.bad||0) + 1; A.save(); toast('Marked damaged. Set it aside for the manager.'); draw(); }},'+ damaged'),
           l.bad ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>damagePhoto(l)},'📸 Photo of damage') : null,
           (l.got||0) > 0 ? h('button',{class:'linkbtn small',type:'button',onclick:()=>{ l.got = Math.max(0, (l.got||0) - 1); A.save(); draw(); }},'undo') : null),
         (l.badPhotos||[]).length ? h('p',{class:'small muted'}, '📸 '+l.badPhotos.length+' damage photo'+(l.badPhotos.length > 1 ? 's' : '')+' for the vendor claim') : null); }));
@@ -119,7 +119,11 @@
       (l.badPhotos = l.badPhotos || []).push(pid); A.save(); toast('Photo saved for the claim'); draw(); }
     function checkIn(raw){ const code = norm(raw); if (!code) return;
       let l = x.lines.find(y => norm(y.code) === code);
-      if (!l){ l = {id:uid(), code, t:titleOf(code) || '', a:'', qty:0, cost:null, price:null, got:0, bad:0, quote:'', check:'Not on the order'}; x.lines.push(l); }
+      if (!l){ l = {id:uid(), code, t:titleOf(code) || '', a:'', qty:0, cost:null, price:null, got:0, bad:0, quote:'', check:'Not on the order'}; x.lines.push(l);
+        // A barcode means nothing to a new person: find the title (bot playtest round 2, Dec 10).
+        if (!l.t && A.scanner && A.scanner.lookup) A.scanner.lookup(code).then(r => { if (r && r.title && !l.t){ l.t = r.title; A.save(); draw(); } }).catch(() => {}); }
+      // In a box with no slip, the one just scanned goes to the top, next to its + damaged (it used to sit at the bottom).
+      if (x.surprise && x.lines[0] !== l){ x.lines.splice(x.lines.indexOf(l), 1); x.lines.unshift(l); }
       l.got = (l.got||0) + 1; if (x.status === 'ordered') x.status = 'arrived'; A.save();
       const hits = so(code, l.t);
       last.replaceChildren(document.createTextNode((x.surprise ? '✓ ' : !l.qty ? '⚠ Not on the slip: ' : l.got > l.qty ? '⚠ Extra: ' : '✓ ')+(l.t || code)+' · '+l.got+(l.qty ? ' of '+l.qty : '')));
@@ -185,6 +189,18 @@
     const on = WANTS.filter(([k]) => A.VIEWS[k] && A.viewOn(k));
     v.append(h('div',{class:'bigtiles'}, on.map(([k, ic, t, sub]) => h('a',{class:'tile big',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},ic), h('b',null,t), h('span',{class:'small'},sub)))));
     v.append(h('p',{class:'small muted'}, 'Have it on the shelf? Walk them to it. A special order waiting for them? Use Customer pickup.'));
+    // Saved requests (bot playtest round 2, Dec 10: "Saved requests wait under Customer wants", but nothing was listed).
+    const reqs = ((S().wants && S().wants.list) || []).filter(x => x.site === S().site && x.status === 'new' && (x.name || x.contact));
+    if (reqs.length){
+      const soon = x => x.needBy && new Date(x.needBy+'T23:59') - Date.now() < 4*864e5;
+      reqs.sort((a, b) => (a.needBy || '9') < (b.needBy || '9') ? -1 : 1);
+      v.append(h('section',{class:'card','aria-label':'Saved requests'}, h('h2',null,'Saved requests ('+reqs.length+')'),
+        h('p',{class:'small muted'},'Waiting for someone to look up and order. Soonest needed first.'),
+        h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, h('b',null, x.text),
+          h('span',{class:'small'}, ' · '+[x.name, x.contact].filter(Boolean).join(', ')+(x.paid ? ' · $'+(+x.paid).toFixed(2)+' deposit taken' : '')),
+          soon(x) ? h('span',{class:'chip amber'},'needed soon') : null))),
+        reqs.length > 12 ? h('p',{class:'small muted'},'And '+(reqs.length - 12)+' more in Notes.') : null));
+    }
   }
   // ---------- ring up a sale on the real register (Shopify POS) ----------
   // Zero-experience test, Dec 10: the #1 blocker was "which button for cash?". Steps and button names follow Shopify's

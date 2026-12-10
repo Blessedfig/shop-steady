@@ -139,15 +139,24 @@
   // punch with the login's email, so timesheets show how each time was recorded.
   const clockT = iso => new Date(iso).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
   const stamp = via => ({via, by:(!A.demo && A.myEmail) || null});
+  // Doing the real thing ticks its checklist step (bot playtest round 2, Dec 10: clocked in and counted in, but the
+  // opening list still showed both undone). Only a step that isn't ticked yet; the person keeps the credit.
+  function autoTick(part, re, who){
+    try { const key = S().site+':'+today(), steps = lists()[part] || [], i = steps.findIndex(t => re.test(t));
+      if (i < 0) return; const done = X().checks[key] = X().checks[key] || {};
+      if (!done[part+i]) done[part+i] = {by:who, at:new Date().toISOString(), photo:null, auto:true}; } catch(e){ console.error(e); }
+  }
+  A.autoTick = autoTick;
   function clockIn(per, via){
     if (openPunch(per)) return 'You are already clocked in.';
-    punches().push(Object.assign({id:uid(), pid:per.id, who:per.n, in:new Date().toISOString(), out:null, brk:0}, stamp(via))); A.save(); return '';
+    punches().push(Object.assign({id:uid(), pid:per.id, who:per.n, in:new Date().toISOString(), out:null, brk:0}, stamp(via)));
+    autoTick('open', /\bclock in\b/i, per.n); A.save(); return '';
   }
   function clockOut(per, via){
     const open = openPunch(per); if (!open) return 'You are not clocked in.';
     if (A.tillHolds && A.tillHolds(per.n) && per.tier !== 'owner') return 'Count the cash drawer out first, then clock out.';
     const now = new Date().toISOString(), b = onBreak(open); if (b) b.e = now;
-    open.out = now; open.outVia = via; if (!A.demo && A.myEmail) open.outBy = A.myEmail; A.save(); return '';
+    open.out = now; open.outVia = via; if (!A.demo && A.myEmail) open.outBy = A.myEmail; autoTick('close', /\bclock out\b/i, per.n); A.save(); return '';
   }
   function breakToggle(per){ // returns the message to show
     const open = openPunch(per); if (!open) return '';
@@ -566,6 +575,8 @@
           if (!p) return toast(msg);
           S().kioskWho = {n:p.n, id:p.id, at:Date.now()}; A.save(); A.route();
         }, 'Enter your PIN')));
+        // Bot playtest round 2 (Dec 10): "a PIN nobody gave me". Say where it comes from, every time.
+        v.append(h('p',{class:'small'}, h('b',null,'No PIN yet? '), 'The owner or a manager gives you one (they set it on the Team screen). Until then, ask them to clock you in, or tell them the time you started.'));
         if (once){ if (A.demo) v.append(h('p',{class:'small muted'},'Sample PINs: 1111 or 2222 staff, 3333 manager, 9999 owner.'));
           if (markedShared() && !kioskOn()) v.append(h('p',{class:'small muted'},'This device asks for a PIN because it was marked as shared. ',
             h('button',{class:'linkbtn small',type:'button',onclick:()=>{ if (!confirm('Only do this on your own phone: anyone holding it could clock in as you.')) return; setShared(false); A.route(); }},'This is my own phone')));
@@ -705,7 +716,7 @@
   A.checklistAdd = (part, t) => { if (A.checklistHas(part, t)) return; const next = curList(part).concat(String(t).trim());
     if (A.facts && A.facts.setChecklist) return A.facts.setChecklist(part, next);
     const L = lists(); X().lists[S().site] = {open:(L.open || []).slice(), close:(L.close || []).slice()}; X().lists[S().site][part] = next; A.save(); };
-  window.SSShifts = {ensure, clockedIn:name => punches().some(p => !p.out && whoOf(S().site, p) === name), weekHours, payFor, hashPin, minutesOf, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow())};
+  window.SSShifts = {ensure, clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; const f = x => String(x || '').split(' ')[0].toLowerCase(); return punches().some(p => !p.out && (whoOf(S().site, p) === name || f(whoOf(S().site, p)) === f(name))); }, weekHours, payFor, hashPin, minutesOf, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow())};
 
   // Front desk tiles: checklist progress, the next shift, who is on the clock (shell.js badges).
   const ready2 = () => S().shifts && S().shifts.v === 1;

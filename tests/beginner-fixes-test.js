@@ -85,6 +85,50 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   t = await txt(); if (!/deposit envelope/.test(t)) console.log(t.slice(0, 900));
   ok(/Put \$3\.50 in the deposit envelope/.test(t) && /Leave \$150(\.00)? in the drawer/.test(t), 'after counting out: "Put $3.50 in the deposit envelope... Leave $150 in the drawer" stays on screen');
 
+  // Round 2 (bot playtest with 4 variants, Dec 10)
+  // a. a short drawer says what to do, with a note box
+  await page.evaluate(() => { const S = SSApp.state(), st = S.till.sites[S.site]; const x = st.sessions[st.sessions.length - 1]; x.outTotal = 133.5; x.diff = -20; x.left = 133.5; x.toSafe = 0; SSApp.save(true); });
+  await open('staff', '#/till');
+  t = await txt();
+  ok(/Count it again/.test(t) && /Don't add your own money/.test(t) && !/initials on the envelope/.test(t), 'short drawer: what to do is on screen (and no envelope line when nothing goes in one)');
+  await page.fill('input[aria-label="What might have happened"]', 'maybe gave change for a 20 as a 10');
+  await page.click('button:has-text("Save note")'); await page.waitForTimeout(400);
+  ok(/Your note: maybe gave change/.test(await txt()), 'the note saves and shows');
+  // b. count-in typed wrong: checked first, then a recount; the checklist ticks itself
+  await page.evaluate(() => { const S = SSApp.state(), st = S.till.sites[S.site]; st.sessions = []; st.float = 150; SSApp.save(true); });
+  await open('staff', '#/till');
+  await page.fill('input[name="b20"]', '5'); await page.click('button:has-text("Start my drawer")'); await page.waitForTimeout(300);
+  const started = () => page.evaluate(() => { const S = SSApp.state(); return S.till.sites[S.site].sessions.length; });
+  ok(await started() === 0 && /should be \$150/.test(await page.locator('.toast, [role="status"]').allInnerTexts().then(x => x.join(' '))), 'count-in that does not match is checked first, not saved');
+  await page.click('button:has-text("Start my drawer")'); await page.waitForTimeout(400);
+  ok(await started() === 1 && /Typed it wrong\? Recount/.test(await txt()), 'tapping again keeps it, and a recount is offered');
+  await page.click('summary:has-text("Recount")'); await page.fill('input[aria-label="Recounted total, in dollars"]', '150'); await page.click('button:has-text("Save the recount")'); await page.waitForTimeout(400);
+  ok(/Counted in: \$150\.00/.test(await txt()), 'the recount replaces the total');
+  const ticked = await page.evaluate(() => { const L = SSShifts.lists().open, i = L.findIndex(t => /drawer in/i.test(t)); const S = SSApp.state(); const k = S.site + ':' + new Date().toLocaleDateString('en-CA'); return i >= 0 && !!(((S.shifts || {}).checks || {})[k] || {})['open' + i]; });
+  ok(ticked, 'counting the drawer in ticks it on the opening checklist');
+  // c. Ask: returns and a short drawer have answers
+  await open('staff', '#/ask');
+  a = await ask('customer wants to return a book with no receipt');
+  ok(/Need a decision\?/.test(a), 'Ask: a no-receipt return points to the owner\'s rule');
+  a = await ask('my drawer is $20 short');
+  ok(/Count it again/.test(a), 'Ask: a short drawer gets what to do');
+  // d. an order when the book can't be found: what to say, the deposit, and it shows up under Customer wants
+  await open('staff', '#/wantbook');
+  await page.fill('textarea[aria-label="What did they ask for"]', 'zzqx no such book');
+  await page.fill('input[aria-label="Customer name"]', 'Ruth Ann');
+  await page.fill('input[aria-label="Phone or email"]', '715-555-0177');
+  await page.locator('main .seg button').first().click(); await page.waitForTimeout(300);
+  ok(await page.inputValue('input[aria-label="Customer name"]') === 'Ruth Ann', 'picking the needed-by date keeps the name typed');
+  await page.click('main button:has-text("Find it")'); await page.waitForTimeout(1200);
+  t = await txt();
+  ok(/What to tell them/.test(t) && /Deposit taken now/.test(t), 'no price yet: what to tell them, the deposit rule and a box for money taken');
+  await page.fill('input[aria-label="Deposit taken now, in dollars"]', '10');
+  await page.click('button:has-text("Save it as a request")'); await page.waitForTimeout(400);
+  await open('staff', '#/cwant');
+  t = await txt();
+  ok(/Saved requests/.test(t) && /Ruth Ann/.test(t) && /\$10\.00 deposit taken/.test(t), 'the saved request is listed under Customer wants, with the deposit');
+  await shot('beginner-saved-requests-phone');
+
   // 6. Need a decision? opens its answer where you are looking
   await open('staff', '#/away');
   const btn = page.locator('.sit-grid button').first();

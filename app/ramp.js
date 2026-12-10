@@ -421,7 +421,8 @@
     if (A.skills && A.skills.knows(id)) return; // they can already do this job alone (skills.js)
     const p = myPlan(), here = location.hash || '#/home';
     let hit = null;
-    if (p){ const st = status(p); st.days.some((x, i) => x.left.some(t => { if (t.href && t.href !== '#/home' && (here === t.href || here.startsWith(t.href+'/'))){ hit = {t, i, st}; return true; } return false; })); }
+    // Only today's day or earlier: never a later day's tip (bot playtest round 2: a Day 7 tip on Day 1).
+    if (p){ const st = status(p); st.days.some((x, i) => (st.cur < 0 || i <= Math.max(st.cur, st.cal - 1)) && x.left.some(t => { if (t.href && t.href !== '#/home' && (here === t.href || here.startsWith(t.href+'/'))){ hit = {t, i, st}; return true; } return false; })); }
     const k = hit ? p.id+':'+hit.t.id : 'screen:'+id, s0 = seen(); if (s0[k]) return;
     const hx = id !== 'home' ? HELP[id] : null, tip = hit ? (hit.t.tip || TIPS[hit.t.href] || hit.t.why) : tipText(hx); if (!tip) return;
     const el = h('aside',{class:'coach',role:'note','aria-label':'Tip'}, h('span',{class:'coachface','aria-hidden':'true'},'💡'),

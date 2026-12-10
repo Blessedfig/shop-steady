@@ -196,7 +196,8 @@
     v.append(head('Training', c.t, (c.quiz||[]).length ? 'Read it through, then answer '+c.quiz.length+' question'+(c.quiz.length > 1 ? 's' : '')+'.' : 'Read it through, then tap I\'ve read it.'));
     if (p) v.append(h('div',{class:'msg'}, '✓ '+me.n+' finished this on '+A.fmtDate(String(p).slice(0,10))+'. You can read it again any time.'));
     v.append(h('div',{class:'card'}, h('ol',{class:'grid'}, (c.lessons||[]).map(([t,b,why,store]) => h('li',null, h('b',null,t), h('p',{class:'small'},b), whyBox(c, t, why, store))))));
-    if (A.researchBox) v.append(A.researchBox('course:'+c.id, true));
+    // Closed until tapped for the counter (bot playtest round 2: a 5-minute course read as a wall of studies on a phone).
+    if (A.researchBox) v.append(A.researchBox('course:'+c.id, ['owner','manager'].includes(A.state().tier)));
     const th = A.whyDeep && A.whyDeep(COURSE_WHY[c.id], '🔬 The research behind this course'); if (th) v.append(th);
     const st = A.storyCard && A.storyCard({course:c.id}); if (st) v.append(st);
     const pass = () => { TR().done[c.id] = TR().done[c.id] || {}; TR().done[c.id][me.n] = new Date().toISOString(); A.save(); toast('Done. Nice work!'); A.go('training'); };

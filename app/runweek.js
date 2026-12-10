@@ -213,7 +213,7 @@
       h('p', null, h('b', null, 'To pass today: '), d.pass),
       h('div', { class: 'row' },
         h('a', { class: 'btn', href: '#/ramp/' + p.id }, 'Today\'s jobs'),
-        h('button', { class: 'btn ghost', type: 'button', onclick: () => askBox(v, p) }, '🙋 I had to ask the owner'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: e => askBox(v, p, e.currentTarget) }, '🙋 I had to ask the owner'),
         h('button', { class: 'btn ghost', type: 'button', onclick: () => { helped(p); toast('Helped ' + helpedTotal(p) + ' so far'); A.route(); } }, '🤝 Helped a customer (' + helpedTotal(p) + ')'))));
     v.append(rooms(p));
     v.append(daysCard(p));
@@ -225,13 +225,17 @@
       h('div', { class: 'row' }, h('a', { class: 'btn ghost sm', href: '#/weekcard/' + p.id }, 'Results card'),
         w.solo && w.solo.ok ? h('a', { class: 'btn ghost sm', href: '#/weekcert/' + p.id }, 'Certificate') : null)));
   }
-  function askBox(v, p) {
-    const why = h('input', { maxlength: '200', placeholder: 'What did you need to ask? (it becomes a gap to fix)' });
-    const box = h('div', { class: 'card', role: 'dialog', 'aria-label': 'I had to ask the owner' }, h('h2', null, 'What did you ask?'),
+  function askBox(v, p, near) {
+    const old = v.querySelector('.rw-askbox'); if (old) old.remove();
+    const why = h('input', { maxlength: '200', placeholder: 'What did you need to ask? (it becomes a gap to fix)', 'aria-label': 'What did you need to ask?' });
+    const box = h('div', { class: 'card rw-askbox', role: 'group', 'aria-label': 'I had to ask the owner' }, h('h2', null, 'What did you ask?'),
       h('p', { class: 'small muted' }, 'Every question here shows what the app or the handbook is missing. Asking is fine; it\'s how the store gets written down.'),
       h('div', { class: 'row' }, why, h('button', { class: 'btn sm', type: 'button', onclick: () => {
         ask(p, why.value.trim()); if (why.value.trim() && A.knowAsk) A.knowAsk(why.value.trim()); toast('Written down. Ask away.'); A.route(); } }, 'Save')));
-    v.prepend(box); why.focus();
+    // Right under the button that opened it (bot playtest round 2: it opened at the top of the page, out of sight).
+    const row = near && near.closest('.row, div');
+    if (row && row.parentNode) row.after(box); else v.prepend(box);
+    box.scrollIntoView({ block: 'center' }); why.focus();
   }
   function daysCard(p) {
     const w = wk(p);

@@ -218,11 +218,24 @@
       if (!hasPassword(user)) sb.auth.updateUser({ data: { password_set: true } });
       return;
     }
-    let later = false;
-    try {
-      later = Date.now() - (+localStorage.getItem('sspw-later') || 0) < 7 * 864e5;
-    } catch (e) {} // "Not now" holds a week on this device
-    if (!hasPassword(user) && !later) dialog(sb, user, 'first');
+    const later = () => {
+      try {
+        return Date.now() - (+localStorage.getItem('sspw-later') || 0) < 7 * 864e5;
+      } catch (e) {
+        return false;
+      }
+    }; // "Not now" holds a week on this device
+    if (hasPassword(user) || later()) return;
+    // Only on the home screen, never over a task someone is in the middle of (bot playtest round 2, Dec 10: it popped
+    // up over the closing checklist and the taps underneath silently went nowhere). Elsewhere it waits for home.
+    const atHome = () => /^(#\/?(home)?)?$/.test(location.hash || '') && !later();
+    if (atHome()) return void setTimeout(() => atHome() && dialog(sb, user, 'first'), 600);
+    const wait = () => {
+      if (!atHome()) return;
+      window.removeEventListener('hashchange', wait);
+      setTimeout(() => atHome() && dialog(sb, user, 'first'), 600);
+    };
+    window.addEventListener('hashchange', wait);
   }
 
   // Likely typos in the email address (".con" for ".com", "gmial" for "gmail" ...). Returns the suggested address or ''.

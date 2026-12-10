@@ -201,7 +201,7 @@
     const amount = Math.min(price, Math.max(5, Math.ceil(price * r.pct)));
     return {amount, text:'Take a '+money(amount)+' deposit now ('+Math.round(r.pct * 100)+'% of '+money(price)+(r.under ? '; none under '+money(r.under) : '')+').'};
   }
-  A.depositFor = depositFor;
+  A.depositFor = depositFor; A.depositRule = depRule;
   function depositTip(price, noret){ const d = depositFor(price, noret); return d.full ? 'Take full payment now (they can\'t send it back)' : d.amount ? 'Suggested deposit '+money(d.amount) : 'No deposit needed'; }
   function pickupText(c, o){
     const store = A.site().name, due = Math.max(0, +(o.price - (o.paid||0)).toFixed(2));

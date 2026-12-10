@@ -643,7 +643,7 @@
       'div',
       { class: 'grid lk-end' },
       x.exec ? summary(x.exec) : null,
-      A.researchBox ? A.researchBox(key, true) : null,
+      A.researchBox ? A.researchBox(key, ['owner', 'manager'].includes(A.state().tier)) : null,
       askCard(key, title, text),
       h('div', { class: 'row' }, noteBtn(key, title, null, null, true)),
     );

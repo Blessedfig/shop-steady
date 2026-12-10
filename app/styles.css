@@ -1283,3 +1283,7 @@ a.qstype{text-decoration:none}
 @media print{.pp{border:none;padding:0;max-width:none}.pp-grid{grid-template-columns:1fr 1fr}.planprint .pp{font-size:11pt}}
 .signsheet.pp{display:block;width:auto;height:auto}
 @media print{.pp .helpq{display:none!important}}
+/* the store's name in the header, with the app's name small beside it */
+.brand .brand-txt{display:grid;gap:.15rem;min-width:0}
+.brand .brand-store{font-size:1.15rem;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand .brand-app{font:600 .62rem/1 var(--body);letter-spacing:.06em;text-transform:uppercase;opacity:.8}

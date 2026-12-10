@@ -74,8 +74,91 @@
     }
   }; // counting takes a while: keep them tapped in
   const isMgr = () => MGR.includes(actor().tier);
-  const trained = n => !!T() && !!S().till.trained[n];
+  // Training is saved under the login's name ("Kayla Berg"), the time clock uses the team name ("Kayla"): match either.
+  const first = x =>
+    String(x || '')
+      .split(' ')[0]
+      .toLowerCase();
+  const trained = n =>
+    !!T() && (!!S().till.trained[n] || Object.keys(S().till.trained).some(k => first(k) === first(n) && first(n)));
   const openSession = () => T().sessions.find(x => !x.closeAt);
+  // Over or short at count-out: what to do, right where it shows (bot playtest round 2: "the screen that told me didn't
+  // tell me what to do"), and a note the manager sees.
+  function offNote(x) {
+    const n = h('input', {
+      type: 'text',
+      maxlength: '200',
+      placeholder: 'e.g. gave change for a $20 as a $10?',
+      'aria-label': 'What might have happened',
+    });
+    return h(
+      'div',
+      null,
+      h(
+        'ol',
+        { class: 'small' },
+        h('li', null, 'Count it again, bill by bill. A miscount is the most common cause.'),
+        h('li', null, "Still off? Don't add your own money or take any out to make it match."),
+        h('li', null, 'Write what might have happened. Small differences happen; the note is what matters.'),
+      ),
+      x.staffNote
+        ? h('p', { class: 'small' }, '✓ Your note: ' + x.staffNote)
+        : h(
+            'div',
+            { class: 'row' },
+            n,
+            h(
+              'button',
+              {
+                class: 'btn sm',
+                type: 'button',
+                onclick: () => {
+                  if (!n.value.trim()) return n.focus();
+                  x.staffNote = n.value.trim().slice(0, 200);
+                  A.save();
+                  toast('Note saved. A manager sees it with this shift.');
+                  A.route();
+                },
+              },
+              'Save note',
+            ),
+          ),
+      h('p', { class: 'small' }, h('a', { href: '#/away' }, "The owner's rule for a drawer that's off ›")),
+    );
+  }
+  // Fix a count-in typed wrong, within 15 minutes and before any paid-out or drop. The first figure is kept.
+  function recountIn(o) {
+    const box = h('input', {
+      type: 'number',
+      min: '0',
+      step: '0.01',
+      inputmode: 'decimal',
+      'aria-label': 'Recounted total, in dollars',
+    });
+    return h(
+      'details',
+      { class: 'small' },
+      h('summary', null, 'Typed it wrong? Recount'),
+      h('label', { class: 'f' }, 'What the drawer really holds ($)', box),
+      h(
+        'button',
+        {
+          class: 'btn sm',
+          type: 'button',
+          onclick: () => {
+            const v = r2(+box.value);
+            if (!box.value || !(v >= 0)) return box.focus();
+            o.recount = { was: o.inTotal, at: new Date().toISOString() };
+            o.inTotal = v;
+            A.save();
+            toast(Math.abs(v - o.inWant) > 0.004 ? 'Recount saved.' : 'Recount saved. It matches now.');
+            A.route();
+          },
+        },
+        'Save the recount',
+      ),
+    );
+  }
   const sum = (x, k) => x.events.filter(e => e.k === k).reduce((a, e) => a + e.amt, 0);
   const expected = x => r2(x.inTotal + (x.sales || 0) - (x.refunds || 0) - sum(x, 'payout') - sum(x, 'drop'));
   // Store mode asks this before clocking someone out.
@@ -208,7 +291,10 @@
                     ' in the drawer.',
                 )
               : h('p', { class: 'big' }, 'Leave all ' + money(prev.left) + ' in the drawer for the next shift.'),
-            h('p', { class: 'small muted' }, 'Write the date, the amount and your initials on the envelope.'),
+            prev.toSafe > 0
+              ? h('p', { class: 'small muted' }, 'Write the date, the amount and your initials on the envelope.')
+              : null,
+            Math.abs(prev.diff) >= 0.005 ? offNote(prev) : null,
           ),
         );
       // Opening order (zero-experience test, Dec 10): clock in first, then the drawer.
@@ -236,10 +322,24 @@
             '. Count every bill and coin.',
         ),
       );
+      let inWarned = -1;
       if (trained(me.n) || isMgr())
         card.append(
           countForm('Start my drawer', (tot, c) => {
             const want = prev && prev.left != null ? prev.left : st.float;
+            // A slip of the finger shouldn't go down as "short" on day one (bot playtest round 2): check once first.
+            if (Math.abs(tot - want) > 0.004 && inWarned !== tot) {
+              inWarned = tot;
+              return toast(
+                'You counted ' +
+                  money(tot) +
+                  '; it should be ' +
+                  money(want) +
+                  '. Check each box and count again. Tap Start my drawer again to keep ' +
+                  money(tot) +
+                  '.',
+              );
+            }
             st.sessions.push({
               id: uid(),
               site: S().site,
@@ -252,6 +352,7 @@
               sales: null,
               refunds: null,
             });
+            if (A.autoTick) A.autoTick('open', /drawer in|count .*\bin\b/i, me.n);
             A.save();
             toast(
               Math.abs(tot - want) > 0.004
@@ -284,6 +385,12 @@
                   ' at the start)'
                 : ''),
           ),
+          mine &&
+            !o.events.length &&
+            Date.now() - new Date(o.inAt) < 15 * 60000 &&
+            Math.abs(o.inTotal - o.inWant) > 0.004
+            ? recountIn(o)
+            : null,
           o.events.length
             ? h(
                 'ul',
@@ -458,6 +565,7 @@
             o.diff = r2(tot - o.expected);
             o.closeAt = new Date().toISOString();
             o.closedBy = me.n;
+            if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
             // leave the float for the next shift; the rest goes to the safe in a deposit envelope
             o.left = Math.min(tot, st.float);
             o.toSafe = r2(tot - o.left);
@@ -533,6 +641,14 @@
                         : money(Math.abs(x.diff)) + (x.diff > 0 ? ' over' : ' short'),
                     ),
                     x.note ? h('span', { class: 'small muted' }, ' ' + x.note) : null,
+                    x.staffNote ? h('span', { class: 'small muted' }, ' · ' + x.who + ': ' + x.staffNote) : null,
+                    x.recount
+                      ? h(
+                          'span',
+                          { class: 'small muted' },
+                          ' · recounted in (first typed ' + money(x.recount.was) + ')',
+                        )
+                      : null,
                     x.salesFlag ? h('span', { class: 'chip amber' }, '⚠ ' + x.salesFlag) : null,
                   ),
                   isMgr() && Math.abs(x.diff) > st.allow && !x.note

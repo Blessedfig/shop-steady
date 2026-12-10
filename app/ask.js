@@ -50,6 +50,28 @@
       say: () =>
         "Take the order on Customer wants… It shows whether this order needs a deposit and how much, using the owner's rule.",
     },
+    // Bot playtest round 2 (Dec 10): returns and a short drawer were answered nowhere a new person looked.
+    {
+      re: /\b(return|refund|exchange|no receipt|store credit|money back)\b/i,
+      href: '#/away',
+      t: 'Need a decision?',
+      say: () =>
+        "Returns and refunds follow the owner's rule. Open Need a decision? and tap the refund or return one: it says what you can do on your own (and up to how much), and logs it for the owner.",
+    },
+    {
+      re: /\b(drawer|till|cash)\b.*\b(short|over|off|missing|doesn'?t match|wrong)\b|\b(short|over) (in|on) the (drawer|till)\b/i,
+      href: '#/away',
+      t: 'Need a decision?',
+      say: () =>
+        "Count it again slowly, bill by bill. Still off? Don't add or take money to fix it: write what happened in the note on Cash drawer, and see Need a decision? (the drawer one) for the owner's rule. Small differences happen; the note is what matters.",
+    },
+    {
+      re: /\b(alarm|door code|keys?|lock(ed)? out|can'?t get in)\b/i,
+      href: '#/teamvoice',
+      t: 'Tell the owner or a manager',
+      say: () =>
+        "The alarm code and keys come from the owner or a shift lead, never from the app. If you don't have them yet, tell the owner or a manager before your first opening shift.",
+    },
   ];
   // Store words, in plain English (same test: float, paid-out, drop limit, margin, shrink were never explained).
   const WORDS = {
@@ -74,6 +96,11 @@
   };
   const howto = q => word(q) || HOWTO.find(x => x.re.test(q));
 
+  // What the assistant sees: real turns only (no failed tries, and no links).
+  const sendable = () =>
+    chat
+      .filter((m, i) => !m.fail && !(chat[i + 1] && chat[i + 1].fail))
+      .map(m => ({ role: m.role, content: m.content }));
   async function send(q, box, input, btn) {
     q = q.trim();
     if (!q) return;
@@ -109,27 +136,39 @@
       }
       const now = new Date();
       const { data, error } = await A.sb.functions.invoke('ask', {
-        body: { messages: chat, site: S().site, today: now.toDateString() + ' ' + now.toTimeString().slice(0, 5) },
+        body: {
+          messages: sendable(),
+          site: S().site,
+          today: now.toDateString() + ' ' + now.toTimeString().slice(0, 5),
+        },
       });
       if (error) {
         let j = {};
         try {
           j = await error.context.json();
         } catch (e) {}
-        chat.pop();
-        input.value = q;
         if (j.error === 'limit')
-          return toast(
-            "You've used today's " + j.limit + ' questions. It resets tomorrow; the owner can raise the limit.',
-          );
-        if (j.error === 'busy') return toast('The assistant is busy. Try again in a minute.');
-        const r = await A.fnErr('ask', error, j);
-        if (r.fix || /not-configured|bad-key/.test(r.code || '')) return A.fixToast(r);
-        toast(
-          navigator.onLine === false
-            ? 'You look offline. Try again when the internet is back.'
-            : 'Could not reach the assistant: ' + r.msg,
-        );
+          return chat.push({
+            role: 'assistant',
+            content:
+              "You've used today's " + j.limit + ' questions. It resets tomorrow; the owner can raise the limit.',
+            fail: true,
+          });
+        // Never a silent dead end (bot playtest round 2): keep the question on screen and say where to go now.
+        const r = j.error === 'busy' ? {} : await A.fnErr('ask', error, j);
+        if (r.fix && S().tier === 'owner') A.fixToast(r);
+        chat.push({
+          role: 'assistant',
+          content:
+            (j.error === 'busy'
+              ? 'The assistant is busy right now. Try again in a minute. '
+              : navigator.onLine === false
+                ? "You look offline, so I can't look that up. "
+                : "I can't answer questions like that right now (the owner hasn't switched the assistant on yet). ") +
+            "Money or customer calls (refunds, discounts, deposits, a short drawer) are in Need a decision?, with the owner's own answers. For anything else, tell the owner or a manager.",
+          link: { href: '#/away', t: 'Need a decision?' },
+          fail: true,
+        });
         return;
       }
       chat.push({ role: 'assistant', content: data.answer });

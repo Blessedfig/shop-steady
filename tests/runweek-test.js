@@ -53,7 +53,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // Ask the owner + helped a customer
   await page.click('button:has-text("I had to ask the owner")');
   await page.fill('input[placeholder^="What did you need to ask"]', 'Where are the gift bags?');
-  await page.click('[role=dialog] button:has-text("Save")');
+  await page.click('.rw-askbox button:has-text("Save")');
   await page.waitForTimeout(200);
   await page.click('button:has-text("Helped a customer")');
   await page.waitForTimeout(200);

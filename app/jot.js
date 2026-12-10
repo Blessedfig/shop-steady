@@ -74,7 +74,7 @@
   }
 
   // ---------- one-box capture ----------
-  function add(text, name, contact) {
+  function add(text, name, contact, extra) {
     const s = split(text, name, contact);
     if (!s.text) return null;
     A.timing && A.timing.unit(1);
@@ -88,6 +88,7 @@
       name: s.name,
       contact: s.contact,
       status: 'new',
+      ...(extra || {}), // wantbook.js: needBy and any deposit already taken (paid)
     });
     if (W().length > 1000) {
       const keep = W().filter(x => x.status === 'new');
@@ -104,7 +105,8 @@
         s.text.slice(0, 60) +
         (s.name ? ' · for ' + s.name : '') +
         (s.contact ? ' · ' + s.contact : '') +
-        '. Sort it later.',
+        (extra && extra.paid ? ' · $' + (+extra.paid).toFixed(2) + ' deposit' : '') +
+        '. It waits under Customer wants.',
     );
     return s;
   }
