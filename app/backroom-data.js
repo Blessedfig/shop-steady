@@ -511,6 +511,15 @@
           src:[['NetSuite: inventory carrying costs','https://www.netsuite.com/portal/resource/articles/inventory-management/inventory-carrying-costs.shtml']]},
         learn:'Read "Already ordered" before you add anything, because an empty shelf can mean "in a box" or "on a truck". The order log knows what\'s coming.', step:3}
     ]},
+    'lesson:buybudget': {ep:'Treat Yourself', trope:'The windfall', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-buybudget-1',
+        feel:{walt:'giddy: waving a fat glossy catalog of fancy art books over his head', june:'dry: tablet held up, showing an empty shelf gap photo', sam:'slowly realizing: halfway turned toward an empty manga shelf behind him'},
+        say:[['walt','Best month ever! Time for the fancy art book line!', 30], ['june','Right after the Spy x Family we sold out of.', 55], ['sam','We sold out of Spy x Family?', 80]],
+        numbers:{head:'The copies that sold are the surest money you can spend.',
+          rows:[['good','Restock a sold-out seller: 10 copies at $6 come back as $120',120],['bad','The same $60 on a new line nobody has asked for yet',0]],
+          note:'Example numbers at a 50% margin. The new line may sell later; the sold-out seller sells this week.'},
+        learn:'Put back what sold first. New ideas get the money that is left.', step:3}
+    ]},
     'lesson:keepmin': {ep:'Where Does One Start?', trope:'The missing piece', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-keepmin-1',
         feel:{margot:'customer, polite but pointed: one finger on the empty gap at the start of a manga series', sam:'proud, oblivious: arms spread at a full row of later volumes', june:'decisive: writing on her tablet, small smile'},
