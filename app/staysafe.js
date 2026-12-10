@@ -137,8 +137,13 @@
       h('a',{class:'btn ghost', href:'#/safetyplan'}, 'Back to the plan'), isMgr() ? h('a',{class:'btn ghost', href:'#/safetyplan/edit'}, 'Fill in the blanks') : null));
     const missing = ['address','exits','hide','meet'].filter(k => !P[k]);
     if (missing.length && isMgr()) v.append(h('p',{class:'small muted noprint'}, 'Still blank: ' + missing.map(k => lbl[k].toLowerCase()).join(', ') + '. Fill them in on the safety plan so the printed page shows them.'));
+    v.append(emergencySheet());
+  }
+  // The sheet itself, also printed inside the paper binder (binder.js, A.emergencySheet).
+  function emergencySheet(){
+    const P = X().plan, lbl = Object.fromEntries(FIELDS.map(([k, t]) => [k, t]));
     const blank = '____________________';
-    const sheet = h('div',{class:'signsheet pp'},
+    return h('div',{class:'signsheet pp'},
       h('h1',{class:'pp-t'}, 'Emergency plan: ' + storeName()),
       h('div',{class:'pp-911'}, h('b',null,'911: '), 'say "', h('b',null, P.address || blank), '"', P.policeLine ? h('span',null, ' · Police non-emergency: ', h('b',null, P.policeLine)) : null),
       h('div',{class:'pp-grid'}, PRINT_DO.map(([t, list, keys]) => h('section',{class:'pp-box'}, h('h2',null,t), h('ol',null, list.map(x => h('li',null,x))),
@@ -147,8 +152,8 @@
         ['exits','hide','basementHide','meet','firstAid','extinguisher','panic','upstairs','checkin'].flatMap(k => [h('dt',null,lbl[k]), h('dd',null, P[k] || blank)]))),
       h('p',{class:'pp-rules'}, h('b',null,'Always: '), 'Never alone with a child out of sight. ', BASEMENT[P.basement] || 'Use the Going downstairs timer.', ' Exits are never locked or blocked while people are inside.'),
       h('p',{class:'pp-foot'}, (P.reviewed ? 'Plan last looked over ' + P.reviewed + '. ' : '') + 'Walk it through with every new person, and once a year.'));
-    v.append(sheet);
   }
+  A.emergencySheet = emergencySheet;
 
   function planView(v){
     const x = X(), P = x.plan, edit = isMgr() && (A.param && A.param() === 'edit');

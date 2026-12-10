@@ -288,6 +288,8 @@
     downstairs:['One tap before you go down means that if something goes wrong, your phone notices and somebody can come.', 'lonework'],
     safetyplan:['Where the exits, the first aid and the panic button are, and the store\'s rules, so nobody has to think in the moment.', 'lonework'],
     safetyprint:['One page on the wall that says what to do and where to go, filled in with this building\'s own exits and hide room, so a scared person can follow it.', 'lonework'],
+    binder:['If the app, Shopify or the internet stops, the store keeps selling and ordering from paper, and a new person or the next owner has every login, vendor and number in one place, without the internet.', 'lonework'],
+    handson:['Skills you stop using fade, the planning kind fastest; a short drill by hand each month keeps you able to run the store the day the app can\'t, and freed hours given a job don\'t vanish.', 'decisions'],
     safetysign:['The sign at the size the law needs, so the store\'s no-weapons rule actually counts.', 'agelimit'],
     incidents:['A dated note of what happened and who was told not to come back is what lets the law back you up next time.', 'agelimit'],
     security:['Know what theft really costs, put cameras where they help, and watch what people do, not who they are: fewer losses without treating a single customer like a suspect.', 'security'],

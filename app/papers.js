@@ -99,6 +99,8 @@
     return { ready: list.filter(p => ['file', 'paper'].includes(status(p.id))).length, total: list.length };
   };
   A.papersLoad = load;
+  A.papersStatus = status; // the paper binder lists each paper as on file, paper copy or missing
+
 
   // ---------- saving ----------
   const safe = n =>

@@ -86,6 +86,12 @@
     country: 'United States',
     ship_same: true,
   };
+  // The paper binder (binder.js) prints these. The database logs each read with its purpose ('paper binder').
+  A.bizProfile = async purpose => {
+    if (!live()) return DEMO;
+    const r = await A.sb.rpc('business_profile_get', { p_site: 'app', p_purpose: purpose || 'view' });
+    return r.error ? null : r.data || {};
+  };
 
   const SHARED = {
     street: 'business.street',

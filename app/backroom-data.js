@@ -657,6 +657,8 @@
     downstairs:'Tap before you go down and say how long. Tap again when you are back up.',
     safetyplan:'Fill in this building\'s exits, first aid and meeting spot once. Everyone sees the same plan.',
     safetyprint:'Check the filled-in lines, then print it and put it on the wall by the back door.',
+    binder:'Fill in what it says is missing, then print the store copy (and the owner copy). Print a fresh one each month.',
+    handson:'Give the freed hours a job, then do this month\'s drill by hand and compare with the app.',
     incidents:'Write what happened, when, and who was told not to come back. Date and facts only.',
     changeline:'Name what you are dropping and what you are adding, then follow the dated steps.',
     pricecheck:'Run the check, then fix each line or mark it on purpose. Nothing changes in Shopify until you say so.',

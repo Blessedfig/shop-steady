@@ -1283,3 +1283,38 @@ a.qstype{text-decoration:none}
 @media print{.pp{border:none;padding:0;max-width:none}.pp-grid{grid-template-columns:1fr 1fr}.planprint .pp{font-size:11pt}}
 .signsheet.pp{display:block;width:auto;height:auto}
 @media print{.pp .helpq{display:none!important}}
+/* The paper binder (binder.js): screen preview + print. Each section starts a new sheet; every sheet names the printed-on date. */
+.binder{display:grid;gap:1rem}
+.bd-page{background:#fff;color:#111;border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem;font-size:.92rem}
+.bd-run{font-size:.72rem;color:#555;border-bottom:1px solid #ccc;padding-bottom:.25rem;margin-bottom:.5rem}
+.bd-h{font-size:1.25rem;margin:0 0 .5rem}
+.bd-page h3{font-size:1rem;margin:.6rem 0 .25rem}
+.bd-page ol,.bd-page ul{padding-left:1.2rem;margin:.2rem 0;display:block}
+.bd-page li{margin:.1rem 0}
+.bd-small{font-size:.82rem;color:#333;margin:.25rem 0}
+.bd-cover{text-align:left;padding:2rem 1.4rem}
+.bd-cover-t{font:800 2rem/1.1 var(--display)}
+.bd-cover-s{font-size:1.2rem;margin:.3rem 0 1rem}
+.bd-cover-d{font-weight:700}
+.bd-box{border:2px solid #1B4332;border-radius:8px;padding:.6rem .8rem;margin:.6rem 0}
+.bd-warn{border-color:#b3261e;background:#FFF4E0}
+.bd-toc{columns:2;font-size:.95rem}
+.bd-fail{border-top:1px solid #ddd;padding-top:.3rem}
+.bd-tbl{width:100%;border-collapse:collapse;font-size:.8rem}
+.bd-tbl th,.bd-tbl td{border:1px solid #999;padding:.25rem .35rem;vertical-align:top;text-align:left;word-break:break-word}
+.bd-tbl th{background:#eee}
+.bd-tbl td{height:1.4em}
+.bd-2col{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}
+.bd-check{list-style:none;padding-left:0!important}
+.bd-ven{border-top:1px solid #ddd;padding-top:.2rem;break-inside:avoid}
+.bd-ven dl{display:grid;grid-template-columns:max-content 1fr;gap:.1rem .6rem;margin:0;font-size:.82rem}.bd-ven dt{font-weight:700}.bd-ven dd{margin:0}
+.bd-slips{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.bd-slip{border:1px dashed #555;padding:.5rem;display:grid;gap:.45rem}
+.bd-line{border-bottom:1px solid #999;padding-bottom:.2rem;font-size:.8rem}
+.bd-next{border:2px solid var(--mustard)}
+.bd-hrs{width:5rem!important;display:inline-block}
+@media print{.binderview .bd-page{border:none;border-radius:0;padding:0;break-before:page;font-size:10.5pt}.binderview .bd-page:first-child{break-before:auto}
+  .bd-tbl{font-size:9pt}.bd-tbl tr{break-inside:avoid}.bd-fail{break-inside:avoid}.binderview .signsheet{border:none;padding:0}}
+@media print{body:has(.binderview),body:has(.binderview) main,body:has(.binderview) .shell{background:#fff!important}
+  .binderview > :not(.binder){display:none!important}.binderview .binder{display:block}
+  body:has(.binderview) main > :not(.binderview){display:none!important}}
