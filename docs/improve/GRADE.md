@@ -1,0 +1,32 @@
+# The grade: how close the app is to A+
+
+Christian, Dec 10 2026: "we might be a D+ right now, and we need an A+ product."
+His success test: "If it can be ran by anyone coming in, we succeed."
+
+Every bot round is graded with this rubric, and every round's log entry reports the grade and the top 3
+things holding it back. Fixes are ranked by how much grade they buy, ahead of new features.
+
+## Inputs (from each round's bot reports)
+- **Alone**: share of bots who answer yes to "Could I run the store alone after this week?"
+- **Blockers**: distinct steps where a bot had to give up (BLOCKER notes), merged across bots.
+- **Data loss**: anything typed or saved that disappeared or could not be found again (yes/no).
+- **Score**: average of the five 1-10 scores (intuitive, teaches by doing, feels good, never a dead end,
+  trustworthy with my data) over all bots. **Floor**: the lowest single bot's average.
+
+## Grades (the grade is the lowest one every line allows)
+| Grade | Alone | Blockers | Data loss | Score | Floor |
+|---|---|---|---|---|---|
+| A+ | every bot | 0 | none | 9.3+ | 8.5+ |
+| A  | 90%+ | 0 | none | 9.0+ | 8+ |
+| B  | 60%+ | 1 or fewer | none | 8.0+ | 7+ |
+| C  | 30%+ | 3 or fewer | none | 7.0+ | 6+ |
+| D  | any | any | any | 5.5+ | any |
+| F  | below D | | | | |
+
+Plus or minus inside a grade: score in the top third of that grade's band is +, bottom third is -.
+A round with data loss can't grade above D.
+
+## Rounds
+| Round | Bots | Alone | Blockers | Data loss | Score | Grade | Holding it back |
+|---|---|---|---|---|---|---|---|
+| Dec 10 round 4 (before fixes) | 8 | 1 of 8 | 4 (opening alone: key and alarm; returns rule; customer at closing; checks needed a manager) | yes (order wiped by a reload; saved order not findable) | 6.5 | D+ | 1. The owner's know-how isn't in the app (key, alarm, returns, closing). 2. Working alone isn't supported (checks need a manager watching). 3. Trust: saved orders hard to see, one lost on reload. |

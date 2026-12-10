@@ -665,6 +665,26 @@
     return m.set;
   };
   let draft = null; // the request being built on this device
+  // Kept on this device too, so a reload or a wifi blink mid-order loses nothing (round 4: the whole order was wiped).
+  const DKEY = 'ss-wantdraft';
+  const keepDraft = () => {
+    try {
+      if (draft) localStorage.setItem(DKEY, JSON.stringify({ ...draft, cands: null, at: Date.now() }));
+    } catch (e) {}
+  };
+  const dropDraft = () => {
+    try {
+      localStorage.removeItem(DKEY);
+    } catch (e) {}
+  };
+  const oldDraft = () => {
+    try {
+      const o = JSON.parse(localStorage.getItem(DKEY) || 'null');
+      return o && Date.now() - o.at < 12 * 36e5 && (o.ask || o.name || o.contact || o.needBy) ? o : null;
+    } catch (e) {
+      return null;
+    }
+  };
   const buyers = () => {
     const st = loSet();
     st.buyers = st.buyers || [];
@@ -792,6 +812,10 @@
           h('a', { class: 'btn ghost sm', href: '#/talk' }, '🎙 Several books, or still talking? Talk it through'),
         ),
       );
+    if (!draft && (draft = oldDraft())) {
+      draft.back = true; // says so until they type again (the screen can redraw more than once)
+      delete draft.at;
+    }
     if (!draft)
       draft = {
         id: uid(),
@@ -809,7 +833,16 @@
         typed: {},
       };
     const d = draft,
-      redraw = () => A.route();
+      redraw = () => {
+        keepDraft();
+        A.route();
+      };
+    v.addEventListener('input', () => {
+      d.back = false;
+      setTimeout(keepDraft, 0);
+    });
+    v.addEventListener('change', () => setTimeout(keepDraft, 0));
+    if (d.back) v.append(h('p', { class: 'msg', role: 'status' }, 'Picked up where you left off.'));
     // 1. needed by
     v.append(
       h(
@@ -1091,9 +1124,10 @@
                   class: 'btn',
                   type: 'button',
                   onclick: () => {
-                    const need = d.needBy ? ' (needed by ' + A.fmtDate(d.needBy) + ')' : '';
+                    // needBy goes in its own field (round 4: "(needed by Dec 12, 2026)" in the text got cut to "Dec ·").
                     const extra = { needBy: d.needBy || '', paid: +d.paid || 0 };
-                    if (A.jotAdd(d.ask + need, d.name, d.contact, extra)) {
+                    if (A.jotAdd(d.ask, d.name, d.contact, extra)) {
+                      dropDraft();
                       d.paid = null;
                       d.cands = null;
                       d.ask = '';
@@ -1804,7 +1838,7 @@
         'p',
         null,
         h('b', null, '💵 Deposit: '),
-        'no price yet, so none is needed now. ' +
+        'No price yet. ' +
           (rule && rule.pct
             ? "When the price is known, the store's rule is " +
               Math.round(rule.pct * 100) +
@@ -1812,9 +1846,9 @@
               (rule.under ? '; none under $' + rule.under : '') +
               '). '
             : '') +
-          'If they want to leave money anyway, ring it up on the register (',
-        h('a', { href: '#/ringup' }, 'how'),
-        ') and write it here.',
+          'Taking $5 now holds the order. Ring it up on the register (see ',
+        h('a', { href: '#/ringup' }, 'Ring up a sale'),
+        '), then write the amount here. Not paying now is fine too.',
       ),
       h('label', { class: 'f' }, 'Deposit taken now ($, leave blank if none)', got),
       soon
@@ -1822,7 +1856,7 @@
             'p',
             { class: 'small' },
             h('b', null, 'Soon: '),
-            'needed in the next few days, so tell a shift lead or the owner today (Tell the owner or a manager).',
+            'needed in the next few days, so tap I need the owner (Needed today) once it is saved.',
           )
         : null,
     );
@@ -1897,6 +1931,7 @@
       x.selfBy = A.me();
       W().unshift(x);
       draft = null;
+      dropDraft();
       approve(x, true);
       return;
     }
@@ -1904,6 +1939,7 @@
     A.timing && A.timing.unit(1);
     A.save();
     draft = null;
+    dropDraft();
     toast(
       status === 'declined'
         ? 'Saved as declined: ' + REASONS[x.why]

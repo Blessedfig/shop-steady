@@ -200,6 +200,7 @@
     buyhistory:['What you bought, from whom, at what cost: the memory behind every reorder.', 'outofstock'],
     pricing:['Price special orders so they pay for the work, even the big ones.', 'decisions'],
     ringup:['Ringing it up the same way every time means the drawer balances and the customer leaves with the right change.', 'regulars'],
+    needowner:['One place for what only the owner can answer, so a question never sits in your head or in a group text.', 'decisions'],
     pickup:['Closing out pickups keeps the hold shelf honest, and nobody calls a customer twice.', 'regulars'],
     jot:['A request written down is a sale waiting to happen, and a customer who feels remembered.', 'regulars'],
     wants:['Everything customers asked for, in one list, so it turns into orders.', 'regulars'],

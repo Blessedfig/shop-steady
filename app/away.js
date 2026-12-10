@@ -26,11 +26,33 @@
   const fmtLim = (k, v) => k === 'discount' ? v+'%' : money(+v || 0);
   let pick = null, jump = false;
 
+  // A return asks about the real case first: condition, how long ago, receipt (round 4 bots: the refund answer only
+  // checked the dollar limit and said "Yes" to a read paperback with no receipt). Uses the store's returns rule, or the
+  // starter rule until the owner writes one.
+  function returnHelp(r){
+    const start = (R.RULES.find(x => x[0] === 'returns') || [])[2] || '';
+    const q = {cond:null, when:null, rec:null}, out = h('div',{role:'status'});
+    const Q = [['cond','How is it?',[['new','Like new or unopened'],['used','Looks read or used']]],
+      ['when','When did they buy it?',[['in','In the last 30 days'],['old','Longer ago, or not sure']]],
+      ['rec','Proof they bought it here?',[['yes','Receipt, or I found it under their name'],['no','No receipt']]]];
+    const say = () => {
+      if (!q.cond || !q.when || !q.rec) return out.replaceChildren();
+      const full = q.cond === 'new' && q.when === 'in' && q.rec === 'yes';
+      out.replaceChildren(h('div',{class:'msg'}, h('b',null, full ? 'Full refund, the way they paid. ' : 'Store credit. '),
+        full ? 'Then check the amount below against your limit.' : q.rec === 'no' ? 'No receipt: first try their name on Customer pickup. Not found? Store credit at today\'s price, said kindly: "I can do store credit for it today."'
+          : 'Say it kindly: "I can give you store credit for it today." If they push back, take their name and number and the owner gets back to them.'));
+    };
+    return h('div',{class:'card soft'}, h('p',{class:'small'}, h('b',null, r ? 'Store rule: ' : 'Starter rule (the owner can change it in Store rules): '), r ? r.rule : start),
+      ...Q.map(([k, t, opts]) => h('div',{class:'seg',role:'group','aria-label':t}, h('span',{class:'small'}, t+' '),
+        opts.map(([v, lab]) => h('button',{type:'button','aria-pressed':'false',onclick:e => { q[k] = v; e.currentTarget.parentNode.querySelectorAll('button').forEach(b => { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); say(); }}, lab)))),
+      out);
+  }
+
   // ---------- staff: tap the situation ----------
   function answerFor(sit){
     const [id, ic, t, kind, key] = sit, a = AW(), lim = a.lim, box = h('div',{class:'card away',role:'status'}, h('h2',null, ic+' '+t));
     const log = (o) => { HB().awayLog.unshift(Object.assign({id:'w'+uid(), at:new Date().toISOString(), by:A.me(), sit:id, seen:false}, o)); HB().awayLog.splice(200); A.save(); };
-    const escal = awayNow() ? 'Ask '+inCharge()+'. If they can\'t be reached, tell the customer: "I\'ll have '+owner()+' get back to you by '+(a.until ? A.fmtDate(a.until) : 'the next business day')+'." Take their name and number below.'
+    const escal = awayNow() ? 'Ask '+inCharge()+' (call or text). If they can\'t be reached, tell the customer: "I\'ll have '+owner()+' get back to you by '+(a.until ? A.fmtDate(a.until) : 'the next business day')+'." Take their name and number below.'
       : 'Ask '+owner()+' or '+inCharge()+' before you say yes.';
     if (kind === 'limit'){
       const L = +lim[key] || 0, amt = h('input',{type:'number',min:'0',step:key === 'discount' ? '1' : '0.01',inputmode:'decimal','aria-label':key === 'discount' ? 'Discount in percent' : 'Amount in dollars',placeholder:key === 'discount' ? '%' : '$'});
@@ -42,7 +64,8 @@
           const ok = v <= L; log({amt:v, note:note.value.trim(), ok, lim:L});
           out.replaceChildren(h('div',{class:'msg'+(ok ? '' : ' err')}, ok ? h('b',null,'Yes, go ahead. ') : h('b',null,'That\'s over the '+fmtLim(key, L)+' limit. '), ok ? 'It\'s written down for the owner to see. Nobody needs to call anyone.' : escal)); }},'Check'), out);
       const rid = key === 'refund' ? 'returns' : key === 'discount' ? 'discount' : null, r = rid && A.storeRules && A.storeRules().find(x => x.sid === rid);
-      if (r) box.append(h('p',{class:'small'}, h('b',null,'Store rule: '), r.rule, r.you ? ' Why: '+r.you : ''));
+      if (key === 'refund') box.insertBefore(returnHelp(r), box.children[1]);
+      else if (r) box.append(h('p',{class:'small'}, h('b',null,'Store rule: '), r.rule, r.you ? ' Why: '+r.you : ''));
     } else if (kind === 'rule'){
       const r = A.storeRules && A.storeRules().find(x => x.sid === key);
       box.append(r ? h('div',null, h('p',null, h('b',null,'The store rule: '), r.rule), r.you ? h('p',{class:'small'}, h('b',null,'Why: '), r.you) : null)
@@ -57,7 +80,7 @@
         : 'Ask '+inCharge()+' first. If nobody answers and it isn\'t safe to stay open, safety comes first: close and write it here.'), noteForm(log, 'Why and what time you closed'));
     } else if (kind === 'emergency'){
       const calls = HB().contacts.filter(c => c.name);
-      box.append(h('p',null, h('b',null,'If anyone could get hurt, or there\'s fire, gas, a break-in or a threat: call 911 first.')),
+      box.append(h('p',null, h('b',null,'If anyone could get hurt, or there\'s fire, gas, a break-in or a threat: call 911 first.'), ' Can\'t call? Text 911 where your county takes texts, or ask anyone nearby to call for you. Then text the owner.'),
         h('ol',null, h('li',null,'911'), awayNow() && a.reach !== 'none' ? h('li',null, owner()+(a.phone ? ' · '+a.phone : '')+' (emergencies always reach them)') : null,
           h('li',null, inCharge()), calls.map(c => h('li',null, c.role+': '+c.name+(c.phone ? ' · '+c.phone : '')))),
         A.VIEWS.handbook ? h('a',{class:'btn ghost sm',href:'#/handbook'},'Who to call for what') : null, noteForm(log, 'What happened (after everyone is safe)'));

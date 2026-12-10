@@ -31,10 +31,10 @@
 
   // ---------- sample team and checklists, by business type ----------
   const CHECKLISTS = {
-    bookstore: {open:['Unlock the door and turn off the alarm (a shift lead gives you the code)','Clock in on Today (or tap your PIN on the store tablet)','Count the cash drawer in on the Cash drawer screen','Lights, music and open sign on','Check the special-order and holds shelf','Straighten the front tables and new releases','Check messages and online orders'],
-                close:['Count the drawer out on the Cash drawer screen and put the cash in the deposit envelope','Reshelve books left out','Note anything sold out for reordering','Tidy the register area','Clock out','Lights off, alarm set, doors locked behind you']},
-    retail:    {open:['Unlock the door and turn off the alarm (a shift lead gives you the code)','Clock in on Today (or tap your PIN on the store tablet)','Count the cash drawer in on the Cash drawer screen','Lights, music and open sign on','Walk the floor and face the shelves','Check online orders and holds'],
-                close:['Count the drawer out on the Cash drawer screen and put the cash in the deposit envelope','Note low stock for reordering','Tidy the floor and fitting area','Clock out','Lights off, alarm set, doors locked behind you']},
+    bookstore: {open:['Unlock the door and turn off the alarm (see Opening alone, just above)','Clock in on Today (or tap your PIN on the store tablet)','Count the cash drawer in on the Cash drawer screen','Lights, music and open sign on','Check the special-order and holds shelf','Straighten the front tables and new releases','Check messages and online orders'],
+                close:['Last customer: tell them kindly the store closes in 10 minutes, then turn the sign to Closed','Count the drawer out on the Cash drawer screen (it says what stays and what goes in the deposit envelope)','Reshelve books left out','Note anything sold out for reordering','Tidy the register area','Lights off, doors locked, alarm set last','Clock out']},
+    retail:    {open:['Unlock the door and turn off the alarm (see Opening alone, just above)','Clock in on Today (or tap your PIN on the store tablet)','Count the cash drawer in on the Cash drawer screen','Lights, music and open sign on','Walk the floor and face the shelves','Check online orders and holds'],
+                close:['Last customer: tell them kindly the store closes in 10 minutes, then turn the sign to Closed','Count the drawer out on the Cash drawer screen (it says what stays and what goes in the deposit envelope)','Note low stock for reordering','Tidy the floor and fitting area','Lights off, doors locked, alarm set last','Clock out']},
     cafe:      {open:['Count the cash drawer','Turn on and check equipment temperatures','Prep and date-label today\'s items','Restock cups, lids and napkins'],
                 close:['Count the drawer','Clean and sanitize all surfaces and equipment','Log waste and low supplies','Lights off, doors locked']},
     services:  {open:['Check today\'s bookings and arrivals','Confirm rooms or spaces are ready','Check messages and reviews'],
@@ -486,8 +486,9 @@
   function takePhoto(){ return A.scanner.photo({max:900, quality:0.7}); }
   // A report that a step wasn't done: a photo keeps it from becoming one person's word against another's.
   async function reportNotDone(task, who, note){
+    // A photo helps, but some problems have nothing to photograph (a missing key or code): round 4 bots were stuck.
     const photo = await takePhoto();
-    if (!photo) return toast('A report needs a photo of what wasn\'t done');
+    if (!photo && !String(note || '').trim()) return toast('Add a photo, or write what happened, and send again');
     note = String(note || '').slice(0,300);
     X().reports = X().reports || [];
     X().reports.unshift({id:uid(), site:S().site, date:today(), task, by:who || A.me(), at:new Date().toISOString(), photo, note, status:'open'});
@@ -503,6 +504,23 @@
   const PARTS = {open:'Opening', close:'Closing'};
   function checkCount(part){ const done = (X().checks[S().site+':'+today()]) || {}, L = lists()[part] || [];
     return {done:L.filter((_,i) => done[part+i]).length, total:L.length}; }
+  // "Opening alone": where the key is, the alarm panel, who to text. Round 4 bots (5 of 8) got stuck at the very first
+  // step because "a shift lead gives you the code" assumes a shift lead. The code itself is never kept in the app.
+  const OPEN_F = [['key','Where the key is (or who has it)'],['panel','Where the alarm panel is, and how many seconds you have'],
+    ['code','How you get the alarm code (it is never written in the app)'],['text','Who to text if something is wrong, and their number'],
+    ['solo','If you can\'t get in or the alarm goes off']];
+  function openingAlone(){
+    const all = X().openNote = X().openNote || {}, n = all[S().site] || {}, has = OPEN_F.some(([k]) => n[k]);
+    const box = h('details',{class:'card soft openalone',open:!has || null}, h('summary',null, h('b',null,'🔑 Opening alone')));
+    if (has) box.append(h('dl',{class:'small'}, OPEN_F.filter(([k]) => n[k]).flatMap(([k, t]) => [h('dt',null,t), h('dd',null,n[k])])));
+    else box.append(h('p',{class:'small'}, isMgr() ? 'Write this once so anyone can open alone: where the key is, the alarm panel, how they get the code, who to text.'
+      : 'The owner hasn\'t written this down yet. Don\'t open alone without it: text the owner or a manager now, and tap "I need the owner" so it gets written down.'));
+    if (isMgr()){ const ins = OPEN_F.map(([k, t]) => h('label',{class:'f'}, t, h('input',{maxlength:'200',value:n[k] || ''}))); box.append(...ins,
+      h('button',{class:'btn sm',type:'button',onclick:() => { all[S().site] = Object.fromEntries(OPEN_F.map(([k], i) => [k, ins[i].querySelector('input').value.trim()]));
+        if (/\b\d{4,}\b/.test(all[S().site].code)) { all[S().site].code = ''; toast('Saved, but not the code itself: keep codes out of the app.'); } else toast('Saved. Everyone opening sees it here.'); A.save(); A.route(); }}, 'Save'));
+    } else if (A.ownerAsk) box.append(h('button',{class:'btn quiet sm',type:'button',onclick:() => A.ownerAsk('Opening alone: where is the key, the alarm panel, and who do I text?')}, '🙋 I need the owner'));
+    return box;
+  }
   function checklistCard(who){
     const d = today(), key = S().site+':'+d, done = (X().checks[key] = X().checks[key] || {});
     const L = lists(), part = partPick || partNow(), steps = L[part] || [];
@@ -514,6 +532,7 @@
     card.append(h('div',{class:'cl-progress'}, h('b',null, c.total && c.done === c.total ? 'All '+c.total+' done. Thank you!' : c.done+' of '+c.total+' done'),
       part === 'close' && A.VIEWS.handoff && A.viewOn('handoff') ? h('a',{class:'btn ghost sm',href:'#/handoff'},'🔁 Note for the next shift') : null,
       h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+(c.total ? Math.round(100*c.done/c.total) : 0)+'%'}))));
+    if (part === 'open') card.append(openingAlone());
     if (needPhoto) card.append(h('p',{class:'small muted'},'A photo is needed when you tick a step off.'));
     const list = h('div',{class:'cl-steps'});
     steps.forEach((task,i) => { const id = part+i, x = done[id];
@@ -528,6 +547,8 @@
           if (!per) toast(ck === 'in' ? 'Ticked. This tick doesn\'t clock you in: use your PIN on the Time clock.' : 'Ticked. This tick doesn\'t clock you out: use your PIN on the Time clock.');
           else if (ck === 'in' && !isIn){ const err = clockIn(per, 'phone'); if (err){ e.target.checked = false; return toast(err); } toast('Clocked in at '+clockT(new Date().toISOString())); }
           else if (ck === 'out' && isIn){ const err = clockOut(per, 'phone'); if (err){ e.target.checked = false; return toast(err); } toast('Clocked out. Thanks, '+per.n.split(' ')[0]+'!'); } }
+        // The drawer steps tick themselves from a real count (round 4 bots ticked "count out" without counting).
+        if (/count the (cash )?drawer (in|out)/i.test(task) && A.VIEWS.till && !isMgr()){ e.target.checked = false; toast('This one ticks itself when you count the drawer. Opening Cash drawer…'); location.hash = '#/till'; return; }
         let photo = null;
         if (needPhoto){ photo = await takePhoto(); if (!photo){ e.target.checked = false; return toast('Add a photo to tick this off'); } }
         now[id] = {by:who, at:new Date().toISOString(), photo}; A.save(); A.route(); }});
@@ -541,9 +562,9 @@
     const pick = h('select',{'aria-label':'Which step'}, steps.map(t => h('option',{value:t},t)), h('option',{value:'Something else'},'Something else'));
     const note = h('input',{type:'text',maxlength:'300',placeholder:'What happened? (optional)','aria-label':'What happened (optional)'});
     box.append(h('label',{class:'f'},'Which step?', pick), note,
-      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:()=>reportNotDone(pick.value === 'Something else' ? (note.value.trim() || 'Something else') : pick.value, who, note.value)},'📷 Take a photo and send'),
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:()=>reportNotDone(pick.value === 'Something else' ? (note.value.trim() || 'Something else') : pick.value, who, note.value)},'Send (a photo helps)'),
         h('button',{class:'btn quiet',type:'button',onclick:()=>{ box.hidden = true; wrong.hidden = false; }},'Cancel')),
-      h('p',{class:'small muted'},'Managers get it with the photo, so it is a record, not one person\'s word.'));
+      h('p',{class:'small muted'},'Managers get it right away, with your note and the photo if you add one.'));
     const wrong = h('button',{class:'btn quiet',type:'button',onclick:()=>{ box.hidden = false; wrong.hidden = true; pick.focus(); }},'Something\'s wrong');
     card.append(wrong, box);
     return card;
@@ -727,7 +748,9 @@
   // Front desk tiles: checklist progress, the next shift, who is on the clock (shell.js badges).
   const ready2 = () => S().shifts && S().shifts.v === 1;
   A.badges.checklists = () => { if (!ready2()) return null; const c = checkCount(partNow()); if (!c.total) return null;
-    return c.done === c.total ? {t:'All done ✓'} : {t:PARTS[partNow()]+': '+c.done+' of '+c.total, hot:true}; };
+    if (c.done < c.total) return {t:PARTS[partNow()]+': '+c.done+' of '+c.total, hot:true};
+    const cl = checkCount('close'); // "All done" at noon read as "you can go home" with closing still to do (round 4)
+    return partNow() === 'open' && cl.total && cl.done < cl.total ? {t:'Opening done ✓ · closing later'} : {t:'All done ✓'}; };
   A.badges.schedule = () => { if (!ready2()) return null; const me = meName();
     const nx = sched().filter(s => s.who === me && s.date >= today()).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start))[0];
     return nx ? {t:dayName(nx.date)+' '+tShort(nx.start)} : null; };
@@ -735,6 +758,7 @@
     if (myClockOn()){ const o = openPunch(mePerson()); return o ? {t:'You: in since '+clockT(o.in)} : {t:'Tap to clock in', hot:true}; }
     const n = punches().filter(p => !p.out).length; return {t:n ? n+' on the clock' : 'Nobody on yet'}; };
   A.badges._today = () => { if (!ready2()) return ''; const me = meName(), sh = sched().filter(s => s.who === me && s.date === today());
-    return sh.length ? 'Your shift today: '+sh.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ') : 'No shift for you today'; };
+    if (sh.length) return 'Your shift today: '+sh.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ');
+    const per = mePerson(), o = per && openPunch(per); return o ? 'On the clock since '+clockT(o.in) : 'No shift for you today'; };
   if (A.demo && !ready2()) ensure().then(() => { if (A.simple() && /^#\/(home)?$|^$/.test(location.hash)) A.route(); });
 })();

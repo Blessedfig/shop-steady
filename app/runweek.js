@@ -251,11 +251,21 @@
       const left = ok ? [] : (R.status(p).days[i] || { left: [] }).left;
       const li = h('li', { class: ok ? 'done' : null }, h('b', null, (ok ? '✓ ' : '') + 'Day ' + (i + 1) + ': ' + d.t), h('p', { class: 'small muted' }, d.pass),
         ok ? null : h('p', { class: 'small' }, h('b', null, 'Still to do: '), left.length ? left.map(t => t.t).join(' · ') + '. ' : '',
-          d.solo ? 'The owner grades the solo day at close.' : d.auto ? 'Get 4 of 5 right in What-ifs.' : (left.length ? 'Then ' : '') + 'a manager watches once and marks it passed.'),
+          d.solo ? 'The owner grades the solo day at close.' : d.auto ? 'Get 4 of 5 right in What-ifs.' : (left.length ? 'Then ' : '') + 'a manager watches once and marks it passed, or, working alone, tap "I did it alone" and the owner signs it off later from the record.'),
         rec.note ? h('p', { class: 'small' }, '“' + rec.note + '” · ' + (rec.by || '')) : null,
         ok && d.skills && isMgr() ? h('p', { class: 'small' }, 'Sign off ', h('a', { href: '#/skills' }, d.skills.map(k => (A.skills && (A.skills.TASKS.find(t => t[0] === k) || [])[1]) || k).join(', ')), ' at "I can do it".') : null);
       if (isMgr() && !d.solo && !d.auto) li.append(passForm(p, i));
+      else if (!ok && !d.solo && !d.auto) li.append(rec.self ? h('p', { class: 'small' }, h('span', { class: 'chip amber' }, 'Done alone'), ' Waiting for the owner to sign it off from the record.') : selfForm(p, i));
       return li; })));
+  }
+  // Round 4 bots (5 of 8) worked alone: every daily check needed a manager watching, so nobody could finish a day.
+  // Now the person says what they did; the owner checks it against the record (drawer, checklist ticks) and signs off.
+  function selfForm(p, i) {
+    const w = wk(p), note = h('input', { maxlength: '200', placeholder: 'What you did, in a few words', 'aria-label': 'What you did alone' });
+    return h('div', { class: 'rw-pass' }, h('div', { class: 'row' }, note, h('button', { class: 'btn quiet sm', type: 'button', onclick: () => {
+      if (!note.value.trim()) return toast('Write a few words about what you did.');
+      w.pass[i] = { ok: false, self: true, note: note.value.trim(), by: String(p.who || '').split(' ')[0], at: new Date().toISOString() };
+      A.save(); toast('Sent for sign-off. The owner checks it against the record.'); A.route(); } }, 'I did it alone')));
   }
   function passForm(p, i) {
     const w = wk(p), rec = w.pass[i] || {}, d = DAYS[i];
@@ -466,5 +476,6 @@
   if (window.SSBasicsData) SSBasicsData.learnAt = Object.assign(SSBasicsData.learnAt || {}, { runweek: ['skills'] });
   // Home's "Do this next" card offers it too (round 3: four of four bots only found it on the challenge page).
   const askHere = near => { const p = myWeek(); if (p) askBox(near.closest('main') || document.body, p, near); };
-  A.runWeek = { DAYS, ROOMS, score, passed, wk, myWeek, askHere };
+  const logAsk = why => { const p = myWeek(); if (p) ask(p, why); }; // I need the owner (frontdesk.js) counts here too
+  A.runWeek = { DAYS, ROOMS, score, passed, wk, myWeek, askHere, logAsk };
 })();

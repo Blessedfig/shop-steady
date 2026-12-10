@@ -30,7 +30,10 @@
       // Name, phone, or the book's title (round 3: an order under someone else's name in the household).
       if (t) list = custs().filter(c => c.n.toLowerCase().includes(t) || (digits.length >= 3 && String(c.phone||'').replace(/\D/g,'').includes(digits))
         || (t.length >= 3 && (c.orders||[]).some(o => OPEN.includes(o.status) && String(o.item||'').toLowerCase().includes(t))));
-      out.replaceChildren(...(list.length ? list.slice(0, 20).map(c => {
+      // Saved requests not ordered yet (round 4: a saved order "waits under Customer wants" but Pickup said not found).
+      const reqs = savedReqs().filter(x => !t || [x.name, x.text].some(y => String(y || '').toLowerCase().includes(t)) || (digits.length >= 3 && String(x.contact || '').replace(/\D/g,'').includes(digits)));
+      const reqCard = t && reqs.length ? [h('div',{class:'card soft','aria-label':'Saved requests, not ordered yet'}, h('b',null,'Saved requests (not ordered yet)'), reqLines(reqs))] : [];
+      out.replaceChildren(...reqCard, ...(list.length ? list.slice(0, 20).map(c => {
         const orders = (c.orders||[]).filter(o => o.status !== 'Picked up');
         return h('div',{class:'item'}, h('b',null,c.n), c.phone ? h('span',{class:'small'},' · ', h('a',{href:'tel:'+String(c.phone).replace(/[^\d+]/g,'')}, c.phone)) : null,
           orders.length ? h('div',{class:'list'}, orders.map(o => h('div',{class:'item'}, h('b',null,o.item), ' ', h('span',{class:'chip '+(o.status === 'Arrived, customer told' ? 'calm' : 'grey')}, o.status === 'Arrived, customer told' ? 'Here, on hold' : o.status === 'Ordered' ? 'On its way' : 'Not ordered yet'),
@@ -41,8 +44,8 @@
       }) : t ? [h('div',{class:'card soft'}, h('p',null, h('b',null,'Not found under "'+q.value.trim()+'". Try:')),
           h('ol',{class:'small'}, h('li',null,'Their phone number, or just the last name.'), h('li',null,'Another name in the household: "Could it be under your husband\'s, wife\'s or parent\'s name?"'),
             h('li',null,'The book\'s title (type it here).'), h('li',null,'The hold shelf: orders sit there by last name with a slip. If you find it, hand it over and ring it up.')),
-          h('p',{class:'small'}, 'Still nothing? Take their name and number and tell them the store will get back to them today. ', h('a',{href:'#/teamvoice'},'Tell the owner or a manager ›')))]
-        : [h('p',{class:'muted'}, 'No special orders waiting.')]));
+          h('p',{class:'small'}, 'Still nothing? Take their name and number and tell them the store will get back to them today. ', h('a',{href:'#/needowner'},'I need the owner ›')))]
+        : t && reqs.length ? [] : [h('p',{class:'muted'}, 'No special orders waiting.')]));
     };
     q.addEventListener('input', draw); draw();
     v.append(h('div',{class:'card'}, q, out), h('p',{class:'small muted'},'Picked up only marks it here. Then ring up the sale on the register: ', h('a',{href:'#/ringup'},'how to ring up a sale ›')));
@@ -190,21 +193,24 @@
     ['jot','✍️','Just jot it down','A title or idea to sort out later. Takes ten seconds.'],
     ['out','📝','We ran out of something','It sold out or is running low. A manager reorders it.'],
     ['custvoice','🗣️','A question, idea or complaint','Write it down so the owner hears it.']];
+  const savedReqs = () => ((S().wants && S().wants.list) || []).filter(x => x.site === S().site && x.status === 'new' && (x.name || x.contact));
+  const reqLines = reqs => h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, h('b',null, x.text),
+    h('span',{class:'small'}, ' · '+[x.name, x.contact].filter(Boolean).join(', ')+(x.needBy ? ' · needed by '+A.fmtDate(x.needBy) : '')+' · '+(x.paid ? '$'+(+x.paid).toFixed(2)+' deposit taken' : 'no deposit')),
+    x.needBy && new Date(x.needBy+'T23:59') - Date.now() < 4*864e5 ? h('span',{class:'chip amber'},'needed soon') : null)));
   function cwant(v){
     v.append(head('Front desk', 'Customer wants…', 'Pick the closest one.'));
+    const n = savedReqs().length;
+    if (n) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/cwant',onclick:e => { e.preventDefault(); const el = document.querySelector('[aria-label="Saved requests"]'); if (el) el.scrollIntoView({block:'start'}); }}, '📋 Saved requests ('+n+') ↓')));
     const on = WANTS.filter(([k]) => A.VIEWS[k] && A.viewOn(k));
     v.append(h('div',{class:'bigtiles'}, on.map(([k, ic, t, sub]) => h('a',{class:'tile big',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},ic), h('b',null,t), h('span',{class:'small'},sub)))));
     v.append(h('p',{class:'small muted'}, 'Have it on the shelf? Walk them to it. A special order waiting for them? Use Customer pickup.'));
     // Saved requests (bot playtest round 2, Dec 10: "Saved requests wait under Customer wants", but nothing was listed).
-    const reqs = ((S().wants && S().wants.list) || []).filter(x => x.site === S().site && x.status === 'new' && (x.name || x.contact));
+    const reqs = savedReqs();
     if (reqs.length){
-      const soon = x => x.needBy && new Date(x.needBy+'T23:59') - Date.now() < 4*864e5;
       reqs.sort((a, b) => (a.needBy || '9') < (b.needBy || '9') ? -1 : 1);
       v.append(h('section',{class:'card','aria-label':'Saved requests'}, h('h2',null,'Saved requests ('+reqs.length+')'),
         h('p',{class:'small muted'},'Waiting for someone to look up and order. Soonest needed first.'),
-        h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, h('b',null, x.text),
-          h('span',{class:'small'}, ' · '+[x.name, x.contact].filter(Boolean).join(', ')+(x.paid ? ' · $'+(+x.paid).toFixed(2)+' deposit taken' : '')),
-          soon(x) ? h('span',{class:'chip amber'},'needed soon') : null))),
+        reqLines(reqs),
         reqs.length > 12 ? h('p',{class:'small muted'},'And '+(reqs.length - 12)+' more in Notes.') : null));
     }
   }
@@ -250,8 +256,34 @@
   }
   A.ringSteps = RING; // Ask and the tests read the same steps
 
+
+  // ---------- "I need the owner": one place for every question only the owner can answer ----------
+  // Round 4 bots (7 of 8): "Tell the owner" opened Team voice (gripes), which counted nowhere, and the button that did
+  // count was hidden on the challenge page. Now one Home tile: it goes on the owner's Teach your store list, pings
+  // managers, counts on the week challenge, and the answer comes back in How we do it here.
+  A.ownerAsk = (q, urgent) => {
+    q = String(q || '').trim(); if (!q) return false;
+    if (A.knowAsk) A.knowAsk((urgent ? 'TODAY: ' : '') + q);
+    if (A.runWeek && A.runWeek.logAsk) A.runWeek.logAsk(q);
+    if (A.pushOut) A.pushOut('ownerq', urgent ? 'Needed today' : 'A question for the owner', q.slice(0, 120), '#/teach');
+    toast('Sent. The owner sees it on their list' + (urgent ? ' and gets a ping now' : '') + '. The answer shows up in How we do it here.');
+    return true;
+  };
+  function needowner(v){
+    v.append(head('Front desk', 'I need the owner', 'A question only the owner can answer, or a call they have to make.'));
+    const q = h('textarea',{rows:'3',maxlength:'200','aria-label':'What do you need the owner for?',placeholder:'e.g. Where is the key? Can I give 20% off a bent cover?'});
+    const urg = h('input',{type:'checkbox'});
+    v.append(h('div',{class:'card'}, h('label',{class:'f'},'What do you need the owner for?', q),
+      h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)')),
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (!A.ownerAsk(q.value, urg.checked)) return toast('Write the question first.'); A.route(); }},'Send to the owner')),
+      h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.')));
+    const mine = A.knowMine ? A.knowMine().slice(0, 10) : [];
+    if (mine.length) v.append(h('section',{class:'card','aria-label':'My questions'}, h('h2',null,'My questions ('+mine.length+')'),
+      h('ul',{class:'list'}, mine.map(a => h('li',null, h('span',null,a.q), ' ', h('span',{class:'chip'+(a.done ? '' : ' amber')}, a.done ? 'Answered' : 'Waiting'),
+        a.done ? h('a',{class:'small',href:'#/knowhow'},' see the answer') : null)))));
+  }
   A.register({id:'frontdesk', name:'Front desk', what:'The everyday counter jobs in a few taps: customer pickups, checking in deliveries, and telling managers what ran out.', tiers:['staff','lead','manager','owner'],
-    views:{ringup:{t:'Ring up a sale', ic:'🧾', render:ringup}, pickup:{t:'Customer pickup', ic:'🛍️', render:pickup}, checkin:{t:'Check in a delivery', ic:'📦', render:checkin}, out:{t:'We\'re out of…', ic:'📝', render:out}, cwant:{t:'Customer wants…', ic:'🙋', render:cwant, hidden:true}}});
+    views:{ringup:{t:'Ring up a sale', ic:'🧾', render:ringup}, pickup:{t:'Customer pickup', ic:'🛍️', render:pickup}, checkin:{t:'Check in a delivery', ic:'📦', render:checkin}, out:{t:'We\'re out of…', ic:'📝', render:out}, cwant:{t:'Customer wants…', ic:'🙋', render:cwant, hidden:true}, needowner:{t:'I need the owner', ic:'✋', render:needowner}}});
 
   // Counts on the Front desk tiles (shell.js): what is waiting behind each button.
   const plural = (n, one, many) => n+' '+(n === 1 ? one : many);

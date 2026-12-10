@@ -174,6 +174,41 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const vis = await page.evaluate(() => { const r = document.querySelector('.away-ans').getBoundingClientRect(); return r.top >= -2 && r.top < innerHeight * 0.6; });
   ok(vis, 'the answer scrolls into view after a tap');
 
+  // 7. Round 4 (8 bots, Dec 10): one "I need the owner" door, saved orders findable, opening alone, returns, order draft
+  await open('staff', '#/home');
+  t = await txt();
+  ok(/I need the owner/.test(t) && /Need a decision\?/.test(t), 'Home shows I need the owner and Need a decision?');
+  await open('staff', '#/needowner');
+  await page.fill('main textarea[aria-label="What do you need the owner for?"]', 'Where is the shop key kept?');
+  await page.click('text=Send to the owner'); await page.waitForTimeout(500);
+  t = await txt();
+  ok(/My questions/.test(t) && /Where is the shop key kept\?/.test(t) && /Waiting/.test(t), 'I need the owner lists my question as waiting');
+  await page.evaluate(() => SSApp.jotAdd('The Wild Robot', 'Ruth Ann', '715-555-0177', { needBy: '2026-12-12', paid: 5 }));
+  await open('staff', '#/pickup');
+  await page.fill('input[aria-label="Customer name or phone"]', 'Ruth'); await page.waitForTimeout(300);
+  t = await txt();
+  ok(/Saved requests \(not ordered yet\)/.test(t) && /The Wild Robot/.test(t) && /\$5\.00 deposit taken/.test(t), 'Pickup finds a saved request with its deposit');
+  await open('staff', '#/cwant');
+  t = await txt();
+  ok(/Saved requests \(\d+\) ↓/.test(t) && /needed by/.test(t), 'Customer wants shows saved requests at the top, with the date');
+  await open('staff', '#/checklists');
+  await page.locator('.seg button', { hasText: /^Opening/ }).first().click(); await page.waitForTimeout(300);
+  t = await txt();
+  ok(/Opening alone/.test(t), 'the opening checklist has an Opening alone card');
+  await open('staff', '#/away');
+  if (!(await page.locator('text=Looks read or used').count())) { await page.locator('.sit-grid button', { hasText: /refund/i }).first().click(); await page.waitForTimeout(800); } // section 6 may have it open already
+  await page.click('text=Looks read or used'); await page.click('text=In the last 30 days'); await page.click('text=No receipt'); await page.waitForTimeout(200);
+  t = await txt();
+  ok(/Store credit\./.test(t), 'a read book with no receipt gets store credit, not a refund');
+  await open('staff', '#/wantbook');
+  const ta = page.locator('main textarea').first();
+  if (await ta.count()) {
+    await ta.fill('Project Hail Mary'); await page.waitForTimeout(200);
+    await page.reload(); await page.waitForFunction(() => window.SSApp && !document.getElementById('app').hidden); await page.waitForTimeout(800);
+    await open('staff', '#/wantbook');
+    ok(/Picked up where you left off/.test(await txt()) && (await page.locator('main textarea').first().inputValue()) === 'Project Hail Mary', 'a customer order survives a reload');
+  } else ok(false, 'wantbook has a text box');
+
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();
   console.log(fails ? fails + ' failed' : 'all passed');

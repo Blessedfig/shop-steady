@@ -82,10 +82,10 @@
     },
     {
       re: /\b(alarm|door code|keys?|lock(ed)? out|can'?t get in)\b/i,
-      href: '#/teamvoice',
-      t: 'Tell the owner or a manager',
+      href: '#/needowner',
+      t: 'I need the owner',
       say: () =>
-        "The alarm code and keys come from the owner or a shift lead, never from the app. If you don't have them yet, tell the owner or a manager before your first opening shift.",
+        "Open Today's checklist (Opening): the Opening alone box says where the key is, where the alarm panel is, how you get the code and who to text. The code itself is never in the app. Nothing written there yet? Don't open alone: text the owner and tap I need the owner.",
     },
   ];
   // Store words, in plain English (same test: float, paid-out, drop limit, margin, shrink were never explained).

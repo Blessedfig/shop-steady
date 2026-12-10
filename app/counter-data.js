@@ -632,6 +632,7 @@
     cashtrain: ['drawer'],
     till: ['drawer', 'shrink'],
     ringup: ['drawer'],
+    needowner: ['findout'],
     checklists: ['checklist'],
     pickup: ['pickup', 'greet'],
     jot: ['takeorder', 'findout'],
