@@ -46,8 +46,6 @@ jobs:
         run: node shop-steady/tests/reorder-test.js
       - name: Order a book for a customer (needed-by, used, staff limits)
         run: node shop-steady/tests/wantbook-test.js
-      - name: Run the store in a week (checks, practice rooms, solo day, scorecard)
-        run: node shop-steady/tests/runweek-test.js
       - name: Talk it through (counter conversation, lanes, postage at cost, auto-order limit)
         run: node shop-steady/tests/talkorder-test.js
       - name: Emotes (6 cast x 6 faces)
@@ -72,6 +70,8 @@ jobs:
           NODE_PATH="$PWD/node_modules" node shop-steady/tests/a11y.js
       - name: Every screen, every level, phone and computer
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/e2e-smoke.js
+      - name: Run the store in a week (checks, practice rooms, solo day, scorecard)
+        run: node shop-steady/tests/runweek-test.js
       - name: Report a damaged shipment
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/damage-test.js
       - name: Check in a delivery fills itself from vendor emails
