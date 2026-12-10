@@ -84,3 +84,9 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
   Bluetooth scanner on Order a book, Customer wants a book keeps its place); its leftovers went to backlog 2.5.
   checkrun-test, playtest fixes-test, every feature test and e2e (1360 checks) pass. Offline cache v143.
 
+
+## 2026-12-10 (beginner blockers, three bot rounds)
+- Christian: do all the bot-test fixes now, rerun with new variants each time, several bots at once, skip a stuck bot
+  past the step and log it. Round 1 fixes, then 4 variants (zv1-4), fixes, then 4 fresh variants (zv5-8), fixes.
+  Averages went up (never a dead end 3 -> 4.5, intuitive 5 -> 6.3); every bot still said "not alone yet" (alarm code,
+  unwritten store rules, Ask not connected). New tests/beginner-fixes-test.js (in site check). Offline cache v148.
