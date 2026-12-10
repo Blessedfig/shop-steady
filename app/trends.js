@@ -200,14 +200,14 @@
         h('div',{class:'card'},
           h('p',null, shown.length + ' series ranked. ' + rows.filter(r => r.conf === 'high').length + ' sure, ' + rows.filter(r => r.isNew).length + ' you don\'t carry yet, ' + coming + ' already on order.'),
           fav.length ? h('p',{class:'small'}, 'Your customers lean toward: ' + fav.join(', ') + '.') : null,
-          h('p',{class:'small muted'}, sales ? 'Sales: Shopify, last 28 days.' : isMgr() && !A.demo ? 'Sales from Shopify couldn\'t be read, so the keep-in-stock notes stand in for them.' : 'Sales come from the keep-in-stock notes (a manager or owner sees live Shopify sales).',
+          h('p',{class:'small muted'}, sales && sales.length ? 'Sales: Shopify, last 28 days.' : sales ? 'No Shopify sales came in for the last 28 days (is Shopify connected? Stock > Shopify), so the keep-in-stock notes stand in for them.' : isMgr() && !A.demo ? 'Sales from Shopify couldn\'t be read, so the keep-in-stock notes stand in for them.' : 'Sales come from the keep-in-stock notes (a manager or owner sees live Shopify sales).',
             ' Outside charts checked ' + A.fmtDate(D().CHECKED) + '.'),
           h('div',{class:'row'}, h('label',{class:'small'}, 'Show ', filter),
             h('button',{class:'btn ghost sm', type:'button', onclick:() => A.download('what-will-sell-' + today() + '.csv', 'text/csv', A.toCsv([['Rank','Series','Publisher','Score','Confidence','Keep (first vol)','Keep (later vols)','Start with','Already on order','Order through','Route status','Why'],
               ...shown.map(r => [r.rank, r.series, r.pub, r.score, r.conf, r.keep, r.other, r.start, r.comingQty, r.route.via, r.route.status, r.why.map(w => w.t).join(' | ')])]))}, 'Download (.csv)'))),
-        K() ? K().partialBanner() : null,
+        ...[K() ? K().partialBanner() : null, // replaceChildren prints a null as the word "null"
         list,
-        A.townNotesCard ? A.townNotesCard() : null, scorecard(), settings(), sourcesCard());
+        A.townNotesCard ? A.townNotesCard() : null, scorecard(), settings(), sourcesCard()].filter(Boolean));
     };
     paint(salesCache && salesCache.rows);
     if (isMgr() && !A.demo && !(salesCache && salesCache.at === today())) loadSales().then(s => { if (s && v.isConnected) paint(s); });

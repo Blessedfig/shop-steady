@@ -948,8 +948,10 @@
       if (i) {
         ta.value = i;
         find();
-      }
+      } else toast("That barcode isn't a book's ISBN. Type the title instead.");
     };
+    // Dec 10 check run: a Bluetooth or USB scanner here opened the general "Scanned" panel instead of looking the book up.
+    if (A.scanner && A.scanner.listen) A.scanner.listen(ta, scanAdd);
     v.append(
       h(
         'div',

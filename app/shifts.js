@@ -223,6 +223,8 @@
     if (!A.VIEWS.clock || !A.viewOn('kiosk') || myClockOn() || !(S().shifts && S().shifts.v === 1)) return null;
     if (sharedDevice()) return null;
     if (!phoneAllowed()) return 'Clock in and out on the store tablet.';
+    // An owner or manager links themselves; telling the owner to "ask a manager" was a dead end (Dec 10 check run).
+    if (A.myRole === 'owner' || A.myRole === 'manager') return h('span',null,'Clock in on the store tablet with your PIN. For one tap on your own phone, link your login to your name on ', h('a',{href:'#/team'},'Team'), '.');
     return 'Clock in on the store tablet with your PIN. Want one tap on your own phone? Ask a manager to link your login on the Team screen.';
   };
 
@@ -533,6 +535,18 @@
   }
   // once: the Front desk "Clock in or out" tile on a tablet. Same PIN pad, but the device does not stay in store mode.
   function kiosk(v, once){
+    // Dec 10 check run: opening Store mode used to turn this device into the store tablet at once, so an owner who
+    // only looked found money and team screens locked on their own phone. Now it asks first, and says what changes.
+    if (!once && !kioskOn()){
+      v.append(head('Store mode · '+A.site().name, 'Make this the store tablet?', 'Store mode is for the one shared device at the counter.'),
+        h('div',{class:'card'},
+          h('p',null,'On this device, everyone taps in with their PIN to clock in, see the checklist and jot down what a customer wants.'),
+          h('p',null,'Money, pay and team screens lock behind a manager\'s PIN here, so it is safe to leave out on the counter. Your own phone doesn\'t need this: you clock in from Today.'),
+          h('div',{class:'row'},
+            h('button',{class:'btn',type:'button',onclick:()=>{ setKiosk(true); A.route(); }},'Make this the store tablet'),
+            h('a',{class:'btn ghost',href:'#/home'},'Not this device'))));
+      return;
+    }
     if (!once) setKiosk(true);
     v.append(once ? head('Time clock · '+A.site().name, 'Clock in or out', 'Tap your PIN. You come back to Home after.')
       : head('Store mode · '+A.site().name, 'Tap in with your PIN', 'Clock in or out and see today\'s checklist. This screen stays open, and reopens here after a restart.'));

@@ -349,7 +349,8 @@
           h('a', { class: 'small', href: '#/home' }, 'Go to Home'),
         ),
       );
-    setTimeout(() => what.focus(), 50);
+    // preventScroll: a redraw (sync, a save) must not pull someone who scrolled down back to the box at the top.
+    setTimeout(() => what.focus({ preventScroll: true }), 50);
   }
 
   // ---------- sort them later (shift lead and up) ----------

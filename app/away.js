@@ -69,7 +69,7 @@
       box.append(h('div',{class:'row'}, q, h('button',{class:'btn sm',type:'button',onclick:() => {
         const t = q.value.trim(); if (!t) return; const hits = window.SSKnow && SSKnow.search ? SSKnow.search(t).slice(0, 3) : [];
         log({note:t, ok:null}); if (A.knowAsk) A.knowAsk(t);
-        out.replaceChildren(hits.length ? h('div',null, h('p',null,'Here\'s how the store does it:'), hits.map(x => h('a',{class:'btn ghost sm',href:'#/know/'+x.id}, x.t))) : null,
+        out.replaceChildren(hits.length ? h('div',null, h('p',null,'Here\'s how the store does it:'), hits.map(x => h('a',{class:'btn ghost sm',href:'#/know/'+x.id}, x.t))) : '',
           h('p',{class:'small muted'}, 'It\'s on the owner\'s list too. If it can\'t wait: '+escal)); }},'Ask')), out);
     }
     return box;
