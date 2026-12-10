@@ -55,3 +55,7 @@ not trickle reviews at him. Everything a run builds lands in **one draft pull re
 - **Privacy: this repository is public.** No customer or staff names, family, health or money details in code, commits or PR
   text. Christian's story cards and anything from his private files stay in `/mnt/project-files/` until he OKs a card for
   the app, knowing it becomes public.
+
+## Priority note (Christian, Dec 10)
+He keeps finding bugs on his phone himself. Until he says otherwise, every run spends its build slot on backlog 2.5 (phone sweep: confusing displays, scroll jumps, empty screens, scanning) unless something on main is broken. Each fix ships with a test that would have caught it.
+
