@@ -660,6 +660,7 @@
     safetyprint:'Check the filled-in lines, then print it and put it on the wall by the back door.',
     incidents:'Write what happened, when, and who was told not to come back. Date and facts only.',
     changeline:'Name what you are dropping and what you are adding, then follow the dated steps.',
+    pricelook:'Pick a way (barcode is fastest), then read the big price and the line under it. Show the customer turns the screen around with the price only.',
     pricecheck:'Run the check, then fix each line or mark it on purpose. Nothing changes in Shopify until you say so.',
     oldway:'Pick a task, tap Start, do it the way you do today, then tap Stop.',
     timeback:'Time saved per task, from your own timings. Blank until there are enough to trust.',
@@ -674,7 +675,7 @@
   };
   B.learnAt = Object.assign(B.learnAt || {}, {rules:['oneboss'], calls:['oneboss','upset'], handbook:['checklist'], knowhow:['checklist','aichats'],
     turnover:['sweep','restroom','sickclean'], units:['chemicals','leaks'], stays:['cash','writeoffs'], lines:['cash','compare'], duties:['records','salestax'],
-    usedin:['buyused','rarebooks'], intake:['rarebooks','buyused'], stack:['buyused'], talk:['wantbook','takeorder'], changeline:['pivot'],
+    usedin:['buyused','rarebooks'], intake:['rarebooks','buyused'], stack:['buyused'], pricelook:['pricelook','buyused'], talk:['wantbook','takeorder'], changeline:['pivot'],
     pricecheck:['salestax','shrink'], timeback:['checklist'], oldway:['checklist']});
   // After every script has run (a setTimeout here can fire before ramp.js has loaded).
   const addHelp = () => { if (A && A.addScreenTips) A.addScreenTips(HELP); };

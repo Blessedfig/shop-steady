@@ -2512,6 +2512,17 @@
       "prompt": "Winter afternoon. Camera D, the back room by the broom closet. Walt stands with his arms full of a tall stack of cardboard boxes of old books, beaming. More boxes are piled around him on the floor. June stands beside an open box holding her nose with one hand and raising the other palm toward Walt, alarmed; a few books in that box have fuzzy grey spots. Walt's cream mug sits on the receiving table. Placement, left to right: Walt, then June. They look at each other, nobody looks at the viewer."
     },
     {
+      "id": "sitcom-pricelook-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "walt"
+      ],
+      "where": "Price check lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon. Camera C, the counter. Sam stands behind the counter holding up a worn paperback in one hand and scratching his head with the other, unsure. Walt stands beside him holding a store tablet turned toward the viewer's side of the counter, showing one big price in plain digits, calm and pleased. Placement, left to right: Walt, then Sam. They look at the tablet, nobody looks at the viewer."
+    },
+    {
       "id": "sitcom-rarebooks-1",
       "size": "1536x1024",
       "setting": "shop",

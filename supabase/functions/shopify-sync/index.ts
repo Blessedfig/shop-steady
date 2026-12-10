@@ -104,7 +104,10 @@ Deno.serve(async req => {
     if (!u?.user?.email) return json({ error: "signin" }, 401);
     const { data: r } = await asUser.rpc("my_role");
     role = String(r ?? "");
-    if (role !== "owner" && role !== "manager") return json({ error: "manager-only" }, 403);
+    // The price checker (app/pricelook.js) only reads one item's price and count, so the whole team may ask.
+    // Cost goes back to managers and the owner only.
+    const readOnly = action === "price-look" && ["owner", "manager", "lead", "staff"].includes(role);
+    if (!readOnly && role !== "owner" && role !== "manager") return json({ error: "manager-only" }, 403);
     who = u.user.email.toLowerCase();
   }
   if (!conn?.access_token || !conn.shop) return json({ error: "not-connected" }, 409);
@@ -131,6 +134,93 @@ Deno.serve(async req => {
       throw new Error(JSON.stringify(j.errors).slice(0, 300));
     }
     return j.data;
+  }
+
+  // ---------- price check: one item's live price and count (any team member; cost for managers and the owner) ----------
+  // body: { action:"price-look", code:"9780...", title:"" }. Read-only: nothing in Shopify changes.
+  if (action === "price-look") {
+    if (who === "timer") return json({ error: "signin" }, 401);
+    const code = String(body.code ?? "")
+      .replace(/[^0-9A-Za-z-]/g, "")
+      .slice(0, 30);
+    const words = String(body.title ?? "")
+      .replace(/[^\p{L}\p{N} ']/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 80);
+    if (!code && words.length < 3) return json({ error: "nothing-to-look-up" }, 400);
+    const codes = [code];
+    // A 13-digit ISBN may be stored as the old 10-digit one, and the other way round.
+    if (/^97[89]\d{10}$/.test(code) && code.startsWith("978")) {
+      const b = code.slice(3, 12);
+      let t = 0;
+      for (let i = 0; i < 9; i++) t += (10 - i) * Number(b[i]);
+      const c = (11 - (t % 11)) % 11;
+      codes.push(b + (c === 10 ? "X" : String(c)));
+    }
+    const q = code
+      ? codes.map(c => `barcode:${c} OR sku:${c}`).join(" OR ")
+      : words
+          .split(" ")
+          .filter(w => w.length > 1)
+          .slice(0, 6)
+          .map(w => `title:${w.replace(/'/g, "")}*`)
+          .join(" AND ");
+    const seeCost = role === "owner" || role === "manager";
+    const V = `id title sku barcode price compareAtPrice
+        inventoryItem { tracked unitCost { amount }
+          inventoryLevels(first: 5) { nodes { location { name } quantities(names: ["available", "on_hand"]) { name quantity } } } }`;
+    const P = "title vendor status productType";
+    // By code: the variant itself. By words: the product title (Shopify's variant title is usually "Default Title").
+    // deno-lint-ignore no-explicit-any
+    let rows: { v: any; p: any }[];
+    if (code) {
+      const d = await gql(
+        `query($q: String!) { productVariants(first: 8, query: $q) { nodes { ${V} product { ${P} } } } }`,
+        {
+          q,
+        },
+      );
+      // deno-lint-ignore no-explicit-any
+      rows = (d.productVariants?.nodes ?? []).map((v: any) => ({ v, p: v.product }));
+    } else {
+      const d = await gql(
+        `query($q: String!) { products(first: 6, query: $q) { nodes { ${P} variants(first: 1) { nodes { ${V} } } } } }`,
+        {
+          q,
+        },
+      );
+      // deno-lint-ignore no-explicit-any
+      rows = (d.products?.nodes ?? []).flatMap((p: any) =>
+        (p.variants?.nodes ?? []).slice(0, 1).map((v: any) => ({ v, p })),
+      );
+    }
+    const hits = rows.map(({ v, p }) => {
+      // deno-lint-ignore no-explicit-any
+      const lv = (v.inventoryItem?.inventoryLevels?.nodes ?? []) as any[];
+      const qty = (n: string) =>
+        lv.reduce(
+          // deno-lint-ignore no-explicit-any
+          (a, l) => a + Number((l.quantities ?? []).find((x: any) => x.name === n)?.quantity ?? 0),
+          0,
+        );
+      return {
+        title: (p?.title ?? "") + (v.title && v.title !== "Default Title" ? " · " + v.title : ""),
+        vendor: p?.vendor ?? "",
+        type: p?.productType ?? "",
+        status: String(p?.status ?? "").toLowerCase(),
+        sku: v.sku ?? "",
+        barcode: v.barcode ?? "",
+        price: v.price == null ? null : Number(v.price),
+        compare_at: v.compareAtPrice == null ? null : Number(v.compareAtPrice),
+        tracked: !!v.inventoryItem?.tracked,
+        available: qty("available"),
+        on_hand: qty("on_hand"),
+        cost:
+          seeCost && v.inventoryItem?.unitCost?.amount != null ? Number(v.inventoryItem.unitCost.amount) : undefined,
+      };
+    });
+    return json({ hits, at: new Date().toISOString(), live: true });
   }
 
   // ---------- add a checked-in box to Shopify's counts (manager or owner, one press per box) ----------

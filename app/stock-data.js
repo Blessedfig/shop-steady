@@ -73,14 +73,49 @@
       ['Online used-book buyers are driven most by condition, then delivery cost and seller rating.', 'Ellegood & Riley, Information Discovery and Delivery, 2023 (234 people)', 'https://emerald.com/insight/content/doi/10.1108/IDD-05-2022-0037/full/html', 'some']],
     links:[['Inventory','#/inventory']],
     sources:['https://www.abaa.org/articles/identifying-first-editions','https://abaa.org/about-antiquarian-books/faq','https://emerald.com/insight/content/doi/10.1108/IDD-05-2022-0037/full/html','https://ilab.org/article/cabs-the-boot-camp-for-book-dealers'],
-    unsure:['Rare-book values move with collector fashions; check sold prices each time.']}
+    unsure:['Rare-book values move with collector fashions; check sold prices each time.']},
+  // Christian, Dec 10 2026: a price checker with a choice of Google Lens or the app's own reader (app/pricelook.js).
+  pricelook: {ch:'stock', ic:'💲', t:'"How much is this?": one price, the same way every time', min:3, who:'staff',
+    now:'It\'s the question you\'ll hear most at the counter. A quick, steady answer makes the store feel trustworthy; a guess (too low or too high) costs money or a customer.',
+    tip:'Scan the barcode first. No barcode: take a photo. Not a book and not in our system: Google Lens, then paste what it found.',
+    short:['Our own price comes first: if it\'s on the shelf, the price in Shopify is the price. Same answer from anyone, every day, so nobody gets a different number from a different person.',
+      'Not on the shelf: a new copy sells at the cover price, and the app says how fast we can get one. A used or old copy gets a used price with its reason in words you can repeat: what copies really sold for counts most, asking prices are cut first, otherwise a share of the cover price by condition.',
+      'Most old books aren\'t valuable just for being old (trade guidance), but some are. That\'s why an old book says "check sold prices" instead of trusting its 1979 cover price.'],
+    steps:['Open Price check (Stock, Shelves) or scan anything and tap 💲 Price check.',
+      'Pick a way: Scan the barcode (fastest), Photo (our reader), Google Lens, or Type it.',
+      'Read the big price and the line under it. That line is what you tell the customer if they ask why.',
+      'Used or old copy? Tap the condition. If it says "check sold prices", tap eBay sold and type two or three prices you see.',
+      'Tap Show the customer to turn the screen around: the price only, big.',
+      'Not in the store? Tap Order it for the customer.'],
+    numbers:[['New books','Sell at the cover price; the store\'s margin rule is set by the owner'],
+      ['Typical independent bookstore gross margin','About 47% (ABA ABACUS-18)'],
+      ['Asking prices online','Cut about a fifth before trusting them (the store\'s own rule)']],
+    roles:{staff:'Use the app\'s price. If it says check sold prices, or you\'re not sure, ask a manager before you say a number.',
+      lead:'Help with the sold-price check on old books; set aside anything that might be rare.',
+      manager:'Watch the margin line: a ⚠ means the shelf price doesn\'t keep the owner\'s rule. Fix the price in Shopify, or tell the owner.'},
+    deep:[
+      {t:'Why one way, every time', p:['Shoppers judge a price by the reason behind it: a price tied to a clear rule feels fair, a price that changes with who\'s asking feels like cashing in (Kahneman, Knetsch & Thaler, 1986). When every staff member gets the same answer from the same rule, nobody has to defend a number they made up.']},
+      {t:'Google Lens or our photo reader?', list:['Barcode: one second, exact edition, free. Old books and many gifts have none.',
+        'Our photo reader: reads covers, spines and copyright pages, and goes straight to our price and count. Needs the internet and uses a little paid AI per photo.',
+        'Google Lens: free and great at recognizing almost anything, but it can\'t hand its answer back to the app (copy and paste), its prices are other stores\' asking prices, and the photo goes to Google.']},
+      {t:'Used copies and new copies', p:['Most used-book buyers are readers who wouldn\'t have bought the book new at all: only about 16% of used sales replaced a new sale on Amazon (Ghose, Smith & Telang, 2006). So a fair used price adds sales rather than stealing them from the new shelf.']}],
+    ev:[['Shoppers judge prices by why they are set: passing on a cost is fair, cashing in on demand feels like gouging.', 'Kahneman, Knetsch & Thaler, American Economic Review, 1986', 'https://eml.berkeley.edu/~saez/course131/Kahneman-FairnessConstraintProfit-1986.pdf', 'strong'],
+      ['The typical independent bookstore\'s gross margin was 46.6% in ABA\'s ABACUS-18 report.', 'ABA, Highlights from the ABACUS-18 report', 'https://bookweb.org/node/574653', 'some'],
+      ['Books are rarely valuable only for age; value comes from importance, scarcity, demand and condition.', 'ABAA, Frequently asked questions', 'https://abaa.org/about-antiquarian-books/faq', 'thin'],
+      ['Only about 16% of used-book sales replace a new-book sale.', 'Ghose, Smith & Telang, Information Systems Research, 2006', 'https://ideas.repec.org/a/inm/orisre/v17y2006i1p3-19.html', 'strong']],
+    links:[['Price check','#/pricelook'],['Price a stack','#/stack'],['Price used books','#/usedin']],
+    sources:['https://eml.berkeley.edu/~saez/course131/Kahneman-FairnessConstraintProfit-1986.pdf','https://bookweb.org/node/574653','https://abaa.org/about-antiquarian-books/faq','https://ideas.repec.org/a/inm/orisre/v17y2006i1p3-19.html'],
+    unsure:['The 20% cut on asking prices and the condition shares are this store\'s own rules, not research. Google Lens and phone camera behavior change often; re-check the Lens steps every few months.']},
   };
   const V = {buyused:['augustus','I bought every box anyone brought me for a year. Then I spent the next year paying to haul them away. Make one offer, for the good ones.', 'roscoe','Tell them it\'s an offer, not an appraisal. Same words every time, and nobody feels cheated later.'],
-    rarebooks:['margot','Asking prices are hopes. Sold prices are facts.']};
+    rarebooks:['margot','Asking prices are hopes. Sold prices are facts.'],
+    pricelook:['margot','Same question, same answer, whoever is at the counter. That is what a price is.']};
   Object.entries(L).forEach(([k, l]) => { l.id = k; l.checked = CHECKED; const v = V[k];
     if (v) l.mentor = {lead:v[0], say:v[1], add:v[2] ? {id:v[2], say:v[3]} : null};
     l.deep.push({t:'The research behind it', list:l.ev.map(([f, who, , st]) => f+' ('+who+'; '+S[st].toLowerCase()+')')}); B.lessons[k] = l; });
   window.SSStockLearn = {
+    'lesson:pricelook': {exec:['Our Shopify price first; same answer from anyone.','Not on the shelf: new copy at cover, or order it.','Used or old: the used rule with its reason; old books need a sold-price check.','Show the customer hides cost and margin.'],
+      simple:[{t:'Open Price check.'},{t:'Scan the barcode.'},{t:'Read the big price.'},{t:'Used copy? Tap how it looks.'},{t:'Not sure? Ask a manager.'},{t:'Tap Show the customer.'}]},
     'lesson:buyused': {exec:['Be selective: most of a box won\'t sell (trade guidance).','One offer for the lot: about 25% cash or more in credit; say it\'s an offer, not an appraisal.','No mold, smoke or water damage on the shelf (conservation guidance).','Used books mostly add new readers (strong study). Owner evidence: taking everything cost time and made the store look like junk.'],
       simple:[{t:'Look through the whole box.'},{t:'Pick only books you can sell soon.'},{t:'Smell and look for mold or water damage.'},{t:'Make one offer: cash or store credit.'},{t:'Give back the rest kindly.'},{t:'Log what you paid.'}]},
     'lesson:rarebooks': {exec:['Value = importance, scarcity, demand, condition; not age (trade).','Number line: lowest number is the printing.','Use sold prices, not asking prices; second opinion over $100.','No stickers on rare books.'],
@@ -97,6 +132,15 @@
             rows:[['bad','Forty boxes at $10 each, mostly unsellable',400],['good','One offer for the 30 books you can sell',60]],
             note:'Example numbers. Trade guides expect only about 15% of a typical haul to be worth shelving or listing.'},
           learn:'Look through the whole box, pick what sells, make one offer, and keep mold off the shelf.', step:3}
+      ]},
+      'lesson:pricelook': {ep:'Make Me an Offer', trope:'The price made up on the spot', scenes:[
+        {at:'now', title:'Cold open', art:'sitcom-pricelook-1',
+          feel:{sam:'unsure: holding up a worn paperback, scratching his head', walt:'calm, pleased: turning the store tablet toward the customer'},
+          say:[['sam','Uh... five bucks? Three? What did I say last time?', 25], ['walt','Same as the tablet says. Same as anybody would say.', 75]],
+          numbers:{head:'A guessed price costs money both ways.',
+            rows:[['bad','A 1979 paperback guessed at its $1.95 cover price, when copies sold for $12',2],['good','Priced from what copies really sold for',12]],
+            note:'Example numbers from a real counter stack, Dec 2026.'},
+          learn:'Scan it, read the big price and the line under it, then show the customer.', step:3}
       ]},
       'lesson:rarebooks': {ep:'First Edition', trope:'The treasure in the attic', scenes:[
         {at:'now', title:'Cold open', art:'sitcom-rarebooks-1',
