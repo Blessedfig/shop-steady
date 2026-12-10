@@ -329,6 +329,7 @@
   // One line per screen: what it is for and the first thing to do. "?" shows it; guided mode shows it once by itself.
   const HELP = Object.assign({}, ...Object.entries(TIPS).map(([k, v]) => ({[k.slice(2)]:v})), {
     home:'The one thing to do next is at the top. Below it are the everyday jobs.',
+    order:'Tap what you are ordering: one book, a list, a restock, something new, or checking where an order is.',
     money:'How the store is doing, in one number up top. Tap a tile for the detail.', people:'Schedule, time clock, pay and training for the team.',
     stock:'What is on the shelves, what to reorder, and who you buy from.', grow:'Customers, plans and decisions.',
     handbook:'Read it top to bottom once: ten minutes. Anything wrong or missing? Tell a manager, or tap Edit if you are one.',

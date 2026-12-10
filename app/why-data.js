@@ -167,6 +167,7 @@
     inventory:['What\'s really on the shelves, so you order what sold and not what\'s sitting.', 'counts'],
     receiving:['Checking each box against the slip is the only chance to get credit for what\'s short or damaged.', 'counts'],
     allin:['Every box you paid for, matched to what came in, so nothing slips past the claim date.', 'counts'],
+    order:['Each kind of order has its own screen, so you don\'t have to know which one: say what you\'re ordering and the screen that does it opens, with the others one tap away.', 'counts'],
     orderlog:['Ordering a book you already ordered ties up cash in copies that sit; one list of what is coming from every vendor stops the double order before it happens.', 'counts'],
     talk:['You stay with the customer instead of walking off to a screen, or you step away on purpose while they keep browsing. Either way they get one honest number: list price, postage only if it\'s mailed and only what it costs, and a date. A clear, quick answer while they are still in the store is when people say yes.', 'speed'],
     usedin:['A used book that isn\'t in the system can\'t be counted, found or reordered, and a price written in pencil is a guess every time. A sticker with a barcode means one scan at the register, the same price rule for everyone, and Shopify knowing what is on the shelf.', 'counts'],
