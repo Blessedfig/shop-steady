@@ -410,8 +410,14 @@
   }
   function finish(v, id, room, g, p) {
     const secs = Math.round((Date.now() - g.start) / 1000), best = id !== 'whatifs' ? g.stars : g.right;
-    if (!g.won) { g.won = true; g.wonAt = Date.now(); g.secs = secs;
-      if (p) { const r = wk(p).rooms[id] = wk(p).rooms[id] || {}; r.at = new Date().toISOString(); r.tries = (r.tries || 0) + 1; r.best = Math.max(r.best || 0, best); r.secs = r.secs ? Math.min(r.secs, secs) : secs; A.save(); } }
+    const fresh = !g.won;
+    if (fresh) { g.won = true; g.wonAt = Date.now(); g.secs = secs; }
+    // Record it on every draw of the results until it is really in the week (round 5: a 5 of 5 vanished after a reload,
+    // when the first save was overwritten or the week wasn't found at that moment).
+    if (p) { const r = wk(p).rooms[id] = wk(p).rooms[id] || {};
+      if (fresh || !(r.best >= best) || !r.at || Date.parse(r.at) < g.wonAt - 1000) {
+        if (fresh || !r.at || Date.parse(r.at) < g.wonAt - 1000) { r.at = new Date(g.wonAt).toISOString(); r.tries = (r.tries || 0) + 1; }
+        r.best = Math.max(r.best || 0, best); r.secs = r.secs ? Math.min(r.secs, g.secs) : g.secs; A.save(); } }
     const mins = Math.floor(g.secs / 60) + ':' + String(g.secs % 60).padStart(2, '0');
     v.append(h('div', { class: 'card rw-win' + (id === 'closing' ? ' rw-dark' : '') }, h('h2', null, id === 'closing' ? '🌙 Lights out.' : id === 'sale' ? '🧾 First sale, done right.' : (g.right >= 4 ? '⚡ Handled.' : '⚡ Good practice.')),
       h('p', null, id === 'sale' ? 'Right total, right change, counted back so nobody can argue, a scam stopped and a return handled kindly. The real register\'s buttons are on the store\'s register guide; the thinking is the same.' : id === 'closing' ? 'The drawer\'s right, Lori gets her call, the reorder makes money, everyone\'s safe and the alarm is set. The store is ready for tomorrow.'

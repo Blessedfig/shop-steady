@@ -98,3 +98,8 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Returns starter rule now follows a working owner's habit: like new or unopened within 30 days is a full refund, longer or read is store credit (referee-data, knowhow-data).
 - Big bills: ask for something smaller or a card first (the morning drawer is short on change), then make it work and check $50/$100 (Ask how-to + Ring up a sale "Stuck?").
 - Ask edge function: answers from store rules and know-how first, then the app's own answers (sent as appHelp), then general practice; numbered steps; never invents codes. A missing store rule ends in "GAP: topic", which the app adds to the owner's Teach your store list. sw v150.
+
+## Dec 10, late: rounds 4 and 5 of the bot playtest (16 new people) and the A+ bar
+- Christian: "we might be a D+ right now, and we need an A+ product." Rubric in docs/improve/GRADE.md; every round now reports its grade.
+- Round 4 graded D+, round 5 D. Fixes for both are in this batch (see GRADE.md "Holding it back"), each with a check in tests/beginner-fixes-test.js. sw v152.
+- Test driver: the persona clock now keeps running across reopen/new device (it jumped back, which made punches look like the future).

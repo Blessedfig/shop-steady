@@ -214,6 +214,10 @@
     // 3b. The most urgent gap from the "What am I missing?" checkup (basics.js), managers and up.
     if (isMgr() && A.checkupGaps){ try { const g = A.checkupGaps().filter(x => x.level === 'urgent' || x.level === 'soon');
       if (g.length) return {kind:'gap', kicker:g[0].level === 'urgent' ? 'Worth doing this week' : 'Coming up', t:g[0].t, why:g[0].why, href:g[0].href, more:g.length - 1}; } catch(e){} }
+    // 3b. Nobody can open alone until the owner writes where the key is and how the alarm works (round 5: every bot
+    // stalled at the door). Managers and the owner see this until it's filled in.
+    if (isMgr() && window.SSShifts && SSShifts.openNoteMissing && A.viewOn('checklists')){ try { if (SSShifts.openNoteMissing())
+      return {kind:'gap', kicker:'Before anyone opens alone', t:'Fill in the Opening alone card', why:'Where the key is, the alarm panel and how many seconds, how staff get the code, who to text. Two minutes, and nobody stands at a locked door.', href:'#/checklists'}; } catch(e){} }
     // 4. Today's part of the weekly rhythm.
     const r = rhythmToday(); if (r.length) return {kind:'rhythm', kicker:'Today\'s job', t:r[0].t, href:r[0].href || '', rhythm:r[0], more:r.length - 1};
     return {kind:'clear', kicker:'All caught up', t:'Nothing waiting right now.', why:'Help a customer, face a shelf, or read how this store runs.', href:'#/handbook'};

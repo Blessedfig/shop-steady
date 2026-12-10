@@ -209,6 +209,28 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     ok(/Picked up where you left off/.test(await txt()) && (await page.locator('main textarea').first().inputValue()) === 'Project Hail Mary', 'a customer order survives a reload');
   } else ok(false, 'wantbook has a text box');
 
+  // 8. Round 5 (8 more bots): over-limit discount, decisions list, gift return, closing words, owner prompt
+  await open('staff', '#/away');
+  await page.locator('.sit-grid button', { hasText: /discount/i }).first().click(); await page.waitForTimeout(600);
+  await page.fill('.away-ans input[aria-label="Discount in percent"]', '20');
+  await page.locator('.away-ans button', { hasText: /^Check$/ }).click(); await page.waitForTimeout(300);
+  t = await txt();
+  ok(/You can offer up to 10% now/.test(t) && /Send to the owner \(needed today\)/.test(t), 'over the discount limit: offer what you can, and send it in one tap');
+  await page.locator('text=Send to the owner (needed today)').click(); await page.waitForTimeout(300);
+  ok(/Sent to the owner ✓/.test(await txt()), 'the send button confirms');
+  await open('staff', '#/away');
+  ok(/What you decided today/.test(await txt()), 'Need a decision? lists what I decided today');
+  await page.locator('.sit-grid button', { hasText: /refund/i }).first().click(); await page.waitForTimeout(600);
+  if (!(await page.locator('text=Gift receipt').count())) { await page.locator('.sit-grid button', { hasText: /refund/i }).first().click(); await page.waitForTimeout(600); }
+  for (const w of ['Like new or unopened', 'In the last 30 days', 'Gift receipt (it was a present)']) await page.locator('.away-ans button', { hasText: w }).first().click();
+  await page.waitForTimeout(200);
+  t = await txt();
+  ok(/Store credit, or swap it/.test(t) && /On the register:/.test(t), 'a gift return gets store credit, with the register steps');
+  await open('staff', '#/checklists');
+  await page.locator('.seg button', { hasText: /^Closing/ }).first().click(); await page.waitForTimeout(300);
+  ok(/we close in 10 minutes/.test(await txt()), 'the last-customer step carries the words to say');
+  ok(await page.evaluate(() => typeof SSShifts.openNoteMissing === 'function' && SSShifts.openNoteMissing() === true), 'the app knows the Opening alone card is still empty (owners get asked)');
+
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();
   console.log(fails ? fails + ' failed' : 'all passed');

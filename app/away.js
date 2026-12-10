@@ -34,13 +34,16 @@
     const q = {cond:null, when:null, rec:null}, out = h('div',{role:'status'});
     const Q = [['cond','How is it?',[['new','Like new or unopened'],['used','Looks read or used']]],
       ['when','When did they buy it?',[['in','In the last 30 days'],['old','Longer ago, or not sure']]],
-      ['rec','Proof they bought it here?',[['yes','Receipt, or I found it under their name'],['no','No receipt']]]];
+      ['rec','Proof they bought it here?',[['yes','Receipt, or I found it under their name'],['gift','Gift receipt (it was a present)'],['no','No receipt']]]];
+    // How to actually do it on the register (round 5: "it says store credit but not how").
+    const how = h('p',{class:'small'}, h('b',null,'On the register: '), 'Orders → find the sale (name, date or receipt number) → Return → pick the item → refund it to store credit or a gift card, or the way they paid. No sale to find? Sell them a gift card for the amount, and write why in the note below.');
     const say = () => {
       if (!q.cond || !q.when || !q.rec) return out.replaceChildren();
-      const full = q.cond === 'new' && q.when === 'in' && q.rec === 'yes';
-      out.replaceChildren(h('div',{class:'msg'}, h('b',null, full ? 'Full refund, the way they paid. ' : 'Store credit. '),
-        full ? 'Then check the amount below against your limit.' : q.rec === 'no' ? 'No receipt: first try their name on Customer pickup. Not found? Store credit at today\'s price, said kindly: "I can do store credit for it today."'
-          : 'Say it kindly: "I can give you store credit for it today." If they push back, take their name and number and the owner gets back to them.'));
+      const full = q.cond === 'new' && q.when === 'in' && q.rec === 'yes', gift = q.rec === 'gift' && q.cond === 'new';
+      out.replaceChildren(h('div',{class:'msg'}, h('b',null, full ? 'Full refund, the way they paid. ' : gift ? 'Store credit, or swap it for another book. ' : 'Store credit. '),
+        full ? 'Then check the amount below against your limit.' : gift ? 'The money goes to the person who has the gift, not back to the buyer\'s card.' : q.rec === 'no' ? 'No receipt: first try their name on Customer pickup. Not found? Store credit at today\'s price, said kindly: "I can do store credit for it today."'
+          : 'Say it kindly: "I can give you store credit for it today." If they push back, take their name and number and the owner gets back to them.'), how,
+        h('p',{class:'small'}, 'They don\'t want store credit? Stay kind: "I understand. Let me get the owner to look at it." Then tap ', h('a',{href:'#/needowner'},'I need the owner'), '.'));
     };
     return h('div',{class:'card soft'}, h('p',{class:'small'}, h('b',null, r ? 'Store rule: ' : 'Starter rule (the owner can change it in Store rules): '), r ? r.rule : start),
       ...Q.map(([k, t, opts]) => h('div',{class:'seg',role:'group','aria-label':t}, h('span',{class:'small'}, t+' '),
@@ -61,8 +64,12 @@
       box.append(h('p',null, L ? 'Up to '+fmtLim(key, L)+' is yours to decide. The owner set this so you don\'t have to wait.' : 'The owner hasn\'t set a limit for this, so it needs a yes from them or '+inCharge()+'.'),
         h('div',{class:'grid g2'}, h('label',{class:'f'}, key === 'discount' ? 'How much off (%)' : 'How much', amt), h('label',{class:'f'},'Note', note)),
         h('button',{class:'btn',type:'button',onclick:() => { const v = +amt.value || 0; if (!v) return toast('Enter the amount');
-          const ok = v <= L; log({amt:v, note:note.value.trim(), ok, lim:L});
-          out.replaceChildren(h('div',{class:'msg'+(ok ? '' : ' err')}, ok ? h('b',null,'Yes, go ahead. ') : h('b',null,'That\'s over the '+fmtLim(key, L)+' limit. '), ok ? 'It\'s written down for the owner to see. Nobody needs to call anyone.' : escal)); }},'Check'), out);
+          const ok = v <= L, n = note.value.trim(); log({amt:v, note:n, ok, lim:L});
+          // Over the limit used to dead-end at "ask the owner" (round 5): now say what you CAN do and send it in one tap.
+          const send = ok || !A.ownerAsk ? null : h('button',{class:'btn sm',type:'button',onclick:e => { A.ownerAsk(t+': '+fmtLim(key, v)+' asked, over the '+fmtLim(key, L)+' limit.'+(n ? ' '+n : ''), true); e.currentTarget.disabled = true; e.currentTarget.textContent = 'Sent to the owner ✓'; }}, 'Send to the owner (needed today)');
+          out.replaceChildren(h('div',{class:'msg'+(ok ? '' : ' err')}, ok ? h('b',null,'Yes, go ahead. ') : h('b',null,'That\'s over the '+fmtLim(key, L)+' limit. '),
+            ok ? 'It\'s written down for the owner to see. Nobody needs to call anyone.'
+              : h('span',null, L ? 'You can offer up to '+fmtLim(key, L)+' now, on your own: "I can do '+fmtLim(key, L)+' today, and I\'ll ask the owner about the rest." ' : '', escal), send)); }},'Check'), out);
       const rid = key === 'refund' ? 'returns' : key === 'discount' ? 'discount' : null, r = rid && A.storeRules && A.storeRules().find(x => x.sid === rid);
       if (key === 'refund') box.insertBefore(returnHelp(r), box.children[1]);
       else if (r) box.append(h('p',{class:'small'}, h('b',null,'Store rule: '), r.rule, r.you ? ' Why: '+r.you : ''));
@@ -161,6 +168,13 @@
     // The answer opens where the eye is (zero-experience test, Dec 10: it drew far below the tapped button).
     if (s){ const ans = answerFor(s); ans.classList.add('away-ans'); ans.setAttribute('tabindex','-1'); v.append(ans);
       if (jump){ jump = false; setTimeout(() => { ans.scrollIntoView({block:'start', behavior:'smooth'}); ans.focus({preventScroll:true}); }, 30); } }
+    // What I decided today, so a "written down for the owner" is something you can see (round 5: "I can't find it").
+    const mine = HB().awayLog.filter(x => x.by === A.me() && String(x.at).slice(0, 10) === new Date().toISOString().slice(0, 10)).slice(0, 8);
+    if (mine.length) v.append(h('section',{class:'card','aria-label':'What you decided today'}, h('h2',null,'What you decided today'),
+      h('ul',{class:'list'}, mine.map(x => { const st = R.SITUATIONS.find(y => y[0] === x.sit) || [];
+        return h('li',null, h('span',null, (st[2] || x.sit)+(x.amt ? ': '+fmtLim(st[4], x.amt) : '')+(x.note ? ' · '+x.note : '')), ' ',
+          h('span',{class:'chip'+(x.ok === false ? ' amber' : '')}, x.ok === false ? 'Over the limit' : x.seen ? 'Owner saw it' : 'Written down')); })),
+      h('p',{class:'small muted'},'The owner sees these too.')));
     if (isMgr()) ownerPart(v);
   }
   // The card on Today (and the Front desk home) while the owner is away; for the owner, what waits for them.

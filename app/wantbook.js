@@ -842,7 +842,23 @@
       setTimeout(keepDraft, 0);
     });
     v.addEventListener('change', () => setTimeout(keepDraft, 0));
-    if (d.back) v.append(h('p', { class: 'msg', role: 'status' }, 'Picked up where you left off.'));
+    if (d.back)
+      v.append(
+        h(
+          'p',
+          { class: 'msg', role: 'status' },
+          'Picked up where you left off: ' +
+            ([
+              d.needBy ? 'needed by ' + A.fmtDate(d.needBy) : '',
+              d.ask ? '"' + String(d.ask).slice(0, 40) + '"' : '',
+              d.name,
+              d.contact,
+            ]
+              .filter(Boolean)
+              .join(', ') || 'nothing typed yet') +
+            '. Check it, then carry on.',
+        ),
+      );
     // 1. needed by
     v.append(
       h(
