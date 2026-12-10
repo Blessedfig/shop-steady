@@ -101,7 +101,6 @@
   A.papersLoad = load;
   A.papersStatus = status; // the paper binder lists each paper as on file, paper copy or missing
 
-
   // ---------- saving ----------
   const safe = n =>
     String(n || 'file')
