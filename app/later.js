@@ -74,6 +74,7 @@
     'security-data.js',
     'staysafe-data.js',
     'emergency-data.js',
+    'binder-data.js',
     'upkeep-data.js',
     'rental-data.js',
     'social-learn-data.js',
@@ -145,7 +146,8 @@
     'changeline-data.js',
     'changeline.js',
     'trial.js',
-    'timing.js'
+    'timing.js',
+    'binder.js'
   ];
   window.SSLater = LATER;
   let left = LATER.length;
