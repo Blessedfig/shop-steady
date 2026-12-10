@@ -103,4 +103,23 @@ module.exports = {
   stress2: {port:47810, email:'staff@test.local', device:phone, seed:'none', db:'pt_stress',
     who:'Kayla on her phone, working at the same time as Max (persona stress) in the same store. Driven by the same agent as stress.',
     week:['See stress.']},
+  // ---- "What do I do right now?" (Dec 9): one moment each, measured in taps to the right first action ----
+  // setupDevice runs in the page after sign-in (a shift today, a punch, ...). Seeds as above.
+  rn_shift: {port:47811, email:'staff@test.local', device:phone, seed:'lived', db:'pt_rn_shift', clock:'09:55',
+    setupDevice:() => { const A = SSApp, S = A.state(), s = S.site, t = A.isoDay(new Date()), X = S.shifts;
+      X.sched[s] = (X.sched[s] || []).filter(x => x.date !== t).concat([{id:'sc-k', who:'Kayla', date:t, start:'10:00', end:'16:00'}]); A.save(); A.route(); },
+    who:'Kayla, 16, Front desk, second Saturday on the job. Her own phone. Skims, taps fast, never reads long text.',
+    week:['It is 9:55 on Saturday and you just walked into work. Open the app and do the first thing you are supposed to do.']},
+  rn_owner: {port:47812, email:'owner@test.local', device:phone, seed:'lived', db:'pt_rn_owner', clock:'08:10',
+    who:'Olive, 52, owns the store, has run it 9 years. Checks the app on her phone with coffee at 8:10 before opening. Busy, wants the gist in seconds.',
+    week:['It is 8:10 in the morning. Open the app and find out how the store did yesterday and the most important thing that needs you today, then start on it.']},
+  rn_counter: {port:47813, email:'staff@test.local', device:phone, seed:'lived', db:'pt_rn_counter', clock:'13:30',
+    setupDevice:() => { const A = SSApp, S = A.state(), s = S.site, t = A.isoDay(new Date()), X = S.shifts, me = (X.team[s] || []).find(p => p.n === 'Kayla');
+      X.sched[s] = (X.sched[s] || []).filter(x => x.date !== t).concat([{id:'sc-k', who:'Kayla', date:t, start:'10:00', end:'16:00'}]);
+      X.punches[s] = (X.punches[s] || []).concat([{id:'pu-k', pid:me && me.id, who:'Kayla', in:new Date(t+'T10:00:00').toISOString(), brk:0, via:'phone'}]); A.save(); A.route(); },
+    who:'Kayla, 16, Front desk, mid-shift on a busy Saturday, clocked in since 10. A customer is standing at the counter.',
+    week:['A customer at the counter asks for "Iron Flame" by Rebecca Yarros, which is not on the shelf. Her name is Barb, 715-555-0142. Take it down in the app so the store can order it, as fast as you can.']},
+  rn_new: {port:47814, email:'owner@test.local', device:phone, seed:'empty', db:'pt_rn_new', clock:'10:00',
+    who:'Dottie, 58, just bought a small gift-and-book shop that already sells through Shopify. First time opening this app, on her phone. Nervous about messing something up.',
+    week:['You just signed in to this app for the first time. Do the first thing it wants you to do to get your store going.']},
 };

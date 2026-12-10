@@ -218,15 +218,30 @@
     if (owner && /^No shift/.test(line)) line = ''; // owners aren't on the schedule; "No shift for you today" read as wrong (Dec 9)
     v.append(h('div',{class:'simplehead'}, h('h1',{class:'simplehi'}, hello()),
       h('p',{class:'muted'}, new Date().toLocaleDateString(undefined, WEEKDAY) + (line ? ' · '+line : '')), nameAsk()));
-    // Your own phone, linked on Team: clock in or out right here, one tap (shifts.js).
-    const ho = window.SSApp.handoffCard ? window.SSApp.handoffCard() : null; if (ho) v.append(ho); // the last shift's note comes first
-    const aw = window.SSApp.awayCard ? window.SSApp.awayCard() : null; if (aw) v.append(aw); // the owner is away: who's in charge, ask the app first
-    const mc = window.SSApp.myClock ? window.SSApp.myClock() : null; if (mc) v.append(mc);
+    // "What do I do right now?" one answer, by moment (Christian, Dec 9: the most intuitive first thing):
+    //   starting a shift  -> a big Clock in, then this shift's checklist
+    //   a job waiting     -> the one next step (checklist, plan), then the customer box
+    //   at the counter    -> "A customer wants…" with Scan, first
+    // Everything else sits under it and in the buttons.
+    const A = window.SSApp, cs = A.clockState ? A.clockState() : null;
+    let nx = null; try { nx = window.SSRamp && SSRamp.nextUp(); } catch(e){}
+    const nextCard = () => window.SSJune ? SSJune.home() : window.SSRamp ? SSRamp.card() : null;
+    const jot = () => A.quickJot ? A.quickJot() : null;
+    const add = el => { if (el) v.append(el); };
+    let mc = null;
+    const starting = !!(cs && !cs.in && cs.shiftToday);
+    if (starting){ mc = cs.card(true); add(mc); if (nx && nx.kind !== 'clear') add(nextCard()); }
+    else if (nx && nx.kind !== 'clear'){ add(nextCard()); add(jot()); }
+    else add(jot());
+    const below = starting ? null : A.myClock ? A.myClock() : null; if (below) mc = below;
+    const ho = A.handoffCard ? A.handoffCard() : null; if (ho) v.append(ho); // the last shift's note
+    const aw = A.awayCard ? A.awayCard() : null; if (aw) v.append(aw); // the owner is away: who's in charge, ask the app first
+    if (below) v.append(below); // clock out and breaks, under the main thing
     const tile = (k, ic, t, href, cls) => { const b = badgeOf(k);
       return h('a',{class:'tile big'+(cls ? ' '+cls : ''),href:href || '#/'+k,'aria-label':b ? t+', '+b.t : null}, icon(k, ic), h('b',null,t),
         b ? h('span',{class:'badge'+(b.hot ? ' hot' : ''),'aria-hidden':'true'}, b.t) : null); };
     // One thing at a time: the end-of-day recap and "Do this next" (ramp.js) sit above the buttons.
-    if (window.SSRamp){ const m = SSRamp.askMode && SSRamp.askMode(); if (m) v.append(m); const r = SSRamp.recap(); if (r) v.append(r); const c = window.SSJune ? SSJune.home() : SSRamp.card(); if (c) v.append(c); }
+    if (window.SSRamp){ const m = SSRamp.askMode && SSRamp.askMode(); if (m) v.append(m); const r = SSRamp.recap(); if (r) v.append(r); }
     const rf = window.SSTraining && SSTraining.refreshCard ? SSTraining.refreshCard() : null; if (rf) v.append(rf); // spaced quick-check refresher (training.js)
     // On a new person's first days, buttons their plan hasn't reached yet wait under "More" (never locked).
     const later = window.SSRamp && SSRamp.simpleLater ? SSRamp.simpleLater() : null;

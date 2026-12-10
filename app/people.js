@@ -26,6 +26,7 @@
   ];
 
   function P(){ const s = S(); s.people = s.people || {vendors:{}, customers:{}, margin:{tiers:[[50,0.45],[200,0.35],[500,0.28],[1e9,0.22]], ship:0}};
+    s.people.vendors = s.people.vendors || {}; s.people.customers = s.people.customers || {}; // partial saved data (a synced copy without one of them)
     const site = S().site;
     if (!s.people.vendors[site]){ const list = (A.site().type === 'bookstore' ? BOOK_VENDORS : []).concat(GENERAL_VENDORS);
       s.people.vendors[site] = list.map(v => Object.assign({id:uid(), status:'Applying', contact:'', email:'', phone:'', min:'', notes:''}, v)); }

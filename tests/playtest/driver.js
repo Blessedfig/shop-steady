@@ -23,6 +23,8 @@ async function open(fresh){
   if (ctx) await ctx.close().catch(() => {});
   ctx = await B.newDevice(br, ROOT, P.device.mobile ? {viewport:P.device.viewport, hasTouch:true, isMobile:true, deviceScaleFactor:1} : {viewport:P.device.viewport});
   page = await ctx.newPage();
+  // A persona can start at a time of day (P.clock = 'HH:MM', today): the app's clock starts there and runs on.
+  if (P.clock){ const d = new Date(); const [hh, mm] = P.clock.split(':').map(Number); d.setHours(hh, mm, 0, 0); await page.clock.install({time:d}); }
   page.on('dialog', async d => { errs.push('[browser pop-up ' + d.type() + '] ' + d.message()); log({dialog:d.message()}); d.type() === 'prompt' ? await d.accept(P.promptAnswer || '') : await d.accept(); });
   page.on('pageerror', e => { errs.push('[page error] ' + e.message); });
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errs.push('[console] ' + m.text().slice(0, 200)); });
@@ -54,7 +56,7 @@ async function look(full){
         const t = el.type || 'text';
         if (t === 'checkbox' || t === 'radio') d = `[${t}${el.checked ? ' ✓' : ''}] ${label(el).slice(0, 90)}`;
         else if (t === 'file') d = `[file picker] ${label(el).slice(0, 80)}`;
-        else d = `[${tag === 'textarea' ? 'text box' : t + ' field'}] ${label(el).slice(0, 80)}${el.value ? ' = "' + el.value.slice(0, 40) + '"' : ''}`;
+        else d = `[${tag === 'textarea' ? 'text box' : t + ' field'}] ${label(el).slice(0, 80)}${el.value ? ' = "' + el.value.slice(0, 120) + '"' : ''}`;
       } else if (tag === 'select'){
         d = `[dropdown] ${label(el).slice(0, 60)} = "${(el.selectedOptions[0] || {}).text || ''}" options: ${[...el.options].slice(0, 12).map(o => o.text.trim()).join(' | ')}`;
       } else {

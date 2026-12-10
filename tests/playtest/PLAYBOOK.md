@@ -68,3 +68,10 @@ both, the manager's tablet and Kayla's phone in the same store at once). Add the
 `PGDATABASE=pt_fix node tests/playtest/fixes-test.js` (a database seeded 'lived', e.g. `KEEP_DB=1 bash tests/playtest/run.sh`
 then copy one) checks: checklist credit, double-tap clock in, hours headline, expense $0 / huge amount / Remove + Undo,
 store-mode lock, plain outside-service message, book lookup down -> saved request, receiving Received + Damaged in a row.
+
+## "What do I do right now?" personas (Dec 9)
+
+`rn_shift`, `rn_owner`, `rn_counter`, `rn_new`: one moment each (starting a shift at 9:55, the owner at 8:10, the counter
+mid-shift with a customer waiting, a brand-new store's first open), each with one goal, measured in taps to the right
+first action. `clock:'HH:MM'` in personas.js starts the app's clock at that time today. Results and before/after
+pictures: /mnt/project-files/opening-screen/right-now-playtest-results.md.

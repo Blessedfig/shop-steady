@@ -93,7 +93,8 @@ ok(p[0] && p[0].phone === '800-733-3000' && p[0].lines.length === 2 && p[0].line
   if (OUT) await page.locator('section[aria-label="Did we order it?"]').screenshot({ path: path.join(OUT, 'glance-3-did-we-order-phone.png') });
   await page.click('button:has-text("Got it")'); await page.waitForTimeout(250);
   ok(!/New booking: Pat/.test(await txt()), '"Got it" moves the new booking off Needs you now');
-  await page.evaluate(() => { location.hash = '#/home'; }); await page.waitForTimeout(3500);
+  // a store past "Start here" (a brand-new store's Today shows only Connect Shopify, Dec 9)
+  await page.evaluate(() => { const S = SSApp.state(); S.setup[S.site] = S.setup[S.site] || {}; S.setup[S.site].quick = { step: 5, done: true }; SSApp.save(true); location.hash = '#/home'; }); await page.waitForTimeout(3500);
   ok(await page.locator('a.gltoday').count() === 1 && /need.* you now/.test(await page.textContent('a.gltoday')), 'Today has the one-line Everything at a glance link with what is waiting');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'glance-4-today-link-phone.png') });
   await page.evaluate(() => { SSApp.state().tier = 'staff'; SSApp.save(true); location.hash = '#/glance'; }); await page.waitForTimeout(300);

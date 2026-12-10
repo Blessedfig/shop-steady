@@ -252,8 +252,12 @@ ok(!state.cashflow.s1.bills.some(b => b.id.startsWith('acct-')), 'Nothing due: t
   await page.click('text=Use this');
   await page.waitForTimeout(300);
   ok(/In Bills and accounts/.test(await txt()), "Cash forecast lists the accounts' due dates, linked back to Bills");
-  // Today: something due soon shows in "needs you"
+  // Today: something due soon shows in "needs you" (a store past "Start here": a brand-new store's Today shows only Connect Shopify, Dec 9)
   await page.evaluate(() => {
+    const S = SSApp.state();
+    S.setup[S.site] = S.setup[S.site] || {};
+    S.setup[S.site].quick = { step: 5, done: true };
+    SSApp.save(true);
     location.hash = '#/home';
   });
   await page.waitForTimeout(300);

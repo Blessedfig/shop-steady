@@ -141,7 +141,12 @@
     const today = isoDay(new Date()), y = addDays(today, -1), s = await sales(y, today);
     if (!s || !s.lines || !(s.net > 0)) return null;
     const g = window.SSAreas.greeting ? window.SSAreas.greeting() : 'Hello';
-    return {n:money(s.net).replace(/\.\d\d$/,''), label:'in sales yesterday', sub:g+'. Here\'s the one next step; the rest can wait a minute.'};
+    // Next to the same day last week (Christian, Dec 9: one line, how yesterday went), so a slow Tuesday isn't compared to a Saturday.
+    const wk = await sales(addDays(y, -7), addDays(today, -7)), day = new Date(y+'T12:00:00').toLocaleDateString(undefined, {weekday:'long'});
+    let vs = '';
+    if (wk && wk.lines && wk.net > 0){ const pct = Math.round((s.net - wk.net) / wk.net * 100);
+      vs = Math.abs(pct) < 3 ? 'About the same as last '+day : (pct > 0 ? 'Up ' : 'Down ')+Math.abs(pct)+'% from last '+day+' ('+money(wk.net).replace(/\.\d\d$/,'')+')'; }
+    return {n:money(s.net).replace(/\.\d\d$/,''), label:'in sales yesterday', sub:(vs ? vs+'. ' : '')+g+'.'};
   }
   // Mondays (Christian, Dec 6): Today leads with how last week really went, next to the week before, one tap to the details.
   // A week that came out ahead leads with what was left over; a short week leads with sales and says the shortfall plainly.

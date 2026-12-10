@@ -1,9 +1,8 @@
 // The app's help, as a conversation. Like texting someone who knows the store.
 // No character on the opening screen (Christian, Dec 9: "who the hell is June?"): the cast is met in the lessons, so
 // the helper here is plain and generic. The file keeps its old name (SSJune) so the rest of the app needs no change.
-// - On Today and the Front desk home: a "Next up" card (ramp.js nextUp, with Go) and a one-line "Ask a question" box;
-//   tap-to-reply prompts ("A customer is asking…", "Something's broken"…) show once the box is tapped.
-// - On every other screen, a small round "?" button in the corner opens the same conversation in a sheet. It tucks
+// - On Today and the Front desk home: a "Next up" card (ramp.js nextUp, with Go). Nothing else (Dec 9: one main thing).
+// - On every screen, Today included, a small round "?" button in the corner opens the same conversation in a sheet. It tucks
 //   away while the page scrolls so it never sits on a lesson, a comic or a quote (Christian, Dec 9: "it's in the way").
 // - Answers come instantly from what the app already knows (no internet or AI needed): the person's plan, "How this
 //   store runs" (hours, who to call, what the old manager knew), each screen's how-to, the guides and the lessons.
@@ -178,7 +177,7 @@
     const wrap = h('div',{class:'todayhelp'});
     if (x){
       const clear = x.kind === 'clear', acts = [];
-      if (x.href && x.href !== '#/home') acts.push(h('a',{class:'btn nextgo',href:x.href}, clear ? 'How this store runs' : 'Go'));
+      if (x.href && x.href !== '#/home') acts.push(h('a',{class:'btn nextgo',href:x.href}, clear ? 'How this store runs' : x.go || 'Go'));
       if (x.kind === 'plan') acts.push(h('button',{class:'btn ghost nextdid',type:'button',onclick:() => { R.tick(x.plan, x.task.id, true); toast('Ticked off. On to the next one.'); A.route(); }}, x.task.href === '#/home' ? 'Done for today' : 'I did this'));
       if (x.kind === 'rhythm') acts.push(h('button',{class:'btn ghost nextdid',type:'button',onclick:() => { A.handbook.HB().rhythmDone[x.rhythm.id] = A.isoDay(new Date()); A.save(); A.route(); }}, 'Done'));
       const why = clear ? x.why : [x.why, x.min ? 'About '+x.min+' minutes.' : '', x.more ? 'Then '+x.more+' more after this.' : ''].filter(Boolean).join(' ');
@@ -188,11 +187,10 @@
         h('h2',{class:'nexttitle'}, clear ? 'Nothing waiting right now' : x.t),
         why ? h('p',{class:'nextwhy'}, why) : '',
         pr ? h('div',{class:'nextbar'}, h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+Math.round(100*pr.done/pr.all)+'%'})), h('a',{href:'#/ramp',class:'small'}, pr.done+' of '+pr.all+' done')) : '',
-        acts.length ? h('div',{class:'row'}, acts) : ''));
+        acts.length ? h('div',{class:'row'}, acts, x.alt ? h('a',{class:'nextalt small',href:x.alt[1]}, x.alt[0]) : '') : ''));
     }
-    const pn = panel('home', () => [], {chipsLater:true, inputFirst:true, noNext:!!x});
-    wrap.append(h('section',{class:'card june askcard','aria-label':'Ask a question'}, pn.el));
-    return wrap;
+    // Questions go through the small "?" in the corner, on Today too: one main thing on the opening screen (Dec 9).
+    return wrap.childNodes.length ? wrap : null;
   }
 
   // Every other screen: a small round "?" in the corner opens the same conversation in a sheet.
@@ -214,7 +212,7 @@
   function placeFab(){
     if (!fab){ fab = h('button',{class:'btn fab junefab',type:'button','aria-label':'Ask a question',title:'Ask a question',onclick:openSheet}, h('span',{'aria-hidden':'true'},'?')); document.body.append(fab); }
     const app = document.getElementById('app');
-    fab.hidden = !app || app.hidden || curView() === 'home' || !!(sheet && !sheet.hidden);
+    fab.hidden = !app || app.hidden || !!(sheet && !sheet.hidden);
   }
   // Tuck the corner buttons away while the page moves, so they never sit on top of what someone is reading;
   // they come back when scrolling stops (and at the very bottom of the page, where nothing is left under them).

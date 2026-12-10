@@ -250,8 +250,12 @@ ok(
     before === (await page.evaluate(() => SSApp.state().people.customers[SSApp.state().site].length)),
     'The sample store refuses to take real customers',
   );
-  // Today has the search box
+  // Today has the search box (a store past "Start here": a brand-new store's Today shows only Connect Shopify, Dec 9)
   await page.evaluate(() => {
+    const S = SSApp.state();
+    S.setup[S.site] = S.setup[S.site] || {};
+    S.setup[S.site].quick = { step: 5, done: true };
+    SSApp.save(true);
     location.hash = '#/home';
   });
   await page.waitForTimeout(300);

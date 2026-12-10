@@ -61,6 +61,14 @@
         t = m[2];
       }
     }
+    // "Iron Flame by Rebecca Yarros - Barb 715-555-0142": a name typed just before the phone, after a dash, comma or "for"
+    if (!n && c) {
+      const m = t.match(/^(.+?)\s*(?:[-–—,;]|\bfor\b)\s*([A-Z][\w'’-]+(?:\s[A-Z][\w'’-]+)?)[\s,.;-]*$/);
+      if (m && !/\bby$/i.test(m[1].trim())) {
+        n = m[2];
+        t = m[1];
+      }
+    }
     t = t.replace(/^(?:the book|a book called|book)\s+/i, '').replace(/[\s,.;-]+$/, '');
     return { text: t, name: n, contact: c };
   }
@@ -90,7 +98,14 @@
       );
     }
     A.save();
-    toast('Saved' + (s.name ? ' for ' + s.name : '') + '. Sort it later.');
+    // Say back exactly what was kept, so a rushed person at the counter can trust it (bot playtest, Dec 9).
+    toast(
+      'Saved: ' +
+        s.text.slice(0, 60) +
+        (s.name ? ' · for ' + s.name : '') +
+        (s.contact ? ' · ' + s.contact : '') +
+        '. Sort it later.',
+    );
     return s;
   }
   // The one-line box at the top of Today (areas.js): type and Enter, or open the full screen to talk or scan.
@@ -100,7 +115,7 @@
       type: 'text',
       maxlength: '400',
       autocomplete: 'off',
-      placeholder: 'A customer wants… (title, author, their name)',
+      placeholder: 'Title, author, their name and phone',
       'aria-label': 'A customer wants',
     });
     const go = () => {
@@ -116,14 +131,31 @@
       }
     });
     const n = here().filter(x => x.status === 'new').length;
+    // Scan right here (Dec 9, the counter moment): the book's title and ISBN drop into the box.
+    const camBox = h('div', { class: 'camwrap' });
+    const scanned = async code => {
+      const r = await A.scanner.lookup(code);
+      const t = (r.title ? A.scanner.label(r) + ' ' : '') + (r.isbn ? 'ISBN ' + r.isbn : r.code);
+      box.value = box.value.trim() ? box.value.trim() + ', ' + t : t;
+      box.focus();
+    };
+    if (A.scanner) A.scanner.listen(box, scanned);
     return h(
       'div',
-      { class: 'card soft' },
-      h('div', { class: 'quickjot' }, box, h('button', { class: 'btn sm', type: 'button', onclick: go }, 'Save')),
+      { class: 'card soft jotcard' },
+      h('b', { class: 'jothead' }, 'A customer wants…'),
+      h(
+        'div',
+        { class: 'quickjot' },
+        box,
+        h('button', { class: 'btn sm', type: 'button', onclick: go }, 'Save'),
+        A.scanner ? A.scanner.camButton(scanned, camBox, { once: true, camText: '📷 Scan' }) : null,
+      ),
+      camBox,
       h(
         'p',
         { class: 'small muted' },
-        h('a', { href: '#/jot' }, 'Talk or scan instead'),
+        h('a', { href: '#/jot' }, 'More room: name, phone, or talk'),
         n && A.viewOn('wants') ? [' · ', h('a', { href: '#/wants' }, n + ' waiting to sort')] : null,
       ),
     );
