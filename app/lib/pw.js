@@ -213,7 +213,9 @@
   }
 
   // Call after a successful sign-in and access check.
-  function afterSignIn(sb, user, how) {
+  // With opts.nudge, the "choose a password" ask is handed to the app (a quiet line on Today) instead of a
+  // pop-up over the first screen. nudge(open, later) gets a function that opens the dialog and one for "Not now".
+  function afterSignIn(sb, user, how, opts) {
     if (how === 'password') {
       if (!hasPassword(user)) sb.auth.updateUser({ data: { password_set: true } });
       return;
@@ -222,7 +224,17 @@
     try {
       later = Date.now() - (+localStorage.getItem('sspw-later') || 0) < 7 * 864e5;
     } catch (e) {} // "Not now" holds a week on this device
-    if (!hasPassword(user) && !later) dialog(sb, user, 'first');
+    if (hasPassword(user) || later) return;
+    if (opts && opts.nudge)
+      opts.nudge(
+        done => dialog(sb, user, 'first', done),
+        () => {
+          try {
+            localStorage.setItem('sspw-later', String(Date.now()));
+          } catch (e) {}
+        },
+      );
+    else dialog(sb, user, 'first');
   }
 
   // Likely typos in the email address (".con" for ".com", "gmial" for "gmail" ...). Returns the suggested address or ''.

@@ -91,7 +91,7 @@
     const re = sh.connected && (sh.missing_scopes || []).length;
     return h('div',null,
       h('p',{class:'small'}, re ? 'Shopify is connected, but rewards and customer memory need two more permissions (customers, discounts). Connect once more and tap Install; nothing else changes.'
-        : 'Type your .myshopify.com address and tap Connect. Shopify asks you to approve (it may ask for your passkey: that\'s just your Shopify sign-in), then sends you back.'),
+        : 'Type your shop\'s name in Shopify (the word after /store/ when you\'re signed in at admin.shopify.com) and tap Connect. Shopify asks you to approve (it may ask for your passkey: that\'s just your Shopify sign-in), then sends you back.'),
       h('div',{class:'row'}, h('a',{class:'btn sm',href:'#/shopify'}, re ? 'Reconnect Shopify' : 'Connect Shopify')));
   }
   function youBody(){

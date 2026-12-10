@@ -212,6 +212,14 @@
     box.append(h('button',{class:'linkbtn small',type:'button',onclick:open},'What should we call you?'));
     return box;
   }
+  // After an emailed-code sign-in with no password yet: one quiet line on Today, never a pop-up over it (Dec 10).
+  function pwLine(){
+    const n = window.SSApp.pwNudge; if (!n) return null;
+    const gone = () => { window.SSApp.pwNudge = null; route(); };
+    return h('p',{class:'pwline small'}, '🔑 Choose a password, so next time you can sign in without waiting for an email. ',
+      h('button',{class:'linkbtn',type:'button',onclick:() => n.open(gone)},'Choose one'), ' · ',
+      h('button',{class:'linkbtn',type:'button',onclick:() => { n.later(); gone(); }},'Not now'));
+  }
   function simpleHome(v){
     const owner = window.SSApp.myRole === 'owner' || (window.SSApp.demo && RANK[S.tier] >= RANK.owner);
     let line = badges._today ? (() => { try { return badges._today(); } catch(e){ return ''; } })() : '';
@@ -237,6 +245,7 @@
     const ho = A.handoffCard ? A.handoffCard() : null; if (ho) v.append(ho); // the last shift's note
     const aw = A.awayCard ? A.awayCard() : null; if (aw) v.append(aw); // the owner is away: who's in charge, ask the app first
     if (below) v.append(below); // clock out and breaks, under the main thing
+    add(pwLine());
     const tile = (k, ic, t, href, cls) => { const b = badgeOf(k);
       return h('a',{class:'tile big'+(cls ? ' '+cls : ''),href:href || '#/'+k,'aria-label':b ? t+', '+b.t : null}, icon(k, ic), h('b',null,t),
         b ? h('span',{class:'badge'+(b.hot ? ' hot' : ''),'aria-hidden':'true'}, b.t) : null); };
@@ -285,6 +294,8 @@
   };
 
   function renderNav(view){
+    // The header names the store you're in (Dec 10: "Downtown Stube" vs the store's name read as two different shops).
+    const bn = $('brandName'); if (bn){ const sn = (site().name || '').trim() || 'Downtown Stube'; if (bn.textContent !== sn){ bn.textContent = sn; bn.classList.toggle('long', sn.length > 14); } }
     const nav = $('nav'); nav.textContent = '';
     if (window.SSAreas && !simple()) return window.SSAreas.nav(nav, view);
     Object.keys(VIEWS).filter(listed).filter(k => k !== 'modules' || S.tier === 'owner')
@@ -587,7 +598,7 @@
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
   window.SSApp = {D, h, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
-    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, firstName,
+    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, firstName, pwLine,
     needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------
@@ -673,7 +684,8 @@
     $('whoEmail').textContent = user.email || ''; $('gate').hidden = true; $('app').hidden = false;
     if (window.SSApp.sync) try { await window.SSApp.sync.start(sb); } catch(e){ console.error(e); }
     fillSwitchers(); route();
-    if (window.SSPw) SSPw.afterSignIn(sb, user, how);
+    // No pop-up over the first screen: the password ask waits as one quiet line on Today (A.pwLine).
+    if (window.SSPw) SSPw.afterSignIn(sb, user, how, {nudge:(open, later) => { window.SSApp.pwNudge = {open, later}; if (!location.hash || /^#\/home\b/.test(location.hash)) route(); }});
   }
   // Start once every module script has run: a quick sign-in check could otherwise finish before sync.js loads,
   // leaving the device unsynced and at whatever level it last showed.

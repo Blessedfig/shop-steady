@@ -1283,3 +1283,6 @@ a.qstype{text-decoration:none}
 @media print{.pp{border:none;padding:0;max-width:none}.pp-grid{grid-template-columns:1fr 1fr}.planprint .pp{font-size:11pt}}
 .signsheet.pp{display:block;width:auto;height:auto}
 @media print{.pp .helpq{display:none!important}}
+.pwline{margin:.2rem 0 .6rem;padding:.55rem .8rem;border-radius:12px;background:var(--cream,#FBF6EA);color:inherit}
+.top .brand #brandName{display:inline-block;max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+@media (max-width:640px){.top .brand #brandName{max-width:8.5em}.top .brand #brandName.long{font-size:.74em;max-width:12.5em}}

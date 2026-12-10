@@ -335,9 +335,9 @@
     checked:'2026-12-04', sources:['https://www.faire.com/support/articles/57206540169371','https://www.faire.com/support/articles/360033568051','https://selfservice-help.penguinrandomhouse.biz/invoices-credits-and-claims/'], tags:'damaged damage dirty crushed missing short claim credit replacement refund faire report issue'},
 
   // ======================= connections =======================
-  shopify: {group:'connect', ic:'🟢', name:'Connect Shopify', what:'Sales and stock from Shopify every 15 minutes. You need your .myshopify.com address and, once, a private app\'s keys in Supabase.',
-    fields:[['Store address','Shopify admin > Settings > Domains: the address that ends in .myshopify.com. It never changes.'],['Client ID and Secret','Shopify Dev Dashboard > your app > Settings. The Secret only goes in Supabase Secrets.']],
-    steps:[{t:'Find your .myshopify.com address:', path:['admin.shopify.com','Settings','Domains','yourstore.myshopify.com']},
+  shopify: {group:'connect', ic:'🟢', name:'Connect Shopify', what:'Sales and stock from Shopify every 15 minutes. You need your shop\'s name in Shopify and, once, a private app\'s keys in Supabase.',
+    fields:[['Shop name','Signed in at admin.shopify.com, the word after /store/ in the address bar. It never changes.'],['Client ID and Secret','Shopify Dev Dashboard > your app > Settings. The Secret only goes in Supabase Secrets.']],
+    steps:[{t:'Find your shop\'s name in Shopify:', path:['admin.shopify.com','address bar','/store/your-shop-name']},
       'Type it in the box above and tap Connect Shopify. If it says "Shopify keys are not saved", do the one-time setup below first.'],
     more:[{t:'One-time setup (if Connect says the keys aren\'t saved)', steps:[
       {t:'Go to dev.shopify.com/dashboard (same Shopify login), click Create app, name it Downtown Stube.', path:['dev.shopify.com/dashboard','Create app']},
