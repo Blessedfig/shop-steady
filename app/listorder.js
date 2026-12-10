@@ -26,33 +26,11 @@
     String(s || '')
       .toUpperCase()
       .replace(/[^0-9X]/g, '');
-  function isbn13(raw) {
-    const d = digits(raw);
-    if (/^97[89]\d{10}$/.test(d)) {
-      let s = 0;
-      for (let i = 0; i < 12; i++) s += +d[i] * (i % 2 ? 3 : 1);
-      return (10 - (s % 10)) % 10 === +d[12] ? d : '';
-    }
-    if (/^\d{9}[\dX]$/.test(d)) {
-      let s = 0;
-      for (let i = 0; i < 10; i++) s += (d[i] === 'X' ? 10 : +d[i]) * (10 - i);
-      if (s % 11) return '';
-      const b = '978' + d.slice(0, 9);
-      let t = 0;
-      for (let i = 0; i < 12; i++) t += +b[i] * (i % 2 ? 3 : 1);
-      return b + ((10 - (t % 10)) % 10);
-    }
-    return '';
-  }
+  // ISBN checks come from the shared pricing core (lib/bookprice.js), the same ones every book screen uses.
+  const BP = typeof module !== 'undefined' && module.exports ? require('./lib/bookprice.js') : window.SSBookPrice;
+  const isbn13 = raw => BP.isbn13(digits(raw));
   // Amazon lists every print book under its ISBN-10 (only 978 books have one)
-  function isbn10(i13) {
-    if (!/^978\d{10}$/.test(i13 || '')) return '';
-    const b = i13.slice(3, 12);
-    let s = 0;
-    for (let i = 0; i < 9; i++) s += +b[i] * (10 - i);
-    const c = (11 - (s % 11)) % 11;
-    return b + (c === 10 ? 'X' : String(c));
-  }
+  const isbn10 = BP.isbn10;
 
   // Publisher groups. Prefixes are publisher (registrant) blocks of the ISBN, longest match wins. Public facts, Dec 2026;
   // a store can always pick the group by hand on the line.

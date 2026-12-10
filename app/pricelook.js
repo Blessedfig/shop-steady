@@ -21,22 +21,12 @@
   const isNode = typeof module !== 'undefined' && module.exports;
   const UB = isNode ? require('./usedin.js') : window.SSUsed;
   const ST = isNode ? require('./stack.js') : window.SSStack;
+  const BP = isNode ? require('./lib/bookprice.js') : window.SSBookPrice; // the shared pricing core (margin, ISBN, searches)
   const DEF_SET = {minMargin:0.5};
 
   // ---------- rules (pure: tests run these without a browser) ----------
-  const round2 = x => Math.round(x * 100) / 100;
-  // The least a new copy can sell for and keep the margin rule: cost / (1 - margin), up to the next .99.
-  function priceForMargin(cost, minMargin){
-    if (!(cost > 0)) return null;
-    const m = Math.max(0, Math.min(0.9, +minMargin || 0)), raw = cost / (1 - m);
-    return Math.max(0.99, Math.ceil(raw + 0.01) - 0.01);
-  }
-  // Margin at a price, and whether it meets the store's rule. {margin, ok, need}
-  function marginCheck(price, cost, minMargin){
-    if (!(price > 0) || !(cost >= 0) || cost === null) return null;
-    const margin = round2(1 - cost / price), ok = margin + 1e-9 >= (+minMargin || 0);
-    return {margin, ok, need:ok ? null : priceForMargin(cost, minMargin)};
-  }
+  // The margin rule lives in the shared core, so every screen checks it the same way.
+  const {priceForMargin, marginCheck} = BP;
   const pct = x => Math.round(x * 100) + '%';
   // What Lens (or anything) gave back, pasted: an ISBN anywhere in it, an Amazon /dp/ number, else a title line.
   function parsePasted(text){
@@ -66,7 +56,7 @@
     const q = [r.title, r.author].filter(Boolean).join(' ') || r.code || '', e = encodeURIComponent(q);
     if (r.kind === 'other') return [['Google Shopping', 'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent(r.title || r.code || '')],
       ['eBay sold', 'https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw=' + e]];
-    return ST.searchLinks({title:r.title, author:r.author, isbn:r.isbn}).slice(0, 2).concat(r.isbn ? [['BookFinder', 'https://www.bookfinder.com/search/?isbn=' + r.isbn + '&mode=isbn&st=sr&ac=qr']] : []);
+    return BP.pick(BP.searches({title:r.title, author:r.author, isbn:r.isbn}), ['eBay sold', 'AbeBooks', 'BookFinder']);
   }
   // Which answer leads: our shelf, a new copy we can get, or a used price.
   function lead(r){

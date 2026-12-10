@@ -21,6 +21,7 @@
 // Data: S().intake[site] = {set, books}. Shared with the team (sync.js area 'intake').
 (function(){
   'use strict';
+  const BP = (typeof module !== 'undefined' && module.exports) ? require('./lib/bookprice.js') : window.SSBookPrice; // the shared pricing core
   const D = (typeof module !== 'undefined' && module.exports) ? require('./intake-data.js') : (window.SSIntakeData || {groups:[], types:[], subjects:[], eras:[], rarity:[]});
 
   // ---------- lists (the Google Sheet's Lists tab) ----------
@@ -78,11 +79,9 @@
   // Sold prices rank above asking: each sold comp counts twice, asking prices are cut by the store's discount first.
   function suggest(b, set){
     set = Object.assign({}, DEF_SET, set || {}); const C = comps(b); if (!C.length) return {price:0, why:'Add comps to get a suggested price.'};
-    const disc = Math.max(0, Math.min(0.9, +set.discount || 0)), sw = +set.soldWeight || 2;
-    let sum = 0, w = 0;
-    C.forEach(c => { if (c.type === 'Sold'){ sum += c.price * sw; w += sw; } else { sum += c.price * (1 - disc); w += 1; } });
-    const price = Math.round(sum / w), sold = C.filter(c => c.type === 'Sold').length;
-    return {price, why:C.length + ' comp' + (C.length > 1 ? 's' : '') + (sold ? ': sold count ' + sw + '×' : ':') + (C.length - sold ? ', asking cut ' + Math.round(disc * 100) + '% first' : '') + ' → $' + price};
+    const c = BP.weighComps(C.map(x => ({sold:x.type === 'Sold', price:x.price})), set);
+    const price = Math.round(c.avg);
+    return {price, why:c.n + ' comp' + (c.n > 1 ? 's' : '') + (c.sold ? ': sold count ' + c.soldWeight + '×' : ':') + (c.n - c.sold ? ', asking cut ' + Math.round(c.discount * 100) + '% first' : '') + ' → $' + price};
   }
   const guessOf = b => { if (!b || !b.aiGuess) return null; if (typeof b.aiGuess === 'object') return b.aiGuess; try { return JSON.parse(b.aiGuess); } catch(e){ return null; } };
   function autoFlags(b){
@@ -115,14 +114,11 @@
     const q = [b.title, b.author].filter(Boolean).join(' '); if (!q) return [];
     const e = encodeURIComponent, first = b.firstEd === 'Yes' || b.firstEd === 'Unconfirmed', signed = b.signed && b.signed !== 'Not signed';
     const qq = q + (first ? ' first edition' : '') + (signed ? ' signed' : '');
-    return [['eBay sold', 'https://www.ebay.com/sch/i.html?_nkw=' + e(qq) + '&LH_Sold=1&LH_Complete=1&_sacat=267'],
-      ['AbeBooks', 'https://www.abebooks.com/servlet/SearchResults?tn=' + e(b.title || '') + '&an=' + e(b.author || '') + (first ? '&fe=on' : '') + (signed ? '&sgnd=on' : '') + '&sortby=1'],
-      ['viaLibri', 'https://www.vialibri.net/?all_text=' + e(qq)],
-      ['Biblio', 'https://www.biblio.com/search.php?title=' + e(b.title || '') + '&author=' + e(b.author || '')],
+    return BP.pick(BP.searches({title:b.title, author:b.author, first, signed}), ['eBay sold', 'AbeBooks', 'viaLibri', 'Biblio']).concat([
       ['Past auctions', 'https://www.liveauctioneers.com/search/?keyword=' + e(qq) + '&status=archive'],
       ['First edition points', 'https://www.google.com/search?q=' + e(q + ' first edition identification points')],
       ['Library of Congress', 'https://www.loc.gov/books/?q=' + e(q)],
-      ['Open Library', 'https://openlibrary.org/search?q=' + e(q)]];
+      ['Open Library', 'https://openlibrary.org/search?q=' + e(q)]]);
   }
 
   // ---------- listing text and tags (same as the Apps Script version, so Shopify collections keep working) ----------
