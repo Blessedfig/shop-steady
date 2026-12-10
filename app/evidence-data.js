@@ -48,7 +48,8 @@
     safety:{n:23, t:'Personal safety, age-limited products and reputation', report:'evidence/23-safety-pushback.md', checked:'2026-12-07'},
     checkout:{n:6, t:'Customer experience: words, cues, setting, music, color', report:'evidence/06-customer-experience.md', checked:'2026-12-05'},
     security:{n:26, t:'Cameras and security: theft trends, who steals, cameras, the law', report:'evidence/26-cameras-security.md', checked:'2026-12-09'},
-    emergency:{n:27, t:'Shoplifting response, juvenile options and active-shooter planning', report:'evidence/27-shoplifting-shooter.md', checked:'2026-12-09'}
+    emergency:{n:27, t:'Shoplifting response, juvenile options and active-shooter planning', report:'evidence/27-shoplifting-shooter.md', checked:'2026-12-09'},
+    brokeit:{n:28, t:'Owning up to breakage: just culture, Wisconsin wage deductions, repair write-offs', report:null, checked:'2026-12-10'}
   };
   // [id, topic, claim (plain words), source label, url, year, design, n, effect, grade, fit, seen, uses]
   const ROWS = [
@@ -426,7 +427,7 @@
     ['shopsec','facts','Shopify: the store owner should not share their login with anyone, including staff; each user should have a unique staff account with specific permissions; two-step authentication is required for Shopify Payments.','Shopify Help Center, Account security','https://help.shopify.com/manual/your-account/account-security',2026,'Vendor help page','n/a','One login per person','official','direct','full text, Dec 8 2026','lesson:shopifyconnect'],
     ['shopperm','facts','Shopify lets the owner set each staff member\'s permissions, so each person sees only what their job needs.','Shopify Help Center, Setting staff account permissions','https://help.shopify.com/manual/your-account/staff-accounts/staff-permissions',2026,'Vendor help page','n/a','Per-person permissions','official','direct','page, Dec 8 2026','lesson:shopifyconnect'],
     ['shophid','facts','HID barcode scanners emulate a keyboard: pair in system settings, test by scanning into a text field; the on-screen keyboard is hidden while one is connected; one barcode per scan.','Shopify Help Center, HID barcode scanners','https://help.shopify.com/en/manual/sell-in-person/hardware/barcode-scanners/hid-scanners',2026,'Vendor help page','n/a','Scanner acts as a keyboard','official','direct','full text, Dec 8 2026','lesson:scanner']
-  ].concat((window.SSSecurityData && window.SSSecurityData.rows) || [], (window.SSEmergencyData && window.SSEmergencyData.rows) || []);   // round 26 records live in security-data.js
+  ].concat((window.SSSecurityData && window.SSSecurityData.rows) || [], (window.SSEmergencyData && window.SSEmergencyData.rows) || [], (window.SSBrokeData && window.SSBrokeData.rows) || []);   // round 26 records live in security-data.js
   // Cleaning and upkeep (Dec 6 2026): the sources live once in upkeep-data.js (shared with the services app), each read
   // on its own page; graded here as official guidance or a professional manual. Health-care and child-care guidance
   // carries to a store in direction (fit 'partly').
@@ -528,6 +529,8 @@
     'lesson:schedule':{ids:['williams2018','kesavan2014','mani2015','harknett2020','choper2022','schneider2019','seattle2021'], note:'The sales gain comes from one randomized test (Gap); the worker-side studies are large surveys, so they show links, not proof. Too many part-timers can hurt as much as too few.'},
     'lesson:handoff':{ids:['starmer2014','haynes2009'], note:'The "80% of serious errors" handoff figure has no data behind it. The best handoff evidence is from hospitals, before and after, not randomized.'},
     'lesson:rewards':{ids:['liu2007','kivetz2006','nunes2006','belli2022','leenheer2002'], vs:['reichheld','sharp1997'], note:'Programs help occasional customers most; the famous Bain profit figure has no data.'},
+    'lesson:brokeit':{ids:['ecrijust','wiwagededuct','edmondson1999','frazier2017'], note:'The no-blame part is borrowed from hospitals and airlines; the pay rule is Wisconsin law.'},
+    'lesson:brokereply':{ids:['ecrijust','frazier2017','edmondson1999','wiwagededuct','irstpr2026'], note:'Speaking-up research is mostly correlational. The money rules are official: a write-off saves your tax rate, not the bill.'},
     'lesson:teamvoice':{ids:['detert2007','edmondson1999','frazier2017','milliken2003'], note:'Most of this is correlational: safe-to-speak teams do better, but it is hard to prove which causes which. The answer matters most: people go quiet when they think nothing will change.'},
     'lesson:events':{ids:['raffaelli2020','stone2012','haltiwanger2010','pw2013events'], note:'No controlled study measures what an event adds to a bookstore\'s sales; store reports range from 5% to 25% of sales.'},
     'lesson:skills':{ids:['arthur2003','adesope2017','kluger1996'], note:'Training works on average, but gains shrink from the classroom to the job, and some feedback makes people worse. Quick quizzes beat re-reading.'},

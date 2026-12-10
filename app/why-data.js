@@ -239,6 +239,7 @@
     storeway:['Answer three questions once and every screen talks the way your store does, not the way a stranger would.', 'voice'],
     cwant:['One door for every customer ask, so nothing a customer wants gets lost between buttons.', 'voice'],
     quests:['Small jobs worth points, and sometimes a bonus: helping out gets noticed.', 'voice'],
+    broke:['Telling right away keeps you safe, keeps the blame off the wrong person, and turns a break into a fix instead of a secret.', 'voice'],
     teamvoice:['Say what\'s in your way. The person at the counter knows first.', 'voice'],
     ask:['Ask instead of guessing. A wrong guess costs more than a question.', 'voice'],
     notes:['Write it your way; the app tidies it up so it reads professionally.', 'records'],
