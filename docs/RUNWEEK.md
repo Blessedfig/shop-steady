@@ -11,7 +11,7 @@ practice rooms, and on day 7 runs the day alone with the owner on call. A scorec
     goes to the Teach your store asks), "Helped a customer", daily pass checks (managers mark Passed / Not yet with
     optional counts on day 1 and day 4), the solo-day grade (owner calls and drawer limits set when the week starts),
     the scorecard, and sharing.
-  - `#/room/closing` ("Closing Time", five locks, a hint costs a star) and `#/room/whatifs` (five things go wrong,
+  - `#/room/sale` ("First sale": total, change, count back, quick-change scam, return), `#/room/closing` ("Closing Time", five locks, a hint costs a star) and `#/room/whatifs` (five things go wrong,
     4 of 5 passes day 6). Made-up numbers; the clock only runs here, never on real work.
   - `#/weekcard/<id>`: results card, plus a 1080×1080 picture. Shows the name only after they say yes.
   - `#/weekcert/<id>`: certificate, once the solo day passes.
