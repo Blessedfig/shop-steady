@@ -1283,3 +1283,12 @@ a.qstype{text-decoration:none}
 @media print{.pp{border:none;padding:0;max-width:none}.pp-grid{grid-template-columns:1fr 1fr}.planprint .pp{font-size:11pt}}
 .signsheet.pp{display:block;width:auto;height:auto}
 @media print{.pp .helpq{display:none!important}}
+/* One Order door (areas.js, Dec 10): a big tap target per kind of order, the other screens as small links under it */
+.orderways{gap:.7rem}
+.orderway{padding:0;overflow:hidden}
+.orderway-main{display:flex;gap:.8rem;align-items:flex-start;padding:1rem;text-decoration:none;color:var(--ink);min-height:64px}
+.orderway-main:hover{background:var(--line)}
+.orderway-main .ic{font-size:1.6rem;line-height:1}
+.orderway-main b{display:block;font-size:1.05rem;margin-bottom:.15rem}
+.orderway-main .small{display:block}
+.orderway-also{margin:0;padding:.55rem 1rem .8rem 3.4rem;border-top:1px solid var(--line)}

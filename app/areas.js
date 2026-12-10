@@ -35,7 +35,7 @@
              'Loans and owner pay':['loans','ownerpay'], 'Cash':['safe']},
     people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payroll','payrollpaid','payrollsetup'],
              'Hiring':['hire'], 'Training and files':['training','skills','independence','hr'], 'Fair and clear':['calls'], 'Quests and bonuses':['quests'], 'Hear from the team':['teamvoice','voicesum']},
-    stock:  {'Shelves':['inventory','stack','usedin','intake','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['titles','orders','catalogs','pricing','receiving','allin','talk','wantbook','listorder','tobuy','testbuys','orderlog','keepstock','trends','bookmix','reinvest','mailwatch'],
+    stock:  {'Shelves':['inventory','stack','usedin','intake','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['order','receiving','damage','titles','orders','catalogs','pricing','allin','talk','wantbook','listorder','tobuy','testbuys','orderlog','keepstock','trends','bookmix','reinvest','mailwatch'],
              'Vendors':['vendors','vendorsetup'], 'Theft and cameras':['security']},
     grow:   {'Customers and community':['whois','customers','phone','custvoice','events','impact'], 'Get the word out':['social','post'], 'Plans':['decide','ripple','opps'], 'Your space':['space'], 'More':[]},
     learn:  {'Lessons':['basics','checkup','stories'], 'Why it works':['why','backing']},
@@ -57,12 +57,46 @@
   const isOwner = () => S().tier === 'owner';
   const isMgr = () => A.RANK[S().tier] >= A.RANK.manager;
 
+  // ---------- one Order door (Christian picked it Dec 10, after the section check run) ----------
+  // Stock had 14 ordering tiles a new person couldn't tell apart (Orders, Order log, Running order list, Orders all in?...).
+  // Now the Stock door shows one "Order something" tile that asks what you're ordering and opens the right screen.
+  // The screens themselves are unchanged and stay one tap away from it; their back link returns here.
+  const ORDER_WAYS = [
+    {ic:'📚', t:'One book, for a customer', d:'They want a book you don\'t have. Price it and give them a date before they leave.', go:['wantbook','talk']},
+    {ic:'🎁', t:'A customer\'s whole list', d:'A Christmas list, a class list. Shelf first, then the right vendor for each book.', go:['listorder']},
+    {ic:'🔁', t:'Restock what sold', d:'Everything waiting to be ordered, by vendor. Refills what sold below your keep-in-stock numbers by itself.', go:['tobuy','orders','keepstock']},
+    {ic:'🌱', t:'Something new to try', d:'What\'s selling out there that you don\'t carry yet, and where the next stock money should go.', go:['trends','testbuys','reinvest','bookmix']},
+    {ic:'📦', t:'Where\'s my order?', d:'What each vendor said they ordered, shipped or cancelled, matched to what came in.', go:['allin','orderlog','mailwatch','buyhistory']},
+    {ic:'🔎', t:'Look up a title', d:'Who has it, their stock, and what to charge.', go:['titles']}
+  ];
+  const ORDER_RULES = ['pricing','catalogs'];
+  const BEHIND = [].concat(...ORDER_WAYS.map(w => w.go), ORDER_RULES);
+  const orderOn = () => BEHIND.some(k => A.listed(k));
+  function orderDoor(v){
+    v.append(A.head('Stock · ordering', 'What are you ordering?', 'Pick the closest one. The right screen opens.'));
+    const name = k => (VIEWS[k] && VIEWS[k].t) || k;
+    const list = h('div',{class:'grid orderways'});
+    ORDER_WAYS.forEach(w => {
+      const on = w.go.filter(k => A.listed(k)); if (!on.length) return;
+      const [main, ...also] = on;
+      list.append(h('div',{class:'card orderway'},
+        h('a',{class:'orderway-main',href:'#/'+main}, h('span',{class:'ic','aria-hidden':'true'}, w.ic), h('span',null, h('b',null,w.t), h('span',{class:'small muted'}, w.d))),
+        also.length ? h('p',{class:'small orderway-also'}, 'Also: ', ...also.flatMap((k, i) => [i ? ' · ' : '', h('a',{href:'#/'+k}, name(k))])) : null));
+    });
+    v.append(list);
+    const rules = ORDER_RULES.filter(k => A.listed(k));
+    if (rules.length) v.append(h('p',{class:'small muted'}, 'Your ordering rules: ', ...rules.flatMap((k, i) => [i ? ' · ' : '', h('a',{href:'#/'+k}, name(k))]),
+      ' · Vendors are on the ', h('a',{href:'#/stock'},'Stock'), ' screen.'));
+  }
+  VIEWS.order = {t:'Order something', ic:'🛒'}; R.order = orderDoor;
+
   // Screens in an area this person can open, grouped in order.
   function screens(area){
     const out = {}; Object.keys(GROUPS[area] || {}).forEach(g => out[g] = []);
     const order = k => { const g = GROUPS[area] && GROUPS[area][groupOf(k)]; const i = g ? g.indexOf(k) : -1; return i < 0 ? 99 : i; };
     Object.keys(VIEWS).filter(k => k !== 'home' && !AREAS.some(a => a.id === k) && (A.listed(k) || (PROMOTE.includes(k) && A.viewOn(k))) && areaOf(k) === area)
       .filter(k => k !== 'modules' || isOwner())
+      .filter(k => k === 'order' ? orderOn() : !(BEHIND.includes(k) && orderOn())) // behind the Order door
       .sort((a,b) => order(a) - order(b)).forEach(k => (out[groupOf(k)] = out[groupOf(k)] || []).push(k));
     for (const g in out) if (!out[g].length) delete out[g];
     return out;
@@ -290,6 +324,7 @@
   }
   function crumb(v, view){
     if (view === 'home' || AREAS.some(a => a.id === view)) return;
+    if (BEHIND.includes(view) && orderOn()) return v.append(h('a',{class:'crumb',href:'#/order'}, '← Order something'));
     const a = AREAS.find(x => x.id === areaOf(view)); if (!a) return;
     v.append(h('a',{class:'crumb',href:'#/'+a.id}, '← '+a.t));
   }
