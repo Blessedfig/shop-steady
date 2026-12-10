@@ -640,8 +640,41 @@
     skills:'What you can do alone. Ask a lead to sign off the next one.',
     cashflow:'Money in and bills due, week by week. A red week means plan now.',
     independence:'How well the store runs without you, and the next thing to hand off.',
-    trial:'Try a change for a set time, then see if it worked.'
+    trial:'Try a change for a set time, then see if it worked.',
+    // Newest screens (improvement pass, Dec 9): the "?" one-liner each was missing.
+    modules:'Turn on only the parts this store uses. Off parts disappear from the menus; nothing is deleted.',
+    whatittakes:'Pick a kind of business to see a normal day, the money and what trips new owners up.',
+    golive:'Ticks show what is already done. Do the top unticked step; each one says where to click.',
+    rules:'Each store rule with its reason. Read the reason before you ask for an exception.',
+    calls:'Pick the decision, write the reason and the numbers behind it, then share it the same way with everyone.',
+    away:'The owner\'s answers to everyday calls. If yours is listed, go ahead; if not, it says who to ask.',
+    guides:'Pick the vendor or connection. Tick each step as you go; it says when it was last checked.',
+    vendorbasics:'How wholesale accounts, terms and minimums work, before you fill in a vendor form.',
+    govpath:'Pick your kind of business. Do the forms top to bottom; each says what it costs and where to file.',
+    ownerexit:'Who owns what on paper. Fix the red lines now, while everyone is still friendly.',
+    connectai:'Connect your own Claude or ChatGPT. It reads at your level, and anything it wants to change waits for you.',
+    post:'Take your own photo, write one sentence and one next step. The owner says OK before it goes out.',
+    downstairs:'Tap before you go down and say how long. Tap again when you are back up.',
+    safetyplan:'Fill in this building\'s exits, first aid and meeting spot once. Everyone sees the same plan.',
+    safetyprint:'Check the filled-in lines, then print it and put it on the wall by the back door.',
+    incidents:'Write what happened, when, and who was told not to come back. Date and facts only.',
+    changeline:'Name what you are dropping and what you are adding, then follow the dated steps.',
+    pricecheck:'Run the check, then fix each line or mark it on purpose. Nothing changes in Shopify until you say so.',
+    oldway:'Pick a task, tap Start, do it the way you do today, then tap Stop.',
+    timeback:'Time saved per task, from your own timings. Blank until there are enough to trust.',
+    lines:'Each business you run in its own column: money in, money out, and hours.',
+    basics:'Pick a lesson. Each starts with the one thing to do, and "Tell me more" holds the why and the numbers.',
+    checkup:'Tap Yes, No or Not sure for each question; it shows what to look at first. Your answers stay on this device.',
+    learnnotes:'Notes people left on lesson and guide steps that confused them. Fix the step, then export them as design notes.',
+    stories:'Short stories from real owners, matched to the research. Read one when a lesson feels abstract.',
+    why:'The reason behind each part of the app, and how strong the evidence is.',
+    backing:'What research backs each lesson, how strong it is, and what is still unsure.',
+    designwhy:'Why the app is built the way it is, with the research behind each choice.'
   };
+  B.learnAt = Object.assign(B.learnAt || {}, {rules:['oneboss'], calls:['oneboss','upset'], handbook:['checklist'], knowhow:['checklist','aichats'],
+    turnover:['sweep','restroom','sickclean'], units:['chemicals','leaks'], stays:['cash','writeoffs'], lines:['cash','compare'], duties:['records','salestax'],
+    usedin:['buyused','rarebooks'], intake:['rarebooks','buyused'], stack:['buyused'], talk:['wantbook','takeorder'], changeline:['pivot'],
+    pricecheck:['salestax','shrink'], timeback:['checklist'], oldway:['checklist']});
   // After every script has run (a setTimeout here can fire before ramp.js has loaded).
   const addHelp = () => { if (A && A.addScreenTips) A.addScreenTips(HELP); };
   if (A && A.afterAll) A.afterAll(addHelp); else addHelp();

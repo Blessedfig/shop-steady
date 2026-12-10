@@ -71,3 +71,11 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
   10 minutes. tests/early-access-test.js (8 checks) in site-check; e2e 1344 checks 0 failed; data-safety staff and
   every-form pass. Offline cache v138.
 
+## 2026-12-09 run 5 (9:43 PM)
+- Refresh: folded PRs 121 (Calm Today), 124 (Price a stack), 125 (Stay safe lessons, one-page emergency plan) into
+  the batch; sw SHELL unioned; all 70+ feature tests pass. Offline cache v142.
+- Item 4: audited all 135 screens a person can open. Every one already had its one-line why; 28 lacked the "?" help
+  line and 17 working screens offered no lesson. Added the help lines and Learn-this links (existing lessons only:
+  e.g. used books -> Buying used books, turnover -> sweep/restroom/sick cleanup, store rules -> One voice).
+  New tests/help-coverage-test.js keeps it that way for every future screen. e2e 1360 checks 0 failed.
+
