@@ -5,6 +5,19 @@ const phone = {mobile:true, viewport:{width:390, height:844}};
 const tablet = {mobile:true, viewport:{width:820, height:1180}};
 const laptop = {mobile:false, viewport:{width:1366, height:800}};
 module.exports = {
+  // Dec 10: zero retail experience, doing Run the store in a week. Same staff login as teen (named Kayla), own database.
+  zero: {port:47815, email:'staff@test.local', device:phone, seed:'week',
+    who:'Kayla, 19, has never worked in a store or touched a cash register (her only job was babysitting). The owner started her on a one-week challenge to learn to run the store and left for a few days, reachable by text only. Uses her own phone, reads short things carefully, hates feeling dumb, will text the owner when truly stuck rather than guess with money.',
+    week:[
+      'Day 1: find out what you are supposed to learn and pass today, and do as much of it as you can.',
+      'Day 1: a customer buys two items with cash; you have never used a register. Figure out what the app tells you to do and how you would count the drawer at the end.',
+      'Day 2: open the store in the morning and close it at night the way this store does it.',
+      'Day 2: try any practice or game the app offers for closing up, and finish it.',
+      'Day 3: a delivery arrives. Do what you are supposed to do with it.',
+      'Day 4: a customer wants something the store doesn\'t have and needs it by Saturday. Take the order (Ruth Ann, 715-555-0177).',
+      'Day 6: practise what to do when things go wrong, and get at least 4 right.',
+      'Every time you would have had to text the owner because the app did not tell you, record that in the app if you can find a way.',
+      'Day 7: see what you still need before you are allowed to run the store alone, and how you are doing so far.']},
   newowner: {port:47801, email:'owner@test.local', device:laptop, seed:'empty',
     who:'Dottie, 58, just bought a small gift-and-book shop in a Wisconsin town with her savings. Has never run a business or used business software. Uses email and Facebook on a laptop. Nervous about money and about "messing something up". Reads every word, but gives up on jargon.',
     week:[

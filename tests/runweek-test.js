@@ -84,6 +84,22 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok((await text()).includes('5 of 5'), 'What-ifs all right');
   ok(await page.evaluate(id => SSApp.runWeek.passed(SSRamp.plans().find(p => p.id === id), 5), id), 'day 6 passes by itself at 4+ right');
 
+  // First sale room
+  await go('#/room/sale', 'staff');
+  await page.fill('.rw-lock input[type=number]', '24.78'); await page.click('.rw-lock button:has-text("Check")'); await page.waitForTimeout(120); await page.click('.rw-lock button:has-text("Next")'); await page.waitForTimeout(120);
+  await page.fill('.rw-lock input[type=number]', '15.22'); await page.click('.rw-lock button:has-text("Check")'); await page.waitForTimeout(120); await page.click('.rw-lock button:has-text("Next")'); await page.waitForTimeout(120);
+  for (const s of ['Say the total out loud', 'Say what they gave you', 'Count the change into their hand', 'Put their bills in the drawer']) { await page.click('.rw-lock button:has-text("' + s + '")'); await page.waitForTimeout(100); }
+  await page.click('.rw-lock button:has-text("Next")'); await page.waitForTimeout(120);
+  await page.click('.rw-choices button:has-text("Finish one thing at a time")'); await page.waitForTimeout(120); await page.click('.rw-lock button:has-text("Next")'); await page.waitForTimeout(120);
+  await page.click('.rw-choices button:has-text("Look the sale up")'); await page.waitForTimeout(120); await page.click('.rw-lock button:has-text("Finish")'); await page.waitForTimeout(150);
+  ok((await text()).includes('First sale, done right') && await page.evaluate(id => SSRamp.plans().find(p => p.id === id).wk.rooms.sale.best === 5, id), 'First sale room: 5 stars saved');
+
+  // A course passed under the full name ("Simone Collins") counts for a plan named "Simone" (bot playtest Dec 10)
+  await page.evaluate(() => { const t = SSApp.state().training = SSApp.state().training || {}; t.done = t.done || {}; t.done.frontdesk = { 'Simone Collins': new Date().toISOString() }; SSApp.save(); });
+  ok(await page.evaluate(id => SSRamp.status(SSRamp.plans().find(p => p.id === id)).days[0].left.every(t => t.id !== 'wfd'), id), 'course passed under the full name ticks the job');
+  await go('#/runweek/' + id, 'owner');
+  ok((await text()).includes('Still to do:'), 'unpassed days say what is still to do');
+
   // Today card for the person doing the week
   await go('#/home', 'staff');
   ok(/day \d of 7/i.test(await text()), 'Do this next on Today shows the week');

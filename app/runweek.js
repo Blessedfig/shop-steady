@@ -21,8 +21,10 @@
   const r2 = n => Math.round(n * 100) / 100;
 
   // ---------- what the app can see ----------
-  const trained = id => c => !!((((S().training || {}).done || {})[id] || {})[c.who]);
-  const cashOk = c => !!(((S().till || {}).trained || {})[c.who]);
+  // Training and the till save the full name ("Kayla Berg"); a plan may say "Kayla". Match on the first name too.
+  const byName = (o, who) => !!o && (!!o[who] || Object.keys(o).some(k => o[k] && first(k) === first(who)));
+  const trained = id => c => byName((((S().training || {}).done || {})[id]), c.who);
+  const cashOk = c => byName(((S().till || {}).trained), c.who);
   const checklist = part => () => {
     const ch = (S().shifts || {}).checks || {}, site = S().site;
     return Object.keys(ch).some(k => k.startsWith(site + ':') && Object.keys(ch[k] || {}).some(x => x.startsWith(part)));
@@ -41,6 +43,7 @@
         T('wfd', 'Front desk basics', 'The everyday counter jobs, in 5 minutes.', '#/course/frontdesk', 5, { auto: trained('frontdesk') }),
         T('wpos', 'The register', 'Ringing up, returns and gift cards.', '#/course/pos', 3, { auto: trained('pos') }),
         T('wcash', 'Cash training', 'Pass it and the cash drawer opens for you.', '#/cashtrain', 5, { auto: cashOk }),
+        T('wroom0', 'Practice room: First sale', 'Ring up, make change and count it back, on made-up numbers.', '#/room/sale', 10, { auto: roomDone('sale') }),
         T('wtill', 'Count a drawer in and out', 'With someone watching the first time.', '#/till', 10, { visit: true }),
         T('wsell', 'Ring 5 sales with someone beside you', 'Then 5 alone. Ask out loud when you\'re not sure; that\'s how it sticks.', '', 30),
       ] },
@@ -140,9 +143,9 @@
         : { k: 'drawer', t: 'Drawer counts', v: dr.ok + ' of ' + dr.n + ' within ' + money(dr.allow) + (dr.worst ? ' (most off: ' + money(dr.worst) + ')' : ''), pct: dr.ok / dr.n });
     const o = w.pass[3] || {};
     rows.push(o.tried ? { k: 'orders', t: 'Customer orders right', v: (o.right || 0) + ' of ' + o.tried, pct: Math.min(1, (o.right || 0) / o.tried) } : { k: 'orders', t: 'Customer orders right', v: 'Not checked yet', pct: null });
-    const calls = w.asks.length;
-    rows.push({ k: 'calls', t: 'Times the owner was needed', v: calls + (calls ? ' (' + w.asks.filter(a => a.day === DAYS.length - 1).length + ' on the solo day)' : ''), pct: Math.max(0, 1 - Math.max(0, calls - 3) * 0.1),
-      note: 'The first 3 questions are free: asking is how you learn. Each one after that costs a little.' });
+    const calls = w.asks.length, late = w.asks.filter(a => a.day >= DAYS.length - 2).length;
+    rows.push({ k: 'calls', t: 'Times the owner was needed', v: calls + ' in all · ' + late + ' on days 6 and 7', pct: late || st.cur >= DAYS.length - 2 || st.finished ? Math.max(0, 1 - Math.max(0, late - w.lim.calls) * 0.2) : null,
+      note: 'Ask as much as you like on days 1 to 5: that is how anyone learns, and every question shows the owner what to write down. Only days 6 and 7 are scored, to show how much less the owner is needed by the end.' });
     const lessons = COURSES.filter(c => trained(c)(ctx)).length + (cashOk(ctx) ? 1 : 0);
     rows.push({ k: 'lessons', t: 'Lesson checks passed', v: lessons + ' of ' + (COURSES.length + 1), pct: lessons / (COURSES.length + 1) });
     const rc = w.rooms.closing || {}, rw = w.rooms.whatifs || {};
@@ -234,7 +237,10 @@
     const w = wk(p);
     return h('div', { class: 'card' }, h('h2', null, 'Daily checks'), h('ol', { class: 'rw-days' }, DAYS.map((d, i) => {
       const ok = passed(p, i), rec = w.pass[i] || {};
+      const left = ok ? [] : (R.status(p).days[i] || { left: [] }).left;
       const li = h('li', { class: ok ? 'done' : null }, h('b', null, (ok ? '✓ ' : '') + 'Day ' + (i + 1) + ': ' + d.t), h('p', { class: 'small muted' }, d.pass),
+        ok ? null : h('p', { class: 'small' }, h('b', null, 'Still to do: '), left.length ? left.map(t => t.t).join(' · ') + '. ' : '',
+          d.solo ? 'The owner grades the solo day at close.' : d.auto ? 'Get 4 of 5 right in What-ifs.' : (left.length ? 'Then ' : '') + 'a manager watches once and marks it passed.'),
         rec.note ? h('p', { class: 'small' }, '“' + rec.note + '” · ' + (rec.by || '')) : null,
         ok && d.skills && isMgr() ? h('p', { class: 'small' }, 'Sign off ', h('a', { href: '#/skills' }, d.skills.map(k => (A.skills && (A.skills.TASKS.find(t => t[0] === k) || [])[1]) || k).join(', ')), ' at "I can do it".') : null);
       if (isMgr() && !d.solo && !d.auto) li.append(passForm(p, i));
@@ -283,7 +289,8 @@
   function rooms(p) {
     const w = p ? wk(p) : null, rc = w && w.rooms.closing, rw = w && w.rooms.whatifs;
     return h('div', { class: 'card' }, h('h2', null, 'Practice rooms'), h('p', { class: 'small muted' }, 'Made-up numbers and made-up customers, so mistakes cost nothing. Do them as often as you like.'),
-      h('div', { class: 'row' }, h('a', { class: 'btn ghost', href: '#/room/closing' }, '🌙 Closing Time' + (rc && rc.best != null ? ' · best ' + rc.best + '★' : '')),
+      h('div', { class: 'row' }, h('a', { class: 'btn ghost', href: '#/room/sale' }, '🧾 First sale' + (w && w.rooms.sale && w.rooms.sale.best != null ? ' · best ' + w.rooms.sale.best + '★' : '')),
+        h('a', { class: 'btn ghost', href: '#/room/closing' }, '🌙 Closing Time' + (rc && rc.best != null ? ' · best ' + rc.best + '★' : '')),
         h('a', { class: 'btn ghost', href: '#/room/whatifs' }, '⚡ What-ifs' + (rw && rw.best != null ? ' · best ' + rw.best + ' of 5' : ''))));
   }
 
@@ -291,6 +298,26 @@
   // Each lock: q (the puzzle), a (choices) with the right one first in data (shown shuffled), or n (a number answer),
   // or order (tap in order). hint: a mentor nudge (costs a star). learn: what it teaches, shown after it opens.
   const ROOMS = {
+    sale: { t: 'First sale', ic: '🧾', story: 'Your first customer walks up with two things and pays cash. Nobody is beside you. Take it one step at a time.',
+      locks: [
+        { t: 'Ring it up', q: 'A mug for $14.99 and a card for $8.50. Sales tax here is 5.5%. The register adds it for you, but you should know roughly what to expect. What is the total, to the cent?',
+          n: 24.78, hint: ['june', 'Add the two prices ($23.49), then add 5.5% of that. Round to the nearest cent.'],
+          learn: '$23.49 plus $1.29 tax is $24.78. When the register shows something far off, stop and check before you take the money.' },
+        { t: 'Make change', q: 'They hand you a $20 and a $20. The total is $24.78. How much change do they get?',
+          n: 15.22, hint: ['june', 'What they gave you, minus the total. The register shows it too; say it out loud.'],
+          learn: '$15.22. Leave their two twenties on top of the drawer until the change is in their hand, so there is never an argument about what they gave you.' },
+        { t: 'Count it back', q: 'Tap the steps of a cash sale in order.', order: ['Say the total out loud', 'Say what they gave you, and keep it on top of the drawer', 'Count the change into their hand', 'Put their bills in the drawer and close it'],
+          hint: ['june', 'Their money stays out where you both can see it until the change is counted back.'],
+          learn: 'Saying it out loud and keeping their bills on top is how a careful cashier never comes up short.' },
+        { t: 'The change trick', q: 'Someone buys a $2 bookmark with a $100 bill, then asks for some of it in different bills, then changes their mind again while your drawer is open.',
+          a: ['Finish one thing at a time: give the change, close the drawer, then start any swap fresh', 'Keep swapping bills to be helpful', 'Hand them the drawer tray to pick what they need', 'Give back their $100 and let them keep the bookmark'],
+          hint: ['roscoe', 'Confusion is the trick. One transaction, drawer closed, then the next.'],
+          learn: 'That is a quick-change scam. Closing the drawer between every step ends it politely.' },
+        { t: 'The return', q: 'Someone wants to return a puzzle. No receipt, but they say they paid by card last week.',
+          a: ['Look the sale up by their name or card; if you can\'t find it, offer store credit at today\'s price', 'Give them cash back from the drawer', 'Say no: no receipt, no return', 'Call the owner right away'],
+          hint: ['augustus', 'The register remembers sales even when people lose receipts.'],
+          learn: 'A card sale goes back to the card, never as cash. No record at all: store credit keeps them happy and keeps the drawer right.' },
+      ] },
     closing: { t: 'Closing Time', ic: '🌙', story: 'Walt left town for the week. The store opens at 10 tomorrow, and five things stand between you and lights out.',
       locks: [
         { t: 'The drawer', q: 'You counted in $150.00. Cash sales from the register: $212.40. One cash refund: $18.00. A paid-out for coffee filters: $6.50. One safe drop: $100.00. How much should be in the drawer?',
@@ -311,15 +338,15 @@
       ] },
     whatifs: { t: 'What-ifs', ic: '⚡', story: 'Five things go wrong on a normal Tuesday. The store already decided most of the answers. Pick what you\'d do.',
       locks: [
-        { t: 'The short drawer', q: 'You count out and you\'re $7 short.', a: ['Count again with someone, then log it with a note', 'Put in $7 of your own money', 'Leave it: under $10 doesn\'t matter', 'Call the police'],
+        { t: 'The short drawer', q: 'You count out and you\'re $7 short.', a: ['Count again with someone, then log it with a note', 'Put in $7 of your own money', 'Write $7 on a sticky note for the owner and go home', 'Call the police'],
           learn: 'Mistakes happen and get fixed; hiding them is the problem. A note today saves an argument next month.' },
-        { t: 'The order that isn\'t there', q: 'A customer says their order should be in. You can\'t find it.', a: ['Check the order log and the receiving table, then promise a call by a set time', 'Tell them it never came', 'Sell them something else instead', 'Refund them on the spot'],
+        { t: 'The order that isn\'t there', q: 'A customer says their order should be in. You can\'t find it.', a: ['Check the order log and the receiving table, then promise a call by a set time', 'Tell them it never came', 'Sell them something else instead', 'Tell them it must have been lost in the mail and reorder it'],
           learn: 'Most "lost" orders are on the receiving table. A set time to call back keeps their trust while you look.' },
         { t: 'The pocket', q: 'You think someone just put something in their pocket.', a: ['Stay friendly, offer help near them, note what you saw, tell the owner', 'Block the door', 'Say it loudly so others hear', 'Follow them outside'],
           learn: 'Friendly attention stops most theft. Never block, accuse or chase: nothing on the shelf is worth you getting hurt.' },
-        { t: 'Lights out', q: 'The power goes out in the middle of the afternoon.', a: ['Keep everyone calm and safe, take cash sales on paper, message the owner', 'Send everyone home and leave', 'Keep trying the card reader', 'Prop the doors open and step out'],
+        { t: 'Lights out', q: 'The power goes out in the middle of the afternoon.', a: ['Keep everyone calm and safe, take cash sales on paper, message the owner', 'Send everyone home and leave', 'Keep trying the card reader', 'Keep selling on the card reader and wait for it to come back'],
           learn: 'Safety, then a paper record so no sale is lost, then the owner. The emergency page says who else to call.' },
-        { t: 'Over your limit', q: 'An upset customer wants a refund that\'s over the amount you\'re allowed to give.', a: ['Listen, say what you can do now, and use "Need a decision?" for the rest', 'Give it anyway to calm them', 'Say no, it\'s policy', 'Argue until they leave'],
+        { t: 'Over your limit', q: 'An upset customer wants a refund that\'s over the amount you\'re allowed to give.', a: ['Listen, say what you can do now, and use "Need a decision?" for the rest', 'Give it anyway: happy customers matter most', 'Say no, it\'s policy', 'Argue until they leave'],
           learn: 'Listening first takes the heat out. Your limit is the owner\'s answer, already given; the rest goes to them, with the customer\'s number.' },
       ] },
   };
@@ -331,9 +358,9 @@
     const g = run[id] = run[id] && !run[id].won ? run[id] : { i: 0, stars: 5, right: 0, start: Date.now(), hints: {}, picked: [], answered: {} };
     const p = myWeek();
     v.append(head('Practice room', room.ic + ' ' + room.t, room.story));
-    v.append(h('p', { class: 'small muted' }, 'Made-up numbers, nothing real changes. ' + (id === 'closing' ? 'Stars: ' + '★'.repeat(g.stars) + '☆'.repeat(5 - g.stars) + ' · a hint costs one.' : 'Right so far: ' + g.right + ' of ' + g.i + '.')));
+    v.append(h('p', { class: 'small muted' }, 'Made-up numbers, nothing real changes. ' + (id !== 'whatifs' ? 'Stars: ' + '★'.repeat(g.stars) + '☆'.repeat(5 - g.stars) + ' · a hint costs one.' : 'Right so far: ' + g.right + ' of ' + Object.keys(g.answered).length + '.')));
     if (g.i >= room.locks.length) return finish(v, id, room, g, p);
-    const L = room.locks[g.i], card = h('div', { class: 'card rw-lock' }, h('span', { class: 'eyebrow' }, (id === 'closing' ? 'Lock ' : 'What-if ') + (g.i + 1) + ' of ' + room.locks.length), h('h2', null, L.t), h('p', null, L.q));
+    const L = room.locks[g.i], card = h('div', { class: 'card rw-lock' }, h('span', { class: 'eyebrow' }, (id === 'closing' ? 'Lock ' : id === 'sale' ? 'Step ' : 'What-if ') + (g.i + 1) + ' of ' + room.locks.length), h('h2', null, L.t), h('p', null, L.q));
     const done = g.answered[g.i];
     const next = () => { g.i++; A.route(); };
     const reveal = good => { g.answered[g.i] = good ? 'right' : 'wrong'; if (good) g.right++; A.route(); };
@@ -344,7 +371,7 @@
       const inp = h('input', { type: 'number', step: '0.01', inputmode: 'decimal', 'aria-label': 'Your answer in dollars' });
       card.append(h('div', { class: 'row' }, h('span', null, '$'), inp, h('button', { class: 'btn', type: 'button', onclick: () => {
         if (inp.value === '') return toast('Type a number first');
-        if (Math.abs(+inp.value - L.n) < 0.005) reveal(true); else if (id === 'closing') toast('Not quite. Try again, or take a hint.'); else reveal(false); } }, 'Check')));
+        if (Math.abs(+inp.value - L.n) < 0.005) reveal(true); else if (id !== 'whatifs') toast('Not quite. Try again, or take a hint.'); else reveal(false); } }, 'Check')));
     } else if (L.order) {
       const opts = mix(L.order, g.i + 3), picked = g.picked;
       card.append(h('ol', { class: 'rw-order' }, picked.map(x => h('li', null, x))),
@@ -353,21 +380,21 @@
           else { picked.length = 0; toast('Not that one yet. Start over from the first step.'); A.route(); } } }, x))));
     } else {
       card.append(h('div', { class: 'rw-choices' }, mix(L.a, g.i + (id === 'closing' ? 1 : 7)).map(x => h('button', { class: 'btn ghost', type: 'button', onclick: () => {
-        if (x === L.a[0]) reveal(true); else if (id === 'closing') toast('Not quite. Try again, or take a hint.'); else reveal(false); } }, x))));
+        if (x === L.a[0]) reveal(true); else if (id !== 'whatifs') toast('Not quite. Try again, or take a hint.'); else reveal(false); } }, x))));
     }
     if (!done && L.hint) card.append(g.hints[g.i] ? mentor(L.hint[0], L.hint[1])
       : h('button', { class: 'btn quiet sm', type: 'button', onclick: () => { g.hints[g.i] = true; g.stars = Math.max(1, g.stars - 1); A.route(); } }, '💡 Hint from ' + WHO[L.hint[0]] + ' (costs a star)'));
     v.append(card);
   }
   function finish(v, id, room, g, p) {
-    const secs = Math.round((Date.now() - g.start) / 1000), best = id === 'closing' ? g.stars : g.right;
+    const secs = Math.round((Date.now() - g.start) / 1000), best = id !== 'whatifs' ? g.stars : g.right;
     if (!g.won) { g.won = true; g.secs = secs;
       if (p) { const r = wk(p).rooms[id] = wk(p).rooms[id] || {}; r.at = new Date().toISOString(); r.tries = (r.tries || 0) + 1; r.best = Math.max(r.best || 0, best); r.secs = r.secs ? Math.min(r.secs, secs) : secs; A.save(); } }
     const mins = Math.floor(g.secs / 60) + ':' + String(g.secs % 60).padStart(2, '0');
-    v.append(h('div', { class: 'card rw-win' + (id === 'closing' ? ' rw-dark' : '') }, h('h2', null, id === 'closing' ? '🌙 Lights out.' : (g.right >= 4 ? '⚡ Handled.' : '⚡ Good practice.')),
-      h('p', null, id === 'closing' ? 'The drawer\'s right, Lori gets her call, the reorder makes money, everyone\'s safe and the alarm is set. The store is ready for tomorrow.'
+    v.append(h('div', { class: 'card rw-win' + (id === 'closing' ? ' rw-dark' : '') }, h('h2', null, id === 'closing' ? '🌙 Lights out.' : id === 'sale' ? '🧾 First sale, done right.' : (g.right >= 4 ? '⚡ Handled.' : '⚡ Good practice.')),
+      h('p', null, id === 'sale' ? 'Right total, right change, counted back so nobody can argue, a scam stopped and a return handled kindly. The real register\'s buttons are on the store\'s register guide; the thinking is the same.' : id === 'closing' ? 'The drawer\'s right, Lori gets her call, the reorder makes money, everyone\'s safe and the alarm is set. The store is ready for tomorrow.'
         : g.right + ' of 5 right. ' + (g.right >= 4 ? 'That passes day 6\'s check.' : 'Four right passes day 6\'s check. Go again any time.')),
-      h('p', { class: 'rw-head' }, id === 'closing' ? '★'.repeat(g.stars) + '☆'.repeat(5 - g.stars) + ' · ' + mins : g.right + ' of 5 · ' + mins),
+      h('p', { class: 'rw-head' }, id !== 'whatifs' ? '★'.repeat(g.stars) + '☆'.repeat(5 - g.stars) + ' · ' + mins : g.right + ' of 5 · ' + mins),
       p ? null : h('p', { class: 'small' }, 'Practice only: start a week on the challenge page to keep your scores.'),
       h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => { delete run[id]; A.route(); } }, 'Play again'), h('a', { class: 'btn ghost', href: '#/runweek' + (p ? '/' + p.id : '') }, 'Back to the week'))));
   }
@@ -402,7 +429,7 @@
   function certView(v) {
     const p = findPlan(); const w = p && wk(p);
     if (!p || !(w.solo && w.solo.ok)) { v.append(head('Training', 'Certificate', 'The certificate comes after the solo day passes.'), h('a', { class: 'btn', href: '#/runweek' + (p ? '/' + p.id : '') }, 'Back to the week')); return; }
-    const sc = score(p), signed = (A.skills ? A.skills.TASKS.filter(t => A.skills.levelOf(p.who, t[0]) >= 3).map(t => t[1]) : []);
+    const sc = score(p), signed = (A.skills ? A.skills.TASKS.filter(t => Math.max(...[p.who].concat(A.skills.people().filter(n => first(n) === first(p.who))).map(n => A.skills.levelOf(n, t[0]))) >= 3).map(t => t[1]) : []);
     v.append(h('div', { class: 'card rw-cert' }, h('p', { class: 'eyebrow' }, A.site().name),
       h('h1', null, 'Ran the store alone'), h('p', { class: 'rw-head' }, p.who),
       h('p', null, 'Learned the store in a week with no experience required, passed ' + sc.np + ' of 7 daily checks, and ran a full day alone on ' + A.fmtDate(w.solo.at.slice(0, 10)) + '.'),

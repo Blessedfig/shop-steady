@@ -12,8 +12,10 @@
   const isMgr = () => RANK[S().tier] >= RANK.manager;
 
   // ---------- what the app can see ----------
-  const trained = id => c => !!(((S().training || {}).done || {})[id] || {})[c.who];
-  const cashOk = c => !!((S().till || {}).trained || {})[c.who];
+  // Training and the till save the full name ("Kayla Berg"); a plan may say "Kayla" (bot playtest Dec 10). Match the first name too.
+  const byName = (o, who) => !!o && (!!o[who] || Object.keys(o).some(k => o[k] && first(k) === first(who)));
+  const trained = id => c => byName(((S().training || {}).done || {})[id], c.who);
+  const cashOk = c => byName((S().till || {}).trained, c.who);
   const checklist = part => () => { const ch = (S().shifts || {}).checks || {}, site = S().site;
     return Object.keys(ch).some(k => k.startsWith(site+':') && Object.keys(ch[k] || {}).some(x => x.startsWith(part))); };
   const lastExport = () => !!S().lastExport;

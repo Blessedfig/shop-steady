@@ -11,7 +11,7 @@ const kind = process.argv[2] || 'lived';
   const br = await chromium.launch(); const ctx = await B.newDevice(br, ROOT); const p = await ctx.newPage();
   p.on('pageerror', e => console.log('PAGEERR', e.message));
   await B.signIn(p, 'owner@test.local');
-  await p.evaluate(() => {
+  await p.evaluate(WEEK => {
     const A = SSApp, S = A.state(), D = A.D, site = S.site, today = A.isoDay(new Date()), day = n => A.addDays(today, n);
     const seed = JSON.parse(JSON.stringify(D.SEED));
     const strip = o => JSON.parse(JSON.stringify(o).replace(/ ?\(sample\)/gi, ''));
@@ -23,8 +23,10 @@ const kind = process.argv[2] || 'lived';
       punches:{[site]:[{id:'pu1', pid:'p-max', who:'Max', in:at(-2, 9), out:at(-2, 17), brk:30, via:'tablet'}, {id:'pu2', pid:'p-sam', who:'Sam', in:at(-3, 15), out:at(-3, 20), brk:0, via:'phone'}]},
       checks:{}, lists:{}, published:{}};
     S.pay = {people:{'p-max':{rate:17, email:'mgr@test.local'}, 'p-sam':{rate:12.5, email:''}, 'p-kay':{rate:11, email:'staff@test.local'}}};
+    // 'week' (Dec 10): Kayla has just been started on Run the store in a week by the owner.
+    if (WEEK) S.ramp = {[site]:[{id:'pl-week', who:'Kayla', tier:'staff', track:'week', start:today, mode:'new', done:{}, made:new Date().toISOString(), wk:{lim:{calls:2, drawer:5}}}]};
     A.save();
-  });
+  }, kind === 'week');
   await p.waitForTimeout(4000);
   await p.evaluate(() => SSApp.sync && SSApp.sync.push && SSApp.sync.push()).catch(() => {});
   await p.waitForTimeout(2500);
