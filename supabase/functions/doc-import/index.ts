@@ -1,5 +1,6 @@
 // Supabase Edge Function "doc-import": (mode "vendors": supplier notes or applications -> vendor records, managers only;
 // mode "shelf": a photo of one store shelf -> the spines on it, left to right, for app/shelf.js;
+// mode "stack": a photo of a stack of used books a customer brings to the counter -> each book in it, for app/stack.js;
 // mode "searchshot": a screenshot of a web or AI search a customer shows at the counter -> the books named in it, for app/wantbook.js;
 // mode "receipt": a photo of one store receipt -> the fields of the expense form, for app/receiptread.js)
 // turn a document's text (distributor invoice, packing slip,
@@ -219,6 +220,20 @@ const SHELF_SCHEMA = {
     note: { type: "string" }, // photo quality advice, e.g. "glare on the right third; retake from a little to the left"
   },
 };
+// mode "stack": a photo of a pile of used books at the counter (spines toward the camera, usually stacked flat).
+// Same answer shape as "shelf", so the app reads both the same way. Any team member may use it: it only reads the photo.
+const STACK_SYSTEM = `You read a photo of a stack of used books that a customer brought to a bookstore counter. List every book
+in it from the top of the stack down (or left to right if they stand up). For each book give: pos (1, 2, 3... top first),
+title (the book's own title as printed, e.g. "Holocaust for Hire"; put the character or series line, e.g. "Captain America",
+in front with a colon when the spine shows one), vol (a series number printed on the spine or cover, e.g. "#4" -> 4, or
+null), author ("" if not readable), publisher ("" if not readable; an imprint logo counts), isbn (the ISBN only if every
+digit is printed and readable, no dashes; older paperbacks print a 10-digit ISBN on the spine, often followed by the cover
+price, e.g. "0-671-82086-9 195" -> isbn "0671820869"; else ""), copies (how many copies of exactly this book are in the
+stack: count each physical book, they may be far apart in the pile), sure ("high" when title is clearly readable, "medium"
+from partial text or a known cover, "low" when mostly a guess), and seen (the exact words you can read on that book, under
+80 characters, so a person can check you). When copies > 1, list the book once, at the first place it shows.
+Books you cannot read at all go in "unread": pos, where (e.g. "third from the bottom"), and why.
+Never invent a title, number or ISBN: the store prices from what you say.`;
 // mode "searchshot": a phone screenshot of a search (Google, an AI answer, Amazon, Goodreads) that a customer shows at the
 // counter -> every distinct book it names. A person picks the edition afterwards; the app looks up ISBNs itself.
 const SHOT_SYSTEM = `You read a screenshot of a search result that a bookstore customer is showing to staff. List every distinct
@@ -362,7 +377,8 @@ Deno.serve(async req => {
   if (text.length > 200000) return json({ error: "too-long", hint: "Split the document and send it in parts." }, 413);
   // daily limit per person (supabase/secure.sql): a stolen or runaway login can't run up the AI bill
   const { data: take, error: takeErr } = await db.rpc("ai_take", {
-    p_kind: body.mode === "shelf" ? "shelf" : body.mode === "receipt" ? "receipt" : "doc-import",
+    p_kind:
+      body.mode === "shelf" || body.mode === "stack" ? "shelf" : body.mode === "receipt" ? "receipt" : "doc-import",
   });
   if (takeErr) return json({ error: "not-set-up", hint: "Run supabase/secure.sql in Supabase once." }, 503);
   if (!take?.ok)
@@ -432,9 +448,10 @@ Deno.serve(async req => {
       return json({ error: "server" }, 500);
     }
   }
-  if (body.mode === "shelf") {
+  if (body.mode === "shelf" || body.mode === "stack") {
+    const stack = body.mode === "stack";
     const { data: role } = await db.rpc("my_role");
-    if (!["owner", "manager", "lead"].includes(String(role))) return json({ error: "lead-only" }, 403);
+    if (!stack && !["owner", "manager", "lead"].includes(String(role))) return json({ error: "lead-only" }, 403);
     if (!img) return json({ error: "no-input" }, 400);
     try {
       // deno-lint-ignore no-explicit-any
@@ -444,7 +461,7 @@ Deno.serve(async req => {
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
         output_config: { effort: "medium", format: { type: "json_schema", schema: SHELF_SCHEMA } },
-        system: [{ type: "text", text: SHELF_SYSTEM, cache_control: { type: "ephemeral" } }],
+        system: [{ type: "text", text: stack ? STACK_SYSTEM : SHELF_SYSTEM, cache_control: { type: "ephemeral" } }],
         messages: [
           {
             role: "user",
@@ -452,9 +469,11 @@ Deno.serve(async req => {
               { type: "image", source: { type: "base64", media_type: `image/${img[1]}`, data: img[2] } },
               {
                 type: "text",
-                text: `Shelf in the "${String(body.section ?? "")
-                  .replace(/[^\w &',.-]/g, "")
-                  .slice(0, 60)}" section. List every book, left to right.`,
+                text: stack
+                  ? "A customer's stack of used books at the counter. List every book, top first, with copies."
+                  : `Shelf in the "${String(body.section ?? "")
+                      .replace(/[^\w &',.-]/g, "")
+                      .slice(0, 60)}" section. List every book, left to right.`,
               },
             ],
           },

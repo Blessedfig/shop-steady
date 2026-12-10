@@ -29,7 +29,7 @@
     {id:'social',  t:'Social posts',                unit:'post',      units:'posts',     start:'Start the post',                 stop:'Posted'}];
   const TASK = Object.fromEntries(TASKS.map(x => [x.id, x]));
   // screen -> task. 'overhead' = time spent setting up or fixing the app: it counts against the time back.
-  const SCREENS = {usedin:'price', count:'stock', receiving:'stock', shipment:'stock', checkin:'stock', shelf:'stock',
+  const SCREENS = {usedin:'price', stack:'price', count:'stock', receiving:'stock', shipment:'stock', checkin:'stock', shelf:'stock',
     tobuy:'reorder', keepstock:'reorder', testbuys:'reorder',
     wantbook:'custord', listorder:'custord', jot:'custord', orders:'custord',
     allin:'arrive', mailwatch:'arrive', pickup:'arrive',

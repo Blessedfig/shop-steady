@@ -136,6 +136,7 @@
     'usedin.js',
     'intake-data.js',
     'intake.js',
+    'stack.js',
     'talkorder.js',
     'reorder.js',
     'reinvest.js',
