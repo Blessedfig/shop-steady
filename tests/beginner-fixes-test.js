@@ -137,7 +137,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   a = await ask('the card reader is not working and a customer is waiting');
   ok(/Offer cash/.test(a), 'Ask: card reader down gets 1-2-3 steps');
   a = await ask('someone paid for a $4 bookmark with a $100 bill');
-  ok(/Feel it, tilt it/.test(a), 'Ask: a $100 bill gets what to do');
+  ok(/anything smaller, or a card/.test(a) && /feel it, tilt it/.test(a), 'Ask: a $100 bill gets what to do');
   await open('staff', '#/pickup');
   await page.fill('input[aria-label="Customer name or phone"]', 'Zebulon Nobody'); await page.waitForTimeout(300);
   t = await txt();

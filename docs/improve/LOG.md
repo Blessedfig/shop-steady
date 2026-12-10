@@ -93,3 +93,8 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 
 ## 2026-12-10 1:43 PM run
 - Bot round 3 leftover: a sync redraw now keeps unsaved picks in dropdowns too (Team voice "Question" came back as "Idea"). beginner-fixes-test covers it; e2e 1400 checks pass. Offline cache v149.
+
+## Dec 10, evening: the owner's answers (returns, big bills) and a sturdier Ask
+- Returns starter rule now follows a working owner's habit: like new or unopened within 30 days is a full refund, longer or read is store credit (referee-data, knowhow-data).
+- Big bills: ask for something smaller or a card first (the morning drawer is short on change), then make it work and check $50/$100 (Ask how-to + Ring up a sale "Stuck?").
+- Ask edge function: answers from store rules and know-how first, then the app's own answers (sent as appHelp), then general practice; numbered steps; never invents codes. A missing store rule ends in "GAP: topic", which the app adds to the owner's Teach your store list. sw v150.

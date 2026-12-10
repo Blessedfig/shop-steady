@@ -34,7 +34,8 @@
       'You never have to decide alone whether someone "deserves" a deal.',
       'Every discount comes out of the margin that pays wages and rent.',
       'A reminder the first time. Discounts for friends or family without OK: a written warning.'],
-    ['returns', 'Customers', 'Returns with a receipt within 30 days get a refund the way they paid. Without a receipt: store credit at today\'s price.',
+    // Starter from a working bookstore owner (Dec 10 2026): condition first, then time.
+    ['returns', 'Customers', 'Like new or unopened, within 30 days: a full refund the way they paid. Longer than that, or it looks read: store credit. Not sure? Use Need a decision? or ask the owner.',
       'Knowing the rule lets you say yes or no kindly, without calling anyone.',
       'Fair, steady returns keep regulars coming back and stop the few who take advantage.',
       'Not a discipline rule: if you weren\'t sure, write it down and the owner looks at it later.'],

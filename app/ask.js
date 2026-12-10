@@ -63,7 +63,7 @@
       href: '#/ringup',
       t: 'Ring up a sale',
       say: () =>
-        "Feel it, tilt it, check the strip (Cash training shows how). Leave the bill on top of the drawer until you've counted their change back, then put it under the tray. If it doesn't feel right, politely say you can't take it and ask for a smaller bill or a card.",
+        "Early in the day the drawer is short on change, so first ask nicely: \"Do you have anything smaller, or a card?\" No? Try to make it work. Check a $50 or $100: feel it, tilt it, check the strip, or use the counterfeit pen if the store has one (Cash training shows how). Leave the bill on top of the drawer until you've counted their change back, then put it under the tray. Can't make change, or it doesn't feel right? Politely say so and offer card instead.",
     },
     // Bot playtest round 2 (Dec 10): returns and a short drawer were answered nowhere a new person looked.
     {
@@ -112,6 +112,16 @@
   const howto = q => word(q) || HOWTO.find(x => x.re.test(q));
   A.askLocal = howto; // away.js "Something else" answers from the same list
 
+  // The app's own answers, sent along so the assistant says the same thing the screens do.
+  const appHelp = () =>
+    [
+      ...HOWTO.map(x => x.t + ' (' + x.href + '): ' + x.say()),
+      ...Object.entries(WORDS).map(([k, v]) => k + ': ' + v),
+      ...((A.ringSteps && A.ringSteps.stuck) || []).map(x => (Array.isArray(x) ? x.join(': ') : String(x))),
+    ]
+      .join('\n')
+      .slice(0, 8000);
+  A.askHelp = appHelp;
   // What the assistant sees: real turns only (no failed tries, and no links).
   const sendable = () =>
     chat
@@ -156,6 +166,7 @@
           messages: sendable(),
           site: S().site,
           today: now.toDateString() + ' ' + now.toTimeString().slice(0, 5),
+          appHelp: appHelp(),
         },
       });
       if (error) {
@@ -188,6 +199,16 @@
         return;
       }
       chat.push({ role: 'assistant', content: data.answer });
+      // The assistant says GAP when the store has no written rule for this. The owner gets it on Teach your store.
+      if (data.gap && A.knowAsk) {
+        A.knowAsk(q);
+        chat.push({
+          role: 'assistant',
+          content: "This one isn't written down for your store yet, so I added it to the owner's list.",
+          link: { href: '#/away', t: 'Need a decision?' },
+          fail: true,
+        });
+      }
       A.timing && A.timing.unit(1);
       left = data.limit - data.used;
     } finally {

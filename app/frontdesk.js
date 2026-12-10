@@ -233,7 +233,7 @@
       'Card declined twice? Ask for another card or cash. Never type card numbers by hand.',
       'The card reader stops working? 1. Tell the customer it\'s the reader, not their card. 2. Offer cash. 3. No cash? Write the sale on paper (title, price, their name and number) and hold the item for them, or let the owner know by text. Never type card numbers by hand.',
       'The register app won\'t open, or the internet is down? Write the sale on paper (title, price, cash or card) and tell a shift lead. Shopify POS can take some payments offline; a lead knows if yours does.',
-      'A big bill ($50 or $100) for a small sale? Feel it, tilt it, check the strip (Cash training shows how). Leave it on top of the drawer until you have counted their change back, then put it under the tray. Doesn\'t feel right? Politely say you can\'t take it, and ask for a smaller bill or a card.',
+      'A big bill ($50 or $100) for a small sale? In the morning the drawer is short on change, so ask nicely if they have something smaller or a card. No? Try to make it work: feel it, tilt it, check the strip, or use the counterfeit pen if there is one (Cash training shows how). Leave it on top of the drawer until you have counted their change back, then put it under the tray. Can\'t make change or it doesn\'t feel right? Politely say so and offer card.',
       'A return or a refund? Open Need a decision? and tap the refund one: it says what you can do yourself and up to how much.']};
   function ringup(v){
     v.append(head('Front desk', 'Ring up a sale', 'On the store\'s register, step by step. This app doesn\'t take the payment; the register does.'));
