@@ -231,6 +231,21 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/we close in 10 minutes/.test(await txt()), 'the last-customer step carries the words to say');
   ok(await page.evaluate(() => typeof SSShifts.openNoteMissing === 'function' && SSShifts.openNoteMissing() === true), 'the app knows the Opening alone card is still empty (owners get asked)');
 
+  // 9. Round 6 (8 more bots): split payment, starter answers for odd moments, a safe line when nothing is written
+  await open('staff', '#/ringup');
+  await page.locator('button', { hasText: 'Both' }).first().click(); await page.waitForTimeout(200);
+  ok(/Some cash, rest on card/.test(await txt()) && /Only the cash part goes in the drawer/.test(await txt()), 'Ring up a sale covers part cash, part card');
+  await open('staff', '#/away');
+  t = await txt();
+  ok(['small injury', 'wrong change', 'Where\'s my order', 'restroom', 'feels off', 'Alarm, lock', 'can\'t get in'].every(w => t.includes(w)), 'Need a decision? has the odd moments new people hit alone');
+  await page.locator('.sit-grid button', { hasText: 'restroom' }).first().click(); await page.waitForTimeout(500);
+  ok(/staff only/.test(await txt()), 'the restroom answer gives a kind sentence');
+  await page.locator('.sit-grid button', { hasText: 'Something else' }).first().click(); await page.waitForTimeout(500);
+  await page.fill('.away-ans input[placeholder="What do you need to know?"]', 'zzq a question nobody wrote down');
+  await page.locator('.away-ans button', { hasText: /^Ask$/ }).first().click(); await page.waitForTimeout(400);
+  t = await txt();
+  ok(/Safe thing to say now/.test(t) && /Send to the owner now/.test(t) && !/Ask The owner/.test(t), 'nothing written: a safe line to say and one tap to the owner');
+
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();
   console.log(fails ? fails + ' failed' : 'all passed');

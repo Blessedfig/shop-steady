@@ -55,8 +55,9 @@
   function answerFor(sit){
     const [id, ic, t, kind, key] = sit, a = AW(), lim = a.lim, box = h('div',{class:'card away',role:'status'}, h('h2',null, ic+' '+t));
     const log = (o) => { HB().awayLog.unshift(Object.assign({id:'w'+uid(), at:new Date().toISOString(), by:A.me(), sit:id, seen:false}, o)); HB().awayLog.splice(200); A.save(); };
+    const ownerLc = () => owner() === 'The owner' ? 'the owner' : owner();
     const escal = awayNow() ? 'Ask '+inCharge()+' (call or text). If they can\'t be reached, tell the customer: "I\'ll have '+owner()+' get back to you by '+(a.until ? A.fmtDate(a.until) : 'the next business day')+'." Take their name and number below.'
-      : 'Ask '+owner()+' or '+inCharge()+' before you say yes.';
+      : 'Ask '+ownerLc()+' or '+inCharge()+' before you say yes.';
     if (kind === 'limit'){
       const L = +lim[key] || 0, amt = h('input',{type:'number',min:'0',step:key === 'discount' ? '1' : '0.01',inputmode:'decimal','aria-label':key === 'discount' ? 'Discount in percent' : 'Amount in dollars',placeholder:key === 'discount' ? '%' : '$'});
       const note = h('input',{maxlength:'200',placeholder:'What it was for, customer\'s name and number if they\'re waiting'});
@@ -77,6 +78,9 @@
       const r = A.storeRules && A.storeRules().find(x => x.sid === key);
       box.append(r ? h('div',null, h('p',null, h('b',null,'The store rule: '), r.rule), r.you ? h('p',{class:'small'}, h('b',null,'Why: '), r.you) : null)
         : h('p',null, (R.RULES.find(x => x[0] === key) || [])[2] || ''), h('p',{class:'small muted'}, awayNow() ? inCharge()+' is in charge today.' : ''));
+      const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
+      if (/^(building|lockout|firstaid)$/.test(key) && on.text) box.append(h('p',null, h('b',null,'Who to text: '), on.text));
+      if (key === 'lockout' && on.solo) box.append(h('p',{class:'small'}, h('b',null,'The owner wrote: '), on.solo));
       if (id === 'sick'){ const sch = A.VIEWS.schedule && A.viewOn('schedule'); if (sch) box.append(h('a',{class:'btn ghost sm',href:'#/schedule'},'See who could cover')); }
       if (id === 'money' && A.VIEWS.till && A.viewOn('till')) box.append(h('a',{class:'btn ghost sm',href:'#/till'},'Open the cash drawer screen'));
       box.append(noteForm(log, 'Write down what happened (optional)'));
@@ -102,7 +106,9 @@
         const loc = A.askLocal && A.askLocal(t); // the built-in answers (card reader down, a big bill, returns...)
         out.replaceChildren(loc ? h('div',{class:'msg'}, h('p',null, loc.say()), loc.href ? h('a',{class:'btn ghost sm',href:loc.href}, 'Open '+loc.t+' ›') : null) : '',
           hits.length ? h('div',null, h('p',null,'Here\'s how the store does it:'), hits.map(x => h('a',{class:'btn ghost sm',href:'#/know/'+x.id}, x.t))) : '',
-          h('p',{class:'small'}, (loc || hits.length ? 'Written down for the owner too. ' : 'Written down for the owner. ')+'If it can\'t wait: '+escal));
+          loc || hits.length ? '' : h('div',{class:'msg'}, h('b',null,'Safe thing to say now: '), '"Good question. Let me check with the owner and get back to you today. Can I get your name and number?"'),
+          h('p',{class:'small'}, (loc || hits.length ? 'Written down for the owner too. ' : 'Written down for the owner. ')+'If it can\'t wait: '+escal),
+          A.ownerAsk ? h('button',{class:'btn sm',type:'button',onclick:e => { A.ownerAsk(t, true); e.currentTarget.disabled = true; e.currentTarget.textContent = 'Sent to the owner ✓'; }},'Send to the owner now (needed today)') : null);
         out.scrollIntoView({block:'nearest'}); }},'Ask')), out);
     }
     return box;

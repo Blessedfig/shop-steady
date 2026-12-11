@@ -150,7 +150,8 @@
         if (x.status === 'ordered') x.status = 'arrived'; x.desk = {at:new Date().toISOString(), by:A.me()}; A.save();
         const short = x.lines.reduce((a,l) => a + Math.max(0, (l.qty||0) - (l.got||0)), 0), bad = x.lines.reduce((a,l) => a + (l.bad||0), 0);
         toast('Thanks! '+(short ? short+' short. ' : '')+(bad ? bad+' damaged, set aside. ' : '')+'A manager will finish it.'); location.hash = '#/checkin'; })),
-      tip('Shelve what came in. Damaged items go in the back for the manager to send back.'));
+      tip(x.surprise ? 'A box nobody expected: keep it all aside, together with the packing slip, until a manager matches it to an order. Damaged items go in the back.'
+        : 'Shelve what came in. Damaged items go in the back for the manager to send back.'));
     setTimeout(() => scan.focus(), 50);
   }
 
@@ -235,6 +236,8 @@
       'The customer taps their card or phone on the reader, or puts the chip card in and follows the screen. Swipe only if the chip fails.',
       'If it asks, they type their PIN. If the card fails or they cancel, you may need to type your own POS PIN again.',
       'Tap Print if they want a paper receipt, then tap Done.'],
+    // Round 6: "half cash, half card" had no steps anywhere.
+    split:['Ring up the items as usual, then tap Checkout.','Tap Cash and type only the cash part (say $20), then accept it.','The register shows what is left. Tap Card for that part and the customer taps or inserts.','Only the cash part goes in the drawer.'],
     stuck:['Wrong item in the cart? Tap it in the cart and remove it before Checkout.',
       'Card declined twice? Ask for another card or cash. Never type card numbers by hand.',
       'The card reader stops working? 1. Tell the customer it\'s the reader, not their card. 2. Offer cash. 3. No cash? Write the sale on paper (title, price, their name and number) and hold the item for them, or let the owner know by text. Never type card numbers by hand.',
@@ -245,8 +248,8 @@
     v.append(head('Front desk', 'Ring up a sale', 'On the store\'s register, step by step. This app doesn\'t take the payment; the register does.'));
     const list = steps => h('ol',{class:'gsteps ringsteps'}, steps.map(t => h('li',null,t)));
     const how = h('div');
-    const pick = k => { how.replaceChildren(h('div',{class:'card'}, h('h2',null, k === 'cash' ? '💵 Paying cash' : '💳 Paying by card'), list(RING[k]))); tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k))); };
-    const tabs = [['cash','💵 Cash'],['card','💳 Card']].map(([k, t]) => h('button',{class:'btn ghost',type:'button','data-k':k,'aria-pressed':'false',style:'min-height:3rem;font-size:1.05rem;flex:1',onclick:()=>pick(k)}, t));
+    const pick = k => { how.replaceChildren(h('div',{class:'card'}, h('h2',null, k === 'cash' ? '💵 Paying cash' : k === 'split' ? '💵+💳 Some cash, rest on card' : '💳 Paying by card'), list(RING[k]))); tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k))); };
+    const tabs = [['cash','💵 Cash'],['card','💳 Card'],['split','💵+💳 Both']].map(([k, t]) => h('button',{class:'btn ghost',type:'button','data-k':k,'aria-pressed':'false',style:'min-height:3rem;font-size:1.05rem;flex:1',onclick:()=>pick(k)}, t));
     v.append(h('div',{class:'card'}, h('h2',null,'1. Ring it up'), list(RING.start)),
       h('div',{class:'card'}, h('h2',null,'2. How are they paying?'), h('div',{class:'row'}, tabs)), how,
       h('details',{class:'card'}, h('summary',null, h('b',null,'Stuck?')), list(RING.stuck)),
@@ -273,6 +276,8 @@
     v.append(head('Front desk', 'I need the owner', 'A question only the owner can answer, or a call they have to make.'));
     const q = h('textarea',{rows:'3',maxlength:'200','aria-label':'What do you need the owner for?',placeholder:'e.g. Where is the key? Can I give 20% off a bent cover?'});
     const urg = h('input',{type:'checkbox'});
+    const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
+    if (on.text) v.append(h('p',{class:'card soft'}, h('b',null,'Can\'t wait? Text: '), on.text)); // round 6: locked out at 6:45 with no number
     v.append(h('div',{class:'card'}, h('label',{class:'f'},'What do you need the owner for?', q),
       h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)')),
       h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (!A.ownerAsk(q.value, urg.checked)) return toast('Write the question first.'); A.route(); }},'Send to the owner')),
