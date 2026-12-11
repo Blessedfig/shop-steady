@@ -13,7 +13,7 @@
   const S = () => A.state();
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const isMgr = () => (RANK[S().tier] || 0) >= 3;
-  const storeName = () => { try { return (A.facts && A.facts.get('business.name')) || 'our store'; } catch(e){ return 'our store'; } };
+  const storeName = () => { try { return (A.site && A.site().name) || 'our store'; } catch(e){ return 'our store'; } };
 
   const DEMO = {orders:[
       {line_id:1, order_name:'#9611', at:new Date().toISOString(), product_id:11, title:'Demon Slayer, Vol. 1', qty:1, available:3, barcode:'9781974700523'},
