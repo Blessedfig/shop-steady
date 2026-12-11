@@ -5573,6 +5573,289 @@
      "feel": "amused: one eyebrow up, closed-mouth smile, head tilted toward the swing door"
     }
    ]
+  },
+  {
+   "id": "sitcom-fivecs-1",
+   "set": "margot",
+   "cam": "A",
+   "title": "Five Cs: the shoebox",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      120,
+      65
+     ],
+     "face": 90,
+     "does": "sitting in her chair behind the walnut desk, one open hand held up with five fingers spread, counting, her other hand flat on the desk",
+     "feel": "warm but exacting: closed-mouth smile, eyebrows slightly up, glasses on",
+     "screen": [
+      0.36,
+      0.5,
+      0.32
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "walt",
+     "at": [
+      275,
+      235
+     ],
+     "face": 200,
+     "does": "perched on the front edge of the front visitor chair, an overflowing shoebox of crumpled receipts on his lap held with both hands",
+     "feel": "nervous: eyebrows up, tight smile",
+     "screen": [
+      0.8,
+      0.86,
+      0.42
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-dscr-1",
+   "set": "margot",
+   "cam": "A",
+   "title": "DSCR: one number",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      120,
+      65
+     ],
+     "face": 90,
+     "does": "sitting behind the walnut desk, holding up a single blank sheet of paper in one hand and tapping it with a pen held in her other hand",
+     "feel": "teacherly: chin level, eyebrows up, mouth mid-word",
+     "screen": [
+      0.36,
+      0.5,
+      0.32
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "june",
+     "at": [
+      275,
+      235
+     ],
+     "face": 200,
+     "does": "sitting in the front visitor chair, holding her tablet up toward Margot with both hands, screen facing Margot, back of the tablet to us",
+     "feel": "quick and pleased: small sly smile, no pencil in her hair",
+     "screen": [
+      0.8,
+      0.86,
+      0.42
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-fundingpaths-1",
+   "set": "den",
+   "cam": "A",
+   "title": "Funding: the pre-approved letter",
+   "when": "evening, fire lit",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      185,
+      225
+     ],
+     "face": 340,
+     "does": "in wingback L, leaning toward Augustus, holding out one blank printed letter at arm's length in one hand, the other hand on his knee",
+     "feel": "pleased with himself: big grin, chest out",
+     "screen": [
+      0.36,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "augustus",
+     "at": [
+      455,
+      220
+     ],
+     "face": 200,
+     "does": "sits in wingback R by the globe, a crystal glass in one hand, peering over his reading glasses at the letter, other hand on the chair arm",
+     "feel": "deadpan: flat face, one eyebrow raised",
+     "screen": [
+      0.72,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-buscredit-1",
+   "set": "den",
+   "cam": "A",
+   "title": "Business credit: the old ledger",
+   "when": "evening, fire lit",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      215,
+      262
+     ],
+     "face": 340,
+     "does": "sitting on a low footstool in front of wingback L, leaning toward Augustus, a small notebook open on his knee held with one hand and a pen in the other",
+     "feel": "curious: eyebrows up, mouth slightly open",
+     "screen": [
+      0.4,
+      0.86,
+      0.36
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "augustus",
+     "at": [
+      455,
+      220
+     ],
+     "face": 200,
+     "does": "sits in wingback R by the globe, holding up one old faded ledger page toward Sam in one hand, other hand on the chair arm",
+     "feel": "fond: soft smile, eyes crinkled",
+     "screen": [
+      0.72,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-persguar-1",
+   "set": "roscoe",
+   "cam": "A",
+   "title": "Personal guarantee: that line",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "roscoe",
+     "at": [
+      170,
+      62
+     ],
+     "face": 160,
+     "does": "standing behind the glossy desk, leaning far across it, one finger pressed on a single line of a multi-page document lying at the front edge of the desk, other hand flat on the desk",
+     "feel": "serious for once: no grin, eyebrows down, looking at Walt",
+     "screen": [
+      0.42,
+      0.7,
+      0.5
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      245,
+      245
+     ],
+     "face": 20,
+     "does": "sitting in the right client chair pulled up close to the desk, leaning forward, a pen frozen just above the document in one hand, other hand on his knee",
+     "feel": "caught: eyes wide, mouth a small o",
+     "screen": [
+      0.67,
+      0.9,
+      0.44
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-mca-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Cash advance: the phone call",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      552,
+      128
+     ],
+     "face": 180,
+     "does": "behind the counter, the store phone to his ear in one hand, his other hand reaching for a pen on the counter, his cream mug set down on the counter beside him",
+     "feel": "tempted: eyebrows high, half smile",
+     "screen": [
+      0.5,
+      0.74,
+      0.42
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      552,
+      162
+     ],
+     "face": 200,
+     "does": "behind the counter beside Walt, holding her tablet up toward Walt with both hands, screen facing Walt, back of the tablet to us",
+     "feel": "alarmed but calm: eyebrows drawn together, lips pressed, no pencil in her hair",
+     "screen": [
+      0.63,
+      0.74,
+      0.36
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-loanmeeting-1",
+   "set": "margot",
+   "cam": "A",
+   "title": "Loan meeting: the green folder",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      120,
+      65
+     ],
+     "face": 90,
+     "does": "sitting behind the walnut desk, holding open a neat green folder with tabbed pages in both hands",
+     "feel": "approving: warm closed-mouth smile, eyebrows up",
+     "screen": [
+      0.36,
+      0.5,
+      0.32
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "walt",
+     "at": [
+      250,
+      215
+     ],
+     "face": 200,
+     "does": "standing in front of the desk beside the front visitor chair, wearing a tie, both hands folded in front of him",
+     "feel": "proud: standing straight, chin up, small smile",
+     "screen": [
+      0.76,
+      0.88,
+      0.55
+     ]
+    }
+   ]
   }
  ]
 }

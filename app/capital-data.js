@@ -396,7 +396,7 @@
         learn:'Turn every offer into a yearly rate and a total cost before you compare.', step:2}]},
     'lesson:buscredit':{ep:'Twenty-Eight Days', trope:'The long game', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-buscredit-1',
-        feel:{augustus:'fond: in wingback R, holding up an old yellowed ledger page toward the camera', sam:'curious: sitting on the footstool, leaning in, notebook on his knee'},
+        feel:{augustus:'fond: in wingback R, holding up an old faded ledger page toward Sam', sam:'curious: sitting on the footstool, leaning in, notebook on his knee'},
         say:[['sam','You paid every bill two days early? For forty years?', 30], ['augustus','And they gave me terms when the banks wouldn\'t. Boring wins, Sam.', 72]],
         numbers:{head:'What the PAYDEX business score means.',
           rows:[['good','Bills paid ahead of terms',100],['good','Bills paid within terms',80],['bad','Paid more than 120 days late',19]],
