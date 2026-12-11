@@ -201,7 +201,7 @@
       open ? h('button',{class:'btn ghost',type:'button',onclick:()=>{ toast(breakToggle(per)); A.route(); }}, br ? 'End break' : 'Start meal break') : null);
     const card = h('section',{class:'card myclock'+(open ? ' on' : ''),'aria-label':'Your time clock'},
       h('div',{class:'myclock-top'}, h('span',{class:'ic','aria-hidden':'true'}, open ? (br ? '☕' : '🟢') : '⏱️'),
-        h('div',null, h('b',null, status), h('div',{class:'small muted'}, sub || per.n.replace(' (sample)','')+' · on your own phone'))),
+        h('div',null, h('b',null, status), h('div',{class:'small muted'}, sub || per.n.replace(' (sample)','')+' · signed in as you'))),
       btns);
     if (helpNew()) card.append(h('p',{class:'small muted'}, WHY_CLOCK+' Tap when you start working, not when you walk in.'));
     else card.append(h('details',{class:'small'}, h('summary',null,'Why this matters'), h('p',{class:'muted'}, WHY_CLOCK)));
@@ -588,7 +588,7 @@
       return;
     }
     if (!once) setKiosk(true);
-    v.append(once ? head('Time clock · '+A.site().name, 'Clock in or out', 'Tap your PIN. You come back to Home after.')
+    v.append(once ? head('Time clock · '+A.site().name, 'Clock in or out', myClockOn() ? 'Your login is linked to your name, so one tap is enough. No PIN needed.' : 'Tap your PIN. You come back to Home after.')
       : head('Store mode · '+A.site().name, 'Tap in with your PIN', 'Clock in or out and see today\'s checklist. This screen stays open, and reopens here after a restart.'));
     ensure().then(() => {
       // Your own phone, linked to your name: no PIN, straight to your clock (the Clock in or out screen only).

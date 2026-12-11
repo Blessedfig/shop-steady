@@ -246,6 +246,19 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   t = await txt();
   ok(/Safe thing to say now/.test(t) && /Send to the owner now/.test(t) && !/Ask The owner/.test(t), 'nothing written: a safe line to say and one tap to the owner');
 
+  // 10. Round 7 (8 more bots): seven more odd moments, Ask routes to them, needed-by "Tomorrow" and weekday buttons
+  await open('staff', '#/away/lostchild');
+  t = await txt();
+  ok(/Watch the door/.test(t) && /call 911/.test(t), '#/away/lostchild opens the lost-child steps');
+  ok(['stealing', 'check', 'picking up for a friend', 'sell us used books', 'website order', 'card reader'].every(w => t.includes(w)), 'Need a decision? lists theft, checks, pickup for a friend, used-book sellers, website returns, a dead register');
+  const routes = await page.evaluate(() => ['older lady wants to pay $42 by personal check', 'a mom cant find her 5 year old kid', 'teen pocketed a manga in his backpack', 'counter tablet is dead after the power flicker', 'man wants to sell a box of used books', 'return a puzzle from a website order', 'someone picking up a special order for her friend'].map(q => (SSApp.askLocal(q) || {}).href || 'none'));
+  ok(routes.join() === ['#/away/check', '#/away/lostchild', '#/away/theft', '#/away/registerdown', '#/away/buyused', '#/away/webreturn', '#/away/pickupother'].join(), 'Ask sends each round-7 surprise to its rule (' + routes.join(' ') + ')');
+  await open('staff', '#/wantbook');
+  t = await txt();
+  ok(/Tomorrow/.test(t) && /By \w{3}/.test(t), 'needed-by offers Tomorrow and by-a-day buttons');
+  await open('staff', '#/pickup');
+  ok(/picking up for a friend/.test(await txt()), 'Customer pickup says what to check when someone picks up for a friend');
+
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();
   console.log(fails ? fails + ' failed' : 'all passed');

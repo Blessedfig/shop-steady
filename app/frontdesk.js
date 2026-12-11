@@ -32,7 +32,7 @@
         || (t.length >= 3 && (c.orders||[]).some(o => OPEN.includes(o.status) && String(o.item||'').toLowerCase().includes(t))));
       // Saved requests not ordered yet (round 4: a saved order "waits under Customer wants" but Pickup said not found).
       const reqs = savedReqs().filter(x => !t || [x.name, x.text].some(y => String(y || '').toLowerCase().includes(t)) || (digits.length >= 3 && String(x.contact || '').replace(/\D/g,'').includes(digits)));
-      const reqCard = t && reqs.length ? [h('div',{class:'card soft','aria-label':'Saved requests, not ordered yet'}, h('b',null,'Saved requests (not ordered yet)'), reqLines(reqs))] : [];
+      const reqCard = reqs.length ? [h('div',{class:'card soft','aria-label':'Saved requests, not ordered yet'}, h('b',null,'Saved requests (not ordered yet)'), reqLines(reqs))] : [];
       out.replaceChildren(...reqCard, ...(list.length ? list.slice(0, 20).map(c => {
         const orders = (c.orders||[]).filter(o => o.status !== 'Picked up');
         return h('div',{class:'item'}, h('b',null,c.n), c.phone ? h('span',{class:'small'},' · ', h('a',{href:'tel:'+String(c.phone).replace(/[^\d+]/g,'')}, c.phone)) : null,
@@ -41,11 +41,12 @@
             h('div',{class:'row'},
               o.status !== 'Arrived, customer told' ? big('It\'s here, told them', () => { o.status = 'Arrived, customer told'; o.toldAt = new Date().toISOString(); o.toldBy = A.me(); A.save(); toast('Marked as here'); draw(); }, 'quiet') : null,
               big('Picked up', () => { o.status = 'Picked up'; o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); toast('Picked up. Now ring it up on the register (Ring up a sale shows how).'); draw(); }))))) : h('p',{class:'small muted'},'Nothing waiting for them.'));
-      }) : t ? [h('div',{class:'card soft'}, h('p',null, h('b',null,'Not found under "'+q.value.trim()+'". Try:')),
+      }) : t && !reqs.length ? [h('div',{class:'card soft'}, h('p',null, h('b',null,'Not found under "'+q.value.trim()+'". Try:')),
           h('ol',{class:'small'}, h('li',null,'Their phone number, or just the last name.'), h('li',null,'Another name in the household: "Could it be under your husband\'s, wife\'s or parent\'s name?"'),
             h('li',null,'The book\'s title (type it here).'), h('li',null,'The hold shelf: orders sit there by last name with a slip. If you find it, hand it over and ring it up.')),
           h('p',{class:'small'}, 'Still nothing? Take their name and number and tell them the store will get back to them today. ', h('a',{href:'#/needowner'},'I need the owner ›')))]
-        : t && reqs.length ? [] : [h('p',{class:'muted'}, 'No special orders waiting.')]));
+        : reqs.length ? [] : [h('p',{class:'muted'}, 'No special orders waiting.')]),
+        h('p',{class:'small muted'}, 'Someone picking up for a friend? ', h('a',{href:'#/away/pickupother'},'What to check ›')));
     };
     q.addEventListener('input', draw); draw();
     v.append(h('div',{class:'card'}, q, out), h('p',{class:'small muted'},'Picked up only marks it here. Then ring up the sale on the register: ', h('a',{href:'#/ringup'},'how to ring up a sale ›')));

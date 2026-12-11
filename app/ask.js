@@ -21,6 +21,47 @@
   // How-to questions the app already answers step by step (zero-experience test, Dec 10: "which button for cash?" got a
   // vague answer). These are answered right here, from the same steps the screen shows, without using a question.
   const HOWTO = [
+    // Round 7 (Dec 11): these went to the wrong answer or nowhere. Each opens the store's rule on Need a decision?.
+    ...[
+      [
+        /\b(lost|missing|can'?t find)\b.*\b(child|kid|son|daughter|boy|girl|toddler)\b|\b(child|kid)\b.*\b(lost|missing)\b/i,
+        'lostchild',
+      ],
+      [/\b(steal|stealing|stole|shoplift\w*|theft|pocket(ed)?|took .* without paying|backpack)\b/i, 'theft'],
+      [
+        /\b(register|tablet|ipad|pos|screen|power)\b.*\b(dead|frozen|won'?t (turn on|work|start)|not working|down|out|flicker\w*)\b|\bpower (out|outage|flicker)/i,
+        'registerdown',
+      ],
+      [
+        /\b(personal )?(check|cheque)s?\b(?!\s+(out|in|on|it|if|the|that|what|whether|for|again))[^.?]*\b(pay|take|accept)|\b(pay|paying|take|accept)\b.*\b(by|with|a) (personal )?(check|cheque)\b|\b(take|accept|cash) (personal )?(checks|cheques)\b/i,
+        'check',
+      ],
+      [
+        /\b(pick(ing)? up|collect\w*)\b.*\b(friend|someone else|for (her|his|their|my|a) \w+)\b|\b(friend|someone else)'?s? order\b/i,
+        'pickupother',
+      ],
+      [
+        /\b(sell|selling|buy|donate|donating|trade)\b.*\b(used books?|box of books|old books|books to (sell|you))\b|\bhow much (will|do) (you|we) pay\b/i,
+        'buyused',
+      ],
+      [
+        /\b(website|online|web) (order|purchase)\b.*\b(return|refund)|\b(return|refund)\b.*\b(online|website|web)\b/i,
+        'webreturn',
+      ],
+    ].map(([re, id]) => ({
+      re,
+      href: '#/away/' + id,
+      t: 'Need a decision?',
+      say: () => {
+        const mine = A.storeRules && A.storeRules().find(x => x.sid === id),
+          start = ((window.SSReferee || {}).RULES || []).find(x => x[0] === id);
+        return (
+          (mine && mine.rule) ||
+          (start && start[2]) ||
+          "The store's rule for this is on Need a decision?. Open it below."
+        );
+      },
+    })),
     {
       re: /\b(ring(ing)? (it |them |this |a sale )?up|cash (sale|button)|pay(ing|s)? (with |in |by )?(cash|card)|which button|register|checkout|check out a customer|take (a )?payment|pos)\b/i,
       href: '#/ringup',
@@ -191,6 +232,9 @@
         // Never a silent dead end (bot playtest round 2): keep the question on screen and say where to go now.
         const r = j.error === 'busy' ? {} : await A.fnErr('ask', error, j);
         if (r.fix && S().tier === 'owner') A.fixToast(r);
+        // Round 7 (Dec 11): "Ask" was a dead end until the owner switches it on. The question still reaches the owner.
+        const kept = j.error !== 'busy' && navigator.onLine !== false && A.knowAsk;
+        if (kept) A.knowAsk(q);
         chat.push({
           role: 'assistant',
           content:
@@ -199,7 +243,8 @@
               : navigator.onLine === false
                 ? "You look offline, so I can't look that up. "
                 : "I can't answer questions like that right now (the owner hasn't switched the assistant on yet). ") +
-            "Money or customer calls (refunds, discounts, deposits, a short drawer) are in Need a decision?, with the owner's own answers. For anything else, tell the owner or a manager.",
+            (kept ? "I've put your question on the owner's list so it gets answered. " : '') +
+            "Money or customer calls (refunds, returns, checks, a lost child, a short drawer) are in Need a decision?, with the owner's own answers. Can't wait? Use I need the owner.",
           link: { href: '#/away', t: 'Need a decision?' },
           fail: true,
         });

@@ -90,6 +90,30 @@ const server = async k => ((await B.q('select data from app_docs where key=$1', 
     ok(l.got === 6 && l.bad === 1, 'receiving keeps Received 6 and Damaged 1 typed in a row (' + l.got + '/' + l.bad + ')');
   } else ok(false, 'receiving lines table not found (' + ins.length + ' number boxes)');
 
+  // 9. A device whose clock runs 2 hours fast (round 7, Dec 11): the database turns down its clock-in, but the
+  //    checklist ticks made with it are kept and reach the shared copy, and she is told why in plain words.
+  { const ctx = await B.newDevice(br, ROOT, {viewport:{width:390, height:844}, hasTouch:true, isMobile:true});
+    await ctx.addInitScript(() => { try { localStorage.setItem('sspw-later', String(Date.now())); } catch(e){} });
+    const F = await ctx.newPage(); await F.clock.install({time:new Date(Date.now() + 2 * 3600e3)});
+    const toasts = []; await F.exposeFunction('ssToastSeen', t => toasts.push(t));
+    await F.addInitScript(() => { new MutationObserver(() => { document.querySelectorAll('.toast,[role=status]').forEach(n => { if (n.textContent && !n.dataset.seen){ n.dataset.seen = 1; window.ssToastSeen(n.textContent); } }); }).observe(document, {subtree:true, childList:true, characterData:true}); });
+    await B.signIn(F, 'staff@test.local');
+    await go(F, '#/home');
+    if (await F.evaluate(() => [...document.querySelectorAll('main button')].some(x => x.textContent.trim() === 'Clock out'))){
+      await F.evaluate(() => [...document.querySelectorAll('main button')].find(x => x.textContent.trim() === 'Clock out').click()); await F.waitForTimeout(3000); }
+    await F.evaluate(() => { const b = [...document.querySelectorAll('main button')].find(x => x.textContent.trim() === 'Clock in'); if (b) b.click(); });
+    await go(F, '#/checklists');
+    await F.evaluate(() => { const b = [...document.querySelectorAll('.seg button')].find(x => /Closing/.test(x.textContent)); if (b) b.click(); });
+    await F.waitForTimeout(300);
+    const before = ((await server('shifts')) || {}).checks;
+    const tickIdx = await F.evaluate(() => { const bs = [...document.querySelectorAll('.cl-steps input[type=checkbox]')], k = bs.findIndex(b => !b.checked && !/Clock/i.test(b.closest('.checkrow').innerText)); bs[k].click(); return k; });
+    await F.evaluate(() => SSApp.sync.flush()); await F.waitForTimeout(2500); await F.evaluate(() => SSApp.sync.flush()); await F.waitForTimeout(1500);
+    const after = ((await server('shifts')) || {}).checks || {}, local = await F.evaluate(() => SSApp.state().shifts.checks || {});
+    const keys = o => Object.entries(o).flatMap(([d, v]) => Object.keys(v).map(x => d + '/' + x)).sort().join(',');
+    ok(keys(after) === keys(local) && keys(after) !== keys(before || {}), 'fast-clock device: checklist tick kept and saved (' + keys(after).slice(-60) + ')');
+    ok(toasts.some(t => /clock looks wrong/.test(t)), 'fast-clock device: told plainly the clock-in did not save (' + toasts.slice(-2).join(' | ').slice(0, 120) + ')');
+    await ctx.close(); }
+
   await br.close(); await B.pool.end();
   console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

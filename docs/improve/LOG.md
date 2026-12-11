@@ -103,3 +103,8 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Christian: "we might be a D+ right now, and we need an A+ product." Rubric in docs/improve/GRADE.md; every round now reports its grade.
 - Round 4 graded D+, round 5 D. Fixes for both are in this batch (see GRADE.md "Holding it back"), each with a check in tests/beginner-fixes-test.js. sw v152.
 - Test driver: the persona clock now keeps running across reopen/new device (it jumped back, which made punches look like the future).
+
+## Dec 11 – round 7 (zv33-40), grade D-
+- All 8 lost clock-ins; the test clock ran ahead of the server, but it showed a real fault: when the server refuses a clock time, sync put back the whole shift record and wiped every checklist tick made with it. Now only the clock times are put back, other changes are kept and resent, and the message says the device clock looks wrong (tests/playtest/fixes-test.js #9). Playtest databases widen the punch window so persona clocks work.
+- Seven starter rules + Need a decision? tiles: lost child, theft, register/tablet down, checks, pickup for a friend, used-book sellers, website returns. Ask routes those questions to them; #/away/<id> opens one directly.
+- Needed-by: Tomorrow plus "By Sat 12" day buttons. Customer pickup always lists saved requests. Save toast names the deposit (or "no deposit") and where to find it. Ask, when not switched on, puts the question on the owner's list. Menu "Safety" renamed "Sign-in safety". Linked logins aren't told to "tap your PIN".

@@ -602,6 +602,7 @@
 
   const NEED = [
     ['today', 'Today', 0],
+    ['tmr', 'Tomorrow', 1],
     ['2d', 'In 2 days', 2],
     ['week', 'This week', 6],
     ['2w', 'In 2 weeks', 14],
@@ -871,7 +872,7 @@
         h(
           'div',
           { class: 'seg', role: 'group', 'aria-label': 'Needed by' },
-          NEED.map(([k, t]) =>
+          NEED.filter(n => ['today', 'tmr', '2w', 'none'].includes(n[0])).map(([k, t]) =>
             h(
               'button',
               {
@@ -886,6 +887,30 @@
               t,
             ),
           ),
+        ),
+        // "By Saturday" in one tap (round 7, Dec 11: on a Friday, "In 2 days" was Sunday and "This week" next
+        // Thursday, so nobody could say Saturday without the calendar box)
+        h(
+          'div',
+          { class: 'seg', role: 'group', 'aria-label': 'Or by a day' },
+          [2, 3, 4, 5, 6, 7, 8].map(n => {
+            const day = LO.addDays(today(), n),
+              dt = new Date(day + 'T12:00'),
+              t = 'By ' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dt.getDay()] + ' ' + dt.getDate();
+            return h(
+              'button',
+              {
+                type: 'button',
+                'aria-pressed': String(d.needBy === day && d.need === 'day'),
+                onclick: () => {
+                  d.need = 'day';
+                  d.needBy = day;
+                  redraw();
+                },
+              },
+              t,
+            );
+          }),
         ),
         (() => {
           const i = h('input', { type: 'date', value: d.needBy || '', 'aria-label': 'Or pick a date' });
