@@ -62,6 +62,22 @@ ok(!f2.groups[0].adds.length && !f2.groups[0].reachMin, 'no free money for a who
 const e = X.effects(100, { margin: 0.5, avgCost: 6, slowShare: 0.3 });
 ok(e.retail === 200 && e.breakEvenShare === 50 && e.copies === 16 && e.breakEvenCopies === 8 && e.atRisk === 30 && e.holdMonth === 2.08, 'hidden effects: $100 at 50% sells for $200; sell half (8 of 16) to break even; $30 at risk at today\'s slow rate; ~$2 a month to hold');
 
+// debt first
+p = run({ holdPct: 10, debtPay: 50 }); const pd = run({});
+ok(p.holdback > 0 && Math.abs(p.debtOut - (p.holdback + 50)) < 0.02 && p.growUse < pd.growUse, 'debt first: the loan\'s share of sales + $50 extra come out of what the store kept before growth ($' + p.debtOut + ')');
+ok(p.putBack === pd.putBack, 'when what the store kept covers the debt, restock money is untouched');
+p = run({ debtPay: 5000 });
+ok(p.debtEats > 0 && p.putBack < pd.putBack && p.growUse === 0, 'paying more debt than the store kept eats into restock, and says by how much ($' + p.debtEats + ')');
+p = run({ committed: 50 });
+ok(Math.abs(p.free - Math.max(0, pd.free - 50)) < 0.02, 'money already spent on stock this month comes off the new-book money');
+const dfx = X.debtFree([{ t: 'Shopify Capital', bal: 1000, auto: true }, { t: 'Card', bal: 600, rate: 24 }, { t: 'Faire', bal: 300 }], { holdback: 250, paydown: 300 });
+ok(dfx.list.find(d => d.t === 'Card').months === 2 && dfx.list.find(d => d.t === 'Faire').months === 3 && dfx.list.find(d => d.t === 'Shopify Capital').months === 4 && dfx.months === 4 && dfx.total === 1900,
+  'debt-free dates: the 24% card first (2 months), then the next (3), the sales-paid loan last (4)');
+const dfy = X.debtFree([{ t: 'Shopify Capital', bal: 1000, auto: true }], { holdback: 100, paydown: 150 });
+ok(dfy.months === 4, 'extra paydown also goes to the sales-paid loan once nothing else is owed (10 months -> 4)');
+ok(X.debtFree([{ t: 'Card', bal: 600 }], { paydown: 0 }).months === null, 'no extra paydown on a card: needs extra paydown');
+ok(X.debtFree([{ t: 'Faire', bal: 900, sched: true }], { paydown: 0 }).months === 2, 'Faire terms are paid as invoices come due: about 2 months');
+
 // ---------- B: in the demo app ----------
 (async () => {
   let chromium; try { ({ chromium } = require('playwright')); } catch (err) { console.log('SKIP browser part: no playwright'); return done(); }
@@ -79,15 +95,33 @@ ok(e.retail === 200 && e.breakEvenShare === 50 && e.copies === 16 && e.breakEven
   await page.evaluate(() => { const S = SSApp.state(); S.tier = 'owner'; S.keep = [{ id: 'k1', site: S.site, series: 'Spy x Family', v1: 8, other: 2, tier: 'Core' }];
     // Faire and Bookazine have a $100 minimum and free shipping at $150 in this test
     const st = SSListOrder.ui.set(); st.channels = st.channels || {}; ['faire', 'bookazine'].forEach(k => { st.channels[k] = Object.assign({}, st.channels[k], { min: 100, ship: 150, open: true }); });
+    const c = (S.cashflow = S.cashflow || {})[S.site] = Object.assign((S.cashflow || {})[S.site] || {}, { bank: 4000, cushion: 1000 });
+    c.accounts = [{ id: 'a1', preset: 'faire', name: 'Faire', kind: 'credit', balance: 8741.66 }, { id: 'a2', preset: 'shopify-capital', name: 'Shopify Capital', kind: 'loan', balance: 10334 }];
+    c.bills = (c.bills || []).concat([{ id: 'b1', t: 'Faire invoice', amt: 1531, every: 'once', next: SSApp.addDays(SSApp.isoDay(new Date()), 6) }]);
+    delete (S.buybudget || {})[S.site];
     SSApp.save(true); location.hash = '#/buybudget'; });
   await page.waitForSelector('text=This month\'s buying money', { timeout: 8000 });
   const txt = () => page.innerText('main');
   let t = await txt();
-  ok(/restock first/.test(t) && /free for new stock/.test(t) && /already on the running order list/.test(t), 'the owner sees the three numbers: restock first, already listed, free');
+  ok(/restock money/.test(t) && /new-book money/.test(t) && /to debt this month/.test(t) && /debt gone/.test(t), 'the owner sees the four numbers: restock money, new-book money, to debt this month, debt gone');
   ok(/Put back what sold/.test(t) && /Spy x Family, Vol\. 1/.test(t) && /Keep 8, 6 left \(Core\)/.test(t), 'Spy x Family vol 1 (keep 8, 6 left) is a Keep in stock restock line');
   ok(/Little Women/.test(t) && /Sold 9 in 30 days, 2 left/.test(t), 'Little Women (sold 9, 2 left) is a steady seller');
   ok(!/Old Man and the Sea/.test(t.split('Put back what sold')[1].split('What\'s left')[0]) && /used book/.test(t), 'the used book that sold is left out, and said so');
   ok(/Fill each vendor's box/.test(t), 'vendor boxes show');
+  ok(/to debt this month/.test(t) && /debt gone/.test(t) && /Shopify Capital/.test(t) && /25% of sales/.test(t), 'debt first: Shopify Capital found, its 25% share of sales set by itself, a debt-free date shows');
+  ok(/Cash on hand by bill dates/.test(t) && /Faire invoice/.test(t) && /Cash after/.test(t), 'cash on hand by bill dates lists the Faire invoice with the cash after it');
+  const dfBefore = await page.evaluate(() => [...document.querySelectorAll('.stat span')].find(x => /debt gone/.test(x.textContent)).previousSibling.textContent);
+  await page.locator('input[aria-label="Extra paid toward debt"]').fill('1000'); await page.waitForTimeout(300);
+  const dfAfter = await page.evaluate(() => [...document.querySelectorAll('.stat span')].find(x => /debt gone/.test(x.textContent)).previousSibling.textContent);
+  ok(dfBefore !== dfAfter, 'the debt slider moves the debt-free date at once (' + dfBefore + ' -> ' + dfAfter + ')');
+  await page.fill('input[aria-label="What the order was"]', 'Manga order'); await page.fill('input[aria-label="Order amount, dollars"]', '1950');
+  const freeB = await page.evaluate(() => document.querySelector('.stat.good b').textContent);
+  await page.click('button:has-text("Add an order")'); await page.waitForTimeout(300);
+  t = await txt();
+  ok(/Manga order: \$1,950/.test(t) && /Spent or promised on stock this month: \$1,950/.test(t), 'a $1,950 order placed outside the app is added to this month\'s spending (' + freeB + ' new-book money before)');
+  await page.click('button:has-text("Remove")'); await page.locator('input[aria-label="Extra paid toward debt"]').fill('0'); await page.waitForTimeout(300);
+  if (OUT) await page.screenshot({ path: path.join(OUT, 'buybudget-0-debt-phone.png'), fullPage: true });
+  t = await txt();
   ok(/Break-even/.test(t) && /If it doesn't sell/.test(t) && /Taxes/.test(t), 'hidden effects of the free money show');
   const before = await page.evaluate(() => document.querySelector('.stat.good b').textContent);
   await page.locator('input[aria-label="Share of what you kept that goes into growing"]').fill('50'); await page.waitForTimeout(300);

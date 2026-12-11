@@ -54,28 +54,52 @@
       lines.push(l);
     });
     lines.sort((a, b) => TIER[a.tier].n - TIER[b.tier].n || (b.core ? 1 : 0) - (a.core ? 1 : 0) || b.sold - a.sold || String(a.title).localeCompare(String(b.title)));
-    const sales30 = r2(sales * k30 * adj), putBack = r2(cogsNew * k30 * adj), gross = r2((sales - cogsAll) * k30 * adj);
-    const grow = r2(Math.max(0, gross) * Math.max(0, Math.min(100, +input.growPct || 0)) / 100);
+    const sales30 = r2(sales * k30 * adj), cogs30 = r2(cogsNew * k30 * adj), gross = r2((sales - cogsAll) * k30 * adj);
+    // debt first (Christian, Dec 11: "with this order still paying down my debt"): the loan's automatic share of sales
+    // (Shopify Capital) and the extra paydown come out of what the store kept; only past that does it eat into restock
+    const holdback = r2(sales30 * Math.max(0, Math.min(100, +input.holdPct || 0)) / 100), paydown = r2(Math.max(0, +input.debtPay || 0));
+    const debtOut = r2(holdback + paydown), keptAfterDebt = r2(gross - debtOut);
+    const putBack = r2(Math.max(0, cogs30 + Math.min(0, keptAfterDebt)));
+    const grow = r2(Math.max(0, keptAfterDebt) * Math.max(0, Math.min(100, +input.growPct || 0)) / 100);
     const room = input.cashRoom == null ? null : Math.max(0, +input.cashRoom || 0);
     const growUse = room == null ? grow : Math.min(grow, room);
     const budget = r2(putBack + growUse);
     // restock is reserved first, top down: Keep in stock (Core first), then steady sellers
     let reserved = 0, listedCost = 0;
     // strict order: the first line that doesn't fit whole takes the copies that fit, and every line after it waits
-    let stopped = false;
+    let stopped = false; const room2 = Math.max(0, budget - Math.max(0, +input.committed || 0));
     lines.forEach(l => { l.inReserve = false; if (!l.reserve) return;
       if (l.queued) listedCost += r2(Math.min(l.queued, l.reserveQty) * l.cost);
-      if (!stopped && reserved + l.reserve <= budget + 0.005) l.inReserve = true;
-      else if (!stopped) { stopped = true; const fit = Math.floor((budget - reserved + 1e-9) / l.cost);
+      if (!stopped && reserved + l.reserve <= room2 + 0.005) l.inReserve = true;
+      else if (!stopped) { stopped = true; const fit = Math.floor((room2 - reserved + 1e-9) / l.cost);
         if (fit > 0) { l.inReserve = true; l.cut = l.reserveQty - fit; l.qty = Math.max(0, fit - l.queued); } }
       reserved += l.reserve; });
     reserved = r2(reserved);
-    const planned = Math.max(0, +input.planned || 0);
-    const free = r2(Math.max(0, budget - reserved - planned));
-    return { lines, days, sales30, putBack, gross, grow, growUse: r2(growUse), cashCapped: room != null && room < grow, cashRoom: room, budget, reserved,
-      listedCost: r2(listedCost), planned: r2(planned), short: r2(Math.max(0, reserved - budget)), free, usedSold, full, est,
+    const planned = Math.max(0, +input.planned || 0), committed = Math.max(0, +input.committed || 0);
+    const free = r2(Math.max(0, budget - reserved - planned - committed));
+    return { lines, days, sales30, cogs30, putBack, gross, holdback, paydown, debtOut, keptAfterDebt, debtEats: r2(Math.max(0, -keptAfterDebt)), committed: r2(committed), grow, growUse: r2(growUse), cashCapped: room != null && room < grow, cashRoom: room, budget, reserved,
+      listedCost: r2(listedCost), planned: r2(planned), short: r2(Math.max(0, reserved + Math.max(0, +input.committed || 0) - budget)), free, usedSold, full, est,
       onceCost: r2(lines.filter(l => l.tier === 'once' && l.state === 'ok').reduce((a, l) => a + l.qty * l.cost, 0)),
       avgCost: (() => { const ls = lines.filter(l => l.cost > 0); return ls.length ? r2(ls.reduce((a, l) => a + l.cost, 0) / ls.length) : 0; })() };
+  }
+  // when each debt is gone: loans paid by a share of sales use the holdback, the rest share the extra paydown in order of
+  // highest rate first (or smallest balance when no rate is known). debts: [{t, bal, rate, auto}]; per month.
+  function debtFree(debts, o) {
+    o = o || {}; const out = [], hold = Math.max(0, +o.holdback || 0); let extra = Math.max(0, +o.paydown || 0);
+    // vendor terms (Faire net 60) are paid as each invoice comes due, so they are gone in about 2 months without extra
+    (debts || []).filter(d => d.sched && !d.auto && d.bal > 0).forEach(d => out.push({ t: d.t, bal: d.bal, months: 2, how: 'invoices as they come due' }));
+    // month by month: a loan paid from sales gets its share; the extra goes to the highest rate (or smallest) first,
+    // and keeps going to the next debt, the sales-paid loan last, once one is gone
+    const live = (debts || []).filter(d => !d.sched && d.bal > 0).map(d => ({ d, left: d.bal, months: null }))
+      .sort((x, y) => (x.d.auto ? 1 : 0) - (y.d.auto ? 1 : 0) || (+y.d.rate || 0) - (+x.d.rate || 0) || x.left - y.left);
+    for (let m = 1; m <= 240 && live.some(x => x.months == null) && (hold > 0 || extra > 0); m++) {
+      live.filter(x => x.d.auto && x.months == null).forEach(x => { x.left -= hold; });
+      let e = extra; live.filter(x => x.months == null && x.left > 0).forEach(x => { const pay = Math.min(e, x.left); x.left -= pay; e -= pay; });
+      live.forEach(x => { if (x.months == null && x.left <= 0.005) x.months = m; });
+    }
+    live.forEach(x => out.push({ t: x.d.t, bal: x.d.bal, months: x.months, how: x.d.auto ? 'share of sales' + (extra ? ' + extra' : '') : 'extra paydown' }));
+    const all = out.every(d => d.months != null) ? Math.max(0, ...out.map(d => d.months)) : null;
+    return { list: out, total: r2((debts || []).reduce((a, d) => a + (d.bal > 0 ? d.bal : 0), 0)), months: out.length ? all : 0 };
   }
   // the hidden effects of spending `amt` on new stock at margin m: break-even, what's tied up, holding cost
   function effects(amt, o) {
@@ -108,7 +132,7 @@
     });
     return { groups: gs, spent: r2((free || 0) - left), left };
   }
-  const PURE = { plan, effects, fillBoxes, isGame, isUsed, TIER };
+  const PURE = { plan, effects, fillBoxes, debtFree, isGame, isUsed, TIER };
 
   const A = W.SSApp;
   if (!A || !A.h) { W.SSBuyBudget = PURE; return; }
@@ -118,6 +142,7 @@
   const S = () => A.state();
   const RANK = { staff: 1, lead: 2, manager: 3, owner: 4 };
   const isMgr = () => (RANK[S().tier] || 0) >= 3;
+  const isOwner = () => (RANK[S().tier] || 0) >= 4;
   const site = () => S().site;
   const money = n => (A.money ? A.money(n) : '$' + (+n).toFixed(2));
   const whole = n => (n < 0 ? '-$' : '$') + Math.round(Math.abs(n)).toLocaleString();
@@ -126,7 +151,20 @@
   const put = (el, ...k) => el.replaceChildren(...k.flat().filter(x => x != null && x !== false)); // the DOM would print a null as "null"
   const add = (el, ...k) => el.append(...k.flat().filter(x => x != null && x !== false));
   function B() { const s = S(); s.buybudget = s.buybudget || {}; const x = (s.buybudget[site()] = s.buybudget[site()] || {});
-    return Object.assign(x, Object.assign({ grow: 25, adj: 0, days: 30, spend: null }, x)); }
+    if (x.hold == null) x.hold = accts().some(a => a.preset === 'shopify-capital' && +a.balance > 0) ? 25 : 0;
+    return Object.assign(x, Object.assign({ grow: 25, adj: 0, days: 30, spend: null, debtPay: 0, debtEvery: 'month', committed: [] }, x)); }
+  const CF = () => { const s = S(); s.cashflow = s.cashflow || {}; return (s.cashflow[site()] = s.cashflow[site()] || {}); };
+  const accts = () => (((S().cashflow || {})[site()] || {}).accounts || []);
+  // what the store owes, from Bills and accounts: cards, vendor credit (Faire), loans (Shopify Capital pays itself from sales)
+  const debts = () => accts().filter(a => ['card', 'credit', 'loan', 'vendor'].includes(a.kind) && +a.balance > 0)
+    .map(a => ({ t: a.name || a.who || 'Account', bal: +a.balance, rate: a.apr != null && a.apr !== '' ? +a.apr : null, auto: a.preset === 'shopify-capital', sched: a.kind === 'credit' || a.preset === 'faire' }));
+  const month = () => today().slice(0, 7);
+  // money already spent or promised on stock this month: orders placed from the running order list, plus any you type
+  function committedNow() {
+    const placed = (U() ? U().Q() : []).filter(x => x.placed && String(x.on || '').slice(0, 7) === month() && +x.cost > 0).reduce((a, x) => a + +x.cost * (+x.qty || 1), 0);
+    const typed = (B().committed || []).filter(c => String(c.on || '').slice(0, 7) === month());
+    return { placed: r2(placed), typed, total: r2(placed + typed.reduce((a, c) => a + (+c.amt || 0), 0)), payNow: r2(typed.filter(c => c.pay === 'now').reduce((a, c) => a + (+c.amt || 0), 0)) };
+  }
   const rules = () => { const r = (((S().bookmix || {}).sites || {})[site()] || {}).reinvest || {}; return { book: (r.book != null ? +r.book : 50) / 100, game: (r.game != null ? +r.game : 40) / 100 }; };
   const isbnOf = b => (/^97[89]\d{10}$/.test(String(b || '').replace(/-/g, '')) ? String(b).replace(/-/g, '') : '');
 
@@ -172,6 +210,22 @@
     return Math.max(0, low.bal - (c.cushion != null ? +c.cushion : 1000));
   }
 
+  // Faire is one site but every publisher is its own shop with its own minimum and free-shipping line
+  const SHOP = { viz: 'ss', ss: 'ss', yen: 'hachette', hachette: 'hachette', harper: 'harper', scholastic: 'scholastic', macmillan: 'macmillan', sourcebooks: 'sourcebooks', prh: 'prh' };
+  const SHOPNAME = { ss: 'Simon & Schuster shop (VIZ)', hachette: 'Hachette shop (Yen)', harper: 'HarperCollins shop', scholastic: 'Scholastic shop', macmillan: 'Macmillan shop', sourcebooks: 'Sourcebooks shop', prh: 'Penguin Random House shop', other: 'other shop' };
+  const faireShop = isbn => { const r = LO() && LO().groupOf ? LO().groupOf(isbn || '') : null, g = r && typeof r === 'object' ? r.g : r; return SHOP[g] || 'other'; };
+  const boxName = (key, st) => (/^faire:/.test(key) ? 'Faire: ' + SHOPNAME[key.slice(6)] : LO().ui.chan(key).t || key);
+  // Known lines (checked Dec 11 2026). PRH: free freight to trade accounts; reorders under $200 at retail wait to combine
+  // (penguinrandomhouse.biz/booksellers/shipment; 2025 Retail Terms of Sale). Faire: each brand sets its minimum; with
+  // Insider, free shipping is none, $150-$250 or $300 per brand (faire.com Insider help). Scholastic's Faire shop: $150 minimum.
+  const KNOWN = { prh: { min: 100, freeAlways: true, note: 'PRH ships free to trade accounts. A reorder under $200 at list price (about $100 at your cost) waits to combine with the next one.' },
+    'faire:scholastic': { min: 150, note: 'Scholastic\'s Faire shop: $150 minimum.' } };
+  const FAIRE_NOTE = 'Each Faire shop sets its own minimum. With Faire Insider, free shipping is either always on or starts at $150 to $300; the shop page shows it. Type both here once.';
+  function lineOf(key, base, st) {
+    const own = (B().boxes || {})[key] || {}, k = KNOWN[key] || {}, c = LO().ui.chan(base);
+    return { min: own.min != null ? +own.min : k.min != null ? k.min : +c.min || 0, ship: own.ship != null ? +own.ship : k.ship != null ? k.ship : +c.ship || 0,
+      freeAlways: !!k.freeAlways, note: k.note || (/^faire:/.test(key) && !own.min && !own.ship ? FAIRE_NOTE : '') };
+  }
   async function view(v) {
     v.append(head('Stock · ' + A.site().name, 'Buying budget', 'What sold comes back first. Then you see what is left to spend on new stock, and what that spending really does.'));
     if (!isMgr()) { v.append(h('div', { class: 'card' }, 'A manager or the owner plans the buying money.')); return; }
@@ -180,10 +234,12 @@
     const [sd] = await Promise.all([soldRows(+set.days || 30), slowShare()]);
     const listed = openQ();
     const base = { sold: sd.rows, days: +set.days || 30, targetFor, onOrder: guard, queued: queuedFor, margins: rules(), cashRoom: cashRoom() };
-    const calc = () => { const p0 = plan(Object.assign({}, base, { growPct: +set.grow, salesAdj: +set.adj, planned: 0 }));
+    const debtMonthly = () => (set.debtEvery === 'week' ? Math.round(+set.debtPay * 52 / 12) : +set.debtPay);
+    const knobs = () => ({ growPct: +set.grow, salesAdj: +set.adj, holdPct: +set.hold, debtPay: debtMonthly(), committed: committedNow().total, margins: rules() });
+    const calc = () => { const p0 = plan(Object.assign({}, base, knobs(), { planned: 0 }));
       // money already on the running order list that isn't one of the restock lines (new volumes, test buys, special orders)
       const planned = r2(listed.filter(x => !p0.lines.some(l => sameLine(x, l))).reduce((a, x) => a + (+x.cost > 0 ? +x.cost * (+x.qty || 1) : 0), 0));
-      return plan(Object.assign({}, base, { growPct: +set.grow, salesAdj: +set.adj, planned })); };
+      return plan(Object.assign({}, base, knobs(), { planned })); };
     out.replaceChildren();
     if (sd.src === 'missing') out.append(h('div', { class: 'card warn why' }, h('h2', null, 'Sales aren\'t reaching this screen yet'),
       h('p', null, 'This screen reads what rang up in Shopify. It needs supabase/buybudget.sql (part of the one-paste database file) and Shopify connected.'),
@@ -193,7 +249,8 @@
     // ---------- 1. the money ----------
     const money1 = h('div', { class: 'card' }), sliders = h('div', { class: 'card' });
     const rest = h('div'), boxes = h('div', { class: 'card' }), freeBox = h('div', { class: 'card' });
-    out.append(money1, sliders, rest, boxes, freeBox);
+    const debtBox = h('div', { class: 'card' }), cashBox = h('div', { class: 'card' });
+    out.append(money1, sliders, debtBox, cashBox, rest, boxes, freeBox);
     // top-up candidates: new volumes in series you carry and refills from Reorder and reinvest (vendor title lists)
     let extra = [];
     try { const X = W.SSReinvest; if (X && X.releases && X.settings) { const rs = X.settings(), rel = await X.releases(rs);
@@ -206,29 +263,91 @@
       return h('label', { class: 'f' }, label + ': ', o, r); };
     const daysSel = h('select', { 'aria-label': 'Sales to count' }, [[14, 'Last 2 weeks'], [30, 'Last 30 days'], [60, 'Last 60 days'], [90, 'Last 90 days']].map(([d, t]) => h('option', { value: String(d), selected: +set.days === d }, t)));
     daysSel.addEventListener('change', () => { set.days = +daysSel.value; A.save(); A.route(); });
-    sliders.append(h('h2', null, 'Move it and watch'),
+    const debtMax = Math.max(1000, Math.ceil(debts().reduce((a, d) => a + (d.auto ? 0 : d.bal), 0) / 6 / 100) * 100);
+    const every = h('select', { 'aria-label': 'Debt paydown per week or per month' }, [['week', 'a week'], ['month', 'a month']].map(([k, t]) => h('option', { value: k, selected: set.debtEvery === k }, t)));
+    every.addEventListener('change', () => { set.debtPay = every.value === 'week' ? Math.round(+set.debtPay * 12 / 52 / 5) * 5 : Math.round(+set.debtPay * 52 / 12 / 25) * 25; set.debtEvery = every.value; A.save(); A.route(); });
+    const cf = CF(); if (cf.cushion == null) cf.cushion = 1000;
+    const cushR = (() => { const o = h('output', null, whole(cf.cushion));
+      const r = h('input', { type: 'range', min: '0', max: '10000', step: '250', value: String(cf.cushion), 'aria-label': 'Cash cushion' });
+      r.addEventListener('input', () => { cf.cushion = +r.value; o.textContent = whole(cf.cushion); base.cashRoom = cashRoom(); draw(); });
+      r.addEventListener('change', () => A.save());
+      return h('label', { class: 'f' }, 'Cash cushion you never spend below: ', o, r); })();
+    const marginR = (() => { const rs = W.SSReinvest && W.SSReinvest.settings ? W.SSReinvest.settings() : null; if (!rs) return null;
+      const o = h('output', null, (+rs.book || 50) + '%');
+      const r = h('input', { type: 'range', min: '30', max: '70', step: '1', value: String(+rs.book || 50), disabled: !isOwner(), 'aria-label': 'Lowest margin for books' });
+      r.addEventListener('input', () => { rs.book = +r.value; o.textContent = rs.book + '%'; draw(); });
+      r.addEventListener('change', () => A.save());
+      return h('label', { class: 'f' }, 'Margin floor for books' + (isOwner() ? '' : ' (the owner sets it)') + ': ', o, r); })();
+    add(sliders, h('h2', null, 'Move it and watch'),
+      h('h3', null, 'Debt first'),
+      range('Extra paid toward debt', 'debtPay', 0, set.debtEvery === 'week' ? Math.round(debtMax * 12 / 52) : debtMax, set.debtEvery === 'week' ? 5 : 25, n => whole(n)),
+      h('label', { class: 'f small' }, 'Per ', every),
+      range('Loan paid from sales automatically (Shopify Capital)', 'hold', 0, 30, 1, n => n + '% of sales'),
+      h('h3', null, 'Growing'),
       range('Share of what you kept that goes into growing', 'grow', 0, 60, 5, n => n + '%'),
+      marginR,
+      h('h3', null, 'Cash and sales'),
+      cushR,
       range('Next month\'s sales compared with this one', 'adj', -40, 40, 5, n => (n > 0 ? '+' : '') + n + '%'),
       h('label', { class: 'f' }, 'Sales to count ', daysSel),
-      h('p', { class: 'small muted' }, 'Sliders only change this plan. Nothing is ordered, paid or sent.'));
+      h('p', { class: 'small muted' }, 'Sliders only change this plan and its settings. Nothing is ordered, paid or sent.'));
 
     function draw() {
       const p = calc(); view.p = p;
       const pct = n => (p.budget > 0 ? Math.max(0, Math.min(100, (n / p.budget) * 100)) : 0);
+      const df = debtFree(debts(), { holdback: p.holdback, paydown: p.paydown });
+      const when = n => { if (n == null) return 'needs extra paydown'; if (!n) return 'now'; const d = new Date(today() + 'T12:00:00'); d.setMonth(d.getMonth() + n); return d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); };
+      view.df = df; view.when = when;
       put(money1, h('h2', null, 'This month\'s buying money: ' + whole(p.budget)),
-        h('div', { class: 'grid g3' }, h('div', { class: 'stat' }, h('b', null, whole(Math.min(p.reserved, p.budget))), h('span', null, 'restock first (what sold)')),
-          h('div', { class: 'stat' + (p.planned ? ' warnc' : '') }, h('b', null, whole(p.planned)), h('span', null, 'already on the running order list')),
-          h('div', { class: 'stat good' }, h('b', null, whole(p.free)), h('span', null, 'free for new stock'))),
+        h('div', { class: 'grid g2' }, h('div', { class: 'stat' }, h('b', null, whole(Math.min(p.reserved, p.budget))), h('span', null, 'restock money')),
+          h('div', { class: 'stat good' }, h('b', null, whole(p.free)), h('span', null, 'new-book money')),
+          h('div', { class: 'stat' + (p.debtOut ? '' : ' warnc') }, h('b', null, whole(p.debtOut)), h('span', null, 'to debt this month')),
+          h('div', { class: 'stat' + (df.total && df.months == null ? ' warnc' : '') }, h('b', null, df.total ? when(df.months) : 'No debt'), h('span', null, df.total ? 'debt gone (' + whole(df.total) + ' now)' : 'typed in Bills and accounts'))),
         h('div', { class: 'bbbar', role: 'img', 'aria-label': 'Restock ' + whole(p.reserved) + ', already listed ' + whole(p.planned) + ', free ' + whole(p.free) + ' of ' + whole(p.budget) },
           h('span', { class: 'bb-r', style: 'width:' + pct(p.reserved) + '%' }), h('span', { class: 'bb-p', style: 'width:' + pct(p.planned) + '%' }), h('span', { class: 'bb-f', style: 'width:' + pct(p.free) + '%' })),
         h('p', { class: 'small' }, 'Where it comes from: ' + whole(p.sales30) + ' in sales a month' + (set.adj ? ' (with your ' + (set.adj > 0 ? '+' : '') + set.adj + '%)' : '') + '. ',
-          h('b', null, whole(p.putBack)), ' is what the copies you sold cost: that goes back into stock. ',
-          h('b', null, whole(p.growUse)), ' is ' + set.grow + '% of the ' + whole(p.gross) + ' you kept after cost, for growing.'),
+          h('b', null, whole(p.cogs30)), ' is what the copies you sold cost. Of the ', h('b', null, whole(p.gross)), ' you kept after cost, ',
+          h('b', null, whole(p.debtOut)), ' goes to debt first' + (p.holdback ? ' (' + whole(p.holdback) + ' taken from sales by the loan, ' + whole(p.paydown) + ' extra)' : '') + ', then ',
+          h('b', null, whole(p.growUse)), ' (' + set.grow + '% of what\'s left) is for growing.' + (p.committed ? ' ' + whole(p.committed) + ' is already spent or promised on stock this month.' : '')),
+        p.debtEats ? h('p', { class: 'small guard-line' }, '⚠ Paying debt this fast takes ' + whole(p.debtEats) + ' out of the restock money too: fewer of the books people come in for get put back. Slow the extra paydown, or accept a thinner shelf for a month.') : null,
         p.cashCapped ? h('p', { class: 'small guard-line' }, '⚠ Your cash forecast only has ' + whole(p.cashRoom) + ' above your cushion in the next 90 days, so growth money stops there (it would be ' + whole(p.grow) + ').') :
           p.cashRoom == null ? h('p', { class: 'small muted' }, 'Type today\'s bank balance on ', h('a', { href: '#/cashflow' }, 'Can I pay my bills?'), ' and this checks the growth money against your cash cushion too.') : null,
         p.short ? h('p', { class: 'small guard-line' }, '⚠ Putting back what sold needs ' + whole(p.short) + ' more than this month\'s money. Lines are kept in order (Keep in stock, Core first); the last ones say "Next month".') : null,
         p.est ? h('p', { class: 'small muted' }, p.est + ' sold item' + (p.est === 1 ? ' has' : 's have') + ' no cost in Shopify, so their cost is estimated from your margin rule. Receiving fills real costs in.') : null);
-      drawRestock(p); drawBoxes(p); drawFree(p);
+      drawDebt(p, df, when); drawRestock(p); drawBoxes(p); drawFree(p);
+    }
+
+    // ---------- debt and money already spent ----------
+    function drawDebt(p, df, when) {
+      const c = committedNow();
+      const what = h('input', { type: 'text', maxlength: '60', placeholder: 'What (e.g. Manga order, Faire + PRH)', 'aria-label': 'What the order was' });
+      const amt = h('input', { type: 'number', min: '0', step: '1', placeholder: '$', style: 'width:7em', 'aria-label': 'Order amount, dollars' });
+      const pay = h('select', { 'aria-label': 'Paid now or on terms' }, h('option', { value: 'now' }, 'paid now'), h('option', { value: 'terms' }, 'on terms (Faire net 60, PRH)'));
+      put(debtBox, h('h2', null, 'Debt and what\'s already spent'),
+        df.total ? h('ul', { class: 'small' }, df.list.map(d => h('li', null, h('b', null, d.t), ' ' + whole(d.bal) + ': gone ' + when(d.months) + ' (' + d.how + ')'))) :
+          h('p', { class: 'small' }, 'No balances yet. Type each card, Faire and loan balance on ', h('a', { href: '#/bills' }, 'Bills and accounts'), ' and the debt-free date shows here.'),
+        h('p', { class: 'small muted' }, 'Faire invoices already show in the cash forecast on their due dates. Extra paydown here is on top of what\'s due.'),
+        h('h3', null, 'Spent or promised on stock this month: ' + whole(c.total)),
+        c.placed ? h('p', { class: 'small' }, whole(c.placed) + ' placed from the running order list this month.') : null,
+        c.typed.length ? h('ul', { class: 'small' }, c.typed.map(x => h('li', null, x.t + ': ' + whole(+x.amt) + ' (' + (x.pay === 'now' ? 'paid now' : 'on terms') + ', ' + A.fmtDate(x.on) + ') ',
+          h('button', { class: 'linkbtn small', type: 'button', onclick: () => { set.committed = set.committed.filter(y => y.id !== x.id); A.save(); draw(); } }, 'Remove')))) : null,
+        h('div', { class: 'row' }, what, amt, pay, h('button', { class: 'btn ghost', type: 'button', onclick: () => {
+          if (!(+amt.value > 0)) return toast('Type the amount');
+          set.committed.push({ id: A.uid(), t: what.value.trim() || 'Stock order', amt: r2(+amt.value), pay: pay.value, on: today() }); A.save(); draw(); } }, 'Add an order')),
+        h('p', { class: 'small muted' }, 'Add an order you placed outside the running order list (on Faire or PRH directly) so the month\'s money knows it\'s gone.'));
+      // cash on hand by bill dates, with the extra paydown, money paid now and the new-book spend taken out today
+      const spend = set.spend == null ? p.free : Math.min(+set.spend, p.free);
+      const f = A.cashForecast ? A.cashForecast({ salesAdj: +set.adj, buy: r2(p.paydown + c.payNow + spend), buyOn: today() }) : null;
+      const cush = +CF().cushion || 0;
+      if (!f) { put(cashBox, h('h2', null, 'Cash on hand by bill dates'), h('p', { class: 'small' }, 'Type today\'s bank balance on ', h('a', { href: '#/cashflow' }, 'Can I pay my bills?'), ' and this shows your cash on each bill date as you move the sliders.')); return; }
+      const t45 = A.addDays(today(), 45), bal = d => (f.days.find(x => x.d === d) || f.days[f.days.length - 1]).bal;
+      const ev = f.events.filter(e => e.d <= t45).slice(0, 12);
+      put(cashBox, h('h2', null, 'Cash on hand by bill dates'),
+        h('p', { class: 'small' }, 'Lowest point in 30 days: ', h('b', null, whole(f.low30.bal)), ' on ' + A.fmtDate(f.low30.d) + (f.low30.bal < cush ? ': under your ' + whole(cush) + ' cushion.' : '.')),
+        h('table', { class: 'tbl small' }, h('thead', null, h('tr', null, h('th', null, 'Date'), h('th', null, 'Bill'), h('th', null, 'Amount'), h('th', null, 'Cash after'))),
+          h('tbody', null, ev.map(e => { const b = bal(e.d); return h('tr', { class: b < 0 ? 'short' : b < cush ? 'thin' : '' }, h('td', null, A.fmtDate(e.d)), h('td', null, e.t === 'The purchase you\'re thinking about' ? 'Today: extra debt paydown, orders paid now, new books' : e.t), h('td', null, whole(e.amt)),
+            h('td', null, h('b', null, whole(b)), b < cush ? ' ⚠' : '')); }))),
+        h('p', { class: 'small muted' }, 'Counts sales coming in, restocking at the forecast\'s share of sales, payroll, every bill with a due date, sales tax, and today: the extra debt paydown, orders paid now, and the new-book spend below.'));
     }
 
     // ---------- 2. restock first ----------
@@ -278,33 +397,40 @@
       boxes.replaceChildren(); boxTicks.length = 0; view.top = 0;
       if (!U()) { boxes.hidden = true; return; }
       const st = U().set(), chOf = l => LO().preferred(l.isbn, '', st);
+      const keyOf = (ch, isbn) => (ch === 'faire' ? 'faire:' + faireShop(isbn) : ch);
       const restock = p.lines.filter(l => l.tier !== 'once' && l.state === 'ok' && l.inReserve && l.qty > 0);
-      const items = openQ().map(x => ({ ch: x.ch, qty: +x.qty || 1, cost: x.cost })).concat(restock.map(l => ({ ch: chOf(l), qty: l.qty, cost: l.cost })));
-      const groups = LO().queueGroups(items, st).map(g => ({ ch: g.ch, t: g.t, cost: g.cost, min: g.min, ship: g.ship || 0, open: g.open }));
+      const items = openQ().map(x => ({ key: keyOf(x.ch, x.isbn), ch: x.ch, qty: +x.qty || 1, cost: x.cost })).concat(restock.map(l => ({ key: keyOf(chOf(l), l.isbn), ch: chOf(l), qty: l.qty, cost: l.cost })));
+      const by = {};
+      items.forEach(it => { const g = (by[it.key] = by[it.key] || { ch: it.key, base: it.ch, t: boxName(it.key, st), cost: 0, open: !!LO().ui.chan(it.ch).open });
+        if (+it.cost > 0) g.cost = r2(g.cost + it.cost * (+it.qty || 1)); });
+      const groups = Object.values(by).map(g => Object.assign(g, lineOf(g.ch, g.base, st))).sort((x, y) => y.cost - x.cost);
       const taken = new Set(p.lines.map(l => l.isbn || norm(l.title)));
-      const cands = p.lines.filter(l => l.tier === 'once' && l.state === 'ok').map(l => ({ ch: chOf(l), key: 'o:' + (l.isbn || norm(l.title)), isbn: l.isbn, title: l.title, cost: l.cost, qty: 1, why: 'Sold once, none left' }))
-        .concat(extra.filter(l => !taken.has(l.isbn || norm(l.title))).map(l => ({ ch: chOf(l), key: 'r:' + (l.isbn || norm(l.title)), isbn: l.isbn, title: l.title, cost: l.cost, qty: l.qty, why: l.why })));
+      const cands = p.lines.filter(l => l.tier === 'once' && l.state === 'ok').map(l => ({ ch: keyOf(chOf(l), l.isbn), key: 'o:' + (l.isbn || norm(l.title)), isbn: l.isbn, title: l.title, cost: l.cost, qty: 1, why: 'Sold once, none left', base: chOf(l) }))
+        .concat(extra.filter(l => !taken.has(l.isbn || norm(l.title))).map(l => ({ ch: keyOf(chOf(l), l.isbn), key: 'r:' + (l.isbn || norm(l.title)), isbn: l.isbn, title: l.title, cost: l.cost, qty: l.qty, why: l.why, base: chOf(l) })));
       const f = fillBoxes(groups, cands, p.free); view.top = f.spent;
-      const noLines = groups.filter(g => g.open && g.cost > 0 && !g.min && !g.ship);
+      const filled = new Map(f.groups.map(g => [g.ch, g]));
       boxes.hidden = false;
       add(boxes, h('h2', null, '3. Fill each vendor\'s box'),
-        h('p', { class: 'small muted' }, 'Restock you ticked, plus what\'s already on the running order list, by vendor. A box under the vendor\'s minimum can\'t be ordered; a box under the free-shipping line pays shipping. Top-ups come from that same vendor and are paid from the free money.'));
-      if (!f.groups.length) add(boxes, h('p', { class: 'small' }, groups.length ? 'No vendor box has a minimum or free-shipping line set yet. ' : 'Nothing waiting for any vendor yet. ',
-        h('a', { href: '#/tobuy' }, 'Set them under Vendors on the running order list'), ' (each vendor\'s terms page says both).'));
-      f.groups.forEach(g => {
+        h('p', { class: 'small muted' }, 'Restock you ticked, plus what\'s already on the running order list, by vendor (Faire by publisher shop). Under the minimum, a box can\'t be ordered; under the free-shipping line, it pays shipping. Top-ups come from the same shop and are paid from the new-book money.'));
+      if (!groups.length) add(boxes, h('p', { class: 'small' }, 'Nothing waiting for any vendor yet.'));
+      groups.forEach(g0 => {
+        const g = filled.get(g0.ch) || Object.assign({ adds: [], added: 0, after: g0.cost, reachMin: !g0.min || g0.cost >= g0.min, reachShip: !g0.ship || g0.cost >= g0.ship }, g0);
+        const num = (k, label) => { const i = h('input', { type: 'number', min: '0', step: '1', value: g0[k] ? String(g0[k]) : '', placeholder: 'none', style: 'width:6em', 'aria-label': g0.t + ' ' + label });
+          i.addEventListener('change', () => { set.boxes = set.boxes || {}; const b = (set.boxes[g0.ch] = set.boxes[g0.ch] || {}); b[k] = +i.value || 0; A.save(); draw(); }); return h('label', { class: 'small' }, label + ' $', i); };
         add(boxes, h('div', { class: 'item' },
           h('div', { class: 'row' }, h('b', null, g.t), g.min ? h('span', { class: 'chip ' + (g.reachMin ? 'calm' : 'amber') }, g.reachMin ? 'Minimum reached' : 'Under the minimum') : null,
-            g.ship ? h('span', { class: 'chip ' + (g.reachShip ? 'calm' : 'grey') }, g.reachShip ? 'Free shipping' : 'Pays shipping') : null),
-          h('span', { class: 'small' }, 'In the box: ' + money(g.cost) + (g.min ? ' · minimum ' + money(g.min) : '') + (g.ship ? ' · free shipping at ' + money(g.ship) : '') + (g.added ? ' · with top-ups ' + money(g.after) : '')),
+            g0.freeAlways ? h('span', { class: 'chip calm' }, 'Ships free') : g.ship ? h('span', { class: 'chip ' + (g.reachShip ? 'calm' : 'grey') }, g.reachShip ? 'Free shipping' : 'Pays shipping') : null),
+          h('span', { class: 'small' }, 'In the box: ' + money(g0.cost) + (g.added ? ' · with top-ups ' + money(g.after) : '')),
+          h('div', { class: 'row' }, num('min', 'Minimum'), g0.freeAlways ? null : num('ship', 'Free shipping at')),
+          g0.note ? h('p', { class: 'small muted' }, g0.note) : null,
           ...g.adds.map(a => { const t = h('input', { type: 'checkbox', checked: true, 'aria-label': 'Add ' + a.title + ' to ' + g.t }); boxTicks.push({ a, t });
             return h('label', { class: 'checkrow small' }, t, ' ' + (a.qty > 1 ? a.qty + ' × ' : '') + a.title + ' · ' + money(a.total) + ' · ' + a.why); }),
-          !g.adds.length && (!g.reachMin || !g.reachShip) ? h('p', { class: 'small muted' }, p.free > 0 ? 'Nothing else from this vendor to suggest. Add a must-stock title by hand, or let it wait for next week\'s sales.' : 'No free money left to top it up this month.') : null));
+          !g.adds.length && (!g.reachMin || !g.reachShip) && (g.min || g.ship) ? h('p', { class: 'small muted' }, p.free > 0 ? 'Nothing else from this shop to suggest. Add a must-stock title by hand, or let it wait for next week\'s sales.' : 'No new-book money left to top it up this month.') : null));
       });
-      if (noLines.length) add(boxes, h('p', { class: 'small muted' }, noLines.map(g => g.t).join(', ') + ': no minimum or free-shipping line typed yet.'));
-      if (boxTicks.length) add(boxes, h('p', { class: 'small' }, 'Top-ups: ' + money(f.spent) + ' of the free money.'), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => {
+      if (boxTicks.length) add(boxes, h('p', { class: 'small' }, 'Top-ups: ' + money(f.spent) + ' of the new-book money.'), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => {
         const pick = boxTicks.filter(b => b.t.checked); if (!pick.length) return toast('Tick at least one top-up');
         const q = U().Q();
-        pick.forEach(({ a }) => q.push({ id: A.uid(), at: today(), isbn: a.isbn || '', title: a.title, qty: a.qty, ch: a.ch, src: 'Top-up', status: 'Order', note: 'Buying budget, to reach the vendor\'s minimum or free shipping: ' + a.why, cost: a.cost }));
+        pick.forEach(({ a }) => q.push({ id: A.uid(), at: today(), isbn: a.isbn || '', title: a.title, qty: a.qty, ch: a.base, src: 'Top-up', status: 'Order', note: 'Buying budget, to reach the shop\'s minimum or free shipping: ' + a.why, cost: a.cost }));
         A.save(); toast(pick.length + ' top-up' + (pick.length === 1 ? '' : 's') + ' on the running order list'); A.route(); } }, 'Put ticked top-ups on the running order list')));
     }
 
@@ -328,7 +454,7 @@
           h('li', null, h('b', null, 'Taxes: '), 'stock isn\'t a write-off the day you buy it. It counts against profit when it sells (cost of goods sold), so a big December buy doesn\'t lower this year\'s tax unless it sells.'));
       };
       const r = h('input', { type: 'range', min: '0', max: String(Math.max(1, spendMax)), step: String(spendMax > 500 ? 10 : 5), value: String(spend), 'aria-label': 'Spend on new stock, dollars' });
-      r.addEventListener('input', () => { spend = set.spend = +r.value; fill(); });
+      r.addEventListener('input', () => { spend = set.spend = +r.value; fill(); drawDebt(view.p, view.df, view.when); });
       r.addEventListener('change', () => A.save());
       go.onclick = () => { const s = S(); s.bookmix = s.bookmix || {}; s.bookmix.sites = s.bookmix.sites || {}; const x = (s.bookmix.sites[site()] = s.bookmix.sites[site()] || {});
         x.reinvest = Object.assign({}, x.reinvest || {}, { budget: spend }); A.save(); location.hash = '#/reinvest'; };

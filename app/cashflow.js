@@ -694,6 +694,16 @@
   }
 
   // For Bills and accounts: the lowest cash point in 90 days if you also pay `amt` on `on`. null until the bank number is in.
+  // For Buying budget: the whole 91-day forecast with a one-time outlay today and a sales change. null until the bank number is in.
+  A.cashForecast = o => {
+    const c = (S().cashflow || {})[S().site];
+    if (!c || c.bank == null) return null;
+    try {
+      return forecast(Object.assign({}, settings(), { salesAdj: 0, buy: 0, buyOn: today() }, o || {}));
+    } catch (e) {
+      return null;
+    }
+  };
   A.cashLowest = (amt, on) => {
     const c = (S().cashflow || {})[S().site];
     if (!c || c.bank == null) return null;
