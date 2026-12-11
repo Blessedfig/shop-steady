@@ -28,13 +28,13 @@ ok(mca.owe === 27000 && mca.apr > 80 && mca.apr < 110, 'a cash advance of $20,00
 const cv = X.coverage({ profit: 38000, interest: 1600, dep: 2400, debtYear: 9000, newYear: X.pmt(25000, 9.25, 5) * 12, otherIncome: 9000, living: 36000 });
 ok(near(cv.store, 2.75, 0.01) && near(cv.global, 0.98, 0.01), 'the lesson\'s worked example: store 2.75, household 0.98');
 ok(X.coverage({ profit: 10000, debtYear: 5000 }).global === null, 'no household costs typed: no household coverage (not a made-up one)');
-const good = { dscr: 1.4, credit: 760, years: 5, collat: 1.2, equity: 0.25, debt: 0, cushion: 70, books: 3, purpose: 3, relation: 2 };
+const good = { dscr: 1.4, credit: 760, years: 5, collat: 1.2, equity: 0.25, debt: 0, cushion: 70, books: 4, purpose: 3, relation: 2 };
 let o = X.odds(good);
 ok(o.score === 100 && o.band.key === 'strong' && !o.raise.length, 'everything strong scores 100: "Strong", nothing to raise');
 o = X.odds(Object.assign({}, good, { dscr: 0.9 }));
 ok(o.band.key === 'notyet' && o.gates.length === 1, 'coverage under 1.00 caps it at "Not yet", whatever else is strong, and says why');
 const dA = X.odds(Object.assign({}, good, { debt: 0 })).items.find(x => x.f.id === 'debt'), dB = X.odds(Object.assign({}, good, { debt: 2 })).items.find(x => x.f.id === 'debt');
-ok(dA.share === 1 && dB.share === 0.25, 'debt factor: no debt scores full, a daily-payment advance scores a quarter');
+ok(dA.share === 1 && dB.share === 0.45, 'debt factor: no debt scores full, a revenue-based loan paid on time scores less than half');
 o = X.odds(Object.assign({}, good, { debt: 3 }));
 ok(o.score <= 44 && /stacking/.test(o.gates[0]), 'two advances at once caps it and names stacking');
 o = X.odds({ dscr: 1.2, credit: null, years: 1, collat: 0, equity: null, debt: 2, cushion: 10, books: 1, purpose: 1, relation: 0 });
@@ -53,7 +53,7 @@ const T = id => tight.find(r => r.o.id === id);
 ok(T('cuterm').fit.k === 'no' && T('sbasmall').fit.k === 'no' && T('micro').fit.k === 'no' && T('shopify').fit.k === 'no', 'coverage 1.05 and a $60,000 debt payoff: credit union, SBA, microloan (over $50,000) and Shopify (not on it) all say why not');
 ok(X.compare({ amount: 20000, purpose: 3, guarantee: false, dscrAt: () => 1.5 }).find(r => r.o.id === 'sbasmall').fit.k === 'no', 'no personal guarantee: SBA isn\'t possible');
 ok(D.rows.every(r => r.length === 13 && /^https:\/\//.test(r[4])), 'every evidence record has its 13 fields and a link');
-ok(Object.keys(D.links).length === 7, 'seven lessons are linked to their evidence');
+ok(Object.keys(D.links).length === 9, 'nine lessons are linked to their evidence');
 
 // ---------- B: in the demo app ----------
 (async () => {

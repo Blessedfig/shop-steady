@@ -1,5 +1,5 @@
 // Get loan-ready (#/loanready) and the lender package (#/loanpack). Christian, Dec 11 2026: a capital and finance
-// section "written to the specifications and lessons a place like CoVantage would appreciate", with "a loan calculator,
+// section written to the standards a careful lender would respect, with "a loan calculator,
 // how likely we would be they or someone else would fund it with their current revenue", "and everything else at
 // play", and the options side by side ("right now Shopify will, and a few might").
 //
@@ -106,9 +106,10 @@
       } else { note = c.note; total = o.id === 'cash' || o.id === 'faire' ? 0 : null; }
       const fit = fitFor(o, p, monthly);
       return {o, apr:apr == null ? null : Math.round(apr * 10) / 10, total, monthly, note, years, fit};
-    }).sort((a, b) => FITN[a.fit.k] - FITN[b.fit.k] || (a.apr == null ? 99 : a.apr) - (b.apr == null ? 99 : b.apr));
+    }).sort((a, b) => (a.fit.k === 'no') - (b.fit.k === 'no') || R(a) - R(b) || FITN[a.fit.k] - FITN[b.fit.k]);
   }
   const FITN = {good:0, maybe:1, no:2};
+  const R = r => r.apr != null ? r.apr : r.total === 0 ? 0 : 99;
   function sbaCap(amt, prime){ return prime + (amt <= 25000 ? 8 : amt <= 50000 ? 7 : amt <= 250000 ? 6 : 5); }
   function fitFor(o, p, monthly){
     const amt = +p.amount || 0, why = [], k = s => ({k:s, why});
@@ -117,14 +118,21 @@
     const dTxt = d != null ? 'coverage ' + d.toFixed(2) : '';
     switch (o.id){
       case 'shopify': if (!p.onShopify){ why.push('Only for stores selling through Shopify Payments.'); return k('no'); }
-        why.push('Offers show in Shopify admin under Capital; no credit check is listed.'); if (p.debt >= 2) { why.push('You already carry an advance: a second one stacks.'); return k('maybe'); } return k('good');
+        why.push('Offers show in Shopify admin under Capital; no credit check is listed.'); if (p.debt >= 2) { why.push('You already carry an advance: a second one stacks.'); return k('maybe'); }
+        if (d != null && d < 1.1){ why.push('Its share of sales takes about $' + Math.round(monthly).toLocaleString('en-US') + ' a month while it runs (' + dTxt + ').'); return k('maybe'); }
+        if (p.purpose === 1 || p.purpose === 0){ why.push('Expensive for a slow season or a loss: best for stock that sells fast.'); return k('maybe'); }
+        return k('good');
+      case 'kiva':
+        if (amt > 15000){ why.push('Kiva lends up to $15,000.'); return k('no'); }
+        if (purpose === 2){ why.push('Kiva can\'t refinance debt.'); return k('no'); }
+        why.push('0% if 5 to 40 people you know lend first.'); return k('good');
       case 'cuterm': case 'culine':
         if (d != null && d < 1.1){ why.push('Payment would leave ' + dTxt + '; lenders look for about 1.25.'); return k('no'); }
-        if (cr != null && cr < 640){ why.push('Most banks want a credit score in the upper 600s.'); return k('no'); }
+        if (cr != null && cr < 640){ why.push('Many banks and credit unions want the mid-600s or more (a rule of thumb).'); return k('no'); }
         if (yrs != null && yrs < 2) why.push('Under 2 years: expect questions and a plan.');
         if (d != null && d < 1.25) why.push('Tight: ' + dTxt + '.');
         if (o.id === 'culine' && purpose === 3) why.push('Better as a term loan: a line is for seasonal swings.');
-        if (amt < 50000) why.push('Under $50,000 to a member: simpler for a credit union.');
+        if (amt < 50000) why.push('Under $50,000 total, federal business-loan rules for credit unions don\'t apply; their own policy does.');
         return k(why.some(w => /Tight|Under 2|Better/.test(w)) || cr == null ? 'maybe' : 'good');
       case 'sbasmall':
         if (amt > 350000){ why.push('Over $350,000 is a standard 7(a) loan.'); return k('maybe'); }
@@ -261,7 +269,7 @@
 
     // ---------- 2. How likely is a yes? ----------
     function drawOdds(){
-      const c = C(), books = (m.ticks.taxes ? 1 : 0) + (m.ticks.current ? 1 : 0) + (m.ticks.statements ? 1 : 0);
+      const c = C(), books = (m.ticks.taxes ? 1 : 0) + (m.ticks.current ? 1 : 0) + (m.ticks.statements ? 1 : 0) + (m.ticks.nsf ? 1 : 0);
       const cv = c.covAt(c.pay * 12), collat = collatValue(m.collat);
       const vals = {dscr:c.cov.store == null ? null : cv, credit:m.credit != null && m.credit !== '' ? +m.credit : null, years:m.yearsIn != null && m.yearsIn !== '' ? +m.yearsIn : null,
         collat:m.amount ? collat / m.amount : null, equity:m.equity != null && m.equity !== '' ? +m.equity / 100 : null,
@@ -275,7 +283,7 @@
         if (id === 'equity') return h('span', null, num('equity', '% of project', 100), ' % of the project from you');
         if (id === 'relation'){ const s = h('select', {'aria-label':'History with this lender'}, h('option', {value:''}, 'Pick one'), h('option', {value:'2', selected:m.relation === 2}, 'Years, with the store\'s account there'), h('option', {value:'1', selected:m.relation === 1}, 'Some history'), h('option', {value:'0', selected:m.relation === 0}, 'New to them'));
           s.onchange = () => { set('relation', s.value === '' ? null : +s.value); drawOdds(); }; return s; }
-        if (id === 'books') return h('span', {class:'row'}, ...[['taxes','Tax returns filed'],['current','Books current this month'],['statements','Bank statements in hand']].map(([k, t]) => { const b = h('input', {type:'checkbox', checked:!!m.ticks[k]}); b.onchange = () => { m.ticks[k] = b.checked; save(); drawOdds(); }; return h('label', {class:'small'}, b, ' ' + t); }));
+        if (id === 'books') return h('span', {class:'row'}, ...[['taxes','Tax returns filed'],['current','Books current this month'],['statements','Bank statements in hand'],['nsf','No overdrafts or bounced payments in 3 months']].map(([k, t]) => { const b = h('input', {type:'checkbox', checked:!!m.ticks[k]}); b.onchange = () => { m.ticks[k] = b.checked; save(); drawOdds(); }; return h('label', {class:'small'}, b, ' ' + t); }));
         if (id === 'collat') return h('a', {href:'#lr-collat', class:'small'}, usd(collat) + ' after the usual discount · edit the list');
         if (id === 'cushion') return h('span', {class:'small muted'}, c.cushion == null ? h('a', {href:'#/cashflow'}, 'Type today\'s bank balance') : Math.round(c.cushion) + ' days of costs in the bank');
         if (id === 'debt') return h('span', {class:'small muted'}, c.capital ? c.capital + ' revenue-based advance' + (c.capital > 1 ? 's' : '') + ' open' : c.debtYr ? usd(c.debtYr) + ' a year in payments' : 'No open debts in Loans and capital');
@@ -329,7 +337,7 @@
       const n = (label, key, ph, step) => { const i = h('input', {type:'number', step:step || 'any', min:'0', value:lr[key] != null ? lr[key] : '', placeholder:ph, 'aria-label':label, style:'width:6rem'}); i.onchange = () => { lr[key] = i.value === '' ? null : +i.value; save(); drawOpts(); }; return h('label', {class:'small'}, label + ' ', i); };
       const yn = (label, key) => { const s = h('select', {'aria-label':label}, h('option', {value:''}, 'Not sure'), h('option', {value:'y', selected:lr[key] === true}, 'Yes'), h('option', {value:'n', selected:lr[key] === false}, 'No')); s.onchange = () => { lr[key] = s.value === '' ? null : s.value === 'y'; save(); drawOpts(); drawOdds(); }; return h('label', {class:'small'}, label + ' ', s); };
       fill(box.opts, h('h2', null, '3. Ways to fund ' + usd(m.amount) + ', compared'),
-        h('p', {class:'small'}, 'Ranked for your store: what fits first, cheapest first. Yearly rate (APR) puts fees and interest on one scale; total cost is what you pay beyond the money you got.'),
+        h('p', {class:'small'}, 'Ranked for your store: everything that could work, cheapest yearly rate first; what doesn\'t fit goes last, and the chip says how well each fits. Totals cover different lengths, so check the years. Yearly rate (APR) puts fees and interest on one scale; total cost is what you pay beyond the money you got.'),
         list,
         h('details', null, h('summary', null, 'Your real offers (makes the rates exact)'),
           h('div', {class:'row'}, n('Shopify fee %', 'shopFee', '13'), n('Shopify share of sales %', 'shopRemit', '12'), n('Monthly sales through Shopify $', 'shopSales', String(shopSales), '100')),

@@ -5856,6 +5856,87 @@
      ]
     }
    ]
+  },
+  {
+   "id": "sitcom-shopcapital-1",
+   "set": "roscoe",
+   "cam": "A",
+   "title": "Shopify Capital: the magnifying glass",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "roscoe",
+     "at": [
+      170,
+      62
+     ],
+     "face": 160,
+     "does": "standing behind the glossy desk, leaning forward, a large magnifying glass in one hand over the tablet June holds out, other hand flat on the desk",
+     "feel": "judicious: one eyebrow raised, lips pursed",
+     "screen": [
+      0.42,
+      0.7,
+      0.5
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      245,
+      245
+     ],
+     "face": 20,
+     "does": "sitting in the right client chair pulled up close to the desk, leaning forward, holding her tablet out across the desk with both hands, screen facing Roscoe",
+     "feel": "curious: eyebrows up, small hopeful smile, no pencil in her hair",
+     "screen": [
+      0.67,
+      0.9,
+      0.44
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-paycash-1",
+   "set": "den",
+   "cam": "A",
+   "title": "Pay cash: the coffee can",
+   "when": "evening, fire lit",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      185,
+      225
+     ],
+     "face": 340,
+     "does": "in wingback L, leaning toward Augustus, one plain blank letter in one hand on his knee, other hand on the chair arm",
+     "feel": "surprised: eyebrows up, mouth a small o",
+     "screen": [
+      0.36,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "augustus",
+     "at": [
+      455,
+      220
+     ],
+     "face": 200,
+     "does": "sits in wingback R by the globe, holding up an old dented plain coffee can toward Walt in one hand, other hand on the chair arm",
+     "feel": "dry and pleased: small closed-mouth smile, one eyebrow up",
+     "screen": [
+      0.72,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    }
+   ]
   }
  ]
 }
