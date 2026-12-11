@@ -124,3 +124,6 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 
 ## Dec 11 – PR 133 folded in
 - Buying budget (Christian: "I need a working reordering budget on my app") fast-forwarded into PR 103 (head 3d43172, sw v163). buybudget-test, beginner-fixes, help-coverage, sw-shell, checkall pass. After merge: close PR 133 as merged-into-103.
+
+## Dec 11 1:43 PM pass – "wordless buttons" were the test driver
+- Rounds 4-8 bots reported paid-out/drop buttons and Home tiles with "(no words)". Those are real labeled buttons inside closed sections (Paid out, Drop, More); the driver listed hidden elements with empty innerText. Driver now skips anything inside a closed <details> or not rendered; Home lookall shows 0 wordless controls. Not an app change.

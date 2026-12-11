@@ -53,6 +53,9 @@ async function look(full){
     for (const el of ctrls){
       if (seen.has(el)) continue; seen.add(el);
       if (!full && !onScreen(el)) continue;
+      // inside a closed <details> it isn't shown (round 8 bots read those as wordless buttons)
+      { const dt = el.closest('details:not([open])'); if (dt && !el.closest('summary')) continue; }
+      if (!el.getClientRects().length) continue;
       const tag = el.tagName.toLowerCase(); k++; el.setAttribute('data-pt', k);
       let d;
       if (tag === 'input' || tag === 'textarea'){
