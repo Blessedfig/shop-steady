@@ -1129,7 +1129,8 @@
     if (d.quick && d.quick.items.length && !d.isbn) v.append(quickCard(d, redraw, find));
     if (d.cands && !d.isbn) v.append(pickCard(d, redraw, status));
     if (d.isbn) v.append(compareCard(d, redraw));
-    [placeCard(), queueCard()].filter(Boolean).forEach(c => v.append(c));
+    [placeCard(), queueCard(), paidCard()].filter(Boolean).forEach(c => v.append(c));
+    checkPaid(false);
     const dc = declinesCard();
     if (dc) v.append(dc);
     if (S().tier === 'owner') v.append(permsCard());
@@ -1562,6 +1563,24 @@
       h('summary', null, 'Who can order on their own (' + buyers().filter(b => b.on).length + ')'),
       hint(
         'Give a trusted person a limit. Inside it they order themselves; anything over it comes to you with the reason. Use their name exactly as it shows when they sign in.',
+      ),
+    );
+    // Paid by pay link -> on the order list by itself (on unless the owner turns it off).
+    const auto = h('input', { type: 'checkbox', checked: autoOn() });
+    auto.addEventListener('change', () => {
+      const s = S();
+      s.listorders = s.listorders || {};
+      const m = (s.listorders[s.site] = s.listorders[s.site] || { lists: [], set: { target: 0.5, channels: {} } });
+      m.set = m.set || { target: 0.5, channels: {} };
+      m.set.autoPaid = auto.checked;
+      A.save();
+    });
+    box.append(
+      h(
+        'label',
+        { class: 'checkrow' },
+        auto,
+        'When a customer pays a pay link, put the book on the order list by itself (no OK needed: they already paid)',
       ),
     );
     const vend = ['prh', 'faire', 'amazon', 'direct', 'ebay', 'abebooks', 'thriftbooks', 'biblio', 'alibris'];
@@ -2098,7 +2117,7 @@
               )
             : null,
         ),
-        hint("Order it once they've paid (Shopify emails you the order), or right away if you know them."),
+        hint('Now tap "They want it" below so the request is saved. Once they pay, it goes on the order list by itself.'),
       );
       return box;
     }
@@ -2144,7 +2163,7 @@
             (when ? ', due about ' + when : ''),
         },
       });
-      if (data && data.url) return { url: data.url, name: data.name };
+      if (data && data.url) return { url: data.url, name: data.name, id: data.id || '' };
       const code = (data && data.error) || (error && error.context && error.context.status) || '';
       return {
         why:
@@ -2268,10 +2287,12 @@
       needBy: d.needBy || '',
       paid: status === 'declined' ? 0 : +d.paid || 0,
       why: status === 'declined' ? d.why || 'other' : '',
+      pay: d.pay && d.pay.url ? { url: d.pay.url, name: d.pay.name || '', id: d.pay.id || '', demo: !!d.pay.demo } : null,
       pick: o
         ? {
             id: o.id,
             t: o.t,
+            min: +o.min || 0,
             cost: o.cost,
             margin: o.margin,
             at: o.at,
@@ -2334,6 +2355,15 @@
             .join(' · '),
         ),
       );
+      if (x.pay && x.pay.url)
+        row.append(
+          h(
+            'div',
+            { class: 'row small' },
+            h('span', null, '💳 Pay link sent' + (x.pay.name ? ' (' + x.pay.name + ')' : '') + ': not paid yet. ' + (autoOn() ? 'It goes on the order list by itself once they pay.' : '')),
+            h('button', { class: 'btn quiet sm', type: 'button', onclick: () => checkPaid(true) }, 'Check now'),
+          ),
+        );
       if (isMgr())
         row.append(
           h(
@@ -2390,6 +2420,88 @@
     );
     return 'mailto:' + e.to + '?subject=' + encodeURIComponent(e.subject) + '&body=' + encodeURIComponent(e.body);
   }
+  // ---------- paid pay links order themselves ----------
+  // Christian, Dec 11 2026, after texting a regular a pay link: "Tell him you will automatically order it when he
+  // purchases it." So when a link's Shopify order shows paid, the request is approved on its own and goes on the order
+  // list (the same as Approve and order), marked paid. If its vendor has an order minimum (Faire's HarperCollins shop:
+  // $200), it says so: it waits for that order. The owner can switch this off (Settings below, owner only).
+  const autoOn = () => {
+    const m = (S().listorders || {})[S().site];
+    return !(m && m.set && m.set.autoPaid === false);
+  };
+  let lastCheck = 0;
+  async function checkPaid(now) {
+    if (!A.state || !S()) return;
+    const open = here().filter(x => x.status === 'request' && x.pay && x.pay.url && !x.paidAt);
+    if (!open.length) {
+      if (now) toast('Nothing waiting on a pay link.');
+      return;
+    }
+    if (!now && Date.now() - lastCheck < 5 * 60e3) return;
+    lastCheck = Date.now();
+    let paid = {};
+    if (A.demo || open.every(x => x.pay.demo)) {
+      if (!now) return; // the demo pretends they paid only when someone taps Check now
+      open.forEach(x => (paid[x.pay.id || x.id] = { order: '#1001', at: new Date().toISOString() }));
+    } else if (A.sb) {
+      try {
+        const { data } = await A.sb.functions.invoke('shopify-sync', {
+          body: { action: 'paylink-check', ids: open.map(x => x.pay.id).filter(Boolean) },
+        });
+        paid = (data && data.paid) || {};
+      } catch (e) {
+        if (now) toast("Couldn't reach Shopify. Try again in a minute.");
+        return;
+      }
+    }
+    let n = 0;
+    open.forEach(x => {
+      const hit = paid[x.pay.id || x.id];
+      if (!hit) return;
+      n++;
+      x.paidAt = hit.at;
+      x.payOrder = hit.order;
+      x.paid = +x.price || x.paid || 0;
+      if (autoOn()) {
+        approve(x, false, true);
+        const p = x.pick || {};
+        x.waitMin = p.min ? 'Waits for the next ' + (p.t || 'vendor') + ' order ($' + p.min + ' minimum)' : '';
+      }
+    });
+    if (n) {
+      A.save();
+      toast(
+        n === 1
+          ? 'Paid' + (open[0].name ? ' by ' + open[0].name : '') + (autoOn() ? ': on the order list now.' : '. Approve it to order.')
+          : n + ' pay links paid' + (autoOn() ? ': on the order list now.' : '.'),
+        { mood: 'celebrating' },
+      );
+      if (location.hash.indexOf('wantbook') >= 0) A.route();
+    } else if (now) toast('Not paid yet.');
+  }
+  // Paid, and on the order list by itself: shown so nobody wonders where it went.
+  function paidCard() {
+    const recent = here().filter(x => x.paidAt && x.doneAt && x.doneAt >= LO.addDays(today(), -14));
+    if (!recent.length) return null;
+    return h(
+      'div',
+      { class: 'card soft' },
+      h('h2', null, 'Paid by link, ordered by itself'),
+      recent.map(x =>
+        h(
+          'p',
+          { class: 'small' },
+          h('b', null, x.title || x.text),
+          [
+            x.name ? ' for ' + x.name : '',
+            x.payOrder ? ' · Shopify order ' + x.payOrder : '',
+            ' · ' + money(x.price || 0) + ' paid',
+            x.waitMin ? ' · ' + x.waitMin : x.status === 'special' ? ' · on the order list' : '',
+          ].join(''),
+        ),
+      ),
+    );
+  }
   // Approved -> a one-book customer list on "Order a customer's list", with the vendor and prices filled in.
   function approve(x, self, quiet) {
     const s = S();
@@ -2416,7 +2528,9 @@
       costTyped: p.cost != null ? p.cost : null,
       usedOk: !!p.used,
       cond: p.used ? p.cond || 'used' : '',
-      note: p.t ? 'Picked at the counter: ' + p.t : '',
+      note:
+        (p.t ? 'Picked at the counter: ' + p.t : '') +
+        (x.paidAt ? (p.t ? '. ' : '') + 'Paid by pay link' + (x.payOrder ? ' (Shopify ' + x.payOrder + ')' : '') : ''),
     };
     const list = {
       id: uid(),
@@ -2478,6 +2592,8 @@
     );
   }
 
+  window.SSWantBook.checkPaid = checkPaid;
+  setTimeout(() => checkPaid(false), 8000); // shortly after the app opens, any device at the store
   window.SSWantBook.approve = approve; // talkorder.js: "Talk it through" puts approved books on the order list the same way
   A.register({
     id: 'wantbook',

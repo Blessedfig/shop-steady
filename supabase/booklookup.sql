@@ -25,8 +25,12 @@ create table if not exists public.pay_links (
   draft_name text,
   draft_id text,
   url text,
-  note text
+  note text,
+  paid_at timestamptz,
+  order_name text
 );
+alter table public.pay_links add column if not exists paid_at timestamptz;
+alter table public.pay_links add column if not exists order_name text;
 alter table public.pay_links enable row level security;
 drop policy if exists pay_links_read on public.pay_links;
 create policy pay_links_read on public.pay_links for select to authenticated using (public.is_desk_member());

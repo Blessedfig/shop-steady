@@ -14,6 +14,7 @@
 //          shelf. Skips a title whose Shopify count moved since the photo (a sale), logged once per count in stock_counts.
 //   create (manager or owner): makes a Shopify product from a catalog title (Title search > Create in Shopify).
 //   paylink (anyone at the desk): a customer's checkout link for one special-order book (draft order, pickup, logged).
+//   paylink-check (anyone at the desk): which of those links were paid, so the app can order the book by itself.
 //   intake-draft (owner only): an old or rare book from Book Intake (app/intake.js), always as a DRAFT product with its photos.
 //   apply  (owner only): sends pending changes (cost, vendor, barcode, price, product type, stock tracking) from
 //          shopify_changes to Shopify, one by one, and records what happened.
@@ -106,7 +107,7 @@ Deno.serve(async req => {
     const { data: r } = await asUser.rpc("my_role");
     role = String(r ?? "");
     // paylink: anyone at the desk can make a customer's checkout link for a special order (logged in pay_links).
-    if (role !== "owner" && role !== "manager" && !(action === "paylink" && role))
+    if (role !== "owner" && role !== "manager" && !((action === "paylink" || action === "paylink-check") && role))
       return json({ error: "manager-only" }, 403);
     who = u.user.email.toLowerCase();
   }
@@ -205,10 +206,44 @@ Deno.serve(async req => {
       return json({
         url: draft.invoiceUrl,
         name: draft.name,
+        id: draft.id,
         total: Number(draft.totalPriceSet?.shopMoney?.amount ?? price),
       });
     } catch (e) {
       await log("paylink", false, `${title}: ${(e as Error).message}`);
+      return json({ error: "shopify", hint: (e as Error).message }, 502);
+    }
+  }
+
+  // ---------- were these pay links paid? (anyone at the desk; the app asks when the order screen opens) ----------
+  // body: { action:"paylink-check", ids:["gid://shopify/DraftOrder/..."] }  ->  { paid: { id: { order:"#1234", at } } }
+  // Christian, Dec 11 2026: "Tell him you will automatically order it when he purchases it." A paid link turns the
+  // draft into a real Shopify order; the app then puts the book on the order list by itself.
+  if (action === "paylink-check") {
+    const ids = (Array.isArray(body.ids) ? body.ids : [])
+      .map((x: unknown) => String(x))
+      .filter((x: string) => /^gid:\/\/shopify\/DraftOrder\/\d+$/.test(x))
+      .slice(0, 50);
+    if (!ids.length) return json({ paid: {} });
+    try {
+      const d = await gql(
+        `query($ids: [ID!]!) { nodes(ids: $ids) { ... on DraftOrder { id status order { name createdAt displayFinancialStatus } } } }`,
+        { ids },
+      );
+      const paid: Record<string, { order: string; at: string; status: string }> = {};
+      for (const n of d?.nodes ?? []) {
+        if (!n?.order) continue;
+        const st = String(n.order.displayFinancialStatus ?? "");
+        if (!/^(PAID|PARTIALLY_PAID|PARTIALLY_REFUNDED)$/.test(st)) continue;
+        paid[n.id] = { order: n.order.name, at: n.order.createdAt, status: st };
+        await admin
+          .from("pay_links")
+          .update({ paid_at: n.order.createdAt, order_name: n.order.name })
+          .eq("draft_id", n.id)
+          .is("paid_at", null);
+      }
+      return json({ paid });
+    } catch (e) {
       return json({ error: "shopify", hint: (e as Error).message }, 502);
     }
   }

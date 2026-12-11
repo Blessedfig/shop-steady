@@ -128,6 +128,31 @@ try {
     const p = await page.locator('main').innerText();
     ok(/Pay here and we'll order it: https:\/\/shop\.example/.test(p), 'screen: pay link message ready to text');
     ok(!/Take a \$5\.00 deposit/.test(p), 'screen: no deposit ask once they pay the whole thing by link');
+    // they want it -> saved with the pay link -> paid -> on the order list by itself
+    await page.getByRole('button', { name: /They want it/ }).first().click();
+    await page.waitForTimeout(400);
+    await page.evaluate(() => {
+      const A = SSApp;
+      A.state().tier = 'owner';
+      A.save(true);
+      if (location.hash !== '#/wantbook') location.hash = '#/wantbook';
+      else A.route();
+    });
+    await page.waitForTimeout(600);
+    const q = await page.locator('main').innerText();
+    ok(/Pay link sent/.test(q) && /order list by itself once they pay/.test(q), 'request waits with "pay link sent: not paid yet"');
+    await page.getByRole('button', { name: 'Check now' }).first().click();
+    await page.waitForTimeout(700);
+    const after = await page.evaluate(() => {
+      const s = SSApp.state();
+      const w = s.wants.list.find(x => x.title === 'In the Devil Wind');
+      const lists = ((s.listorders || {})[s.site] || {}).lists || [];
+      const l = lists.find(x => x.fromWant === w.id);
+      return { status: w.status, paidAt: !!w.paidAt, wait: w.waitMin || '', line: l && l.lines[0] };
+    });
+    ok(after.paidAt && after.status === 'special' && after.line && after.line.ch === 'faire', 'paid -> on the order list by itself, Faire route kept');
+    ok(/HarperCollins/.test(after.wait) && /\$200 minimum/.test(after.wait), 'says it waits for the next HarperCollins order ($200 minimum)');
+    ok(/Paid by pay link/.test(after.line.note), 'order line says it was paid by link');
     ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs[0] : ''));
     await b.close();
   }
