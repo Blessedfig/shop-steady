@@ -251,9 +251,12 @@
       'The card reader stops working? 1. Tell the customer it\'s the reader, not their card. 2. Offer cash. 3. No cash? Write the sale on paper (title, price, their name and number) and hold the item for them, or let the owner know by text. Never type card numbers by hand.',
       'The register app won\'t open, or the internet is down? Write the sale on paper (title, price, cash or card) and tell a shift lead. Shopify POS can take some payments offline; a lead knows if yours does.',
       'A big bill ($50 or $100) for a small sale? In the morning the drawer is short on change, so ask nicely if they have something smaller or a card. No? Try to make it work: feel it, tilt it, check the strip, or use the counterfeit pen if there is one (Cash training shows how). Leave it on top of the drawer until you have counted their change back, then put it under the tray. Can\'t make change or it doesn\'t feel right? Politely say so and offer card.',
+      'Asked to break a big bill or give change in a special mix? Fine if the drawer can spare it. If it would use up the small bills the day needs, kindly say: "Sorry, I need to keep my small bills for change today."',
       'A return or a refund? Open Need a decision? and tap the refund one: it says what you can do yourself and up to how much.']};
   // Make change (round 8, Dec 11: "numbers are hard", and $20 plus a quarter on a $15.25 total had no help). Type the
   // total and what they handed you: it shows the change, which bills and coins, and the words to count it back.
+  // Christian, Dec 11: odd change is sometimes doable, but not if it uses up the small bills the whole day needs.
+  const SMALLBILLS = 'Protect the small bills: if breaking a big bill, or giving change in a special mix (all ones, lots of quarters), would empty the drawer\'s small bills, it\'s OK to kindly say: "Sorry, I need to keep my small bills for change today. I can give you $5s and $10s, or a card works too."';
   const DENOMS = [[2000,'$20 bill'],[1000,'$10 bill'],[500,'$5 bill'],[100,'$1 bill'],[25,'quarter'],[10,'dime'],[5,'nickel'],[1,'penny']];
   function changeFor(total, given){
     const t = Math.round(total * 100), g = Math.round(given * 100);
@@ -263,7 +266,11 @@
     DENOMS.forEach(([v, n]) => { const k = Math.floor(need / v); if (k){ parts.push(k+' '+(k > 1 ? (n === 'penny' ? 'pennies' : n+'s') : n)); for (let i = 0; i < k; i++) pieces.push(v); need -= k * v; } });
     // count up from the total, smallest pieces first, the way the cash lesson teaches
     let run = t; const steps = pieces.reverse().map(v => A.money((run += v) / 100));
-    return {change:(g - t) / 100, parts, steps};
+    // Why the odd amount? (Christian, Dec 11: "they give us odd amounts for a full 5 or 10 back, it's not intuitive")
+    const c = g - t; let extra = 0;
+    if (c > 0 && c % 500 === 0 && g % 500) extra = g % 500;
+    else if (c > 0 && c % 100 === 0 && g % 100) extra = g % 100;
+    return {change:c / 100, parts, steps, extra:extra / 100};
   }
   A.changeFor = changeFor;
   function changeHelper(){
@@ -273,10 +280,12 @@
       out.replaceChildren(!r ? '' : r.short != null ? h('p',{class:'msg'}, 'That\'s '+A.money(r.short)+' less than the total. Ask for '+A.money(r.short)+' more.')
         : h('div',{class:'msg'}, h('p',null, h('b',null,'Change: '+A.money(r.change)), r.change ? ' · give '+r.parts.join(', ') : ' · none, it\'s exact'),
           r.steps.length ? h('p',null, 'Count it back: "'+A.money(+tot.value)+'... '+r.steps.join('... ')+'."') : null,
-          h('p',{class:'small'}, 'Extra coins on top of a bill are so the change comes out even. Type exactly what they handed you on the register too.'))); };
+          r.extra ? h('p',null, h('b',null,'Why the odd amount? '), 'They added '+A.money(r.extra)+' so you can hand back an even '+A.money(r.change)+' instead of a pile of coins. Just give the '+(r.parts.length === 1 ? r.parts[0].replace(/^1 /,'') : A.money(r.change))+'.') : null,
+          h('p',{class:'small'}, 'Type exactly what they handed you on the register too, and it shows the same change.'))); };
     tot.addEventListener('input', draw); got.addEventListener('input', draw);
     return h('details',{class:'card'}, h('summary',null, h('b',null,'🧮 Work out the change')),
-      h('div',{class:'grid g2'}, h('label',{class:'f'}, 'Total', tot), h('label',{class:'f'}, 'They handed you', got)), out);
+      h('div',{class:'grid g2'}, h('label',{class:'f'}, 'Total', tot), h('label',{class:'f'}, 'They handed you', got)), out,
+      h('p',{class:'small muted'}, SMALLBILLS));
   }
   function ringup(v){
     v.append(head('Front desk', 'Ring up a sale', 'On the store\'s register, step by step. This app doesn\'t take the payment; the register does.'));

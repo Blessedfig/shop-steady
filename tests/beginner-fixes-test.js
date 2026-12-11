@@ -285,6 +285,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(shown.includes('taxexempt') && shown.length < 8, 'the word box narrows the situations (' + shown.join(',') + ')');
   const ch = await page.evaluate(() => SSApp.changeFor(15.25, 20.25));
   ok(ch && ch.change === 5 && ch.parts.join() === '1 $5 bill', 'make change: $20.25 on $15.25 is one $5 bill');
+  ok(ch.extra === 0.25 && (await page.evaluate(() => SSApp.changeFor(16, 21).extra)) === 1, 'make change explains the odd amount (extra $0.25 for an even $5; $21 on $16)');
   const ch2 = await page.evaluate(() => SSApp.changeFor(17.5, 20));
   ok(ch2.parts.join() === '2 $1 bills,2 quarters' && ch2.steps.join() === ['$17.75', '$18.00', '$19.00', '$20.00'].join(), 'make change counts up from the total (' + ch2.steps.join(' ') + ')');
   await open('staff', '#/wantbook');
