@@ -74,6 +74,7 @@
     'security-data.js',
     'staysafe-data.js',
     'emergency-data.js',
+    'advances-data.js',
     'upkeep-data.js',
     'rental-data.js',
     'social-learn-data.js',

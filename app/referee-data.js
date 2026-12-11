@@ -88,9 +88,9 @@
       'Website customers get the same fair treatment, and the refund is recorded.',
       'Not a discipline rule.'],
     // Round 8 (Dec 11): more everyday asks with no answer. Starter rules; the owner edits them under Store rules.
-    ['uncomfortable', 'Safety', 'Someone is making you uncomfortable (asks for your number, hangs around, personal comments): you never have to give out your number, last name, schedule or where you live. Say plainly: "I can\'t give that out. Is there a book I can help you find?" Stay behind the counter, keep your phone in reach, and text the owner or manager now (numbers on I need the owner). If they won\'t leave you alone or you feel unsafe, call 911. Write down what happened.',
-      'You have the words ready, and permission to protect yourself.',
-      'Staff who feel safe stay, and the store keeps a record if it happens again.',
+    ['uncomfortable', 'Safety', 'Someone is making you uncomfortable (flirting, asks for your number or a date, hangs around, personal comments): you never have to give out your number, last name, socials, schedule or where you live. Go one step up each time they push. 1) Turn it back to books: "Ha, that\'s kind of you. Were you after the next one in that series?" 2) A kind, clear no: "I can\'t give that out, and I don\'t date customers. Let me ring that up for you." 3) The same words again, calmly. No new reasons. 4) Still going? Text the owner or manager now (numbers on I need the owner); they take it from here. Under 18? Go straight to step 4 the first time anyone asks your age, number, socials or when you get off. Touching, following, waiting outside or a threat: call 911. Stay behind the counter, don\'t go downstairs or out to a car with them, and write down what happened.',
+      'You have the words ready, you can stay friendly, and you never have to handle it alone.',
+      'Staff who feel safe stay, customers who get a kind no usually keep shopping, and the store keeps a record if it happens again.',
       'Not a discipline rule.'],
     ['declined', 'Money', 'A card is declined: keep it quiet and kind, never say "declined" loudly. Say: "Sometimes these readers are fussy. Want to try again?" Declined twice: you may type the card in by hand on the register (tap Card, then the option to type the card in) with the customer there, or they can pay cash, or you hold the items until they have the money (see Hold for a customer). Never write a card number down or keep it to run later.',
       'You have words that save the customer\'s pride.',

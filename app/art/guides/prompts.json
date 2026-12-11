@@ -3006,6 +3006,17 @@
       ],
       "where": "Plan your building for a bad day lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
       "prompt": "Afternoon. Camera C near the back of the shop. Walt stands by the back door holding a clipboard against his chest with one hand and pointing at the door with the other; curious: head tilted. June stands beside him holding a tablet in one hand and pointing with the other toward the back room; organized: confident half smile. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-advances-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "june",
+        "walt"
+      ],
+      "where": "When a customer flirts or asks for your number lesson, cold open (the customer stays off-panel; sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Afternoon. Camera C from the side of the counter. June stands behind the counter with a warm, steady smile, sliding one book across the counter toward the left edge of the frame with one hand, her other hand resting on the register; her body is already turned toward the register. The customer she is talking to is off-panel at the left edge; only the counter edge shows. Walt walks in from the back room behind her, friendly but square-shouldered, one hand raised in an easy wave, ready to take over. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
     }
   ],
   "settings": {
