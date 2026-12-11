@@ -31,10 +31,10 @@
 
   // ---------- sample team and checklists, by business type ----------
   const CHECKLISTS = {
-    bookstore: {open:['Unlock the door and turn off the alarm (see Opening alone, just above)','Clock in on Today (or tap your PIN on the store tablet)','Count the cash drawer in on the Cash drawer screen','Lights, music and open sign on','Check the special-order and holds shelf','Straighten the front tables and new releases','Check messages and online orders'],
-                close:['Last customer: tell them kindly the store closes in 10 minutes, then turn the sign to Closed','Count the drawer out on the Cash drawer screen (it says what stays and what goes in the deposit envelope)','Reshelve books left out','Note anything sold out for reordering','Tidy the register area','Lights off, doors locked, alarm set','Clock out (on your phone after you lock up is fine)']},
-    retail:    {open:['Unlock the door and turn off the alarm (see Opening alone, just above)','Clock in on Today (or tap your PIN on the store tablet)','Count the cash drawer in on the Cash drawer screen','Lights, music and open sign on','Walk the floor and face the shelves','Check online orders and holds'],
-                close:['Last customer: tell them kindly the store closes in 10 minutes, then turn the sign to Closed','Count the drawer out on the Cash drawer screen (it says what stays and what goes in the deposit envelope)','Note low stock for reordering','Tidy the floor and fitting area','Lights off, doors locked, alarm set','Clock out (on your phone after you lock up is fine)']},
+    bookstore: {open:['Get in and unlock (door code, key, and the alarm if the store has one: see Opening alone, just above)','Clock in on Today (or tap your PIN on the store tablet)','Count the cash drawer in on the Cash drawer screen','Lights, music and open sign on','Check the special-order and holds shelf','Straighten the front tables and new releases','Check messages and online orders'],
+                close:['Last customer: tell them kindly the store closes in 10 minutes, then turn the sign to Closed','Count the drawer out on the Cash drawer screen (it says what stays and what goes in the deposit envelope)','Reshelve books left out','Note anything sold out for reordering','Tidy the register area','Lights off, doors locked (and the alarm set, if there is one)','Clock out (on your phone after you lock up is fine)']},
+    retail:    {open:['Get in and unlock (door code, key, and the alarm if the store has one: see Opening alone, just above)','Clock in on Today (or tap your PIN on the store tablet)','Count the cash drawer in on the Cash drawer screen','Lights, music and open sign on','Walk the floor and face the shelves','Check online orders and holds'],
+                close:['Last customer: tell them kindly the store closes in 10 minutes, then turn the sign to Closed','Count the drawer out on the Cash drawer screen (it says what stays and what goes in the deposit envelope)','Note low stock for reordering','Tidy the floor and fitting area','Lights off, doors locked (and the alarm set, if there is one)','Clock out (on your phone after you lock up is fine)']},
     cafe:      {open:['Count the cash drawer','Turn on and check equipment temperatures','Prep and date-label today\'s items','Restock cups, lids and napkins'],
                 close:['Count the drawer','Clean and sanitize all surfaces and equipment','Log waste and low supplies','Lights off, doors locked']},
     services:  {open:['Check today\'s bookings and arrivals','Confirm rooms or spaces are ready','Check messages and reviews'],
@@ -506,19 +506,20 @@
     return {done:L.filter((_,i) => done[part+i]).length, total:L.length}; }
   // "Opening alone": where the key is, the alarm panel, who to text. Round 4 bots (5 of 8) got stuck at the very first
   // step because "a shift lead gives you the code" assumes a shift lead. The code itself is never kept in the app.
-  const OPEN_F = [['key','Where the key is (or who has it)'],['panel','Where the alarm panel is, and how many seconds you have'],
-    ['code','How you get the alarm code (it is never written in the app)'],['text','Who to text if something is wrong, and their number'],
-    ['solo','If you can\'t get in or the alarm goes off']];
+  // Not every store has an alarm (Christian, Dec 11: "it's just a door code downstairs"), so the fields say "if any".
+  const OPEN_F = [['key','How you get in: which door, key or door code (where the key is, or who has it)'],['panel','Alarm: where the panel is and how many seconds you have, or "No alarm"'],
+    ['code','How you get any code (from the owner in person; codes are never written in the app)'],['text','Who to text if something is wrong, and their number'],
+    ['solo','If you can\'t get in (or an alarm goes off)']];
   function openingAlone(){
     const all = X().openNote = X().openNote || {}, n = all[S().site] || {}, has = OPEN_F.some(([k]) => n[k]);
     const box = h('details',{class:'card soft openalone',open:!has || null}, h('summary',null, h('b',null,'🔑 Opening alone')));
     if (has) box.append(h('dl',{class:'small'}, OPEN_F.filter(([k]) => n[k]).flatMap(([k, t]) => [h('dt',null,t), h('dd',null,n[k])])));
-    else box.append(h('p',{class:'small'}, isMgr() ? 'Write this once so anyone can open alone: where the key is, the alarm panel, how they get the code, who to text.'
+    else box.append(h('p',{class:'small'}, isMgr() ? 'Write this once so anyone can open alone: how they get in (key or door code), any alarm, how they get the code, who to text.'
       : 'The owner hasn\'t written this down yet. Don\'t open alone without it: text the owner or a manager now, and tap "I need the owner" so it gets written down.'));
     if (isMgr()){ const ins = OPEN_F.map(([k, t]) => h('label',{class:'f'}, t, h('input',{maxlength:'200',value:n[k] || ''}))); box.append(...ins,
       h('button',{class:'btn sm',type:'button',onclick:() => { all[S().site] = Object.fromEntries(OPEN_F.map(([k], i) => [k, ins[i].querySelector('input').value.trim()]));
         if (/\b\d{4,}\b/.test(all[S().site].code)) { all[S().site].code = ''; toast('Saved, but not the code itself: keep codes out of the app.'); } else toast('Saved. Everyone opening sees it here.'); A.save(); A.route(); }}, 'Save'));
-    } else if (A.ownerAsk) box.append(h('button',{class:'btn quiet sm',type:'button',onclick:() => A.ownerAsk('Opening alone: where is the key, the alarm panel, and who do I text?')}, '🙋 I need the owner'));
+    } else if (A.ownerAsk) box.append(h('button',{class:'btn quiet sm',type:'button',onclick:() => A.ownerAsk('Opening alone: how do I get in (key or door code), is there an alarm, and who do I text?')}, '🙋 I need the owner'));
     return box;
   }
   function checklistCard(who){

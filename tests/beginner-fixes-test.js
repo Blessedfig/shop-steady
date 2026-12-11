@@ -79,9 +79,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // 4. opening and closing
   const shiftSrc = fs.readFileSync(path.join(ROOT, 'app/shifts.js'), 'utf8');
-  ok(/open:\['Unlock[^\]]*[Cc]lock in/.test(shiftSrc), 'opening list (new stores) includes clock-in');
+  ok(/open:\['Get in and unlock[^\]]*[Cc]lock in/.test(shiftSrc), 'opening list (new stores) includes clock-in');
   ok(/close:\[[^\]]*[Cc]lock out/.test(shiftSrc), 'closing list (new stores) ends with clock-out');
-  ok(/alarm/i.test(shiftSrc.match(/open:\['Unlock[^\]]*\]/)[0]), 'opening steps start with the door and the alarm');
+  ok(/door code/i.test(shiftSrc.match(/open:\['Get in[^\]]*\]/)[0]) && /alarm/i.test(shiftSrc.match(/open:\['Get in[^\]]*\]/)[0]), 'opening steps start with getting in: door code or key, and the alarm if there is one');
 
   // 5. drawer: words, and what to do with the cash after counting out
   await open('staff', '#/till');
