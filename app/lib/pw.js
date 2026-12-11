@@ -213,7 +213,9 @@
   }
 
   // Call after a successful sign-in and access check.
-  function afterSignIn(sb, user, how) {
+  // With opts.nudge, the "choose a password" ask is handed to the app (a quiet line on Today) instead of a
+  // pop-up over the first screen. nudge(open, later) gets a function that opens the dialog and one for "Not now".
+  function afterSignIn(sb, user, how, opts) {
     if (how === 'password') {
       if (!hasPassword(user)) sb.auth.updateUser({ data: { password_set: true } });
       return;
@@ -226,6 +228,16 @@
       }
     }; // "Not now" holds a week on this device
     if (hasPassword(user) || later()) return;
+    // The app hands the ask to Today as one quiet line (opts.nudge), never a pop-up over the first screen (Dec 10).
+    if (opts && opts.nudge)
+      return void opts.nudge(
+        done => dialog(sb, user, 'first', done),
+        () => {
+          try {
+            localStorage.setItem('sspw-later', String(Date.now()));
+          } catch (e) {}
+        },
+      );
     // Only on the home screen, never over a task someone is in the middle of (bot playtest round 2, Dec 10: it popped
     // up over the closing checklist and the taps underneath silently went nowhere). Elsewhere it waits for home.
     const atHome = () => /^(#\/?(home)?)?$/.test(location.hash || '') && !later();

@@ -1,7 +1,7 @@
 // The app's help, as a conversation. Like texting someone who knows the store.
 // No character on the opening screen (Christian, Dec 9: "who the hell is June?"): the cast is met in the lessons, so
 // the helper here is plain and generic. The file keeps its old name (SSJune) so the rest of the app needs no change.
-// - On Today and the Front desk home: a "Next up" card (ramp.js nextUp, with Go). Nothing else (Dec 9: one main thing).
+// - On Today and the Front desk home: a "Next up" card (ramp.js nextUp, with Go), and one slim "Ask anything" line (Dec 11) that opens the sheet.
 // - On every screen, Today included, a small round "?" button in the corner opens the same conversation in a sheet. It tucks
 //   away while the page scrolls so it never sits on a lesson, a comic or a quote (Christian, Dec 9: "it's in the way").
 // - Answers come instantly from what the app already knows (no internet or AI needed): the person's plan, "How this
@@ -195,7 +195,15 @@
 
   // Every other screen: a small round "?" in the corner opens the same conversation in a sheet.
   let sheet = null, fab = null;
-  function openSheet(){
+  // Today: one slim line to ask anything (Christian, Dec 11: the chat on the first screen should be minimal).
+  // No title, no bubbles, no chips: typing and sending opens the full conversation in the sheet with the answer.
+  function askLine(){
+    setTimeout(placeFab, 0);
+    const input = h('input',{type:'text',maxlength:'500',placeholder:'Ask anything, like "what\'s next?"','aria-label':'Ask a question',enterkeyhint:'send',autocomplete:'off'});
+    return h('form',{class:'askline',role:'search','aria-label':'Ask a question',onsubmit:e => { e.preventDefault(); const q = input.value.trim(); input.value = ''; input.blur(); openSheet(q || null); }},
+      h('span',{class:'askline-ic','aria-hidden':'true'},'?'), input, h('button',{class:'askline-go',type:'submit','aria-label':'Ask'},'→'));
+  }
+  function openSheet(q){
     if (!sheet){
       sheet = h('div',{class:'chat junesheet',role:'dialog','aria-label':'Ask a question',hidden:true});
       document.body.append(sheet);
@@ -206,13 +214,14 @@
     sheet.replaceChildren(h('div',{class:'chat-head'}, h('div',null, h('b',null,'Ask a question'), h('span',{class:'small muted'},'About this store, this screen or the app')),
       h('button',{class:'btn quiet sm',type:'button',onclick:closeSheet,'aria-label':'Close'},'Close')), pn.el);
     sheet.hidden = false; if (fab) fab.hidden = true;
-    const inp = sheet.querySelector('input'); if (inp && matchMedia('(pointer:fine)').matches) inp.focus();
+    const inp = sheet.querySelector('input');
+    if (typeof q === 'string' && q) pn.say(q); else if (inp && matchMedia('(pointer:fine)').matches) inp.focus();
   }
   function closeSheet(){ if (sheet) sheet.hidden = true; placeFab(); if (fab && !fab.hidden) fab.focus(); }
   function placeFab(){
     if (!fab){ fab = h('button',{class:'btn fab junefab',type:'button','aria-label':'Ask a question',title:'Ask a question',onclick:openSheet}, h('span',{'aria-hidden':'true'},'?')); document.body.append(fab); }
     const app = document.getElementById('app');
-    fab.hidden = !app || app.hidden || !!(sheet && !sheet.hidden);
+    fab.hidden = !app || app.hidden || !!(sheet && !sheet.hidden) || !!document.querySelector('main form.askline'); // Today has its own ask line
   }
   // Tuck the corner buttons away while the page moves, so they never sit on top of what someone is reading;
   // they come back when scrolling stops (and at the very bottom of the page, where nothing is left under them).
@@ -226,5 +235,5 @@
   window.SSApp.afterAll(() => setTimeout(placeFab, 300));
   setTimeout(placeFab, 600);
 
-  window.SSJune = {home, openSheet, answer, search};
+  window.SSJune = {home, askLine, openSheet:q => openSheet(q), answer, search};
 })();

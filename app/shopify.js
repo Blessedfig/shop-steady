@@ -73,22 +73,36 @@
     return h('p',{class:'small muted'},'Only an owner login can connect Shopify. This login is set as '+(A.myRole || 'staff')+' in the database. '
       +'If you are the owner, run this once in Supabase > SQL Editor with your sign-in email: update public.desk_members set role = \'owner\' where email = \'you@example.com\'; then reload the app.');
   }
+  // Plain words first (Dec 10: ".myshopify.com address" was jargon for a new owner). Takes the shop's Shopify name,
+  // a Shopify admin link (admin.shopify.com/store/NAME) or the old name.myshopify.com form; returns name.myshopify.com,
+  // or '' for the shop's own web address (Shopify can't connect with that one).
+  function shopAddress(v){
+    let x = String(v || '').trim().toLowerCase().replace(/^https?:\/\//,'');
+    const adm = x.match(/^admin\.shopify\.com\/store\/([a-z0-9][a-z0-9-]*)/); if (adm) return adm[1] + '.myshopify.com';
+    x = x.replace(/[/?#].*$/,'');
+    if (/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(x)) return x;
+    if (/^[a-z0-9][a-z0-9-]*$/.test(x)) return x + '.myshopify.com';
+    return '';
+  }
+  A.shopAddress = shopAddress;
   function connectForm(shop){
-    const inp = h('input',{type:'text',value:shop || '',placeholder:'yourstore.myshopify.com','aria-label':'Shopify store address',autocomplete:'off'});
+    const inp = h('input',{type:'text',value:(shop || '').replace(/\.myshopify\.com$/,''),placeholder:'Your shop\'s name in Shopify','aria-label':'Your shop\'s name in Shopify',autocomplete:'off'});
     const b = h('button',{class:'btn',type:'button'},'Connect Shopify');
-    b.onclick = () => busy(b, 'Opening Shopify…', async () => { const r = await call('shopify-auth',{action:'start', shop:inp.value}); if (!r.url) throw new Error(r.hint || r.error || 'no link'); location.href = r.url; });
-    return h('div',null, h('p',{class:'small muted'},'Type the store\'s .myshopify.com address (Shopify admin > Settings > Domains). Shopify asks you to approve; then you come back here.'), h('div',{class:'row'}, inp, b), whereToFind(), A.guide ? A.guide('shopify') : null);
+    b.onclick = () => busy(b, 'Opening Shopify…', async () => { const sh = shopAddress(inp.value);
+      if (!sh) throw new Error(inp.value.trim() ? 'That looks like your shop\'s own web address. Shopify needs the name from its admin link instead: sign in at admin.shopify.com and copy the word after /store/ in the address bar.' : 'Type your shop\'s name in Shopify first.');
+      const r = await call('shopify-auth',{action:'start', shop:sh}); if (!r.url) throw new Error(r.hint || r.error || 'no link'); location.href = r.url; });
+    return h('div',null, h('p',{class:'small muted'},'Type your shop\'s name in Shopify. It\'s the word after /store/ when you\'re signed in at admin.shopify.com (you can also paste that whole link). Shopify asks you to approve; then you come back here.'), h('div',{class:'row'}, inp, b), whereToFind(), A.guide ? A.guide('shopify') : null);
   }
   // "Where to find this info": the store address, and (one time) the app keys Supabase needs before Connect works.
   function whereToFind(){
     const fn = ((window.DESK_CONFIG || {}).supabaseUrl || 'https://YOUR-PROJECT.supabase.co').replace(/\/$/,'') + '/functions/v1/shopify-auth';
     const ol = items => h('ol',{class:'small'}, items.map(x => h('li',null,x)));
     return h('details',{class:'card',style:'margin-top:.75rem'}, h('summary',null, h('b',null,'Where to find this info')),
-      h('h3',null,'Your .myshopify.com address'),
-      ol(['Sign in to Shopify admin (admin.shopify.com) on a computer.',
-          'Click Settings at the bottom left, then Domains.',
-          'Find the address that ends in .myshopify.com (for example yourstore.myshopify.com) and copy it into the box above.',
-          'It never changes, even if your shop has its own web address.']),
+      h('h3',null,'Your shop\'s name in Shopify'),
+      ol(['Sign in to Shopify at admin.shopify.com.',
+          'Look at the address bar: it reads admin.shopify.com/store/ and then your shop\'s name (for example admin.shopify.com/store/blessed-fig).',
+          'Type that name in the box above, or paste the whole link.',
+          'It never changes, even if your shop has its own web address. (Shopify also calls it the .myshopify.com address, under Settings > Domains.)']),
       h('h3',null,'If Connect says "Shopify keys are not saved"'),
       h('p',{class:'small muted'},'One-time setup: Downtown Stube talks to your store through a private Shopify app that only your store uses.'),
       ol(['Go to dev.shopify.com/dashboard (same Shopify login). Under Apps, open Downtown Stube, or click Create app and name it that.',
