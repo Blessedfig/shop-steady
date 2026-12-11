@@ -160,6 +160,15 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.click('button:has-text("Finish my drawer")'); await page.waitForTimeout(300);
   const closed = () => page.evaluate(() => { const S = SSApp.state(); return !!S.till.sites[S.site].sessions[0].closeAt; });
   ok(!(await closed()), 'an empty count-out is checked before it is saved as short');
+  // round 8: $1 short (inside the store's limit) asks once to count again, and the note is kept
+  await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b5"]', '1'); await page.fill('input[name="b1"]', '4');
+  await page.locator('input[name="b1"]').dispatchEvent('input');
+  await page.click('button:has-text("Finish my drawer")'); await page.waitForTimeout(300);
+  ok(!(await closed()), 'a small difference asks to count again before it is kept');
+  await page.fill('input[name="outnote"]', 'Gave $1 too much change at 2 pm');
+  await page.click('button:has-text("Finish my drawer")'); await page.waitForTimeout(400);
+  const kept = await page.evaluate(() => { const S = SSApp.state(), x = S.till.sites[S.site].sessions[0]; return [!!x.closeAt, x.outNote, x.diff]; });
+  ok(kept[0] && kept[1] === 'Gave $1 too much change at 2 pm' && kept[2] === -1, 'second Finish keeps the count and the note (' + kept.join(' | ') + ')');
   // What-ifs: the results stay on screen after a redraw
   await open('staff', '#/room/whatifs');
   for (let i = 0; i < 5; i++) { await page.locator('.rw-choices button').first().click(); await page.waitForTimeout(150); await page.locator('.rw-lock button.btn:not(.ghost):not(.quiet)').last().click(); await page.waitForTimeout(150); }
