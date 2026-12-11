@@ -46,6 +46,20 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   if (OUT) await page.screenshot({ path: path.join(OUT, 'first-screen-picks-today.png') });
   await line.getByRole('button', { name: 'Not now' }).click();
   ok(await page.evaluate(() => window.__later === 1 && !SSApp.pwNudge) && await page.locator('main .pwline').count() === 0, '1: Not now hides the line');
+  // 5: the chat on Today is one slim line (Dec 11: "a lot of useless info for a chat box that can be minimal")
+  await page.evaluate(() => { location.hash = '#/home'; SSApp.route(); }); await page.waitForTimeout(400);
+  ok(await page.locator('main form.askline').count() === 1 && await page.locator('main .junepanel, main .chat-chips').count() === 0, '5: Today has one slim ask line, no chat card, bubbles or chips');
+  const h5 = await page.locator('main form.askline').evaluate(e => e.getBoundingClientRect().height);
+  ok(h5 <= 64, '5: the ask line is one row (' + Math.round(h5) + 'px tall)');
+  ok(await page.locator('.junefab').isHidden(), '5: no second "?" button on Today (the line is the way to ask there)');
+  await page.locator('main form.askline input').fill('When do we close?'); await page.locator('main form.askline input').press('Enter');
+  await page.locator('.junesheet').waitFor({ state: 'visible' }); await page.waitForFunction(() => !/…$/.test((document.querySelector('.junesheet .junelog') || {}).innerText || '…'));
+  const st = await page.locator('.junesheet').innerText();
+  ok(/When do we close\?/.test(st) && st.split('\n').length > 3, '5: sending opens the full conversation with the question asked and answered');
+  await page.locator('.junesheet').getByRole('button', { name: 'Close' }).click();
+  await page.evaluate(() => { location.hash = '#/checklists'; }); await page.waitForTimeout(800);
+  ok(await page.locator('.junefab').isVisible(), '5: on other screens the corner "?" is back');
+  await page.evaluate(() => { location.hash = '#/home'; }); await page.waitForTimeout(400);
   // 4: Shopify address in plain words
   const sa = await page.evaluate(() => ['blessed-fig', 'https://admin.shopify.com/store/blessed-fig/products?x=1', 'Blessed-Fig.myshopify.com', 'theblessedfigtree.com', ''].map(SSApp.shopAddress));
   ok(sa[0] === 'blessed-fig.myshopify.com' && sa[1] === 'blessed-fig.myshopify.com' && sa[2] === 'blessed-fig.myshopify.com', '4: a name, an admin link or the old address all become the Shopify address');

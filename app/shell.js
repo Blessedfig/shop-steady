@@ -242,6 +242,7 @@
     if (starting){ mc = cs.card(true); add(mc); if (nx && nx.kind !== 'clear') add(nextCard()); }
     else if (nx && nx.kind !== 'clear'){ add(nextCard()); add(jot()); }
     else add(jot());
+    add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); // one slim line to ask anything (Dec 11)
     const below = starting ? null : A.myClock ? A.myClock() : null; if (below) mc = below;
     const ho = A.handoffCard ? A.handoffCard() : null; if (ho) v.append(ho); // the last shift's note
     const aw = A.awayCard ? A.awayCard() : null; if (aw) v.append(aw); // the owner is away: who's in charge, ask the app first

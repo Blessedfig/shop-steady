@@ -1295,3 +1295,10 @@ a.qstype{text-decoration:none}
 .bbbar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line,#e5e1d8);margin:.6rem 0}
 .bbbar span{display:block;height:100%}
 .bb-r{background:var(--pine)}.bb-p{background:var(--mustard)}.bb-f{background:var(--brandy)}
+/* Today: one slim line to ask anything (Dec 11); the full conversation opens in the sheet */
+form.askline{display:flex;align-items:center;gap:.4rem;margin:.25rem 0 1rem;padding:.25rem .3rem .25rem .8rem;border:1px solid var(--line,#d9d4c8);border-radius:999px;background:#fff;min-height:48px}
+form.askline:focus-within{border-color:var(--pine);box-shadow:0 0 0 3px rgba(27,67,50,.15)}
+form.askline .askline-ic{font-weight:800;color:var(--pine);opacity:.7}
+form.askline input{flex:1;min-width:0;border:0;background:transparent;font:inherit;padding:.5rem .2rem;outline:none;box-shadow:none}
+form.askline .askline-go{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:var(--pine);color:#fff;font:inherit;font-weight:800;cursor:pointer}
+@media (max-width:640px){.brand .brand-store{font-size:1rem;max-width:11.5rem}.top .in .brand{min-width:0;flex:1 1 0}.top .in .topmore{flex-basis:100%}}
