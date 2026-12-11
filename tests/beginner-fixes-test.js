@@ -282,6 +282,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(routes8.join() === ['uncomfortable', 'declined', 'holds', 'taxexempt', 'giftwrap', 'filming', 'donation'].map(x => '#/away/' + x).join(), 'Ask sends each round-8 ask to its rule (' + routes8.join(' ') + ')');
   await open('staff', '#/away/uncomfortable');
   ok(/can't give that out/.test(await txt()), 'someone making staff uncomfortable: words to say');
+  ok(/don't date customers/.test(await txt()) && /Under 18/.test(await txt()) && await page.locator('main a[href="#/lesson/advances"]').count() === 1, 'uncomfortable: the ladder, the under-18 rule and the lesson link');
+  const adv = await page.evaluate(() => { const l = SSBasicsData.lessons.advances, x = SSEvidence.backing('lesson:advances', {ev:l.ev, ch:l.ch}); return x.level + ':' + x.unchecked.length; });
+  ok(/:0$/.test(adv) && !/^none/.test(adv), 'advances lesson is backed and every source graded (' + adv + ')');
   await page.fill('input[aria-label="Find what\'s going on"]', 'tax');
   const shown = await page.evaluate(() => [...document.querySelectorAll('.sit-grid button')].filter(b => !b.hidden).map(b => b.dataset.sit));
   ok(shown.includes('taxexempt') && shown.length < 8, 'the word box narrows the situations (' + shown.join(',') + ')');

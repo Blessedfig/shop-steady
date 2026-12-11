@@ -82,6 +82,7 @@
       if (/^(building|lockout|firstaid)$/.test(key) && on.text) box.append(h('p',null, h('b',null,'Who to text: '), on.text));
       if (key === 'lockout' && on.solo) box.append(h('p',{class:'small'}, h('b',null,'The owner wrote: '), on.solo));
       if (id === 'sick'){ const sch = A.VIEWS.schedule && A.viewOn('schedule'); if (sch) box.append(h('a',{class:'btn ghost sm',href:'#/schedule'},'See who could cover')); }
+      if (key === 'uncomfortable') box.append(h('div',{class:'row'}, h('a',{class:'btn ghost sm',href:'#/lesson/advances'},'Learn the words (4 min)'), A.VIEWS.incidents && A.viewOn('incidents') ? h('a',{class:'btn ghost sm',href:'#/incidents'},'Write it in the incident log') : null));
       if (id === 'money' && A.VIEWS.till && A.viewOn('till')) box.append(h('a',{class:'btn ghost sm',href:'#/till'},'Open the cash drawer screen'));
       box.append(noteForm(log, 'Write down what happened (optional)'));
     } else if (kind === 'close'){
