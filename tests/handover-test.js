@@ -232,7 +232,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await j.locator('.junesheet').isHidden() && await j.locator('.junefab').isVisible(), 'E: Escape closes the helper');
   const jp = await mk({ width: 390, height: 844 });
   await view(jp, 'staff', '#/home'); await jp.waitForTimeout(200);
-  await jp.locator('.junefab').click(); await jp.waitForTimeout(150);
+  await jp.locator('main form.askline button').click(); await jp.waitForTimeout(150); // Today asks through its one slim line (the corner "?" is for other screens)
   ok(await jp.locator('.junesheet .chat-chips button', { hasText: 'Ask a mentor' }).count() === 0, 'E: Front desk gets help without the mentors');
   await jp.locator('.junesheet .chat-chips button', { hasText: 'Something\'s broken' }).click(); await jp.waitForTimeout(150);
   ok(/call 911 first/.test(await last(jp)), 'E: "Something\'s broken" starts with safety');
