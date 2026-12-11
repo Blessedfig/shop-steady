@@ -2117,7 +2117,9 @@
               )
             : null,
         ),
-        hint('Now tap "They want it" below so the request is saved. Once they pay, it goes on the order list by itself.'),
+        hint(
+          'Now tap "They want it" below so the request is saved. Once they pay, it goes on the order list by itself.',
+        ),
       );
       return box;
     }
@@ -2287,7 +2289,8 @@
       needBy: d.needBy || '',
       paid: status === 'declined' ? 0 : +d.paid || 0,
       why: status === 'declined' ? d.why || 'other' : '',
-      pay: d.pay && d.pay.url ? { url: d.pay.url, name: d.pay.name || '', id: d.pay.id || '', demo: !!d.pay.demo } : null,
+      pay:
+        d.pay && d.pay.url ? { url: d.pay.url, name: d.pay.name || '', id: d.pay.id || '', demo: !!d.pay.demo } : null,
       pick: o
         ? {
             id: o.id,
@@ -2360,7 +2363,14 @@
           h(
             'div',
             { class: 'row small' },
-            h('span', null, '💳 Pay link sent' + (x.pay.name ? ' (' + x.pay.name + ')' : '') + ': not paid yet. ' + (autoOn() ? 'It goes on the order list by itself once they pay.' : '')),
+            h(
+              'span',
+              null,
+              '💳 Pay link sent' +
+                (x.pay.name ? ' (' + x.pay.name + ')' : '') +
+                ': not paid yet. ' +
+                (autoOn() ? 'It goes on the order list by itself once they pay.' : ''),
+            ),
             h('button', { class: 'btn quiet sm', type: 'button', onclick: () => checkPaid(true) }, 'Check now'),
           ),
         );
@@ -2472,7 +2482,9 @@
       A.save();
       toast(
         n === 1
-          ? 'Paid' + (open[0].name ? ' by ' + open[0].name : '') + (autoOn() ? ': on the order list now.' : '. Approve it to order.')
+          ? 'Paid' +
+              (open[0].name ? ' by ' + open[0].name : '') +
+              (autoOn() ? ': on the order list now.' : '. Approve it to order.')
           : n + ' pay links paid' + (autoOn() ? ': on the order list now.' : '.'),
         { mood: 'celebrating' },
       );
