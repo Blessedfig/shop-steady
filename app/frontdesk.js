@@ -71,9 +71,9 @@
       v.append(head('Front desk', 'Check in a delivery', 'Pick the shipment that matches the box (look at the packing slip), or scan any item from the box.'));
       A.scanner.listen(v, findShip);
       const lead = LEAD.includes(S().tier);
-      const rowOpen = x => { const ex = x.lines.reduce((a,l) => a + (l.qty||0), 0), got = x.lines.reduce((a,l) => a + (l.got||0), 0);
+      const rowOpen = x => { const ex = x.lines.reduce((a,l) => a + (l.qty||0), 0), got = x.lines.reduce((a,l) => a + (l.got||0), 0), bad = x.lines.reduce((a,l) => a + (l.bad||0), 0);
         return h('a',{class:'item',href:'#/checkin/'+x.id,style:'display:block;text-decoration:none;color:inherit;padding:.8rem'}, h('b',{style:'font-size:1.1rem'}, x.ven+(x.ref ? ' · '+x.ref : '')),
-          h('div',{class:'small muted'}, (ex ? got+' of '+ex : got+' item'+(got === 1 ? '' : 's'))+' checked in'+(x.desk ? ' · done by '+x.desk.by : ''))); };
+          h('div',{class:'small muted'}, (ex ? got+' of '+ex : got+' item'+(got === 1 ? '' : 's'))+' checked in'+(bad ? ' · '+bad+' damaged' : '')+(x.desk ? ' · done by '+x.desk.by : ''))); };
       const rowExp = e => h('button',{type:'button',class:'item',style:'display:block;width:100%;text-align:left;background:none;border:0;padding:.8rem;cursor:pointer;color:inherit;font:inherit',onclick:()=>{ location.hash = '#/checkin/'+startExp(e); }},
         h('b',{style:'font-size:1.1rem'}, e.ven+(e.brand ? ' · '+e.brand : '')+(e.ref ? ' · '+e.ref : '')),
         h('div',{class:'small muted'}, [e.delivered ? 'Delivered '+A.fmtDate(e.delivered) : e.eta ? 'Due '+e.eta : 'On its way',
