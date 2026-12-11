@@ -42,13 +42,18 @@ o = X.odds({ dscr: 1.2, credit: null, years: 1, collat: 0, equity: null, debt: 2
 ok(o.items.find(x => x.f.id === 'credit').unknown && o.raise[0].f.id === 'credit' && o.raise.some(x => x.f.id === 'dscr'), 'unknown credit shows as not filled in and, as the biggest gap, comes first in what would raise it; coverage is on the list too');
 ok(D.factors.reduce((a, f) => a + f.w, 0) === 100, 'the ten factors\' weights add to 100');
 ok(D.factors.every(f => f.thumb || (f.src && f.src.length)), 'every factor has a source or is labeled a rule of thumb');
-ok(near(X.collatValue([{ kind: 'equipment', value: 10000, owed: 2000 }, { kind: 'realestate', value: 100000, owed: 60000 }]), 4000 + 32000, 0.01), 'collateral after discounts: equipment half, real estate 80%, minus what is owed');
+ok(near(X.collatValue([{ kind: 'equipment', value: 10000, owed: 2000 }, { kind: 'realestate', value: 100000, owed: 60000 }, { kind: 'vehicle', value: 30000, owed: 25000 }]), 1000 + 20000 + 0, 0.01), 'collateral the way lenders count it: value x advance rate (used equipment 30%, real estate 80%), then minus what is owed; never below 0');
 const rows = X.compare({ amount: 25000, rate: 9.25, years: 5, purpose: 3, credit: 700, yearsIn: 4, onShopify: true, shopSales: 12000, dscrAt: () => 1.3, debt: 0 });
 const R = id => rows.find(r => r.o.id === id);
 ok(rows[0].fit.k === 'good' && rows.findIndex(r => r.fit.k !== 'good') > 0 && rows.slice(-1)[0].fit.k === 'no', 'options are ranked: what fits first, then maybe, then not a fit');
 ok(R('cuterm').fit.k === 'good' && R('shopify').fit.k === 'good' && R('mca').fit.k === 'no', 'credit union and Shopify Capital fit; a cash advance is never a fit');
-ok(R('sba504').fit.k === 'no' && R('equip').fit.k === 'no' && R('faire').fit.k === 'good', 'stock: Faire terms fit; building and equipment loans don\'t');
-ok(near(R('sbasmall').apr, 15.7, 0.6) && /cap/.test(R('sbasmall').note), 'SBA small loan shows SBA\'s rate cap at today\'s prime plus the guarantee fee');
+ok(R('sba504').fit.k === 'no' && R('equip').fit.k === 'no' && R('faire').fit.k === 'maybe' && /limit Faire gives/.test(R('faire').fit.why[0]) && rows.indexOf(R('faire')) > rows.indexOf(R('cuterm')), 'stock: Faire terms are a maybe (the limit is Faire\'s) and never outrank a priced option; building and equipment loans don\'t fit');
+ok(X.compare({ amount: 25000, rate: 9.25, years: 5, purpose: 3 }).every(r => !(r.total < 0)), 'no option shows a negative total (Kiva rounding)');
+{ const bld = X.compare({ amount: 250000, rate: 9.25, years: 20, purpose: 4, dscrAt: () => 1.5 }); const B = id => bld.find(r => r.o.id === id); ok(B('sba504').fit.k === 'good' && B('culine').fit.k === 'no' && B('micro').fit.k === 'no', 'a building: 504 fits; a line of credit and a microloan don\'t'); }
+{ const ref = X.compare({ amount: 35000, rate: 9.25, years: 5, purpose: 2, onShopify: true, shopSales: 15000, debt: 3, dscrAt: () => 1.3 }); ok(ref.find(r => r.o.id === 'shopify').fit.k === 'no', 'two advances open: another Shopify Capital loan is not a fit'); }
+ok(X.compare({ amount: 25000, bank: 6000, purpose: 3 }).find(r => r.o.id === 'cash').fit.why[0].includes('$19,000 more'), 'own cash: says how much more you\'d need, not negative days');
+ok(near(R('sbasmall').apr, 14.2, 0.4) && /variable-rate cap/.test(R('sbasmall').note), 'SBA small loan shows SBA\'s variable-rate cap (prime + 6.5 up to $50,000) plus the guarantee fee (' + R('sbasmall').apr + '%)');
+ok(X.compare({ amount: 25000, purpose: 3, rural: true }).find(r => r.o.id === 'sbasmall').apr === 13.8 || near(X.compare({ amount: 25000, purpose: 3, rural: true }).find(r => r.o.id === 'sbasmall').apr, 13.75, 0.1), 'a rural ZIP waives the SBA fee');
 const tight = X.compare({ amount: 60000, rate: 9.25, years: 5, purpose: 2, credit: 620, yearsIn: 1, onShopify: false, dscrAt: () => 1.05, citizens: true, guarantee: true });
 const T = id => tight.find(r => r.o.id === id);
 ok(T('cuterm').fit.k === 'no' && T('sbasmall').fit.k === 'no' && T('micro').fit.k === 'no' && T('shopify').fit.k === 'no', 'coverage 1.05 and a $60,000 debt payoff: credit union, SBA, microloan (over $50,000) and Shopify (not on it) all say why not');
@@ -80,11 +85,12 @@ ok(Object.keys(D.links).length === 9, 'nine lessons are linked to their evidence
   await page.waitForSelector('text=How likely is a yes?', { timeout: 10000 });
   const txt = () => page.innerText('main');
   let t = await txt();
-  ok(/Your loan/.test(t) && /Payment:/.test(t) && /Coverage \(DSCR\)/.test(t) && /Most you could borrow at 1\.25/.test(t), 'the owner sees the loan card: payment, coverage, the most you could borrow');
-  ok(/Hidden effects/.test(t) && /usually deductible/.test(t) && /tax preparer/.test(t) && /extra sales/.test(t), 'hidden effects: the interest write-off and the extra sales it takes');
+  ok(/Your loan/.test(t) && /Payment:/.test(t) && /Coverage: /.test(t) && /Most you could borrow at 1\.25/.test(t), 'the owner sees the loan card: payment, coverage, the most you could borrow');
+  ok(/Taxes: /.test(t) && /usually deductible/.test(t) && /tax preparer/.test(t) && /extra sales/.test(t), 'taxes in plain words (year-one interest) and the extra sales it takes');
   ok(/If sales drop/.test(t) && /15% lower/.test(t), 'the loan card stress-tests a 15% and 20% sales drop');
   ok(/Find a lender \(free\)/.test(t) && /isn't paid by any lender/.test(t), 'a free Find a lender step, with no lender paying');
-  ok(/What would raise it most/.test(t) && /Rule of thumb/.test(t), 'the gauge says what would raise it, and labels rules of thumb');
+  ok(/Not enough to tell yet/.test(t) && /Fill these in first/.test(t) && /Rule of thumb/.test(t), 'with credit score and years open blank, the gauge says it can\'t tell yet (not "long shot"), lists what to fill in, and labels rules of thumb');
+  ok(!/-\$0|-\d+ days/.test(t), 'no "-$0" totals and no negative day counts');
   ok(/1 revenue-based advance open/.test(t), 'the open Shopify Capital advance is found in Loans and capital');
   ok(/Shopify Capital/.test(t) && /Credit union or community bank term loan/.test(t) && /SBA microloan/.test(t) && /WWBIC/.test(t), 'options list Shopify Capital, the credit union, SBA microloan and WWBIC');
   const pay1 = await page.evaluate(() => document.querySelector('.lr-out li').textContent);
@@ -94,6 +100,10 @@ ok(Object.keys(D.links).length === 9, 'nine lessons are linked to their evidence
   ok(/Ways to fund \$60,000/.test(await txt()), 'the options retitle for the new amount');
   await page.locator('input[aria-label="Your score"]').fill('720'); await page.locator('input[aria-label="Your score"]').dispatchEvent('change'); await page.waitForTimeout(300);
   ok(/680 to 739/.test(await txt()), 'typing a credit score updates its factor');
+  await page.locator('input[aria-label="Years open"]').fill('4'); await page.locator('input[aria-label="Years open"]').dispatchEvent('change'); await page.waitForTimeout(300);
+  t = await txt(); ok(/ \/ 100/.test(t) && !/Not enough to tell yet/.test(t), 'with score and years filled in, the gauge shows a band and a number out of 100');
+  await page.locator('input[aria-label="Your score"]').fill('900'); await page.locator('input[aria-label="Your score"]').dispatchEvent('change'); await page.waitForTimeout(300);
+  ok(await page.locator('input[aria-label="Your score"]').inputValue() === '850', 'a credit score over 850 is kept to 850');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'loanready-phone.png'), fullPage: true });
   await page.evaluate(() => { const m = SSApp.state().loanready[SSApp.state().site]; m.pfs.living = 36000; m.pfs.home = 120000; m.pfs.mortgage = 80000; m.packPfs = true; SSApp.save(true); });
   const syncSrc = fs.readFileSync(path.join(ROOT, 'app', 'sync.js'), 'utf8').match(/const SHARED = \[[^\]]*\]/)[0];

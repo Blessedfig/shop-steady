@@ -208,7 +208,7 @@
   const WHO = 'shop-steady-who';
   async function forget(){
     const S = A.state();
-    [...SHARED, 'catalog'].forEach(k => { delete S[k]; });
+    [...SHARED, 'catalog', 'loanready'].forEach(k => { delete S[k]; });
     Object.assign(S, {inv:{}, exp:[], setup:{}, mods:{}}); // the empty shape a brand-new device starts with (shell.js fresh())
     ver = {}; base = {}; saveVer();
     try { localStorage.removeItem('shop-steady-facts'); } catch(e){}

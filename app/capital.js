@@ -53,10 +53,12 @@
   }
   // DSCR for the store and for the household (global). Inputs are yearly dollars.
   function coverage(o){
+    // No profit known (not typed, no books) means coverage is unknown, never 0.
+    const known = o.profit != null && o.profit !== '' && isFinite(+o.profit);
     const cf = (+o.profit || 0) + (+o.interest || 0) + (+o.dep || 0);
     const ds = (+o.debtYear || 0) + (+o.newYear || 0);
     const gcf = cf + (+o.otherIncome || 0) - (+o.living || 0), gds = ds + (+o.persDebt || 0);
-    return {cf:r2(cf), ds:r2(ds), store:ds > 0 ? cf / ds : null, gcf:r2(gcf), gds:r2(gds), global:gds > 0 && (o.living != null && o.living !== '') ? gcf / gds : null};
+    return {cf:r2(cf), ds:r2(ds), store:known && ds > 0 ? cf / ds : null, gcf:r2(gcf), gds:r2(gds), global:known && gds > 0 && (o.living != null && o.living !== '') ? gcf / gds : null};
   }
   // Score one factor: its steps are [threshold, share, label], checked in order; the first the value meets wins.
   function stepFor(f, v){
@@ -68,19 +70,35 @@
   function odds(values){
     const F = D().factors, items = F.map(f => { const st = stepFor(f, values[f.id]); return {f, v:values[f.id], share:st.share, label:st.label, unknown:!!st.unknown, pts:f.w * st.share, lost:f.w * (1 - st.share)}; });
     let score = Math.round(items.reduce((a, x) => a + x.pts, 0));
-    const gates = [];
-    if (values.dscr != null && values.dscr < 1){ score = Math.min(score, 34); gates.push('The store\'s cash flow doesn\'t cover the payments yet, so most lenders stop there.'); }
+    const gates = [], cap = (n, t) => { score = Math.min(score, n); gates.push(t); };
+    const who = values.side === 'household' ? 'Your household\'s money left after living costs' : 'The store\'s cash flow';
+    if (values.dscr != null && values.dscr < 1) cap(34, who + ' doesn\'t cover the payments yet, so most lenders stop there.');
+    else if (values.dscr != null && values.dscr < 1.1) cap(54, 'Coverage is under 1.10, SBA\'s floor for small loans; most banks want 1.25.');
+    else if (values.dscr != null && values.dscr < 1.2) cap(74, 'Coverage is under 1.20: possible, but most banks want 1.25.');
+    if (values.derog) cap(34, 'A judgment, lien, back taxes or recent bankruptcy is a stop sign for most lenders until it is settled.');
     if (values.dscr != null && values.dscr >= 1 && values.stress != null && values.stress < 1){ score = Math.min(score, 69); gates.push('A 15% drop in sales would leave the payments uncovered. Lenders test for a bad year, so a smaller loan or a longer term reads safer.'); }
-    if (values.credit != null && values.credit < 580){ score = Math.min(score, 44); gates.push('A credit score under 580 sends most banks to "no"; mission lenders still look.'); }
-    if (values.debt >= 3){ score = Math.min(score, 44); gates.push('Two or more cash advances at once (stacking) is a stop sign for most lenders.'); }
-    const band = D().bands.find(b => score >= b[0]);
+    if (values.credit != null && values.credit < 580) cap(44, 'A credit score under 580 sends most banks to "no"; mission lenders still look.');
+    else if (values.credit != null && values.credit < 640) cap(54, 'A score under 640: most banks pass; credit unions and mission lenders may still say yes.');
+    if (values.years != null && values.years < 1) cap(54, 'Open under a year: lenders judge your plan, your own money in and your experience. Microloans, WWBIC and Kiva are built for this.');
+    if (values.storeOnly && values.dscr != null) cap(74, 'This uses the store\'s numbers only. Lenders also count what your household lives on: add it in Your personal statement.');
+    if (values.debt >= 3) cap(44, 'Two or more cash advances at once (stacking) is a stop sign for most lenders.');
     const raise = items.filter(x => x.lost > 0.5).sort((a, b) => b.lost - a.lost);
-    return {score, band:{key:band[1], t:band[2], next:band[3]}, items, raise, gates};
+    // Blank answers score 0, so with key answers missing the band would mislead: say so instead.
+    const missing = items.filter(x => x.unknown), keyMissing = missing.filter(x => ['dscr','credit','years'].includes(x.f.id));
+    const answered = 100 - missing.reduce((a, x) => a + x.f.w, 0);
+    if (keyMissing.length || answered < 75){
+      return {score, answered, incomplete:true, band:{key:'incomplete', t:'Not enough to tell yet', next:'Fill in ' + missing.map(x => x.f.t.toLowerCase()).slice(0, 4).join(', ') + ' (about a minute) to see an estimate.'}, items, raise:missing.concat(raise.filter(x => !x.unknown)), gates};
+    }
+    const band = D().bands.find(b => score >= b[0]);
+    return {score, answered, band:{key:band[1], t:band[2], next:band[3]}, items, raise, gates};
   }
   // Collateral value after the lender's usual discount.
   function collatValue(rows){
-    const ADV = D().advance;
-    return r2((rows || []).reduce((a, r) => a + Math.max(0, (+r.value || 0) - (+r.owed || 0)) * ((ADV[r.kind] || ADV.other)[0]), 0));
+    return r2((rows || []).reduce((a, r) => a + collatOne(r), 0));
+  }
+  // Lenders count value x their advance rate, then subtract what is still owed on it.
+  function collatOne(r){
+    const ADV = D().advance; return Math.max(0, (+r.value || 0) * ((ADV[r.kind] || ADV.other)[0]) - (+r.owed || 0));
   }
   // Every way to fund `amount`: yearly rate, total cost, monthly payment, and a fit for this store.
   //   p: {amount, rate, years, purpose, dscrAt(payYear) -> number, credit, yearsIn, citizens, guarantee, onShopify,
@@ -93,10 +111,10 @@
         const rate = c.fixed != null ? c.fixed : c.add === 'sba' ? sbaCap(amt, prime) : prime + c.add;
         years = c.line ? 1 : (c.years || p.years);
         monthly = c.line ? r2(amt * rate / 1200) : r2(pmt(amt, rate, years));
-        const fee = c.feePct ? amt * (c.guar || 1) * c.feePct / 100 : 0;
+        const fee = c.add === 'sba' ? sbaFee(amt, p.rural) : c.feePct ? amt * (c.guar || 1) * c.feePct / 100 : 0;
         total = c.line ? r2(amt * rate / 100) : r2(monthly * years * 12 - amt + fee);
         apr = fee ? rateFor(amt - fee, pmt(amt, rate, years), years * 12, 12) : rate;
-        note = c.line ? 'Interest only, a year of it, if you use it all' : (c.fixed != null ? 'Typical rate' : c.add === 'sba' ? 'SBA\'s cap at today\'s prime (' + prime + '%); lenders can charge less' : 'Prime (' + prime + '%) + ' + c.add + '%, a starting guess') + ', ' + years + ' years' + (fee ? ', with the SBA guarantee fee' : '');
+        note = c.line ? 'Interest only, a year of it, if you use it all' : (c.fixed != null ? 'Typical rate' : c.add === 'sba' ? 'SBA\'s variable-rate cap at today\'s prime (' + prime + '%); lenders can charge less' : 'Prime (' + prime + '%) + ' + c.add + '%, a starting guess') + ', ' + years + ' years' + (fee ? ', with ' + (c.add === 'sba' ? 'the SBA guarantee fee' : c.feeLabel || 'fees') : c.add === 'sba' ? ', no guarantee fee (rural waiver)' : '');
       } else if (c.type === 'fixed'){
         const x = fixedFee(amt, p.shopFee != null ? p.shopFee : c.feePct, p.shopRemit != null ? p.shopRemit : c.remitPct, Math.max(1, +p.shopSales || 1));
         apr = x.apr; total = x.fee; monthly = x.perMonth; years = x.months / 12;
@@ -105,21 +123,26 @@
         const f = p.mcaFactor || c.factor, m = p.mcaMonths || c.months, x = factorCost(amt, f, m);
         apr = x.apr; total = x.fee; monthly = x.perMonth; years = m / 12; note = 'Factor ' + f + ' over ' + m + ' months, debited daily';
       } else { note = c.note; total = o.id === 'cash' || o.id === 'faire' ? 0 : null; }
+      if (total != null && Math.abs(total) < 1) total = 0;
       const fit = fitFor(o, p, monthly);
       return {o, apr:apr == null ? null : Math.round(apr * 10) / 10, total, monthly, note, years, fit};
     }).sort((a, b) => (a.fit.k === 'no') - (b.fit.k === 'no') || R(a) - R(b) || FITN[a.fit.k] - FITN[b.fit.k]);
   }
   const FITN = {good:0, maybe:1, no:2};
-  const R = r => r.apr != null ? r.apr : r.total === 0 ? 0 : 99;
-  function sbaCap(amt, prime){ return prime + (amt <= 25000 ? 8 : amt <= 50000 ? 7 : amt <= 250000 ? 6 : 5); }
+  const R = r => r.apr != null ? r.apr : 99; // no yearly rate (terms, cash, investor): after the priced options
+  // SBA 7(a) variable-rate caps (most 7(a) loans are variable; fixed caps run higher) and the FY2027 guarantee fee.
+  function sbaCap(amt, prime){ return prime + (amt <= 50000 ? 6.5 : amt <= 250000 ? 6 : amt <= 350000 ? 4.5 : 3); }
+  function sbaFee(amt, rural){ if (rural && amt <= 700000) return 0; return amt <= 150000 ? amt * 0.85 * 0.02 : amt * 0.75 * (amt <= 700000 ? 0.03 : 0.035); }
   function fitFor(o, p, monthly){
     const amt = +p.amount || 0, why = [], k = s => ({k:s, why});
     const d = monthly != null && p.dscrAt ? p.dscrAt(monthly * 12) : null;
     const cr = p.credit, yrs = p.yearsIn, purpose = p.purpose;
-    const dTxt = d != null ? 'coverage ' + d.toFixed(2) : '';
+    const dTxt = d != null ? (d < 0 ? 'coverage below 0: the cash flow is negative' : 'coverage ' + d.toFixed(2)) : '';
     switch (o.id){
       case 'shopify': if (!p.onShopify){ why.push('Only for stores selling through Shopify Payments.'); return k('no'); }
-        why.push('Offers show in Shopify admin under Capital; no credit check is listed.'); if (p.debt >= 2) { why.push('You already carry an advance: a second one stacks.'); return k('maybe'); }
+        if (p.debt >= 3 || (p.debt >= 2 && purpose === 2)){ why.push(p.debt >= 3 ? 'You already carry two or more advances: another one stacks, and stacking is a stop sign for lenders.' : 'Another advance to pay off an advance is the treadmill: look for a term loan instead.'); return k('no'); }
+        if (p.debt >= 2) { why.push('You already carry an advance: a second one stacks.'); return k('maybe'); }
+        why.push('Offers show in Shopify admin under Capital.');
         if (d != null && d < 1.1){ why.push('Its share of sales takes about $' + Math.round(monthly).toLocaleString('en-US') + ' a month while it runs (' + dTxt + ').'); return k('maybe'); }
         if (p.purpose === 1 || p.purpose === 0){ why.push('Expensive for a slow season or a loss: best for stock that sells fast.'); return k('maybe'); }
         return k('good');
@@ -132,44 +155,71 @@
         if (cr != null && cr < 640){ why.push('Many banks and credit unions want the mid-600s or more (a rule of thumb).'); return k('no'); }
         if (yrs != null && yrs < 2) why.push('Under 2 years: expect questions and a plan.');
         if (d != null && d < 1.25) why.push('Tight: ' + dTxt + '.');
-        if (o.id === 'culine' && purpose === 3) why.push('Better as a term loan: a line is for seasonal swings.');
+        if (o.id === 'culine' && (purpose === 4 || purpose === 5 || purpose === 6 || purpose === 2)){ why.push('A line is for seasonal stock and slow months, not ' + (purpose === 2 ? 'paying off debt' : 'something you\'ll own for years') + ': a term loan fits better.'); return k('no'); }
         if (amt < 50000) why.push('Under $50,000 total, federal business-loan rules for credit unions don\'t apply; their own policy does.');
         return k(why.some(w => /Tight|Under 2|Better/.test(w)) || cr == null ? 'maybe' : 'good');
       case 'sbasmall':
-        if (amt > 350000){ why.push('Over $350,000 is a standard 7(a) loan.'); return k('maybe'); }
         if (p.citizens === false){ why.push('SBA needs every owner to be a U.S. citizen or national.'); return k('no'); }
         if (p.guarantee === false){ why.push('SBA needs a personal guarantee from every 20% owner.'); return k('no'); }
+        if (amt > 350000){ why.push('Over $350,000 is a standard 7(a) loan.'); return k('maybe'); }
         if (d != null && d < 1.1){ why.push('SBA\'s floor is coverage 1.10; this gives ' + d.toFixed(2) + '.'); return k('no'); }
         why.push('The lender must show you can\'t get it on reasonable terms elsewhere.');
-        return k(d != null && d >= 1.25 ? 'maybe' : 'maybe');
+        return k('maybe');
       case 'micro':
         if (amt > 50000){ why.push('Microloans stop at $50,000.'); return k('no'); }
         if (purpose === 2){ why.push('Microloans can\'t pay existing debts.'); return k('no'); }
         if (d != null && d < 1){ why.push('The payment isn\'t covered yet (' + dTxt + ').'); return k('maybe'); }
+        if (purpose === 4){ why.push('Microloans can\'t buy real estate.'); return k('no'); }
         why.push('Made for newer and smaller businesses; coaching included.'); return k('good');
       case 'wwbic':
         if (p.inWI === false){ why.push('WWBIC lends in Wisconsin; look for a CDFI in your state.'); return k('maybe'); }
         if (amt > 350000){ why.push('Over WWBIC\'s top amount.'); return k('no'); }
         if (d != null && d < 1){ why.push('The payment isn\'t covered yet (' + dTxt + ').'); return k('maybe'); }
         why.push('All credit histories invited; free training.'); return k('good');
-      case 'sba504': if (purpose !== 4){ why.push('Only for a building or equipment that lasts 10+ years.'); return k('no'); } return k('good');
-      case 'faire': if (purpose !== 3){ why.push('Only pays for Faire wholesale orders.'); return k('no'); } why.push('Within your Faire terms limit.'); return k('good');
+      case 'sba504':
+        if (p.citizens === false){ why.push('SBA needs every owner to be a U.S. citizen or national.'); return k('no'); }
+        if (p.guarantee === false){ why.push('SBA needs a personal guarantee from every 20% owner.'); return k('no'); }
+        if (purpose === 5){ why.push('If the equipment lasts 10 years or more; CDCs usually prefer bigger projects.'); return k('maybe'); }
+        if (purpose !== 4){ why.push('Only for a building you work in or equipment that lasts 10+ years.'); return k('no'); }
+        if (d != null && d < 1.15){ why.push('Payment would leave ' + dTxt + '.'); return k('maybe'); }
+        why.push('Bring about 10% down (more for a startup or special-use building).'); return k('good');
+      case 'faire': if (purpose !== 3){ why.push('Only pays for Faire wholesale orders.'); return k('no'); } if (p.onFaire === false){ why.push('Only for stores that buy on Faire.'); return k('no'); } why.push('Only for goods sold on Faire, and only up to the limit Faire gives your account: check it in Faire.'); return k('maybe');
       case 'card': if (amt > 15000){ why.push('Too big for a card unless paid off within a month.'); return k('no'); } if (cr != null && cr < 670){ why.push('Needs good personal credit.'); return k('no'); } why.push('Only if paid off in full each month.'); return k('maybe');
-      case 'equip': if (purpose !== 5){ why.push('Only for buying equipment.'); return k('no'); } return k('good');
+      case 'equip': if (purpose !== 5 && purpose !== 6){ why.push('Only for buying equipment or a vehicle.'); return k('no'); } return k('good');
       case 'mca': why.push('Last resort: high cost, daily debits.'); return k('no');
-      case 'cash': if (p.cushionAfter != null && p.cushionAfter < 27){ why.push('Would leave about ' + Math.round(p.cushionAfter) + ' days of cash; the typical small business keeps 27.'); return k('no'); } why.push('Only money you won\'t need for six months.'); return k('maybe');
+      case 'cash':
+        if (p.bank != null && amt > p.bank){ why.push('You\'d need about $' + Math.round(amt - Math.max(0, p.bank)).toLocaleString('en-US') + ' more than is in the bank.'); return k('no'); }
+        if (p.cushionAfter != null && p.cushionAfter < 27){ why.push('Would leave about ' + Math.max(0, Math.round(p.cushionAfter)) + ' days of costs in the bank; the typical small business keeps 27.'); return k('no'); } why.push('Only money you won\'t need for six months.'); return k('maybe');
       case 'investor': why.push('Possible any time; weigh the share of future profit.'); return k('maybe');
     }
     return k('maybe');
   }
+  // Redraw after the change event finishes (and after a press is let go): redrawing the box that holds the
+  // input inside its own change, fired by blur when focus moves, removes a node the browser is still handling,
+  // and a redraw between pointerdown and pointerup swallows the click.
+  let down = false;
+  if (W.document){ W.document.addEventListener('pointerdown', () => { down = true; }, true); W.document.addEventListener('pointerup', () => { down = false; }, true); W.document.addEventListener('pointercancel', () => { down = false; }, true); }
+  const later = f => { if (down) W.document.addEventListener('pointerup', () => setTimeout(f, 0), {once:true}); else setTimeout(f, 0); };
   const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter(k => k != null && k !== false));
-  const PURE = {pmt, maxLoan, rateFor, fixedFee, factorCost, coverage, odds, collatValue, compare, sbaCap};
+  // Redraw a card but keep what the person was doing: which panels were open and which control had focus.
+  const keyOf = el => el && (el.getAttribute('aria-label') || (el.closest('label') && el.closest('label').textContent.trim().slice(0, 60)) || (el.tagName === 'SUMMARY' ? 'S:' + el.textContent.trim().slice(0, 60) : null));
+  function refill(el, ...kids){
+    const open = new Set([...el.querySelectorAll('details')].map(d => { const sm = d.querySelector('summary'); return [sm && sm.textContent.trim().slice(0, 60), d.open]; }).filter(x => x[0]).map(x => x[0] + '|' + x[1]));
+    const had = new Set([...open].map(x => x.split('|')[0]));
+    const act = W.document.activeElement, focusKey = act && el.contains(act) ? keyOf(act) : null;
+    fill(el, ...kids);
+    el.querySelectorAll('details').forEach(d => { const sm = d.querySelector('summary'), k = sm && sm.textContent.trim().slice(0, 60); if (k && had.has(k)) d.open = open.has(k + '|true'); });
+    if (focusKey){ const nx = [...el.querySelectorAll('input,select,textarea,button,summary,a')].find(x => keyOf(x) === focusKey); if (nx) nx.focus({preventScroll:true}); }
+  }
+  const PURE = {pmt, maxLoan, rateFor, fixedFee, factorCost, coverage, odds, collatValue, collatOne, compare, sbaCap};
   if (!W.SSApp || !W.document){ W.SSCapital = PURE; if (typeof module !== 'undefined') module.exports = PURE; return; }
 
   // ---------- the screen ----------
   const A = W.SSApp, {h} = A;
   const S = () => A.state();
   const usd = n => (n == null || !isFinite(n)) ? '—' : (n < 0 ? '-$' : '$') + Math.round(Math.abs(n)).toLocaleString('en-US');
+  // Coverage in words: a ratio below 0 means the cash flow itself is negative, so say that.
+  const covTxt = x => x == null ? '—' : x < 0 ? 'below 0' : x.toFixed(2);
   const isOwner = () => S().tier === 'owner' && (A.demo || !A.sb || A.myRole === 'owner');
   const expert = () => A.helpLevel && A.helpLevel() === 'expert';
   const rec = id => W.SSEvidence && W.SSEvidence.findings[id];
@@ -177,7 +227,7 @@
   const LR = () => { const s = S(); s.loanready = s.loanready || {}; const m = s.loanready[s.site] = s.loanready[s.site] || {};
     ['ticks','plan','pfs','over','pay'].forEach(k => m[k] = m[k] || {}); m.collat = m.collat || []; return m; };
   const save = () => A.save(true);
-  const PURPOSES = [[3,'Stock that sells (inventory)'],[5,'Equipment or fixtures'],[4,'A building or big renovation'],[2,'Paying off costlier debt'],[1,'Working capital for a slow season'],[0,'Covering losses']];
+  const PURPOSES = [[3,'Stock that sells (inventory)'],[5,'Equipment or fixtures'],[6,'A vehicle'],[4,'A building or big renovation'],[2,'Paying off costlier debt'],[1,'Working capital for a slow season'],[0,'Covering losses']];
 
   // What the books say. Cached per render; every number can be typed over (m.over).
   async function storeNumbers(){
@@ -191,7 +241,7 @@
       if (filled(last) >= 10){ c = last; out.src = 'Tax year ' + (y - 1); }
       else if (filled(now) >= 1){ c = now; scale = 12 / filled(now); out.src = 'Tax year ' + y + ' so far, scaled to 12 months (' + filled(now) + ' months in)'; }
       if (c){
-        out.months = filled(c); out.sales = c.salesTotal * scale; out.cogs = c.cogs * scale; out.profit = c.profit * scale; out.interest = c.loanInt * scale; out.dep = (c.depFed + c.demin) * scale;
+        out.months = filled(c); out.sales = c.salesTotal * scale; out.cogs = c.cogs * scale; out.profit = c.profit * scale; out.interest = c.loanInt * scale; out.dep = c.depFed * scale; // de minimis items are expensed as supplies: cash did leave, so they aren't added back
         out.lines = c.lines; out.draws = c.months.reduce((a, m) => a + (m.draws || 0), 0) * scale; out.inv = c.end ? c.end.v : null; out.c = c;
         out.slowMonth = Math.min.apply(null, c.months.filter(m => m.sales != null).map(m => m.sales));
       }
@@ -205,10 +255,13 @@
   function debtYear(x, m, sales){
     const t = m.pay[x.l.id]; if (t != null && t !== '') return +t * 12;
     const since = A.addDays(A.isoDay(new Date()), -365), recent = x.pays.filter(p => p.paid_on >= since);
-    if (recent.length){ const first = recent[0].paid_on, days = Math.max(30, (Date.now() - new Date(first)) / 864e5); return recent.reduce((a, p) => a + +p.amount, 0) * 365 / days; }
+    if (recent.length){ const first = recent.reduce((a, p) => p.paid_on < a ? p.paid_on : a, recent[0].paid_on), days = Math.max(30, (Date.now() - new Date(first)) / 864e5); return recent.reduce((a, p) => a + +p.amount, 0) * 365 / days; }
     if (x.l.kind === 'capital' && x.l.holdback && sales) return Math.min(x.owed, sales * x.l.holdback / 100);
-    return 0;
+    // No payments logged and none typed: never count a real debt as $0. Estimate 5 years at its rate (or 9%).
+    return x.owed > 0 ? pmt(x.owed, +x.l.rate || 9, 5) * 12 : 0;
   }
+  // True when a debt's yearly payment above is an estimate the owner should replace with the real one.
+  function debtEst(x, m){ const t = m.pay[x.l.id]; return !(t != null && t !== '') && !x.pays.some(p => p.paid_on >= A.addDays(A.isoDay(new Date()), -365)) && x.l.kind !== 'capital'; }
 
   async function view(v){
     head(v);
@@ -225,8 +278,12 @@
     // live numbers used by all three cards
     const C = () => {
       const sales = val('sales', N.sales), profit = val('profit', N.profit), interest = val('interest', N.interest || 0), dep = val('dep', N.dep || 0);
-      const debts = (N.loans || []).map(x => ({x, year:debtYear(x, m, sales)}));
-      const debtYr = val('debtYear', debts.reduce((a, d) => a + d.year, 0)) + (+m.over.otherDebtYear || 0);
+      const debts = (N.loans || []).map(x => ({x, year:debtYear(x, m, sales), est:debtEst(x, m)}));
+      // Paying off costlier debt: the advances this loan replaces stop, so they leave the existing payments.
+      let left = m.purpose === 2 ? m.amount * 1.02 : 0; const payoff = [];
+      debts.filter(d => d.x.l.kind === 'capital' || d.x.l.kind === 'card').sort((a, b) => b.year - a.year).forEach(d => { if (d.x.owed <= left){ left -= d.x.owed; payoff.push(d); } });
+      const payoffYr = payoff.reduce((a, d) => a + d.year, 0);
+      const debtYr = Math.max(0, val('debtYear', debts.reduce((a, d) => a + d.year, 0)) - payoffYr + (+m.over.otherDebtYear || 0));
       const pf = m.pfs, living = pf.living != null && pf.living !== '' ? +pf.living : null, otherIncome = ['salary','rental','invest','otheri'].reduce((a, k) => a + (+pf[k] || 0), 0), persDebt = +pf.persdebt || 0;
       const pay = pmt(m.amount, m.rate, m.years);
       const cov = coverage({profit, interest, dep, debtYear:debtYr, newYear:pay * 12, otherIncome, living, persDebt});
@@ -235,40 +292,64 @@
       const cushion = bank != null && costsDay ? bank / costsDay : null;
       const covAt = (py, pr) => { const c2 = coverage({profit:pr != null ? pr : profit, interest, dep, debtYear:debtYr, newYear:py, otherIncome, living, persDebt}); return c2.global != null ? Math.min(c2.store, c2.global) : c2.store; };
       const capital = (N.loans || []).filter(x => x.l.kind === 'capital').length + (+m.over.otherAdvances || 0);
-      const margin = sales && N.cogs != null ? Math.max(0.05, 1 - val('cogs', N.cogs) / sales) : 0.45;
+      // Margin: typed or booked cost of goods. None at all (a service business) uses 45% so a sales drop isn't treated as all profit.
+      const cg = val('cogs', N.cogs), service = cg != null && +cg === 0;
+      const margin = sales && cg != null && !service ? clamp(1 - cg / sales, 0.05, 0.95) : 0.45;
       // Stress test: coverage if sales fall by `drop` (0.15 = 15%) and the lost sales take their margin with them.
       const stressAt = (py, drop) => sales != null && profit != null ? covAt(py, profit - sales * drop * margin) : null;
-      return {sales, profit, interest, dep, debts, debtYr, living, otherIncome, persDebt, pay, cov, bank, cushion, covAt, stressAt, capital, margin};
+      // The most you could borrow at 1.25: the lower of what the store and the household can carry. One helper for every card.
+      const room = cov.store == null ? null : Math.min(cov.cf / 1.25 - debtYr, cov.global != null ? cov.gcf / 1.25 - debtYr - persDebt : Infinity);
+      const most = yrs => room == null ? null : Math.max(0, maxLoan(room / 12, m.rate, yrs || m.years));
+      // A slowest month from the books only describes the books: hide it when sales are typed over.
+      const slow = m.over.sales == null || m.over.sales === '' ? N.slowMonth : null;
+      return {sales, profit, interest, dep, debts, debtYr, payoff, payoffYr, living, otherIncome, persDebt, pay, cov, bank, cushion, covAt, stressAt, capital, margin, service, room, most, slow};
     };
-    const rate = () => { const y = (A.books && A.books.compute && N.c && N.c.rate) || 0.28; return y; };
+    const rate = () => { const y = A.books && A.books.compute && N.c && N.c.rate; return {r:y || 0.28, guess:!y}; };
+    let fast = 0; // slider drags redraw the loan card now and the other two once per frame
+    const soon = () => { if (fast) return; fast = W.requestAnimationFrame(() => { fast = 0; drawOdds(); drawOpts(); }); };
 
-    // Redraw after the change event finishes: redrawing the box that holds the input inside its own
-    // change (fired by blur when focus moves) removes a node the browser is still handling.
-    const later = f => setTimeout(f, 0);
     function drawLoan(){
-      const sl = (label, key, min, max, step, fmt) => { const r = h('input', {type:'range', min:String(min), max:String(max), step:String(step), value:String(m[key]), 'aria-label':label}), o = h('output', null, fmt(m[key]));
-        r.addEventListener('input', () => { m[key] = +r.value; o.textContent = fmt(m[key]); drawOut(); drawOdds(); drawOpts(); }); r.addEventListener('change', save);
-        return h('label', {class:'f lr-sl'}, label + ': ', o, r); };
-      const out = h('ul', {class:'small lr-out', 'aria-live':'polite'});
+      const sl = (label, key, min, max, step, fmt) => { const r = h('input', {type:'range', min:String(min), max:String(max), step:String(step), value:String(m[key]), 'aria-label':label, 'aria-valuetext':fmt(m[key])}), o = h('output', null, fmt(m[key]));
+        r.addEventListener('input', () => { m[key] = +r.value; o.textContent = fmt(m[key]); r.setAttribute('aria-valuetext', fmt(m[key])); if (box2) box2.value = m[key]; drawOut(); soon(); }); r.addEventListener('change', save);
+        // the amount also takes typing: a slider is too coarse on a phone ($1,000 to $350,000)
+        let box2 = null;
+        if (key === 'amount'){ box2 = h('input', {type:'number', inputmode:'numeric', min:String(min), max:String(max), step:'500', value:String(m[key]), 'aria-label':'Amount in dollars', class:'lr-amt'});
+          box2.addEventListener('change', () => { const x = clamp(Math.round(+box2.value || 0), min, max); m[key] = x; box2.value = x; r.value = x; o.textContent = fmt(x); save(); drawOut(); later(() => { drawOdds(); drawOpts(); }); }); }
+        return h('label', {class:'f lr-sl'}, label + ': ', o, r, box2); };
+      const out = h('ul', {class:'small lr-out'});
+      const top = h('p', {class:'lr-answer', role:'status'});
       const sel = h('select', {'aria-label':'What the money is for'}, ...PURPOSES.map(([k, t]) => h('option', {value:String(k), selected:m.purpose === k}, t)));
-      sel.onchange = () => { set('purpose', +sel.value); drawOdds(); drawOpts(); };
+      sel.onchange = () => { set('purpose', +sel.value);
+        // a building runs 20 years or more; a 5-year payment on one would read as "can't afford it"
+        if (m.purpose === 4 && m.years < 15){ m.years = 20; save(); later(() => { drawLoan(); drawOdds(); drawOpts(); }); return; }
+        drawOut(); later(() => { drawOdds(); drawOpts(); }); };
       function drawOut(){
-        const c2 = C(), cv = c2.cov, tot = c2.pay * m.years * 12 - m.amount, bestNow = cv.store != null ? Math.min(cv.store, cv.global != null ? cv.global : 9e9) : null;
-        const rm = cv.cf / 1.25 - c2.debtYr, rmG = cv.global != null ? cv.gcf / 1.25 - c2.debtYr - c2.persDebt : rm, mostNow = Math.max(0, maxLoan(Math.min(rm, rmG) / 12, m.rate, m.years));
-        const tx = rate();
-        fill(out, 
-          h('li', null, h('b', null, 'Payment: '), usd(c2.pay) + ' a month, ' + usd(c2.pay * 12) + ' a year. Total interest over ' + m.years + ' years: ' + usd(tot) + '.'),
-          h('li', null, h('b', null, 'Coverage (DSCR): '), cv.store == null ? 'add your profit under Your numbers to see it.' :
-            'store ' + cv.store.toFixed(2) + (cv.global != null ? ', with your household ' + cv.global.toFixed(2) : ' (type household costs in Your personal statement to see the household number)') +
-            '. ' + (bestNow >= 1.25 ? 'At or above the 1.25 most lenders look for.' : bestNow >= 1.1 ? 'Meets SBA\'s 1.10 floor for small loans; under the 1.25 most banks want.' : bestNow >= 1 ? 'Covers it, with nothing to spare.' : 'Doesn\'t cover the payments yet.'), chips(['sbasmall2026'])),
-          cv.store != null ? h('li', null, h('b', null, 'Most you could borrow at 1.25 coverage: '), usd(mostNow) + ' at ' + m.rate + '% over ' + m.years + ' years' + (mostNow < m.amount ? '. Borrow less, stretch the years, or grow profit first.' : '.')) : null,
-          h('li', null, h('b', null, 'Hidden effects: '), 'interest on money used for the business is usually deductible: about ' + usd(tot / m.years) + ' a year, worth roughly ' + usd(tot / m.years * tx) + ' in tax at your ' + Math.round(tx * 100) + '% rate, if the loan is in the business\'s name or traced to business use and you have taxable profit to offset (an estimate; check with your tax preparer). The ' + usd(m.amount / m.years) + ' a year you pay back on the loan itself is never deductible. ' +
-            'To pay for itself, what it buys has to earn about ' + usd(c2.pay / c2.margin) + ' a month in extra sales at your ' + Math.round(c2.margin * 100) + '% margin.'),
-          c2.stressAt(c2.pay * 12, 0.15) != null ? (() => { const s15 = c2.stressAt(c2.pay * 12, 0.15), s20 = c2.stressAt(c2.pay * 12, 0.2);
-            return h('li', null, h('b', null, 'If sales drop: '), 'with sales 15% lower, coverage would be ' + s15.toFixed(2) + '; 20% lower, ' + s20.toFixed(2) + '. ' + (s20 >= 1.1 ? 'Still covered with room to spare.' : s15 >= 1 ? 'Still covered in a bad year, but tight.' : 'A bad year would leave the payment uncovered: borrow less or wait.')); })() : null,
-          N.slowMonth != null && isFinite(N.slowMonth) ? h('li', null, h('b', null, 'Slow months: '), 'your slowest month had ' + usd(N.slowMonth) + ' in sales; this payment is ' + Math.round(c2.pay / Math.max(1, N.slowMonth) * 100) + '% of that month.') : null);
+        const c2 = C(), cv = c2.cov, n = m.years * 12, tot = c2.pay * n - m.amount, best = cv.store != null ? Math.min(cv.store, cv.global != null ? cv.global : 9e9) : null;
+        const mostNow = c2.most(), tx = rate(); let y1 = 0; { let bal = m.amount; const i = m.rate / 1200; for (let k = 0; k < Math.min(12, n); k++){ const it = bal * i; y1 += it; bal -= c2.pay - it; } }
+        const loss = c2.profit != null && c2.profit <= 0, yrs = m.years === 1 ? '1 year' : m.years + ' years';
+        fill(top, h('b', null, usd(c2.pay) + ' a month'), ' · coverage ' + (best == null ? 'needs your profit' : covTxt(best)) + (mostNow != null ? ' · most at 1.25: about ' + usd(mostNow) : ''));
+        const pts = [];
+        pts.push(h('li', null, h('b', null, 'Payment: '), usd(c2.pay) + ' a month, ' + usd(c2.pay * 12) + ' a year. Total interest over ' + yrs + ': ' + usd(tot) + '.'));
+        if (c2.payoff.length) pts.push(h('li', null, h('b', null, 'Before and after: '), 'the debts this pays off take about ' + usd(c2.payoffYr) + ' a year; this loan takes ' + usd(c2.pay * 12) + '. That is ' + (c2.payoffYr > c2.pay * 12 ? usd(c2.payoffYr - c2.pay * 12) + ' a year less going out.' : usd(c2.pay * 12 - c2.payoffYr) + ' a year more: stretch the years so it saves money.')));
+        pts.push(h('li', null, h('b', null, 'Coverage: '), cv.store == null ? 'add your profit under Your numbers (or a first-year projection if you aren\'t open yet) to see it.' :
+          (cv.cf <= 0 ? 'the store\'s cash flow was ' + usd(cv.cf) + ' last year, so no payment is covered yet. A lender will ask why and what changed.' :
+            'store ' + covTxt(cv.store) + (cv.global != null ? ', household ' + covTxt(cv.global) : '') + ' (each $1 of payments has $' + covTxt(best) + ' to pay it). ' +
+            (best >= 1.25 ? 'At or above the 1.25 most lenders look for.' : best >= 1.1 ? 'Meets SBA\'s 1.10 floor for small loans; under the 1.25 most banks want.' : best >= 1 ? 'Covers it, with nothing to spare.' : 'Doesn\'t cover the payments yet.')),
+          cv.store != null && cv.global == null ? h('div', {class:'small muted'}, 'Store only so far. Lenders also count what your household lives on: ', h('a', {href:'#lr-pfs'}, 'add it in Your personal statement'), '.') : null, chips(['sbasmall2026'])));
+        if (mostNow != null) pts.push(h('li', null, h('b', null, 'Most you could borrow at 1.25 coverage: '), cv.cf <= 0 || mostNow < 1 ? 'nothing yet: grow profit first. No amount or term fixes a negative cash flow.' : usd(mostNow) + ' at ' + m.rate + '% over ' + yrs + (mostNow < m.amount ? '. Borrow less, stretch the years, or grow profit first.' : '.')));
+        // Tax: plain, short, and honest in a loss year.
+        pts.push(h('li', null, h('b', null, 'Taxes: '), loss ? 'no tax saving this year: the store had no taxable profit. Unused losses may carry forward; ask your tax preparer.' :
+          'interest on money spent on the business is usually deductible. In year one that is about ' + usd(y1) + ', worth about ' + usd(y1 * tx.r) + ' in tax at ' + Math.round(tx.r * 100) + '%' + (tx.guess ? ' (a guess: set your rate in Tax year)' : '') + '. Paying back the loan itself is not deductible. Check with your tax preparer.'));
+        pts.push(h('li', null, h('b', null, m.purpose === 2 ? 'Pays for itself: ' : m.purpose === 4 ? 'Against rent: ' : 'To pay for itself: '),
+          m.purpose === 2 ? 'by costing less each year than the debts it replaces.' : m.purpose === 4 ? 'a building payment replaces rent. Compare ' + usd(c2.pay) + ' a month with the rent you pay now; lenders count the rent you stop paying.' :
+          'what it buys has to bring about ' + usd(c2.pay / c2.margin) + ' a month in extra sales at ' + (c2.service ? 'a 45% margin (a guess for a service business)' : 'your ' + Math.round(c2.margin * 100) + '% margin') + '.'));
+        const s15 = cv.cf > 0 ? c2.stressAt(c2.pay * 12, 0.15) : null, s20 = cv.cf > 0 ? c2.stressAt(c2.pay * 12, 0.2) : null;
+        if (s15 != null) pts.push(h('li', null, h('b', null, 'If sales drop: '), 'with sales 15% lower, coverage would be ' + covTxt(s15) + '; 20% lower, ' + covTxt(s20) + '. ' +
+          (s20 >= 1.25 ? 'Still covered with room to spare.' : s20 >= 1 ? 'Still covered in a bad year, but tight.' : s15 >= 1 ? 'Covered if sales fall 15%, not if they fall 20%.' : 'A bad year would leave the payment uncovered: borrow less or wait.')));
+        if (c2.slow != null && isFinite(c2.slow) && c2.slow > 0) pts.push(h('li', null, h('b', null, 'Slow months: '), 'your slowest month had ' + usd(c2.slow) + ' in sales; this payment is ' + Math.round(c2.pay / c2.slow * 100) + '% of that month.'));
+        fill(out, pts);
       }
-      fill(box.loan, h('h2', null, '1. Your loan'),
+      fill(box.loan, h('h2', null, '1. Your loan'), top,
         h('div', {class:'grid'}, sl('Amount', 'amount', 1000, 350000, 1000, usd), sl('Yearly rate', 'rate', 3, 30, 0.25, x => x + '%'), sl('Years', 'years', 1, 25, 1, x => x + (x === 1 ? ' year' : ' years')),
           h('label', {class:'f'}, 'What it\'s for', sel)), out,
         h('p', {class:'small muted'}, 'Prime was ' + D().prime.rate + '% on ' + A.fmtDate(D().prime.asOf) + '. Credit unions and banks often lend at prime plus a few points; SBA caps its rates (see the compare list).'));
@@ -281,44 +362,62 @@
       const cv = c.covAt(c.pay * 12), collat = collatValue(m.collat);
       const vals = {dscr:c.cov.store == null ? null : cv, credit:m.credit != null && m.credit !== '' ? +m.credit : null, years:m.yearsIn != null && m.yearsIn !== '' ? +m.yearsIn : null,
         collat:m.amount ? collat / m.amount : null, equity:m.equity != null && m.equity !== '' ? +m.equity / 100 : null,
-        stress:c.cov.store == null ? null : c.stressAt(c.pay * 12, 0.15), debt:c.capital >= 2 ? 3 : c.capital === 1 ? 2 : c.debtYr > 0 ? 1 : 0, cushion:c.cushion, books, purpose:m.purpose === 4 || m.purpose === 5 ? 3 : m.purpose, relation:m.relation != null ? +m.relation : null};
+        stress:c.cov.store == null || c.cov.cf <= 0 ? null : c.stressAt(c.pay * 12, 0.15), debt:debtLevel(c), cushion:c.cushion, books, purpose:m.purpose >= 4 ? 3 : m.purpose, relation:m.relation != null ? +m.relation : null,
+        side:c.cov.global != null && c.cov.store != null && c.cov.global < c.cov.store ? 'household' : 'store', storeOnly:c.cov.global == null, derog:derog()};
       const r = odds(vals);
       const ctl = id => {
-        const num = (key, ph, max) => { const i = h('input', {type:'number', inputmode:'numeric', min:'0', max:String(max), value:m[key] != null ? m[key] : '', placeholder:ph, 'aria-label':ph, style:'width:7rem'});
-          i.addEventListener('change', () => { set(key, i.value === '' ? null : +i.value); later(() => { drawOdds(); drawOpts(); }); }); return i; };
-        if (id === 'credit') return num('credit', 'Your score', 850);
-        if (id === 'years') return num('yearsIn', 'Years open', 99);
-        if (id === 'equity') return h('span', null, num('equity', '% of project', 100), ' % of the project from you');
+        // numbers are kept in range (a typo of 900 or -5 shouldn't score); the label sits beside the box, the placeholder is a short example
+        const num = (key, label, ph, lo, hi) => { const i = h('input', {type:'number', inputmode:'numeric', min:String(lo), max:String(hi), value:m[key] != null ? m[key] : '', placeholder:ph, 'aria-label':label, class:'lr-nin'});
+          i.addEventListener('change', () => { const x = i.value === '' || isNaN(+i.value) ? null : clamp(+i.value, lo, hi); if (x != null) i.value = x; set(key, x); later(() => { drawOdds(); drawOpts(); }); }); return h('label', {class:'small lr-numl'}, label + ' ', i); };
+        if (id === 'credit') return num('credit', 'Your score', 'e.g. 700', 300, 850);
+        if (id === 'years') return num('yearsIn', 'Years open', 'e.g. 3', 0, 99);
+        if (id === 'equity') return num('equity', '% of the project from you', 'e.g. 10', 0, 100);
         if (id === 'relation'){ const s = h('select', {'aria-label':'History with this lender'}, h('option', {value:''}, 'Pick one'), h('option', {value:'2', selected:m.relation === 2}, 'Years, with the store\'s account there'), h('option', {value:'1', selected:m.relation === 1}, 'Some history'), h('option', {value:'0', selected:m.relation === 0}, 'New to them'));
-          s.onchange = () => { set('relation', s.value === '' ? null : +s.value); drawOdds(); }; return s; }
-        if (id === 'books') return h('span', {class:'row'}, ...[['taxes','Tax returns filed'],['current','Books current this month'],['statements','Bank statements in hand'],['nsf','No overdrafts or bounced payments in 3 months']].map(([k, t]) => { const b = h('input', {type:'checkbox', checked:!!m.ticks[k]}); b.onchange = () => { m.ticks[k] = b.checked; save(); drawOdds(); }; return h('label', {class:'small'}, b, ' ' + t); }));
+          s.onchange = () => { set('relation', s.value === '' ? null : +s.value); later(drawOdds); }; return s; }
+        if (id === 'books') return h('span', {class:'row'}, ...[['taxes','Tax returns filed'],['current','Books current this month'],['statements','Bank statements in hand'],['nsf','No overdrafts or bounced payments in 3 months']].map(([k, t]) => { const b = h('input', {type:'checkbox', checked:!!m.ticks[k]}); b.onchange = () => { m.ticks[k] = b.checked; save(); later(drawOdds); }; return h('label', {class:'small lr-tick'}, b, ' ' + t); }));
         if (id === 'collat') return h('a', {href:'#lr-collat', class:'small'}, usd(collat) + ' after the usual discount · edit the list');
         if (id === 'cushion') return h('span', {class:'small muted'}, c.cushion == null ? h('a', {href:'#/cashflow'}, 'Type today\'s bank balance') : Math.round(c.cushion) + ' days of costs in the bank');
-        if (id === 'debt') return h('span', {class:'small muted'}, c.capital ? c.capital + ' revenue-based advance' + (c.capital > 1 ? 's' : '') + ' open' : c.debtYr ? usd(c.debtYr) + ' a year in payments' : 'No open debts in Loans and capital');
-        if (id === 'dscr') return h('span', {class:'small muted'}, vals.dscr == null ? 'Needs your profit' : vals.dscr.toFixed(2) + ' with this loan' + (c.cov.global != null ? ', counting your household' : '; store only until you type household costs in Your personal statement (lenders count your living costs too)') + (vals.stress != null ? '. With sales 15% lower: ' + vals.stress.toFixed(2) : ''));
+        if (id === 'debt') return h('span', {class:'small muted'}, (c.capital ? c.capital + ' revenue-based advance' + (c.capital > 1 ? 's' : '') + ' open' : c.debtYr ? usd(c.debtYr) + ' a year in payments' : 'No open debts in Loans and capital') + (c.debts.some(d => d.est) ? ' (some payments estimated: type the real ones under Your numbers)' : '') + (c.payoff.length ? '; ' + c.payoff.length + ' paid off by this loan' : ''));
+        if (id === 'dscr') return h('span', {class:'small muted'}, vals.dscr == null ? 'Needs your profit' : covTxt(vals.dscr) + ' with this loan' + (c.cov.global != null ? ', counting your household' : ', store only') + (vals.stress != null ? '. With sales 15% lower: ' + covTxt(vals.stress) : ''));
         return null;
       };
-      const bar = h('div', {class:'lr-gauge', role:'img', 'aria-label':'Estimate: ' + r.band.t}, h('span', {style:'width:' + r.score + '%', class:'lr-g-' + r.band.key}));
-      const list = h('ul', {class:'lr-factors'}, ...r.items.map(x => h('li', {class:x.share >= 0.75 ? 'ok' : x.share >= 0.4 ? 'mid' : 'low'},
-        h('div', null, h('b', null, x.f.t), ' ', h('span', {class:'small muted'}, '(' + x.f.c + ')'), x.f.src ? chips(x.f.src) : h('span', {class:'chip grey', title:'No published threshold: our estimate'}, 'Rule of thumb')),
+      const words = r.incomplete ? r.band.t + ' (' + r.answered + '% of the picture filled in)' : r.band.t + ': ' + r.score + ' out of 100';
+      const bar = h('div', {class:'lr-gauge' + (r.incomplete ? ' lr-g-dim' : ''), role:'img', 'aria-label':'Estimate: ' + words},
+        h('span', {style:'width:' + r.score + '%', class:'lr-g-' + r.band.key}), ...[35, 55, 75].map(t => h('i', {style:'left:' + t + '%', 'aria-hidden':'true'})));
+      const list = h('ul', {class:'lr-factors'}, ...r.items.map(x => h('li', {class:x.unknown ? 'unk' : x.share >= 0.75 ? 'ok' : x.share >= 0.4 ? 'mid' : 'low'},
+        h('div', null, h('b', null, x.f.t), ' ', h('span', {class:'small muted'}, '(' + x.f.c + ')'), chip1(x.f)),
         h('div', {class:'small'}, x.label), ctl(x.f.id))));
       const top = r.raise.slice(0, 3).map(x => h('li', null, raiseTip(x, c, vals)));
-      fill(box.odds, h('h2', null, '2. How likely is a yes?'),
-        h('p', {class:'lr-band'}, h('b', null, r.band.t)), bar,
-        h('p', {class:'small'}, r.band.next), r.gates.length ? h('ul', {class:'small warnlist'}, ...r.gates.map(g => h('li', null, g))) : null,
-        top.length ? h('div', null, h('h3', null, 'What would raise it most'), h('ol', null, ...top)) : null,
-        h('details', {open:!expert()}, h('summary', null, 'The ten things a lender weighs, and where you stand'), list),
-        h('p', {class:'small muted'}, 'An estimate built from published SBA rules and common lender practice, weighted by us. It isn\'t a lender\'s model and never a promise; no public model can predict one lender\'s yes. ', h('a', {href:'#/lesson/fivecs'}, 'How lenders judge you')));
+      const dg = h('div', {class:'small lr-derog'}, h('b', null, 'Anything a lender will find? '), ...[['bk','Bankruptcy in the last 7 years'],['lien','Tax lien or back taxes'],['judg','Judgment or collections']].map(([k, t]) => {
+        const b = h('input', {type:'checkbox', checked:!!(m.derog || {})[k]}); b.onchange = () => { m.derog = m.derog || {}; m.derog[k] = b.checked; save(); later(drawOdds); }; return h('label', {class:'lr-tick'}, b, ' ' + t); }));
+      refill(box.odds, h('h2', null, '2. How likely is a yes?'),
+        h('div', {role:'status'}, h('p', {class:'lr-band'}, h('b', null, r.band.t), r.incomplete ? null : h('span', {class:'lr-score'}, ' · ' + r.score + ' / 100')), bar,
+          h('p', {class:'small'}, r.band.next)), r.gates.length ? h('ul', {class:'small warnlist'}, ...r.gates.map(g => h('li', null, g))) : null,
+        top.length ? h('div', null, h('h3', null, r.incomplete ? 'Fill these in first' : 'What would raise it most'), h('ol', null, ...top)) : null,
+        h('details', {open:r.incomplete && !expert()}, h('summary', null, 'The ten things a lender weighs, and where you stand'), list, dg),
+        h('p', {class:'small muted'}, 'An estimate built from published SBA rules and common lender practice, weighted by us. It isn\'t a lender\'s model and never a promise; no public model can predict one lender\'s yes, and only an application gets an answer. ', h('a', {href:'#/lesson/fivecs'}, 'How lenders judge you')));
     }
+    // one evidence chip per factor (the strongest), naming its sources for screen readers; the rest sit in the lesson
+    function chip1(f){
+      if (!f.src || !f.src.length) return h('span', {class:'chip grey', title:'No published threshold: our estimate'}, 'Rule of thumb');
+      const order = ['official','solid','some','industry','concept'], recs = f.src.map(rec).filter(Boolean).sort((a, b) => order.indexOf(a.grade) - order.indexOf(b.grade));
+      if (!recs.length) return null; const t = recs[0];
+      return h('a', {class:'chip ' + (['solid','some'].includes(t.grade) ? 'calm' : 'grey'), href:t.url, target:'_blank', rel:'noopener', title:recs.map(x => x.src).join('; '), 'aria-label':(W.SSEvidence.grade[t.grade] || t.grade) + ' for ' + f.t + ': ' + t.src + (recs.length > 1 ? ', and ' + (recs.length - 1) + ' more' : '') + ' (opens a new tab)'},
+        (W.SSEvidence.grade[t.grade] || t.grade) + (recs.length > 1 ? ' +' + (recs.length - 1) : ''));
+    }
+    function derog(){ const d = m.derog || {}, pf = m.pfs || {}; return !!(d.bk || d.lien || d.judg || +pf.legal > 0 || +pf.taxdue > 0); }
+    function debtLevel(c){ const adv = Math.max(0, c.capital - c.payoff.filter(d => d.x.l.kind === 'capital').length); return adv >= 2 ? 3 : adv === 1 ? 2 : c.debtYr > 0 ? 1 : 0; }
     function raiseTip(x, c, vals){
       const id = x.f.id;
-      if (id === 'dscr'){ const room = c.cov.cf / 1.25 - c.debtYr; const most = Math.max(0, maxLoan(room / 12, m.rate, m.years));
-        return vals.dscr == null ? 'Add your profit (Your numbers) so coverage can be figured.' : 'Coverage: at ' + m.years + ' years, about ' + usd(most) + ' keeps the store at 1.25; or stretch the term, pay off a small debt first, or grow profit.'; }
+      if (id === 'dscr'){ const most = c.most();
+        if (vals.dscr == null) return 'Add your profit (Your numbers) so coverage can be figured. Not open yet? Type a first-year projection and say so to the lender.';
+        if (c.cov.cf <= 0 || !(most >= 1)) return 'Coverage: grow profit first. No amount or term covers a payment from a negative cash flow; bring the lender why last year lost money and this year so far.';
+        return 'Coverage: at ' + m.years + ' years, about ' + usd(most) + ' keeps you at 1.25' + (c.cov.global != null ? ' counting your household' : '') + '; or stretch the term, pay off a small debt first, or grow profit.'; }
       if (id === 'credit') return vals.credit == null ? 'Type your credit score (free from most card issuers or your bank).' : 'Credit: pay every card on time and keep balances under about 30% of the limit for a few months; dispute errors.';
       if (id === 'years') return vals.years == null ? 'Type how many years the store has been open.' : 'Time: until you have two tax years, lead with a short plan and more of your own money in the project.';
-      if (id === 'collat') return 'Collateral: list what could back it (equipment, stock, savings at the lender). Under $50,000, SBA lenders don\'t require any.';
-      if (id === 'equity') return 'Your money in: 10% of the project is SBA\'s floor for a purchase; 20% makes any lender more comfortable.';
-      if (id === 'debt') return c.capital ? 'Debt: let the open advance finish (or refinance it) before asking; lenders count it against your cash flow.' : 'Debt: pay down a card or small loan first; 37% of turned-down owners heard "too much debt".';
+      if (id === 'collat') return m.purpose === 4 ? 'Collateral: the building you\'re buying backs the loan (lenders count about 80% of its value): add it to the collateral list.' : (m.purpose === 5 || m.purpose === 6) ? 'Collateral: what you\'re buying usually backs the loan: add it to the collateral list, with anything else (savings at the lender, home equity).' : 'Collateral: list what could back it (equipment, stock, savings at the lender, home equity).' + (m.amount <= 50000 ? ' Under $50,000, SBA lenders don\'t require any.' : '');
+      if (id === 'equity') return 'Your money in: SBA asks a startup or a business purchase for 10% of the project; 20% makes any lender more comfortable.';
+      if (id === 'debt') return m.purpose === 2 && c.capital ? 'Debt: bring the payoff letters for the advances to a CDFI (WWBIC), the SBDC or your credit union and ask for one term loan to replace them. See the lesson on cash advances.' : c.capital ? 'Debt: let the open advance' + (c.capital > 1 ? 's' : '') + ' finish (or refinance with a term loan) before asking; lenders count ' + (c.capital > 1 ? 'them' : 'it') + ' against your cash flow.' : 'Debt: pay down a card or small loan first; 37% of turned-down owners heard "too much debt".';
       if (id === 'cushion') return c.cushion == null ? 'Cushion: type today\'s bank balance on Can I pay my bills?' : 'Cushion: build toward 27+ days of costs in the bank; a lender reads it as staying power.';
       if (id === 'books') return 'Records: file the tax returns, close this month in Tax year, and download the last two bank statements.';
       if (id === 'purpose') return 'Purpose: tie the money to something that earns it back, with a number (e.g. the extra sales from new stock).';
@@ -334,26 +433,30 @@
       const spend = m.amount, cushAfter = c.cushion != null && c.bank ? (c.bank - spend) / Math.max(1, (c.sales - c.profit) / 365) : null;
       const rows = compare({amount:m.amount, rate:m.rate, years:m.years, purpose:m.purpose, credit:m.credit, yearsIn:m.yearsIn, citizens:lr.citizens, guarantee:lr.guarantee, onShopify:onShop,
         shopSales, shopFee:lr.shopFee, shopRemit:lr.shopRemit, mcaFactor:lr.mcaFactor, mcaMonths:lr.mcaMonths, inWI:(A.site() || {}).state ? /^(wi|wisconsin)$/i.test((A.site() || {}).state) : null,
-        dscrAt:py => c.cov.store == null ? null : c.covAt(py), debt:c.capital ? 2 : 0, cushionAfter:cushAfter});
-      const FIT = {good:['calm','Fits'], maybe:['grey','Maybe'], no:['amber','Not a fit']};
-      const list = h('div', {class:'lr-opts'}, ...rows.map(r => h('div', {class:'lr-opt lr-fit-' + r.fit.k},
+        dscrAt:py => c.cov.store == null ? null : c.covAt(py), debt:debtLevel(c), cushionAfter:cushAfter, bank:c.bank, rural:lr.rural, onFaire:lr.onFaire});
+      const FIT = {good:['calm','Worth asking'], maybe:['grey','Maybe'], no:['amber','Unlikely today']};
+      const card = r => h('div', {class:'lr-opt lr-fit-' + r.fit.k},
         h('div', {class:'lr-opt-h'}, h('b', null, r.o.ic + ' ' + r.o.t), ' ', h('span', {class:'chip ' + FIT[r.fit.k][0]}, FIT[r.fit.k][1])),
         h('div', {class:'small muted'}, r.o.kind + ' · ' + r.o.speed),
         h('div', {class:'lr-opt-n'}, h('span', null, h('b', null, r.apr == null ? '—' : r.apr.toFixed(1) + '%'), ' a year'), h('span', null, h('b', null, r.monthly == null ? '—' : usd(r.monthly)), ' a month'), h('span', null, h('b', null, r.total == null ? '—' : usd(r.total)), ' total cost')),
         h('details', {class:'small'}, h('summary', null, r.fit.why[0] || r.o.good), h('p', null, r.note + '.'), h('p', null, h('b', null, 'Good: '), r.o.good), h('p', null, h('b', null, 'Watch: '), r.o.watch),
-          h('p', null, h('b', null, 'Needs: '), r.o.needs), ...r.fit.why.slice(1).map(w => h('p', null, w)), chips(r.o.src)))));
-      const n = (label, key, ph, step) => { const i = h('input', {type:'number', step:step || 'any', min:'0', value:lr[key] != null ? lr[key] : '', placeholder:ph, 'aria-label':label, style:'width:6rem'}); i.onchange = () => { lr[key] = i.value === '' ? null : +i.value; save(); later(drawOpts); }; return h('label', {class:'small'}, label + ' ', i); };
+          h('p', null, h('b', null, 'Needs: '), r.o.needs), ...r.fit.why.slice(1).map(w => h('p', null, w)), chips(r.o.src)));
+      const yes = rows.filter(r => r.fit.k !== 'no'), nos = rows.filter(r => r.fit.k === 'no');
+      const list = h('div', null, h('div', {class:'lr-opts'}, ...yes.map(card)),
+        nos.length ? h('details', {class:'lr-nofit'}, h('summary', null, nos.length + ' that don\'t fit right now, and why'), h('div', {class:'lr-opts'}, ...nos.map(card))) : null);
+      const n = (label, key, ph, step) => { const i = h('input', {type:'number', step:step || 'any', min:'0', value:lr[key] != null ? lr[key] : '', placeholder:ph, 'aria-label':label, style:'width:6rem'}); i.onchange = () => { const LIM = {shopFee:[0, 50], shopRemit:[1, 100], shopSales:[0, 1e8], mcaFactor:[1, 3], mcaMonths:[1, 36]}, L = LIM[key] || [0, 1e9]; const x = i.value === '' || isNaN(+i.value) ? null : clamp(+i.value, L[0], L[1]); if (x != null) i.value = x; lr[key] = x; save(); later(drawOpts); }; return h('label', {class:'small'}, label + ' ', i); };
       const yn = (label, key) => { const s = h('select', {'aria-label':label}, h('option', {value:''}, 'Not sure'), h('option', {value:'y', selected:lr[key] === true}, 'Yes'), h('option', {value:'n', selected:lr[key] === false}, 'No')); s.onchange = () => { lr[key] = s.value === '' ? null : s.value === 'y'; save(); drawOpts(); drawOdds(); }; return h('label', {class:'small'}, label + ' ', s); };
-      fill(box.opts, h('h2', null, '3. Ways to fund ' + usd(m.amount) + ', compared'),
-        h('p', {class:'small'}, 'Ranked for your store: everything that could work, cheapest yearly rate first; what doesn\'t fit goes last, and the chip says how well each fits. Totals cover different lengths, so check the years. Yearly rate (APR) puts fees and interest on one scale; total cost is what you pay beyond the money you got.'),
+      refill(box.opts, h('h2', null, '3. Ways to fund ' + usd(m.amount) + ', compared'),
+        h('p', {class:'small'}, 'Ranked for your store, cheapest yearly rate first. The chip is our read of the fit; only a lender decides, and only an application gets an answer. Totals cover different lengths, so check the years. Yearly rate (APR) puts fees and interest on one scale; total cost is what you pay beyond the money you got.'),
         list,
         h('details', null, h('summary', null, 'Your real offers (makes the rates exact)'),
           h('div', {class:'row'}, n('Shopify fee %', 'shopFee', '13'), n('Shopify share of sales %', 'shopRemit', '12'), n('Monthly sales through Shopify $', 'shopSales', String(shopSales), '100')),
           h('div', {class:'row'}, n('Cash advance factor', 'mcaFactor', '1.35', '0.01'), n('over months', 'mcaMonths', '8', '1')),
-          h('div', {class:'row'}, yn('Every owner a U.S. citizen or national?', 'citizens'), yn('Willing to personally guarantee?', 'guarantee'))),
+          h('div', {class:'row'}, yn('Every owner a U.S. citizen or national?', 'citizens'), yn('Willing to personally guarantee?', 'guarantee')),
+          h('div', {class:'row'}, yn('Buy on Faire with net-60 terms?', 'onFaire'), yn('Store in a rural ZIP code (SBA fee waiver)?', 'rural'))),
         h('p', {class:'small muted'}, 'Defaults are published terms and starting guesses (checked ' + A.fmtDate(D().checked) + '); your real offer wins. ', h('a', {href:'#/lesson/fundingpaths'}, 'The true cost of each'), ' · ', h('a', {href:'#/lesson/mca'}, 'Cash advance traps')));
       box.opts.appendChild(h('div', {class:'card lr-find'}, h('h3', null, 'Find a lender (free)'),
-        h('p', {class:'small'}, 'Two free, public ways to reach lenders who make loans like these. Downtown Stube isn\'t paid by any lender and recommends none; bring your lender package and compare at least two offers.'),
+        h('p', {class:'small'}, 'Three free ways to reach lenders who make loans like these. Downtown Stube isn\'t a lender or a broker, isn\'t paid by any lender, and sends nothing to anyone: lenders named on this screen are examples, not endorsements. Bring your lender package and compare at least two offers.'),
         h('ul', {class:'small'},
           h('li', null, h('a', {href:'https://www.sba.gov/funding-programs/loans/lender-match', target:'_blank', rel:'noopener'}, 'SBA Lender Match'), ': answer a short form and SBA-approved lenders near you can reply if interested.'),
           h('li', null, h('a', {href:'https://www.sba.gov/sbdc', target:'_blank', rel:'noopener'}, 'Your local Small Business Development Center (SBDC)'), ': free one-on-one help reading offers and getting the package ready.'),
@@ -370,13 +473,13 @@
       h('p', null, 'Profit and loss, balance sheet, debts, coverage, collateral, your plan and (if you tick it) your personal statement, laid out for a loan officer. Print it or save it as a PDF, then add your tax returns.'),
       h('a', {class:'btn', href:'#/loanpack'}, 'Open the lender package')));
   }
-  function head(v){ v.append(A.head('Money · ' + ((A.site() || {}).name || ''), 'Get loan-ready', 'How a lender would see the store, what each way of borrowing really costs, and the package that gets a yes.')); }
+  function head(v){ v.append(A.head('Money · ' + ((A.site() || {}).name || ''), 'Get loan-ready', 'How a lender would see the store, what each way of borrowing really costs, and the package a lender asks for.')); }
 
   // ---------- 4. Your numbers ----------
   function numbersCard(v, N, m, val, redraw){
     const d = h('details', {class:'card', open:!N.c && !expert()});
-    const row = (label, key, auto, hint) => { const i = h('input', {type:'number', step:'any', value:m.over[key] != null ? m.over[key] : '', placeholder:auto == null ? 'type it' : String(Math.round(auto)), 'aria-label':label, style:'width:9rem'});
-      i.onchange = () => { m.over[key] = i.value === '' ? null : +i.value; A.save(true); redraw(); };
+    const row = (label, key, auto, hint) => { const i = h('input', {type:'number', step:'any', value:m.over[key] != null ? m.over[key] : '', placeholder:auto == null ? 'type it' : String(Math.round(auto)), 'aria-label':label, class:'lr-in'});
+      i.onchange = () => { m.over[key] = i.value === '' ? null : +i.value; A.save(true); later(redraw); };
       return h('tr', null, h('td', null, label, hint ? h('div', {class:'small muted'}, hint) : null), h('td', {class:'num'}, auto == null ? '—' : usd(auto)), h('td', null, i)); };
     d.append(h('summary', null, h('h2', {style:'display:inline'}, '4. Your numbers'), h('span', {class:'small muted'}, ' · ' + (N.c ? 'from ' + N.src : 'type them, or fill Tax year'))),
       h('table', {class:'lr-num'}, h('thead', null, h('tr', null, h('th', null, ''), h('th', null, 'From the books'), h('th', null, 'Use instead'))), h('tbody', null,
@@ -384,9 +487,14 @@
         row('Interest paid, a year', 'interest', N.interest, 'Added back: the payment already includes it'), row('Depreciation, a year', 'dep', N.dep, 'Added back: no cash left the store'),
         row('Loan payments now, a year', 'debtYear', null, 'Leave empty to add up the debts below'), row('Other debt payments, a year', 'otherDebtYear', null, 'Cards, Faire invoices on a plan, anything not in Loans and capital'),
         row('Other cash advances open', 'otherAdvances', null, 'Not Shopify Capital (that one is counted from Loans and capital)'),
-        row('Cash in the bank today', 'cash', null, 'Only if Can I pay my bills? has no bank balance'))),
+        row('Cash in the bank today', 'cash', null, 'Only if Can I pay my bills? has no bank balance'),
+        row('Stock on hand at cost', 'inv', N.inv, 'For the balance sheet in the lender package'),
+        row('Equipment and fixtures, worth today', 'equipNow', null, 'For the balance sheet; leave empty to use cost less tax depreciation'),
+        row('Other debts owed (cards, sales tax due)', 'otherLiab', null, 'For the balance sheet'))),
+      h('p', {class:'small muted'}, 'Not open yet? Type your first-year projection here, and tick "These are projections" so the package says so. ',
+        (() => { const b = h('input', {type:'checkbox', checked:!!m.projected}); b.onchange = () => { m.projected = b.checked; A.save(true); }; return h('label', {class:'lr-tick'}, b, ' These are projections'); })()),
       N.loans && N.loans.length ? h('div', null, h('h3', null, 'Debts from Loans and capital'), h('table', null, h('tbody', null, ...N.loans.map(x => { const i = h('input', {type:'number', step:'any', value:m.pay[x.l.id] != null ? m.pay[x.l.id] : '', placeholder:'auto', 'aria-label':'Monthly payment for ' + x.l.lender, style:'width:7rem'});
-        i.onchange = () => { m.pay[x.l.id] = i.value === '' ? null : +i.value; A.save(true); redraw(); };
+        i.onchange = () => { m.pay[x.l.id] = i.value === '' ? null : Math.max(0, +i.value); A.save(true); later(redraw); };
         return h('tr', null, h('td', null, x.l.lender), h('td', {class:'num'}, usd(x.owed) + ' owed'), h('td', null, 'Monthly payment ', i)); })))) :
         h('p', {class:'small'}, 'No open debts in ', h('a', {href:'#/loans'}, 'Loans and capital'), '. Add them there so the package lists them.'),
       h('p', {class:'small muted'}, 'Fill ', h('a', {href:'#/books'}, 'Tax year'), ' and ', h('a', {href:'#/loans'}, 'Loans and capital'), ' once and these fill themselves.'));
@@ -398,15 +506,16 @@
     const draw = () => { fill(tb, ...m.collat.map((r, i) => {
       const t = h('input', {value:r.what || '', placeholder:'What it is', 'aria-label':'What it is'}), k = h('select', {'aria-label':'Kind'}, ...Object.entries(ADV).map(([key, [, lab]]) => h('option', {value:key, selected:r.kind === key}, lab)));
       const val = h('input', {type:'number', step:'any', value:r.value || '', placeholder:'Worth', 'aria-label':'Worth', style:'width:7rem'}), ow = h('input', {type:'number', step:'any', value:r.owed || '', placeholder:'Owed on it', 'aria-label':'Owed on it', style:'width:7rem'});
-      const ch = () => { r.what = t.value; r.kind = k.value; r.value = +val.value || 0; r.owed = +ow.value || 0; A.save(true); sum.textContent = usd(collatValue(m.collat)); redraw(); };
+      const cell = h('td', {class:'num small'}, usd(collatOne(r)));
+      const ch = () => { r.what = t.value; r.kind = k.value; r.value = Math.max(0, +val.value || 0); r.owed = Math.max(0, +ow.value || 0); A.save(true); sum.textContent = usd(collatValue(m.collat)); cell.textContent = usd(collatOne(r)); later(redraw); };
       [t, k, val, ow].forEach(x => x.addEventListener('change', ch));
       const del = h('button', {class:'linkbtn', type:'button', 'aria-label':'Remove'}, '✕'); del.onclick = () => { m.collat.splice(i, 1); A.save(true); draw(); redraw(); };
-      return h('tr', null, h('td', null, t), h('td', null, k), h('td', null, val), h('td', null, ow), h('td', {class:'num small'}, usd(Math.max(0, (+r.value || 0) - (+r.owed || 0)) * (ADV[r.kind] || ADV.other)[0])), h('td', null, del)); })); };
+      return h('tr', null, h('td', null, t), h('td', null, k), h('td', null, val), h('td', null, ow), cell, h('td', null, del)); })); };
     const sum = h('b', null, usd(collatValue(m.collat)));
     const add = h('button', {class:'btn ghost', type:'button'}, 'Add something'); add.onclick = () => { m.collat.push({kind:'equipment'}); draw(); };
     d.append(h('summary', null, h('h2', {style:'display:inline'}, '5. Collateral'), h('span', {class:'small muted'}, ' · what could back a loan')),
       h('p', {class:'small'}, 'Lenders count collateral at what a quick sale would bring, so they discount it. The discounts here are common starting points, not rules; ask your lender.'),
-      h('div', {class:'tablewrap'}, h('table', null, h('thead', null, h('tr', null, ...['What','Kind','Worth','Owed','Lender might count',''].map(x => h('th', null, x)))), tb)), add,
+      h('div', {class:'tablewrap'}, h('table', {class:'lr-collat-t'}, h('thead', null, h('tr', null, ...['What','Kind','Worth','Owed','Lender might count','Remove'].map(x => h('th', null, x)))), tb)), add,
       h('p', null, 'Total a lender might count: ', sum, ' ', chips(['sbacollat'])));
     draw(); v.append(d);
   }
@@ -455,7 +564,9 @@
   async function pack(v){
     v.append(A.head('Money · ' + ((A.site() || {}).name || ''), 'Lender package', 'Everything a loan officer asks for first, from your books.'));
     if (!isOwner()){ v.append(h('div', {class:'card'}, h('p', null, 'The lender package is for the owner.'))); return; }
+    if (v.firstElementChild) v.firstElementChild.classList.add('noprint');
     const m = LR(), wait = h('p', {class:'small muted noprint'}, 'Putting the package together…'); v.append(wait);
+    m.amount = m.amount != null ? m.amount : 25000; m.rate = m.rate != null ? m.rate : r2(D().prime.rate + 2); m.years = m.years != null ? m.years : 5; m.purpose = m.purpose != null ? m.purpose : 3;
     const N = await storeNumbers(); wait.remove();
     const val = (k, def) => m.over[k] != null && m.over[k] !== '' ? +m.over[k] : def;
     const site = A.site() || {}, name = site.name || 'The store', today = A.isoDay(new Date());
@@ -467,38 +578,48 @@
     function draw(){
       const sales = val('sales', N.sales), cogs = val('cogs', N.cogs), profit = val('profit', N.profit), interest = val('interest', N.interest || 0), dep = val('dep', N.dep || 0);
       const debts = (N.loans || []).map(x => ({x, year:debtYear(x, m, sales)}));
-      const debtYr = val('debtYear', debts.reduce((a, d) => a + d.year, 0)) + (+m.over.otherDebtYear || 0);
+      let left = m.purpose === 2 ? m.amount * 1.02 : 0; const payoff = [];
+      debts.filter(d => d.x.l.kind === 'capital' || d.x.l.kind === 'card').sort((a, b) => b.year - a.year).forEach(d => { if (d.x.owed <= left){ left -= d.x.owed; payoff.push(d); } });
+      const payoffYr = payoff.reduce((a, d) => a + d.year, 0);
+      const debtYr = Math.max(0, val('debtYear', debts.reduce((a, d) => a + d.year, 0)) - payoffYr + (+m.over.otherDebtYear || 0));
       const pay = pmt(m.amount || 0, m.rate || 0, m.years || 5), f = m.pfs, living = f.living != null && f.living !== '' ? +f.living : null;
+      const typed = ['sales','cogs','profit'].some(k => m.over[k] != null && m.over[k] !== ''), src = m.projected ? 'Projection for the first year, typed by the owner' : typed ? 'Owner\'s figures, typed (they differ from the books' + (N.c ? ': ' + N.src : '') + ')' : N.c ? N.src : 'Typed by the owner';
       const cov = coverage({profit, interest, dep, debtYear:debtYr, newYear:pay * 12, otherIncome:['salary','rental','invest','otheri'].reduce((a, k) => a + (+f[k] || 0), 0), living, persDebt:+f.persdebt || 0});
       const cf = (S().cashflow || {})[S().site] || {}, cash = cf.bank != null ? +cf.bank : (m.over.cash != null ? +m.over.cash : null);
-      const equip = (N.assets || []).filter(a => !a.sold_on).reduce((s, a) => { let acc = 0; const y0 = +String(a.in_service).slice(0, 4), y1 = new Date().getFullYear(); for (let y = y0; y <= y1; y++){ try { acc += A.books.depFor(a, y).fed || 0; } catch (e){} } return s + Math.max(0, (+a.cost * (+a.business_pct || 100) / 100) - acc); }, 0);
-      const owed = debts.reduce((a, d) => a + d.x.owed, 0), otherL = +m.over.otherLiab || 0;
-      const assets = (cash || 0) + (N.inv || 0) + equip, liab = owed + otherL;
-      const lines = N.c ? Object.entries(N.c.lines || {}).filter(([, v2]) => v2).sort((a, b) => b[1] - a[1]) : [];
+      const equipBook = (N.assets || []).filter(a => !a.sold_on).reduce((s, a) => { let acc = 0; const y0 = +String(a.in_service).slice(0, 4), y1 = new Date().getFullYear(); for (let y = y0; y <= y1; y++){ try { acc += A.books.depFor(a, y).fed || 0; } catch (e){} } return s + Math.max(0, (+a.cost * (+a.business_pct || 100) / 100) - acc); }, 0);
+      const equip = m.over.equipNow != null && m.over.equipNow !== '' ? +m.over.equipNow : equipBook, inv = val('inv', N.inv);
+      const owed = debts.reduce((a, d) => a + d.x.owed, 0), otherL = +m.over.otherLiab || 0, overdraft = cash != null && cash < 0 ? -cash : 0;
+      const assets = Math.max(0, cash || 0) + (inv || 0) + equip, liab = owed + otherL + overdraft;
+      const lines = N.c && !typed ? Object.entries(N.c.lines || {}).filter(([, v2]) => v2).sort((a, b) => b[1] - a[1]) : [];
+      const opex = sales != null && cogs != null && profit != null ? sales - cogs - profit : null;
+      const todo = (t) => h('p', {class:'small'}, t);
       const plan = D().plan.filter(p => (m.plan[p.id] || '').trim());
       const P = D().pfs, pa = P.assets.reduce((s, [k]) => s + (+f[k] || 0), 0), pl = P.liabs.reduce((s, [k]) => s + (+f[k] || 0), 0);
       const purpose = (PURPOSES.find(p => p[0] === m.purpose) || [0, ''])[1];
       fill(doc, 
         h('header', {class:'lr-cover'}, h('h1', null, name), h('p', null, 'Loan request package · ' + A.fmtDate(today)),
-          h('p', {class:'small'}, 'Prepared by the owner from the store\'s own books (Shopify sales, Tax year, Loans and capital). Not audited or reviewed by an accountant. Tax returns attached separately.')),
-        h('section', null, h('h2', null, '1. The request'), T([['Amount', usd(m.amount)], ['For', purpose], ['Term asked', (m.years || 5) + ' years'], ['Payment at ' + m.rate + '%', usd(pay) + ' a month']]),
-          (m.plan.ask || '').trim() ? h('p', null, m.plan.ask) : null),
-        h('section', null, h('h2', null, '2. Profit and loss'), h('p', {class:'small'}, N.c ? N.src : 'Typed by the owner'),
-          T([['Sales', usd(sales)], ['Cost of goods sold', usd(cogs)], ['Gross profit', usd(sales - cogs), 'sub'], ...lines.map(([k, v2]) => ['Expenses: Schedule C line ' + k, usd(v2)]), ['Net profit', usd(profit), 'sub'],
-            ['Add back interest', usd(interest)], ['Add back depreciation', usd(dep)], ['Cash flow available for debt', usd(cov.cf), 'sub'], N.draws ? ['Owner draws taken', usd(N.draws)] : null]),
-          N.last && N.prev ? h('p', {class:'small'}, 'This year so far: sales ' + usd(N.prev.salesTotal) + ', profit ' + usd(N.prev.profit) + ' (' + N.prev.months.filter(x => x.sales != null).length + ' months).') : null),
-        h('section', null, h('h2', null, '3. Balance sheet, ' + A.fmtDate(today)),
-          T([['Cash in bank', cash == null ? 'not entered' : usd(cash)], ['Inventory at cost', N.inv == null ? 'not entered' : usd(N.inv)], ['Equipment (cost less tax depreciation)', usd(equip)], ['Total assets', usd(assets), 'sub'],
-            ['Loans and advances owed', usd(owed)], otherL ? ['Other debts', usd(otherL)] : null, ['Total liabilities', usd(liab), 'sub'], ['Owner\'s equity', usd(assets - liab), 'sub']])),
-        h('section', null, h('h2', null, '4. Debt schedule'), debts.length ? h('div', {class:'lr-scroll'}, h('table', null, h('thead', null, h('tr', null, ...['Lender','Kind','Started','Original','Rate or fee','Owed','Yearly payments'].map(x => h('th', null, x)))),
+          h('p', {class:'small'}, 'Prepared by the owner' + (typed || m.projected ? '' : ' from the store\'s own books') + '. Not audited or reviewed by an accountant. Tax returns and bank statements attached separately.')),
+        h('section', null, h('h2', null, '1. Borrower'), T([['Business', name], ['Years open', m.yearsIn != null && m.yearsIn !== '' ? String(m.yearsIn) : '______'], ['Owner(s) and share', '______________________'], ['Legal form and EIN', '______________________'], ['Address and phone', '______________________']])),
+        h('section', null, h('h2', null, '2. The request and use of funds'), T([['Amount', usd(m.amount)], ['For', purpose], ['Term asked', (m.years || 5) + ' years'], ['Payment at ' + m.rate + '%', usd(pay) + ' a month'],
+            payoff.length ? ['Debts it pays off', usd(payoff.reduce((a, d) => a + d.x.owed, 0)) + ' (payments of ' + usd(payoffYr) + ' a year stop)'] : null]),
+          (m.plan.ask || '').trim() ? h('p', null, m.plan.ask) : todo('How the money will be spent, line by line, and how it pays back: add it in the business plan on Get loan-ready (quotes attached).')),
+        h('section', null, h('h2', null, '3. Profit and loss'), h('p', {class:'small'}, src),
+          T([['Sales', usd(sales)], ['Cost of goods sold', usd(cogs)], ['Gross profit', usd(sales - cogs), 'sub'], ...(lines.length ? lines.map(([k, v2]) => ['Expenses: Schedule C line ' + k, usd(v2)]) : opex != null ? [['Operating expenses', usd(opex)]] : []), ['Net profit', usd(profit), 'sub'],
+            ['Add back interest', usd(interest)], ['Add back depreciation', usd(dep)], ['Cash flow available for debt', usd(cov.cf), 'sub'], N.draws && !typed ? ['Owner draws taken', usd(N.draws)] : null]),
+          interest > 0 && !debts.length && !(+m.over.debtYear) && !(+m.over.otherDebtYear) ? todo('Note: interest was paid but no debts are listed. List the loan it was on so its payments are counted.') : null,
+          N.last && N.prev && !typed && !m.projected ? h('p', {class:'small'}, 'This year so far: sales ' + usd(N.prev.salesTotal) + ', profit ' + usd(N.prev.profit) + ' (' + N.prev.months.filter(x => x.sales != null).length + ' months).') : null),
+        h('section', null, h('h2', null, '4. Balance sheet, ' + A.fmtDate(today)),
+          T([['Cash in bank', cash == null ? 'not entered' : usd(Math.max(0, cash))], ['Inventory at cost', inv == null ? 'not entered' : usd(inv)], ['Equipment and fixtures' + (m.over.equipNow != null && m.over.equipNow !== '' ? ', owner\'s value' : ' (cost less tax depreciation)'), usd(equip)], ['Total assets', usd(assets), 'sub'],
+            ['Loans and advances owed', usd(owed)], overdraft ? ['Overdrawn bank account', usd(overdraft)] : null, otherL ? ['Other debts', usd(otherL)] : null, ['Total liabilities', usd(liab), 'sub'], ['Owner\'s equity', usd(assets - liab), 'sub']])),
+        h('section', null, h('h2', null, '5. Debt schedule'), debts.length ? h('div', {class:'lr-scroll'}, h('table', null, h('thead', null, h('tr', null, ...['Lender','Kind','Started','Original','Rate or fee','Owed','Yearly payments'].map(x => h('th', null, x)))),
           h('tbody', null, ...debts.map(d => h('tr', null, h('td', null, d.x.l.lender), h('td', null, d.x.l.kind), h('td', null, A.fmtDate(d.x.l.started)), h('td', {class:'num'}, usd(d.x.l.amount)),
             h('td', null, d.x.l.kind === 'capital' ? usd(d.x.l.fee) + ' fee' + (d.x.l.holdback ? ', ' + d.x.l.holdback + '% of sales' : '') : (+d.x.l.rate || 0) + '%'), h('td', {class:'num'}, usd(d.x.owed)), h('td', {class:'num'}, usd(d.year))))))) : h('p', null, 'No open business debts.')),
-        h('section', null, h('h2', null, '5. Debt service coverage'), T([['Cash flow available', usd(cov.cf)], ['Existing payments, a year', usd(debtYr)], ['New loan payments, a year', usd(pay * 12)],
-          ['Coverage, the store', cov.store == null ? '—' : cov.store.toFixed(2) + 'x', 'sub'], cov.global != null ? ['Coverage with household income and costs', cov.global.toFixed(2) + 'x', 'sub'] : null])),
-        m.collat.length ? h('section', null, h('h2', null, '6. Collateral offered'), h('table', null, h('thead', null, h('tr', null, ...['Item','Kind','Value','Owed on it'].map(x => h('th', null, x)))),
-          h('tbody', null, ...m.collat.map(r => h('tr', null, h('td', null, r.what || ''), h('td', null, (D().advance[r.kind] || D().advance.other)[1]), h('td', {class:'num'}, usd(r.value)), h('td', {class:'num'}, usd(r.owed))))))) : null,
-        plan.length ? h('section', null, h('h2', null, '7. Business plan'), ...plan.map(p => h('div', null, h('h3', null, p.t), h('p', null, m.plan[p.id])))) : null,
-        m.packPfs ? h('section', {class:'lr-pfs'}, h('h2', null, '8. Personal financial statement' + (f.asOf ? ', as of ' + A.fmtDate(f.asOf) : '')),
+        h('section', null, h('h2', null, '6. Debt service coverage'), T([['Cash flow available', usd(cov.cf)], ['Existing payments, a year' + (payoff.length ? ' (after the payoff)' : ''), usd(debtYr)], ['New loan payments, a year', usd(pay * 12)],
+          ['Coverage, the store', cov.store == null ? '—' : covTxt(cov.store) + (cov.store >= 0 ? 'x' : ''), 'sub'], cov.global != null ? ['Coverage with household income and costs', covTxt(cov.global) + (cov.global >= 0 ? 'x' : ''), 'sub'] : null])),
+        !m.collat.length ? h('section', null, h('h2', null, '7. Collateral offered'), todo('Not listed yet (to follow).')) : h('section', null, h('h2', null, '7. Collateral offered'), h('table', null, h('thead', null, h('tr', null, ...['Item','Kind','Value','Owed on it'].map(x => h('th', null, x)))),
+          h('tbody', null, ...m.collat.map(r => h('tr', null, h('td', null, r.what || ''), h('td', null, (D().advance[r.kind] || D().advance.other)[1]), h('td', {class:'num'}, usd(r.value)), h('td', {class:'num'}, usd(r.owed))))))),
+        h('section', null, h('h2', null, '8. Business plan'), ...(plan.length ? plan.map(p => h('div', null, h('h3', null, p.t), h('p', null, m.plan[p.id]))) : [todo('Not written yet (to follow).')])),
+        m.packPfs ? h('section', {class:'lr-pfs'}, h('h2', null, '9. Personal financial statement' + (f.asOf ? ', as of ' + A.fmtDate(f.asOf) : '')),
           T([...P.assets.filter(([k]) => +f[k]).map(([k, l]) => [l, usd(f[k])]), ['Total assets', usd(pa), 'sub'], ...P.liabs.filter(([k]) => +f[k]).map(([k, l]) => [l, usd(f[k])]), ['Total liabilities', usd(pl), 'sub'], ['Net worth', usd(pa - pl), 'sub'],
             ...P.income.filter(([k]) => +f[k]).map(([k, l]) => [l, usd(f[k])]), ...P.contingent.filter(([k]) => +f[k]).map(([k, l]) => ['Contingent: ' + l, usd(f[k])])]),
           h('p', {class:'small'}, 'Signed: ______________________  Date: __________')) : null,
