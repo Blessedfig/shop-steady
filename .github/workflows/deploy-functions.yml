@@ -29,7 +29,7 @@ jobs:
         id: ready
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$REF" ]; then echo "::notice::Add SUPABASE_ACCESS_TOKEN and SUPABASE_PROJECT_REF to deploy functions from here."; echo "ok=no" >> "$GITHUB_OUTPUT"; else echo "ok=yes" >> "$GITHUB_OUTPUT"; fi
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         if: steps.ready.outputs.ok == 'yes'
         with:
           version: latest
