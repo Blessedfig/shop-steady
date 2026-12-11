@@ -91,7 +91,7 @@ ok(
 );
 ok(
   L.routeOf('macmillan', open).pick === 'faire' && L.routeOf('sourcebooks', open).pick === 'amazon',
-  "Macmillan: its Faire shop until the direct account is signed; Sourcebooks: Amazon (no account)",
+  'Macmillan: its Faire shop until the direct account is signed; Sourcebooks: Amazon (no account)',
 );
 ok(L.routeOf('other', open).pick === 'amazon', 'unknown publisher: Bookazine not open yet, so Amazon');
 ok(

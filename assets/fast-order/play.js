@@ -1,3 +1,4 @@
+/* global document, window */
 // Plays the customer-order recording on its own, unless the visitor asked for less motion (then it waits for Play).
 (function () {
   var v = document.querySelector('.fast-video video');
