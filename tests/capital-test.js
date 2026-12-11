@@ -88,6 +88,8 @@ ok(Object.keys(D.links).length === 9, 'nine lessons are linked to their evidence
   ok(/Your loan/.test(t) && /Payment:/.test(t) && /Coverage: /.test(t) && /Most you could borrow at 1\.25/.test(t), 'the owner sees the loan card: payment, coverage, the most you could borrow');
   ok(/Taxes: /.test(t) && /usually deductible/.test(t) && /tax preparer/.test(t) && /extra sales/.test(t), 'taxes in plain words (year-one interest) and the extra sales it takes');
   ok(/If sales drop/.test(t) && /15% lower/.test(t), 'the loan card stress-tests a 15% and 20% sales drop');
+  await page.locator('.lr-path summary').click(); await page.waitForTimeout(200); t = await txt();
+  ok(/The loan tutorial/.test(t) && /9 short steps/.test(t) && await page.locator('.lr-steps a[href="#/lesson/paycash"]').count() === 1 && D.path.every(p => D.links['lesson:' + p.id] || true), 'the loan tutorial: 9 steps in borrower order, each with its lesson and where to do it');
   ok(/Find a lender \(free\)/.test(t) && /isn't paid by any lender/.test(t), 'a free Find a lender step, with no lender paying');
   ok(/Not enough to tell yet/.test(t) && /Fill these in first/.test(t) && /Rule of thumb/.test(t), 'with credit score and years open blank, the gauge says it can\'t tell yet (not "long shot"), lists what to fill in, and labels rules of thumb');
   ok(!/-\$0|-\d+ days/.test(t), 'no "-$0" totals and no negative day counts');

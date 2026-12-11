@@ -271,9 +271,9 @@
     const val = (k, def) => m.over[k] != null && m.over[k] !== '' ? +m.over[k] : def;
     const set = (k, x) => { m[k] = x; save(); };
     m.amount = m.amount != null ? m.amount : 25000; m.rate = m.rate != null ? m.rate : r2(D().prime.rate + 2); m.years = m.years != null ? m.years : 5; m.purpose = m.purpose != null ? m.purpose : 3;
-    const box = {loan:h('div', {class:'card'}), odds:h('div', {class:'card'}), opts:h('div', {class:'card'})};
+    const box = {loan:h('div', {class:'card', id:'lr-loan'}), odds:h('div', {class:'card', id:'lr-odds'}), opts:h('div', {class:'card', id:'lr-opts'})};
     v.append(h('p', {class:'small muted'}, 'From your own books. An estimate to prepare with, not a lending decision: only a lender can say yes. Everything you type here stays on this device.'),
-      box.loan, box.odds, box.opts);
+      pathCard(m), box.loan, box.odds, box.opts);
 
     // live numbers used by all three cards
     const C = () => {
@@ -475,6 +475,25 @@
   }
   function head(v){ v.append(A.head('Money · ' + ((A.site() || {}).name || ''), 'Get loan-ready', 'How a lender would see the store, what each way of borrowing really costs, and the package a lender asks for.')); }
 
+  // ---------- The loan tutorial: one guided path through the lessons and this screen ----------
+  // Each step: learn it (a short lesson), then do it here. Ticks stay on this device.
+  function pathCard(m){
+    m.path = m.path || {};
+    const P = D().path || [], done = () => P.filter(p => m.path[p.id]).length;
+    const L = (W.SSBasicsData && W.SSBasicsData.lessons) || {};
+    const cnt = h('span', {class:'small muted'}), bar = h('div', {class:'lr-gauge lr-path-bar', role:'img'}, h('span', {class:'lr-g-strong'}));
+    const upd = () => { const n = done(); cnt.textContent = ' · ' + n + ' of ' + P.length + ' done'; bar.firstChild.style.width = Math.round(n / Math.max(1, P.length) * 100) + '%'; bar.setAttribute('aria-label', n + ' of ' + P.length + ' steps done'); };
+    const d = h('details', {class:'card lr-path'},
+      h('summary', null, h('h2', {style:'display:inline'}, 'The loan tutorial'), cnt, h('span', {class:'small'}, ' · ' + P.length + ' steps, open to start')),
+      h('p', {class:'small'}, P.length + ' short steps, in the order a first-time borrower needs them. Read the lesson, then do that step on this screen. Skip the side topics that don\'t apply to you.'), bar,
+      h('ol', {class:'lr-steps'}, ...P.map(p => { const les = L[p.id], b = h('input', {type:'checkbox', checked:!!m.path[p.id], 'aria-label':'Done: ' + p.t});
+        b.onchange = () => { m.path[p.id] = b.checked; A.save(true); upd(); };
+        return h('li', {class:p.side ? 'side' : ''}, h('label', {class:'lr-tick'}, b, h('b', null, p.t)), p.side ? h('span', {class:'chip grey'}, 'If it applies') : null,
+          h('div', {class:'small'}, p.do),
+          h('div', {class:'row small'}, les ? h('a', {href:'#/lesson/' + p.id}, '📖 Learn it' + (les.min ? ' · ' + les.min + ' min' : '')) : null, p.go ? h('a', {href:p.go, onclick:e => { if (p.go[0] === '#' && p.go[1] !== '/'){ e.preventDefault(); const t = W.document.querySelector(p.go); if (t){ if (t.tagName === 'DETAILS') t.open = true; t.scrollIntoView({behavior:'smooth', block:'start'}); } } }}, '👉 Do it here') : null)); })));
+    upd(); return d;
+  }
+
   // ---------- 4. Your numbers ----------
   function numbersCard(v, N, m, val, redraw){
     const d = h('details', {class:'card', open:!N.c && !expert()});
@@ -521,7 +540,7 @@
   }
   // ---------- 6. Personal financial statement (this device only) ----------
   function pfsCard(v, m, redraw){
-    const P = D().pfs, f = m.pfs, d = h('details', {class:'card'});
+    const P = D().pfs, f = m.pfs, d = h('details', {class:'card', id:'lr-pfs'});
     const tot = () => { const a = P.assets.reduce((s, [k]) => s + (+f[k] || 0), 0), l = P.liabs.reduce((s, [k]) => s + (+f[k] || 0), 0); return {a, l, nw:a - l}; };
     const nw = h('p', {class:'small'});
     const showNw = () => { const t = tot(); nw.textContent = 'Assets ' + usd(t.a) + ' − debts ' + usd(t.l) + ' = net worth ' + usd(t.nw) + '.'; };
@@ -536,7 +555,7 @@
   }
   // ---------- 7. Checklists ----------
   function checkCard(v, m){
-    const Ck = D().checks, d = h('details', {class:'card'}), body = h('div');
+    const Ck = D().checks, d = h('details', {class:'card', id:'lr-gather'}), body = h('div');
     const sel = h('select', {'aria-label':'Loan type'}, ...Object.entries(Ck).map(([k, c]) => h('option', {value:k, selected:(m.checkType || 'cu') === k}, c.t)));
     const draw = () => { const k = m.checkType || 'cu', t = m.ticks['c_' + k] = m.ticks['c_' + k] || {}, lines = Ck[k].lines;
       fill(body, h('p', {class:'small'}, lines.filter((_, i) => t[i]).length + ' of ' + lines.length + ' ready'),
@@ -549,7 +568,7 @@
   }
   // ---------- 8. Business plan builder ----------
   function planCard(v, m){
-    const d = h('details', {class:'card'});
+    const d = h('details', {class:'card', id:'lr-plan'});
     const done = () => D().plan.filter(p => (m.plan[p.id] || '').trim()).length;
     const cnt = h('span', {class:'small muted'}, ' · ' + done() + ' of ' + D().plan.length + ' filled');
     d.append(h('summary', null, h('h2', {style:'display:inline'}, '8. A short business plan'), cnt),

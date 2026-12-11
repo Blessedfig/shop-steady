@@ -201,7 +201,18 @@
     contingent:[['guar','Loans you\'ve guaranteed for others'],['legal','Legal claims or judgments'],['taxdue','Back taxes owed']]
   };
 
-  window.SSCapitalData = {checked:CHECKED, prime:PRIME, rows:ROWS, links:LINKS, factors:FACTORS, bands:BANDS, advance:ADVANCE, options:OPTIONS, checks:CHECKS, plan:PLAN, pfs:PFS,
+  // The loan tutorial (Get loan-ready, top card): lesson id, step, what to do on the screen, where.
+  const PATH = [
+    {id:'paycash', t:'Should you borrow at all?', do:'Set the amount and what it\'s for. If your own cash can cover it and still leave a month of costs in the bank, that may be the better way.', go:'#lr-loan'},
+    {id:'dscr', t:'Can the store carry the payment?', do:'Move the years and amount until coverage reads 1.25 or more. Add your household costs so it counts what you live on.', go:'#lr-loan'},
+    {id:'fivecs', t:'How a lender will judge you', do:'Fill in the ten things a lender weighs, then fix the first item under "What would raise it".', go:'#lr-odds'},
+    {id:'fundingpaths', t:'What each kind of money really costs', do:'Compare the options by yearly rate. Cross off anything that would push coverage under 1.25.', go:'#lr-opts'},
+    {id:'shopcapital', t:'If Shopify offers you money', do:'Type the real offer under "Your real offers" and read its yearly rate next to a bank loan.', go:'#lr-opts', side:true},
+    {id:'mca', t:'If a cash-advance offer arrives (or you have one)', do:'Get the yearly rate in writing. Already have one? Pick "Paying off costlier debt" to see a refinance.', go:'#lr-opts', side:true},
+    {id:'persguar', t:'What a guarantee puts at risk', do:'List your collateral and fill in your personal statement. Talk it over at home.', go:'#lr-collat'},
+    {id:'loanmeeting', t:'Get ready for the meeting', do:'Tick what to gather, write the short plan, then print the lender package and add your tax returns.', go:'#lr-gather'},
+    {id:'buscredit', t:'After the meeting: build business credit', do:'Pay vendors on time in the business\'s name. Come back to this screen in 90 days and compare.', go:null}];
+  window.SSCapitalData = {checked:CHECKED, prime:PRIME, rows:ROWS, links:LINKS, factors:FACTORS, bands:BANDS, advance:ADVANCE, options:OPTIONS, checks:CHECKS, plan:PLAN, pfs:PFS, path:PATH,
     topic:{capital:{n:46, t:'Capital, credit and borrowing', report:'evidence/26-capital.md', checked:CHECKED}}};
 })();
 

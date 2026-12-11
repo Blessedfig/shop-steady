@@ -1328,3 +1328,5 @@ a.qstype{text-decoration:none}
 .lr-sl input[type=range]{width:100%;accent-color:var(--brandy);min-height:32px}
 .lr-scroll{overflow-x:auto;max-width:100%}@media print{.lr-scroll{overflow:visible}}
 .lr-pack,.lr-pack section{min-width:0;max-width:100%}
+.lr-steps{padding-left:1.2rem}.lr-steps li{margin:.5rem 0}.lr-steps li.side{opacity:.92}.lr-steps .row{gap:1rem;flex-wrap:wrap}
+.lr-path-bar{height:8px}
