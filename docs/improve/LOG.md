@@ -121,3 +121,6 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - House rules from Christian: no gift wrap (pack breakables), declined twice = key in / cash / hold, short holds with a reminder, odd change explained + protect small bills, tax-exempt S-211 steps (fallback: ring with tax, owner refunds within 90 days).
 - Drawer count-out: a small difference asks once to recount and offers a note (kept on the shift history).
 - Scorecard no longer scores questions the app had no answer for; "Send to the owner" says it was sent and where the answer shows. sw v160.
+
+## Dec 11 – PR 133 folded in
+- Buying budget (Christian: "I need a working reordering budget on my app") fast-forwarded into PR 103 (head 3d43172, sw v163). buybudget-test, beginner-fixes, help-coverage, sw-shell, checkall pass. After merge: close PR 133 as merged-into-103.
