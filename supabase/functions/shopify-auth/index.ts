@@ -16,9 +16,10 @@ const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "https://blessedfig.git
 // read/write_publications: the online-store rules (online-store.sql) publish and unpublish listings.
 // write_customers: Customer memory adds counter customers (name, email, phone, group tags; never notes) to Shopify.
 // read_customers + read/write_discounts: store rewards (rewards.sql) match sales to members and make single-use reward codes.
+// write_draft_orders: a customer's pay link for a special order (shopify-sync paylink, Dec 11 2026).
 // Stores that connected before must connect again once to grant the new scopes; the sync skips those parts until then.
 const SCOPES =
-  "read_products,write_products,read_inventory,write_inventory,read_orders,read_locations,read_shopify_payments_accounts,read_shopify_payments_payouts,read_publications,write_publications,read_customers,write_customers,read_discounts,write_discounts";
+  "read_products,write_products,read_inventory,write_inventory,read_orders,read_locations,read_shopify_payments_accounts,read_shopify_payments_payouts,read_publications,write_publications,read_customers,write_customers,read_discounts,write_discounts,write_draft_orders";
 const cors = {
   "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",

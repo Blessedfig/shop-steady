@@ -43,6 +43,7 @@
       <h1>The next person learns your store in days</h1>
       <p class="lede">Downtown Stube writes down how your shop runs, then teaches it to the next person one step at a time: a new manager, a family member taking over, or a first-week hire. It works next to the register you already have and runs everything around the sale.</p>
       <ul class="ticks hero-list">
+        <li><b>Customer orders:</b> a price and a date before they leave, even on someone's first day</li>
         <li><b>Hand-over:</b> a day-by-day plan for each new person</li>
         <li><b>Staff:</b> schedules, time clock, checklists and payroll</li>
         <li><b>Stock:</b> restock what sold and order from suppliers</li>
@@ -84,6 +85,31 @@
       <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>Accessibility checked on every change</li>
       <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Invite-only sign-in</li>
     </ul>
+  </div>
+</section>
+
+<section id="fast-order" aria-labelledby="fast-h">
+  <div class="wrap fast">
+    <div class="stack">
+      <span class="eyebrow">Customer orders</span>
+      <h2 id="fast-h">Someone asks for a book. They leave with a price and a date.</h2>
+      <p class="lede">Type what they said, even half of it. Stube finds the book, checks your shelf, picks the supplier that keeps your margin, and hands you the words to say. Easy enough for someone on their first day.</p>
+      <ol class="fast-steps">
+        <li><b>Type or scan what they asked for.</b> "Sandman Slim book 18" or "the newest Kadrey" is fine.</li>
+        <li><b>Tap the book.</b> Stube checks your shelf, picks the supplier and works the price at your margin (50% at our store).</li>
+        <li><b>Say it, or text a pay link.</b> "It's $20 new, and we can have it here by about Dec 25. Want me to order it?"</li>
+      </ol>
+      <div class="card soft fast-facts">
+        <p><b>What we measured:</b> in the demo store, from tapping Find it to the price and the words to say took about 3 seconds and two taps. That's the recording you see here, at real speed.</p>
+        <p><b>Where it came from:</b> on Dec 11 a regular texted "Richard Kadrey. Sandman Slim book 18." There is no book 18 by the publisher's count. The newest is <i>In the Devil Wind</i>, out Nov 17. Working that out by hand took about a minute and a half. Now the app asks back: "The newest one is In the Devil Wind. Is that the one?"</p>
+        <p><b>Cheap to run:</b> it uses free book lists (Google Books, Open Library) and your own catalog. There's no AI chat behind each lookup, so a lookup costs nothing extra.</p>
+      </div>
+      <div class="row"><a class="btn primary" href="app/?demo#/wantbook">Try it in the demo</a></div>
+    </div>
+    <figure class="fast-video">
+      <video src="assets/fast-order/fast-order.mp4" poster="assets/fast-order/fast-order-poster.jpg" width="390" height="844" controls muted loop playsinline preload="metadata" aria-describedby="fast-cap"></video>
+      <figcaption id="fast-cap" class="note">Demo store, real speed, on a phone. Someone types the text, taps Find it, taps the book, and makes a pay link. The stopwatch runs from Find it to the price.</figcaption>
+    </figure>
   </div>
 </section>
 
@@ -277,5 +303,6 @@
     <p class="fine">© 2026 Downtown Stube, in private testing. Business and legal notes in the app are best readings, not legal, tax or financial advice.</p>
   </div>
 </footer>
+<script src="assets/fast-order/play.js" defer></script>
 </body>
 </html>

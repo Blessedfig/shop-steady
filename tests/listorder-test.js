@@ -90,8 +90,8 @@ ok(
   'the reason Faire was skipped is kept',
 );
 ok(
-  L.routeOf('macmillan', open).pick === 'amazon' && L.routeOf('sourcebooks', open).pick === 'amazon',
-  'Macmillan and Sourcebooks: Amazon (no account)',
+  L.routeOf('macmillan', open).pick === 'faire' && L.routeOf('sourcebooks', open).pick === 'amazon',
+  'Macmillan: its Faire shop until the direct account is signed; Sourcebooks: Amazon (no account)',
 );
 ok(L.routeOf('other', open).pick === 'amazon', 'unknown publisher: Bookazine not open yet, so Amazon');
 ok(

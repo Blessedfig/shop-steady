@@ -13,6 +13,8 @@
 //   count  (manager or owner, from Shelf count): sets the on-hand count of each ticked title to what was counted on the
 //          shelf. Skips a title whose Shopify count moved since the photo (a sale), logged once per count in stock_counts.
 //   create (manager or owner): makes a Shopify product from a catalog title (Title search > Create in Shopify).
+//   paylink (anyone at the desk): a customer's checkout link for one special-order book (draft order, pickup, logged).
+//   paylink-check (anyone at the desk): which of those links were paid, so the app can order the book by itself.
 //   intake-draft (owner only): an old or rare book from Book Intake (app/intake.js), always as a DRAFT product with its photos.
 //   apply  (owner only): sends pending changes (cost, vendor, barcode, price, product type, stock tracking) from
 //          shopify_changes to Shopify, one by one, and records what happened.
@@ -104,7 +106,9 @@ Deno.serve(async req => {
     if (!u?.user?.email) return json({ error: "signin" }, 401);
     const { data: r } = await asUser.rpc("my_role");
     role = String(r ?? "");
-    if (role !== "owner" && role !== "manager") return json({ error: "manager-only" }, 403);
+    // paylink: anyone at the desk can make a customer's checkout link for a special order (logged in pay_links).
+    if (role !== "owner" && role !== "manager" && !((action === "paylink" || action === "paylink-check") && role))
+      return json({ error: "manager-only" }, 403);
     who = u.user.email.toLowerCase();
   }
   if (!conn?.access_token || !conn.shop) return json({ error: "not-connected" }, 409);
@@ -131,6 +135,117 @@ Deno.serve(async req => {
       throw new Error(JSON.stringify(j.errors).slice(0, 300));
     }
     return j.data;
+  }
+
+  // ---------- a customer's pay link for a special order (anyone at the desk) ----------
+  // body: { action:"paylink", title:"In the Devil Wind", author, isbn, price: 20, note:"Special order for Dan, in ~Dec 22-26" }
+  // Christian, Dec 11 2026: "order it for him with a payment receipt he needs to fill". A Shopify draft order with one
+  // custom line (taxable, no shipping: picked up at the store) and its checkout link, which the person texts or emails
+  // to the customer. Shopify works out the tax. Needs the write_draft_orders permission (connect Shopify again once).
+  if (action === "paylink") {
+    if (!/write_draft_orders/.test(conn.scope ?? ""))
+      return json(
+        {
+          error: "scope",
+          hint: "Shopify needs one more permission for pay links: Settings > Shopify > Connect again.",
+        },
+        409,
+      );
+    const title = String(body.title ?? "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 200);
+    const price = Math.round(Number(body.price) * 100) / 100;
+    if (!title || !(price > 0 && price < 1000)) return json({ error: "bad-input" }, 400);
+    const isbn = String(body.isbn ?? "")
+      .replace(/[^0-9X]/gi, "")
+      .slice(0, 13);
+    const line = [title, body.author ? String(body.author).slice(0, 80) : "", isbn ? "ISBN " + isbn : ""]
+      .filter(Boolean)
+      .join(" · ");
+    const note = String(body.note ?? "").slice(0, 400);
+    try {
+      const shop = await gql(`{ shop { currencyCode } }`);
+      const d = await gql(
+        `mutation($input: DraftOrderInput!) { draftOrderCreate(input: $input) {
+          draftOrder { id name invoiceUrl totalPriceSet { shopMoney { amount } } } userErrors { message } } }`,
+        {
+          input: {
+            lineItems: [
+              {
+                title: "Special order: " + line,
+                quantity: 1,
+                taxable: true,
+                requiresShipping: false,
+                originalUnitPriceWithCurrency: {
+                  amount: price.toFixed(2),
+                  currencyCode: shop?.shop?.currencyCode ?? "USD",
+                },
+              },
+            ],
+            note: (note ? note + " · " : "") + "Made in Downtown Stube by " + who,
+            tags: ["special-order", "downtown-stube"],
+          },
+        },
+      );
+      const r = d?.draftOrderCreate;
+      if (r?.userErrors?.length) throw new Error(r.userErrors.map((e: { message: string }) => e.message).join("; "));
+      const draft = r?.draftOrder;
+      if (!draft?.invoiceUrl) throw new Error("Shopify made no checkout link");
+      await admin.from("pay_links").insert({
+        by_email: who,
+        title,
+        isbn: isbn || null,
+        price,
+        draft_name: draft.name,
+        draft_id: draft.id,
+        url: draft.invoiceUrl,
+        note,
+      });
+      await log("paylink", true, `${draft.name} ${title} $${price.toFixed(2)} by ${who}`);
+      return json({
+        url: draft.invoiceUrl,
+        name: draft.name,
+        id: draft.id,
+        total: Number(draft.totalPriceSet?.shopMoney?.amount ?? price),
+      });
+    } catch (e) {
+      await log("paylink", false, `${title}: ${(e as Error).message}`);
+      return json({ error: "shopify", hint: (e as Error).message }, 502);
+    }
+  }
+
+  // ---------- were these pay links paid? (anyone at the desk; the app asks when the order screen opens) ----------
+  // body: { action:"paylink-check", ids:["gid://shopify/DraftOrder/..."] }  ->  { paid: { id: { order:"#1234", at } } }
+  // Christian, Dec 11 2026: "Tell him you will automatically order it when he purchases it." A paid link turns the
+  // draft into a real Shopify order; the app then puts the book on the order list by itself.
+  if (action === "paylink-check") {
+    const ids = (Array.isArray(body.ids) ? body.ids : [])
+      .map((x: unknown) => String(x))
+      .filter((x: string) => /^gid:\/\/shopify\/DraftOrder\/\d+$/.test(x))
+      .slice(0, 50);
+    if (!ids.length) return json({ paid: {} });
+    try {
+      const d = await gql(
+        `query($ids: [ID!]!) { nodes(ids: $ids) { ... on DraftOrder { id status order { name createdAt displayFinancialStatus } } } }`,
+        { ids },
+      );
+      const paid: Record<string, { order: string; at: string; status: string }> = {};
+      for (const n of d?.nodes ?? []) {
+        if (!n?.order) continue;
+        const st = String(n.order.displayFinancialStatus ?? "");
+        if (!/^(PAID|PARTIALLY_PAID|PARTIALLY_REFUNDED)$/.test(st)) continue;
+        paid[n.id] = { order: n.order.name, at: n.order.createdAt, status: st };
+        await admin
+          .from("pay_links")
+          .update({ paid_at: n.order.createdAt, order_name: n.order.name })
+          .eq("draft_id", n.id)
+          .is("paid_at", null);
+      }
+      return json({ paid });
+    } catch (e) {
+      return json({ error: "shopify", hint: (e as Error).message }, 502);
+    }
   }
 
   // ---------- add a checked-in box to Shopify's counts (manager or owner, one press per box) ----------
