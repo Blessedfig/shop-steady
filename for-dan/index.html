@@ -103,12 +103,12 @@ footer{padding:28px max(5vw,16px);background:var(--pine);color:#c9d5cc;font-size
   <div class="pair">
     <div class="dev"><img src="img/hero-today.jpg" alt="The Today screen: yesterday's sales, the next thing to set up, and what needs the owner"></div>
     <div class="dev"><img src="img/hero-ripple.jpg" alt="The hiring calculator: wage and hours sliders with the full monthly cost"></div>
-    <p class="cap">Real screens from the demo store: the morning view, and "can I afford to hire?"</p>
+    <p class="cap">Screens from the app's next update: the morning view, and "can I afford to hire?" The live demo is a slightly older version.</p>
   </div>
 </div>
 <div class="wrap pillars" id="what">
   <div class="pillar"><h3>It teaches as you go</h3><ul><li>Short lessons right where the work is, only what you need that minute</li><li>New mode holds your hand; Expert mode gets out of the way but keeps a "?" on every screen</li><li>A small sitcom cast acts out the mistakes so you don't have to make them</li></ul></div>
-  <div class="pillar"><h3>It runs the back room</h3><ul><li>Syncs with Shopify POS: sales, stock, customers</li><li>Reorders, special orders, a buying budget, a time clock tied to each person</li><li>Every money decision has sliders that show the hidden costs: taxes, write-offs, break-even</li></ul></div>
+  <div class="pillar"><h3>It runs the back room</h3><ul><li>Connects to Shopify POS: sales, stock, customers</li><li>Reorders, special orders, a buying budget, a time clock tied to each person</li><li>Every money decision has sliders that show the hidden costs: taxes, write-offs, break-even</li></ul></div>
   <div class="pillar"><h3>It keeps what the owner knows</h3><ul><li>The know-how that lives in one person's head gets written down, screen by screen</li><li>A "could it run without you?" checkup</li><li>A hand-over plan for a new manager, a family member, or a buyer, with records tidy enough to show a lender</li></ul></div>
 </div>
 </header>
@@ -134,15 +134,15 @@ footer{padding:28px max(5vw,16px);background:var(--pine);color:#c9d5cc;font-size
 <section class="band ai" id="built">
 <div class="wrap">
   <h2>How it's built: mostly Claude</h2>
-  <p class="lede">You already use Claude, so here's the setup. I talk through what the store needs; Claude Code writes the code, opens pull requests, and I review and merge. Since November 27 that's 141 pull requests on the repo. The parts I'd most like your take on:</p>
+  <p class="lede">You already use Claude, so here's the setup. I describe what the store needs; Claude Code writes the code and opens pull requests; I check what each change does and merge. Every pull request runs automatic checks first: syntax, accessibility (axe), a phone-and-desktop click-through of every screen, and feature tests. Since November 27 that's over 140 pull requests. The stack is plain: a JavaScript web app on GitHub Pages, with Supabase (Postgres, sign-in, edge functions) behind it. The parts I'd most like your take on:</p>
   <div class="how">
-    <div class="h"><h3>Bots that play new employees</h3><p><i>Think of it as dropping a fresh recruit into the dungeon on floor one with no tutorial. The question is whether they survive the shift.</i></p><p>Instead of guessing whether it's easy, I run rounds of Claude agents that each play a made-up person (a teenager, a retiree, someone reading in a second language, someone in a hurry, someone on an old phone) and try to run the store with zero training. They drive the real app in a browser against a test database, and score it on a rubric: did they get through alone, where did they get stuck, did anything lose data.</p>
-      <p><b>The honest grade right now is D+.</b> In the latest round, 2 of 8 bots ran the shift without help. I fix what stopped them and send in new people.</p>
-      <p class="src" style="color:#c9d5cc">Latest round average: 6.8 out of 10. Bots aren't people, so this is a filter, not proof.</p>
+    <div class="h"><h3>Bots that play new employees</h3><p><i>Think of it as dropping a fresh recruit into the dungeon on floor one with no tutorial. Do they survive the shift?</i></p><p>Instead of guessing whether it's easy, I run rounds of Claude agents, each playing a made-up new hire with no training: a 16-year-old on a first job, a retiree, someone bilingual in Hmong or Spanish, someone color-blind, someone in a holiday rush. Each one drives the real app in a browser against its own throwaway test database, and a surprise gets thrown in, like a $100 bill for a $4 sale. Every round uses new people.</p>
+      <p><b>How it's scored:</b> each agent rates five things from 1 to 10 (easy to figure out, teaches by doing, feels good, never a dead end, trust with my data) and says whether it could run the store alone. A fixed rubric turns that into a letter grade, from F to A+.</p><p><b>Latest round (8 agents): D+.</b> Average 6.8 out of 10; 2 of 8 said they could run the store alone. The round before was a D-. I fix what stopped them and send in new people.</p>
+      <p class="src" style="color:#c9d5cc">These are AI ratings, and agents aren't people, so this is a filter for confusing screens, not proof. A real new hire is the next test.</p>
     </div>
-    <div class="h"><h3>A council of AIs, as a Claude skill</h3><p>For bigger calls I ask ChatGPT, Claude and Gemini the same neutral question, then have each critique the others' answers, then a referee round. The point is to catch blind spots a single model misses. It's packaged as a Claude skill, so I can hand you a copy to try.</p></div>
-    <div class="h"><h3>Plug in your own Claude</h3><p>The app has its own remote MCP server with OAuth sign-in, so an owner can connect the Claude (or ChatGPT) they already pay for and ask it about their store. It acts with that person's permissions, and it can only suggest: a note, an order line or an expense waits until the owner taps Accept. Every call is logged for the owner. Built, not switched on yet.</p></div>
-    <div class="h"><h3>Rules that keep it honest</h3><ul><li>Each person sees only what their role allows, enforced in the database with row-level security, not just hidden on screen; two-step sign-in available</li><li>Every screen's "?" says why it exists and what evidence backs it; research is graded, and my own experience is labeled as one owner's experience</li><li>No stored passwords and no scraping: official APIs only</li><li>Nothing touches live store data without me saying yes</li></ul></div>
+    <div class="h"><h3>A council of AIs, as a Claude skill</h3><p>For bigger calls the same neutral question goes to Claude, ChatGPT and Gemini. Each one then critiques the others' answers, and a referee round writes up where they agree and differ. It's good for catching one model's blind spots; it isn't a correctness check. It's packaged as a Claude skill, so I can send you a copy.</p></div>
+    <div class="h"><h3>Plug in your own Claude</h3><p>The app runs a remote MCP server. The owner signs in with OAuth, so the assistant's token carries that person's role and sees only what they could see. Read tools return store data. Write tools only create drafts (a note, an order line, an expense) that wait for the owner to tap Accept, and every tool call is logged. Built, not switched on yet.</p></div>
+    <div class="h"><h3>Security and data rules</h3><ul><li>Role limits are enforced by row-level security policies in Postgres, not just hidden on screen; two-step sign-in is available and the owner can require it</li><li>Outside services connect through their official APIs; no passwords for other sites are stored, and nothing is scraped</li><li>Nothing changes the live Shopify store without the owner approving it</li><li>Each screen's "?" explains why it exists and cites its source where there is one; my own experience is labeled as one owner's experience</li></ul></div>
   </div>
 </div>
 </section>
@@ -152,8 +152,8 @@ footer{padding:28px max(5vw,16px);background:var(--pine);color:#c9d5cc;font-size
 <div class="wrap">
   <h2>Where it stands, honestly</h2>
   <div class="status">
-    <div class="st on"><h3>Working today</h3><ul><li>The demo store, no sign-up</li><li>Lessons, checklists, time clock, ordering, money sliders</li><li>Built and used at my own store as the test bed</li></ul></div>
-    <div class="st soon"><h3>Next update</h3><ul><li>A big batch of fixes from the bot playtests</li><li>Connect-your-own-AI</li><li>A few screens pictured on this page arrive with it</li></ul></div>
+    <div class="st on"><h3>Working today</h3><ul><li>The demo store, no sign-up</li><li>Lessons, checklists, time clock, ordering, money sliders</li><li>Built around my own store's real work</li></ul></div>
+    <div class="st soon"><h3>Next update</h3><ul><li>A big batch of fixes from the bot playtests</li><li>Connect-your-own-AI</li><li>The newer screens pictured on this page</li></ul></div>
     <div class="st not"><h3>Not proven yet</h3><ul><li>No real new hire has run my store with only the app</li><li>No time-saved number: I haven't measured it, so I won't claim one</li><li>Only tried in a bookstore so far</li></ul></div>
   </div>
 </div>
