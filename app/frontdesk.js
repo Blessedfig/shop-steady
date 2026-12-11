@@ -30,7 +30,10 @@
       // Name, phone, or the book's title (round 3: an order under someone else's name in the household).
       if (t) list = custs().filter(c => c.n.toLowerCase().includes(t) || (digits.length >= 3 && String(c.phone||'').replace(/\D/g,'').includes(digits))
         || (t.length >= 3 && (c.orders||[]).some(o => OPEN.includes(o.status) && String(o.item||'').toLowerCase().includes(t))));
-      out.replaceChildren(...(list.length ? list.slice(0, 20).map(c => {
+      // Saved requests not ordered yet (round 4: a saved order "waits under Customer wants" but Pickup said not found).
+      const reqs = savedReqs().filter(x => !t || [x.name, x.text].some(y => String(y || '').toLowerCase().includes(t)) || (digits.length >= 3 && String(x.contact || '').replace(/\D/g,'').includes(digits)));
+      const reqCard = reqs.length ? [h('div',{class:'card soft','aria-label':'Saved requests, not ordered yet'}, h('b',null,'Saved requests (not ordered yet)'), reqLines(reqs))] : [];
+      out.replaceChildren(...reqCard, ...(list.length ? list.slice(0, 20).map(c => {
         const orders = (c.orders||[]).filter(o => o.status !== 'Picked up');
         return h('div',{class:'item'}, h('b',null,c.n), c.phone ? h('span',{class:'small'},' · ', h('a',{href:'tel:'+String(c.phone).replace(/[^\d+]/g,'')}, c.phone)) : null,
           orders.length ? h('div',{class:'list'}, orders.map(o => h('div',{class:'item'}, h('b',null,o.item), ' ', h('span',{class:'chip '+(o.status === 'Arrived, customer told' ? 'calm' : 'grey')}, o.status === 'Arrived, customer told' ? 'Here, on hold' : o.status === 'Ordered' ? 'On its way' : 'Not ordered yet'),
@@ -38,11 +41,12 @@
             h('div',{class:'row'},
               o.status !== 'Arrived, customer told' ? big('It\'s here, told them', () => { o.status = 'Arrived, customer told'; o.toldAt = new Date().toISOString(); o.toldBy = A.me(); A.save(); toast('Marked as here'); draw(); }, 'quiet') : null,
               big('Picked up', () => { o.status = 'Picked up'; o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); toast('Picked up. Now ring it up on the register (Ring up a sale shows how).'); draw(); }))))) : h('p',{class:'small muted'},'Nothing waiting for them.'));
-      }) : t ? [h('div',{class:'card soft'}, h('p',null, h('b',null,'Not found under "'+q.value.trim()+'". Try:')),
+      }) : t && !reqs.length ? [h('div',{class:'card soft'}, h('p',null, h('b',null,'Not found under "'+q.value.trim()+'". Try:')),
           h('ol',{class:'small'}, h('li',null,'Their phone number, or just the last name.'), h('li',null,'Another name in the household: "Could it be under your husband\'s, wife\'s or parent\'s name?"'),
             h('li',null,'The book\'s title (type it here).'), h('li',null,'The hold shelf: orders sit there by last name with a slip. If you find it, hand it over and ring it up.')),
-          h('p',{class:'small'}, 'Still nothing? Take their name and number and tell them the store will get back to them today. ', h('a',{href:'#/teamvoice'},'Tell the owner or a manager ›')))]
-        : [h('p',{class:'muted'}, 'No special orders waiting.')]));
+          h('p',{class:'small'}, 'Still nothing? Take their name and number and tell them the store will get back to them today. ', h('a',{href:'#/needowner'},'I need the owner ›')))]
+        : reqs.length ? [] : [h('p',{class:'muted'}, 'No special orders waiting.')]),
+        h('p',{class:'small muted'}, 'Someone picking up for a friend? ', h('a',{href:'#/away/pickupother'},'What to check ›')));
     };
     q.addEventListener('input', draw); draw();
     v.append(h('div',{class:'card'}, q, out), h('p',{class:'small muted'},'Picked up only marks it here. Then ring up the sale on the register: ', h('a',{href:'#/ringup'},'how to ring up a sale ›')));
@@ -68,9 +72,9 @@
       v.append(head('Front desk', 'Check in a delivery', 'Pick the shipment that matches the box (look at the packing slip), or scan any item from the box.'));
       A.scanner.listen(v, findShip);
       const lead = LEAD.includes(S().tier);
-      const rowOpen = x => { const ex = x.lines.reduce((a,l) => a + (l.qty||0), 0), got = x.lines.reduce((a,l) => a + (l.got||0), 0);
+      const rowOpen = x => { const ex = x.lines.reduce((a,l) => a + (l.qty||0), 0), got = x.lines.reduce((a,l) => a + (l.got||0), 0), bad = x.lines.reduce((a,l) => a + (l.bad||0), 0);
         return h('a',{class:'item',href:'#/checkin/'+x.id,style:'display:block;text-decoration:none;color:inherit;padding:.8rem'}, h('b',{style:'font-size:1.1rem'}, x.ven+(x.ref ? ' · '+x.ref : '')),
-          h('div',{class:'small muted'}, (ex ? got+' of '+ex : got+' item'+(got === 1 ? '' : 's'))+' checked in'+(x.desk ? ' · done by '+x.desk.by : ''))); };
+          h('div',{class:'small muted'}, (ex ? got+' of '+ex : got+' item'+(got === 1 ? '' : 's'))+' checked in'+(bad ? ' · '+bad+' damaged' : '')+(x.desk ? ' · done by '+x.desk.by : ''))); };
       const rowExp = e => h('button',{type:'button',class:'item',style:'display:block;width:100%;text-align:left;background:none;border:0;padding:.8rem;cursor:pointer;color:inherit;font:inherit',onclick:()=>{ location.hash = '#/checkin/'+startExp(e); }},
         h('b',{style:'font-size:1.1rem'}, e.ven+(e.brand ? ' · '+e.brand : '')+(e.ref ? ' · '+e.ref : '')),
         h('div',{class:'small muted'}, [e.delivered ? 'Delivered '+A.fmtDate(e.delivered) : e.eta ? 'Due '+e.eta : 'On its way',
@@ -111,7 +115,11 @@
       custs().forEach(cu => (cu.orders||[]).forEach(o => { if (!OPEN.slice(0,2).includes(o.status)) return; const it = String(o.item||'').toLowerCase();
         if ((c && it.replace(/[\s-]/g,'').toUpperCase().includes(c)) || (t && t.length > 3 && (it.includes(t) || t.includes(it)))) hits.push({cu, o}); })); return hits; };
     const draw = () => box.replaceChildren(...x.lines.map(l => { const short = (l.qty||0) - (l.got||0), nm = l.t || l.code || 'this item';
-      return h('div',{class:'item'}, h('b',null, l.t || l.code || 'Item'), h('div',{class:'small muted'}, (l.got||0)+(l.qty ? ' of '+l.qty : '')+' in'+(l.bad ? ' · '+l.bad+' damaged' : '')),
+      // No title found (lookup down or an odd barcode): ask for the title on the cover, so the line means something to a
+      // person and the + damaged next to it is clearly for that book (rounds 2 to 8: "only barcodes, which one is it?").
+      const named = l.t ? h('b',null, l.t) : h('div',null, h('b',null,'Barcode '+(l.code || '?')),
+        h('label',{class:'f small'}, 'Title on the cover', h('input',{type:'text',value:'',placeholder:'Type the title',autocomplete:'off',onchange:e => { const t = e.target.value.trim(); if (t){ l.t = t; A.save(); draw(); } }})));
+      return h('div',{class:'item'}, named, l.t && l.code ? h('div',{class:'small muted'},'Barcode '+l.code) : null, h('div',{class:'small muted'}, (l.got||0)+(l.qty ? ' of '+l.qty : '')+' in'+(l.bad ? ' · '+l.bad+' damaged' : '')),
         x.surprise ? null : short > 0 && x.desk ? h('span',{class:'chip amber'}, short+' short') : short < 0 ? h('span',{class:'chip amber'}, (-short)+' extra') : l.qty && !short ? h('span',{class:'chip calm'},'All here') : null,
         h('div',{class:'row'},
           h('button',{class:'btn quiet sm',type:'button','aria-label':'One more of '+nm,onclick:()=>{ l.got = (l.got||0) + 1; A.save(); draw(); }},'+1'),
@@ -140,14 +148,18 @@
       draw(); }
     draw();
     const carried = A.scanner.take(); if (carried) checkIn(carried);
-    v.append(h('div',{class:'card'}, last, scan, h('div',{class:'row'}, sf.cam), sf.box,
+    // Who the box is from stays editable (round 7-8: the sender typed before starting was easy to miss or skip).
+    const fromBox = x.surprise ? h('label',{class:'f'}, 'Who is it from? (name on the label or packing slip)',
+      h('input',{type:'text',value:x.ven === 'Box with no order yet' ? '' : x.ven,placeholder:'e.g. Ingram, Faire, a publisher',onchange:e => { x.ven = e.target.value.trim() || 'Box with no order yet'; A.save(); }})) : null;
+    v.append(h('div',{class:'card'}, fromBox, last, scan, h('div',{class:'row'}, sf.cam), sf.box,
       x.surprise ? null : h('div',{class:'row'}, big('Everything on the slip is here', () => { x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost'))),
       h('div',{class:'card'}, box),
       h('div',{class:'row'}, big(x.desk ? 'Checked in ✓ (tap to redo)' : 'Done checking in', () => {
         if (x.status === 'ordered') x.status = 'arrived'; x.desk = {at:new Date().toISOString(), by:A.me()}; A.save();
         const short = x.lines.reduce((a,l) => a + Math.max(0, (l.qty||0) - (l.got||0)), 0), bad = x.lines.reduce((a,l) => a + (l.bad||0), 0);
         toast('Thanks! '+(short ? short+' short. ' : '')+(bad ? bad+' damaged, set aside. ' : '')+'A manager will finish it.'); location.hash = '#/checkin'; })),
-      tip('Shelve what came in. Damaged items go in the back for the manager to send back.'));
+      tip(x.surprise ? 'A box nobody expected: keep it all aside, together with the packing slip, until a manager matches it to an order. Damaged items go in the back.'
+        : 'Shelve what came in. Damaged items go in the back for the manager to send back.'));
     setTimeout(() => scan.focus(), 50);
   }
 
@@ -190,21 +202,24 @@
     ['jot','✍️','Just jot it down','A title or idea to sort out later. Takes ten seconds.'],
     ['out','📝','We ran out of something','It sold out or is running low. A manager reorders it.'],
     ['custvoice','🗣️','A question, idea or complaint','Write it down so the owner hears it.']];
+  const savedReqs = () => ((S().wants && S().wants.list) || []).filter(x => x.site === S().site && x.status === 'new' && (x.name || x.contact));
+  const reqLines = reqs => h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, h('b',null, x.text),
+    h('span',{class:'small'}, ' · '+[x.name, x.contact].filter(Boolean).join(', ')+(x.needBy ? ' · needed by '+A.fmtDate(x.needBy) : '')+' · '+(x.paid ? '$'+(+x.paid).toFixed(2)+' deposit taken' : 'no deposit')),
+    x.needBy && new Date(x.needBy+'T23:59') - Date.now() < 4*864e5 ? h('span',{class:'chip amber'},'needed soon') : null)));
   function cwant(v){
     v.append(head('Front desk', 'Customer wants…', 'Pick the closest one.'));
+    const n = savedReqs().length;
+    if (n) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/cwant',onclick:e => { e.preventDefault(); const el = document.querySelector('[aria-label="Saved requests"]'); if (el) el.scrollIntoView({block:'start'}); }}, '📋 Saved requests ('+n+') ↓')));
     const on = WANTS.filter(([k]) => A.VIEWS[k] && A.viewOn(k));
     v.append(h('div',{class:'bigtiles'}, on.map(([k, ic, t, sub]) => h('a',{class:'tile big',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},ic), h('b',null,t), h('span',{class:'small'},sub)))));
     v.append(h('p',{class:'small muted'}, 'Have it on the shelf? Walk them to it. A special order waiting for them? Use Customer pickup.'));
     // Saved requests (bot playtest round 2, Dec 10: "Saved requests wait under Customer wants", but nothing was listed).
-    const reqs = ((S().wants && S().wants.list) || []).filter(x => x.site === S().site && x.status === 'new' && (x.name || x.contact));
+    const reqs = savedReqs();
     if (reqs.length){
-      const soon = x => x.needBy && new Date(x.needBy+'T23:59') - Date.now() < 4*864e5;
       reqs.sort((a, b) => (a.needBy || '9') < (b.needBy || '9') ? -1 : 1);
       v.append(h('section',{class:'card','aria-label':'Saved requests'}, h('h2',null,'Saved requests ('+reqs.length+')'),
         h('p',{class:'small muted'},'Waiting for someone to look up and order. Soonest needed first.'),
-        h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, h('b',null, x.text),
-          h('span',{class:'small'}, ' · '+[x.name, x.contact].filter(Boolean).join(', ')+(x.paid ? ' · $'+(+x.paid).toFixed(2)+' deposit taken' : '')),
-          soon(x) ? h('span',{class:'chip amber'},'needed soon') : null))),
+        reqLines(reqs),
         reqs.length > 12 ? h('p',{class:'small muted'},'And '+(reqs.length - 12)+' more in Notes.') : null));
     }
   }
@@ -229,20 +244,58 @@
       'The customer taps their card or phone on the reader, or puts the chip card in and follows the screen. Swipe only if the chip fails.',
       'If it asks, they type their PIN. If the card fails or they cancel, you may need to type your own POS PIN again.',
       'Tap Print if they want a paper receipt, then tap Done.'],
+    // Round 6: "half cash, half card" had no steps anywhere.
+    split:['Ring up the items as usual, then tap Checkout.','Tap Cash and type only the cash part (say $20), then accept it.','The register shows what is left. Tap Card for that part and the customer taps or inserts.','Only the cash part goes in the drawer.'],
     stuck:['Wrong item in the cart? Tap it in the cart and remove it before Checkout.',
-      'Card declined twice? Ask for another card or cash. Never type card numbers by hand.',
+      'Card declined twice? Keep it quiet and kind. Store rule: you may type the card in by hand on the register (tap Card, then the option to type the card in) with the customer there, or they pay cash, or you hold the items until they have the money (Need a decision? > Hold for a customer). Never write a card number down.',
       'The card reader stops working? 1. Tell the customer it\'s the reader, not their card. 2. Offer cash. 3. No cash? Write the sale on paper (title, price, their name and number) and hold the item for them, or let the owner know by text. Never type card numbers by hand.',
       'The register app won\'t open, or the internet is down? Write the sale on paper (title, price, cash or card) and tell a shift lead. Shopify POS can take some payments offline; a lead knows if yours does.',
-      'A big bill ($50 or $100) for a small sale? Feel it, tilt it, check the strip (Cash training shows how). Leave it on top of the drawer until you have counted their change back, then put it under the tray. Doesn\'t feel right? Politely say you can\'t take it, and ask for a smaller bill or a card.',
+      'A big bill ($50 or $100) for a small sale? In the morning the drawer is short on change, so ask nicely if they have something smaller or a card. No? Try to make it work: feel it, tilt it, check the strip, or use the counterfeit pen if there is one (Cash training shows how). Leave it on top of the drawer until you have counted their change back, then put it under the tray. Can\'t make change or it doesn\'t feel right? Politely say so and offer card.',
+      'Asked to break a big bill or give change in a special mix? Fine if the drawer can spare it. If it would use up the small bills the day needs, kindly say: "Sorry, I need to keep my small bills for change today."',
       'A return or a refund? Open Need a decision? and tap the refund one: it says what you can do yourself and up to how much.']};
+  // Make change (round 8, Dec 11: "numbers are hard", and $20 plus a quarter on a $15.25 total had no help). Type the
+  // total and what they handed you: it shows the change, which bills and coins, and the words to count it back.
+  // Christian, Dec 11: odd change is sometimes doable, but not if it uses up the small bills the whole day needs.
+  const SMALLBILLS = 'Protect the small bills: if breaking a big bill, or giving change in a special mix (all ones, lots of quarters), would empty the drawer\'s small bills, it\'s OK to kindly say: "Sorry, I need to keep my small bills for change today. I can give you $5s and $10s, or a card works too."';
+  const DENOMS = [[2000,'$20 bill'],[1000,'$10 bill'],[500,'$5 bill'],[100,'$1 bill'],[25,'quarter'],[10,'dime'],[5,'nickel'],[1,'penny']];
+  function changeFor(total, given){
+    const t = Math.round(total * 100), g = Math.round(given * 100);
+    if (!(t > 0) || !(g > 0)) return null;
+    if (g < t) return {short:(t - g) / 100};
+    let need = g - t; const parts = [], pieces = [];
+    DENOMS.forEach(([v, n]) => { const k = Math.floor(need / v); if (k){ parts.push(k+' '+(k > 1 ? (n === 'penny' ? 'pennies' : n+'s') : n)); for (let i = 0; i < k; i++) pieces.push(v); need -= k * v; } });
+    // count up from the total, smallest pieces first, the way the cash lesson teaches
+    let run = t; const steps = pieces.reverse().map(v => A.money((run += v) / 100));
+    // Why the odd amount? (Christian, Dec 11: "they give us odd amounts for a full 5 or 10 back, it's not intuitive")
+    const c = g - t; let extra = 0;
+    if (c > 0 && c % 500 === 0 && g % 500) extra = g % 500;
+    else if (c > 0 && c % 100 === 0 && g % 100) extra = g % 100;
+    return {change:c / 100, parts, steps, extra:extra / 100};
+  }
+  A.changeFor = changeFor;
+  function changeHelper(){
+    const num = l => h('input',{type:'number',step:'0.01',min:'0',inputmode:'decimal','aria-label':l});
+    const tot = num('Total on the register'), got = num('What they handed you'), out = h('div',{'aria-live':'polite'});
+    const draw = () => { const r = changeFor(+tot.value, +got.value);
+      out.replaceChildren(!r ? '' : r.short != null ? h('p',{class:'msg'}, 'That\'s '+A.money(r.short)+' less than the total. Ask for '+A.money(r.short)+' more.')
+        : h('div',{class:'msg'}, h('p',null, h('b',null,'Change: '+A.money(r.change)), r.change ? ' · give '+r.parts.join(', ') : ' · none, it\'s exact'),
+          r.steps.length ? h('p',null, 'Count it back: "'+A.money(+tot.value)+'... '+r.steps.join('... ')+'."') : null,
+          r.extra ? h('p',null, h('b',null,'Why the odd amount? '), 'They added '+A.money(r.extra)+' so you can hand back an even '+A.money(r.change)+' instead of a pile of coins. Just give the '+(r.parts.length === 1 ? r.parts[0].replace(/^1 /,'') : A.money(r.change))+'.') : null,
+          h('p',{class:'small'}, 'Type exactly what they handed you on the register too, and it shows the same change.'))); };
+    tot.addEventListener('input', draw); got.addEventListener('input', draw);
+    return h('details',{class:'card'}, h('summary',null, h('b',null,'🧮 Work out the change')),
+      h('div',{class:'grid g2'}, h('label',{class:'f'}, 'Total', tot), h('label',{class:'f'}, 'They handed you', got)), out,
+      h('p',{class:'small muted'}, SMALLBILLS));
+  }
   function ringup(v){
     v.append(head('Front desk', 'Ring up a sale', 'On the store\'s register, step by step. This app doesn\'t take the payment; the register does.'));
     const list = steps => h('ol',{class:'gsteps ringsteps'}, steps.map(t => h('li',null,t)));
     const how = h('div');
-    const pick = k => { how.replaceChildren(h('div',{class:'card'}, h('h2',null, k === 'cash' ? '💵 Paying cash' : '💳 Paying by card'), list(RING[k]))); tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k))); };
-    const tabs = [['cash','💵 Cash'],['card','💳 Card']].map(([k, t]) => h('button',{class:'btn ghost',type:'button','data-k':k,'aria-pressed':'false',style:'min-height:3rem;font-size:1.05rem;flex:1',onclick:()=>pick(k)}, t));
+    const pick = k => { how.replaceChildren(h('div',{class:'card'}, h('h2',null, k === 'cash' ? '💵 Paying cash' : k === 'split' ? '💵+💳 Some cash, rest on card' : '💳 Paying by card'), list(RING[k]))); tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k))); };
+    const tabs = [['cash','💵 Cash'],['card','💳 Card'],['split','💵+💳 Both']].map(([k, t]) => h('button',{class:'btn ghost',type:'button','data-k':k,'aria-pressed':'false',style:'min-height:3rem;font-size:1.05rem;flex:1',onclick:()=>pick(k)}, t));
     v.append(h('div',{class:'card'}, h('h2',null,'1. Ring it up'), list(RING.start)),
       h('div',{class:'card'}, h('h2',null,'2. How are they paying?'), h('div',{class:'row'}, tabs)), how,
+      changeHelper(),
       h('details',{class:'card'}, h('summary',null, h('b',null,'Stuck?')), list(RING.stuck)),
       h('p',{class:'small muted'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. Steps checked against Shopify\'s help pages on '+A.fmtDate(POS_CHECKED)+': ',
         POS_SRC.map(([t, u], i) => [i ? ', ' : '', h('a',{href:u,target:'_blank',rel:'noopener'}, t)])));
@@ -250,8 +303,36 @@
   }
   A.ringSteps = RING; // Ask and the tests read the same steps
 
+
+  // ---------- "I need the owner": one place for every question only the owner can answer ----------
+  // Round 4 bots (7 of 8): "Tell the owner" opened Team voice (gripes), which counted nowhere, and the button that did
+  // count was hidden on the challenge page. Now one Home tile: it goes on the owner's Teach your store list, pings
+  // managers, counts on the week challenge, and the answer comes back in How we do it here.
+  A.ownerAsk = (q, urgent, gap) => { // gap: the app had no answer for it (not counted against the person)
+    q = String(q || '').trim(); if (!q) return false;
+    if (A.knowAsk) A.knowAsk((urgent ? 'TODAY: ' : '') + q);
+    if (A.runWeek && A.runWeek.logAsk) A.runWeek.logAsk(q, gap);
+    if (A.pushOut) A.pushOut('ownerq', urgent ? 'Needed today' : 'A question for the owner', q.slice(0, 120), '#/teach');
+    toast('Sent. The owner sees it on their list' + (urgent ? ' and gets a ping now' : '') + '. The answer shows up in How we do it here.');
+    return true;
+  };
+  function needowner(v){
+    v.append(head('Front desk', 'I need the owner', 'A question only the owner can answer, or a call they have to make.'));
+    const q = h('textarea',{rows:'3',maxlength:'200','aria-label':'What do you need the owner for?',placeholder:'e.g. Where is the key? Can I give 20% off a bent cover?'});
+    const urg = h('input',{type:'checkbox'});
+    const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
+    if (on.text) v.append(h('p',{class:'card soft'}, h('b',null,'Can\'t wait? Text: '), on.text)); // round 6: locked out at 6:45 with no number
+    v.append(h('div',{class:'card'}, h('label',{class:'f'},'What do you need the owner for?', q),
+      h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)')),
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (!A.ownerAsk(q.value, urg.checked)) return toast('Write the question first.'); A.route(); }},'Send to the owner')),
+      h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.')));
+    const mine = A.knowMine ? A.knowMine().slice(0, 10) : [];
+    if (mine.length) v.append(h('section',{class:'card','aria-label':'My questions'}, h('h2',null,'My questions ('+mine.length+')'),
+      h('ul',{class:'list'}, mine.map(a => h('li',null, h('span',null,a.q), ' ', h('span',{class:'chip'+(a.done ? '' : ' amber')}, a.done ? 'Answered' : 'Waiting'),
+        a.done ? h('a',{class:'small',href:'#/knowhow'},' see the answer') : null)))));
+  }
   A.register({id:'frontdesk', name:'Front desk', what:'The everyday counter jobs in a few taps: customer pickups, checking in deliveries, and telling managers what ran out.', tiers:['staff','lead','manager','owner'],
-    views:{ringup:{t:'Ring up a sale', ic:'🧾', render:ringup}, pickup:{t:'Customer pickup', ic:'🛍️', render:pickup}, checkin:{t:'Check in a delivery', ic:'📦', render:checkin}, out:{t:'We\'re out of…', ic:'📝', render:out}, cwant:{t:'Customer wants…', ic:'🙋', render:cwant, hidden:true}}});
+    views:{ringup:{t:'Ring up a sale', ic:'🧾', render:ringup}, pickup:{t:'Customer pickup', ic:'🛍️', render:pickup}, checkin:{t:'Check in a delivery', ic:'📦', render:checkin}, out:{t:'We\'re out of…', ic:'📝', render:out}, cwant:{t:'Customer wants…', ic:'🙋', render:cwant, hidden:true}, needowner:{t:'I need the owner', ic:'✋', render:needowner}}});
 
   // Counts on the Front desk tiles (shell.js): what is waiting behind each button.
   const plural = (n, one, many) => n+' '+(n === 1 ? one : many);

@@ -57,9 +57,16 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.fill('input[aria-label="Who the box is from"]', 'Faire');
   await page.click('button:has-text("Start checking it in")'); await page.waitForTimeout(500);
   ok(/#\/checkin\/.+/.test(await page.evaluate(() => location.hash)) && /A box nobody expected/.test(await txt()), 'it starts a check-in for the box');
-  await page.fill('main input[type="text"], main input[inputmode]', '9780000000200'); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+  await page.fill('main input[aria-label="Barcode"]', '9780000000200'); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
   const msg = await page.locator('main .msg.big').innerText();
   ok(/✓/.test(msg) && !/Not on the slip/.test(msg), 'scanning an item counts it, without "not on the slip" alarms');
+  // round 8: who it's from stays on the screen, and an unknown barcode asks for the title on the cover
+  ok(await page.inputValue('main input[placeholder^="e.g. Ingram"]') === 'Faire', 'the sender typed before starting shows on the check-in');
+  await page.fill('main input[aria-label="Barcode"]', '9781111111113'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
+  const tbox = page.locator('main input[placeholder="Type the title"]');
+  if (await tbox.count()){ await tbox.first().fill('Test Book Title'); await tbox.first().press('Tab'); await page.waitForTimeout(300); }
+  await shot('beginner-surprise-title-phone');
+  ok(/Test Book Title/.test(await txt()), 'an unknown barcode can be named with the title on the cover');
 
   // 3. the deposit
   const dep = await page.evaluate(() => { const A = SSApp; A.depositFor(1); const m = A.state().people.margin; delete m.depUnder; delete m.depPct;
@@ -72,9 +79,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // 4. opening and closing
   const shiftSrc = fs.readFileSync(path.join(ROOT, 'app/shifts.js'), 'utf8');
-  ok(/open:\['Unlock[^\]]*[Cc]lock in/.test(shiftSrc), 'opening list (new stores) includes clock-in');
+  ok(/open:\['Get in and unlock[^\]]*[Cc]lock in/.test(shiftSrc), 'opening list (new stores) includes clock-in');
   ok(/close:\[[^\]]*[Cc]lock out/.test(shiftSrc), 'closing list (new stores) ends with clock-out');
-  ok(/alarm/i.test(shiftSrc.match(/open:\['Unlock[^\]]*\]/)[0]), 'opening steps start with the door and the alarm');
+  ok(/door code/i.test(shiftSrc.match(/open:\['Get in[^\]]*\]/)[0]) && /alarm/i.test(shiftSrc.match(/open:\['Get in[^\]]*\]/)[0]), 'opening steps start with getting in: door code or key, and the alarm if there is one');
 
   // 5. drawer: words, and what to do with the cash after counting out
   await open('staff', '#/till');
@@ -137,7 +144,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   a = await ask('the card reader is not working and a customer is waiting');
   ok(/Offer cash/.test(a), 'Ask: card reader down gets 1-2-3 steps');
   a = await ask('someone paid for a $4 bookmark with a $100 bill');
-  ok(/Feel it, tilt it/.test(a), 'Ask: a $100 bill gets what to do');
+  ok(/anything smaller, or a card/.test(a) && /feel it, tilt it/.test(a), 'Ask: a $100 bill gets what to do');
   await open('staff', '#/pickup');
   await page.fill('input[aria-label="Customer name or phone"]', 'Zebulon Nobody'); await page.waitForTimeout(300);
   t = await txt();
@@ -153,6 +160,15 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.click('button:has-text("Finish my drawer")'); await page.waitForTimeout(300);
   const closed = () => page.evaluate(() => { const S = SSApp.state(); return !!S.till.sites[S.site].sessions[0].closeAt; });
   ok(!(await closed()), 'an empty count-out is checked before it is saved as short');
+  // round 8: $1 short (inside the store's limit) asks once to count again, and the note is kept
+  await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b5"]', '1'); await page.fill('input[name="b1"]', '4');
+  await page.locator('input[name="b1"]').dispatchEvent('input');
+  await page.click('button:has-text("Finish my drawer")'); await page.waitForTimeout(300);
+  ok(!(await closed()), 'a small difference asks to count again before it is kept');
+  await page.fill('input[name="outnote"]', 'Gave $1 too much change at 2 pm');
+  await page.click('button:has-text("Finish my drawer")'); await page.waitForTimeout(400);
+  const kept = await page.evaluate(() => { const S = SSApp.state(), x = S.till.sites[S.site].sessions[0]; return [!!x.closeAt, x.outNote, x.diff]; });
+  ok(kept[0] && kept[1] === 'Gave $1 too much change at 2 pm' && kept[2] === -1, 'second Finish keeps the count and the note (' + kept.join(' | ') + ')');
   // What-ifs: the results stay on screen after a redraw
   await open('staff', '#/room/whatifs');
   for (let i = 0; i < 5; i++) { await page.locator('.rw-choices button').first().click(); await page.waitForTimeout(150); await page.locator('.rw-lock button.btn:not(.ghost):not(.quiet)').last().click(); await page.waitForTimeout(150); }
@@ -173,6 +189,109 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await btn.click(); await page.waitForTimeout(900);
   const vis = await page.evaluate(() => { const r = document.querySelector('.away-ans').getBoundingClientRect(); return r.top >= -2 && r.top < innerHeight * 0.6; });
   ok(vis, 'the answer scrolls into view after a tap');
+
+  // 7. Round 4 (8 bots, Dec 10): one "I need the owner" door, saved orders findable, opening alone, returns, order draft
+  await open('staff', '#/home');
+  t = await txt();
+  ok(/I need the owner/.test(t) && /Need a decision\?/.test(t), 'Home shows I need the owner and Need a decision?');
+  await open('staff', '#/needowner');
+  await page.fill('main textarea[aria-label="What do you need the owner for?"]', 'Where is the shop key kept?');
+  await page.click('text=Send to the owner'); await page.waitForTimeout(500);
+  t = await txt();
+  ok(/My questions/.test(t) && /Where is the shop key kept\?/.test(t) && /Waiting/.test(t), 'I need the owner lists my question as waiting');
+  await page.evaluate(() => SSApp.jotAdd('The Wild Robot', 'Ruth Ann', '715-555-0177', { needBy: '2026-12-12', paid: 5 }));
+  await open('staff', '#/pickup');
+  await page.fill('input[aria-label="Customer name or phone"]', 'Ruth'); await page.waitForTimeout(300);
+  t = await txt();
+  ok(/Saved requests \(not ordered yet\)/.test(t) && /The Wild Robot/.test(t) && /\$5\.00 deposit taken/.test(t), 'Pickup finds a saved request with its deposit');
+  await open('staff', '#/cwant');
+  t = await txt();
+  ok(/Saved requests \(\d+\) ↓/.test(t) && /needed by/.test(t), 'Customer wants shows saved requests at the top, with the date');
+  await open('staff', '#/checklists');
+  await page.locator('.seg button', { hasText: /^Opening/ }).first().click(); await page.waitForTimeout(300);
+  t = await txt();
+  ok(/Opening alone/.test(t), 'the opening checklist has an Opening alone card');
+  await open('staff', '#/away');
+  if (!(await page.locator('text=Looks read or used').count())) { await page.locator('.sit-grid button', { hasText: /refund/i }).first().click(); await page.waitForTimeout(800); } // section 6 may have it open already
+  await page.click('text=Looks read or used'); await page.click('text=In the last 30 days'); await page.click('text=No receipt'); await page.waitForTimeout(200);
+  t = await txt();
+  ok(/Store credit\./.test(t), 'a read book with no receipt gets store credit, not a refund');
+  await open('staff', '#/wantbook');
+  const ta = page.locator('main textarea').first();
+  if (await ta.count()) {
+    await ta.fill('Project Hail Mary'); await page.waitForTimeout(200);
+    await page.reload(); await page.waitForFunction(() => window.SSApp && !document.getElementById('app').hidden); await page.waitForTimeout(800);
+    await open('staff', '#/wantbook');
+    ok(/Picked up where you left off/.test(await txt()) && (await page.locator('main textarea').first().inputValue()) === 'Project Hail Mary', 'a customer order survives a reload');
+  } else ok(false, 'wantbook has a text box');
+
+  // 8. Round 5 (8 more bots): over-limit discount, decisions list, gift return, closing words, owner prompt
+  await open('staff', '#/away');
+  await page.locator('.sit-grid button', { hasText: /discount/i }).first().click(); await page.waitForTimeout(600);
+  await page.fill('.away-ans input[aria-label="Discount in percent"]', '20');
+  await page.locator('.away-ans button', { hasText: /^Check$/ }).click(); await page.waitForTimeout(300);
+  t = await txt();
+  ok(/You can offer up to 10% now/.test(t) && /Send to the owner \(needed today\)/.test(t), 'over the discount limit: offer what you can, and send it in one tap');
+  await page.locator('text=Send to the owner (needed today)').click(); await page.waitForTimeout(300);
+  ok(/Sent to the owner ✓/.test(await txt()), 'the send button confirms');
+  await open('staff', '#/away');
+  ok(/What you decided today/.test(await txt()), 'Need a decision? lists what I decided today');
+  await page.locator('.sit-grid button', { hasText: /refund/i }).first().click(); await page.waitForTimeout(600);
+  if (!(await page.locator('text=Gift receipt').count())) { await page.locator('.sit-grid button', { hasText: /refund/i }).first().click(); await page.waitForTimeout(600); }
+  for (const w of ['Like new or unopened', 'In the last 30 days', 'Gift receipt (it was a present)']) await page.locator('.away-ans button', { hasText: w }).first().click();
+  await page.waitForTimeout(200);
+  t = await txt();
+  ok(/Store credit, or swap it/.test(t) && /On the register:/.test(t), 'a gift return gets store credit, with the register steps');
+  await open('staff', '#/checklists');
+  await page.locator('.seg button', { hasText: /^Closing/ }).first().click(); await page.waitForTimeout(300);
+  ok(/we close in 10 minutes/.test(await txt()), 'the last-customer step carries the words to say');
+  ok(await page.evaluate(() => typeof SSShifts.openNoteMissing === 'function' && SSShifts.openNoteMissing() === true), 'the app knows the Opening alone card is still empty (owners get asked)');
+
+  // 9. Round 6 (8 more bots): split payment, starter answers for odd moments, a safe line when nothing is written
+  await open('staff', '#/ringup');
+  await page.locator('button', { hasText: 'Both' }).first().click(); await page.waitForTimeout(200);
+  ok(/Some cash, rest on card/.test(await txt()) && /Only the cash part goes in the drawer/.test(await txt()), 'Ring up a sale covers part cash, part card');
+  await open('staff', '#/away');
+  t = await txt();
+  ok(['small injury', 'wrong change', 'Where\'s my order', 'restroom', 'feels off', 'Alarm, lock', 'can\'t get in'].every(w => t.includes(w)), 'Need a decision? has the odd moments new people hit alone');
+  await page.locator('.sit-grid button', { hasText: 'restroom' }).first().click(); await page.waitForTimeout(500);
+  ok(/staff only/.test(await txt()), 'the restroom answer gives a kind sentence');
+  await page.locator('.sit-grid button', { hasText: 'Something else' }).first().click(); await page.waitForTimeout(500);
+  await page.fill('.away-ans input[placeholder="What do you need to know?"]', 'zzq a question nobody wrote down');
+  await page.locator('.away-ans button', { hasText: /^Ask$/ }).first().click(); await page.waitForTimeout(400);
+  t = await txt();
+  ok(/Safe thing to say now/.test(t) && /Send to the owner now/.test(t) && !/Ask The owner/.test(t), 'nothing written: a safe line to say and one tap to the owner');
+  await page.locator('.away-ans button', { hasText: 'Send to the owner now' }).first().click(); await page.waitForTimeout(300);
+  ok(/Sent to the owner ✓/.test(await txt()) && /Their answer shows under I need the owner/.test(await txt()), 'sending to the owner says it was sent and where the answer shows');
+
+  // 10. Round 7 (8 more bots): seven more odd moments, Ask routes to them, needed-by "Tomorrow" and weekday buttons
+  await open('staff', '#/away/lostchild');
+  t = await txt();
+  ok(/Watch the door/.test(t) && /call 911/.test(t), '#/away/lostchild opens the lost-child steps');
+  ok(['stealing', 'check', 'picking up for a friend', 'sell us used books', 'website order', 'card reader'].every(w => t.includes(w)), 'Need a decision? lists theft, checks, pickup for a friend, used-book sellers, website returns, a dead register');
+  const routes = await page.evaluate(() => ['older lady wants to pay $42 by personal check', 'a mom cant find her 5 year old kid', 'teen pocketed a manga in his backpack', 'counter tablet is dead after the power flicker', 'man wants to sell a box of used books', 'return a puzzle from a website order', 'someone picking up a special order for her friend'].map(q => (SSApp.askLocal(q) || {}).href || 'none'));
+  ok(routes.join() === ['#/away/check', '#/away/lostchild', '#/away/theft', '#/away/registerdown', '#/away/buyused', '#/away/webreturn', '#/away/pickupother'].join(), 'Ask sends each round-7 surprise to its rule (' + routes.join(' ') + ')');
+  await open('staff', '#/wantbook');
+  t = await txt();
+  ok(/Tomorrow/.test(t) && /By \w{3}/.test(t), 'needed-by offers Tomorrow and by-a-day buttons');
+  await open('staff', '#/pickup');
+  ok(/picking up for a friend/.test(await txt()), 'Customer pickup says what to check when someone picks up for a friend');
+
+  // 11. Round 8: seven more everyday asks, a word box on Need a decision?, a make-change helper
+  const routes8 = await page.evaluate(() => ['a man keeps asking for my personal number', 'her card was declined twice', 'can you hold these until payday', 'the school is tax exempt and has a form', 'can I get gift wrap and a gift receipt', 'can I film a tiktok in here', 'will you donate a basket for the school raffle'].map(q => (SSApp.askLocal(q) || {}).href || 'none'));
+  ok(routes8.join() === ['uncomfortable', 'declined', 'holds', 'taxexempt', 'giftwrap', 'filming', 'donation'].map(x => '#/away/' + x).join(), 'Ask sends each round-8 ask to its rule (' + routes8.join(' ') + ')');
+  await open('staff', '#/away/uncomfortable');
+  ok(/can't give that out/.test(await txt()), 'someone making staff uncomfortable: words to say');
+  await page.fill('input[aria-label="Find what\'s going on"]', 'tax');
+  const shown = await page.evaluate(() => [...document.querySelectorAll('.sit-grid button')].filter(b => !b.hidden).map(b => b.dataset.sit));
+  ok(shown.includes('taxexempt') && shown.length < 8, 'the word box narrows the situations (' + shown.join(',') + ')');
+  const ch = await page.evaluate(() => SSApp.changeFor(15.25, 20.25));
+  ok(ch && ch.change === 5 && ch.parts.join() === '1 $5 bill', 'make change: $20.25 on $15.25 is one $5 bill');
+  ok(ch.extra === 0.25 && (await page.evaluate(() => SSApp.changeFor(16, 21).extra)) === 1, 'make change explains the odd amount (extra $0.25 for an even $5; $21 on $16)');
+  const ch2 = await page.evaluate(() => SSApp.changeFor(17.5, 20));
+  ok(ch2.parts.join() === '2 $1 bills,2 quarters' && ch2.steps.join() === ['$17.75', '$18.00', '$19.00', '$20.00'].join(), 'make change counts up from the total (' + ch2.steps.join(' ') + ')');
+  await open('staff', '#/wantbook');
+  ok(/Tomorrow \(\w{3} \d+\)/.test(await txt()), 'Tomorrow shows its weekday');
 
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();

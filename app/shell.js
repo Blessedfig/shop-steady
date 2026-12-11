@@ -57,6 +57,7 @@
     [/\bnot-member\b/, 'This login is not on the store\'s team list. Ask the owner to add you under Team logins.'],
     [/\bbig-removal\b/, 'That would remove most of a shared list, so it was not saved. A store manager can make big clean-ups.'],
     [/\bpunch-(changed|removed)\b/, 'Finished clock times can only be fixed by a store manager (Timesheets). Nothing was changed.'],
+    [/\bpunch-time-device\b/, 'Your clock-in or clock-out did not save: this device\'s clock looks wrong. Set its date and time to automatic, then clock in again. Your other changes (checklist ticks and the rest) were kept.'],
     [/\bpunch-time\b/, 'Clock times have to be for right now. Ask a store manager to fix an earlier time on Timesheets.'],
     [/\bmfa-first\b/, 'Turn on two-step sign-in for your own login first (Sign-in safety), then sign in again with your code.'],
     [/could not find the function|schema cache|(function|relation) .* does not exist/i, 'This part isn\'t set up in the database yet. The owner runs the setup file for it once in Supabase.'],
@@ -180,9 +181,9 @@
   // Six daily buttons; the rest wait under "More" (critique Dec 6: 17 tiles was too many for the counter).
   // "Customer wants…" is one door for books to order, quick notes, sold-out items and customer comments.
   const SIMPLE = [['checklists','✅','Today\'s checklist'],['cwant','🙋','Customer wants…'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
-                  ['till','💵','Cash drawer'],['schedule','📅','My schedule and pay']];
-  const SIMPLE_MORE = [['ringup','🧾','Ring up a sale'],['stack','📚','Price a stack'],['usedin','🏷️','Price used books'],['turnover','🛏️','Turnover between guests'],['handoff','🔁','Note for next shift'],['teamvoice','💬','Tell the owner or a manager'],['ask','🙋','Ask a question'],['quests','⭐','Quests and bonuses'],
-                  ['training','🎓','Training'],['knowhow','🏪','How we do it here'],['skills','🪜','What I can do'],['handbook','📖','How this store runs'],['away','🙋','Need a decision?'],['rules','⚖️','Store rules']];
+                  ['till','💵','Cash drawer'],['schedule','📅','My schedule and pay'],['needowner','✋','I need the owner'],['away','🧭','Need a decision?']];
+  const SIMPLE_MORE = [['ringup','🧾','Ring up a sale'],['stack','📚','Price a stack'],['usedin','🏷️','Price used books'],['turnover','🛏️','Turnover between guests'],['handoff','🔁','Note for next shift'],['teamvoice','💬','Ideas and gripes'],['ask','🙋','Ask a question'],['quests','⭐','Quests and bonuses'],
+                  ['training','🎓','Training'],['knowhow','🏪','How we do it here'],['skills','🪜','What I can do'],['handbook','📖','How this store runs'],['rules','⚖️','Store rules']];
   const simple = () => S.tier === 'staff';
   // Front desk tiles show what is waiting behind them ("2 on hold", "3 of 5 done"). A module adds one with
   // SSApp.badges.pickup = () => ({t:'2 on hold', hot:true}); hot ones stand out. Empty or null shows nothing.

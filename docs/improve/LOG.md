@@ -93,3 +93,31 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 
 ## 2026-12-10 1:43 PM run
 - Bot round 3 leftover: a sync redraw now keeps unsaved picks in dropdowns too (Team voice "Question" came back as "Idea"). beginner-fixes-test covers it; e2e 1400 checks pass. Offline cache v149.
+
+## Dec 10, evening: the owner's answers (returns, big bills) and a sturdier Ask
+- Returns starter rule now follows a working owner's habit: like new or unopened within 30 days is a full refund, longer or read is store credit (referee-data, knowhow-data).
+- Big bills: ask for something smaller or a card first (the morning drawer is short on change), then make it work and check $50/$100 (Ask how-to + Ring up a sale "Stuck?").
+- Ask edge function: answers from store rules and know-how first, then the app's own answers (sent as appHelp), then general practice; numbered steps; never invents codes. A missing store rule ends in "GAP: topic", which the app adds to the owner's Teach your store list. sw v150.
+
+## Dec 10, late: rounds 4 and 5 of the bot playtest (16 new people) and the A+ bar
+- Christian: "we might be a D+ right now, and we need an A+ product." Rubric in docs/improve/GRADE.md; every round now reports its grade.
+- Round 4 graded D+, round 5 D. Fixes for both are in this batch (see GRADE.md "Holding it back"), each with a check in tests/beginner-fixes-test.js. sw v152.
+- Test driver: the persona clock now keeps running across reopen/new device (it jumped back, which made punches look like the future).
+
+## Dec 11 – round 7 (zv33-40), grade D-
+- All 8 lost clock-ins; the test clock ran ahead of the server, but it showed a real fault: when the server refuses a clock time, sync put back the whole shift record and wiped every checklist tick made with it. Now only the clock times are put back, other changes are kept and resent, and the message says the device clock looks wrong (tests/playtest/fixes-test.js #9). Playtest databases widen the punch window so persona clocks work.
+- Seven starter rules + Need a decision? tiles: lost child, theft, register/tablet down, checks, pickup for a friend, used-book sellers, website returns. Ask routes those questions to them; #/away/<id> opens one directly.
+- Needed-by: Tomorrow plus "By Sat 12" day buttons. Customer pickup always lists saved requests. Save toast names the deposit (or "no deposit") and where to find it. Ask, when not switched on, puts the question on the owner's list. Menu "Safety" renamed "Sign-in safety". Linked logins aren't told to "tap your PIN".
+
+## Dec 11 – round 8 (zv41-48), grade D+ (avg 6.8, 2 of 8 alone; up from D-)
+- Starter rules + tiles: someone making staff uncomfortable, holds, declined card, tax-exempt groups (S-211), gift wrap/receipt, filming, donation asks. Ask routes them; a word box narrows the 33 situations.
+- Ring up a sale: "Work out the change" helper (change, which bills/coins, count-back words). Declined-card line has words to say.
+- Needed-by "Tomorrow (Sat 12)". Register course subtitle no longer promises returns/gift cards. Closing step: "Clock out (on your phone after you lock up is fine)".
+
+## Dec 11 9:43 PM pass – delivery check-in names its lines
+- Round 2-8 bots: surprise-box lines showed only barcodes, so "+ damaged" was a guess, and the sender typed first vanished. An unknown barcode now asks for "Title on the cover"; known titles show the barcode underneath; "Who is it from?" stays editable on the check-in (beginner-fixes-test §2). sw v157.
+
+## Dec 11 morning – Christian's answers + round 8 leftovers
+- House rules from Christian: no gift wrap (pack breakables), declined twice = key in / cash / hold, short holds with a reminder, odd change explained + protect small bills, tax-exempt S-211 steps (fallback: ring with tax, owner refunds within 90 days).
+- Drawer count-out: a small difference asks once to recount and offers a note (kept on the shift history).
+- Scorecard no longer scores questions the app had no answer for; "Send to the owner" says it was sent and where the answer shows. sw v160.

@@ -79,7 +79,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(await page.evaluate(id => SSRamp.plans().find(p => p.id === id).wk.rooms.closing.best === 4, id), 'score saved: 4 stars after one hint');
 
   await go('#/room/whatifs', 'staff');
-  const right = ['Count again with someone', 'Check the order log', 'Stay friendly', 'Keep everyone calm', 'Listen, say what you can do'];
+  const right = ['Count again slowly', 'Look them up on Customer pickup', 'Stay friendly', 'Keep everyone calm', 'Listen, say what you can do'];
   for (const r of right) { await page.click('.rw-choices button:has-text("' + r + '")'); await page.waitForTimeout(120); await page.click('.rw-lock button:has-text("Next"), .rw-lock button:has-text("Finish")'); await page.waitForTimeout(150); }
   ok((await text()).includes('5 of 5'), 'What-ifs all right');
   ok(await page.evaluate(id => SSApp.runWeek.passed(SSRamp.plans().find(p => p.id === id), 5), id), 'day 6 passes by itself at 4+ right');

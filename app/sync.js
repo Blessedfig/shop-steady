@@ -137,7 +137,7 @@
     clearTimeout(timer); clearTimeout(retryT);
     try {
       await whenReady();
-      const S = A.state();
+      const S = A.state(), punchFixed = {};
       for (const k of SHARED){
         if (!mine(k)) continue;
         for (let tries = 0; tries < 4; tries++){
@@ -149,6 +149,17 @@
             // doesn't keep trying, and say why in plain words
             const {data:row, error:e3} = await readOne(k);
             if (e3) throw error;
+            // Only the clock times were turned down (a phone whose clock is off, playtest Dec 11: every checklist tick
+            // made since the last save was wiped with them): keep the shared copy's clock times, keep this device's
+            // other changes, and send again once.
+            const pun = /\bpunch-/.test(error.message || '') && S[k] && typeof S[k] === 'object' && row.data && !punchFixed[k];
+            if (pun){
+              punchFixed[k] = true;
+              const mineNow = clone(S[k]); mineNow.punches = clone(row.data.punches || {});
+              S[k] = merge(base[k], mineNow, row.data); S[k].punches = clone(row.data.punches || {});
+              base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
+              toast(/punch-time/.test(error.message) ? 'punch-time-device' : error.message); A.save(true); refresh(); continue;
+            }
             S[k] = clone(row.data); base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
             toast(error.message); sentAny = true; break;
           }

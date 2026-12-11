@@ -84,7 +84,29 @@
     ],
     ['online', 'Wi-Fi', 'shared', '', "A staff Wi-Fi apart from the register's is best."],
     ['key', 'Front door and back door keys', '', '', ''],
-    ['code', 'Alarm code', '', '', 'Most alarm companies give each person their own code: delete theirs.'],
+    // Christian, Dec 11: no alarm, a door code downstairs, plus codes upstairs and for the rental rooms that staff
+    // never get. One line per door, who knows it; never the code itself.
+    [
+      'code',
+      'Store door code',
+      '',
+      '',
+      'Staff who open get this one, from the owner in person. Change it when someone leaves.',
+    ],
+    [
+      'code',
+      'Other door codes (upstairs, rooms, back room)',
+      '',
+      '',
+      'Owner only unless the owner says otherwise. List each door here, never the code.',
+    ],
+    [
+      'code',
+      'Alarm code (if the store has an alarm)',
+      '',
+      '',
+      'Most alarm companies give each person their own code: delete theirs.',
+    ],
     ['code', 'Safe combination', '', '', ''],
     ['device', 'Store tablet and phone passcodes', 'shared', '', ''],
   ];

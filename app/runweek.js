@@ -48,7 +48,7 @@
       pass: 'Rang 5 sales with no help, and counted a drawer out within the store\'s limit (shown on Cash drawer).', count: 'Sales rung alone', skills: ['drawer'],
       tasks: [
         T('wfd', 'Front desk basics', 'The everyday counter jobs, in 5 minutes.', '#/course/frontdesk', 5, { auto: trained('frontdesk') }),
-        T('wpos', 'The register', 'Ringing up, returns and gift cards.', '#/course/pos', 3, { auto: trained('pos') }),
+        T('wpos', 'The register', 'Ringing up cash and card sales on the register.', '#/course/pos', 3, { auto: trained('pos') }),
         T('wcash', 'Cash training', 'Pass it and the cash drawer opens for you.', '#/cashtrain', 5, { auto: cashOk }),
         T('wroom0', 'Practice room: First sale', 'Ring up, make change and count it back, on made-up numbers.', '#/room/sale', 10, { auto: roomDone('sale') }),
         T('wtill', 'Count a drawer in and out', 'With someone watching the first time.', '#/till', 10, { auto: drawerDone }),
@@ -123,8 +123,8 @@
   const passed = (p, i) => { const d = DAYS[i], w = wk(p); if (d.solo) return !!(w.solo && w.solo.ok); if (d.auto && d.auto(p)) return true; return !!(w.pass[i] && w.pass[i].ok); };
   const shownName = p => (wk(p).share.name ? p.who : wk(p).guest ? 'Our guest challenger' : 'A new hire');
 
-  function ask(p, why) {
-    wk(p).asks.push({ at: new Date().toISOString(), day: dayOf(p), why: String(why || '').slice(0, 200) });
+  function ask(p, why, gap) {
+    wk(p).asks.push(Object.assign({ at: new Date().toISOString(), day: dayOf(p), why: String(why || '').slice(0, 200) }, gap ? { gap: true } : {}));
     A.save();
   }
   function helped(p) { const w = wk(p), d = isoDay(new Date()); w.helped[d] = (+w.helped[d] || 0) + 1; A.save(); }
@@ -150,8 +150,9 @@
         : { k: 'drawer', t: 'Drawer counts', v: dr.ok + ' of ' + dr.n + ' within ' + money(dr.allow) + (dr.worst ? ' (most off: ' + money(dr.worst) + ')' : ''), pct: dr.ok / dr.n });
     const o = w.pass[3] || {};
     rows.push(o.tried ? { k: 'orders', t: 'Customer orders right', v: (o.right || 0) + ' of ' + o.tried, pct: Math.min(1, (o.right || 0) / o.tried) } : { k: 'orders', t: 'Customer orders right', v: 'Not checked yet', pct: null });
-    const calls = w.asks.length, late = w.asks.filter(a => a.day >= DAYS.length - 2).length;
-    rows.push({ k: 'calls', t: 'Times the owner was needed', v: calls + ' in all · ' + late + ' on days 6 and 7', pct: late || st.cur >= DAYS.length - 2 || st.finished ? Math.max(0, 1 - Math.max(0, late - w.lim.calls) * 0.2) : null,
+    // Round 8: a question the app had no answer for is the app's gap, not the person's, so it isn't scored.
+    const calls = w.asks.length, gaps = w.asks.filter(a => a.gap).length, late = w.asks.filter(a => a.day >= DAYS.length - 2 && !a.gap).length;
+    rows.push({ k: 'calls', t: 'Times the owner was needed', v: calls + ' in all · ' + late + ' on days 6 and 7' + (gaps ? ' · ' + gaps + ' the app had no answer for (not counted)' : ''), pct: late || st.cur >= DAYS.length - 2 || st.finished ? Math.max(0, 1 - Math.max(0, late - w.lim.calls) * 0.2) : null,
       note: 'Ask as much as you like on days 1 to 5: that is how anyone learns, and every question shows the owner what to write down. Only days 6 and 7 are scored, to show how much less the owner is needed by the end.' });
     const lessons = COURSES.filter(c => trained(c)(ctx)).length + (cashOk(ctx) ? 1 : 0);
     rows.push({ k: 'lessons', t: 'Lesson checks passed', v: lessons + ' of ' + (COURSES.length + 1), pct: lessons / (COURSES.length + 1) });
@@ -251,11 +252,21 @@
       const left = ok ? [] : (R.status(p).days[i] || { left: [] }).left;
       const li = h('li', { class: ok ? 'done' : null }, h('b', null, (ok ? '✓ ' : '') + 'Day ' + (i + 1) + ': ' + d.t), h('p', { class: 'small muted' }, d.pass),
         ok ? null : h('p', { class: 'small' }, h('b', null, 'Still to do: '), left.length ? left.map(t => t.t).join(' · ') + '. ' : '',
-          d.solo ? 'The owner grades the solo day at close.' : d.auto ? 'Get 4 of 5 right in What-ifs.' : (left.length ? 'Then ' : '') + 'a manager watches once and marks it passed.'),
+          d.solo ? 'The owner grades the solo day at close.' : d.auto ? 'Get 4 of 5 right in What-ifs.' : (left.length ? 'Then ' : '') + 'a manager watches once and marks it passed, or, working alone, tap "I did it alone" and the owner signs it off later from the record.'),
         rec.note ? h('p', { class: 'small' }, '“' + rec.note + '” · ' + (rec.by || '')) : null,
         ok && d.skills && isMgr() ? h('p', { class: 'small' }, 'Sign off ', h('a', { href: '#/skills' }, d.skills.map(k => (A.skills && (A.skills.TASKS.find(t => t[0] === k) || [])[1]) || k).join(', ')), ' at "I can do it".') : null);
       if (isMgr() && !d.solo && !d.auto) li.append(passForm(p, i));
+      else if (!ok && !d.solo && !d.auto) li.append(rec.self ? h('p', { class: 'small' }, h('span', { class: 'chip amber' }, 'Done alone'), ' Waiting for the owner to sign it off from the record.') : selfForm(p, i));
       return li; })));
+  }
+  // Round 4 bots (5 of 8) worked alone: every daily check needed a manager watching, so nobody could finish a day.
+  // Now the person says what they did; the owner checks it against the record (drawer, checklist ticks) and signs off.
+  function selfForm(p, i) {
+    const w = wk(p), note = h('input', { maxlength: '200', placeholder: 'What you did, in a few words', 'aria-label': 'What you did alone' });
+    return h('div', { class: 'rw-pass' }, h('div', { class: 'row' }, note, h('button', { class: 'btn quiet sm', type: 'button', onclick: () => {
+      if (!note.value.trim()) return toast('Write a few words about what you did.');
+      w.pass[i] = { ok: false, self: true, note: note.value.trim(), by: String(p.who || '').split(' ')[0], at: new Date().toISOString() };
+      A.save(); toast('Sent for sign-off. The owner checks it against the record.'); A.route(); } }, 'I did it alone')));
   }
   function passForm(p, i) {
     const w = wk(p), rec = w.pass[i] || {}, d = DAYS[i];
@@ -349,15 +360,15 @@
       ] },
     whatifs: { t: 'What-ifs', ic: '⚡', story: 'Five things go wrong on a normal Tuesday. The store already decided most of the answers. Pick what you\'d do.',
       locks: [
-        { t: 'The short drawer', q: 'You count out and you\'re $7 short.', a: ['Count again with someone, then log it with a note', 'Put in $7 of your own money', 'Write $7 on a sticky note for the owner and go home', 'Call the police'],
+        { t: 'The short drawer', q: 'You count out and you\'re $7 short.', a: ['Count again slowly (with someone if anyone is there), then log it with a note', 'Put in $7 of your own money so the drawer matches and nobody has to worry', 'Check the register\'s cash sales total first, then just write the $7 short in the count and leave the note box empty', 'Take $7 out of tomorrow\'s float so tonight balances, and tell the owner in the morning'],
           learn: 'Mistakes happen and get fixed; hiding them is the problem. A note today saves an argument next month.' },
-        { t: 'The order that isn\'t there', q: 'A customer says their order should be in. You can\'t find it.', a: ['Check the order log and the receiving table, then promise a call by a set time', 'Tell them it never came', 'Sell them something else instead', 'Tell them it must have been lost in the mail and reorder it'],
+        { t: 'The order that isn\'t there', q: 'A customer says their order should be in. You can\'t find it.', a: ['Look them up on Customer pickup, then promise a call by a set time and tell the owner', 'Tell them it\'s probably arriving tomorrow, since most orders take about a week', 'Offer to reorder it right now so it\'s definitely coming', 'Tell them it must have been lost in the mail and reorder it'],
           learn: 'Most "lost" orders are on the receiving table. A set time to call back keeps their trust while you look.' },
-        { t: 'The pocket', q: 'You think someone just put something in their pocket.', a: ['Stay friendly, offer help near them, note what you saw, tell the owner', 'Block the door', 'Say it loudly so others hear', 'Follow them outside'],
+        { t: 'The pocket', q: 'You think someone just put something in their pocket.', a: ['Stay friendly, offer help near them, note what you saw, tell the owner', 'Ask them politely to empty their pockets before they leave', 'Quietly stand by the door so they know you saw', 'Follow them outside to get the store\'s description of the car'],
           learn: 'Friendly attention stops most theft. Never block, accuse or chase: nothing on the shelf is worth you getting hurt.' },
-        { t: 'Lights out', q: 'The power goes out in the middle of the afternoon.', a: ['Keep everyone calm and safe, take cash sales on paper, message the owner', 'Send everyone home and leave', 'Keep trying the card reader', 'Keep selling on the card reader and wait for it to come back'],
+        { t: 'Lights out', q: 'The power goes out in the middle of the afternoon.', a: ['Keep everyone calm and safe, take cash sales on paper, message the owner', 'Ask everyone to leave, lock up and go home: nobody can buy anything', 'Take card numbers on paper and run them when the power is back', 'Keep selling on the card reader: it has a battery and will catch up'],
           learn: 'Safety, then a paper record so no sale is lost, then the owner. The emergency page says who else to call.' },
-        { t: 'Over your limit', q: 'An upset customer wants a refund that\'s over the amount you\'re allowed to give.', a: ['Listen, say what you can do now, and use "Need a decision?" for the rest', 'Give it anyway: happy customers matter most', 'Say no, it\'s policy', 'Argue until they leave'],
+        { t: 'Over your limit', q: 'An upset customer wants a refund that\'s over the amount you\'re allowed to give.', a: ['Listen, say what you can do now, and use "Need a decision?" for the rest', 'Give the full refund: one upset customer costs more than the money', 'Explain kindly that the store policy doesn\'t allow it, and offer store credit for the full amount', 'Tell them the owner will call, and give nothing until then'],
           learn: 'Listening first takes the heat out. Your limit is the owner\'s answer, already given; the rest goes to them, with the customer\'s number.' },
       ] },
   };
@@ -400,8 +411,14 @@
   }
   function finish(v, id, room, g, p) {
     const secs = Math.round((Date.now() - g.start) / 1000), best = id !== 'whatifs' ? g.stars : g.right;
-    if (!g.won) { g.won = true; g.wonAt = Date.now(); g.secs = secs;
-      if (p) { const r = wk(p).rooms[id] = wk(p).rooms[id] || {}; r.at = new Date().toISOString(); r.tries = (r.tries || 0) + 1; r.best = Math.max(r.best || 0, best); r.secs = r.secs ? Math.min(r.secs, secs) : secs; A.save(); } }
+    const fresh = !g.won;
+    if (fresh) { g.won = true; g.wonAt = Date.now(); g.secs = secs; }
+    // Record it on every draw of the results until it is really in the week (round 5: a 5 of 5 vanished after a reload,
+    // when the first save was overwritten or the week wasn't found at that moment).
+    if (p) { const r = wk(p).rooms[id] = wk(p).rooms[id] || {};
+      if (fresh || !(r.best >= best) || !r.at || Date.parse(r.at) < g.wonAt - 1000) {
+        if (fresh || !r.at || Date.parse(r.at) < g.wonAt - 1000) { r.at = new Date(g.wonAt).toISOString(); r.tries = (r.tries || 0) + 1; }
+        r.best = Math.max(r.best || 0, best); r.secs = r.secs ? Math.min(r.secs, g.secs) : g.secs; A.save(); } }
     const mins = Math.floor(g.secs / 60) + ':' + String(g.secs % 60).padStart(2, '0');
     v.append(h('div', { class: 'card rw-win' + (id === 'closing' ? ' rw-dark' : '') }, h('h2', null, id === 'closing' ? '🌙 Lights out.' : id === 'sale' ? '🧾 First sale, done right.' : (g.right >= 4 ? '⚡ Handled.' : '⚡ Good practice.')),
       h('p', null, id === 'sale' ? 'Right total, right change, counted back so nobody can argue, a scam stopped and a return handled kindly. The real register\'s buttons are on the store\'s register guide; the thinking is the same.' : id === 'closing' ? 'The drawer\'s right, Lori gets her call, the reorder makes money, everyone\'s safe and the alarm is set. The store is ready for tomorrow.'
@@ -466,5 +483,6 @@
   if (window.SSBasicsData) SSBasicsData.learnAt = Object.assign(SSBasicsData.learnAt || {}, { runweek: ['skills'] });
   // Home's "Do this next" card offers it too (round 3: four of four bots only found it on the challenge page).
   const askHere = near => { const p = myWeek(); if (p) askBox(near.closest('main') || document.body, p, near); };
-  A.runWeek = { DAYS, ROOMS, score, passed, wk, myWeek, askHere };
+  const logAsk = (why, gap) => { const p = myWeek(); if (p) ask(p, why, gap); }; // I need the owner (frontdesk.js) counts here too
+  A.runWeek = { DAYS, ROOMS, score, passed, wk, myWeek, askHere, logAsk };
 })();

@@ -20,7 +20,62 @@
 
   // How-to questions the app already answers step by step (zero-experience test, Dec 10: "which button for cash?" got a
   // vague answer). These are answered right here, from the same steps the screen shows, without using a question.
+  // The store's own rule for a Need a decision? situation, else the starter rule
+  const ruleSay = id => {
+    const sit = ((window.SSReferee || {}).SITUATIONS || []).find(x => x[0] === id),
+      key = (sit && sit[4]) || id,
+      mine = A.storeRules && A.storeRules().find(x => x.sid === key),
+      start = ((window.SSReferee || {}).RULES || []).find(x => x[0] === key);
+    return (
+      (mine && mine.rule) || (start && start[2]) || "The store's rule for this is on Need a decision?. Open it below."
+    );
+  };
   const HOWTO = [
+    // Round 7 (Dec 11): these went to the wrong answer or nowhere. Each opens the store's rule on Need a decision?.
+    ...[
+      [
+        /\b(uncomfortable|creepy|creep|harass\w*|hitting on|following me|won'?t leave me alone)\b|\b(asks?|asking|wants?)\b.*\b(my|personal) (phone )?(number|address|instagram|snap)\b/i,
+        'uncomfortable',
+      ],
+      [/\bdeclined?\b|\bcard (didn'?t|doesn'?t|won'?t) (go through|work)\b/i, 'declined'],
+      [/\b(hold|holds|layaway|lay away|put (it|them|these|books?) (aside|back))\b(?!.*\b(phone|line)\b)/i, 'holds'],
+      [/\btax[- ]?exempt\w*|\bexemption\b|\bs-?211\b|\bno (sales )?tax\b/i, 'taxexempt'],
+      [/\bgift[- ]?(wrap\w*|receipt)|\bwrap (it|this|them|a gift)\b/i, 'giftwrap'],
+      [/\b(film|filming|video|tiktok|youtube|vlog|photo ?shoot|take (photos|pictures))\b/i, 'filming'],
+      [/\b(raffle|sponsor\w*|fundraiser|silent auction)\b|\bdonat\w*\b(?!.*\bbooks?\b)/i, 'donation'],
+    ].map(([re, id]) => ({ re, href: '#/away/' + id, t: 'Need a decision?', say: () => ruleSay(id) })),
+    ...[
+      [
+        /\b(lost|missing|can'?t find)\b.*\b(child|kid|son|daughter|boy|girl|toddler)\b|\b(child|kid)\b.*\b(lost|missing)\b/i,
+        'lostchild',
+      ],
+      [/\b(steal|stealing|stole|shoplift\w*|theft|pocket(ed)?|took .* without paying|backpack)\b/i, 'theft'],
+      [
+        /\b(register|tablet|ipad|pos|screen|power)\b.*\b(dead|frozen|won'?t (turn on|work|start)|not working|down|out|flicker\w*)\b|\bpower (out|outage|flicker)/i,
+        'registerdown',
+      ],
+      [
+        /\b(personal )?(check|cheque)s?\b(?!\s+(out|in|on|it|if|the|that|what|whether|for|again))[^.?]*\b(pay|take|accept)|\b(pay|paying|take|accept)\b.*\b(by|with|a) (personal )?(check|cheque)\b|\b(take|accept|cash) (personal )?(checks|cheques)\b/i,
+        'check',
+      ],
+      [
+        /\b(pick(ing)? up|collect\w*)\b.*\b(friend|someone else|for (her|his|their|my|a) \w+)\b|\b(friend|someone else)'?s? order\b/i,
+        'pickupother',
+      ],
+      [
+        /\b(sell|selling|buy|donate|donating|trade)\b.*\b(used books?|box of books|old books|books to (sell|you))\b|\bhow much (will|do) (you|we) pay\b/i,
+        'buyused',
+      ],
+      [
+        /\b(website|online|web) (order|purchase)\b.*\b(return|refund)|\b(return|refund)\b.*\b(online|website|web)\b/i,
+        'webreturn',
+      ],
+    ].map(([re, id]) => ({
+      re,
+      href: '#/away/' + id,
+      t: 'Need a decision?',
+      say: () => ruleSay(id),
+    })),
     {
       re: /\b(ring(ing)? (it |them |this |a sale )?up|cash (sale|button)|pay(ing|s)? (with |in |by )?(cash|card)|which button|register|checkout|check out a customer|take (a )?payment|pos)\b/i,
       href: '#/ringup',
@@ -63,7 +118,14 @@
       href: '#/ringup',
       t: 'Ring up a sale',
       say: () =>
-        "Feel it, tilt it, check the strip (Cash training shows how). Leave the bill on top of the drawer until you've counted their change back, then put it under the tray. If it doesn't feel right, politely say you can't take it and ask for a smaller bill or a card.",
+        "Early in the day the drawer is short on change, so first ask nicely: \"Do you have anything smaller, or a card?\" No? Try to make it work. Check a $50 or $100: feel it, tilt it, check the strip, or use the counterfeit pen if the store has one (Cash training shows how). Leave the bill on top of the drawer until you've counted their change back, then put it under the tray. Can't make change, or it doesn't feel right? Politely say so and offer card instead.",
+    },
+    {
+      re: /\b(half|part|split|some)\b.*\b(cash|card)\b.*\b(card|cash)\b|\b(two|both) (ways|payments)\b/i,
+      href: '#/ringup',
+      t: 'Ring up a sale',
+      say: () =>
+        'Ring it up, tap Checkout, then Cash and type only the cash part. The register shows what is left: tap Card for that. Only the cash part goes in the drawer.',
     },
     // Bot playtest round 2 (Dec 10): returns and a short drawer were answered nowhere a new person looked.
     {
@@ -82,10 +144,10 @@
     },
     {
       re: /\b(alarm|door code|keys?|lock(ed)? out|can'?t get in)\b/i,
-      href: '#/teamvoice',
-      t: 'Tell the owner or a manager',
+      href: '#/needowner',
+      t: 'I need the owner',
       say: () =>
-        "The alarm code and keys come from the owner or a shift lead, never from the app. If you don't have them yet, tell the owner or a manager before your first opening shift.",
+        "Open Today's checklist (Opening): the Opening alone box says where the key is, where the alarm panel is, how you get the code and who to text. The code itself is never in the app. Nothing written there yet? Don't open alone: text the owner and tap I need the owner.",
     },
   ];
   // Store words, in plain English (same test: float, paid-out, drop limit, margin, shrink were never explained).
@@ -112,6 +174,16 @@
   const howto = q => word(q) || HOWTO.find(x => x.re.test(q));
   A.askLocal = howto; // away.js "Something else" answers from the same list
 
+  // The app's own answers, sent along so the assistant says the same thing the screens do.
+  const appHelp = () =>
+    [
+      ...HOWTO.map(x => x.t + ' (' + x.href + '): ' + x.say()),
+      ...Object.entries(WORDS).map(([k, v]) => k + ': ' + v),
+      ...((A.ringSteps && A.ringSteps.stuck) || []).map(x => (Array.isArray(x) ? x.join(': ') : String(x))),
+    ]
+      .join('\n')
+      .slice(0, 8000);
+  A.askHelp = appHelp;
   // What the assistant sees: real turns only (no failed tries, and no links).
   const sendable = () =>
     chat
@@ -156,6 +228,7 @@
           messages: sendable(),
           site: S().site,
           today: now.toDateString() + ' ' + now.toTimeString().slice(0, 5),
+          appHelp: appHelp(),
         },
       });
       if (error) {
@@ -173,6 +246,9 @@
         // Never a silent dead end (bot playtest round 2): keep the question on screen and say where to go now.
         const r = j.error === 'busy' ? {} : await A.fnErr('ask', error, j);
         if (r.fix && S().tier === 'owner') A.fixToast(r);
+        // Round 7 (Dec 11): "Ask" was a dead end until the owner switches it on. The question still reaches the owner.
+        const kept = j.error !== 'busy' && navigator.onLine !== false && A.knowAsk;
+        if (kept) A.knowAsk(q);
         chat.push({
           role: 'assistant',
           content:
@@ -181,13 +257,24 @@
               : navigator.onLine === false
                 ? "You look offline, so I can't look that up. "
                 : "I can't answer questions like that right now (the owner hasn't switched the assistant on yet). ") +
-            "Money or customer calls (refunds, discounts, deposits, a short drawer) are in Need a decision?, with the owner's own answers. For anything else, tell the owner or a manager.",
+            (kept ? "I've put your question on the owner's list so it gets answered. " : '') +
+            "Money or customer calls (refunds, returns, checks, a lost child, a short drawer) are in Need a decision?, with the owner's own answers. Can't wait? Use I need the owner.",
           link: { href: '#/away', t: 'Need a decision?' },
           fail: true,
         });
         return;
       }
       chat.push({ role: 'assistant', content: data.answer });
+      // The assistant says GAP when the store has no written rule for this. The owner gets it on Teach your store.
+      if (data.gap && A.knowAsk) {
+        A.knowAsk(q);
+        chat.push({
+          role: 'assistant',
+          content: "This one isn't written down for your store yet, so I added it to the owner's list.",
+          link: { href: '#/away', t: 'Need a decision?' },
+          fail: true,
+        });
+      }
       A.timing && A.timing.unit(1);
       left = data.limit - data.used;
     } finally {

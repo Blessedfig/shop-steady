@@ -19,12 +19,15 @@ const PORT = Number(process.env.PT_PORT || P.port);
 let br, ctx, page, n = 0, errs = [], shots = 0;
 const log = o => fs.appendFileSync(path.join(OUT, 'steps.jsonl'), JSON.stringify(Object.assign({t:new Date().toISOString(), n}, o)) + '\n');
 
+const T0 = Date.now(); // when this driver started: the persona's clock runs from P.clock since then
 async function open(fresh){
   if (ctx) await ctx.close().catch(() => {});
   ctx = await B.newDevice(br, ROOT, P.device.mobile ? {viewport:P.device.viewport, hasTouch:true, isMobile:true, deviceScaleFactor:1} : {viewport:P.device.viewport});
   page = await ctx.newPage();
   // A persona can start at a time of day (P.clock = 'HH:MM', today): the app's clock starts there and runs on.
-  if (P.clock){ const d = new Date(); const [hh, mm] = P.clock.split(':').map(Number); d.setHours(hh, mm, 0, 0); await page.clock.install({time:d}); }
+  // The clock keeps running across reopen/newdevice (it used to jump back to P.clock, so a punch made "before" now
+  // looked like the future: "Clock times have to be for right now", and newer saves looked older).
+  if (P.clock){ const d = new Date(); const [hh, mm] = P.clock.split(':').map(Number); d.setHours(hh, mm, 0, 0); await page.clock.install({time:new Date(+d + (Date.now() - T0))}); }
   page.on('dialog', async d => { errs.push('[browser pop-up ' + d.type() + '] ' + d.message()); log({dialog:d.message()}); d.type() === 'prompt' ? await d.accept(P.promptAnswer || '') : await d.accept(); });
   page.on('pageerror', e => { errs.push('[page error] ' + e.message); });
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errs.push('[console] ' + m.text().slice(0, 200)); });

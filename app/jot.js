@@ -105,8 +105,9 @@
         s.text.slice(0, 60) +
         (s.name ? ' · for ' + s.name : '') +
         (s.contact ? ' · ' + s.contact : '') +
-        (extra && extra.paid ? ' · $' + (+extra.paid).toFixed(2) + ' deposit' : '') +
-        '. It waits under Customer wants.',
+        (extra && extra.needBy && A.fmtDate ? ' · needed by ' + A.fmtDate(extra.needBy) : '') +
+        (extra ? (extra.paid ? ' · $' + (+extra.paid).toFixed(2) + ' deposit' : ' · no deposit') : '') +
+        '. Find it again under Customer pickup (Saved requests).',
     );
     return s;
   }

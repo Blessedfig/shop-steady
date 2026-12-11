@@ -91,7 +91,7 @@
         T('cash','Cash handling','Pass it and the cash drawer opens for you.','#/cashtrain',5,{auto:cashOk}),
         T('open1','Open the store with someone','Tap each step on the checklist as you go.','#/checklists',15,{auto:checklist('open')})]},
       {t:'The counter', tasks:[
-        T('pos','The register','Ringing up, returns and gift cards.','#/course/pos',3,{auto:trained('pos')}),
+        T('pos','The register','Ringing up cash and card sales on the register.','#/course/pos',3,{auto:trained('pos')}),
         T('svc','Customer service','How we greet, help and say no kindly.','#/course/service',4,{basic:true,auto:trained('service')}),
         T('so','Special orders and pickups','Ordering a book in for someone, and handing it over.','#/course/specialorders',4,{auto:trained('specialorders')}),
         T('checkin','Check in a delivery','Count the boxes against the slip and tap what came.','#/checkin',10,{visit:true})]},
@@ -214,6 +214,10 @@
     // 3b. The most urgent gap from the "What am I missing?" checkup (basics.js), managers and up.
     if (isMgr() && A.checkupGaps){ try { const g = A.checkupGaps().filter(x => x.level === 'urgent' || x.level === 'soon');
       if (g.length) return {kind:'gap', kicker:g[0].level === 'urgent' ? 'Worth doing this week' : 'Coming up', t:g[0].t, why:g[0].why, href:g[0].href, more:g.length - 1}; } catch(e){} }
+    // 3b. Nobody can open alone until the owner writes where the key is and how the alarm works (round 5: every bot
+    // stalled at the door). Managers and the owner see this until it's filled in.
+    if (isMgr() && window.SSShifts && SSShifts.openNoteMissing && A.viewOn('checklists')){ try { if (SSShifts.openNoteMissing())
+      return {kind:'gap', kicker:'Before anyone opens alone', t:'Fill in the Opening alone card', why:'Where the key is, the alarm panel and how many seconds, how staff get the code, who to text. Two minutes, and nobody stands at a locked door.', href:'#/checklists'}; } catch(e){} }
     // 4. Today's part of the weekly rhythm.
     const r = rhythmToday(); if (r.length) return {kind:'rhythm', kicker:'Today\'s job', t:r[0].t, href:r[0].href || '', rhythm:r[0], more:r.length - 1};
     return {kind:'clear', kicker:'All caught up', t:'Nothing waiting right now.', why:'Help a customer, face a shelf, or read how this store runs.', href:'#/handbook'};
@@ -225,7 +229,7 @@
     const el = h('section',{class:'card nextup'+(x.kind === 'clear' ? ' calm' : ''),'aria-label':'Do this next'},
       h('span',{class:'nextkick'}, x.kicker), h('h2',{class:'nexttitle'}, x.t), x.why ? h('p',{class:'nextwhy'}, x.why) : null,
       h('div',{class:'row'}, go,
-        x.kind === 'plan' ? h('button',{class:'btn quiet sm nextdid',type:'button',onclick:() => { tick(x.plan, x.task.id, true); toast('Ticked off. On to the next one.'); A.route(); }}, x.task.href === '#/home' ? 'Done for today' : 'I did this') : null,
+        x.kind === 'plan' && !(x.task.auto && !x.task.visit) ? h('button',{class:'btn quiet sm nextdid',type:'button',onclick:() => { tick(x.plan, x.task.id, true); toast('Ticked off. On to the next one.'); A.route(); }}, x.task.href === '#/home' ? 'Done for today' : 'I did this') : null,
         x.kind === 'rhythm' ? h('button',{class:'btn quiet sm nextdid',type:'button',onclick:() => { A.handbook.HB().rhythmDone[x.rhythm.id] = isoDay(new Date()); A.save(); A.route(); }}, 'Done') : null,
         x.min ? h('span',{class:'small nextmin'}, 'About '+x.min+' min') : null,
         A.runWeek && A.runWeek.myWeek() ? h('button',{class:'btn quiet sm nextdid',type:'button',onclick:e => A.runWeek.askHere(e.currentTarget)}, '🙋 I had to ask the owner') : null),
@@ -288,10 +292,12 @@
         h('summary',null, h('span',{class:'rampnum','aria-hidden':'true'}, doneDay ? '✓' : String(i+1)),
           h('span',null, h('b',null, st.tr.unit+' '+(i+1)+': '+x.d.t), h('span',{class:'small muted'}, ' · '+(x.ts.length - x.left.length)+' of '+x.ts.length+' done'))));
       if (x.d.intro) det.append(h('p',{class:'small muted'}, x.d.intro));
-      det.append(h('ul',{class:'ramptasks'}, x.ts.map(t => { const d = isDone(p, t), auto = !p.done[t.id] && d;
+      // A task the app can check (a quiz, a practice room, a checklist) ticks only from the real thing (round 4: one tap
+      // marked What-ifs done after 1 of 5 answers).
+      det.append(h('ul',{class:'ramptasks'}, x.ts.map(t => { const d = isDone(p, t), auto = !p.done[t.id] && d, self = !!t.auto && !t.visit && !d;
         return h('li',{class:d ? 'done' : null},
-          h('input',{type:'checkbox',checked:d,disabled:auto,'aria-label':(d ? 'Done: ' : 'Mark done: ')+t.t,onchange:e => { tick(p, t.id, e.target.checked); A.route(); }}),
-          h('div',null, h('b',null, t.t), h('p',{class:'small muted'}, t.why, t.min ? ' About '+t.min+' min.' : '', auto ? ' Done in the app.' : '')),
+          h('input',{type:'checkbox',checked:d,disabled:auto || self,'aria-label':(d ? 'Done: ' : self ? 'Ticks itself when done: ' : 'Mark done: ')+t.t,onchange:e => { tick(p, t.id, e.target.checked); A.route(); }}),
+          h('div',null, h('b',null, t.t), h('p',{class:'small muted'}, t.why, t.min ? ' About '+t.min+' min.' : '', auto ? ' Done in the app.' : self ? ' Ticks itself when you finish it.' : '')),
           t.href && t.href !== '#/home' && !d ? h('a',{class:'btn ghost sm',href:t.href}, 'Go') : null); })));
       v.append(det);
     });

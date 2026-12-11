@@ -519,7 +519,15 @@
           required: true,
           oninput: touch,
         }),
-        refunds = h('input', { type: 'number', name: 'refunds', min: '0', step: '0.01', value: '0', oninput: touch });
+        refunds = h('input', { type: 'number', name: 'refunds', min: '0', step: '0.01', value: '0', oninput: touch }),
+        // Round 8 (Dec 11): the lessons say "count again, then write it down", but there was nowhere to write it.
+        outNote = h('input', {
+          type: 'text',
+          name: 'outnote',
+          maxlength: '300',
+          placeholder: 'Only if something was off: what happened?',
+          oninput: touch,
+        });
       let posCash = null,
         warned = false,
         offWarned = -1; // the register's own cash figure, when Shopify is connected
@@ -534,6 +542,7 @@
         ),
         h('label', { class: 'f' }, 'Cash sales on the register this shift ($)', sales),
         h('label', { class: 'f' }, 'Cash refunds given ($)', refunds),
+        h('label', { class: 'f' }, 'Note for the manager (optional)', outNote),
       );
       // Shopify connected: fill the cash sales from the POS orders since this drawer was counted in (one total,
       // through till_cash() in supabase/till-cash.sql, so staff never read the orders themselves). The person checks
@@ -591,6 +600,22 @@
             // An empty or far-off count is checked once before it goes down as over or short (round 3: an empty
             // form became "$150 short" for good).
             const want = expected(Object.assign({}, o, { sales: r2(+sales.value), refunds: r2(+refunds.value || 0) }));
+            // Off by even a little (within the store's limit): one calm "count again?" before it is kept (round 8:
+            // $1 short saved at once, then the toast said to recount).
+            if (
+              Math.abs(tot - want) >= 0.005 &&
+              Math.abs(tot - want) <= Math.max(st.allow, 0.004) &&
+              offWarned !== tot
+            ) {
+              offWarned = tot;
+              outNote.focus();
+              return toast(
+                'You are ' +
+                  money(Math.abs(tot - want)) +
+                  (tot > want ? ' over' : ' short') +
+                  '. Count once more, bill by bill. Same number? Write a few words in the note if you know why, then tap Finish my drawer again. Small differences happen.',
+              );
+            }
             if (Math.abs(tot - want) > Math.max(st.allow, 0.004) && offWarned !== tot) {
               offWarned = tot;
               return toast(
@@ -605,6 +630,7 @@
               o.salesFlag = 'Cash sales typed as ' + money(o.sales) + '; the register said ' + money(posCash) + '.';
             o.refunds = r2(+refunds.value || 0);
             o.outTotal = tot;
+            if (outNote.value.trim()) o.outNote = outNote.value.trim();
             o.outCount = c;
             o.expected = expected(o);
             o.diff = r2(tot - o.expected);
@@ -636,7 +662,7 @@
           },
           'Count after you take the reading from the register.',
           'ss-till-out-' + o.id,
-          [sales, refunds],
+          [sales, refunds, outNote],
         ),
       );
       v.append(outCard);
@@ -675,6 +701,7 @@
                       ' · counted ' +
                       money(x.outTotal),
                   ),
+                  x.outNote ? h('p', { class: 'small' }, 'Note: ' + x.outNote) : null,
                   h(
                     'span',
                     null,
