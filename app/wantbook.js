@@ -1021,6 +1021,7 @@
         status.textContent = '';
         if (r.items.length) {
           d.cands = null;
+          d.scrollTo = 'wb-quick';
           return redraw();
         }
       }
@@ -1132,12 +1133,21 @@
     const dc = declinesCard();
     if (dc) v.append(dc);
     if (S().tier === 'owner') v.append(permsCard());
+    // Bring the answer into view (Dec 11: on a phone it landed below the fold and looked like nothing happened).
+    if (d.scrollTo) {
+      const id = d.scrollTo;
+      d.scrollTo = null;
+      setTimeout(() => {
+        const el = document.getElementById(id);
+        if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }, 60);
+    }
   }
   // The fast lookup's answer: the likely book big, a few others small, and "Not it?" for the full edition search.
   function quickCard(d, redraw, findAll) {
     const r = d.quick,
       BL = window.SSBookLookup;
-    const box = h('div', { class: 'card grid' }, h('h2', null, '3. Is this the one?'));
+    const box = h('div', { class: 'card grid', id: 'wb-quick' }, h('h2', null, '3. Is this the one?'));
     if (r.say)
       box.append(h('p', { class: 'wb-say', style: 'font-size:1.1rem' }, h('b', null, 'Ask them: '), '“' + r.say + '”'));
     if (r.note) box.append(hint(r.note));
@@ -1153,6 +1163,7 @@
       if (x.list) d.list = +x.list;
       const m = d.mine && d.mine[x.isbn];
       if (m && m.onhand > 0) d.shelf = m.onhand;
+      d.scrollTo = 'wb-tell'; // the price and the words, not the vendor list, are what they need next
       fill(d).then(redraw);
     };
     r.items.forEach((x, n) => {
@@ -1891,7 +1902,7 @@
       card.append(
         h(
           'div',
-          { class: 'card soft' },
+          { class: 'card soft', id: 'wb-tell' },
           h('h3', null, '4. Tell them'),
           h(
             'div',

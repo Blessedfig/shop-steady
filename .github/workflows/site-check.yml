@@ -46,6 +46,8 @@ jobs:
         run: node shop-steady/tests/reorder-test.js
       - name: Order a book for a customer (needed-by, used, staff limits)
         run: node shop-steady/tests/wantbook-test.js
+      - name: Fast customer order (series asks, newest book, Faire shop prices, pay link)
+        run: node shop-steady/tests/fastorder-test.js
       - name: Talk it through (counter conversation, lanes, postage at cost, auto-order limit)
         run: node shop-steady/tests/talkorder-test.js
       - name: Emotes (6 cast x 6 faces)

@@ -280,3 +280,15 @@ footer nav a{min-height:40px}
 .credits{margin-top:.5rem}
 .credits .stats{margin:1rem 0}
 @media (prefers-reduced-motion:reduce){.areas a.card{transition:none}.areas a.card:hover{transform:none}}
+
+/* Customer orders: the fast order section (Dec 11 2026) */
+.fast{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(1.5rem,4vw,3rem);align-items:start}
+.fast .stack{display:grid;gap:1rem}
+.fast-steps{margin:0;padding-left:1.3rem;display:grid;gap:.6rem}
+.fast-steps li{padding-left:.2rem}
+.fast-facts{gap:.6rem}
+.fast-facts p{margin:0}
+.fast-video{margin:0;display:grid;gap:.6rem;justify-items:center}
+.fast-video video{width:100%;max-width:330px;height:auto;border-radius:28px;border:8px solid var(--pine);background:var(--pine-soft);box-shadow:var(--shadow)}
+@media (max-width:860px){.fast{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.fast-video video{animation:none}}
