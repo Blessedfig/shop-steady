@@ -5,7 +5,7 @@
 # tests/sql-apply.sh checks that the built file matches its parts and applies cleanly, twice.
 set -euo pipefail
 SB="$(cd "$(dirname "$0")/.." && pwd)/supabase"
-PARTS=(go-live books handover secure customers papers facts)
+PARTS=(go-live books handover secure customers papers facts online-safe)
 OUT="$SB/go-live-everything.sql"
 {
 cat <<'HEAD'

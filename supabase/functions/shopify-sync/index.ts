@@ -17,6 +17,7 @@
 //          shopify_changes to Shopify, one by one, and records what happened.
 //   apply-auto (the product-fix timer, header x-sync-key): sends only changes made by a product-fix rule the owner
 //          switched to automatic (see supabase/product-fix.sql).
+//   online-miss (front desk and up): an online book nobody could find; tags it not-online and hides it at once.
 //   online (owner only): switches products on or off for the Online Store channel to match the owner's rules
 //          (online-store.sql); online-undo reverses chosen changes. With the rules on "Run on its own", each
 //          product export is followed by the same step.
@@ -90,7 +91,8 @@ Deno.serve(async (req) => {
     if (!u?.user?.email) return json({ error: "signin" }, 401);
     const { data: r } = await asUser.rpc("my_role");
     role = String(r ?? "");
-    if (role !== "owner" && role !== "manager") return json({ error: "manager-only" }, 403);
+    // Front desk (staff, lead) may only report an online book they couldn't find ("online-miss").
+    if (role !== "owner" && role !== "manager" && !(action === "online-miss" && (role === "staff" || role === "lead"))) return json({ error: "manager-only" }, 403);
     who = u.user.email.toLowerCase();
   }
   if (!conn?.access_token || !conn.shop) return json({ error: "not-connected" }, 409);
@@ -325,6 +327,27 @@ Deno.serve(async (req) => {
     }
     await log("online-undo", !errs.length, `${done} undone by ${who}` + (errs.length ? " · " + errs[0] : ""));
     return json({ undone: done, failed: errs.length });
+  }
+
+  // ---------- an online book nobody could find on the shelf (front desk and up) ----------
+  // body: { action:"online-miss", product_id: 123, title:"…" }. Tags it "not-online" (so the rules don't switch it
+  // back) and takes it off the Online Store at once, so nobody else can order it. The count is fixed by a recount.
+  if (action === "online-miss") {
+    if (who === "timer") return json({ error: "desk-only" }, 403);
+    const pid = Math.round(Number(body.product_id));
+    if (!(pid > 0)) return json({ error: "product_id" }, 400);
+    const gid = "gid://shopify/Product/" + pid, title = String(body.title ?? "").slice(0, 300);
+    await gql(TAGS_ADD, { id: gid, tags: ["not-online"] });
+    const pub = await onlinePub();
+    let err = "";
+    if (pub) {
+      const d = await gql(UNPUBLISH, { id: gid, pub });
+      err = (d.publishableUnpublish.userErrors ?? []).map((x: { message: string }) => x.message).join("; ");
+    } else err = "no Online Store permission: tagged not-online only";
+    if (!err || !pub) await admin.from("shopify_variants").update({ online: pub ? false : null }).eq("product_id", pid);
+    await admin.from("online_changes").insert({ product_id: pid, title, action: "hide", reason: "Not found on the shelf", status: err && pub ? "failed" : "applied", error: err || null, by_whom: who });
+    await log("online-miss", !err, `${title || pid} hidden by ${who}` + (err ? " · " + err : ""));
+    return json({ hidden: !err, note: err || null });
   }
 
   // ---------- create a product from a catalog title (manager or owner) ----------
