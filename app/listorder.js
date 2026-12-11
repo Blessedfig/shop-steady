@@ -751,6 +751,7 @@
           cost: 0,
           unpriced: 0,
           min: +c.min || 0,
+          ship: +c.ship || 0,
         });
       gr.items.push(it);
       const n = +it.qty || 1;
@@ -760,6 +761,7 @@
     });
     Object.values(out).forEach(gr => {
       gr.toMin = gr.min ? Math.max(0, r2(gr.min - gr.cost)) : 0;
+      gr.toShip = gr.ship ? Math.max(0, r2(gr.ship - gr.cost)) : 0;
     });
     return Object.values(out).sort((a, b) => b.open - a.open || CHECK_ORDER.indexOf(a.ch) - CHECK_ORDER.indexOf(b.ch));
   }
@@ -2354,8 +2356,22 @@
             (gr.unpriced ? ' (+ ' + gr.unpriced + ' not priced yet)' : '') +
             (gr.min
               ? ' · minimum ' + money(gr.min) + (gr.toMin ? ': ' + money(gr.toMin) + ' to go' : ' reached ✓')
+              : '') +
+            (gr.ship
+              ? ' · free shipping at ' +
+                money(gr.ship) +
+                (gr.toShip ? ': ' + money(gr.toShip) + ' to go' : ' reached ✓')
               : ''),
         ),
+        gr.toMin || gr.toShip
+          ? h(
+              'p',
+              { class: 'small muted' },
+              'Short of the ' + (gr.toMin ? 'minimum' : 'free-shipping line') + '? ',
+              h('a', { href: '#/buybudget' }, 'Buying budget'),
+              ' suggests what to add from this vendor, paid from the free money.',
+            )
+          : null,
       );
       const list = h('div', { class: 'list' });
       gr.items.forEach(it => {
@@ -2727,6 +2743,19 @@
         own.min = +min.value || 0;
         A.save();
       });
+      const ship = h('input', {
+        type: 'number',
+        min: '0',
+        step: '1',
+        value: c.ship ? String(c.ship) : '',
+        placeholder: 'none',
+        style: 'max-width:7rem',
+        'aria-label': c.t + ' free shipping at',
+      });
+      ship.addEventListener('change', () => {
+        own.ship = +ship.value || 0;
+        A.save();
+      });
       box.append(
         h(
           'div',
@@ -2738,6 +2767,7 @@
             h('label', { class: 'f' }, 'Discount off list (%)', off),
             h('label', { class: 'f' }, 'Days to arrive', lead),
             h('label', { class: 'f' }, 'Order minimum ($)', min),
+            h('label', { class: 'f' }, 'Free shipping at ($)', ship),
           ),
           c.open ? null : why,
           k === 'faire'

@@ -25,15 +25,19 @@ const GUIDE = `You are "Ask", the assistant inside Downtown Stube, the app a sma
 You answer questions from the team using the store data you are given, and explain how to do things in the app.
 
 What the app has (a person only sees the parts their level allows):
-- Home. Booksellers (the first level) get big buttons: Today's checklist, Cash drawer, My schedule and pay, Message the owner (Team voice), A customer asked, Cash training.
+- Home. Front desk (the first level) gets big buttons: Today's checklist, Customer wants… (take an order, a quick note, a sold-out item), Customer pickup, Check in a delivery (with "A box nobody expected?"), Cash drawer, My schedule and pay; under More: Ring up a sale (step by step on the Shopify POS register), Tell the owner or a manager, Ask a question, Training.
+- Need a decision? (the owner's stand-in): refunds and returns, discounts, making it right, special orders without a deposit, closing early, emergencies. Inside the owner's limits it says "yes, go ahead" and logs it.
 - Shifts and time clock: weekly schedule, store mode on a shared tablet (tap in with a PIN to clock in or out and see the checklist), opening and closing checklists with "Report not done", timesheets with overtime (managers).
 - Cash drawer: count the drawer in at the start of a shift (set float), log paid-outs and safe drops, count out at the end; the app shows over or short. Cash training must be passed before running the drawer. Safe log for managers.
 - Team voice and customer voice: ideas, needs, gripes (can be anonymous), weekly check-ins, what customers asked for.
 - Notes and logs: quick notes turned into professional notes; employee file notes are managers only.
 - Inventory, Stock count, Receiving (check in shipments from publishers, Faire, Amazon), Vendors and customers, Expenses, Tax records, Shopify (sales, top sellers, reorder hints; managers and owner).
 
-How to answer:
-- Use only the store data below and general retail know-how. If the data doesn't say, say you don't know and where in the app to look. Never make up names, numbers, dates or prices.
+How to answer (many people asking are brand new and have never worked in a store):
+- Answer in this order: 1) the store's own rules and how-tos (handbook rules, knowhow) and the owner's limits; 2) the app's built-in answers below; 3) general good practice, labelled "In most stores…". If the store's rule and general practice differ, the store's rule wins.
+- Give the steps as a short numbered list when there are steps, and name the screen or button to tap.
+- If the store hasn't written down its rule for something that is really the owner's call (money, refunds, discounts, safety, a customer complaint), say plainly that the store hasn't written this down yet, give the safe general step, and point to Need a decision? or the person in charge. Then add one last line exactly like "GAP: <the topic in a few words>" so the app can add it to the owner's list. Use the GAP line only for a missing store rule, not for questions you answered.
+- Never make up names, numbers, dates, prices, codes (alarm, safe, door) or rules. If the data doesn't say, say you don't know and where in the app to look.
 - You cannot change anything. If asked to add, edit or delete something, say which screen to use and the steps.
 - Keep answers short and plain: a few sentences or a short list. Use the person's own words. Dates as "Sat, Nov 29".
 - Only talk about what the asker can see. Never guess or reveal who wrote an anonymous post, anyone's pay or PIN, or anything private about a coworker.
@@ -141,10 +145,11 @@ Deno.serve(async req => {
           "writeoffs",
           "handbook",
           "handmoney",
+          "knowhow",
         ]
       : rank === 2
-        ? ["shifts", "till", "inv", "people", "notes", "receiving", "voice", "handbook"]
-        : ["shifts", "till", "inv", "handbook"];
+        ? ["shifts", "till", "inv", "people", "notes", "receiving", "voice", "handbook", "knowhow"]
+        : ["shifts", "till", "inv", "handbook", "knowhow"];
   const { data: docs } = await db
     .from("app_docs")
     .select("key,data")
@@ -207,6 +212,8 @@ Deno.serve(async req => {
   const siteName = setup?.[site]?.name ?? "the store";
   const who = `The person asking: ${name ?? "a team member"}, level: ${role}. Location: ${siteName}. Today: ${String(body.today ?? "").slice(0, 40) || new Date().toDateString()}.`;
   const tutorial = typeof body.tutorial === "string" ? body.tutorial.slice(0, 12000) : "";
+  // The app's own built-in answers (app/ask.js: register steps, plain words, what to do when things go wrong).
+  const appHelp = typeof body.appHelp === "string" ? body.appHelp.slice(0, 8000) : "";
   const context = `<store_data>\n${parts.join("\n\n") || "(no data yet)"}\n</store_data>`;
 
   const client = new Anthropic({ apiKey });
@@ -217,6 +224,7 @@ Deno.serve(async req => {
       output_config: { effort: "low" },
       system: [
         { type: "text", text: GUIDE },
+        ...(appHelp ? [{ type: "text" as const, text: "<app_answers>\n" + appHelp + "\n</app_answers>" }] : []),
         { type: "text", text: context, cache_control: { type: "ephemeral" } },
         { type: "text", text: who },
         // asked from inside a lesson or how-to guide (app/learnkit.js): that tutorial is the main reference
@@ -236,12 +244,25 @@ Deno.serve(async req => {
     });
     if (res.stop_reason === "refusal")
       return json({ answer: "I can't help with that one. Try asking the owner.", used: take.used, limit: take.limit });
-    const text = res.content
+    let text = res.content
       .filter(b => b.type === "text")
       .map(b => (b as { text: string }).text)
       .join("\n")
       .trim();
-    return json({ answer: text || "I don't have an answer for that.", used: take.used, limit: take.limit });
+    // "GAP: topic" = the store hasn't written this rule down; the app adds it to the owner's list (app/ask.js).
+    let gap = "";
+    text = text
+      .replace(/^\s*GAP:\s*(.+)\s*$/im, (_m, t: string) => {
+        gap = String(t).trim().slice(0, 120);
+        return "";
+      })
+      .trim();
+    return json({
+      answer: text || "I don't have an answer for that. Ask the owner or the person in charge.",
+      gap,
+      used: take.used,
+      limit: take.limit,
+    });
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
     if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);

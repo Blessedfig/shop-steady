@@ -94,7 +94,7 @@
     if (!A.demo && A.sb && A.viewOn('ask')) return askAI(q);
     return {t:'I don\'t know that one yet. '+(A.demo ? 'Once you\'re signed in, I can look it up in the store\'s own records.' : 'A manager will, and if it\'s something people ask a lot, it belongs in "How this store runs".'),
       acts:A.knowAsk && A.viewOn('knowhow') ? [['Ask the owner to write it down', () => { A.knowAsk(q); toast('Sent. The owner sees it on Teach your store, and the answer lands in How we do it here.'); }], ['How this store runs','#/handbook']]
-        : [['Ask a manager','#/teamvoice'], ['How this store runs','#/handbook']]};
+        : [['I need the owner','#/needowner'], ['How this store runs','#/handbook']]};
   }
   function nextReply(){ const R = window.SSRamp, x = R && R.nextUp(); if (!x) return {t:'Nothing waiting. Nice.'};
     return {t:(x.kicker ? x.kicker+': ' : '')+x.t+(x.why ? '\n'+x.why : ''), acts:x.href && x.href !== '#/home' ? [['Go', x.href]] : []}; }
@@ -107,7 +107,7 @@
     const calls = hb ? hb.contacts.filter(c => c.name) : [];
     const lines = ['If anyone could get hurt, or there\'s fire, gas or water near power: call 911 first.'];
     if (calls.length) lines.push('Who to call: '+calls.map(c => c.role+' '+c.name).join(' · '));
-    return {t:lines.join('\n'), list:hits, acts:[['Tell the owner','#/teamvoice']]};
+    return {t:lines.join('\n'), list:hits, acts:[['I need the owner','#/needowner']]};
   }
   function customerReply(){
     const acts = [['They want a book we don\'t have','#/jot'], ['They\'re picking up an order','#/pickup'], ['They asked for something we don\'t carry','#/custvoice']];
@@ -119,7 +119,7 @@
     try {
       const now = new Date();
       const {data, error} = await A.sb.functions.invoke('ask', {body:{messages:msgs, site:S().site, today:now.toDateString()+' '+now.toTimeString().slice(0,5)}});
-      if (error){ const r = await A.fnErr('ask', error, {}); return {t:'I couldn\'t look that up just now ('+r.msg+').', acts:[['Ask a manager','#/teamvoice']]}; }
+      if (error){ const r = await A.fnErr('ask', error, {}); return {t:'I couldn\'t look that up just now ('+r.msg+').', acts:[['I need the owner','#/needowner']]}; }
       return {t:data.answer, ai:true};
     } catch(e){ return {t:'I couldn\'t reach the store\'s records. Try again in a minute.'}; }
   }

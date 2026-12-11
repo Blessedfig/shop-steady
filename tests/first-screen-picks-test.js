@@ -36,7 +36,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   await page.goto('https://shop.test/shop-steady/app/?demo#/home'); await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
   // 2: header = the store's name
   const names = await page.evaluate(() => { const S = SSApp.state(); S.tier = 'owner'; S.setup = S.setup || {}; S.setup[S.site] = Object.assign({}, S.setup[S.site], { quick: { step: 5, done: true } });
-    SSApp.save && SSApp.save(); SSApp.route(); return [document.getElementById('brandName').textContent, SSApp.site().name]; });
+    SSApp.save && SSApp.save(); SSApp.route(); return [(document.querySelector('header .brand .brand-store') || {}).textContent, SSApp.site().name]; });
   ok(names[0] === names[1] && names[0] !== 'Downtown Stube', '2: the header names the store (' + names[0] + ')');
   // 1: the nudge shows as a line on Today, and opens the dialog only when tapped
   await page.evaluate(() => { SSApp.pwNudge = { open: done => { window.__opened = 1; done(); }, later: () => { window.__later = 1; } }; SSApp.route(); });
@@ -52,7 +52,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   ok(sa[3] === '' && sa[4] === '', '4: the shop\'s own web address is caught with a plain hint, not sent to Shopify');
   // 3: the timing note's own words
   const tj = fs.readFileSync(path.join(ROOT, 'app', 'timing.js'), 'utf8');
-  ok(!/No names are kept/.test(tj) && /Ticks on a checklist still show who did each step/.test(tj), '3: the timing note no longer says "no names are kept" beside named ticks');
+  ok(!/No names are kept/.test(tj) && /your name only shows where you did the work/.test(tj), '3: the timing note no longer says "no names are kept" beside named ticks');
   ok(errs.length === 0, 'No page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   await br.close(); end();
 })().catch(e => { console.log('FAIL ' + e.message); fails++; end(); });

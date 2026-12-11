@@ -514,6 +514,7 @@
     'lesson:wantbook':{ids:['anderson2006','gneezy2014','fmi2002','abacus18'], note:'Speed and an honest date are what the studies back; the lead-response figure is about web inquiries, not book customers.'},
     'lesson:bookmix':{ids:['raffaelli2020','chernev2015','fisher1996'], note:'Curation helping independents comes from field interviews; no study tests a percentage aim for a store\'s mix, so the aim is the owner\'s call.'},
     'lesson:keepmin':{ids:['dehoratius2008','fmi2002','anderson2006','sloot2005']},
+    'lesson:buybudget':{ids:['fmi2002','anderson2006','sloot2005','netsuite','abacus18'], note:'Putting back what sold first rests on out-of-stock studies (grocery and general retail). No study tests a monthly buying budget for a small store; the growth share and a month\'s pace are the store\'s own rules.'},
     'lesson:trends':{ids:['fisher1996','sorensen2007','schweitzer2000','makridakis2018'], vs:['viz2025'], note:'The anime boost is an industry observation, and the screen\'s score weights are untested until the 90-day hit rate runs.'},
     'lesson:shelfphoto':{ids:['dehoratius2008','raman2001']},
     'lesson:allin':{ids:['dehoratius2008','raman2001']},

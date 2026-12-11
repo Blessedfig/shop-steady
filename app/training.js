@@ -196,9 +196,11 @@
     v.append(head('Training', c.t, (c.quiz||[]).length ? 'Read it through, then answer '+c.quiz.length+' question'+(c.quiz.length > 1 ? 's' : '')+'.' : 'Read it through, then tap I\'ve read it.'));
     if (p) v.append(h('div',{class:'msg'}, '✓ '+me.n+' finished this on '+A.fmtDate(String(p).slice(0,10))+'. You can read it again any time.'));
     v.append(h('div',{class:'card'}, h('ol',{class:'grid'}, (c.lessons||[]).map(([t,b,why,store]) => h('li',null, h('b',null,t), h('p',{class:'small'},b), whyBox(c, t, why, store))))));
-    if (A.researchBox) v.append(A.researchBox('course:'+c.id, true));
-    const th = A.whyDeep && A.whyDeep(COURSE_WHY[c.id], '🔬 The research behind this course'); if (th) v.append(th);
-    const st = A.storyCard && A.storyCard({course:c.id}); if (st) v.append(st);
+    // The research and owners' stories come AFTER the quick check (rounds 4-6: every bot scrolled past German banks
+    // and Bain figures to reach the quiz). Still one tap away for anyone who wants the why.
+    const later = () => { if (A.researchBox) v.append(A.researchBox('course:'+c.id, ['owner','manager'].includes(A.state().tier)));
+      const th = A.whyDeep && A.whyDeep(COURSE_WHY[c.id], '🔬 The research behind this course'); if (th) v.append(th);
+      const st = A.storyCard && A.storyCard({course:c.id}); if (st) v.append(st); };
     const pass = () => { TR().done[c.id] = TR().done[c.id] || {}; TR().done[c.id][me.n] = new Date().toISOString(); A.save(); toast('Done. Nice work!'); A.go('training'); };
     if (!(c.quiz||[]).length){ v.append(h('button',{class:'btn',type:'button',onclick:pass},'I\'ve read it')); }
     else {
@@ -206,9 +208,11 @@
         opts.map((o, j) => h('label',{class:'checkrow'}, h('input',{type:'radio',name:'q'+i,value:String(j),required:true,onchange:touch}), o)))),
         h('button',{class:'btn',type:'submit'},'Check my answers'));
       f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), wrong = c.quiz.map(([,,a], i) => +d.get('q'+i) === a ? null : i+1).filter(Boolean);
-        if (wrong.length) return toast('Not yet: look again at question'+(wrong.length > 1 ? 's ' : ' ')+wrong.join(', ')+'.'); pass(); });
+        if (wrong.length){ const fs = f.querySelectorAll('fieldset')[wrong[0] - 1]; if (fs) fs.scrollIntoView({block:'center'}); // your right answers stay
+          return toast('Not yet: look again at question'+(wrong.length > 1 ? 's ' : ' ')+wrong.join(', ')+'. Your other answers are kept.'); } pass(); });
       v.append(f);
     }
+    later();
     if (isOwner()) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/courseedit/'+c.id},'Edit this course')));
   }
 

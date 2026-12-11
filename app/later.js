@@ -141,11 +141,13 @@
     'talkorder.js',
     'reorder.js',
     'reinvest.js',
+    'buybudget.js',
     'independence.js',
     'changeline-data.js',
     'changeline.js',
     'trial.js',
-    'timing.js'
+    'timing.js',
+    'runweek.js',
   ];
   window.SSLater = LATER;
   let left = LATER.length;

@@ -2771,6 +2771,28 @@
       ]
     },
     {
+      "id": "sitcom-buybudget-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june",
+        "sam"
+      ],
+      "where": "Buying budget lesson, scene 1 (Cold open)",
+      "camera": "shop-A",
+      "storyboard": true,
+      "redraw_call": [
+        "shop-A",
+        [
+          "walt",
+          "june",
+          "sam"
+        ],
+        "Winter afternoon. Camera A, the shop floor from the back toward the front window. Walt: beside the new releases table, holding a fat glossy catalog high over his head in one hand, other hand in a fist of celebration, his cream mug set down on the table; giddy: big grin, eyes on the catalog. June: facing Walt, holding her tablet up toward him with both hands, its screen facing Walt (we see the back of the tablet); dry: flat mouth, one eyebrow up. Sam: just behind them at a manga shelf with an obvious empty gap at eye level, half turned toward the gap, one hand pointing at it; slowly realizing: mouth open, eyebrows rising. Placement, left to right: Walt, then June, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+      ]
+    },
+    {
       "id": "sitcom-guide-gw",
       "size": "1536x1024",
       "setting": "shop",

@@ -12,10 +12,15 @@
   const isMgr = () => RANK[S().tier] >= RANK.manager;
 
   // ---------- what the app can see ----------
-  const trained = id => c => !!(((S().training || {}).done || {})[id] || {})[c.who];
-  const cashOk = c => !!((S().till || {}).trained || {})[c.who];
+  // Training and the till save the full name ("Kayla Berg"); a plan may say "Kayla" (bot playtest Dec 10). Match the first name too.
+  const byName = (o, who) => !!o && (!!o[who] || Object.keys(o).some(k => o[k] && first(k) === first(who)));
+  const trained = id => c => byName(((S().training || {}).done || {})[id], c.who);
+  const cashOk = c => byName((S().till || {}).trained, c.who);
+  // Done when a whole opening (or closing) list was ticked on one day, not one step (round 3: counting the drawer in
+  // ticked "Open the store" before the store was opened).
   const checklist = part => () => { const ch = (S().shifts || {}).checks || {}, site = S().site;
-    return Object.keys(ch).some(k => k.startsWith(site+':') && Object.keys(ch[k] || {}).some(x => x.startsWith(part))); };
+    const n = window.SSShifts && SSShifts.lists ? (SSShifts.lists()[part] || []).length : 0;
+    return Object.keys(ch).some(k => k.startsWith(site+':') && Object.keys(ch[k] || {}).filter(x => x.startsWith(part)).length >= Math.max(1, n)); };
   const lastExport = () => !!S().lastExport;
   const decided = () => (S().decisions || []).some(x => x.site === S().site);
   const teamAdded = () => (((S().shifts || {}).team || {})[S().site] || []).some(p => p.tier !== 'owner' && !/\(sample\)/.test(p.n));
@@ -86,7 +91,7 @@
         T('cash','Cash handling','Pass it and the cash drawer opens for you.','#/cashtrain',5,{auto:cashOk}),
         T('open1','Open the store with someone','Tap each step on the checklist as you go.','#/checklists',15,{auto:checklist('open')})]},
       {t:'The counter', tasks:[
-        T('pos','The register','Ringing up, returns and gift cards.','#/course/pos',3,{auto:trained('pos')}),
+        T('pos','The register','Ringing up cash and card sales on the register.','#/course/pos',3,{auto:trained('pos')}),
         T('svc','Customer service','How we greet, help and say no kindly.','#/course/service',4,{basic:true,auto:trained('service')}),
         T('so','Special orders and pickups','Ordering a book in for someone, and handing it over.','#/course/specialorders',4,{auto:trained('specialorders')}),
         T('checkin','Check in a delivery','Count the boxes against the slip and tap what came.','#/checkin',10,{visit:true})]},
@@ -209,6 +214,10 @@
     // 3b. The most urgent gap from the "What am I missing?" checkup (basics.js), managers and up.
     if (isMgr() && A.checkupGaps){ try { const g = A.checkupGaps().filter(x => x.level === 'urgent' || x.level === 'soon');
       if (g.length) return {kind:'gap', kicker:g[0].level === 'urgent' ? 'Worth doing this week' : 'Coming up', t:g[0].t, why:g[0].why, href:g[0].href, more:g.length - 1}; } catch(e){} }
+    // 3b. Nobody can open alone until the owner writes where the key is and how the alarm works (round 5: every bot
+    // stalled at the door). Managers and the owner see this until it's filled in.
+    if (isMgr() && window.SSShifts && SSShifts.openNoteMissing && A.viewOn('checklists')){ try { if (SSShifts.openNoteMissing())
+      return {kind:'gap', kicker:'Before anyone opens alone', t:'Fill in the Opening alone card', why:'Where the key is, the alarm panel and how many seconds, how staff get the code, who to text. Two minutes, and nobody stands at a locked door.', href:'#/checklists'}; } catch(e){} }
     // 4. Today's part of the weekly rhythm.
     const r = rhythmToday(); if (r.length) return {kind:'rhythm', kicker:'Today\'s job', t:r[0].t, href:r[0].href || '', rhythm:r[0], more:r.length - 1};
     return {kind:'clear', kicker:'All caught up', t:'Nothing waiting right now.', why:'Help a customer, face a shelf, or read how this store runs.', href:'#/handbook'};
@@ -220,9 +229,10 @@
     const el = h('section',{class:'card nextup'+(x.kind === 'clear' ? ' calm' : ''),'aria-label':'Do this next'},
       h('span',{class:'nextkick'}, x.kicker), h('h2',{class:'nexttitle'}, x.t), x.why ? h('p',{class:'nextwhy'}, x.why) : null,
       h('div',{class:'row'}, go,
-        x.kind === 'plan' ? h('button',{class:'btn quiet sm nextdid',type:'button',onclick:() => { tick(x.plan, x.task.id, true); toast('Ticked off. On to the next one.'); A.route(); }}, x.task.href === '#/home' ? 'Done for today' : 'I did this') : null,
+        x.kind === 'plan' && !(x.task.auto && !x.task.visit) ? h('button',{class:'btn quiet sm nextdid',type:'button',onclick:() => { tick(x.plan, x.task.id, true); toast('Ticked off. On to the next one.'); A.route(); }}, x.task.href === '#/home' ? 'Done for today' : 'I did this') : null,
         x.kind === 'rhythm' ? h('button',{class:'btn quiet sm nextdid',type:'button',onclick:() => { A.handbook.HB().rhythmDone[x.rhythm.id] = isoDay(new Date()); A.save(); A.route(); }}, 'Done') : null,
-        x.min ? h('span',{class:'small nextmin'}, 'About '+x.min+' min') : null),
+        x.min ? h('span',{class:'small nextmin'}, 'About '+x.min+' min') : null,
+        A.runWeek && A.runWeek.myWeek() ? h('button',{class:'btn quiet sm nextdid',type:'button',onclick:e => A.runWeek.askHere(e.currentTarget)}, '🙋 I had to ask the owner') : null),
       x.progress ? h('div',{class:'nextbar'}, h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+Math.round(100*x.progress.done/x.progress.all)+'%'})),
         h('a',{class:'small',href:'#/ramp'}, x.progress.done+' of '+x.progress.all+' done · see the whole plan')) : null,
       x.more ? h('p',{class:'small nextmore'}, '+ '+x.more+' more after this') : null);
@@ -247,12 +257,12 @@
   function addForm(v, fold){
     const team = ((S().shifts && S().shifts.team && S().shifts.team[S().site]) || []).map(p => p.n.replace(' (sample)',''));
     const n = h('input',{type:'text',maxlength:'60',placeholder:'Their first name',list:'rampteam',required:true});
-    const tr = h('select',null, [['staff','New hire (3 days)'],['manager','New manager (4 days)'],['owner','Taking over as owner (5 days)'],['founder','Opening a new store (6 stages)']].map(([k, t]) => h('option',{value:k}, t)));
+    const tr = h('select',null, [['staff','New hire (3 days)'],['manager','New manager (4 days)'],['owner','Taking over as owner (5 days)'],['founder','Opening a new store (6 stages)']].concat(TRACKS.week ? [['week','Run the store in a week (7 days, ends with a solo day)']] : []).map(([k, t]) => h('option',{value:k}, t)));
     const d = h('input',{type:'date',value:isoDay(new Date())});
     const md = h('select',null, h('option',{value:'new'},'New to this: show them around'), h('option',{value:'expert'},'Has done this job before: skip the basics'));
     const out = fold ? h('details',{class:'card'}, h('summary',{class:'rampadd'},'Someone new starting? Make them a plan')) : null;
     (out ? (v.append(out), out) : v).append(h('form',{class:fold ? 'grid' : 'card grid',onsubmit:e => { e.preventDefault(); const who = n.value.trim(); if (!who) return;
-      const tier = tr.value === 'founder' || tr.value === 'owner' ? 'owner' : tr.value; const p = add({who, tier, track:tr.value, start:d.value, mode:md.value});
+      const tier = tr.value === 'founder' || tr.value === 'owner' ? 'owner' : tr.value === 'week' ? 'staff' : tr.value; const p = add({who, tier, track:tr.value, start:d.value, mode:md.value});
       toast(who+'\'s plan is ready'); A.go('ramp/'+p.id); }},
       h('h2',null,'Someone new starting?'), h('p',{class:'small muted'},'Taking over a whole store? Use the ', h('a',{href:'#/handover'},'hand-over'), ' first: it writes down how the store runs, then makes the plan.'),
       h('div',{class:'grid g3'}, h('label',{class:'f'},'Name', n, h('datalist',{id:'rampteam'}, team.map(x => h('option',{value:x})))), h('label',{class:'f'},'Plan', tr), h('label',{class:'f'},'First day', d)), h('label',{class:'f'},'Experience', md),
@@ -271,6 +281,7 @@
     v.append(h('div',{class:'seg modeseg',role:'group','aria-label':'How much help'}, [['new','🌱 Show me around'],['expert','🧭 I know my way']].map(([k, t]) =>
       h('button',{type:'button','aria-pressed':String((p.mode || 'new') === k),onclick:() => { p.mode = k; A.save(); if (mine) setMode(k); else A.route(); }}, t))),
       ...(p.mode === 'expert' ? [h('p',{class:'small muted'},'Expert: the basics are skipped and tips stay hidden. The "?" by any title still explains that screen.')] : []));
+    if (p.track === 'week' && A.VIEWS.runweek) v.append(h('div',{class:'card'}, h('b',null,'🏁 Daily checks, practice rooms and the scorecard are on '), h('a',{href:'#/runweek/'+p.id},'the challenge page'), '.'));
     if (st.finished) v.append(h('div',{class:'card rampdone'}, h('h2',null,'🎉 '+(mine ? 'You\'re ready' : p.who+' is ready')),
       h('p',null, p.track === 'founder' ? 'You have built the store most people only dream about, and you know how every part of it works.'
         : 'You know how this store runs, and it\'s written down, so it never depends on one person\'s memory again.'),
@@ -281,10 +292,12 @@
         h('summary',null, h('span',{class:'rampnum','aria-hidden':'true'}, doneDay ? '✓' : String(i+1)),
           h('span',null, h('b',null, st.tr.unit+' '+(i+1)+': '+x.d.t), h('span',{class:'small muted'}, ' · '+(x.ts.length - x.left.length)+' of '+x.ts.length+' done'))));
       if (x.d.intro) det.append(h('p',{class:'small muted'}, x.d.intro));
-      det.append(h('ul',{class:'ramptasks'}, x.ts.map(t => { const d = isDone(p, t), auto = !p.done[t.id] && d;
+      // A task the app can check (a quiz, a practice room, a checklist) ticks only from the real thing (round 4: one tap
+      // marked What-ifs done after 1 of 5 answers).
+      det.append(h('ul',{class:'ramptasks'}, x.ts.map(t => { const d = isDone(p, t), auto = !p.done[t.id] && d, self = !!t.auto && !t.visit && !d;
         return h('li',{class:d ? 'done' : null},
-          h('input',{type:'checkbox',checked:d,disabled:auto,'aria-label':(d ? 'Done: ' : 'Mark done: ')+t.t,onchange:e => { tick(p, t.id, e.target.checked); A.route(); }}),
-          h('div',null, h('b',null, t.t), h('p',{class:'small muted'}, t.why, t.min ? ' About '+t.min+' min.' : '', auto ? ' Done in the app.' : '')),
+          h('input',{type:'checkbox',checked:d,disabled:auto || self,'aria-label':(d ? 'Done: ' : self ? 'Ticks itself when done: ' : 'Mark done: ')+t.t,onchange:e => { tick(p, t.id, e.target.checked); A.route(); }}),
+          h('div',null, h('b',null, t.t), h('p',{class:'small muted'}, t.why, t.min ? ' About '+t.min+' min.' : '', auto ? ' Done in the app.' : self ? ' Ticks itself when you finish it.' : '')),
           t.href && t.href !== '#/home' && !d ? h('a',{class:'btn ghost sm',href:t.href}, 'Go') : null); })));
       v.append(det);
     });
@@ -418,7 +431,8 @@
     if (A.skills && A.skills.knows(id)) return; // they can already do this job alone (skills.js)
     const p = myPlan(), here = location.hash || '#/home';
     let hit = null;
-    if (p){ const st = status(p); st.days.some((x, i) => x.left.some(t => { if (t.href && t.href !== '#/home' && (here === t.href || here.startsWith(t.href+'/'))){ hit = {t, i, st}; return true; } return false; })); }
+    // Only today's day or earlier: never a later day's tip (bot playtest round 2: a Day 7 tip on Day 1).
+    if (p){ const st = status(p); st.days.some((x, i) => (st.cur < 0 || i <= Math.max(st.cur, st.cal - 1)) && x.left.some(t => { if (t.href && t.href !== '#/home' && (here === t.href || here.startsWith(t.href+'/'))){ hit = {t, i, st}; return true; } return false; })); }
     const k = hit ? p.id+':'+hit.t.id : 'screen:'+id, s0 = seen(); if (s0[k]) return;
     const hx = id !== 'home' ? HELP[id] : null, tip = hit ? (hit.t.tip || TIPS[hit.t.href] || hit.t.why) : tipText(hx); if (!tip) return;
     const el = h('aside',{class:'coach',role:'note','aria-label':'Tip'}, h('span',{class:'coachface','aria-hidden':'true'},'💡'),

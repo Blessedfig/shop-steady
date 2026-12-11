@@ -1018,9 +1018,25 @@
   function overview(box, c) {
     const y = c.y,
       set = Math.max(0, c.profit) * c.rate;
+    const noSales = !c.months.some(m => m.sales != null);
     box.append(
       card(
         y + ' at a glance',
+        noSales
+          ? h(
+              'p',
+              { class: 'msg' },
+              'No sales are in the app for ' +
+                y +
+                ' yet, so "profit" below is only your costs, shown as a loss. Connect Shopify (or import Sales over time below) and it becomes real.',
+            )
+          : c.profit < 0
+            ? h(
+                'p',
+                { class: 'small muted' },
+                'The year shows a loss so far, so write-offs only lower tax on other income, or carry to later years. Ask your accountant.',
+              )
+            : null,
         h(
           'div',
           { class: 'grid g3' },
@@ -2827,6 +2843,19 @@
     compute(new Date().getFullYear(), 'all')
       .then(c => {
         c0.lastChild.remove();
+        // Dec 10 check run: with no sales in the app (Shopify not connected), "profit" was just costs with a minus sign.
+        if (!c.months.some(m => m.sales != null))
+          return c0.append(
+            h(
+              'p',
+              null,
+              'No sales are in the app yet, so there is no profit to show. Costs written off so far: ' +
+                money(c.deductions + c.cogs) +
+                '. ',
+              h('a', { href: '#/shopify' }, 'Connect Shopify'),
+              ' and sales fill in by themselves.',
+            ),
+          );
         c0.append(
           h(
             'p',

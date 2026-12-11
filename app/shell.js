@@ -57,6 +57,7 @@
     [/\bnot-member\b/, 'This login is not on the store\'s team list. Ask the owner to add you under Team logins.'],
     [/\bbig-removal\b/, 'That would remove most of a shared list, so it was not saved. A store manager can make big clean-ups.'],
     [/\bpunch-(changed|removed)\b/, 'Finished clock times can only be fixed by a store manager (Timesheets). Nothing was changed.'],
+    [/\bpunch-time-device\b/, 'Your clock-in or clock-out did not save: this device\'s clock looks wrong. Set its date and time to automatic, then clock in again. Your other changes (checklist ticks and the rest) were kept.'],
     [/\bpunch-time\b/, 'Clock times have to be for right now. Ask a store manager to fix an earlier time on Timesheets.'],
     [/\bmfa-first\b/, 'Turn on two-step sign-in for your own login first (Sign-in safety), then sign in again with your code.'],
     [/could not find the function|schema cache|(function|relation) .* does not exist/i, 'This part isn\'t set up in the database yet. The owner runs the setup file for it once in Supabase.'],
@@ -180,9 +181,9 @@
   // Six daily buttons; the rest wait under "More" (critique Dec 6: 17 tiles was too many for the counter).
   // "Customer wants…" is one door for books to order, quick notes, sold-out items and customer comments.
   const SIMPLE = [['checklists','✅','Today\'s checklist'],['cwant','🙋','Customer wants…'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
-                  ['till','💵','Cash drawer'],['schedule','📅','My schedule and pay']];
-  const SIMPLE_MORE = [['stack','📚','Price a stack'],['usedin','🏷️','Price used books'],['turnover','🛏️','Turnover between guests'],['handoff','🔁','Note for next shift'],['teamvoice','💬','Message the owner'],['ask','🙋','Ask a question'],['quests','⭐','Quests and bonuses'],
-                  ['training','🎓','Training'],['knowhow','🏪','How we do it here'],['skills','🪜','What I can do'],['handbook','📖','How this store runs'],['away','🙋','Need a decision?'],['rules','⚖️','Store rules']];
+                  ['till','💵','Cash drawer'],['schedule','📅','My schedule and pay'],['needowner','✋','I need the owner'],['away','🧭','Need a decision?']];
+  const SIMPLE_MORE = [['ringup','🧾','Ring up a sale'],['stack','📚','Price a stack'],['usedin','🏷️','Price used books'],['turnover','🛏️','Turnover between guests'],['handoff','🔁','Note for next shift'],['teamvoice','💬','Ideas and gripes'],['ask','🙋','Ask a question'],['quests','⭐','Quests and bonuses'],
+                  ['training','🎓','Training'],['knowhow','🏪','How we do it here'],['skills','🪜','What I can do'],['handbook','📖','How this store runs'],['rules','⚖️','Store rules']];
   const simple = () => S.tier === 'staff';
   // Front desk tiles show what is waiting behind them ("2 on hold", "3 of 5 done"). A module adds one with
   // SSApp.badges.pickup = () => ({t:'2 on hold', hot:true}); hot ones stand out. Empty or null shows nothing.
@@ -294,14 +295,16 @@
   };
 
   function renderNav(view){
-    // The header names the store you're in (Dec 10: "Downtown Stube" vs the store's name read as two different shops).
-    const bn = $('brandName'); if (bn){ const sn = (site().name || '').trim() || 'Downtown Stube'; if (bn.textContent !== sn){ bn.textContent = sn; bn.classList.toggle('long', sn.length > 14); } }
     const nav = $('nav'); nav.textContent = '';
     if (window.SSAreas && !simple()) return window.SSAreas.nav(nav, view);
     Object.keys(VIEWS).filter(listed).filter(k => k !== 'modules' || S.tier === 'owner')
       .forEach(k => nav.append(h('a',{href:'#/'+k,'aria-current':k===view?'page':null}, icon(k, VIEWS[k].ic), VIEWS[k].t)));
   }
   function fillSwitchers(){ retitle();
+    // The header names the store you're in, with the app's name small (bot playtests: "Downtown Stube" up top and
+    // "Pine Street Books" on every page read as two different places).
+    const br = document.querySelector('header .brand'), sn = site() && site().name;
+    if (br && sn) br.replaceChildren(h('span',{class:'mark','aria-hidden':'true'}), h('span',{class:'brand-txt'}, h('span',{class:'brand-store'}, sn), h('span',{class:'brand-app'}, 'Downtown Stube')));
     const ts = $('tierSel'), ss = $('siteSel'); ts.textContent = ''; ss.textContent = '';
     clampTier();
     D.TIERS.forEach(t => ts.append(h('option',{value:t.id,selected:t.id===S.tier,hidden:RANK[t.id] > myRank(),disabled:RANK[t.id] > myRank()},tierName(t.id))));
@@ -364,6 +367,9 @@
     // Redrawing the screen someone is on (a sync, a save): keep the sections they opened and the page height,
     // so the page doesn't jump back up while they read (Christian, Dec 9: a lesson jumped to the top).
     const keep = back ? new Set(back.open || []) : same ? openParts(main) : null;
+    // A sync redraw (sync.js) keeps what someone typed but hadn't saved yet (round 3: a box's sender, typed then
+    // the button tapped, came out as "Box with no order yet").
+    const typed = same && window.SSApp.keepTyped ? typedNow(main) : null; window.SSApp.keepTyped = false;
     if (back) main.style.minHeight = (back.y + innerHeight) + 'px';
     else if (same) main.style.minHeight = main.offsetHeight + 'px';
     main.textContent = '';
@@ -397,9 +403,17 @@
     main.append(view);
     lastHash = location.hash;
     if (keep) reopen(main, keep);
+    if (typed) putTyped(main, typed);
     window.scrollTo(0, same ? y : 0);
     if (same) setTimeout(() => { main.style.minHeight = ''; }, back ? 4000 : 2000); else main.style.minHeight = '';
   }
+  const TYPED = 'input:not([type]),input[type=text],input[type=search],input[type=tel],input[type=email],input[type=number],input[type=date],textarea';
+  const fieldKey = (el, seen) => { const t = el.getAttribute('aria-label') || el.name || el.placeholder || el.id || ''; seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };
+  // Selects count too (a bot's "Question" pick on Team voice came back as "Idea" after a sync redraw).
+  const dflt = el => el.tagName === 'SELECT' ? ([...el.options].find(o => o.defaultSelected) || el.options[0] || {}).value : el.defaultValue;
+  function typedNow(main){ const seen = {}, out = {}; main.querySelectorAll(TYPED+',select').forEach(el => { const k = fieldKey(el, seen); if (el.value !== '' && el.value !== dflt(el)) out[k] = el.value; }); return out; }
+  function putTyped(main, vals){ const seen = {}; main.querySelectorAll(TYPED+',select').forEach(el => { const k = fieldKey(el, seen);
+    if (vals[k] != null && (el.value === '' || el.value === dflt(el))){ el.value = vals[k]; if (el.tagName !== 'SELECT') el.dispatchEvent(new Event('input', {bubbles:true})); } /* no change event: some selects act on change */ }); }
   // Open <details> sections, named by their summary text (and which one of that name), so a redraw can open them again.
   const partKey = (d, seen) => { const t = ((d.querySelector('summary') || {}).textContent || '').trim().slice(0, 80);
     seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };

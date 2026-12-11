@@ -522,6 +522,16 @@
       out.append(
         card(
           'Where you stand for ' + y,
+          // Dec 10 check run: no sales in the app made this read as a loss year and "0¢ saved per $1".
+          !withSales
+            ? h(
+                'p',
+                { class: 'msg' },
+                'No sales are in the app for ' +
+                  y +
+                  ' yet, so these numbers count only costs. Connect Shopify, or type your own Dec 31 profit under "Profit to plan with".',
+              )
+            : null,
           h(
             'div',
             { class: 'grid g3' },

@@ -602,11 +602,16 @@
 
   const NEED = [
     ['today', 'Today', 0],
+    ['tmr', 'Tomorrow', 1],
     ['2d', 'In 2 days', 2],
     ['week', 'This week', 6],
     ['2w', 'In 2 weeks', 14],
     ['none', 'No rush', ''],
   ];
+  const dayName = day => {
+    const dt = new Date(day + 'T12:00');
+    return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dt.getDay()] + ' ' + dt.getDate();
+  };
   const needDate = (today, k) => {
     const x = NEED.find(n => n[0] === k);
     return !x || x[2] === '' ? '' : LO.addDays(today, x[2]);
@@ -665,6 +670,26 @@
     return m.set;
   };
   let draft = null; // the request being built on this device
+  // Kept on this device too, so a reload or a wifi blink mid-order loses nothing (round 4: the whole order was wiped).
+  const DKEY = 'ss-wantdraft';
+  const keepDraft = () => {
+    try {
+      if (draft) localStorage.setItem(DKEY, JSON.stringify({ ...draft, cands: null, at: Date.now() }));
+    } catch (e) {}
+  };
+  const dropDraft = () => {
+    try {
+      localStorage.removeItem(DKEY);
+    } catch (e) {}
+  };
+  const oldDraft = () => {
+    try {
+      const o = JSON.parse(localStorage.getItem(DKEY) || 'null');
+      return o && Date.now() - o.at < 12 * 36e5 && (o.ask || o.name || o.contact || o.needBy) ? o : null;
+    } catch (e) {
+      return null;
+    }
+  };
   const buyers = () => {
     const st = loSet();
     st.buyers = st.buyers || [];
@@ -792,6 +817,10 @@
           h('a', { class: 'btn ghost sm', href: '#/talk' }, '🎙 Several books, or still talking? Talk it through'),
         ),
       );
+    if (!draft && (draft = oldDraft())) {
+      draft.back = true; // says so until they type again (the screen can redraw more than once)
+      delete draft.at;
+    }
     if (!draft)
       draft = {
         id: uid(),
@@ -809,7 +838,32 @@
         typed: {},
       };
     const d = draft,
-      redraw = () => A.route();
+      redraw = () => {
+        keepDraft();
+        A.route();
+      };
+    v.addEventListener('input', () => {
+      d.back = false;
+      setTimeout(keepDraft, 0);
+    });
+    v.addEventListener('change', () => setTimeout(keepDraft, 0));
+    if (d.back)
+      v.append(
+        h(
+          'p',
+          { class: 'msg', role: 'status' },
+          'Picked up where you left off: ' +
+            ([
+              d.needBy ? 'needed by ' + A.fmtDate(d.needBy) : '',
+              d.ask ? '"' + String(d.ask).slice(0, 40) + '"' : '',
+              d.name,
+              d.contact,
+            ]
+              .filter(Boolean)
+              .join(', ') || 'nothing typed yet') +
+            '. Check it, then carry on.',
+        ),
+      );
     // 1. needed by
     v.append(
       h(
@@ -822,7 +876,7 @@
         h(
           'div',
           { class: 'seg', role: 'group', 'aria-label': 'Needed by' },
-          NEED.map(([k, t]) =>
+          NEED.filter(n => ['today', 'tmr', '2w', 'none'].includes(n[0])).map(([k, t]) =>
             h(
               'button',
               {
@@ -834,9 +888,33 @@
                   redraw();
                 },
               },
-              t,
+              k === 'tmr' ? 'Tomorrow (' + dayName(LO.addDays(today(), 1)) + ')' : t,
             ),
           ),
+        ),
+        // "By Saturday" in one tap (round 7, Dec 11: on a Friday, "In 2 days" was Sunday and "This week" next
+        // Thursday, so nobody could say Saturday without the calendar box)
+        h(
+          'div',
+          { class: 'seg', role: 'group', 'aria-label': 'Or by a day' },
+          [2, 3, 4, 5, 6, 7, 8].map(n => {
+            const day = LO.addDays(today(), n),
+              dt = new Date(day + 'T12:00'),
+              t = 'By ' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dt.getDay()] + ' ' + dt.getDate();
+            return h(
+              'button',
+              {
+                type: 'button',
+                'aria-pressed': String(d.needBy === day && d.need === 'day'),
+                onclick: () => {
+                  d.need = 'day';
+                  d.needBy = day;
+                  redraw();
+                },
+              },
+              t,
+            );
+          }),
         ),
         (() => {
           const i = h('input', { type: 'date', value: d.needBy || '', 'aria-label': 'Or pick a date' });
@@ -872,6 +950,10 @@
       placeholder: 'Phone or email (optional)',
       'aria-label': 'Phone or email',
     });
+    // Keep what's typed through a redraw (bot playtest round 2: picking the date wiped the title, name and phone).
+    ta.addEventListener('input', () => (d.ask = ta.value));
+    name.addEventListener('input', () => (d.name = name.value));
+    contact.addEventListener('input', () => (d.contact = contact.value));
     const file = h('input', { type: 'file', accept: 'image/*', style: 'display:none' });
     const cam = h('div', { class: 'camwrap' });
     const status = h('p', { class: 'small muted', 'aria-live': 'polite' });
@@ -948,8 +1030,10 @@
       if (i) {
         ta.value = i;
         find();
-      }
+      } else toast("That barcode isn't a book's ISBN. Type the title instead.");
     };
+    // Dec 10 check run: a Bluetooth or USB scanner here opened the general "Scanned" panel instead of looking the book up.
+    if (A.scanner && A.scanner.listen) A.scanner.listen(ta, scanAdd);
     v.append(
       h(
         'div',
@@ -1085,8 +1169,11 @@
                   class: 'btn',
                   type: 'button',
                   onclick: () => {
-                    const need = d.needBy ? ' (needed by ' + A.fmtDate(d.needBy) + ')' : '';
-                    if (A.jotAdd(d.ask + need, d.name, d.contact)) {
+                    // needBy goes in its own field (round 4: "(needed by Dec 12, 2026)" in the text got cut to "Dec ·").
+                    const extra = { needBy: d.needBy || '', paid: +d.paid || 0 };
+                    if (A.jotAdd(d.ask, d.name, d.contact, extra)) {
+                      dropDraft();
+                      d.paid = null;
                       d.cands = null;
                       d.ask = '';
                       d.name = '';
@@ -1104,6 +1191,7 @@
             'Saved requests wait under Customer wants, with the name and number, so someone can look it up and order it later.',
           ),
         );
+        box.insertBefore(noPriceYet(d), box.querySelector('button.btn'));
         return box;
       }
       const wBtn = w =>
@@ -1667,6 +1755,7 @@
           price
             ? h('p', { style: 'font-size:1.15rem' }, '“' + quoteText(choice, price, A.fmtDate) + '”')
             : hint('Add the list price to get the words to say.'),
+          price && A.depositFor ? depositBox(d, price, choice) : null,
           r.fastest && r.fastest !== choice
             ? h(
                 'p',
@@ -1758,6 +1847,95 @@
     }
     return card;
   }
+  // The deposit, by the store's rule (people.js depositFor): what to take, and a box for what was taken. Ringing it up
+  // happens on the register like any sale; this only records it on the order.
+  // Lookup down (bot playtest round 2, Dec 10: all four bots stopped here): no price yet, so say the store's deposit
+  // rule, what to tell the customer, and let them write down any money taken now.
+  function noPriceYet(d) {
+    const rule = A.depositRule ? A.depositRule() : null;
+    const soon = d.needBy && new Date(d.needBy + 'T23:59') - Date.now() < 4 * 864e5;
+    const got = h('input', {
+      type: 'number',
+      min: '0',
+      step: '0.01',
+      inputmode: 'decimal',
+      value: d.paid ? String(d.paid) : '',
+      placeholder: '0',
+      'aria-label': 'Deposit taken now, in dollars',
+      oninput: e => {
+        d.paid = Math.max(0, +e.target.value || 0);
+      },
+    });
+    return h(
+      'div',
+      { class: 'card soft', role: 'note' },
+      h(
+        'p',
+        null,
+        h('b', null, 'What to tell them: '),
+        '"We\'ll look it up and call or text you ' +
+          (soon ? 'today' : 'within a day') +
+          ' with the price' +
+          (d.needBy ? ' and whether it can be here by ' + A.fmtDate(d.needBy) : '') +
+          '."',
+      ),
+      h(
+        'p',
+        null,
+        h('b', null, '💵 Deposit: '),
+        'No price yet. ' +
+          (rule && rule.pct
+            ? "When the price is known, the store's rule is " +
+              Math.round(rule.pct * 100) +
+              '% of it up front (at least $5' +
+              (rule.under ? '; none under $' + rule.under : '') +
+              '). '
+            : '') +
+          'Taking $5 now holds the order. Ring it up on the register (see ',
+        h('a', { href: '#/ringup' }, 'Ring up a sale'),
+        '), then write the amount here. Not paying now is fine too.',
+      ),
+      h('label', { class: 'f' }, 'Deposit taken now ($, leave blank if none)', got),
+      soon
+        ? h(
+            'p',
+            { class: 'small' },
+            h('b', null, 'Soon: '),
+            'needed in the next few days, so tap I need the owner (Needed today) once it is saved.',
+          )
+        : null,
+    );
+  }
+  function depositBox(d, price, o) {
+    const dep = A.depositFor(price, !!(o && o.noReturn));
+    const got = h('input', {
+      type: 'number',
+      min: '0',
+      step: '0.01',
+      inputmode: 'decimal',
+      value: d.paid != null ? String(d.paid) : dep.amount ? String(dep.amount) : '0',
+      'aria-label': 'Deposit taken, in dollars',
+      oninput: e => {
+        d.paid = Math.max(0, +e.target.value || 0);
+      },
+    });
+    if (d.paid == null) d.paid = dep.amount;
+    return h(
+      'div',
+      { class: 'card ' + (dep.amount ? 'warn' : 'soft'), role: 'note' },
+      h('p', null, h('b', null, '💵 Deposit: '), dep.text),
+      dep.amount
+        ? h(
+            'p',
+            { class: 'small' },
+            'Ring it up on the register like a sale (',
+            h('a', { href: '#/ringup' }, 'how'),
+            '), then write what they paid here.',
+          )
+        : null,
+      h('label', { class: 'f' }, 'Deposit taken ($)', got),
+    );
+  }
   function save(d, o, opts, status) {
     const price = +d.price || +d.list || 0;
     const x = {
@@ -1777,6 +1955,7 @@
       list: +d.list || 0,
       price,
       needBy: d.needBy || '',
+      paid: status === 'declined' ? 0 : +d.paid || 0,
       why: status === 'declined' ? d.why || 'other' : '',
       pick: o
         ? {
@@ -1797,6 +1976,7 @@
       x.selfBy = A.me();
       W().unshift(x);
       draft = null;
+      dropDraft();
       approve(x, true);
       return;
     }
@@ -1804,6 +1984,7 @@
     A.timing && A.timing.unit(1);
     A.save();
     draft = null;
+    dropDraft();
     toast(
       status === 'declined'
         ? 'Saved as declined: ' + REASONS[x.why]
@@ -1932,6 +2113,7 @@
       by: A.me(),
       cust: x.name || 'Counter customer',
       needBy: x.needBy || '',
+      paid: +x.paid || 0,
       lines: [line],
       fromWant: x.id,
     };

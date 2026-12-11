@@ -74,8 +74,91 @@
     }
   }; // counting takes a while: keep them tapped in
   const isMgr = () => MGR.includes(actor().tier);
-  const trained = n => !!T() && !!S().till.trained[n];
+  // Training is saved under the login's name ("Kayla Berg"), the time clock uses the team name ("Kayla"): match either.
+  const first = x =>
+    String(x || '')
+      .split(' ')[0]
+      .toLowerCase();
+  const trained = n =>
+    !!T() && (!!S().till.trained[n] || Object.keys(S().till.trained).some(k => first(k) === first(n) && first(n)));
   const openSession = () => T().sessions.find(x => !x.closeAt);
+  // Over or short at count-out: what to do, right where it shows (bot playtest round 2: "the screen that told me didn't
+  // tell me what to do"), and a note the manager sees.
+  function offNote(x) {
+    const n = h('input', {
+      type: 'text',
+      maxlength: '200',
+      placeholder: 'e.g. gave change for a $20 as a $10?',
+      'aria-label': 'What might have happened',
+    });
+    return h(
+      'div',
+      null,
+      h(
+        'ol',
+        { class: 'small' },
+        h('li', null, 'Count it again, bill by bill. A miscount is the most common cause.'),
+        h('li', null, "Still off? Don't add your own money or take any out to make it match."),
+        h('li', null, 'Write what might have happened. Small differences happen; the note is what matters.'),
+      ),
+      x.staffNote
+        ? h('p', { class: 'small' }, '✓ Your note: ' + x.staffNote)
+        : h(
+            'div',
+            { class: 'row' },
+            n,
+            h(
+              'button',
+              {
+                class: 'btn sm',
+                type: 'button',
+                onclick: () => {
+                  if (!n.value.trim()) return n.focus();
+                  x.staffNote = n.value.trim().slice(0, 200);
+                  A.save();
+                  toast('Note saved. A manager sees it with this shift.');
+                  A.route();
+                },
+              },
+              'Save note',
+            ),
+          ),
+      h('p', { class: 'small' }, h('a', { href: '#/away' }, "The owner's rule for a drawer that's off ›")),
+    );
+  }
+  // Fix a count-in typed wrong, within 15 minutes and before any paid-out or drop. The first figure is kept.
+  function recountIn(o) {
+    const box = h('input', {
+      type: 'number',
+      min: '0',
+      step: '0.01',
+      inputmode: 'decimal',
+      'aria-label': 'Recounted total, in dollars',
+    });
+    return h(
+      'details',
+      { class: 'small' },
+      h('summary', null, 'Typed it wrong? Recount'),
+      h('label', { class: 'f' }, 'What the drawer really holds ($)', box),
+      h(
+        'button',
+        {
+          class: 'btn sm',
+          type: 'button',
+          onclick: () => {
+            const v = r2(+box.value);
+            if (!box.value || !(v >= 0)) return box.focus();
+            o.recount = { was: o.inTotal, at: new Date().toISOString() };
+            o.inTotal = v;
+            A.save();
+            toast(Math.abs(v - o.inWant) > 0.004 ? 'Recount saved.' : 'Recount saved. It matches now.');
+            A.route();
+          },
+        },
+        'Save the recount',
+      ),
+    );
+  }
   const sum = (x, k) => x.events.filter(e => e.k === k).reduce((a, e) => a + e.amt, 0);
   const expected = x => r2(x.inTotal + (x.sales || 0) - (x.refunds || 0) - sum(x, 'payout') - sum(x, 'drop'));
   // Store mode asks this before clocking someone out.
@@ -84,9 +167,33 @@
     return !!(o && o.who === n);
   };
 
-  function countForm(label, onDone, hint) {
+  // draft: a localStorage key. What's typed survives a reload or a locked phone mid-count (round 3: a power blink
+  // wiped a half-done count-out); extra inputs (cash sales, refunds) are kept with it.
+  const loadDraft = k => {
+    try {
+      return JSON.parse(localStorage.getItem(k) || 'null');
+    } catch (e) {
+      return null;
+    }
+  };
+  const dropDraft = k => {
+    try {
+      localStorage.removeItem(k);
+    } catch (e) {}
+  };
+  function countForm(label, onDone, hint, draft, extra) {
     const total = h('b', null, '$0.00'),
       f = h('form', { class: 'grid' });
+    const keep = () => {
+      if (!draft) return;
+      const d = {};
+      f.querySelectorAll('input[name]').forEach(i => i.value !== '' && (d[i.name] = i.value));
+      (extra || []).forEach(i => i.value !== '' && (d['x:' + i.name] = i.value));
+      try {
+        localStorage.setItem(draft, JSON.stringify(d));
+      } catch (e) {}
+    };
+    (extra || []).forEach(i => i.addEventListener('input', keep));
     const calc = () => {
       const d = new FormData(f);
       let t = 0;
@@ -113,6 +220,7 @@
               oninput: () => {
                 calc();
                 touch();
+                keep();
               },
             }),
           ),
@@ -131,10 +239,39 @@
       });
       onDone(calc(), c);
     });
+    const was = draft && loadDraft(draft);
+    if (was) {
+      f.querySelectorAll('input[name]').forEach(i => was[i.name] != null && (i.value = was[i.name]));
+      (extra || []).forEach(i => was['x:' + i.name] != null && (i.value = was['x:' + i.name]));
+      calc();
+      f.prepend(h('p', { class: 'msg' }, 'Picked up where you left off. Check the numbers, then carry on.'));
+    }
     return f;
   }
 
   // ---------- the drawer ----------
+  // Plain words for the cash words (zero-experience test, Dec 10: float, paid-out, drop limit, count in/out were unexplained).
+  const WORDS = [
+    ['Float', 'The cash that stays in the drawer to make change, the same amount every morning.'],
+    ['Count in', 'Counting the drawer when your shift starts, so you know what you started with.'],
+    ['Count out', 'Counting it again when your shift ends. The app says if it is over or short.'],
+    ['Drop', 'Taking extra big bills out of the drawer during the shift, into a marked envelope in the safe.'],
+    ['Drop limit', 'When the drawer has more than this in bills, do a drop. Less cash in the drawer is safer.'],
+    ['Paid-out', 'Cash taken from the drawer to pay for something for the store, like stamps. Keep the receipt.'],
+    ['Over / short', 'More or less cash than there should be. Small amounts happen; write a note if it is big.'],
+  ];
+  function words() {
+    return h(
+      'details',
+      { class: 'card soft words' },
+      h('summary', null, h('b', null, 'What do these words mean?')),
+      h(
+        'dl',
+        null,
+        WORDS.map(([t, d]) => [h('dt', null, t), h('dd', null, d)]),
+      ),
+    );
+  }
   function drawer(v) {
     const st = T(),
       me = actor(),
@@ -145,6 +282,8 @@
         'Cash drawer',
         'Count in at the start of your shift, count out at the end. One person per drawer per shift.',
       ),
+      h('p', { class: 'small' }, 'Ringing up a sale? ', h('a', { href: '#/ringup' }, 'Step by step on the register ›')),
+      words(),
     );
     if (!trained(me.n) && !(o && o.who === me.n)) {
       v.append(
@@ -160,6 +299,48 @@
     }
     if (!o) {
       const prev = st.sessions.filter(x => x.closeAt).slice(-1)[0];
+      // Just counted out: what to do with the cash stays on the screen (a toast was gone before anyone read it).
+      if (prev && prev.closedBy === me.n && Date.now() - new Date(prev.closeAt) < 30 * 60000 && prev.toSafe != null)
+        v.append(
+          h(
+            'div',
+            { class: 'card calm', role: 'status' },
+            h(
+              'h2',
+              null,
+              Math.abs(prev.diff) < 0.005
+                ? '✅ Balanced'
+                : money(Math.abs(prev.diff)) + (prev.diff > 0 ? ' over' : ' short'),
+            ),
+            prev.toSafe > 0
+              ? h(
+                  'p',
+                  { class: 'big' },
+                  'Put ' +
+                    money(prev.toSafe) +
+                    ' in the deposit envelope and the envelope in the safe. Leave ' +
+                    money(prev.left) +
+                    ' in the drawer.',
+                )
+              : h('p', { class: 'big' }, 'Leave all ' + money(prev.left) + ' in the drawer for the next shift.'),
+            prev.toSafe > 0
+              ? h('p', { class: 'small muted' }, 'Write the date, the amount and your initials on the envelope.')
+              : null,
+            Math.abs(prev.diff) >= 0.005 ? offNote(prev) : null,
+          ),
+        );
+      // Opening order (zero-experience test, Dec 10): clock in first, then the drawer.
+      const SH = window.SSShifts;
+      if (SH && SH.clockedIn && !SH.clockedIn(me.n) && A.VIEWS.clock)
+        v.append(
+          h(
+            'p',
+            { class: 'card soft small', role: 'note' },
+            h('b', null, 'Clocked in yet? '),
+            'Clock in first, so your hours count from now. ',
+            h('a', { href: '#/clock' }, 'Clock in ›'),
+          ),
+        );
       const card = h(
         'div',
         { class: 'card grid' },
@@ -173,10 +354,24 @@
             '. Count every bill and coin.',
         ),
       );
+      let inWarned = -1;
       if (trained(me.n) || isMgr())
         card.append(
           countForm('Start my drawer', (tot, c) => {
             const want = prev && prev.left != null ? prev.left : st.float;
+            // A slip of the finger shouldn't go down as "short" on day one (bot playtest round 2): check once first.
+            if (Math.abs(tot - want) > 0.004 && inWarned !== tot) {
+              inWarned = tot;
+              return toast(
+                'You counted ' +
+                  money(tot) +
+                  '; it should be ' +
+                  money(want) +
+                  '. Check each box and count again. Tap Start my drawer again to keep ' +
+                  money(tot) +
+                  '.',
+              );
+            }
             st.sessions.push({
               id: uid(),
               site: S().site,
@@ -189,6 +384,7 @@
               sales: null,
               refunds: null,
             });
+            if (A.autoTick) A.autoTick('open', /drawer in|count .*\bin\b/i, me.n);
             A.save();
             toast(
               Math.abs(tot - want) > 0.004
@@ -221,6 +417,12 @@
                   ' at the start)'
                 : ''),
           ),
+          mine &&
+            !o.events.length &&
+            Date.now() - new Date(o.inAt) < 15 * 60000 &&
+            Math.abs(o.inTotal - o.inWant) > 0.004
+            ? recountIn(o)
+            : null,
           o.events.length
             ? h(
                 'ul',
@@ -317,7 +519,18 @@
           required: true,
           oninput: touch,
         }),
-        refunds = h('input', { type: 'number', name: 'refunds', min: '0', step: '0.01', value: '0', oninput: touch });
+        refunds = h('input', { type: 'number', name: 'refunds', min: '0', step: '0.01', value: '0', oninput: touch }),
+        // Round 8 (Dec 11): the lessons say "count again, then write it down", but there was nowhere to write it.
+        outNote = h('input', {
+          type: 'text',
+          name: 'outnote',
+          maxlength: '300',
+          placeholder: 'Only if something was off: what happened?',
+          oninput: touch,
+        });
+      let posCash = null,
+        warned = false,
+        offWarned = -1; // the register's own cash figure, when Shopify is connected
       const outCard = h(
         'div',
         { class: 'card grid' },
@@ -325,10 +538,11 @@
         h(
           'p',
           { class: 'small muted' },
-          'From the register (Shopify POS): the cash taken in and cash refunds given during your shift. Then count everything in the drawer.',
+          'From the register (Shopify POS): the cash taken in and cash refunds given during your shift, exactly as the register shows them. Then count everything in the drawer.',
         ),
         h('label', { class: 'f' }, 'Cash sales on the register this shift ($)', sales),
         h('label', { class: 'f' }, 'Cash refunds given ($)', refunds),
+        h('label', { class: 'f' }, 'Note for the manager (optional)', outNote),
       );
       // Shopify connected: fill the cash sales from the POS orders since this drawer was counted in (one total,
       // through till_cash() in supabase/till-cash.sql, so staff never read the orders themselves). The person checks
@@ -345,7 +559,8 @@
                 'Type it from Shopify POS. Once Shopify is connected, this box fills itself with the cash the register took since you counted in.';
               return;
             }
-            if (sales.value === '') sales.value = String(r2(+x.cash || 0));
+            posCash = r2(+x.cash || 0);
+            if (sales.value === '') sales.value = String(posCash);
             refunds.value = '0';
             fromPos.textContent =
               'Filled from Shopify POS: ' +
@@ -370,14 +585,59 @@
               sales.focus();
               return toast('Add the cash sales from the register first');
             }
+            // A typed figure that isn't the register's would make a short drawer look balanced.
+            if (posCash != null && Math.abs(r2(+sales.value) - posCash) > 0.009 && !warned) {
+              warned = true;
+              sales.focus();
+              return toast(
+                'The register says ' +
+                  money(posCash) +
+                  ' in cash sales, not ' +
+                  money(r2(+sales.value)) +
+                  '. Check the register. Tap Finish again to keep your number; a manager will see it.',
+              );
+            }
+            // An empty or far-off count is checked once before it goes down as over or short (round 3: an empty
+            // form became "$150 short" for good).
+            const want = expected(Object.assign({}, o, { sales: r2(+sales.value), refunds: r2(+refunds.value || 0) }));
+            // Off by even a little (within the store's limit): one calm "count again?" before it is kept (round 8:
+            // $1 short saved at once, then the toast said to recount).
+            if (
+              Math.abs(tot - want) >= 0.005 &&
+              Math.abs(tot - want) <= Math.max(st.allow, 0.004) &&
+              offWarned !== tot
+            ) {
+              offWarned = tot;
+              outNote.focus();
+              return toast(
+                'You are ' +
+                  money(Math.abs(tot - want)) +
+                  (tot > want ? ' over' : ' short') +
+                  '. Count once more, bill by bill. Same number? Write a few words in the note if you know why, then tap Finish my drawer again. Small differences happen.',
+              );
+            }
+            if (Math.abs(tot - want) > Math.max(st.allow, 0.004) && offWarned !== tot) {
+              offWarned = tot;
+              return toast(
+                (tot === 0 ? 'Nothing counted yet. ' : 'You counted ' + money(tot) + '; ') +
+                  'the drawer should hold about ' +
+                  money(want) +
+                  '. Count again, bill by bill. Tap Finish my drawer again to keep your count.',
+              );
+            }
             o.sales = r2(+sales.value);
+            if (posCash != null && Math.abs(o.sales - posCash) > 0.009)
+              o.salesFlag = 'Cash sales typed as ' + money(o.sales) + '; the register said ' + money(posCash) + '.';
             o.refunds = r2(+refunds.value || 0);
             o.outTotal = tot;
+            if (outNote.value.trim()) o.outNote = outNote.value.trim();
             o.outCount = c;
             o.expected = expected(o);
             o.diff = r2(tot - o.expected);
             o.closeAt = new Date().toISOString();
             o.closedBy = me.n;
+            dropDraft('ss-till-out-' + o.id);
+            if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
             // leave the float for the next shift; the rest goes to the safe in a deposit envelope
             o.left = Math.min(tot, st.float);
             o.toSafe = r2(tot - o.left);
@@ -401,6 +661,8 @@
             A.route();
           },
           'Count after you take the reading from the register.',
+          'ss-till-out-' + o.id,
+          [sales, refunds, outNote],
         ),
       );
       v.append(outCard);
@@ -439,6 +701,7 @@
                       ' · counted ' +
                       money(x.outTotal),
                   ),
+                  x.outNote ? h('p', { class: 'small' }, 'Note: ' + x.outNote) : null,
                   h(
                     'span',
                     null,
@@ -453,6 +716,15 @@
                         : money(Math.abs(x.diff)) + (x.diff > 0 ? ' over' : ' short'),
                     ),
                     x.note ? h('span', { class: 'small muted' }, ' ' + x.note) : null,
+                    x.staffNote ? h('span', { class: 'small muted' }, ' · ' + x.who + ': ' + x.staffNote) : null,
+                    x.recount
+                      ? h(
+                          'span',
+                          { class: 'small muted' },
+                          ' · recounted in (first typed ' + money(x.recount.was) + ')',
+                        )
+                      : null,
+                    x.salesFlag ? h('span', { class: 'chip amber' }, '⚠ ' + x.salesFlag) : null,
                   ),
                   isMgr() && Math.abs(x.diff) > st.allow && !x.note
                     ? h(

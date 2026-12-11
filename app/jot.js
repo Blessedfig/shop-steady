@@ -74,7 +74,7 @@
   }
 
   // ---------- one-box capture ----------
-  function add(text, name, contact) {
+  function add(text, name, contact, extra) {
     const s = split(text, name, contact);
     if (!s.text) return null;
     A.timing && A.timing.unit(1);
@@ -88,6 +88,7 @@
       name: s.name,
       contact: s.contact,
       status: 'new',
+      ...(extra || {}), // wantbook.js: needBy and any deposit already taken (paid)
     });
     if (W().length > 1000) {
       const keep = W().filter(x => x.status === 'new');
@@ -104,7 +105,9 @@
         s.text.slice(0, 60) +
         (s.name ? ' · for ' + s.name : '') +
         (s.contact ? ' · ' + s.contact : '') +
-        '. Sort it later.',
+        (extra && extra.needBy && A.fmtDate ? ' · needed by ' + A.fmtDate(extra.needBy) : '') +
+        (extra ? (extra.paid ? ' · $' + (+extra.paid).toFixed(2) + ' deposit' : ' · no deposit') : '') +
+        '. Find it again under Customer pickup (Saved requests).',
     );
     return s;
   }
@@ -349,7 +352,8 @@
           h('a', { class: 'small', href: '#/home' }, 'Go to Home'),
         ),
       );
-    setTimeout(() => what.focus(), 50);
+    // preventScroll: a redraw (sync, a save) must not pull someone who scrolled down back to the box at the top.
+    setTimeout(() => what.focus({ preventScroll: true }), 50);
   }
 
   // ---------- sort them later (shift lead and up) ----------

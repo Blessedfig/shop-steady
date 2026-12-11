@@ -82,7 +82,7 @@ ok(r.total.mid < 0 && /^−/.test(T.hrs(r.total.mid)), 'if the app is slower, th
     // quiet timing in the app (timing is off in the demo; switch it on for the check)
     await page.evaluate(() => { SSApp.demo = false; });
     await view('owner', '#/wantbook');
-    ok(/times how long the task takes, for the store, not you/.test(await txt()), tag + ': a timed screen says so, and that no names are kept');
+    ok(/times how long the task takes/.test(await txt()) && /no names on it/.test(await txt()), tag + ': a timed screen says so, and that no names are kept');
     await page.locator('main').click({ position: { x: 5, y: 5 } }); await page.waitForTimeout(300);
     await page.evaluate(() => SSApp.timing.unit(2));
     await view('owner', '#/home');

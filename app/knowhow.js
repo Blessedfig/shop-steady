@@ -459,6 +459,7 @@
   }
   // For June: every ready item, as one searchable entry (title, steps, where, why).
   A.knowCorpus = () => ready().filter(visibleTo).map(x => ({t:x.t, body:(x.steps || []).join(' ')+(placeName(x.where) ? '\nWhere: '+placeName(x.where) : '')+(x.why ? '\nWhy: '+x.why : ''), href:'#/know/'+x.id, label:'How we do it here'}));
+  A.knowMine = () => KH().asks.filter(a => a.site === site() && a.by === me()); // I need the owner: my questions
   A.knowAsk = q => { KH().asks.unshift({id:'q'+uid(), site:site(), q:String(q).slice(0, 200), by:me(), at:now()}); KH().asks.splice(50); A.save(); };
   // For Today's checklist: the how-to behind a step with the same title.
   A.knowFor = t => { const k = String(t || '').trim().toLowerCase(); const x = k && ready().find(y => y.t.toLowerCase() === k); return x ? '#/know/'+x.id : null; };

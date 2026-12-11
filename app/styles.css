@@ -1284,5 +1284,14 @@ a.qstype{text-decoration:none}
 .signsheet.pp{display:block;width:auto;height:auto}
 @media print{.pp .helpq{display:none!important}}
 .pwline{margin:.2rem 0 .6rem;padding:.55rem .8rem;border-radius:12px;background:var(--cream,#FBF6EA);color:inherit}
-.top .brand #brandName{display:inline-block;max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
-@media (max-width:640px){.top .brand #brandName{max-width:8.5em}.top .brand #brandName.long{font-size:.74em;max-width:12.5em}}
+/* the store's name in the header, with the app's name small beside it */
+.brand .brand-txt{display:grid;gap:.15rem;min-width:0}
+.brand .brand-store{font-size:1.15rem;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand .brand-app{font:600 .62rem/1 var(--body);letter-spacing:.06em;text-transform:uppercase;opacity:.8}
+.nextup .btn.nextdid{background:transparent}
+.nextup.calm .btn.nextdid{color:var(--ink)}
+.nextup .rw-askbox{color:var(--ink)}
+/* Buying budget: restock / already listed / free, one bar */
+.bbbar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line,#e5e1d8);margin:.6rem 0}
+.bbbar span{display:block;height:100%}
+.bb-r{background:var(--pine)}.bb-p{background:var(--mustard)}.bb-f{background:var(--brandy)}
