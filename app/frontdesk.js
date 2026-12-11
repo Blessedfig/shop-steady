@@ -240,11 +240,37 @@
     // Round 6: "half cash, half card" had no steps anywhere.
     split:['Ring up the items as usual, then tap Checkout.','Tap Cash and type only the cash part (say $20), then accept it.','The register shows what is left. Tap Card for that part and the customer taps or inserts.','Only the cash part goes in the drawer.'],
     stuck:['Wrong item in the cart? Tap it in the cart and remove it before Checkout.',
-      'Card declined twice? Ask for another card or cash. Never type card numbers by hand.',
+      'Card declined twice? Keep it quiet and kind: "Sometimes these readers are fussy. Want to try another card, or pay cash?" No other way to pay? Offer to hold it for them until tomorrow (Need a decision? > Hold for a customer). Never type card numbers by hand.',
       'The card reader stops working? 1. Tell the customer it\'s the reader, not their card. 2. Offer cash. 3. No cash? Write the sale on paper (title, price, their name and number) and hold the item for them, or let the owner know by text. Never type card numbers by hand.',
       'The register app won\'t open, or the internet is down? Write the sale on paper (title, price, cash or card) and tell a shift lead. Shopify POS can take some payments offline; a lead knows if yours does.',
       'A big bill ($50 or $100) for a small sale? In the morning the drawer is short on change, so ask nicely if they have something smaller or a card. No? Try to make it work: feel it, tilt it, check the strip, or use the counterfeit pen if there is one (Cash training shows how). Leave it on top of the drawer until you have counted their change back, then put it under the tray. Can\'t make change or it doesn\'t feel right? Politely say so and offer card.',
       'A return or a refund? Open Need a decision? and tap the refund one: it says what you can do yourself and up to how much.']};
+  // Make change (round 8, Dec 11: "numbers are hard", and $20 plus a quarter on a $15.25 total had no help). Type the
+  // total and what they handed you: it shows the change, which bills and coins, and the words to count it back.
+  const DENOMS = [[2000,'$20 bill'],[1000,'$10 bill'],[500,'$5 bill'],[100,'$1 bill'],[25,'quarter'],[10,'dime'],[5,'nickel'],[1,'penny']];
+  function changeFor(total, given){
+    const t = Math.round(total * 100), g = Math.round(given * 100);
+    if (!(t > 0) || !(g > 0)) return null;
+    if (g < t) return {short:(t - g) / 100};
+    let need = g - t; const parts = [], pieces = [];
+    DENOMS.forEach(([v, n]) => { const k = Math.floor(need / v); if (k){ parts.push(k+' '+(k > 1 ? (n === 'penny' ? 'pennies' : n+'s') : n)); for (let i = 0; i < k; i++) pieces.push(v); need -= k * v; } });
+    // count up from the total, smallest pieces first, the way the cash lesson teaches
+    let run = t; const steps = pieces.reverse().map(v => A.money((run += v) / 100));
+    return {change:(g - t) / 100, parts, steps};
+  }
+  A.changeFor = changeFor;
+  function changeHelper(){
+    const num = l => h('input',{type:'number',step:'0.01',min:'0',inputmode:'decimal','aria-label':l});
+    const tot = num('Total on the register'), got = num('What they handed you'), out = h('div',{'aria-live':'polite'});
+    const draw = () => { const r = changeFor(+tot.value, +got.value);
+      out.replaceChildren(!r ? '' : r.short != null ? h('p',{class:'msg'}, 'That\'s '+A.money(r.short)+' less than the total. Ask for '+A.money(r.short)+' more.')
+        : h('div',{class:'msg'}, h('p',null, h('b',null,'Change: '+A.money(r.change)), r.change ? ' · give '+r.parts.join(', ') : ' · none, it\'s exact'),
+          r.steps.length ? h('p',null, 'Count it back: "'+A.money(+tot.value)+'... '+r.steps.join('... ')+'."') : null,
+          h('p',{class:'small'}, 'Extra coins on top of a bill are so the change comes out even. Type exactly what they handed you on the register too.'))); };
+    tot.addEventListener('input', draw); got.addEventListener('input', draw);
+    return h('details',{class:'card'}, h('summary',null, h('b',null,'🧮 Work out the change')),
+      h('div',{class:'grid g2'}, h('label',{class:'f'}, 'Total', tot), h('label',{class:'f'}, 'They handed you', got)), out);
+  }
   function ringup(v){
     v.append(head('Front desk', 'Ring up a sale', 'On the store\'s register, step by step. This app doesn\'t take the payment; the register does.'));
     const list = steps => h('ol',{class:'gsteps ringsteps'}, steps.map(t => h('li',null,t)));
@@ -253,6 +279,7 @@
     const tabs = [['cash','💵 Cash'],['card','💳 Card'],['split','💵+💳 Both']].map(([k, t]) => h('button',{class:'btn ghost',type:'button','data-k':k,'aria-pressed':'false',style:'min-height:3rem;font-size:1.05rem;flex:1',onclick:()=>pick(k)}, t));
     v.append(h('div',{class:'card'}, h('h2',null,'1. Ring it up'), list(RING.start)),
       h('div',{class:'card'}, h('h2',null,'2. How are they paying?'), h('div',{class:'row'}, tabs)), how,
+      changeHelper(),
       h('details',{class:'card'}, h('summary',null, h('b',null,'Stuck?')), list(RING.stuck)),
       h('p',{class:'small muted'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. Steps checked against Shopify\'s help pages on '+A.fmtDate(POS_CHECKED)+': ',
         POS_SRC.map(([t, u], i) => [i ? ', ' : '', h('a',{href:u,target:'_blank',rel:'noopener'}, t)])));

@@ -20,8 +20,30 @@
 
   // How-to questions the app already answers step by step (zero-experience test, Dec 10: "which button for cash?" got a
   // vague answer). These are answered right here, from the same steps the screen shows, without using a question.
+  // The store's own rule for a Need a decision? situation, else the starter rule
+  const ruleSay = id => {
+    const sit = ((window.SSReferee || {}).SITUATIONS || []).find(x => x[0] === id),
+      key = (sit && sit[4]) || id,
+      mine = A.storeRules && A.storeRules().find(x => x.sid === key),
+      start = ((window.SSReferee || {}).RULES || []).find(x => x[0] === key);
+    return (
+      (mine && mine.rule) || (start && start[2]) || "The store's rule for this is on Need a decision?. Open it below."
+    );
+  };
   const HOWTO = [
     // Round 7 (Dec 11): these went to the wrong answer or nowhere. Each opens the store's rule on Need a decision?.
+    ...[
+      [
+        /\b(uncomfortable|creepy|creep|harass\w*|hitting on|following me|won'?t leave me alone)\b|\b(asks?|asking|wants?)\b.*\b(my|personal) (phone )?(number|address|instagram|snap)\b/i,
+        'uncomfortable',
+      ],
+      [/\bdeclined?\b|\bcard (didn'?t|doesn'?t|won'?t) (go through|work)\b/i, 'declined'],
+      [/\b(hold|holds|layaway|lay away|put (it|them|these|books?) (aside|back))\b(?!.*\b(phone|line)\b)/i, 'holds'],
+      [/\btax[- ]?exempt\w*|\bexemption\b|\bs-?211\b|\bno (sales )?tax\b/i, 'taxexempt'],
+      [/\bgift[- ]?(wrap\w*|receipt)|\bwrap (it|this|them|a gift)\b/i, 'giftwrap'],
+      [/\b(film|filming|video|tiktok|youtube|vlog|photo ?shoot|take (photos|pictures))\b/i, 'filming'],
+      [/\b(raffle|sponsor\w*|fundraiser|silent auction)\b|\bdonat\w*\b(?!.*\bbooks?\b)/i, 'donation'],
+    ].map(([re, id]) => ({ re, href: '#/away/' + id, t: 'Need a decision?', say: () => ruleSay(id) })),
     ...[
       [
         /\b(lost|missing|can'?t find)\b.*\b(child|kid|son|daughter|boy|girl|toddler)\b|\b(child|kid)\b.*\b(lost|missing)\b/i,
@@ -52,15 +74,7 @@
       re,
       href: '#/away/' + id,
       t: 'Need a decision?',
-      say: () => {
-        const mine = A.storeRules && A.storeRules().find(x => x.sid === id),
-          start = ((window.SSReferee || {}).RULES || []).find(x => x[0] === id);
-        return (
-          (mine && mine.rule) ||
-          (start && start[2]) ||
-          "The store's rule for this is on Need a decision?. Open it below."
-        );
-      },
+      say: () => ruleSay(id),
     })),
     {
       re: /\b(ring(ing)? (it |them |this |a sale )?up|cash (sale|button)|pay(ing|s)? (with |in |by )?(cash|card)|which button|register|checkout|check out a customer|take (a )?payment|pos)\b/i,

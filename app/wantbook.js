@@ -608,6 +608,10 @@
     ['2w', 'In 2 weeks', 14],
     ['none', 'No rush', ''],
   ];
+  const dayName = day => {
+    const dt = new Date(day + 'T12:00');
+    return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dt.getDay()] + ' ' + dt.getDate();
+  };
   const needDate = (today, k) => {
     const x = NEED.find(n => n[0] === k);
     return !x || x[2] === '' ? '' : LO.addDays(today, x[2]);
@@ -884,7 +888,7 @@
                   redraw();
                 },
               },
-              t,
+              k === 'tmr' ? 'Tomorrow (' + dayName(LO.addDays(today(), 1)) + ')' : t,
             ),
           ),
         ),

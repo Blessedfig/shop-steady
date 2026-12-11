@@ -91,7 +91,7 @@
         T('cash','Cash handling','Pass it and the cash drawer opens for you.','#/cashtrain',5,{auto:cashOk}),
         T('open1','Open the store with someone','Tap each step on the checklist as you go.','#/checklists',15,{auto:checklist('open')})]},
       {t:'The counter', tasks:[
-        T('pos','The register','Ringing up, returns and gift cards.','#/course/pos',3,{auto:trained('pos')}),
+        T('pos','The register','Ringing up cash and card sales on the register.','#/course/pos',3,{auto:trained('pos')}),
         T('svc','Customer service','How we greet, help and say no kindly.','#/course/service',4,{basic:true,auto:trained('service')}),
         T('so','Special orders and pickups','Ordering a book in for someone, and handing it over.','#/course/specialorders',4,{auto:trained('specialorders')}),
         T('checkin','Check in a delivery','Count the boxes against the slip and tap what came.','#/checkin',10,{visit:true})]},

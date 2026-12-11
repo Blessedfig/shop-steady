@@ -172,7 +172,13 @@
     const prm = A.param(); if (prm && prm !== lastParam && R.SITUATIONS.some(x => x[0] === prm)){ pick = prm; jump = true; } lastParam = prm;
     v.append(head('Today', 'Need a decision?', awayNow() ? owner()+' is away'+(a.until ? ' until '+A.fmtDate(a.until) : '')+'. '+(a.charge ? a.charge+' is in charge. ' : '')+'Tap what\'s going on; the app answers the way the owner set it up.'
       : 'Tap what\'s going on. The app answers the way the owner set it up, so you don\'t have to wait for anyone.'));
-    v.append(h('div',{class:'sit-grid',role:'group','aria-label':'What\'s going on'}, R.SITUATIONS.map(s => h('button',{type:'button','aria-pressed':String(pick === s[0]),onclick:() => { pick = pick === s[0] ? null : s[0]; jump = !!pick; A.route(); }}, h('span',{'aria-hidden':'true'}, s[1]), s[2]))));
+    // 33 situations by round 8: a word box narrows them (the grid stays whole when it is empty)
+    const grid = h('div',{class:'sit-grid',role:'group','aria-label':'What\'s going on'}, R.SITUATIONS.map(s => h('button',{type:'button','data-sit':s[0],'aria-pressed':String(pick === s[0]),onclick:() => { pick = pick === s[0] ? null : s[0]; jump = !!pick; A.route(); }}, h('span',{'aria-hidden':'true'}, s[1]), s[2])));
+    const find = h('input',{type:'search',placeholder:'Type a word: card, child, tax, hold…','aria-label':'Find what\'s going on',autocomplete:'off'});
+    find.addEventListener('input', () => { const w = find.value.trim().toLowerCase().split(/\s+/).filter(x => x.length > 1);
+      grid.querySelectorAll('button').forEach(b => { const st = R.SITUATIONS.find(x => x[0] === b.dataset.sit), rule = (R.RULES.find(x => x[0] === st[4]) || [])[2] || '';
+        b.hidden = !!w.length && st[0] !== 'other' && !w.some(x => (st[2]+' '+rule).toLowerCase().includes(x)); }); });
+    v.append(h('label',{class:'f'}, find), grid);
     const s = pick && R.SITUATIONS.find(x => x[0] === pick);
     // The answer opens where the eye is (zero-experience test, Dec 10: it drew far below the tapped button).
     if (s){ const ans = answerFor(s); ans.classList.add('away-ans'); ans.setAttribute('tabindex','-1'); v.append(ans);

@@ -259,6 +259,21 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await open('staff', '#/pickup');
   ok(/picking up for a friend/.test(await txt()), 'Customer pickup says what to check when someone picks up for a friend');
 
+  // 11. Round 8: seven more everyday asks, a word box on Need a decision?, a make-change helper
+  const routes8 = await page.evaluate(() => ['a man keeps asking for my personal number', 'her card was declined twice', 'can you hold these until payday', 'the school is tax exempt and has a form', 'can I get gift wrap and a gift receipt', 'can I film a tiktok in here', 'will you donate a basket for the school raffle'].map(q => (SSApp.askLocal(q) || {}).href || 'none'));
+  ok(routes8.join() === ['uncomfortable', 'declined', 'holds', 'taxexempt', 'giftwrap', 'filming', 'donation'].map(x => '#/away/' + x).join(), 'Ask sends each round-8 ask to its rule (' + routes8.join(' ') + ')');
+  await open('staff', '#/away/uncomfortable');
+  ok(/can't give that out/.test(await txt()), 'someone making staff uncomfortable: words to say');
+  await page.fill('input[aria-label="Find what\'s going on"]', 'tax');
+  const shown = await page.evaluate(() => [...document.querySelectorAll('.sit-grid button')].filter(b => !b.hidden).map(b => b.dataset.sit));
+  ok(shown.includes('taxexempt') && shown.length < 8, 'the word box narrows the situations (' + shown.join(',') + ')');
+  const ch = await page.evaluate(() => SSApp.changeFor(15.25, 20.25));
+  ok(ch && ch.change === 5 && ch.parts.join() === '1 $5 bill', 'make change: $20.25 on $15.25 is one $5 bill');
+  const ch2 = await page.evaluate(() => SSApp.changeFor(17.5, 20));
+  ok(ch2.parts.join() === '2 $1 bills,2 quarters' && ch2.steps.join() === ['$17.75', '$18.00', '$19.00', '$20.00'].join(), 'make change counts up from the total (' + ch2.steps.join(' ') + ')');
+  await open('staff', '#/wantbook');
+  ok(/Tomorrow \(\w{3} \d+\)/.test(await txt()), 'Tomorrow shows its weekday');
+
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();
   console.log(fails ? fails + ' failed' : 'all passed');

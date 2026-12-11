@@ -108,3 +108,8 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - All 8 lost clock-ins; the test clock ran ahead of the server, but it showed a real fault: when the server refuses a clock time, sync put back the whole shift record and wiped every checklist tick made with it. Now only the clock times are put back, other changes are kept and resent, and the message says the device clock looks wrong (tests/playtest/fixes-test.js #9). Playtest databases widen the punch window so persona clocks work.
 - Seven starter rules + Need a decision? tiles: lost child, theft, register/tablet down, checks, pickup for a friend, used-book sellers, website returns. Ask routes those questions to them; #/away/<id> opens one directly.
 - Needed-by: Tomorrow plus "By Sat 12" day buttons. Customer pickup always lists saved requests. Save toast names the deposit (or "no deposit") and where to find it. Ask, when not switched on, puts the question on the owner's list. Menu "Safety" renamed "Sign-in safety". Linked logins aren't told to "tap your PIN".
+
+## Dec 11 – round 8 (zv41-48), grade D+ (avg 6.8, 2 of 8 alone; up from D-)
+- Starter rules + tiles: someone making staff uncomfortable, holds, declined card, tax-exempt groups (S-211), gift wrap/receipt, filming, donation asks. Ask routes them; a word box narrows the 33 situations.
+- Ring up a sale: "Work out the change" helper (change, which bills/coins, count-back words). Declined-card line has words to say.
+- Needed-by "Tomorrow (Sat 12)". Register course subtitle no longer promises returns/gift cards. Closing step: "Clock out (on your phone after you lock up is fine)".

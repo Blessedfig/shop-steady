@@ -48,7 +48,7 @@
       pass: 'Rang 5 sales with no help, and counted a drawer out within the store\'s limit (shown on Cash drawer).', count: 'Sales rung alone', skills: ['drawer'],
       tasks: [
         T('wfd', 'Front desk basics', 'The everyday counter jobs, in 5 minutes.', '#/course/frontdesk', 5, { auto: trained('frontdesk') }),
-        T('wpos', 'The register', 'Ringing up, returns and gift cards.', '#/course/pos', 3, { auto: trained('pos') }),
+        T('wpos', 'The register', 'Ringing up cash and card sales on the register.', '#/course/pos', 3, { auto: trained('pos') }),
         T('wcash', 'Cash training', 'Pass it and the cash drawer opens for you.', '#/cashtrain', 5, { auto: cashOk }),
         T('wroom0', 'Practice room: First sale', 'Ring up, make change and count it back, on made-up numbers.', '#/room/sale', 10, { auto: roomDone('sale') }),
         T('wtill', 'Count a drawer in and out', 'With someone watching the first time.', '#/till', 10, { auto: drawerDone }),
