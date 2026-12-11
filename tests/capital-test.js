@@ -37,6 +37,7 @@ const dA = X.odds(Object.assign({}, good, { debt: 0 })).items.find(x => x.f.id =
 ok(dA.share === 1 && dB.share === 0.45, 'debt factor: no debt scores full, a revenue-based loan paid on time scores less than half');
 o = X.odds(Object.assign({}, good, { debt: 3 }));
 ok(o.score <= 44 && /stacking/.test(o.gates[0]), 'two advances at once caps it and names stacking');
+{ const st = X.odds(Object.assign({}, good, { dscr: 1.4, stress: 0.95 })); ok(st.score <= 69 && st.gates.length === 1, 'stress gate caps a store that a 15% drop would sink'); ok(X.odds(Object.assign({}, good, { dscr: 1.4, stress: 1.2 })).gates.length === 0, 'no stress gate when a 15% drop is still covered'); }
 o = X.odds({ dscr: 1.2, credit: null, years: 1, collat: 0, equity: null, debt: 2, cushion: 10, books: 1, purpose: 1, relation: 0 });
 ok(o.items.find(x => x.f.id === 'credit').unknown && o.raise[0].f.id === 'credit' && o.raise.some(x => x.f.id === 'dscr'), 'unknown credit shows as not filled in and, as the biggest gap, comes first in what would raise it; coverage is on the list too');
 ok(D.factors.reduce((a, f) => a + f.w, 0) === 100, 'the ten factors\' weights add to 100');
@@ -80,7 +81,9 @@ ok(Object.keys(D.links).length === 9, 'nine lessons are linked to their evidence
   const txt = () => page.innerText('main');
   let t = await txt();
   ok(/Your loan/.test(t) && /Payment:/.test(t) && /Coverage \(DSCR\)/.test(t) && /Most you could borrow at 1\.25/.test(t), 'the owner sees the loan card: payment, coverage, the most you could borrow');
-  ok(/Hidden effects/.test(t) && /write-off/.test(t) && /extra sales/.test(t), 'hidden effects: the interest write-off and the extra sales it takes');
+  ok(/Hidden effects/.test(t) && /usually deductible/.test(t) && /tax preparer/.test(t) && /extra sales/.test(t), 'hidden effects: the interest write-off and the extra sales it takes');
+  ok(/If sales drop/.test(t) && /15% lower/.test(t), 'the loan card stress-tests a 15% and 20% sales drop');
+  ok(/Find a lender \(free\)/.test(t) && /isn't paid by any lender/.test(t), 'a free Find a lender step, with no lender paying');
   ok(/What would raise it most/.test(t) && /Rule of thumb/.test(t), 'the gauge says what would raise it, and labels rules of thumb');
   ok(/1 revenue-based advance open/.test(t), 'the open Shopify Capital advance is found in Loans and capital');
   ok(/Shopify Capital/.test(t) && /Credit union or community bank term loan/.test(t) && /SBA microloan/.test(t) && /WWBIC/.test(t), 'options list Shopify Capital, the credit union, SBA microloan and WWBIC');

@@ -70,6 +70,7 @@
     let score = Math.round(items.reduce((a, x) => a + x.pts, 0));
     const gates = [];
     if (values.dscr != null && values.dscr < 1){ score = Math.min(score, 34); gates.push('The store\'s cash flow doesn\'t cover the payments yet, so most lenders stop there.'); }
+    if (values.dscr != null && values.dscr >= 1 && values.stress != null && values.stress < 1){ score = Math.min(score, 69); gates.push('A 15% drop in sales would leave the payments uncovered. Lenders test for a bad year, so a smaller loan or a longer term reads safer.'); }
     if (values.credit != null && values.credit < 580){ score = Math.min(score, 44); gates.push('A credit score under 580 sends most banks to "no"; mission lenders still look.'); }
     if (values.debt >= 3){ score = Math.min(score, 44); gates.push('Two or more cash advances at once (stacking) is a stop sign for most lenders.'); }
     const band = D().bands.find(b => score >= b[0]);
@@ -232,10 +233,12 @@
       const cf = (S().cashflow || {})[S().site] || {}, bank = cf.bank != null ? +cf.bank : (m.over.cash != null ? +m.over.cash : null);
       const costsDay = sales != null && profit != null ? Math.max(1, (sales - profit) / 365) : null;
       const cushion = bank != null && costsDay ? bank / costsDay : null;
-      const covAt = py => { const c2 = coverage({profit, interest, dep, debtYear:debtYr, newYear:py, otherIncome, living, persDebt}); return c2.global != null ? Math.min(c2.store, c2.global) : c2.store; };
+      const covAt = (py, pr) => { const c2 = coverage({profit:pr != null ? pr : profit, interest, dep, debtYear:debtYr, newYear:py, otherIncome, living, persDebt}); return c2.global != null ? Math.min(c2.store, c2.global) : c2.store; };
       const capital = (N.loans || []).filter(x => x.l.kind === 'capital').length + (+m.over.otherAdvances || 0);
       const margin = sales && N.cogs != null ? Math.max(0.05, 1 - val('cogs', N.cogs) / sales) : 0.45;
-      return {sales, profit, interest, dep, debts, debtYr, living, otherIncome, persDebt, pay, cov, bank, cushion, covAt, capital, margin};
+      // Stress test: coverage if sales fall by `drop` (0.15 = 15%) and the lost sales take their margin with them.
+      const stressAt = (py, drop) => sales != null && profit != null ? covAt(py, profit - sales * drop * margin) : null;
+      return {sales, profit, interest, dep, debts, debtYr, living, otherIncome, persDebt, pay, cov, bank, cushion, covAt, stressAt, capital, margin};
     };
     const rate = () => { const y = (A.books && A.books.compute && N.c && N.c.rate) || 0.28; return y; };
 
@@ -256,8 +259,10 @@
             'store ' + cv.store.toFixed(2) + (cv.global != null ? ', with your household ' + cv.global.toFixed(2) : ' (type household costs in Your personal statement to see the household number)') +
             '. ' + (bestNow >= 1.25 ? 'At or above the 1.25 most lenders look for.' : bestNow >= 1.1 ? 'Meets SBA\'s 1.10 floor for small loans; under the 1.25 most banks want.' : bestNow >= 1 ? 'Covers it, with nothing to spare.' : 'Doesn\'t cover the payments yet.'), chips(['sbasmall2026'])),
           cv.store != null ? h('li', null, h('b', null, 'Most you could borrow at 1.25 coverage: '), usd(mostNow) + ' at ' + m.rate + '% over ' + m.years + ' years' + (mostNow < m.amount ? '. Borrow less, stretch the years, or grow profit first.' : '.')) : null,
-          h('li', null, h('b', null, 'Hidden effects: '), 'about ' + usd(tot / m.years) + ' a year of interest is a write-off, worth roughly ' + usd(tot / m.years * tx) + ' a year in tax at your ' + Math.round(tx * 100) + '% rate (estimate). The ' + usd(m.amount / m.years) + ' a year you pay back on the loan itself is not. ' +
+          h('li', null, h('b', null, 'Hidden effects: '), 'interest on money used for the business is usually deductible: about ' + usd(tot / m.years) + ' a year, worth roughly ' + usd(tot / m.years * tx) + ' in tax at your ' + Math.round(tx * 100) + '% rate, if the loan is in the business\'s name or traced to business use and you have taxable profit to offset (an estimate; check with your tax preparer). The ' + usd(m.amount / m.years) + ' a year you pay back on the loan itself is never deductible. ' +
             'To pay for itself, what it buys has to earn about ' + usd(c2.pay / c2.margin) + ' a month in extra sales at your ' + Math.round(c2.margin * 100) + '% margin.'),
+          c2.stressAt(c2.pay * 12, 0.15) != null ? (() => { const s15 = c2.stressAt(c2.pay * 12, 0.15), s20 = c2.stressAt(c2.pay * 12, 0.2);
+            return h('li', null, h('b', null, 'If sales drop: '), 'with sales 15% lower, coverage would be ' + s15.toFixed(2) + '; 20% lower, ' + s20.toFixed(2) + '. ' + (s20 >= 1.1 ? 'Still covered with room to spare.' : s15 >= 1 ? 'Still covered in a bad year, but tight.' : 'A bad year would leave the payment uncovered: borrow less or wait.')); })() : null,
           N.slowMonth != null && isFinite(N.slowMonth) ? h('li', null, h('b', null, 'Slow months: '), 'your slowest month had ' + usd(N.slowMonth) + ' in sales; this payment is ' + Math.round(c2.pay / Math.max(1, N.slowMonth) * 100) + '% of that month.') : null);
       }
       fill(box.loan, h('h2', null, '1. Your loan'),
@@ -273,7 +278,7 @@
       const cv = c.covAt(c.pay * 12), collat = collatValue(m.collat);
       const vals = {dscr:c.cov.store == null ? null : cv, credit:m.credit != null && m.credit !== '' ? +m.credit : null, years:m.yearsIn != null && m.yearsIn !== '' ? +m.yearsIn : null,
         collat:m.amount ? collat / m.amount : null, equity:m.equity != null && m.equity !== '' ? +m.equity / 100 : null,
-        debt:c.capital >= 2 ? 3 : c.capital === 1 ? 2 : c.debtYr > 0 ? 1 : 0, cushion:c.cushion, books, purpose:m.purpose === 4 || m.purpose === 5 ? 3 : m.purpose, relation:m.relation != null ? +m.relation : null};
+        stress:c.cov.store == null ? null : c.stressAt(c.pay * 12, 0.15), debt:c.capital >= 2 ? 3 : c.capital === 1 ? 2 : c.debtYr > 0 ? 1 : 0, cushion:c.cushion, books, purpose:m.purpose === 4 || m.purpose === 5 ? 3 : m.purpose, relation:m.relation != null ? +m.relation : null};
       const r = odds(vals);
       const ctl = id => {
         const num = (key, ph, max) => { const i = h('input', {type:'number', inputmode:'numeric', min:'0', max:String(max), value:m[key] != null ? m[key] : '', placeholder:ph, 'aria-label':ph, style:'width:7rem'});
@@ -287,7 +292,7 @@
         if (id === 'collat') return h('a', {href:'#lr-collat', class:'small'}, usd(collat) + ' after the usual discount · edit the list');
         if (id === 'cushion') return h('span', {class:'small muted'}, c.cushion == null ? h('a', {href:'#/cashflow'}, 'Type today\'s bank balance') : Math.round(c.cushion) + ' days of costs in the bank');
         if (id === 'debt') return h('span', {class:'small muted'}, c.capital ? c.capital + ' revenue-based advance' + (c.capital > 1 ? 's' : '') + ' open' : c.debtYr ? usd(c.debtYr) + ' a year in payments' : 'No open debts in Loans and capital');
-        if (id === 'dscr') return h('span', {class:'small muted'}, vals.dscr == null ? 'Needs your profit' : vals.dscr.toFixed(2) + ' with this loan');
+        if (id === 'dscr') return h('span', {class:'small muted'}, vals.dscr == null ? 'Needs your profit' : vals.dscr.toFixed(2) + ' with this loan' + (c.cov.global != null ? ', counting your household' : '; store only until you type household costs in Your personal statement (lenders count your living costs too)') + (vals.stress != null ? '. With sales 15% lower: ' + vals.stress.toFixed(2) : ''));
         return null;
       };
       const bar = h('div', {class:'lr-gauge', role:'img', 'aria-label':'Estimate: ' + r.band.t}, h('span', {style:'width:' + r.score + '%', class:'lr-g-' + r.band.key}));
@@ -344,6 +349,12 @@
           h('div', {class:'row'}, n('Cash advance factor', 'mcaFactor', '1.35', '0.01'), n('over months', 'mcaMonths', '8', '1')),
           h('div', {class:'row'}, yn('Every owner a U.S. citizen or national?', 'citizens'), yn('Willing to personally guarantee?', 'guarantee'))),
         h('p', {class:'small muted'}, 'Defaults are published terms and starting guesses (checked ' + A.fmtDate(D().checked) + '); your real offer wins. ', h('a', {href:'#/lesson/fundingpaths'}, 'The true cost of each'), ' · ', h('a', {href:'#/lesson/mca'}, 'Cash advance traps')));
+      box.opts.appendChild(h('div', {class:'card lr-find'}, h('h3', null, 'Find a lender (free)'),
+        h('p', {class:'small'}, 'Two free, public ways to reach lenders who make loans like these. Downtown Stube isn\'t paid by any lender and recommends none; bring your lender package and compare at least two offers.'),
+        h('ul', {class:'small'},
+          h('li', null, h('a', {href:'https://www.sba.gov/funding-programs/loans/lender-match', target:'_blank', rel:'noopener'}, 'SBA Lender Match'), ': answer a short form and SBA-approved lenders near you can reply if interested.'),
+          h('li', null, h('a', {href:'https://www.sba.gov/sbdc', target:'_blank', rel:'noopener'}, 'Your local Small Business Development Center (SBDC)'), ': free one-on-one help reading offers and getting the package ready.'),
+          h('li', null, 'Your own bank or credit union, where the store already has its account: history with a lender counts (factor above).'))));
     }
 
     drawLoan(); drawOdds(); drawOpts();
