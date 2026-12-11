@@ -234,7 +234,7 @@
     function drawLoan(){
       const sl = (label, key, min, max, step, fmt) => { const r = h('input', {type:'range', min:String(min), max:String(max), step:String(step), value:String(m[key]), 'aria-label':label}), o = h('output', null, fmt(m[key]));
         r.addEventListener('input', () => { m[key] = +r.value; o.textContent = fmt(m[key]); drawOut(); drawOdds(); drawOpts(); }); r.addEventListener('change', save);
-        return h('label', {class:'f'}, label + ': ', o, r); };
+        return h('label', {class:'f lr-sl'}, label + ': ', o, r); };
       const out = h('ul', {class:'small lr-out', 'aria-live':'polite'});
       const sel = h('select', {'aria-label':'What the money is for'}, ...PURPOSES.map(([k, t]) => h('option', {value:String(k), selected:m.purpose === k}, t)));
       sel.onchange = () => { set('purpose', +sel.value); drawOdds(); drawOpts(); };
@@ -468,9 +468,9 @@
         h('section', null, h('h2', null, '3. Balance sheet, ' + A.fmtDate(today)),
           T([['Cash in bank', cash == null ? 'not entered' : usd(cash)], ['Inventory at cost', N.inv == null ? 'not entered' : usd(N.inv)], ['Equipment (cost less tax depreciation)', usd(equip)], ['Total assets', usd(assets), 'sub'],
             ['Loans and advances owed', usd(owed)], otherL ? ['Other debts', usd(otherL)] : null, ['Total liabilities', usd(liab), 'sub'], ['Owner\'s equity', usd(assets - liab), 'sub']])),
-        h('section', null, h('h2', null, '4. Debt schedule'), debts.length ? h('table', null, h('thead', null, h('tr', null, ...['Lender','Kind','Started','Original','Rate or fee','Owed','Yearly payments'].map(x => h('th', null, x)))),
+        h('section', null, h('h2', null, '4. Debt schedule'), debts.length ? h('div', {class:'lr-scroll'}, h('table', null, h('thead', null, h('tr', null, ...['Lender','Kind','Started','Original','Rate or fee','Owed','Yearly payments'].map(x => h('th', null, x)))),
           h('tbody', null, ...debts.map(d => h('tr', null, h('td', null, d.x.l.lender), h('td', null, d.x.l.kind), h('td', null, A.fmtDate(d.x.l.started)), h('td', {class:'num'}, usd(d.x.l.amount)),
-            h('td', null, d.x.l.kind === 'capital' ? usd(d.x.l.fee) + ' fee' + (d.x.l.holdback ? ', ' + d.x.l.holdback + '% of sales' : '') : (+d.x.l.rate || 0) + '%'), h('td', {class:'num'}, usd(d.x.owed)), h('td', {class:'num'}, usd(d.year)))))) : h('p', null, 'No open business debts.')),
+            h('td', null, d.x.l.kind === 'capital' ? usd(d.x.l.fee) + ' fee' + (d.x.l.holdback ? ', ' + d.x.l.holdback + '% of sales' : '') : (+d.x.l.rate || 0) + '%'), h('td', {class:'num'}, usd(d.x.owed)), h('td', {class:'num'}, usd(d.year))))))) : h('p', null, 'No open business debts.')),
         h('section', null, h('h2', null, '5. Debt service coverage'), T([['Cash flow available', usd(cov.cf)], ['Existing payments, a year', usd(debtYr)], ['New loan payments, a year', usd(pay * 12)],
           ['Coverage, the store', cov.store == null ? '—' : cov.store.toFixed(2) + 'x', 'sub'], cov.global != null ? ['Coverage with household income and costs', cov.global.toFixed(2) + 'x', 'sub'] : null])),
         m.collat.length ? h('section', null, h('h2', null, '6. Collateral offered'), h('table', null, h('thead', null, h('tr', null, ...['Item','Kind','Value','Owed on it'].map(x => h('th', null, x)))),

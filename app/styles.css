@@ -1314,3 +1314,6 @@ a.qstype{text-decoration:none}
 .lr-pack tr.sub td{font-weight:700;border-top:1px solid #999}
 .lr-cover h1{margin:0}
 @media print{.lr-pack{border:none;padding:0;font-size:10.5pt}.lr-pack h2{font-size:13pt;margin:.6rem 0 .2rem}}
+.lr-sl input[type=range]{width:100%;accent-color:var(--brandy);min-height:32px}
+.lr-scroll{overflow-x:auto;max-width:100%}@media print{.lr-scroll{overflow:visible}}
+.lr-pack,.lr-pack section{min-width:0;max-width:100%}
