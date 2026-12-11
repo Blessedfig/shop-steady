@@ -115,7 +115,11 @@
       custs().forEach(cu => (cu.orders||[]).forEach(o => { if (!OPEN.slice(0,2).includes(o.status)) return; const it = String(o.item||'').toLowerCase();
         if ((c && it.replace(/[\s-]/g,'').toUpperCase().includes(c)) || (t && t.length > 3 && (it.includes(t) || t.includes(it)))) hits.push({cu, o}); })); return hits; };
     const draw = () => box.replaceChildren(...x.lines.map(l => { const short = (l.qty||0) - (l.got||0), nm = l.t || l.code || 'this item';
-      return h('div',{class:'item'}, h('b',null, l.t || l.code || 'Item'), h('div',{class:'small muted'}, (l.got||0)+(l.qty ? ' of '+l.qty : '')+' in'+(l.bad ? ' · '+l.bad+' damaged' : '')),
+      // No title found (lookup down or an odd barcode): ask for the title on the cover, so the line means something to a
+      // person and the + damaged next to it is clearly for that book (rounds 2 to 8: "only barcodes, which one is it?").
+      const named = l.t ? h('b',null, l.t) : h('div',null, h('b',null,'Barcode '+(l.code || '?')),
+        h('label',{class:'f small'}, 'Title on the cover', h('input',{type:'text',value:'',placeholder:'Type the title',autocomplete:'off',onchange:e => { const t = e.target.value.trim(); if (t){ l.t = t; A.save(); draw(); } }})));
+      return h('div',{class:'item'}, named, l.t && l.code ? h('div',{class:'small muted'},'Barcode '+l.code) : null, h('div',{class:'small muted'}, (l.got||0)+(l.qty ? ' of '+l.qty : '')+' in'+(l.bad ? ' · '+l.bad+' damaged' : '')),
         x.surprise ? null : short > 0 && x.desk ? h('span',{class:'chip amber'}, short+' short') : short < 0 ? h('span',{class:'chip amber'}, (-short)+' extra') : l.qty && !short ? h('span',{class:'chip calm'},'All here') : null,
         h('div',{class:'row'},
           h('button',{class:'btn quiet sm',type:'button','aria-label':'One more of '+nm,onclick:()=>{ l.got = (l.got||0) + 1; A.save(); draw(); }},'+1'),
@@ -144,7 +148,10 @@
       draw(); }
     draw();
     const carried = A.scanner.take(); if (carried) checkIn(carried);
-    v.append(h('div',{class:'card'}, last, scan, h('div',{class:'row'}, sf.cam), sf.box,
+    // Who the box is from stays editable (round 7-8: the sender typed before starting was easy to miss or skip).
+    const fromBox = x.surprise ? h('label',{class:'f'}, 'Who is it from? (name on the label or packing slip)',
+      h('input',{type:'text',value:x.ven === 'Box with no order yet' ? '' : x.ven,placeholder:'e.g. Ingram, Faire, a publisher',onchange:e => { x.ven = e.target.value.trim() || 'Box with no order yet'; A.save(); }})) : null;
+    v.append(h('div',{class:'card'}, fromBox, last, scan, h('div',{class:'row'}, sf.cam), sf.box,
       x.surprise ? null : h('div',{class:'row'}, big('Everything on the slip is here', () => { x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost'))),
       h('div',{class:'card'}, box),
       h('div',{class:'row'}, big(x.desk ? 'Checked in ✓ (tap to redo)' : 'Done checking in', () => {

@@ -113,3 +113,6 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Starter rules + tiles: someone making staff uncomfortable, holds, declined card, tax-exempt groups (S-211), gift wrap/receipt, filming, donation asks. Ask routes them; a word box narrows the 33 situations.
 - Ring up a sale: "Work out the change" helper (change, which bills/coins, count-back words). Declined-card line has words to say.
 - Needed-by "Tomorrow (Sat 12)". Register course subtitle no longer promises returns/gift cards. Closing step: "Clock out (on your phone after you lock up is fine)".
+
+## Dec 11 9:43 PM pass – delivery check-in names its lines
+- Round 2-8 bots: surprise-box lines showed only barcodes, so "+ damaged" was a guess, and the sender typed first vanished. An unknown barcode now asks for "Title on the cover"; known titles show the barcode underneath; "Who is it from?" stays editable on the check-in (beginner-fixes-test §2). sw v157.

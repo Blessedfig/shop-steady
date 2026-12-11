@@ -57,9 +57,16 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.fill('input[aria-label="Who the box is from"]', 'Faire');
   await page.click('button:has-text("Start checking it in")'); await page.waitForTimeout(500);
   ok(/#\/checkin\/.+/.test(await page.evaluate(() => location.hash)) && /A box nobody expected/.test(await txt()), 'it starts a check-in for the box');
-  await page.fill('main input[type="text"], main input[inputmode]', '9780000000200'); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+  await page.fill('main input[aria-label="Barcode"]', '9780000000200'); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
   const msg = await page.locator('main .msg.big').innerText();
   ok(/✓/.test(msg) && !/Not on the slip/.test(msg), 'scanning an item counts it, without "not on the slip" alarms');
+  // round 8: who it's from stays on the screen, and an unknown barcode asks for the title on the cover
+  ok(await page.inputValue('main input[placeholder^="e.g. Ingram"]') === 'Faire', 'the sender typed before starting shows on the check-in');
+  await page.fill('main input[aria-label="Barcode"]', '9781111111113'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
+  const tbox = page.locator('main input[placeholder="Type the title"]');
+  if (await tbox.count()){ await tbox.first().fill('Test Book Title'); await tbox.first().press('Tab'); await page.waitForTimeout(300); }
+  await shot('beginner-surprise-title-phone');
+  ok(/Test Book Title/.test(await txt()), 'an unknown barcode can be named with the title on the cover');
 
   // 3. the deposit
   const dep = await page.evaluate(() => { const A = SSApp; A.depositFor(1); const m = A.state().people.margin; delete m.depUnder; delete m.depPct;
