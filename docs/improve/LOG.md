@@ -116,3 +116,8 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 
 ## Dec 11 9:43 PM pass – delivery check-in names its lines
 - Round 2-8 bots: surprise-box lines showed only barcodes, so "+ damaged" was a guess, and the sender typed first vanished. An unknown barcode now asks for "Title on the cover"; known titles show the barcode underneath; "Who is it from?" stays editable on the check-in (beginner-fixes-test §2). sw v157.
+
+## Dec 11 morning – Christian's answers + round 8 leftovers
+- House rules from Christian: no gift wrap (pack breakables), declined twice = key in / cash / hold, short holds with a reminder, odd change explained + protect small bills, tax-exempt S-211 steps (fallback: ring with tax, owner refunds within 90 days).
+- Drawer count-out: a small difference asks once to recount and offers a note (kept on the shift history).
+- Scorecard no longer scores questions the app had no answer for; "Send to the owner" says it was sent and where the answer shows. sw v160.

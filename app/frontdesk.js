@@ -308,10 +308,10 @@
   // Round 4 bots (7 of 8): "Tell the owner" opened Team voice (gripes), which counted nowhere, and the button that did
   // count was hidden on the challenge page. Now one Home tile: it goes on the owner's Teach your store list, pings
   // managers, counts on the week challenge, and the answer comes back in How we do it here.
-  A.ownerAsk = (q, urgent) => {
+  A.ownerAsk = (q, urgent, gap) => { // gap: the app had no answer for it (not counted against the person)
     q = String(q || '').trim(); if (!q) return false;
     if (A.knowAsk) A.knowAsk((urgent ? 'TODAY: ' : '') + q);
-    if (A.runWeek && A.runWeek.logAsk) A.runWeek.logAsk(q);
+    if (A.runWeek && A.runWeek.logAsk) A.runWeek.logAsk(q, gap);
     if (A.pushOut) A.pushOut('ownerq', urgent ? 'Needed today' : 'A question for the owner', q.slice(0, 120), '#/teach');
     toast('Sent. The owner sees it on their list' + (urgent ? ' and gets a ping now' : '') + '. The answer shows up in How we do it here.');
     return true;

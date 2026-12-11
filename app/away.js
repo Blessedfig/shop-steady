@@ -108,7 +108,7 @@
           hits.length ? h('div',null, h('p',null,'Here\'s how the store does it:'), hits.map(x => h('a',{class:'btn ghost sm',href:'#/know/'+x.id}, x.t))) : '',
           loc || hits.length ? '' : h('div',{class:'msg'}, h('b',null,'Safe thing to say now: '), '"Good question. Let me check with the owner and get back to you today. Can I get your name and number?"'),
           h('p',{class:'small'}, (loc || hits.length ? 'Written down for the owner too. ' : 'Written down for the owner. ')+'If it can\'t wait: '+escal),
-          A.ownerAsk ? h('button',{class:'btn sm',type:'button',onclick:e => { A.ownerAsk(t, true); e.currentTarget.disabled = true; e.currentTarget.textContent = 'Sent to the owner ✓'; }},'Send to the owner now (needed today)') : null);
+          A.ownerAsk ? h('button',{class:'btn sm',type:'button',onclick:e => { A.ownerAsk(t, true, !(loc || hits.length)); const b = e.currentTarget; b.disabled = true; b.textContent = 'Sent to the owner ✓ '+A.fmtTime(new Date().toISOString()); b.after(h('p',{class:'small',role:'status'}, 'Sent. The owner gets it on their phone and it is on their list. Their answer shows under I need the owner > My questions.')); }},'Send to the owner now (needed today)') : null);
         out.scrollIntoView({block:'nearest'}); }},'Ask')), out);
     }
     return box;

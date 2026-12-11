@@ -123,8 +123,8 @@
   const passed = (p, i) => { const d = DAYS[i], w = wk(p); if (d.solo) return !!(w.solo && w.solo.ok); if (d.auto && d.auto(p)) return true; return !!(w.pass[i] && w.pass[i].ok); };
   const shownName = p => (wk(p).share.name ? p.who : wk(p).guest ? 'Our guest challenger' : 'A new hire');
 
-  function ask(p, why) {
-    wk(p).asks.push({ at: new Date().toISOString(), day: dayOf(p), why: String(why || '').slice(0, 200) });
+  function ask(p, why, gap) {
+    wk(p).asks.push(Object.assign({ at: new Date().toISOString(), day: dayOf(p), why: String(why || '').slice(0, 200) }, gap ? { gap: true } : {}));
     A.save();
   }
   function helped(p) { const w = wk(p), d = isoDay(new Date()); w.helped[d] = (+w.helped[d] || 0) + 1; A.save(); }
@@ -150,8 +150,9 @@
         : { k: 'drawer', t: 'Drawer counts', v: dr.ok + ' of ' + dr.n + ' within ' + money(dr.allow) + (dr.worst ? ' (most off: ' + money(dr.worst) + ')' : ''), pct: dr.ok / dr.n });
     const o = w.pass[3] || {};
     rows.push(o.tried ? { k: 'orders', t: 'Customer orders right', v: (o.right || 0) + ' of ' + o.tried, pct: Math.min(1, (o.right || 0) / o.tried) } : { k: 'orders', t: 'Customer orders right', v: 'Not checked yet', pct: null });
-    const calls = w.asks.length, late = w.asks.filter(a => a.day >= DAYS.length - 2).length;
-    rows.push({ k: 'calls', t: 'Times the owner was needed', v: calls + ' in all · ' + late + ' on days 6 and 7', pct: late || st.cur >= DAYS.length - 2 || st.finished ? Math.max(0, 1 - Math.max(0, late - w.lim.calls) * 0.2) : null,
+    // Round 8: a question the app had no answer for is the app's gap, not the person's, so it isn't scored.
+    const calls = w.asks.length, gaps = w.asks.filter(a => a.gap).length, late = w.asks.filter(a => a.day >= DAYS.length - 2 && !a.gap).length;
+    rows.push({ k: 'calls', t: 'Times the owner was needed', v: calls + ' in all · ' + late + ' on days 6 and 7' + (gaps ? ' · ' + gaps + ' the app had no answer for (not counted)' : ''), pct: late || st.cur >= DAYS.length - 2 || st.finished ? Math.max(0, 1 - Math.max(0, late - w.lim.calls) * 0.2) : null,
       note: 'Ask as much as you like on days 1 to 5: that is how anyone learns, and every question shows the owner what to write down. Only days 6 and 7 are scored, to show how much less the owner is needed by the end.' });
     const lessons = COURSES.filter(c => trained(c)(ctx)).length + (cashOk(ctx) ? 1 : 0);
     rows.push({ k: 'lessons', t: 'Lesson checks passed', v: lessons + ' of ' + (COURSES.length + 1), pct: lessons / (COURSES.length + 1) });
@@ -482,6 +483,6 @@
   if (window.SSBasicsData) SSBasicsData.learnAt = Object.assign(SSBasicsData.learnAt || {}, { runweek: ['skills'] });
   // Home's "Do this next" card offers it too (round 3: four of four bots only found it on the challenge page).
   const askHere = near => { const p = myWeek(); if (p) askBox(near.closest('main') || document.body, p, near); };
-  const logAsk = why => { const p = myWeek(); if (p) ask(p, why); }; // I need the owner (frontdesk.js) counts here too
+  const logAsk = (why, gap) => { const p = myWeek(); if (p) ask(p, why, gap); }; // I need the owner (frontdesk.js) counts here too
   A.runWeek = { DAYS, ROOMS, score, passed, wk, myWeek, askHere, logAsk };
 })();

@@ -261,6 +261,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('.away-ans button', { hasText: /^Ask$/ }).first().click(); await page.waitForTimeout(400);
   t = await txt();
   ok(/Safe thing to say now/.test(t) && /Send to the owner now/.test(t) && !/Ask The owner/.test(t), 'nothing written: a safe line to say and one tap to the owner');
+  await page.locator('.away-ans button', { hasText: 'Send to the owner now' }).first().click(); await page.waitForTimeout(300);
+  ok(/Sent to the owner ✓/.test(await txt()) && /Their answer shows under I need the owner/.test(await txt()), 'sending to the owner says it was sent and where the answer shows');
 
   // 10. Round 7 (8 more bots): seven more odd moments, Ask routes to them, needed-by "Tomorrow" and weekday buttons
   await open('staff', '#/away/lostchild');
