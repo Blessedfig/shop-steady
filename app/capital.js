@@ -242,6 +242,9 @@
     };
     const rate = () => { const y = (A.books && A.books.compute && N.c && N.c.rate) || 0.28; return y; };
 
+    // Redraw after the change event finishes: redrawing the box that holds the input inside its own
+    // change (fired by blur when focus moves) removes a node the browser is still handling.
+    const later = f => setTimeout(f, 0);
     function drawLoan(){
       const sl = (label, key, min, max, step, fmt) => { const r = h('input', {type:'range', min:String(min), max:String(max), step:String(step), value:String(m[key]), 'aria-label':label}), o = h('output', null, fmt(m[key]));
         r.addEventListener('input', () => { m[key] = +r.value; o.textContent = fmt(m[key]); drawOut(); drawOdds(); drawOpts(); }); r.addEventListener('change', save);
@@ -282,7 +285,7 @@
       const r = odds(vals);
       const ctl = id => {
         const num = (key, ph, max) => { const i = h('input', {type:'number', inputmode:'numeric', min:'0', max:String(max), value:m[key] != null ? m[key] : '', placeholder:ph, 'aria-label':ph, style:'width:7rem'});
-          i.addEventListener('change', () => { set(key, i.value === '' ? null : +i.value); drawOdds(); drawOpts(); }); return i; };
+          i.addEventListener('change', () => { set(key, i.value === '' ? null : +i.value); later(() => { drawOdds(); drawOpts(); }); }); return i; };
         if (id === 'credit') return num('credit', 'Your score', 850);
         if (id === 'years') return num('yearsIn', 'Years open', 99);
         if (id === 'equity') return h('span', null, num('equity', '% of project', 100), ' % of the project from you');
@@ -339,7 +342,7 @@
         h('div', {class:'lr-opt-n'}, h('span', null, h('b', null, r.apr == null ? '—' : r.apr.toFixed(1) + '%'), ' a year'), h('span', null, h('b', null, r.monthly == null ? '—' : usd(r.monthly)), ' a month'), h('span', null, h('b', null, r.total == null ? '—' : usd(r.total)), ' total cost')),
         h('details', {class:'small'}, h('summary', null, r.fit.why[0] || r.o.good), h('p', null, r.note + '.'), h('p', null, h('b', null, 'Good: '), r.o.good), h('p', null, h('b', null, 'Watch: '), r.o.watch),
           h('p', null, h('b', null, 'Needs: '), r.o.needs), ...r.fit.why.slice(1).map(w => h('p', null, w)), chips(r.o.src)))));
-      const n = (label, key, ph, step) => { const i = h('input', {type:'number', step:step || 'any', min:'0', value:lr[key] != null ? lr[key] : '', placeholder:ph, 'aria-label':label, style:'width:6rem'}); i.onchange = () => { lr[key] = i.value === '' ? null : +i.value; save(); drawOpts(); }; return h('label', {class:'small'}, label + ' ', i); };
+      const n = (label, key, ph, step) => { const i = h('input', {type:'number', step:step || 'any', min:'0', value:lr[key] != null ? lr[key] : '', placeholder:ph, 'aria-label':label, style:'width:6rem'}); i.onchange = () => { lr[key] = i.value === '' ? null : +i.value; save(); later(drawOpts); }; return h('label', {class:'small'}, label + ' ', i); };
       const yn = (label, key) => { const s = h('select', {'aria-label':label}, h('option', {value:''}, 'Not sure'), h('option', {value:'y', selected:lr[key] === true}, 'Yes'), h('option', {value:'n', selected:lr[key] === false}, 'No')); s.onchange = () => { lr[key] = s.value === '' ? null : s.value === 'y'; save(); drawOpts(); drawOdds(); }; return h('label', {class:'small'}, label + ' ', s); };
       fill(box.opts, h('h2', null, '3. Ways to fund ' + usd(m.amount) + ', compared'),
         h('p', {class:'small'}, 'Ranked for your store: everything that could work, cheapest yearly rate first; what doesn\'t fit goes last, and the chip says how well each fits. Totals cover different lengths, so check the years. Yearly rate (APR) puts fees and interest on one scale; total cost is what you pay beyond the money you got.'),
