@@ -1,0 +1,440 @@
+// Get loan-ready (#/loanready): the data behind the capital and finance section. Christian, Dec 11 2026: "We need that
+// as a well researched section with cartoon to showcase for covantage"; then "a loan calculator, how likely we would be
+// they or someone else would fund it with their current revenue", "and everything else at play", and "right now
+// Shopify will, and a few might, having some options would be useful". capital.js draws it.
+//
+// What lives here (plain data, no AI text, nothing generated at run time):
+//   FACTORS   what a lender weighs, each with its published threshold or an honest "rule of thumb" label
+//   OPTIONS   the ways to fund a small store, with the true-cost model, speed, what's needed and who it fits
+//   CHECKS    document checklists per loan type (SBA 7(a) small, SBA microloan / WWBIC, credit union, SBA 504)
+//   PLAN      the business plan builder's fixed fields
+//   PFS       the personal financial statement form (same parts as SBA Form 413); kept on this device only
+//   ROWS      evidence records for evidence-data.js (each read on its own page, graded the same way)
+//   lessons   seven "Getting loan-ready" lessons (tip, 30 seconds, deep dive, the research), their cold opens, the
+//             simple steps + executive summary, the why line and the "?" help
+// Rules: never a lending decision; never a percent chance; no lender partnership is claimed; the owner's own
+// numbers stay in the owner's books (personal statement on this device only). Re-check the SBA, NCUA and Shopify
+// pages each quarter (CHECKED): SBA changed its small-loan rules twice in 2026.
+(function(){
+  const CHECKED = '2026-12-11';
+  const PRIME = {rate:7.25, asOf:'2026-12-11', src:'https://www.bankrate.com/rates/interest-rates/wall-street-prime-rate/'};
+
+  // ---------- Evidence records (topic 'capital'): [id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses] ----------
+  const ROWS = [
+    ['sbasmall2026','capital','From March 1, 2026, SBA no longer uses the FICO SBSS score for 7(a) small loans (up to $350,000). Lenders use their normal commercial credit analysis, need debt service coverage of at least 1.10 (historic, or projected within a year), and must review the last two months of the business\'s operating account.','SBA Procedural Notice 5000-876777, Sunset of SBSS Score for 7(a) Small Loans (copy posted by NAGGL)','https://www.naggl.org/wp-content/uploads/2026/05/5000-876777.pdf',2026,'Official SBA notice','n/a','DSCR 1.10 minimum','official','direct','full text, Dec 11 2026','lesson:dscr lesson:fivecs screen:loanready'],
+    ['sbasop81','capital','SBA\'s lender rulebook (SOP 50 10 8.1, effective Oct 1, 2026): every owner of 20% or more must personally guarantee an SBA loan; 100% of owners must be U.S. citizens or nationals living in the U.S.; and the lender must show the money isn\'t available on reasonable terms elsewhere, including from the owners\' own cash.','SBA SOP 50 10 8.1, Lender and Development Company Loan Programs','https://legacy.sba.gov/document/sop-50-10-lender-development-company-loan-programs',2026,'Official SBA rulebook','n/a','20% owners guarantee','official','direct','sections read Dec 11 2026','lesson:persguar lesson:fivecs lesson:loanmeeting screen:loanready'],
+    ['sop81sum','capital','Under SOP 50 10 8.1, buying a business needs debt service coverage of 1.25 and at least 10% of the project from the buyer; expansion needs 1.15. Personal financial statements (SBA Form 413) must be dated within 90 days.','StatementsReady summary of SOP 50 10 8.1 (secondary; the SOP is the rule)','https://statementsready.com/blog/sba-sop-50-10-8-1-changes',2026,'Secondary summary of an official rule','n/a','1.15 to 1.25 DSCR','industry','direct','full text, Dec 11 2026','lesson:dscr lesson:loanmeeting'],
+    ['sba7aterms','capital','SBA 7(a) maximum fixed rates are prime plus 8% for $25,000 or less, plus 7% to $50,000, plus 6% to $250,000 and plus 5% above; maturities up to 10 years for working capital, stock and equipment and 25 for real estate; SBA guarantees up to 85% of loans of $150,000 or less; the upfront fee is 2% of the guaranteed part on those.','SBA, 7(a) terms, conditions and eligibility','https://www.sba.gov/partners/lenders/7a-loan-program/terms-conditions-eligibility',2023,'Official agency page','n/a','Rate caps by loan size','official','direct','page, Dec 11 2026','lesson:fundingpaths screen:loanready'],
+    ['sba7a','capital','A 7(a) loan can be up to $5 million for working capital, equipment, real estate, buying a business or refinancing business debt. The business must be for profit, small, unable to get the credit on reasonable terms elsewhere, and creditworthy with a reasonable ability to repay.','SBA, 7(a) loans (updated Dec 1, 2026)','https://www.sba.gov/funding-programs/loans/7a-loans',2026,'Official agency page','n/a','Up to $5 million','official','direct','page, Dec 11 2026','lesson:fundingpaths screen:loanready'],
+    ['sbamicro','capital','SBA microloans go up to $50,000 through nonprofit lenders; the average is about $13,000, the longest term is seven years, rates generally run 8% to 13%, and the money can\'t pay existing debts or buy real estate.','SBA, Microloans','https://www.sba.gov/funding-programs/loans/microloans',2026,'Official agency page','n/a','Average about $13,000','official','direct','page, Dec 11 2026','lesson:fundingpaths lesson:loans screen:loanready'],
+    ['sba504','capital','SBA 504 loans (up to $5.5 million, 10, 20 or 25 years) pay for buildings, land and machinery that lasts 10 years or more; they can\'t be used for working capital, stock or rental real estate.','SBA, 504 loans','https://www.sba.gov/loans/504-loans/',2026,'Official agency page','n/a','Buildings and long-life equipment','official','direct','page, Dec 11 2026','lesson:fundingpaths screen:loanready'],
+    ['wwbic2026','capital','WWBIC (Wisconsin) lends $1,000 to $100,000 (up to $350,000 with an SBA guarantee) at fixed rates of generally 10% to 12.5% for up to 72 months; it takes a lien on business assets and owner guarantees, invites all credit histories, and gives borrowers free training.','Wisconsin Women\'s Business Initiative Corporation, 2026 lending information','https://www.wwbic.com/wp-content/uploads/2026/04/2026-WWBIC-Lending-Info.pdf',2026,'Lender\'s published terms','n/a','10% to 12.5% fixed','official','direct','full text, Dec 11 2026','lesson:fundingpaths screen:loanready'],
+    ['ncua723','capital','Under federal credit union rules, a member\'s business borrowing that adds up to less than $50,000 isn\'t a "commercial loan" for the business-lending rules, and a credit union\'s member business loans are capped at 1.75 times its net worth.','12 CFR 723.2 and 723.8 (NCUA), via Cornell LII','https://www.law.cornell.edu/cfr/text/12/723.2',2026,'Federal regulation','n/a','Under $50,000 is simpler','official','direct','full text, Dec 11 2026','lesson:fivecs lesson:loanmeeting screen:loanready'],
+    ['ncua2016','capital','NCUA\'s 2016 rule removed the federal requirement that credit union business loans carry the owner\'s personal guarantee; a credit union that skips it documents what offsets the risk instead.','NCUA final rule, Member Business Loans; Commercial Lending, Federal Register, Mar 14, 2016','https://www.govinfo.gov/content/pkg/FR-2016-03-14/html/2016-03955.htm',2016,'Federal rule','n/a','Guarantee is the credit union\'s call','official','direct','summary and rule text, Dec 11 2026','lesson:persguar'],
+    ['regb7d','capital','A lender may not require your spouse\'s signature if you qualify for the credit on your own, and may ask for a guarantor but may not insist the guarantor be your spouse. Guarantees are part of the credit deal and covered by the rule.','Regulation B, 12 CFR 1002.7(d) (CFPB)','https://www.consumerfinance.gov/rules-policy/regulations/1002/7/',2026,'Federal regulation','n/a','No required spouse signature','official','direct','full text, Dec 11 2026','lesson:persguar'],
+    ['sbcs2026','capital','In the Fed\'s 2025 survey of 6,525 employer firms, 38% applied for a loan, line of credit or cash advance. Small banks fully approved 57% of applicants. Of those not fully approved, 46% blamed strict lender requirements and 37% too much existing debt. 8% applied for a merchant cash advance, and 60% of online-lender borrowers said costs were higher than expected.','Federal Reserve Banks, 2026 Report on Employer Firms (2025 Small Business Credit Survey)','https://www.fedsmallbusiness.org/-/media/project/clevelandfedtenant/fsbsite/reports/2026/2026-report-on-employer-firms/2026-report-on-employer-firms.pdf',2026,'Large national survey (convenience sample, weighted)','6,525 firms','37% of denials: too much debt','some','direct','report text, Dec 11 2026','lesson:fivecs lesson:mca lesson:fundingpaths screen:loanready'],
+    ['acu2026','capital','Reading the same Fed survey, credit union borrowers were the most satisfied: 76% satisfied, 3% dissatisfied, and 94% of approved credit union applicants took the offer.','America\'s Credit Unions (trade association) on the 2025 Small Business Credit Survey','https://www.americascreditunions.org/blogs/americas-credit-unions/fed-survey-small-businesses-rate-credit-unions-highest-satisfaction',2026,'Trade association reading of a survey','n/a','76% satisfied','industry','direct','full text, Dec 11 2026','lesson:fundingpaths'],
+    ['sbcsnon2026','capital','Owners with no employees leaned on their own money more than employer firms (64% vs 54%) when money got tight, and about half carried no debt at all.','Federal Reserve Banks, 2026 Report on Nonemployer Firms','https://www.fedsmallbusiness.org/2026-report-on-nonemployer-firms',2026,'Large national survey','n/a','64% used own funds','some','direct','summary page, Dec 11 2026','lesson:fundingpaths'],
+    ['petersen1994','capital','In SBA survey data on small firms, close ties with a lender mainly made credit easier to get (more than cheaper); spreading borrowing across many lenders raised the price and lowered availability.','Petersen & Rajan, Journal of Finance, 1994','https://ideas.repec.org/a/bla/jfinan/v49y1994i1p3-37.html',1994,'National survey data, regression','About 3,400 small firms (NSSBF)','Relationships raise availability','solid','partly','abstract, Dec 11 2026','lesson:fivecs lesson:buscredit lesson:loanmeeting'],
+    ['brinckmann2010','capital','A meta-analysis of small-firm studies found business planning helps performance, more for established firms than brand-new ones, and best when planning is combined with learning as you go.','Brinckmann, Grichnik & Kapsa, Journal of Business Venturing, 2010','https://ideas.repec.org/a/eee/jbvent/v25y2010i1p24-40.html',2010,'Meta-analysis','Many studies (see paper)','Planning helps, modestly','solid','partly','abstract, Dec 11 2026','lesson:loanmeeting screen:loanready'],
+    ['shopcap','capital','Shopify Capital in the U.S. is a loan issued by WebBank: a fixed fee (example: 13% on $100,000) that stays the same however fast you repay, paid by a daily share of sales; at least 60% must be repaid by month 12, and new loans run at most 18 months.','Shopify Help Center, Shopify Capital loans in the United States','https://help.shopify.com/en/manual/finance/shopify-capital/united-states',2026,'Lender\'s own terms','n/a','Fixed fee, faster = higher yearly rate','official','direct','page, Dec 11 2026','lesson:fundingpaths lesson:mca lesson:loans screen:loanready'],
+    ['ftcrcg','capital','The FTC says a merchant cash advance company advertised "no upfront fees" and no personal guarantee, then took hidden fees, required personal guarantees and confessions of judgment, and used them to seize owners\' assets; it was banned from the business and ordered to pay over $2.7 million.','Federal Trade Commission, RCG Advances order, June 2022','https://www.ftc.gov/node/79133',2022,'Federal enforcement action','n/a','Banned + $2.7M refunds','official','direct','press release, Dec 11 2026','lesson:mca'],
+    ['nycfdl','capital','Since Aug 1, 2023, New York requires nonbank business lenders, including sales-based financing like cash advances, to show an estimated APR on offers up to $2.5 million.','New York Commercial Finance Disclosure Law (Holland & Knight summary)','https://www.hklaw.com/en/insights/publications/2023/03/new-yorks-small-business-commercial-financing-disclosure-law',2023,'State law (law firm summary)','n/a','APR shown on advances','official','partly','summary, Dec 11 2026','lesson:mca'],
+    ['paydex','capital','Dun & Bradstreet\'s PAYDEX business score runs 1 to 100: 80 means bills were paid within terms, 100 means ahead of terms; it is dollar-weighted from vendor payment reports in the last 24 months.','Dun & Bradstreet, PAYDEX score fact sheet','https://www.dnb.com/content/dam/web/data-and-ai/cross/content/paydex-score-factsheet/DnB_Paydex_Score_Factsheet.pdf',2026,'Credit bureau\'s own description','n/a','80 = paid on time','industry','direct','full text, Dec 11 2026','lesson:buscredit'],
+    ['faireterms','capital','On Faire, 60-day terms come with a spending limit Faire sets and reviews from your business type and size, payment history and sales; while an invoice is overdue you can\'t order on terms.','Faire Help Center, How do 60-day payment terms work?','https://www.faire.com/support/articles/360016658851',2026,'Vendor\'s own terms','n/a','Limit grows with on-time pay','official','direct','page, Dec 11 2026','lesson:buscredit screen:loanready'],
+    ['usbank5c','capital','Banks describe judging a business loan by five Cs: character (track record and credit), capacity (cash flow to repay), capital (what the owner has put in), collateral (what secures it) and conditions (the loan\'s purpose and the economy).','U.S. Bank, Business lending: the 5 C\'s of credit','https://www.usbank.com/business-banking/business-lending.html',2026,'Lender\'s own explanation','n/a','Five things lenders weigh','industry','direct','page, Dec 11 2026','lesson:fivecs'],
+    ['sbacollat','capital','SBA lenders don\'t require collateral on 7(a) loans of $50,000 or less, and can\'t turn down an SBA loan only because collateral falls short; cash flow, management and collateral are weighed together.','NerdWallet summary of SBA collateral rules','https://www.nerdwallet.com/business/loans/learn/sba-loan-collateral',2026,'Secondary summary of an official rule','n/a','No collateral needed up to $50,000','industry','direct','full text, Dec 11 2026','lesson:fivecs screen:loanready']
+  ];
+  const LINKS = {
+    'lesson:fivecs':{kind:'research', ids:['usbank5c','sbcs2026','petersen1994','sbasmall2026','sbacollat','ncua723','bls2024'], note:'The five Cs are how lenders describe their own judging; no study weighs them against each other. Thresholds are SBA rules or the lender\'s own policy.'},
+    'lesson:dscr':{kind:'fact', ids:['sbasmall2026','sop81sum','sbcs2026'], note:'1.10 to 1.25 are SBA minimums; banks and credit unions set their own, and 1.25 is a common rule of thumb, not a law.'},
+    'lesson:fundingpaths':{kind:'research', ids:['shopcap','sbamicro','sba7aterms','sba504','wwbic2026','sbcs2026','acu2026','sbcsnon2026','bates1990'], note:'Costs are each lender\'s published terms; satisfaction numbers come from one national survey. Whether to borrow at all is the owner\'s call.'},
+    'lesson:buscredit':{kind:'research', ids:['paydex','faireterms','petersen1994'], note:'The bureaus describe their own scores; no study shows how much a business score changes a small store\'s odds once the owner\'s personal credit is counted.'},
+    'lesson:persguar':{kind:'fact', ids:['sbasop81','regb7d','ncua2016'], note:'Wisconsin is a marital property state, which can change what a lender may ask of a spouse. Ask a lawyer before you sign.'},
+    'lesson:mca':{kind:'research', ids:['ftcrcg','nycfdl','sbcs2026','shopcap'], note:'Enforcement cases show the worst actors, not the average advance. The yearly-rate math is plain arithmetic on the offer.'},
+    'lesson:loanmeeting':{kind:'research', ids:['sbasop81','sop81sum','sbasmall2026','petersen1994','brinckmann2010','ncua723'], note:'The document list is what SBA requires and lenders commonly ask; your lender\'s list wins.'}
+  };
+
+  // ---------- What a lender weighs (the "How likely is a yes?" gauge) ----------
+  // Each factor scores 0..1, times its weight (weights add to 100). Bands, never a percent chance: no public model
+  // predicts one lender's yes. Thresholds: SBA rules where they exist (src), otherwise marked as a rule of thumb.
+  const FACTORS = [
+    {id:'dscr', c:'capacity', t:'Cash flow covers the payments (DSCR)', w:28, src:['sbasmall2026','sop81sum'],
+      steps:[[1.25,1,'1.25 or more: what most lenders look for'],[1.15,0.75,'1.15 to 1.25: meets SBA for bigger loans, tight for a bank'],[1.10,0.5,'1.10 to 1.15: just meets SBA\'s small-loan floor'],[1.0,0.2,'1.00 to 1.10: pays, with nothing to spare'],[0,0,'Under 1.00: the store can\'t cover the payments yet']]},
+    {id:'credit', c:'character', t:'Owner\'s personal credit score', w:14, thumb:true,
+      steps:[[740,1,'740 or more'],[680,0.8,'680 to 739'],[640,0.5,'640 to 679: some lenders, more questions'],[580,0.25,'580 to 639: mission lenders (CDFI, WWBIC) mostly'],[0,0,'Under 580 or unknown']]},
+    {id:'years', c:'character', t:'Time in business', w:10, thumb:true,
+      steps:[[3,1,'3 years or more'],[2,0.85,'2 years: two tax returns to show'],[1,0.5,'1 to 2 years'],[0,0.2,'Under a year: a plan and your own cash carry it']]},
+    {id:'collat', c:'collateral', t:'Collateral covers the loan', w:10, src:['sbacollat'],
+      steps:[[1,1,'Fully covered after the lender\'s discount'],[0.5,0.6,'Half or more covered'],[0.01,0.3,'Some'],[0,0.1,'None (fine for SBA loans of $50,000 or less)']]},
+    {id:'equity', c:'capital', t:'Your own money in the project', w:8, src:['sop81sum'],
+      steps:[[0.2,1,'20% or more'],[0.1,0.8,'10% to 20%: SBA\'s floor for a purchase'],[0.01,0.4,'Under 10%'],[0,0.2,'None']]},
+    {id:'debt', c:'capacity', t:'Debt you already carry', w:9, src:['sbcs2026'],
+      steps:[[0,1,'Little debt, no advances'],[1,0.6,'Some debt; payments on time'],[2,0.25,'A daily-payment advance (cash advance or revenue-based)'],[3,0,'Two or more advances at once (stacking)']]},
+    {id:'cushion', c:'capital', t:'Cash cushion after the loan', w:6, src:['jpmc2016'],
+      steps:[[60,1,'60 days of costs or more'],[27,0.7,'27 to 60 days (27 is the typical small business)'],[14,0.4,'14 to 27 days'],[0,0.1,'Under two weeks']]},
+    {id:'books', c:'character', t:'Records a lender can read', w:7, src:['mckenzie2017'],
+      steps:[[3,1,'Tax returns filed, books current, statements this month'],[2,0.7,'Two of the three'],[1,0.35,'One of the three'],[0,0,'None yet']]},
+    {id:'purpose', c:'conditions', t:'What the money is for', w:5, thumb:true,
+      steps:[[3,1,'Something that pays itself back (stock that sells, equipment, a building)'],[2,0.7,'Replacing costly debt with cheaper debt'],[1,0.4,'Working capital for a slow season'],[0,0.1,'Covering losses you haven\'t fixed']]},
+    {id:'relation', c:'character', t:'History with this lender', w:3, src:['petersen1994'],
+      steps:[[2,1,'Member or customer for years, business account there'],[1,0.6,'Some history'],[0,0.2,'New to them']]}
+  ];
+  const BANDS = [[75,'strong','Strong: most lenders would look closely','A lender would likely want the full package. Shop it to two or three.'],
+    [55,'likely','Likely, with work','Fix the top item below first; it moves the result most.'],
+    [35,'long','A long shot today','Mission lenders (WWBIC, a CDFI) and SBA microloans fit better than a bank right now.'],
+    [0,'notyet','Not yet','Work on the first two items below for a few months; then come back.']];
+  // Lenders discount collateral to what a quick sale would bring. Common starting points, not rules: ask your lender.
+  const ADVANCE = {realestate:[0.8,'Building or land'], equipment:[0.5,'Equipment and fixtures'], inventory:[0.3,'Stock (inventory)'], vehicle:[0.5,'Vehicle'], receivables:[0.7,'Money owed to you'], savings:[0.9,'Savings or CD at the lender'], other:[0.3,'Other']};
+
+  // ---------- Ways to fund it ----------
+  // cost: how capital.js turns the amount into a yearly rate (APR) and a total cost. fit: checked against the profile.
+  //   apr     a simple loan at `rate` (default from the slider) for `years`
+  //   fixed   one fixed fee (feePct) paid back from a share of sales (Shopify Capital)
+  //   factor  a merchant cash advance: amount x factor paid back over `months` of daily debits
+  //   free    no fee within terms (Faire), or your own cash; investor = a share of profit forever
+  const OPTIONS = [
+    {id:'shopify', ic:'🛍️', t:'Shopify Capital', kind:'Revenue-based loan (WebBank)', cost:{type:'fixed', feePct:13, remitPct:12}, speed:'Days, if Shopify shows you an offer',
+      needs:'Sales through Shopify Payments; offers come by invitation in Shopify admin', src:['shopcap'],
+      good:'Fast and paid from sales, so a slow week pays less. The fee is fixed: paying fast makes the yearly rate climb.', watch:'Takes a share of every sale; 60% due by month 12. Don\'t stack a second advance on top.'},
+    {id:'cuterm', ic:'🏦', t:'Credit union or community bank term loan', kind:'Term loan', cost:{type:'apr', add:2}, speed:'2 to 6 weeks',
+      needs:'2 to 3 years of tax returns, this year\'s numbers, DSCR around 1.25, collateral, usually a guarantee', src:['ncua723','acu2026','sbcs2026'],
+      good:'Usually the cheapest money a small store can get, and a local lender who knows you.', watch:'The strictest about cash flow and records.'},
+    {id:'culine', ic:'🔁', t:'Line of credit', kind:'Revolving line', cost:{type:'apr', add:3, years:1, line:true}, speed:'2 to 6 weeks',
+      needs:'Same as a term loan; renewed each year', src:['ncua723'],
+      good:'For seasonal stock: borrow before the holidays, pay it back after. Interest only on what you use.', watch:'Variable rate; a line used for long-term things never gets paid down.'},
+    {id:'sbasmall', ic:'🇺🇸', t:'SBA 7(a) small loan (up to $350,000)', kind:'Bank or credit union loan, SBA guaranteed', cost:{type:'apr', add:'sba', years:10, feePct:2, guar:0.85}, speed:'3 to 8 weeks',
+      needs:'DSCR 1.10 or more, 2 months of bank statements, personal guarantee from every 20% owner, all owners U.S. citizens or nationals, money not available elsewhere on reasonable terms', src:['sbasmall2026','sbasop81','sba7aterms','sba7a'],
+      good:'Longer terms (up to 10 years for stock and equipment) mean a smaller payment, so the same cash flow carries a bigger loan.', watch:'Paperwork, a guarantee fee, and the guarantee is personal.'},
+    {id:'micro', ic:'🌱', t:'SBA microloan (up to $50,000)', kind:'Through a nonprofit lender', cost:{type:'apr', fixed:10.5, years:6}, speed:'2 to 6 weeks',
+      needs:'A business plan, a short training or coaching, often a guarantee; credit problems explained, not disqualifying', src:['sbamicro'],
+      good:'Made for newer and smaller businesses, with coaching built in.', watch:'Can\'t refinance debt or buy real estate.'},
+    {id:'wwbic', ic:'🧭', t:'WWBIC or another CDFI (Wisconsin)', kind:'Mission lender', cost:{type:'apr', fixed:11.25, years:6}, speed:'2 to 6 weeks',
+      needs:'Wisconsin business; a lien on business assets and guarantees; all credit histories invited; free training', src:['wwbic2026'],
+      good:'Says yes where banks say "not yet", and teaches while it lends.', watch:'Higher rate than a bank; their sheet lists owner and spouse guarantees (see the lesson on guarantees).'},
+    {id:'sba504', ic:'🏛️', t:'SBA 504 (building or big equipment)', kind:'Bank + CDC, fixed rate', cost:{type:'apr', add:1, years:20}, speed:'2 to 3 months',
+      needs:'Buying or fixing a building, or equipment that lasts 10+ years; about 10% down', src:['sba504'],
+      good:'Long fixed rate for the building you work in.', watch:'Not for stock or working capital.'},
+    {id:'faire', ic:'🧺', t:'Faire 60-day terms', kind:'Wholesale terms', cost:{type:'free', note:'No fee listed for paying within terms'}, speed:'At checkout',
+      needs:'A Faire account; the limit is Faire\'s, set from your history', src:['faireterms'],
+      good:'Stock now, pay in 60 days: the book can sell before the bill is due.', watch:'Only for Faire orders; an overdue invoice stops terms.'},
+    {id:'card', ic:'💳', t:'Business credit card', kind:'Card', cost:{type:'apr', fixed:24, years:2}, speed:'1 to 2 weeks',
+      needs:'Good personal credit; you guarantee it', src:[],
+      good:'Small, short buys you pay off in full: then it\'s free.', watch:'Carried for months, it\'s one of the most expensive ways to borrow.'},
+    {id:'equip', ic:'🖨️', t:'Equipment financing', kind:'Secured by the equipment', cost:{type:'apr', add:4, years:4}, speed:'Days to 2 weeks',
+      needs:'A quote for the equipment', src:[],
+      good:'The equipment is the collateral, so less else is at risk.', watch:'Compare the total you\'ll pay with the cash price.'},
+    {id:'mca', ic:'⚠️', t:'Merchant cash advance (not Shopify)', kind:'Purchase of future sales', cost:{type:'factor', factor:1.35, months:8}, speed:'1 to 3 days',
+      needs:'Bank statements', src:['ftcrcg','nycfdl','sbcs2026'],
+      good:'Fast, with few questions.', watch:'Daily debits, yearly rates often in the dozens of percent; some contracts hide guarantees and confessions of judgment. Last resort.'},
+    {id:'cash', ic:'💵', t:'Your own cash', kind:'Savings', cost:{type:'free', note:'No interest; it costs your cushion'}, speed:'Today',
+      needs:'Money you won\'t need for 6 months', src:['sbcsnon2026','jpmc2016'],
+      good:'No payment, no paperwork.', watch:'Every dollar of cushion you spend is a dollar you can\'t use in a slow month.'},
+    {id:'investor', ic:'🤝', t:'An investor or partner', kind:'Ownership', cost:{type:'free', note:'No payment; a share of every future profit, forever'}, speed:'Weeks to months',
+      needs:'A plan, trust, and a written agreement (a lawyer)', src:[],
+      good:'Nothing to repay if it goes badly.', watch:'Can cost far more than any loan if the store does well, and you share the decisions.'}
+  ];
+
+  // ---------- Checklists (what to gather), per loan type. Each line: [text, optional source id] ----------
+  const COMMON = [
+    ['Business tax returns, last 2 to 3 years'], ['Personal tax returns, last 2 to 3 years (each owner)'],
+    ['This year\'s profit and loss and balance sheet (this screen makes them)'], ['Debt schedule: every loan, card and advance (this screen)'],
+    ['Personal financial statement for each owner (this screen; SBA Form 413 for SBA loans)', 'sop81sum'],
+    ['What the money is for, with quotes or invoices'], ['Articles of organization, operating agreement, EIN letter, licenses'],
+    ['Lease or deed for the store'], ['A short resume for each owner'], ['Photo ID']];
+  const CHECKS = {
+    cu:{t:'Credit union or bank loan', lines:COMMON.concat([['Last 3 to 12 months of business bank statements'], ['Business plan and next-year projection (newer stores)']])},
+    sbasmall:{t:'SBA 7(a) small loan', lines:COMMON.concat([['SBA Form 1919 (borrower information), filled with the lender'], ['IRS Form 4506-C so the lender can pull tax transcripts'],
+      ['Last 2 months of statements for the main business account', 'sbasmall2026'], ['Every 20% owner ready to sign a personal guarantee', 'sbasop81'], ['All owners U.S. citizens or nationals living in the U.S.', 'sbasop81'], ['Personal financial statements dated within 90 days', 'sop81sum']])},
+    micro:{t:'SBA microloan or WWBIC', lines:COMMON.concat([['Business plan with a 12-month cash flow (the builder below)'], ['A short note explaining any credit problems', 'wwbic2026'], ['Sign up for their free training or coaching', 'wwbic2026']])},
+    sba504:{t:'SBA 504 (building or equipment)', lines:COMMON.concat([['Purchase agreement or contractor bids'], ['About 10% of the project from you', 'sba504'], ['Appraisal and environmental check (the lender orders them)']])}
+  };
+
+  // ---------- Business plan builder: fixed fields, each with a prompt and an example ----------
+  const PLAN = [
+    {id:'ask', t:'The ask in one paragraph', q:'How much, for what, and how it gets paid back.', eg:'We are asking for $25,000 over 5 years to add a manga and games wall. It pays back from the extra sales: about $1,400 a month in gross profit against a $522 payment (9.25%).'},
+    {id:'biz', t:'The business', q:'What you sell, where, since when, who owns it.', eg:'An independent bookstore on Main Street since 2022, one owner, new and used books, manga and games.'},
+    {id:'customers', t:'Customers', q:'Who buys, how often, and why they pick you.', eg:'Families and teens from three counties; manga readers come weekly for new volumes we keep in stock.'},
+    {id:'market', t:'Market and competition', q:'Who else sells this, and what you do they don\'t.', eg:'The nearest bookstore is 45 minutes away; big-box stores carry 50 titles, we carry 900 and order anything in days.'},
+    {id:'team', t:'Management', q:'Who runs it and what they know. Lenders lend to people.', eg:'Owner runs buying and books; a part-time clerk; free SBDC advice yearly; all routines written down in the app.'},
+    {id:'ops', t:'How it runs', q:'Hours, suppliers, systems, what keeps it steady if you\'re out.', eg:'Shopify POS, publishers direct and Faire; written opening/closing lists; a printed binder to run it without the owner.'},
+    {id:'marketing', t:'Getting the word out', q:'How people find you, and what it costs.', eg:'Facebook and Instagram posts weekly, a rewards card, school book fairs.'},
+    {id:'use', t:'Use of the money', q:'Line by line: what you buy, what it costs.', eg:'Shelving $3,000; opening stock $18,000; signs $1,000; cushion $3,000.'},
+    {id:'risks', t:'Risks and plan B', q:'What could go wrong, and what you\'d do. Lenders trust owners who name their risks.', eg:'If manga slows, the stock is returnable or sells used; the payment is under 10% of a slow month\'s sales.'}
+  ];
+
+  // ---------- Personal financial statement (same parts as SBA Form 413) ----------
+  const PFS = {
+    assets:[['cash','Cash in banks'],['savings','Savings, CDs'],['retire','Retirement accounts (IRA, 401k)'],['stocks','Stocks and bonds'],['lifeins','Life insurance cash value'],
+      ['home','Home (market value)'],['realestate','Other real estate'],['vehicles','Vehicles'],['personal','Other personal property'],['notes','Money owed to you']],
+    liabs:[['cards','Credit cards'],['autoloan','Vehicle loans'],['mortgage','Mortgage on home'],['remort','Mortgages on other real estate'],['otherloans','Other loans'],['taxes','Unpaid taxes'],['otherl','Other debts']],
+    income:[['salary','Wages or salary (yearly)'],['draw','Owner draws from the business (yearly)'],['rental','Net rental income (yearly)'],['invest','Investment income (yearly)'],['otheri','Other income (yearly)']],
+    yearly:[['living','Household living costs (yearly)'],['persdebt','Personal debt payments (yearly)']],
+    contingent:[['guar','Loans you\'ve guaranteed for others'],['legal','Legal claims or judgments'],['taxdue','Back taxes owed']]
+  };
+
+  window.SSCapitalData = {checked:CHECKED, prime:PRIME, rows:ROWS, links:LINKS, factors:FACTORS, bands:BANDS, advance:ADVANCE, options:OPTIONS, checks:CHECKS, plan:PLAN, pfs:PFS,
+    topic:{capital:{n:20, t:'Capital, credit and borrowing', report:'evidence/20-capital.md', checked:CHECKED}}};
+})();
+
+// ---------- The lessons, their cold opens, simple steps, why line and "?" help ----------
+(function(){
+  const A = window.SSApp, B = window.SSBasicsData; if (!B) return;
+  const CHECKED = '2026-12-11';
+  if (!B.chapters.some(c => c[0] === 'capital')) B.chapters.push(['capital', 'Getting loan-ready', 'How lenders judge a small store, what money really costs, and the package that gets a yes.']);
+  const L = {
+  fivecs: {ch:'capital', ic:'🔎', t:'How a lender judges you: the five Cs', min:4, who:'owner',
+    now:'A loan officer reads your store the way you read a used book: quickly, for a few things that tell the whole story. Know the five and you can show them before they ask.',
+    tip:'Lenders lend to cash flow first and people second. Collateral is the backup, not the reason.',
+    short:['Every lender, from a credit union to the SBA, asks the same five questions. Character: do you pay what you owe, and do you know your business? Capacity: does the store\'s cash cover the payment with room to spare? Capital: how much of your own money is in it? Collateral: what backs the loan if things go wrong? Conditions: what is the money for, and how is the economy for stores like yours?',
+      'Capacity carries the most weight: a store that clearly covers its payments gets questions answered in its favor. Weak capacity rarely gets saved by strong collateral. This screen scores all five from your own books, so you see what the officer will see before you sit down.'],
+    steps:[{t:'Open Get loan-ready and read "How likely is a yes?".', href:'#/loanready'},
+      'Look at the first item under "What would raise it". That is the C to work on first.',
+      'Type your personal credit score (free from your card issuer or bank) and your years in business.',
+      'List what could back the loan under Collateral.',
+      'Write one sentence on what the money is for. If it doesn\'t pay itself back, rethink the loan.'],
+    numbers:[['SBA small loans: cash flow must cover payments','At least 1.10 times (from March 2026)'],['Why owners got turned down (Fed survey, 2025)','46% strict requirements; 37% too much existing debt'],['Retail stores still open after 5 years','58% (BLS, stores opened in 2013)']],
+    roles:{owner:'Keep the five in your head all year, not just the week you need money. Good months make the record lenders read.'},
+    deep:[{t:'What each C really means at the desk', table:[['C','What they check','Where it shows here'],['Character','Credit report, years in business, tax returns filed on time, how you talk about your numbers','Credit, years, records'],['Capacity','Debt service coverage: cash flow ÷ all loan payments','DSCR'],['Capital','Your money in the business and in this project; your net worth','Equity, cushion, personal statement'],['Collateral','What they could sell, at a discount, if you stop paying','Collateral list'],['Conditions','Purpose of the loan, your industry, the local economy','Purpose']]},
+      {t:'Why the officer asks about you, not just the store', p:['In a one-owner store, the owner is the business plan. That\'s why they read your personal credit and ask for your personal financial statement: if the store stumbles, you are the one who keeps paying. It isn\'t distrust; it\'s how small loans work everywhere.']},
+      {t:'Relationships still matter', p:['In SBA survey data, small firms with closer ties to a lender found credit easier to get. Bank where you hope to borrow; let the officer see the deposits come in for a year before you ask.']}],
+    ev:[['Banks describe judging business loans by character, capacity, capital, collateral and conditions.','U.S. Bank, 2026','https://www.usbank.com/business-banking/business-lending.html','some'],
+      ['Close ties with a lender mainly raised how much credit small firms could get.','Petersen & Rajan, Journal of Finance, 1994','https://ideas.repec.org/a/bla/jfinan/v49y1994i1p3-37.html','strong'],
+      ['Of firms not fully approved in 2025, 46% cited strict lender requirements and 37% too much existing debt.','Federal Reserve Banks, 2026 Report on Employer Firms','https://www.fedsmallbusiness.org/-/media/project/clevelandfedtenant/fsbsite/reports/2026/2026-report-on-employer-firms/2026-report-on-employer-firms.pdf','some']],
+    links:[['Get loan-ready','#/loanready'],['Loans and capital','#/loans'],['Can I pay my bills?','#/cashflow']],
+    sources:['https://www.usbank.com/business-banking/business-lending.html','https://ideas.repec.org/a/bla/jfinan/v49y1994i1p3-37.html','https://www.fedsmallbusiness.org/-/media/project/clevelandfedtenant/fsbsite/reports/2026/2026-report-on-employer-firms/2026-report-on-employer-firms.pdf','https://www.naggl.org/wp-content/uploads/2026/05/5000-876777.pdf'],
+    unsure:['How much each C counts differs by lender; the weights on this screen are our estimate, not any lender\'s model.']},
+
+  dscr: {ch:'capital', ic:'⚖️', t:'DSCR: will the store\'s cash cover the payment?', min:3, who:'owner',
+    now:'One number decides most small loans. It fits on a napkin, and you can know it before the lender does.',
+    tip:'DSCR = cash the store makes in a year ÷ all the loan payments in that year. 1.25 means $1.25 for every $1 you owe.',
+    short:['Debt service coverage ratio (DSCR) asks: after running the store, how many dollars are left for every dollar of loan payments? Take the year\'s profit, add back interest and depreciation (they\'re on paper or already part of the payment), and divide by every loan payment due that year, the new loan included.',
+      'Under 1.00, the store can\'t carry the payments. SBA\'s floor for small loans is 1.10; for larger SBA loans it\'s 1.15 to 1.25; most banks and credit unions want around 1.25. For a one-owner store, lenders also check "global" coverage: your other income and your household costs go in too, because the owner has to eat.'],
+    steps:[{t:'Open Get loan-ready. Your DSCR is at the top, from your own books.', href:'#/loanready'},
+      'Move the loan amount slider. Watch DSCR drop as the payment grows.',
+      'Move the term slider. A longer term lowers the payment and raises DSCR (and the total interest).',
+      'Type your household costs and other income (the rentals count). Read the global DSCR next to it.',
+      'Aim for 1.25 on both. Under that, borrow less, borrow longer, or grow profit first.'],
+    numbers:[['SBA 7(a) small loans (up to $350,000)','1.10 minimum (from March 1, 2026)'],['SBA expansion / buying a business','1.15 / 1.25'],['Common bank and credit union aim','About 1.25 (rule of thumb)']],
+    roles:{owner:'Check DSCR before you even ask. If it\'s under 1.25, the "most you can borrow" line on the screen tells you the amount that fits.'},
+    deep:[{t:'A worked example', p:['Profit $38,000, plus $1,600 interest and $2,400 depreciation = $42,000 of cash flow. Existing payments $9,000 a year; a new $25,000 loan at 9.25% for 5 years adds about $6,260. DSCR = 42,000 ÷ 15,260 = 2.75 on the store alone.','Now the owner: living costs $36,000, rental income $9,000. Global cash flow = 42,000 + 9,000 − 36,000 = 15,000; ÷ 15,260 = 0.98. The store is fine; the household is the weak spot. Lenders see this, so you should too.']},
+      {t:'Why lenders add depreciation back', p:['Depreciation lowers your taxes but no cash leaves the store. Interest is added back because the payment you divide by already includes it. Owner draws are not added back for a one-owner store: they\'re what you live on.']}],
+    ev:[['SBA 7(a) small loans need debt service coverage of at least 1.10, historic or projected within a year (from March 1, 2026).','SBA Procedural Notice 5000-876777','https://www.naggl.org/wp-content/uploads/2026/05/5000-876777.pdf','some'],
+      ['Buying a business needs 1.25 and expansion 1.15 under SBA\'s rulebook from Oct 1, 2026.','StatementsReady summary of SOP 50 10 8.1','https://statementsready.com/blog/sba-sop-50-10-8-1-changes','some']],
+    links:[['Get loan-ready','#/loanready'],['Tax year','#/books']],
+    sources:['https://www.naggl.org/wp-content/uploads/2026/05/5000-876777.pdf','https://statementsready.com/blog/sba-sop-50-10-8-1-changes'],
+    unsure:['Lenders calculate cash flow slightly differently (some subtract a fixed owner salary, some use two-year averages). Ask yours how they figure it.']},
+
+  fundingpaths: {ch:'capital', ic:'🧭', t:'Loan, cash, investor or advance: the true cost', min:5, who:'owner',
+    now:'"13% fee" and "9.25% rate" sound close. Paid back in 7 months, the first is nearly 38% a year. Line them up the same way before you pick.',
+    tip:'Turn every offer into one yearly rate (APR) and one total-dollar cost. Then ask: what will this money earn, and how fast?',
+    short:['Bank, credit union and SBA loans charge interest by the year on what you still owe. Revenue-based loans like Shopify Capital charge one fixed fee and take a share of every sale until it\'s paid, so the faster you repay, the higher the true yearly rate. Merchant cash advances work the same way with daily debits and higher fees. Your own cash costs no interest, but it is the cushion that carries you through a slow month. An investor costs no payment, and a share of every good year forever.',
+      'The compare table on Get loan-ready works each one out for the amount you\'re thinking about, ranks them for your store, and shows what each needs and how fast it comes. Interest is a write-off; the money you repay (principal) is not.'],
+    steps:[{t:'Set the amount and what it\'s for on Get loan-ready.', href:'#/loanready'},
+      'Read the compare table: yearly rate, total cost, payment, speed and fit.',
+      'For Shopify Capital, type the fee and share of sales from your real offer.',
+      'Cross off anything whose payment pushes DSCR under 1.25.',
+      'Call the cheapest one that fits first. Keep the fast one as the backup, not the plan.'],
+    numbers:[['SBA microloan','Up to $50,000; average about $13,000; up to 7 years; generally 8% to 13%'],['WWBIC (Wisconsin)','$1,000 to $100,000; generally 10% to 12.5% fixed; up to 72 months'],['SBA 7(a) fixed-rate cap, $50,000 to $250,000','Prime + 6% (prime was 7.25% on Dec 11, 2026)'],['Shopify Capital example','$100,000, 13% fee: $13,000 however fast you repay']],
+    roles:{owner:'Borrow for things that earn money back (stock that sells, equipment, a building), not to cover a loss you haven\'t fixed. When in doubt, call the free SBDC before you sign.'},
+    deep:[{t:'Why a fixed fee gets expensive when sales are good', p:['A 13% fee repaid over 18 months is roughly 16% a year. The same fee repaid in 6 months is about 43% a year, because you had the money for less time. Good sales speed up the share-of-sales payback, which raises the true rate. That\'s fine when the money earns more than that; it isn\'t, for slow-selling stock.']},
+      {t:'Your own cash isn\'t free', p:['The typical small business holds about 27 days of cash; retail about 19. Spending the cushion on growth means the next slow month gets paid on a card. The compare table shows your cushion after each choice.']},
+      {t:'Investors: the cost you can\'t see', p:['Selling 20% of the store for $25,000 costs nothing in a bad year and 20% of the profit in every good one, for as long as the store lasts, plus a voice in decisions. If you expect the store to do well, a loan is usually cheaper.']}],
+    ev:[['Shopify Capital\'s fixed fee stays the same however fast you repay; at least 60% is due by month 12.','Shopify Help Center, 2026','https://help.shopify.com/en/manual/finance/shopify-capital/united-states','some'],
+      ['SBA microloans: up to $50,000, average about $13,000, up to 7 years, generally 8% to 13%.','SBA, 2026','https://www.sba.gov/funding-programs/loans/microloans','some'],
+      ['60% of online-lender borrowers said costs were higher than expected (2025 survey of 6,525 firms).','Federal Reserve Banks, 2026 Report on Employer Firms','https://www.fedsmallbusiness.org/-/media/project/clevelandfedtenant/fsbsite/reports/2026/2026-report-on-employer-firms/2026-report-on-employer-firms.pdf','some']],
+    links:[['Get loan-ready','#/loanready'],['Loans and capital','#/loans'],['Free help','#/lesson/help']],
+    sources:['https://help.shopify.com/en/manual/finance/shopify-capital/united-states','https://www.sba.gov/funding-programs/loans/microloans','https://www.wwbic.com/wp-content/uploads/2026/04/2026-WWBIC-Lending-Info.pdf','https://www.sba.gov/partners/lenders/7a-loan-program/terms-conditions-eligibility'],
+    unsure:['Rates change with the prime rate; the table\'s defaults are starting points. Your real offer\'s numbers win.']},
+
+  buscredit: {ch:'capital', ic:'📈', t:'Building business credit', min:3, who:'owner',
+    now:'A store can have its own credit record, separate from yours. It takes a year or two of small, boring habits to build.',
+    tip:'Pay every vendor on or before the due date, in the business\'s name, from the business account. That\'s most of it.',
+    short:['Business credit bureaus (Dun & Bradstreet, Experian, Equifax) build a score from how the store pays its vendors. D&B\'s PAYDEX, for one, is 80 when bills are paid within terms and 100 when they\'re paid early. Vendor terms like Faire\'s 60 days grow the same way: on-time payment raises the limit; a late invoice stops terms.',
+      'For a small store, the owner\'s personal credit still matters more, because most small loans come with a personal guarantee. So do both: keep personal credit clean, and give the business its own record.'],
+    steps:['Keep the business name, address and EIN the same everywhere (bank, Shopify, vendors, the state).',
+      'Open accounts in the business\'s name; pay from the business account only.',
+      {t:'Put every bill\'s due date in Bills and accounts so nothing is late.', href:'#/bills'},
+      'Ask two or three vendors that report payments for terms, and pay a few days early.',
+      'Check the store\'s file with D&B once a year (looking is free) and fix mistakes.'],
+    numbers:[['PAYDEX 80','Bills paid within terms'],['PAYDEX 100','Bills paid ahead of terms'],['How far back it looks','Payment reports from the last 24 months']],
+    roles:{owner:'Never let a vendor invoice slide to fund something else; that\'s the record lenders and vendors both read.'},
+    deep:[{t:'Separate money, separate record', p:['Mixing personal and business money hurts twice: the store has no record of its own, and it can weaken the LLC\'s protection. One business account, one business card, everything in the store\'s name.']}],
+    ev:[['PAYDEX 80 means bills were paid within terms; 100, ahead of terms; it uses the last 24 months of reports.','Dun & Bradstreet fact sheet','https://www.dnb.com/content/dam/web/data-and-ai/cross/content/paydex-score-factsheet/DnB_Paydex_Score_Factsheet.pdf','some'],
+      ['Faire reviews a retailer\'s terms limit from payment history and sales; overdue invoices stop terms orders.','Faire Help Center','https://www.faire.com/support/articles/360016658851','some']],
+    links:[['Bills and accounts','#/bills'],['Get loan-ready','#/loanready'],['Business papers','#/papers']],
+    sources:['https://www.dnb.com/content/dam/web/data-and-ai/cross/content/paydex-score-factsheet/DnB_Paydex_Score_Factsheet.pdf','https://www.faire.com/support/articles/360016658851'],
+    unsure:['Not every vendor reports to the bureaus; ask before you count on one. Paid "credit building" services are rarely needed.']},
+
+  persguar: {ch:'capital', ic:'✍️', t:'Personal guarantees: what you\'re really signing', min:4, who:'owner',
+    now:'Your LLC protects your house from the store\'s debts. A personal guarantee is you agreeing, on paper, to step outside that protection for this one loan.',
+    tip:'Before you sign, ask three things: is it limited or unlimited, does it cover just this loan or "all debts", and does my spouse have to sign?',
+    short:['Most small business loans come with a personal guarantee: if the store can\'t pay, you will, from your own savings and property. SBA requires one from every owner of 20% or more. Credit unions are free to decide case by case since a 2016 federal rule change, but most still ask.',
+      'You can often shape it. A limited guarantee caps what you owe; an unlimited one doesn\'t. Some cover only this loan; some reach "all present and future debts". And under federal rules a lender can\'t require your spouse\'s signature if you qualify on your own. Wisconsin is a marital property state, which can change that for property you own together, so ask.'],
+    steps:['Ask for the guarantee document with the loan papers, not at the closing table.',
+      'Find the words "unlimited", "continuing" or "all obligations". Ask whether it can be limited to this loan and a dollar amount.',
+      'Ask whether your spouse must sign, and why. If you qualify alone, the rule says they can\'t require it.',
+      'List what you could lose on the personal statement (home, savings). Decide if the loan is worth that.',
+      'Have a lawyer read it if the loan is over $25,000 or your house is in it. The SBDC is free for the money question.'],
+    numbers:[['SBA loans','Every 20% owner guarantees'],['Credit union business loans','The credit union\'s call since 2016'],['Spouse\'s signature','Can\'t be required if you qualify alone (Reg B)']],
+    roles:{owner:'A guarantee is a promise from your household. Talk it over at home before the meeting, not after.'},
+    deep:[{t:'Why lenders ask for it', p:['A small store\'s assets would sell for a fraction of their cost. The guarantee is what makes a $25,000 loan possible at a bank rate. It also tells the lender you\'re all in, which is the "character" C.']},
+      {t:'Limited vs unlimited', table:[['Kind','You owe','Ask for it when'],['Unlimited','Everything left on the loan, plus costs','Rarely a choice on SBA loans'],['Limited','Up to a set dollar amount or share','Several owners share a loan, or collateral covers most of it'],['"All debts" (continuing)','This loan and any later ones','Avoid if you can: ask to strike it']]}],
+    ev:[['SBA requires each owner of 20% or more to guarantee the loan.','SBA SOP 50 10 8.1','https://legacy.sba.gov/document/sop-50-10-lender-development-company-loan-programs','some'],
+      ['A lender may not require the spouse\'s signature if the applicant qualifies alone.','Regulation B, 12 CFR 1002.7(d)','https://www.consumerfinance.gov/rules-policy/regulations/1002/7/','some'],
+      ['NCUA removed the federal personal-guarantee requirement for credit union business loans in 2016.','Federal Register, Mar 14, 2016','https://www.govinfo.gov/content/pkg/FR-2016-03-14/html/2016-03955.htm','some']],
+    links:[['Get loan-ready','#/loanready'],['Contracts','#/lesson/contracts'],['Free help','#/lesson/help']],
+    sources:['https://legacy.sba.gov/document/sop-50-10-lender-development-company-loan-programs','https://www.consumerfinance.gov/rules-policy/regulations/1002/7/','https://www.govinfo.gov/content/pkg/FR-2016-03-14/html/2016-03955.htm'],
+    unsure:['This is general information, not legal advice. How a guarantee works with Wisconsin marital property is a question for a Wisconsin lawyer.']},
+
+  mca: {ch:'capital', ic:'⚠️', t:'Merchant cash advances: the traps', min:3, who:'owner',
+    now:'The call comes on a bad week: "approved for $40,000 today, no credit check". Know the math before the phone rings.',
+    tip:'Ask for the estimated yearly rate (APR) in writing. If they won\'t give it, or the contract has a "confession of judgment", hang up.',
+    short:['A merchant cash advance buys a slice of your future sales: you get $20,000 today and owe, say, $27,000, taken out daily or weekly from your bank account. Because it\'s technically not a loan, it can skip loan rules, and the true yearly rate often runs in the dozens of percent.',
+      'The worst ones advertise "no fees" and "no personal guarantee", then take hidden fees, slip both into the contract along with a confession of judgment (you agree in advance they can win in court), and come after your house. The FTC banned one such company in 2022. The common trap isn\'t one advance: it\'s a second one to cover the first.'],
+    steps:['Get the offer in writing: amount you receive, total you repay, how often they take money.',
+      {t:'Type them into Get loan-ready\'s compare table (Cash advance row) and read the yearly rate.', href:'#/loanready'},
+      'Search the contract for "confession of judgment", "personal guarantee" and "reconciliation".',
+      'Never take a second advance to pay the first. Call the SBDC or WWBIC first; a microloan may refinance it cheaper.',
+      'Shopify Capital is a loan with a fixed fee (not this); it still counts as debt a lender will see.'],
+    numbers:[['Owners who applied for a cash advance (2025)','8%'],['Example: $20,000 for $27,000 over 8 months','About 90% a year'],['New York, since 2023','Advances must show an estimated APR']],
+    roles:{owner:'Make it a store rule: no financing decided on the phone, ever. Offers come in writing and wait a day.'},
+    deep:[{t:'Why daily payments hurt more than they look', p:['A daily debit comes out on slow Tuesdays too, before rent and payroll. Even when the contract allows a "reconciliation" to lower payments in a slow stretch, you have to ask and prove it, in the middle of the slow stretch.']},
+      {t:'Getting out of one', p:['Stop taking new ones. Total what you owe. Ask a mission lender (WWBIC, a CDFI) or your credit union about a term loan to pay it off; SBA 7(a) can refinance business debt in some cases. Then build the cushion so the next slow month doesn\'t need one.']}],
+    ev:[['The FTC says an advance company hid fees and required personal guarantees and confessions of judgment, then seized owners\' assets; it was banned and ordered to pay over $2.7 million.','FTC, RCG Advances, 2022','https://www.ftc.gov/node/79133','some'],
+      ['New York requires nonbank providers, including sales-based financing, to disclose an estimated APR on offers up to $2.5 million.','Holland & Knight on New York\'s disclosure law','https://www.hklaw.com/en/insights/publications/2023/03/new-yorks-small-business-commercial-financing-disclosure-law','some']],
+    links:[['Get loan-ready','#/loanready'],['Loans and capital','#/loans']],
+    sources:['https://www.ftc.gov/node/79133','https://www.hklaw.com/en/insights/publications/2023/03/new-yorks-small-business-commercial-financing-disclosure-law','https://www.fedsmallbusiness.org/-/media/project/clevelandfedtenant/fsbsite/reports/2026/2026-report-on-employer-firms/2026-report-on-employer-firms.pdf'],
+    unsure:['Wisconsin has no APR disclosure law for advances like New York\'s; you have to do the math yourself (the screen does it).']},
+
+  loanmeeting: {ch:'capital', ic:'📁', t:'What to bring to a loan meeting', min:4, who:'owner',
+    now:'Officers say the same thing: the owners who get a yes walk in with a folder, not a story. This screen makes the folder.',
+    tip:'Bring the package, a one-paragraph ask, and the answer to "how does this get paid back?" in one sentence.',
+    short:['A loan officer has to write up your loan for someone else to approve. Everything you hand them that they don\'t have to chase makes that write-up easier and faster: two or three years of tax returns, this year\'s profit and loss and balance sheet, a list of every debt, a personal financial statement, what the money is for, and for newer stores, a short business plan.',
+      'Get loan-ready builds most of it from your books: print it, add the tax returns, and you have the package. Ask for a meeting with the business lender, not the teller line, and bring questions of your own: their DSCR target, collateral and guarantee, fees, and how long a yes takes.'],
+    steps:[{t:'Fill the checklist for the loan type you want; tick what you have.', href:'#/loanready'},
+      'Fill the business plan builder. The ask and the use of money matter most.',
+      'Fill your personal financial statement (stays on this device).',
+      {t:'Print the lender package and add your tax returns.', href:'#/loanpack'},
+      'In the meeting: the ask, the payback sentence, then let them ask. Write down every document they still want.',
+      'Ask: your DSCR target? collateral and guarantee? fees? how long to a yes?'],
+    numbers:[['SBA personal financial statements','Dated within 90 days'],['SBA small loans','Last 2 months of business bank statements'],['Credit union business loans under $50,000','Simpler rules for the credit union']],
+    roles:{owner:'Practice the payback sentence out loud. "The new shelf earns about $1,400 a month in gross profit; the payment is $522" beats ten pages.'},
+    deep:[{t:'Questions to ask them', list:['What debt service coverage do you look for, and how do you count owner pay?','What collateral would you take, and at what value?','Is the guarantee limited or unlimited? Does my spouse need to sign?','What fees are there at closing and each year?','How long from a full package to an answer?','Would an SBA guarantee or a line of credit fit better?']},
+      {t:'Does a business plan really matter?', p:['A large review of studies found planning helps small firms, more for established ones, and most when the plan gets updated as you learn. For a lender, the plan shows you\'ve thought about risk. Keep it short: the builder has nine fields.']}],
+    ev:[['A meta-analysis found business planning helps small-firm performance, more for established firms, best when combined with learning.','Brinckmann, Grichnik & Kapsa, 2010','https://ideas.repec.org/a/eee/jbvent/v25y2010i1p24-40.html','strong'],
+      ['SBA personal financial statements must be dated within 90 days under SOP 50 10 8.1.','StatementsReady summary','https://statementsready.com/blog/sba-sop-50-10-8-1-changes','some']],
+    links:[['Get loan-ready','#/loanready'],['Lender package','#/loanpack'],['Business papers','#/papers'],['Free help','#/lesson/help']],
+    sources:['https://ideas.repec.org/a/eee/jbvent/v25y2010i1p24-40.html','https://statementsready.com/blog/sba-sop-50-10-8-1-changes','https://www.naggl.org/wp-content/uploads/2026/05/5000-876777.pdf'],
+    unsure:['Every lender\'s document list differs a little; theirs wins. The package is the owner\'s own numbers, not audited statements.']}
+  };
+  const VOICE = {
+    fivecs:['margot','Capacity first, character second, collateral last. If you only fix one, fix the first.'],
+    dscr:['margot','One-point-two-five. Say it until it sounds like a phone number you know by heart.'],
+    fundingpaths:['augustus','I once paid for a delivery truck three times over. The salesman called it a small fee. It was small every month.'],
+    buscredit:['augustus','My first supplier gave me thirty days because I paid in twenty-eight. Forty years later his grandson still does.'],
+    persguar:['roscoe','The LLC is a fence, kid. The guarantee is a gate in it with your name on the latch. Know which way it swings.'],
+    mca:['roscoe','Anybody offering money on the phone, on a Tuesday, with no questions? That\'s not a lender. That\'s a fisherman.'],
+    loanmeeting:['margot','Walk in with the folder. The officer\'s job is to write your loan up; make that the easiest file on their desk.']
+  };
+  const ST = {strong:'Strong evidence', some:'Some evidence', thin:'Thin evidence'};
+  Object.entries(L).forEach(([k, l]) => {
+    l.id = k; l.checked = CHECKED;
+    const v = VOICE[k]; if (v) l.mentor = {lead:v[0], say:v[1], add:null};
+    if (l.ev && l.ev.length) l.deep.push({t:'The research behind it', list:l.ev.map(([f, who, , st]) => f + ' (' + who + '; ' + ST[st].toLowerCase() + ')')});
+    B.lessons[k] = l;
+  });
+
+  // simple steps + executive summary (learnkit.js; learn-data.js merges SSBackroomLearn)
+  window.SSBackroomLearn = Object.assign(window.SSBackroomLearn || {}, {
+    'lesson:fivecs':{exec:['Lenders weigh character, capacity, capital, collateral, conditions.','Capacity (cash flow over payments) counts most.','The screen scores all five from your books.','Fix the top item under "What would raise it" first.'],
+      simple:[{t:'Open Get loan-ready.'},{t:'Read How likely is a yes.'},{t:'Read the first line under What would raise it.'},{t:'Type your credit score and years in business.'},{t:'Write what the money is for.'}]},
+    'lesson:dscr':{exec:['DSCR = yearly cash flow ÷ yearly loan payments.','1.10 is SBA\'s small-loan floor; aim for 1.25.','Longer terms lower the payment; borrowing less does too.','One-owner stores: check global DSCR with household costs.'],
+      simple:[{t:'Open Get loan-ready.'},{t:'Find DSCR at the top.'},{t:'Move the amount slider.'},{t:'Move the years slider.'},{t:'Keep DSCR at 1.25 or more.'}]},
+    'lesson:fundingpaths':{exec:['Turn every offer into a yearly rate and a total cost.','Fixed fees cost more the faster you repay.','Your own cash costs your cushion; investors cost a share forever.','Pick the cheapest one that keeps DSCR at 1.25.'],
+      simple:[{t:'Set the amount.'},{t:'Read the compare table.'},{t:'Type your real Shopify offer.'},{t:'Cross off any with DSCR under 1.25.'},{t:'Call the cheapest one that fits.'}]},
+    'lesson:buscredit':{exec:['Pay vendors on time, in the store\'s name, from the store\'s account.','Same name, address and EIN everywhere.','PAYDEX 80 = on time; 100 = early.','Personal credit still matters most for small loans.'],
+      simple:[{t:'Pay each bill by its due date.'},{t:'Pay from the business account.'},{t:'Use the store\'s name on every account.'},{t:'Check the store\'s credit file once a year.'}]},
+    'lesson:persguar':{exec:['A guarantee puts your own property behind the loan.','SBA: every 20% owner guarantees.','Ask: limited? this loan only? spouse required?','Big loan or your house in it: a lawyer reads it first.'],
+      simple:[{t:'Ask for the guarantee paper early.'},{t:'Look for the word unlimited.'},{t:'Ask if your spouse must sign.'},{t:'List what you could lose.'},{t:'Ask a lawyer if it is big.'}]},
+    'lesson:mca':{exec:['A cash advance buys your future sales at a high price.','Get the yearly rate in writing; the screen works it out.','No confession of judgment, no second advance.','Call WWBIC, a CDFI or the SBDC first.'],
+      simple:[{t:'Get the offer in writing.'},{t:'Type it into the compare table.'},{t:'Read the yearly rate.'},{t:'Do not sign on the phone.'},{t:'Ask the owner or the SBDC first.'}]},
+    'lesson:loanmeeting':{exec:['Bring a folder: returns, P&L, balance sheet, debts, personal statement, plan.','Lead with the ask and one payback sentence.','Ask their DSCR target, collateral, guarantee, fees, timing.','The screen prints the package.'],
+      simple:[{t:'Tick the checklist.'},{t:'Fill the plan.'},{t:'Fill your personal statement.'},{t:'Print the package.'},{t:'Add your tax returns.'},{t:'Bring it to the meeting.'}]}
+  });
+
+  // Cold opens: Margot's high-rise office (set 'margot'), Augustus's den (set 'den'), Roscoe's strip-mall office (set 'roscoe').
+  // Each picture shows the lesson's one step (PURPOSE RULE). Scripted and prompted; drawn in ChatGPT and QA-checked
+  // before the id moves from PENDING to ART in sitcom-data.js.
+  const SC = window.SSSitcomData;
+  if (SC) Object.assign(SC.SCENES, {
+    'lesson:fivecs':{ep:'The Interview', trope:'The job interview, but for money', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-fivecs-1',
+        feel:{margot:'warm but exacting: seated behind her desk, holding up one hand with five fingers spread, counting', walt:'nervous: perched on the guest chair, clutching a crumpled shoebox of receipts on his lap'},
+        say:[['walt','I brought everything!', 30], ['margot','You brought a shoebox, Walt. I need five things. Cash flow first.', 70]],
+        numbers:{head:'Why owners were turned down (2025 survey, firms not fully approved).', unit:'%',
+          rows:[['bad','Lender requirements too strict for them',46],['bad','Too much debt already',37]],
+          note:'Federal Reserve Banks, 2026 Report on Employer Firms. Both are things you can see coming on this screen.',
+          src:[['Fed: 2026 Report on Employer Firms','https://www.fedsmallbusiness.org/-/media/project/clevelandfedtenant/fsbsite/reports/2026/2026-report-on-employer-firms/2026-report-on-employer-firms.pdf']]},
+        learn:'Lenders weigh five things. Cash flow comes first; see yours before they do.', step:1}]},
+    'lesson:dscr':{ep:'One Point Two Five', trope:'The magic number', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-dscr-1',
+        feel:{margot:'teacherly: behind her desk, holding up a single sheet of paper in one hand and tapping it with a pen in the other', june:'quick: holding her tablet up toward Margot, showing a big green 1.31'},
+        say:[['margot','Cash flow over payments. Under one, no loan. Aim for one-twenty-five.', 30], ['june','We\'re at one-thirty-one. Even with the new shelves.', 72]],
+        numbers:{head:'$42,000 of yearly cash flow against the payments.', unit:'x',
+          rows:[['good','Payments $15,260 a year: covered',2.75],['bad','Add the owner\'s household: global coverage',0.98]],
+          note:'Worked example from the lesson: the store covers it; the household is the weak spot.'},
+        learn:'Divide the year\'s cash flow by all the year\'s payments. Aim for 1.25, store and household both.', step:2}]},
+    'lesson:fundingpaths':{ep:'The Small Fee', trope:'The too-good deal', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-fundingpaths-1',
+        feel:{augustus:'deadpan: in wingback R by the globe, glass in hand, peering over reading glasses at a paper Walt holds out', walt:'pleased with himself: in wingback L, holding out a printed offer letter'},
+        say:[['walt','Only a thirteen percent fee! Paid back in seven months.', 30], ['augustus','Thirteen percent in seven months. Annualize that, Walt. Slowly.', 72]],
+        numbers:{head:'The same 13% fee, paid back faster or slower: the yearly rate.', unit:'%',
+          rows:[['bad','Paid back in 7 months',38],['good','Paid back in 18 months',16]],
+          note:'Rounded; a fixed fee repaid in even monthly amounts. Shopify Capital\'s fee stays the same however fast you repay.',
+          src:[['Shopify Help Center: Shopify Capital (U.S.)','https://help.shopify.com/en/manual/finance/shopify-capital/united-states']]},
+        learn:'Turn every offer into a yearly rate and a total cost before you compare.', step:2}]},
+    'lesson:buscredit':{ep:'Twenty-Eight Days', trope:'The long game', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-buscredit-1',
+        feel:{augustus:'fond: in wingback R, holding up an old yellowed ledger page toward the camera', sam:'curious: sitting on the footstool, leaning in, notebook on his knee'},
+        say:[['sam','You paid every bill two days early? For forty years?', 30], ['augustus','And they gave me terms when the banks wouldn\'t. Boring wins, Sam.', 72]],
+        numbers:{head:'What the PAYDEX business score means.',
+          rows:[['good','Bills paid ahead of terms',100],['good','Bills paid within terms',80],['bad','Paid more than 120 days late',19]],
+          note:'Dun & Bradstreet PAYDEX, 1 to 100, from vendor reports in the last 24 months.',
+          src:[['D&B PAYDEX fact sheet','https://www.dnb.com/content/dam/web/data-and-ai/cross/content/paydex-score-factsheet/DnB_Paydex_Score_Factsheet.pdf']]},
+        learn:'Pay vendors on time, in the store\'s name, from the store\'s account. That builds the record.', step:2}]},
+    'lesson:persguar':{ep:'Sign Here, and Here', trope:'The fine print', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-persguar-1',
+        feel:{roscoe:'serious for once: leaning across his desk, one finger on a single line of a loan document', walt:'pen frozen in mid-air above the signature line'},
+        say:[['walt','It\'s just the store\'s loan, right?', 30], ['roscoe','Read this line. "Unlimited, continuing." That\'s your house, Walt.', 72]],
+        numbers:{head:'What stands behind a $25,000 store loan.',
+          rows:[['good','Limited guarantee: the most you could owe personally',10000],['bad','Unlimited guarantee: the most you could owe personally',25000]],
+          note:'Example: a guarantee limited to $10,000 versus the whole loan, plus costs. SBA requires a guarantee from every 20% owner.'},
+        learn:'Before you sign: limited or unlimited, this loan or all debts, and does your spouse have to sign?', step:2}]},
+    'lesson:mca':{ep:'Approved!', trope:'The too-good phone call', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-mca-1',
+        feel:{walt:'tempted: at the store counter holding the phone to his ear, eyebrows up, free hand reaching for a pen', june:'alarmed but calm: holding her tablet up beside him showing a big red 90%'},
+        say:[['walt','Forty thousand, today, no credit check?', 30], ['june','At about ninety percent a year. Tell them to put it in writing.', 72]],
+        numbers:{head:'$20,000 today, $27,000 back over 8 months in daily debits.', unit:'%',
+          rows:[['bad','Cash advance: yearly rate',90],['good','SBA microloan: typical yearly rate',11]],
+          note:'Rounded example; microloans generally run 8% to 13% (SBA).',
+          src:[['FTC: RCG Advances order','https://www.ftc.gov/node/79133'],['SBA: Microloans','https://www.sba.gov/funding-programs/loans/microloans']]},
+        learn:'Get the yearly rate in writing. No confession of judgment, and never a second advance to pay the first.', step:1}]},
+    'lesson:loanmeeting':{ep:'The Folder', trope:'The big meeting', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-loanmeeting-1',
+        feel:{margot:'approving: behind her desk, flipping open a neat green folder with tabbed pages', walt:'proud, standing straighter: hands folded in front, wearing a tie'},
+        say:[['margot','Returns, P and L, debts, your statement, the plan. Walt, did someone help you?', 30], ['walt','The app printed it. I just added the tax returns.', 72]],
+        numbers:{head:'The ten papers on the checklist: handed over on day one, or chased one at a time.',
+          rows:[['good','With the package: papers in the folder on the first visit',10],['bad','Without it: papers brought on the first visit',3]],
+          note:'Example. Every paper the officer has to chase is another round trip before your loan can go up for approval.'},
+        learn:'Bring the folder and one payback sentence. The officer writes your loan up; make that easy.', step:4}]}
+  });
+  // Learn this strips (counter.js draws them under the screen title)
+  B.learnAt = Object.assign(B.learnAt || {}, {loanready:['fivecs','dscr','fundingpaths','persguar','mca','buscredit','loanmeeting'], loanpack:['loanmeeting','dscr'], loans:['fundingpaths','mca','loans']});
+  const HELP = {
+    loanready:'Top: how likely a lender would say yes, from your own books, and what would raise it. Move the sliders to see the payment, DSCR and true cost. Below: compare every way to fund it, your lender package, checklists and the plan.',
+    loanpack:'The lender package, ready to print or save as a PDF: profit and loss, balance sheet, debts, coverage, collateral, plan and (if you tick it) your personal statement.'
+  };
+  const add = () => { if (A && A.addScreenTips) A.addScreenTips(HELP); };
+  if (A && A.afterAll) A.afterAll(add); else add();
+})();

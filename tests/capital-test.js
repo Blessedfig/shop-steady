@@ -1,0 +1,106 @@
+// Run: node tests/capital-test.js [screenshot folder]
+// Get loan-ready (#/loanready) and the lender package (#/loanpack):
+//   A. without a browser: the payment, the most you can borrow, the true yearly rate of a fixed fee (Shopify Capital)
+//      and of a cash advance, store and household coverage (DSCR), the likely-yes bands and their stop signs, collateral
+//      after the lender's discount, and the ranked options (what fits first, cheapest first)
+//   B. in the demo app: an owner sees the gauge, the sliders move the payment and coverage, the options list Shopify
+//      Capital and the credit union, the personal statement stays off the synced areas, the package prints the
+//      sections; a manager can't open it; no page errors
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || '';
+let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+const ctx = { window: {}, console }; ctx.window.window = ctx.window; vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'app', 'capital-data.js'), 'utf8'), ctx);
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'app', 'capital.js'), 'utf8'), ctx);
+const X = ctx.window.SSCapital, D = ctx.window.SSCapitalData;
+ok(!!(X && X.pmt && X.odds && X.compare && D && D.factors), 'capital.js loads without the app (pure part)');
+const near = (a, b, t) => Math.abs(a - b) <= (t || 0.5);
+ok(near(X.pmt(25000, 9.25, 5), 522.0, 0.05), '$25,000 at 9.25% for 5 years is $522 a month');
+ok(near(X.maxLoan(X.pmt(25000, 9.25, 5), 9.25, 5), 25000, 1), 'the most you can borrow inverts the payment');
+ok(near(X.pmt(12000, 0, 1), 1000, 0.01), 'a 0% loan splits evenly');
+const f7 = X.rateFor(100, 113 / 7, 7, 12), f18 = X.rateFor(100, 113 / 18, 18, 12);
+ok(near(f7, 37.8, 0.3) && near(f18, 15.8, 0.3), 'a 13% fixed fee is about 38% a year repaid in 7 months, about 16% in 18 (' + f7.toFixed(1) + ', ' + f18.toFixed(1) + ')');
+const sc = X.fixedFee(10000, 13, 12, 20000);
+ok(sc.months === 5 && sc.apr > 40, 'Shopify Capital: $10,000 at 13% from 12% of $20,000 a month is paid off in 5 months, over 40% a year (' + sc.apr.toFixed(1) + '%)');
+ok(X.fixedFee(25000, 13, 12, 10000).capped, 'too slow to pay off in 18 months is flagged (Shopify\'s limit)');
+const mca = X.factorCost(20000, 1.35, 8);
+ok(mca.owe === 27000 && mca.apr > 80 && mca.apr < 110, 'a cash advance of $20,000 for $27,000 over 8 months in daily debits is about 95% a year (' + mca.apr.toFixed(1) + '%)');
+const cv = X.coverage({ profit: 38000, interest: 1600, dep: 2400, debtYear: 9000, newYear: X.pmt(25000, 9.25, 5) * 12, otherIncome: 9000, living: 36000 });
+ok(near(cv.store, 2.75, 0.01) && near(cv.global, 0.98, 0.01), 'the lesson\'s worked example: store 2.75, household 0.98');
+ok(X.coverage({ profit: 10000, debtYear: 5000 }).global === null, 'no household costs typed: no household coverage (not a made-up one)');
+const good = { dscr: 1.4, credit: 760, years: 5, collat: 1.2, equity: 0.25, debt: 0, cushion: 70, books: 3, purpose: 3, relation: 2 };
+let o = X.odds(good);
+ok(o.score === 100 && o.band.key === 'strong' && !o.raise.length, 'everything strong scores 100: "Strong", nothing to raise');
+o = X.odds(Object.assign({}, good, { dscr: 0.9 }));
+ok(o.band.key === 'notyet' && o.gates.length === 1, 'coverage under 1.00 caps it at "Not yet", whatever else is strong, and says why');
+o = X.odds(Object.assign({}, good, { debt: 3 }));
+ok(o.score <= 44 && /stacking/.test(o.gates[0]), 'two advances at once caps it and names stacking');
+o = X.odds({ dscr: 1.2, credit: null, years: 1, collat: 0, equity: null, debt: 2, cushion: 10, books: 1, purpose: 1, relation: 0 });
+ok(o.items.find(x => x.f.id === 'credit').unknown && o.raise[0].f.id === 'credit' && o.raise.some(x => x.f.id === 'dscr'), 'unknown credit shows as not filled in and, as the biggest gap, comes first in what would raise it; coverage is on the list too');
+ok(D.factors.reduce((a, f) => a + f.w, 0) === 100, 'the ten factors\' weights add to 100');
+ok(D.factors.every(f => f.thumb || (f.src && f.src.length)), 'every factor has a source or is labeled a rule of thumb');
+ok(near(X.collatValue([{ kind: 'equipment', value: 10000, owed: 2000 }, { kind: 'realestate', value: 100000, owed: 60000 }]), 4000 + 32000, 0.01), 'collateral after discounts: equipment half, real estate 80%, minus what is owed');
+const rows = X.compare({ amount: 25000, rate: 9.25, years: 5, purpose: 3, credit: 700, yearsIn: 4, onShopify: true, shopSales: 12000, dscrAt: () => 1.3, debt: 0 });
+const R = id => rows.find(r => r.o.id === id);
+ok(rows[0].fit.k === 'good' && rows.findIndex(r => r.fit.k !== 'good') > 0 && rows.slice(-1)[0].fit.k === 'no', 'options are ranked: what fits first, then maybe, then not a fit');
+ok(R('cuterm').fit.k === 'good' && R('shopify').fit.k === 'good' && R('mca').fit.k === 'no', 'credit union and Shopify Capital fit; a cash advance is never a fit');
+ok(R('sba504').fit.k === 'no' && R('equip').fit.k === 'no' && R('faire').fit.k === 'good', 'stock: Faire terms fit; building and equipment loans don\'t');
+ok(near(R('sbasmall').apr, 15.7, 0.6) && /cap/.test(R('sbasmall').note), 'SBA small loan shows SBA\'s rate cap at today\'s prime plus the guarantee fee');
+const tight = X.compare({ amount: 60000, rate: 9.25, years: 5, purpose: 2, credit: 620, yearsIn: 1, onShopify: false, dscrAt: () => 1.05, citizens: true, guarantee: true });
+const T = id => tight.find(r => r.o.id === id);
+ok(T('cuterm').fit.k === 'no' && T('sbasmall').fit.k === 'no' && T('micro').fit.k === 'no' && T('shopify').fit.k === 'no', 'coverage 1.05 and a $60,000 debt payoff: credit union, SBA, microloan (over $50,000) and Shopify (not on it) all say why not');
+ok(X.compare({ amount: 20000, purpose: 3, guarantee: false, dscrAt: () => 1.5 }).find(r => r.o.id === 'sbasmall').fit.k === 'no', 'no personal guarantee: SBA isn\'t possible');
+ok(D.rows.every(r => r.length === 13 && /^https:\/\//.test(r[4])), 'every evidence record has its 13 fields and a link');
+ok(Object.keys(D.links).length === 7, 'seven lessons are linked to their evidence');
+
+// ---------- B: in the demo app ----------
+(async () => {
+  let chromium; try { ({ chromium } = require('playwright')); } catch (err) { console.log('SKIP browser part: no playwright'); return done(); }
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
+  const b = await chromium.launch();
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: OUT ? 2 : 1, serviceWorkers: 'block' });
+  await c.route('https://shop.test/**', rt => { const u = new URL(rt.request().url()); let q = decodeURIComponent(u.pathname.replace(/^\/shop-steady/, '')); if (q.endsWith('/')) q += 'index.html';
+    const fl = path.join(ROOT, q); if (!fs.existsSync(fl)) return rt.fulfill({ status: 404, body: 'nf' });
+    rt.fulfill({ status: 200, body: fs.readFileSync(fl), contentType: types[path.extname(fl)] || 'application/octet-stream' }); });
+  const page = await c.newPage(); const errs = [];
+  page.on('pageerror', x => errs.push(x.message)); page.on('console', m => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errs.push(m.text()); });
+  page.on('dialog', d => d.accept());
+  await page.goto('https://shop.test/shop-steady/app/?demo#/home'); await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
+  await page.waitForFunction(() => window.SSCapital && window.SSCapitalData && SSApp.books, null, { timeout: 15000 });
+  await page.evaluate(() => { const S = SSApp.state(); S.tier = 'owner'; if (SSApp.setHelpLevel) SSApp.setHelpLevel('new');
+    const bl = S.booksLocal = S.booksLocal || { years: {}, assets: [], inv: [] }; const y = new Date().getFullYear() - 1;
+    bl.loans = [{ id: 'cap1', kind: 'capital', lender: 'Shopify Capital', started: y + '-06-01', amount: 12000, fee: 1560, rate: 0, holdback: 12 }];
+    bl.pays = [{ id: 'p1', loan_id: 'cap1', paid_on: SSApp.addDays(SSApp.isoDay(new Date()), -40), amount: 900 }, { id: 'p2', loan_id: 'cap1', paid_on: SSApp.addDays(SSApp.isoDay(new Date()), -10), amount: 900 }];
+    (S.cashflow = S.cashflow || {})[S.site] = Object.assign((S.cashflow || {})[S.site] || {}, { bank: 6000, cushion: 1000 });
+    (S.loanready = {})[S.site] = { over: { sales: 160000, cogs: 84000, profit: 38000, interest: 1600, dep: 2400 } };
+    SSApp.save(true); location.hash = '#/loanready'; });
+  await page.waitForSelector('text=How likely is a yes?', { timeout: 10000 });
+  const txt = () => page.innerText('main');
+  let t = await txt();
+  ok(/Your loan/.test(t) && /Payment:/.test(t) && /Coverage \(DSCR\)/.test(t) && /Most you could borrow at 1\.25/.test(t), 'the owner sees the loan card: payment, coverage, the most you could borrow');
+  ok(/Hidden effects/.test(t) && /write-off/.test(t) && /extra sales/.test(t), 'hidden effects: the interest write-off and the extra sales it takes');
+  ok(/What would raise it most/.test(t) && /Rule of thumb/.test(t), 'the gauge says what would raise it, and labels rules of thumb');
+  ok(/1 revenue-based advance open/.test(t), 'the open Shopify Capital advance is found in Loans and capital');
+  ok(/Shopify Capital/.test(t) && /Credit union or community bank term loan/.test(t) && /SBA microloan/.test(t) && /WWBIC/.test(t), 'options list Shopify Capital, the credit union, SBA microloan and WWBIC');
+  const pay1 = await page.evaluate(() => document.querySelector('.lr-out li').textContent);
+  await page.locator('input[aria-label="Amount"]').fill('60000'); await page.waitForTimeout(300);
+  const pay2 = await page.evaluate(() => document.querySelector('.lr-out li').textContent);
+  ok(pay1 !== pay2 && true, 'the amount slider moves the payment (' + pay1.slice(0, 40) + ' -> ' + pay2.slice(0, 40) + ')');
+  ok(/Ways to fund \$60,000/.test(await txt()), 'the options retitle for the new amount');
+  await page.locator('input[aria-label="Your score"]').fill('720'); await page.locator('input[aria-label="Your score"]').dispatchEvent('change'); await page.waitForTimeout(300);
+  ok(/680 to 739/.test(await txt()), 'typing a credit score updates its factor');
+  if (OUT) await page.screenshot({ path: path.join(OUT, 'loanready-phone.png'), fullPage: true });
+  await page.evaluate(() => { const m = SSApp.state().loanready[SSApp.state().site]; m.pfs.living = 36000; m.pfs.home = 120000; m.pfs.mortgage = 80000; m.packPfs = true; SSApp.save(true); });
+  const syncSrc = fs.readFileSync(path.join(ROOT, 'app', 'sync.js'), 'utf8').match(/const SHARED = \[[^\]]*\]/)[0];
+  ok(!/'loanready'/.test(syncSrc), 'the personal statement and everything on Get loan-ready stay on this device (not a synced area)');
+  await page.evaluate(() => { location.hash = '#/loanpack'; }); await page.waitForSelector('text=Loan request package', { timeout: 8000 });
+  t = await txt();
+  ok(/Profit and loss/.test(t) && /Balance sheet/.test(t) && /Debt schedule/.test(t) && /Debt service coverage/.test(t) && /Personal financial statement/.test(t) && /Net worth/.test(t), 'the package has P&L, balance sheet, debts, coverage and (ticked) the personal statement');
+  ok(/Shopify Capital/.test(t) && /\$160,000/.test(t) && /Not audited/.test(t), 'the package uses the store\'s numbers and says they aren\'t audited');
+  if (OUT) await page.screenshot({ path: path.join(OUT, 'loanpack-phone.png'), fullPage: true });
+  await page.evaluate(() => { SSApp.state().tier = 'manager'; SSApp.save(true); location.hash = '#/home'; location.hash = '#/loanready'; }); await page.waitForTimeout(500);
+  ok(!/How likely is a yes/.test(await txt()), 'a manager doesn\'t see the owner\'s loan screen');
+  ok(!errs.length, 'No page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await b.close(); done();
+})().catch(x => { console.error(x); fails++; done(); });
+function done() { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0); }
