@@ -33,6 +33,8 @@ let o = X.odds(good);
 ok(o.score === 100 && o.band.key === 'strong' && !o.raise.length, 'everything strong scores 100: "Strong", nothing to raise');
 o = X.odds(Object.assign({}, good, { dscr: 0.9 }));
 ok(o.band.key === 'notyet' && o.gates.length === 1, 'coverage under 1.00 caps it at "Not yet", whatever else is strong, and says why');
+const dA = X.odds(Object.assign({}, good, { debt: 0 })).items.find(x => x.f.id === 'debt'), dB = X.odds(Object.assign({}, good, { debt: 2 })).items.find(x => x.f.id === 'debt');
+ok(dA.share === 1 && dB.share === 0.25, 'debt factor: no debt scores full, a daily-payment advance scores a quarter');
 o = X.odds(Object.assign({}, good, { debt: 3 }));
 ok(o.score <= 44 && /stacking/.test(o.gates[0]), 'two advances at once caps it and names stacking');
 o = X.odds({ dscr: 1.2, credit: null, years: 1, collat: 0, equity: null, debt: 2, cushion: 10, books: 1, purpose: 1, relation: 0 });

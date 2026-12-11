@@ -70,7 +70,7 @@
     {id:'equity', c:'capital', t:'Your own money in the project', w:8, src:['sop81sum'],
       steps:[[0.2,1,'20% or more'],[0.1,0.8,'10% to 20%: SBA\'s floor for a purchase'],[0.01,0.4,'Under 10%'],[0,0.2,'None']]},
     {id:'debt', c:'capacity', t:'Debt you already carry', w:9, src:['sbcs2026'],
-      steps:[[0,1,'Little debt, no advances'],[1,0.6,'Some debt; payments on time'],[2,0.25,'A daily-payment advance (cash advance or revenue-based)'],[3,0,'Two or more advances at once (stacking)']]},
+      steps:[[3,0,'Two or more advances at once (stacking)'],[2,0.25,'A daily-payment advance (cash advance or revenue-based)'],[1,0.6,'Some debt; payments on time'],[0,1,'Little debt, no advances']]},
     {id:'cushion', c:'capital', t:'Cash cushion after the loan', w:6, src:['jpmc2016'],
       steps:[[60,1,'60 days of costs or more'],[27,0.7,'27 to 60 days (27 is the typical small business)'],[14,0.4,'14 to 27 days'],[0,0.1,'Under two weeks']]},
     {id:'books', c:'character', t:'Records a lender can read', w:7, src:['mckenzie2017'],

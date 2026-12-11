@@ -58,7 +58,7 @@
     const gcf = cf + (+o.otherIncome || 0) - (+o.living || 0), gds = ds + (+o.persDebt || 0);
     return {cf:r2(cf), ds:r2(ds), store:ds > 0 ? cf / ds : null, gcf:r2(gcf), gds:r2(gds), global:gds > 0 && (o.living != null && o.living !== '') ? gcf / gds : null};
   }
-  // Score one factor: its steps are [threshold, share, label], highest first.
+  // Score one factor: its steps are [threshold, share, label], checked in order; the first the value meets wins.
   function stepFor(f, v){
     if (v == null || isNaN(v)) return {share:0, label:'Not filled in yet', unknown:true};
     const s = f.steps.find(st => v >= st[0]) || f.steps[f.steps.length - 1];
