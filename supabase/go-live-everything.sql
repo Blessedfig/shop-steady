@@ -25,6 +25,7 @@
 --   duties.sql    owner duties and the owner's own to-dos: owner only (Dec 9)
 --   till-cash.sql the cash Shopify POS took during a drawer shift, one total, for the count-out (Dec 9)
 --   buybudget.sql what sold in the last N days with cost and what's left, for the Buying budget (Dec 10)
+--   booklookup.sql fast book lookup cache + customer pay links for special orders (Dec 11)
 begin;
 
 -- ######################################################################
@@ -5245,7 +5246,7 @@ create or replace function public.setup_status() returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare
   c record;
-  need text[] := array['read_customers','write_customers','read_discounts','write_discounts','read_publications'];
+  need text[] := array['read_customers','write_customers','read_discounts','write_discounts','read_publications','write_draft_orders'];
   missing text[];
 begin
   if coalesce(public.my_role(), '') <> 'owner' then raise exception 'owner-only'; end if;
@@ -6042,5 +6043,41 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.buying_sold(int) from public, anon;
 grant execute on function public.buying_sold(int) to authenticated;
+
+-- ######################################################################
+-- booklookup.sql
+-- ######################################################################
+-- Fast book lookup + customer pay links (Dec 11 2026). Christian: "This needs to be something we can offer easy and cheap"
+-- and "can the app do it faster and specialized?"
+--   book_lookup_cache: what the book-lookup function got back from Google Books / Open Library / ISBNdb for one search,
+--     kept 3 days, so the same ask (or the same ISBN) answers instantly and the free daily limits last. Book facts only,
+--     no customer data. Only the function (service role) reads or writes it.
+--   pay_links: every Shopify checkout link made for a customer's special order (who made it, book, price, Shopify draft
+--     number), so the owner can see them. Desk members read their store's list; only the function writes.
+-- Running it again is safe.
+create table if not exists public.book_lookup_cache (
+  key text primary key,
+  data jsonb not null,
+  at timestamptz not null default now()
+);
+alter table public.book_lookup_cache enable row level security;
+revoke all on public.book_lookup_cache from anon, authenticated;
+
+create table if not exists public.pay_links (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  by_email text not null,
+  title text not null,
+  isbn text,
+  price numeric(10,2) not null check (price > 0 and price < 1000),
+  draft_name text,
+  draft_id text,
+  url text,
+  note text
+);
+alter table public.pay_links enable row level security;
+drop policy if exists pay_links_read on public.pay_links;
+create policy pay_links_read on public.pay_links for select to authenticated using (public.is_desk_member());
+revoke insert, update, delete on public.pay_links from anon, authenticated;
 
 commit;

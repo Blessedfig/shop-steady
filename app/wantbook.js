@@ -180,8 +180,14 @@
     const route = (set.routes && set.routes[g]) || LO.ROUTES[g] || LO.ROUTES.other;
     route.forEach(id => {
       if (id === 'amazon' || id === 'ebay' || id === 'abebooks') return; // added below, with their own rules
-      const c = LO.chan(set, id);
-      if (LO.blocked(c.t)) return;
+      const c0 = LO.chan(set, id);
+      if (LO.blocked(c0.t)) return;
+      // Faire: that publisher's own Faire shop (discount and order minimum differ by shop), unless the owner set Faire's.
+      const fs = id === 'faire' && LO.FAIRE_SHOP ? LO.FAIRE_SHOP[g] : null,
+        ownOff = ((set.channels || {}).faire || {}).off != null;
+      const c = fs
+        ? Object.assign({}, c0, { off: ownOff ? c0.off : fs.off, min: fs.min, t: 'Faire (' + fs.shop + ' shop)' })
+        : c0;
       const cost =
         typed[id] != null ? typed[id] : c.off != null && list ? Math.round(list * (1 - c.off) * 100) / 100 : null;
       mk(
@@ -190,7 +196,18 @@
         cost,
         typed[id] != null ? 'typed' : c.off != null ? Math.round(c.off * 100) + '% off list' : '',
         LO.leadFor(set, id, g),
-        { open: !!c.open, why: c.open ? '' : c.why || 'account not open', min: +c.min || 0, note: c.note || '' },
+        {
+          open: !!c.open,
+          why: c.open ? '' : c.why || 'account not open',
+          min: +c.min || 0,
+          note: fs
+            ? 'One book rides along with the next ' +
+              fs.shop +
+              ' order on Faire ($' +
+              fs.min +
+              ' minimum), unless you fill the order now.'
+            : c.note || '',
+        },
       );
     });
     if (press) {
@@ -964,7 +981,52 @@
       if (!d.ask) return toast('Type or paste what they asked for');
       const p = parseAsk(d.ask);
       d.parsed = p;
+      if (!d.slow)
+        Object.assign(d, {
+          isbn: '',
+          list: 0,
+          shelf: null,
+          typed: {},
+          choice: null,
+          price: null,
+          pay: null,
+          quick: null,
+        });
+      if (p.isbn && !window.SSBookLookup) {
+        d.isbn = p.isbn;
+        d.cands = null;
+        await fill(d);
+        return redraw();
+      }
+      status.textContent = 'Looking it up…';
+      // Fast lookup first (app/booklookup.js, Dec 11 2026): our catalog + Google Books + Open Library at once, newest
+      // first for "book 18" / "the newest one" asks. One clear answer goes straight to prices; "Not it?" opens the full
+      // edition search below.
+      const BL = window.SSBookLookup;
+      if (BL && !d.slow) {
+        const t0 = Date.now();
+        const mine0 = A.demo ? {} : await storeHits(p.title || d.ask);
+        const extra = Object.entries(mine0).map(([i, m]) => ({
+          isbn: i,
+          title: m.title,
+          pub: m.pub,
+          list: m.price,
+          fmt: m.fmt || '',
+          date: m.year ? String(m.year) : '',
+        }));
+        const r = await BL.find(d.ask, extra);
+        d.mine = mine0;
+        d.quick = r;
+        d.quickMs = Date.now() - t0;
+        status.textContent = '';
+        if (r.items.length) {
+          d.cands = null;
+          return redraw();
+        }
+      }
+      d.quick = null;
       if (p.isbn) {
+        // A scanned or typed ISBN the lists don't know yet: go straight to the ways to get it (type the list price).
         d.isbn = p.isbn;
         d.cands = null;
         await fill(d);
@@ -1063,12 +1125,97 @@
       ),
     );
     // 3. which book, then which edition
+    if (d.quick && d.quick.items.length && !d.isbn) v.append(quickCard(d, redraw, find));
     if (d.cands && !d.isbn) v.append(pickCard(d, redraw, status));
     if (d.isbn) v.append(compareCard(d, redraw));
     [placeCard(), queueCard()].filter(Boolean).forEach(c => v.append(c));
     const dc = declinesCard();
     if (dc) v.append(dc);
     if (S().tier === 'owner') v.append(permsCard());
+  }
+  // The fast lookup's answer: the likely book big, a few others small, and "Not it?" for the full edition search.
+  function quickCard(d, redraw, findAll) {
+    const r = d.quick,
+      BL = window.SSBookLookup;
+    const box = h('div', { class: 'card grid' }, h('h2', null, '3. Is this the one?'));
+    if (r.say)
+      box.append(h('p', { class: 'wb-say', style: 'font-size:1.1rem' }, h('b', null, 'Ask them: '), '“' + r.say + '”'));
+    if (r.note) box.append(hint(r.note));
+    const take = x => {
+      d.isbn = x.isbn;
+      d.title = x.title;
+      d.author = x.author || '';
+      d.pub = x.pub || '';
+      d.fmt = x.fmt || '';
+      d.cover = x.cover || '';
+      d.out = x.day || '';
+      d.soon = !!x.soon;
+      if (x.list) d.list = +x.list;
+      const m = d.mine && d.mine[x.isbn];
+      if (m && m.onhand > 0) d.shelf = m.onhand;
+      fill(d).then(redraw);
+    };
+    r.items.forEach((x, n) => {
+      const top = x === r.top;
+      const img = x.cover
+        ? h('img', { class: 'wb-cover', src: x.cover, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })
+        : null;
+      const mine = d.mine && d.mine[x.isbn];
+      box.append(
+        h(
+          'div',
+          { class: 'item' + (top ? ' wb-top' : ''), style: top ? '' : 'opacity:.92' },
+          img,
+          h(
+            'div',
+            null,
+            h('b', null, x.title),
+            x.author ? ', ' + x.author : '',
+            h(
+              'div',
+              { class: 'small muted' },
+              [
+                x.pub,
+                x.fmt,
+                x.day ? (x.soon ? 'comes out ' : 'out ') + BL.fmt(x.day) : '',
+                x.list ? 'list ' + money(x.list) : '',
+                mine && mine.onhand > 0 ? '📚 ' + mine.onhand + ' on our shelf' : '',
+              ]
+                .filter(Boolean)
+                .join(' · '),
+            ),
+            top && r.series ? h('span', { class: 'chip' }, x.soon ? 'Next one (preorder)' : 'Newest') : null,
+          ),
+          h(
+            'button',
+            { class: 'btn' + (top ? '' : ' quiet sm'), type: 'button', onclick: () => take(x) },
+            top ? 'This one' : 'This',
+          ),
+        ),
+      );
+      if (n === 0 && r.items.length > 1) box.append(h('p', { class: 'small muted' }, 'Or one of these:'));
+    });
+    box.append(
+      h(
+        'p',
+        { class: 'small' },
+        h(
+          'button',
+          {
+            class: 'linkbtn',
+            type: 'button',
+            onclick: () => {
+              d.slow = true;
+              d.quick = null;
+              findAll().then(() => (d.slow = false));
+            },
+          },
+          'Not it? Search every edition',
+        ),
+        d.quickMs ? h('span', { class: 'muted' }, ' · looked up in ' + (d.quickMs / 1000).toFixed(1) + ' s') : null,
+      ),
+    );
+    return box;
   }
   async function openWork(d, w, status) {
     d.work = w;
@@ -1755,7 +1902,8 @@
           price
             ? h('p', { style: 'font-size:1.15rem' }, '“' + quoteText(choice, price, A.fmtDate) + '”')
             : hint('Add the list price to get the words to say.'),
-          price && A.depositFor ? depositBox(d, price, choice) : null,
+          price ? payBox(d, choice, price, redraw) : null,
+          price && A.depositFor && !(d.pay && d.pay.url) ? depositBox(d, price, choice) : null,
           r.fastest && r.fastest !== choice
             ? h(
                 'p',
@@ -1846,6 +1994,158 @@
         );
     }
     return card;
+  }
+  // Pay link (Dec 11 2026, Christian: "order it for him with a payment receipt he needs to fill"): a Shopify checkout
+  // link for this one book at the quoted price, picked up at the store, made in one tap and sent by text or email.
+  // The customer pays on their phone; Shopify adds the tax. Shopify not connected (or not allowed yet): the same thing by
+  // hand in Shopify, step by step.
+  function payBox(d, o, price, redraw) {
+    const p = d.pay || null;
+    const when = o && o.at ? A.fmtDate(o.at) : '';
+    const msg = url =>
+      'Hi' +
+      (d.name ? ' ' + String(d.name).split(' ')[0] : '') +
+      '! ' +
+      (d.title || 'Your book') +
+      ' is ' +
+      money(price) +
+      ' + tax' +
+      (when ? ', here about ' + when : '') +
+      '. ' +
+      (url ? "Pay here and we'll order it: " + url : 'Want me to order it?') +
+      ' (' +
+      A.site().name +
+      ')';
+    const box = h('div', { class: 'card soft', role: 'group', 'aria-label': 'Pay link' });
+    box.append(h('h3', null, '💳 Pay link (optional)'));
+    if (!p) {
+      box.append(
+        hint(
+          "For a customer who isn't at the counter: they pay on their phone, then you order. At the counter, ring it up instead.",
+        ),
+        h(
+          'button',
+          {
+            class: 'btn',
+            type: 'button',
+            onclick: async e => {
+              e.target.disabled = true;
+              d.pay = await makePayLink(d, price, when);
+              redraw();
+            },
+          },
+          'Make a pay link for ' + money(price) + ' + tax',
+        ),
+      );
+      return box;
+    }
+    if (p.url) {
+      const text = msg(p.url);
+      const phone = String(d.contact || '').replace(/[^0-9+]/g, '');
+      const email = /@/.test(d.contact || '') ? d.contact.trim() : '';
+      box.append(
+        h(
+          'p',
+          { class: 'small' },
+          h('b', null, p.demo ? 'Sample link (demo): ' : 'Ready' + (p.name ? ' (Shopify ' + p.name + ')' : '') + ': '),
+          h('a', { href: p.url, target: '_blank', rel: 'noopener' }, p.url),
+        ),
+        h('p', { class: 'small muted' }, '“' + text + '”'),
+        h(
+          'div',
+          { class: 'row' },
+          h(
+            'button',
+            {
+              class: 'btn',
+              type: 'button',
+              onclick: () => {
+                (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
+                  .then(() => toast('Copied. Paste it in a text or message.'))
+                  .catch(() => toast('Press and hold the words above to copy them.'));
+              },
+            },
+            'Copy message',
+          ),
+          phone.length >= 10
+            ? h('a', { class: 'btn quiet', href: 'sms:' + phone + '?&body=' + encodeURIComponent(text) }, 'Text it')
+            : null,
+          email
+            ? h(
+                'a',
+                {
+                  class: 'btn quiet',
+                  href:
+                    'mailto:' +
+                    email +
+                    '?subject=' +
+                    encodeURIComponent('Your book: ' + (d.title || '')) +
+                    '&body=' +
+                    encodeURIComponent(text),
+                },
+                'Email it',
+              )
+            : null,
+        ),
+        hint("Order it once they've paid (Shopify emails you the order), or right away if you know them."),
+      );
+      return box;
+    }
+    // No link: say why, and the steps to make it in Shopify by hand (about a minute).
+    box.append(
+      h('p', { class: 'small' }, h('b', null, 'No link from here: '), p.why || "Shopify isn't connected."),
+      h(
+        'ol',
+        { class: 'small' },
+        h('li', null, 'Shopify admin > Orders > Drafts > Create order.'),
+        h(
+          'li',
+          null,
+          'Custom item: "' + (d.title || 'the book') + '", price ' + (+price).toFixed(2) + ', taxable. Add item.',
+        ),
+        h('li', null, 'Save. Then Share > Copy link.'),
+        h('li', null, 'Paste it in a text to them with the price and the date.'),
+      ),
+      h('p', { class: 'small muted' }, '“' + msg('') + '”'),
+    );
+    return box;
+  }
+  async function makePayLink(d, price, when) {
+    if (A.demo)
+      return {
+        url: 'https://shop.example/invoices/demo-' + String(d.isbn || '').slice(-6),
+        name: '#D-demo',
+        demo: true,
+      };
+    if (!A.sb) return { why: 'Not signed in to the store.' };
+    try {
+      const { data, error } = await A.sb.functions.invoke('shopify-sync', {
+        body: {
+          action: 'paylink',
+          title: d.title || d.isbn,
+          author: d.author || '',
+          isbn: d.isbn || '',
+          price,
+          note:
+            'Special order' +
+            (d.name ? ' for ' + d.name : '') +
+            (d.contact ? ' (' + d.contact + ')' : '') +
+            (when ? ', due about ' + when : ''),
+        },
+      });
+      if (data && data.url) return { url: data.url, name: data.name };
+      const code = (data && data.error) || (error && error.context && error.context.status) || '';
+      return {
+        why:
+          code === 'scope'
+            ? 'Shopify needs one more permission for pay links. The owner taps Connect again once in Settings > Shopify.'
+            : code === 'not-connected'
+              ? "Shopify isn't connected to the app yet."
+              : (data && data.hint) || "Shopify didn't answer.",
+      };
+    } catch (e) {
+      return { why: "Shopify didn't answer (" + (e.message || e) + ').' };
+    }
   }
   // The deposit, by the store's rule (people.js depositFor): what to take, and a box for what was taken. Ringing it up
   // happens on the register like any sale; this only records it on the order.

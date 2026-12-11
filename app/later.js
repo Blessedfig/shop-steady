@@ -133,6 +133,7 @@
     'aichats-data.js',
     'aichats.js',
     'listorder.js',
+    'booklookup.js',
     'wantbook.js',
     'usedin.js',
     'intake-data.js',

@@ -21,7 +21,7 @@ create or replace function public.setup_status() returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare
   c record;
-  need text[] := array['read_customers','write_customers','read_discounts','write_discounts','read_publications'];
+  need text[] := array['read_customers','write_customers','read_discounts','write_discounts','read_publications','write_draft_orders'];
   missing text[];
 begin
   if coalesce(public.my_role(), '') <> 'owner' then raise exception 'owner-only'; end if;
