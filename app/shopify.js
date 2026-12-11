@@ -231,6 +231,8 @@
         enabled: h('input',{type:'checkbox'}), auto: h('input',{type:'checkbox'}),
         min_available: h('input',{type:'number',min:'1',step:'1',value:String(r.min_available ?? 2),style:'max-width:5rem'}),
         need_photo: h('input',{type:'checkbox'}), need_isbn: h('input',{type:'checkbox'}),
+        count_days: h('input',{type:'number',min:'0',max:'365',step:'1',value:String(r.count_days ?? 0),style:'max-width:5rem'}),
+        single_tag: h('input',{type:'text',value:r.single_tag || 'online-shelf',style:'max-width:10rem'}),
         skip_vendors: h('textarea',{rows:'2'}), skip_types: h('textarea',{rows:'2'}), skip_tags: h('textarea',{rows:'2'}), skip_categories: h('textarea',{rows:'2'})};
       ['enabled','auto','need_photo','need_isbn'].forEach(k => f[k].checked = !!r[k]);
       ['skip_vendors','skip_types','skip_tags','skip_categories'].forEach(k => f[k].value = (r[k] || []).join(', '));
@@ -241,11 +243,15 @@
         const list = k => f[k].value.split(',').map(x => x.trim()).filter(Boolean);
         const {error} = await A.sb.rpc('online_save_rules', {p:{enabled:f.enabled.checked, auto:f.auto.checked, min_available:Number(f.min_available.value)||2,
           need_photo:f.need_photo.checked, need_isbn:f.need_isbn.checked, skip_vendors:list('skip_vendors'), skip_types:list('skip_types'), skip_tags:list('skip_tags'), skip_categories:list('skip_categories')}});
-        if (error) throw new Error(error.message); toast('Rules saved'); A.route(); });
+        if (error) throw new Error(error.message);
+        if ('count_days' in r){ const {error:e2} = await A.sb.rpc('online_save_safety', {p:{count_days:Number(f.count_days.value)||0, single_tag:f.single_tag.value}}); if (e2) throw new Error(e2.message); }
+        toast('Rules saved'); A.route(); });
       c.append(h('details',null, h('summary',null,'Rules'),
         lab(f.enabled,'Rules on (off: the app only shows what it would do)'), lab(f.auto,'Run on its own after each product sync'),
         h('label',{class:'row small'}, 'Show online when at least ', f.min_available, ' available (the last copy stays on the shelf)'),
         lab(f.need_photo,'Needs a photo'), lab(f.need_isbn,'Books need an ISBN or barcode'),
+        'count_days' in r ? h('label',{class:'row small'}, 'Only if a shelf count set it in the last ', f.count_days, ' days (0 = off; 60 suggested, 30 before eBay)') : null,
+        'count_days' in r ? h('label',{class:'row small'}, 'Online shelf tag: ', f.single_tag, ' (a tagged single may show with 1 available)') : null,
         area(f.skip_vendors,'Never online from these vendors (food, candy)'), area(f.skip_types,'Never online: these product types'),
         area(f.skip_tags,'Never online: products with these tags'), area(f.skip_categories,'Never online: categories starting with'),
         h('div',{class:'row'}, save)));
@@ -255,6 +261,11 @@
         c.append(h('div',{class:'row'}, go));
       }
     }
+    if (!A.demo && A.sb && 'count_days' in r) A.sb.rpc('online_miss_rate').then(({data:m}) => { if (!m || !m.pulled && !m.spots) return;
+      const rate = m.pulled ? Math.round(100 * m.misses / m.pulled) : 0;
+      c.insertBefore(h('p',{class:'small'}, 'Last 30 days: ', h('b',null, m.misses + ' of ' + m.pulled), ' online orders not on the shelf' + (m.pulled ? ' (' + rate + '%)' : '') +
+        ', ' + m.spot_misses + ' of ' + m.spots + ' spot checks missing. ', rate > 2 ? h('span',{class:'chip red'},'Over 2%: raise the minimum to 3 or count every 30 days') : null,
+        ' ', h('a',{href:'#/pull'},'Orders to pull')), c.children[2] || null); });
     if (recent.length) c.append(h('details',null, h('summary',{class:'small'},'Recent online store changes'),
       h('div',{class:'list'}, recent.map(x => h('div',{class:'item'},
         h('span',{class:'small'}, h('b',null, x.action === 'show' ? 'Shown' : 'Hidden'), ' · '+(x.title || '#'+x.product_id)+' · '+(x.reason || '')+' · '+A.fmtDate(x.at)),
