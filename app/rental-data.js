@@ -110,11 +110,13 @@ window.SSRentalData = (function(){
     ['chem', 'reset', 'Your cleaning products go back in the caddy or up high. Nothing left under the sink.', 'A child could be the next guest; the law asks for chemicals out of their reach.', null, 'law', ['atcpfaq']],
     ['alarms', 'reset', 'Smoke and CO alarms: each one up, not covered, not chirping, light on.', 'A missing or dead alarm fails the inspection and, worse, a guest could sleep through a fire.', null, 'law', ['atcpfaq', 'atcpprep']],
     ['evac', 'reset', 'The exit map is still up in each bedroom.', 'Guests take things down; the law says it has to be there.', null, 'law', ['atcpfaq']],
-    ['keypad', 'reset', 'Lock the door from outside and check the keypad works. Low battery light: note it.', 'If the guest can\'t get in, nothing else you did matters.', 'keypad', 'platform', ['airbnbrel']]
+    ['oldcode', 'arrive', 'Door code: the last guest\'s keypad code comes off the lock (or check that the owner already removed it).', 'Once they\'ve checked out, that code should open nothing. Anyone they shared it with could still walk in.', 'keypad', 'best', []],
+    ['keypad', 'reset', 'Lock the door from outside and check the keypad works. Low battery light: note it.', 'If the guest can\'t get in, nothing else you did matters.', 'keypad', 'platform', ['airbnbrel']],
+    ['newcode', 'reset', 'Door code: the next guest gets their own new code (the owner sets it, for example the last 4 digits of their phone). Test it opens the door. Never write a code on this list or leave it in the unit.', 'A code per stay means no past guest can get back in, and a code the guest already knows is one they won\'t forget.', 'keypad', 'best', []]
   ].map(([id, room, t, why, feat, level, src]) => ({id, room, t, why, feat, level, src, guide:null}));
   // where each extra goes in the standard list: after this standard step
   const AFTER = {bugs:'strip', protector:'beds', dishsan:'dishes', ice:'fridge', handtowel:'bathstock', tubring:'bathroom', sofabed:'beds', library:'under',
-    snackbar:'appliances', lights:'setup', slippers:'restock', cushions:'touch', screens:'dust', kids:'touch', pethair:'mop', chem:'restock', alarms:'setup', evac:'setup', keypad:'final'};
+    snackbar:'appliances', lights:'setup', slippers:'restock', cushions:'touch', screens:'dust', kids:'touch', pethair:'mop', chem:'restock', alarms:'setup', evac:'setup', keypad:'final', oldcode:'strip', newcode:'final'};
 
   // ---------- deep clean and seasons, per unit ----------
   // same shape as upkeep TASKS (status() works on them); feat = only units with that feature; level as in RULES
