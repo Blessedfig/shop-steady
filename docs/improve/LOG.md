@@ -140,3 +140,9 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Proposal: when Ask has no answer (bot round 8: "the customer is standing there; a 'what to tell them meanwhile' line would help"), show "If a customer is waiting, say:" with a safe line, plus an optional name-and-number box that saves a call back for the owner.
 - Evidence: Maister 1985 (unexplained waits feel longer), Katz & Martin 1989; indirect, plus the bot report.
 - Council (Claude reviewer; other AIs not reached this pass) + referee: build, with changes: "as soon as I can" not "today", label it for when a customer is waiting, contact optional. Built that way (ask.js holdLine + A.SAFE_SAY, away.js uses the same line). Test: beginner-fixes §12. sw v166.
+
+## Dec 12 evening: round 9 (zv49-54) + council-backed fix
+- Round 9 grade D+ (avg 6.9, floor 6.8 up from 6.2, 0/6 alone). 5 of 6 surprises had no store answer. Summary in project files (playtest-dec12-round9).
+- Proposal: five starter situations (customer feels faint, customer broke something, tag vs register price, gift card balance, other store's coupon/price match), plus a forgiving search on Need a decision? (everyday words per button) that never comes up empty: health words get "safety first, 911 if unsure", money words get the limits + check-with-owner line, anything else the check-with-owner line and where to send it.
+- Evidence: the round's dead ends; lay first-aid practice (life safety first, call 911 if unsure); job aids for rare tasks under stress (indirect).
+- Council (Claude reviewer; others not reached) + referee: build with changes (faint: don't make them stand, water only if alert; honour the lower tag price, not tied to the discount limit; gift card fallback; synonyms per button; retest with new surprises). Built that way. Starters need the owner's confirm. Test: beginner-fixes §13. sw v167.

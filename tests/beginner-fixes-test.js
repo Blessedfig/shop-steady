@@ -316,6 +316,22 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/Saved for the owner ✓/.test(await txt()), 'call back saved for the owner');
   await shot('beginner-ask-holdline-phone');
 
+  // 13. Round 9 (council-backed): five more starters, everyday words find them, and a search never comes up empty.
+  await page.evaluate(() => { location.hash = '#/away'; SSApp.route(); }); await page.waitForTimeout(400);
+  const vis9 = async () => page.$$eval('.sit-grid button', bs => bs.filter(b => !b.hidden).map(b => b.dataset.sit));
+  for (const [word, sit] of [['dizzy', 'faint'], ['smashed', 'broke'], ['sticker', 'pricetag'], ['gift card', 'giftcard'], ['walmart', 'coupon']]) {
+    await page.fill('input[aria-label="Find what\'s going on"]', word); await page.waitForTimeout(150);
+    ok((await vis9()).includes(sit), '"' + word + '" finds ' + sit);
+  }
+  await page.fill('input[aria-label="Find what\'s going on"]', 'zzq allergic reaction'); await page.waitForTimeout(150);
+  t = await txt(); ok(/Anyone sick, hurt or unsafe/.test(t) && /911/.test(t), 'no match with a health word: safety first');
+  await page.fill('input[aria-label="Find what\'s going on"]', 'zzq layaway'); await page.waitForTimeout(150);
+  t = await txt(); ok(/Nothing written for that yet/.test(t) && /Something else/.test(t), 'no match at all: a line to say and where to send it');
+  await page.fill('input[aria-label="Find what\'s going on"]', ''); await page.waitForTimeout(150);
+  await page.locator('.sit-grid button[data-sit="faint"]').click(); await page.waitForTimeout(400);
+  t = await txt(); ok(/don't make them stand up/.test(t) && /Call 911/.test(t), 'faint answer: stay, sit, 911 if unsure');
+  await shot('beginner-away-faint-phone');
+
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();
   console.log(fails ? fails + ' failed' : 'all passed');
