@@ -130,3 +130,8 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 
 ## Dec 11 9:43 PM pass – saved request keeps a "Tell the owner now"
 - Round 8: "tap I need the owner once it is saved" vanished when the form cleared, so bots retyped the order. After saving, a card repeats the details (item, name, phone, needed-by, deposit) with one tap to tell the owner (Needed today). beginner-fixes-test §11; sw v164.
+
+## Dec 12: Store Sim game (Christian picked "A store-sim game inside the app")
+- New app/storesim.js, #/sim (People > Training and files, and linked from Practice rooms). Five pretend days that unlock with 2 stars: A quiet Tuesday, Saturday rush, Holiday week, The owner is away (owner calls cost points), Owner for a day (50% margin, prepay vendors).
+- Events: sales where you type the change (uses the real change helper), odd amounts, big bills, and choices checked against the store's own rules (Store rules first, else the starter rule). Feedback shows the rule; the results card links missed rules to Need a decision?.
+- Made-up money, fresh mix each play, best scores kept on the device only (localStorage ss-sim); no store data changes. Test: tests/storesim-test.js. sw v165.

@@ -148,6 +148,7 @@
     'trial.js',
     'timing.js',
     'runweek.js',
+    'storesim.js',
   ];
   window.SSLater = LATER;
   let left = LATER.length;

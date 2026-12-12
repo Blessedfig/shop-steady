@@ -313,7 +313,8 @@
     return h('div', { class: 'card' }, h('h2', null, 'Practice rooms'), h('p', { class: 'small muted' }, 'Made-up numbers and made-up customers, so mistakes cost nothing. Do them as often as you like.'),
       h('div', { class: 'row' }, h('a', { class: 'btn ghost', href: '#/room/sale' }, '🧾 First sale' + (w && w.rooms.sale && w.rooms.sale.best != null ? ' · best ' + w.rooms.sale.best + '★' : '')),
         h('a', { class: 'btn ghost', href: '#/room/closing' }, '🌙 Closing Time' + (rc && rc.best != null ? ' · best ' + rc.best + '★' : '')),
-        h('a', { class: 'btn ghost', href: '#/room/whatifs' }, '⚡ What-ifs' + (rw && rw.best != null ? ' · best ' + rw.best + ' of 5' : ''))));
+        h('a', { class: 'btn ghost', href: '#/room/whatifs' }, '⚡ What-ifs' + (rw && rw.best != null ? ' · best ' + rw.best + ' of 5' : '')),
+        h('a', { class: 'btn ghost', href: '#/sim' }, '🎮 Store Sim: play a pretend day')));
   }
 
   // ---------- practice rooms ----------
