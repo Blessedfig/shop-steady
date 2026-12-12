@@ -894,9 +894,19 @@
                       redraw();
                     },
                   },
-                  'Tell the owner now (needed today)',
+                  'Tell the owner now',
                 )
               : null,
+          // Round 9 (4 of 6 read "(needed today)" as the order's date). Council check: say what the tap does, and if it's needed.
+          !j.sent && A.ownerAsk
+            ? h(
+                'p',
+                { class: 'small muted' },
+                j.needBy && new Date(j.needBy + 'T23:59') - Date.now() < 3 * 864e5
+                  ? 'Sends the owner an urgent message. Do it: this one is needed soon.'
+                  : 'Not needed. The owner will see it on their order list.',
+              )
+            : null,
           h(
             'button',
             {

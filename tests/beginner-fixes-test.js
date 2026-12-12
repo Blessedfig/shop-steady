@@ -301,6 +301,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   if (await saveReq.count()){ await saveReq.first().click(); await page.waitForTimeout(500); }
   t = await txt();
   ok(/Special order to look up: zzq some book nobody lists for Pat Test/.test(t) && /needed by/.test(t) && /Tell the owner now/.test(t), 'after saving, the details stay with a Tell the owner now button');
+  ok(!/needed today\)/.test(t) && /(Do it: this one is needed soon|Not needed\. The owner will see it)/.test(t), 'the button says what it does, not a date');
   await page.locator('button', { hasText: 'Tell the owner now' }).first().click(); await page.waitForTimeout(300);
   await shot('beginner-saved-tellowner-phone');
   ok(/Sent to the owner ✓/.test(await txt()), 'Tell the owner now confirms');
@@ -329,7 +330,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   t = await txt(); ok(/Nothing written for that yet/.test(t) && /Something else/.test(t), 'no match at all: a line to say and where to send it');
   await page.fill('input[aria-label="Find what\'s going on"]', ''); await page.waitForTimeout(150);
   await page.locator('.sit-grid button[data-sit="faint"]').click(); await page.waitForTimeout(400);
-  t = await txt(); ok(/don't make them stand up/.test(t) && /Call 911/.test(t), 'faint answer: stay, sit, 911 if unsure');
+  t = await txt(); ok(/Don't make them stand up/.test(t) && /Call 911/.test(t), 'faint answer: stay, sit, 911 if unsure');
   await shot('beginner-away-faint-phone');
 
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
