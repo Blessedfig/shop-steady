@@ -266,3 +266,17 @@ footer nav a{min-height:40px}
 .extras .art{aspect-ratio:3/2;margin-bottom:.25rem}
 .extras .tag{justify-self:start}
 .eyebrow .tag{margin-left:.4rem;vertical-align:middle;text-transform:none;letter-spacing:0}
+/* Feature label legend */
+.legend{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
+.legend li{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.legend .tag{min-width:8.5rem;text-align:center}
+.legend li:first-child .tag{background:transparent;border:1px dashed var(--line);color:var(--muted)}
+/* Home: the five areas, each card a link */
+.areas a.card{display:grid;gap:.4rem;align-content:start;text-decoration:none;color:inherit;transition:border-color .15s,transform .15s}
+.areas a.card:hover{border-color:var(--pine);transform:translateY(-2px)}
+.areas a.card:focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
+.areas .more{font:700 .95rem/1.2 var(--display);color:var(--brandy);text-decoration:underline;text-underline-offset:3px}
+.areas p{margin:0}
+.credits{margin-top:.5rem}
+.credits .stats{margin:1rem 0}
+@media (prefers-reduced-motion:reduce){.areas a.card{transition:none}.areas a.card:hover{transform:none}}

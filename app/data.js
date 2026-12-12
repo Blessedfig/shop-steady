@@ -1,5 +1,16 @@
 // Sample data for Downtown Stube. Everything here is made up except the demo store's public name.
 // Replace with your own, or load from Supabase.
+// Sample dates are counted from today, so the demo never goes stale: day d of this month (never later than today).
+const SAMPLE_DAY = d => { const t = new Date(), day = Math.min(d, t.getDate()); return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(day).padStart(2,'0'); };
+// The demo store's regular bills for each earlier month of this year, so its tax year and history read like a real store's.
+const SAMPLE_MONTHS = () => { const t = new Date(), out = [];
+  for (let m = 0; m < t.getMonth(); m++){ const d = day => t.getFullYear()+'-'+String(m+1).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+    out.push({site:'main', date:d(1), cat:'Rent or mortgage', amt:1800, note:'Sample'},
+      {site:'main', date:d(12), cat:'Utilities', amt:[310,290,240,180,150,170,210,215,160,190,260,320][m], note:'Electric and heat (sample)'},
+      {site:'main', date:d(15), cat:'Phone and internet', amt:89.99, note:'Sample'},
+      {site:'main', date:d(20), cat:'Insurance', amt:96, note:'Business owner\'s policy (sample)'},
+      {site:'main', date:d(28), cat:'Card processing fees', amt:[260,240,300,310,330,350,360,340,320,330,380,520][m], note:'Sample'}); }
+  return out; };
 window.APP_DATA = {
   TIMEZONE: 'America/Chicago',
   // Role tiers, lowest to highest. Owners manage managers, managers manage staff.
@@ -14,13 +25,13 @@ window.APP_DATA = {
   // Add a type by copying one of these. "modules" lists the module ids that start switched on for that type.
   BUSINESS_TYPES: {
     bookstore: {name:'Bookstore', tiers:{staff:'Front desk', lead:'Shift lead', manager:'Store manager', owner:'Owner'},
-      items:'titles', usesIsbn:true, modules:['shifts','scanner','frontdesk','training','guides','till','shopify','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','listorder','wantbook','testbuys','notes','taxlog','receiving','allin','keepstock','trends','shelfcount','mailwatch','inventory','expenses','setup','logins','alerts','bizinfo','handover']},
+      items:'titles', usesIsbn:true, modules:['shifts','scanner','frontdesk','training','guides','till','shopify','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','listorder','wantbook','usedbooks','bookintake','stackprice','talkorder','testbuys','notes','taxlog','receiving','allin','keepstock','trends','bookmix','buybudget','reinvest','shelfcount','mailwatch','inventory','expenses','setup','logins','alerts','bizinfo','govpath','handover']},
     retail:    {name:'Retail shop', tiers:{staff:'Front desk', lead:'Shift lead', manager:'Store manager', owner:'Owner'},
-      items:'products', usesIsbn:false, modules:['shifts','scanner','frontdesk','training','guides','till','shopify','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','notes','taxlog','receiving','allin','keepstock','trends','mailwatch','inventory','expenses','setup','logins','alerts','bizinfo','handover']},
+      items:'products', usesIsbn:false, modules:['shifts','scanner','frontdesk','training','guides','till','shopify','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','notes','taxlog','receiving','allin','keepstock','trends','mailwatch','inventory','expenses','setup','logins','alerts','bizinfo','govpath','handover']},
     cafe:      {name:'Café or food counter', tiers:{staff:'Barista', lead:'Shift lead', manager:'Manager', owner:'Owner'},
-      items:'supplies', usesIsbn:false, modules:['shifts','scanner','frontdesk','training','guides','till','shopify','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','notes','taxlog','receiving','allin','keepstock','trends','mailwatch','inventory','expenses','setup','logins','alerts','bizinfo','handover']},
+      items:'supplies', usesIsbn:false, modules:['shifts','scanner','frontdesk','training','guides','till','shopify','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','notes','taxlog','receiving','allin','keepstock','trends','mailwatch','inventory','expenses','setup','logins','alerts','bizinfo','govpath','handover']},
     services:  {name:'Services or rentals', tiers:{staff:'Front desk', lead:'Lead', manager:'Manager', owner:'Owner'},
-      items:'supplies', usesIsbn:false, modules:['shifts','scanner','frontdesk','training','guides','till','shopify','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','notes','taxlog','receiving','allin','keepstock','trends','mailwatch','inventory','expenses','setup','logins','alerts','bizinfo','handover']}
+      items:'supplies', usesIsbn:false, modules:['shifts','scanner','frontdesk','training','guides','till','shopify','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','notes','taxlog','receiving','allin','keepstock','trends','mailwatch','inventory','expenses','setup','logins','alerts','bizinfo','govpath','handover']}
   },
   // Paused for now (Dec 4 review): built and working, but off for new stores until real use shows they're worth the upkeep.
   // The owner can still switch any of them on under Modules.
@@ -40,11 +51,11 @@ window.APP_DATA = {
   SEED: {
     inv: {
       main: [
-        {isbn:'9780000000101', t:'Sample Novel', a:'A. Author', cat:'Fiction', cond:'new', have:2, min:3, sold30:9, cost:10.80, price:18.00, vendor:'Publisher A (direct)', lead:4, src:'stock'},
-        {isbn:'9780000000200', t:'Sample Manga, Vol. 1', a:'B. Author', cat:'Manga', cond:'new', have:6, min:4, sold30:14, cost:6.00, price:11.99, vendor:'Publisher A (direct)', lead:4, src:'stock'},
-        {isbn:'', sku:'GIFT-MUG-01', t:'Sample mug', a:'', cat:'Gifts', cond:'new', have:1, min:3, sold30:4, cost:7.00, price:16.00, vendor:'Faire: Sample Maker', lead:7, src:'stock', pack:4},
-        {isbn:'9780000000309', t:'Local History Sampler', a:'C. Author', cat:'Local', cond:'new', have:1, min:2, sold30:3, cost:0, price:20.00, vendor:'Consignor 001', lead:0, src:'consign', split:0.6},
-        {isbn:'9780000000408', t:'Used Classic (good)', a:'D. Author', cat:'Used', cond:'used', have:1, min:0, sold30:1, cost:2.00, price:6.50, vendor:'Buyback', lead:0, src:'used'}
+        {isbn:'9780000000101', t:'Little Women', a:'Louisa May Alcott', cat:'Fiction', cond:'new', have:2, min:3, sold30:9, cost:10.80, price:18.00, vendor:'Penguin Random House (direct)', lead:4, src:'stock'},
+        {isbn:'9780000000200', t:'Spy x Family, Vol. 1', a:'Tatsuya Endo', cat:'Manga', cond:'new', have:6, min:4, sold30:14, cost:6.00, price:11.99, vendor:'Faire: VIZ Media', lead:4, src:'stock'},
+        {isbn:'', sku:'GIFT-MUG-01', t:'Enamel camp mug', a:'', cat:'Gifts', cond:'new', have:1, min:3, sold30:4, cost:7.00, price:16.00, vendor:'Faire: Camp Goods Co.', lead:7, src:'stock', pack:4},
+        {isbn:'9780000000309', t:'Northwoods Logging Days', a:'Local author', cat:'Local', cond:'new', have:1, min:2, sold30:3, cost:0, price:20.00, vendor:'Consignor: local author', lead:0, src:'consign', split:0.6},
+        {isbn:'9780000000408', t:'The Old Man and the Sea (used, good)', a:'Ernest Hemingway', cat:'Used', cond:'used', have:1, min:0, sold30:1, cost:2.00, price:6.50, vendor:'Buyback', lead:0, src:'used'}
       ],
       stays: [
         {isbn:'', sku:'STAY-TOWEL-SET', t:'Bath towel set', a:'', cat:'Linens', cond:'new', have:4, min:6, sold30:2, cost:18.00, price:0, vendor:'Supply B', lead:5, src:'supply'},
@@ -52,10 +63,19 @@ window.APP_DATA = {
       ]
     },
     exp: [
-      {site:'main', date:'2026-11-03', cat:'Inventory purchases', amt:412.50, note:'Publisher order (sample)'},
-      {site:'main', date:'2026-11-10', cat:'Rent or mortgage', amt:1800, note:'Sample'},
-      {site:'stays', date:'2026-11-12', cat:'Supplies', amt:96.00, note:'Towels and coffee (sample)'}
-    ]
+      {site:'main', date:SAMPLE_DAY(3), cat:'Inventory purchases', amt:412.50, note:'Publisher order (sample)'},
+      {site:'main', date:SAMPLE_DAY(1), cat:'Rent or mortgage', amt:1800, note:'Sample'},
+      {site:'stays', date:SAMPLE_DAY(5), cat:'Supplies', amt:96.00, note:'Towels and coffee (sample)'},
+      {site:'stays', date:SAMPLE_DAY(14), cat:'Cleaning and janitorial', amt:45.00, unit:'Unit A', note:'Turnover clean (sample)'},
+      {site:'stays', date:SAMPLE_DAY(21), cat:'Cleaning and janitorial', amt:45.00, unit:'Unit B', note:'Turnover clean (sample)'},
+      {site:'main', date:SAMPLE_DAY(18), cat:'Utilities', amt:420.00, note:'Building electric and gas (sample)'}
+    ].concat(SAMPLE_MONTHS()),
+    // Rental money (staymoney.js): sample stays, as an Airbnb or Vrbo download would bring them in
+    stays: {stays: {units:['Unit A', 'Unit B', 'Unit C'], map:{'Sample loft':'Unit A', 'Sample suite':'Unit B'}, split:'nights', alloc:[{id:'al1', cat:'Utilities', from:'main', pct:30}], imports:[], sales:{}, rates:{state:5, county:0.5, city:''},
+      inc:[
+        {id:'si1', src:'airbnb', kind:'stay', key:'airbnb|stay|HMSAMPLE1|', code:'HMSAMPLE1', listing:'Sample loft', unit:'Unit A', guest:'Sample Guest', checkIn:'2026-11-07', checkOut:'2026-11-09', nights:2, gross:250, cleaning:45, fees:7.50, tax:13.75, taxBy:'platform', payout:242.50, paidOn:'2026-11-08'},
+        {id:'si2', src:'airbnb', kind:'stay', key:'airbnb|stay|HMSAMPLE2|', code:'HMSAMPLE2', listing:'Sample loft', unit:'Unit A', guest:'Sample Guest', checkIn:'2026-11-20', checkOut:'2026-11-23', nights:3, gross:345, cleaning:45, fees:10.35, tax:18.98, taxBy:'platform', payout:334.65, paidOn:'2026-11-21'},
+        {id:'si3', src:'vrbo', kind:'stay', key:'vrbo|SAMPLE-VR1|r1', code:'SAMPLE-VR1', listing:'Sample suite', unit:'Unit B', guest:'Sample Guest', checkIn:'2026-11-14', checkOut:'2026-11-16', nights:2, gross:230, cleaning:0, fees:18.40, tax:12.65, taxBy:'platform', payout:211.60, paidOn:'2026-11-15'}]}}
   },
   EXP_CATS: ['Inventory purchases','Supplies','Shipping and postage','Rent or mortgage','Utilities','Phone and internet','Payroll','Payroll taxes','Insurance','Licenses and permits','Card processing fees','Software and subscriptions','Marketing and events','Meals (business)','Travel','Vehicle (actual costs)','Professional fees','Education and training','Repairs','Other']
 };

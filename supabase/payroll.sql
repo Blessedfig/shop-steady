@@ -8,11 +8,11 @@
 -- owner's device.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 create or replace function public.owner_doc(k text) returns boolean language sql immutable as $$
-  select k in ('payroll') $$;
+  select k in ('payroll','duties') $$;
 grant execute on function public.owner_doc(text) to authenticated;
 
 drop policy if exists "members read app data" on public.app_docs;

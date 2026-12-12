@@ -24,10 +24,16 @@ jobs:
           node-version: 22
       - name: JavaScript syntax
         run: for f in shop-steady/app/*.js shop-steady/app/lib/*.js; do node --check "$f"; done
+      - name: Offline file list (every cached file exists)
+        run: node shop-steady/tests/sw-shell-test.js
+      - name: Kinds of business (every kind complete, every number sourced)
+        run: node shop-steady/tests/biztypes-test.js
       - name: Product fixer tests
         run: |
           node shop-steady/tests/fixrules-test.js
           node --experimental-strip-types --no-warnings shop-steady/tests/product-fix-fn-test.mjs
+      - name: Owner money math (health coverage, write-off, hiring)
+        run: node shop-steady/tests/owner-money-test.js
       - name: Catalog file readers
         run: node shop-steady/tests/catalog-test.js
       - name: Orders all in? (vendor emails, matching, follow-ups)
@@ -40,12 +46,16 @@ jobs:
         run: node shop-steady/tests/reorder-test.js
       - name: Order a book for a customer (needed-by, used, staff limits)
         run: node shop-steady/tests/wantbook-test.js
+      - name: Talk it through (counter conversation, lanes, postage at cost, auto-order limit)
+        run: node shop-steady/tests/talkorder-test.js
       - name: Emotes (6 cast x 6 faces)
         run: node shop-steady/tests/emote-test.js
       - name: Phone order line tests
         run: |
           node shop-steady/tests/phone-line-test.mjs
           node --experimental-strip-types --no-warnings shop-steady/tests/phone-line-fn-test.mjs
+      - name: Connect your AI server (store-mcp)
+        run: node --experimental-strip-types --no-warnings shop-steady/tests/store-mcp-test.mjs
       - name: Database files apply cleanly (twice, on a throwaway Postgres)
         run: sudo bash shop-steady/tests/sql-apply.sh
       - name: Install checker
@@ -60,11 +70,21 @@ jobs:
           NODE_PATH="$PWD/node_modules" node shop-steady/tests/a11y.js
       - name: Every screen, every level, phone and computer
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/e2e-smoke.js
+      - name: Run the store in a week (checks, practice rooms, solo day, scorecard)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/runweek-test.js
+      - name: Store Sim game
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/storesim-test.js
       - name: Report a damaged shipment
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/damage-test.js
-      - name: Feature checks (bills, compare, store facts, hand-over, hiring, keep in stock, papers, shelf count, comics, trends, why, guides, teach your store)
+      - name: Check in a delivery fills itself from vendor emails
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/checkin-auto-test.js
+      - name: Safekeeping (sign-out wipe, undo, backups, change log screens)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/safekeep-app-test.js
+      - name: Backup and restore tools
+        run: node shop-steady/tests/backup-tools-test.mjs
+      - name: Feature checks (everything at a glance, owner duties, business paperwork, bills, compare, store facts, hand-over, hiring, keep in stock, buying budget, papers, shelf count, comics, trends, why, guides, teach your store)
         run: |
           set -e
-          for t in bills-test compare-test credits-test facts-test handover-test hire-test keepstock-test papers-test shelf-test sitcom-test trends-test why-test why-notes-test guides-test knowhow-test backing-test receipt-test access-test; do
+          for t in bills-test bookmix-test compare-test credits-test facts-test handover-test hire-test keepstock-test papers-test shelf-test sitcom-test trends-test why-test why-notes-test guides-test knowhow-test backing-test receipt-test access-test golive-test fade-refresh-test connectai-test social-learn-test govpath-test upkeep-test staymoney-test units-test aichats-test future-test usedin-test intake-test referee-test timing-test staysafe-test emergency-test changeline-test glance-test duties-test security-test reinvest-test buybudget-test stay-signed-in-test scroll-keep-test fillin-test early-access-test stat-bars-test update-test knowtalk-test help-coverage-test beginner-fixes-test; do
             echo "== $t"; NODE_PATH="$PWD/node_modules" node shop-steady/tests/$t.js
           done

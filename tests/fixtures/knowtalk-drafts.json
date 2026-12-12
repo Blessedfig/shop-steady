@@ -1,0 +1,1 @@
+{"items":[{"t":"Opening the store","area":"open","steps":["Unlock"]},{"t":"Greeting everyone who comes in","area":"customers","steps":["Say \"Welcome in!\""],"why":"People feel seen."},{"t":"","steps":["no title, skipped"]}]}

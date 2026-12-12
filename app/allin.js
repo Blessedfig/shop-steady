@@ -121,7 +121,18 @@
     return out;
   }
   function prhPayment(text){
-    const t = one(text); if (!/(credit card|payment).{0,80}(rejected|declined)/i.test(t)) return [];
+    const t = one(text);
+    // "Order # requires prepayment ... If payment is not received the order will cancel on 12/14/2026" (Customer Solutions,
+    // subject "Cancelled Orders"): not cancelled yet. Pay by phone before that day and the books still come.
+    if (/requires prepayment/i.test(t)){
+      const ord = (/Order #:\s*(\d{6,9})/i.exec(t) || [])[1] || '', po = (/PO #:\s*(\d+)/i.exec(t) || [])[1] || '';
+      const m = /will cancel on\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i.exec(t), cancelOn = m ? m[3]+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0') : '';
+      const phone = (/call customer service at\s*([\d-]{12})/i.exec(t) || [])[1] || '';
+      const lines = [...t.matchAll(/Qty:\s*(\d+)\s*\|\s*ISBN:\s*(97[89]\d{10})\s*\|\s*Title:\s*(.+?)\s*\|/gi)].map(x => ({code:x[2], t:title(x[3]), qty:+x[1]}));
+      if (ord) return [{kind:'payment', ven:'Penguin Random House', order:ord, po, ref:'prepay', date:'', cancelOn, phone, lines,
+        why:'Needs prepayment'+(cancelOn ? ': pay by '+A.fmtDate(cancelOn)+' or it cancels' : ' or it cancels')+'. Call '+(phone || 'customer service')+' to pay, and ask them to remove the cancel date.'}];
+    }
+    if (!/(credit card|payment).{0,80}(rejected|declined)/i.test(t)) return [];
     const orders = [...t.matchAll(/Order #?\s*(\d{6,9})/gi)].map(m => m[1]), dlv = (/delivery number\s*(\d+)/i.exec(t) || [])[1] || '';
     return orders.length ? [{kind:'payment', ven:'Penguin Random House', order:orders[0], po:'', ref:dlv, date:'', lines:[], why:'The card on file was declined. Call the vendor with another way to pay, or the order may be cancelled.'}] : [];
   }
@@ -130,7 +141,7 @@
   // These carry no ISBN, so a line's code is made from its title: the order, ship and delivered emails all use the same title.
   const tkey = t => 't:'+String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean).slice(0, 8).join('-');
   const tline = (t, qty) => ({code:tkey(t), t:title(t), qty:qty || 1});
-  const plain = t => String(t||'').replace(/[͏​-‏‪-‮]/g,'');
+  const plain = t => String(t||'').replace(/[\u034f\u200b-\u200f\u202a-\u202e]/g,'');
   function amazonMail(text){
     const raw = plain(flat(text)), t = raw.replace(/\s+/g,' ');
     if (!/amazon/i.test(t)) return [];
@@ -202,7 +213,27 @@
     if (/working on your order|will ship on|received your order|thanks for your order/i.test(t)) return [Object.assign(base, size ? {size} : {}, {kind:'order', lines:lines.length ? lines : [tline('Faire order '+order, 1)]})];
     return [];
   }
-  function readNotices(text){ return [...prhAsn(text), ...prhConfirm(text), ...prhCancel(text), ...prhPayment(text), ...amazonMail(text), ...ebayMail(text), ...abeMail(text), ...faireMail(text)]; }
+  // Faire's own order page (faire.com > Orders > View details), selected and copied whole: the ONLY place with every
+  // product of a Faire order (the emails stop at 5). Each product prints its name, then "SKU <isbn>" twice (or SKU then GTIN), then the
+  // quantity and the price. A 0 quantity is a product the brand took off. The notice is marked full, so it replaces
+  // the email's partial list instead of adding to it.
+  function faireOrderPage(text){
+    const L = String(text||'').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    const oi = L.findIndex(x => /^Order #[A-Z0-9]{10}$/.test(x)); if (oi < 0 || !L.some(x => /^SKU \S+$/.test(x))) return [];
+    const order = L[oi].slice(7), brand = L[oi+1] && !/^(Shipment|Order|Ship to)\b/.test(L[oi+1]) ? L[oi+1] : '', lines = [];
+    for (let i = 1; i < L.length; i++){
+      const m = /^SKU (\S+)$/.exec(L[i]); if (!m || (L[i+1] !== L[i] && !/^GTIN \S+$/.test(L[i+1] || ''))) continue;
+      let j = i + 2; while (j < L.length && j < i + 8 && !/^\d{1,4}$/.test(L[j])) j++;
+      if (!/^\d{1,4}$/.test(L[j] || '')) continue;
+      const qty = +L[j], name = L[i-1] || m[1]; i = j;
+      if (qty > 0) lines.push({code:ncode(m[1]), t:title(name), qty});
+    }
+    if (!lines.length) return [];
+    const placed = (/^Ordered ([A-Z][a-z]+ \d{1,2})/m.exec(L.join('\n')) || [])[1] || '';
+    const eta = (/estimated delivery ([A-Z][a-z]+ \d{1,2}(?:[–-]\d{1,2})?)/i.exec(L.join(' ')) || [])[1] || '';
+    return [{kind:'order', ven:'Faire', order, po:'', ref:brand, date:today(), eta, whole:true, autoCounted:true, full:true, placed, lines}];
+  }
+  function readNotices(text){ return [...prhAsn(text), ...prhConfirm(text), ...prhCancel(text), ...prhPayment(text), ...amazonMail(text), ...ebayMail(text), ...abeMail(text), ...faireMail(text), ...faireOrderPage(text)]; }
 
   // same notice twice (pasted again, or in two emails) is kept once
   const keyOf = n => [n.kind, lc(n.ven), n.order || '', n.po || '', n.ref || '', n.tracking || '', n.date || '', (n.lines||[]).map(l => l.code+'x'+l.qty).join(',')].join('|');
@@ -241,9 +272,37 @@
     return specials.find(x => { const it = String(x.o.item||''), iw = ' '+words(it).join(' ')+' ';
       return (code && !/^t:/.test(code) && it.replace(/[\s-]/g,'').includes(code)) || (w.length >= 2 && w.every(k => iw.includes(' '+k+' '))); });
   }
+  // What should be in a box: the ship notice's own lines, or for a Faire order followed as a whole, the order's list
+  // (the full Faire order page when it was pasted, else the email's first few), less anything cancelled.
+  function bestLines(g){
+    const ords = g.orders.some(o => o.full) ? g.orders.filter(o => o.full).slice(-1) : g.orders, m = {};
+    ords.forEach(o => (o.lines||[]).forEach(l => { const c = ncode(l.code); m[c] = m[c] || {code:c, t:l.t, qty:0}; m[c].qty += l.qty || 0; }));
+    g.cancels.forEach(o => (o.lines||[]).forEach(l => { const c = ncode(l.code); if (m[c]) m[c].qty -= l.qty || 0; }));
+    return Object.values(m).filter(l => l.qty > 0 && !/^t:faire order /i.test(l.code));
+  }
+  // Every box the vendors said is coming (or came) that nobody has started checking in yet, newest first.
+  // Check in a delivery (Front desk) lists these next to the ones a manager typed in, so the list fills itself from email.
+  function expected(){
+    const out = [];
+    check().groups.forEach(g => g.ships.forEach(sh => {
+      if (sh.handled || sh.followed || sh.counted || received(sh).length) return;
+      const when = sh.deliveredOn || sh.date || g.date || today(); if (days(when, today()) > 21) return;
+      const own = (sh.lines||[]).length ? sh.lines.map(l => ({code:ncode(l.code), t:l.t, qty:l.qty})) : sh.whole ? bestLines(g) : [];
+      const size = Math.max(0, ...g.orders.map(o => +o.size || 0)), units = own.reduce((a, l) => a + (l.qty||0), 0);
+      out.push({sh, g, ven:sh.ven, brand:sh.ven === 'Faire' ? (sh.ref || (g.orders.find(o => o.ref) || {}).ref || '') : '', ref:g.order || g.po || '',
+        lines:own, units, size, partial:!!sh.whole && !g.orders.some(o => o.full), delivered:sh.deliveredOn || '',
+        eta:sh.eta || (g.orders.map(o => o.eta).filter(Boolean).slice(-1)[0] || ''), tracking:sh.tracking || ''});
+    }));
+    return out.sort((a, b) => (b.delivered ? 1 : 0) - (a.delivered ? 1 : 0) || String(b.sh.date||'').localeCompare(String(a.sh.date||'')));
+  }
+  // The list for a check-in started from a notice, read again later (a Faire order page pasted after the box was opened)
+  function linesFor(arrivalId){
+    const sh = here().find(n => n.id === arrivalId); if (!sh) return null;
+    const g = check().groups.find(x => x.ships.includes(sh)); return g ? ((sh.lines||[]).length ? sh.lines : bestLines(g)) : null;
+  }
   function followUps(sh, got, g){
     const sp = openSpecials(), specials = [], stock = [];
-    const lines = (sh.lines||[]).length ? sh.lines : sh.whole && g ? g.orders.flatMap(o => o.lines || []) : [];
+    const lines = (sh.lines||[]).length ? sh.lines : sh.whole && g ? bestLines(g) : [];
     lines.forEach(l => { const m = matchSpecial(l, sp, sh); if (m){ specials.push({line:l, c:m.c, o:m.o}); sp.splice(sp.indexOf(m), 1); } else if (!sh.counted && !sh.autoCounted) stock.push(l); });
     return {specials, stock};
   }
@@ -256,11 +315,13 @@
       const g = groups[gk(n)] = groups[gk(n)] || {ven:n.ven, po:n.po, order:n.order, date:n.date, orders:[], ships:[], cancels:[], pays:[]};
       if (n.order && !g.order) g.order = n.order; if (n.date && (!g.date || n.date < g.date)) g.date = n.date;
       ({order:g.orders, ship:g.ships, cancel:g.cancels, payment:g.pays})[n.kind].push(n); });
-    const res = {ontheway:[], tocheck:[], after:[], back:[], cancelled:[], payments:[], allin:[]};
+    const res = {ontheway:[], tocheck:[], after:[], back:[], cancelled:[], payments:[], allin:[], groups:Object.values(groups)};
     Object.values(groups).forEach(g => {
       const sum = (arr, f) => arr.reduce((m, n) => { (n.lines||[]).forEach(l => { m[l.code] = (m[l.code]||0) + l.qty; if (f) f(l); }); return m; }, {});
       const names = {}, nm = l => { if (l.t && !names[l.code]) names[l.code] = l.t; };
-      const ordered = sum(g.orders, nm), shipped = sum(g.ships, nm), cancelled = sum(g.cancels, nm);
+      // a full list (the Faire order page) replaces the emails' partial ones, so the 5 email items aren't counted twice
+      const ords = g.orders.some(o => o.full) ? g.orders.filter(o => o.full).slice(-1) : g.orders;
+      const ordered = sum(ords, nm), shipped = sum(g.ships, nm), cancelled = sum(g.cancels, nm);
       if (g.ships.some(x => x.whole && !(x.lines||[]).length)) Object.keys(ordered).forEach(c => { shipped[c] = Math.max(shipped[c]||0, ordered[c] - (cancelled[c]||0)); });
       let open = 0;
       // what never shipped and wasn't cancelled
@@ -309,20 +370,39 @@
       const {data, error} = await A.sb.functions.invoke('shopify-sync', {body:{action:'receive', box:x.sh.id, ref:x.sh.ven + ' ' + (x.g.order || x.g.po || ''), lines:lines.map(l => ({code:l.code, qty:l.qty}))}});
       if (error) throw error; if (data && data.error) throw new Error(data.error === 'not-connected' ? 'Shopify is not connected yet' : data.error);
       const bad = (data.lines || []).filter(l => !l.ok);
-      if (!bad.length){ x.sh.counted = {at:new Date().toISOString(), by:A.me(), shopify:true}; A.save(); toast('Added to Shopify at ' + data.location); A.route(); return; }
+      if (!bad.length){ x.sh.counted = {at:new Date().toISOString(), by:A.me(), shopify:true}; A.timing && A.timing.unit(1); A.save(); toast('Added to Shopify at ' + data.location); A.route(); return; }
       btn.disabled = false; btn.textContent = 'Add to Shopify now';
       alert('Added ' + ((data.lines || []).length - bad.length) + ' of ' + (data.lines || []).length + '. Not added:\n' + bad.map(l => l.code + ': ' + l.note).join('\n') + '\n\nPress again after fixing; titles already added are skipped.');
     } catch (e){ btn.disabled = false; btn.textContent = 'Add to Shopify now'; toast('Could not add: ' + (e.message || e)); }
   }
 
   // ---------- screen ----------
+  // "Your book is in": one tap opens the phone's Messages app with the number and text filled in. The owner taps Send,
+  // so the text comes from the store's own phone. Shown only after the box is checked in, never on a tracking update.
+  function specialText(sp){
+    const first = String(sp.c.n||'').split(' ')[0], what = sp.line.t || sp.o.item || 'Your order',
+      due = Math.max(0, +((+sp.o.price||0) - (+sp.o.paid||0)).toFixed(2));
+    return 'Hi'+(first ? ' '+first : '')+', good news from '+((A.site()||{}).name || 'the store')+': '+what+' is in and waiting for you at the counter. '+
+      (sp.o.price > 0 && due > 0 ? 'The balance is $'+due.toFixed(2)+'. ' : 'It is already paid for. ')+'See you soon!';
+  }
+  function tellSpecial(sp){
+    const first = String(sp.c.n||'').split(' ')[0] || 'them', t = specialText(sp),
+      phone = sp.c.phone && sp.c.updates !== false ? String(sp.c.phone).replace(/[^\d+]/g,'') : '';
+    const arrived = told => { const w = sp.o.when = sp.o.when || {}; w['Arrived'] = w['Arrived'] || today(); sp.o.status = told ? 'Customer told' : 'Arrived'; if (told){ w['Customer told'] = today();
+      (sp.o.contacts = sp.o.contacts || []).push({id:'c'+Date.now().toString(36), at:new Date().toISOString(), k:'sent', by:A.me()}); } A.timing && A.timing.unit(1); A.save(); toast(told ? first+' texted' : sp.c.n+'\'s order marked arrived'); };
+    if (phone) return h('span',{class:'row'},
+      h('a',{class:'btn sm',href:'sms:'+phone+'?&body='+encodeURIComponent(t),onclick:()=>{ arrived(true); setTimeout(() => A.route(), 400); }},'Text '+first),
+      h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy ? A.copy(t, e.target) : null},'Copy message'));
+    return h('button',{class:'btn sm',type:'button',onclick:()=>{ arrived(false); A.go(A.custLink && A.custLink(sp.c) ? 'regular/'+encodeURIComponent(sp.c.id) : 'customers'); }},'Tell '+first+' (add a phone number)');
+  }
   const ref = g => [g.po ? 'PO '+g.po : '', g.order ? 'order '+g.order : ''].filter(Boolean).join(' · ');
   const chip = (txt, cls) => h('span',{class:'chip '+(cls||'')}, txt);
-  function startCheckIn(sh){
-    const id = uid();
-    (S().receiving = S().receiving || []).unshift({id, site:site(), ven:sh.ven, ref:sh.po || sh.order || sh.ref, eta:'', at:today(), status:'ordered', fromArrival:sh.id,
-      tracking:sh.tracking || '', lines:(sh.lines||[]).map(l => ({id:uid(), code:l.code, t:l.t, a:'', qty:l.qty, cost:null, price:null, got:0, bad:0, quote:'', check:''})), charges:[], by:A.me()});
-    A.save(); A.go('shipment/'+id);
+  function startCheckIn(sh, lines, stay){
+    const id = uid(), g = lines ? null : check().groups.find(x => x.ships.includes(sh));
+    lines = lines || ((sh.lines||[]).length ? sh.lines : g && sh.whole ? bestLines(g) : []);
+    (S().receiving = S().receiving || []).unshift({id, site:site(), ven:sh.ven === 'Faire' && sh.ref ? 'Faire · '+sh.ref : sh.ven, ref:sh.po || sh.order || sh.ref, eta:'', at:today(), status:'ordered', fromArrival:sh.id,
+      tracking:sh.tracking || '', lines:lines.map(l => ({id:uid(), code:l.code, t:l.t, a:'', qty:l.qty, cost:null, price:null, got:0, bad:0, quote:'', check:''})), charges:[], by:A.me()});
+    A.save(); if (!stay) A.go('shipment/'+id); return id;
   }
   function view(v){
     loadClaims().then(() => {}, () => {});
@@ -342,7 +422,7 @@
         h('div',{class:'row'},
           x.recs[0] ? h('a',{class:'btn sm',href:'#/shipment/'+x.recs[0].id}, x.checked ? 'Open the check-in' : 'Check it in') : h('button',{class:'btn sm',type:'button',onclick:()=>startCheckIn(x.sh)},'Check it in'),
           x.checked && x.recs[0] && A.VIEWS.damage ? h('a',{class:'btn ghost sm',href:'#/damage/'+x.recs[0].id+(() => { const l = (x.recs[0].lines||[]).find(y => x.short.some(sl => sl.code === ncode(y.code))); return l ? '?line='+l.id : ''; })()},'Report short or damaged') : null,
-          h('button',{class:'linkbtn small',type:'button',onclick:()=>{ x.sh.handled = {at:new Date().toISOString(), by:A.me()}; if (!x.sh.deliveredOn) x.sh.deliveredOn = x.delivered; A.save(); toast('Marked all here'); A.route(); }},'It\'s all here'),
+          h('button',{class:'linkbtn small',type:'button',onclick:()=>{ x.sh.handled = {at:new Date().toISOString(), by:A.me()}; if (!x.sh.deliveredOn) x.sh.deliveredOn = x.delivered; A.timing && A.timing.unit(1); A.save(); toast('Marked all here'); A.route(); }},'It\'s all here'),
           h('button',{class:'linkbtn small',type:'button',onclick:()=>{ x.sh.deliveredOn = ''; A.save(); A.route(); }},'Not delivered yet')))))));
 
     if (r.after.length) v.append(h('div',{class:'card'}, h('h2',null,'Came in: finish up'),
@@ -350,14 +430,14 @@
       h('div',{class:'list'}, r.after.map(x => h('div',{class:'item'},
         h('b',null, x.sh.ven+(ref(x.g) ? ' · '+ref(x.g) : '')), h('span',{class:'small muted'}, 'In since '+A.fmtDate(x.delivered)),
         x.specials.map(sp => h('div',{class:'row'}, chip('Special order', 'amber'), h('span',null, ' '+(sp.line.t || sp.line.code)+' for '+sp.c.n+' '),
-          h('button',{class:'btn sm',type:'button',onclick:()=>{ sp.o.status = 'Arrived'; (sp.o.when = sp.o.when || {})['Arrived'] = today(); A.save(); toast(sp.c.n+'\'s order marked arrived'); A.go(A.custLink && A.custLink(sp.c) ? 'regular/'+encodeURIComponent(sp.c.id) : 'customers'); }},'Tell '+sp.c.n.split(' ')[0]))),
+          tellSpecial(sp))),
         // someone asked to hear when this came in (customer memory, managers and owner)
         (A.custWatchMatch ? x.stock.flatMap(l => A.custWatchMatch(l.t || '').map(m => ({l, m}))) : []).map(({l, m}) => h('div',null, chip('Notify me', 'amber'),
           h('span',null, ' '+m.c.n+' asked for '+m.w.t+' ('+(l.t || l.code)+')'), A.custTellRow(m.c, m.w, l.t || m.w.t))),
         x.stock.length ? h('div',null, h('p',{class:'small'}, 'For the shelf: '+x.stock.map(l => (l.t || l.code)+' ×'+l.qty).join(' · ')),
           h('div',{class:'row'}, x.recs[0] ? h('a',{class:'btn ghost sm',href:'#/shipment/'+x.recs[0].id},'Get the Shopify file') : h('button',{class:'btn ghost sm',type:'button',onclick:()=>startCheckIn(x.sh)},'Check it in for the Shopify file'),
             x.recs.some(r0 => r0.status !== 'ordered') && !A.demo && A.sb ? h('button',{class:'btn sm',type:'button',onclick:e => toShopify(x, e.target)},'Add to Shopify now') : null,
-            h('button',{class:'btn '+(!A.demo && A.sb ? 'ghost ' : '')+'sm',type:'button',onclick:()=>{ x.sh.counted = {at:new Date().toISOString(), by:A.me()}; A.save(); toast('Shopify counts noted'); A.route(); }},'Added to Shopify counts'),
+            h('button',{class:'btn '+(!A.demo && A.sb ? 'ghost ' : '')+'sm',type:'button',onclick:()=>{ x.sh.counted = {at:new Date().toISOString(), by:A.me()}; A.timing && A.timing.unit(1); A.save(); toast('Shopify counts noted'); A.route(); }},'Added to Shopify counts'),
             A.VIEWS.customers ? h('a',{class:'linkbtn small',href:'#/customers'},'One of these is a special order') : null)) : null,
         !x.specials.length ? null : h('button',{class:'linkbtn small',type:'button',onclick:()=>{ x.sh.followed = {at:new Date().toISOString(), by:A.me()}; A.save(); A.route(); }},'All done with this box'))))));
 
@@ -381,7 +461,9 @@
 
     if (r.payments.length) v.append(h('div',{class:'card'}, h('h2',null,'Payment problems'),
       r.payments.map(x => h('div',{class:'item'}, h('b',null, x.n.ven+' · order '+x.n.order), h('p',{class:'small'}, x.n.why),
-        h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ x.n.done = {at:new Date().toISOString(), by:A.me()}; A.save(); A.route(); }},'Sorted it out')))));
+        (x.n.lines||[]).length ? h('p',{class:'small muted'}, x.n.lines.map(l => (l.t || l.code)+' ×'+l.qty).join(' · ')) : null,
+        x.n.phone ? h('a',{class:'btn sm',href:'tel:'+x.n.phone.replace(/[^\d]/g,'')},'Call '+x.n.phone) : null,
+        h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ x.n.done = {at:new Date().toISOString(), by:A.me()}; A.timing && A.timing.unit(1); A.save(); A.route(); }},'Sorted it out')))));
 
     if (r.cancelled.length) v.append(h('div',{class:'card'}, h('h2',null,'Cancelled by the vendor'),
       h('p',{class:'small muted'},'These are not coming. Reorder what you still want (from this vendor or another), then clear it.'),
@@ -461,5 +543,5 @@
     if (!(r.tocheck.length + r.cancelled.length + r.payments.length)) return;
     v.append(h('div',{class:'card'}, h('h2',null,'Are my orders all in?'), h('p',null, answer(r)), h('a',{href:'#/allin'},'Open'))); });
 
-  window.SSAllIn = {countedLines, readNotices, faireMail, prhAsn, prhConfirm, prhCancel, prhPayment, amazonMail, ebayMail, abeMail, matchSpecial, openSpecials, check, claimDays, trackUrl, addNotices};
+  window.SSAllIn = {countedLines, readNotices, faireMail, faireOrderPage, expected, linesFor, startCheckIn, bestLines, prhAsn, prhConfirm, prhCancel, prhPayment, amazonMail, ebayMail, abeMail, matchSpecial, openSpecials, check, claimDays, trackUrl, addNotices};
 })();

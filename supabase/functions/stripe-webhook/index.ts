@@ -22,16 +22,18 @@ async function markPaid(sub: Stripe.Subscription) {
   if (!email) return;
   const end = periodEnd(sub);
   const live = ["active", "trialing", "past_due"].includes(sub.status);
-  const paidUntil = live && end ? new Date((end + GRACE_DAYS * 86400) * 1000).toISOString()
-                  : new Date().toISOString(); // canceled or unpaid: access ends now (trial dates still apply)
-  await admin.from("trials").update({
-    paid_until: paidUntil,
-    stripe_customer: typeof sub.customer === "string" ? sub.customer : sub.customer?.id,
-    plan: sub.metadata?.plan ?? undefined,
-  }).eq("email", email);
+  const paidUntil = live && end ? new Date((end + GRACE_DAYS * 86400) * 1000).toISOString() : new Date().toISOString(); // canceled or unpaid: access ends now (trial dates still apply)
+  await admin
+    .from("trials")
+    .update({
+      paid_until: paidUntil,
+      stripe_customer: typeof sub.customer === "string" ? sub.customer : sub.customer?.id,
+      plan: sub.metadata?.plan ?? undefined,
+    })
+    .eq("email", email);
 }
 
-Deno.serve(async (req) => {
+Deno.serve(async req => {
   if (req.method !== "POST") return new Response("POST only", { status: 405 });
   const sig = req.headers.get("stripe-signature") ?? "";
   const raw = await req.text();
@@ -45,7 +47,11 @@ Deno.serve(async (req) => {
     if (event.type === "checkout.session.completed") {
       const s = event.data.object as Stripe.Checkout.Session;
       if (s.subscription) await markPaid(await stripe.subscriptions.retrieve(String(s.subscription)));
-    } else if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted" || event.type === "customer.subscription.created") {
+    } else if (
+      event.type === "customer.subscription.updated" ||
+      event.type === "customer.subscription.deleted" ||
+      event.type === "customer.subscription.created"
+    ) {
       await markPaid(event.data.object as Stripe.Subscription);
     }
   } catch (e) {

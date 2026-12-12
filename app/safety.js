@@ -87,7 +87,111 @@
         toast(error ? 'Could not do that right now: '+error.message : 'Done. Every other device is signed out.'); }}, 'Sign out other devices')),
       helpNew() ? h('p',{class:'small muted'},'If you think someone knows your password, change it too (Password, at the top).') : null));
 
-    if (listed === 'owner') v.append(statusCard(sb));
+    // ---- stay signed in ----
+    if (window.SSIdle && SSIdle.setStay) {
+      const I = SSIdle, box = h('div',{class:'card'});
+      const drawStay = () => {
+        const sh = I.shared(), on = I.stayOn();
+        const tick = h('input',{type:'checkbox',checked:on && !sh,disabled:sh});
+        tick.addEventListener('change', () => { I.setStay(tick.checked); toast(tick.checked ? 'This device stays signed in until you sign out.' : 'This device signs out after 12 hours without use.'); drawStay(); });
+        box.replaceChildren(h('h2',null,'Stay signed in on this device'),
+          h('label',{class:'row'}, tick, h('span',null,'Keep me signed in here until I sign out')),
+          h('p',{class:'small muted'}, sh
+            ? 'This is a shared device (store mode, or marked shared), so it signs out after 12 hours without use and the time clock asks for a PIN.'
+            : on ? 'On: your own phone or computer stays signed in, even after you close the app. Turn it off on a device other people use.'
+                 : 'Off: this device signs out after 12 hours without use.'),
+          helpNew() ? h('p',{class:'small muted'},'On iPhone, the app on your home screen keeps its own sign-in, separate from Safari: sign in once inside it. Two-step sign-in still asks for a code when you sign in fresh.') : null);
+      };
+      drawStay(); v.append(box);
+    }
+
+    // ---- this device ----
+    v.append(h('div',{class:'card'}, h('h2',null,'This device\'s copy'),
+      h('p',null,'So the app works without internet, this device keeps a copy of the store\'s records you can see. Signing out wipes it, and so does someone else signing in here.'),
+      h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:async()=>{
+        const left = A.sync && A.sync.flush ? await A.sync.flush() : 0;
+        if (left) return toast(left+' change'+(left === 1 ? ' is' : 's are')+' still waiting to send. Connect to the internet first, then try again.');
+        if (!confirm('Wipe this device\'s copy and sign out? Everything stays safe in the shared copy; it loads again when you sign in.')) return;
+        try { await A.sync.forget(); A.sync.clearWho(); } catch(e){}
+        sb.auth.signOut(); }}, 'Wipe this device and sign out')),
+      helpNew() ? h('p',{class:'small muted'},'Lost a phone? Use "Sign out other devices" above from another device: the lost one is wiped the next time it opens the app.') : null));
+
+    if (listed === 'owner') v.append(statusCard(sb), backupCard(sb), undoCard(sb), changesCard(sb));
+  }
+
+  const when = t => { if (!t) return 'never'; const d = new Date(t), hrs = (Date.now() - d) / 36e5;
+    return hrs < 1 ? 'less than an hour ago' : hrs < 36 ? Math.round(hrs)+' hours ago' : Math.round(hrs / 24)+' days ago'; };
+  const stamp = t => new Date(t).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
+  const AREA = k => ({shifts:'Schedule and clock', pay:'Pay', payroll:'Payroll', exp:'Expenses', inv:'Inventory', people:'Customers', notes:'Notes', hr:'People files', custmem:'Customer memory', setup:'Store setup', mods:'Modules', tax:'Tax records', safe:'Safe', till:'Till', receiving:'Receiving', handbook:'Handbook', training:'Training'}[k] || k);
+  const safekeepMissing = (card, title) => card.replaceChildren(h('h2',null,title),
+    A.whyCard('Turns on with the next database update', 'This appears after supabase/safekeep.sql has run (it is part of go-live-everything.sql).', [['Open the SQL Editor', A.SUPA.sql()]], {inline:true}));
+
+  // ---- backups: when the last good one was ----
+  function backupCard(sb){
+    const card = h('div',{class:'card'}, h('h2',null,'Backups'), h('p',{class:'muted'},'Checking…'));
+    sb.rpc('safekeep_status').then(({data, error}) => {
+      if (error || !data) return safekeepMissing(card, 'Backups');
+      const last = data.last_backup, hrs = last ? (Date.now() - new Date(last.at)) / 36e5 : Infinity;
+      card.replaceChildren(h('h2',null,'Backups'));
+      if (hrs < 36) card.append(h('p',null, h('span',{class:'chip'},'✓ Working'), ' Last backup '+when(last.at)+': '+last.tables+' tables, '+(last.rows_n || 0).toLocaleString()+' records, '+(last.files || 0)+' files. Locked with your passphrase.'));
+      else card.append(h('div',{class:'card warn',role:'alert'}, h('p',null, last ? 'The last backup was '+when(last.at)+'. Backups have stopped.' : 'No backup has run yet. Supabase\'s free plan keeps none, so if the database were lost or wiped, the records would be gone.'),
+        h('p',{class:'small'},'Set up the nightly backup once (about 5 minutes): add 3 secrets in GitHub, then run it. Steps: docs/BACKUPS.md.'),
+        h('div',{class:'row'}, h('a',{class:'btn sm',href:'https://github.com/Blessedfig/shop-steady/settings/secrets/actions',target:'_blank',rel:'noopener'},'Open GitHub secrets'),
+          h('a',{class:'btn ghost sm',href:'https://github.com/Blessedfig/shop-steady/blob/main/docs/BACKUPS.md',target:'_blank',rel:'noopener'},'Read the steps'))));
+      if (data.last_failed) card.append(h('p',{class:'msg err'},'The newest try failed '+when(data.last_failed.at)+(data.last_failed.note ? ': '+data.last_failed.note : '.')));
+      if (helpNew()) card.append(h('p',{class:'small muted'},'Each night a locked copy of every table and uploaded file is kept for 35 days. Putting one back: docs/BACKUPS.md.'));
+    });
+    return card;
+  }
+
+  // ---- undo a wipe: earlier copies of each shared area ----
+  function undoCard(sb){
+    const card = h('div',{class:'card'}, h('h2',null,'Undo a wipe'));
+    const pick = h('select',{'aria-label':'Area to look at'}, h('option',{value:''},'Choose an area…'));
+    const list = h('div',{class:'list'});
+    card.append(h('p',null,'If a schedule, list or record area was wiped or messed up, put back an earlier copy. The copy it replaces is kept too, so this can be undone.'), pick, list);
+    sb.rpc('doc_history_keys').then(({data, error}) => {
+      if (error) return safekeepMissing(card, 'Undo a wipe');
+      if (!(data || []).length) return list.replaceChildren(h('p',{class:'small muted'},'No earlier copies yet. They build up as people save.'));
+      data.forEach(r => pick.append(h('option',{value:r.key}, AREA(r.key)+' ('+r.copies+' copies)')));
+    });
+    pick.addEventListener('change', async () => {
+      const k = pick.value; list.replaceChildren(); if (!k) return;
+      const {data, error} = await sb.rpc('doc_copies', {p_key:k});
+      if (error) return list.replaceChildren(h('p',{class:'msg err'}, A.plain ? A.plain(error.message) : error.message));
+      list.replaceChildren(...(data || []).slice(0, 40).map(c => h('div',{class:'item'},
+        h('b',null, 'As of '+stamp(c.replaced_at)), h('span',{class:'small muted'}, ' saved by '+(c.saved_by || '?')+', replaced by '+(c.replaced_by || '?')+' · '+Math.max(1, Math.round(c.size / 1024))+' KB'+(c.pinned ? ' · before a big removal' : '')),
+        h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:async()=>{
+          if (!confirm('Put '+AREA(k)+' back to how it was on '+stamp(c.replaced_at)+'? Changes since then in this area are replaced (and kept as a copy you can return to).')) return;
+          const r = await sb.rpc('restore_doc', {p_id:c.id});
+          if (r.error) return toast('Could not put it back: '+r.error.message);
+          toast(AREA(k)+' is back to '+stamp(c.replaced_at)+'.');
+          if (A.sync) A.sync.pull().catch(() => {}); }}, 'Put this back')))));
+    });
+    return card;
+  }
+
+  // ---- recent changes: who changed what (never the contents) ----
+  function changesCard(sb){
+    const card = h('div',{class:'card'}, h('h2',null,'Recent changes'), h('p',{class:'muted'},'Checking…'));
+    const TBL = {app_docs:'', desk_members:'Logins', desk_pins:'Tablet PINs', security_settings:'Security setting', store_facts:'Store facts', business_papers:'Business papers', business_profile:'Business details',
+      receipts:'Receipts', vendors:'Vendors', shopify_conn:'Shopify connection', social_accounts:'Social accounts', phone_settings:'Phone line', purchase_orders:'Orders'};
+    const OP = {insert:'added', update:'changed', delete:'removed', restore:'put back'};
+    const draw = async (onlyBig) => {
+      const {data, error} = await sb.rpc('audit_recent', {p_limit:60, p_tbl:null, p_ref:null});
+      if (error) return safekeepMissing(card, 'Recent changes');
+      const rows = (data || []).filter(r => !onlyBig || r.note || r.tbl !== 'app_docs');
+      const flag = r => r.note === 'big removal' || r.tbl === 'desk_members' || r.tbl === 'security_settings' || r.op === 'delete';
+      card.replaceChildren(h('h2',null,'Recent changes'),
+        h('p',{class:'small muted'},'Who changed what, newest first. Contents are never copied here. Logins, removals and big wipes are marked.'),
+        h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:onlyBig,onchange:e => draw(e.target.checked)}), 'Only the important ones'),
+        rows.length ? h('ul',{class:'setuplist'}, rows.map(r => h('li',{class:flag(r) ? 'warn' : ''},
+          h('b',null, (flag(r) ? '⚠ ' : '')+(TBL[r.tbl] !== undefined ? (TBL[r.tbl] || AREA(r.ref)) : r.tbl)+' '+(OP[r.op] || r.op)),
+          h('span',{class:'small muted'}, ' · '+stamp(r.at)+' · '+(r.actor === 'server' ? 'the app\'s server' : r.actor)
+            +(r.tbl !== 'app_docs' && r.ref ? ' · '+r.ref : '')+(r.note ? ' · '+r.note : '')+(r.fields && r.fields.length ? ' · '+r.fields.join(', ') : ''))))) : h('p',{class:'small muted'},'Nothing yet.'));
+    };
+    draw(true);
+    return card;
   }
 
   function requireCard(sb){
@@ -117,7 +221,7 @@
         [data.private_hr, 'Pay, HR, payroll, safe and money records only reach managers and the owner', ''],
         [data.payroll_owner, 'Payroll is owner only', ''],
         [data.pins_server, 'Store-tablet PINs are checked by the server, with lockout after wrong tries', ''],
-        [data.history, 'The last 15 copies of every shared area are kept, so you can undo a wipe', ''],
+        [data.history, 'Earlier copies of every shared area are kept (the last 15, plus one a day for 14 days), so you can undo a wipe', ''],
         [data.guard, 'Staff can\'t wipe out shared areas or change finished clock times', ''],
         [data.ask_limit && data.ai_limit, 'Daily limits on AI help, per person', ''],
         [data.staff_private, 'Front desk logins don\'t see item costs, expenses or other people\'s hours', ''],
@@ -129,6 +233,29 @@
     });
     return card;
   }
+
+  // ---- early access note (backlog 6): until nightly backups run, pay screens say to keep your own copy ----
+  // Owner only, signed in, calm. Asks the database once every 10 minutes; says nothing when backups are working
+  // or when it can't tell (sample store, no safekeep.sql yet).
+  let bk = null;
+  const backupsOk = () => {
+    if (bk && Date.now() - bk.at < 10 * 60e3) return bk.p;
+    const p = A.sb.rpc('safekeep_status').then(({data, error}) => {
+      if (error || !data) return null;
+      const last = data.last_backup; return !!(last && (Date.now() - new Date(last.at)) / 36e5 < 36);
+    }, () => null);
+    bk = {at:Date.now(), p}; return p;
+  };
+  A.backupNote = (v, what) => {
+    if (A.demo || !A.sb || A.myRole !== 'owner') return;
+    const slot = h('div'); v.append(slot);
+    backupsOk().then(ok => { if (ok !== false) return;
+      slot.replaceWith(h('div',{class:'card soft early',role:'note'},
+        h('p',null, h('b',null,'Early access: '), 'nightly backups aren\'t running yet, so keep your own copy of '+(what || 'this')+'.'),
+        h('p',{class:'small'}, 'Download the file each time you finish, and keep it with your records. Once backups run, this note goes away. ',
+          h('a',{href:'#/safety'},'Set up backups ›')))); });
+  };
+  A.backupNoteReset = () => { bk = null; };
 
   A.register({id:'safety', name:'Sign-in safety', what:'Two-step sign-in, signing out other devices, and what the database protects.', tiers:['staff','lead','manager','owner'],
     views:{safety:{t:'Sign-in safety', ic:'🛡️', render}}});

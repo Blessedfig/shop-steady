@@ -95,6 +95,31 @@
     sources:['https://www.netsuite.com/portal/resource/articles/inventory-management/inventory-carrying-costs.shtml'],
     unsure:['The 20% to 30% figure is a software company\'s estimate for all kinds of businesses, not a study of bookstores. The double-order problem itself comes from this store\'s own orders.']},
 
+  bookmix: {ch:'backroom', ic:'🎯', t:'Your book mix: decide the shelf on purpose', min:3, who:'manager',
+    now:'Every order nudges what the store is. Without an aim, the shelf drifts toward whatever the last few orders happened to be. An aim in percent keeps it the store you meant to build.',
+    tip:'Start with one view (category is easiest). Watch it for a month before you set the other two.',
+    short:['Write down what share of your ordering you want each kind of book to get: say 30% manga, 20% kids. The screen puts that next to what you actually ordered, from the order log, and next to what is on the shelf.',
+      'Book age and viewpoint work the same way. Viewpoint labels are your own (a faith tradition, a school of thought, the manga guide\'s lenses). The app counts them and never judges them.',
+      'Untagged books are counted apart, so the numbers stay honest while you fill tags in as you go.'],
+    steps:['Open Your book mix. Look at what you ordered in the last 90 days before setting any aim.',
+      'Set your aim for Category. Percentages that add up to less than 100 leave room for anything else.',
+      'Tag the top few books in "Tag as you go": a category, a year, and a viewpoint if you use them. A tag on a series covers every volume.',
+      'On reorder screens and What will sell, a 🎯 chip says if a pick moves you toward your aim or away from it.',
+      'The chip is advice only. Margin rules (50% on customer orders) and the already-ordered guard still decide.'],
+    numbers:[['Blank tags','Left out of the percentages and counted on their own, so they never skew the mix'],
+      ['A series tag','Covers every volume, so one tag can cover a whole shelf of manga']],
+    roles:{lead:'Tag books as you check them in or order them. Leave a blank if you don\'t know.',
+      manager:'Read the mix each month. Points over or under the aim tell you where the next order should lean.',
+      owner:'Set the aim. It is the store\'s taste written down, so a new manager orders like you would.'},
+    deep:[
+      {t:'Why an aim and not a rule', p:['Customers still decide what sells. The aim says where you want to lean when two orders are equally good. That is why the chip never changes a quantity or a price.']},
+      {t:'Why viewpoint labels are yours', p:['Every store serves its own town. One store may want faith-based books to be a fifth of its orders, another may want a balance across many outlooks. The app just counts the labels you chose, the same way it counts categories.']}],
+    ev:[['Independent bookstores grew about 49% in number from 2009 over the next decade, by leaning on community, curation and convening (some held 500+ events a year).', 'Raffaelli, Harvard Business School (Working Knowledge), 2020', 'https://www.library.hbs.edu/working-knowledge/lessons-for-retailers-from-the-rebirth-of-indy-bookstores', 'some'],
+      ['Too much choice hurts when the choice is hard, the options are complex, the shopper is unsure what they want, or they want a quick pick.', 'Chernev, Böckenholt & Goodman, Journal of Consumer Psychology, 2015 (meta-analysis)', 'https://www.kellogg.northwestern.edu/faculty/research/detail/2015/when-product-assortment-leads-to-choice-overload-a-conceptual', 'strong']],
+    links:[['Your book mix','#/bookmix'],['What will sell','#/trends'],['Keep in stock','#/keepstock']],
+    sources:['https://www.library.hbs.edu/working-knowledge/lessons-for-retailers-from-the-rebirth-of-indy-bookstores','https://www.kellogg.northwestern.edu/faculty/research/detail/2015/when-product-assortment-leads-to-choice-overload-a-conceptual'],
+    unsure:['No study we found tests a percentage aim for a bookstore\'s mix. Curation helping independents comes from field interviews, not a trial; the percentages are this store\'s own choice.']},
+
   keepmin: {ch:'backroom', ic:'📚', t:'Keep-in-stock numbers: what should always be on the shelf', min:3, who:'lead',
     now:'"Keep 2 of volume 1" is a promise to every new reader who walks in. These numbers decide what gets reordered without anyone having to think about it.',
     tip:'Volume 1 matters most: it\'s where every new reader starts. Keep it deeper than the later volumes.',
@@ -277,6 +302,28 @@
     links:[['Business papers','#/papers'],['Business details','#/bizinfo']],
     sources:['https://www.revenue.wi.gov/DORForms/s-211-inst.pdf'],
     unsure:['Other states use their own certificate forms and rules. Not tax advice; ask your accountant for anything unusual.']},
+  aichats: {ch:'backroom', ic:'🤖', t:'Bring in your AI chats: what you already worked out, where your team can find it', min:3, who:'owner',
+    now:'If you\'ve asked ChatGPT, Claude or Gemini about your store, the answers are sitting in your personal chat history where nobody else will ever look. Moving the good parts into the app takes an hour and turns them into lessons, facts and notes.',
+    tip:'Start with the chats you remember: a theft, a tax question, a vendor\'s terms, a slow month. Tick those first; skip anything that\'s only about you.',
+    short:['Your AI history mixes the store with your private life, and it lives on your account, not the store\'s. A new hire, a manager or whoever takes over can\'t use it.',
+      'This screen reads the export file on your device, hides chats that look personal, and lets you tap each useful line into a home: a store fact, a draft lesson, a vendor note, a town note, a post or an idea. Only what you keep is saved.'],
+    steps:['Ask your AI for your data: ChatGPT (Settings, Data controls, Export), Claude (Settings, Privacy, Export data) or Gemini (Google Takeout, My Activity, Gemini Apps).',
+      'Open the email and download the zip the same day: the ChatGPT and Claude links stop working after 24 hours.',
+      'Open Bring in your AI chats and drop the zip. Don\'t unzip it.',
+      'Pick a group (Store, Vendors, Money, Town) and tick the chats worth keeping.',
+      'For each chat, fix the wording if needed, choose where each line goes, and tap Keep. Skip the rest.',
+      'Finish the draft lessons in Teach your store: add the why and the steps in order.',
+      'From now on, keep store chats in one place (a Project in ChatGPT or Claude, a Skill in Gemini) and end them with the summary prompt, so the next import is quick. Copilot can\'t export a file the app reads, so paste its summaries instead.'],
+    numbers:[['ChatGPT and Claude download link','Lasts 24 hours'],['Google Takeout link (Gemini)','Lasts 7 days'],['How often to bring chats in','Every 3 months']],
+    roles:{owner:'Only the owner brings chats in. Keep personal chats out of the store\'s homes, and never keep a password or card number.'},
+    deep:[
+      {t:'Why the app doesn\'t just let an AI read everything', p:['A pile of chat text is hard to trust and hard to find things in. A fact the app knows its place for (open hours, a vendor minimum, a step in closing) is used by every screen that needs it, and you checked it on the way in.']},
+      {t:'Keeping your private life private', p:['Chats that look personal (health, family, relationships, faith) and picture prompts are hidden from the list by default and never leave your device. You can show them if the sort got one wrong. The chat text itself is never saved; only the lines you keep, with where they came from.']},
+      {t:'Make your AI answer for the store', p:['Give the AI a short store card (name, kind of store, town, hours) in a project\'s instructions, and ask it to end useful answers with labelled lines (FACT:, ROUTINE:, VENDOR:, TOWN:, CUSTOMER:, POST:, IDEA:). Paste those lines into the app and it files them with plain rules.']},
+      {t:'Ask business questions in a tested shape', p:['Tested side by side on the same January-sales question, a bare question got generic ideas and a coupon that broke the margin rule. Giving the AI a role, your facts, the goal and what you won\'t give up, and asking it to rank moves by money per hour of your time, show the math on any discount and mark its guesses, got answers you could act on. The setup card on Bring in your AI chats builds that question for you.']}],
+    links:[['Bring in your AI chats','#/aichats'],['Ideas and town notes','#/ideas'],['Teach your store','#/teach']],
+    sources:['https://help.openai.com/en/articles/7260999-how-can-i-export-my-data-from-chatgpt','https://support.claude.com/en/articles/9450526-how-can-i-export-my-data','https://support.google.com/gemini/answer/16920332'],
+    unsure:['Each AI changes its menus and export files from time to time; the steps were checked on Dec 6, 2026.']},
   access: {ch:'backroom', ic:'🗝️', t:'Keys and access: who can get in, and what to change when they leave', min:3, who:'manager',
     now:'Every password, key and code a person knew still works the day after they leave, until someone changes it. The list makes that a ten-minute checklist instead of a guess.',
     tip:'Keep the list current: when you give someone a key or a login, tick their name. That tick is what builds their checklist later.',
@@ -302,14 +349,85 @@
       ['A Wisconsin user may allow disclosure of digital property to a fiduciary in a will or power of attorney; a custodian\'s online tool direction overrides a contrary will.', 'Wis. Stat. 711.04', 'https://law.justia.com/codes/wisconsin/chapter-711/section-711-04/', 'strong']],
     links:[['Keys and access','#/access'],['Team logins','#/logins']],
     sources:['https://pages.nist.gov/800-63-4/sp800-63b.html','https://www.uschamber.com/co/good-company/growth-studio/expert-secure-offboarding-tips','https://www.ftc.gov/system/files/attachments/cybersecurity-small-business/cybersecuirty_sb_factsheets_all.pdf','https://law.justia.com/codes/wisconsin/chapter-711/section-711-04/'],
-    unsure:['Applying NIST\'s "change on compromise" to a person leaving is our reading. The succession steps are general; a lawyer licensed in your state should write the operating agreement and will.']}
+    unsure:['Applying NIST\'s "change on compromise" to a person leaving is our reading. The succession steps are general; a lawyer licensed in your state should write the operating agreement and will.']},
+
+  // Christian, Dec 10 2026: "give me back a reorder list based on what gets scanned out or a budget for rebuying";
+  // restock first, then what's left for new stock; batch each vendor from its minimum up to free shipping.
+  buybudget: {ch:'backroom', ic:'🧮', t:'Buying budget: put back what sold first, then spend what\'s left', min:3, who:'manager',
+    now:'Every sale at the register is a copy that has to come back, or a gap someone notices next week. This screen turns the month\'s sales into the month\'s buying money, restock first.',
+    tip:'Read the three numbers at the top: restock first, already on the list, free for new stock. Only the last one is yours to try new things with.',
+    short:['What sold already proved it sells here. The money those copies cost comes back out of the sales and goes straight back on the shelf. A share of what the store kept after cost (you pick it) is for growing: new volumes, new series, new categories.',
+      'Debt comes out of what the store kept before any growth money: the loan\'s automatic share of sales and any extra you choose. Restock is counted next, top down: Keep in stock series (Core first), then anything that sold 2 or more, back to a month\'s worth. Copies already ordered or already on the running order list come off. What is left is free money, checked against your cash cushion.',
+      'Vendors ship cheaper in bigger boxes. Each vendor\'s box is filled from its minimum up to its free-shipping line with titles from that same vendor, paid from the free money, before anything else.'],
+    steps:['Open Buying budget. Read the top number: this month\'s buying money, from real sales.',
+      'Set Debt first: how much extra goes to debt each week or month. Watch the debt-gone date and the cash on each bill date move.',
+      'Look at "Put back what sold". Keep in stock and steady sellers are ticked. "Sold once" lines wait for your yes.',
+      'Tap "Put ticked restock on the running order list".',
+      'Look at each vendor\'s box. Under the minimum or the free-shipping line? Keep the suggested top-ups ticked and put them on the list.',
+      'Move the spend slider. Read break-even, cash and "if it doesn\'t sell" before you spend the rest.',
+      'Tap Spend in Reorder and reinvest. Place each vendor\'s order from the running order list when you\'re ready.'],
+    numbers:[['Book margin rule','50%: sell half the copies and the money is back'],
+      ['Holding stock that doesn\'t sell','About 20% to 30% of its cost a year'],
+      ['Shopper who finds the shelf empty','About 3 in 10 go to another store']],
+    roles:{manager:'Put the restock on the list every week; keep each vendor\'s minimum and free-shipping line typed in.',
+      owner:'Pick the growth share and the margin rule. Approve each vendor\'s order before it goes.'},
+    deep:[
+      {t:'Why restock comes first', p:['A missing copy of something that sells is a sale you can\'t see: the shopper just leaves. New titles are a bet. Paying for the sure thing first means a bet can never empty the shelf of what people came for.']},
+      {t:'Why the growth money has a ceiling', p:['Growth money is a share of what the store kept after cost, and it stops at your cash forecast\'s room above the cushion. A month of slow sales shrinks it by itself, so a good idea can\'t outrun the bank account.']},
+      {t:'Free shipping is money, but only if the top-ups sell', p:['Topping a box up to the free-shipping line saves the shipping charge only if what you add would have sold anyway. That\'s why top-ups come from the sold-once list and new volumes of series you carry, never from random stock.']}],
+    ev:[['When an item was missing, 31% of shoppers went to another store and 9% bought nothing.', 'Gruen, Corsten & Bharadwaj, 2002', 'https://www.fmi.org/newsroom/news-archive/view/2002/10/14/new-industry-study-explores-root-causes-of-global-out-of-stock-dilemma', 'strong'],
+      ['Typical inventory holding costs often make up 20% to 30% of total inventory value (storage, money tied up, damage, books that go out of date).', 'NetSuite, Inventory carrying costs', 'https://www.netsuite.com/portal/resource/articles/inventory-management/inventory-carrying-costs.shtml', 'some'],
+      ['The typical independent bookstore\'s gross margin was 46.6% in ABA\'s ABACUS-18 report.', 'ABA, Highlights from the ABACUS-18 report', 'https://bookweb.org/node/574653', 'some']],
+    links:[['Buying budget','#/buybudget'],['Reorder and reinvest','#/reinvest'],['Running order list','#/tobuy'],['Can I pay my bills?','#/cashflow']],
+    sources:['https://www.fmi.org/newsroom/news-archive/view/2002/10/14/new-industry-study-explores-root-causes-of-global-out-of-stock-dilemma','https://www.netsuite.com/portal/resource/articles/inventory-management/inventory-carrying-costs.shtml','https://bookweb.org/node/574653'],
+    unsure:['The growth share and "a month\'s worth" for steady sellers are this store\'s own rules, not industry numbers. Out-of-stock behavior comes from grocery and general retail; bookstores may differ.']},
+
+  // Christian, Dec 7 2026: a bulletin-board ad call reached him on his day off. In a small town, everyone wants the
+  // owner, every day; boundaries have to be built into the store, kindly, or there are none.
+  dayoff: {ch:'team', ic:'🌙', t:'Your day off: phone boundaries that stay friendly', min:4, who:'staff',
+    now:'A day off that the phone can break isn\'t a day off. Rest is part of the job: a tired owner makes worse calls on the days that count.',
+    tip:'Someone asks for the owner on their day off? "They\'re off today and back tomorrow. I can help, or I\'ll write it down so it\'s the first thing they see."',
+    short:['In a small town, people want the owner. They know your name, sometimes your cell, and a new store gets a rush of goodwill that comes with a lot of "can I talk to him?". That\'s a compliment, and it will still eat every day off you have unless the store has a plan for it.',
+      'The plan is simple: on a day off, the phone and the counter handle the routine (hours, "is my order in?", ordering something), take a message for everything else, turn sales calls away politely, and only reach the owner for a real emergency or the few people on the always-ring list. Said warmly, with when they\'re back, nobody feels brushed off.'],
+    steps:[{t:'Owner: tick your regular days off and set who rings your cell (emergencies, plus a short always-ring list).', href:'#/phone'},
+      'Owner: write the store hours and "who\'s at the counter" the way you want them said.',
+      'Everyone: learn the line. "They\'re off today and back [day]. I can help with that, or I\'ll write it down so it\'s the first thing they see."',
+      'Sales calls (ads, bulletin boards, listings, card processing): "Thanks, we don\'t buy anything by phone. Send it by mail and the owner will look." Then a friendly goodbye.',
+      'A real emergency (fire, flooding, a break-in, someone hurt): 911 first if anyone could be in danger, then the owner. "It\'s important" from a caller is a message marked important, not an emergency.',
+      {t:'Owner, the day after: read "While you were away" in one sitting and call back in order.', href:'#/phone'}],
+    numbers:[['Microbusiness owners who took no vacation days in a year','20% (Gallup, 2014); another 21% took a week or less'],
+      ['Switching off from work and feeling fatigued','Strong link (r = -0.42) across 17 samples, 12,510 people (Wendsche & Lohmann-Haislah, 2017)'],
+      ['Who decides what reaches the owner','The owner, once, on a calm day: not the caller, in the moment']],
+    roles:{staff:'Use the line above, write the message down fully (name, number, what, when to call back), and never give out the owner\'s cell. You\'re not hiding the owner; you\'re the person who can help today.',
+      lead:'Handle what you can: you know more than the caller thinks. Anything over your limit is a message, not a call to the owner, unless it\'s an emergency.',
+      manager:'Keep the always-ring list short and the "who\'s at the counter" note current. If the same question keeps reaching the owner, write the answer down so it stops.',
+      owner:'Decide the rules once and keep them, even when it feels rude. People here are watching for years whether the store lasts; a rested owner who calls back the next morning lasts longer than one who answers every call.'},
+    deep:[
+      {t:'Why "off, and back tomorrow" beats "unavailable"', p:['People mostly mind not knowing. "They\'re off today and back Tuesday" gives them a when, which is what they really asked for. "Unavailable" sounds like a door shut. The robot and the counter both say the day.']},
+      {t:'Small town versus city: what\'s different', p:['In a city, a shop is a place. In a small town, a shop is a person, and people expect to reach that person: at the store, at church, at the grocery store, by cell. Being from somewhere else and holding a firm boundary can read as standoffish at first.',
+        'What works here: keep the boundary, but make it warm and visible. Post your days off on the door and say them on the phone ("back Tuesday"), call back when you said you would, and let the counter help with real answers. Over time the town learns the rhythm, and the store earns the "they\'re reliable" reputation that matters more than being reachable every hour.'],
+        list:['Post the days off on the door and in your Google listing hours note.','Say when you\'re back, every time.','Call back on the day you said, first thing.','Keep the always-ring list to family, the alarm company and a key person or two.']},
+      {t:'Sales calls: why the robot turns them away', p:['Ad boards, placemats, directory listings and "your Google listing" calls are built to catch an owner at a weak moment. The store\'s rule is simple: nothing is bought over the phone. If an offer is worth a look, it can come by mail and be judged on a work day, with the numbers in front of you.']},
+      {t:'What counts as an emergency', list:['Fire or smoke, a gas smell','Water where it shouldn\'t be: flooding, a burst pipe','A break-in, broken glass, the alarm going off, police at the store','Someone hurt at the store','A family emergency'],
+        p:['Everything else, however upset the caller is, is a message the owner reads first thing the next work day. Marking it "they said it\'s important" is honest and kind, and it keeps the cell for the calls that really can\'t wait.']}],
+    ev:[['Switching off from work in time off went with less fatigue (r = -0.42; 17 samples, 12,510 people), less exhaustion (r = -0.36) and better well-being (r = 0.32); results varied a lot between studies.', 'Wendsche & Lohmann-Haislah, Frontiers in Psychology, 2017 (meta-analysis, 91 samples, 38,124 employees)', 'https://www.frontiersin.org/articles/10.3389/fpsyg.2016.02072/full', 'strong'],
+      ['In four surveys of small business owners, owners recovered less from work than employees in earlier studies, and switching off was the weakest part; better recovery, especially control over one\'s own time, went with less burnout.', 'Le Moal, Thurik, Torrès & Soenen, Small Business Economics, 2026', 'https://pure.eur.nl/en/publications/mental-health-of-entrepreneurs-and-daily-recovery-experiences/', 'some'],
+      ['20% of U.S. microbusiness owners (five or fewer workers) took no vacation days in the past 12 months; another 21% took a week or less (1,004 owners, May 2014).', 'Sam\'s Club/Gallup Microbusiness Tracker, 2014', 'https://news.gallup.com/poll/172889/one-five-microbusiness-owners-took-no-vacation-last-year.aspx', 'some']],
+    links:[['Phone orders: Day off','#/phone'],['Need a decision?','#/away']],
+    sources:['https://www.frontiersin.org/articles/10.3389/fpsyg.2016.02072/full','https://pure.eur.nl/en/publications/mental-health-of-entrepreneurs-and-daily-recovery-experiences/','https://news.gallup.com/poll/172889/one-five-microbusiness-owners-took-no-vacation-last-year.aspx'],
+    unsure:['The small-town part (everyone wants the owner, the opening rush of goodwill, years of being watched) is this store\'s owner\'s own experience in one Wisconsin town; no study we checked measures it, and it may differ in your town.',
+      'The detachment studies are mostly about employees; the one owner study is French and done by survey, so it shows a link, not proof that days off cause less burnout.',
+      'Which calls count as an emergency is this store\'s rule, not a law.']}
   };
 
   // the lead mentor's line (same shape as VOICE in basics-data.js)
   const VOICE = {
+    dayoff:['augustus','For eleven years I answered every call myself. My customers loved it. My doctor less so. The store didn\'t need me on Mondays; I just never asked it.'],
     wantbook:['margot','Ask when they need it before you say a word about price. Then give two lines: the fast one and the good-deal one. People like to choose.'],
     listorder:['margot','Shelf, then vendors in order, then margin. In that order, every time. Nobody remembers fourteen books; everybody can follow three steps.'],
     orderonce:['augustus','I once owned nine copies of the same cookbook. Bought them one at a time, each one a good idea. Write it down, Walt.'],
+    bookmix:['margot','A shelf without an aim becomes whatever the last delivery was. Write the percent down; then argue with it.'],
+    buybudget:['augustus','My first store, I bought what I liked and restocked what was left over. Took me a year to notice I had it backwards.'],
     keepmin:['margot','A keep number is a decision you make once, on a calm day, so you don\'t have to make it on a busy one.'],
     trends:['augustus','Every fad I ever chased arrived the week after it ended. The ones I didn\'t chase were the ones my customers asked for.'],
     shelfphoto:['margot','Trust, then verify. The camera does the counting; you do the deciding.'],
@@ -337,6 +455,10 @@
       simple:[{t:'Ask: When do you need it?'},{t:'Tap the answer.'},{t:'Type or paste the book name.'},{t:'Tap Find it.'},{t:'Tap the right book.'},{t:'Read the words under Tell them.'},{t:'If they say yes, tap They want it.'},{t:'If they say no, tap why.'}]},
     'lesson:orderonce': {exec:['An empty shelf doesn\'t mean we\'re out: it may be in a box or on a truck.','Read "Already ordered" before you add anything.','Paste Faire\'s full order list once.','Check in boxes so the log moves them to "here".'],
       simple:[{t:'Before you order a book, look for "Already ordered".'},{t:'If it says already ordered, do not order it again.'},{t:'If you are not sure, ask a manager.'},{t:'When a box comes, check it in.'}]},
+    'lesson:bookmix': {exec:['Set an aim in percent: category first.','Read ordered vs aim; blanks are counted apart.','Tag the most-ordered books as you go; a series tag covers every volume.','The 🎯 chip advises; margins and the already-ordered guard still decide.'],
+      simple:[{t:'Open Your book mix.'},{t:'Look at the Ordered column next to Aim.'},{t:'Go to Tag as you go.'},{t:'Pick a category for the first book.'},{t:'Type the year if you know it.'},{t:'Tap Save.'}]},
+    'lesson:buybudget': {exec:['What sold comes back first: restock is reserved before anything new.','Fill each vendor\'s box to its minimum, then free shipping, from that vendor.','Only the free money tries new things.','Read break-even and cash before you spend it.','The owner approves each order.'],
+      simple:[{t:'Open Buying budget.'},{t:'Read the three numbers at the top.'},{t:'Tap Put ticked restock on the running order list.'},{t:'Look at each vendor box.'},{t:'Keep the top-ups ticked. Tap Put ticked top-ups on the running order list.'},{t:'Ask the owner before you spend the free money.'}]},
     'lesson:keepmin': {exec:['Volume 1 matters most: keep it deeper.','Core series: 2-3 of vol 1, 1-2 of the rest. Others: 1.','Change numbers on the line; reorders use them.','Review monthly.'],
       simple:[{t:'Find the series.'},{t:'Look at "Vol 1 keep".'},{t:'Look at "Other vols keep".'},{t:'If a series keeps running out, tell a manager.'},{t:'The manager changes the number.'}]},
     'lesson:trends': {exec:['Your own sales and asks count most.','Read "why" and "how sure" on each line.','Sure: set a keep number. A guess: keep one.','Nothing is ordered from here.','Paste the newest chart monthly.'],
@@ -353,6 +475,8 @@
       simple:[{t:'Find the bill on the list.'},{t:'Look at the due date.'},{t:'Tap Pay on the lender\'s site.'},{t:'Sign in on their site. Pay.'},{t:'Come back. Tap I paid.'}]},
     'lesson:papers': {exec:['EIN letter and a signed resale certificate first.','One certificate per vendor.','Upload once; vendor guides tick what\'s on file.','Never upload bank numbers, SSNs or IDs.'],
       simple:[{t:'Open Business papers.'},{t:'Find the EIN letter. Upload it.'},{t:'Fill in a resale certificate. Sign it. Upload it.'},{t:'Draw your signature once.'},{t:'Take two photos of the storefront.'},{t:'Do not upload bank numbers or IDs.'}]},
+    'lesson:dayoff': {exec:['Owner: set your days off and who can ring your cell, once.','Say "off today, back [day]", never "unavailable".','Routine questions: answer them. Everything else: a full message.','Sales calls: "we don\'t buy by phone; send it by mail."','Emergency: 911 first if anyone could be hurt, then the owner.'],
+      simple:[{t:'Open Phone orders, then Settings.'},{t:'Tick your days off.'},{t:'Pick who can ring your cell.'},{t:'Type the store hours and who is at the counter.'},{t:'Tap Save.'},{t:'The day after, open While you were away.'},{t:'Call people back, urgent first.'}]},
     'lesson:access': {exec:['List every account, key and code; tick who can get in.','Write where each secret is kept, never the secret.','Someone leaving: make their checklist and finish it the same day.','Owner: name a successor and keep the plan current.'],
       simple:[{t:'Open Keys and access.'},{t:'Tap Add the usual list.'},{t:'For each one, tick who can get in.'},{t:'Write where the password or key is kept. Do not write the password.'},{t:'When someone leaves, type their name under Someone\'s leaving.'},{t:'Do every step on their list today.'}]}
   };
@@ -388,6 +512,15 @@
           src:[['NetSuite: inventory carrying costs','https://www.netsuite.com/portal/resource/articles/inventory-management/inventory-carrying-costs.shtml']]},
         learn:'Read "Already ordered" before you add anything, because an empty shelf can mean "in a box" or "on a truck". The order log knows what\'s coming.', step:3}
     ]},
+    'lesson:buybudget': {ep:'Treat Yourself', trope:'The windfall', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-buybudget-1',
+        feel:{walt:'giddy: waving a fat glossy catalog of fancy art books over his head', june:'dry: tablet held up, showing an empty shelf gap photo', sam:'slowly realizing: halfway turned toward an empty manga shelf behind him'},
+        say:[['walt','Best month ever! Time for the fancy art book line!', 30], ['june','Right after the Spy x Family we sold out of.', 55], ['sam','We sold out of Spy x Family?', 80]],
+        numbers:{head:'The copies that sold are the surest money you can spend.',
+          rows:[['good','Restock a sold-out seller: 10 copies at $6 come back as $120',120],['bad','The same $60 on a new line nobody has asked for yet',0]],
+          note:'Example numbers at a 50% margin. The new line may sell later; the sold-out seller sells this week.'},
+        learn:'Put back what sold first. New ideas get the money that is left.', step:3}
+    ]},
     'lesson:keepmin': {ep:'Where Does One Start?', trope:'The missing piece', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-keepmin-1',
         feel:{margot:'customer, polite but pointed: one finger on the empty gap at the start of a manga series', sam:'proud, oblivious: arms spread at a full row of later volumes', june:'decisive: writing on her tablet, small smile'},
@@ -405,6 +538,15 @@
           rows:[['good','A guess: keep 1 copy at $6',6],['bad','Chase the trend: 10 copies at $6',60]],
           note:'Example numbers. Your counter asks and your own sales count most; outside charts are the tiebreaker.'},
         learn:'Your own customers first, the charts second. What will sell says why and how sure; a guess keeps one copy.', step:3}
+    ]},
+    'lesson:bookmix': {ep:'A Third, Give or Take', trope:'The slow takeover', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-bookmix-1',
+        feel:{walt:'proud, oblivious: both arms around a tall stack of manga up to his chin', june:'patient, amused: holding her tablet up toward Walt, small smile', margot:'customer, dry: holding a slim classic, looking from it to the manga stack'},
+        say:[['walt','Manga sells! I just keep ordering it.', 22], ['june','Your aim was a third. You\'re at three quarters.', 55], ['margot','I came in for a classic. Any left?', 82]],
+        numbers:{head:'Aim versus what got ordered, last 90 days.', unit:'%',
+          rows:[['good','Manga: the share you aimed for',30],['bad','Manga: the share you actually ordered',75]],
+          note:'Example numbers. Your book mix shows your own aim next to your real orders, and every tag you leave blank is counted apart.'},
+        learn:'Write the mix down as an aim, then let the 🎯 chip tell you when an order pulls the shelf away from it. The aim advises; margins and customers still decide.', step:4}
     ]},
     'lesson:shelfphoto': {ep:'Say Cheese', trope:'The newfangled gadget', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-shelfphoto-1',
@@ -466,6 +608,16 @@
           src:[['Wisconsin DOR: S-211 instructions','https://www.revenue.wi.gov/DORForms/s-211-inst.pdf']]},
         learn:'Find each paper once and keep it in Business papers. Each vendor guide ticks what\'s already on file.', step:2}
     ]},
+    'lesson:dayoff': {ep:'Gone Fishin\'', trope:'The vacation that keeps getting interrupted', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-dayoff-1',
+        feel:{walt:'harried: perched on wingback L, his ringing cell phone held out at arm\'s length, the other hand pinching the bridge of his nose', augustus:'deadpan: in wingback R, glass in hand, not looking up from his book'},
+        say:[['walt','Fourth call on my day off. Somebody selling bulletin board ads.', 35], ['augustus','Let the robot take it. It doesn\'t need a day off. You do.', 72]],
+        numbers:{head:'One example day off: what reached Walt, and what needed him.',
+          rows:[['bad','Calls that reached his cell',4],['bad','Of those, sales calls',2],['good','Calls that really needed him that day',0],['good','Messages waiting for him the next morning, in order',2]],
+          note:'Example day. In Gallup\'s 2014 survey, 1 in 5 microbusiness owners took no vacation days at all in a year.',
+          src:[['Gallup: one in five microbusiness owners took no vacation','https://news.gallup.com/poll/172889/one-five-microbusiness-owners-took-no-vacation-last-year.aspx']]},
+        learn:'Decide once, on a calm day, what reaches you on a day off. The phone and the counter handle the rest, warmly.', step:1}
+    ]},
     'lesson:access': {ep:'The Last Key', trope:'Locked out of your own store', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-access-1',
         feel:{walt:'flustered: on the store phone, holding a blank sticky note close to his face, squinting at it', roscoe:'sitting back behind his desk, dangling a big ring of keys from one finger'},
@@ -475,20 +627,35 @@
           note:'Example: six people on one shared login. With their own logins, you turn off one and nobody else is bothered.',
           src:[['U.S. Chamber CO-: secure offboarding tips','https://www.uschamber.com/co/good-company/growth-studio/expert-secure-offboarding-tips']]},
         learn:'List every account, key and code with who can get in. When someone leaves, their checklist comes from that list.', step:2}
+    ]},
+    'lesson:aichats': {ep:'Somewhere in There', trope:'The lost brilliant plan', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-aichats-1',
+        feel:{walt:'proud, then sheepish: at the counter, scrolling his phone with his thumb, phone held out toward the others', sam:'eager: leaning over the counter with a pen and notepad ready', june:'deadpan: arms folded, tablet tucked under one arm, one eyebrow up'},
+        say:[['walt','ChatGPT and I worked out the whole January plan!', 30], ['sam','Great! Where is it?', 55], ['june','In one of his thousand chats. Next to his chili recipe.', 80]],
+        numbers:{head:'About 4 in 10 small businesses already use an AI chatbot. What it worked out stays in one person\'s account unless you move it.', unit:'%',
+          rows:[['good','Small businesses using a generative AI chatbot',41],['bad','Small businesses using no AI at all',34]],
+          note:'U.S. Chamber of Commerce and Teneo survey of 3,732 small businesses, July to August 2026 (66% use some AI).',
+          src:[['U.S. Chamber: Empowering Small Business 2026','https://www.uschamber.com/technology/empowering-small-business-the-impact-of-technology-on-u-s-small-business']]},
+        learn:'Keep what your AI worked out in the store, not in your account: export, keep the good lines, end new chats with the summary prompt.', step:3}
     ]}
   });
 
   // Which screens offer which lessons: counter.js draws the optional "Learn this" strip from this (first = main lesson).
-  B.learnAt = Object.assign(B.learnAt || {}, {wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'],
+  B.learnAt = Object.assign(B.learnAt || {}, {aichats:['aichats'], phone:['dayoff','takeorder'], away:['dayoff'], wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'],
     mailwatch:['orderonce','allin'], orderlog:['orderonce','allin'], keepstock:['keepmin','orderonce'], whois:['regulars'], regular:['regulars'],
-    trends:['trends','keepmin'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage'], expenses:['records','writeoffs']});
+    trends:['trends','keepmin'], bookmix:['bookmix','trends'], buybudget:['buybudget','keepmin'], reinvest:['buybudget','keepmin','bookmix'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage'], expenses:['records','writeoffs']});
 
   // The missing "?" one-liners (ramp.js loads later, so add them once it has).
   // allin.js, keepstock.js and shelf.js add theirs before ramp.js has loaded, so those lines were lost; they're repeated here.
   const HELP = {
+    ringup:'Pick cash or card, then follow the steps with the register (Shopify POS) in front of you. Stuck? The last section covers the usual snags.',
+    needowner:'Write the question, tick Needed today if a customer is waiting. It lands on the owner\'s list and the answer comes back in How we do it here.',
     allin:'Paste vendor emails (ship notices, confirmations, cancellations). The top line tells you if everything is in; below it, only what needs you, with claim dates.',
     expenses:'Take the receipt photo first: the app reads it and fills the form. Check the yellow fields, then Add expense.',
     keepstock:'Set how many of each series to keep. Reorders use these numbers.',
+    buybudget:'Top: this month\'s buying money from real sales. Restock what sold comes first, then each vendor\'s box to free shipping; the rest is free for new stock.',
+    reinvest:'Type what you can spend; the list fills top down: manga vol 1 and 2, refills, new volumes in series you carry, then categories to grow. Tick and put them on the running order list.',
+    bookmix:'What share of your orders goes to each category, book age and viewpoint, next to your aim. Tag books as you go; blanks are fine.',
     orderlog:'Every order from every vendor. Open Faire orders whose full list isn\'t known are at the top.',
     shelf:'Photograph each shelf; the app reads the spines and shows what doesn\'t match Shopify. Nothing changes in Shopify until a manager says yes.',
     damage:'Scan or type the damaged book; the screen finds its order and walks you through that vendor\'s claim, with the deadline.',
@@ -519,9 +686,42 @@
     skills:'What you can do alone. Ask a lead to sign off the next one.',
     cashflow:'Money in and bills due, week by week. A red week means plan now.',
     independence:'How well the store runs without you, and the next thing to hand off.',
-    trial:'Try a change for a set time, then see if it worked.'
+    trial:'Try a change for a set time, then see if it worked.',
+    // Newest screens (improvement pass, Dec 9): the "?" one-liner each was missing.
+    modules:'Turn on only the parts this store uses. Off parts disappear from the menus; nothing is deleted.',
+    whatittakes:'Pick a kind of business to see a normal day, the money and what trips new owners up.',
+    golive:'Ticks show what is already done. Do the top unticked step; each one says where to click.',
+    rules:'Each store rule with its reason. Read the reason before you ask for an exception.',
+    calls:'Pick the decision, write the reason and the numbers behind it, then share it the same way with everyone.',
+    away:'The owner\'s answers to everyday calls. If yours is listed, go ahead; if not, it says who to ask.',
+    guides:'Pick the vendor or connection. Tick each step as you go; it says when it was last checked.',
+    vendorbasics:'How wholesale accounts, terms and minimums work, before you fill in a vendor form.',
+    govpath:'Pick your kind of business. Do the forms top to bottom; each says what it costs and where to file.',
+    ownerexit:'Who owns what on paper. Fix the red lines now, while everyone is still friendly.',
+    connectai:'Connect your own Claude or ChatGPT. It reads at your level, and anything it wants to change waits for you.',
+    post:'Take your own photo, write one sentence and one next step. The owner says OK before it goes out.',
+    downstairs:'Tap before you go down and say how long. Tap again when you are back up.',
+    safetyplan:'Fill in this building\'s exits, first aid and meeting spot once. Everyone sees the same plan.',
+    safetyprint:'Check the filled-in lines, then print it and put it on the wall by the back door.',
+    incidents:'Write what happened, when, and who was told not to come back. Date and facts only.',
+    changeline:'Name what you are dropping and what you are adding, then follow the dated steps.',
+    pricecheck:'Run the check, then fix each line or mark it on purpose. Nothing changes in Shopify until you say so.',
+    oldway:'Pick a task, tap Start, do it the way you do today, then tap Stop.',
+    timeback:'Time saved per task, from your own timings. Blank until there are enough to trust.',
+    lines:'Each business you run in its own column: money in, money out, and hours.',
+    basics:'Pick a lesson. Each starts with the one thing to do, and "Tell me more" holds the why and the numbers.',
+    checkup:'Tap Yes, No or Not sure for each question; it shows what to look at first. Your answers stay on this device.',
+    learnnotes:'Notes people left on lesson and guide steps that confused them. Fix the step, then export them as design notes.',
+    stories:'Short stories from real owners, matched to the research. Read one when a lesson feels abstract.',
+    why:'The reason behind each part of the app, and how strong the evidence is.',
+    backing:'What research backs each lesson, how strong it is, and what is still unsure.',
+    designwhy:'Why the app is built the way it is, with the research behind each choice.'
   };
+  B.learnAt = Object.assign(B.learnAt || {}, {rules:['oneboss'], calls:['oneboss','upset'], handbook:['checklist'], knowhow:['checklist','aichats'],
+    turnover:['sweep','restroom','sickclean'], units:['chemicals','leaks'], stays:['cash','writeoffs'], lines:['cash','compare'], duties:['records','salestax'],
+    usedin:['buyused','rarebooks'], intake:['rarebooks','buyused'], stack:['buyused'], talk:['wantbook','takeorder'], changeline:['pivot'],
+    pricecheck:['salestax','shrink'], timeback:['checklist'], oldway:['checklist']});
   // After every script has run (a setTimeout here can fire before ramp.js has loaded).
   const addHelp = () => { if (A && A.addScreenTips) A.addScreenTips(HELP); };
-  if (typeof document !== 'undefined' && document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addHelp); else addHelp();
+  if (A && A.afterAll) A.afterAll(addHelp); else addHelp();
 })();

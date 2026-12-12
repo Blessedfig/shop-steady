@@ -27,33 +27,46 @@
     if (A.trial) A.trial.setupStart();
     const i = Math.min(Q().step || 0, STEPS.length - 1), here = A.site();
     const card = h('div',{class:'card qs'}, dots(i), h('span',{class:'eyebrow'}, 'Step '+(i+1)+' of '+STEPS.length+' · '+STEPS[i]));
-    v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'},'Quick start'), h('h1',null,'Get your store running')), card);
+    v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'},'Quick start'), h('h1',null,'Get your business running')), card);
 
     if (i === 0){
       let type = here.type;
-      const name = h('input',{type:'text',maxlength:'60',value:/Blessed Fig|Upstairs stays/.test(here.name) && !A.demo ? '' : here.name,placeholder:'Main Street Books','aria-label':'Store name'});
-      const pick = h('div',{class:'qstypes',role:'radiogroup','aria-label':'What kind of business'}, Object.entries(D.BUSINESS_TYPES).map(([id, t]) => {
-        const b = h('button',{type:'button',class:'qstype',role:'radio','aria-checked':String(id === type),onclick:() => { type = id; pick.querySelectorAll('.qstype').forEach(x => x.setAttribute('aria-checked', String(x === b))); }},
-          h('span',{class:'ic','aria-hidden':'true'}, TYPE_ICON[id] || '🏪'), t.name); return b; }));
-      card.append(h('h2',null,'What\'s your store called?'), name, h('h2',null,'What kind of business is it?'), pick,
-        h('p',{class:'small muted'},'This picks the words the app uses and which tools start switched on. You can change it later under Setup.'),
+      const name = h('input',{type:'text',maxlength:'60',value:/Blessed Fig|Upstairs stays/.test(here.name) && !A.demo ? '' : here.name,placeholder:'Main Street Books','aria-label':'Business name'});
+      // What do you run? Grouped by family (biztypes-data.js), with an honest tag on kinds still in their starter version.
+      const fams = (D.BIZ && D.BIZ.FAMILIES) || [['', '']];
+      const pick = h('div',{class:'bizpick',role:'radiogroup','aria-label':'What do you run?'});
+      const typeBtn = (id, t) => { const b = h('button',{type:'button',class:'qstype',role:'radio','aria-checked':String(id === type),onclick:() => { type = id; pick.querySelectorAll('.qstype').forEach(x => x.setAttribute('aria-checked', String(x === b))); }},
+          h('span',{class:'ic','aria-hidden':'true'}, t.ic || TYPE_ICON[id] || '🏪'), t.name, t.depth === 'starter' ? h('span',{class:'small muted'},'Starter version') : null); return b; };
+      fams.forEach(([f, label]) => { const ids = Object.keys(D.BUSINESS_TYPES).filter(id => (D.BUSINESS_TYPES[id].fam || '') === f); if (!ids.length) return;
+        pick.append(h('h3',{class:'bizfam'}, label), h('div',{class:'qstypes'}, ids.map(id => typeBtn(id, D.BUSINESS_TYPES[id])))); });
+      card.append(h('h2',null,'What\'s your business called?'), name, h('h2',null,'What do you run?'),
+        h('p',{class:'small'}, 'Not open yet? ', h('a',{href:'#/whatittakes'},'See what it takes to run one'), ' before you set anything up.'), pick,
+        h('p',{class:'small muted'},'This picks the words the app uses, today\'s checklist and which tools start switched on. You can change it later under Setup.'),
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => {
           const st = S().setup[here.id] = S().setup[here.id] || {};
           if (name.value.trim()) st.name = name.value.trim();
           if (type !== st.type && S().mods[here.id]) delete S().mods[here.id];
-          st.type = type; A.fillSwitchers(); go(1); }},'Next'), skip(0)));
+          st.type = type; A.fillSwitchers();
+          // Then the three questions for how the store talks (storeway.js), on the same step.
+          if (A.storeWay && !A.storeWay.answered()){ card.textContent = ''; card.append(dots(0), h('span',{class:'eyebrow'}, 'Step 1 of '+STEPS.length+' · '+STEPS[0]), A.storeWay.form(() => go(1), 'Next')); return; }
+          go(1); }},'Next'), skip(0)));
     }
     else if (i === 1){
       if (ownerOnTeam()){ card.append(h('h2',null,'You\'re already on the team'), h('p',null,'Your PIN works on the store tablet. Change it any time under People › Team.'),
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => go(2)},'Next'))); return; }
       const n = h('input',{type:'text',maxlength:'40',autocomplete:'given-name',placeholder:'Your first name','aria-label':'Your name'});
       const pin = h('input',{type:'password',inputmode:'numeric',pattern:'\\d{4,6}',maxlength:'6',autocomplete:'off','aria-label':'Your PIN, 4 to 6 digits'});
+      let nextBtn;
       card.append(h('h2',null,'And you are?'), n,
         h('h2',null,'Pick a PIN for the store tablet'), pin,
         h('p',{class:'small muted'},'4 to 6 digits. You use it to clock in and to open owner tools on the shared tablet. Nobody can read it, not even you, so pick one you\'ll remember.'),
-        h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:async e => { e.target.disabled = true;
+        h('div',{class:'row'}, nextBtn = h('button',{class:'btn',type:'button',onclick:async e => { e.target.disabled = true;
           const r = await A.teamAdd({n:n.value, tier:'owner', pin:pin.value, email:A.myEmail || ''}); e.target.disabled = false;
-          if (r !== 'ok') return toast(r); toast('You\'re on the team'); go(2); }},'Next'), skip(1)));
+          if (r !== 'ok') return toast(r);
+          // The name typed here is the owner's name everywhere (playtest Dec 9: the login kept showing an old name).
+          if (A.sb && !A.demo && A.myEmail && A.myRole === 'owner'){ A.myName = n.value.trim(); A.sb.rpc('set_member', {p_email:A.myEmail, p_role:'owner', p_name:n.value.trim()}).then(() => {}, () => {}); }
+          toast('You\'re on the team'); go(2); }},'Next'), skip(1)));
+      [n, pin].forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); nextBtn.click(); } }));
     }
     else if (i === 2){
       const n = h('input',{type:'text',maxlength:'40',placeholder:'Their first name','aria-label':'Their name'});
@@ -83,9 +96,9 @@
       if (A.trial) A.trial.setupDone();
       Q().done = true; A.save(true);
       const url = location.origin + location.pathname.replace(/index\.html$/, '');
-      card.append(h('h2',null,'🎉 Your store is running'),
+      card.append(h('h2',null,'🎉 Your '+A.word('place')+' is running'),
         h('ol',{class:'qsnext'},
-          h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for a '+(A.btype().name || 'shop').toLowerCase()+'. Change any step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),
+          h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for '+(/^[aeiou]/i.test(A.btype().name || 's') ? 'an ' : 'a ')+(A.btype().name || 'shop').toLowerCase()+'. Change any step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),
           h('li',null, h('b',null,'Set up the store tablet. '), 'Open this link on it, sign in, and tap Store mode. Everyone clocks in there with their PIN. ',
             h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy(url, e.target)},'Copy the link')),
           h('li',null, h('b',null,'Tell your team about the link at the bottom of every screen. '), '"Something here confusing?" sends you a note, so you find out what to explain or fix.')),
@@ -96,12 +109,21 @@
   // Today: "Start here" until quick start is done or hidden
   const HIDE = 'stube-quickstart-hidden';
   const hidden = () => { try { return localStorage.getItem(HIDE) === S().site; } catch(e){ return false; } };
+  // One path for a new owner (critique Dec 6): June's "Start here" card leads to quick start first (step 1 of 2),
+  // then the hand-over (step 2 of 2). Today keeps only a quiet "I'm already set up" link here.
+  // A store that is clearly already running (signed in, with its owner or a helper on the team, or Shopify sales coming in)
+  // counts as set up: no "Start here" for an owner who has been running it for years (Christian, Dec 9: "a lot for opening").
+  const running = () => !A.demo && (ownerOnTeam() || A.teamNow().some(p => p.tier !== 'owner' && real(p)) || !!(S().sales && Object.keys(S().sales).length));
+  // storeRunning: already running before this app (so skip "Start here" and the big hand-over card);
+  // storeSetUp: that, or quick start finished (then the hand-over is step 2 of 2).
+  A.storeRunning = () => !!(hidden() || running());
+  A.storeSetUp = () => !!(Q().done || A.storeRunning());
+  A.quickStartLeft = () => isOwner() && !A.storeSetUp() ? {step:Q().step || 0, of:STEPS.length} : null;
   A.ownerStart = v => {
-    if (!isOwner() || Q().done || hidden()) return false;
-    v.append(h('div',{class:'card qsstart'}, h('h2',null,'Start here: get your store running'),
-      h('p',null,'Five short steps, about 5 minutes. Skip anything and come back to it later.'),
-      h('div',{class:'row'}, h('a',{class:'btn',href:'#/start'}, Q().step ? 'Keep going (step '+(Q().step+1)+' of '+STEPS.length+')' : 'Start'),
-        h('button',{class:'linkbtn',type:'button',onclick:() => { try { localStorage.setItem(HIDE, S().site); } catch(e){} A.route(); }},'I\'m already set up'))));
+    if (!A.quickStartLeft()) return false;
+    if (!window.SSJune && !window.SSRamp) v.append(h('div',{class:'card qsstart'}, h('h2',null,'Start here: get your store running'),
+      h('p',null,'Five short steps, about 5 minutes. Skip anything and come back to it later.'), h('a',{class:'btn',href:'#/start'},'Start')));
+    v.append(h('p',{class:'small'}, h('button',{class:'linkbtn',type:'button',onclick:() => { try { localStorage.setItem(HIDE, S().site); } catch(e){} A.route(); }},'Already set up? Hide the quick start')));
     return true;
   };
   A.register({id:'setup', name:'Setup', what:'Location name, business type and role names.', tiers:['owner'],

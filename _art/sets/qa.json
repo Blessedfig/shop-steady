@@ -1,0 +1,2461 @@
+{
+ "sitcom-insurance-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "June's one-sided smirk fixed to an eyebrow raise and closed smile"
+ },
+ "sitcom-insurance-2": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "Roscoe made shorter than Margot; Margot calls on him with an open palm"
+ },
+ "sitcom-insurance-3": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-loans-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-faire": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-structure-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-structure-2": {
+  "date": "2026-12-06",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn Dec 6 (still audit): Walt holds the state filing paper (blank bars, seal), June bets the five-dollar bill."
+ },
+ "sitcom-licenses-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "Roscoe's face changed from delighted to worried and knowing"
+ },
+ "sitcom-licenses-2": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "June's open grin changed to a closed smile"
+ },
+ "sitcom-greet-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-greet-2": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "Sam's gaze turned from June to the customer"
+ },
+ "mentor-roscoe": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "Roscoe's pointing finger changed to an open palm toward the reader"
+ },
+ "sitcom-story-community": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "Margot's crossed arms relaxed; one hand on the chair back"
+ },
+ "sitcom-guide-stripe": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "Redrawn on the locked counter set; Roscoe's jab changed to an open palm"
+ },
+ "sitcom-ownerpay-1": {
+  "date": "2026-12-06",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn Dec 6 (still audit): June holds up Walt's empty pay envelope over the open ledger."
+ },
+ "sitcom-ramp-mode": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "Walt open and proud instead of arms crossed (back-room set, camera D)"
+ },
+ "sitcom-cash-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "June's sly glance changed to a calm, friendly closed smile"
+ },
+ "sitcom-shrink-2": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "June's eye roll changed to a raised eyebrow; desktop monitor replaced by the register tablet"
+ },
+ "sitcom-guide-prhss": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-salestax-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-salestax-2": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-property-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-cash-2": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-writeoffs-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-writeoffs-2": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-incometax-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "Walt had two pairs of glasses; second pair removed, envelope held at arm's length"
+ },
+ "sitcom-theft-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "Walt made more anxious; the broom closet door (added to the back room Dec 4) was wrongly removed in the first fix and patched back in from the first draw"
+ },
+ "sitcom-shrink-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-disaster-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-disaster-2": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-contracts-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-records-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-records-2": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-hiring-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-help-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-talkers-1": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-talkers-2": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-permit": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-s211": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-san": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-storefront": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-prh": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-ss": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-hachette": {
+  "date": "2026-12-04",
+  "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-harper": {
+  "date": "2026-12-04",
+  "by": "Redrawn on the locked sets from the batch-4 storyboards, Dec 5; Christian approved all 8",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-scholastic": {
+  "date": "2026-12-04",
+  "by": "Redrawn on the locked sets from the batch-4 storyboards, Dec 5; Christian approved all 8",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-lunar": {
+  "date": "2026-12-04",
+  "by": "Redrawn on the locked sets from the batch-4 storyboards, Dec 5; Christian approved all 8",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-amazon": {
+  "date": "2026-12-04",
+  "by": "Redrawn on the locked sets from the batch-4 storyboards, Dec 5; Christian approved all 8",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-shopify": {
+  "date": "2026-12-04",
+  "by": "Redrawn on the locked sets from the batch-4 storyboards, Dec 5; Christian approved all 8",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-quickbooks": {
+  "date": "2026-12-04",
+  "by": "Redrawn on the locked sets from the batch-4 storyboards, Dec 5; Christian approved all 8",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-twilio": {
+  "date": "2026-12-04",
+  "by": "Redrawn on the locked sets from the batch-4 storyboards, Dec 5; Christian approved all 8",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-orderin": {
+  "date": "2026-12-06",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn Dec 6 (still audit): Augustus is the customer with a slip, Sam shrugs, June steps in with the order pad."
+ },
+ "sitcom-guide-facebook": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-instagram": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-pinterest": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-mailbox": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-helper": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-refs": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-bookazine": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-ein": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-macmillan": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-ramp-takeover": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-ramp-new": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-ramp-newhire": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-ramp-handbook": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-ramp-know": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-ramp-owner": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-ramp-manager": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-ramp-staff": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-ramp-next": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-story-cashbuffer": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-story-goodjobs": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-story-planning": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-story-growth": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-story-profitfirst": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-story-regulars": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-drawer-1": {
+  "date": "2026-12-09",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn Dec 9 after Christian spotted Roscoe's two hands coming out of one sleeve. Roscoe now fans the bills with his near hand and points at the drawer (a thing, not a person) with his far hand, each from its own sleeve; Sam two bills; June hand on drawer + tablet; every hand 5 fingers; set C matches."
+ },
+ "sitcom-checklist-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-takeorder-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-pickup-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-findout-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-listorder-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-orderonce-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-keepmin-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-trends-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-shelfphoto-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-damage-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-allin-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-regulars-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-bills-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-papers-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-checkin-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-outlist-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-clockin-1": {
+  "date": "2026-12-06",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn Dec 6 (still audit): at the back-room time clock with Sam's blank time card, so the picture shows the punch the lesson is about."
+ },
+ "sitcom-schedule-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-handoff-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-guide-damaged": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-rewards-1": {
+  "date": "2026-12-06",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn Dec 6 (still audit): June holds out a full stamp card and a wrapped free book."
+ },
+ "sitcom-teamvoice-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-events-1": {
+  "date": "2026-12-06",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn Dec 6 (still audit): story hour set up in the reading nook, stools in a half circle and a picture book on an easel; second try kept both display tables in place."
+ },
+ "sitcom-skills-1": {
+  "date": "2026-12-06",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn Dec 6 (still audit): closing time, open cash drawer, Sam's thumbs-up faltering."
+ },
+ "sitcom-wantbook-1": {
+  "date": "2026-12-05",
+  "by": "Claude (order-request thread), shown to Christian for OK",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "fixed": "First draw kept; a comment-edit to add the register to the counter's left end redrew the counter longer and dropped the window plant, so it was not used. The register sits under June's end of the counter, out of view."
+ },
+ "sitcom-reviews-1": {
+  "date": "2026-12-06",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Tablet screen faces June rather than Walt (minor; reads fine with the balloons)."
+ },
+ "sitcom-pivot-1": {
+  "date": "2026-12-06",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-access-1": {
+  "date": "2026-12-05",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Phone stays on the right of the desk as the set plate has it; the long coiled cord crosses the desk (written into the call)."
+ },
+ "sitcom-approach-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn once: left wall bookcases (no window), June palm-out call-back."
+ },
+ "sitcom-upset-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Passed first draw."
+ },
+ "sitcom-warmcap-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn once: June palm-down settle, plain box set."
+ },
+ "sitcom-voice-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Passed first draw."
+ },
+ "sitcom-staffmeet-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Passed first draw; Sam asleep against stock shelving."
+ },
+ "sitcom-vendormeet-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn once: Walt bald crown + glasses on top per sheet."
+ },
+ "sitcom-interview-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn once: candidate made distinct from Sam."
+ },
+ "sitcom-oneboss-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Passed first draw."
+ },
+ "sitcom-disclose-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn once: Sam nervous-brave face; desk chair, no stool."
+ },
+ "sitcom-buyused-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Passed first draw; mold spots visible, shows the cull step."
+ },
+ "sitcom-turndown-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Redrawn once: one phone, empty cradle, cord to the receiver."
+ },
+ "sitcom-rarebooks-1": {
+  "date": "2026-12-07",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Passed first draw; pen on the copyright page shows the check step."
+ },
+ "sitcom-postright-1": {
+  "date": "2026-12-08",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Passed first draw. Storyboard updated to the drawn pose (Sam's free hand in his pocket). June has a pencil tucked in her hair, not on her sheet; small, left in."
+ },
+ "sitcom-sellsocial-1": {
+  "date": "2026-12-08",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Passed first draw. ChatGPT put June behind the counter (staff side) instead of the customer side; the lesson still reads, so the storyboard was updated to match. Pencil in June's hair again (not on her sheet)."
+ },
+ "sitcom-whichplatforms-1": {
+  "date": "2026-12-08",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Passed first draw: two phones in two hands, Margot's folio held under her folded arm."
+ },
+ "sitcom-ownerhealth-1": {
+  "date": "2026-12-08",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Walt cheers behind counter with the premium letter, Sam confused on customer side, June doubtful with tablet at counter end; hands 5 fingers, no pencil, set C matches."
+ },
+ "sitcom-socialmistakes-1": {
+  "date": "2026-12-08",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Walt behind counter shows his phone post with mug in other hand, Roscoe leans on counter end palm-out 'stop', briefcase on floor; hands 5 fingers, set C matches."
+ },
+ "sitcom-healthwriteoff-1": {
+  "date": "2026-12-09",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Sam proudly holds the envelope up on customer side, Margot faces him with folio at side and 'a little bit' finger gap; hands 5 fingers, set C matches."
+ },
+ "sitcom-hiremath-1": {
+  "date": "2026-12-09",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Evening, dark windows: Walt by window table holding blank help-wanted card, Margot taps calculator toward him, Augustus on stool at counter corner with cane, finger up; hands 5 fingers, set A matches."
+ },
+ "sitcom-govorder-1": {
+  "date": "2026-12-09",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Walt behind counter alarmed, holding the gold-seal look-alike letter (no readable words), Roscoe leans in lifting his reading glasses, briefcase in hand; hands 5 fingers, set C matches."
+ },
+ "sitcom-shopifyconnect-1": {
+  "date": "2026-12-09",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Sam behind counter tilts the register tablet to show the yellow sticky note and points at it; Margot on customer side, hand on hip, folio under arm, looking over her glasses; hands 5 fingers. Minor: pen cup not drawn and a small box sits at the counter's window end (tablet moved to Sam's hands); accepted."
+ },
+ "sitcom-scanner-1": {
+  "date": "2026-12-09",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Walt by staff picks scowls, aiming the pistol scanner at a book, mug on table; June beside him, tablet under arm, palm up toward the swing door; hands 5 fingers, no pencil, set B matches."
+ }
+}

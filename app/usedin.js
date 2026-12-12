@@ -1,0 +1,418 @@
+// "Price used books": scan a used book, tap its condition, get a price, print the sticker, and it goes into Shopify.
+// Christian, Dec 7 2026: "The Shopify system, how to get the information in there from used, the barcodes, scanning
+// things in, all of that was very difficult ... make at least a barcode thing ... those should be near free." His earlier
+// try (a custom barcode for every used book, then his Book Intake sheet app for rare books) showed two things: tracking every
+// $3 paperback one by one is too much work, and the valuable ones need a closer look. So this screen does both:
+//   1. Scan the ISBN (scanner or camera) or type it. Title and author come from Shopify, the Title list or Open Library.
+//      A book with no ISBN gets a price-tier sticker instead ("Used $4"): one Shopify item per price, not per book.
+//   2. Tap the condition. The price is a share of the new price for that condition (the store sets the shares), rounded,
+//      never under the floor. Anyone can change it.
+//   3. "Worth a closer look?" (signed, first printing, older than 1970, out-of-print manga set, looks rare): the book
+//      is set aside for the owner with eBay sold / AbeBooks / BookFinder links, the way Book Intake did it.
+//   4. Print stickers on plain label sheets (Avery 5160 or removable 6460, Avery 5167) or a cheap thermal label printer.
+//      The barcode is drawn right here (Code 128), so no label app or label subscription is needed.
+//   5. A manager or the owner sends the pile to Shopify in one press: one product per book and condition
+//      ("Title (used, Good)", SKU = the sticker code), copies added to the count, Point of Sale only. Scanning the sticker
+//      at the register rings it up. Not connected yet: download a Shopify import file instead.
+// Rules only, no AI. Data: S().usedin[site] = {set, lines}. Shopify: Edge Function shopify-sync actions used-add, used-tiers.
+(function(){
+  'use strict';
+
+  // ---------- conditions and pricing ----------
+  // Shares of the new (list) price. Common used-bookstore practice is a third to a half of cover; the store changes these.
+  const CONDS = [
+    {id:'L', t:'Like new', pct:0.5, d:'Looks unread. No marks, tight spine, clean pages.'},
+    {id:'V', t:'Very good', pct:0.4, d:'Read once or twice. A little shelf wear, no writing.'},
+    {id:'G', t:'Good', pct:0.33, d:'Clearly read. Creased spine or worn corners, still complete and clean inside.'},
+    {id:'F', t:'Fair', pct:0.25, d:'Heavily read: loose spine, some writing or stains, but every page there.'},
+    {id:'R', t:'Reading copy', pct:0.15, d:'Rough but readable. Priced to move.'}];
+  const condOf = id => CONDS.find(c => c.id === id) || null;
+  const DEF_SET = {pct:{L:0.5, V:0.4, G:0.33, F:0.25, R:0.15}, floor:2, round:'whole', guess:12, layout:'avery5160', tiers:[1,2,3,4,5,6,8,10,12,15,20],
+    staffMax:25, start:1};
+
+  function roundPrice(x, how){
+    if (!(x > 0)) return 0;
+    if (how === 'half') return Math.round(x * 2) / 2;
+    if (how === '99') return Math.max(0.99, Math.round(x) - 0.01);
+    return Math.max(1, Math.round(x));
+  }
+  // {price, why}: why is the sum in words, so staff can say it to a customer who asks.
+  function suggest(list, cond, set){
+    set = Object.assign({}, DEF_SET, set || {}); const c = condOf(cond); if (!c) return {price:0, why:'Pick the condition.'};
+    const pct = set.pct && set.pct[cond] != null ? +set.pct[cond] : c.pct, floor = +set.floor || 0;
+    const base = +list > 0 ? +list : 0;
+    if (!base) return {price:roundPrice(Math.max(floor, (+set.guess || 0) * pct), set.round), why:'No new price known: ' + Math.round(pct * 100) + '% of a typical $' + (+set.guess || 0) + ' book. Type the price printed on the back for a better number.', guessed:true};
+    const raw = base * pct, p = roundPrice(Math.max(floor, raw), set.round);
+    const why = c.t + ' = ' + Math.round(pct * 100) + '% of $' + base.toFixed(2) + ' new' + (raw < floor ? ', raised to the $' + floor + ' floor' : '') + ' → $' + p.toFixed(2);
+    return {price:p, why};
+  }
+
+  // ---------- codes ----------
+  function isbn13(raw){
+    const s = String(raw || '').replace(/[\s-]/g, '').toUpperCase();
+    if (/^97[89]\d{10}$/.test(s)){ let t = 0; for (let i = 0; i < 12; i++) t += +s[i] * (i % 2 ? 3 : 1); return (10 - t % 10) % 10 === +s[12] ? s : ''; }
+    if (/^\d{9}[\dX]$/.test(s)){ let t = 0; for (let i = 0; i < 10; i++) t += (s[i] === 'X' ? 10 : +s[i]) * (10 - i); if (t % 11) return '';
+      const b = '978' + s.slice(0, 9); let u = 0; for (let i = 0; i < 12; i++) u += +b[i] * (i % 2 ? 3 : 1); return b + ((10 - u % 10) % 10); }
+    return '';
+  }
+  // EAN-5 price add-on on a book barcode: "5" + price in US cents ("51799" = $17.99). 90000 / 99999 = no price.
+  function addonPrice(raw){
+    const s = String(raw || '').replace(/[\s-]/g, ''), m = /^97[89]\d{10}(\d{5})$/.exec(s); if (!m) return null;
+    const a = m[1]; if (a[0] !== '5' || a === '59999') return null; const c = +a.slice(1); return c > 0 ? c / 100 : null;
+  }
+  // The sticker code for one used book in one condition: U + ISBN + condition letter ("U9780140449136G").
+  // Different from the ISBN on purpose, so scanning the book's own barcode at the register still finds the NEW copy.
+  const usedCode = (isbn, cond) => 'U' + isbn + cond;
+  const tierCode = price => 'UT' + String(Math.round(price * 100)).padStart(4, '0');
+  function parseCode(code){
+    const c = String(code || '').toUpperCase();
+    let m = /^U(97[89]\d{10})([LVGFR])$/.exec(c); if (m) return {kind:'used', isbn:m[1], cond:m[2]};
+    m = /^UT(\d{4,5})$/.exec(c); if (m) return {kind:'tier', price:+m[1] / 100};
+    return null;
+  }
+
+  // ---------- Code 128 (drawn here, so stickers need no app) ----------
+  const C128 = ('212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 ' +
+    '221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 ' +
+    '231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 ' +
+    '314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 ' +
+    '111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 ' +
+    '114131 311141 411131 211412 211214 211232 2331112').split(' ');
+  // Symbol values for text (Code B for letters, Code C for runs of 4+ digits: shorter bars fit small stickers).
+  function c128Values(text){
+    const s = String(text), out = []; let set = '', i = 0;
+    const digitsAt = k => { let n = 0; while (k + n < s.length && s[k + n] >= '0' && s[k + n] <= '9') n++; return n; };
+    while (i < s.length){
+      const n = digitsAt(i);
+      if (n >= 4){
+        if (n % 2){ if (set !== 'B'){ out.push(set ? 100 : 104); set = 'B'; } out.push(s.charCodeAt(i) - 32); i++; }
+        if (set !== 'C'){ out.push(set ? 99 : 105); set = 'C'; }
+        const end = i + n - (n % 2); while (i < end){ out.push(+s.substr(i, 2)); i += 2; }
+        continue;
+      }
+      const ch = s.charCodeAt(i); if (ch < 32 || ch > 126) throw new Error('Code 128 B takes plain letters, digits and punctuation only');
+      if (set !== 'B'){ out.push(set ? 100 : 104); set = 'B'; }
+      out.push(ch - 32); i++;
+    }
+    let sum = out[0]; for (let k = 1; k < out.length; k++) sum += out[k] * k;
+    out.push(sum % 103); out.push(106);
+    return out;
+  }
+  // Bar and space widths in modules, starting with a bar.
+  const c128Widths = text => c128Values(text).map(v => C128[v]).join('').split('').map(Number);
+  // An SVG string (no fonts, no images): quiet zone of 10 modules each side.
+  function barsSvg(text, o){
+    o = o || {}; const w = c128Widths(text), mods = w.reduce((a, b) => a + b, 0) + 20, hgt = o.h || 40;
+    let x = 10, bar = true, r = '';
+    for (const n of w){ if (bar) r += '<rect x="' + x + '" y="0" width="' + n + '" height="' + hgt + '"/>'; x += n; bar = !bar; }
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + mods + ' ' + hgt + '" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="Barcode ' + esc(text) + '" class="ub-bars">' + r + '</svg>';
+  }
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', '\'':'&#39;'}[c]));
+
+  // ---------- label sheets ----------
+  // Sizes from the label makers' templates (inches). Avery 6460 is the removable version of 5160: kinder to book covers.
+  const LAYOUTS = {
+    avery5160:{t:'Avery 5160 / 6460 (30 per sheet, 1" × 2⅝")', page:'letter', w:2.625, h:1, cols:3, rows:10, top:0.5, left:0.1875, gapX:0.125, gapY:0},
+    avery5167:{t:'Avery 5167 (80 per sheet, ½" × 1¾"): price and barcode only', page:'letter', w:1.75, h:0.5, cols:4, rows:20, top:0.5, left:0.28125, gapX:0.3125, gapY:0, tiny:true},
+    thermal:{t:'Thermal label printer, 2¼" × 1¼" roll (Rollo, Munbyn, Zebra...)', page:'2.25in 1.25in', w:2.25, h:1.25, cols:1, rows:1, top:0, left:0, gapX:0, gapY:0}};
+  // One sticker per copy. skip = labels already used on a partly used sheet.
+  function stickers(lines, store){
+    const out = [];
+    (lines || []).forEach(l => { const n = Math.max(1, Math.min(200, Math.round(+l.qty || 1))); for (let i = 0; i < n; i++) out.push({code:l.code, price:+l.price || 0,
+      title:l.kind === 'tier' ? 'Used book' : (l.title || 'Used book'), cond:l.kind === 'tier' ? '' : (condOf(l.cond) || {}).t || '', store:store || ''}); });
+    return out;
+  }
+  function sheetHtml(list, layoutId, skip){
+    const L = LAYOUTS[layoutId] || LAYOUTS.avery5160, per = L.cols * L.rows, cells = Array(Math.max(0, skip || 0)).fill(null).concat(list), pages = [];
+    for (let i = 0; i < cells.length; i += per) pages.push(cells.slice(i, i + per));
+    const cell = s => !s ? '<div class="ub-st ub-empty"></div>' :
+      '<div class="ub-st">' + (L.tiny ? '' : '<div class="ub-top"><span>' + esc(s.store) + '</span><span>' + esc(s.cond) + '</span></div><div class="ub-title">' + esc(s.title) + '</div>') +
+      '<div class="ub-row"><b class="ub-price">$' + s.price.toFixed(2) + '</b>' + barsSvg(s.code, {h:40}) + '</div><div class="ub-code">' + esc(s.code) + '</div></div>';
+    const css = '@page{size:' + L.page + ';margin:0}' +
+      '.ub-sheet{width:' + (L.page === 'letter' ? '8.5in' : L.w + 'in') + ';height:' + (L.page === 'letter' ? '11in' : L.h + 'in') + ';box-sizing:border-box;padding:' + L.top + 'in 0 0 ' + L.left + 'in;' +
+      'display:grid;grid-template-columns:repeat(' + L.cols + ',' + L.w + 'in);grid-auto-rows:' + L.h + 'in;column-gap:' + L.gapX + 'in;row-gap:' + L.gapY + 'in;page-break-after:always;break-after:page;background:#fff;color:#000}' +
+      '.ub-st{box-sizing:border-box;overflow:hidden;padding:' + (L.tiny ? '0.03in 0.06in' : '0.06in 0.1in') + ';font:' + (L.tiny ? '7pt' : '7.5pt') + '/1.15 Arial,Helvetica,sans-serif;display:flex;flex-direction:column;justify-content:center}' +
+      '.ub-top{display:flex;justify-content:space-between;font-size:6pt;text-transform:uppercase;letter-spacing:.02em}' +
+      '.ub-title{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.ub-row{display:flex;align-items:center;gap:0.06in}.ub-price{font-size:' + (L.tiny ? '9pt' : '13pt') + ';white-space:nowrap}' +
+      '.ub-bars{flex:1;height:' + (L.tiny ? '0.24in' : '0.34in') + ';min-width:0}.ub-code{font-size:5.5pt;text-align:right;letter-spacing:.05em}';
+    return {css, html:pages.map(p => '<div class="ub-sheet">' + p.map(cell).join('') + '</div>').join(''), pages:pages.length, per};
+  }
+
+  // ---------- worth a closer look? (from Book Intake's triage rules) ----------
+  const LOOK = [
+    ['signed', 'Signed or inscribed'],
+    ['first', 'First printing (number line ends in 1, or "First Edition" and no book club marks)'],
+    ['old', 'Printed before 1970'],
+    ['jacket', 'Hardcover with its original dust jacket, price not clipped'],
+    ['set', 'Out-of-print manga or a complete set'],
+    ['odd', 'Something else looks special (maps, plates, a known collectible)'],
+    ['novel', 'Nothing turns up when we look it up']];
+  const lookLinks = (l) => {
+    const q = encodeURIComponent(l.isbn || [l.title, l.author].filter(Boolean).join(' '));
+    return [['eBay sold', 'https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw=' + q],
+      ['AbeBooks', l.isbn ? 'https://www.abebooks.com/servlet/SearchResults?isbn=' + l.isbn : 'https://www.abebooks.com/servlet/SearchResults?kn=' + q],
+      ['BookFinder', l.isbn ? 'https://www.bookfinder.com/search/?isbn=' + l.isbn : 'https://www.bookfinder.com/search/?keywords=' + q]];
+  };
+
+  // ---------- a file Shopify can import (when Shopify isn't connected) ----------
+  const handle = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
+  function shopifyCsv(lines, vendor){
+    const cols = ['Handle','Title','Body (HTML)','Vendor','Type','Tags','Published','Option1 Name','Option1 Value','Variant SKU','Variant Inventory Tracker','Variant Inventory Qty',
+      'Variant Inventory Policy','Variant Fulfillment Service','Variant Price','Variant Requires Shipping','Variant Taxable','Variant Barcode','Cost per item','Status'];
+    const rows = [cols];
+    const merged = {};
+    (lines || []).filter(l => l.kind !== 'tier').forEach(l => { const k = l.code; if (merged[k]) merged[k].qty += +l.qty || 1; else merged[k] = Object.assign({}, l, {qty:+l.qty || 1}); });
+    Object.values(merged).forEach(l => {
+      const c = condOf(l.cond) || {t:'Used'};
+      rows.push([handle(l.title + ' used ' + c.t) + '-' + l.code.toLowerCase(), titleFor(l), l.author ? '<p>By ' + esc(l.author) + '</p><p>Used, ' + c.t.toLowerCase() + ': ' + esc(c.d || '') + '</p>' : '<p>Used, ' + c.t.toLowerCase() + '.</p>',
+        vendor || 'Used books', 'Used book', ['used', 'condition:' + c.t.toLowerCase()].join(', '), 'TRUE', 'Title', 'Default Title', l.code, 'shopify', l.qty, 'deny', 'manual',
+        (+l.price).toFixed(2), 'TRUE', 'TRUE', l.code, l.cost != null && l.cost !== '' ? (+l.cost).toFixed(2) : '', 'active']);
+    });
+    return rows;
+  }
+  const titleFor = l => (String(l.title || 'Used book').slice(0, 200) + ' (used, ' + ((condOf(l.cond) || {}).t || 'used') + ')');
+
+  const api = {CONDS, DEF_SET, LAYOUTS, LOOK, condOf, roundPrice, suggest, isbn13, addonPrice, usedCode, tierCode, parseCode, c128Values, c128Widths, barsSvg, stickers, sheetHtml, lookLinks, shopifyCsv, titleFor};
+  if (typeof module !== 'undefined' && module.exports){ module.exports = api; return; }
+  window.SSUsed = api;
+
+  // =====================================================================================================================
+  // The screen
+  const A = window.SSApp; if (!A) return;
+  const {h, head, toast, money, download, toCsv, uid} = A;
+  const S = () => A.state();
+  const RANK = {staff:1, lead:2, manager:3, owner:4};
+  const isMgr = () => (RANK[S().tier] || 0) >= 3;
+  const newMode = () => !A.helpLevel || A.helpLevel() !== 'expert';
+  const hint = t => newMode() ? h('p',{class:'small muted'}, t) : '';
+  function U(){ const s = S(); s.usedin = s.usedin || {}; const m = s.usedin[s.site] = s.usedin[s.site] || {}; m.set = Object.assign({}, DEF_SET, m.set || {}); m.set.pct = Object.assign({}, DEF_SET.pct, m.set.pct || {}); m.lines = m.lines || []; return m; }
+  const pile = () => U().lines.filter(l => l.status === 'pile');
+  const looks = () => U().lines.filter(l => l.status === 'look');
+  const live = () => !A.demo && !!A.sb;
+  let draft = null, drawing = false; // the book being priced on this device
+
+  async function lookUp(code, raw){
+    const isbn = isbn13(code), d = {id:uid(), isbn, title:'', author:'', list:addonPrice(raw) || null, cond:'', price:null, qty:1, look:[], cost:'', from:''};
+    if (d.list) d.from = 'barcode';
+    if (A.scanner && A.scanner.lookup){ try { const r = await A.scanner.lookup(isbn || code); if (r && r.title){ d.title = r.title; d.author = r.author || ''; if (!d.list && r.price && r.from === 'titles') d.list = +r.price; d.from = d.from || r.from; d.newOnHand = r.onhand; } } catch(e){} }
+    if (!d.title && isbn){ try { const r = await Promise.race([fetch('https://openlibrary.org/search.json?limit=1&fields=title,author_name,first_publish_year&isbn=' + isbn), new Promise(res => setTimeout(() => res(null), 6000))]);
+      const j = r && r.ok ? await r.json() : null, b = j && j.docs && j.docs[0]; if (b){ d.title = b.title || ''; d.author = (b.author_name || [])[0] || ''; d.year = b.first_publish_year || ''; d.from = 'Open Library'; } } catch(e){} }
+    // Nothing anywhere knows it (Christian, Dec 7: "when it's not anywhere, it's either very rare, which might be worth nothing, or
+    // it's very valuable"). Not a dead end: it goes to the person who has seen the most books.
+    if (!d.title){ d.novel = true; d.look = ['novel']; }
+    return d;
+  }
+  async function onScan(code, how, raw){
+    const p = parseCode(code);
+    if (p && p.kind === 'used'){ const l = U().lines.find(x => x.code === code); toast(l ? 'That sticker is ' + (l.title || 'a used book') + ', ' + money(l.price) : 'A used-book sticker (' + condOf(p.cond).t + ')'); return; }
+    if (!isbn13(code)){ toast('That isn\'t a book ISBN. No ISBN? Use a price-tier sticker below.', {mood:'thinking'}); return; }
+    draft = {loading:true}; A.route();
+    draft = await lookUp(code, raw); A.route();
+  }
+
+  function view(v){
+    const m = U(), set = m.set;
+    v.append(head('Stock · ' + A.site().name, 'Price used books', 'Scan it, tap the condition, print the sticker. A manager sends the pile to Shopify in one press.'));
+    if (newMode() && !draft) v.append(h('div',{class:'card soft'}, h('b',null,'How it works'), h('ol',{class:'small'},
+      h('li',null,'Scan the barcode on the back (or type the ISBN). No barcode? Use a price-tier sticker at the bottom.'),
+      h('li',null,'Type the price printed on the back if the app doesn\'t know it, then tap how the book looks.'),
+      h('li',null,'Check the price, then Add to the pile. Signed, old or special? Tick it, and it waits for the owner instead.'),
+      h('li',null,'Print the stickers. Put each one on the back cover, away from the book\'s own barcode.'),
+      h('li',null,'A manager or the owner presses Send to Shopify. At the register, scan the sticker.'))));
+    v.append(scanCard());
+    if (draft) v.append(draftCard(set));
+    if (looks().length) v.append(lookCard());
+    const learned = learnedCard(); if (learned) v.append(learned);
+    v.append(pileCard(m));
+    v.append(tierCard(m));
+    if (isMgr()) v.append(settingsCard(m));
+  }
+
+  function scanCard(){
+    const f = A.scanner ? A.scanner.field(onScan, {placeholder:'Scan or type the ISBN, then Enter', label:'ISBN of the used book'}) : null;
+    if (!f){ const inp = h('input',{type:'text', inputmode:'numeric', placeholder:'Type the ISBN, then Enter', 'aria-label':'ISBN of the used book'});
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); const x = inp.value.trim(); inp.value = ''; if (x) onScan(x.replace(/[\s-]/g, ''), 'typed', x); } });
+      return h('div',{class:'card'}, h('h2',null,'1. Scan the book'), inp); }
+    return h('div',{class:'card'}, h('h2',null,'1. Scan the book'), h('div',{class:'row'}, f.input, f.cam), f.box);
+  }
+
+  function draftCard(set){
+    const d = draft;
+    if (d.loading) return h('div',{class:'card'}, h('p',{class:'muted', 'aria-live':'polite'}, 'Looking it up…'));
+    const box = h('div',{class:'card', id:'ub-draft'});
+    const redraw = () => { if (drawing) return; const cur = document.getElementById('ub-draft'); if (!cur) return A.route(); drawing = true;
+      try { if (document.activeElement && cur.contains(document.activeElement)) document.activeElement.blur(); cur.replaceWith(draftCard(set)); } finally { drawing = false; } };
+    const title = h('input',{type:'text', value:d.title, 'aria-label':'Title', placeholder:'Title'}); title.addEventListener('input', () => { d.title = title.value; });
+    const author = h('input',{type:'text', value:d.author, 'aria-label':'Author', placeholder:'Author'}); author.addEventListener('input', () => { d.author = author.value; });
+    const list = h('input',{type:'number', step:'0.01', min:'0', inputmode:'decimal', value:d.list || '', 'aria-label':'New price printed on the book', placeholder:'e.g. 17.99', style:'max-width:8em'});
+    const drawn = d.list;
+    list.addEventListener('change', () => { d.list = +list.value || null; if (d.list === drawn) return; d.price = null; if (list.isConnected) redraw(); });
+    box.append(h('h2',null,'2. ' + (d.title || 'This book')), h('p',{class:'small muted'}, 'ISBN ' + d.isbn + (d.from ? ' · found in ' + d.from : ' · not found: type the title')),
+      d.newOnHand > 0 ? h('p',{class:'small'}, 'You also have ' + d.newOnHand + ' new on the shelf. The used sticker keeps them apart at the register.') : '',
+      d.novel ? h('div',{class:'card soft', role:'note'}, h('b',null,'🔎 Nothing knows this one'), h('p',{class:'small'}, 'Shopify, our title list and Open Library have no record of it. That usually means one of two things: it\'s very rare and worth a lot, or it\'s obscure and worth little. Only someone who has seen a lot of books can tell, so it goes to the owner for a look. Type what you can see below.')) : '',
+      h('div',{class:'grid small'}, h('label',null,'Title ', title), h('label',null,'Author ', author), h('label',null,'New price on the back ', list)));
+    const chips = h('div',{class:'row', role:'radiogroup', 'aria-label':'Condition'});
+    CONDS.forEach(c => chips.append(h('button',{type:'button', class:'btn sm ' + (d.cond === c.id ? '' : 'ghost'), role:'radio', 'aria-checked':String(d.cond === c.id), title:c.d,
+      onclick:() => { d.cond = c.id; d.price = null; redraw(); }}, c.t)));
+    box.append(h('h3',null,'How does it look?'), chips, d.cond ? h('p',{class:'small muted'}, condOf(d.cond).d) : hint('Tap one. Not sure between two? Pick the lower one: customers are happy when a book is better than its sticker.'));
+    if (d.cond){
+      const s = suggest(d.list, d.cond, set); if (d.price == null) d.price = s.price;
+      const price = h('input',{type:'number', step:'0.01', min:'0', inputmode:'decimal', value:(+d.price).toFixed(2), 'aria-label':'Sticker price', style:'max-width:7em;font-size:1.3rem;font-weight:700'});
+      price.addEventListener('input', () => { d.price = +price.value || 0; });
+      const qty = h('input',{type:'number', min:'1', max:'50', step:'1', value:d.qty || 1, 'aria-label':'How many copies like this', style:'max-width:5em'}); qty.addEventListener('input', () => { d.qty = Math.max(1, Math.round(+qty.value || 1)); });
+      const cost = h('input',{type:'number', min:'0', step:'0.01', inputmode:'decimal', value:d.cost, placeholder:'optional', 'aria-label':'What we paid for it', style:'max-width:7em'}); cost.addEventListener('input', () => { d.cost = cost.value; });
+      box.append(h('h3',null,'3. Price'), h('div',{class:'row'}, h('label',null,'Sticker price $ ', price), h('label',null,'Copies ', qty), h('label',{class:'small'},'We paid $ ', cost)),
+        h('p',{class:'small muted'}, s.why));
+      if (!isMgr() && +d.price > set.staffMax) box.append(h('p',{class:'small'}, '⚠️ Over $' + set.staffMax + ': this one waits for the owner or a manager.'));
+      const looksBox = h('details',{class:'small', open:d.look.length ? '' : null}, h('summary',null, 'Worth a closer look? ' + (d.look.length ? '(' + d.look.length + ' ticked)' : '')));
+      LOOK.forEach(([k, t]) => { const cb = h('input',{type:'checkbox', checked:d.look.includes(k)}); cb.addEventListener('change', () => { d.look = cb.checked ? d.look.concat(k) : d.look.filter(x => x !== k); });
+        looksBox.append(h('label',{style:'display:block'}, cb, ' ' + t)); });
+      const why = h('textarea',{rows:2, 'aria-label':'What made you stop on this one?', placeholder:'What made you stop? e.g. "leather spine, no price anywhere, 1890s?"'}, d.lookWhy || ''); why.addEventListener('input', () => { d.lookWhy = why.value; });
+      looksBox.append(h('label',{class:'small', style:'display:block'}, 'What made you stop on this one? ', why));
+      looksBox.append(hint('Anything ticked goes to the owner with price-check links, instead of getting a sticker now. Most books have none of these.'));
+      box.append(looksBox);
+      box.append(h('div',{class:'row'}, h('button',{class:'btn', type:'button', onclick:() => add(d, set)}, 'Add to the pile'),
+        h('button',{class:'btn quiet', type:'button', onclick:() => { draft = null; A.route(); }}, 'Cancel')));
+    }
+    return box;
+  }
+
+  function add(d, set){
+    if (!(+d.price > 0)){ toast('Type a price first.', {mood:'thinking'}); return; }
+    if (!d.title.trim()){ toast('Type the title, so the sticker and Shopify can say what it is.', {mood:'thinking'}); return; }
+    const look = d.look.length || (!isMgr() && +d.price > set.staffMax);
+    const l = {id:d.id, kind:'used', code:usedCode(d.isbn, d.cond), isbn:d.isbn, title:d.title.trim(), author:d.author.trim(), list:d.list, cond:d.cond, price:+(+d.price).toFixed(2),
+      qty:d.qty || 1, cost:d.cost === '' ? null : +d.cost, look:d.look.slice(), lookWhy:(d.lookWhy || '').trim().slice(0, 500), novel:!!d.novel, status:look ? 'look' : 'pile', by:A.me(), at:new Date().toISOString(), printed:0};
+    const same = U().lines.find(x => x.status === 'pile' && x.code === l.code);
+    if (same && !look){ same.qty += l.qty; if (same.price !== l.price) toast('Same book, same condition: it keeps one price ($' + same.price.toFixed(2) + ') so the sticker code matches. Change it in the pile if needed.'); }
+    else U().lines.unshift(l);
+    A.save(); draft = null;
+    toast(look ? 'Set aside for the owner to check' : 'Added. Scan the next one.', {mood:look ? 'thinking' : 'happy'});
+    A.route();
+  }
+
+  function lookCard(){
+    const box = h('div',{class:'card'}, h('h2',null,'Set aside for a closer look (' + looks().length + ')'),
+      hint('Check sold prices first: sold listings say what people really pay. Asking prices on AbeBooks are usually high. Then set the price and put it in the pile.'));
+    looks().forEach(l => {
+      const price = h('input',{type:'number', step:'0.01', min:'0', value:l.price.toFixed(2), 'aria-label':'Price for ' + l.title, style:'max-width:7em'});
+      const verdict = h('input',{type:'text', value:l.verdict || '', 'aria-label':'What it turned out to be', placeholder:'What it turned out to be, and how you could tell'});
+      const keep = () => { l.verdict = verdict.value.trim().slice(0, 500); };
+      box.append(h('div',{class:'item'}, h('b',null, l.title), h('span',{class:'small'}, [condOf(l.cond).t, l.look.map(k => (LOOK.find(x => x[0] === k) || [0, k])[1].split(' (')[0]).join(', '), 'by ' + (l.by || '?')].filter(Boolean).join(' · ')),
+        l.lookWhy ? h('p',{class:'small'}, '“' + l.lookWhy + '”') : '',
+        h('div',{class:'row small'}, lookLinks(l).map(([t, u]) => h('a',{href:u, target:'_blank', rel:'noopener'}, t))),
+        isMgr() ? h('label',{class:'small', style:'display:block'}, 'What it turned out to be ', verdict) : '',
+        isMgr() ? h('div',{class:'row'}, h('label',{class:'small'},'Price $ ', price),
+          h('button',{class:'btn sm', type:'button', onclick:() => { keep(); l.price = +price.value || l.price; l.status = 'pile'; l.okBy = A.me(); A.save(); A.route(); }}, 'OK, into the pile'),
+          A.intakeFromUsed ? h('button',{class:'btn ghost sm', type:'button', onclick:() => { keep(); l.status = 'kept'; l.verdict = l.verdict || 'Moved to Old and rare books'; A.save(); A.intakeFromUsed(l); }}, '📜 Research it in Old and rare books') : null,
+          h('button',{class:'btn ghost sm', type:'button', onclick:() => { keep(); l.status = 'kept'; A.save(); toast('Kept out of the pile. List it on its own (Old and rare books, eBay) if it\'s worth it.'); A.route(); }}, 'Sell it another way')) : null));
+    });
+    return box;
+  }
+  // What the owner found out about the odd ones: staff learn what to stop for (siloed know-how, written down).
+  function learnedCard(){
+    const L = U().lines.filter(l => l.verdict).slice(0, 15); if (!L.length) return null;
+    return h('details',{class:'card soft'}, h('summary',null,'What we learned from the odd ones (' + L.length + ')'),
+      h('ul',{class:'small'}, L.map(l => h('li',null, h('b',null, l.title), (l.lookWhy ? ' · spotted: ' + l.lookWhy : '') + ' · turned out: ' + l.verdict + (l.status === 'kept' ? ' (sold another way)' : ' (' + money(l.price) + ')')))));
+  }
+
+  function pileCard(m){
+    const set = m.set, P = pile(), copies = P.reduce((a, l) => a + (+l.qty || 1), 0), total = P.reduce((a, l) => a + l.price * (+l.qty || 1), 0);
+    const box = h('div',{class:'card'}, h('h2',null,'The pile: ' + copies + ' book' + (copies === 1 ? '' : 's') + (copies ? ' · ' + money(total) + ' on the shelf' : '')));
+    if (!P.length){ box.append(h('p',{class:'muted small'}, 'Nothing waiting. Scan a used book above.')); return box; }
+    P.forEach(l => box.append(h('div',{class:'item'}, h('b',null, (l.qty > 1 ? l.qty + ' × ' : '') + l.title),
+      h('span',{class:'small'}, [l.kind === 'tier' ? 'price-tier sticker' : (condOf(l.cond) || {}).t, money(l.price), l.code, l.printed ? 'printed' : 'not printed yet'].filter(Boolean).join(' · ')),
+      h('button',{class:'linkbtn small', type:'button', onclick:() => { m.lines.splice(m.lines.indexOf(l), 1); A.save(); A.route(); }}, 'Remove'))));
+    const lay = h('select',{'aria-label':'Label sheet'}, Object.entries(LAYOUTS).map(([k, L]) => h('option',{value:k, selected:k === set.layout}, L.t)));
+    lay.addEventListener('change', () => { set.layout = lay.value; A.save(); });
+    const skip = h('input',{type:'number', min:'0', max:'79', step:'1', value:'0', 'aria-label':'Labels already used on this sheet', style:'max-width:4em'});
+    const which = h('select',{'aria-label':'Which stickers'}, h('option',{value:'new'}, 'Only ones not printed yet'), h('option',{value:'all'}, 'All in the pile'));
+    box.append(h('h3',null,'4. Print the stickers'), h('div',{class:'grid small'}, h('label',null,'Labels ', lay), h('label',null,'Print ', which), h('label',null,'Skip the first ', skip, ' labels (a sheet you started)')),
+      h('div',{class:'row'}, h('button',{class:'btn', type:'button', onclick:() => printStickers(which.value === 'all' ? P : P.filter(l => !l.printed), set.layout, +skip.value || 0)}, '🖨️ Print stickers')),
+      hint('Any printer works with the Avery sheets. Use removable labels (Avery 6460) on book covers: they peel off clean. Print one test page on plain paper first and hold it behind a label sheet to check that it lines up.'));
+    box.append(h('h3',null,'5. Into Shopify'));
+    if (isMgr()){
+      box.append(h('div',{class:'row'},
+        live() ? h('button',{class:'btn', type:'button', onclick:e => send(e.target)}, 'Send ' + copies + ' to Shopify') : null,
+        h('button',{class:'btn ' + (live() ? 'quiet' : ''), type:'button', onclick:() => download('used-books-for-shopify.csv', 'text/csv', toCsv(shopifyCsv(P, A.site().name)))}, 'Download a Shopify import file')),
+        hint(live() ? 'Each book and condition becomes one Shopify product, at Point of Sale only, and the copies are added to its count. Press once; a second press never adds twice.' :
+          'In Shopify: Products > Import, pick this file. Price-tier stickers are made once with "Create the tier items" below.'));
+    } else box.append(h('p',{class:'small'}, 'A manager or the owner sends the pile to Shopify. Stickers can go on now: the code on them is what Shopify will use.'));
+    return box;
+  }
+
+  function printStickers(lines, layout, skip){
+    if (!lines.length){ toast('Everything in the pile is printed already. Pick "All in the pile" to print again.'); return; }
+    const sheet = sheetHtml(stickers(lines, A.site().name), layout, skip);
+    document.querySelectorAll('.ub-print').forEach(x => x.remove());
+    const holder = document.createElement('div'); holder.className = 'ub-print';
+    holder.innerHTML = '<style>' + sheet.css + '@media screen{.ub-print{display:none}}@media print{body>*:not(.ub-print){display:none!important}.ub-print{display:block}}</style>' + sheet.html;
+    document.body.append(holder);
+    const done = () => { lines.forEach(l => { l.printed = (l.printed || 0) + 1; }); A.save(); window.removeEventListener('afterprint', done); setTimeout(() => { holder.remove(); A.route(); }, 50); };
+    window.addEventListener('afterprint', done);
+    try { window.print(); } catch(e){ done(); }
+  }
+
+  async function send(btn){
+    const P = pile().filter(l => l.kind !== 'tier'); if (!P.length){ toast('Only price-tier stickers in the pile: they need no Shopify step.'); pile().forEach(l => { l.status = 'sent'; }); A.save(); A.route(); return; }
+    const batch = U().batch = U().batch || uid(); A.save();
+    btn.disabled = true; btn.textContent = 'Sending…';
+    const lines = P.map(l => ({code:l.code, isbn:l.isbn, title:l.title, author:l.author, cond:(condOf(l.cond) || {}).t || 'Used', price:l.price, qty:+l.qty || 1, cost:l.cost}));
+    const {data, error} = await A.sb.functions.invoke('shopify-sync', {body:{action:'used-add', batch, lines}});
+    let msg = data && data.error;
+    if (error && !msg){ try { msg = (await error.context.json()).error; } catch(_){ msg = error.message; } }
+    if (msg){ btn.disabled = false; btn.textContent = 'Try again'; if (msg === 'not-connected') A.fixToast({msg:'Shopify is not connected yet.', fix:'#/shopify', fixText:'Connect Shopify'}); else A.fnToast('shopify-sync', error, {error:msg}); return; }
+    const res = data.lines || [], okCodes = new Set(res.filter(x => x.ok).map(x => x.code));
+    pile().forEach(l => { if (l.kind === 'tier' || okCodes.has(l.code)){ l.status = 'sent'; l.sentAt = new Date().toISOString(); } });
+    if (res.every(x => x.ok)) U().batch = null;
+    A.save();
+    const bad = res.filter(x => !x.ok);
+    toast(bad.length ? (res.length - bad.length) + ' in Shopify; ' + bad.length + ' not: ' + bad[0].note : 'All ' + res.length + ' in Shopify at ' + (data.location || 'your store') + '.', {mood:bad.length ? 'worried' : 'celebrating'});
+    A.route();
+  }
+
+  function tierCard(m){
+    const set = m.set;
+    const pick = h('select',{'aria-label':'Tier price'}, set.tiers.map(p => h('option',{value:p}, 'Used book $' + p)));
+    const n = h('input',{type:'number', min:'1', max:'300', value:'10', 'aria-label':'How many stickers', style:'max-width:5em'});
+    const box = h('details',{class:'card'}, h('summary',null, h('b',null,'No barcode? Price-tier stickers')),
+      hint('Old books, book-club editions and anything without an ISBN get a sticker for its price: "Used book $4". At the register it rings up as a $4 used book. Shopify sells it without counting each one, which keeps it simple.'),
+      h('div',{class:'row'}, h('label',null,'Sticker ', pick), h('label',null,'How many ', n),
+        h('button',{class:'btn sm', type:'button', onclick:() => { const p = +pick.value, q = Math.max(1, Math.min(300, Math.round(+n.value || 1)));
+          const code = tierCode(p), same = m.lines.find(x => x.status === 'pile' && x.code === code);
+          if (same) same.qty += q; else m.lines.unshift({id:uid(), kind:'tier', code, title:'Used book $' + p, price:p, qty:q, status:'pile', by:A.me(), at:new Date().toISOString(), printed:0});
+          A.save(); toast(q + ' × $' + p + ' stickers added to the pile'); A.route(); }}, 'Add to the pile')));
+    if (isMgr() && live()) box.append(h('div',{class:'row'}, h('button',{class:'btn quiet sm', type:'button', onclick:async e => {
+      e.target.disabled = true; const {data, error} = await A.sb.functions.invoke('shopify-sync', {body:{action:'used-tiers', tiers:set.tiers}});
+      if (error || (data && data.error)){ e.target.disabled = false; A.fnToast('shopify-sync', error, data); return; }
+      toast((data.made || 0) + ' tier items made in Shopify' + (data.had ? ', ' + data.had + ' were there already' : '')); }}, 'Create the tier items in Shopify (once)')));
+    return box;
+  }
+
+  function settingsCard(m){
+    const set = m.set;
+    const box = h('details',{class:'card soft'}, h('summary',null,'Pricing rules (managers and owner)'),
+      hint('Each condition is a share of the new price. Many used bookstores sell at a third to a half of cover; set what works for your shelves.'));
+    const g = h('div',{class:'grid small'});
+    CONDS.forEach(c => { const i = h('input',{type:'number', min:'0', max:'100', step:'1', value:Math.round(set.pct[c.id] * 100), 'aria-label':c.t + ' percent of new price', style:'max-width:5em'});
+      i.addEventListener('change', () => { set.pct[c.id] = Math.max(0, Math.min(100, +i.value || 0)) / 100; A.save(); }); g.append(h('label',null, c.t + ' ', i, ' %')); });
+    const floor = h('input',{type:'number', min:'0', step:'0.5', value:set.floor, 'aria-label':'Lowest price', style:'max-width:5em'}); floor.addEventListener('change', () => { set.floor = +floor.value || 0; A.save(); });
+    const guess = h('input',{type:'number', min:'0', step:'1', value:set.guess, 'aria-label':'Typical new price when unknown', style:'max-width:5em'}); guess.addEventListener('change', () => { set.guess = +guess.value || 0; A.save(); });
+    const cap = h('input',{type:'number', min:'0', step:'1', value:set.staffMax, 'aria-label':'Staff can price up to', style:'max-width:5em'}); cap.addEventListener('change', () => { set.staffMax = +cap.value || 0; A.save(); });
+    const rnd = h('select',{'aria-label':'Rounding'}, [['whole','Whole dollars ($6)'],['half','Half dollars ($5.50)'],['99','.99 endings ($5.99)']].map(([k, t]) => h('option',{value:k, selected:set.round === k}, t)));
+    rnd.addEventListener('change', () => { set.round = rnd.value; A.save(); });
+    const tiers = h('input',{type:'text', value:set.tiers.join(', '), 'aria-label':'Tier prices', style:'max-width:16em'});
+    tiers.addEventListener('change', () => { const t = tiers.value.split(/[,\s]+/).map(Number).filter(x => x > 0 && x < 1000); if (t.length){ set.tiers = Array.from(new Set(t)).sort((a, b) => a - b); A.save(); } });
+    g.append(h('label',null,'Lowest price $ ', floor), h('label',null,'Unknown new price: assume $ ', guess), h('label',null,'Staff can price up to $ ', cap), h('label',null,'Round to ', rnd), h('label',null,'Tier prices ', tiers));
+    box.append(g);
+    return box;
+  }
+
+  A.register({id:'usedbooks', name:'Price used books', what:'Scan a used book, tap its condition, get a price, print barcode stickers on plain label sheets or a thermal printer, and send the pile to Shopify. Valuable-looking books wait for the owner.', tiers:['staff','lead','manager','owner'],
+    views:{usedin:{t:'Price used books', ic:'🏷️', render:view, area:'stock', group:'Shelves'}}});
+  if (A.addScreenTips) A.addScreenTips({usedin:'Scan the ISBN, tap the condition, check the price, Add to the pile. Print the stickers, then a manager sends the pile to Shopify.'});
+  if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => { if (!isMgr()) return []; const n = looks().length, p = pile().length;
+    return [n ? {t:n + ' used book' + (n === 1 ? '' : 's') + ' set aside for your price check', href:'#/usedin', area:'stock'} : null,
+      p ? {t:p + ' used book line' + (p === 1 ? '' : 's') + ' not in Shopify yet', href:'#/usedin', area:'stock'} : null].filter(Boolean); });
+})();

@@ -303,6 +303,9 @@ body.stafflogin .switch:has(#tierSel){display:none}
 .needlist a:hover{background:var(--sky-soft)}
 .areadoors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}
 .door strong{color:var(--brandy);font-weight:800}
+.todaymore > summary{cursor:pointer;min-height:44px;display:flex;flex-wrap:wrap;align-items:center;gap:.2rem .5rem}
+.todaymore[open] > summary{margin-bottom:1rem}
+.todaymore .glance{margin-top:1.25rem}
 .crumb{justify-self:start;font-weight:700;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
 nav.side a.settings{margin-top:1rem;border-top:1px solid var(--line);border-radius:0 0 12px 12px;font-weight:500;color:var(--muted)}
 @media (max-width:860px){
@@ -315,6 +318,15 @@ nav.side a.settings{margin-top:1rem;border-top:1px solid var(--line);border-radi
   body:not(.simple) nav.side{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);overflow:visible;padding:.3rem 8px;gap:.15rem}
   body:not(.simple) nav.side a{flex-direction:column;gap:.15rem;padding:.4rem .1rem;font-size:.78rem;text-align:center;white-space:nowrap;min-height:56px;justify-content:center}
   body:not(.simple) nav.side .ic{font-size:1.2rem}
+}
+/* phones: the area tabs sit at the bottom, under the thumb (UX rule Nov 27, critique Dec 6); the floating Note and
+   Ask June buttons ride just above them, small, and the page leaves room so they never cover the last lines */
+@media (max-width:640px){
+  body:not(.simple):not(.kiosk) nav.side{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:29;background:var(--surface);border-top:1px solid var(--line);border-bottom:0;padding-bottom:max(.3rem,env(safe-area-inset-bottom));box-shadow:0 -6px 18px -12px rgba(20,50,35,.45)}
+  body:not(.simple):not(.kiosk) main{padding-bottom:170px}
+  body:not(.simple):not(.kiosk) .fab,body:not(.simple):not(.kiosk) .notefab{bottom:calc(76px + env(safe-area-inset-bottom))}
+  .fab,.notefab{padding:.45rem .85rem;min-height:44px;font-size:.9rem}
+  body.simple main{padding-bottom:110px}
 }
 /* scanners and camera (scan.js) */
 .camwrap:empty{display:none}
@@ -624,8 +636,18 @@ details.card.needs summary{cursor:pointer;min-height:44px;display:flex;align-ite
 .bas-say.add p{font-size:.9rem}
 .bas-face{width:56px;height:56px;border-radius:50%;background-repeat:no-repeat;flex:none;display:grid;place-items:center;font-size:1.5rem;background:#FBF3E4;border:2px solid var(--pine)}
 .bas-say.add .bas-face{width:40px;height:40px;font-size:1.1rem}
-/* June: help as a conversation (june.js) */
-.june{display:grid;gap:.6rem;border-left:5px solid var(--brandy)}
+/* Help as a conversation (june.js). On Today it opens as a plain "Next up" card, no character (Christian, Dec 9). */
+.june{display:grid;gap:.6rem}
+.todayhelp{display:grid;gap:.75rem}
+.jotcard{display:grid;gap:.5rem}.jothead{font-size:1.05rem}
+.jotcard .quickjot{flex-wrap:wrap}.jotcard .quickjot input{flex:1 1 100%;min-width:0}
+.needmore summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--sky)}
+/* phones: the area tabs are already at the bottom, so Today doesn't repeat them as doors (calm opening, Dec 9) */
+@media (max-width:640px){body:not(.simple) .areadoors{display:none}}
+.askcard{padding:.75rem}
+.askcard .junepanel{display:grid;gap:.6rem}
+.askcard .junelog:empty{display:none}
+.chat-chips[hidden]{display:none}
 .junehead{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap}
 .junehead b{font:800 1.15rem/1.2 var(--script)}
 .juneprog{display:flex;align-items:center;gap:.6rem;text-decoration:none;color:inherit}
@@ -648,8 +670,12 @@ details.card.needs summary{cursor:pointer;min-height:44px;display:flex;align-ite
 .junesheet .junein{border-top:1px solid var(--line);padding:.6rem .8rem .8rem}
 .junesheet .chat-chips{padding:0 .8rem .5rem}
 .junein input{flex:1;min-height:48px}
-.junefab{display:flex;align-items:center;gap:.45rem;padding-left:.5rem}
-.junefab .coachface{width:30px;height:30px;font-size:.9rem}
+.notefab.roundfab{display:grid;place-items:center;width:48px;height:48px;min-height:48px;padding:0!important;border-radius:50%;font-size:1.3rem;opacity:.92}
+.junefab{display:grid;place-items:center;width:48px;height:48px;min-height:48px;padding:0!important;border-radius:50%;font:800 1.35rem/1 var(--display);opacity:.92}
+/* the corner buttons step aside while the page scrolls, so they never sit on what someone is reading */
+.fab,.notefab{transition:transform .2s ease,opacity .2s ease}
+body.fabsaway .fab,body.fabsaway .notefab{transform:translateY(140%);opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.fab,.notefab{transition:none}}
 .junefab[hidden]{display:none}
 @media print{.junefab,.junesheet{display:none!important}}
 .junein{align-items:center}
@@ -786,7 +812,7 @@ details.card.needs summary{cursor:pointer;min-height:44px;display:flex;align-ite
 .cftiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin:.6rem 0}.cftiles .stat{padding:.6rem;min-height:0}.cftiles .stat b{font-size:1.1rem}
 .indepbig{font:800 1.6rem/1.2 var(--display);margin:0}.meter{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:.6rem 0 .3rem}.meter i{display:block;height:100%;background:var(--calm);border-radius:6px}
 .indeparea summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;min-height:44px}
-body:has(.junefab:not([hidden])) main{padding-bottom:96px}
+body:has(.junefab:not([hidden])) main{padding-bottom:80px}
 /* The numbers beside each sitcom still (sitcom.js numbers()): headline, then labeled bars. Colors checked with the
    dataviz palette validator (CVD 7.6, so every bar also carries its words, its dollars and, for costs, a hatch). */
 .sc-nums{background:#fff;padding:.8rem .9rem .75rem;display:grid;gap:.55rem;border-top:2px solid rgba(26,42,34,.08)}
@@ -802,6 +828,10 @@ body:has(.junefab:not([hidden])) main{padding-bottom:96px}
 .sc-fill{display:block;height:.9rem;border-radius:0 4px 4px 0}
 .sc-val{min-width:4.6rem}
 .sc-val{font-size:.92rem;color:var(--ink);white-space:nowrap}
+.sc-big{display:flex;flex-direction:column;gap:.15rem;margin:.4rem 0 .2rem;padding:.6rem .8rem;border-left:4px solid #1A8A5A;background:rgba(26,138,90,.07);border-radius:0 8px 8px 0}
+.sc-big.sc-bad{border-left-color:#B5462B;background:rgba(181,70,43,.07)}
+.sc-big-n{font-size:1.9rem;line-height:1.1;color:var(--ink)}
+.sc-big-t{font-size:.95rem;color:var(--ink)}
 .sc-good .sc-fill,.sc-sw.sc-good{background:#1A8A5A}
 .sc-bad .sc-fill,.sc-sw.sc-bad{background:#C0461C repeating-linear-gradient(135deg,rgba(255,255,255,.28) 0 3px,transparent 3px 7px)}
 .sc-plain .sc-fill{background:#8A9A91}
@@ -1009,3 +1039,258 @@ li.right{font-weight:600;color:var(--pine)}
 .rrtip{margin:0}
 /* a hidden grid stays hidden (Expenses' meal questions showed for every category: .grid's display beat [hidden]) */
 .grid[hidden]{display:none}
+/* lesson gem (Dec 6): the point in one line, the steps, then "Tell me more" */
+.bas-gem .bas-gem-t{font-size:1.15rem;font-weight:600;color:var(--pine);margin:.2rem 0 .6rem}
+.bas-more>summary{list-style:none;cursor:pointer;margin:.25rem 0;display:inline-flex}
+.bas-more>summary::-webkit-details-marker{display:none}
+.bas-more[open]>summary{margin-bottom:.75rem}
+.bas-more{display:grid;gap:1rem}
+
+/* shown while the app's files arrive on a first visit */
+.firstload{display:flex;flex-direction:column;gap:.4rem;max-width:30rem;margin:20vh auto 0;padding:1.2rem 1.4rem;text-align:center;color:#2f3b33}
+.firstload b{font-size:1.15rem}
+/* Critique Dec 6 (Design 4): on phones every level gets the one Menu button; View as, Help, Store, Password,
+   Safety and Sign out fold behind it (they took about 300 of 844 px on an owner's phone). */
+@media (max-width:640px){
+  .menubtn{display:inline-flex;align-items:center;gap:.35rem;min-height:48px;padding:.4rem 1rem;border-radius:99px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font-weight:700;cursor:pointer}
+  .top:not(.open) .topmore{display:none}
+  .top.open .topmore{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.5rem .75rem;flex-basis:100%}
+  .top .in{display:flex;flex-wrap:wrap;align-items:center}
+  .top .brand{flex:0 1 auto;width:auto;margin-right:0}
+  .top .menubtn{margin-left:auto;min-height:44px;padding:.3rem .9rem}
+}
+/* Painted icons (critique Dec 6): same footprint as the emoji they replace */
+.ic.pic{display:inline-flex;align-items:center;justify-content:center;line-height:0}
+.ic.pic img{width:1.6rem;height:1.6rem;object-fit:contain}
+nav.side .ic.pic img{width:1.7rem;height:1.7rem}
+.tile .ic.pic img{width:2.2rem;height:2.2rem}
+.tile.big .ic.pic img{width:3rem;height:3rem}
+@media (max-width:640px){nav.side .ic.pic img{width:1.6rem;height:1.6rem}}
+.tile .ic.pic{justify-content:flex-start}
+/* Critique Dec 6 (his OK): every tap target at least 44 px tall. Inline links inside text get an invisible
+   taller hit area (vertical padding on an inline link doesn't move the lines around it). */
+:where(main,header,.gate) :is(button,.btn,.linkbtn,a.btn,summary){min-height:44px}
+.btn.sm{min-height:44px}
+details > summary{min-height:44px}
+:where(main,.gate) a:not(.btn):not(.tile):not(.door):not(.crumb){position:relative}
+:where(main,.gate) a:not(.btn):not(.tile):not(.door):not(.crumb)::after{content:"";position:absolute;inset:-14px -3px}
+.top .brand{min-height:44px}
+.helpq{min-width:44px;min-height:44px}
+a.crumb,.backhome,.view > a:first-child{min-height:44px;display:inline-flex;align-items:center}
+/* Room at the bottom so the Note button never covers the last card (PR 80) */
+@media (max-width:640px){main{padding-bottom:96px}}
+/* post mistake checker (social.js): warns, never blocks */
+.postcheck{border-left:4px solid var(--mustard);background:#FFFBEE;border-radius:8px;padding:.45rem .7rem;margin:.2rem 0}
+.postcheck ul{margin:.3rem 0 0;padding-left:1.1rem}.postcheck li{margin:.2rem 0}
+.postcheck.ok{border-left-color:var(--pine,#2f5d46);background:transparent}
+
+/* Start or register a business (govpath.js) */
+.gp-types button{text-align:left}
+.gp-q{display:grid;gap:.35rem;margin:.6rem 0}
+.gp-step summary{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;cursor:pointer}
+.gp-step.done{opacity:.85}
+.gp-step .gp-facts{gap:.35rem;margin:.4rem 0}
+.gp-step .gp-facts .chip{white-space:normal;line-height:1.3}
+.gp-list li{margin:.35rem 0}
+.gp-copy{display:grid;grid-template-columns:minmax(7rem,auto) 1fr auto;gap:.5rem;align-items:center;padding:.25rem 0;border-bottom:1px dashed var(--line)}
+.gp-val{font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.gp-unsure{background:var(--amber-soft);border-radius:10px;padding:.5rem .7rem}
+.gp-bar{height:10px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden;margin:.5rem 0}
+.gp-bar span{display:block;height:100%;background:var(--calm)}
+.gp-stage{margin-top:1.4rem}
+.chip.gp-federal{background:#e8eef8;color:#2b4a7a}
+.chip.gp-state{background:var(--calm-soft);color:var(--calm)}
+.chip.gp-county{background:var(--amber-soft);color:var(--amber)}
+.chip.gp-city{background:var(--sky-soft);color:var(--sky)}
+@media (max-width:520px){.gp-copy{grid-template-columns:1fr auto}.gp-copy>.small.muted{grid-column:1/-1}}
+/* Cleaning and upkeep (upkeep.js) */
+.up-fig{margin:.8rem 0 0}
+.up-pic{width:100%;max-width:420px;height:auto;display:block}
+.up-guide-a{display:flex;gap:.7rem;align-items:flex-start;color:inherit;text-decoration:none}
+.up-guide-a:hover b,.up-guide-a:focus b{text-decoration:underline}
+.up-task summary{cursor:pointer}
+.up-task .up-mgr{margin-top:.4rem;align-items:center}
+.up-dueline{margin:.5rem 0 0}
+/* Turnover between guests (turnover.js) */
+.to-why{display:block;margin-top:.15rem}
+.to-notes{margin:.3rem 0 0 2.2rem;padding-left:1rem}
+.to-acts{margin:.2rem 0 0 2.2rem;gap:.8rem}
+.to-note{margin:.4rem 0 0 2.2rem}
+.to-note textarea{width:100%}
+.to-chips{flex-wrap:wrap;gap:.4rem}
+.chip.to-low{cursor:pointer;border:1px solid var(--line,#ccc);background:#fff;padding:.45rem .7rem;min-height:44px}
+.chip.to-low.on{background:var(--amber-soft);color:var(--amber);border-color:var(--amber);font-weight:600}
+.gstep .to-why::before{content:none}
+/* Your units (units.js) */
+.un-list{display:grid;gap:.6rem;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.un-card{display:flex;flex-direction:column;gap:.25rem;text-decoration:none;color:inherit}
+.un-card:hover,.un-card:focus-visible{outline:2px solid var(--accent,#c9832e)}
+.un-lvl{font-size:.78rem;padding:.05rem .45rem;margin-left:.3rem;vertical-align:middle}
+.un-law{background:#f6e3c3;color:#6b3b0f}
+.un-platform{background:#dfeee4;color:#24452f}
+.un-best{background:#eee;color:#444}
+.un-rulelist{padding-left:1.1rem}.un-rulelist li{margin:.45rem 0}
+.un-facts{width:100%;table-layout:fixed}.un-facts th{text-align:left;vertical-align:top;padding-right:.6rem;width:38%;text-transform:none;letter-spacing:0}.un-facts td{overflow-wrap:anywhere}
+.un-feats{flex-wrap:wrap;gap:.35rem;margin-top:.5rem}
+.un-grp th{text-align:left;background:#f7f1e3}
+.un-deep.un-due{border-left:4px solid #b5512a;padding-left:.5rem}
+.un-plans{padding-left:1.1rem}.un-plans li{margin:.3rem 0}
+.un-edit .row{flex-wrap:wrap;gap:.5rem}.un-edit textarea{width:100%}
+.to-know{border-left:4px solid var(--accent,#c9832e)}
+@media print{.un-sheet .card{break-inside:avoid;border:1px solid #ccc}}
+
+/* Bring in your AI chats: prompts and store card wrap on phones */
+.aichat-prompt{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card2,#f6f3ea);border:1px solid rgba(0,0,0,.08);border-radius:10px;padding:.6rem .7rem;font-size:.85rem;max-width:100%}
+
+/* Fair and clear (referee.js, away.js): store rules shown full screen, the check's answer, the owner-away card. */
+.card.ok{background:var(--calm-soft);border-color:#B9D9C8;box-shadow:none}
+.rulecard h2{font-size:1.05rem}
+dialog.rule-show{max-width:560px;width:calc(100% - 2rem);border:0;border-radius:20px;padding:1.5rem;box-shadow:var(--shadow)}
+dialog.rule-show h1{font-size:1.5rem;line-height:1.3}
+dialog.rule-show::backdrop{background:rgba(20,30,25,.55)}
+.card blockquote{margin:.5rem 0;padding:.6rem .9rem;border-left:4px solid var(--calm);background:var(--surface);border-radius:8px}
+.sit-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:.6rem}
+.sit-grid button{display:flex;gap:.5rem;align-items:center;text-align:left;min-height:56px;padding:.7rem .9rem;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.sit-grid button[aria-pressed="true"]{border-color:var(--calm);background:var(--calm-soft)}
+.card.away{border-left:5px solid var(--calm)}
+/* Staying safe (staysafe.js): the Going downstairs bar, the edgy-post warning, the 5 x 7 no-weapons sign */
+.downbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top));z-index:70;width:max-content;display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;justify-content:center;
+  max-width:calc(100% - 24px);padding:.55rem .8rem;border-radius:14px;background:var(--pine,#24453a);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.25);font-weight:600}
+.downbar .btn.ghost{color:#fff;background:transparent;border-color:rgba(255,255,255,.7)}
+.downbar .linkbtn{color:#fff}
+.downbar.late{background:#9b2c1f;animation:downpulse 1.2s ease-in-out infinite}
+@keyframes downpulse{50%{box-shadow:0 0 0 6px rgba(155,44,31,.25)}}
+@media (prefers-reduced-motion:reduce){.downbar.late{animation:none}}
+.edgy{margin:.35rem 0 0;padding:.5rem .65rem;border-radius:10px;background:#fff4dc;border:1px solid #e7c46a;color:#4a3a10}
+dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:.35rem .9rem;margin:0}
+dl.kv dt{font-weight:600}dl.kv dd{margin:0}
+@media (max-width:560px){dl.kv{grid-template-columns:1fr;gap:.1rem}dl.kv dd{margin-bottom:.45rem}}
+.signsheet{display:flex;justify-content:center;margin:1rem 0}
+.nosign{width:5in;height:7in;box-sizing:border-box;border:.18in solid #b3261e;border-radius:.2in;background:#fff;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25in;padding:.35in;text-align:center;font-family:Arial,Helvetica,sans-serif}
+.nosign-ic{font-size:1.6in;line-height:1}
+.nosign-t{font-size:.62in;font-weight:800;text-transform:uppercase;letter-spacing:.02in}
+.nosign-s{font-size:.24in;line-height:1.25}
+.nosign-n{font-size:.2in;color:#444}
+@media (max-width:560px){.nosign{transform:scale(.62);transform-origin:top center;margin-bottom:-2.6in}}
+@media print{.downbar,.noprint{display:none!important}.nosign{transform:none;margin:0}.signview > :not(.signsheet){display:none!important}.signsheet{margin:0}}
+/* Changing what you sell (changeline.js) */
+.cl-step>summary{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;cursor:pointer;min-height:48px}
+.cl-step>summary .chip{margin-left:auto}
+.cl-num{display:inline-grid;place-items:center;width:2rem;height:2rem;border-radius:50%;background:var(--bg);border:1px solid var(--line);font-weight:700;flex:none}
+.cl-why{background:var(--calm-soft);padding:.6rem .8rem;border-radius:12px}
+.cl-steps{display:grid;gap:.4rem;margin:.6rem 0}
+.cl-ev,.cl-owner{margin:.5rem 0;padding:.5rem .7rem;border:1px solid var(--line);border-radius:12px}
+.cl-ev summary,.cl-owner summary{cursor:pointer;min-height:44px;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.cl-ev li,.cl-owner li{margin:.35rem 0}
+.cl-vendors{overflow-x:auto}
+.cl-vendors input{min-width:6rem;width:100%}
+.cl-ladder li{margin:.3rem 0}
+@media (max-width:600px){.cl-vendors table,.cl-vendors tbody,.cl-vendors tr,.cl-vendors td{display:block}.cl-vendors thead{display:none}.cl-vendors tr{border:1px solid var(--line);border-radius:12px;padding:.5rem;margin:.5rem 0}.cl-vendors td::before{content:attr(data-l);display:block;font-size:.8rem;color:var(--muted)}}
+/* Order a book: edition cards (cover, format, publisher, year, why it's on top) */
+.wb-ed{grid-template-columns:56px 1fr;align-items:start;gap:.8rem}
+.wb-ed .wb-edtext{display:grid;gap:.2rem;min-width:0}
+.wb-ed .chip{justify-self:start}
+.wb-star{border-color:var(--calm);box-shadow:0 0 0 2px var(--calm-soft)}
+.wb-cover{width:56px;height:84px;object-fit:cover;border-radius:6px;background:var(--sky-soft)}
+.wb-nocover{display:grid;place-items:center;font-size:1.6rem}
+/* Everything at a glance (glance.js): calm list, soonest first; "needs you" lines get a warm left edge, never red */
+.gltoday{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .6rem;text-decoration:none;color:var(--ink);min-height:56px}
+.gltoday b{font-size:1.02rem}
+.glsum{font:600 1.05rem/1.4 var(--body);margin:.2rem 0 .8rem}
+.glsec h2{display:flex;align-items:baseline;gap:.3rem}
+.glcount{font:700 .85rem/1 var(--body);color:var(--muted)}
+.gllist{list-style:none;margin:.4rem 0 0;padding:0;display:grid;gap:.45rem}
+.glrow{border-radius:12px;background:var(--bg);border-left:4px solid transparent}
+.glrow.hot{border-left-color:var(--amber)}
+.glrow>a{display:flex;justify-content:space-between;align-items:flex-start;gap:.75rem;min-height:48px;padding:.6rem .75rem;text-decoration:none;color:var(--ink)}
+.gltext{display:grid;gap:.15rem}
+.glacts{padding:0 .75rem .6rem;gap:.4rem}
+.glclear{color:var(--calm)}
+.glauto{list-style:none;margin:.3rem 0 .5rem;padding:0;display:grid;gap:.55rem}
+.glauto li{display:grid;grid-template-columns:auto 1fr;gap:.6rem;align-items:start}
+.glsec input[type=search]{width:100%;margin:.3rem 0}
+.glfrom{font:700 .72rem/1 var(--body);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.glgo{font-size:1.4rem;line-height:1;color:var(--muted);align-self:center}
+.glauto li .chip{min-width:6.5rem;justify-content:center}
+/* Owner duties (#/duties) */
+.dtseg{margin:.2rem 0 .8rem}
+.dtseg a{display:inline-flex;align-items:center;text-decoration:none}
+.dtrow{border-radius:12px;background:var(--bg);border-left:4px solid transparent;padding:.6rem .75rem;display:grid;gap:.4rem}
+.dtrow.late{border-left-color:var(--amber)}
+.dtrow.did{opacity:.75}
+.dttext{display:grid;gap:.15rem}
+.dtacts{gap:.4rem;align-items:center}
+.dtok{color:var(--calm)}
+.dtdate input{min-height:40px}
+.dtadd{gap:.4rem}
+.dtadd input[type=text]{flex:1 1 14rem;min-height:44px}
+.dtduty{border-top:1px solid var(--line,#e5dfd2);padding:.55rem 0}
+.dtduty:first-child{border-top:0}
+.dtduty summary{display:flex;justify-content:space-between;align-items:flex-start;gap:.6rem;cursor:pointer;min-height:44px}
+.dtduty.off summary b{text-decoration:line-through;color:var(--muted)}
+.dtduty ol{margin:.2rem 0 .4rem 1.1rem;padding:0}
+.dtlevels p{margin:.2rem 0}
+.dtq .seg{margin-top:.35rem}
+.dtown{display:grid;gap:.45rem}
+.dtown textarea,.dtown input{width:100%}
+.dtsrc{margin:.2rem 0 0 1rem;padding:0}
+/* What do you run? (biztypes) */
+.bizfam{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:#6B5E48;margin:1rem 0 .1rem}
+.bizpick .qstypes,.view>.qstypes{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.bizpick .qstype{min-height:52px;padding:.6rem .75rem}
+a.qstype{text-decoration:none}
+.biztable{width:100%;border-collapse:collapse}.biztable th,.biztable td{text-align:left;vertical-align:top;padding:.45rem .3rem;border-top:1px solid #EEE6D8}
+.biztable th{width:38%;font-weight:600}
+/* Cameras and security (security.js) */
+.sec-part summary{cursor:pointer;list-style-position:outside}
+.sec-part h3{font-size:1rem;margin:.9rem 0 .3rem}
+.sec-chips{display:inline-flex;gap:.25rem;flex-wrap:wrap;vertical-align:middle}
+.sec-chips .chip{min-height:26px;font-size:.72rem;text-decoration:none;margin:.1rem 0}
+.sec-nums{display:grid;gap:.35rem;margin:.4rem 0}
+.sec-big{font-size:1.3rem;color:var(--brandy, #b5522b)}
+.sec-two{display:grid;gap:.8rem;grid-template-columns:1fr}
+@media (min-width:720px){.sec-two{grid-template-columns:1fr 1fr}}
+.sec-plan{list-style:none;padding:0;margin:.3rem 0;display:grid;gap:.55rem}
+.sec-plan label{display:flex;gap:.5rem;align-items:flex-start;min-height:44px}
+.sec-plan input{width:22px;height:22px;flex:none;margin-top:.1rem}
+.sec-never{border-left:4px solid var(--red, #b42318);padding-left:.7rem;margin-top:.6rem}
+.sec-who{margin-bottom:.4rem}
+.sec-who p{margin:.15rem 0}
+.sec-lessons{list-style:none;padding:0;margin:.3rem 0;display:grid;gap:.5rem}
+.sec-lessons a{font-weight:700}
+.sec-lede{display:block;margin-top:.25rem;font-weight:400}
+.sec-inputs{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.sec-inputs input{width:100%}
+.sec-why summary{cursor:pointer}
+.card ul.sec-plan,.card ul.sec-lessons{padding-left:0}
+.sec-part details>summary{min-height:28px;padding:.25rem 0;cursor:pointer}
+.sec-chips{margin-left:.35rem}
+/* Teach your store: the big talk button (Dec 9 2026) */
+.btn.knowmic{font-size:1.15rem;min-height:60px;padding:.8em 1.4em;width:100%;justify-content:center}
+.knowempty .row .btn{flex:1 1 auto}
+
+/* One-page emergency plan (staysafe.js #/safetyprint) */
+.pp{background:#fff;color:#111;border:2px solid #1B4332;border-radius:12px;padding:1rem;max-width:8in;font-family:Arial,Helvetica,sans-serif}
+.pp-t{font-size:1.4rem;margin:0 0 .4rem}
+.pp-911{font-size:1.05rem;background:#FFF4E0;border:2px solid #b3261e;border-radius:8px;padding:.5rem .7rem;margin-bottom:.6rem}
+.pp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.5rem}
+.pp-box{border:1px solid #bbb;border-radius:8px;padding:.45rem .6rem}
+.pp-box h2,.pp-where h2{font-size:1rem;margin:0 0 .25rem}
+.pp-box ol{margin:0;padding-left:1.1rem;font-size:.88rem;gap:.15rem}
+.pp-here{margin:.3rem 0 0;font-size:.85rem}
+.pp-where{margin-top:.6rem}.pp-where dl{display:grid;grid-template-columns:max-content 1fr;gap:.15rem .6rem;margin:0;font-size:.88rem}.pp-where dt{font-weight:700}.pp-where dd{margin:0}
+.pp-rules,.pp-foot{font-size:.85rem;margin:.5rem 0 0}.pp-foot{color:#555}
+@media print{.pp{border:none;padding:0;max-width:none}.pp-grid{grid-template-columns:1fr 1fr}.planprint .pp{font-size:11pt}}
+.signsheet.pp{display:block;width:auto;height:auto}
+@media print{.pp .helpq{display:none!important}}
+/* the store's name in the header, with the app's name small beside it */
+.brand .brand-txt{display:grid;gap:.15rem;min-width:0}
+.brand .brand-store{font-size:1.15rem;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand .brand-app{font:600 .62rem/1 var(--body);letter-spacing:.06em;text-transform:uppercase;opacity:.8}
+.nextup .btn.nextdid{background:transparent}
+.nextup.calm .btn.nextdid{color:var(--ink)}
+.nextup .rw-askbox{color:var(--ink)}
+/* Buying budget: restock / already listed / free, one bar */
+.bbbar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line,#e5e1d8);margin:.6rem 0}
+.bbbar span{display:block;height:100%}
+.bb-r{background:var(--pine)}.bb-p{background:var(--mustard)}.bb-f{background:var(--brandy)}

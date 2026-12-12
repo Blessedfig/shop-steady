@@ -1,0 +1,338 @@
+// Owner duties (#/duties, owner only): the standing checklist of everything the owner has to keep doing, plus the
+// owner's own to-dos. Content: duties-data.js (shared, no store named). Christian, Dec 9 2026: "a checklist that
+// doesn't go away but has buildups".
+//
+//   Agenda     Missed (stacked: every missed time is its own line until done or skipped), Today, This week, Coming up,
+//              My to-dos, and "Set these up" (dates only the owner knows). Each line: Done, Skip this one, open its screen.
+//   All duties every duty by how often, with how far the app takes it (Runs by itself / App helps / By hand for now),
+//              what it would take to automate it more, the by-hand steps, the official page and its sources.
+//              Turn one off ("Not mine"), move its day, or add your own recurring duty.
+//   Your answers a few chips decide which duties apply (sales tax schedule, LLC month, rentals, staff...).
+//
+// Nothing disappears: a recurring duty comes back every period, a missed one waits in Missed, a to-do stays until
+// it's done. Some tick themselves when the app can see they happened (detect: receipts logged, estimated tax
+// recorded on Owner pay, a bank deposit on the Safe log, bills paid, bookings seen, Everything at a glance opened).
+// Everything at a glance shows what's missed and due this week, so the owner sees it from Today.
+// Data: state.duties[site] (owner-only area 'duties', supabase/duties.sql): a (answers), done, dates, day, off, mine,
+// todos, seen, since. Nothing here pays, files or sends anything.
+(function(){
+  'use strict';
+  const A = window.SSApp, DD = window.SSDutiesData; if (!A || !DD) return;
+  const {h, head, toast, isoDay, addDays} = A;
+  const S = () => A.state();
+  const isOwner = () => S().tier === 'owner' && (A.demo || !A.sb || A.myRole === 'owner');
+  const today = () => isoDay(new Date());
+  const ymd = (y, m, d) => y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+  const wdOf = iso => new Date(iso+'T12:00:00').getDay();
+  const days = (a, b) => Math.round((new Date(b+'T12:00:00') - new Date(a+'T12:00:00')) / 864e5);
+  const WD = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+  // ---------- state ----------
+  const ST = () => { const s = S(); s.duties = s.duties && typeof s.duties === 'object' ? s.duties : {};
+    const d = s.duties[s.site] = s.duties[s.site] || {};
+    d.a = d.a || {}; d.done = d.done || {}; d.dates = d.dates || {}; d.day = d.day || {}; d.off = d.off || {};
+    d.mine = d.mine || []; d.todos = d.todos || []; d.seen = d.seen || {}; if (!d.since) d.since = today();
+    return d; };
+
+  // ---------- business days (law dates that land on a weekend or federal holiday move to the next business day) ----------
+  const nth = (y, m, wd, n) => { const f = new Date(y, m - 1, 1, 12); const d = 1 + ((wd - f.getDay() + 7) % 7) + (n - 1) * 7; return ymd(y, m, d); };
+  const lastWd = (y, m, wd) => { const l = new Date(y, m, 0, 12); return ymd(y, m, l.getDate() - ((l.getDay() - wd + 7) % 7)); };
+  const observed = iso => { const w = wdOf(iso); return w === 6 ? addDays(iso, -1) : w === 0 ? addDays(iso, 1) : iso; };
+  const HOL = {};
+  function holidays(y){
+    if (HOL[y]) return HOL[y];
+    return HOL[y] = new Set([ymd(y,1,1), nth(y,1,1,3), nth(y,2,1,3), ymd(y,4,16), lastWd(y,5,1), ymd(y,6,19), ymd(y,7,4), nth(y,9,1,1), nth(y,10,1,2), ymd(y,11,11), nth(y,11,4,4), ymd(y,12,25)]
+      .map(observed)); // Apr 16: DC Emancipation Day, which moves the IRS's April 15 when it lands next to a weekend
+  }
+  function bizDay(iso){ let d = iso; for (let i = 0; i < 10; i++){ const w = wdOf(d); if (w !== 0 && w !== 6 && !holidays(+d.slice(0,4)).has(d)) return d; d = addDays(d, 1); } return d; }
+
+  // ---------- what applies ----------
+  function ctx(){
+    const a = ST().a, g = ((S().govpath || {}).a) || {}, st = (S().stays || {})[S().site], units = ((S().upkeep || {})[S().site] || {}).units;
+    const pay = (S().payroll || {}).settings || {}, type = (A.site && A.site().type) || '';
+    const yes = (k, dflt) => (a[k] || dflt) === 'yes';
+    const rentalsGuess = (st && (st.inc || []).length) || (units && units.length) || g.type === 'stays' ? 'yes' : 'no';
+    const entity = a.entity || (g.entity === 'sole' ? 'sole' : g.entity === 'llc' || g.entity === 'have' ? 'llc' : 'llc');
+    const month = +(a.llcMonth || 0);
+    const c = {sells:yes('sells', type === 'services' ? 'no' : 'yes'), cash:yes('cash', 'yes'), rentals:yes('rentals', rentalsGuess),
+      staff:yes('staff', g.hire === 'yes' || pay.anchor ? 'yes' : 'no'), food:yes('food', g.food === 'made' || type === 'cafe' ? 'yes' : 'no'),
+      llc:entity === 'llc', owner:entity !== 'corp', llcQ:month ? Math.ceil(month / 3) : 0,
+      salesTax:a.salesTax || 'unsure', shopifyFiles:a.shopifyFiles || 'unsure'};
+    c.building = yes('building', c.rentals ? 'yes' : 'no') || c.rentals;
+    return c;
+  }
+  const all = () => DD.DUTIES.concat(ST().mine.map(m => Object.assign({area:'me', level:'hand', custom:true, show:() => true,
+    steps:String(m.steps || '').split('\n').map(x => x.trim()).filter(Boolean), why:m.why || '', auto:'Your own duty: the app reminds you.', next:''}, m,
+    m.every === 'week' ? {due:{wd:+(m.wd != null ? m.wd : 1)}} : m.every === 'month' ? {due:{md:+(m.md || 1)}} : {})));
+  const duties = () => { const c = ctx(), d = ST(); return all().filter(x => !d.off[x.id] && x.show(c)); };
+  const lead = x => x.lead || {day:0, week:6, month:10, quarter:30, year:45, years:60}[x.every] || 14;
+
+  // the due dates of duty x between from and to (inclusive), oldest first
+  function dueDates(x, from, to){
+    const d = ST(), c = ctx(), out = [];
+    if (x.every === 'day'){ for (let t = from; t <= to; t = addDays(t, 1)) out.push(t); return out; }
+    if (x.every === 'week'){ const wd = d.day[x.id] != null ? +d.day[x.id] : x.due.wd; let t = addDays(from, (wd - wdOf(from) + 7) % 7); for (; t <= to; t = addDays(t, 7)) out.push(t); return out; }
+    if (x.every === 'month'){ const md = d.day[x.id] != null ? d.day[x.id] : x.due.md;
+      for (let y = +from.slice(0,4), m = +from.slice(5,7); ymd(y, m, 1) <= to; m === 12 ? (y++, m = 1) : m++){
+        const last = new Date(y, m, 0).getDate(), t = ymd(y, m, md === 'last' ? last : Math.min(+md || 1, last)); if (t >= from && t <= to) out.push(t); }
+      return out; }
+    if (x.ownDate || x.every === 'years' || x.custom && x.every === 'year'){ const t = d.dates[x.id]; if (t && t <= to) out.push(t); return out; } // one at a time: ticking it rolls the date on
+    if (x.dates){ for (let y = +from.slice(0,4) - 1; y <= +to.slice(0,4) + 1; y++) (x.dates(y, c) || []).forEach(t => { const b = bizDay(t); if (b >= from && b <= to) out.push(b); }); }
+    return out.sort();
+  }
+
+  // ---------- can the app tell it happened? ----------
+  const DETECT = {
+    glance:(due) => (ST().seen.glance || []).includes(due) ? 'You opened Everything at a glance' : '',
+    deposit:(due) => { const sf = ((S().safe || {})[S().site] || {}).log || []; const x = sf.find(e => e.k === 'deposit' && String(e.at || '').slice(0,10) === due);
+      return x ? 'Bank deposit logged on the Safe log' : ''; },
+    receipts:(due) => { const n = (S().exp || []).filter(e => (!e.site || e.site === S().site) && e.cat !== 'Owner draw' && e.date >= addDays(due, -6) && e.date <= addDays(due, 6)).length;
+      return n ? n+' expense'+(n > 1 ? 's' : '')+' logged that week' : ''; },
+    bills:(due) => { const c = (S().cashflow || {})[S().site]; if (!c || !(c.accounts || []).length || due > today()) return '';
+      const acc = c.accounts, from = addDays(due, -6);
+      if (acc.some(a => a.history && a.history.some(p => p.d >= from && p.d <= addDays(due, 6)))) return 'A payment was logged on Bills';
+      if (due !== today() && due < addDays(today(), -6)) return '';
+      const open = acc.filter(a => a.status === 'past-due' || a.status === 'paused' || (a.due && a.due <= addDays(due, 7) && a.autopay !== 'on' && (+a.min || 0) > 0));
+      return open.length ? '' : 'Nothing on Bills is due or past due without AutoPay'; },
+    bookings:(due) => { const st = (S().stays || {})[S().site]; if (!st) return ''; if (due > today()) return '';
+      return (st.inc || []).some(r => r.seen === false && !r.cancelled) ? '' : 'Every booking has been seen'; },
+    estfed:(due) => est(due, 'fed'), estwi:(due) => est(due, 'wi')
+  };
+  function est(due, to){ const p = (S().payroll || {}).est || [], y = +due.slice(0,4), m = +due.slice(5,7);
+    const [yy, q] = m === 1 ? [y - 1, 'Q4'] : [y, m <= 4 ? 'Q1' : m <= 6 ? 'Q2' : 'Q3'];
+    const x = p.find(e => e.y === yy && e.q === q && e.to === to); return x ? 'Payment recorded on Owner pay ('+A.money(x.amt)+')' : ''; }
+
+  const key = (x, due) => x.id+'|'+due;
+  function stateOf(x, due){
+    const d = ST(), mark = d.done[key(x, due)];
+    if (mark) return {st:mark.skip ? 'skipped' : 'done', by:mark.by || 'you', at:mark.at};
+    const auto = x.detect && DETECT[x.detect] ? DETECT[x.detect](due) : '';
+    return auto ? {st:'done', by:'app', note:auto} : {st:'open'};
+  }
+  function mark(x, due, skip){
+    const d = ST(); d.done[key(x, due)] = {at:today(), by:A.me ? A.me() : 'you', skip:!!skip};
+    if (x.ownDate || x.every === 'years' || (x.custom && x.every === 'year')){ const n = x.n || 1, t = d.dates[x.id]; if (t){ const nx = new Date(t+'T12:00:00'); nx.setFullYear(nx.getFullYear() + n); d.dates[x.id] = isoDay(nx); } }
+    A.save();
+  }
+  function unmark(x, due){ delete ST().done[key(x, due)]; A.save(); }
+
+  // ---------- the agenda ----------
+  // [{x, due, st, kind:'missed'|'today'|'week'|'later'}]; daily duties: today, and missed days of the last week stacked as one line
+  function agenda(horizon){
+    const t0 = today(), d = ST(), out = [], start = d.since > addDays(t0, -400) ? d.since : addDays(t0, -400);
+    duties().forEach(x => {
+      if (x.every === 'day'){
+        const miss = dueDates(x, start > addDays(t0, -7) ? start : addDays(t0, -7), addDays(t0, -1)).filter(due => stateOf(x, due).st === 'open');
+        if (miss.length) out.push({x, due:miss[0], dues:miss, st:{st:'open'}, kind:'missed'});
+        out.push({x, due:t0, st:stateOf(x, t0), kind:'today'}); return;
+      }
+      dueDates(x, start, addDays(t0, Math.max(horizon || 0, lead(x)))).forEach(due => {
+        const st = stateOf(x, due);
+        if (due < t0){ if (st.st === 'open') out.push({x, due, st, kind:'missed'}); return; }
+        if (due === t0) out.push({x, due, st, kind:'today'});
+        else if (due <= addDays(t0, 7)) out.push({x, due, st, kind:'week'});
+        else if (days(t0, due) <= Math.max(lead(x), horizon || 0)) out.push({x, due, st, kind:'later'});
+      });
+    });
+    return out.sort((a, b) => a.due.localeCompare(b.due) || a.x.t.localeCompare(b.x.t));
+  }
+  // what still needs the owner before some duties can come due: a date only they know, or an answer
+  function setupNeeded(){
+    const d = ST(), c = ctx(), out = [];
+    duties().forEach(x => { if ((x.ownDate || x.every === 'years') && !d.dates[x.id]) out.push({x, t:x.t, need:'date'}); });
+    if (c.llc && !c.llcQ && !d.off.llc) out.push({t:'Which month was the LLC formed? (for the annual report date)', need:'answer', q:'llcMonth'});
+    if (c.sells && c.salesTax === 'unsure' && !d.off.salestax) out.push({t:'How often do you file sales tax? Until you say, the list uses quarterly dates.', need:'answer', q:'salesTax',
+      help:'It\'s on your My Tax Account home page, or the letter that came with your seller\'s permit.'});
+    return out;
+  }
+
+  // ---------- to-dos ----------
+  const TD = () => ST().todos;
+  function addTodo(t, due, note){ t = String(t || '').trim(); if (!t) return null; const x = {id:A.uid(), t, due:due || '', note:note || '', created:today(), done:''}; TD().push(x); A.save(); return x; }
+  // "Bring in a list": one per line, "what to do | 2026-12-20 | note" (date and note optional). Same line twice adds once.
+  function importTodos(text){
+    let n = 0; const have = new Set(TD().map(x => x.t.toLowerCase()));
+    String(text || '').split(/\r?\n/).forEach(line => {
+      const [t, d, note] = line.replace(/^\s*(?:[-*•]|\[ ?\]|\d+[.)])\s*/, '').split('|').map(s => (s || '').trim());
+      if (!t || have.has(t.toLowerCase())) return;
+      const due = /^\d{4}-\d\d-\d\d$/.test(d || '') ? d : '';
+      addTodo(t, due, due ? note : [d, note].filter(Boolean).join(' · ')); have.add(t.toLowerCase()); n++; });
+    return n;
+  }
+
+  // ---------- screen pieces ----------
+  const areaOf = id => DD.AREAS.find(a => a[0] === id) || ['', '•', ''];
+  const lvChip = x => h('span',{class:'chip '+(x.level === 'auto' ? 'calm' : x.level === 'half' ? 'amber' : 'grey'), title:DD.LEVEL[x.level][1]}, DD.LEVEL[x.level][0]);
+  const when = (due) => { const n = days(today(), due); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : n < 0 ? A.fmtDate(due)+' ('+(-n)+' days ago)' : WD[wdOf(due)].slice(0,3)+' '+A.fmtDate(due); };
+  const go = x => x.href && A.VIEWS[x.href.slice(2).split('/')[0]] ? h('a',{class:'btn ghost sm',href:x.href},'Open') : x.url ? h('a',{class:'btn ghost sm',href:x.url,target:'_blank',rel:'noopener noreferrer'},(x.urlT || 'Official page')+' ↗') : null;
+
+  function dutyRow(r){
+    const x = r.x, done = r.st.st !== 'open', many = r.dues && r.dues.length > 1;
+    const acts = [];
+    if (!done){
+      acts.push(h('button',{class:'btn sm',type:'button',onclick:() => { (r.dues || [r.due]).forEach(d => mark(x, d)); toast(many ? 'All '+r.dues.length+' marked done' : 'Done. It comes back '+(DD.EVERY[x.every] || '').toLowerCase()+'.'); A.route(); }}, many ? 'Did them all' : 'Done'));
+      if (many && x.every !== 'day') acts.push(h('button',{class:'btn ghost sm',type:'button',onclick:() => { mark(x, r.dues[0]); toast('The oldest is done; '+(r.dues.length - 1)+' still waiting.'); A.route(); }},'Did the oldest'));
+      if (r.kind === 'missed') acts.push(h('button',{class:'btn quiet sm',type:'button',onclick:() => { (r.dues || [r.due]).forEach(d => mark(x, d, true)); toast('Skipped. It stays in the record as skipped.'); A.route(); }}, many ? 'Skip these' : 'Skip this one'));
+    } else if (r.st.by !== 'app') acts.push(h('button',{class:'btn quiet sm',type:'button',onclick:() => { unmark(x, r.due); A.route(); }},'Undo'));
+    const g = go(x); if (g && !done) acts.push(g);
+    return h('li',{class:'dtrow'+(r.kind === 'missed' ? ' late' : '')+(done ? ' did' : '')},
+      h('div',{class:'dttext'}, h('span',{class:'glfrom'}, areaOf(x.area)[1]+' '+areaOf(x.area)[2]+' · '+(DD.EVERY[x.every] || '').toLowerCase()),
+        h('b',null, (done ? '✓ ' : '')+x.t),
+        h('span',{class:'small muted'}, many ? (x.every === 'day' ? 'Missed '+r.dues.length+' days: '+r.dues.map(d => WD[wdOf(d)].slice(0,3)).join(', ') : 'Missed '+r.dues.length+' times: '+r.dues.map(d => A.fmtDate(d)).join(' · ')) : 'Due '+when(r.due)),
+        done ? h('span',{class:'small dtok'}, r.st.by === 'app' ? '🤖 '+r.st.note : r.st.st === 'skipped' ? 'Skipped' : 'Done') : null,
+        !done && x.detect ? h('span',{class:'small muted'}, '🤖 Ticks itself when the app sees it done') : null),
+      acts.length ? h('div',{class:'row dtacts'}, acts) : null);
+  }
+  function todoRow(x){
+    const late = x.due && x.due < today() && !x.done;
+    return h('li',{class:'dtrow'+(late ? ' late' : '')+(x.done ? ' did' : '')},
+      h('div',{class:'dttext'}, h('span',{class:'glfrom'}, '🧭 My to-do'+(x.created ? ' · added '+A.fmtDate(x.created) : '')),
+        h('b',null, (x.done ? '✓ ' : '')+x.t), x.note ? h('span',{class:'small muted'}, x.note) : null,
+        x.due ? h('span',{class:'small muted'}, (x.done ? 'Done '+A.fmtDate(x.done) : 'By '+when(x.due))) : null),
+      h('div',{class:'row dtacts'},
+        x.done ? h('button',{class:'btn quiet sm',type:'button',onclick:() => { x.done = ''; A.save(); A.route(); }},'Undo')
+          : h('button',{class:'btn sm',type:'button',onclick:() => { x.done = today(); A.save(); toast('Done'); A.route(); }},'Done'),
+        !x.done ? h('label',{class:'small dtdate'}, 'By ', h('input',{type:'date',value:x.due || '','aria-label':'Do by date for '+x.t,onchange:e => { x.due = e.target.value; A.save(); A.route(); }})) : null,
+        h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (!confirm('Remove "'+x.t+'" from your to-dos?')) return; ST().todos = TD().filter(y => y !== x); A.save(); A.route(); }},'Remove')));
+  }
+  function list(title, rows, empty, note){
+    return h('section',{class:'card glsec','aria-label':title}, h('h2',null, title, rows.length ? h('span',{class:'glcount'}, ' '+rows.length) : null),
+      note ? h('p',{class:'small muted'}, note) : null,
+      rows.length ? h('ul',{class:'gllist'}, rows) : h('p',{class:'small glclear'}, empty));
+  }
+
+  function tabs(on){
+    return h('div',{class:'gsegs dtseg',role:'tablist','aria-label':'Owner duties'}, [['agenda','Agenda'],['all','All duties'],['answers','Your answers']].map(([k, l]) =>
+      h('a',{class:'gseg'+(on === k ? ' on' : ''),role:'tab','aria-selected':String(on === k),href:'#/duties'+(k === 'agenda' ? '' : '/'+k)}, l)));
+  }
+
+  function agendaView(v){
+    const ag = agenda(), t0 = today();
+    const tds = TD().filter(x => !x.done), tdLate = tds.filter(x => x.due && x.due < t0), tdToday = tds.filter(x => x.due === t0), tdWeek = tds.filter(x => x.due > t0 && x.due <= addDays(t0, 7));
+    const byDuty = {}; ag.filter(r => r.kind === 'missed').forEach(r => { const g = byDuty[r.x.id];
+      if (!g) byDuty[r.x.id] = Object.assign({}, r, {dues:(r.dues || [r.due]).slice()}); else g.dues.push(...(r.dues || [r.due])); });
+    const missed = Object.values(byDuty).sort((a, b) => a.due.localeCompare(b.due)), tday = ag.filter(r => r.kind === 'today'), week = ag.filter(r => r.kind === 'week'), later = ag.filter(r => r.kind === 'later');
+    const nMiss = missed.reduce((s, r) => s + (r.dues ? r.dues.length : 1), 0) + tdLate.length, nToday = tday.filter(r => r.st.st === 'open').length + tdToday.length;
+    v.append(h('p',{class:'glsum'}, !nMiss && !nToday ? 'Nothing missed, nothing left for today.' : [nMiss ? nMiss+' missed' : '', nToday ? nToday+' for today' : ''].filter(Boolean).join(' · ')+'.'));
+
+    // quick add
+    const inp = h('input',{type:'text',name:'t',placeholder:'Add a to-do: call the bank, sign the form…','aria-label':'New to-do',maxlength:'160',autocomplete:'off'});
+    const dt = h('input',{type:'date',name:'d','aria-label':'Do it by (optional)'});
+    const f = h('form',{class:'row dtadd'}, inp, dt, h('button',{class:'btn sm',type:'submit'},'Add'));
+    f.addEventListener('submit', e => { e.preventDefault(); if (addTodo(inp.value, dt.value)){ toast('Added to your to-dos'); A.route(); } });
+    v.append(h('div',{class:'card'}, f, h('p',{class:'small muted'}, 'Only you see your to-dos and duties: they are kept with the owner\'s private records, not shown to managers or staff.')));
+
+    if (missed.length || tdLate.length) v.append(list('Missed', [...tdLate.map(todoRow), ...missed.map(dutyRow)], '', 'Each stays until it\'s done or skipped; a duty missed more than once shows how many times. Nothing drops off by itself.'));
+    v.append(list('Today', [...tdToday.map(todoRow), ...tday.map(dutyRow)], 'Nothing for today.'));
+    v.append(list('This week', [...tdWeek.map(todoRow), ...week.map(dutyRow)], 'A quiet week.'));
+    const su = setupNeeded();
+    if (su.length) v.append(list('Set these up', su.map(s => h('li',{class:'dtrow'}, h('div',{class:'dttext'}, h('b',null, s.t), s.help ? h('span',{class:'small muted'}, s.help) : null),
+      h('div',{class:'row dtacts'}, s.need === 'date' ? dateField(s.x) : h('a',{class:'btn ghost sm',href:'#/duties/answers'},'Answer')))), '', 'A date or answer only you know. Then the reminder comes by itself.'));
+    const anytime = tds.filter(x => !x.due);
+    v.append(list('My to-dos', anytime.map(todoRow), 'No open to-dos without a date. Add one above.', anytime.length ? 'No date yet. Give one a date and it moves into the agenda.' : null));
+    v.append(list('Coming up', [...tds.filter(x => x.due > addDays(t0, 7)).map(todoRow), ...later.map(dutyRow)], 'Nothing in the next few weeks.', 'Bigger deadlines show up early: quarterly ones a month ahead, licenses two months ahead.'));
+    v.append(importBox());
+    const doneTd = TD().filter(x => x.done).sort((a, b) => b.done.localeCompare(a.done));
+    if (doneTd.length) v.append(h('details',{class:'card'}, h('summary',null,'Done to-dos ('+doneTd.length+')'), h('ul',{class:'gllist'}, doneTd.slice(0, 40).map(todoRow))));
+    const next12 = agenda(365).filter(r => r.x.every !== 'day' && r.x.every !== 'week' && r.due >= t0);
+    v.append(h('div',{class:'card'}, h('h2',null,'On your phone\'s calendar'),
+      h('p',{class:'small muted'}, 'The monthly, quarterly and yearly duties for the next 12 months ('+next12.length+'), as one calendar file. Your phone then reminds you even with the app closed.'),
+      h('button',{class:'btn ghost sm',type:'button',onclick:() => A.download('owner-duties.ics','text/calendar',A.toIcs(next12.map(r => ({id:'duty-'+r.x.id, date:r.due, title:r.x.t, note:(r.x.steps || []).join(' · '), link:'#/duties'}))))},'Add the next 12 months to my calendar (.ics)')));
+  }
+  function importBox(){
+    const ta = h('textarea',{rows:'4','aria-label':'To-dos, one per line',placeholder:'One per line. Optional: | YYYY-MM-DD | note\nCall the bank about the old card | 2026-12-15\nSign the vendor form'});
+    const b = h('button',{class:'btn ghost sm',type:'button',onclick:() => { const n = importTodos(ta.value); toast(n ? n+' to-do'+(n > 1 ? 's' : '')+' added' : 'Nothing new to add'); if (n) A.route(); }},'Add these');
+    return h('details',{class:'card'}, h('summary',null,'Bring in a list of to-dos'), h('p',{class:'small muted'}, 'Paste a list from notes or an email. Lines you already have are skipped.'), ta, b);
+  }
+  function dateField(x){
+    const d = ST();
+    return h('label',{class:'small dtdate'}, x.every === 'years' ? 'Expires ' : 'Next due ', h('input',{type:'date',value:d.dates[x.id] || '','aria-label':'Next date for '+x.t,
+      onchange:e => { if (e.target.value) d.dates[x.id] = e.target.value; else delete d.dates[x.id]; A.save(); A.route(); }}));
+  }
+
+  function allView(v){
+    const d = ST(), c = ctx();
+    v.append(h('p',{class:'small muted'}, 'Every duty the app knows for a business like yours. Each one says how far the app takes it today, and what it would take to automate it more. Dates and rules checked '+A.fmtDate(DD.CHECKED)+'; re-checked each December.'));
+    const counts = {auto:0, half:0, hand:0}; duties().forEach(x => counts[x.level]++);
+    v.append(h('div',{class:'card dtlevels'}, Object.entries(DD.LEVEL).map(([k, [t, why]]) => h('p',{class:'small'}, lvChip({level:k}), ' '+counts[k]+' · '+why))));
+    Object.entries(DD.EVERY).forEach(([ev, label]) => {
+      const xs = all().filter(x => x.every === ev && x.show(c)); if (!xs.length) return;
+      v.append(h('section',{class:'card glsec','aria-label':label}, h('h2',null, label),
+        h('div',{class:'dtcat'}, xs.map(x => dutyCard(x, d)))));
+    });
+    const hidden = all().filter(x => !x.show(c));
+    if (hidden.length) v.append(h('p',{class:'small muted'}, 'Not shown, from Your answers: '+hidden.map(x => x.t).join(' · ')+'.'));
+    v.append(addOwn());
+  }
+  function dutyCard(x, d){
+    const off = !!d.off[x.id];
+    const src = (x.src || []).map(k => DD.SRC[k]).filter(Boolean);
+    const dayPick = x.every === 'week' ? h('label',{class:'small'}, 'Day ', h('select',{'aria-label':'Day of the week for '+x.t, onchange:e => { d.day[x.id] = +e.target.value; A.save(); A.route(); }},
+        WD.map((w, i) => h('option',{value:i, selected:(d.day[x.id] != null ? +d.day[x.id] : x.due.wd) === i}, w))))
+      : x.every === 'month' ? h('label',{class:'small'}, 'Day of the month ', h('select',{'aria-label':'Day of the month for '+x.t, onchange:e => { d.day[x.id] = e.target.value === 'last' ? 'last' : +e.target.value; A.save(); A.route(); }},
+        [...Array.from({length:28}, (_, i) => i + 1), 'last'].map(n => h('option',{value:n, selected:String(d.day[x.id] != null ? d.day[x.id] : x.due.md) === String(n)}, n === 'last' ? 'Last day' : n))))
+      : x.ownDate || x.every === 'years' || (x.custom && x.every === 'year') ? dateField(x) : null;
+    const next = dueDates(x, today(), addDays(today(), 400))[0];
+    return h('details',{class:'dtduty'+(off ? ' off' : '')},
+      h('summary',null, h('span',null, areaOf(x.area)[1]+' ', h('b',null, x.t), off ? h('span',{class:'small muted'},' (not mine)') : next ? h('span',{class:'small muted'},' · next '+when(next)) : null), lvChip(x)),
+      x.why ? h('p',null, h('b',null,'Why: '), x.why) : null,
+      h('p',{class:'small'}, h('b',null,'What the app does: '), x.auto || ''),
+      x.next ? h('p',{class:'small'}, h('b',null,'Automate it: '), x.next) : null,
+      (x.steps || []).length ? h('div',null, h('b',{class:'small'}, x.level === 'auto' ? 'If you ever do it by hand:' : 'By hand, for now:'), h('ol',{class:'small'}, x.steps.map(s => h('li',null,s)))) : null,
+      h('div',{class:'row dtacts'}, dayPick, go(x),
+        h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (off) delete d.off[x.id]; else d.off[x.id] = true; A.save(); A.route(); }}, off ? 'Turn back on' : 'Not mine'),
+        x.custom ? h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (!confirm('Delete your duty "'+x.t+'"?')) return; d.mine = d.mine.filter(m => m.id !== x.id); A.save(); A.route(); }},'Delete') : null),
+      src.length ? h('div',{class:'small muted'}, 'Sources, checked '+A.fmtDate(DD.CHECKED)+':', h('ul',{class:'dtsrc'}, src.map(s => h('li',null, h('a',{href:s.u,target:'_blank',rel:'noopener noreferrer'}, s.t))))) : null);
+  }
+  function addOwn(){
+    const t = h('input',{type:'text',name:'t',required:true,maxlength:'120',placeholder:'Water the plants, check the basement sump…','aria-label':'Your duty'});
+    const ev = h('select',{name:'e','aria-label':'How often'}, ['week','month','year'].map(k => h('option',{value:k}, DD.EVERY[k])));
+    const steps = h('textarea',{name:'s',rows:'2',placeholder:'Steps, one per line (optional)','aria-label':'Steps'});
+    const f = h('form',{class:'dtown'}, t, h('div',{class:'row'}, ev, h('button',{class:'btn sm',type:'submit'},'Add my duty')), steps);
+    f.addEventListener('submit', e => { e.preventDefault(); const x = {id:'my-'+A.uid(), t:t.value.trim(), every:ev.value, steps:steps.value, wd:1, md:1};
+      if (!x.t) return; if (x.every === 'year') ST().dates[x.id] = addDays(today(), 30); ST().mine.push(x); A.save(); toast('Added. It comes back '+DD.EVERY[x.every].toLowerCase()+'.'); A.route(); });
+    return h('section',{class:'card','aria-label':'Add your own duty'}, h('h2',null,'Add your own recurring duty'), h('p',{class:'small muted'}, 'For anything that comes back on a schedule and isn\'t listed. It joins the agenda and stacks up if missed, like the others.'), f);
+  }
+
+  function answersView(v){
+    const a = ST().a, c = ctx();
+    v.append(h('p',{class:'small muted'}, 'These decide which duties show and their dates. The app guesses from your other screens until you answer.'));
+    DD.QUESTIONS.forEach(([k, q, opts]) => {
+      if (k === 'llcMonth' && !c.llc) return; if ((k === 'salesTax' || k === 'shopifyFiles') && !c.sells) return;
+      const cur = a[k] != null ? a[k] : k === 'sells' ? (c.sells ? 'yes' : 'no') : k === 'rentals' ? (c.rentals ? 'yes' : 'no') : k === 'staff' ? (c.staff ? 'yes' : 'no') : k === 'building' ? (c.building ? 'yes' : 'no') : k === 'food' ? (c.food ? 'yes' : 'no') : k === 'cash' ? (c.cash ? 'yes' : 'no') : k === 'entity' ? (c.llc ? 'llc' : c.owner ? 'sole' : 'corp') : k === 'salesTax' ? c.salesTax : k === 'shopifyFiles' ? c.shopifyFiles : '';
+      v.append(h('div',{class:'card dtq'}, h('b',null, q), h('div',{class:'seg',role:'group','aria-label':q}, opts.map(([val, l]) =>
+        h('button',{type:'button','aria-pressed':String(String(cur) === String(val)),onclick:() => { a[k] = val; A.save(); A.route(); }}, l)))));
+    });
+  }
+
+  function view(v){
+    const sub = (location.hash.split('/')[2] || 'agenda');
+    v.append(head('Owner · '+A.site().name, 'Owner duties', 'The standing list of what you keep doing to run the business, the building and the taxes, plus your own to-dos. Missed ones stay until done.'));
+    if (!isOwner()){ v.append(A.needLevel('owner', 'Owner duties')); return; }
+    v.append(tabs(sub));
+    if (sub === 'all') allView(v); else if (sub === 'answers') answersView(v); else agendaView(v);
+  }
+
+  // ---------- for Everything at a glance (owner only): missed, today and this week ----------
+  function forGlance(){
+    if (!isOwner() || !A.viewOn('duties')) return [];
+    const t0 = today(), out = [];
+    const miss = {};
+    agenda().filter(r => r.st.st === 'open' && r.kind !== 'later' && r.x.id !== 'glance').forEach(r => {
+      if (r.kind === 'missed'){ const m = miss[r.x.id] = miss[r.x.id] || {x:r.x, n:0, first:r.due}; m.n += r.dues ? r.dues.length : 1; return; }
+      if (r.x.every !== 'day') out.push({kind:'do', due:r.due, from:'Owner duties', href:'#/duties', t:r.x.t}); });
+    // missed ones as one line, so they don't crowd out a vendor's cancel date; the duties screen has them all
+    const ms = Object.values(miss).sort((a, b) => a.first.localeCompare(b.first)), n = ms.reduce((s, m) => s + m.n, 0);
+    if (n) out.push({kind:'problem', due:'', from:'Owner duties', href:'#/duties', t:'Missed: '+n+' owner dut'+(n > 1 ? 'ies' : 'y'),
+      sub:ms.slice(0, 3).map(m => m.x.t+(m.n > 1 ? ' ×'+m.n : '')).join(' · ')+(ms.length > 3 ? ' · and '+(ms.length - 3)+' more' : '')});
+    TD().filter(x => !x.done && x.due && x.due <= addDays(t0, 7)).forEach(x => out.push({kind:x.due < t0 ? 'problem' : 'do', due:x.due < t0 ? '' : x.due, from:'My to-dos', href:'#/duties', t:x.t}));
+    return out;
+  }
+  function saw(what){ const d = ST(), t = today(), l = d.seen[what] = d.seen[what] || []; if (l.includes(t)) return; l.push(t); d.seen[what] = l.slice(-14); A.save(); }
+
+  A.register({id:'duties', name:'Owner duties', what:'Owner only. The standing checklist of everything the owner keeps doing (daily to yearly: deposits, receipts, bills, estimated and sales tax, licenses, rentals), with missed ones stacked until done, what ticks itself, what it would take to automate each, and the owner\'s own to-dos.', tiers:['owner'],
+    views:{duties:{t:'Owner duties', ic:'📋', render:view, area:'home', group:'Start here', min:'owner'}}});
+  Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('duties')) t.modules.push('duties'); });
+  if (A.addScreenTips) A.addScreenTips({duties:'Missed ones stay until you do or skip them. All duties says how to automate each one.'});
+  window.SSDuties = {ctx, duties, dueDates, agenda, stateOf, mark, setupNeeded, addTodo, importTodos, forGlance, saw, bizDay, holidays, DETECT};
+})();

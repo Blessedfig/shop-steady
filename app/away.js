@@ -1,0 +1,212 @@
+// "Need a decision?" — the owner's stand-in (Christian, Dec 7 2026): "program this thing to be able to replace you in
+// case something bad happens to you or you need to be somewhere else." A newborn at home, a sick day, a manager out:
+// staff ask the app first, and it answers the way the owner set it up, within the owner's limits. Only real
+// emergencies reach the owner.
+//   Owner side: limits (refunds, discounts, making it right, special orders, supplies, closing early), an "I'm away"
+//     switch with who's in charge and when they're back, a "before you go" check built from what the app already
+//     knows (store rules, How we do it here, who to call, skill levels), and "While you were away": every decision
+//     staff made, to look over in one sitting.
+//   Staff side: tap the situation. Inside the limit: "Yes, you can", logged. Over it: who to ask and what to tell the
+//     customer. A rule covers it: the rule and its why. Emergency: 911 first, then the call order. Anything else:
+//     the store's own know-how, then it waits on the owner's list.
+// Storage: handbook[site].away (settings, everyone reads) and handbook[site].awayLog (anyone adds). No pay or private
+// notes here: staff phones read this area.
+(function(){
+  const A = window.SSApp, R = window.SSReferee; if (!A || !R) return;
+  const {h, head, toast, uid, isoDay, money} = A;
+  const S = () => A.state();
+  const isMgr = () => A.RANK[S().tier] >= A.RANK.manager && (A.demo || !A.myRole || A.RANK[A.myRole] >= A.RANK.manager);
+  const HB = () => { const s = S(); s.handbook = s.handbook || {}; const x = s.handbook[s.site] = s.handbook[s.site] || {};
+    x.away = x.away || {}; x.away.lim = Object.assign({}, R.LIMIT_DEFAULTS, x.away.lim || {}); x.awayLog = Array.isArray(x.awayLog) ? x.awayLog : []; x.contacts = x.contacts || []; return x; };
+  const AW = () => HB().away;
+  const today = () => isoDay(new Date());
+  const awayNow = () => { const a = AW(); return !!(a.on && (!a.until || a.until >= today())); };
+  const owner = () => AW().who || 'The owner';
+  const inCharge = () => AW().charge || 'the person in charge';
+  const fmtLim = (k, v) => k === 'discount' ? v+'%' : money(+v || 0);
+  let pick = null, jump = false;
+
+  // A return asks about the real case first: condition, how long ago, receipt (round 4 bots: the refund answer only
+  // checked the dollar limit and said "Yes" to a read paperback with no receipt). Uses the store's returns rule, or the
+  // starter rule until the owner writes one.
+  function returnHelp(r){
+    const start = (R.RULES.find(x => x[0] === 'returns') || [])[2] || '';
+    const q = {cond:null, when:null, rec:null}, out = h('div',{role:'status'});
+    const Q = [['cond','How is it?',[['new','Like new or unopened'],['used','Looks read or used']]],
+      ['when','When did they buy it?',[['in','In the last 30 days'],['old','Longer ago, or not sure']]],
+      ['rec','Proof they bought it here?',[['yes','Receipt, or I found it under their name'],['gift','Gift receipt (it was a present)'],['no','No receipt']]]];
+    // How to actually do it on the register (round 5: "it says store credit but not how").
+    const how = h('p',{class:'small'}, h('b',null,'On the register: '), 'Orders → find the sale (name, date or receipt number) → Return → pick the item → refund it to store credit or a gift card, or the way they paid. No sale to find? Sell them a gift card for the amount, and write why in the note below.');
+    const say = () => {
+      if (!q.cond || !q.when || !q.rec) return out.replaceChildren();
+      const full = q.cond === 'new' && q.when === 'in' && q.rec === 'yes', gift = q.rec === 'gift' && q.cond === 'new';
+      out.replaceChildren(h('div',{class:'msg'}, h('b',null, full ? 'Full refund, the way they paid. ' : gift ? 'Store credit, or swap it for another book. ' : 'Store credit. '),
+        full ? 'Then check the amount below against your limit.' : gift ? 'The money goes to the person who has the gift, not back to the buyer\'s card.' : q.rec === 'no' ? 'No receipt: first try their name on Customer pickup. Not found? Store credit at today\'s price, said kindly: "I can do store credit for it today."'
+          : 'Say it kindly: "I can give you store credit for it today." If they push back, take their name and number and the owner gets back to them.'), how,
+        h('p',{class:'small'}, 'They don\'t want store credit? Stay kind: "I understand. Let me get the owner to look at it." Then tap ', h('a',{href:'#/needowner'},'I need the owner'), '.'));
+    };
+    return h('div',{class:'card soft'}, h('p',{class:'small'}, h('b',null, r ? 'Store rule: ' : 'Starter rule (the owner can change it in Store rules): '), r ? r.rule : start),
+      ...Q.map(([k, t, opts]) => h('div',{class:'seg',role:'group','aria-label':t}, h('span',{class:'small'}, t+' '),
+        opts.map(([v, lab]) => h('button',{type:'button','aria-pressed':'false',onclick:e => { q[k] = v; e.currentTarget.parentNode.querySelectorAll('button').forEach(b => { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); say(); }}, lab)))),
+      out);
+  }
+
+  // ---------- staff: tap the situation ----------
+  function answerFor(sit){
+    const [id, ic, t, kind, key] = sit, a = AW(), lim = a.lim, box = h('div',{class:'card away',role:'status'}, h('h2',null, ic+' '+t));
+    const log = (o) => { HB().awayLog.unshift(Object.assign({id:'w'+uid(), at:new Date().toISOString(), by:A.me(), sit:id, seen:false}, o)); HB().awayLog.splice(200); A.save(); };
+    const ownerLc = () => owner() === 'The owner' ? 'the owner' : owner();
+    const escal = awayNow() ? 'Ask '+inCharge()+' (call or text). If they can\'t be reached, tell the customer: "I\'ll have '+owner()+' get back to you by '+(a.until ? A.fmtDate(a.until) : 'the next business day')+'." Take their name and number below.'
+      : 'Ask '+ownerLc()+' or '+inCharge()+' before you say yes.';
+    if (kind === 'limit'){
+      const L = +lim[key] || 0, amt = h('input',{type:'number',min:'0',step:key === 'discount' ? '1' : '0.01',inputmode:'decimal','aria-label':key === 'discount' ? 'Discount in percent' : 'Amount in dollars',placeholder:key === 'discount' ? '%' : '$'});
+      const note = h('input',{maxlength:'200',placeholder:'What it was for, customer\'s name and number if they\'re waiting'});
+      const out = h('div');
+      box.append(h('p',null, L ? 'Up to '+fmtLim(key, L)+' is yours to decide. The owner set this so you don\'t have to wait.' : 'The owner hasn\'t set a limit for this, so it needs a yes from them or '+inCharge()+'.'),
+        h('div',{class:'grid g2'}, h('label',{class:'f'}, key === 'discount' ? 'How much off (%)' : 'How much', amt), h('label',{class:'f'},'Note', note)),
+        h('button',{class:'btn',type:'button',onclick:() => { const v = +amt.value || 0; if (!v) return toast('Enter the amount');
+          const ok = v <= L, n = note.value.trim(); log({amt:v, note:n, ok, lim:L});
+          // Over the limit used to dead-end at "ask the owner" (round 5): now say what you CAN do and send it in one tap.
+          const send = ok || !A.ownerAsk ? null : h('button',{class:'btn sm',type:'button',onclick:e => { A.ownerAsk(t+': '+fmtLim(key, v)+' asked, over the '+fmtLim(key, L)+' limit.'+(n ? ' '+n : ''), true); e.currentTarget.disabled = true; e.currentTarget.textContent = 'Sent to the owner ✓'; }}, 'Send to the owner (needed today)');
+          out.replaceChildren(h('div',{class:'msg'+(ok ? '' : ' err')}, ok ? h('b',null,'Yes, go ahead. ') : h('b',null,'That\'s over the '+fmtLim(key, L)+' limit. '),
+            ok ? 'It\'s written down for the owner to see. Nobody needs to call anyone.'
+              : h('span',null, L ? 'You can offer up to '+fmtLim(key, L)+' now, on your own: "I can do '+fmtLim(key, L)+' today, and I\'ll ask the owner about the rest." ' : '', escal), send)); }},'Check'), out);
+      const rid = key === 'refund' ? 'returns' : key === 'discount' ? 'discount' : null, r = rid && A.storeRules && A.storeRules().find(x => x.sid === rid);
+      if (key === 'refund') box.insertBefore(returnHelp(r), box.children[1]);
+      else if (r) box.append(h('p',{class:'small'}, h('b',null,'Store rule: '), r.rule, r.you ? ' Why: '+r.you : ''));
+    } else if (kind === 'rule'){
+      const r = A.storeRules && A.storeRules().find(x => x.sid === key);
+      box.append(r ? h('div',null, h('p',null, h('b',null,'The store rule: '), r.rule), r.you ? h('p',{class:'small'}, h('b',null,'Why: '), r.you) : null)
+        : h('p',null, (R.RULES.find(x => x[0] === key) || [])[2] || ''), h('p',{class:'small muted'}, awayNow() ? inCharge()+' is in charge today.' : ''));
+      const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
+      if (/^(building|lockout|firstaid)$/.test(key) && on.text) box.append(h('p',null, h('b',null,'Who to text: '), on.text));
+      if (key === 'lockout' && on.solo) box.append(h('p',{class:'small'}, h('b',null,'The owner wrote: '), on.solo));
+      if (id === 'sick'){ const sch = A.VIEWS.schedule && A.viewOn('schedule'); if (sch) box.append(h('a',{class:'btn ghost sm',href:'#/schedule'},'See who could cover')); }
+      if (id === 'money' && A.VIEWS.till && A.viewOn('till')) box.append(h('a',{class:'btn ghost sm',href:'#/till'},'Open the cash drawer screen'));
+      box.append(noteForm(log, 'Write down what happened (optional)'));
+    } else if (kind === 'close'){
+      const e = lim.early;
+      box.append(h('p',null, e === 'yes' ? 'Yes, you can close early when it isn\'t safe to stay open or nobody can cover. Put a sign on the door, update the hours online if you can, and write it here.'
+        : e === 'no' ? 'The store stays open on its posted hours. If it isn\'t safe (weather, a threat), safety comes first: close, and call '+inCharge()+'.'
+        : 'Ask '+inCharge()+' first. If nobody answers and it isn\'t safe to stay open, safety comes first: close and write it here.'), noteForm(log, 'Why and what time you closed'));
+    } else if (kind === 'emergency'){
+      const calls = HB().contacts.filter(c => c.name);
+      box.append(h('p',null, h('b',null,'If anyone could get hurt, or there\'s fire, gas, a break-in or a threat: call 911 first.'), ' Can\'t call? Text 911 where your county takes texts, or ask anyone nearby to call for you. Then text the owner.'),
+        h('ol',null, h('li',null,'911'), awayNow() && a.reach !== 'none' ? h('li',null, owner()+(a.phone ? ' · '+a.phone : '')+' (emergencies always reach them)') : null,
+          h('li',null, inCharge()), calls.map(c => h('li',null, c.role+': '+c.name+(c.phone ? ' · '+c.phone : '')))),
+        A.VIEWS.handbook ? h('a',{class:'btn ghost sm',href:'#/handbook'},'Who to call for what') : null, noteForm(log, 'What happened (after everyone is safe)'));
+    } else if (kind === 'ask'){
+      box.append(h('p',null,'Vendors and deliveries wait for '+inCharge()+' or the owner. Be friendly, take the rep\'s card or photo the packing slip, and don\'t sign for anything damaged without writing "damaged" on it.'),
+        A.VIEWS.checkin && A.viewOn('checkin') ? h('a',{class:'btn ghost sm',href:'#/checkin'},'Check in a delivery') : null, noteForm(log, 'Who came, or what was wrong'));
+    } else {
+      const q = h('input',{maxlength:'200',placeholder:'What do you need to know?'}), out = h('div');
+      box.append(h('div',{class:'row'}, q, h('button',{class:'btn sm',type:'button',onclick:() => {
+        const t = q.value.trim(); if (!t) return; const hits = window.SSKnow && SSKnow.search ? SSKnow.search(t).slice(0, 3) : [];
+        log({note:t, ok:null}); if (A.knowAsk) A.knowAsk(t);
+        const loc = A.askLocal && A.askLocal(t); // the built-in answers (card reader down, a big bill, returns...)
+        out.replaceChildren(loc ? h('div',{class:'msg'}, h('p',null, loc.say()), loc.href ? h('a',{class:'btn ghost sm',href:loc.href}, 'Open '+loc.t+' ›') : null) : '',
+          hits.length ? h('div',null, h('p',null,'Here\'s how the store does it:'), hits.map(x => h('a',{class:'btn ghost sm',href:'#/know/'+x.id}, x.t))) : '',
+          loc || hits.length ? '' : h('div',{class:'msg'}, h('b',null,'Safe thing to say now: '), '"Good question. Let me check with the owner and get back to you today. Can I get your name and number?"'),
+          h('p',{class:'small'}, (loc || hits.length ? 'Written down for the owner too. ' : 'Written down for the owner. ')+'If it can\'t wait: '+escal),
+          A.ownerAsk ? h('button',{class:'btn sm',type:'button',onclick:e => { A.ownerAsk(t, true, !(loc || hits.length)); const b = e.currentTarget; b.disabled = true; b.textContent = 'Sent to the owner ✓ '+A.fmtTime(new Date().toISOString()); b.after(h('p',{class:'small',role:'status'}, 'Sent. The owner gets it on their phone and it is on their list. Their answer shows under I need the owner > My questions.')); }},'Send to the owner now (needed today)') : null);
+        out.scrollIntoView({block:'nearest'}); }},'Ask')), out);
+    }
+    return box;
+  }
+  function noteForm(log, label){
+    const t = h('input',{maxlength:'300',placeholder:label});
+    return h('div',{class:'row'}, t, h('button',{class:'btn quiet sm',type:'button',onclick:e => { if (!t.value.trim()) return toast('Write a few words first'); log({note:t.value.trim(), ok:null}); t.value = ''; e.target.textContent = 'Written ✓'; }},'Save note'));
+  }
+
+  // ---------- owner: limits, away switch, before you go, while you were away ----------
+  function ownerPart(v){
+    const a = AW(), ppl = (A.teamNow ? A.teamNow() : []);
+    const f = h('form',{class:'card grid'}, h('h2',null,'Your limits'), h('p',{class:'small muted'},'What anyone working can decide without asking you, whether you\'re here or not. Set them once; staff see "yes, go ahead" inside them.'),
+      h('div',{class:'grid g2'}, R.SITUATIONS.filter(s => s[3] === 'limit').map(s => h('label',{class:'f'}, s[5], h('input',{type:'number',min:'0',name:s[4],value:String(a.lim[s[4]])})))),
+      h('label',{class:'f'},'Closing early', h('select',{name:'early'}, [['ask','Ask the person in charge first'],['yes','They can decide (safety or no cover)'],['no','Stay open on posted hours']].map(([k, t]) => h('option',{value:k,selected:a.lim.early === k}, t)))),
+      h('button',{class:'btn sm',type:'submit'},'Save limits'));
+    f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); R.SITUATIONS.filter(s => s[3] === 'limit').forEach(s => a.lim[s[4]] = Math.max(0, +d.get(s[4]) || 0)); a.lim.early = String(d.get('early')); A.save(); toast('Saved'); A.route(); });
+
+    const w = h('form',{class:'card grid'}, h('h2',null, awayNow() ? '🌙 You\'re away' : 'Going away?'),
+      h('p',{class:'small muted'},'A newborn, a sick day, a trip, or a manager out: switch this on and everyone sees who\'s in charge and that the app answers first.'),
+      h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'on',checked:!!a.on}), 'I\'m away'),
+      h('label',{class:'f'},'Back on', h('input',{type:'date',name:'until',value:a.until || ''})),
+      h('label',{class:'f'},'Your name as staff know it', h('input',{name:'who',maxlength:'40',value:a.who || String(A.me()).split(/[ @]/)[0]})),
+      h('label',{class:'f'},'Who\'s in charge', h('select',{name:'charge'}, h('option',{value:''},'(the most senior person working)'), ppl.filter(p => p.tier !== 'owner').map(p => h('option',{value:p.n,selected:a.charge === p.n}, p.n)))),
+      h('label',{class:'f'},'Reach you for', h('select',{name:'reach'}, [['emergency','Emergencies only'],['over','Emergencies, and anything over the limits'],['none','Nothing: the person in charge decides']].map(([k, t]) => h('option',{value:k,selected:(a.reach || 'emergency') === k}, t)))),
+      h('label',{class:'f'},'Number for emergencies (optional)', h('input',{type:'tel',name:'phone',maxlength:'30',value:a.phone || '',autocomplete:'off'})),
+      h('button',{class:'btn sm',type:'submit'},'Save'));
+    w.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(w);
+      Object.assign(a, {on:!!d.get('on'), until:String(d.get('until') || ''), who:String(d.get('who') || '').trim(), charge:String(d.get('charge') || ''), reach:String(d.get('reach')), phone:String(d.get('phone') || '').trim(), at:new Date().toISOString(), by:A.me()});
+      A.save(); toast(a.on ? 'Everyone sees it on Today. Go rest.' : 'Welcome back.'); A.route(); });
+    v.append(ready(), f, w, review());
+  }
+  // Before you go: what the stand-in can answer from, built from what's already in the app.
+  function ready(){
+    const rules = A.storeRules ? A.storeRules().length : 0, know = A.knowCorpus ? A.knowCorpus().length : 0, calls = HB().contacts.filter(c => c.name).length;
+    const ch = AW().charge, lv = t => ch && A.skills ? A.skills.levelOf(ch, t) : 0, core = ['opening','closing','drawer'].filter(t => lv(t) >= 3).length;
+    const items = [[rules >= 5, rules+' store rules written', '#/rules', 'Write rules'], [know >= 5, know+' how-tos in How we do it here', '#/teach', 'Teach your store'],
+      [calls >= 2, calls+' people on the who-to-call list', '#/handover', 'Add who to call'], [!!ch && core === 3, ch ? ch+' can open, close and count the drawer alone ('+core+' of 3)' : 'Nobody picked to be in charge', '#/skills', 'Skill levels']];
+    const done = items.filter(x => x[0]).length;
+    return h('div',{class:'card'}, h('h2',null,'Before you go · '+done+' of '+items.length), h('p',{class:'small muted'},'The app can only stand in for what it knows. Each of these makes it answer more, and call you less.'),
+      h('div',{class:'list'}, items.map(([ok, t, href, label]) => h('div',{class:'item row'}, h('span',null,(ok ? '✓ ' : '○ ')+t), ok ? null : A.VIEWS[href.slice(2)] ? h('a',{class:'btn ghost sm',href}, label) : null))),
+      A.VIEWS.independence ? h('p',{class:'small'}, h('a',{href:'#/independence'},'Could the store run without you? The full check')) : null);
+  }
+  function review(){
+    const L = HB().awayLog, open = L.filter(x => !x.seen);
+    const c = h('div',{class:'card'}, h('h2',null,'While you were away'+(open.length ? ' · '+open.length+' to look over' : '')));
+    if (!L.length){ c.append(h('p',{class:'small muted'},'Nothing yet. Every decision staff make here shows up in this list.')); return c; }
+    const sitT = id => (R.SITUATIONS.find(s => s[0] === id) || [null, '', id])[2];
+    c.append(h('div',{class:'list'}, L.slice(0, 30).map(x => h('div',{class:'item'+(x.seen ? ' muted' : '')},
+      h('span',{class:'small muted'}, A.fmtTime(x.at)+' · '+x.by+' · '+sitT(x.sit)), h('p',null, (x.amt ? (x.ok ? '✓ ' : '⚠ over limit · ')+fmtLim((R.SITUATIONS.find(s => s[0] === x.sit) || [])[4], x.amt)+' · ' : '')+(x.note || '')),
+      !x.seen ? h('button',{class:'linkbtn small',type:'button',onclick:() => { x.seen = new Date().toISOString(); A.save(); A.route(); }},'Seen') : null))),
+      open.length > 1 ? h('button',{class:'btn ghost sm',type:'button',onclick:() => { open.forEach(x => x.seen = new Date().toISOString()); A.save(); A.route(); }},'Mark all seen') : null,
+      h('p',{class:'small muted'},'If the same question keeps coming up, make it a store rule or raise the limit, and it stops reaching you.'));
+    return c;
+  }
+
+  let lastParam = '';
+  function view(v){
+    const a = AW();
+    // #/away/<situation> opens that answer directly (links from Customer pickup and Ask)
+    const prm = A.param(); if (prm && prm !== lastParam && R.SITUATIONS.some(x => x[0] === prm)){ pick = prm; jump = true; } lastParam = prm;
+    v.append(head('Today', 'Need a decision?', awayNow() ? owner()+' is away'+(a.until ? ' until '+A.fmtDate(a.until) : '')+'. '+(a.charge ? a.charge+' is in charge. ' : '')+'Tap what\'s going on; the app answers the way the owner set it up.'
+      : 'Tap what\'s going on. The app answers the way the owner set it up, so you don\'t have to wait for anyone.'));
+    // 33 situations by round 8: a word box narrows them (the grid stays whole when it is empty)
+    const grid = h('div',{class:'sit-grid',role:'group','aria-label':'What\'s going on'}, R.SITUATIONS.map(s => h('button',{type:'button','data-sit':s[0],'aria-pressed':String(pick === s[0]),onclick:() => { pick = pick === s[0] ? null : s[0]; jump = !!pick; A.route(); }}, h('span',{'aria-hidden':'true'}, s[1]), s[2])));
+    const find = h('input',{type:'search',placeholder:'Type a word: card, child, tax, hold…','aria-label':'Find what\'s going on',autocomplete:'off'});
+    find.addEventListener('input', () => { const w = find.value.trim().toLowerCase().split(/\s+/).filter(x => x.length > 1);
+      grid.querySelectorAll('button').forEach(b => { const st = R.SITUATIONS.find(x => x[0] === b.dataset.sit), rule = (R.RULES.find(x => x[0] === st[4]) || [])[2] || '';
+        b.hidden = !!w.length && st[0] !== 'other' && !w.some(x => (st[2]+' '+rule).toLowerCase().includes(x)); }); });
+    v.append(h('label',{class:'f'}, find), grid);
+    const s = pick && R.SITUATIONS.find(x => x[0] === pick);
+    // The answer opens where the eye is (zero-experience test, Dec 10: it drew far below the tapped button).
+    if (s){ const ans = answerFor(s); ans.classList.add('away-ans'); ans.setAttribute('tabindex','-1'); v.append(ans);
+      if (jump){ jump = false; setTimeout(() => { ans.scrollIntoView({block:'start', behavior:'smooth'}); ans.focus({preventScroll:true}); }, 30); } }
+    // What I decided today, so a "written down for the owner" is something you can see (round 5: "I can't find it").
+    const mine = HB().awayLog.filter(x => x.by === A.me() && String(x.at).slice(0, 10) === new Date().toISOString().slice(0, 10)).slice(0, 8);
+    if (mine.length) v.append(h('section',{class:'card','aria-label':'What you decided today'}, h('h2',null,'What you decided today'),
+      h('ul',{class:'list'}, mine.map(x => { const st = R.SITUATIONS.find(y => y[0] === x.sit) || [];
+        return h('li',null, h('span',null, (st[2] || x.sit)+(x.amt ? ': '+fmtLim(st[4], x.amt) : '')+(x.note ? ' · '+x.note : '')), ' ',
+          h('span',{class:'chip'+(x.ok === false ? ' amber' : '')}, x.ok === false ? 'Over the limit' : x.seen ? 'Owner saw it' : 'Written down')); })),
+      h('p',{class:'small muted'},'The owner sees these too.')));
+    if (isMgr()) ownerPart(v);
+  }
+  // The card on Today (and the Front desk home) while the owner is away; for the owner, what waits for them.
+  function card(){
+    if (!A.VIEWS.away || !A.viewOn('away')) return null;
+    if (isMgr() && S().tier === 'owner'){ const n = HB().awayLog.filter(x => !x.seen).length; if (!n || awayNow()) return null;
+      return h('div',{class:'card away'}, h('h2',null,'While you were away'), h('p',null, n+' decision'+(n > 1 ? 's' : '')+' made by the team, ready to look over.'), h('a',{class:'btn sm',href:'#/away'},'Look over')); }
+    if (!awayNow()) return null; const a = AW();
+    return h('div',{class:'card away',role:'note'}, h('h2',null,'🌙 '+owner()+' is away'+(a.until ? ' until '+A.fmtDate(a.until) : '')),
+      h('p',null, (a.charge ? a.charge+' is in charge. ' : '')+'Before you call anyone, ask the app: refunds, discounts, call-ins, closing early and more are already decided.'),
+      h('a',{class:'btn sm',href:'#/away'},'Need a decision?'));
+  }
+  A.awayCard = card; A.awayNow = awayNow;
+  A.homeHooks.push(v => { if (S().tier === 'staff') return; const c = card(); if (c) v.prepend(c); });
+  A.register({id:'away', name:'Need a decision?', what:'The owner\'s stand-in: staff tap the situation and get the owner\'s answer within the owner\'s limits; an "I\'m away" switch with who\'s in charge; every decision logged for the owner to look over.', tiers:['staff','lead','manager','owner'],
+    views:{away:{t:'Need a decision?', ic:'🙋', render:view, area:'home', group:'Run the shift'}}});
+  Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('away')) t.modules.push('away'); });
+  if (A.addScreenTips) A.addScreenTips({away:'Tap what\'s going on. Inside the owner\'s limits the answer is yes; over them, it says who to ask and what to tell the customer.'});
+  A.badges.away = () => awayNow() ? {t:owner()+' away', hot:true} : null;
+})();

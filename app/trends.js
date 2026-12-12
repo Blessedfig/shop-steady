@@ -174,7 +174,7 @@
     if (keepBtn && kp && kp.v1 >= r.keep) keepBtn.disabled = true;
     return h('div',{class:'item trend'},
       h('b',null, '#' + r.rank + ' ', r.series, r.isNew ? h('span',{class:'chip'}, 'New for you') : null),
-      h('span',{class:'row small'}, h('span',{class:'chip ' + c[1], title:c[2]}, c[0]), h('span',{class:'chip ' + rt[1], title:r.route.note || ''}, rt[0]), h('span',{class:'muted'}, (r.pub ? r.pub + ' · ' : '') + 'order through ' + r.route.via)),
+      h('span',{class:'row small'}, h('span',{class:'chip ' + c[1], title:c[2]}, c[0]), h('span',{class:'chip ' + rt[1], title:r.route.note || ''}, rt[0]), h('span',{class:'muted'}, (r.pub ? r.pub + ' · ' : '') + 'order through ' + r.route.via), window.SSMix && SSMix.chip ? SSMix.chip(r.series + ' Vol. 1', '', r.keep) : null),
       h('ul',{class:'small'}, r.why.map(w => h('li',null, w.k === 'store' ? '🏪 ' : w.k === 'fit' ? '🎯 ' : '🌎 ', w.t, w.url ? [' ', h('a',{href:w.url, target:'_blank', rel:'noopener noreferrer'}, 'source')] : null))),
       h('p',{class:'small'}, h('b',null, 'Keep ' + r.keep + ' of ' + r.start), r.other > 1 ? ', ' + r.other + ' of later volumes' : '', kp ? ' (keep-in-stock now says ' + kp.v1 + ')' : '', '. ', r.conf === 'low' ? 'Try one first.' : ''),
       r.coming.length ? h('div',{class:'guard', role:'status'}, r.coming.slice(0, 4).map(l => h('p',{class:'guard-line'}, h('b',null,'⚠ '), K() ? K().lineText(l) : 'Already ordered ' + l.qty)), r.coming.length > 4 ? h('p',{class:'small'}, '…and ' + (r.coming.length - 4) + ' more lines. ' + r.comingQty + ' copies in all.') : null) : null,
@@ -200,14 +200,14 @@
         h('div',{class:'card'},
           h('p',null, shown.length + ' series ranked. ' + rows.filter(r => r.conf === 'high').length + ' sure, ' + rows.filter(r => r.isNew).length + ' you don\'t carry yet, ' + coming + ' already on order.'),
           fav.length ? h('p',{class:'small'}, 'Your customers lean toward: ' + fav.join(', ') + '.') : null,
-          h('p',{class:'small muted'}, sales ? 'Sales: Shopify, last 28 days.' : isMgr() && !A.demo ? 'Sales from Shopify couldn\'t be read, so the keep-in-stock notes stand in for them.' : 'Sales come from the keep-in-stock notes (a manager or owner sees live Shopify sales).',
+          h('p',{class:'small muted'}, sales && sales.length ? 'Sales: Shopify, last 28 days.' : sales ? 'No Shopify sales came in for the last 28 days (is Shopify connected? Stock > Shopify), so the keep-in-stock notes stand in for them.' : isMgr() && !A.demo ? 'Sales from Shopify couldn\'t be read, so the keep-in-stock notes stand in for them.' : 'Sales come from the keep-in-stock notes (a manager or owner sees live Shopify sales).',
             ' Outside charts checked ' + A.fmtDate(D().CHECKED) + '.'),
           h('div',{class:'row'}, h('label',{class:'small'}, 'Show ', filter),
             h('button',{class:'btn ghost sm', type:'button', onclick:() => A.download('what-will-sell-' + today() + '.csv', 'text/csv', A.toCsv([['Rank','Series','Publisher','Score','Confidence','Keep (first vol)','Keep (later vols)','Start with','Already on order','Order through','Route status','Why'],
               ...shown.map(r => [r.rank, r.series, r.pub, r.score, r.conf, r.keep, r.other, r.start, r.comingQty, r.route.via, r.route.status, r.why.map(w => w.t).join(' | ')])]))}, 'Download (.csv)'))),
-        K() ? K().partialBanner() : null,
+        ...[K() ? K().partialBanner() : null, // replaceChildren prints a null as the word "null"
         list,
-        scorecard(), settings(), sourcesCard());
+        A.townNotesCard ? A.townNotesCard() : null, scorecard(), settings(), sourcesCard()].filter(Boolean));
     };
     paint(salesCache && salesCache.rows);
     if (isMgr() && !A.demo && !(salesCache && salesCache.at === today())) loadSales().then(s => { if (s && v.isConnected) paint(s); });
