@@ -260,7 +260,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.fill('.away-ans input[placeholder="What do you need to know?"]', 'zzq a question nobody wrote down');
   await page.locator('.away-ans button', { hasText: /^Ask$/ }).first().click(); await page.waitForTimeout(400);
   t = await txt();
-  ok(/Safe thing to say now/.test(t) && /Send to the owner now/.test(t) && !/Ask The owner/.test(t), 'nothing written: a safe line to say and one tap to the owner');
+  ok(/If a customer is waiting, say/.test(t) && /Send to the owner now/.test(t) && !/Ask The owner/.test(t), 'nothing written: a safe line to say and one tap to the owner');
   await page.locator('.away-ans button', { hasText: 'Send to the owner now' }).first().click(); await page.waitForTimeout(300);
   ok(/Sent to the owner ✓/.test(await txt()) && /Their answer shows under I need the owner/.test(await txt()), 'sending to the owner says it was sent and where the answer shows');
 
@@ -304,6 +304,17 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('button', { hasText: 'Tell the owner now' }).first().click(); await page.waitForTimeout(300);
   await shot('beginner-saved-tellowner-phone');
   ok(/Sent to the owner ✓/.test(await txt()), 'Tell the owner now confirms');
+
+  // 12. Council-backed (Dec 12): when Ask has no answer, a line to say to a waiting customer and an optional call back.
+  await page.evaluate(() => { location.hash = '#/ask'; SSApp.route(); }); await page.waitForTimeout(400);
+  await page.fill('textarea[aria-label="Your question"]', 'Do we plow the alley behind the building ourselves?');
+  await page.locator('main button', { hasText: /^Ask$/ }).first().click(); await page.waitForTimeout(2500);
+  t = await txt();
+  ok(/If a customer is waiting, say:/.test(t) && /as soon as I can/.test(t), 'no answer still gives a line to say to the customer');
+  await page.fill('input[aria-label="Their name and number"]', 'Pat 715-555-0100');
+  await page.locator('button', { hasText: 'Save for a call back' }).first().click(); await page.waitForTimeout(300);
+  ok(/Saved for the owner ✓/.test(await txt()), 'call back saved for the owner');
+  await shot('beginner-ask-holdline-phone');
 
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();

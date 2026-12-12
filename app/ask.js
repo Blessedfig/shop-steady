@@ -21,6 +21,8 @@
   // How-to questions the app already answers step by step (zero-experience test, Dec 10: "which button for cash?" got a
   // vague answer). These are answered right here, from the same steps the screen shows, without using a question.
   // The store's own rule for a Need a decision? situation, else the starter rule
+  A.SAFE_SAY =
+    '"Good question. Let me check with the owner and get back to you as soon as I can. Can I get your name and number?"';
   const ruleSay = id => {
     const sit = ((window.SSReferee || {}).SITUATIONS || []).find(x => x[0] === id),
       key = (sit && sit[4]) || id,
@@ -219,6 +221,7 @@
         chat.push({
           role: 'assistant',
           content: "Ask answers from your store's real data once you sign in. In the demo it can't look anything up.",
+          say: q,
         });
         return;
       }
@@ -261,6 +264,7 @@
             "Money or customer calls (refunds, returns, checks, a lost child, a short drawer) are in Need a decision?, with the owner's own answers. Can't wait? Use I need the owner.",
           link: { href: '#/away', t: 'Need a decision?' },
           fail: true,
+          say: kept ? q : '',
         });
         return;
       }
@@ -273,6 +277,7 @@
           content: "This one isn't written down for your store yet, so I added it to the owner's list.",
           link: { href: '#/away', t: 'Need a decision?' },
           fail: true,
+          say: q,
         });
       }
       A.timing && A.timing.unit(1);
@@ -281,6 +286,50 @@
       btn.disabled = false;
       draw(box);
     }
+  }
+  // No answer yet, but a customer may be standing there (round 8: "the customer is standing there; a 'what to tell
+  // them meanwhile' line would help"). Council check Dec 12 (ai-council/run-2026-12-12-loop): build it, promise
+  // "as soon as I can" not "today", label it for when a customer is waiting, and keep the name and number optional.
+  function holdLine(m) {
+    const who = h('input', {
+      type: 'text',
+      maxlength: '80',
+      'aria-label': 'Their name and number',
+      placeholder: 'Name and number (optional)',
+    });
+    const save = h(
+      'button',
+      {
+        class: 'btn sm ghost',
+        type: 'button',
+        onclick: () => {
+          const c = who.value.trim();
+          if (!c) {
+            A.toast('Type their name and number first, or skip it.');
+            return;
+          }
+          if (A.knowAsk) A.knowAsk('Call back ' + c + ' about: ' + m.say);
+          m.saved = c;
+          save.disabled = true;
+          save.textContent = 'Saved for the owner ✓';
+          who.disabled = true;
+        },
+      },
+      'Save for a call back',
+    );
+    if (m.saved) {
+      who.value = m.saved;
+      who.disabled = true;
+      save.disabled = true;
+      save.textContent = 'Saved for the owner ✓';
+    }
+    return h(
+      'div',
+      { class: 'msg' },
+      h('b', null, 'If a customer is waiting, say: '),
+      A.SAFE_SAY,
+      h('div', { class: 'row' }, who, save),
+    );
   }
   function draw(box) {
     box.replaceChildren(
@@ -293,6 +342,7 @@
                 ? h('span', { class: 'small muted' }, 'You')
                 : h('span', { class: 'small muted ask-who' }, A.emote('june', 'happy', 32), 'Ask'),
               h('p', { style: 'white-space:pre-wrap' }, m.content),
+              m.say ? holdLine(m) : null,
               m.link ? h('a', { class: 'btn sm', href: m.link.href }, 'Open ' + m.link.t + ' ›') : null,
             ),
           )

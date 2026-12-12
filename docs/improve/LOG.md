@@ -135,3 +135,8 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - New app/storesim.js, #/sim (People > Training and files, and linked from Practice rooms). Five pretend days that unlock with 2 stars: A quiet Tuesday, Saturday rush, Holiday week, The owner is away (owner calls cost points), Owner for a day (50% margin, prepay vendors).
 - Events: sales where you type the change (uses the real change helper), odd amounts, big bills, and choices checked against the store's own rules (Store rules first, else the starter rule). Feedback shows the rule; the results card links missed rules to Need a decision?.
 - Made-up money, fresh mix each play, best scores kept on the device only (localStorage ss-sim); no store data changes. Test: tests/storesim-test.js. sw v165.
+
+## Dec 12, 1:43 PM pass (first evidence + council pass)
+- Proposal: when Ask has no answer (bot round 8: "the customer is standing there; a 'what to tell them meanwhile' line would help"), show "If a customer is waiting, say:" with a safe line, plus an optional name-and-number box that saves a call back for the owner.
+- Evidence: Maister 1985 (unexplained waits feel longer), Katz & Martin 1989; indirect, plus the bot report.
+- Council (Claude reviewer; other AIs not reached this pass) + referee: build, with changes: "as soon as I can" not "today", label it for when a customer is waiting, contact optional. Built that way (ask.js holdLine + A.SAFE_SAY, away.js uses the same line). Test: beginner-fixes §12. sw v166.
