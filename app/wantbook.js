@@ -600,6 +600,7 @@
     return 'Amazon or by hand (no account for this publisher)';
   }
 
+  let justSaved = null; // the request just saved, for one tap to the owner
   const NEED = [
     ['today', 'Today', 0],
     ['tmr', 'Tomorrow', 1],
@@ -864,6 +865,53 @@
             '. Check it, then carry on.',
         ),
       );
+    if (justSaved && Date.now() - justSaved.at < 30 * 60000) {
+      const j = justSaved,
+        line =
+          'Special order to look up: ' +
+          j.ask +
+          ' for ' +
+          (j.name || 'a customer') +
+          (j.contact ? ', ' + j.contact : '') +
+          (j.needBy ? ', needed by ' + A.fmtDate(j.needBy) : '') +
+          (j.paid ? ', $' + j.paid.toFixed(2) + ' deposit taken' : ', no deposit');
+      v.append(
+        h(
+          'div',
+          { class: 'card soft', role: 'status' },
+          h('p', null, h('b', null, 'Saved. '), line + '.'),
+          j.sent
+            ? h('p', { class: 'small' }, 'Sent to the owner ✓')
+            : A.ownerAsk
+              ? h(
+                  'button',
+                  {
+                    class: 'btn sm',
+                    type: 'button',
+                    onclick: () => {
+                      A.ownerAsk(line, true);
+                      j.sent = true;
+                      redraw();
+                    },
+                  },
+                  'Tell the owner now (needed today)',
+                )
+              : null,
+          h(
+            'button',
+            {
+              class: 'linkbtn small',
+              type: 'button',
+              onclick: () => {
+                justSaved = null;
+                redraw();
+              },
+            },
+            'Start a new one',
+          ),
+        ),
+      );
+    }
     // 1. needed by
     v.append(
       h(
@@ -1172,6 +1220,15 @@
                     // needBy goes in its own field (round 4: "(needed by Dec 12, 2026)" in the text got cut to "Dec ·").
                     const extra = { needBy: d.needBy || '', paid: +d.paid || 0 };
                     if (A.jotAdd(d.ask, d.name, d.contact, extra)) {
+                      // keep a one-tap "tell the owner" after the form clears (round 8: the hint vanished on save)
+                      justSaved = {
+                        at: Date.now(),
+                        ask: d.ask,
+                        name: d.name,
+                        contact: d.contact,
+                        needBy: d.needBy,
+                        paid: +d.paid || 0,
+                      };
                       dropDraft();
                       d.paid = null;
                       d.cands = null;
@@ -1901,7 +1958,7 @@
             'p',
             { class: 'small' },
             h('b', null, 'Soon: '),
-            'needed in the next few days, so tap I need the owner (Needed today) once it is saved.',
+            'needed in the next few days: after you save, tap Tell the owner now.',
           )
         : null,
     );

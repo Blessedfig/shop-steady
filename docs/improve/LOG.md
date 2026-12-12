@@ -127,3 +127,6 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 
 ## Dec 11 1:43 PM pass – "wordless buttons" were the test driver
 - Rounds 4-8 bots reported paid-out/drop buttons and Home tiles with "(no words)". Those are real labeled buttons inside closed sections (Paid out, Drop, More); the driver listed hidden elements with empty innerText. Driver now skips anything inside a closed <details> or not rendered; Home lookall shows 0 wordless controls. Not an app change.
+
+## Dec 11 9:43 PM pass – saved request keeps a "Tell the owner now"
+- Round 8: "tap I need the owner once it is saved" vanished when the form cleared, so bots retyped the order. After saving, a card repeats the details (item, name, phone, needed-by, deposit) with one tap to tell the owner (Needed today). beginner-fixes-test §11; sw v164.

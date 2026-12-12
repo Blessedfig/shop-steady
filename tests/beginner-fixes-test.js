@@ -292,6 +292,18 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(ch2.parts.join() === '2 $1 bills,2 quarters' && ch2.steps.join() === ['$17.75', '$18.00', '$19.00', '$20.00'].join(), 'make change counts up from the total (' + ch2.steps.join(' ') + ')');
   await open('staff', '#/wantbook');
   ok(/Tomorrow \(\w{3} \d+\)/.test(await txt()), 'Tomorrow shows its weekday');
+  // after saving a request (lookup down or not found), one tap tells the owner with the details
+  await page.locator('button', { hasText: /^Tomorrow/ }).first().click(); await page.waitForTimeout(200);
+  await page.fill('textarea[aria-label="What did they ask for"]', 'zzq some book nobody lists');
+  await page.fill('input[aria-label="Customer name"]', 'Pat Test'); await page.fill('input[aria-label="Phone or email"]', '715-555-0100');
+  await page.locator('button', { hasText: 'Find it' }).first().click(); await page.waitForTimeout(2500);
+  const saveReq = page.locator('button', { hasText: 'Save it as a request' });
+  if (await saveReq.count()){ await saveReq.first().click(); await page.waitForTimeout(500); }
+  t = await txt();
+  ok(/Special order to look up: zzq some book nobody lists for Pat Test/.test(t) && /needed by/.test(t) && /Tell the owner now/.test(t), 'after saving, the details stay with a Tell the owner now button');
+  await page.locator('button', { hasText: 'Tell the owner now' }).first().click(); await page.waitForTimeout(300);
+  await shot('beginner-saved-tellowner-phone');
+  ok(/Sent to the owner ✓/.test(await txt()), 'Tell the owner now confirms');
 
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();
