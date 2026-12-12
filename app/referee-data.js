@@ -121,7 +121,7 @@
       'A clear rule means no haggling and no guessing in front of a line.',
       'Honouring the tag keeps trust; fixing it stops the next mix-up.',
       'Not a discipline rule.'],
-    ['giftcard', 'Money', 'A customer asks what\'s left on a gift card: 1. Look it up on the register (gift card balance). 2. Show them the screen or tell them. 3. Can\'t check it: take their name and number, write down only the card\'s last 4 digits, and tell the owner.',
+    ['giftcard', 'Money', 'A customer asks what\'s left on a gift card: 1. Find the card in the store\'s gift card list (most are written down, not in the register). 2. Show them what\'s left, or tell them. 3. Not on the list: look it up on the register (gift card balance). 4. Using it today: take off what they spend and write the new amount and the date on the list. 5. Can\'t find it anywhere: take their name and number, write down only the card\'s last 4 digits, and tell the owner.',
       'Showing the screen answers it without any back and forth.',
       'Gift cards bring people back; a quick answer keeps that good.',
       'Not a discipline rule.'],
