@@ -123,8 +123,13 @@
   const passed = (p, i) => { const d = DAYS[i], w = wk(p); if (d.solo) return !!(w.solo && w.solo.ok); if (d.auto && d.auto(p)) return true; return !!(w.pass[i] && w.pass[i].ok); };
   const shownName = p => (wk(p).share.name ? p.who : wk(p).guest ? 'Our guest challenger' : 'A new hire');
 
+  // Round 11 (4 of 6 bots): only the challenge button counted. Now every route to the owner lands here (the button,
+  // Ask, Need a decision? > Something else, I need the owner), once per question a day: same words, same day, one ask.
+  const askKey = t => String(t || '').replace(/^(TODAY: |Call back .*? about: )/, '').trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   function ask(p, why, gap) {
-    wk(p).asks.push(Object.assign({ at: new Date().toISOString(), day: dayOf(p), why: String(why || '').slice(0, 200) }, gap ? { gap: true } : {}));
+    const w = wk(p), day = dayOf(p), k = askKey(why), same = k && w.asks.find(a => a.day === day && askKey(a.why) === k);
+    if (same) { if (gap && !same.gap) { same.gap = true; A.save(); } return; }
+    w.asks.push(Object.assign({ at: new Date().toISOString(), day, why: String(why || '').replace(/^TODAY: /, '').slice(0, 200) }, gap ? { gap: true } : {}));
     A.save();
   }
   function helped(p) { const w = wk(p), d = isoDay(new Date()); w.helped[d] = (+w.helped[d] || 0) + 1; A.save(); }
@@ -359,17 +364,45 @@
           hint: ['roscoe', 'Money, then doors, then alarm. Lock the money up before anyone could walk in on it.'],
           learn: 'Money first so it\'s never out with the door unlocked; the alarm last so you don\'t set it off yourself.' },
       ] },
+    // Round 11: the right answer was always the longest, and "Not quite" showed the right answer's reason, not why
+    // the pick fell short. Now each choice has its own reason (why, same order as a), choices are about the same
+    // length, and the right one (first in data) is shuffled on screen.
     whatifs: { t: 'What-ifs', ic: '⚡', story: 'Five things go wrong on a normal Tuesday. The store already decided most of the answers. Pick what you\'d do.',
       locks: [
-        { t: 'The short drawer', q: 'You count out and you\'re $7 short.', a: ['Count again slowly (with someone if anyone is there), then log it with a note', 'Put in $7 of your own money so the drawer matches and nobody has to worry', 'Check the register\'s cash sales total first, then just write the $7 short in the count and leave the note box empty', 'Take $7 out of tomorrow\'s float so tonight balances, and tell the owner in the morning'],
+        { t: 'The short drawer', q: 'You count out and you\'re $7 short.',
+          a: ['Count again slowly, then log the $7 short with a note', 'Put in $7 of your own money so the drawer matches tonight', 'Take $7 from tomorrow\'s float so tonight\'s count balances', 'Leave it, since $7 is small and drawers even out by Friday'],
+          why: ['A recount catches most mistakes, and an honest note lets the owner spot a pattern. Being short is fixable; hiding it is the problem.',
+            'This hides the mistake, so nobody learns where the $7 went. You never pay for the store\'s drawer.',
+            'This moves the hole to tomorrow and makes two counts wrong instead of one.',
+            'Drawers don\'t fix themselves. Even a small short gets logged, so a pattern can be found.'],
           learn: 'Mistakes happen and get fixed; hiding them is the problem. A note today saves an argument next month.' },
-        { t: 'The order that isn\'t there', q: 'A customer says their order should be in. You can\'t find it.', a: ['Look them up on Customer pickup, then promise a call by a set time and tell the owner', 'Tell them it\'s probably arriving tomorrow, since most orders take about a week', 'Offer to reorder it right now so it\'s definitely coming', 'Tell them it must have been lost in the mail and reorder it'],
+        { t: 'The order that isn\'t there', q: 'A customer says their order should be in. You can\'t find it.',
+          a: ['Look them up on Customer pickup, then promise a call by a set time', 'Say it\'s probably coming tomorrow, since most orders take a week', 'Reorder it right away so it\'s coming, and tell them it\'s sorted', 'Tell them it was likely lost in the mail and to come back next week'],
+          why: ['The record shows if it came in. Most "lost" orders are on the receiving table, and a set time to call keeps their trust while you look. Tell the owner if it is really missing.',
+            'That\'s a guess. If it\'s wrong, they come back for nothing and trust the store less.',
+            'It may be sitting on the receiving table already. Look first, or the store pays for two.',
+            'That blames the mail without checking. Look it up first; it\'s often already here.'],
           learn: 'Most "lost" orders are on the receiving table. A set time to call back keeps their trust while you look.' },
-        { t: 'The pocket', q: 'You think someone just put something in their pocket.', a: ['Stay friendly, offer help near them, note what you saw, tell the owner', 'Ask them politely to empty their pockets before they leave', 'Quietly stand by the door so they know you saw', 'Follow them outside to get the store\'s description of the car'],
+        { t: 'The pocket', q: 'You think someone just put something in their pocket.',
+          a: ['Stay friendly, offer help near them, note what you saw, tell the owner', 'Ask them politely to empty their pockets before they leave the store', 'Stand in front of the door so they can\'t leave without paying', 'Follow them out to their car and write down the license plate'],
+          why: ['Friendly attention stops most theft, and a note gives the owner what they need to decide what\'s next.',
+            'You might be wrong, and staff can\'t search anyone. Accusing a customer can turn ugly fast.',
+            'Blocking the door can start a fight and is a legal risk. Let them go and write it down.',
+            'Chasing puts you at risk and leaves the store alone. Nothing on the shelf is worth you getting hurt.'],
           learn: 'Friendly attention stops most theft. Never block, accuse or chase: nothing on the shelf is worth you getting hurt.' },
-        { t: 'Lights out', q: 'The power goes out in the middle of the afternoon.', a: ['Keep everyone calm and safe, take cash sales on paper, message the owner', 'Ask everyone to leave, lock up and go home: nobody can buy anything', 'Take card numbers on paper and run them when the power is back', 'Keep selling on the card reader: it has a battery and will catch up'],
+        { t: 'Lights out', q: 'The power goes out in the middle of the afternoon.',
+          a: ['Keep everyone calm and safe, take cash sales on paper, message the owner', 'Ask everyone to leave, lock up and go home, since nobody can buy anything', 'Write down card numbers on paper and run them when the power is back', 'Keep taking cards on the reader: it has a battery and will catch up later'],
+          why: ['Safety first, then a paper record so no sale is lost, then the owner. If it gets dark or unsafe, close and say so.',
+            'Not first: if it\'s light and safe, the store can stay open for cash. Close only if it isn\'t safe, and tell the owner.',
+            'Never write card numbers down. It breaks the card rules and puts the customer\'s money at risk.',
+            'Without internet the card can\'t be checked. If it\'s declined later, the store loses the sale. Cash on paper is safe.'],
           learn: 'Safety, then a paper record so no sale is lost, then the owner. The emergency page says who else to call.' },
-        { t: 'Over your limit', q: 'An upset customer wants a refund that\'s over the amount you\'re allowed to give.', a: ['Listen, say what you can do now, and use "Need a decision?" for the rest', 'Give the full refund: one upset customer costs more than the money', 'Explain kindly that the store policy doesn\'t allow it, and offer store credit for the full amount', 'Tell them the owner will call, and give nothing until then'],
+        { t: 'Over your limit', q: 'An upset customer wants a refund that\'s over the amount you\'re allowed to give.',
+          a: ['Listen first, then send it to the owner on "Need a decision?" with their number', 'Give the full refund anyway: one upset customer costs more than the money', 'Say kindly the policy won\'t allow it, and offer store credit for all of it', 'Tell them nothing can be done today and they should come back another time'],
+          why: ['The customer feels heard, the owner makes the call that is theirs, and with a number to call they hear back.',
+            'Your limit is the owner\'s answer, already given. Going past it makes a call that is theirs to make.',
+            'Store credit for the full amount is still over your limit, and saying no decides for the owner.',
+            'That sends them away upset with no plan. Take their number and get the owner\'s answer.'],
           learn: 'Listening first takes the heat out. Your limit is the owner\'s answer, already given; the rest goes to them, with the customer\'s number.' },
       ] },
   };
@@ -388,7 +421,18 @@
     const done = g.answered[g.i];
     const next = () => { g.i++; A.route(); };
     const reveal = good => { g.answered[g.i] = good ? 'right' : 'wrong'; if (good) g.right++; A.route(); };
-    if (done) {
+    const picks = g.pick = g.pick || {};
+    if (done && L.why) {
+      // Round 11 (zv62): the choices stay on screen after a pick, marked, each with its own reason.
+      const mine = picks[g.i], best = L.a[0];
+      card.append(h('ul', { class: 'rw-choices rw-marked' }, mix(L.a, g.i + 7).map(x => h('li', { class: x === best ? 'rw-best' : x === mine ? 'rw-mine' : null },
+        x === mine || x === best ? h('div', { class: 'rw-tags' }, x === mine ? h('span', { class: 'chip' + (x === best ? ' calm' : ' amber') }, 'Your pick') : null,
+          x === best ? h('span', { class: 'chip calm' }, 'Best answer') : null) : null, h('span', null, x)))),
+        h('div', { class: 'msg' + (done === 'right' ? '' : ' err') }, done === 'right' ? h('p', null, '✓ Right. ' + L.why[0])
+          : [h('p', null, h('b', null, 'Not quite. '), mine && L.a.includes(mine) ? L.why[L.a.indexOf(mine)] : ''), h('p', null, h('b', null, 'Best answer: '), L.why[0])]),
+        h('p', { class: 'small muted' }, L.learn),
+        h('button', { class: 'btn', type: 'button', onclick: next }, g.i + 1 < room.locks.length ? 'Next' : 'Finish'));
+    } else if (done) {
       card.append(h('div', { class: 'msg' + (done === 'right' ? '' : ' err') }, done === 'right' ? '✓ ' + (id === 'closing' ? 'Unlocked. ' : 'Right. ') : 'Not quite. ', L.learn),
         h('button', { class: 'btn', type: 'button', onclick: next }, g.i + 1 < room.locks.length ? 'Next' : 'Finish'));
     } else if (L.n != null) {
@@ -404,7 +448,7 @@
           else { picked.length = 0; toast('Not that one yet. Start over from the first step.'); A.route(); } } }, x))));
     } else {
       card.append(h('div', { class: 'rw-choices' }, mix(L.a, g.i + (id === 'closing' ? 1 : 7)).map(x => h('button', { class: 'btn ghost', type: 'button', onclick: () => {
-        if (x === L.a[0]) reveal(true); else if (id !== 'whatifs') toast('Not quite. Try again, or take a hint.'); else reveal(false); } }, x))));
+        picks[g.i] = x; if (x === L.a[0]) reveal(true); else if (id !== 'whatifs') toast('Not quite. Try again, or take a hint.'); else reveal(false); } }, x))));
     }
     if (!done && L.hint) card.append(g.hints[g.i] ? mentor(L.hint[0], L.hint[1])
       : h('button', { class: 'btn quiet sm', type: 'button', onclick: () => { g.hints[g.i] = true; g.stars = Math.max(1, g.stars - 1); A.route(); } }, '💡 Hint from ' + WHO[L.hint[0]] + ' (costs a star)'));
@@ -485,5 +529,7 @@
   // Home's "Do this next" card offers it too (round 3: four of four bots only found it on the challenge page).
   const askHere = near => { const p = myWeek(); if (p) askBox(near.closest('main') || document.body, p, near); };
   const logAsk = (why, gap) => { const p = myWeek(); if (p) ask(p, why, gap); }; // I need the owner (frontdesk.js) counts here too
+  // Everything that puts a question on the owner's list (Ask, Something else, I need the owner) counts once too.
+  if (A.knowAsk && !A.knowAsk.week) { const kAsk = A.knowAsk; A.knowAsk = (q, ...r) => { const out = kAsk(q, ...r); logAsk(q); return out; }; A.knowAsk.week = true; }
   A.runWeek = { DAYS, ROOMS, score, passed, wk, myWeek, askHere, logAsk };
 })();

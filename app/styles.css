@@ -1294,3 +1294,10 @@ a.qstype{text-decoration:none}
 .bbbar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line,#e5e1d8);margin:.6rem 0}
 .bbbar span{display:block;height:100%}
 .bb-r{background:var(--pine)}.bb-p{background:var(--mustard)}.bb-f{background:var(--brandy)}
+/* What-ifs: the choices stay after a pick, marked (round 11) */
+.card ul.rw-marked{list-style:none;padding:0;margin:.6rem 0;display:grid;gap:.4rem}
+.rw-marked li{padding:.55rem .7rem;border:1px solid var(--line);border-radius:10px;color:var(--muted)}
+.rw-marked li.rw-best{border-color:var(--calm);color:var(--ink);background:var(--calm-soft)}
+.rw-marked li.rw-mine{border-color:var(--amber);color:var(--ink)}
+.rw-marked .rw-tags{display:flex;gap:.3rem;margin-bottom:.35rem}
+.rw-marked .rw-best .chip.calm{background:var(--calm);color:#fff}
