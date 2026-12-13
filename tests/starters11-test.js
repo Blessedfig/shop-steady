@@ -79,7 +79,7 @@ const WORDS = [['charge', 'favor'], ['charger', 'favor'], ['phone', 'favor'], ['
   await page.fill('input[aria-label="Their phone"]', '715-555-0199');
   await page.fill('input[aria-label="When they can work"]', 'weekends');
   await page.locator('button', { hasText: 'Save for the owner' }).click(); await page.waitForTimeout(300);
-  ok(/Saved for the owner ✓/.test(await txt()) && /will call you/.test(await txt()), 'job: saved, with the line to say');
+  ok(/Saved for the owner ✓/.test(await txt()) && /we have your number/.test(await txt()), 'job: saved, with the line to say');
   ok(asks.some(q => /Sam Test/.test(q) && /715-555-0199/.test(q) && /weekends/.test(q)), 'job: name, phone and when go to the owner');
   const logged = await page.evaluate(() => { const s = SSApp.state(); return (s.handbook[s.site].awayLog || []).some(x => x.sit === 'job'); });
   ok(logged, 'job: shows under While you were away');

@@ -131,15 +131,16 @@
     }
     return box;
   }
-  // Someone wants a job (round 11: a shy 16-year-old had nowhere to put the name). Goes on the owner's list.
+  // Someone wants a job (round 11: a shy 16-year-old had nowhere to put the name). Owner's answer (Dec 13): not hiring,
+  // wishes he could afford a worker. A name left anyway goes on the owner's list for later.
   function jobForm(log){
     const f = (lab, a) => { const i = h('input', Object.assign({maxlength:'80','aria-label':lab}, a)); return [h('label',{class:'f'}, lab, i), i]; };
     const [l1, nm] = f('Their name', {autocomplete:'off'}), [l2, ph] = f('Their phone', {type:'tel',autocomplete:'off'}), [l3, wh] = f('When they can work', {placeholder:'e.g. weekends, after 3 on school days'});
-    return h('div',{class:'card soft'}, h('h3',null,'Save it for the owner'), l1, l2, l3,
+    return h('div',{class:'card soft'}, h('h3',null,'If they want to leave a name, in case that changes'), l1, l2, l3,
       h('button',{class:'btn sm',type:'button',onclick:e => { const n = nm.value.trim(), p = ph.value.trim(); if (!n || !p) return toast('Write their name and phone first');
-        if (A.ownerAsk) A.ownerAsk('Someone wants a job: '+n+', '+p+(wh.value.trim() ? ', can work '+wh.value.trim() : '')+'. Please call them.', false);
+        if (A.ownerAsk) A.ownerAsk('Someone wants a job: '+n+', '+p+(wh.value.trim() ? ', can work '+wh.value.trim() : '')+'. Left in case you hire later. No need to call.', false);
         log({note:'Job applicant: '+n+' (sent to the owner)', ok:null}); const b = e.currentTarget; b.disabled = true; b.textContent = 'Saved for the owner ✓';
-        b.after(h('p',{class:'small',role:'status'}, 'Say: "The owner does the hiring and will call you."')); }}, 'Save for the owner'));
+        b.after(h('p',{class:'small',role:'status'}, 'Say: "Thanks! If that changes, we have your number."')); }}, 'Save for the owner'));
   }
   function noteForm(log, label){
     const t = h('input',{maxlength:'300',placeholder:label});

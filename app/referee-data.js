@@ -138,7 +138,7 @@
       'You can say yes to your limit and pass the rest on, without haggling.',
       'Big orders are good business; the owner sets a price the store can live with.',
       'Not a discipline rule.'],
-    ['job', 'Team', 'Someone asks for a job or wants to apply: 1. Be friendly: "Thanks for asking!" 2. Don\'t promise anything, not even an interview. 3. Type their name, phone and when they can work in the box below, and save it for the owner. 4. Don\'t ask their age, family or health. 5. Say: "The owner does the hiring and will call you."',
+    ['job', 'Team', 'Someone asks for a job or wants to apply: 1. Be friendly and honest. Say: "Thanks for asking! We\'re not hiring right now. Honestly, I wish we could afford a worker." 2. Don\'t promise anything, not even "maybe later". 3. If they want to leave their name and number in case that changes, type them in the box below and save it for the owner. Not needed if they don\'t offer. 4. Don\'t ask their age, family or health.',
       'You don\'t have to know if the store is hiring. You just pass it on.',
       'Good people walk in; the owner never misses one, and nobody is promised a job by accident.',
       'Not a discipline rule.'],
