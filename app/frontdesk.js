@@ -99,7 +99,7 @@
       if (lead && window.SSMailWatch && !A.demo) window.SSMailWatch.pull().then(st => { if (st && st.added) A.route(); }, () => {});
       return;
     }
-    const x = ships().find(s => s.id === id);
+    let x = ships().find(s => s.id === id), editing = false;
     v.append(h('a',{class:'small',href:'#/checkin'},'← Other deliveries'));
     if (!x){ v.append(h('div',{class:'card'},'That delivery was not found.')); return; }
     // started from a partial Faire email and the full order page was pasted since: bring in the products that were missing
@@ -115,24 +115,46 @@
     const so = (code, title) => { const c = norm(code), t = (title || titleOf(c) || '').toLowerCase(); const hits = [];
       custs().forEach(cu => (cu.orders||[]).forEach(o => { if (!OPEN.slice(0,2).includes(o.status)) return; const it = String(o.item||'').toLowerCase();
         if ((c && it.replace(/[\s-]/g,'').toUpperCase().includes(c)) || (t && t.length > 3 && (it.includes(t) || t.includes(it)))) hits.push({cu, o}); })); return hits; };
-    const draw = () => box.replaceChildren(...x.lines.map(l => { const short = (l.qty||0) - (l.got||0), nm = l.t || l.code || 'this item';
+    // Round 11 (council-backed, 5 of 6 testers): the line said "1 in · 1 damaged" (1 copy or 2?), undo sat next to +1
+    // and appeared under the finger. Now: plain words, big buttons with a gap, "− 1" kept at the far end (its space is
+    // kept even at 0 so nothing moves), and a running total. Damaged copies are some of the copies counted (got - bad
+    // = good, as receive.js and allin.js read it); + damaged on a line with no good copy left counts a new copy.
+    const cp = n => n+' cop'+(n === 1 ? 'y' : 'ies');
+    const plain = l => { const got = l.got||0, bad = Math.min(l.bad||0, got), good = got - bad;
+      const s = !got ? 'No copies counted yet' : cp(got)+': '+(!bad ? (got === 1 ? 'good' : good+' good') : !good ? (got === 1 ? 'damaged' : bad+' damaged') : good+' good, '+bad+' damaged');
+      return s+(l.qty ? ' · the slip says '+l.qty : ''); };
+    const totals = () => { const c = x.lines.reduce((a,l) => a + (l.got||0), 0), n = x.lines.filter(l => l.got).length, b = x.lines.reduce((a,l) => a + Math.min(l.bad||0, l.got||0), 0); return {c, n, b}; };
+    const sofar = h('p',{class:'small','aria-live':'polite',style:'margin:0 0 .5rem'});
+    // A sync from the server can swap in fresh copies of this delivery; a tap always changes the one in the app's state now
+    // (round 11: a +1 was lost on a fast reload).
+    const fresh = () => { x = ships().find(s => s.id === id) || x; };
+    const lineOf = l => x.lines.find(y => y === l) || x.lines.find(y => l.id ? y.id === l.id : norm(y.code) === norm(l.code)) || l;
+    const tap = (l, fn) => { fresh(); const ln = lineOf(l); fn(ln); A.save(); draw(); return ln; };
+    const tb = 'min-height:48px;min-width:4rem;padding:.8rem .9rem;font-size:1.05rem;white-space:nowrap;touch-action:manipulation';
+    const draw = () => { fresh(); const t = totals(), locked = x.desk && !editing;
+      sofar.textContent = 'So far: '+cp(t.c)+' on '+t.n+' line'+(t.n === 1 ? '' : 's')+(t.b ? ' ('+t.b+' damaged)' : '');
+      box.replaceChildren(...x.lines.map(l => { const short = (l.qty||0) - (l.got||0), nm = l.t || l.code || 'this item';
       // No title found (lookup down or an odd barcode): ask for the title on the cover, so the line means something to a
       // person and the + damaged next to it is clearly for that book (rounds 2 to 8: "only barcodes, which one is it?").
       const named = l.t ? h('b',null, l.t) : h('div',null, h('b',null,'Barcode '+(l.code || '?')),
-        h('label',{class:'f small'}, 'Title on the cover', h('input',{type:'text',value:'',placeholder:'Type the title',autocomplete:'off',onchange:e => { const t = e.target.value.trim(); if (t){ l.t = t; A.save(); draw(); } }})));
-      return h('div',{class:'item'}, named, l.t && l.code ? h('div',{class:'small muted'},'Barcode '+l.code) : null, h('div',{class:'small muted'}, (l.got||0)+(l.qty ? ' of '+l.qty : '')+' in'+(l.bad ? ' · '+l.bad+' damaged' : '')),
+        h('label',{class:'f small'}, 'Title on the cover', h('input',{type:'text',value:'',placeholder:'Type the title',autocomplete:'off',onchange:e => { const t = e.target.value.trim(); if (t){ tap(l, ln => { ln.t = t; }); } }})));
+      return h('div',{class:'item'}, named, l.t && l.code ? h('div',{class:'small muted'},'Barcode '+l.code) : null, h('div',{class:'cicount'}, plain(l)),
         x.surprise ? null : short > 0 && x.desk ? h('span',{class:'chip amber'}, short+' short') : short < 0 ? h('span',{class:'chip amber'}, (-short)+' extra') : l.qty && !short ? h('span',{class:'chip calm'},'All here') : null,
-        h('div',{class:'row'},
-          h('button',{class:'btn quiet sm',type:'button','aria-label':'One more of '+nm,onclick:()=>{ l.got = (l.got||0) + 1; A.save(); draw(); }},'+1'),
-          h('button',{class:'btn quiet sm',type:'button','aria-label':nm+' is damaged',onclick:()=>{ l.bad = (l.bad||0) + 1; A.save(); toast('Marked damaged. Set it aside for the manager.'); draw(); }},'+ damaged'),
-          l.bad ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>damagePhoto(l)},'📸 Photo of damage') : null,
-          (l.got||0) > 0 ? h('button',{class:'linkbtn small',type:'button',onclick:()=>{ l.got = Math.max(0, (l.got||0) - 1); A.save(); draw(); }},'undo') : null),
+        locked ? null : h('div',{class:'cibtns',style:'display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin-top:.4rem'},
+          h('button',{class:'btn quiet ciplus',type:'button',style:tb,'aria-label':'One more copy of '+nm,onclick:()=>{ tap(l, ln => { ln.got = (ln.got||0) + 1; }); }},'+1'),
+          h('button',{class:'btn quiet cibad',type:'button',style:tb,'aria-label':'One copy of '+nm+' is damaged',onclick:()=>{ const ln = tap(l, ln => { if ((ln.bad||0) >= (ln.got||0)) ln.got = (ln.got||0) + 1; ln.bad = Math.min((ln.bad||0) + 1, ln.got); });
+            toast(plain(ln)+'. Set the damaged one aside for the manager.'); }},'+ damaged'),
+          // the far end, quieter, and there (hidden) even at 0 so the buttons never move under a finger
+          h('button',{class:'linkbtn ciminus',type:'button',style:'margin-left:auto;min-width:3rem;font-size:1.05rem;white-space:nowrap;touch-action:manipulation'+((l.got||0) > 0 ? '' : ';visibility:hidden'),'aria-hidden':(l.got||0) > 0 ? null : 'true',tabindex:(l.got||0) > 0 ? null : '-1',
+            'aria-label':'Take one copy of '+nm+' off the count',onclick:()=>{ tap(l, ln => { ln.got = Math.max(0, (ln.got||0) - 1); if ((ln.bad||0) > ln.got) ln.bad = ln.got; }); }},'− 1')),
+        !locked && l.bad ? h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:()=>damagePhoto(l)},'📸 Photo of damage')) : null,
         (l.badPhotos||[]).length ? h('p',{class:'small muted'}, '📸 '+l.badPhotos.length+' damage photo'+(l.badPhotos.length > 1 ? 's' : '')+' for the vendor claim') : null); }));
+      drawDone(); };
     // Damage photos go to this device's photo store (with the receipts), and the line keeps their ids for the vendor claim.
     async function damagePhoto(l){ const d = await A.scanner.photo({max:1400}); if (!d) return;
       const pid = uid(); try { if (!A.photos) throw 0; await A.photos.put(pid, d); } catch(e){ return toast('The photo could not be saved on this device'); }
-      (l.badPhotos = l.badPhotos || []).push(pid); A.save(); toast('Photo saved for the claim'); draw(); }
-    function checkIn(raw){ const code = norm(raw); if (!code) return;
+      tap(l, ln => { (ln.badPhotos = ln.badPhotos || []).push(pid); }); toast('Photo saved for the claim'); }
+    function checkIn(raw){ const code = norm(raw); if (!code) return; fresh(); editing = true;
       let l = x.lines.find(y => norm(y.code) === code);
       if (!l){ l = {id:uid(), code, t:titleOf(code) || '', a:'', qty:0, cost:null, price:null, got:0, bad:0, quote:'', check:'Not on the order'}; x.lines.push(l);
         // A barcode means nothing to a new person: find the title (bot playtest round 2, Dec 10).
@@ -147,18 +169,27 @@
         last.append(h('div',{style:'margin-top:.5rem'}, h('b',null,'Special order for '+cu.n+'. '), 'Put it on the hold shelf. ',
           h('button',{class:'btn sm',type:'button',onclick:()=>{ o.status = 'Arrived, customer told'; o.arrivedAt = new Date().toISOString(); A.save(); if (A.pushOut) A.pushOut('pickup', 'A special order arrived', (l.t || 'A book')+' is on the hold shelf.', '#/pickup'); toast('On hold for '+cu.n+(cu.phone ? '. Call or text '+cu.phone : '')); }},'On the hold shelf'))); }
       draw(); }
+    // Done: a box with nothing counted asks first, in the page (round 11: Done took 0 items without a word), and after
+    // Done the screen says what was saved and how to change it (it said "Checked in ✓ (tap to redo)").
+    const doneBox = h('div',{class:'cidone'});
+    function finish(){ fresh(); if (x.status === 'ordered') x.status = 'arrived'; x.desk = {at:new Date().toISOString(), by:A.me()}; editing = false; A.save();
+      const short = x.lines.reduce((a,l) => a + Math.max(0, (l.qty||0) - (l.got||0)), 0), bad = x.lines.reduce((a,l) => a + Math.min(l.bad||0, l.got||0), 0);
+      toast('Thanks! Checked in: '+cp(totals().c)+'. '+(short ? short+' short. ' : '')+(bad ? bad+' damaged, set aside. ' : '')+'A manager will finish it.'); location.hash = '#/checkin'; }
+    function drawDone(ask){ const t = totals();
+      if (ask) return doneBox.replaceChildren(h('div',{class:'card soft',role:'alert'}, h('p',null, h('b',null,'No copies counted yet. Finish anyway?')),
+        h('div',{class:'row'}, big('Finish', finish), big('Keep counting', () => { drawDone(); scan.focus(); }, 'quiet'))));
+      if (x.desk && !editing) return doneBox.replaceChildren(h('div',{class:'card soft'}, h('p',null, h('b',null,'Checked in: '+cp(t.c)+'.'), ' To change it, tap Edit count.'),
+        h('div',{class:'row'}, big('Edit count', () => { editing = true; draw(); }, 'quiet'))));
+      doneBox.replaceChildren(h('div',{class:'row'}, big('Done checking in', () => { fresh(); if (!totals().c) return drawDone(true); finish(); }))); }
     draw();
     const carried = A.scanner.take(); if (carried) checkIn(carried);
     // Who the box is from stays editable (round 7-8: the sender typed before starting was easy to miss or skip).
     const fromBox = x.surprise ? h('label',{class:'f'}, 'Who is it from? (name on the label or packing slip)',
-      h('input',{type:'text',value:x.ven === 'Box with no order yet' ? '' : x.ven,placeholder:'e.g. Ingram, Faire, a publisher',onchange:e => { x.ven = e.target.value.trim() || 'Box with no order yet'; A.save(); }})) : null;
+      h('input',{type:'text',value:x.ven === 'Box with no order yet' ? '' : x.ven,placeholder:'e.g. Ingram, Faire, a publisher',onchange:e => { fresh(); x.ven = e.target.value.trim() || 'Box with no order yet'; A.save(); }})) : null;
     v.append(h('div',{class:'card'}, fromBox, last, scan, h('div',{class:'row'}, sf.cam), sf.box,
-      x.surprise ? null : h('div',{class:'row'}, big('Everything on the slip is here', () => { x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost'))),
-      h('div',{class:'card'}, box),
-      h('div',{class:'row'}, big(x.desk ? 'Checked in ✓ (tap to redo)' : 'Done checking in', () => {
-        if (x.status === 'ordered') x.status = 'arrived'; x.desk = {at:new Date().toISOString(), by:A.me()}; A.save();
-        const short = x.lines.reduce((a,l) => a + Math.max(0, (l.qty||0) - (l.got||0)), 0), bad = x.lines.reduce((a,l) => a + (l.bad||0), 0);
-        toast('Thanks! '+(short ? short+' short. ' : '')+(bad ? bad+' damaged, set aside. ' : '')+'A manager will finish it.'); location.hash = '#/checkin'; })),
+      x.surprise ? null : h('div',{class:'row'}, big('Everything on the slip is here', () => { fresh(); x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost'))),
+      h('div',{class:'card'}, sofar, box),
+      doneBox,
       tip(x.surprise ? 'A box nobody expected: keep it all aside, together with the packing slip, until a manager matches it to an order. Damaged items go in the back.'
         : 'Shelve what came in. Damaged items go in the back for the manager to send back.'));
     setTimeout(() => scan.focus(), 50);
