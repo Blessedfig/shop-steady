@@ -191,11 +191,18 @@
     chat
       .filter((m, i) => !m.fail && !(chat[i + 1] && chat[i + 1].fail))
       .map(m => ({ role: m.role, content: m.content }));
-  async function send(q, box, input, btn) {
-    q = q.trim();
-    if (!q) return;
+  // Round 11 (zv61): a tap on Ask sometimes showed nothing at all (assistant off, offline, or a sync re-render that
+  // swapped the screen while the answer was on its way). Now the chat state lives here, not in one screen's elements:
+  // "Looking…" shows at once, one question at a time, and after ASK_WAIT with no answer the hold line shows instead.
+  const ASK_WAIT = 8000;
+  let busy = false,
+    live = null; // the chat box on screen now (a re-render makes a new one)
+  const NO_ANSWER = "I couldn't answer this. It's on the owner's list.";
+  async function send(q) {
+    q = String(q || '').trim();
+    if (!q || busy) return;
     chat.push({ role: 'user', content: q });
-    input.value = '';
+    if (live && live.input) live.input.value = '';
     const local = howto(q);
     if (local) {
       chat.push({
@@ -203,19 +210,27 @@
         content: local.say(),
         link: local.href ? { href: local.href, t: local.t } : null,
       });
-      draw(box);
+      draw();
       return;
     }
-    draw(box);
-    const wait = h(
-      'div',
-      { class: 'item askmsg bot' },
-      h('span', { class: 'small muted ask-who' }, A.emote('june', 'thinking', 32), 'Ask'),
-      h('p', { class: 'muted' }, 'Thinking…'),
-    );
-    box.append(wait);
-    wait.scrollIntoView({ block: 'end' });
-    btn.disabled = true;
+    busy = true;
+    draw();
+    const fail = why => {
+      // Every way it can go wrong ends here: the question goes on the owner's list, with a line for a waiting customer.
+      if (A.knowAsk) A.knowAsk(q);
+      chat.push({
+        role: 'assistant',
+        content:
+          why +
+          ' ' +
+          NO_ANSWER +
+          "\nMoney or customer calls (refunds, returns, checks, a lost child, a short drawer) are in Need a decision?, with the owner's own answers. Can't wait? Use I need the owner.",
+        link: { href: '#/away', t: 'Need a decision?' },
+        fail: true,
+        say: q,
+      });
+    };
+    let timer;
     try {
       if (A.demo || !A.sb) {
         chat.push({
@@ -226,15 +241,24 @@
         return;
       }
       const now = new Date();
-      const { data, error } = await A.sb.functions.invoke('ask', {
-        body: {
-          messages: sendable(),
-          site: S().site,
-          today: now.toDateString() + ' ' + now.toTimeString().slice(0, 5),
-          appHelp: appHelp(),
-        },
-      });
-      if (error) {
+      const late = new Promise(res => (timer = setTimeout(() => res({ late: true }), ASK_WAIT)));
+      const r = await Promise.race([
+        A.sb.functions.invoke('ask', {
+          body: {
+            messages: sendable(),
+            site: S().site,
+            today: now.toDateString() + ' ' + now.toTimeString().slice(0, 5),
+            appHelp: appHelp(),
+          },
+        }),
+        late,
+      ]);
+      if (r.late)
+        return fail(
+          navigator.onLine === false ? "You look offline, so I can't look that up." : 'No answer came back in time.',
+        );
+      const { data, error } = r;
+      if (error || !data || data.answer == null) {
         let j = {};
         try {
           j = await error.context.json();
@@ -245,28 +269,20 @@
             content:
               "You've used today's " + j.limit + ' questions. It resets tomorrow; the owner can raise the limit.',
             fail: true,
+            say: q,
           });
-        // Never a silent dead end (bot playtest round 2): keep the question on screen and say where to go now.
-        const r = j.error === 'busy' ? {} : await A.fnErr('ask', error, j);
-        if (r.fix && S().tier === 'owner') A.fixToast(r);
+        try {
+          const e2 = j.error === 'busy' || !error ? {} : await A.fnErr('ask', error, j);
+          if (e2.fix && S().tier === 'owner') A.fixToast(e2);
+        } catch (e) {}
         // Round 7 (Dec 11): "Ask" was a dead end until the owner switches it on. The question still reaches the owner.
-        const kept = j.error !== 'busy' && navigator.onLine !== false && A.knowAsk;
-        if (kept) A.knowAsk(q);
-        chat.push({
-          role: 'assistant',
-          content:
-            (j.error === 'busy'
-              ? 'The assistant is busy right now. Try again in a minute. '
-              : navigator.onLine === false
-                ? "You look offline, so I can't look that up. "
-                : "I can't answer questions like that right now (the owner hasn't switched the assistant on yet). ") +
-            (kept ? "I've put your question on the owner's list so it gets answered. " : '') +
-            "Money or customer calls (refunds, returns, checks, a lost child, a short drawer) are in Need a decision?, with the owner's own answers. Can't wait? Use I need the owner.",
-          link: { href: '#/away', t: 'Need a decision?' },
-          fail: true,
-          say: kept ? q : '',
-        });
-        return;
+        return fail(
+          j.error === 'busy'
+            ? 'The assistant is busy right now. Try again in a minute.'
+            : navigator.onLine === false
+              ? "You look offline, so I can't look that up."
+              : "The owner hasn't switched the assistant on yet.",
+        );
       }
       chat.push({ role: 'assistant', content: data.answer });
       // The assistant says GAP when the store has no written rule for this. The owner gets it on Teach your store.
@@ -281,10 +297,13 @@
         });
       }
       A.timing && A.timing.unit(1);
-      left = data.limit - data.used;
+      if (data.limit != null) left = data.limit - data.used;
+    } catch (e) {
+      fail(navigator.onLine === false ? "You look offline, so I can't look that up." : 'Something went wrong.');
     } finally {
-      btn.disabled = false;
-      draw(box);
+      clearTimeout(timer);
+      busy = false;
+      draw();
     }
   }
   // No answer yet, but a customer may be standing there (round 8: "the customer is standing there; a 'what to tell
@@ -331,7 +350,9 @@
       h('div', { class: 'row' }, who, save),
     );
   }
-  function draw(box) {
+  function draw() {
+    if (!live) return;
+    const { box, btn, status } = live;
     box.replaceChildren(
       ...(chat.length
         ? chat.map(m =>
@@ -354,6 +375,10 @@
             ),
           ]),
     );
+    // Shown under the chat and read out by screen readers: this element stays put, only its words change.
+    status.replaceChildren(...(busy ? [A.emote('june', 'thinking', 32), 'Looking…'] : []));
+    btn.disabled = busy;
+    btn.setAttribute('aria-busy', String(busy));
     if (box.lastChild) box.lastChild.scrollIntoView({ block: 'end' });
   }
   function view(v) {
@@ -371,33 +396,45 @@
         'aria-label': 'Your question',
         placeholder: 'Type your question',
       });
-    const btn = h('button', { class: 'btn', type: 'submit' }, 'Ask');
+    // Round 11: the first tap on Ask didn't send. Tapping moved focus off the box, a waiting sync re-drew the screen,
+    // and the click landed on a button that was gone. Keeping focus in the box on press stops that re-draw.
+    const btn = h(
+      'button',
+      { class: 'btn', type: 'submit', onmousedown: e => document.activeElement === input && e.preventDefault() },
+      'Ask',
+    );
+    const status = h('p', {
+      class: 'muted',
+      role: 'status',
+      'aria-live': 'polite',
+      style: 'display:flex;align-items:center;gap:.45rem',
+    });
     const f = h('form', { class: 'row', style: 'align-items:flex-end' }, input, btn);
     f.addEventListener('submit', e => {
       e.preventDefault();
-      send(input.value, box, input, btn);
+      send(input.value);
     });
     input.addEventListener('keydown', e => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
-        send(input.value, box, input, btn);
+        send(input.value);
       }
     });
-    draw(box);
+    live = { box, input, btn, status };
+    draw();
     v.append(
       h(
         'div',
         { class: 'card' },
         box,
+        status,
         f,
         chat.length
           ? null
           : h(
               'div',
               { class: 'row' },
-              EXAMPLES.map(x =>
-                h('button', { class: 'btn quiet sm', type: 'button', onclick: () => send(x, box, input, btn) }, x),
-              ),
+              EXAMPLES.map(x => h('button', { class: 'btn quiet sm', type: 'button', onclick: () => send(x) }, x)),
             ),
         h(
           'div',

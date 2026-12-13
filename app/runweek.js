@@ -124,7 +124,7 @@
   const shownName = p => (wk(p).share.name ? p.who : wk(p).guest ? 'Our guest challenger' : 'A new hire');
 
   function ask(p, why, gap) {
-    wk(p).asks.push(Object.assign({ at: new Date().toISOString(), day: dayOf(p), why: String(why || '').slice(0, 200) }, gap ? { gap: true } : {}));
+    wk(p).asks.push(Object.assign({ at: new Date().toISOString(), day: dayOf(p), why: String(why || '').slice(0, 1000) }, gap ? { gap: true } : {}));
     A.save();
   }
   function helped(p) { const w = wk(p), d = isoDay(new Date()); w.helped[d] = (+w.helped[d] || 0) + 1; A.save(); }
@@ -235,7 +235,7 @@
   }
   function askBox(v, p, near) {
     const old = v.querySelector('.rw-askbox'); if (old) old.remove();
-    const why = h('input', { maxlength: '200', placeholder: 'What did you need to ask? (it becomes a gap to fix)', 'aria-label': 'What did you need to ask?' });
+    const why = h('input', { maxlength: '1000', 'data-count': '', placeholder: 'What did you need to ask? (it becomes a gap to fix)', 'aria-label': 'What did you need to ask?' });
     const box = h('div', { class: 'card rw-askbox', role: 'group', 'aria-label': 'I had to ask the owner' }, h('h2', null, 'What did you ask?'),
       h('p', { class: 'small muted' }, 'Every question here shows what the app or the handbook is missing. Asking is fine; it\'s how the store gets written down.'),
       h('div', { class: 'row' }, why, h('button', { class: 'btn sm', type: 'button', onclick: () => {

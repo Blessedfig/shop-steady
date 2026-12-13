@@ -79,6 +79,12 @@
     const face = o && o.who && o.mood ? emote(o.who, o.mood, 32) : null;
     const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); document.body.append(t);
     setTimeout(()=>t.remove(), Math.min(9000, Math.max(2600, text.length * 55))); } // long messages stay long enough to read
+  // Owner message boxes (round 11: text was cut at about 120 characters with no warning). Any box marked data-count
+  // shows "N characters left" under it, only in the last 100 characters.
+  document.addEventListener('input', e => { const t = e.target; if (!t || !t.hasAttribute || !t.hasAttribute('data-count') || !(t.maxLength > 0)) return;
+    const left = t.maxLength - t.value.length, host = t.parentNode && t.parentNode.classList.contains('row') ? t.parentNode : t;
+    let c = host.nextElementSibling; if (!c || !c.classList.contains('charleft')){ c = h('p',{class:'small muted charleft'}); host.after(c); }
+    c.hidden = left > 100; c.textContent = left+' character'+(left === 1 ? '' : 's')+' left'; });
   // "Done · Undo" for a few seconds after something is removed or changed by one tap (playtest Dec 9: a slip had no way back).
   function undoToast(text, fn, ms){
     const t = h('div',{class:'toast long',role:'status'}, text+' ', h('button',{class:'linkbtn',type:'button',onclick:() => { t.remove(); try { fn(); } catch(e){ console.error(e); } }},'Undo'));

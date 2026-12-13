@@ -109,7 +109,7 @@
       box.append(h('p',null,'Vendors and deliveries wait for '+inCharge()+' or the owner. Be friendly, take the rep\'s card or photo the packing slip, and don\'t sign for anything damaged without writing "damaged" on it.'),
         A.VIEWS.checkin && A.viewOn('checkin') ? h('a',{class:'btn ghost sm',href:'#/checkin'},'Check in a delivery') : null, noteForm(log, 'Who came, or what was wrong'));
     } else {
-      const q = h('input',{maxlength:'200',placeholder:'What do you need to know?'}), out = h('div');
+      const q = h('input',{maxlength:'1000','data-count':'',placeholder:'What do you need to know?'}), out = h('div');
       box.append(h('div',{class:'row'}, q, h('button',{class:'btn sm',type:'button',onclick:() => {
         const t = q.value.trim(); if (!t) return; const hits = window.SSKnow && SSKnow.search ? SSKnow.search(t).slice(0, 3) : [];
         log({note:t, ok:null}); if (A.knowAsk) A.knowAsk(t);
