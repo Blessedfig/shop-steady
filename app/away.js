@@ -29,17 +29,25 @@
   // A return asks about the real case first: condition, how long ago, receipt (round 4 bots: the refund answer only
   // checked the dollar limit and said "Yes" to a read paperback with no receipt). Uses the store's returns rule, or the
   // starter rule until the owner writes one.
-  function returnHelp(r){
+  // st.v tells the amount check below what this answered, so the screen never says two different things (round 10:
+  // helper said store credit, the amount box said "Yes, go ahead", read as a cash refund for a book bought on Amazon).
+  function returnHelp(r, st){
+    st = st || {};
     const start = (R.RULES.find(x => x[0] === 'returns') || [])[2] || '';
-    const q = {cond:null, when:null, rec:null}, out = h('div',{role:'status'});
-    const Q = [['cond','How is it?',[['new','Like new or unopened'],['used','Looks read or used']]],
+    const q = {here:null, cond:null, when:null, rec:null}, out = h('div',{role:'status'});
+    const Q = [['here','Did they buy it here?',[['yes','Yes'],['unsure','Not sure'],['else','Somewhere else (Amazon, another store)']]],
+      ['cond','How is it?',[['new','Like new or unopened'],['used','Looks read or used']]],
       ['when','When did they buy it?',[['in','In the last 30 days'],['old','Longer ago, or not sure']]],
       ['rec','Proof they bought it here?',[['yes','Receipt, or I found it under their name'],['gift','Gift receipt (it was a present)'],['no','No receipt']]]];
     // How to actually do it on the register (round 5: "it says store credit but not how").
     const how = h('p',{class:'small'}, h('b',null,'On the register: '), 'Orders → find the sale (name, date or receipt number) → Return → pick the item → refund it to store credit or a gift card, or the way they paid. No sale to find? Sell them a gift card for the amount, and write why in the note below.');
     const say = () => {
-      if (!q.cond || !q.when || !q.rec) return out.replaceChildren();
-      const full = q.cond === 'new' && q.when === 'in' && q.rec === 'yes', gift = q.rec === 'gift' && q.cond === 'new';
+      if (q.here === 'else'){ st.v = 'elsewhere'; return out.replaceChildren(h('div',{class:'msg err'}, h('b',null,'No refund: it wasn\'t bought here. '),
+        'Say kindly: "I\'m sorry, we can only take back things bought here. The place you got it from can help with the return." Don\'t give money or store credit for it unless the owner\'s rule says so.')); }
+      st.v = null;
+      if (!q.here || !q.cond || !q.when || !q.rec) return out.replaceChildren(q.here === 'unsure' ? h('p',{class:'small'}, h('b',null,'Not sure? '), 'Look for our price sticker or stamp, or find the sale on the register (name, date or card). Still can\'t tell: treat it as no receipt, or ask the owner.') : '');
+      const full = q.here === 'yes' && q.cond === 'new' && q.when === 'in' && q.rec === 'yes', gift = q.rec === 'gift' && q.cond === 'new';
+      st.v = full ? 'full' : 'credit';
       out.replaceChildren(h('div',{class:'msg'}, h('b',null, full ? 'Full refund, the way they paid. ' : gift ? 'Store credit, or swap it for another book. ' : 'Store credit. '),
         full ? 'Then check the amount below against your limit.' : gift ? 'The money goes to the person who has the gift, not back to the buyer\'s card.' : q.rec === 'no' ? 'No receipt: first try their name on Customer pickup. Not found? Store credit at today\'s price, said kindly: "I can do store credit for it today."'
           : 'Say it kindly: "I can give you store credit for it today." If they push back, take their name and number and the owner gets back to them.'), how,
@@ -61,18 +69,20 @@
     if (kind === 'limit'){
       const L = +lim[key] || 0, amt = h('input',{type:'number',min:'0',step:key === 'discount' ? '1' : '0.01',inputmode:'decimal','aria-label':key === 'discount' ? 'Discount in percent' : 'Amount in dollars',placeholder:key === 'discount' ? '%' : '$'});
       const note = h('input',{maxlength:'200',placeholder:'What it was for, customer\'s name and number if they\'re waiting'});
-      const out = h('div');
+      const out = h('div'), rh = {};
       box.append(h('p',null, L ? 'Up to '+fmtLim(key, L)+' is yours to decide. The owner set this so you don\'t have to wait.' : 'The owner hasn\'t set a limit for this, so it needs a yes from them or '+inCharge()+'.'),
         h('div',{class:'grid g2'}, h('label',{class:'f'}, key === 'discount' ? 'How much off (%)' : 'How much', amt), h('label',{class:'f'},'Note', note)),
         h('button',{class:'btn',type:'button',onclick:() => { const v = +amt.value || 0; if (!v) return toast('Enter the amount');
           const ok = v <= L, n = note.value.trim(); log({amt:v, note:n, ok, lim:L});
           // Over the limit used to dead-end at "ask the owner" (round 5): now say what you CAN do and send it in one tap.
           const send = ok || !A.ownerAsk ? null : h('button',{class:'btn sm',type:'button',onclick:e => { A.ownerAsk(t+': '+fmtLim(key, v)+' asked, over the '+fmtLim(key, L)+' limit.'+(n ? ' '+n : ''), true); e.currentTarget.disabled = true; e.currentTarget.textContent = 'Sent to the owner ✓'; }}, 'Send to the owner (needed today)');
-          out.replaceChildren(h('div',{class:'msg'+(ok ? '' : ' err')}, ok ? h('b',null,'Yes, go ahead. ') : h('b',null,'That\'s over the '+fmtLim(key, L)+' limit. '),
+          if (key === 'refund' && rh.v === 'elsewhere') return out.replaceChildren(h('div',{class:'msg err'}, h('b',null,'No refund: it wasn\'t bought here. '), 'See the answer above for what to say.'));
+          const yes = key !== 'refund' ? 'Yes, go ahead. ' : rh.v === 'full' ? 'Yes, refund it the way they paid. ' : rh.v === 'credit' ? 'Yes, as store credit (not cash). ' : 'Yes, up to the limit. Answer the questions above first: they say whether it\'s a refund or store credit. ';
+          out.replaceChildren(h('div',{class:'msg'+(ok ? '' : ' err')}, ok ? h('b',null,yes) : h('b',null,'That\'s over the '+fmtLim(key, L)+' limit. '),
             ok ? 'It\'s written down for the owner to see. Nobody needs to call anyone.'
               : h('span',null, L ? 'You can offer up to '+fmtLim(key, L)+' now, on your own: "I can do '+fmtLim(key, L)+' today, and I\'ll ask the owner about the rest." ' : '', escal), send)); }},'Check'), out);
       const rid = key === 'refund' ? 'returns' : key === 'discount' ? 'discount' : null, r = rid && A.storeRules && A.storeRules().find(x => x.sid === rid);
-      if (key === 'refund') box.insertBefore(returnHelp(r), box.children[1]);
+      if (key === 'refund') box.insertBefore(returnHelp(r, rh), box.children[1]);
       else if (r) box.append(h('p',{class:'small'}, h('b',null,'Store rule: '), r.rule, r.you ? ' Why: '+r.you : ''));
     } else if (kind === 'rule'){
       const r = A.storeRules && A.storeRules().find(x => x.sid === key);

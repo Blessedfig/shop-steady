@@ -152,3 +152,9 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 ## Dec 12, 9:43 PM pass
 - Round 9: "the sender I typed was blank on the next screen" (4 of 6). Checked: the value does carry over; the first field had no visible label (placeholder only), so it couldn't be found by its words and disappeared on typing.
 - Evidence: WCAG 3.3.2 (Labels or Instructions), NN/g on placeholders as labels. Council (Claude reviewer) + referee: build; keep the carry-over (already there). Built: visible label "Who is it from? (name on the label or packing slip)", example placeholder. Test: beginner-fixes §14. sw v171.
+
+## Dec 13 morning: round 10 (zv55-60) + council-backed fix (Christian: "Ok, continue")
+- Grade D (avg 6.6, floor 6.2, 0/6 alone); data-trust reports pull it down (to reproduce next). Summary in project files (playtest-dec13-round10).
+- Proposal: the refund screen asks "Did they buy it here?" first (somewhere else = a kind, firm no, with words to say), and the amount check follows the helper ("Yes, as store credit (not cash)" / "refund it the way they paid"), never a bare "Yes, go ahead" for refunds.
+- Evidence: the bot's wrong cash "yes" for an Amazon book; return-fraud guidance (refunds for goods never sold); one screen shouldn't give two answers.
+- Council (Claude reviewer; others not reached) + referee: build with changes: "Not sure" isn't lumped with Yes (check our sticker or the register's sales, else treat as no receipt or ask the owner); whether the store ever takes outside books is the owner's call (the no says "unless the owner's rule says so"). Built. Tests: beginner-fixes §15, referee-test wording. sw v172.

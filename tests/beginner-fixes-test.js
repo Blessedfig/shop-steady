@@ -213,7 +213,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/Opening alone/.test(t), 'the opening checklist has an Opening alone card');
   await open('staff', '#/away');
   if (!(await page.locator('text=Looks read or used').count())) { await page.locator('.sit-grid button', { hasText: /refund/i }).first().click(); await page.waitForTimeout(800); } // section 6 may have it open already
-  await page.click('text=Looks read or used'); await page.click('text=In the last 30 days'); await page.click('text=No receipt'); await page.waitForTimeout(200);
+  await page.locator('[aria-label="Did they buy it here?"] button', { hasText: /^Yes$/ }).click(); await page.click('text=Looks read or used'); await page.click('text=In the last 30 days'); await page.click('text=No receipt'); await page.waitForTimeout(200);
   t = await txt();
   ok(/Store credit\./.test(t), 'a read book with no receipt gets store credit, not a refund');
   await open('staff', '#/wantbook');
@@ -238,7 +238,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/What you decided today/.test(await txt()), 'Need a decision? lists what I decided today');
   await page.locator('.sit-grid button', { hasText: /refund/i }).first().click(); await page.waitForTimeout(600);
   if (!(await page.locator('text=Gift receipt').count())) { await page.locator('.sit-grid button', { hasText: /refund/i }).first().click(); await page.waitForTimeout(600); }
-  for (const w of ['Like new or unopened', 'In the last 30 days', 'Gift receipt (it was a present)']) await page.locator('.away-ans button', { hasText: w }).first().click();
+  await page.locator('.away-ans [aria-label="Did they buy it here?"] button', { hasText: /^Yes$/ }).click(); for (const w of ['Like new or unopened', 'In the last 30 days', 'Gift receipt (it was a present)']) await page.locator('.away-ans button', { hasText: w }).first().click();
   await page.waitForTimeout(200);
   t = await txt();
   ok(/Store credit, or swap it/.test(t) && /On the register:/.test(t), 'a gift return gets store credit, with the register steps');
@@ -340,6 +340,21 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.fill('input[aria-label="Who the box is from"]', 'Ingram');
   await page.locator('button', { hasText: 'Start checking it in' }).first().click(); await page.waitForTimeout(500);
   ok(await page.locator('input[value="Ingram"], input').evaluateAll(els => els.some(e => e.value === 'Ingram')), 'the sender carries over to the next screen');
+
+  // 15. Round 10 (council-backed): the return helper asks where it was bought, and the amount check agrees with it.
+  await page.evaluate(() => { location.hash = '#/away'; SSApp.route(); }); await page.waitForTimeout(400);
+  await page.locator('.sit-grid button[data-sit="refund"]').click(); await page.waitForTimeout(400);
+  await page.locator('[aria-label="Did they buy it here?"] button', { hasText: 'Somewhere else' }).click(); await page.waitForTimeout(200);
+  t = await txt(); ok(/No refund: it wasn't bought here/.test(t), 'bought elsewhere: a firm, kind no');
+  await page.fill('input[aria-label="Amount in dollars"]', '18'); await page.locator('.away-ans button', { hasText: /^Check$/ }).click(); await page.waitForTimeout(200);
+  t = await txt(); ok(!/Yes, go ahead/.test(t), 'the amount check never says yes for something bought elsewhere');
+  await page.locator('[aria-label="Did they buy it here?"] button', { hasText: /^Yes$/ }).click();
+  await page.locator('[aria-label="How is it?"] button', { hasText: 'Like new' }).click();
+  await page.locator('[aria-label="When did they buy it?"] button', { hasText: 'In the last 30 days' }).click();
+  await page.locator('[aria-label="Proof they bought it here?"] button', { hasText: 'No receipt' }).click(); await page.waitForTimeout(200);
+  await page.locator('.away-ans button', { hasText: /^Check$/ }).click(); await page.waitForTimeout(200);
+  t = await txt(); ok(/Yes, as store credit \(not cash\)/.test(t), 'no receipt: the amount check says store credit, not cash');
+  await shot('beginner-return-elsewhere-phone');
 
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();
