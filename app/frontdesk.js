@@ -84,14 +84,15 @@
         : h('p',{class:'muted'}, lead ? 'No deliveries expected yet. They fill in from your vendor emails (Email watch).' : 'No deliveries expected right now.')));
       // A box nobody expected (zero-experience test, Dec 10: this was a dead end). Anyone can start it: name who it's
       // from, scan what's inside, and a manager matches it to an order later. Nothing is priced or sent to Shopify here.
-      const from = h('input',{type:'text',placeholder:'Who is it from? (on the label or packing slip)','aria-label':'Who the box is from',autocomplete:'off'});
+      // A visible label, not placeholder-only (round 9: 4 of 6 typed the sender twice; council check: WCAG 3.3.2, NN/g).
+      const from = h('input',{type:'text',placeholder:'e.g. Ingram, Faire, a publisher','aria-label':'Who the box is from',autocomplete:'off'});
       const surprise = () => { const id = uid(), ven = from.value.trim() || 'Box with no order yet';
         (S().receiving = S().receiving || []).unshift({id, site:S().site, ven, ref:'', eta:'', at:isoDay(new Date()), status:'arrived', surprise:true,
           lines:[], charges:[], by:A.me()});
         A.save(); toast('Started. Scan each item in the box.'); location.hash = '#/checkin/'+id; };
       v.append(h('details',{class:'card surprisebox',open:!(open.length || exp.length)}, h('summary',null, h('b',null,'A box nobody expected?')),
         h('p',{class:'small'},'Check it in anyway. Write who it is from, then scan each item. A manager matches it to an order later.'),
-        from, h('div',{class:'row'}, big('Start checking it in', surprise))));
+        h('label',{class:'f'}, 'Who is it from? (name on the label or packing slip)', from), h('div',{class:'row'}, big('Start checking it in', surprise))));
       if (lead && exp.some(e => e.partial)) v.append(h('div',{class:'card'}, h('p',{class:'small'}, h('b',null,'Faire order: get the whole list. '),
         'Faire\'s emails name only the first 5 products. On faire.com open Orders, then View details on the order, select the whole page (Ctrl+A, or long-press and Select all on a phone), copy it, and paste it into the box on ',
         h('a',{href:'#/allin'},'Are my orders all in?'),'. Every product and quantity fills in, here too.')));

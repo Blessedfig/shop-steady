@@ -333,6 +333,14 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   t = await txt(); ok(/Don't make them stand up/.test(t) && /Call 911/.test(t), 'faint answer: stay, sit, 911 if unsure');
   await shot('beginner-away-faint-phone');
 
+  // 14. Round 9 (council-backed): the surprise box's sender field has a visible label, and what's typed carries over.
+  await page.evaluate(() => { location.hash = '#/checkin'; SSApp.route(); }); await page.waitForTimeout(400);
+  await page.evaluate(() => { const d = document.querySelector('.surprisebox'); if (d) d.open = true; });
+  ok(await page.locator('.surprisebox label', { hasText: 'Who is it from?' }).count() > 0, 'surprise box: the sender field has a visible label');
+  await page.fill('input[aria-label="Who the box is from"]', 'Ingram');
+  await page.locator('button', { hasText: 'Start checking it in' }).first().click(); await page.waitForTimeout(500);
+  ok(await page.locator('input[value="Ingram"], input').evaluateAll(els => els.some(e => e.value === 'Ingram')), 'the sender carries over to the next screen');
+
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();
   console.log(fails ? fails + ' failed' : 'all passed');
