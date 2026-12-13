@@ -52,7 +52,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.fill('textarea[aria-label="Your question"]', 'a second question while waiting');
   await page.locator('textarea[aria-label="Your question"]').press('Enter'); await page.waitForTimeout(100);
   ok((await page.evaluate(() => window.__calls)) === 1 && !/a second question while waiting\n/.test(await page.locator('.asklist').innerText()), 'a second send while waiting is ignored');
-  await page.waitForFunction(() => /If a customer is waiting, say:/.test(document.querySelector('main').innerText), null, { timeout: 9500 });
+  await page.locator('main', { hasText: 'If a customer is waiting, say:' }).waitFor({ timeout: 9500 });
   t = await text();
   ok(/If a customer is waiting, say:/.test(t) && /Save for a call back/.test(t), 'no answer in time: the hold line shows');
   ok(/I couldn't answer this\. It's on the owner's list\./.test(t), 'says plainly it could not answer and the question is on the owner\'s list');
