@@ -163,3 +163,13 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Reproduced round 10's "21.49 came back as 21.48": a mouse wheel over a focused number box steps its value in Chromium. Real on laptops/tablets with a mouse or trackpad.
 - Evidence: known browser behaviour; money fields must not change unseen. Council (Claude reviewer) + referee: build the app-wide blur-on-wheel fix now; switching money boxes to text+decimal keyboard is the fuller fix for later. Built in shell.js. Test: beginner-fixes §16 (fails without the fix). sw v173.
 - Still to check from round 10: phone number cleared after "Find it" (wantbook), one order's deposit/date lost, rapid checklist ticks lost.
+
+## Dec 13 PM: round 11 + four parallel fixer agents (sw v174)
+- Round 11 bots zv61-66: grade D+ (avg 7.3, floor 6.4, 1 of 6 partly alone, 6 blockers, data loss reported but unconfirmed). Summary in project files (playtest-dec13-round11).
+- Christian: "Multiple agents! Have them well versed in this." Wrote a briefing (goals, rules, tests, findings) every fixer read first; four agents worked in separate worktrees, merged here.
+- Council (run 7, one fresh Claude subagent; other AIs not reached) ranked C, A, E, B, D and backed all, D as "fix keys and option lengths first".
+- C: six starter answers (cash-on-delivery driver, group discount, job applicant with name/phone box, complaint about a coworker, phone charging / items behind the counter, Facebook or website stock question). Every unconfirmed rule answer now says "Starter answer: the owner confirms or changes it in Store rules." Test starters11.
+- A: check-in lines: +1 and + damaged 48px with a gap, "− 1" at the far end with its space reserved, plain counts ("2 copies: 1 good, 1 damaged"), running total, in-page warning at 0 copies, "Checked in: N copies. Edit count", each tap re-finds the current saved line (likely cause of the lost +1). Test surprisebox11.
+- E: Ask always shows "Looking…", then an answer or, after 8 s / error / off, the owner's-list line + hold line; first tap no longer eaten by a sync redraw; owner boxes take 1000 characters with a counter near the end. Test askstate11.
+- B + D: "Times the owner was needed" counts every route once per question a day; What-ifs: each choice has its own reason, wrong options as long and believable as the right one, choices stay visible with "Your pick" / "Best answer". Test whatifs11.
+- Next: round 12 (zv67+) to check the grade moves; Ask doesn't yet route the six new topics; the Need a decision? list is long on phones (43 buttons).
