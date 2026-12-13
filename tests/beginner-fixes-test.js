@@ -356,6 +356,13 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   t = await txt(); ok(/Yes, as store credit \(not cash\)/.test(t), 'no receipt: the amount check says store credit, not cash');
   await shot('beginner-return-elsewhere-phone');
 
+  // 16. Round 10 (council-backed): scrolling with a mouse wheel over a focused money box never changes the number.
+  await page.evaluate(() => { location.hash = '#/ringup'; SSApp.route(); }); await page.waitForTimeout(400);
+  await page.evaluate(() => { const i = document.createElement('input'); i.type = 'number'; i.step = '0.01'; i.id = 'wheeltest'; i.value = '21.49'; document.querySelector('main').prepend(i); });
+  await page.focus('#wheeltest'); const bx = await page.locator('#wheeltest').boundingBox();
+  await page.mouse.move(bx.x + 5, bx.y + 5); await page.mouse.wheel(0, 120); await page.waitForTimeout(200);
+  ok(await page.inputValue('#wheeltest') === '21.49', 'a mouse wheel over a focused money box leaves the number alone');
+
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();
   console.log(fails ? fails + ' failed' : 'all passed');

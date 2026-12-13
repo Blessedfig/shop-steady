@@ -413,6 +413,10 @@
   function reopen(main, keep){ if (!keep.size) return; const seen = {};
     main.querySelectorAll('details').forEach(d => { if (keep.has(partKey(d, seen)) && !d.open) d.open = true; }); }
   window.addEventListener('hashchange', () => { if (!$('app').hidden) route(); });
+  // A mouse wheel over a focused number box steps its value (Chromium): 21.49 became 21.48 while scrolling a count-out
+  // (round 10). Blur it so the page scrolls and the number stays as typed. Council check Dec 13 (run-2026-12-12-loop).
+  document.addEventListener('wheel', e => { const el = document.activeElement;
+    if (el && el.tagName === 'INPUT' && el.type === 'number' && (e.target === el || el.contains(e.target))) el.blur(); }, {passive:true, capture:true});
 
   // Front desk (and everyone on a phone, see styles.css) gets a slim header: the level and store switchers, Password and Sign out sit behind one Menu button.
   { const mb = $('menuBtn'), top = document.querySelector('header.top');

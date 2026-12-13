@@ -158,3 +158,8 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Proposal: the refund screen asks "Did they buy it here?" first (somewhere else = a kind, firm no, with words to say), and the amount check follows the helper ("Yes, as store credit (not cash)" / "refund it the way they paid"), never a bare "Yes, go ahead" for refunds.
 - Evidence: the bot's wrong cash "yes" for an Amazon book; return-fraud guidance (refunds for goods never sold); one screen shouldn't give two answers.
 - Council (Claude reviewer; others not reached) + referee: build with changes: "Not sure" isn't lumped with Yes (check our sticker or the register's sales, else treat as no receipt or ask the owner); whether the store ever takes outside books is the owner's call (the no says "unless the owner's rule says so"). Built. Tests: beginner-fixes §15, referee-test wording. sw v172.
+
+## Dec 13, 1:43 PM pass
+- Reproduced round 10's "21.49 came back as 21.48": a mouse wheel over a focused number box steps its value in Chromium. Real on laptops/tablets with a mouse or trackpad.
+- Evidence: known browser behaviour; money fields must not change unseen. Council (Claude reviewer) + referee: build the app-wide blur-on-wheel fix now; switching money boxes to text+decimal keyboard is the fuller fix for later. Built in shell.js. Test: beginner-fixes §16 (fails without the fix). sw v173.
+- Still to check from round 10: phone number cleared after "Find it" (wantbook), one order's deposit/date lost, rapid checklist ticks lost.
