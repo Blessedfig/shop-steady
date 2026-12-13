@@ -86,13 +86,21 @@
       else if (r) box.append(h('p',{class:'small'}, h('b',null,'Store rule: '), r.rule, r.you ? ' Why: '+r.you : ''));
     } else if (kind === 'rule'){
       const r = A.storeRules && A.storeRules().find(x => x.sid === key);
+      // No store rule yet: the app's starter, marked so nobody takes it for the owner's word (round 11, council item C).
       box.append(r ? h('div',null, h('p',null, h('b',null,'The store rule: '), r.rule), r.you ? h('p',{class:'small'}, h('b',null,'Why: '), r.you) : null)
-        : h('p',null, (R.RULES.find(x => x[0] === key) || [])[2] || ''), h('p',{class:'small muted'}, awayNow() ? inCharge()+' is in charge today.' : ''));
+        : h('div',null, h('p',{class:'small muted starter-mark'}, h('b',null,'Starter answer: '), 'the owner confirms or changes it in Store rules.'), h('p',null, (R.RULES.find(x => x[0] === key) || [])[2] || '')),
+        h('p',{class:'small muted'}, awayNow() ? inCharge()+' is in charge today.' : ''));
       const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
       if (/^(building|lockout|firstaid)$/.test(key) && on.text) box.append(h('p',null, h('b',null,'Who to text: '), on.text));
       if (key === 'lockout' && on.solo) box.append(h('p',{class:'small'}, h('b',null,'The owner wrote: '), on.solo));
       if (id === 'sick'){ const sch = A.VIEWS.schedule && A.viewOn('schedule'); if (sch) box.append(h('a',{class:'btn ghost sm',href:'#/schedule'},'See who could cover')); }
       if (id === 'money' && A.VIEWS.till && A.viewOn('till')) box.append(h('a',{class:'btn ghost sm',href:'#/till'},'Open the cash drawer screen'));
+      const go = (href, t) => h('a',{class:'btn ghost sm',href}, t), on2 = k => A.VIEWS[k] && A.viewOn(k);
+      if (id === 'cod' && on2('till')) box.append(go('#/till','Open the cash drawer screen'));
+      if (id === 'group') box.append(h('div',{class:'row'}, go('#/away/discount','Check my discount limit'), on2('cwant') ? go('#/cwant','Start a special order') : null));
+      if (id === 'rude' || id === 'online') box.append(h('a',{class:'btn ghost sm',href:'#/needowner'},'I need the owner'));
+      if (id === 'online') box.append(h('div',{class:'row'}, on2('titles') ? go('#/titles','Title search') : null, go('#/away/holds','The hold rule')));
+      if (id === 'job'){ box.append(jobForm(log)); return box; }
       box.append(noteForm(log, 'Write down what happened (optional)'));
     } else if (kind === 'close'){
       const e = lim.early;
@@ -122,6 +130,16 @@
         out.scrollIntoView({block:'nearest'}); }},'Ask')), out);
     }
     return box;
+  }
+  // Someone wants a job (round 11: a shy 16-year-old had nowhere to put the name). Goes on the owner's list.
+  function jobForm(log){
+    const f = (lab, a) => { const i = h('input', Object.assign({maxlength:'80','aria-label':lab}, a)); return [h('label',{class:'f'}, lab, i), i]; };
+    const [l1, nm] = f('Their name', {autocomplete:'off'}), [l2, ph] = f('Their phone', {type:'tel',autocomplete:'off'}), [l3, wh] = f('When they can work', {placeholder:'e.g. weekends, after 3 on school days'});
+    return h('div',{class:'card soft'}, h('h3',null,'Save it for the owner'), l1, l2, l3,
+      h('button',{class:'btn sm',type:'button',onclick:e => { const n = nm.value.trim(), p = ph.value.trim(); if (!n || !p) return toast('Write their name and phone first');
+        if (A.ownerAsk) A.ownerAsk('Someone wants a job: '+n+', '+p+(wh.value.trim() ? ', can work '+wh.value.trim() : '')+'. Please call them.', false);
+        log({note:'Job applicant: '+n+' (sent to the owner)', ok:null}); const b = e.currentTarget; b.disabled = true; b.textContent = 'Saved for the owner ✓';
+        b.after(h('p',{class:'small',role:'status'}, 'Say: "The owner does the hiring and will call you."')); }}, 'Save for the owner'));
   }
   function noteForm(log, label){
     const t = h('input',{maxlength:'300',placeholder:label});
@@ -189,7 +207,10 @@
     const SYN = {hurt:'injured bleeding fire smoke threat gun knife fight unconscious', faint:'dizzy faint fainted passed woozy sick ill collapse floor seizure diabetic', firstaid:'cut nosebleed bandage scrape',
       broke:'broke broken smashed shattered dropped spilled accident mess', pricetag:'price tag sticker wrong price different mismatch label', giftcard:'gift card balance giftcard left',
       coupon:'coupon price match competitor walmart target amazon cheaper', declined:'card declined denied', discount:'discount deal cheaper', refund:'refund return money back exchange',
-      uncomfortable:'creepy harass number stalking flirt', theft:'steal stealing shoplift', lostchild:'lost kid missing child', registerdown:'frozen tablet down crashed'};
+      uncomfortable:'creepy harass number stalking flirt',
+      cod:'cod c.o.d. cash on delivery driver pay the driver invoice freight', group:'group bulk book club class school many copies wholesale',
+      job:'job apply application applying hiring hire work here resume', rude:'rude complain complaint coworker co-worker staff mean attitude',
+      favor:'charge charger charging phone battery outlet plug bag backpack leave behind counter favour', online:'facebook message messenger website online instagram dm in stock have it', theft:'steal stealing shoplift', lostchild:'lost kid missing child', registerdown:'frozen tablet down crashed'};
     const SAFETY = /\b(sick|ill|faint|dizz|hurt|bleed|blood|breath|chest|seizure|unconscious|passed out|collaps|fire|smoke|threat|weapon|gun|knife|fight|overdose|allerg)/;
     const MONEY = /\b(price|cost|pay|paid|money|cash|card|coupon|discount|refund|charge|\$)/;
     const none = h('p',{class:'msg', role:'status', hidden:true});
