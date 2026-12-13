@@ -350,7 +350,7 @@
   };
   function needowner(v){
     v.append(head('Front desk', 'I need the owner', 'A question only the owner can answer, or a call they have to make.'));
-    const q = h('textarea',{rows:'3',maxlength:'200','aria-label':'What do you need the owner for?',placeholder:'e.g. Where is the key? Can I give 20% off a bent cover?'});
+    const q = h('textarea',{rows:'3',maxlength:'1000','data-count':'','aria-label':'What do you need the owner for?',placeholder:'e.g. Where is the key? Can I give 20% off a bent cover?'});
     const urg = h('input',{type:'checkbox'});
     const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
     if (on.text) v.append(h('p',{class:'card soft'}, h('b',null,'Can\'t wait? Text: '), on.text)); // round 6: locked out at 6:45 with no number
