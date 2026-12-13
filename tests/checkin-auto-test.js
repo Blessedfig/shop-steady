@@ -101,7 +101,7 @@ const ok = (c, m) => {
   await page.screenshot({ path: path.join(OUT, 'checkin-auto-2-manager.png'), fullPage: true });
   await page.click('button.item:has-text("TESTORD123")'); await page.waitForTimeout(300);
   t = await page.innerText('main');
-  ok(/#\/checkin\/./.test(await page.evaluate(() => location.hash)) && /Book of Bears/.test(t) && /Great Lakes Tarot Deck/.test(t) && /0 of 4 in/.test(t), 'opening the Faire box starts its check-in with every product');
+  ok(/#\/checkin\/./.test(await page.evaluate(() => location.hash)) && /Book of Bears/.test(t) && /Great Lakes Tarot Deck/.test(t) && /No copies counted yet · the slip says 4/.test(t), 'opening the Faire box starts its check-in with every product');
   await page.screenshot({ path: path.join(OUT, 'checkin-auto-3-box.png'), fullPage: true });
   await page.evaluate(() => { location.hash = '#/checkin'; }); await page.waitForTimeout(300);
   ok((await page.$$('button.item')).length === 1 && (await page.$$('a.item')).length === 1, 'the opened box moved to the started list, the PRH one is still waiting');
