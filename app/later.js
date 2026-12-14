@@ -102,6 +102,8 @@
     'lib/ripple.js',
     'lib/ripple-owner.js',
     'ripple.js',
+    'lender-data.js',
+    'lender.js',
     'opps-data.js',
     'opportunities.js',
     'yearend.js',

@@ -74,7 +74,7 @@
     'business.city':['opps','bizinfo','govpath','aichats'],
     'business.downtown':['opps'],
     'business.street':['bizinfo','govpath'], 'business.zip':['bizinfo','govpath'], 'business.phone':['bizinfo'], 'business.website':['bizinfo'],
-    'business.store_type':['bizinfo','aichats'], 'business.year_started':['bizinfo'],
+    'business.store_type':['bizinfo','aichats'], 'business.year_started':['bizinfo','spread','growloan'],
     'building.ownership':['opps'],
     'building.historic':['opps'],
     'building.sales_floor_sqft':['compare','bizinfo'],

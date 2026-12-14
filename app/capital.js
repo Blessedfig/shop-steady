@@ -360,7 +360,7 @@
     function drawOdds(){
       const c = C(), books = (m.ticks.taxes ? 1 : 0) + (m.ticks.current ? 1 : 0) + (m.ticks.statements ? 1 : 0) + (m.ticks.nsf ? 1 : 0);
       const cv = c.covAt(c.pay * 12), collat = collatValue(m.collat);
-      const vals = {dscr:c.cov.store == null ? null : cv, credit:m.credit != null && m.credit !== '' ? +m.credit : null, years:m.yearsIn != null && m.yearsIn !== '' ? +m.yearsIn : null,
+      const vals = {dscr:c.cov.store == null ? null : cv, credit:m.credit != null && m.credit !== '' ? +m.credit : null, years:m.yearsIn != null && m.yearsIn !== '' ? +m.yearsIn : (A.lender && A.lender.yearsOpen() != null ? A.lender.yearsOpen() : null),
         collat:m.amount ? collat / m.amount : null, equity:m.equity != null && m.equity !== '' ? +m.equity / 100 : null,
         stress:c.cov.store == null || c.cov.cf <= 0 ? null : c.stressAt(c.pay * 12, 0.15), debt:debtLevel(c), cushion:c.cushion, books, purpose:m.purpose >= 4 ? 3 : m.purpose, relation:m.relation != null ? +m.relation : null,
         side:c.cov.global != null && c.cov.store != null && c.cov.global < c.cov.store ? 'household' : 'store', storeOnly:c.cov.global == null, derog:derog()};
@@ -370,7 +370,7 @@
         const num = (key, label, ph, lo, hi) => { const i = h('input', {type:'number', inputmode:'numeric', min:String(lo), max:String(hi), value:m[key] != null ? m[key] : '', placeholder:ph, 'aria-label':label, class:'lr-nin'});
           i.addEventListener('change', () => { const x = i.value === '' || isNaN(+i.value) ? null : clamp(+i.value, lo, hi); if (x != null) i.value = x; set(key, x); later(() => { drawOdds(); drawOpts(); }); }); return h('label', {class:'small lr-numl'}, label + ' ', i); };
         if (id === 'credit') return num('credit', 'Your score', 'e.g. 700', 300, 850);
-        if (id === 'years') return num('yearsIn', 'Years open', 'e.g. 3', 0, 99);
+        if (id === 'years'){ const yo = A.lender && A.lender.yearsOpen(); return num('yearsIn', 'Years open', yo != null ? Math.floor(yo * 10) / 10 + ' (from your start date)' : 'e.g. 3', 0, 99); }
         if (id === 'equity') return num('equity', '% of the project from you', 'e.g. 10', 0, 100);
         if (id === 'relation'){ const s = h('select', {'aria-label':'History with this lender'}, h('option', {value:''}, 'Pick one'), h('option', {value:'2', selected:m.relation === 2}, 'Years, with the store\'s account there'), h('option', {value:'1', selected:m.relation === 1}, 'Some history'), h('option', {value:'0', selected:m.relation === 0}, 'New to them'));
           s.onchange = () => { set('relation', s.value === '' ? null : +s.value); later(drawOdds); }; return s; }
@@ -651,4 +651,6 @@
     views:{loanready:{t:'Get loan-ready', ic:'🏦', render:view, min:'owner'}, loanpack:{t:'Lender package', ic:'📁', render:pack, min:'owner', hidden:true}}});
   Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => { if (t.modules && !t.modules.includes('loanready')) t.modules.push('loanready'); });
   W.SSCapital = PURE;
+  // lender.js (Your books like a lender, Grow toward a bigger loan, Risk check) reads the same numbers
+  A.capital = {storeNumbers, debtYear, pmt, maxLoan, coverage};
 })();

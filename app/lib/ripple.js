@@ -2775,6 +2775,11 @@
         ...o.visuals,
         pw,
       );
+      // the app's Risk check (app/lender.js): time in business, cushion after, share of cash flow; owner only
+      if (opts.riskCheck) {
+        const rc = opts.riskCheck(kind, v, r);
+        if (rc) out.insertBefore(rc, out.children[1] || null); // right under the one-line answer
+      }
       const showProof = k => pw.replaceChildren(proofBox(kind, v, r, s, k) || '');
       showProof(kind === 'leftover' && opts.onRecord ? (r.opts.find(x => K.record[x.k]) || r.best).k : null);
       // record it now so the books and Tax year update today, not at year end

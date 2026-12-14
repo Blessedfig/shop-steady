@@ -120,9 +120,20 @@
   }
 
   // ---------- actions ----------
+  // Each approve or dismiss is a sign-off on the fixer's call; What AI decides (lender.js) counts them toward auto.
+  const signed = (list, agreed) =>
+    A.aiLadder &&
+    list.forEach(f =>
+      A.aiLadder.record('productfix', {
+        agreed,
+        what:
+          (f.title || f.variant_id || 'Product') + ': ' + f.kind + (f.new_value != null ? ' to ' + f.new_value : ''),
+      }),
+    );
   async function approve(list) {
     list = list.filter(f => f.kind !== 'check' && (f.new_value != null || ui.picks[f.id]));
     if (!list.length) return toast('Nothing to approve (pick an edition first)');
+    signed(list, true);
     if (A.demo || !A.sb) {
       list.forEach(f => {
         const v = DEMO_PRODUCTS.find(p => p.variant_id === f.variant_id);
@@ -162,6 +173,7 @@
     A.route();
   }
   async function dismiss(list) {
+    signed(list, false);
     if (A.demo || !A.sb) {
       demo.dismissed = (demo.dismissed || []).concat(list);
       demoScan();

@@ -73,8 +73,34 @@
     return [h('b',null, A.money ? A.money(+d.exp_amount) : '$' + (+d.exp_amount).toFixed(2)), h('span',{class:'small'}, ' · ' + d.exp_cat + (d.exp_payee ? ' · ' + d.exp_payee : '') + ' · ' + (A.fmtDate ? A.fmtDate(d.exp_date) : d.exp_date))];
   }
 
-  function waitingCard(list, redraw){
+  // The owner's AI policy (What AI decides, lender.js): each suggestion is checked by plain rules. Inside the policy with
+  // auto on, the owner's app accepts it by itself and logs it; outside the hard cap, accepting it is an exception with a reason.
+  const LKIND = {note:'aidraft_note', order_line:'aidraft_order', expense:'aidraft_expense'};
+  const amtOf = d => d.kind === 'expense' ? +d.exp_amount : d.kind === 'order_line' ? (+d.qty || 1) : null;
+  const whatOf = d => d.kind === 'note' ? 'Note: ' + (d.note_text || '') : d.kind === 'order_line' ? (d.qty || 1) + ' × ' + (d.item || d.isbn) : '$' + (+d.exp_amount).toFixed(2) + ' ' + (d.exp_cat || '') + (d.exp_payee ? ', ' + d.exp_payee : '');
+  const ladder = () => A.aiLadder, WHY = new Map(); // reasons typed for an exception, by draft id (never saved on the draft)
+  async function autoPass(list){
+    const L = ladder(); if (!L || !list || rank() < 4) return {list, auto:[]};
+    const auto = [], rest = [];
+    for (const d of list){
+      const c = L.check(LKIND[d.kind], {amount:amtOf(d)});
+      if (c.auto){ const msg = apply(d); if (msg && await decide(d, true)){ L.record(LKIND[d.kind], {auto:true, what:whatOf(d)}); auto.push({d, msg}); continue; } }
+      rest.push(d);
+    }
+    if (auto.length) A.save();
+    return {list:rest, auto};
+  }
+  function policyLine(d){
+    const L = ladder(); if (!L || rank() < 4) return null;
+    const c = L.check(LKIND[d.kind], {amount:amtOf(d)});
+    const line = h('div',{class:'small muted'}, c.why);
+    if (!c.outside) return line;
+    const t = h('input',{type:'text','aria-label':'Why accept it anyway', placeholder:'Why accept it anyway (kept in the log)'}); t.addEventListener('input', () => { WHY.set(d.id, t.value); });
+    return h('div',null, line, t);
+  }
+  function waitingCard(list, redraw, auto){
     const card = h('div',{class:'card'}, h('h2',null,'Waiting for you'));
+    if (auto && auto.length) card.append(h('p',{class:'msg small'}, '✅ Approved automatically under your policy: ' + auto.map(x => whatOf(x.d)).join(' · ') + '. ', h('a',{href:'#/aidecide'},'See the log')));
     if (list === null){ card.append(h('p',{class:'small muted'},'Couldn\'t load the suggestions. The owner may need to run the database update (Setup guide below).')); return card; }
     if (!list.length){ card.append(h('p',{class:'small muted'},'Nothing waiting. When someone\'s AI suggests a note, an order line or an expense, it shows up here first.')); return card; }
     card.append(h('p',{class:'small'},'Each one came from someone\'s AI. Check it, then Accept (it goes into the store\'s records) or Dismiss.'));
@@ -83,9 +109,13 @@
       h('div',null, h('span',{'aria-hidden':'true'}, ICON[d.kind] + ' '), ...draftText(d)),
       d.why && d.kind !== 'expense' ? h('span',{class:'small muted'}, d.why) : null,
       h('span',{class:'small muted'}, 'Suggested by ' + (d.by_name || 'someone') + '\'s ' + (/gpt|openai/i.test(d.client_id || '') ? 'ChatGPT' : /claude|anthropic/i.test(d.client_id || '') ? 'Claude' : 'AI') + (d.made_at ? ' · ' + (A.fmtTime ? A.fmtTime(d.made_at) : d.made_at) : '')),
-      h('div',{class:'row'},
-        h('button',{class:'btn sm',type:'button',onclick:async () => { const msg = apply(d); if (!msg) return toast('Open the Running order list once, then try again.'); if (await decide(d, true)){ A.save(); toast(msg); redraw(); } else toast('Not saved. Try again.'); }}, 'Accept'),
-        h('button',{class:'btn ghost sm',type:'button',onclick:async () => { if (await decide(d, false)){ toast('Dismissed'); redraw(); } }}, 'Dismiss')))));
+      h('div',null,
+        policyLine(d),
+        h('div',{class:'row'},
+        h('button',{class:'btn sm',type:'button',onclick:async () => { const c = ladder() ? ladder().check(LKIND[d.kind], {amount:amtOf(d)}) : {}, why = c.outside ? (WHY.get(d.id) || '').trim() : '';
+          if (c.outside && !why) return toast('Outside your policy: write why you\'re accepting it first.');
+          const msg = apply(d); if (!msg) return toast('Open the Running order list once, then try again.'); if (await decide(d, true)){ if (ladder()) ladder().record(LKIND[d.kind], {agreed:true, exception:!!c.outside, reason:why, what:whatOf(d)}); A.save(); toast(msg); redraw(); } else toast('Not saved. Try again.'); }}, 'Accept'),
+        h('button',{class:'btn ghost sm',type:'button',onclick:async () => { if (await decide(d, false)){ if (ladder()) ladder().record(LKIND[d.kind], {agreed:false, what:whatOf(d)}); toast('Dismissed'); redraw(); } }}, 'Dismiss'))))));
     card.append(box); return card;
   }
 
@@ -161,9 +191,9 @@
     const body = h('div',{class:'grid'}); v.append(body);
     const redraw = async () => {
       const st = await settings(), out = [];
-      out.push(h('p',{class:'msg small'}, '🔒 Your AI sees only what your login sees, and it can\'t change anything by itself: its suggestions wait here for a person\'s Accept.'));
+      out.push(h('p',{class:'msg small'}, '🔒 Your AI sees only what your login sees, and it can\'t change anything by itself: its suggestions wait here for a person\'s Accept, unless the owner\'s policy in What AI decides lets a kind auto-approve.'));
       out.push(switchCard(st, redraw));
-      if (rank() >= 2) out.push(waitingCard(await drafts(), redraw));
+      if (rank() >= 2){ const ap = await autoPass(await drafts()); out.push(waitingCard(ap.list, redraw, ap.auto)); }
       if (st.on || rank() >= 4) out.push(connectCard(), tryCard());
       const cc = await connectionsCard(); if (cc) out.push(cc);
       const lc = await logCard(); if (lc) out.push(lc);
