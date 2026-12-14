@@ -2,7 +2,8 @@
 // mode "shelf": a photo of one store shelf -> the spines on it, left to right, for app/shelf.js;
 // mode "stack": a photo of a stack of used books a customer brings to the counter -> each book in it, for app/stack.js;
 // mode "searchshot": a screenshot of a web or AI search a customer shows at the counter -> the books named in it, for app/wantbook.js;
-// mode "receipt": a photo of one store receipt -> the fields of the expense form, for app/receiptread.js)
+// mode "receipt": a photo of one store receipt -> the fields of the expense form, for app/receiptread.js;
+// mode "spread": a tax return or financial statement -> the lender spread's lines, owner only, for app/lender.js)
 // turn a document's text (distributor invoice, packing slip,
 // publisher catalog, consignment agreement list, vendor price sheet) into structured inventory rows.
 // Pattern reused from Steady Shift's procedure import:
@@ -268,6 +269,83 @@ const SHOT_SCHEMA = {
 };
 // mode "receipt": one photo of one purchase receipt -> the fixed fields of an expense. The app checks the math, the date
 // and the category in code, fills the form, and a person saves it. Nothing is saved from here.
+// "spread": AI-assisted spreading (Dan, Dec 14 2026). The model only copies printed numbers onto fixed keys; the owner
+// checks every line in app/lender.js before it counts, and the app works out every total and ratio itself.
+const SPREAD_KEYS = [
+  "sales",
+  "cogs",
+  "payroll",
+  "occupancy",
+  "selling",
+  "admin",
+  "operating",
+  "dep",
+  "interest",
+  "net",
+  "draws",
+  "cash",
+  "recv",
+  "inv",
+  "otherCA",
+  "equip",
+  "otherA",
+  "cards",
+  "payables",
+  "curDebt",
+  "ltDebt",
+  "equityTyped",
+];
+const SPREAD_SYSTEM = `You read one small business's tax return or financial statement and copy its numbers onto a lender's
+standard spread. Copy only what is printed; never estimate, never add up lines yourself unless the key below says to.
+Keys: sales (gross receipts or sales, less returns), cogs (cost of goods sold), payroll (wages + employee benefits + pension
++ contract labor, added), occupancy (rent + utilities + home office, added), selling (advertising + commissions and fees),
+admin (insurance + legal and professional + office + taxes and licenses), operating (car, repairs, supplies, travel, meals,
+other expenses, added), dep (depreciation and section 179), interest (mortgage and other interest), net (net profit or loss
+as printed), draws (owner draws or distributions), and from a balance sheet (Schedule L or a statement, end of year): cash,
+recv (accounts receivable), inv (inventory), otherCA (other current assets), equip (equipment and buildings net of
+depreciation), otherA (other assets), cards (credit cards), payables (accounts payable), curDebt (loans due within a year),
+ltDebt (other loans), equityTyped (total owner's equity or partners' capital).
+For each key you can read, give amount (a number; losses negative) and quote (the printed words and number you read it
+from, under 100 characters). Leave out keys you cannot read. Also give doc_kind (schedule_c, form_1120s, form_1065,
+form_1120, p_and_l, balance_sheet, bank_statement or other), period (the tax year or dates printed), sure ("high", "medium"
+or "low") and note (what was hard to read). NEVER copy a tax id, social security number, account number or a person's name.`;
+const SPREAD_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["doc_kind", "period", "lines", "sure", "note"],
+  properties: {
+    doc_kind: {
+      type: "string",
+      enum: [
+        "schedule_c",
+        "form_1120s",
+        "form_1065",
+        "form_1120",
+        "p_and_l",
+        "balance_sheet",
+        "bank_statement",
+        "other",
+      ],
+    },
+    period: { type: "string" },
+    lines: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["key", "amount", "quote"],
+        properties: {
+          key: { type: "string", enum: SPREAD_KEYS },
+          amount: { type: "number" },
+          quote: { type: "string" },
+        },
+      },
+    },
+    sure: { type: "string", enum: ["high", "medium", "low"] },
+    note: { type: "string" },
+  },
+};
+
 const RECEIPT_SYSTEM = `You read a photo of one purchase receipt (or an invoice) for a small store's expense log.
 Copy what is printed; never guess. Give: payee (the business that was paid, as printed at the top), date (YYYY-MM-DD,
 the purchase date; "" if not printed or unreadable), subtotal, tax (sales tax; add up several tax lines), tip, total
@@ -517,6 +595,70 @@ Deno.serve(async req => {
         why: clip(x.why, 120),
       }));
       return json({ spines, unread, note: clip(out.note, 300) });
+    } catch (e) {
+      if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
+      if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
+      if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
+      if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);
+      return json({ error: "server" }, 500);
+    }
+  }
+  if (body.mode === "spread") {
+    const { data: role } = await db.rpc("my_role");
+    if (role !== "owner") return json({ error: "owner-only" }, 403);
+    try {
+      const content = img
+        ? [
+            { type: "image", source: { type: "base64", media_type: `image/${img[1]}`, data: img[2] } },
+            { type: "text", text: "Copy this document's numbers onto the spread." },
+          ]
+        : [
+            {
+              type: "text",
+              text: `Copy this document's numbers onto the spread:\n\n${unprivate(text).slice(0, 60000)}`,
+            },
+          ];
+      // deno-lint-ignore no-explicit-any
+      const params: any = {
+        model: MODEL,
+        max_tokens: 8000,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: { effort: "medium", format: { type: "json_schema", schema: SPREAD_SCHEMA } },
+        system: [{ type: "text", text: SPREAD_SYSTEM, cache_control: { type: "ephemeral" } }],
+        messages: [{ role: "user", content }],
+      };
+      const res = await client.beta.messages.create(params);
+      if (res.stop_reason === "refusal") return json({ error: "refused" }, 422);
+      const block = res.content.find(b => b.type === "text");
+      if (!block) return json({ error: "no-output" }, 502);
+      // deno-lint-ignore no-explicit-any
+      const out = JSON.parse((block as any).text);
+      const clip = (x: unknown, n: number) =>
+        unprivate(
+          String(x ?? "")
+            .replace(/[\u0000-\u001f]/g, " ")
+            .trim(),
+        ).slice(0, n);
+      const seen = new Set<string>();
+      // deno-lint-ignore no-explicit-any
+      const lines = (out.lines ?? [])
+        .filter(
+          (x: any) =>
+            SPREAD_KEYS.includes(x.key) &&
+            typeof x.amount === "number" &&
+            isFinite(x.amount) &&
+            Math.abs(x.amount) < 1e9,
+        )
+        .filter((x: any) => (seen.has(x.key) ? false : (seen.add(x.key), true)))
+        .map((x: any) => ({ key: x.key, amount: Math.round(x.amount * 100) / 100, quote: clip(x.quote, 100) }));
+      return json({
+        doc_kind: SPREAD_SCHEMA.properties.doc_kind.enum.includes(out.doc_kind) ? out.doc_kind : "other",
+        period: clip(out.period, 60),
+        lines,
+        sure: ["high", "medium", "low"].includes(out.sure) ? out.sure : "low",
+        note: clip(out.note, 200),
+      });
     } catch (e) {
       if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
       if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);

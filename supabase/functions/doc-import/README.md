@@ -15,3 +15,4 @@ Notes:
 - Uses structured outputs (`output_config.format`), not forced tool choice (forced `tool_choice` returns a 400 on Claude Opus 5.5).
 - The browser side extracts text with the vendored `pdf.min.js` and `mammoth.browser.min.js` in `app/vendor/`.
 - ISBN check digits are verified in code (`isbn_valid`). Show invalid ones in amber for a person to fix.
+- Mode `spread` (owner only): a tax return or statement -> the lender spread's lines with the printed words each came from; app/lender.js shows every line for the owner to check before it counts.

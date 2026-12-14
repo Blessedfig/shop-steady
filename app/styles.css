@@ -1330,3 +1330,20 @@ a.qstype{text-decoration:none}
 .lr-pack,.lr-pack section{min-width:0;max-width:100%}
 .lr-steps{padding-left:1.2rem}.lr-steps li{margin:.5rem 0}.lr-steps li.side{opacity:.92}.lr-steps .row{gap:1rem;flex-wrap:wrap}
 .lr-path-bar{height:8px}
+
+/* lender.js: the spread, growth checkmarks, What AI decides */
+.lr-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.sp-table{border-collapse:collapse;font-size:.9rem;width:100%}
+.sp-table th,.sp-table td{padding:.35rem .4rem;border-bottom:1px solid var(--line);vertical-align:top}
+.sp-table td:first-child{min-width:9.5rem}
+.sp-table td.num,.sp-table th.num{text-align:right;white-space:nowrap}
+.sp-table tr.sub td{font-weight:700;background:var(--bg)}
+.sp-table .chip{margin-left:.3rem}
+.sp-in{width:7.5rem;text-align:right}
+.gl-steps{padding-left:1.2rem}.gl-steps li{margin:.6rem 0}.gl-steps li.done{opacity:.8}
+.lr-risk .chip{vertical-align:middle}
+.ai-log li{margin:.3rem 0}.ai-log li.ai-exception,.ai-log li.ai-demoted{color:var(--red)}
+@media print{#sp-read,#sp-opened{display:none!important}.lr-scroll{overflow:visible}}
+#sp-read input[type=file]{max-width:100%;min-width:0}
+.sp-ratios{list-style:none;padding:0;margin:.4rem 0}.sp-ratios li{border-bottom:1px solid var(--line);padding:.55rem 0}.sp-vals{display:flex;flex-wrap:wrap;gap:.3rem .9rem;margin:.25rem 0}.sp-val{white-space:nowrap}
+.ai-grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.ai-grid label{display:flex;flex-direction:column}.ai-grid input{width:100%}.ai-limits summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
