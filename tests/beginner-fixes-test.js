@@ -61,7 +61,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const msg = await page.locator('main .msg.big').innerText();
   ok(/✓/.test(msg) && !/Not on the slip/.test(msg), 'scanning an item counts it, without "not on the slip" alarms');
   // round 8: who it's from stays on the screen, and an unknown barcode asks for the title on the cover
-  ok(await page.inputValue('main input[placeholder^="e.g. Ingram"]') === 'Faire', 'the sender typed before starting shows on the check-in');
+  ok(/From:\s*Faire/.test(await page.locator('main .fromline').innerText()), 'the sender typed before starting shows on the check-in (as text, round 12)');
   await page.fill('main input[aria-label="Barcode"]', '9781111111113'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
   const tbox = page.locator('main input[placeholder="Type the title"]');
   if (await tbox.count()){ await tbox.first().fill('Test Book Title'); await tbox.first().press('Tab'); await page.waitForTimeout(300); }
@@ -339,7 +339,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(await page.locator('.surprisebox label', { hasText: 'Who is it from?' }).count() > 0, 'surprise box: the sender field has a visible label');
   await page.fill('input[aria-label="Who the box is from"]', 'Ingram');
   await page.locator('button', { hasText: 'Start checking it in' }).first().click(); await page.waitForTimeout(500);
-  ok(await page.locator('input[value="Ingram"], input').evaluateAll(els => els.some(e => e.value === 'Ingram')), 'the sender carries over to the next screen');
+  ok(/From:\s*Ingram/.test(await page.locator('main .fromline').innerText()), 'the sender carries over to the next screen');
 
   // 15. Round 10 (council-backed): the return helper asks where it was bought, and the amount check agrees with it.
   await page.evaluate(() => { location.hash = '#/away'; SSApp.route(); }); await page.waitForTimeout(400);

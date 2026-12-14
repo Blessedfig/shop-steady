@@ -183,9 +183,19 @@
       doneBox.replaceChildren(h('div',{class:'row'}, big('Done checking in', () => { fresh(); if (!totals().c) return drawDone(true); finish(); }))); }
     draw();
     const carried = A.scanner.take(); if (carried) checkIn(carried);
-    // Who the box is from stays editable (round 7-8: the sender typed before starting was easy to miss or skip).
-    const fromBox = x.surprise ? h('label',{class:'f'}, 'Who is it from? (name on the label or packing slip)',
-      h('input',{type:'text',value:x.ven === 'Box with no order yet' ? '' : x.ven,placeholder:'e.g. Ingram, Faire, a publisher',onchange:e => { fresh(); x.ven = e.target.value.trim() || 'Box with no order yet'; A.save(); }})) : null;
+    // Who the box is from stays editable (round 7-8: the sender typed before starting was easy to miss or skip). Round 12
+    // (4 of 6 bots, council-backed): a second identical "Who is it from?" field read as "it forgot", so once started the
+    // sender shows as plain text with a Change button; with no name yet it offers "Add who it's from".
+    const fromBox = x.surprise ? h('div',{class:'fromline'}) : null;
+    const drawFrom = edit => { if (!fromBox) return; const known = x.ven && x.ven !== 'Box with no order yet';
+      if (edit){ const inp = h('input',{type:'text',value:known ? x.ven : '',placeholder:'e.g. Ingram, Faire, a publisher','aria-label':'Who the box is from',autocomplete:'off'});
+        const keep = () => { fresh(); x.ven = inp.value.trim() || 'Box with no order yet'; A.save(); const hd = v.querySelector('h1, h2'); if (hd) hd.textContent = x.ven; drawFrom(false); };
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); keep(); } });
+        fromBox.replaceChildren(h('label',{class:'f'}, 'Who is it from? (name on the label or packing slip)', inp), h('div',{class:'row'}, big('Save who it\'s from', keep, 'ghost')));
+        setTimeout(() => inp.focus(), 30); return; }
+      fromBox.replaceChildren(h('p',{class:'fromsaved'}, h('b',null,'From: '), known ? x.ven : 'not written yet', ' ',
+        h('button',{class:'btn quiet sm',type:'button',onclick:() => drawFrom(true)}, known ? 'Change' : 'Add who it\'s from'))); };
+    drawFrom(false);
     v.append(h('div',{class:'card'}, fromBox, last, scan, h('div',{class:'row'}, sf.cam), sf.box,
       x.surprise ? null : h('div',{class:'row'}, big('Everything on the slip is here', () => { fresh(); x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost'))),
       h('div',{class:'card'}, sofar, box),

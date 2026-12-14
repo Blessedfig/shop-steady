@@ -173,3 +173,11 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - E: Ask always shows "Looking…", then an answer or, after 8 s / error / off, the owner's-list line + hold line; first tap no longer eaten by a sync redraw; owner boxes take 1000 characters with a counter near the end. Test askstate11.
 - B + D: "Times the owner was needed" counts every route once per question a day; What-ifs: each choice has its own reason, wrong options as long and believable as the right one, choices stay visible with "Your pick" / "Best answer". Test whatifs11.
 - Next: round 12 (zv67+) to check the grade moves; Ask doesn't yet route the six new topics; the Need a decision? list is long on phones (43 buttons).
+
+## Dec 14 (Sun 9:43 PM pass): round 12 + sender shown as text (sw v177)
+- Round 12 bots zv67-72 (wheelchair/tablet, colorblind student, Polish-English, tired nurse landscape, autistic iPad mini, hard-of-hearing big text): grade D, avg 6.8, floor 6.4, 2 of 6 "almost" alone, 4 blockers (card reader dies, unpriced item, pay next week, no-receipt gift return had no final answer). Round 11's six new answers were not hit as blockers.
+- Picked: 4 of 6 said the sender name typed on "A box nobody expected?" was lost. Reproduced with the driver: it is kept, but the next screen asks the same labelled question again, which reads as "it forgot".
+- Evidence: NN/g heuristics (don't ask twice, show what was saved); evidence base: feedback that says what happened.
+- Council (run-2026-12-14-loop, one fresh Claude subagent; other AIs not reached): BUILD, small, ~80% helps.
+- Built: started box shows "From: Ingram" + Change (field opens on tap); no name shows "From: not written yet" + "Add who it's from". Test fromline12; beginner-fixes lines 63 and 342 updated to the new wording.
+- Next candidates: reproduce zv68 needed-by not shown on a saved order and zv70 What-ifs result not counted; one card-reader answer everywhere; exact words to say on each Need a decision? answer.
