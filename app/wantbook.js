@@ -1255,7 +1255,11 @@
           h(
             'p',
             { class: 'small muted' },
-            'Saved requests wait under Customer wants, with the name and number, so someone can look it up and order it later.',
+            // Round 12 (4 of 6 bots, council-backed): this said "Customer wants" while the save message says Customer
+            // pickup. Both list saved requests; Customer pickup is where staff go when the customer comes back.
+            'Find it again under ',
+            h('a', { href: '#/pickup' }, 'Customer pickup'),
+            ' (Saved requests), with the name and number, so someone can look it up and order it later.',
           ),
         );
         box.insertBefore(noPriceYet(d), box.querySelector('button.btn'));

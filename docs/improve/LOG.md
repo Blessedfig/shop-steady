@@ -181,3 +181,10 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Council (run-2026-12-14-loop, one fresh Claude subagent; other AIs not reached): BUILD, small, ~80% helps.
 - Built: started box shows "From: Ingram" + Change (field opens on tap); no name shows "From: not written yet" + "Add who it's from". Test fromline12; beginner-fixes lines 63 and 342 updated to the new wording.
 - Next candidates: reproduce zv68 needed-by not shown on a saved order and zv70 What-ifs result not counted; one card-reader answer everywhere; exact words to say on each Need a decision? answer.
+
+## Dec 14 (Mon 1:43 PM pass): one place to find a saved order (sw v178)
+- Used round 12. Checked zv68's "needed-by date lost": reproduced the flow (By Sat, lookup down, $5, save); the date and deposit are saved and shown. Not a bug; not built.
+- Picked: 4 of 6 round 12 bots (and round 11) said the order screen says saved requests "wait under Customer wants" while the save message says "Customer pickup (Saved requests)". Both list them; Customer pickup is where staff go when the customer comes back.
+- Evidence: NN/g heuristic 4 (consistency); bots: "I don't know which one is real".
+- Council (run-2026-12-14-loop r2, one fresh Claude subagent; other AIs not reached): BUILD, ~90%.
+- Built: order screen now says "Find it again under Customer pickup (Saved requests)" with a link. Test savedwhere12 (both lines match, date + deposit saved, listed under pickup).
