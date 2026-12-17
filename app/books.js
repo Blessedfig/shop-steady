@@ -821,7 +821,7 @@
     const t = S().tax || {},
       trips = (S().trips || []).filter(x => x.date && x.date.startsWith(ys) && x.status === 'ok' && inSite(x)),
       miles = trips.reduce((a, x) => a + +x.mi, 0);
-    const mile = miles * yr(y).mile,
+    const mile = miles * A.mileRate(y),
       sq = +((t.office || {}).sqft || 0),
       office = Math.min(sq, 300) * 5;
     // Schedule C lines
@@ -2884,6 +2884,18 @@
         );
       });
   });
+  // One mileage rate per year for every screen and export (owner round, Dec 17: Tax year said 72.5 cents, the mileage log
+  // 70 cents, for the same miles). The IRS table above, unless the owner typed their own rate for that year on the log.
+  A.mileRate = y => {
+    const t = S().tax || {};
+    return +t.rateYear === +y && +t.rate > 0 ? +t.rate : yr(+y).mile;
+  };
+  A.mileRateSays = y => {
+    const t = S().tax || {};
+    return +t.rateYear === +y && +t.rate > 0 && +t.rate !== yr(+y).mile
+      ? 'your rate for ' + y
+      : 'the IRS rate for ' + y;
+  };
   A.books = {
     loanMath,
     payCsv,

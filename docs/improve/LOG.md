@@ -188,3 +188,12 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Evidence: NN/g heuristic 4 (consistency); bots: "I don't know which one is real".
 - Council (run-2026-12-14-loop r2, one fresh Claude subagent; other AIs not reached): BUILD, ~90%.
 - Built: order screen now says "Find it again under Customer pickup (Saved requests)" with a link. Test savedwhere12 (both lines match, date + deposit saved, listed under pickup).
+
+## Dec 17: owner round (Christian's ask) + one mileage rate (sw v180)
+- Christian: run the improvement bots as downtown owners who improve the system through day-to-day pragmatism: a former PhD accountant who runs an antique store, three common downtown businesses, another bookstore. Bots zv77-81 (antique, coffee shop, hair salon, hardware + gift, bookstore). Owner side avg 5.2 (floor 4.4), far below the staff side; trust scores 3-6.
+- Merged main first (used books #95, one-off items #149) into this branch.
+- Picked: the accountant found the same miles valued at 70 cents (mileage log, its CSV, tax summary) and 72.5 cents (Tax year page). Verified in code: the log used a stored rate defaulting to 2025's 70 cents.
+- Evidence: a money fact in two places drifts (her change #3, "one place for each money fact"); IRS 2026 standard rate 72.5 cents (already in the yearly table).
+- Council (run-2026-12-17-loop, one fresh Claude subagent; other AIs not reached): BUILD, ~90%.
+- Built: A.mileRate(year) = the owner's own rate for that year, else the IRS table; mileage log, tax summary, export and Tax year page all use it; the log names which ("the IRS rate for 2026" / "your rate for 2026") and shows 72.5¢ unrounded. Test milerate17.
+- Scope ideas (products without Shopify, store-type wording, renters, shift templates, lot cost split, bookstore buying) went to the ideas list for his pick.
