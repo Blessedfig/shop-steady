@@ -985,33 +985,29 @@ Deno.serve(async req => {
         const p = d.productSet.product,
           pv = p.variants.nodes[0];
         variantId = num(pv.id);
-        await admin
-          .from("shopify_variants")
-          .upsert({
-            variant_id: variantId,
-            product_id: num(p.id),
+        await admin.from("shopify_variants").upsert({
+          variant_id: variantId,
+          product_id: num(p.id),
+          inventory_item_id: num(pv.inventoryItem.id),
+          product_title: p.title,
+          variant_title: "Default Title",
+          sku: l.code,
+          barcode: l.code,
+          vendor: "One-off items",
+          product_type: l.cat || "Other",
+          status: "ACTIVE",
+          price: l.price,
+          tracked: true,
+          available: l.qty,
+          on_hand: l.qty,
+          updated_at: new Date().toISOString(),
+        });
+        if (l.cost != null)
+          await admin.from("shopify_costs").upsert({
             inventory_item_id: num(pv.inventoryItem.id),
-            product_title: p.title,
-            variant_title: "Default Title",
-            sku: l.code,
-            barcode: l.code,
-            vendor: "One-off items",
-            product_type: l.cat || "Other",
-            status: "ACTIVE",
-            price: l.price,
-            tracked: true,
-            available: l.qty,
-            on_hand: l.qty,
+            cost: l.cost,
             updated_at: new Date().toISOString(),
           });
-        if (l.cost != null)
-          await admin
-            .from("shopify_costs")
-            .upsert({
-              inventory_item_id: num(pv.inventoryItem.id),
-              cost: l.cost,
-              updated_at: new Date().toISOString(),
-            });
         const want = pubs.filter(x => /point of sale/i.test(x.name) || (l.online && /online store/i.test(x.name)));
         let chan = "";
         if (want.length) {
@@ -1032,19 +1028,17 @@ Deno.serve(async req => {
       } catch (e) {
         note = (e as Error).message;
       }
-      await admin
-        .from("stock_adds")
-        .upsert({
-          key,
-          item_key: l.code,
-          qty: l.qty,
-          ref: "One-off items",
-          variant_id: variantId,
-          before_qty: 0,
-          ok,
-          note: (ok ? "" : note).slice(0, 300),
-          by_email: who,
-        });
+      await admin.from("stock_adds").upsert({
+        key,
+        item_key: l.code,
+        qty: l.qty,
+        ref: "One-off items",
+        variant_id: variantId,
+        before_qty: 0,
+        ok,
+        note: (ok ? "" : note).slice(0, 300),
+        by_email: who,
+      });
       out.push({ code: l.code, ok, note, ...(adminUrl ? { admin_url: adminUrl } : {}) });
     }
     await log(
