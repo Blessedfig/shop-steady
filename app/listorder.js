@@ -339,11 +339,24 @@
     return m ? m[1] : '';
   };
 
+  // Checked minimums from vendor-terms-data.js (PRH $200 at list = $100 at cost, Hachette $150, ...) fill in a vendor's
+  // order minimum until the store types its own.
+  const VT =
+    typeof window !== 'undefined' && window.SSVendorTerms
+      ? window.SSVendorTerms
+      : typeof module !== 'undefined' && module.exports
+        ? require('./vendor-terms-data.js')
+        : null;
+  const termsMin = id => {
+    const v = VT && VT.get(id);
+    return v && v.min > 0 ? { min: v.min } : {};
+  };
   // settings: {target, channels:{id:{open, off, lead, why}}}
   const chan = (set, id) =>
     Object.assign(
       { id },
       CHANNELS[id] || { t: id, off: null, lead: 7, open: true, sheet: 'list' },
+      termsMin(id),
       ((set && set.channels) || {})[id] || {},
     );
   function leadFor(set, id, g) {
