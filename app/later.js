@@ -132,6 +132,7 @@
     'custmem.js',
     'aichats-data.js',
     'aichats.js',
+    'vendor-terms-data.js',
     'listorder.js',
     'wantbook.js',
     'usedin.js',

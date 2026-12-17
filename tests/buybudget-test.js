@@ -78,6 +78,26 @@ ok(dfy.months === 4, 'extra paydown also goes to the sales-paid loan once nothin
 ok(X.debtFree([{ t: 'Card', bal: 600 }], { paydown: 0 }).months === null, 'no extra paydown on a card: needs extra paydown');
 ok(X.debtFree([{ t: 'Faire', bal: 900, sched: true }], { paydown: 0 }).months === 2, 'Faire terms are paid as invoices come due: about 2 months');
 
+// vendors at a glance: checked ordering facts + can it go now
+const VT = require(path.join(ROOT, 'app', 'vendor-terms-data.js'));
+ok(VT.LIST.length >= 15 && VT.LIST.every(v => v.id && v.name && v.status && v.checked === VT.CHECKED && /^\d{4}-\d\d-\d\d$/.test(v.checked)), 'every vendor has a status and a "last checked" date (' + VT.LIST.length + ' vendors)');
+ok(VT.LIST.every(v => (v.src || []).every(([t, u]) => t && (!u || /^https:\/\//.test(u)))), 'every source has a name, and any link is https');
+ok(VT.LIST.filter(v => v.min == null && !v.minUnits).every(v => v.minText), 'a minimum nobody confirmed stays empty and says why');
+ok(VT.get('prh').min === 100 && VT.get('prh').freeAlways && VT.get('hbg').min === 150 && VT.get('faire:harper').min === 200 && VT.get('faire:scholastic').min === 150, 'PRH $100 at cost ($200 list), Hachette $150, Faire Harper $200, Faire Scholastic $150');
+const hbg = VT.get('hbg');
+let cg = X.canGo(hbg, { cost: 8, units: 1 }, 300);
+ok(cg.state === 'group' && cg.toMin === 142 && cg.fits && /\$142 more to reach the \$150 minimum/.test(cg.text), 'one Re:Zero volume ($8) from Hachette: group it, $142 to the $150 minimum, and the top-up fits the budget');
+cg = X.canGo(hbg, { cost: 8, units: 1 }, 40);
+ok(cg.state === 'group' && !cg.fits && /let it wait/.test(cg.text), '... with only $40 of new-book money, it waits for the next order');
+ok(X.canGo(hbg, { cost: 160, units: 20 }, 0).state === 'go' && /ships free/.test(X.canGo(hbg, { cost: 160 }, 0).text), 'past $150 it can go now, and ships free');
+ok(X.canGo(VT.get('ssd'), { cost: 500 }, 1000).state === 'closed', 'S&S direct (not open yet) never says go');
+ok(X.canGo(VT.get('bookazine'), { cost: 0, units: 5 }, 100).state === 'closed', 'Bookazine waits for its account');
+ok(X.canGo(Object.assign({}, VT.get('bookazine'), { status: 'open' }), { cost: 60, units: 12 }, 100).toUnits === 8, 'a copies minimum (Bookazine 20) counts copies, not dollars');
+ok(X.canGo(VT.get('faire:hachette'), { cost: 40 }, 100).state === 'unknown', 'a shop whose minimum nobody wrote down says so instead of guessing');
+ok(X.canGo({ status: 'open', min: 0, ship: 35 }, { cost: 20 }, 100).toShip === 15, 'no minimum but a free-shipping line: can go, $15 more ships free');
+const LOm = require(path.join(ROOT, 'app', 'listorder.js'));
+ok(LOm.chan({ channels: {} }, 'prh').min === 100 && LOm.chan({ channels: { prh: { min: 0 } } }, 'prh').min === 0, 'the running order list starts PRH at the checked $100 minimum; what the store types wins');
+
 // ---------- B: in the demo app ----------
 (async () => {
   let chromium; try { ({ chromium } = require('playwright')); } catch (err) { console.log('SKIP browser part: no playwright'); return done(); }
@@ -108,6 +128,11 @@ ok(X.debtFree([{ t: 'Faire', bal: 900, sched: true }], { paydown: 0 }).months ==
   ok(/Little Women/.test(t) && /Sold 9 in 30 days, 2 left/.test(t), 'Little Women (sold 9, 2 left) is a steady seller');
   ok(!/Old Man and the Sea/.test(t.split('Put back what sold')[1].split('What\'s left')[0]) && /used book/.test(t), 'the used book that sold is left out, and said so');
   ok(/Fill each vendor's box/.test(t), 'vendor boxes show');
+  ok(/Your vendors: how big an order, and can it go\?/.test(t) && /Penguin Random House \(direct\)/.test(t) && /Hachette \(direct, Yen Press too\)/.test(t) && /Facts checked/.test(t), 'vendors at a glance lists each vendor with when the facts were checked');
+  await page.selectOption('#vendor-glance select', 'hbg'); await page.fill('#vendor-glance input[type=number]', '8'); await page.waitForTimeout(200);
+  const gl = await page.innerText('#vendor-glance [role=status]');
+  ok(/Group it/.test(gl) && /\$150 minimum/.test(gl), 'Will this order go: $8 at Hachette says group it to the $150 minimum (' + gl.slice(0, 90) + ')');
+  if (OUT) await page.locator('#vendor-glance').screenshot({ path: path.join(OUT, 'buybudget-vendors-phone.png') });
   ok(/to debt this month/.test(t) && /debt gone/.test(t) && /Shopify Capital/.test(t) && /25% of sales/.test(t), 'debt first: Shopify Capital found, its 25% share of sales set by itself, a debt-free date shows');
   ok(/Cash on hand by bill dates/.test(t) && /Faire invoice/.test(t) && /Cash after/.test(t), 'cash on hand by bill dates lists the Faire invoice with the cash after it');
   const dfBefore = await page.evaluate(() => [...document.querySelectorAll('.stat span')].find(x => /debt gone/.test(x.textContent)).previousSibling.textContent);

@@ -132,7 +132,28 @@
     });
     return { groups: gs, spent: r2((free || 0) - left), left };
   }
-  const PURE = { plan, effects, fillBoxes, debtFree, isGame, isUsed, TIER };
+  // Can this vendor's order go now? v: a vendor-terms-data.js entry (min/ship may be overridden by what the store typed),
+  // box: {cost, units} already waiting for it, free: this month's new-book money. ->
+  //   {state: 'go' | 'group' | 'closed' | 'unknown', toMin, toUnits, toShip, fits, text}
+  function canGo(v, box, free) {
+    box = box || {}; const cost = r2(+box.cost || 0), units = +box.units || 0;
+    if (!v) return { state: 'unknown', toMin: 0, toUnits: 0, toShip: 0, fits: true, text: 'No ordering facts for this vendor yet.' };
+    if (v.status && v.status !== 'open') return { state: 'closed', toMin: 0, toUnits: 0, toShip: 0, fits: false, text: 'Account not open yet. ' + (v.statusText || '') };
+    if (v.min == null && !v.minUnits) return { state: 'unknown', toMin: 0, toUnits: 0, toShip: 0, fits: true, text: 'Its minimum isn\'t written down yet: the cart or the rep will say. Type it on the vendor\'s box once you know.' };
+    const toUnits = v.minUnits ? Math.max(0, v.minUnits - units) : 0;
+    const toMin = v.min > 0 ? Math.max(0, r2(v.min - cost)) : 0;
+    const toShip = !v.freeAlways && v.ship > 0 ? Math.max(0, r2(v.ship - cost)) : 0;
+    const money = n => '$' + (+n).toFixed(2).replace(/\.00$/, '');
+    if (toMin > 0 || toUnits > 0) {
+      const fits = free == null || toMin <= Math.max(0, +free || 0);
+      const need = toMin > 0 ? money(toMin) + ' more to reach the ' + money(v.min) + ' minimum' : toUnits + ' more cop' + (toUnits === 1 ? 'y' : 'ies') + ' to reach ' + v.minUnits;
+      const budget = free == null || toMin === 0 ? '' : fits ? ' Topping it up fits in this month\'s ' + money(free) + ' of new-book money.' : ' That\'s more than this month\'s ' + money(Math.max(0, +free || 0)) + ' of new-book money: let it wait for the next order.';
+      return { state: 'group', toMin, toUnits, toShip, fits, text: 'Group it: ' + need + '.' + budget };
+    }
+    return { state: 'go', toMin: 0, toUnits: 0, toShip, fits: true,
+      text: 'Can go now' + (toShip > 0 ? ', but it pays shipping: ' + money(toShip) + ' more ships free.' : v.freeAlways || (v.freeAtUnits && units >= v.freeAtUnits) ? ', and it ships free.' : '.') };
+  }
+  const PURE = { plan, effects, fillBoxes, debtFree, canGo, isGame, isUsed, TIER };
 
   const A = W.SSApp;
   if (!A || !A.h) { W.SSBuyBudget = PURE; return; }
@@ -215,16 +236,27 @@
   const SHOPNAME = { ss: 'Simon & Schuster shop (VIZ)', hachette: 'Hachette shop (Yen)', harper: 'HarperCollins shop', scholastic: 'Scholastic shop', macmillan: 'Macmillan shop', sourcebooks: 'Sourcebooks shop', prh: 'Penguin Random House shop', other: 'other shop' };
   const faireShop = isbn => { const r = LO() && LO().groupOf ? LO().groupOf(isbn || '') : null, g = r && typeof r === 'object' ? r.g : r; return SHOP[g] || 'other'; };
   const boxName = (key, st) => (/^faire:/.test(key) ? 'Faire: ' + SHOPNAME[key.slice(6)] : LO().ui.chan(key).t || key);
-  // Known lines (checked Dec 11 2026). PRH: free freight to trade accounts; reorders under $200 at retail wait to combine
-  // (penguinrandomhouse.biz/booksellers/shipment; 2025 Retail Terms of Sale). Faire: each brand sets its minimum; with
-  // Insider, free shipping is none, $150-$250 or $300 per brand (faire.com Insider help). Scholastic's Faire shop: $150 minimum.
-  const KNOWN = { prh: { min: 100, freeAlways: true, note: 'PRH ships free to trade accounts. A reorder under $200 at list price (about $100 at your cost) waits to combine with the next one.' },
-    'faire:scholastic': { min: 150, note: 'Scholastic\'s Faire shop: $150 minimum.' } };
+  // Each vendor's checked ordering facts (minimum, free shipping, discount, terms, lead time, how to check stock) live in
+  // vendor-terms-data.js, with sources and the date checked. What the store types on a box wins.
+  const VT = () => W.SSVendorTerms;
+  const termsOf = key => (VT() ? VT().get(key) : null);
   const FAIRE_NOTE = 'Each Faire shop sets its own minimum. With Faire Insider, free shipping is either always on or starts at $150 to $300; the shop page shows it. Type both here once.';
   function lineOf(key, base, st) {
-    const own = (B().boxes || {})[key] || {}, k = KNOWN[key] || {}, c = LO().ui.chan(base);
-    return { min: own.min != null ? +own.min : k.min != null ? k.min : +c.min || 0, ship: own.ship != null ? +own.ship : k.ship != null ? k.ship : +c.ship || 0,
-      freeAlways: !!k.freeAlways, note: k.note || (/^faire:/.test(key) && !own.min && !own.ship ? FAIRE_NOTE : '') };
+    const own = (B().boxes || {})[key] || {}, k = termsOf(key) || {}, c = LO().ui.chan(base);
+    return { min: own.min != null ? +own.min : k.min > 0 ? k.min : +c.min || 0, ship: own.ship != null ? +own.ship : k.ship > 0 ? k.ship : +c.ship || 0,
+      freeAlways: !!k.freeAlways, note: k.minText ? k.minText + (k.under ? ' ' + k.under : '') : /^faire:/.test(key) && !own.min && !own.ship ? FAIRE_NOTE : '' };
+  }
+  const fmtDay = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  const STATUS = { open: ['calm', 'Open'], pending: ['amber', 'Waiting on them'], todo: ['amber', 'Waiting on you'], none: ['grey', 'No account'] };
+  // the full facts for one vendor, folded: discount, terms, lead time, what happens under the minimum, stock, sources
+  function factsOf(v) {
+    if (!v) return null;
+    const li = (b, t) => (t ? h('li', null, h('b', null, b + ': '), t) : null);
+    return h('details', { class: 'small' }, h('summary', null, 'Discount, terms, how long, how to check stock'),
+      h('ul', null, li('Account', v.statusText), li('Minimum', v.minText), li('Under the minimum', v.under), li('Shipping', v.shipText), li('Discount', v.offText),
+        li('Paying', v.terms), li('How long', v.leadText), li('Check stock', v.stock), li('Ask them', v.ask), li('Routing', v.routing)),
+      h('p', { class: 'muted' }, 'Checked ' + fmtDay(v.checked) + '. ', ...(v.src || []).map(([t, u], i) => [i ? ' · ' : 'Sources: ', u ? h('a', { href: u, target: '_blank', rel: 'noopener' }, t) : t]).flat(),
+        '. Terms change: re-check about once a month.'));
   }
   async function view(v) {
     v.append(head('Stock · ' + A.site().name, 'Buying budget', 'What sold comes back first. Then you see what is left to spend on new stock, and what that spending really does.'));
@@ -248,9 +280,9 @@
 
     // ---------- 1. the money ----------
     const money1 = h('div', { class: 'card' }), sliders = h('div', { class: 'card' });
-    const rest = h('div'), boxes = h('div', { class: 'card' }), freeBox = h('div', { class: 'card' });
+    const rest = h('div'), boxes = h('div', { class: 'card' }), freeBox = h('div', { class: 'card' }), glance = h('div', { class: 'card', id: 'vendor-glance' });
     const debtBox = h('div', { class: 'card' }), cashBox = h('div', { class: 'card' });
-    out.append(money1, sliders, debtBox, cashBox, rest, boxes, freeBox);
+    out.append(money1, sliders, debtBox, cashBox, rest, glance, boxes, freeBox);
     // top-up candidates: new volumes in series you carry and refills from Reorder and reinvest (vendor title lists)
     let extra = [];
     try { const X = W.SSReinvest; if (X && X.releases && X.settings) { const rs = X.settings(), rel = await X.releases(rs);
@@ -314,7 +346,7 @@
           p.cashRoom == null ? h('p', { class: 'small muted' }, 'Type today\'s bank balance on ', h('a', { href: '#/cashflow' }, 'Can I pay my bills?'), ' and this checks the growth money against your cash cushion too.') : null,
         p.short ? h('p', { class: 'small guard-line' }, '⚠ Putting back what sold needs ' + whole(p.short) + ' more than this month\'s money. Lines are kept in order (Keep in stock, Core first); the last ones say "Next month".') : null,
         p.est ? h('p', { class: 'small muted' }, p.est + ' sold item' + (p.est === 1 ? ' has' : 's have') + ' no cost in Shopify, so their cost is estimated from your margin rule. Receiving fills real costs in.') : null);
-      drawDebt(p, df, when); drawRestock(p); drawBoxes(p); drawFree(p);
+      drawDebt(p, df, when); drawRestock(p); drawBoxes(p); drawGlance(p); drawFree(p);
     }
 
     // ---------- debt and money already spent ----------
@@ -401,8 +433,9 @@
       const restock = p.lines.filter(l => l.tier !== 'once' && l.state === 'ok' && l.inReserve && l.qty > 0);
       const items = openQ().map(x => ({ key: keyOf(x.ch, x.isbn), ch: x.ch, qty: +x.qty || 1, cost: x.cost })).concat(restock.map(l => ({ key: keyOf(chOf(l), l.isbn), ch: chOf(l), qty: l.qty, cost: l.cost })));
       const by = {};
-      items.forEach(it => { const g = (by[it.key] = by[it.key] || { ch: it.key, base: it.ch, t: boxName(it.key, st), cost: 0, open: !!LO().ui.chan(it.ch).open });
-        if (+it.cost > 0) g.cost = r2(g.cost + it.cost * (+it.qty || 1)); });
+      items.forEach(it => { const g = (by[it.key] = by[it.key] || { ch: it.key, base: it.ch, t: boxName(it.key, st), cost: 0, units: 0, open: !!LO().ui.chan(it.ch).open });
+        g.units += +it.qty || 1; if (+it.cost > 0) g.cost = r2(g.cost + it.cost * (+it.qty || 1)); });
+      view.boxAt = {}; Object.values(by).forEach(g => { view.boxAt[g.ch] = { cost: g.cost, units: g.units, base: g.base }; });
       const groups = Object.values(by).map(g => Object.assign(g, lineOf(g.ch, g.base, st))).sort((x, y) => y.cost - x.cost);
       const taken = new Set(p.lines.map(l => l.isbn || norm(l.title)));
       const cands = p.lines.filter(l => l.tier === 'once' && l.state === 'ok').map(l => ({ ch: keyOf(chOf(l), l.isbn), key: 'o:' + (l.isbn || norm(l.title)), isbn: l.isbn, title: l.title, cost: l.cost, qty: 1, why: 'Sold once, none left', base: chOf(l) }))
@@ -423,6 +456,7 @@
           h('span', { class: 'small' }, 'In the box: ' + money(g0.cost) + (g.added ? ' · with top-ups ' + money(g.after) : '')),
           h('div', { class: 'row' }, num('min', 'Minimum'), g0.freeAlways ? null : num('ship', 'Free shipping at')),
           g0.note ? h('p', { class: 'small muted' }, g0.note) : null,
+          factsOf(termsOf(g0.ch)),
           ...g.adds.map(a => { const t = h('input', { type: 'checkbox', checked: true, 'aria-label': 'Add ' + a.title + ' to ' + g.t }); boxTicks.push({ a, t });
             return h('label', { class: 'checkrow small' }, t, ' ' + (a.qty > 1 ? a.qty + ' × ' : '') + a.title + ' · ' + money(a.total) + ' · ' + a.why); }),
           !g.adds.length && (!g.reachMin || !g.reachShip) && (g.min || g.ship) ? h('p', { class: 'small muted' }, p.free > 0 ? 'Nothing else from this shop to suggest. Add a must-stock title by hand, or let it wait for next week\'s sales.' : 'No new-book money left to top it up this month.') : null));
@@ -432,6 +466,57 @@
         const q = U().Q();
         pick.forEach(({ a }) => q.push({ id: A.uid(), at: today(), isbn: a.isbn || '', title: a.title, qty: a.qty, ch: a.base, src: 'Top-up', status: 'Order', note: 'Buying budget, to reach the shop\'s minimum or free shipping: ' + a.why, cost: a.cost }));
         A.save(); toast(pick.length + ' top-up' + (pick.length === 1 ? '' : 's') + ' on the running order list'); A.route(); } }, 'Put ticked top-ups on the running order list')));
+    }
+
+    // ---------- vendors at a glance: how big an order each one needs, and can it go now ----------
+    // Christian, Dec 17 2026: "how big an order do I need ... so we can see it as a read on our budget"
+    let pick = null, pickAmt = '';
+    function drawGlance(p) {
+      glance.replaceChildren();
+      if (!VT() || !U()) { glance.hidden = true; return; }
+      glance.hidden = false;
+      const free = r2(Math.max(0, p.free - (view.top || 0))), at = view.boxAt || {};
+      const rowOf = v => {
+        const box = at[v.id] || { cost: 0, units: 0 }, base = /^faire:/.test(v.id) ? 'faire' : v.id;
+        const ln = lineOf(v.id, base), eff = Object.assign({}, v, { min: ln.min || v.min, ship: ln.ship || v.ship });
+        return { v, box, eff, can: canGo(eff, box, free) };
+      };
+      const rows = VT().LIST.filter(v => v.id !== 'faire').map(rowOf);
+      const CH = { go: ['calm', 'Can go now'], group: ['amber', 'Group it'], closed: ['grey', 'Not open'], unknown: ['grey', 'Check the minimum'] };
+      const usd = n => (n % 1 ? money(n) : whole(n));
+      const minLine = e => (e.minUnits ? e.minUnits + ' copies' : e.min > 0 ? usd(e.min) + (e.id === 'prh' ? ' at cost ($200 list)' : '') : e.min === 0 ? 'none' : 'not known yet');
+      const shipLine = e => (e.freeAlways ? 'always free' : e.freeAtUnits ? 'free at ' + e.freeAtUnits + ' copies' : e.ship > 0 ? 'free at ' + usd(e.ship) : 'see cart');
+      const row = r => { const [cls, t] = r.v.status === 'open' ? CH[r.box.cost || r.box.units ? r.can.state : 'go'] : STATUS[r.v.status] || STATUS.none;
+        return h('div', { class: 'item' },
+          h('div', { class: 'row' }, h('b', null, r.v.name), h('span', { class: 'chip ' + cls }, r.v.status === 'open' && !(r.box.cost || r.box.units) ? 'Open' : t)),
+          h('span', { class: 'small' }, 'Minimum ' + minLine(r.eff) + ' · shipping ' + shipLine(r.eff) + (r.box.cost || r.box.units ? ' · in the box now ' + money(r.box.cost) + (r.eff.minUnits ? ' (' + r.box.units + ' copies)' : '') : '')),
+          r.box.cost || r.box.units ? h('p', { class: 'small' }, r.can.text) : r.v.status !== 'open' ? h('p', { class: 'small muted' }, r.v.statusText) : null,
+          factsOf(r.v)); };
+      const open = rows.filter(r => r.v.status === 'open'), later = rows.filter(r => r.v.status !== 'open');
+      const waiting = open.filter(r => r.box.cost > 0 && r.can.state === 'group');
+      add(glance, h('h2', null, 'Your vendors: how big an order, and can it go?'),
+        h('p', { class: 'small muted' }, 'Each vendor\'s minimum and free-shipping line next to what\'s already waiting for it on the running order list, read against this month\'s ' + whole(free) + ' of new-book money. Facts checked ' + fmtDay(VT().CHECKED) + ' from each vendor\'s published terms and your own orders; tap a vendor for the sources.'),
+        waiting.length ? h('p', { class: 'small' }, '⏳ ' + waiting.map(r => r.v.name.replace(/^Faire: /, 'Faire ') + ' (' + money(r.can.toMin) + ' to go)').join(', ') + ' wait' + (waiting.length === 1 ? 's' : '') + ' for more before it can go.') : null);
+
+      // will this order go? one vendor, one amount
+      const sel = h('select', { 'aria-label': 'Vendor' }, h('option', { value: '' }, 'Pick a vendor'), rows.map(r => h('option', { value: r.v.id, selected: pick === r.v.id }, r.v.name + (r.v.status === 'open' ? '' : ' (not open)'))));
+      const amt = h('input', { type: 'number', min: '0', step: '0.01', value: pickAmt, placeholder: '0.00', style: 'max-width:7rem', 'aria-label': 'This order at your cost, dollars' });
+      const ans = h('p', { class: 'small', role: 'status' });
+      const answer = () => {
+        pick = sel.value; pickAmt = amt.value; ans.replaceChildren(); const r = rows.find(x => x.v.id === pick); if (!r) return;
+        const n = Math.max(0, +amt.value || 0), unitV = !!r.eff.minUnits;
+        const box = unitV ? { cost: r.box.cost, units: r.box.units + Math.round(n) } : { cost: r2(r.box.cost + n), units: r.box.units + 1 };
+        const c = canGo(r.eff, box, free);
+        ans.append(h('b', null, c.state === 'unknown' ? 'Check the minimum. ' : c.state === 'closed' ? 'Not open. ' : ''), c.state === 'closed' ? c.text : (r.box.cost && !unitV ? 'With the ' + money(r.box.cost) + ' already waiting, that makes ' + money(box.cost) + '. ' : '') + c.text,
+          c.state === 'group' && r.v.under ? ' ' + r.v.under : '', c.state === 'closed' && r.v.stock ? ' Meanwhile: ' + r.v.stock : '');
+      };
+      sel.addEventListener('change', () => { amt.placeholder = (termsOf(sel.value) || {}).minUnits ? 'copies' : '0.00'; answer(); }); amt.addEventListener('input', answer);
+      add(glance, h('div', { class: 'item' }, h('b', null, 'Will this order go?'),
+        h('div', { class: 'row' }, sel, h('label', { class: 'small' }, 'At your cost $ (or copies) ', amt)), ans,
+        h('p', { class: 'small muted' }, 'Example: one Re:Zero volume from Hachette direct is about $8 at cost. Hachette\'s free-freight line is $150, so it waits to group with other Yen and Hachette books.')));
+      if (pick) answer();
+      add(glance, h('h3', null, 'Open accounts'), open.map(row),
+        h('details', null, h('summary', null, 'Not open yet (' + later.length + '): what each is waiting on'), later.map(row)));
     }
 
     // ---------- 4. what's left, and what spending it does ----------
