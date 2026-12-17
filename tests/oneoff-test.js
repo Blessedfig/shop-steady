@@ -32,6 +32,11 @@ ok((bs.html.match(/<tr>/g) || []).length === 19 && /Kinds: Antique, Gift/.test(b
 const csv = O.shopifyCsv([l, Object.assign({}, l, {code:'Q2612170425', status:'sent'})]);
 ok(csv.length === 2 && csv[1][9] === 'Q2612170423' && csv[1][17] === 'Q2612170423' && csv[1][11] === 2 && csv[1][4] === 'Antique' && csv[1][6] === 'TRUE' && csv[1][18] === '12.50', 'Shopify file: waiting items only, code as SKU and barcode');
 
+// shared across devices (all 4 bots, Dec 17: the batch was missing on a second device), with what we paid hidden from Front desk
+const SYNC = fs.readFileSync(path.join(ROOT, 'app', 'sync.js'), 'utf8'), SEC = fs.readFileSync(path.join(ROOT, 'supabase', 'secure.sql'), 'utf8');
+ok(/const SHARED = \[[^\]]*'usedin','oneoff'/.test(SYNC) && /k === 'oneoff'\) \? maskOk/.test(SYNC), 'one-off batch and used-book pile are shared, once the database hides costs');
+ok(/masked_doc\(k text\)[\s\S]{0,120}'usedin','oneoff'/.test(SEC) && (SEC.match(/'inv','receiving','usedin','oneoff'/g) || []).length === 2, 'database strips what we paid for Front desk reads and keeps it on their saves');
+
 // B. in the browser
 (async () => {
   let pw; try { pw = require('playwright'); } catch (e) { console.log('SKIP browser part (no Playwright)'); return done(); }
