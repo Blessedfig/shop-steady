@@ -36,7 +36,7 @@ tablet can print to works:
 
 | Route | Cost | From a phone/tablet | Best for |
 |---|---|---|---|
-| Plain printer + Avery 5160 / removable 6460 sheets | labels only (~$25 for 750) | Yes, any AirPrint/Mopria printer | Start today, batches |
+| Plain printer + Avery 5160 / removable 6460 sheets | label sheets only | Yes, any AirPrint/Mopria printer | Start today, batches |
 | **Rollo Wireless** thermal, 2¼" × 1¼" labels | $279.99 | Yes, AirPrint ([Rollo](https://www.rollo.com/product/rollo-wireless-printer/)) | One tag per item, at the counter |
 | Brother QL-820NWB, 62 mm labels | $239.99 | Yes, AirPrint ([Brother](https://brother-usa.com/products/QL820NWB)) | Also does address labels |
 | DYMO / Zebra (Shopify's list) | $100-$400 | Only through a computer | Stores already on Shopify's label app |
