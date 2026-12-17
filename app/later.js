@@ -135,6 +135,7 @@
     'listorder.js',
     'wantbook.js',
     'usedin.js',
+    'oneoff.js',
     'intake-data.js',
     'intake.js',
     'stack.js',
