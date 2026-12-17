@@ -158,6 +158,7 @@
       const part = lines.slice(i, i + 5);
       const body = [];
       for (const l of part){ let photo = ''; if (l.photo && A.photos){ try { photo = await A.photos.get(photoKey(l.id)) || ''; } catch(e){} }
+        l.noPhotoHere = !!(l.photo && !photo); // added on another device: the photo stays there
         body.push({code:l.code, title:l.title, price:l.price, qty:l.qty, cost:l.cost, cat:l.cat, details:l.details, online:l.online, photo}); }
       const {data, error} = await A.sb.functions.invoke('shopify-sync', {body:{action:'oneoff-add', lines:body}});
       let msg = data && data.error;
@@ -167,7 +168,7 @@
         A.save(); A.route(); return; }
       loc = data.location || loc;
       (data.lines || []).forEach(r => { const l = part.find(x => x.code === r.code); if (!l) return;
-        if (r.ok){ l.status = 'sent'; l.sentAt = new Date().toISOString(); l.note = r.note || ''; l.adminUrl = r.admin_url || ''; sent++; if (A.photos && l.photo) A.photos.put(photoKey(l.id), '').catch(() => {}); }
+        if (r.ok){ l.status = 'sent'; l.sentAt = new Date().toISOString(); l.note = (r.note || '') + (l.noPhotoHere ? ', sent without its photo (it is on the device that took it; add it in Shopify)' : ''); l.adminUrl = r.admin_url || ''; sent++; if (A.photos && l.photo) A.photos.put(photoKey(l.id), '').catch(() => {}); }
         else if (r.taken){ const old = l.code; l.code = freshCode(M().lines); l.printed = 0; l.note = 'Code ' + old + ' was already used in Shopify: new code ' + l.code + '. Reprint this tag.'; bad.push(l); }
         else { l.status = 'failed'; l.note = r.note || 'Shopify said no.'; bad.push(l); } });
     }
@@ -258,7 +259,7 @@
     L.forEach(l => box.append(h('div',{class:'item'},
       l.thumb ? h('img',{src:l.thumb, alt:'', style:'width:48px;height:48px;object-fit:cover;border-radius:6px;float:left;margin-right:.5rem'}) : '',
       h('b',null, (l.qty > 1 ? l.qty + ' × ' : '') + l.title),
-      h('span',{class:'small'}, [l.cat, money(l.price), l.code, l.status === 'sent' ? '✓ in Shopify' : l.status === 'failed' ? '⚠️ not in Shopify' : 'waiting for Shopify', l.printed ? 'tag printed' : 'no tag yet'].filter(Boolean).join(' · ')),
+      h('span',{class:'small'}, [l.cat, money(l.price), l.code, l.by ? 'by ' + String(l.by).split('@')[0] : '', l.status === 'sent' ? '✓ in Shopify' : l.status === 'failed' ? '⚠️ not in Shopify' : 'waiting for Shopify', l.printed ? 'tag printed' : 'no tag yet'].filter(Boolean).join(' · ')),
       l.note && l.status !== 'sent' ? h('p',{class:'small'}, l.note) : '',
       h('div',{class:'row small'},
         h('button',{class:'linkbtn small', type:'button', onclick:() => printTags([l])}, 'Print tag'),
