@@ -93,3 +93,8 @@ a tracked used copy, `UT` + price in cents (UT0400 = $4) for price-tier stickers
 rings up whatever it scans, so the sticker code is also the product's SKU and barcode.
 If your scanner can read the 5-digit price add-on next to a book's ISBN, turn it on in the scanner's settings: the app
 then fills in the new price for you.
+
+## One-off item tags (Add a one-off item, #/oneoff)
+Same sheets and thermal size as the used-book stickers. Tag code `Q` + YYMMDD + 4 digits, also the item's SKU and barcode
+in Shopify. Printing from a phone or tablet needs an AirPrint (iPhone/iPad) or Mopria (Android) printer: Rollo Wireless and
+Brother QL-820NWB both do AirPrint. See docs/ONE-OFF-ITEMS.md.
