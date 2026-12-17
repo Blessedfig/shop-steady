@@ -20,10 +20,20 @@
   const titleOf = code => { const c = norm(code); const inv = (S().inv && (S().inv[S().site] || S().inv.items)) || []; const it = Array.isArray(inv) ? inv.find(x => norm(x.isbn || x.sku || x.code) === c) : null; return it ? (it.title || it.t || '') : ''; };
 
   // ---------- customer pickup ----------
+  // What is still owed on a customer order (Dec 17 owner round: the card showed $28 but not the $6 deposit, so staff
+  // would charge twice). One helper for the card, the done note and the toast, so they never disagree.
+  function due(o){
+    const price = Math.round((+o.price || 0) * 100), paid = Math.round((+o.paid || 0) * 100), m = c => A.money(c / 100);
+    if (!paid) return {collect:'Collect '+m(price), note:'no deposit'};
+    if (paid > price) return {collect:'Collect $0.00', note:'they paid '+m(paid)+' already, overpaid '+m(paid - price)+': refund '+m(paid - price)};
+    return {collect:'Collect '+m(price - paid), note:'they paid a '+m(paid)+' deposit, total '+m(price)};
+  }
+  A.pickupDue = due;
   function pickup(v){
     v.append(head('Front desk', 'Customer pickup', 'Type part of their name or phone number.'));
     const q = h('input',{type:'search',placeholder:'Name or phone',autocomplete:'off','aria-label':'Customer name or phone',style:'font-size:1.2rem'});
     const out = h('div',{class:'list'});
+    let done = null;
     const draw = () => {
       const t = q.value.trim().toLowerCase(), digits = t.replace(/\D/g,'');
       let list = custs().filter(c => (c.orders||[]).some(o => OPEN.includes(o.status)));
@@ -33,14 +43,17 @@
       // Saved requests not ordered yet (round 4: a saved order "waits under Customer wants" but Pickup said not found).
       const reqs = savedReqs().filter(x => !t || [x.name, x.text].some(y => String(y || '').toLowerCase().includes(t)) || (digits.length >= 3 && String(x.contact || '').replace(/\D/g,'').includes(digits)));
       const reqCard = reqs.length ? [h('div',{class:'card soft','aria-label':'Saved requests, not ordered yet'}, h('b',null,'Saved requests (not ordered yet)'), reqLines(reqs))] : [];
-      out.replaceChildren(...reqCard, ...(list.length ? list.slice(0, 20).map(c => {
+      // Council r2 Dec 17: what was just picked up stays on screen with the amount to collect (a toast alone is missed).
+      const doneCard = done ? [h('div',{class:'card calm pickdone',role:'status'}, h('b',null,'✓ Picked up: '+done.item+' for '+done.who), h('p',null, done.d ? h('b',null,done.d.collect+' on the register') : 'Ring it up on the register.', done.d && done.d.note ? ' ('+done.d.note+')' : ''), h('p',{class:'small'}, h('a',{href:'#/ringup'},'How to ring up a sale ›')))] : [];
+      out.replaceChildren(...doneCard, ...reqCard, ...(list.length ? list.slice(0, 20).map(c => {
         const orders = (c.orders||[]).filter(o => o.status !== 'Picked up');
         return h('div',{class:'item'}, h('b',null,c.n), c.phone ? h('span',{class:'small'},' · ', h('a',{href:'tel:'+String(c.phone).replace(/[^\d+]/g,'')}, c.phone)) : null,
           orders.length ? h('div',{class:'list'}, orders.map(o => h('div',{class:'item'}, h('b',null,o.item), ' ', h('span',{class:'chip '+(o.status === 'Arrived, customer told' ? 'calm' : 'grey')}, o.status === 'Arrived, customer told' ? 'Here, on hold' : o.status === 'Ordered' ? 'On its way' : 'Not ordered yet'),
-            o.price ? h('span',{class:'small muted'},' · '+A.money(o.price)) : null,
+            o.price ? h('div',{class:'small pickpay'}, h('b',null,due(o).collect), due(o).note ? ' · '+due(o).note : '') : null,
             h('div',{class:'row'},
               o.status !== 'Arrived, customer told' ? big('It\'s here, told them', () => { o.status = 'Arrived, customer told'; o.toldAt = new Date().toISOString(); o.toldBy = A.me(); A.save(); toast('Marked as here'); draw(); }, 'quiet') : null,
-              big('Picked up', () => { o.status = 'Picked up'; o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); toast('Picked up. Now ring it up on the register (Ring up a sale shows how).'); draw(); }))))) : h('p',{class:'small muted'},'Nothing waiting for them.'));
+              big('Picked up', () => { o.status = 'Picked up'; o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); done = {who:c.n, item:o.item, d:o.price ? due(o) : null};
+                toast(done.d ? done.d.collect+' on the register'+(done.d.note ? ' ('+done.d.note+')' : '')+'.' : 'Picked up. Now ring it up on the register (Ring up a sale shows how).'); draw(); }))))) : h('p',{class:'small muted'},'Nothing waiting for them.'));
       }) : t && !reqs.length ? [h('div',{class:'card soft'}, h('p',null, h('b',null,'Not found under "'+q.value.trim()+'". Try:')),
           h('ol',{class:'small'}, h('li',null,'Their phone number, or just the last name.'), h('li',null,'Another name in the household: "Could it be under your husband\'s, wife\'s or parent\'s name?"'),
             h('li',null,'The book\'s title (type it here).'), h('li',null,'The hold shelf: orders sit there by last name with a slip. If you find it, hand it over and ring it up.')),

@@ -197,3 +197,9 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Council (run-2026-12-17-loop, one fresh Claude subagent; other AIs not reached): BUILD, ~90%.
 - Built: A.mileRate(year) = the owner's own rate for that year, else the IRS table; mileage log, tax summary, export and Tax year page all use it; the log names which ("the IRS rate for 2026" / "your rate for 2026") and shows 72.5¢ unrounded. Test milerate17.
 - Scope ideas (products without Shopify, store-type wording, renters, shift templates, lot cost split, bookstore buying) went to the ideas list for his pick.
+
+## Dec 17 (Thu) 1:43 PM pass: pickup shows the deposit and the amount to collect
+- Proposal: Customer pickup shows "Collect $22.00 · they paid a $6.00 deposit, total $28.00"; the Picked up message leads with the amount; a "Picked up" note stays on screen with it.
+- Evidence: owner round (zv81, bookstore owner): the pickup card showed $28.00 but not the $6 already paid, so staff would charge twice. Recognition over recall (Nielsen #6): put the number at the point of action.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES. All five changes built: max(0, price − paid), overpaid shows a refund amount, missing deposit = "no deposit", one shared helper for card, note and toast, amount stays on screen.
+- Built: app/frontdesk.js due() + A.pickupDue; test tests/pickupdue17-test.js (CI); sw v181. Also merged main (#151 website comic still).
