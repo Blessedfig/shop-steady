@@ -84,3 +84,12 @@ back out of it, so nothing gets garbled.
 
 These stay with Shopify POS, which already prints receipts on its supported Star Micronics and Epson
 printers and opens a cash drawer plugged into the printer. Nothing to set up in Downtown Stube.
+
+## Used-book stickers (Price used books, #/usedin)
+The app draws its own Code 128 barcodes, so used-book stickers need no label app. Sheets: Avery 5160 or the removable
+Avery 6460 (30 per sheet), Avery 5167 (80 per sheet, price and barcode only), or any 2¼" × 1¼" thermal label printer
+(print from the browser with the printer's label size). Sticker codes: `U` + ISBN + condition letter (L, V, G, F, R) for
+a tracked used copy, `UT` + price in cents (UT0400 = $4) for price-tier stickers on books with no ISBN. Shopify POS
+rings up whatever it scans, so the sticker code is also the product's SKU and barcode.
+If your scanner can read the 5-digit price add-on next to a book's ISBN, turn it on in the scanner's settings: the app
+then fills in the new price for you.

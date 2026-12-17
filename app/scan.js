@@ -41,7 +41,7 @@
   function deliver(raw, how){
     const app = document.getElementById('app'); if (app && app.hidden) return false; // sign-in screen
     const code = clean(raw); if (!code) return false;
-    const l = current(); if (l){ try { l.fn(code, how); } catch(e){ console.error(e); } return true; }
+    const l = current(); if (l){ try { l.fn(code, how, norm(raw)); } catch(e){ console.error(e); } return true; }
     panel(code); return true;
   }
 
