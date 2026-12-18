@@ -209,3 +209,9 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Evidence: owner round zv77-81; first-run impressions + "feel finished and calm" (FEEL principle, trial target "first useful result"); visible developer leftovers lower trust (Fogg web credibility; Nielsen #8).
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: fix the pattern with a shared helper, sweep visible text only with an allow list, cover empty stores not only demo data, keep it fast.
 - Built: shell.js A.add(el, ...parts) skips empty parts (native append printed null); used in start.js, shelf.js, trial.js. Test tests/nostraynull17-test.js sweeps all 179 screens + 5 quick start steps in the demo AND an empty new store (~11 s; fails on the old code). sw v182.
+
+## Dec 18 (Fri) 1:43 PM pass: Tax year says when stock bought counts as a cost
+- Proposal: with no shelf value (no Shopify, no count), cost of goods = every dollar of stock bought, so the headline shows a loss. Say so next to the numbers and lead to the box that fixes it; the math is unchanged.
+- Evidence: owner round (antique owner, former PhD accountant; hardware owner, both without Shopify). IRS Pub 334 / Schedule C Part III: COGS = start + purchases − end. Nielsen #1/#9.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: shorter profit tag, Set aside for tax gets the caveat too, note leads with the action, link focuses the box, note goes once values are in.
+- Built: books.js overview: warn note "Type a rough Dec 31 shelf value…" (then "Now type the Jan 1 shelf value (0 if you opened this year)", since the formula needs both), link focuses the right box; stats renamed "Stock bought (no shelf count yet)", "Estimated profit (low until you add shelf value)", "Set aside for tax (likely low…)"; plain loss line hidden in this case. Test noshelf18 (CI). sw v183.
