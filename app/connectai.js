@@ -156,12 +156,30 @@
     return card;
   }
 
+  // The store's AI help setting (fact ai.help, Dec 18 2026: "we need an option for a non AI build and an AI built in").
+  // Same setting as Your store, once > AI help; every AI feature and the server check it.
+  const AI_SAY = {
+    built:'The app\'s own AI reads receipt and shelf photos, tidies notes, answers Ask and runs the phone robot, on the store\'s AI key. Every AI step still has a by-hand way.',
+    off:'No AI anywhere. You type or scan what AI would have read, Ask answers from your guides, lessons and know-how, and the server refuses AI calls. Your own AI can\'t connect either.',
+    own:'The app\'s own AI is off (same as No AI), but your own Claude or ChatGPT may connect below and suggest changes for a person to accept.'
+  };
+  function aiHelpCard(){
+    const F = A.facts, k = 'ai.help', cur = A.ai ? A.ai.mode() : 'built', may = F && F.canWrite && F.canWrite(k);
+    const opts = ((window.SSFactsData || {}).FACTS || {})[k];
+    return h('div',{class:'card'}, h('h2',null,'How the app uses AI'),
+      h('div',{class:'list', role:'radiogroup', 'aria-label':'How the app uses AI'}, (opts ? opts.opts : [['built','Built-in AI helps'],['off','No AI'],['own','Only my own AI']]).map(([val, t]) =>
+        h('label',{class:'checkrow'}, h('input',{type:'radio', name:'aihelp', value:val, checked:cur === val, disabled:!may, onchange:async () => {
+          try { await F.set(k, val); toast('Saved: ' + t); A.route(); } catch(e){ toast(e.message); A.route(); } }}),
+          h('span',null, h('b',null,t), h('br'), h('span',{class:'small muted'}, AI_SAY[val]))))),
+      may ? null : h('p',{class:'small muted'}, F && F.ready && !F.ready() ? 'This setting needs supabase/facts.sql run once in Supabase.' : 'A store manager or the owner can change this.'));
+  }
   function view(v){
     v.append(head('Settings · everyone', 'Connect your AI', 'Ask your own Claude or ChatGPT about the store: what\'s on today, what needs reordering, who\'s this customer. It answers from the records, as you.'));
     const body = h('div',{class:'grid'}); v.append(body);
     const redraw = async () => {
       const st = await settings(), out = [];
       out.push(h('p',{class:'msg small'}, '🔒 Your AI sees only what your login sees, and it can\'t change anything by itself: its suggestions wait here for a person\'s Accept.'));
+      out.push(aiHelpCard());
       out.push(switchCard(st, redraw));
       if (rank() >= 2) out.push(waitingCard(await drafts(), redraw));
       if (st.on || rank() >= 4) out.push(connectCard(), tryCard());

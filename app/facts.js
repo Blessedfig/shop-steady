@@ -548,6 +548,17 @@
   }
   const helpNew = () => !(A.helpLevel && A.helpLevel() === 'expert');
 
+  // ---------- AI help: one store setting every AI feature checks (fact ai.help; the Edge Functions check it too) ----------
+  const aiMode = () => { const v = get('ai.help'); return v === 'off' || v === 'own' ? v : 'built'; };
+  A.ai = {
+    mode: aiMode,
+    builtIn: () => aiMode() === 'built',
+    // the plain line a screen shows in place of its AI button
+    offLine: what => (what ? what + ' uses AI, and this store runs without the app\'s AI. ' : 'This store runs without the app\'s AI. ') +
+      (aiMode() === 'own' ? 'Use your own AI on Connect your AI, or do it by hand here.' : 'Do it by hand here; nothing is lost.'),
+    settingHref: '#/facts'
+  };
+
   A.facts = {get, info, has, set, ready, problem, parse, show, hoursText, spaces, saveSpace, removeSpace, floorZones, shelfFeet, setShelfFeet, sectionFor,
     routines, saveRoutine, removeRoutine, checklist, setChecklist, usedBy, usedLine, canWrite, canEditPlaces, start, pull, flush, migrate, editor};
   A.floorZones = floorZones;

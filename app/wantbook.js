@@ -777,6 +777,7 @@
     return mine;
   }
   async function readShot(image) {
+    if (A.ai && !A.ai.builtIn()) throw new Error(A.ai.offLine('Reading a search screenshot'));
     const { data, error } = await A.sb.functions.invoke('doc-import', { body: { mode: 'searchshot', image } });
     if (error)
       await A.fnThrow('doc-import', error, null, {
@@ -1104,7 +1105,7 @@
         h(
           'div',
           { class: 'row' },
-          A.sb && !A.demo
+          A.sb && !A.demo && (!A.ai || A.ai.builtIn())
             ? h(
                 'button',
                 { class: 'btn quiet sm', type: 'button', onclick: () => file.click() },

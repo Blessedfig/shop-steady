@@ -7,6 +7,19 @@
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+// AI help switch (Dec 18 2026, supabase/facts.sql ai_help_mode): when the store picked "No AI" or "Only my own AI",
+// this function refuses before any AI call, so a no-AI store never sends anything to an AI model. If the switch isn't
+// installed yet (old database), the call goes ahead as before.
+// deno-lint-ignore no-explicit-any
+async function aiOff(db: any, site?: unknown): Promise<boolean> {
+  const s =
+    String(site ?? "main")
+      .replace(/[^a-z0-9_-]/gi, "")
+      .slice(0, 40) || "main";
+  const { data, error } = await db.rpc("ai_help_mode", { p_site: s });
+  return !error && data != null && data !== "built";
+}
+
 const MODEL = Deno.env.get("NOTE_MODEL") ?? "claude-sonnet-5-5";
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "https://blessedfig.github.io";
 const cors = {
@@ -68,6 +81,7 @@ Deno.serve(async req => {
   }
   if (body.ping) return json({ ok: !!apiKey });
   if (!apiKey) return json({ error: "not-configured" }, 503);
+  if (await aiOff(db, body?.site)) return json({ error: "ai-off" }, 403);
   const text = String(body.text ?? "").trim();
   if (!text) return json({ error: "no-input" }, 400);
   // daily limit per person (supabase/secure.sql): a stolen or runaway login can't run up the AI bill

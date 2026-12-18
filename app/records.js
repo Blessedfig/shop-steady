@@ -500,6 +500,7 @@
     aiChecked = true;
   }
   async function aiOne(r) {
+    if (A.ai && !A.ai.builtIn()) throw new Error(A.ai.offLine('AI onboarding')); // fact ai.help, Dec 18 2026
     let body = { name: r.name, path: r.path };
     if (isImg(r)) {
       const image = await shrink(r.file, 1600);

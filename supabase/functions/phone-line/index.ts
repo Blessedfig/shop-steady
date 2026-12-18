@@ -452,6 +452,10 @@ async function appStep(req: Request, step: string) {
     return json({ ok: true, url: link, texted: !!r.text_ok });
   }
   // step === "test": the robot by typing. Nothing is saved; look-ups are real.
+  {
+    const { data: aiMode, error: aiErr } = await admin.rpc("ai_help_mode", { p_site: site });
+    if (!aiErr && aiMode != null && aiMode !== "built") return json({ error: "ai-off" }, 403);
+  }
   const lines: Line[] = (Array.isArray(body.lines) ? body.lines : [])
     .slice(-40)
     .map((l: Any) => ({ role: l.role, text: String(l.text ?? "").slice(0, 600), q: l.q }))
@@ -502,6 +506,9 @@ async function callStep(req: Request, step: string) {
   if (step === "voice") {
     const s = await settingsFor(to);
     if (!s || !s.line_on) return xmlRes(P.sayAndHangUp(VOICE, P.LINE_OFF(s ?? {})));
+    // AI help switch (Dec 18 2026): the robot is AI, so a store set to "No AI" or "Only my own AI" gets the line-off message.
+    const { data: aiMode, error: aiErr } = await admin.rpc("ai_help_mode", { p_site: s.site });
+    if (!aiErr && aiMode != null && aiMode !== "built") return xmlRes(P.sayAndHangUp(VOICE, P.LINE_OFF(s)));
     const caller = await callerFor(s.site, from, true);
     const d = P.dayOff(s);
     const vip = d.on && caller?.vip && P.mayRing(s, "vip");
