@@ -624,7 +624,8 @@
     const past = counts()
       .filter(c => c.site === site())
       .slice(0, 8);
-    v.append(
+    A.add(
+      v,
       h(
         'div',
         { class: 'card' },

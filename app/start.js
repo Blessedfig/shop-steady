@@ -74,7 +74,7 @@
       const pin = h('input',{type:'password',inputmode:'numeric',pattern:'\\d{4,6}',maxlength:'6',autocomplete:'off','aria-label':'Their PIN, 4 to 6 digits'});
       const em = h('input',{type:'email',maxlength:'120',autocomplete:'off',placeholder:'name@example.com (optional)','aria-label':'Their email, optional'});
       const others = A.teamNow().filter(p => p.tier !== 'owner' && real(p));
-      card.append(h('h2',null,'Add the first person who helps you'),
+      A.add(card, h('h2',null,'Add the first person who helps you'),
         others.length ? h('p',{class:'small'},'Already on the team: '+others.map(p => p.n).join(', ')+'.') : null,
         h('label',{class:'f'},'Name', n), h('label',{class:'f'},'Level', lvl), h('label',{class:'f'},'Their PIN (they can change it later)', pin),
         h('label',{class:'f'},'Their email, if they\'ll use their own phone', em),

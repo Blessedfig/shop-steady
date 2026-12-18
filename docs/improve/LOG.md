@@ -203,3 +203,9 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Evidence: owner round (zv81, bookstore owner): the pickup card showed $28.00 but not the $6 already paid, so staff would charge twice. Recognition over recall (Nielsen #6): put the number at the point of action.
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES. All five changes built: max(0, price − paid), overpaid shows a refund amount, missing deposit = "no deposit", one shared helper for card, note and toast, amount stays on screen.
 - Built: app/frontdesk.js due() + A.pickupDue; test tests/pickupdue17-test.js (CI); sw v181. Also merged main (#151 website comic still).
+
+## Dec 17 (Thu) 9:43 PM pass: no stray "null" on any screen
+- Proposal: remove the word "null" shown under Quick start step 3 (3 of 5 owner bots saw it on the first-run screen); a sweep of every screen found it on Shelf count and Store trial notes too. Add a check so it can't come back.
+- Evidence: owner round zv77-81; first-run impressions + "feel finished and calm" (FEEL principle, trial target "first useful result"); visible developer leftovers lower trust (Fogg web credibility; Nielsen #8).
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: fix the pattern with a shared helper, sweep visible text only with an allow list, cover empty stores not only demo data, keep it fast.
+- Built: shell.js A.add(el, ...parts) skips empty parts (native append printed null); used in start.js, shelf.js, trial.js. Test tests/nostraynull17-test.js sweeps all 179 screens + 5 quick start steps in the demo AND an empty new store (~11 s; fails on the old code). sw v182.
