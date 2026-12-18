@@ -1954,8 +1954,14 @@
       h('div', { class: 'row' }, fi, go),
       out,
     );
+    // No AI (fact ai.help, Dec 18 2026): reading a document needs AI; vendors are added by hand on the vendor list.
+    if (A.ai && !A.ai.builtIn()) {
+      go.disabled = fi.disabled = true;
+      out.replaceChildren(h('p', { class: 'small muted' }, A.ai.offLine('Reading a vendor document')));
+    }
     f.addEventListener('submit', async e => {
       e.preventDefault();
+      if (A.ai && !A.ai.builtIn()) return;
       const file = fi.files[0];
       if (!file) return;
       go.disabled = true;

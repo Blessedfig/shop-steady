@@ -74,9 +74,17 @@ const SCHEMA = {
     },
   },
 };
+// AI help switch (Dec 18 2026, supabase/facts.sql ai_help_mode): with "No AI" or "Only my own AI", other vendors'
+// emails aren't read by AI; PRH emails are still read exactly in code, and the rest can be pasted by hand.
+let aiAllowed = true;
+// deno-lint-ignore no-explicit-any
+async function aiOff(db: any): Promise<boolean> {
+  const { data, error } = await db.rpc("ai_help_mode", { p_site: "main" });
+  return !error && data != null && data !== "built";
+}
 async function aiRead(text: string): Promise<Notice | null> {
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
-  if (!apiKey) return null;
+  if (!apiKey || !aiAllowed) return null;
   const client = new Anthropic({ apiKey });
   // deno-lint-ignore no-explicit-any
   const params: any = {
@@ -308,6 +316,7 @@ Deno.serve(async req => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  aiAllowed = !(await aiOff(admin));
   // deno-lint-ignore no-explicit-any
   let body: any;
   try {

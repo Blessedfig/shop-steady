@@ -74,6 +74,7 @@
   async function polish(text, ctx) {
     ctx = ctx || {};
     if (A.demo || !A.sb) return { note: tidy(text), missing: [], basic: true, why: 'demo' };
+    if (A.ai && !A.ai.builtIn()) return { note: tidy(text), missing: [], basic: true, why: 'aioff' };
     try {
       const { data, error } = await A.sb.functions.invoke('note-polish', {
         body: {
@@ -95,13 +96,15 @@
           missing: [],
           basic: true,
           why:
-            code === 'not-configured'
-              ? 'nokey'
-              : code === 'limit'
-                ? 'limit'
-                : code === 'not-set-up'
-                  ? 'setup'
-                  : 'error',
+            code === 'ai-off'
+              ? 'aioff'
+              : code === 'not-configured'
+                ? 'nokey'
+                : code === 'limit'
+                  ? 'limit'
+                  : code === 'not-set-up'
+                    ? 'setup'
+                    : 'error',
         };
       }
       return data;
@@ -115,6 +118,8 @@
       'This is a basic tidy. The owner can turn on full rewriting by adding the AI key (ANTHROPIC_API_KEY) in Supabase secrets.',
     error: "Couldn't reach the writing helper, so this is a basic tidy.",
     offline: 'You look offline, so this is a basic tidy.',
+    aioff:
+      'This store runs without AI, so this is a basic tidy (spacing, capitals, full stops). Check it says what happened.',
     limit: "That's today's limit for full rewrites on this login, so this is a basic tidy. It resets tomorrow.",
     setup: 'This is a basic tidy. Full rewriting needs one database step from the owner (supabase/secure.sql).',
   };
