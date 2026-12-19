@@ -73,7 +73,7 @@
     'business.county':['compare','heading','opps'],
     'business.city':['opps','bizinfo'],
     'business.downtown':['opps'],
-    'business.street':['bizinfo'], 'business.zip':['bizinfo'], 'business.phone':['bizinfo'], 'business.website':['bizinfo'],
+    'business.street':['bizinfo'], 'business.zip':['bizinfo'], 'business.phone':['bizinfo','customers'], 'business.website':['bizinfo'],
     'business.store_type':['bizinfo'], 'business.year_started':['bizinfo'],
     'building.ownership':['opps'],
     'building.historic':['opps'],
