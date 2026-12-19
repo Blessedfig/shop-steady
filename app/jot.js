@@ -1171,7 +1171,9 @@
                     { class: 'small muted' },
                     ' · ' +
                       A.fmtTime(x.at) +
-                      (isReq(x) ? ' · in Customer pickup' : " · on the owner's list to sort (you can still see it here)"),
+                      (isReq(x)
+                        ? ' · in Customer pickup'
+                        : " · on the owner's list to sort (you can still see it here)"),
                   ),
                 ),
                 ' ',
