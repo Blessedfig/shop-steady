@@ -41,6 +41,7 @@
   function view(v){
     v.append(head('Assistant', 'Ask a question', 'Answers come from the store\'s own data, only what you\'re allowed to see. It can\'t change anything.'));
     const box = h('div',{class:'list asklist'}), input = h('textarea',{rows:'2',maxlength:'1000','aria-label':'Your question',placeholder:'Type your question'});
+    if (A.askDraft){ input.value = A.askDraft; A.askDraft = ''; setTimeout(() => input.focus(), 50); } // handed over by another screen (Guide me: "Ask about this step")
     const btn = h('button',{class:'btn',type:'submit'},'Ask');
     const f = h('form',{class:'row',style:'align-items:flex-end'}, input, btn);
     f.addEventListener('submit', e => { e.preventDefault(); send(input.value, box, input, btn); });
