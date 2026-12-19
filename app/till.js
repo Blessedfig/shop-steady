@@ -353,6 +353,7 @@
             (prev && prev.left != null ? ' (the last shift left ' + money(prev.left) + ')' : '') +
             '. Count every bill and coin.',
         ),
+        h('p', { class: 'small drawlimit' }, 'At count-out, over or short by ' + money(st.allow) + ' or less is OK.'),
       );
       let inWarned = -1;
       if (trained(me.n) || isMgr())
@@ -539,6 +540,19 @@
           'p',
           { class: 'small muted' },
           'From the register (Shopify POS): the cash taken in and cash refunds given during your shift, exactly as the register shows them. Then count everything in the drawer.',
+        ),
+        // Round 17 (council r20): the Day 1 rule points here for the limit (zv102), and cash taken without the register
+        // made a count look over (zv101).
+        h(
+          'p',
+          { class: 'small drawlimit' },
+          h('b', null, 'Over or short by ' + money(st.allow) + ' or less is OK. '),
+          'More than that: count again, then write a note for the manager.',
+        ),
+        h(
+          'p',
+          { class: 'small' },
+          "The count only matches the register's cash sales. Took any cash this shift without ringing it on the register (a special-order deposit, a sale written on paper)? Ring it on the register now, before you count out.",
         ),
         h('label', { class: 'f' }, 'Cash sales on the register this shift ($)', sales),
         h('label', { class: 'f' }, 'Cash refunds given ($)', refunds),

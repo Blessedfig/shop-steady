@@ -128,6 +128,8 @@ jobs:
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/helpbox19-test.js
       - name: Limit button tells the owner, with undo (round 17)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/limitundo19-test.js
+      - name: Cash drawer shows the over/short limit (round 17)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/drawlimit19-test.js
       - name: Safekeeping (sign-out wipe, undo, backups, change log screens)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/safekeep-app-test.js
       - name: Backup and restore tools

@@ -336,3 +336,8 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Evidence: zv100 tapped "Check" to check an answer and wrote a permanent refund into the owner's log; zv93 confused "Check" with pay-by-check.
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES. Built: "Check and tell the owner" + note line; Undo on the result and on What you decided today; entry kept as "taken back". Strong matches now need a title/everyday-word hit; the help box only answers "rule" situations (referee-test caught a tax-exempt card for an owner-away refund question). Test limitundo19. sw v203.
 - "I did Day 5 alone" first-try loss (zv99): not reproduced (saves fine; boxes now day-named).
+
+### Dec 19 (app day, fix 20): drawer limit shown; unrung cash
+- Evidence: zv102, zv96 never saw the over/short limit the Day 1 rule points to; zv101's unrung $10 deposit made her count "over" and failed Day 1.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES (limit on Cash drawer too; any unrung cash; count matches the register only). Built; kept the "don't add your own money" shortage step (see verdict-r20). Test drawlimit19. sw v204.
+- Next: bot round 18 (zv103+) re-testing fixes 18-20.
