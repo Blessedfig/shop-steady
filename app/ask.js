@@ -204,7 +204,17 @@
     const k = Object.keys(WORDS).find(w => new RegExp('\\b' + w.replace('-', '[- ]?') + 's?\\b', 'i').test(q));
     return k ? { say: () => WORDS[k] } : null;
   };
-  const howto = q => word(q) || HOWTO.find(x => x.re.test(q));
+  // Round 30 (zv154 flyers -> "Tap Checkout", round 29 zv147 used comics -> refunds; council r61): a "can they / do we"
+  // question about something the store has no rule for was answered from one word in it ("register", "store credit").
+  // Those come back marked maybe: the screens say "no rule for this yet, sent to the owner" first, and the how-to only
+  // as "maybe related". Payment questions ("can they pay with two cards") are not in this list and answer as before.
+  const POLICY =
+    /\b(?:can|may|could|is it ok(?:ay)?|are (?:we|they) allowed to|should (?:we|i))\b[^?.!]{0,50}?\b(?:leave|put up|post|hang|bring|eat|drink|smoke|vape|film|record|park|borrow|lend|advertise|sell (?:their|his|her|my)|trade|donate|plug|sleep|nurse|sit)(?:s|ing)?\b|\bdo (?:we|you|they) (?:buy|trade|sell|carry|allow|let|do consign|consign|take donations)\b|\b(?:are|is) (?:customers?|people|kids|they|someone|anyone) allowed to\b|\b(?:what'?s|what is) (?:our|the|the store'?s) (?:policy|rule)\b|\bpolicy (?:on|about|for)\b/i;
+  const howto = q => {
+    const l = word(q) || HOWTO.find(x => x.re.test(q));
+    return l && POLICY.test(q) ? Object.assign({}, l, { maybe: true }) : l;
+  };
+  A.askPolicy = q => POLICY.test(String(q || ''));
   A.askLocal = howto; // away.js "Something else" answers from the same list
 
   // The app's own answers, sent along so the assistant says the same thing the screens do.
@@ -235,7 +245,7 @@
     chat.push({ role: 'user', content: q });
     if (live && live.input) live.input.value = '';
     const local = howto(q);
-    if (local) {
+    if (local && !local.maybe) {
       chat.push({
         role: 'assistant',
         content: local.say(),

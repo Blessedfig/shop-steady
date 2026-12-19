@@ -82,7 +82,7 @@
     // Round 19 (zv109): "the card reader restarted mid-sale, what do I do" got "Close the store". Only a short ask means "what's next".
     const words = s.split(/\s+/).filter(Boolean).length;
     // Council r25: a topic in the question (reader, refund...) always beats the generic what's-next.
-    const topic = () => (A.askLocal && A.askLocal(q)) || (A.findSituations && A.findSituations(q, 2).some(x => x.strong >= 1));
+    const topic = () => (A.askLocal && (A.askLocal(q) || {}).say) || (A.findSituations && A.findSituations(q, 2).some(x => x.strong >= 1));
     if (words <= 6 && /\b(what'?s next|what (do|should) i do|what now|next step|where do i start|i'?m lost)\b/.test(s) && !topic()) return nextReply();
     // Round 20 (zv114, council r30): "$50 cash for an $18.25 book" got "not sure". Two amounts and a cash word: work it out.
     { const am = (q.match(/\$?\d+(?:\.\d{1,2})?/g) || []).map(x => +x.replace('$', '')).filter(n => n > 0 && n < 10000);
@@ -131,6 +131,9 @@
       // Round 19 (zv109): the app's own how-to answers (card reader down, big bill...) beat a loose situation guess.
       // One that points at a store rule is shown the same way as above, starter mark included (council r28).
       const loc = !sure && A.askLocal && A.askLocal(q);
+      // council r61: a "maybe" match is never the answer: say there's no rule yet, put it on the owner's list, offer it as related
+      if (loc && loc.maybe){ if (A.knowAsk) A.knowAsk(q);
+        return {t:'Nothing is written about this yet, so don\'t guess. It\'s on the owner\'s list now. If a customer is waiting, say: '+(A.SAFE_SAY || '"Let me check with the owner and get back to you."'), acts:[['I need the owner','#/needowner']].concat(loc.href ? [['Maybe related (not an answer): '+loc.t, loc.href]] : [])}; }
       if (loc){ const m = /^#\/away\/(\w+)$/.exec(loc.href || ''), sit = m && A.situationInfo && A.situationInfo(m[1]);
         const viaRule = sit && sit.kind === 'rule' && ruleReply(sit);
         return viaRule || {t:loc.say(), acts:loc.href ? [['Open '+loc.t, loc.href]] : []}; }

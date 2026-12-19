@@ -181,11 +181,13 @@
       box.append(h('div',{class:'row'}, q, h('button',{class:'btn sm',type:'button',onclick:() => {
         const t = q.value.trim(); if (!t) return; dropQ(); const hits = window.SSKnow && SSKnow.search ? SSKnow.search(t).slice(0, 3) : [];
         log({note:t, ok:null}); if (A.knowAsk) A.knowAsk(t);
-        const loc = A.askLocal && A.askLocal(t); // the built-in answers (card reader down, a big bill, returns...)
+        const loc0 = A.askLocal && A.askLocal(t), loc = loc0 && !loc0.maybe ? loc0 : null; // the built-in answers (card reader down, a big bill, returns...)
+        const maybe = loc0 && loc0.maybe ? loc0 : null; // council r61: a "can they / do we" question only matched by one word
         out.replaceChildren(loc ? h('div',{class:'msg'}, h('p',null, loc.say()), loc.href ? h('a',{class:'btn ghost sm',href:loc.href}, 'Open '+loc.t+' ›') : null) : '',
           // Round 13 (Dec 19, council): a word match isn't an answer. Say plainly there's no rule for this exact thing,
           // and show matches only as "maybe related", so nobody follows the wrong rule (a guest's package got the Holds rule).
-          loc ? '' : h('p',{class:'msg err nomatch'}, h('b',null,'No rule for exactly this yet. '), 'Until the owner answers, don\'t guess. If it can\'t wait, call or text the owner.'),
+          loc ? '' : h('p',{class:'msg err nomatch'}, h('b',null,'No rule for exactly this yet. '), 'It\'s written down for the owner. Until they answer, don\'t guess. If it can\'t wait, call or text the owner.'),
+          maybe && maybe.href ? h('p',{class:'small'}, 'Maybe related (not an answer to this): ', h('a',{href:maybe.href}, maybe.t)) : '',
           hits.length ? h('div',null, h('p',{class:'small'}, loc ? 'Here\'s how the store does it:' : 'Maybe related (not an answer to this):'), hits.map(x => h('a',{class:'btn ghost sm',href:'#/know/'+x.id}, x.t))) : '',
           loc ? '' : h('div',{class:'msg'}, h('b',null,'If a customer is waiting, say: '), A.SAFE_SAY || '"Good question. Let me check with the owner and get back to you as soon as I can. Can I get your name and number?"'),
           h('p',{class:'small'}, (loc || hits.length ? 'Written down for the owner too. ' : 'Written down for the owner. ')+'If it can\'t wait: '+escal),
