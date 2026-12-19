@@ -176,8 +176,10 @@
         A.VIEWS.checkin && A.viewOn('checkin') ? h('a',{class:'btn ghost sm',href:'#/checkin'},'Check in a delivery') : null, noteForm(log, 'Who came, or what was wrong'));
     } else {
       const q = h('input',{maxlength:'1000','data-count':'',placeholder:'What do you need to know?','aria-label':'What do you need to know?'}), out = h('div');
+      // Round 28 (zv144, council r55): typed here, went to help a customer, came back to an empty box. Kept until asked.
+      const dropQ = keepDraft(q, 'other');
       box.append(h('div',{class:'row'}, q, h('button',{class:'btn sm',type:'button',onclick:() => {
-        const t = q.value.trim(); if (!t) return; const hits = window.SSKnow && SSKnow.search ? SSKnow.search(t).slice(0, 3) : [];
+        const t = q.value.trim(); if (!t) return; dropQ(); const hits = window.SSKnow && SSKnow.search ? SSKnow.search(t).slice(0, 3) : [];
         log({note:t, ok:null}); if (A.knowAsk) A.knowAsk(t);
         const loc = A.askLocal && A.askLocal(t); // the built-in answers (card reader down, a big bill, returns...)
         out.replaceChildren(loc ? h('div',{class:'msg'}, h('p',null, loc.say()), loc.href ? h('a',{class:'btn ghost sm',href:loc.href}, 'Open '+loc.t+' ›') : null) : '',
@@ -188,7 +190,7 @@
           loc ? '' : h('div',{class:'msg'}, h('b',null,'If a customer is waiting, say: '), A.SAFE_SAY || '"Good question. Let me check with the owner and get back to you as soon as I can. Can I get your name and number?"'),
           h('p',{class:'small'}, (loc || hits.length ? 'Written down for the owner too. ' : 'Written down for the owner. ')+'If it can\'t wait: '+escal),
           A.ownerAsk ? h('button',{class:'btn sm',type:'button',onclick:e => { A.ownerAsk(t, true, !(loc || hits.length)); const b = e.currentTarget; b.disabled = true; b.textContent = 'Sent to the owner ✓ '+A.fmtTime(new Date().toISOString()); b.after(h('p',{class:'small',role:'status'}, 'Sent. The owner gets it on their phone and it is on their list. Their answer shows under I need the owner > My questions.')); }},'Send to the owner now (needed today)') : null);
-        out.scrollIntoView({block:'nearest'}); }},'Ask')), out);
+        out.scrollIntoView({block:'nearest'}); }},'Ask')), q.value ? h('p',{class:'small muted draftback'},'Your unsent words are back. Tap Ask when ready.') : null, out);
     }
     return box;
   }
@@ -205,9 +207,21 @@
   }
   const phoneDrafts = {}; // typed phone numbers kept on this device until sent (a sync can replace the saved entries)
   const lastRes = {}; // situation -> the entry just checked, so a redraw keeps its result on screen
+  // Round 28 (zv144 lost a typed question; council r55): anything typed in a box here is kept on this device, per
+  // signed-in person, until it is saved or asked, the same day only (8 hours at most), so helping a customer in between loses nothing.
+  function keepDraft(inp, k){
+    const K = 'ss-draft:'+A.me()+':'+k;
+    try { const d = JSON.parse(localStorage.getItem(K) || 'null'); if (d && d.t && Date.now() - d.at < 8 * 36e5 && new Date(d.at).toDateString() === new Date().toDateString()) inp.value = d.t; } catch(e){}
+    inp.addEventListener('input', () => { try { if (inp.value.trim()) localStorage.setItem(K, JSON.stringify({t:inp.value, at:Date.now()})); else localStorage.removeItem(K); } catch(e){} });
+    return () => { try { localStorage.removeItem(K); } catch(e){} };
+  }
   function noteForm(log, label){
-    const t = h('input',{maxlength:'300',placeholder:label,'aria-label':label});
-    return h('div',{class:'row'}, t, h('button',{class:'btn quiet sm',type:'button',onclick:e => { if (!t.value.trim()) return toast('Write a few words first'); log({note:t.value.trim(), ok:null}); t.value = ''; e.target.textContent = 'Written ✓'; }},'Save note'));
+    const t = h('input',{maxlength:'300',placeholder:label,'aria-label':label}), drop = keepDraft(t, 'note:'+label);
+    // Round 28 (zv143, zv145): "Written ✓" didn't say whether the owner would see it, so they sent it twice.
+    return h('div',null, h('div',{class:'row'}, t, h('button',{class:'btn quiet sm',type:'button',onclick:e => { if (!t.value.trim()) return toast('Write a few words first'); log.last = t.value.trim(); log({note:log.last, ok:null}); t.value = ''; drop(); e.target.textContent = 'Written ✓';
+      // Council r55: short, and one button that carries the words over to I need the owner, so nothing is typed twice.
+      const b = e.currentTarget, said = log.last || ''; if (!b.parentNode.nextSibling) b.parentNode.after(h('p',{class:'small notewhere',role:'status'}, 'Written down. The owner sees it on their list. ',
+        h('button',{class:'linkbtn',type:'button',onclick:() => { try { localStorage.setItem('ss-needowner-draft:'+A.me(), JSON.stringify({q:said, urg:false, at:Date.now()})); } catch(x){} location.hash = '#/needowner'; }},'Need an answer? Ask the owner ›'))); }},'Save note')));
   }
 
   // ---------- owner: limits, away switch, before you go, while you were away ----------

@@ -521,7 +521,9 @@
     // so opening a ready answer and coming back loses nothing.
     // Council r40: kept per person (a shared tablet doesn't show one person's draft to the next), for 8 hours.
     const DK = 'ss-needowner-draft:'+A.me(), dr = (() => { try { return JSON.parse(localStorage.getItem(DK) || 'null'); } catch(e){ return null; } })();
-    const restored = h('p',{class:'small muted',hidden:true}, 'Your unsent message is back. ', h('button',{class:'linkbtn',type:'button',onclick:() => { q.value = ''; urg.checked = false; try { localStorage.removeItem(DK); } catch(e){} restored.hidden = true; ready.replaceChildren(); q.focus(); }},'Clear it'));
+    const restored = h('p',{class:'small muted',hidden:true}, 'Your unsent message is back. ', h('button',{class:'linkbtn',type:'button',onclick:() => { const was = {q:q.value, urg:urg.checked}; q.value = ''; urg.checked = false; try { localStorage.removeItem(DK); } catch(e){} restored.hidden = true; ready.replaceChildren(); q.focus();
+      // Round 28 (zv144, zv140): a mis-click here wiped the whole message. It can be put back for 20 seconds.
+      A.undoToast('Message cleared.', () => { q.value = was.q; urg.checked = was.urg; keep(); restored.hidden = false; showReady(); }, 20000, 'Put it back'); }},'Clear it'));
     if (dr && dr.q && Date.now() - dr.at < 8 * 36e5){ q.value = dr.q; urg.checked = !!dr.urg; restored.hidden = false; }
     const keep = () => { try { if (q.value.trim()) localStorage.setItem(DK, JSON.stringify({q:q.value, urg:urg.checked, at:Date.now()})); else localStorage.removeItem(DK); } catch(e){} };
     urg.addEventListener('change', keep);
@@ -539,10 +541,12 @@
     if (q.value) showReady();
     const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
     if (on.text) v.append(h('p',{class:'card soft'}, h('b',null,'Can\'t wait? Text: '), on.text, h('span',{class:'small muted'},' · For staff only: never give this number to customers.'))); // round 6: locked out at 6:45 with no number
+    // Round 28 (zv144, zv140 three rounds running): the "back" line and its Clear it sat between the box and the tick,
+    // so everything moved under the mouse and a click meant for "Needed today" wiped the message. It now sits under Send.
     v.append(h('div',{class:'card'}, h('label',{class:'f'},'What do you need the owner for?', q),
-      restored,
       h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)')),
       h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (!A.ownerAsk(q.value, urg.checked)) return toast('Write the question first.'); try { localStorage.removeItem(DK); } catch(e){} A.route(); }},'Send to the owner')),
+      restored,
       ready,
       h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.')));
     const mine = A.knowMine ? A.knowMine().slice(0, 10) : [];
