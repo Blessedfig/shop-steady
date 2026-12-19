@@ -42,6 +42,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok((await jump.allInnerTexts()).join('|') === '↩️ Return or refund|🎫 Sell a gift card|💰 Take a deposit', 'Ring up a sale has Return or refund, Sell a gift card and Take a deposit at the top');
   await jump.first().click(); await page.waitForTimeout(500);
   ok((await page.evaluate(() => location.hash)) === '#/away/refund' && /Did they buy it here/.test(await page.locator('main').innerText()), 'Return or refund opens the refund card');
+  await page.locator('main .backsale').click(); await page.waitForTimeout(400);
+  ok((await page.evaluate(() => location.hash)) === '#/ringup', 'round 35: the refund card has "Back to the sale"');
   await page.evaluate(() => { location.hash = '#/away'; SSApp.route(); }); await page.waitForTimeout(500);
   await page.fill('main input[aria-label="Find what\'s going on"], main label.f input', 'gift card');
   await page.waitForTimeout(200);

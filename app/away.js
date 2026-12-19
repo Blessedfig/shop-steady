@@ -148,6 +148,9 @@
           rec(); const b = e.currentTarget; b.disabled = true; setTimeout(() => { b.disabled = false; }, 1500); }},'Check and tell the owner'), h('p',{class:'small muted'},'Tapping it checks the limit and writes your decision on the owner\'s list.'), out);
       const rid = key === 'refund' ? 'returns' : key === 'discount' ? 'discount' : null, r = rid && A.storeRules && A.storeRules().find(x => x.sid === rid);
       if (key === 'refund') box.insertBefore(returnHelp(r, Object.assign(rh, {lim:L, amt})), box.children[1]);
+      // Round 35 (zv172, council r76): from Ring up a sale there was no way back but the browser's Back.
+      if (key === 'refund'){ let fs = 0; try { fs = +sessionStorage.getItem('ss-from-sale') || 0; } catch(e){}
+        if (fs) box.insertBefore(h('p',null, h('a',{class:'btn ghost sm backsale',href:'#/ringup',onclick:() => { try { sessionStorage.removeItem('ss-from-sale'); } catch(e){} }},'← Back to the sale')), box.children[1]); }
       else if (r) box.append(h('p',{class:'small'}, h('b',null,'Store rule: '), r.rule, r.you ? ' Why: '+r.you : ''));
     } else if (kind === 'rule'){
       const r = A.storeRules && A.storeRules().find(x => x.sid === key);

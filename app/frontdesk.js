@@ -519,7 +519,7 @@
     // Round 34 (zv169, zv165, zv164; council r74): returns, gift cards and deposits were far down or behind "Stuck?".
     // One compact row of shortcuts; the sale itself is on the register, so leaving this page loses nothing (Back returns).
     v.append(h('nav',{class:'row ringjump','aria-label':'Other counter jobs'},
-      h('a',{class:'btn ghost sm',href:'#/away/refund'},'↩️ Return or refund'),
+      h('a',{class:'btn ghost sm',href:'#/away/refund',onclick:() => { try { sessionStorage.setItem('ss-from-sale', String(Date.now())); } catch(e){} }},'↩️ Return or refund'),
       h('a',{class:'btn ghost sm',href:'#/ringup/giftcard'},'🎫 Sell a gift card'),
       h('a',{class:'btn ghost sm',href:'#/ringup/deposit'},'💰 Take a deposit')));
     const list = steps => h('ol',{class:'gsteps ringsteps'}, steps.map(t => h('li',null,t)));
@@ -611,7 +611,10 @@
       h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (/I (started|stopped) at __/.test(q.value)){ fixShown(); startRow.hidden = false; startAt.focus(); return toast(/stopped/.test(q.value) ? 'Pick the time you stopped first.' : 'Pick your real start time first.'); }
         const fix = /^TIME FIX:/.test(q.value.trim());
         if (!A.ownerAsk(q.value, urg.checked)) return toast('Write the question first.'); try { localStorage.removeItem(DK); } catch(e){} A.route();
-        if (fix) toast('Sent. The owner fixes your time; until then it shows as waiting on your hours.'); }},'Send to the owner')),
+        // Round 35 (zv174, zv170; council r76): after the fix nothing said what to do next, so people made a 0-minute punch.
+        const cs = A.clockState ? A.clockState() : null;
+        if (fix && cs && !cs.in && /I started at/.test(q.value)) A.undoToast('Sent. Still working? Clock in now: the owner moves your start back to the time you picked.', () => { location.hash = '#/clock'; }, 60000, 'Clock in now'); // opens the clock (its own button won't clock in twice)
+        else if (fix) toast('Sent. The owner fixes your time; until then it shows as waiting on your hours.'); }},'Send to the owner')),
       restored,
       ready,
       h('p',{class:'small'}, 'Forgot to clock in? ', h('button',{class:'linkbtn startfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.startFixText('') + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); startAt.focus(); }},'Ask the owner to fix my start time')),

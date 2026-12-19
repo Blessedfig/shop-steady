@@ -36,6 +36,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const n0 = await needed();
   await page.locator('main button', { hasText: 'Send to the owner' }).click(); await page.waitForTimeout(400);
   const n1 = await needed(); ok(n1[0] === n0[0] + 1 && n1[1] === n0[1], 'a time fix is logged but not counted as "the owner was needed": ' + JSON.stringify([n0, n1]));
+  // round 35 (zv174, council r76): clocked out after sending: say what to do next
+  ok(await page.locator('.toast button', { hasText: 'Clock in now' }).count() === 1 && /Still working\? Clock in now/.test(await page.locator('body').innerText()), 'after the fix: "Still working? Clock in now", one tap away');
   await page.evaluate(() => { location.hash = '#/clock'; SSApp.route(); }); await page.waitForTimeout(1200);
   const w = page.locator('main .myclock .timefixwait');
   ok(await w.count() === 1 && /Waiting for the owner/.test(await w.innerText()) && /I started at 9:00 AM/.test(await w.innerText()) && /stay as they are until the owner fixes/.test(await w.innerText()), 'the clock card shows the waiting fix');
