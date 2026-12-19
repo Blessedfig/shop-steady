@@ -510,7 +510,7 @@
     if (A.knowAsk) A.knowAsk((urgent ? 'TODAY: ' : '') + q);
     if (A.runWeek && A.runWeek.logAsk) A.runWeek.logAsk(q, gap);
     if (A.pushOut) A.pushOut('ownerq', urgent ? 'Needed today' : 'A question for the owner', q.slice(0, 120), '#/teach');
-    toast('Sent. The owner sees it on their list' + (urgent ? ' and gets a ping now' : '') + '. The answer shows up in How we do it here.');
+    toast('Sent. The owner sees it on their list' + (urgent ? ' and gets a ping now' : '') + '. The answer shows up under My questions on I need the owner.');
     return true;
   };
   function needowner(v){

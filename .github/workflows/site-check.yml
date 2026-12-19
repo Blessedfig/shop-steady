@@ -172,6 +172,8 @@ jobs:
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/tilltyped25-test.js
       - name: Take an order ticks only once an order is saved (round 25)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/wantdone25-test.js
+      - name: Closing with no count-in or before cash training has a way through (round 25)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/closeup25-test.js
       - name: Safekeeping (sign-out wipe, undo, backups, change log screens)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/safekeep-app-test.js
       - name: Backup and restore tools

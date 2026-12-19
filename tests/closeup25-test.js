@@ -1,0 +1,57 @@
+// Round 25 (Dec 19, zv132/zv134, council r45): closing with no count-in, or before cash training, has one honest way through.
+// Run: node tests/closeup25-test.js [screenshot folder]
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+
+const ROOT = path.join(__dirname, '..');
+const OUT = process.argv[2] || '';
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
+let fails = 0;
+const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true });
+  await ctx.route('https://shop.test/**', r => {
+    const u = new URL(r.request().url()); let f = decodeURIComponent(u.pathname.replace(/^\/shop-steady/, '')); if (f.endsWith('/')) f += 'index.html';
+    f = path.join(ROOT, f); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: 'nf' });
+    r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: types[path.extname(f)] || 'application/octet-stream' });
+  });
+  const page = await ctx.newPage(); const errs = [];
+  page.on('pageerror', e => errs.push(e.message));
+  page.on('dialog', d => { errs.push('browser dialog: ' + d.message()); d.dismiss(); });
+  const shot = n => OUT ? page.screenshot({ path: path.join(OUT, n + '.png'), fullPage: true }) : null;
+  await page.goto('https://shop.test/shop-steady/app/?demo#/home');
+  await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
+  // not trained yet, closing time
+  await page.evaluate(() => { SSApp.state().tier = 'manager'; location.hash = '#/till'; SSApp.route(); });
+  await page.waitForTimeout(600);
+  await page.evaluate(() => { const S = SSApp.state(); S.tier = 'staff'; const st = S.till.sites[S.site]; st.sessions = []; const me = SSApp.me(); Object.keys(S.till.trained || {}).forEach(k => delete S.till.trained[k]); SSApp.save(true); location.hash = '#/till'; SSApp.route(); });
+  await page.waitForTimeout(500);
+  let t = await page.locator('main').innerText();
+  ok(/Cash training first/.test(t), 'untrained: the training card shows');
+  const d1 = page.locator('main details.tillclose').first();
+  ok(/Closing up right now, with no time for the training\?/.test(await d1.innerText()), 'it offers "Closing up right now…"');
+  await d1.locator('summary').click(); await page.waitForTimeout(200);
+  t = await d1.innerText();
+  ok(/Do not guess/.test(t) && /write each number on paper/.test(t) && /Tell the owner/.test(t), 'closing steps without the app count: paper, lock away, tell the owner');
+  ok(await page.locator('main a[href="#/away/wrongchange"]').count() >= 1, 'a wrong-change link sits right there');
+  await shot('closeup25-untrained');
+  // trained, no drawer counted in today
+  await page.evaluate(() => { const S = SSApp.state(); S.tier = 'manager'; S.till.trained[SSApp.me()] = new Date().toISOString(); SSApp.save(true); SSApp.route(); });
+  await page.waitForTimeout(400);
+  const d2 = page.locator('main details.tillclose', { hasText: 'nobody counted the drawer in today' }).first();
+  ok(await d2.count() === 1, 'trained, no drawer open: "Closing, and nobody counted the drawer in today?"');
+  await d2.locator('summary').click(); await page.waitForTimeout(200);
+  t = await d2.innerText();
+  ok(/Count it in now with the float/.test(t) && /Count out right away/.test(t) && /closing count/.test(t), 'it says count in with the float, then count out at once, marked as a closing count');
+  // a closing count is marked as one on the record
+  await d2.locator('input.closingin').check();
+  await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.click('button:has-text("Start my drawer")'); await page.waitForTimeout(500);
+  ok(await page.evaluate(() => { const S = SSApp.state(); return S.till.sites[S.site].sessions.slice(-1)[0].closingIn === true; }), 'the count-in made at closing is marked as a closing count');
+  ok(/Never pay from your own pocket/.test(await page.evaluate(() => { const S = SSApp.state(); delete S.till.trained[SSApp.me()]; S.tier = 'staff'; S.till.sites[S.site].sessions = []; SSApp.save(true); SSApp.route(); return document.querySelector('main').innerText; })), 'the wrong-change steps are right on the lock screen');
+  ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await b.close();
+  console.log(fails ? fails + ' FAILED' : 'All passed'); process.exit(fails ? 1 : 0);
+})();

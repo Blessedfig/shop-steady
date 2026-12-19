@@ -66,6 +66,7 @@
       link,
     );
   };
+  let closingIn = false; // round 25 (council r45): a count-in made at closing because nobody counted in
   let justFinished = null; // the shift just counted out: its result gets the focus once (round 23, zv124)
   const DENOMS = [
     ['b100', 100, '$100 bills'],
@@ -402,6 +403,41 @@
           h('h2', null, 'Cash training first'),
           h('p', null, 'Before you run the register, take the short cash training (about 5 minutes).'),
           h('a', { class: 'btn', href: '#/cashtrain' }, 'Start cash training'),
+          // Round 25 (zv132, zv134, council r45): the lock landed at closing time with nothing else to do, and an
+          // upset customer about change had no way in from here.
+          h(
+            'details',
+            { class: 'tillclose' },
+            h('summary', null, 'Closing up right now, with no time for the training?'),
+            h(
+              'ol',
+              { class: 'small' },
+              h('li', null, 'Do not guess and do not take cash home. Only you and the owner touch the drawer tonight.'),
+              h(
+                'li',
+                null,
+                'Count the cash once and write each number on paper (twenties, tens, fives, ones, coins), with the date and your name. Put the paper in the drawer.',
+              ),
+              h('li', null, 'Lock the drawer away the way the closing checklist says.'),
+              h(
+                'li',
+                null,
+                'Tell the owner, and type the same numbers there too, so the paper is not the only record: ',
+                A.viewOn && A.viewOn('needowner')
+                  ? h('a', { href: '#/needowner' }, 'I need the owner ›')
+                  : 'call or text them',
+                '. They count it out in the app tomorrow.',
+              ),
+            ),
+            h('p', { class: 'small muted' }, 'Five minutes of training next shift and you can count it here yourself.'),
+          ),
+          h(
+            'p',
+            { class: 'small' },
+            h('b', null, 'A customer says the change was wrong? '),
+            "Stay calm and don't argue. Never pay from your own pocket. Write down their name, phone, the time and the amount, and tell the owner. ",
+            h('a', { href: '#/away/wrongchange' }, 'The full answer ›'),
+          ),
         ),
       );
       if (!isMgr()) return;
@@ -482,6 +518,42 @@
             '. Count every bill and coin.',
         ),
         h('p', { class: 'small drawlimit' }, 'At count-out, over or short by ' + money(st.allow) + ' or less is OK.'),
+        // Round 25 (zv132, council r45): closing with no drawer counted in today was a dead end (this screen only
+        // offered a count-in).
+        h(
+          'details',
+          { class: 'tillclose' },
+          h('summary', null, 'Closing, and nobody counted the drawer in today?'),
+          h(
+            'ol',
+            { class: 'small' },
+            h(
+              'li',
+              null,
+              'Count it in now with the float: count only ' +
+                money(st.float) +
+                ' into the drawer form below, and set the rest aside on the counter.',
+            ),
+            h('li', null, 'Tick the box below, then tap Start my drawer. Count out appears.'),
+            h(
+              'li',
+              null,
+              "Count out right away: type the register's cash sales for the whole day, then count everything, the set-aside cash too.",
+            ),
+            h('li', null, 'The owner sees it marked as a closing count, not a normal start.'),
+          ),
+          // council r45: the record says it was a closing count, so reports stay honest
+          h(
+            'label',
+            { class: 'f small' },
+            h('input', {
+              type: 'checkbox',
+              class: 'closingin',
+              onchange: e => (closingIn = e.target.checked),
+            }),
+            ' This is a closing count: nobody counted in today',
+          ),
+        ),
       );
       let inWarned = -1;
       if (trained(me.n) || isMgr())
@@ -512,7 +584,9 @@
               events: [],
               sales: null,
               refunds: null,
+              ...(closingIn ? { closingIn: true } : {}),
             });
+            closingIn = false;
             if (A.autoTick) A.autoTick('open', /drawer in|count .*\bin\b/i, me.n);
             A.save();
             toast(
@@ -865,7 +939,12 @@
                 h(
                   'div',
                   { class: 'item' },
-                  h('b', null, x.who + ' · ' + A.fmtTime(x.inAt) + ' to ' + A.fmtTime(x.closeAt)),
+                  h(
+                    'b',
+                    null,
+                    x.who + ' · ' + A.fmtTime(x.inAt) + ' to ' + A.fmtTime(x.closeAt),
+                    x.closingIn ? h('span', { class: 'chip amber' }, ' Closing count: no count-in that day') : null,
+                  ),
                   h(
                     'span',
                     { class: 'small' },
