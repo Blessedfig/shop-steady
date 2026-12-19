@@ -15,6 +15,11 @@
 //   {action:"stock", q}  -> up to 8 matching items: title, price, how many here. Read-only.
 //   {action:"save", req:{...quote fields, name, contact, pick, price, deposit, said}}  -> the request goes on the
 //        store's "Order a book" list in the app for the owner's OK (the same list the app's own screen uses).
+//   {action:"plan"}  -> which plan this store has and what it unlocks (Free: stock; Special orders $14: track; Pro $29: quote).
+//   {action:"track"}  -> open special orders by stage, alarms first (PAID but never ordered, late, not told, not picked up).
+//   {action:"move", id, to:"paid"|"ordered"|"here"|"told"|"picked"|"cancel", ref?, why?}  -> moves one order along.
+// Billing: Shopify bills App Store plans (Managed Pricing, plan names "Special orders" / "Pro"). POS_BILLING=on makes
+// the server read the store's active subscription; off (our own store, the default) means everything is unlocked.
 // Rules: supabase/functions/_shared/orderrules.js, generated from app/listorder.js + app/wantbook.js.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { LO, WB } from "../_shared/orderrules.js";
@@ -66,6 +71,44 @@ Deno.serve(async (req) => {
     const set = Object.assign({ target: 0.5, channels: {} }, all[site]?.set ?? {});
     return { site, set };
   }
+  // which plan: Shopify's active subscription when billing is on; otherwise Pro (our own store)
+  async function plan(): Promise<string> {
+    if ((Deno.env.get("POS_BILLING") ?? "off") !== "on") return "pro";
+    const { data: c } = await admin.from("shopify_conn").select("access_token").eq("id", 1).single();
+    if (!c?.access_token) return "free";
+    try {
+      const r = await fetch(`https://${who!.shop}/admin/api/2026-10/graphql.json`, { method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": c.access_token },
+        body: JSON.stringify({ query: "{ currentAppInstallation { activeSubscriptions { name status } } }" }), signal: AbortSignal.timeout(8000) });
+      const j = await r.json();
+      // deno-lint-ignore no-explicit-any
+      const subs = (j?.data?.currentAppInstallation?.activeSubscriptions ?? []).filter((x: any) => x.status === "ACTIVE").map((x: any) => String(x.name));
+      return WB.planOf(subs, "free");
+    } catch (_) { return "free"; }
+  }
+  const NEEDS: Record<string, string> = { quote: "quote", save: "quote", track: "track", move: "track", stock: "stock", summary: "stock", plan: "stock" };
+  const myPlan = await plan();
+  if (NEEDS[action] && !WB.allows(myPlan, NEEDS[action])) return json({ error: "plan", plan: myPlan, needs: NEEDS[action] === "quote" ? "pro" : "orders" }, 402);
+  if (action === "plan") return json({ plan: myPlan, t: WB.PLANS[myPlan].t, has: WB.PLANS[myPlan].has, plans: WB.PLANS });
+
+  // read and write the shared "wants" list (the app's "Order a book" list) with an optimistic version check
+  // deno-lint-ignore no-explicit-any
+  async function editWants(fn: (doc: { list: any[] }) => unknown): Promise<unknown> {
+    for (let i = 0; i < 4; i++) {
+      const { data: row } = await admin.from("app_docs").select("data,version").eq("key", "wants").maybeSingle();
+      // deno-lint-ignore no-explicit-any
+      const doc = (row?.data ?? { list: [] }) as { list: any[] };
+      if (!Array.isArray(doc.list)) doc.list = [];
+      const out = fn(doc);
+      if (out && typeof out === "object" && "error" in (out as object)) return out;
+      if (!row) { const { error } = await admin.from("app_docs").insert({ key: "wants", data: doc, version: 1, updated_by: "shopify-pos" }); if (!error) return out; continue; }
+      const { data: upd, error } = await admin.from("app_docs").update({ data: doc, version: row.version + 1, updated_at: new Date().toISOString(), updated_by: "shopify-pos" }).eq("key", "wants").eq("version", row.version).select("version");
+      if (!error && upd && upd.length) return out;
+    }
+    return { error: "busy" };
+  }
+  // deno-lint-ignore no-explicit-any
+  const card = (r: any) => ({ id: r.x.id, stage: r.stage, stageT: WB.STAGES[r.stage], title: r.x.title || r.x.text, name: r.x.name || "", contact: r.x.contact || "", price: r.x.price || 0,
+    deposit: r.x.deposit || 0, paid: !!r.x.paid, needBy: r.x.needBy || "", due: r.x.pick?.at || "", from: r.x.pick?.t || "", ref: r.x.ref || "", at: r.x.at, alarms: r.alarms });
   const clip = (x: unknown, n: number) => String(x ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 
   if (action === "stock") {
@@ -148,7 +191,8 @@ Deno.serve(async (req) => {
     const since = new Date(Date.now() - 30 * 86400000).toISOString(), recent = list.filter((x: any) => String(x.at) >= since);
     // deno-lint-ignore no-explicit-any
     const declined = recent.filter((x: any) => x.status === "declined").length;
-    return json({ open, last30: { asked: recent.length, declined } });
+    const { set } = await settings(), board = WB.track(list, Date.now(), set, site);
+    return json({ open, last30: { asked: recent.length, declined }, alarms: board.open.filter((r: { alarms: unknown[] }) => r.alarms.length).slice(0, 30).map((r: unknown) => ({ ...card(r), contact: "" })), count: board.count, plan: myPlan });
   }
 
   if (action === "save") {
@@ -161,17 +205,31 @@ Deno.serve(async (req) => {
     const x = { id: "p" + crypto.randomUUID().slice(0, 12), site, at: new Date().toISOString(), by: "POS staff " + clip(who.sub, 30), via: "Shopify POS", text: clip(r.text, 600),
       name: clip(r.name, 80), contact: clip(r.contact, 120), status: "request", title, author: clip(r.author, 120), isbn: LO.isbn13(clip(r.isbn, 20)) || "", pub: clip(r.pub, 80),
       list: Number(r.list) || 0, price: Number(r.price) || 0, deposit: Number(r.deposit) || 0, needBy: clip(r.needBy, 10), why: "", pick, seen: [], said: clip(r.said, 2000), agreed: !!r.agreed };
-    // add to the shared "wants" list; a few tries in case a phone saves the same list at the same moment
-    for (let i = 0; i < 4; i++) {
-      const { data: row } = await admin.from("app_docs").select("data,version").eq("key", "wants").maybeSingle();
-      const doc = (row?.data ?? { list: [] }) as { list: unknown[] };
-      if (!Array.isArray(doc.list)) doc.list = [];
-      doc.list.unshift(x);
-      if (!row) { const { error } = await admin.from("app_docs").insert({ key: "wants", data: doc, version: 1, updated_by: "shopify-pos" }); if (!error) return json({ ok: true, id: x.id }); continue; }
-      const { data: upd, error } = await admin.from("app_docs").update({ data: doc, version: row.version + 1, updated_at: new Date().toISOString(), updated_by: "shopify-pos" }).eq("key", "wants").eq("version", row.version).select("version");
-      if (!error && upd && upd.length) return json({ ok: true, id: x.id });
-    }
-    return json({ error: "busy" }, 409);
+    const out = await editWants((doc) => { doc.list.unshift(x); return { ok: true, id: x.id }; });
+    // deno-lint-ignore no-explicit-any
+    return (out as any).error ? json(out, 409) : json(out);
+  }
+  if (action === "track") {
+    const { site, set } = await settings();
+    const { data: row } = await admin.from("app_docs").select("data").eq("key", "wants").maybeSingle();
+    // deno-lint-ignore no-explicit-any
+    const board = WB.track(((row?.data as any)?.list ?? []), Date.now(), set, site);
+    return json({ open: board.open.slice(0, 80).map(card), count: board.count, red: board.red, amber: board.amber, stages: WB.STAGES });
+  }
+
+  if (action === "move") {
+    const id = clip(body.id, 40), to = clip(body.to, 10), when = new Date().toISOString();
+    const out = await editWants((doc) => {
+      const x = doc.list.find((w) => w && w.id === id);
+      if (!x) return { error: "not-found" };
+      const ch = WB.move(x, to, when, { ref: clip(body.ref, 60), why: clip(body.why, 20) });
+      if (!ch) return { error: "bad-move" };
+      Object.assign(x, ch, { log: [...(Array.isArray(x.log) ? x.log : []), { to, at: when, by: "POS staff " + clip(who.sub, 30) }].slice(-20) });
+      return { ok: true, stage: WB.stageOf(x) };
+    });
+    // deno-lint-ignore no-explicit-any
+    const o = out as any;
+    return o.error ? json(o, o.error === "busy" ? 409 : 400) : json(o);
   }
   return json({ error: "unknown-action" }, 400);
 });

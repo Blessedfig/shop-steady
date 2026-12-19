@@ -22,6 +22,9 @@ export const WORDS = {
   'wrong-store': 'This button is connected to a different store. Tell the owner.',
   busy: 'Someone saved at the same moment. Tap Save again.',
   'no-title': 'Type what they want first.',
+  plan: 'Your Downtown Stube plan doesn\'t include this button. The owner can change the plan in Shopify admin > Apps > Downtown Stube.',
+  'not-found': 'That order isn\'t on the list any more. Close this and open it again.',
+  'bad-move': 'That step doesn\'t fit where this order is. Close this and open it again.',
 };
 
 export const money = n => n == null || isNaN(n) ? '?' : '$' + (+n).toFixed(2);
@@ -56,3 +59,31 @@ export function quoteView(q, chosenId) {
 
 // Deposit: the store's share of the price, rounded to whole dollars (easy to ring), never more than the price.
 export const depositFor = (price, share) => Math.min(+price || 0, Math.ceil((+price || 0) * (share == null ? 0.5 : share)));
+
+// ---------- Special orders board ----------
+// The next step for an order at each stage: [move, button words]. Money never moves here: the deposit is rung in POS.
+export const NEXT = {
+  request: [['ordered', 'I ordered it'], ['paid', 'Deposit paid']],
+  buying: [['ordered', 'I ordered it'], ['paid', 'Deposit paid']],
+  ordered: [['here', 'It came in']],
+  here: [['told', 'I told them'], ['picked', 'Picked up']],
+  told: [['picked', 'Picked up']],
+};
+// One line under the title: who, price, where it's coming from and when.
+export function orderLine(o) {
+  const bits = [];
+  if (o.name) bits.push(o.name);
+  if (o.price) bits.push(money(o.price) + (o.deposit ? (o.paid ? ', ' + money(o.deposit) + ' paid' : ', deposit ' + money(o.deposit) + ' not paid') : ''));
+  if (o.from) bits.push(o.from + (o.ref ? ' #' + o.ref : ''));
+  if (o.due && (o.stage === 'ordered' || o.stage === 'buying')) bits.push('due ' + day(o.due));
+  if (o.needBy) bits.push('needs it by ' + day(o.needBy));
+  return bits.join(' · ');
+}
+// Tile words: the alarms count, or how many are open.
+export function tileLine(t) {
+  if (!t || t.error) return 'Every customer order, start to pickup';
+  if (t.red) return t.red + ' need' + (t.red === 1 ? 's' : '') + ' you now' + (t.amber ? ', ' + t.amber + ' to check' : '');
+  if (t.amber) return t.amber + ' to check';
+  const n = (t.open || []).length;
+  return n ? n + ' open, all on track' : 'No open orders';
+}

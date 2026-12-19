@@ -32,9 +32,12 @@ fs.writeFileSync('/tmp/pos-fake-sb.mjs', 'export const createClient = () => ({ f
 globalThis.__fakeFrom = q;
 const SECRET = 'shpss_test_secret', CLIENT = 'client123';
 let handler = null;
-globalThis.Deno = { env: { get: k => ({ SHOPIFY_CLIENT_SECRET: SECRET, SHOPIFY_CLIENT_ID: CLIENT, SUPABASE_URL: 'x', SUPABASE_SERVICE_ROLE_KEY: 'y' })[k] }, serve: fn => { handler = fn; } };
+const ENV = { SHOPIFY_CLIENT_SECRET: SECRET, SHOPIFY_CLIENT_ID: CLIENT, SUPABASE_URL: 'x', SUPABASE_SERVICE_ROLE_KEY: 'y' };
+globalThis.Deno = { env: { get: k => ENV[k] }, serve: fn => { handler = fn; } };
 const realFetch = globalThis.fetch;
+let SUBS = [];
 globalThis.fetch = async url => {
+  if (String(url).includes('/admin/api/')) return { json: async () => ({ data: { currentAppInstallation: { activeSubscriptions: SUBS } } }) };
   if (String(url).includes('openlibrary.org')) return { json: async () => ({ docs: [
     { title: 'The Wandering Inn', author_name: ['pirateaba'], isbn: ['9781982143695', '1982143692'], publisher: ['Simon & Schuster'], first_publish_year: 2022 },
     { title: 'Wandering Inn fan guide', author_name: ['Someone'], isbn: [], publisher: [] }] }) };
@@ -86,5 +89,38 @@ ok((await call({ action: 'nope' })).status === 400, 'unknown action: 400');
 DB.app_docs.find(x => x.key === 'wants').data.list.forEach(x => { x.site = x.site || 'main'; });
 r = await call({ action: 'summary' });
 ok(r.j.open.length === 1 && r.j.open[0].title === 'The Wandering Inn' && r.j.open[0].name === 'Heidi' && !('contact' in r.j.open[0]), 'summary for the admin page: open requests, no phone numbers');
+
+// ---------- special-order tracker + alarm ----------
+r = await call({ action: 'plan' });
+ok(r.j.plan === 'pro' && r.j.has.includes('quote'), 'billing off (our own store): Pro, everything unlocked');
+const saved = DB.app_docs.find(x => x.key === 'wants').data.list[0];
+r = await call({ action: 'move', id: saved.id, to: 'paid' });
+ok(r.j.ok && saved.paid && saved.paidAt && saved.log[0].by === 'POS staff 42', 'deposit rung: marked paid, logged by staff id');
+saved.paidAt = new Date(Date.now() - 30 * 3600000).toISOString();
+r = await call({ action: 'track' });
+const first = r.j.open[0];
+ok(first.id === saved.id && first.alarms.some(a => a.k === 'paid' && a.level === 'red') && r.j.red === 1, 'PAID but not ordered after a day: red alarm on top');
+ok((await call({ action: 'move', id: saved.id, to: 'told' })).status === 400, 'can\'t mark "told" before it is here');
+ok((await call({ action: 'move', id: 'nope', to: 'here' })).status === 400, 'unknown order: 400');
+r = await call({ action: 'move', id: saved.id, to: 'ordered', ref: 'Faire YV9' });
+ok(r.j.stage === 'ordered' && saved.status === 'special' && saved.ref === 'Faire YV9', 'marked ordered with the order number: same status the app uses');
+r = await call({ action: 'track' });
+ok(!r.j.open[0].alarms.some(a => a.k === 'paid') && r.j.red === 0, 'alarm clears once ordered');
+for (const to of ['here', 'told', 'picked']) await call({ action: 'move', id: saved.id, to });
+r = await call({ action: 'track' });
+ok(saved.pickedAt && !r.j.open.some(x => x.id === saved.id), 'here -> told -> picked up: off the board');
+r = await call({ action: 'summary' });
+ok(Array.isArray(r.j.alarms) && r.j.alarms.every(a => a.contact === ''), 'admin summary alarms carry no phone numbers');
+// ---------- plans (billing on, like an App Store store) ----------
+ENV.POS_BILLING = 'on'; DB.shopify_conn[0].access_token = 'shpat_x';
+SUBS = [{ name: 'Special orders', status: 'ACTIVE' }];
+ok((await call({ action: 'track' })).status === 200, 'Special orders plan: tracker works');
+r = await call({ action: 'quote', text: 'red rising' });
+ok(r.status === 402 && r.j.needs === 'pro', 'Special orders plan: Customer order needs Pro (402)');
+SUBS = [];
+ok((await call({ action: 'stock', q: 'red' })).status === 200 && (await call({ action: 'track' })).status === 402, 'no plan: Stock check free, tracker locked');
+SUBS = [{ name: 'Pro', status: 'ACTIVE' }];
+ok((await call({ action: 'quote', text: 'red rising', isbn: '9780345539786' })).status === 200, 'Pro: Customer order works');
+ENV.POS_BILLING = 'off';
 
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

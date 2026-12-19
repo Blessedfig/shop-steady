@@ -982,10 +982,76 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     if (o && o.id === 'direct' && o.cost == null) no.push('Wait for the publisher\'s quote.');
     return {ok:!no.length, why:no};
   }
+  // ---------- special-order tracker + the paid-but-never-ordered alarm ----------
+  // Christian approved (Dec 19 2026) the council plan: special-order tracking with an alarm is the base of the Shopify
+  // app. One customer order moves: asked -> owner OK -> ordered -> here -> customer told -> picked up. The alarm is the
+  // thing nobody else catches: a customer PAID a deposit and nobody ever placed the order.
+  // x = one item on the shared "wants" list. now = Date ms. set = the store's settings (alarm hours etc.).
+  const STAGES = {request:'Waiting for the owner\'s OK', buying:'OK\'d: order it', ordered:'Ordered', here:'Here: tell them', told:'Told: waiting for pickup', done:'Picked up', closed:'Closed'};
+  function stageOf(x){
+    if (!x) return 'closed';
+    if (x.pickedAt) return 'done';
+    if (x.status === 'declined' || x.status === 'skip' || x.cancelledAt) return 'closed';
+    if (x.toldAt) return 'told';
+    if (x.arrivedAt) return 'here';
+    if (x.status === 'special' || x.orderedAt) return 'ordered';
+    if (x.status === 'buying') return 'buying';
+    if (x.status === 'request') return 'request';
+    return 'closed';
+  }
+  const HOUR = 3600000, DAY = 24 * HOUR;
+  function alarmsFor(x, now, set){
+    const s = set || {}, st = stageOf(x), out = [];
+    const since = t => t ? (now - Date.parse(t)) : 0;
+    const todayIso = new Date(now).toISOString().slice(0, 10);
+    const who = x.name ? ' for ' + x.name : '';
+    if (x.paid && (st === 'request' || st === 'buying') && since(x.paidAt || x.at) > (+s.alarmHours || 24) * HOUR)
+      out.push({k:'paid', level:'red', t:'PAID but not ordered' + who + ' (' + Math.floor(since(x.paidAt || x.at) / DAY) + 'd). Order it today or call them.'});
+    else if (st === 'request' && since(x.at) > 2 * DAY) out.push({k:'ok', level:'amber', t:'Waiting ' + Math.floor(since(x.at) / DAY) + ' days for the owner\'s OK' + who + '.'});
+    const due = x.pick && x.pick.at;
+    if (st === 'ordered' && due && LO.addDays(due, 3) < todayIso) out.push({k:'late', level:'amber', t:'Late: was due ' + due + '. Check the order, then tell' + (x.name ? ' ' + x.name : ' them') + '.'});
+    if ((st === 'request' || st === 'buying' || st === 'ordered') && x.needBy && x.needBy < todayIso) out.push({k:'missed', level:'red', t:'Missed the date they needed it (' + x.needBy + '). Call them: still want it?'});
+    if (st === 'here' && since(x.arrivedAt) > DAY) out.push({k:'tell', level:'amber', t:'Here since ' + String(x.arrivedAt).slice(0, 10) + ': tell' + (x.name ? ' ' + x.name : ' them') + '.'});
+    if (st === 'told' && since(x.toldAt) > (+s.pickupDays || 14) * DAY) out.push({k:'pickup', level:'amber', t:'Not picked up in ' + Math.floor(since(x.toldAt) / DAY) + ' days. Call once more, then shelf it.'});
+    return out;
+  }
+  // The whole board: open orders by stage, alarms first. Closed and picked-up ones drop off after 30 days.
+  function track(list, now, set, site){
+    const rows = (list || []).filter(x => x && (!site || x.site === site)).map(x => ({x, stage:stageOf(x), alarms:alarmsFor(x, now, set)}));
+    const open = rows.filter(r => r.stage !== 'done' && r.stage !== 'closed');
+    const order = Object.keys(STAGES), lvl = r => r.alarms.some(a => a.level === 'red') ? 0 : r.alarms.length ? 1 : 2;
+    open.sort((a, b) => lvl(a) - lvl(b) || order.indexOf(a.stage) - order.indexOf(b.stage) || String(a.x.at).localeCompare(String(b.x.at)));
+    const count = {}; open.forEach(r => { count[r.stage] = (count[r.stage] || 0) + 1; });
+    return {open, count, red:open.filter(r => lvl(r) === 0).length, amber:open.filter(r => lvl(r) === 1).length};
+  }
+  // Moving an order along (from the POS button or the app). Returns the fields to set, or null if that move isn't allowed.
+  const MOVES = {paid:['request','buying','ordered'], ordered:['request','buying'], here:['ordered','buying'], told:['here'], picked:['here','told'], cancel:['request','buying','ordered','here','told']};
+  function move(x, to, whenIso, extra){
+    const st = stageOf(x), e = extra || {};
+    if (!MOVES[to] || !MOVES[to].includes(st)) return null;
+    if (to === 'paid') return {paid:true, paidAt:whenIso};
+    if (to === 'ordered') return {status:'special', orderedAt:whenIso, ref:String(e.ref || x.ref || '').slice(0, 60)};
+    if (to === 'here') return {arrivedAt:whenIso};
+    if (to === 'told') return {toldAt:whenIso};
+    if (to === 'picked') return {pickedAt:whenIso};
+    if (to === 'cancel') return {cancelledAt:whenIso, why:String(e.why || 'other').slice(0, 20)};
+    return null;
+  }
+  // ---------- plans (the Shopify App Store listing) ----------
+  // Christian approved Dec 19: Stock check free in every plan; Special orders $14 = tracker + alarm; Pro $29 adds the
+  // Customer order button (sourcing, cost with shipping, margin, arrival). Shopify bills (App Store rule 1.2).
+  const PLANS = {free:{t:'Free', price:0, has:['stock']}, orders:{t:'Special orders', price:14, has:['stock','track']}, pro:{t:'Pro', price:29, has:['stock','track','quote']}};
+  // names = the store's active Shopify subscription names; fallback = plan when billing is off (our own store)
+  function planOf(names, fallback){
+    const n = (names || []).join(' ').toLowerCase();
+    return /pro/.test(n) ? 'pro' : /special|order/.test(n) ? 'orders' : n ? 'free' : (fallback || 'free');
+  }
+  const allows = (plan, feature) => !!(PLANS[plan] || PLANS.free).has.includes(feature);
+
   const NEED = [['today','Today',0],['2d','In 2 days',2],['week','This week',6],['2w','In 2 weeks',14],['none','No rush','']];
   const needDate = (today, k) => { const x = NEED.find(n => n[0] === k); return !x || x[2] === '' ? '' : LO.addDays(today, x[2]); };
 
-  const api = {canBuy, baseCh, USED, CONDS, SHIP_EACH, parseSpoken, STATEMENT, readBack, chargeFor, parseAsk, ambiguous, PRESSES, pressOf, options, rank, quoteText, directEmail, REASONS, declineStats, needDate, NEED};
+  const api = {STAGES, stageOf, alarmsFor, track, MOVES, move, PLANS, planOf, allows, canBuy, baseCh, USED, CONDS, SHIP_EACH, parseSpoken, STATEMENT, readBack, chargeFor, parseAsk, ambiguous, PRESSES, pressOf, options, rank, quoteText, directEmail, REASONS, declineStats, needDate, NEED};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window === 'undefined') return;
   window.SSWantBook = api;
@@ -1245,7 +1311,9 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     views:{wantbook:{t:'Order a book for a customer', ic:'⚡', render:view, area:'stock', group:'Ordering'}}});
   if (A.addScreenTips) A.addScreenTips({wantbook:'Ask when they need it first. Then type, paste or photograph what they asked for, pick the edition, and offer the fastest or the best-margin way. They say yes: it goes to the owner. They say no: tap why.'});
   if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => { if (!isMgr()) return []; const n = here().filter(x => x.status === 'request').length;
-    return n ? [{t:n + ' customer book request' + (n === 1 ? '' : 's') + ' waiting for your OK', href:'#/wantbook', area:'stock'}] : []; });
+    const red = track(here(), Date.now(), {}).open.filter(r => r.alarms.some(a => a.level === 'red')).length;
+    return [].concat(red ? [{t:'🚨 ' + red + ' customer order' + (red === 1 ? '' : 's') + ' paid or overdue but not ordered', href:'#/wantbook', area:'stock'}] : [],
+      n ? [{t:n + ' customer book request' + (n === 1 ? '' : 's') + ' waiting for your OK', href:'#/wantbook', area:'stock'}] : []); });
 })();
 
 return module.exports; })();

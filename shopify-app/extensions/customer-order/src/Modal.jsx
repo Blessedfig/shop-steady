@@ -28,7 +28,10 @@ function Modal() {
   const [yes, setYes] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [savedId, setSavedId] = useState('');
   const token = () => shopify.session.getSessionToken();
+  // the store's deposit share (the quote's deposit over its price), 50% if unknown
+  const share = () => q && q.price > 0 && q.deposit != null ? q.deposit / q.price : 0.5;
 
   // a scanned barcode fills the ISBN (and starts the lookup when nothing was typed)
   useEffect(() => {
@@ -47,16 +50,19 @@ function Modal() {
   async function save() {
     const v = quoteView(q, pick); if (!v.chosen) return;
     setBusy(true); setErr('');
-    const dep = depositFor(v.charge, 0.5);
+    const dep = depositFor(v.charge, share());
     const r = await call(token, { action: 'save', req: { text, title: q.ask, author: q.author, isbn: q.isbn, list: q.list, price: v.charge, deposit: dep, needBy: q.needBy,
       name, contact: phone, agreed: yes, said: q.readBack ? q.readBack.text : '', pick: { id: v.chosen.id, t: v.chosen.t, cost: v.chosen.cost, margin: v.chosen.margin, at: v.chosen.at, used: v.chosen.used } } });
     setBusy(false);
     if (r.error) { setErr(r.error); return; }
+    setSavedId(r.id || '');
     setStep('done');
   }
   async function addDeposit() {
-    const v = quoteView(q, pick), dep = depositFor(v.charge, 0.5);
-    try { await shopify.cart.addCustomSale({ title: 'Special order deposit: ' + q.ask + ' (about ' + day(v.chosen.at) + ')', price: dep.toFixed(2), quantity: 1, taxable: false }); shopify.toast.show('Deposit added to the cart'); }
+    const v = quoteView(q, pick), dep = depositFor(v.charge, share());
+    try { await shopify.cart.addCustomSale({ title: 'Special order deposit: ' + q.ask + ' (about ' + day(v.chosen.at) + ')', price: dep.toFixed(2), quantity: 1, taxable: false }); shopify.toast.show('Deposit added to the cart');
+      // mark it paid on the Special orders board, so the alarm rings if nobody orders it
+      if (savedId) call(token, { action: 'move', id: savedId, to: 'paid' }); }
     catch (e) { setErr('Couldn\'t add it to the cart. Ring a custom sale for ' + money(dep) + ' called "Special order deposit".'); }
   }
 
@@ -124,7 +130,7 @@ function Modal() {
           <s-section heading="Saved">
             <s-stack direction="block" gap="base">
               <s-text>{'On the owner\'s order list in Downtown Stube: ' + q.ask + ' for ' + name + '.'}</s-text>
-              <s-button variant="primary" onClick={addDeposit}>{'Add the ' + money(depositFor(v.charge, 0.5)) + ' deposit to the cart'}</s-button>
+              <s-button variant="primary" onClick={addDeposit}>{'Add the ' + money(depositFor(v.charge, share())) + ' deposit to the cart'}</s-button>
               <s-text>No deposit? Close this with the X at the top.</s-text>
             </s-stack>
           </s-section>

@@ -10,6 +10,7 @@
 <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
 <title>Downtown Stube</title>
 <style>
+  .red{color:#a3261b;font-weight:600} .amber{color:#8a5a00}
   :root{--pine:#1f3d2b;--mustard:#d9a72b;--brandy:#b5562b;--ink:#1d1d1b;--paper:#fbf7ee;--line:#e4dccb}
   *{box-sizing:border-box} body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--paper)}
   main{max-width:860px;margin:0 auto;padding:16px}
@@ -65,7 +66,8 @@
       const rows = (j.open || []).map(x => '<div class="item"><b>' + esc(x.title) + '</b> for ' + esc(x.name || '?') + ' · ' + money(x.price) + (x.deposit ? ' (deposit ' + money(x.deposit) + ')' : '') +
         (x.needBy ? ' · needs it by ' + esc(x.needBy) : '') + '<br><span class="muted">' + (x.pick ? esc(x.pick.t) + ' · costs ' + money(x.pick.cost) + (x.pick.margin != null ? ' · ' + Math.round(x.pick.margin * 100) + '% margin' : '') + (x.pick.at ? ' · here about ' + esc(x.pick.at) : '') : 'no source picked') +
         (x.via ? ' · from ' + esc(x.via) : '') + '</span>' + (x.pick && x.pick.margin != null && x.pick.margin < 0.5 ? ' <span class="warn">under 50%</span>' : '') + '</div>').join('');
-      box.innerHTML = '<h2>Customer orders waiting for your OK (' + (j.open || []).length + ')</h2>' + (rows || '<p class="muted">Nothing waiting.</p>') +
+      const al = (j.alarms || []).map(x => '<div class="item"><b>' + esc(x.title) + '</b>' + (x.name ? ' for ' + esc(x.name) : '') + ' · ' + esc(x.stageT) + '<br>' + x.alarms.map(a => '<span class="' + (a.level === 'red' ? 'red' : 'amber') + '">' + esc(a.t) + '</span>').join('<br>') + '</div>').join('');
+      box.innerHTML = (al ? '<h2>Special orders that need someone (' + j.alarms.length + ')</h2>' + al : '') + '<h2>Customer orders waiting for your OK (' + (j.open || []).length + ')</h2>' + (rows || '<p class="muted">Nothing waiting.</p>') +
         '<p class="muted">Last 30 days: ' + j.last30.asked + ' asked, ' + j.last30.declined + ' said no.</p><p><a class="btn" href="#" data-go2="wantbook">Approve in Downtown Stube</a></p>';
       box.querySelector('[data-go2]').addEventListener('click', e => { e.preventDefault(); window.open(APP + '#/wantbook', '_blank', 'noopener'); });
     } catch(e){ box.innerHTML = '<h2>Customer orders waiting for your OK</h2><p class="warn">Couldn\'t load them (' + esc(e.message) + '). The store\'s server may need the pos-api function deployed.</p>'; }
