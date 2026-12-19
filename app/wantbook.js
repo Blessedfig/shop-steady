@@ -249,7 +249,8 @@
           typeIt: typed['u_' + id] == null,
           cond: typed['u_' + id + 'Cond'] || '',
           site: u.site(inp.isbn || inp.title || ''),
-          note: u.note,
+          note:
+            u.note + ' Often the only copy: buy it the day they pay (a basket or saved-for-later does not hold it).',
         });
       });
     return out;

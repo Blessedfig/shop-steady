@@ -122,7 +122,7 @@
       'Honouring the tag keeps trust; fixing it stops the next mix-up.',
       'Not a discipline rule.'],
     // Dec 18 2026 (real counter mistake, no names): money taken for a book under a short name, never ordered, and a date promised.
-    ['paidorder', 'Money', 'Taking money for a book we\'ll order: 1. Ring it up with the full title and ISBN, never a nickname or "custom sale" alone. 2. Before they leave, save it in the app (Order a book, with the amount in Deposit taken) so it shows as paid. 3. Don\'t promise a day until it\'s ordered. Say: "I\'ll text you the day it ships." 4. It gets ordered the same day. A paid order that isn\'t ordered turns red on Are my orders all in?',
+    ['paidorder', 'Money', 'Taking money for a book we\'ll order: 1. Ring it up with the full title and ISBN, never a nickname or "custom sale" alone. 2. Before they leave, save it in the app (Order a book, with the amount in Deposit taken) so it shows as paid. 3. Don\'t promise a day until it\'s ordered. Say: "I\'ll text you the day it ships." 4. It gets ordered the same day, used copies above all: a used copy left in a basket or saved for later can sell to someone else overnight. 5. Check out one customer\'s books at a time, and clear the basket of anything else first, so nobody\'s order gets mixed in or left behind. A paid order that isn\'t ordered turns red on Are my orders all in?',
       'You never have to remember it: the app does, and it nags until it\'s ordered.',
       'A paid order that never gets placed costs a customer\'s trust, often right before a holiday.',
       'Not a discipline rule.'],
