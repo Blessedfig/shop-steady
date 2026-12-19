@@ -112,8 +112,7 @@
       re: /\b(card reader|reader|card machine|tap to pay|chip)\b.*\b(down|broken|not working|won'?t|stopped|dead|offline)\b|\b(can'?t|cannot) take cards?\b/i,
       href: '#/ringup',
       t: 'Ring up a sale',
-      say: () =>
-        "1. Tell the customer it's the reader, not their card. 2. Offer cash. 3. No cash? Write the sale on paper (title, price, their name and number) and hold the item, then text the owner. Never type card numbers by hand. More under Stuck? on Ring up a sale.",
+      say: () => A.READER.full + ' More under Stuck? on Ring up a sale.',
     },
     {
       re: /\$?\b(50|100|hundred|fifty)\b.*\b(bill|note)\b|\b(big|large|fake|counterfeit) (bill|bills|money|note)\b/i,

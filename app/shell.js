@@ -31,6 +31,12 @@
   // Append optional parts to an element that already exists, skipping empty ones the way h() does. The browser's own
   // append() prints null as the word "null" (Dec 17 owner round: "null" under Quick start step 3). Use add(el, ...).
   const add = (el, ...kids) => { for (const c of kids.flat(9)){ if (c == null || c === false) continue; el.append(c.nodeType ? c : document.createTextNode(String(c))); } return el; };
+  // One answer for "the card reader stopped working" (council Dec 18): Ring up shows the short one, Ask and Skills the
+  // full one. The owner's written Store rule, when there is one, still comes first where the app shows rules.
+  const READER = {
+    short: 'The card reader stops working? 1. Restart it once (hold its power button, or unplug it 10 seconds). 2. Tell the customer it\'s the reader, not their card, and offer cash. 3. No cash? Write the sale on paper and hold the item. 4. Text the owner (no answer: a manager). Never write a card number on paper.',
+    full: '1. Restart the reader once (hold its power button, or unplug it for 10 seconds). 2. Still down? Tell the customer it\'s the reader, not their card. 3. Offer cash. 4. No cash: write the sale on paper (title, price, their name and number) and hold the item, then text the owner; if the owner doesn\'t answer, tell a manager. Never write a card number on paper. Keying a card in on the register: only if your store rules say so.',
+  };
   const pad = n => String(n).padStart(2,'0');
   const isoDay = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
   function addDays(s, n){ const d = new Date(s+'T12:00:00'); d.setDate(d.getDate()+n); return isoDay(d); }
@@ -615,7 +621,7 @@
   window.addEventListener('load', () => { if (!window.SSLater) laterDone(); });
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
-  window.SSApp = {D, h, add, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {D, h, add, READER, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, firstName,
     needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 

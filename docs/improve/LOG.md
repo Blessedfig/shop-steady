@@ -215,3 +215,10 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Evidence: owner round (antique owner, former PhD accountant; hardware owner, both without Shopify). IRS Pub 334 / Schedule C Part III: COGS = start + purchases − end. Nielsen #1/#9.
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: shorter profit tag, Set aside for tax gets the caveat too, note leads with the action, link focuses the box, note goes once values are in.
 - Built: books.js overview: warn note "Type a rough Dec 31 shelf value…" (then "Now type the Jan 1 shelf value (0 if you opened this year)", since the formula needs both), link focuses the right box; stats renamed "Stock bought (no shelf count yet)", "Estimated profit (low until you add shelf value)", "Set aside for tax (likely low…)"; plain loss line hidden in this case. Test noshelf18 (CI). sw v183.
+
+## Dec 18 (Fri) 9:43 PM pass: one card-reader answer
+- Checked first: owner-round "blank link names" did not reproduce (sweep of every screen: none; driver hides text). "Upstairs stays" in fresh setups' store picker = the built-in location list (data.js SITES), a multi-store direction question: added to IDEAS-TO-CHECK, not built.
+- Proposal: "card reader stopped working" had four answers (Ring up/Ask, Skills, store-rule starter, know-how starter), and "Never type card numbers by hand" went against the owner's own rule (a card declined twice may be keyed in). One shared answer.
+- Evidence: round 12 candidate list; Nielsen #4 consistency; PCI DSS (no card numbers on paper); restart-first is the standard reader troubleshooting step.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: one source, short on Ring up and full in Ask/Skills, owner's written rule still wins, step 4 names a manager if the owner doesn't answer.
+- Built: shell.js SSApp.READER {short, full}; frontdesk Stuck?, ask.js, skills.js use it. Test reader18 (CI). sw v184. Also: damage-test accepts "Faire's window closed Dec 18" (date-bound check, same fix as PR 158).
