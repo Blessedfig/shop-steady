@@ -48,7 +48,7 @@
   // say: one mentor line that sets up the day's job (purpose rule: it points at the task, nothing else).
   const DAYS = [
     { t: 'Counter and cash', say: ['june', 'Every sale is a few taps. Do five with me beside you, then five on your own. Count the drawer the same way every time and it can never be blamed on you.'],
-      pass: 'Rang 5 sales with no help, and counted a drawer out within the store\'s limit (shown on Cash drawer).', count: 'Sales rung alone', skills: ['drawer'],
+      pass: 'Rang 5 sales with no help, and counted a drawer out within the store\'s limit, or (up to 4 times the limit) wrote down honestly why it was off (shown on Cash drawer).', count: 'Sales rung alone', skills: ['drawer'],
       tasks: [
         T('wfd', 'Front desk basics', 'The everyday counter jobs, in 5 minutes.', '#/course/frontdesk', 5, { auto: trained('frontdesk') }),
         T('wpos', 'The register', 'Ringing up cash and card sales on the register.', '#/course/pos', 3, { auto: trained('pos') }),
@@ -148,7 +148,11 @@
     const t = S().till; if (!t || !t.sites) return null;
     const st = t.sites[S().site] || {}, allow = st.allow == null ? 5 : st.allow;
     const mine = (st.sessions || []).filter(x => x.closeAt && first(x.who) === first(p.who) && x.closeAt.slice(0, 10) >= p.start);
-    return { n: mine.length, ok: mine.filter(x => Math.abs(x.diff || 0) <= allow).length, worst: mine.reduce((m, x) => Math.max(m, Math.abs(x.diff || 0)), 0), allow };
+    // Round 35 (zv174, council r75): an honest over or short count with a note written is a pass (the training says to
+    // record it honestly; scoring it a fail teaches people to fudge).
+    // Council r75: a real reason (15+ characters), and only up to 4x the limit; shown apart from "within", never merged.
+    const told = x => Math.abs(x.diff || 0) > allow && Math.abs(x.diff || 0) <= allow * 4 && String(x.note || '').trim().length >= 15;
+    return { n: mine.length, told: mine.filter(told).length, ok: mine.filter(x => Math.abs(x.diff || 0) <= allow).length, worst: mine.reduce((m, x) => Math.max(m, Math.abs(x.diff || 0)), 0), allow };
   }
   const COURSES = ['frontdesk', 'pos', 'service', 'specialorders', 'openclose', 'safety', 'policies'];
   function score(p) {
@@ -160,7 +164,7 @@
     const dr = drawerStats(p);
     rows.push(dr == null ? { k: 'drawer', t: 'Drawer counts', v: 'Your manager sees this', pct: null }
       : !dr.n ? { k: 'drawer', t: 'Drawer counts', v: 'None counted out yet', pct: null }
-        : { k: 'drawer', t: 'Drawer counts', v: dr.ok + ' of ' + dr.n + ' within ' + money(dr.allow) + (dr.worst ? ' (most off: ' + money(dr.worst) + ')' : ''), pct: dr.ok / dr.n });
+        : { k: 'drawer', t: 'Drawer counts', v: dr.ok + ' of ' + dr.n + ' within ' + money(dr.allow) + (dr.told ? ' · ' + dr.told + ' off but explained honestly (counts as done)' : '') + (dr.worst ? ' (most off: ' + money(dr.worst) + ')' : ''), pct: (dr.ok + dr.told) / dr.n });
     const o = w.pass[3] || {};
     rows.push(o.tried ? { k: 'orders', t: 'Customer orders right', v: (o.right || 0) + ' of ' + o.tried, pct: Math.min(1, (o.right || 0) / o.tried) } : { k: 'orders', t: 'Customer orders right', v: 'Not checked yet', pct: null });
     // Round 8: a question the app had no answer for is the app's gap, not the person's, so it isn't scored.

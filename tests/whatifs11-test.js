@@ -85,6 +85,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(must === 'false,true,false', 'round 32: a money question is marked always-right-to-ask, the others are not (' + must + ')');
   ok(/judgment calls on days 6 and 7/.test(await text()) && /questions about money or safety never do/.test(await text()), 'the scorecard says money and safety questions never count');
 
+  // round 35 (zv174, council r75): an honest $8-over count with a note counts as a pass
+  const ds = await page.evaluate(id => { const st = SSApp.state(); st.till = st.till || { sites: {} }; st.till.sites = st.till.sites || {}; const t = st.till.sites[st.site] = st.till.sites[st.site] || {}; t.sessions = t.sessions || [];
+    const now = new Date().toISOString(); t.sessions.push({ id: 'zz1', who: 'Tess', openAt: now, closeAt: now, diff: 8, note: 'Counted twice, $8 over, envelope in the safe' }); t.sessions.push({ id: 'zz2', who: 'Tess', openAt: now, closeAt: now, diff: -9 });
+    return SSApp.runWeek.score(SSRamp.plans().find(p => p.id === id)).rows.find(r => r.k === 'drawer').v; }, id);
+  ok(/^0 of 2 within \$5\.00 · 1 off but explained honestly \(counts as done\)/.test(ds), 'an honest over count with a real note counts, shown apart; one with no note does not (' + ds + ')');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
   console.log(fails ? fails + ' FAILED' : 'All passed');

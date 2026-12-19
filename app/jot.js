@@ -826,12 +826,25 @@
       if (add(box.value)) {
         box.value = '';
         A.route();
+        // Round 35 (zv171, zv168; council r75): after Enter the page was redrawn and the cursor left the box, so the
+        // next request typed right away went nowhere. The cursor goes back into the new box.
+        if (byKey) refocus();
       } else box.focus();
+    };
+    let byKey = false;
+    const refocus = () => {
+      const nb = document.querySelector('main input[aria-label="A customer wants"]');
+      if (nb && document.activeElement !== nb) nb.focus({ preventScroll: true });
     };
     box.addEventListener('keydown', e => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        go();
+        byKey = true;
+        try {
+          go();
+        } finally {
+          byKey = false;
+        }
       }
     });
     const n = here().filter(x => x.status === 'new').length;

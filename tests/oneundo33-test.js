@@ -36,7 +36,18 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/Saved by you today/.test(toasts[0] || '') && !/More room page/.test(toasts[0] || ''), 'it names where to remove it later (Saved by you today)');
   await page.locator('.toast button', { hasText: 'Undo' }).first().click(); await page.waitForTimeout(400);
   ok(await page.locator('.toast button', { hasText: 'Undo' }).count() === 0 && (await page.evaluate(() => ((SSApp.state().wants || {}).list || []).some(w => /grandson/.test(w.text)))) === false && /Taken back/.test(await page.locator('body').innerText()), 'after Undo no Undo is left and the note is gone');
+  // round 35 (zv171, council r75): three requests typed fast with Enter all save (the redraw puts the cursor back)
+  await page.evaluate(() => { window.__route = SSApp.route; SSApp.route = () => { document.querySelector('main').replaceChildren(SSApp.quickJot()); }; SSApp.route(); });
+  const before = await page.evaluate(() => ((SSApp.state().wants || {}).list || []).length);
+  await page.locator('main input[aria-label="A customer wants"]').click();
+  // human speed (a scanner is under 50 ms a key), no tap between: the cursor must be back in the box after each Enter
+  for (const x of ['Dune pb', 'Kids atlas', 'Holes']) { await page.keyboard.type(x, { delay: 120 }); await page.keyboard.press('Enter'); }
+  await page.waitForTimeout(400);
+  const after = await page.evaluate(() => ((SSApp.state().wants || {}).list || []).slice(0, 3).map(w => w.text));
+  ok(after.length === 3 && (await page.evaluate(() => ((SSApp.state().wants || {}).list || []).length)) === before + 3 && after.includes('Kids atlas'), 'three requests typed fast with Enter all save (' + after.join(' | ') + ')');
+  await page.evaluate(() => { SSApp.route = window.__route; });
   // round 34 (council r73): messages stack instead of piling up, at most two unless they carry an Undo
+  await page.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
   await page.evaluate(() => { SSApp.toast('one'); SSApp.toast('two'); SSApp.undoToast('three with undo', () => {}, 8000, 'Undo'); SSApp.toast('four'); });
   await page.waitForTimeout(200);
   const left = await page.locator('#toasttray .toast').allInnerTexts();
