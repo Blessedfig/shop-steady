@@ -102,7 +102,7 @@
 
   // ---------- staff: tap the situation ----------
   function answerFor(sit){
-    const [id, ic, t, kind, key] = sit, a = AW(), lim = a.lim, box = h('div',{class:'card away',role:'status'}, h('h2',null, ic+' '+t));
+    const [id, ic, t, kind, key] = sit, a = AW(), lim = a.lim, box = h('div',{class:'card away',role:'status'}, h('h2',null, h('span',{'aria-hidden':'true'}, ic+' '), t));
     const log = (o) => { const e = Object.assign({id:'w'+uid(), at:new Date().toISOString(), by:A.me(), sit:id, seen:false}, o); HB().awayLog.unshift(e); HB().awayLog.splice(200); A.save(); return e; };
     const ownerLc = () => owner() === 'The owner' ? 'the owner' : owner();
     const escal = awayNow() ? 'Ask '+inCharge()+' (call or text). If they can\'t be reached, tell the customer: "I\'ll have '+owner()+' get back to you by '+(a.until ? A.fmtDate(a.until) : 'the next business day')+'." Take their name and number below.'
@@ -161,7 +161,7 @@
       box.append(h('p',null,'Vendors and deliveries wait for '+inCharge()+' or the owner. Be friendly, take the rep\'s card or photo the packing slip, and don\'t sign for anything damaged without writing "damaged" on it.'),
         A.VIEWS.checkin && A.viewOn('checkin') ? h('a',{class:'btn ghost sm',href:'#/checkin'},'Check in a delivery') : null, noteForm(log, 'Who came, or what was wrong'));
     } else {
-      const q = h('input',{maxlength:'1000','data-count':'',placeholder:'What do you need to know?'}), out = h('div');
+      const q = h('input',{maxlength:'1000','data-count':'',placeholder:'What do you need to know?','aria-label':'What do you need to know?'}), out = h('div');
       box.append(h('div',{class:'row'}, q, h('button',{class:'btn sm',type:'button',onclick:() => {
         const t = q.value.trim(); if (!t) return; const hits = window.SSKnow && SSKnow.search ? SSKnow.search(t).slice(0, 3) : [];
         log({note:t, ok:null}); if (A.knowAsk) A.knowAsk(t);
@@ -190,7 +190,7 @@
         b.after(h('p',{class:'small',role:'status'}, 'Say: "Thanks! If that changes, we have your number."')); }}, 'Save for the owner'));
   }
   function noteForm(log, label){
-    const t = h('input',{maxlength:'300',placeholder:label});
+    const t = h('input',{maxlength:'300',placeholder:label,'aria-label':label});
     return h('div',{class:'row'}, t, h('button',{class:'btn quiet sm',type:'button',onclick:e => { if (!t.value.trim()) return toast('Write a few words first'); log({note:t.value.trim(), ok:null}); t.value = ''; e.target.textContent = 'Written ✓'; }},'Save note'));
   }
 
@@ -250,7 +250,7 @@
       : 'Tap what\'s going on. The app answers the way the owner set it up, so you don\'t have to wait for anyone.'));
     // 33 situations by round 8: a word box narrows them (the grid stays whole when it is empty)
     const grid = h('div',{class:'sit-grid',role:'group','aria-label':'What\'s going on'}, R.SITUATIONS.map(s => h('button',{type:'button','data-sit':s[0],'aria-pressed':String(pick === s[0]),onclick:() => { pick = pick === s[0] ? null : s[0]; jump = !!pick; A.route(); }}, h('span',{'aria-hidden':'true'}, s[1]), s[2])));
-    const find = h('input',{type:'search',placeholder:'Type a word: card, child, tax, hold…','aria-label':'Find what\'s going on',autocomplete:'off'});
+    const find = h('input',{type:'search',placeholder:'Type a word: card, child, tax, hold…',autocomplete:'off'});
     // Everyday words for each button, and never an empty result (round 9: "dizzy" and "gift card" found nothing).
 
     const SAFETY = /\b(sick|ill|faint|dizz|hurt|bleed|blood|breath|chest|seizure|unconscious|passed out|collaps|fire|smoke|threat|weapon|gun|knife|fight|overdose|allerg)/;
@@ -268,7 +268,7 @@
       none.replaceChildren(...(SAFETY.test(q) ? [h('b',null,'Anyone sick, hurt or unsafe: '), 'their safety comes first. Stay with them and call 911 if you\'re not sure. Then tap 🚑 Someone got hurt below, and text the owner.']
         : MONEY.test(q) ? [h('b',null,'A money or price question: '), 'don\'t promise anything you\'re not sure of. Anything inside your limits (discount, refund) is yours to give. Otherwise say: ', A.SAFE_SAY || '"Let me check with the owner and get back to you as soon as I can."', ' Then tap ❓ Something else to send it to the owner.']
         : [h('b',null,'Nothing written for that yet. '), 'Say: ', A.SAFE_SAY || '"Let me check with the owner and get back to you as soon as I can."', ' Then tap ❓ Something else to send it to the owner.'])); });
-    v.append(h('label',{class:'f'}, find), payhint, none, grid);
+    v.append(h('label',{class:'f'}, 'Find what\'s going on', find), payhint, none, grid);
     const s = pick && R.SITUATIONS.find(x => x[0] === pick);
     // The answer opens where the eye is (zero-experience test, Dec 10: it drew far below the tapped button).
     if (s){ const ans = answerFor(s); ans.classList.add('away-ans'); ans.setAttribute('tabindex','-1'); v.append(ans);

@@ -350,3 +350,7 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 ### Dec 19 (app day, fix 22): What-ifs keep progress after a reload
 - Evidence: zv106 (round 18) pulled to refresh mid-room and was sent back to What-if 1 of 5 with the score lost.
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built per person, 4-hour limit, version check, "Picked up where you left off · Start fresh" (see verdict-r22). Test whatifskeep19. sw v206.
+
+### Dec 19 (app day, fix 23): screen reader names
+- Evidence: zv103 (blind, VoiceOver, round 18): ? answers never read out, every "Go" link named "Go", search box with placeholder only, emoji read aloud before titles. WCAG 4.1.3, 2.4.4, 3.3.2, 1.1.1.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r23). Test srnames19. sw v207.

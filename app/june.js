@@ -169,7 +169,9 @@
   // A conversation panel (used inline on Home and in the sheet). opener: the first messages June says here.
   function panel(where, opener, o){
     o = o || {};
-    const box = h('div',{class:'junelog',role:'log','aria-live':'polite','aria-label':'Questions and answers'});
+    const box = h('div',{class:'junelog',role:'log','aria-live':'off','aria-label':'Questions and answers'});
+    // Round 18 (zv103, VoiceOver): the whole log was redrawn, so answers were never read out. One status line reads the newest.
+    const said = h('div',{class:'sr',role:'status','aria-live':'polite'});
     const chips = h('div',{class:'chat-chips', hidden:!!o.chipsLater});
     const reveal = () => { chips.hidden = false; };
     const input = h('input',{type:'text',maxlength:'500',placeholder:'Ask a question…','aria-label':'Ask a question',enterkeyhint:'send',autocomplete:'off'});
@@ -181,11 +183,12 @@
       try { const r = await answer(t); Object.assign(think, {t:r.t, acts:r.acts, list:r.list, ai:r.ai, as:r.as}); (r.more || []).forEach(x => log.push(x)); }
       catch(e){ console.error(e); think.t = 'Something went wrong on my side. Try again?'; }
       busy = false; draw(); const last = box.lastChild; if (last) last.scrollIntoView({block:'nearest'});
+      said.textContent = ''; setTimeout(() => { said.textContent = [think.t].concat((think.list || []).map(x => x.t || x), (think.acts || []).length ? ['Links: '+think.acts.map(a => a[0]).join(', ')] : []).filter(x => typeof x === 'string').join('. ').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/\s+/g, ' ').trim(); }, 60);
     }
     draw();
     input.addEventListener('focus', reveal);
     const form = h('form',{class:'chat-input junein',onsubmit:e => { e.preventDefault(); say(input.value); }}, input, send);
-    return {el:h('div',{class:'junepanel'}, o.inputFirst ? [form, chips, box] : [box, chips, form]), say};
+    return {el:h('div',{class:'junepanel'}, o.inputFirst ? [form, chips, box, said] : [box, chips, form, said]), say};
   }
 
   // Home: the one next step in plain words, then a one-line "Ask a question" box. No character, no chat bubbles to start.
@@ -194,7 +197,7 @@
     const wrap = h('div',{class:'todayhelp'});
     if (x){
       const clear = x.kind === 'clear', acts = [];
-      if (x.href && x.href !== '#/home') acts.push(h('a',{class:'btn nextgo',href:x.href}, clear ? 'How this store runs' : x.go || 'Go'));
+      if (x.href && x.href !== '#/home') acts.push(h('a',{class:'btn nextgo',href:x.href}, clear ? 'How this store runs' : x.go || ['Go', h('span',{class:'sr'}, ': '+x.t)]));
       if (x.kind === 'plan') acts.push(h('button',{class:'btn ghost nextdid',type:'button',onclick:() => { R.tick(x.plan, x.task.id, true); toast('Ticked off. On to the next one.'); A.route(); }}, x.task.href === '#/home' ? 'Done for today' : 'I did this'));
       if (x.kind === 'rhythm') acts.push(h('button',{class:'btn ghost nextdid',type:'button',onclick:() => { A.handbook.HB().rhythmDone[x.rhythm.id] = A.isoDay(new Date()); A.save(); A.route(); }}, 'Done'));
       const why = clear ? x.why : [x.why, x.min ? 'About '+x.min+' minutes.' : '', x.more ? 'Then '+x.more+' more after this.' : ''].filter(Boolean).join(' ');

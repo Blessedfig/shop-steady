@@ -225,7 +225,7 @@
   function card(){
     let x; try { x = nextUp(); } catch(e){ console.error(e); return null; }
     if (!x) return null;
-    const go = x.href && x.href !== '#/home' ? h('a',{class:'btn nextgo',href:x.href}, x.kind === 'clear' ? 'How this store runs' : 'Go') : null;
+    const go = x.href && x.href !== '#/home' ? h('a',{class:'btn nextgo',href:x.href}, x.kind === 'clear' ? 'How this store runs' : ['Go', h('span',{class:'sr'}, ': '+x.t)]) : null;
     const el = h('section',{class:'card nextup'+(x.kind === 'clear' ? ' calm' : ''),'aria-label':'Do this next'},
       h('span',{class:'nextkick'}, x.kicker), h('h2',{class:'nexttitle'}, x.t), x.why ? h('p',{class:'nextwhy'}, x.why) : null,
       h('div',{class:'row'}, go,
