@@ -229,7 +229,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await open('staff', '#/away');
   await page.locator('.sit-grid button', { hasText: /discount/i }).first().click(); await page.waitForTimeout(600);
   await page.fill('.away-ans input[aria-label="Discount in percent"]', '20');
-  await page.locator('.away-ans button', { hasText: /^Check$/ }).click(); await page.waitForTimeout(300);
+  await page.locator('.away-ans button', { hasText: /^Check and tell the owner$/ }).click(); await page.waitForTimeout(300);
   t = await txt();
   ok(/You can offer up to 10% now/.test(t) && /Send to the owner \(needed today\)/.test(t), 'over the discount limit: offer what you can, and send it in one tap');
   await page.locator('text=Send to the owner (needed today)').click(); await page.waitForTimeout(300);
@@ -346,13 +346,13 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('.sit-grid button[data-sit="refund"]').click(); await page.waitForTimeout(400);
   await page.locator('[aria-label="Did they buy it here?"] button', { hasText: 'Somewhere else' }).click(); await page.waitForTimeout(200);
   t = await txt(); ok(/No refund: it wasn't bought here/.test(t), 'bought elsewhere: a firm, kind no');
-  await page.fill('input[aria-label="Amount in dollars"]', '18'); await page.locator('.away-ans button', { hasText: /^Check$/ }).click(); await page.waitForTimeout(200);
+  await page.fill('input[aria-label="Amount in dollars"]', '18'); await page.locator('.away-ans button', { hasText: /^Check and tell the owner$/ }).click(); await page.waitForTimeout(200);
   t = await txt(); ok(!/Yes, go ahead/.test(t), 'the amount check never says yes for something bought elsewhere');
   await page.locator('[aria-label="Did they buy it here?"] button', { hasText: /^Yes$/ }).click();
   await page.locator('[aria-label="How is it?"] button', { hasText: 'Like new' }).click();
   await page.locator('[aria-label="When did they buy it?"] button', { hasText: 'In the last 30 days' }).click();
   await page.locator('[aria-label="Proof they bought it here?"] button', { hasText: 'No receipt' }).click(); await page.waitForTimeout(200);
-  await page.locator('.away-ans button', { hasText: /^Check$/ }).click(); await page.waitForTimeout(200);
+  await page.locator('.away-ans button', { hasText: /^Check and tell the owner$/ }).click(); await page.waitForTimeout(200);
   t = await txt(); ok(/Yes, as store credit \(not cash\)/.test(t), 'no receipt: the amount check says store credit, not cash');
   await shot('beginner-return-elsewhere-phone');
 

@@ -84,7 +84,7 @@
     if (/\b(hours|open today|close today|when (do|are) we (open|close))\b/.test(s)) return hoursReply();
     // Round 17 (council r18): Need a decision? answers first, strong matches only ("dog in a vest" got Dog Man books;
     // "kid spilled soda" got the 18+ warning). The tapped "Something's broken" chip keeps its building/911 reply.
-    if (!/^something'?s broken$/.test(s) && A.findSituations && A.viewOn('away')){ const top = A.findSituations(q, 2)[0], r = top && A.situationRule(top.id);
+    if (!/^something'?s broken$/.test(s) && A.findSituations && A.viewOn('away')){ const top = A.findSituations(q, 2).filter(x => x.kind === 'rule')[0], r = top && A.situationRule(top.id); // limits (refund, discount) need their form: below
       if (r){ const st = A.splitSteps(r.t);
         return {t:top.ic+' '+top.t+(r.starter ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+(st.intro ? st.intro.replace(/:$/, '')+':\n' : '')+(st.steps.length ? st.steps.map((x, i) => (i + 1)+'. '+x).join('\n') : r.t),
           acts:[['Open the full answer','#/away/'+top.id]]}; } }

@@ -33,9 +33,9 @@
     const qs = qwords(q); if (!qs.length) return [];
     return R.SITUATIONS.filter(s => s[0] !== 'other').map(s => {
       const rule = (R.RULES.find(x => x[0] === s[4]) || [])[2] || '', top = words(s[2] + ' ' + (SYN[s[0]] || '')), body = words(rule);
-      const sc = qs.reduce((n, w) => n + (starts(top, w) ? 2 : starts(body, w) ? 1 : 0), 0);
-      return {id:s[0], ic:s[1], t:s[2], sc};
-    }).filter(x => x.sc >= (min || 1)).sort((a, b) => b.sc - a.sc);
+      const tops = qs.filter(w => starts(top, w)).length, sc = tops * 2 + qs.filter(w => !starts(top, w) && starts(body, w)).length;
+      return {id:s[0], ic:s[1], t:s[2], kind:s[3], sc, tops};
+    }).filter(x => x.sc >= (min || 1) && (!(min >= 2) || x.tops)).sort((a, b) => b.sc - a.sc); // strong = a title or everyday-word hit
   }
   A.findSituations = findSituations;
   // "Intro: 1. Do this. 2. Then that." -> intro line + one step per line (round 17: one paragraph was hard to read
@@ -100,7 +100,7 @@
   // ---------- staff: tap the situation ----------
   function answerFor(sit){
     const [id, ic, t, kind, key] = sit, a = AW(), lim = a.lim, box = h('div',{class:'card away',role:'status'}, h('h2',null, ic+' '+t));
-    const log = (o) => { HB().awayLog.unshift(Object.assign({id:'w'+uid(), at:new Date().toISOString(), by:A.me(), sit:id, seen:false}, o)); HB().awayLog.splice(200); A.save(); };
+    const log = (o) => { const e = Object.assign({id:'w'+uid(), at:new Date().toISOString(), by:A.me(), sit:id, seen:false}, o); HB().awayLog.unshift(e); HB().awayLog.splice(200); A.save(); return e; };
     const ownerLc = () => owner() === 'The owner' ? 'the owner' : owner();
     const escal = awayNow() ? 'Ask '+inCharge()+' (call or text). If they can\'t be reached, tell the customer: "I\'ll have '+owner()+' get back to you by '+(a.until ? A.fmtDate(a.until) : 'the next business day')+'." Take their name and number below.'
       : 'Ask '+ownerLc()+' or '+inCharge()+' before you say yes.';
@@ -111,14 +111,17 @@
       box.append(h('p',null, L ? 'Up to '+fmtLim(key, L)+' is yours to decide. The owner set this so you don\'t have to wait.' : 'The owner hasn\'t set a limit for this, so it needs a yes from them or '+inCharge()+'.'),
         h('div',{class:'grid g2'}, h('label',{class:'f'}, key === 'discount' ? 'How much off (%)' : 'How much', amt), h('label',{class:'f'},'Note', note)),
         h('button',{class:'btn',type:'button',onclick:() => { const v = +amt.value || 0; if (!v) return toast('Enter the amount');
-          const ok = v <= L, n = note.value.trim(); log({amt:v, note:n, ok, lim:L});
+          const ok = v <= L, n = note.value.trim(), entry = log({amt:v, note:n, ok, lim:L});
+          // Round 17 (zv100, council r19): the log stays (the owner sees every decision), but a mistake can be taken back,
+          // and the owner sees it was undone rather than a silent delete.
+          const undo = h('button',{class:'btn quiet sm',type:'button',onclick:e => { entry.undone = new Date().toISOString(); A.save(); e.currentTarget.replaceWith(h('span',{class:'small'},'Undone. The owner sees it was taken back.')); }}, 'Not doing it? Undo');
           // Over the limit used to dead-end at "ask the owner" (round 5): now say what you CAN do and send it in one tap.
           const send = ok || !A.ownerAsk ? null : h('button',{class:'btn sm',type:'button',onclick:e => { A.ownerAsk(t+': '+fmtLim(key, v)+' asked, over the '+fmtLim(key, L)+' limit.'+(n ? ' '+n : ''), true); e.currentTarget.disabled = true; e.currentTarget.textContent = 'Sent to the owner ✓'; }}, 'Send to the owner (needed today)');
-          if (key === 'refund' && rh.v === 'elsewhere') return out.replaceChildren(h('div',{class:'msg err'}, h('b',null,'No refund: it wasn\'t bought here. '), 'See the answer above for what to say.'));
+          if (key === 'refund' && rh.v === 'elsewhere') return out.replaceChildren(h('div',{class:'msg err'}, h('b',null,'No refund: it wasn\'t bought here. '), 'See the answer above for what to say. ', undo));
           const yes = key !== 'refund' ? 'Yes, go ahead. ' : rh.v === 'full' ? 'Yes, refund it the way they paid. ' : rh.v === 'credit' ? 'Yes, as store credit (not cash). ' : 'Yes, up to the limit. Answer the questions above first: they say whether it\'s a refund or store credit. ';
           out.replaceChildren(h('div',{class:'msg'+(ok ? '' : ' err')}, ok ? h('b',null,yes) : h('b',null,'That\'s over the '+fmtLim(key, L)+' limit. '),
             ok ? 'It\'s written down for the owner to see. Nobody needs to call anyone.'
-              : h('span',null, L ? 'You can offer up to '+fmtLim(key, L)+' now, on your own: "I can do '+fmtLim(key, L)+' today, and I\'ll ask the owner about the rest." ' : '', escal), send)); }},'Check'), out);
+              : h('span',null, L ? 'You can offer up to '+fmtLim(key, L)+' now, on your own: "I can do '+fmtLim(key, L)+' today, and I\'ll ask the owner about the rest." ' : '', escal), send, ' ', undo)); }},'Check and tell the owner'), h('p',{class:'small muted'},'Tapping it checks the limit and writes your decision on the owner\'s list.'), out);
       const rid = key === 'refund' ? 'returns' : key === 'discount' ? 'discount' : null, r = rid && A.storeRules && A.storeRules().find(x => x.sid === rid);
       if (key === 'refund') box.insertBefore(returnHelp(r, rh), box.children[1]);
       else if (r) box.append(h('p',{class:'small'}, h('b',null,'Store rule: '), r.rule, r.you ? ' Why: '+r.you : ''));
@@ -228,7 +231,7 @@
     if (!L.length){ c.append(h('p',{class:'small muted'},'Nothing yet. Every decision staff make here shows up in this list.')); return c; }
     const sitT = id => (R.SITUATIONS.find(s => s[0] === id) || [null, '', id])[2];
     c.append(h('div',{class:'list'}, L.slice(0, 30).map(x => h('div',{class:'item'+(x.seen ? ' muted' : '')},
-      h('span',{class:'small muted'}, A.fmtTime(x.at)+' · '+x.by+' · '+sitT(x.sit)), h('p',null, (x.amt ? (x.ok ? '✓ ' : '⚠ over limit · ')+fmtLim((R.SITUATIONS.find(s => s[0] === x.sit) || [])[4], x.amt)+' · ' : '')+(x.note || '')),
+      h('span',{class:'small muted'}, A.fmtTime(x.at)+' · '+x.by+' · '+sitT(x.sit)+(x.undone ? ' · taken back (undone)' : '')), h('p',null, (x.amt ? (x.ok ? '✓ ' : '⚠ over limit · ')+fmtLim((R.SITUATIONS.find(s => s[0] === x.sit) || [])[4], x.amt)+' · ' : '')+(x.note || '')),
       !x.seen ? h('button',{class:'linkbtn small',type:'button',onclick:() => { x.seen = new Date().toISOString(); A.save(); A.route(); }},'Seen') : null))),
       open.length > 1 ? h('button',{class:'btn ghost sm',type:'button',onclick:() => { open.forEach(x => x.seen = new Date().toISOString()); A.save(); A.route(); }},'Mark all seen') : null,
       h('p',{class:'small muted'},'If the same question keeps coming up, make it a store rule or raise the limit, and it stops reaching you.'));
@@ -272,7 +275,8 @@
     if (mine.length) v.append(h('section',{class:'card','aria-label':'What you decided today'}, h('h2',null,'What you decided today'),
       h('ul',{class:'list'}, mine.map(x => { const st = R.SITUATIONS.find(y => y[0] === x.sit) || [];
         return h('li',null, h('span',null, (st[2] || x.sit)+(x.amt ? ': '+fmtLim(st[4], x.amt) : '')+(x.note ? ' · '+x.note : '')), ' ',
-          h('span',{class:'chip'+(x.ok === false ? ' amber' : '')}, x.ok === false ? 'Over the limit' : x.seen ? 'Owner saw it' : 'Written down')); })),
+          h('span',{class:'chip'+(x.undone ? ' grey' : x.ok === false ? ' amber' : '')}, x.undone ? 'Taken back' : x.ok === false ? 'Over the limit' : x.seen ? 'Owner saw it' : 'Written down'),
+          !x.undone && x.amt ? h('button',{class:'linkbtn small',type:'button',onclick:() => { x.undone = new Date().toISOString(); A.save(); A.route(); }},' Undo') : null); })),
       h('p',{class:'small muted'},'The owner sees these too.')));
     if (isMgr()) ownerPart(v);
   }
