@@ -326,3 +326,8 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Evidence: zv92, zv95: week page "✓ Day 6" vs First days "2 of 3 done".
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES. Built: "Day check passed ✓ · Jobs: N of M" on First days; week page list + Daily checks show jobs left on passed days. weekleft19 extended. sw v201.
 - Next: bot round 17 (zv99+) re-testing fixes 14-17.
+
+### Dec 19 (app day): round 17 (zv99-102) + fix 18
+- Round 17 (72 hearing aids, landscape tablet; 18 autistic literal, 320px; 28 tired nurse; 38 Ukrainian English learner): pets, two cards, day list worked. Avg 6.3, floor 5.6, 0 of 4 alone. Grade D. Worst: the ? help box sent "dog in a vest" to Dog Man books and "kid spilled soda" to the 18+ warning (zv99, zv101); answers one paragraph (zv99, zv102).
+- Fix 18 (council r18 BACK WITH CHANGES): june.js answers from Need a decision? first (strong word-start matches, store rule else marked starter, steps one per line, "Open the full answer"); Need a decision? shows starter steps as a list (A.stepsEl). Test helpbox19. sw v202.
+- Left (ranked): cash deposit makes the drawer count look over (zv101, data trust); "I did Day 5 alone" first try lost (zv99, nosave); "A customer wants…" box saves a question as a request (zv102); refund helper "Check" writes a real decision with no undo (zv100); Cash drawer shows no over/short limit (zv102, zv96); Day 5 has no "share" box (zv99, zv101); floating ? covers Next on 320px (zv100); Two cards says "first/second person" for one person with two cards (zv100).

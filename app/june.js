@@ -82,6 +82,12 @@
     if (/\b(what'?s next|what (do|should) i do|what now|next step|where do i start|i'?m lost)\b/.test(s)) return nextReply();
     if (/\b(this screen|what is this|what'?s this|where am i)\b/.test(s)) return screenReply(here);
     if (/\b(hours|open today|close today|when (do|are) we (open|close))\b/.test(s)) return hoursReply();
+    // Round 17 (council r18): Need a decision? answers first, strong matches only ("dog in a vest" got Dog Man books;
+    // "kid spilled soda" got the 18+ warning). The tapped "Something's broken" chip keeps its building/911 reply.
+    if (!/^something'?s broken$/.test(s) && A.findSituations && A.viewOn('away')){ const top = A.findSituations(q, 2)[0], r = top && A.situationRule(top.id);
+      if (r){ const st = A.splitSteps(r.t);
+        return {t:top.ic+' '+top.t+(r.starter ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+(st.intro ? st.intro.replace(/:$/, '')+':\n' : '')+(st.steps.length ? st.steps.map((x, i) => (i + 1)+'. '+x).join('\n') : r.t),
+          acts:[['Open the full answer','#/away/'+top.id]]}; } }
     if (/\b(broke|broken|leak|alarm|lock|power|internet|wifi|wi-fi|flood|emergency)\b/.test(s)) return brokenReply(q);
     if (/^a customer (is asking|wants)/.test(s)) return customerReply();
     if (A.VIEWS.away && A.viewOn('away') && (/\b(owner|boss)('?s)?\b.*\b(away|gone|out|off|not here)\b|^need a decision|\bcan i (give|do|refund|discount|close|comp)\b|\b(close early|called in sick)\b/.test(s)))

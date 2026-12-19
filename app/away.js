@@ -38,6 +38,17 @@
     }).filter(x => x.sc >= (min || 1)).sort((a, b) => b.sc - a.sc);
   }
   A.findSituations = findSituations;
+  // "Intro: 1. Do this. 2. Then that." -> intro line + one step per line (round 17: one paragraph was hard to read
+  // under stress, with low vision or with phone translate).
+  const splitSteps = t => { const parts = String(t || '').split(/\s(?=\d{1,2}\.\s)/); const intro = /^\d{1,2}\.\s/.test(parts[0]) ? '' : parts.shift();
+    return {intro:intro.trim(), steps:parts.map(x => x.replace(/^\d{1,2}\.\s/, '').trim())}; };
+  A.splitSteps = splitSteps;
+  A.stepsEl = t => { const r = splitSteps(t); if (!r.steps.length) return h('p',null, t);
+    return h('div',{class:'stepsans'}, r.intro ? h('p',null, h('b',null, r.intro.replace(/:$/, ''))) : null, h('ol',{class:'gsteps',style:'font-size:1.05rem;line-height:1.5'}, r.steps.map(x => h('li',null,x)))); };
+  // The store's own rule for a situation, else the starter (marked).
+  A.situationRule = id => { const st = R.SITUATIONS.find(x => x[0] === id); if (!st) return null; const key = st[4] || id;
+    const mine = A.storeRules && A.storeRules().find(x => x.sid === key), start = R.RULES.find(x => x[0] === key);
+    return mine ? {t:mine.rule, starter:false} : start ? {t:start[2], starter:true} : null; };
   // Big pointers to ready answers, for screens that would otherwise say "not written down yet".
   A.readyAnswers = (q, n) => { const hits = findSituations(q, 2).slice(0, n || 2); if (!hits.length) return null;
     return h('div',{class:'readyans'}, h('p',{class:'small'}, h('b',null,'Ready answer on Need a decision?')),
@@ -115,7 +126,7 @@
       const r = A.storeRules && A.storeRules().find(x => x.sid === key);
       // No store rule yet: the app's starter, marked so nobody takes it for the owner's word (round 11, council item C).
       box.append(r ? h('div',null, h('p',null, h('b',null,'The store rule: '), r.rule), r.you ? h('p',{class:'small'}, h('b',null,'Why: '), r.you) : null)
-        : h('div',null, h('p',{class:'small muted starter-mark'}, h('b',null,'Follow this. '), A.STARTER_SAY, S().tier === 'owner' ? h('span',null,' Owner: confirm or change it in ', h('a',{href:'#/rules'},'Store rules'), '.') : null), h('p',null, (R.RULES.find(x => x[0] === key) || [])[2] || '')),
+        : h('div',null, h('p',{class:'small muted starter-mark'}, h('b',null,'Follow this. '), A.STARTER_SAY, S().tier === 'owner' ? h('span',null,' Owner: confirm or change it in ', h('a',{href:'#/rules'},'Store rules'), '.') : null), A.stepsEl((R.RULES.find(x => x[0] === key) || [])[2] || '')),
         h('p',{class:'small muted'}, awayNow() ? inCharge()+' is in charge today.' : ''));
       const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
       if (/^(building|lockout|firstaid)$/.test(key) && on.text) box.append(h('p',null, h('b',null,'Who to text: '), on.text));
