@@ -162,11 +162,13 @@
         }
       } catch(e){}
     }
-    // 4. Open Library: title, author and first year, so an old book gets the "check sold prices" flag
-    if (r.isbn && (!r.title || !r.year) && r.kind === 'book'){
+    // 4. Open Library: title, author and the year the work first came out
+    if (r.isbn && (!r.title || !r.firstYear) && r.kind === 'book'){
       try { const res = await within(fetch('https://openlibrary.org/search.json?limit=1&fields=title,author_name,first_publish_year&isbn=' + r.isbn), 6000);
         const j = res && res.ok ? await res.json() : null, d = j && j.docs && j.docs[0];
-        if (d){ r.title = r.title || d.title || ''; r.author = r.author || (d.author_name || [])[0] || ''; r.year = r.year || (d.first_publish_year ? String(d.first_publish_year) : ''); } } catch(e){}
+        // first_publish_year is when the WORK first came out (The Odyssey: 1614), not this edition: kept apart, so a
+        // 2003 Penguin paperback isn't flagged as an old book.
+        if (d){ r.title = r.title || d.title || ''; r.author = r.author || (d.author_name || [])[0] || ''; if (d.first_publish_year) r.firstYear = String(d.first_publish_year); } } catch(e){}
     }
     if (!r.list && r.printed){ r.list = r.printed; r.listFrom = 'printed'; }
     if (!r.title) r.title = r.code ? 'Not found (' + (r.raw || r.code) + ')' : '';
@@ -208,6 +210,7 @@
     return check({code, raw:d.isbn || d.upc || '', title:d.title, author:d.author, year:d.year, kind:d.kind, edition:d.edition, printed:d.printed_price, seen:d.seen, sure:d.sure, how:'photo'});
   }
   A.priceLookTakeItem = takeItem; // the test feeds a reader answer through the same path
+  A.priceLookFind = find; // Rapid intake (rapid.js) looks books up the same way: live Shopify first, then the catalog, then Open Library
 
   // What the customer is told, and where it comes from. {price, where, why}
   function answerPrice(r){

@@ -824,6 +824,7 @@
     open: send,
     camButton,
     camera,
+    detector,
     photo,
     lookup,
     take,
