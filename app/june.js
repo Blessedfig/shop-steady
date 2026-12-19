@@ -96,6 +96,10 @@
     // Round 19 (zv107): "what-ifs" and "practice room" found nothing; list the three rooms.
     if (A.runWeek && A.runWeek.ROOMS && A.viewOn('runweek') && /\bwhat[- ]?ifs?\b|\bpractice rooms?\b/.test(s)){ const R2 = A.runWeek.ROOMS;
       return {t:'Three practice rooms. Made-up numbers, nothing real changes:', acts:Object.keys(R2).map(k => [R2[k].ic+' '+R2[k].t, '#/room/'+k])}; }
+    // Round 21 (zv118, council r33): "do we have Return of the King" got refunds. A stock question is about the shelf.
+    if (/^(do|does|did|would) (we|you|the store|y'?all) (have|carry|stock|sell|got)\b|\b(in stock|on the shelf|have any copies)\b/.test(s)){ const on2 = k => A.VIEWS[k] && A.viewOn(k);
+      return {t:'To see if we have a book:\n1. Look it up'+(on2('titles') ? ' in Title search (it shows how many we have).' : ' on the register: search the title and check the count.')+'\n2. Check the shelf where it should be.\n3. Not here? Tap "A book we don\'t have" to see how fast it can come and take their name.',
+        acts:[...(on2('titles') ? [['Title search','#/titles']] : []), ['A book we don\'t have','#/wantbook'], ...(on2('away') ? [['A refund or return instead?','#/away/refund']] : [])]}; }
     if (/\b(this screen|what is this|what'?s this|where am i)\b/.test(s)) return screenReply(here);
     if (/\b(hours|open today|close today|when (do|are) we (open|close))\b/.test(s)) return hoursReply();
     // Round 18 (council r21): fixed intents first, then a Need a decision? answer only on a clear match; otherwise "not

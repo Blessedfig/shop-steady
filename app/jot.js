@@ -117,6 +117,68 @@
     );
     return s;
   }
+  // Money or a date in the words (round 19, zv109) and what they say (round 21, zv116: "10 deposit" and a name before
+  // "special order" were missed). Shared by the box on Today and the "More room" page.
+  const MD =
+    /\$\s?\d|\b(deposit|paid|prepaid|pre-paid|special order|needed? (it )?by|in \d+ (days?|weeks?)|next (week|month)|by (mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
+  function orderFrom(v, name, contact) {
+    const s = split(v, name, contact);
+    const paid =
+      /\b(deposit|paid|prepaid|pre-paid)\b/i.test(v) &&
+      (
+        v.match(
+          /\$\s?(\d+(?:\.\d{1,2})?)|\b(\d+(?:\.\d{1,2})?)\s?(?:dollars?|bucks)\b|\b(?:paid|deposit(?: of)?)\s?\$?(\d+(?:\.\d{1,2})?)\b|\b(\d+(?:\.\d{1,2})?)\s?(?:dollar\s)?deposit\b/i,
+        ) || []
+      )
+        .slice(1)
+        .find(Boolean);
+    const m = v.match(/\bin (\d+) (days?|weeks?)\b/i),
+      wd = v.match(/\bby (mon|tues|wednes|thurs|fri|satur|sun)day\b/i),
+      today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); // local day, not UTC
+    let needBy = m && A.addDays ? A.addDays(today, +m[1] * (/week/i.test(m[2]) ? 7 : 1)) : '';
+    if (!needBy && wd && A.addDays) {
+      const want = ['sun', 'mon', 'tues', 'wednes', 'thurs', 'fri', 'satur'].indexOf(wd[1].toLowerCase()),
+        now = new Date(today + 'T12:00:00').getDay();
+      needBy = A.addDays(today, (want - now + 7) % 7 || 7);
+    }
+    let text = s.text,
+      nm = s.name || '';
+    // "Tou Vang special order, 10 deposit, needs in 10 days": the name before "special order" / "wants"
+    if (!nm) {
+      const n2 = text.match(/^([A-Z][\w'’-]+(?:\s[A-Z][\w'’-]+)?)\s+(?:special order|wants|needs|would like)\b/);
+      if (n2) nm = n2[1];
+    }
+    // the money and date words are in their own fields now: keep the book words
+    text = text
+      .replace(/,?\s*(?:paid\s*)?\$?\d+(?:\.\d{1,2})?\s?(?:dollars?\s)?(?:deposit|paid)\b/gi, '')
+      .replace(/,?\s*(?:paid|deposit(?: of)?)\s?\$?\d+(?:\.\d{1,2})?(?:\s?deposit)?/gi, '')
+      .replace(/,?\s*(?:needs?|needed|wants? it)?\s*(?:by|in)\s+\d+\s(?:days?|weeks?)\b/gi, '')
+      .replace(/,?\s*(?:needs?|needed|wants? it)?\s*by (?:mon|tues|wednes|thurs|fri|satur|sun)day\b/gi, '')
+      .replace(/\s*special order\b/i, '')
+      .replace(/[\s,.;-]+$/, '')
+      .trim();
+    if (!nm) {
+      const n3 = text.match(/\s(?:for|-)\s([A-Z][\w'’-]+(?:\s[A-Z][\w'’-]+)?)$/);
+      if (n3 && s.contact) {
+        nm = n3[1];
+        text = text.slice(0, n3.index).trim();
+      }
+    }
+    if (nm && text.startsWith(nm))
+      text = text
+        .slice(nm.length)
+        .replace(/^[\s,:-]+/, '')
+        .trim();
+    return {
+      ask: text || s.text,
+      name: nm,
+      contact: s.contact || '',
+      paid: paid ? +paid : null,
+      needBy,
+      need: needBy ? 'date' : '',
+    };
+  }
+  A.orderFrom = orderFrom;
   // The one-line box at the top of Today (areas.js): type and Enter, or open the full screen to talk or scan.
   A.quickJot = () => {
     if (!A.viewOn('jot')) return null;
@@ -127,33 +189,8 @@
       placeholder: 'Title, author, their name and phone',
       'aria-label': 'A customer wants',
     });
-    const MD =
-      /\$\s?\d|\b(deposit|paid|prepaid|pre-paid|special order|needed? (it )?by|in \d+ (days?|weeks?)|next (week|month)|by (mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
     let plainOk = false;
-    const toForm = () => {
-      const s = split(box.value),
-        v = box.value;
-      const paid =
-        /\b(deposit|paid|prepaid|pre-paid)\b/i.test(v) &&
-        (
-          v.match(
-            /\$\s?(\d+(?:\.\d{1,2})?)|\b(\d+(?:\.\d{1,2})?)\s?(?:dollars?|bucks)\b|\b(?:paid|deposit(?: of)?)\s?\$?(\d+(?:\.\d{1,2})?)\b/i,
-          ) || []
-        )
-          .slice(1)
-          .find(Boolean);
-      const m = v.match(/\bin (\d+) (days?|weeks?)\b/i);
-      const needBy =
-        m && A.addDays ? A.addDays(new Date().toISOString().slice(0, 10), +m[1] * (/week/i.test(m[2]) ? 7 : 1)) : '';
-      A.startWant({
-        ask: s.text,
-        name: s.name || '',
-        contact: s.contact || '',
-        paid: paid ? +paid : null,
-        needBy,
-        need: needBy ? 'date' : '',
-      });
-    };
+    const toForm = () => A.startWant(orderFrom(box.value));
     const ask = h(
       'div',
       { class: 'msg', role: 'status', hidden: true },
@@ -183,6 +220,45 @@
     );
     // Round 20 (zv111, council r29): "customer wants refund 40 dollars" was saved as a request nobody could find.
     // A refund or return goes to its own card, which checks the limit and tells the owner.
+    // Round 21 (zv118): "25% off" was saved as a note; the discount card says what staff can give on their own.
+    const DS = /\b\d{1,2}\s?(?:%|percent)(?:\s?off)?|\b(?:a )?discount\b|\$\d+(?:\.\d\d)? off\b/i;
+    const askDisc = h(
+      'div',
+      { class: 'msg', role: 'status', hidden: true },
+      h(
+        'p',
+        null,
+        h('b', null, 'A discount? '),
+        'The discount card says how much you can give on your own and tells the owner.',
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'a',
+          {
+            class: 'btn sm',
+            href: '#/away/discount',
+            onclick: () => {
+              box.value = '';
+            },
+          },
+          'Open the discount card',
+        ),
+        h(
+          'button',
+          {
+            class: 'btn ghost sm',
+            type: 'button',
+            onclick: () => {
+              plainOk = true;
+              go();
+            },
+          },
+          'No, save it as a note',
+        ),
+      ),
+    );
     const RF =
       /\b(refund\w*|money back)\b|\b(return|exchange)\s+(it|this|that|them|a book|the book|for)\b|\bwants? to (return|exchange)\b|\b(a|make a) return\b/i; // not "The Return of the King"
     const askRefund = h(
@@ -223,6 +299,12 @@
       ),
     );
     const go = () => {
+      if (A.viewOn('away') && DS.test(box.value) && !RF.test(box.value) && !plainOk) {
+        askDisc.hidden = false;
+        ask.hidden = true;
+        return askDisc.querySelector('a').focus();
+      }
+      askDisc.hidden = true;
       if (A.viewOn('away') && RF.test(box.value) && !plainOk) {
         askRefund.hidden = false;
         ask.hidden = true;
@@ -290,6 +372,7 @@
       ),
       ask,
       askRefund,
+      askDisc,
       camBox,
       h(
         'p',
@@ -338,7 +421,50 @@
       placeholder: 'Phone or email (optional)',
       'aria-label': 'Phone or email (optional)',
     });
+    // Round 21 (zv116, council r33): this page saved "$10 deposit, needed in 10 days" as a plain note. Same check as Today.
+    let plainOk = false;
+    const ask = h(
+      'div',
+      { class: 'msg', role: 'status', hidden: true },
+      h(
+        'p',
+        null,
+        h('b', null, 'Looks like a deposit or a date. '),
+        'The order form keeps those; a plain note does not.',
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          {
+            class: 'btn sm',
+            type: 'button',
+            onclick: () => A.startWant(orderFrom(what.value, name.value, contact.value)),
+          },
+          'Finish on the order form',
+        ),
+        h(
+          'button',
+          {
+            class: 'btn ghost sm',
+            type: 'button',
+            onclick: () => {
+              plainOk = true;
+              save();
+            },
+          },
+          'Save as a plain note',
+        ),
+      ),
+    );
     const save = () => {
+      if (A.startWant && A.viewOn('wantbook') && !kiosk() && MD.test(what.value) && !plainOk) {
+        ask.hidden = false;
+        return ask.querySelector('button').focus();
+      }
+      plainOk = false;
+      ask.hidden = true;
       const s = add(what.value, name.value, contact.value);
       if (!s) {
         toast('Type what they want first');
@@ -427,6 +553,7 @@
           mic,
           A.scanner.camButton(scanned, camBox, { once: true, camText: '📷 Scan the book' }),
         ),
+        ask,
         camBox,
         h(
           'p',

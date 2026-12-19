@@ -401,3 +401,8 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 ### Dec 19 (app day, fix 32): cash quiz keeps answers and marks what to look at again
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r32). Tip now says nine cards, six questions. Test cashquiz19. sw v217.
 - CI catch (Dec 19): deafwords19 still looked for "say it, sign it, or write it" in Day 5's job; it now checks the written pass-on (fix 31). All round 17-19 tests re-run locally: green.
+
+### Dec 19 (app day, fix 33): the asking boxes agree
+- Evidence: zv116 typed "paid $10 deposit, needed by Friday" on the More room page: saved as a plain note, deposit and date lost; zv118 "25% off" in the Today box saved as a request; "do we have Return of the King" in the ? box got refunds.
+- Built: one shared parser (deposit, "in N days/weeks", "by <weekday>", name) for both boxes, prefilled on the order form; More room asks the same deposit/date question; Today box offers the discount card; ? box answers "do we have / in stock" with Title search, the shelf and "A book we don't have" (refunds one tap away). Dates use the local day.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r33). Test asksame19. sw v218.
