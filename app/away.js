@@ -31,9 +31,12 @@
   const words = t => String(t || '').toLowerCase().split(/[^a-z0-9$.']+/).map(w => w.replace(/^[.']+|[.']+$/g, '')).filter(Boolean);
   const qwords = q => words(q).filter(w => (w.length > 2 || /\d/.test(w)) && !STOP.has(w));
   const starts = (hay, w) => hay.some(x => x.startsWith(w) || (x.length > 4 && w.startsWith(x))); // "shoplifting" finds "shoplift"
+  // Round 23 (zv126, zv121): "a kid broke a mug... the parent won't pay" suggested the lost-child answer. Some
+  // answers need their own key word before they can match at all.
+  const NEED = {favor:/\b(phones?|charg(er|ing)|battery|outlet|plug|bags?|backpack|leave|left|behind|hold on to|keep (it|this|my))\b/i, lostchild:/\b(lost|missing|can'?t find|cannot find|wander\w*|separated|where'?s? (is )?(my|her|his|their|the) (kid|child|son|daughter))\b/i};
   function findSituations(q, min){
     const qs = qwords(q); if (!qs.length) return [];
-    return R.SITUATIONS.filter(s => s[0] !== 'other').map(s => {
+    return R.SITUATIONS.filter(s => s[0] !== 'other' && !(NEED[s[0]] && !NEED[s[0]].test(q))).map(s => {
       const rule = (R.RULES.find(x => x[0] === s[4]) || [])[2] || '', top = words(s[2] + ' ' + (SYN[s[0]] || '')), body = words(rule);
       const tops = qs.filter(w => starts(top, w)).length, sc = tops * 2 + qs.filter(w => !starts(top, w) && starts(body, w)).length;
       const strong = qs.filter(w => !GENERIC.has(w) && starts(top, w)).length; // a specific word, not "left" or "number"
@@ -54,7 +57,8 @@
     const mine = A.storeRules && A.storeRules().find(x => x.sid === key), start = R.RULES.find(x => x[0] === key);
     return mine ? {t:mine.rule, starter:false} : start ? {t:start[2], starter:true} : null; };
   // Big pointers to ready answers, for screens that would otherwise say "not written down yet".
-  A.readyAnswers = (q, n) => { const hits = findSituations(q, 2).slice(0, n || 2); if (!hits.length) return null;
+  // opts.strong (round 23, council r40): only situations hit by a real topic word, not "pay"/"charge" in passing.
+  A.readyAnswers = (q, n, opts) => { const hits = findSituations(q, 2).filter(x => !(opts && opts.strong) || x.strong >= 1).sort((a, b) => b.strong - a.strong || b.sc - a.sc).slice(0, n || 2); if (!hits.length) return null;
     return h('div',{class:'readyans'}, h('p',{class:'small'}, h('b',null,'Ready answer on Need a decision?')),
       ...hits.map(x => h('a',{class:'btn ghost',href:'#/away/'+x.id,style:'display:flex;min-height:3rem;font-size:1.1rem;text-align:left;justify-content:flex-start;margin:.25rem 0'}, h('span',{'aria-hidden':'true'}, x.ic+' '), x.t+' ›'))); };
   const isMgr = () => A.RANK[S().tier] >= A.RANK.manager && (A.demo || !A.myRole || A.RANK[A.myRole] >= A.RANK.manager);

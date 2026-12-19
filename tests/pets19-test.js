@@ -38,7 +38,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/Is the dog needed because of a disability/.test(await page.locator('.askmsg.bot').last().innerText()), 'Ask answers the pets steps');
   await page.evaluate(() => { location.hash = '#/needowner'; SSApp.route(); }); await page.waitForTimeout(400);
   await page.fill('textarea[aria-label="What do you need the owner for?"]', 'customer asking if she can bring her dog inside');
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(1000);
   const sug = await page.locator('main .readyans a').evaluateAll(as => as.map(a => a.getAttribute('href')));
   ok(sug[0] === '#/away/pets' && !sug.includes('#/away/refund'), 'I need the owner suggests the pets answer first: ' + sug.join(' '));
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

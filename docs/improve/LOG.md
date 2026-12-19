@@ -440,3 +440,8 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 ### Dec 19 (app day, fix 39): the count-out result is where you are
 - Built: after Finish my drawer the result card gets scrolled to and focused once; the next count-in waits folded for 30 minutes; a wrong-change claim written this shift is set beside the over/short result (matches: set it aside and tell the owner; doesn't match or short: don't pay yet, tell the owner).
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r39). Test tillresult23. sw v224.
+
+### Dec 19 (app day, fix 40): "I need the owner" never loses your words
+- Evidence: 3 rounds running (zv115, zv121, zv126): suggestions pushed Send down, a passing word ("charge", "kid") brought a wrong answer, a tap left the page and the message was lost.
+- Built: suggestions under the Send button, after a pause, real topic words only (favor and lost-child answers need their own words), open in place; the message and "Needed today" kept per person for 8 hours with "Your unsent message is back · Clear it"; cleared once sent.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r40). Test needowner23. sw v225.

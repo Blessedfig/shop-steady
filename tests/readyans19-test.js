@@ -36,11 +36,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await shot('readyans19-knowhow');
   await page.evaluate(() => { location.hash = '#/needowner'; SSApp.route(); }); await page.waitForTimeout(400);
   await page.fill('textarea[aria-label="What do you need the owner for?"]', 'driver wants me to sign for a package for the upstairs guest');
-  await page.waitForTimeout(200);
-  ok(await m.locator('.readyans a[href="#/away/notours"]').isVisible(), 'I need the owner: typing shows the ready package answer');
+  await page.waitForTimeout(1000);
+  ok(await m.locator('.readyans a[href="#/away/notours"]').count() === 1 && await m.locator('.readyans summary').first().isVisible(), 'I need the owner: typing shows the ready package answer');
   ok(await m.locator('button', { hasText: 'Send to the owner' }).isVisible(), 'I need the owner: sending is still one tap');
   await page.fill('textarea[aria-label="What do you need the owner for?"]', 'where is the spare key for the back room');
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(1000);
   ok(!(await m.locator('.readyans a[href="#/away/notours"]').count()), 'I need the owner: the suggestion follows the words');
   const f = q => page.evaluate(q => SSApp.findSituations(q).map(x => x.id), q);
   ok(!(await f('can I bring my pet')).includes('coupon'), 'search: "pet" no longer finds competitor (coupon)');

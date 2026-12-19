@@ -506,15 +506,33 @@
     v.append(head('Front desk', 'I need the owner', 'A question only the owner can answer, or a call they have to make.'));
     const q = h('textarea',{rows:'3',maxlength:'1000','data-count':'','aria-label':'What do you need the owner for?',placeholder:'e.g. Where is the key? Can I give 20% off a bent cover?'});
     const urg = h('input',{type:'checkbox'});
-    // Round 15 (council r10): a ready answer, if Need a decision? has one, shows while they type. Sending stays one tap.
+    // Round 23 (zv126 lost a message, zv121, zv115; council r40): what's typed is kept on this device until it is sent,
+    // so opening a ready answer and coming back loses nothing.
+    // Council r40: kept per person (a shared tablet doesn't show one person's draft to the next), for 8 hours.
+    const DK = 'ss-needowner-draft:'+A.me(), dr = (() => { try { return JSON.parse(localStorage.getItem(DK) || 'null'); } catch(e){ return null; } })();
+    const restored = h('p',{class:'small muted',hidden:true}, 'Your unsent message is back. ', h('button',{class:'linkbtn',type:'button',onclick:() => { q.value = ''; urg.checked = false; try { localStorage.removeItem(DK); } catch(e){} restored.hidden = true; ready.replaceChildren(); q.focus(); }},'Clear it'));
+    if (dr && dr.q && Date.now() - dr.at < 8 * 36e5){ q.value = dr.q; urg.checked = !!dr.urg; restored.hidden = false; }
+    const keep = () => { try { if (q.value.trim()) localStorage.setItem(DK, JSON.stringify({q:q.value, urg:urg.checked, at:Date.now()})); else localStorage.removeItem(DK); } catch(e){} };
+    urg.addEventListener('change', keep);
+    // Round 15 (council r10): a ready answer, if Need a decision? has one, shows while they type. Round 23: it sits
+    // under the Send button (nothing moves above it), waits for a pause in typing, and only shows real topic matches.
     const ready = h('div',{'aria-live':'polite'});
-    q.addEventListener('input', () => ready.replaceChildren(...[A.readyAnswers ? A.readyAnswers(q.value) : null].filter(Boolean)));
+    let rt = null;
+    // Council r40: a suggestion opens right here (tap to read the steps), so the page never changes under them.
+    const showReady = () => { const hits = A.findSituations ? A.findSituations(q.value, 2).filter(x => x.strong >= 1).sort((a, b) => b.strong - a.strong || b.sc - a.sc).slice(0, 2) : [];
+      ready.replaceChildren(...(hits.length ? [h('div',{class:'readyans'}, h('p',{class:'small'}, h('b',null,'Maybe already decided: '), 'tap to read it here. Your message stays.'),
+        ...hits.map(x => { const r = A.situationRule && A.situationRule(x.id);
+          return h('details',{class:'card soft'}, h('summary',null, h('span',{'aria-hidden':'true'}, x.ic+' '), x.t),
+            r ? A.stepsEl(r.t) : null, h('a',{class:'small',href:'#/away/'+x.id},'Open the full answer (limits and buttons) ›')); }))] : [])); };
+    q.addEventListener('input', () => { keep(); clearTimeout(rt); rt = setTimeout(showReady, 700); });
+    if (q.value) showReady();
     const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
     if (on.text) v.append(h('p',{class:'card soft'}, h('b',null,'Can\'t wait? Text: '), on.text, h('span',{class:'small muted'},' · For staff only: never give this number to customers.'))); // round 6: locked out at 6:45 with no number
     v.append(h('div',{class:'card'}, h('label',{class:'f'},'What do you need the owner for?', q),
-      ready,
+      restored,
       h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)')),
-      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (!A.ownerAsk(q.value, urg.checked)) return toast('Write the question first.'); A.route(); }},'Send to the owner')),
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (!A.ownerAsk(q.value, urg.checked)) return toast('Write the question first.'); try { localStorage.removeItem(DK); } catch(e){} A.route(); }},'Send to the owner')),
+      ready,
       h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.')));
     const mine = A.knowMine ? A.knowMine().slice(0, 10) : [];
     if (mine.length) v.append(h('section',{class:'card','aria-label':'My questions'}, h('h2',null,'My questions ('+mine.length+')'),

@@ -164,6 +164,8 @@ jobs:
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/depositname23-test.js
       - name: Count-out result shows where you are (round 23)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/tillresult23-test.js
+      - name: I need the owner keeps the message and the Send button in place (round 23)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/needowner23-test.js
       - name: Safekeeping (sign-out wipe, undo, backups, change log screens)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/safekeep-app-test.js
       - name: Backup and restore tools
