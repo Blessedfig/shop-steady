@@ -98,7 +98,7 @@ const ok = (c, m) => {
   // B
   await page.click('a:has-text("Report damage on this order")');
   await page.waitForTimeout(250);
-  ok(/Report to Faire by Dec 18/.test(await page.innerText('main')), 'Faire window: 14 days from Dec 4 = Dec 18');
+  ok(/Report to Faire by Dec 18|Faire's window closed Dec 18/.test(await page.innerText('main')), 'Faire window: 14 days from Dec 4 = Dec 18');
   await page.selectOption('select[aria-label="Which item"]', { label: 'The Screwtape Letters' });
   await page.fill('input[name="n"]', '2');
   await page.selectOption('select[name="why"]', 'dirty');
