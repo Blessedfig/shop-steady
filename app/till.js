@@ -76,6 +76,61 @@
     d.setHours(0, 0, 0, 0);
     return d.toISOString();
   };
+  // Round 37 (zv182, zv176, zv139; council r78): a cash sale after the drawer was counted out had no home, so the
+  // next count-in came out over with nothing to explain it. It is saved on tonight's count, in its own envelope.
+  const LATE_STEPS =
+    'Ring it on the register as usual. Put the cash in its own envelope (date, amount, your initials) next to the deposit envelope, not in the drawer.';
+  const lateSum = o => (o.late || []).reduce((n, x) => n + (+x.amt || 0), 0);
+  const lateCard = o => {
+    const amt = h('input', {
+        type: 'text',
+        inputmode: 'decimal',
+        'aria-label': 'Late cash sale amount',
+        placeholder: '$',
+      }),
+      nt = h('input', {
+        type: 'text',
+        'aria-label': 'What was sold (optional)',
+        placeholder: 'What was sold (optional)',
+      }),
+      done = (o.late || []).length
+        ? h(
+            'p',
+            { class: 'msg latedone', role: 'status' },
+            h('b', null, 'Late cash sales after count-out: ' + money(lateSum(o)) + '. '),
+            'In its own envelope next to the deposit envelope, not in the drawer. The next count-in sees it.',
+          )
+        : null;
+    return h(
+      'details',
+      { class: 'card tilllate', open: location.hash === '#/till/late' || !!done },
+      h('summary', null, 'Sold something for cash after counting out?'),
+      done,
+      h('p', { class: 'small' }, LATE_STEPS),
+      h(
+        'div',
+        { class: 'row' },
+        h('label', { class: 'f' }, 'Amount', amt),
+        h('label', { class: 'f' }, 'Note', nt),
+        h(
+          'button',
+          {
+            class: 'btn',
+            type: 'button',
+            onclick: () => {
+              const v = Math.round(parseFloat(String(amt.value).replace(/[$,\s]/g, '')) * 100) / 100;
+              if (!(v > 0)) return toast('Type the amount of the late cash sale');
+              (o.late = o.late || []).push({ amt: v, at: new Date().toISOString(), by: A.me(), note: nt.value.trim() });
+              A.save();
+              toast('Added: ' + money(v) + ' late cash sale. Keep it in its own envelope.');
+              A.route();
+            },
+          },
+          'Add a late cash sale',
+        ),
+      ),
+    );
+  };
   let closingIn = false; // round 25 (council r45): a count-in made at closing because nobody counted in
   let justFinished = null; // the shift just counted out: its result gets the focus once (round 23, zv124)
   const DENOMS = [
@@ -529,6 +584,7 @@
             shareNums(prev),
           ),
         );
+      if (prev && prev.closeAt >= dayStart() && !st.sessions.some(x => !x.closeAt)) v.append(lateCard(prev));
       if (fresh && justFinished === prev.id) {
         justFinished = null;
         setTimeout(() => {
@@ -562,6 +618,18 @@
             (prev && prev.left != null ? ' (the last shift left ' + money(prev.left) + ')' : '') +
             '. Count every bill and coin.',
         ),
+        prev && lateSum(prev) > 0
+          ? h(
+              'p',
+              { class: 'msg latein' },
+              h('b', null, 'The last count-out had a late cash sale of ' + money(lateSum(prev)) + '. '),
+              'It should be in its own envelope, not in the drawer. If it went into the drawer, the drawer is ' +
+                money(lateSum(prev)) +
+                ' over: take it out for the deposit and count the ' +
+                money(st.float) +
+                '.',
+            )
+          : null,
         h('p', { class: 'small drawlimit' }, 'At count-out, over or short by ' + money(st.allow) + ' or less is OK.'),
         // Round 25 (zv132, council r45): closing with no drawer counted in today was a dead end (this screen only
         // offered a count-in).
@@ -1050,6 +1118,9 @@
                     null,
                     x.who + ' · ' + A.fmtTime(x.inAt) + ' to ' + A.fmtTime(x.closeAt),
                     x.closingIn ? h('span', { class: 'chip amber' }, ' Closing count: no count-in that day') : null,
+                    lateSum(x) > 0
+                      ? h('span', { class: 'chip amber' }, ' Late cash sale after count-out: ' + money(lateSum(x)))
+                      : null,
                   ),
                   h(
                     'span',
@@ -1609,8 +1680,9 @@
     if (ss.some(x => !x.closeAt)) return '';
     const today = dayStart();
     if (!ss.some(x => x.closeAt && x.closeAt >= today)) return '';
-    return ' The drawer is already counted out today: ring it on the register, but put the cash in an envelope (name, amount, date) next to the deposit envelope, not in the drawer.';
+    return ' The drawer is already counted out today: ring it on the register, but put the cash in an envelope (name, amount, date) next to the deposit envelope, not in the drawer. Then add it on Cash drawer under "Sold something for cash after counting out?"';
   };
+  A.tillLateSteps = () => LATE_STEPS;
   A.tillCard = who => {
     const o = openSession(),
       st = T();
