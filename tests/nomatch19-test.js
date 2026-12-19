@@ -39,7 +39,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.fill('input[placeholder="What do you need to know?"]', 'Can a customer bring their own mug and sit for an hour reading in the back corner');
   await page.locator('button', { hasText: /^Ask$/ }).last().click(); await page.waitForTimeout(500);
   t = await text();
-  ok(/No rule for exactly this yet/.test(t) && /Written down for the owner/.test(t) && /If it can't wait/.test(t), 'no exact rule: says so plainly');
+  ok(/No rule for exactly this yet/.test(t) && /Sent to the owner's list/.test(t) && /If it can't wait/.test(t), 'no exact rule: says so plainly');
   ok(!/Here's how the store does it/.test(t) || /Maybe related/.test(t), 'word matches are shown only as "maybe related"');
   await shot('nomatch19-else');
   // Ask routes the guest package to the starter

@@ -235,7 +235,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('text=Send to the owner (needed today)').click(); await page.waitForTimeout(300);
   ok(/Sent to the owner ✓/.test(await txt()), 'the send button confirms');
   await open('staff', '#/away');
-  ok(/What you decided today/.test(await txt()), 'Need a decision? lists what I decided today');
+  ok(/What you asked or decided today/.test(await txt()), 'Need a decision? lists what I decided today');
   await page.locator('.sit-grid button', { hasText: /refund/i }).first().click(); await page.waitForTimeout(600);
   if (!(await page.locator('text=Gift receipt').count())) { await page.locator('.sit-grid button', { hasText: /refund/i }).first().click(); await page.waitForTimeout(600); }
   await page.locator('.away-ans [aria-label="Did they buy it here?"] button', { hasText: /^Yes$/ }).click(); for (const w of ['Like new or unopened', 'In the last 30 days', 'Gift receipt (it was a present)']) await page.locator('.away-ans button', { hasText: w }).first().click();
@@ -260,9 +260,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.fill('.away-ans input[placeholder="What do you need to know?"]', 'zzq a question nobody wrote down');
   await page.locator('.away-ans button', { hasText: /^Ask$/ }).first().click(); await page.waitForTimeout(400);
   t = await txt();
-  ok(/If a customer is waiting, say/.test(t) && /Send to the owner now/.test(t) && !/Ask The owner/.test(t), 'nothing written: a safe line to say and one tap to the owner');
-  await page.locator('.away-ans button', { hasText: 'Send to the owner now' }).first().click(); await page.waitForTimeout(300);
-  ok(/Sent to the owner ✓/.test(await txt()) && /Their answer shows under I need the owner/.test(await txt()), 'sending to the owner says it was sent and where the answer shows');
+  ok(/If a customer is waiting, say/.test(t) && /Send it now as needed today/.test(t) && !/Ask The owner/.test(t), 'nothing written: a safe line to say and one tap to the owner');
+  ok(/Sent to the owner's list/.test(t) && /Their answer shows under I need the owner/.test(t), 'asking says it was sent and where the answer shows');
+  await page.locator('.away-ans button', { hasText: 'Send it now as needed today' }).first().click(); await page.waitForTimeout(300);
+  ok(/Sent with "needed today" at/.test(await txt()), 'sending it as needed today says so, once');
 
   // 10. Round 7 (8 more bots): seven more odd moments, Ask routes to them, needed-by "Tomorrow" and weekday buttons
   await open('staff', '#/away/lostchild');

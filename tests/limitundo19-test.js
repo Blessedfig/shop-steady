@@ -36,7 +36,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(e && e.undone && e.amt === 5, 'the entry is kept, marked taken back (not deleted)');
   ok(await page.evaluate(() => { const s = SSApp.state(); return s.handbook[s.site].awayLog.filter(x => !x.undone).length; }) === n0 - 1, 'it no longer counts as a decision');
   await page.evaluate(() => { SSApp.route(); }); await page.waitForTimeout(300);
-  ok(/Taken back/.test(await page.locator('main section[aria-label="What you decided today"]').innerText()), 'What you decided today shows it as taken back');
+  ok(/Taken back/.test(await page.locator('main section[aria-label="What you asked or decided today"]').innerText()), 'What you asked or decided today shows it as taken back');
   await shot('limitundo19');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();

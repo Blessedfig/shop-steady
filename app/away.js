@@ -178,21 +178,34 @@
       const q = h('input',{maxlength:'1000','data-count':'',placeholder:'What do you need to know?','aria-label':'What do you need to know?'}), out = h('div');
       // Round 28 (zv144, council r55): typed here, went to help a customer, came back to an empty box. Kept until asked.
       const dropQ = keepDraft(q, 'other');
-      box.append(h('div',{class:'row'}, q, h('button',{class:'btn sm',type:'button',onclick:() => {
-        const t = q.value.trim(); if (!t) return; dropQ(); const hits = window.SSKnow && SSKnow.search ? SSKnow.search(t).slice(0, 3) : [];
-        log({note:t, ok:null}); if (A.knowAsk) A.knowAsk(t);
+      const back = q.value ? h('p',{class:'small muted draftback'},'Your unsent words are back. Tap Ask when ready.') : '';
+      // Round 31 (zv158, zv157, zv155; council r64): after Ask, the box kept the words next to "unsent words are back",
+      // and a redraw a few seconds later wiped the answer and its "needed today" button. Now the box clears, the first
+      // line says it was sent, and the answer stays on screen until something else is asked or "Done with this" is tapped
+      // (same day only, 8 hours at most).
+      const show = (t, fresh) => {
+        const hits = window.SSKnow && SSKnow.search ? SSKnow.search(t).slice(0, 3) : [];
+        if (fresh){ log({note:t, ok:null, asked:true}); if (A.knowAsk) A.knowAsk(t); lastAsk = {t, at:Date.now(), urgentAt:null}; }
         const loc0 = A.askLocal && A.askLocal(t), loc = loc0 && !loc0.maybe ? loc0 : null; // the built-in answers (card reader down, a big bill, returns...)
         const maybe = loc0 && loc0.maybe ? loc0 : null; // council r61: a "can they / do we" question only matched by one word
-        out.replaceChildren(loc ? h('div',{class:'msg'}, h('p',null, loc.say()), loc.href ? h('a',{class:'btn ghost sm',href:loc.href}, 'Open '+loc.t+' ›') : null) : '',
+        const sentLine = () => h('p',{class:'small',role:'status'}, 'Sent with "needed today" at '+A.fmtTime(new Date(lastAsk.urgentAt).toISOString())+'. The owner gets it on their phone; their answer shows under I need the owner > My questions.');
+        out.replaceChildren(h('p',{class:'msg ok askedsent',role:'status'}, h('b',null,'✓ Sent to the owner\'s list: '), '"'+t+'". Their answer shows under I need the owner > My questions.'),
+          loc ? h('div',{class:'msg'}, h('p',null, loc.say()), loc.href ? h('a',{class:'btn ghost sm',href:loc.href}, 'Open '+loc.t+' ›') : '') : '',
           // Round 13 (Dec 19, council): a word match isn't an answer. Say plainly there's no rule for this exact thing,
           // and show matches only as "maybe related", so nobody follows the wrong rule (a guest's package got the Holds rule).
-          loc ? '' : h('p',{class:'msg err nomatch'}, h('b',null,'No rule for exactly this yet. '), 'It\'s written down for the owner. Until they answer, don\'t guess. If it can\'t wait, call or text the owner.'),
+          loc ? '' : h('p',{class:'msg err nomatch'}, h('b',null,'No rule for exactly this yet. '), 'Until the owner answers, don\'t guess.'),
           maybe && maybe.href ? h('p',{class:'small'}, 'Maybe related (not an answer to this): ', h('a',{href:maybe.href}, maybe.t)) : '',
           hits.length ? h('div',null, h('p',{class:'small'}, loc ? 'Here\'s how the store does it:' : 'Maybe related (not an answer to this):'), hits.map(x => h('a',{class:'btn ghost sm',href:'#/know/'+x.id}, x.t))) : '',
           loc ? '' : h('div',{class:'msg'}, h('b',null,'If a customer is waiting, say: '), A.SAFE_SAY || '"Good question. Let me check with the owner and get back to you as soon as I can. Can I get your name and number?"'),
-          h('p',{class:'small'}, (loc || hits.length ? 'Written down for the owner too. ' : 'Written down for the owner. ')+'If it can\'t wait: '+escal),
-          A.ownerAsk ? h('button',{class:'btn sm',type:'button',onclick:e => { A.ownerAsk(t, true, !(loc || hits.length)); const b = e.currentTarget; b.disabled = true; b.textContent = 'Sent to the owner ✓ '+A.fmtTime(new Date().toISOString()); b.after(h('p',{class:'small',role:'status'}, 'Sent. The owner gets it on their phone and it is on their list. Their answer shows under I need the owner > My questions.')); }},'Send to the owner now (needed today)') : '');
-        out.scrollIntoView({block:'nearest'}); }},'Ask')), q.value ? h('p',{class:'small muted draftback'},'Your unsent words are back. Tap Ask when ready.') : '', out);
+          h('p',{class:'small'}, 'If it can\'t wait: '+escal),
+          !A.ownerAsk ? '' : lastAsk.urgentAt ? sentLine()
+            : h('button',{class:'btn sm',type:'button',onclick:e => { A.ownerAsk(t, true, !(loc || hits.length)); lastAsk.urgentAt = Date.now(); e.currentTarget.replaceWith(sentLine()); }},'Customer waiting? Send it now as needed today'),
+          h('button',{class:'btn ghost sm askdone',type:'button',onclick:() => { lastAsk = null; out.replaceChildren(); q.focus(); }},'Done with this'));
+      };
+      box.append(h('div',{class:'row'}, q, h('button',{class:'btn sm',type:'button',onclick:() => {
+        const t = q.value.trim(); if (!t) return; dropQ(); q.value = ''; if (back) back.remove();
+        show(t, true); out.scrollIntoView({block:'nearest'}); }},'Ask')), back, out);
+      if (lastAsk && Date.now() - lastAsk.at < 8 * 36e5) show(lastAsk.t, false);
     }
     return box;
   }
@@ -207,6 +220,7 @@
         log({note:'Job applicant: '+n+' (sent to the owner)', ok:null}); const b = e.currentTarget; b.disabled = true; b.textContent = 'Saved for the owner ✓';
         b.after(h('p',{class:'small',role:'status'}, 'Say: "Thanks! If that changes, we have your number."')); }}, 'Save for the owner'));
   }
+  let lastAsk = null; // Something else: the question just asked and its answer, kept on screen across redraws (round 31)
   const phoneDrafts = {}; // typed phone numbers kept on this device until sent (a sync can replace the saved entries)
   const lastRes = {}; // situation -> the entry just checked, so a redraw keeps its result on screen
   // Round 28 (zv144 lost a typed question; council r55): anything typed in a box here is kept on this device, per
@@ -307,10 +321,10 @@
       if (jump){ jump = false; setTimeout(() => { ans.scrollIntoView({block:'start', behavior:'smooth'}); ans.focus({preventScroll:true}); }, 30); } }
     // What I decided today, so a "written down for the owner" is something you can see (round 5: "I can't find it").
     const mine = HB().awayLog.filter(x => x.by === A.me() && String(x.at).slice(0, 10) === new Date().toISOString().slice(0, 10)).slice(0, 8);
-    if (mine.length) v.append(h('section',{class:'card','aria-label':'What you decided today'}, h('h2',null,'What you decided today'),
+    if (mine.length) v.append(h('section',{class:'card','aria-label':'What you asked or decided today'}, h('h2',null,'What you asked or decided today'),
       h('ul',{class:'list'}, mine.map(x => { const st = R.SITUATIONS.find(y => y[0] === x.sit) || [];
         return h('li',null, h('span',null, (st[2] || x.sit)+(x.amt ? ': '+fmtLim(st[4], x.amt) : '')+(x.note ? ' · '+x.note : '')), ' ',
-          h('span',{class:'chip'+(x.undone ? ' grey' : x.ok === false ? ' amber' : '')}, x.undone ? 'Taken back' : x.ok === false ? (x.sent ? 'Not given · asked the owner ✓' : 'Not given · over the limit') : x.seen ? 'Owner saw it' : 'Written down'),
+          h('span',{class:'chip'+(x.undone ? ' grey' : x.ok === false ? ' amber' : '')}, x.undone ? 'Taken back' : x.ok === false ? (x.sent ? 'Not given · asked the owner ✓' : 'Not given · over the limit') : x.seen ? 'Owner saw it' : x.asked ? 'Asked the owner' : 'Written down'),
           !x.undone && pick === x.sit && lastRes[x.sit] === x.id ? h('span',{class:'small muted'},' · shown above') : null,
           !x.undone && x.ok === false && !x.sent && !(pick === x.sit && lastRes[x.sit] === x.id) ? h('button',{class:'linkbtn small',type:'button',onclick:() => { lastRes[x.sit] = x.id; pick = x.sit; jump = true; A.route(); }},' Send to the owner') : null,
           !x.undone && x.amt && !(pick === x.sit && lastRes[x.sit] === x.id) ? h('button',{class:'linkbtn small',type:'button',onclick:() => { x.undone = new Date().toISOString(); A.save(); A.route(); }},' Undo', h('span',{class:'sr'},' '+(st[2] || x.sit))) : null); })),

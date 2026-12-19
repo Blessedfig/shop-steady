@@ -47,8 +47,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/Sent to the owner ✓/.test(await page.locator('.away-ans').innerText()), 'after sending (and a redraw) it says Sent to the owner ✓');
   const e = await page.evaluate(() => { const s = SSApp.state(); return s.handbook[s.site].awayLog[0]; });
   ok(e && e.ok === false && e.sent && e.phone === '715-555-0101', 'the entry keeps sent + phone');
-  const sec = await page.locator('main section[aria-label="What you decided today"]').innerText();
-  ok(/Not given · asked the owner ✓/.test(sec), 'What you decided today: "Not given · asked the owner ✓"');
+  const sec = await page.locator('main section[aria-label="What you asked or decided today"]').innerText();
+  ok(/Not given · asked the owner ✓/.test(sec), 'What you asked or decided today: "Not given · asked the owner ✓"');
   // refund over the limit: "check with the owner", not "I can do $X today"
   await page.evaluate(() => { location.hash = '#/away/refund'; SSApp.route(); }); await page.waitForTimeout(400);
   await page.locator('.away-ans input[aria-label="Amount in dollars"]').fill('999');
@@ -56,11 +56,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   t = await page.locator('.away-ans').innerText();
   ok(/Let me check with the owner\. Can I take your number/.test(t) && !/I can do \$/.test(t), 'refund over the limit: check with the owner, take their number');
   await page.evaluate(() => { location.hash = '#/away/discount'; SSApp.route(); }); await page.waitForTimeout(400);
-  const btn = page.locator('main section[aria-label="What you decided today"] button', { hasText: /Send to the owner/ });
+  const btn = page.locator('main section[aria-label="What you asked or decided today"] button', { hasText: /Send to the owner/ });
   ok(await btn.count() === 1, 'an unsent over-limit decision has "Send to the owner" in the list');
   await btn.click(); await page.waitForTimeout(500);
   ok(await page.locator('.away-ans button', { hasText: /^Send to the owner \(needed today\)$/ }).count() === 1, 'which opens it with the send box');
-  const undoNames = await page.evaluate(() => [...document.querySelectorAll('main section[aria-label="What you decided today"] button')].filter(b => /Undo/.test(b.textContent)).map(b => b.textContent.trim()));
+  const undoNames = await page.evaluate(() => [...document.querySelectorAll('main section[aria-label="What you asked or decided today"] button')].filter(b => /Undo/.test(b.textContent)).map(b => b.textContent.trim()));
   ok(undoNames.length && undoNames.every(n => n.length > 5), 'each Undo names what it undoes: ' + undoNames.join(' | '));
   await shot('overlimit19');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

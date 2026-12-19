@@ -37,7 +37,8 @@
   const kiosk = () => document.body.classList.contains('kiosk');
 
   // "Abby wants I Have No Mouth by Harlan Ellison 715-555-0100" -> name, what, contact. Anything it can't split stays in the note.
-  const PHONE = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/,
+  // round 31 (zv155): no digit right after, so 715-555-01234 isn't cut to 715-555-0123 with a stray 4 left over
+  const PHONE = /(?<!\d)(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?![\d-])/,
     EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
   // council r42: title words after a comma ("Dune, Part One") are not a customer's name
   const NOTNAME = /^(part|book|vol|volume|the|a|an|box|set|season|series|edition|deluxe|special|collector'?s?)\b/i;
@@ -52,17 +53,27 @@
       const m =
         t.match(EMAIL) ||
         t.match(PHONE) ||
-        t.match(/\b\d{3}[-.]\d{4}\b/) ||
+        t.match(/(?<!\d)\d{3}[-.]\d{4}(?![\d-])/) ||
         t.match(/\b\d{3}[-. ]\d{3,6}(?:[-. ]\d{2,5})?\b/); // a local 7-digit number too (round 22)
       if (m) {
+        // council r64: an extension ("ext 12", "x12") stays with the number, not in the title
+        const ext = t.slice(t.indexOf(m[0]) + m[0].length).match(/^\s*,?\s*(?:ext\.?|x)\s*\d{1,5}\b/i);
+        if (ext) m[0] += ext[0];
         c = m[0].trim();
         // Round 30 (zv151, zv153, council r62): the word right before the number ("call", "phone:") goes with it,
         // and only that one, so a title like "The Last Phone Call, Bo 555-0101" keeps its words.
-        const at = t.indexOf(m[0]),
+        const at = t.indexOf(m[0]);
+        // round 31 (zv155): "Wings of Fire book 5 Mrs Vang 715-…": Mr/Mrs/Ms/Dr and a name just before the number
+        const hon = !n && t.slice(0, at).match(/\s((?:Mr|Mrs|Ms|Miss|Dr)\.?\s[A-Z][\w'’-]+)[\s,:-]*$/);
+        if (hon) {
+          n = hon[1];
+          t = t.slice(0, at - hon[0].length) + ' ' + t.slice(at);
+        }
+        const at2 = t.indexOf(m[0]),
           before = t
-            .slice(0, at)
+            .slice(0, at2)
             .replace(/[\s,.;:-]*\b(?:call|text|phone|cell|ph|tel|number|reach (?:her|him|them) at)\b[\s:#.]*$/i, '');
-        t = (before + ' ' + t.slice(at + m[0].length)).replace(/\s+/g, ' ').trim();
+        t = (before + ' ' + t.slice(at2 + m[0].length)).replace(/\s+/g, ' ').trim();
       }
     }
     // Round 30 (zv151, zv154): a labelled name ("Name Sarah Lin") leaves the title; "Mr. Chen wants", "Raj Patel holds"
@@ -132,8 +143,13 @@
     }
     // Round 30 (zv153, council r62): a phone with one digit too many or too few was saved without a word. It saves as
     // typed (nothing extra to tap at a busy counter), marked "check this number", with a Fix that opens it on Customer pickup.
-    const digits = /@/.test(s.contact || '') ? 0 : String(s.contact || '').replace(/\D/g, '').length;
-    const phoneCheck = digits && ![7, 10, 11].includes(digits);
+    const digits = /@/.test(s.contact || '')
+      ? 0
+      : String(s.contact || '')
+          .replace(/\s*(?:ext\.?|x)\s*\d+$/i, '')
+          .replace(/\D/g, '').length;
+    // an 11-digit number is only a phone with the country code 1 in front
+    const phoneCheck = digits && !(digits === 7 || digits === 10 || (digits === 11 && /^\D*1/.test(s.contact)));
     if (phoneCheck)
       setTimeout(
         () =>

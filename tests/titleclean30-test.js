@@ -40,6 +40,14 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/Call Me By Your Name/.test(r.ask), 'a title that starts with "Call" is kept: ' + JSON.stringify(r));
   r = await rd('The Phone Booth, Ann 555-0100');
   ok(/The Phone Booth/.test(r.ask) && r.name === 'Ann', 'a title with "Phone" in it is kept: ' + JSON.stringify(r));
+  r = await rd('Wings of Fire book 5 Mrs Vang 715-555-01234');
+  ok(r.contact === '715-555-01234' && r.name === 'Mrs Vang' && r.ask === 'Wings of Fire book 5', 'round 31: an 11-digit number is kept whole, and "Mrs Vang" before it is the name: ' + JSON.stringify(r));
+  r = await rd('Wings of Fire book 5, Kim +1 715-555-0100');
+  ok(r.contact === '+1 715-555-0100' && r.name === 'Kim' && r.ask === 'Wings of Fire book 5', 'council r64: +1 in front is read whole, "book 5" stays in the title: ' + JSON.stringify(r));
+  r = await rd('Educated, Lee 715-555-0100 ext 12');
+  ok(r.contact === '715-555-0100 ext 12' && r.name === 'Lee' && r.ask === 'Educated', 'an extension stays with the number: ' + JSON.stringify(r));
+  r = await rd('Dune, Al 1-715-555-0100');
+  ok(r.contact === '1-715-555-0100' && r.name === 'Al', 'a number with the 1 in front is read whole: ' + JSON.stringify(r));
   r = await rd('Mrs Dalloway, Ann 555-0100');
   ok(r.ask === 'Mrs Dalloway' && r.name === 'Ann', 'a title "Mrs Dalloway" stays the title: ' + JSON.stringify(r));
   r = await rd('The Last Phone Call, Bo 555-0101');
@@ -60,6 +68,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main button', { hasText: 'Fix name, phone or title' }).first().click(); await page.waitForTimeout(200);
   await page.fill('input[aria-label="Phone or email"]', '555-0199'); await page.locator('main button', { hasText: 'Save changes' }).click(); await page.waitForTimeout(300);
   ok(!(await page.evaluate(() => SSApp.state().wants.list.find(w => w.name === 'Sam Ortiz').phoneCheck)), 'fixing the phone clears the mark');
+  // the fix form checks the digits too
+  await page.locator('main button', { hasText: 'Fix name, phone or title' }).first().click(); await page.waitForTimeout(200);
+  await page.fill('input[aria-label="Phone or email"]', '715-555-01234'); await page.locator('main button', { hasText: 'Save changes' }).click(); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => SSApp.state().wants.list.find(w => w.name === 'Sam Ortiz').phoneCheck) === true && /Check this number/.test(await page.locator('main').innerText()), 'an 11-digit number typed in the fix form is marked to check');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
   console.log(fails ? fails + ' FAILED' : 'All passed'); process.exit(fails ? 1 : 0);
