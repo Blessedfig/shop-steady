@@ -78,8 +78,17 @@
   };
   // Round 37 (zv182, zv176, zv139; council r78): a cash sale after the drawer was counted out had no home, so the
   // next count-in came out over with nothing to explain it. It is saved on tonight's count, in its own envelope.
-  const LATE_STEPS =
-    'Ring it on the register as usual. Put the cash in its own envelope (date, amount, your initials) next to the deposit envelope, not in the drawer.';
+  // council r79: short numbered steps; the envelope goes with the deposit only when that night had one.
+  const lateList = o => [
+    'Ring it on the register as usual and give change from the drawer.',
+    'Take the sale amount back out of the drawer, so the drawer stays as you counted it.',
+    'Put it in its own envelope (date, amount, your initials), ' +
+      (o && o.toSafe > 0 ? 'with the deposit envelope.' : 'where the owner keeps the deposit.'),
+  ];
+  const lateText = o =>
+    lateList(o)
+      .map((t, i) => i + 1 + '. ' + t)
+      .join(' ');
   const lateSum = o => (o.late || []).reduce((n, x) => n + (+x.amt || 0), 0);
   const lateCard = o => {
     const amt = h('input', {
@@ -98,6 +107,9 @@
             'p',
             { class: 'msg latedone', role: 'status' },
             h('b', null, 'Late cash sales after count-out: ' + money(lateSum(o)) + '. '),
+            // round 38 (zv186): the note typed with it was never shown
+            o.late.map(x => money(x.amt) + ' at ' + A.fmtTime(x.at) + (x.note ? ' (' + x.note + ')' : '')).join(', ') +
+              '. ',
             'In its own envelope next to the deposit envelope, not in the drawer. The next count-in sees it.',
           )
         : null;
@@ -106,7 +118,11 @@
       { class: 'card tilllate', open: location.hash === '#/till/late' || !!done },
       h('summary', null, 'Sold something for cash after counting out?'),
       done,
-      h('p', { class: 'small' }, LATE_STEPS),
+      h(
+        'ol',
+        { class: 'small' },
+        lateList(o).map(t => h('li', null, t)),
+      ),
       h(
         'div',
         { class: 'row' },
@@ -669,49 +685,77 @@
         ),
       );
       let inWarned = -1;
+      // Round 37-38 (zv180, zv184; council r79): a reload mid count-in wiped every box; the count-out already kept a draft.
+      const inDraft = 'ss-till-in-' + S().site + '-' + me.n;
       if (trained(me.n) || isMgr())
         card.append(
-          countForm('Start my drawer', (tot, c) => {
-            const want = prev && prev.left != null ? prev.left : st.float;
-            // A slip of the finger shouldn't go down as "short" on day one (bot playtest round 2): check once first.
-            if (Math.abs(tot - want) > 0.004 && inWarned !== tot) {
-              inWarned = tot;
-              return toast(
-                'You counted ' +
-                  money(tot) +
-                  '; it should be ' +
-                  money(want) +
-                  '. Check each box and count again. Tap Start my drawer again to keep ' +
-                  money(tot) +
-                  '.',
+          countForm(
+            'Start my drawer',
+            (tot, c) => {
+              const want = prev && prev.left != null ? prev.left : st.float;
+              // A slip of the finger shouldn't go down as "short" on day one (bot playtest round 2): check once first.
+              // Round 38 (zv183, council r79): off by exactly last night's late cash sale: say so, in one line.
+              const late = prev ? lateSum(prev) : 0;
+              if (late > 0 && Math.abs(tot - want - late) < 0.005 && inWarned !== tot) {
+                inWarned = tot;
+                return toast(
+                  "That's last night's " +
+                    money(late) +
+                    ' late cash sale. Take ' +
+                    money(late) +
+                    ' out, put it in its envelope for the owner, then count ' +
+                    money(want) +
+                    '.',
+                );
+              }
+              if (Math.abs(tot - want) > 0.004 && inWarned !== tot) {
+                inWarned = tot;
+                return toast(
+                  'You counted ' +
+                    money(tot) +
+                    '; it should be ' +
+                    money(want) +
+                    '. Check each box and count again. Tap Start my drawer again to keep ' +
+                    money(tot) +
+                    '.',
+                );
+              }
+              st.sessions.push({
+                id: uid(),
+                site: S().site,
+                who: me.n,
+                inAt: new Date().toISOString(),
+                inTotal: tot,
+                inCount: c,
+                inWant: want,
+                events: [],
+                sales: null,
+                refunds: null,
+                ...(closingIn ? { closingIn: true } : {}),
+              });
+              closingIn = false;
+              dropDraft(inDraft);
+              if (A.autoTick) A.autoTick('open', /drawer in|count .*\bin\b/i, me.n);
+              A.save();
+              toast(
+                late > 0 && Math.abs(tot - want - late) < 0.005
+                  ? 'Started with ' +
+                      money(tot) +
+                      ", including last night's " +
+                      money(late) +
+                      ' late cash sale. Put that in its envelope for the owner when you can.'
+                  : Math.abs(tot - want) > 0.004
+                    ? 'Started. It is ' +
+                      money(Math.abs(tot - want)) +
+                      (tot > want ? ' over' : ' short') +
+                      ' what should be there, so a manager will see a note.'
+                    : 'Drawer started. It matches.',
               );
-            }
-            st.sessions.push({
-              id: uid(),
-              site: S().site,
-              who: me.n,
-              inAt: new Date().toISOString(),
-              inTotal: tot,
-              inCount: c,
-              inWant: want,
-              events: [],
-              sales: null,
-              refunds: null,
-              ...(closingIn ? { closingIn: true } : {}),
-            });
-            closingIn = false;
-            if (A.autoTick) A.autoTick('open', /drawer in|count .*\bin\b/i, me.n);
-            A.save();
-            toast(
-              Math.abs(tot - want) > 0.004
-                ? 'Started. It is ' +
-                    money(Math.abs(tot - want)) +
-                    (tot > want ? ' over' : ' short') +
-                    ' what should be there, so a manager will see a note.'
-                : 'Drawer started. It matches.',
-            );
-            A.route();
-          }),
+              A.route();
+            },
+            '',
+            inDraft,
+          ),
         );
       if (fresh)
         v.append(
@@ -1119,7 +1163,20 @@
                     x.who + ' · ' + A.fmtTime(x.inAt) + ' to ' + A.fmtTime(x.closeAt),
                     x.closingIn ? h('span', { class: 'chip amber' }, ' Closing count: no count-in that day') : null,
                     lateSum(x) > 0
-                      ? h('span', { class: 'chip amber' }, ' Late cash sale after count-out: ' + money(lateSum(x)))
+                      ? h(
+                          'span',
+                          { class: 'chip amber' },
+                          ' Late cash sale after count-out: ' +
+                            money(lateSum(x)) +
+                            (x.late.some(l => l.note)
+                              ? ' (' +
+                                x.late
+                                  .map(l => l.note)
+                                  .filter(Boolean)
+                                  .join(', ') +
+                                ')'
+                              : ''),
+                        )
                       : null,
                   ),
                   h(
@@ -1682,7 +1739,10 @@
     if (!ss.some(x => x.closeAt && x.closeAt >= today)) return '';
     return ' The drawer is already counted out today: ring it on the register, but put the cash in an envelope (name, amount, date) next to the deposit envelope, not in the drawer. Then add it on Cash drawer under "Sold something for cash after counting out?"';
   };
-  A.tillLateSteps = () => LATE_STEPS;
+  A.tillLateSteps = () => {
+    const ss = (T().sessions || []).filter(x => x.closeAt);
+    return lateText(ss[ss.length - 1]);
+  };
   A.tillCard = who => {
     const o = openSession(),
       st = T();
