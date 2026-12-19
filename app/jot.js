@@ -259,8 +259,16 @@
     // nobody could find: the real place is said instead.
     document.querySelectorAll('.toast[data-saveid="' + id + '"]').forEach(t => t.remove());
     if (A.undoToast) {
-      const t = A.undoToast(msg + ' Wrong? Undo, or later: Saved by you today.', undo, 20000, 'Undo');
-      if (t && t.dataset) t.dataset.saveid = id;
+      const t = A.undoToast(msg + ' Wrong? Undo it, or find it later under', undo, 20000, 'Undo');
+      // Round 38 (zv179, zv185, zv186; council r80): "Saved by you today" was named but not a link, and hard to find.
+      if (t && t.dataset) {
+        t.dataset.saveid = id;
+        t.insertBefore(
+          h('a', { class: 'linkbtn mysavedlink', href: '#/jot/mine' }, 'Saved by you today'),
+          t.querySelector('button'),
+        );
+        t.insertBefore(document.createTextNode('. '), t.querySelector('button'));
+      }
     } else toast(msg);
   }
   // Money or a date in the words (round 19, zv109) and what they say (round 21, zv116: "10 deposit" and a name before
@@ -589,6 +597,9 @@
   }
   A.orderFrom = orderFrom;
   // The one-line box at the top of Today (areas.js): type and Enter, or open the full screen to talk or scan.
+  // what this person saved today (same rule as the list on the More room page)
+  const mineNow = () =>
+    here().filter(x => x.status === 'new' && x.by === A.me() && Date.now() - new Date(x.at) < 12 * 36e5);
   A.quickJot = () => {
     if (!A.viewOn('jot')) return null;
     const box = h('input', {
@@ -847,7 +858,8 @@
         }
       }
     });
-    const n = here().filter(x => x.status === 'new').length;
+    const n = here().filter(x => x.status === 'new').length,
+      mine = mineNow().length;
     // Scan right here (Dec 9, the counter moment): the book's title and ISBN drop into the box.
     const camBox = h('div', { class: 'camwrap' });
     const scanned = async code => {
@@ -905,6 +917,16 @@
         { class: 'small muted' },
         h('a', { href: '#/jot' }, 'More room: name, phone, or talk'),
         ' · ',
+        kiosk()
+          ? ''
+          : [
+              h(
+                'a',
+                { href: '#/jot/mine', class: 'mysavedlink' + (mine ? '' : ' muted') },
+                '📝 Saved by you today (' + mine + ')',
+              ),
+              ' · ',
+            ],
         h('a', { href: '#/cwant', class: 'havelink' }, '🔎 Do we have it?'),
         n && A.viewOn('wants') ? [' · ', h('a', { href: '#/wants' }, n + ' waiting to sort')] : null,
       ),
@@ -1124,9 +1146,7 @@
     // it looked unfinished. This list is notes to sort; saved orders and holds are named once, with where they are.
     const isReq = x => +x.paid > 0 || x.hold || !!x.needBy;
     // Council r54 (zv140): what I saved today, each with Remove, so a wrong save can be taken back after the toast is gone
-    const mineToday = here()
-      .filter(x => x.status === 'new' && x.by === A.me() && Date.now() - new Date(x.at) < 12 * 36e5)
-      .slice(0, 10);
+    const mineToday = mineNow().slice(0, 10);
     if (mineToday.length && !kiosk())
       v.append(
         h(
@@ -1146,7 +1166,13 @@
                   null,
                   x.text,
                   x.name ? ' · ' + x.name : '',
-                  h('span', { class: 'small muted' }, ' · ' + A.fmtTime(x.at)),
+                  h(
+                    'span',
+                    { class: 'small muted' },
+                    ' · ' +
+                      A.fmtTime(x.at) +
+                      (isReq(x) ? ' · in Customer pickup' : " · on the owner's list to sort (you can still see it here)"),
+                  ),
                 ),
                 ' ',
                 h(
@@ -1182,6 +1208,18 @@
           ),
         ),
       );
+    // council r80: the link from Today and from the save message lands here
+    if (A.param() === 'mine') {
+      if (!mineToday.length) v.append(h('p', { class: 'card soft mysaved' }, 'Nothing saved by you today yet.'));
+      setTimeout(() => {
+        const el = document.querySelector('main .mysaved');
+        if (el) {
+          el.setAttribute('tabindex', '-1');
+          el.scrollIntoView({ block: 'start' });
+          el.focus({ preventScroll: true });
+        }
+      }, 80);
+    }
     const allNew = here().filter(x => x.status === 'new'),
       reqs = allNew.filter(isReq),
       mine = allNew.filter(x => !isReq(x)).slice(0, 8);
