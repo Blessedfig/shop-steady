@@ -714,7 +714,7 @@
   // Round 19 (zv109, council r26): the one-line box on Today saved "…paid 10, needed in 2 weeks" as a plain note with
   // no deposit and no date. When the words mention money or a date, it opens this form with what was typed instead.
   A.startWant = o => {
-    draft = Object.assign(blankDraft(), o || {}, { fromQuick: true });
+    draft = Object.assign(blankDraft(), { fromQuick: true }, o || {});
     keepDraft();
     A.go('wantbook');
   };
@@ -861,7 +861,8 @@
       setTimeout(keepDraft, 0);
     });
     v.addEventListener('change', () => setTimeout(keepDraft, 0));
-    if (d.fromQuick)
+    // round 27 (zv139, zv142, council r51): only when what came over really has a deposit or a date
+    if (d.fromQuick && (+d.paid > 0 || d.needBy))
       v.append(
         h(
           'p',
@@ -1030,6 +1031,15 @@
       placeholder: 'Phone or email (needed with a deposit)',
       'aria-label': 'Phone or email',
     });
+    // council r51: a deposit with no name yet is flagged on the box itself, not left silently empty
+    if (+d.paid > 0)
+      [name, contact].forEach(i => {
+        if (!i.value.trim()) {
+          i.classList.add('needed');
+          i.setAttribute('aria-invalid', 'true');
+          i.placeholder = (i === name ? 'Name needed: ' : 'Phone needed: ') + 'a deposit was taken';
+        }
+      });
     // Keep what's typed through a redraw (bot playtest round 2: picking the date wiped the title, name and phone).
     ta.addEventListener('input', () => (d.ask = ta.value));
     name.addEventListener('input', () => (d.name = name.value));

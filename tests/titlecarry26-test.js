@@ -33,6 +33,15 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/#\/wantbook/.test(await page.evaluate(() => location.hash)), 'it opens the order form');
   const carried = await page.evaluate(() => [...document.querySelectorAll('main input, main textarea')].some(i => /Zzqx Mango Street/.test(i.value)) || /Zzqx Mango Street/.test(document.querySelector('main').innerText));
   ok(carried, 'the title typed in Do we have it? is already in the order form');
+  ok(!/mentions a deposit or a date/.test(await page.locator('main').innerText()), 'round 27: no "you typed a deposit or a date" warning when nothing like that came over');
+  // round 27 (zv141): a title before "special order" is the title, not the customer
+  const o1 = await page.evaluate(() => SSApp.orderFrom('Demon Copperhead special order $15 dep pd'));
+  ok(o1.name === '' && o1.ask === 'Demon Copperhead' && o1.paid === 15, 'the book is the title, not the name: ' + JSON.stringify(o1));
+  ok(await page.evaluate(() => ['Dune special order $10 dep', 'Educated special order'].every(t => { const o = SSApp.orderFrom(t); return !o.name && /Dune|Educated/.test(o.ask); })), 'one-word titles before "special order" stay titles');
+  await page.evaluate(() => { localStorage.removeItem('ss-wantdraft'); SSApp.startWant(SSApp.orderFrom('Demon Copperhead special order $15 dep pd')); }); await page.waitForTimeout(800);
+  ok(await page.evaluate(() => { const n = document.querySelector('input[aria-label="Customer name"]'); return !!n && n.value === '' && /Name needed/.test(n.placeholder) && n.getAttribute('aria-invalid') === 'true'; }), 'council r51: the blank name box says "Name needed" when a deposit came over');
+  const o2 = await page.evaluate(() => SSApp.orderFrom('Tou Vang special order Wings of Fire 3, 10 deposit'));
+  ok(o2.name === 'Tou Vang' && /Wings of Fire 3/.test(o2.ask), 'a real name before "special order" with a title after it still reads as the name: ' + JSON.stringify(o2));
   // the Waiting for an OK line shows the phone and the deposit
   await page.evaluate(() => { const s = SSApp.state(); s.wants = s.wants || { list: [] }; s.wants.list.unshift({ id: 'q1', site: s.site, by: 'Jayden', via: 'order request', status: 'request', text: 'The Hobbit', title: 'The Hobbit', name: 'Tom', contact: '715-555-0199', paid: 5, price: 18, at: new Date().toISOString() }); SSApp.save(true); localStorage.removeItem('ss-wantdraft'); location.hash = '#/home'; SSApp.route(); });
   await page.waitForTimeout(300);

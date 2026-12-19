@@ -1301,3 +1301,4 @@ a.qstype{text-decoration:none}
 .rw-marked li.rw-mine{border-color:var(--amber);color:var(--ink)}
 .rw-marked .rw-tags{display:flex;gap:.3rem;margin-bottom:.35rem}
 .rw-marked .rw-best .chip.calm{background:var(--calm);color:#fff}
+input.needed{border:2px solid var(--brandy, #b5651d)}input.needed::placeholder{color:#7a3e0e;opacity:1}

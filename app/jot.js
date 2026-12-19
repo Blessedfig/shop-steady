@@ -411,11 +411,15 @@
       }
     }
     let text = s.text,
-      nm = s.name || '';
+      nm = s.name || '',
+      guessed = false; // a name read from "X special order" (it may really be the title: zv141)
     // "Tou Vang special order, 10 deposit, needs in 10 days": the name before "special order" / "wants"
     if (!nm) {
       const n2 = text.match(/^([A-Z][\w'’-]+(?:\s[A-Z][\w'’-]+)?)\s+(?:special order|wants|needs|would like)\b/);
-      if (n2) nm = n2[1];
+      if (n2) {
+        nm = n2[1];
+        guessed = true;
+      }
     }
     // the money and date words are in their own fields now: keep the book words
     text = text
@@ -453,6 +457,12 @@
         .slice(nm.length)
         .replace(/^[\s,:-]+/, '')
         .trim();
+    // Round 27 (zv141, council r51): "Demon Copperhead special order $15 dep pd" filed the deposit under the book's
+    // name. A guessed name that leaves no title is the title.
+    if (guessed && !text.replace(/[\s,.;:-]+/g, '')) {
+      text = nm;
+      nm = '';
+    }
     return {
       ask: text || s.text,
       name: nm,
