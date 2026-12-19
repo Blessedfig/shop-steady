@@ -29,7 +29,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // 1. ring up a cash sale on the real register
   await open('staff', '#/home');
-  ok(await page.locator('main a[href="#/ringup"]').count() > 0, 'Front desk home has a "Ring up a sale" button (under More)');
+  ok(await page.locator('main a[href="#/ringup"]').count() > 0, 'Front desk home has a "Ring up a sale" button (a main tile since round 15)');
   await open('staff', '#/ringup');
   let t = await txt();
   ok(/Tap Checkout/.test(t) && /Tap Cash/.test(t) && /Tap Accept/.test(t) && /Count the change into their hand/.test(t), 'cash steps name the register\'s buttons: Checkout, Cash, Accept, then count back the change');

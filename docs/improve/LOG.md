@@ -286,3 +286,9 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES (also Store rules + I need the owner; Ask the owner stays first; big targets; re-run old searches). Built.
 - Built: SSApp.findSituations (word starts, title + everyday words weighted) used by Need a decision? search; SSApp.readyAnswers on How we do it here (no hit) and I need the owner (as you type); Store rules empty state points to Need a decision?. Test readyans19. sw v194.
 - Next: Ring up a sale on Home's main list (zv92, zv94); say/sign/write wording for Deaf staff (zv93); Day 7 "what's left" short list (zv92-94).
+
+### Dec 19 (app day, fix 11): Ring up a sale on Home
+- Evidence: zv92 (320px, ADHD) and zv94 (dyslexia) hunted for Ring up a sale under the closed "More" section.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES (first or second; maybe drop a low-use tile; retest at 320px). Built second; kept Need a decision? (answer hub), so 9 tiles.
+- Built: shell.js SIMPLE gets ringup second. Test ringtile19 (320px). sw v195.
+- Next: say/sign/write wording for Deaf staff (zv93); Day 7 "what's left" short list (zv92-94).
