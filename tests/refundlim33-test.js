@@ -43,6 +43,14 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok((await nref()) === 1 && (await page.locator('.toast button', { hasText: 'Record it again' }).count()) === 1, 'a second tap adds nothing and offers "Record it again"');
   await page.locator('.toast button', { hasText: 'Record it again' }).click(); await page.waitForTimeout(400);
   ok((await nref()) === 2, '"Record it again" records a second one');
+  // round 36 (zv178, council r77): after a reload the same refund (same note) is still caught, and Undo names it
+  const again = async () => { await page.reload(); await page.waitForTimeout(900); await page.evaluate(() => { SSApp.state().tier = 'staff'; location.hash = '#/away/refund'; SSApp.route(); }); await page.waitForTimeout(700);
+    await page.fill('main input[aria-label="Amount in dollars"]', '32'); await page.locator('main label.f', { hasText: 'Note' }).locator('input, textarea').first().fill('Returned Dune paperback');
+    await page.locator('main button', { hasText: 'Check and tell the owner' }).first().click(); await page.waitForTimeout(500); };
+  await again(); ok((await nref()) === 3, 'a new note is a new refund');
+  ok(await page.locator('main button', { hasText: /Not doing it\? Undo this \$32(\.00)? \(\d/ }).count() === 1, 'the Undo names the amount and time');
+  await again(); ok((await nref()) === 3 && /already recorded at \d/.test(await page.locator('body').innerText()), 'the same refund after a reload is not added twice');
+  ok(await page.evaluate(() => { const st = SSApp.state(); return !!(st.handbook[st.site].awayLog || []).find(x => x.again); }), '"Record it again" is marked for the owner');
   await shot('refundlim33');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();

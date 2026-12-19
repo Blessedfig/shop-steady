@@ -114,6 +114,7 @@
   // ---------- staff: tap the situation ----------
   function answerFor(sit){
     const [id, ic, t, kind, key] = sit, a = AW(), lim = a.lim, box = h('div',{class:'card away',role:'status'}, h('h2',null, h('span',{'aria-hidden':'true'}, ic+' '), t));
+    const hm = s => new Date(s).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
     const log = (o) => { const e = Object.assign({id:'w'+uid(), at:new Date().toISOString(), by:A.me(), sit:id, seen:false}, o); HB().awayLog.unshift(e); HB().awayLog.splice(200); A.save(); return e; };
     const ownerLc = () => owner() === 'The owner' ? 'the owner' : owner();
     const escal = awayNow() ? 'Ask '+inCharge()+' (call or text). If they can\'t be reached, tell the customer: "I\'ll have '+owner()+' get back to you by '+(a.until ? A.fmtDate(a.until) : 'the next business day')+'." Take their name and number below.'
@@ -125,7 +126,7 @@
       // Round 19 (zv108, zv110, council r24): the over-limit result was wiped by the next redraw a few seconds later, so
       // "Send to the owner" vanished. The result is drawn from the saved entry, every time, until it's sent or undone.
       const showRes = entry => { const v = entry.amt, ok = entry.ok, n = entry.note || '';
-        const undo = h('button',{class:'btn quiet sm',type:'button',onclick:e => { entry.undone = new Date().toISOString(); A.save(); e.currentTarget.replaceWith(h('span',{class:'small',role:'status'},'Undone. The owner sees it was taken back.')); }}, 'Not doing it? Undo');
+        const undo = h('button',{class:'btn quiet sm',type:'button',onclick:e => { entry.undone = new Date().toISOString(); A.save(); e.currentTarget.replaceWith(h('span',{class:'small',role:'status'},'Undone. The owner sees it was taken back.')); }}, 'Not doing it? Undo this '+(entry.amt ? fmtLim(key, entry.amt)+' ' : '')+'('+hm(entry.at)+')');
         if (key === 'refund' && entry.how === 'elsewhere') return out.replaceChildren(h('div',{class:'msg err'}, h('b',null,'No refund: it wasn\'t bought here. '), 'See the answer above for what to say. ', undo));
         if (ok){ const yes = key !== 'refund' ? 'Yes, go ahead. ' : entry.how === 'full' ? 'Yes, refund it the way they paid. ' : entry.how === 'credit' ? 'Yes, as store credit (not cash). ' : 'Yes, up to the limit. Answer the questions above first: they say whether it\'s a refund or store credit. ';
           return out.replaceChildren(h('div',{class:'msg',role:'status'}, h('b',null,yes), 'It\'s written down for the owner to see. Nobody needs to call anyone. ', undo)); }
@@ -141,10 +142,12 @@
         h('div',{class:'grid g2'}, h('label',{class:'f'}, key === 'discount' ? 'How much off (%)' : 'How much', amt), h('label',{class:'f'},'Note', note)),
         h('button',{class:'btn',type:'button',onclick:e => { const v = +amt.value || 0; if (!v) return toast('Enter the amount');
           // Round 34 (zv167, council r73): a second tap after the page grew recorded the same decision twice.
-          const prev = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]);
-          const rec = () => { const entry = log({amt:v, note:note.value.trim(), ok:v <= L, lim:L, how:rh.v || null}); lastRes[id] = entry.id; showRes(entry); };
-          if (prev && !prev.undone && prev.amt === v && (prev.how || null) === (rh.v || null) && Date.now() - Date.parse(prev.at) < 5 * 6e4){ showRes(prev);
-            return A.undoToast('This '+fmtLim(key, v)+' was already recorded a moment ago, so it wasn\'t added twice. A second one (another item)?', rec, 12000, 'Record it again'); }
+          // Round 36 (zv178, council r77): the guard lived in memory, so after a reload the same $20 went on the list twice.
+          // It now reads the saved list: same situation, person and amount, same note (or, with no note, same answer), 10 minutes.
+          const nt = note.value.trim(), prev = HB().awayLog.find(x => x.sit === id && x.by === A.me() && !x.undone && x.amt === v && Date.now() - Date.parse(x.at) < 10 * 6e4 && (nt || x.note ? (x.note || '') === nt : (x.how || null) === (rh.v || null)));
+          const rec = again => { const entry = log(Object.assign({amt:v, note:nt, ok:v <= L, lim:L, how:rh.v || null}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); };
+          if (prev){ lastRes[id] = prev.id; showRes(prev);
+            return A.undoToast('This '+fmtLim(key, v)+' was already recorded at '+hm(prev.at)+', so it wasn\'t added twice. A second one (another item)?', () => rec(true), 12000, 'Record it again'); }
           rec(); const b = e.currentTarget; b.disabled = true; setTimeout(() => { b.disabled = false; }, 1500); }},'Check and tell the owner'), h('p',{class:'small muted'},'Tapping it checks the limit and writes your decision on the owner\'s list.'), out);
       const rid = key === 'refund' ? 'returns' : key === 'discount' ? 'discount' : null, r = rid && A.storeRules && A.storeRules().find(x => x.sid === rid);
       if (key === 'refund') box.insertBefore(returnHelp(r, Object.assign(rh, {lim:L, amt})), box.children[1]);
@@ -292,7 +295,7 @@
     if (!L.length){ c.append(h('p',{class:'small muted'},'Nothing yet. Every decision staff make here shows up in this list.')); return c; }
     const sitT = id => (R.SITUATIONS.find(s => s[0] === id) || [null, '', id])[2];
     c.append(h('div',{class:'list'}, L.slice(0, 30).map(x => h('div',{class:'item'+(x.seen ? ' muted' : '')},
-      h('span',{class:'small muted'}, A.fmtTime(x.at)+' · '+x.by+' · '+sitT(x.sit)+(x.undone ? ' · taken back (undone)' : '')), h('p',null, (x.amt ? (x.ok ? '✓ ' : '⚠ over limit · ')+fmtLim((R.SITUATIONS.find(s => s[0] === x.sit) || [])[4], x.amt)+' · ' : '')+(x.note || '')),
+      h('span',{class:'small muted'}, A.fmtTime(x.at)+' · '+x.by+' · '+sitT(x.sit)+(x.undone ? ' · taken back (undone)' : '')+(x.again ? ' · recorded again on purpose (same amount minutes before)' : '')), h('p',null, (x.amt ? (x.ok ? '✓ ' : '⚠ over limit · ')+fmtLim((R.SITUATIONS.find(s => s[0] === x.sit) || [])[4], x.amt)+' · ' : '')+(x.note || '')),
       !x.seen ? h('button',{class:'linkbtn small',type:'button',onclick:() => { x.seen = new Date().toISOString(); A.save(); A.route(); }},'Seen') : null))),
       open.length > 1 ? h('button',{class:'btn ghost sm',type:'button',onclick:() => { open.forEach(x => x.seen = new Date().toISOString()); A.save(); A.route(); }},'Mark all seen') : '',
       h('p',{class:'small muted'},'If the same question keeps coming up, make it a store rule or raise the limit, and it stops reaching you.'));

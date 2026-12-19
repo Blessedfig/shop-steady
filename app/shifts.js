@@ -237,6 +237,9 @@
   A.clockState = () => { if (!myClockOn()) return null; const per = mePerson();
     return {in:!!openPunch(per), shiftToday:sched().some(s => s.date === today() && s.who === per.n), card:big => myClockCard(big)}; };
   A.clockShared = () => sharedDevice();
+  // Round 36 (zv175, council r77): a "Clock in now" button that only opened the clock page left a fast tapper clocked out.
+  // One tap clocks in on the person's own phone; '' = done, else the reason it didn't.
+  A.clockInNow = () => { if (!myClockOn()) return 'This device asks for a PIN. Clock in on the clock page.'; const per = mePerson(); if (!per) return 'No clock card for you yet.'; return clockIn(per, 'phone'); };
   // Round 32 (zv162, zv160; council r69): anyone could turn a shared tablet's PINs off in one tap, and the switch said
   // "my own phone", which a store laptop isn't. Now it takes a manager's or the owner's PIN every time (a signed-in
   // session may be left open on a shared device); no PIN at hand goes to the owner, already written.
