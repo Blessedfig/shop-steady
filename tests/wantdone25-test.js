@@ -37,6 +37,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // a plain note doesn't count either
   await page.evaluate(() => { const s = SSApp.state(); s.wants.list.unshift({ id: 'o2', site: s.site, by: SSApp.me(), status: 'new', text: 'likes mysteries', at: new Date().toISOString() }); SSApp.save(true); });
   d = await done(); ok(!d.auto, 'a plain note is not an order');
+  // round 29 (zv147, zv150): their own hold with a deposit is a hold, not an order
+  await page.evaluate(() => { const s = SSApp.state(); s.wants.list.unshift({ id: 'o2h', site: s.site, by: SSApp.me(), status: 'new', hold: true, holdUntil: '2026-12-25', paid: 5, text: 'The Hobbit', at: new Date().toISOString() }); SSApp.save(true); });
+  d = await done(); ok(!d.auto, 'a hold (even with a deposit) does not tick "Take an order"');
   // their own saved order: ticks
   await page.evaluate(() => { const s = SSApp.state(); s.wants.list.unshift({ id: 'o3', site: s.site, by: SSApp.me(), via: 'order request', status: 'request', text: 'Wings of Fire 1', needBy: '2026-12-30', at: new Date().toISOString() }); SSApp.save(true); });
   d = await done(); ok(d.auto, 'their own saved order ticks it');

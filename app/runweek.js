@@ -38,7 +38,7 @@
   };
   // Round 25 (zv133, council r44): "Take an order" ticked when the screen was opened, with the order still unfinished.
   // Now it ticks once this person saved a customer order (from the order form or the Today box, with a date or deposit).
-  const orderSaved = c => ((S().wants || {}).list || []).some(x => x.site === S().site && first(x.by) === first(c.who) && x.status !== 'declined' && (x.via === 'order request' || +x.paid > 0 || !!x.needBy));
+  const orderSaved = c => ((S().wants || {}).list || []).some(x => x.site === S().site && first(x.by) === first(c.who) && x.status !== 'declined' && x.status !== 'removed' && !x.hold && (x.via === 'order request' || +x.paid > 0 || !!x.needBy));
   const roomDone = id => c => { const r = ((c.plan.wk || {}).rooms || {})[id]; return !!(r && r.at); };
   const T = (id, t, why, href, min, o) => Object.assign({ id, t, why, href, min }, o || {});
 
@@ -133,7 +133,9 @@
   function ask(p, why, gap) {
     const w = wk(p), day = dayOf(p), k = askKey(why), same = k && w.asks.find(a => a.day === day && askKey(a.why) === k);
     if (same) { if (gap && !same.gap) { same.gap = true; A.save(); } return; }
-    w.asks.push(Object.assign({ at: new Date().toISOString(), day, why: String(why || '').replace(/^TODAY: /, '').slice(0, 1000) }, gap ? { gap: true } : {}));
+    // Round 29 (zv148, council r60): a pay fix ("TIME FIX: I forgot to clock in…") is logged on its own line, not as needing the owner.
+    const wy = String(why || '').replace(/^TODAY: /, '');
+    w.asks.push(Object.assign({ at: new Date().toISOString(), day, why: wy.slice(0, 1000) }, gap ? { gap: true } : {}, /^TIME FIX:/.test(wy) ? { timefix: true } : {}));
     A.save();
   }
   function helped(p) { const w = wk(p), d = isoDay(new Date()); w.helped[d] = (+w.helped[d] || 0) + 1; A.save(); }
@@ -160,8 +162,8 @@
     const o = w.pass[3] || {};
     rows.push(o.tried ? { k: 'orders', t: 'Customer orders right', v: (o.right || 0) + ' of ' + o.tried, pct: Math.min(1, (o.right || 0) / o.tried) } : { k: 'orders', t: 'Customer orders right', v: 'Not checked yet', pct: null });
     // Round 8: a question the app had no answer for is the app's gap, not the person's, so it isn't scored.
-    const calls = w.asks.length, gaps = w.asks.filter(a => a.gap).length, late = w.asks.filter(a => a.day >= DAYS.length - 2 && !a.gap).length;
-    rows.push({ k: 'calls', t: 'Times the owner was needed', v: calls + ' in all · ' + late + ' on days 6 and 7' + (gaps ? ' · ' + gaps + ' the app had no answer for (not counted)' : ''), pct: late || st.cur >= DAYS.length - 2 || st.finished ? Math.max(0, 1 - Math.max(0, late - w.lim.calls) * 0.2) : null,
+    const fixes = w.asks.filter(a => a.timefix).length, asks = w.asks.filter(a => !a.timefix), calls = asks.length, gaps = asks.filter(a => a.gap).length, late = asks.filter(a => a.day >= DAYS.length - 2 && !a.gap).length;
+    rows.push({ k: 'calls', t: 'Times the owner was needed', v: calls + ' in all · ' + late + ' on days 6 and 7' + (gaps ? ' · ' + gaps + ' the app had no answer for (not counted)' : '') + (fixes ? ' · ' + fixes + ' time fix' + (fixes === 1 ? '' : 'es') + ' sent (not counted)' : ''), pct: late || st.cur >= DAYS.length - 2 || st.finished ? Math.max(0, 1 - Math.max(0, late - w.lim.calls) * 0.2) : null,
       note: 'Ask as much as you like on days 1 to 5: that is how anyone learns, and every question shows the owner what to write down. Only days 6 and 7 are scored, to show how much less the owner is needed by the end.' });
     const lessons = COURSES.filter(c => trained(c)(ctx)).length + (cashOk(ctx) ? 1 : 0);
     rows.push({ k: 'lessons', t: 'Lesson checks passed', v: lessons + ' of ' + (COURSES.length + 1), pct: lessons / (COURSES.length + 1) });
