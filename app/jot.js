@@ -39,6 +39,8 @@
   // "Abby wants I Have No Mouth by Harlan Ellison 715-555-0100" -> name, what, contact. Anything it can't split stays in the note.
   const PHONE = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/,
     EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
+  // council r42: title words after a comma ("Dune, Part One") are not a customer's name
+  const NOTNAME = /^(part|book|vol|volume|the|a|an|box|set|season|series|edition|deluxe|special|collector'?s?)\b/i;
   function split(text, name, contact) {
     let t = String(text || '')
         .replace(/\s+/g, ' ')
@@ -64,7 +66,7 @@
     // "Iron Flame by Rebecca Yarros - Barb 715-555-0142": a name typed just before the phone, after a dash, comma or "for"
     if (!n && c) {
       const m = t.match(/^(.+?)\s*(?:[-–—,;]|\bfor\b)\s*([A-Z][\w'’-]+(?:\s[A-Z][\w'’-]+)?)[\s,.;-]*$/);
-      if (m && !/\bby$/i.test(m[1].trim())) {
+      if (m && !/\bby$/i.test(m[1].trim()) && !NOTNAME.test(m[2])) {
         n = m[2];
         t = m[1];
       }
@@ -169,7 +171,7 @@
   // Money or a date in the words (round 19, zv109) and what they say (round 21, zv116: "10 deposit" and a name before
   // "special order" were missed). Shared by the box on Today and the "More room" page.
   const MD =
-    /\$\s?\d|\b(deposit|paid|prepaid|pre-paid|special order|needed? (it )?by|in \d+ (days?|weeks?)|next (week|month)|(by|next) (mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
+    /\$\s?\d|\b(deposit|dep|pd|paid|prepaid|pre-paid|special order|needed? (it )?by|in \d+ (days?|weeks?)|next (week|month)|(by|next) (mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
   // Round 22 (zv120, council r34): a hold is a book on our shelf, kept behind the counter. It was saved as an order.
   const HOLD =
     /\b(hold|holding|put (it |this |them )?(aside|back)|set (it |this |them )?aside|save (it|this|them) for|until payday|till payday)\b/i;
@@ -291,7 +293,15 @@
     };
     return el;
   }
+  // Round 24 (zv129): counter shorthand. "$15 dep pd", "dep $15", "pd 10" read as a deposit, and the words leave the title.
+  const shorthand = v =>
+    String(v || '')
+      .replace(/\bdep(?:osit)?\.?\s*(?:pd|paid)\b\.?/gi, 'deposit')
+      .replace(/\bdep\b\.?/gi, 'deposit')
+      .replace(/\b(?:pd|ppd)\b\.?/gi, 'paid');
+  A.jotShorthand = shorthand;
   function orderFrom(v, name, contact) {
+    v = shorthand(v);
     const s = split(v, name, contact);
     // Round 22 (zv120): "boxed set 32 dollars, 10 dollar deposit" filled 32. The amount next to the word wins; a lone
     // amount counts only when it is the only one typed.
@@ -355,8 +365,9 @@
       .replace(/[\s,.;-]+$/, '')
       .trim();
     if (!nm) {
-      const n3 = text.match(/\s(?:for|-)\s([A-Z][\w'’-]+(?:\s[A-Z][\w'’-]+)?)$/);
-      if (n3 && s.contact) {
+      const n3 = text.match(/(?:\s(?:for|-)\s|,\s*)([A-Z][\w'’-]+(?:\s[A-Z][\w'’-]+)?)$/); // round 24: "Dune, Maria Lopez, 715…" too
+      // council r42: "Dune, Part One" is a title, not a name
+      if (n3 && s.contact && !NOTNAME.test(n3[1])) {
         nm = n3[1];
         text = text.slice(0, n3.index).trim();
       }
@@ -575,10 +586,36 @@
       box.focus();
     };
     if (A.scanner) A.scanner.listen(box, scanned);
+    // Round 24 (zv129): an order left half done on "A book we don't have" (maybe with a deposit) shows here until it is
+    // finished, so ← Home never hides it.
+    let wd = null;
+    try {
+      wd = A.wantDraft
+        ? A.wantDraft()
+        : (o => (o && Date.now() - o.at < 12 * 36e5 && (o.ask || o.title || +o.paid > 0) ? o : null))(
+            JSON.parse(localStorage.getItem('ss-wantdraft') || 'null'),
+          );
+    } catch (e) {}
+    const unfinished = wd
+      ? h(
+          'div',
+          { class: 'card ' + (+wd.paid > 0 ? 'warn' : 'soft') + ' wantdraft', role: 'note' },
+          h(
+            'p',
+            null,
+            h('b', null, 'Unfinished order: '),
+            wd.title || wd.ask || 'no title yet',
+            wd.name ? ' · for ' + wd.name : '',
+            +wd.paid > 0 ? ' · $' + (+wd.paid).toFixed(2) + ' deposit taken' : '',
+          ),
+          h('a', { class: 'btn sm', href: '#/wantbook' }, 'Finish it ›'),
+        )
+      : null;
     return h(
       'div',
       { class: 'card soft jotcard' },
       h('b', { class: 'jothead' }, 'A customer wants…'),
+      unfinished,
       h(
         'div',
         { class: 'quickjot' },

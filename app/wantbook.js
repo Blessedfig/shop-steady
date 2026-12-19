@@ -686,7 +686,7 @@
   const oldDraft = () => {
     try {
       const o = JSON.parse(localStorage.getItem(DKEY) || 'null');
-      return o && Date.now() - o.at < 12 * 36e5 && (o.ask || o.name || o.contact || o.needBy) ? o : null;
+      return o && Date.now() - o.at < 12 * 36e5 && (o.ask || o.name || o.contact || o.needBy || +o.paid > 0) ? o : null;
     } catch (e) {
       return null;
     }
@@ -706,6 +706,11 @@
     list: 0,
     typed: {},
   });
+  // Round 24 (zv129): an order left half done (with a deposit typed) was out of sight after ← Home. Today shows it.
+  A.wantDraft = () => {
+    const o = draft && (draft.ask || draft.title || +draft.paid > 0) ? draft : oldDraft();
+    return o && (o.ask || o.title || +o.paid > 0) ? o : null;
+  };
   // Round 19 (zv109, council r26): the one-line box on Today saved "…paid 10, needed in 2 weeks" as a plain note with
   // no deposit and no date. When the words mention money or a date, it opens this form with what was typed instead.
   A.startWant = o => {
@@ -1954,6 +1959,7 @@
       'aria-label': 'Deposit taken now, in dollars',
       oninput: e => {
         d.paid = Math.max(0, +e.target.value || 0);
+        keepDraft(); // round 24 (zv129): money typed here survives ← Home and a reload
       },
     });
     return h(
