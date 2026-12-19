@@ -40,6 +40,13 @@ jobs:
         run: node shop-steady/tests/reorder-test.js
       - name: Order a book for a customer (needed-by, used, staff limits)
         run: node shop-steady/tests/wantbook-test.js
+      - name: Shopify POS buttons (shared rules up to date, pos-api backend, button helpers, bundles)
+        run: |
+          node shop-steady/tools/build-shared.js --check
+          node --experimental-strip-types --no-warnings shop-steady/tests/pos-api-fn-test.mjs
+          node shop-steady/tests/shopify-ext-test.mjs
+          npm install --silent --no-save --prefix /tmp/posb esbuild preact @preact/signals @shopify/ui-extensions@2026.10
+          node shop-steady/tools/bundle-pos.js /tmp/posb/node_modules
       - name: Emotes (6 cast x 6 faces)
         run: node shop-steady/tests/emote-test.js
       - name: Phone order line tests

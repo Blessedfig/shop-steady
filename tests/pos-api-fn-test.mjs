@@ -1,0 +1,90 @@
+// Run: node --experimental-strip-types tests/pos-api-fn-test.mjs   (Node 22+)
+// The "pos-api" Edge Function (Shopify POS buttons) with a fake database, a fake Open Library and Shopify-style session
+// tokens: only our app's tokens for this store get in; a spoken ask becomes a quote with shipping, margin, arrival and the
+// read-back; stock check finds by ISBN and by words; save puts the request on the shared "wants" list.
+import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+
+// ---------- fakes ----------
+const DB = {
+  shopify_conn: [{ id: 1, shop: 'blessed-fig.myshopify.com' }],
+  app_docs: [{ key: 'listorders', version: 3, data: { main: { set: { target: 0.5, channels: {}, deposit: 0.5 } } } }, { key: 'wants', version: 7, data: { list: [{ id: 'old', title: 'Old one' }] } }],
+  shopify_variants: [
+    { product_title: 'Red Rising', variant_title: 'Default Title', price: 18.99, available: 2, barcode: '9780345539786', sku: '', status: 'ACTIVE' },
+    { product_title: 'Spy x Family, Vol. 3', variant_title: 'Default Title', price: 9.99, available: 0, barcode: '9781974718214', sku: '', status: 'ACTIVE' }],
+};
+function q(table) {
+  let rows = (DB[table] || []).slice(); const st = { table, write: null };
+  const api = {
+    select() { return api; }, eq(k, v) { rows = rows.filter(r => r[k] === v); st.eq = st.eq || []; st.eq.push([k, v]); return api; },
+    or(expr) { const alts = expr.split(',').map(x => x.split('.eq.')); rows = rows.filter(r => alts.some(([k, v]) => String(r[k]) === v)); return api; },
+    ilike(k, pat) { const w = pat.replace(/%/g, '').toLowerCase(); rows = rows.filter(r => String(r[k]).toLowerCase().includes(w)); return api; },
+    order() { return api; }, limit(n) { rows = rows.slice(0, n); return api; },
+    single() { return Promise.resolve({ data: rows[0] || null }); }, maybeSingle() { return Promise.resolve({ data: rows[0] || null }); },
+    then(res) { return Promise.resolve({ data: rows }).then(res); },
+    update(v) { const f = []; const u = { eq(k, val) { f.push([k, val]); return u; }, select() { const r = DB[table].find(x => f.every(([k, val]) => x[k] === val)); if (r) Object.assign(r, v); return Promise.resolve({ data: r ? [r] : [], error: null }); } }; return u; },
+    insert(v) { DB[table].push(v); return Promise.resolve({ error: null }); },
+  };
+  return api;
+}
+fs.writeFileSync('/tmp/pos-fake-sb.mjs', 'export const createClient = () => ({ from: globalThis.__fakeFrom });');
+globalThis.__fakeFrom = q;
+const SECRET = 'shpss_test_secret', CLIENT = 'client123';
+let handler = null;
+globalThis.Deno = { env: { get: k => ({ SHOPIFY_CLIENT_SECRET: SECRET, SHOPIFY_CLIENT_ID: CLIENT, SUPABASE_URL: 'x', SUPABASE_SERVICE_ROLE_KEY: 'y' })[k] }, serve: fn => { handler = fn; } };
+const realFetch = globalThis.fetch;
+globalThis.fetch = async url => {
+  if (String(url).includes('openlibrary.org')) return { json: async () => ({ docs: [
+    { title: 'The Wandering Inn', author_name: ['pirateaba'], isbn: ['9781982143695', '1982143692'], publisher: ['Simon & Schuster'], first_publish_year: 2022 },
+    { title: 'Wandering Inn fan guide', author_name: ['Someone'], isbn: [], publisher: [] }] }) };
+  return realFetch(url);
+};
+// build the module with test imports
+const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/pos-api/index.ts'), 'utf8')
+  .replace('"npm:@supabase/supabase-js@2"', '"/tmp/pos-fake-sb.mjs"').replace('"../_shared/orderrules.js"', '"/tmp/pos-orderrules.mjs"');
+fs.copyFileSync(path.join(ROOT, 'supabase/functions/_shared/orderrules.js'), '/tmp/pos-orderrules.mjs');
+fs.writeFileSync('/tmp/pos-api.mts', src);
+await import('/tmp/pos-api.mts');
+
+const b64u = b => Buffer.from(b).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+const tok = (o = {}) => { const h = b64u(JSON.stringify({ alg: 'HS256', typ: 'JWT' })), now = Math.floor(Date.now() / 1000);
+  const p = b64u(JSON.stringify(Object.assign({ iss: 'https://blessed-fig.myshopify.com/admin', dest: 'https://blessed-fig.myshopify.com', aud: CLIENT, sub: '42', exp: now + 60, nbf: now - 5 }, o)));
+  const sig = b64u(crypto.createHmac('sha256', o.__secret || SECRET).update(h + '.' + p).digest()); return h + '.' + p + '.' + sig; };
+const call = async (body, token = tok()) => { const r = await handler(new Request('https://fn/pos-api', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify(body) })); return { status: r.status, j: await r.json() }; };
+
+// ---------- who gets in ----------
+ok((await call({ action: 'stock', q: 'red' }, 'nope')).status === 401, 'no token: 401');
+ok((await call({ action: 'stock', q: 'red' }, tok({ __secret: 'other' }))).status === 401, 'token signed with another secret: 401');
+ok((await call({ action: 'stock', q: 'red' }, tok({ aud: 'someone-else' }))).status === 401, 'token for another app: 401');
+ok((await call({ action: 'stock', q: 'red' }, tok({ exp: Math.floor(Date.now() / 1000) - 100 }))).status === 401, 'expired token: 401');
+ok((await call({ action: 'stock', q: 'red' }, tok({ dest: 'https://other-store.myshopify.com' }))).status === 403, 'token for another store: 403');
+
+// ---------- stock check ----------
+let r = await call({ action: 'stock', q: '978-0-345-53978-6' });
+ok(r.status === 200 && r.j.items.length === 1 && r.j.items[0].here === 2 && r.j.items[0].price === 18.99, 'stock by ISBN with dashes: 2 here at $18.99');
+r = await call({ action: 'stock', q: 'spy family' });
+ok(r.j.items.length === 1 && r.j.items[0].here === 0 && /Spy x Family/.test(r.j.items[0].title), 'stock by words: Spy x Family, 0 here');
+
+// ---------- quote from spoken words ----------
+r = await call({ action: 'quote', text: 'she wants the first wandering inn by christmas, used is fine, for Heidi', list: 24.99 });
+const Q = r.j;
+ok(r.status === 200 && Q.isbn === '9781982143695' && Q.said.usedOk && Q.said.name === 'Heidi' && /^\d{4}-12-2[23]$/.test(Q.needBy), 'spoken ask -> ISBN from Open Library, used OK, name, needed-by Christmas');
+ok(Q.options.length >= 2 && Q.options.every(o => 'ship' in o && 'charge' in o && 'fit' in o), 'every option has shipping, a price to charge and in-time');
+ok(Q.options.some(o => o.used), 'used sellers listed because used is fine');
+ok(Q.price >= 24.99 && Math.abs(Q.deposit - Q.price / 2) < 0.01, 'price never under list; deposit = store setting (50%)');
+ok(/special order/.test(Q.readBack.text) && /Used books vary/.test(Q.readBack.text) === !!(Q.options.find(o => o.id === Q.pick) || {}).used, 'read-back has the statement (used line only for a used pick)');
+r = await call({ action: 'quote', text: 'red rising by pierce brown', isbn: '9780345539786' });
+ok(r.j.shelf && r.j.shelf.here === 2 && r.j.list === 18.99, 'already on the shelf: count shown, list price from Shopify');
+
+// ---------- save ----------
+r = await call({ action: 'save', req: { title: 'The Wandering Inn', isbn: '9781982143695', name: 'Heidi', contact: '715-555-0100', price: 24.99, deposit: 12.5, said: Q.readBack.text, agreed: true, pick: { id: 'faire', t: 'Faire', cost: 13.49 } } });
+const wants = DB.app_docs.find(x => x.key === 'wants');
+ok(r.j.ok && wants.version === 8 && wants.data.list[0].title === 'The Wandering Inn' && wants.data.list[0].status === 'request' && wants.data.list[0].via === 'Shopify POS' && wants.data.list[0].by === 'POS staff 42' && wants.data.list[1].id === 'old', 'save: request on top of the shared list, version bumped, staff id not name, old items kept');
+ok((await call({ action: 'save', req: {} })).status === 400, 'save without a title: 400');
+ok((await call({ action: 'nope' })).status === 400, 'unknown action: 400');
+DB.app_docs.find(x => x.key === 'wants').data.list.forEach(x => { x.site = x.site || 'main'; });
+r = await call({ action: 'summary' });
+ok(r.j.open.length === 1 && r.j.open[0].title === 'The Wandering Inn' && r.j.open[0].name === 'Heidi' && !('contact' in r.j.open[0]), 'summary for the admin page: open requests, no phone numbers');
+
+console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

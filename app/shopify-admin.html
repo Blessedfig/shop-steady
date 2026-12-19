@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Downtown Stube inside Shopify admin (the owner side). Christian, Dec 19 2026: "an overlay and integrate into the actual
+     owner side Shopify as well". Shopify opens this page in its admin when the owner clicks Apps > Downtown Stube.
+     App Bridge must load first; the api key is the app's Client ID (same as shopify-app/shopify.app.toml). -->
+<meta name="shopify-api-key" content="PASTE_CLIENT_ID_FROM_DEV_DASHBOARD">
+<script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
+<title>Downtown Stube</title>
+<style>
+  :root{--pine:#1f3d2b;--mustard:#d9a72b;--brandy:#b5562b;--ink:#1d1d1b;--paper:#fbf7ee;--line:#e4dccb}
+  *{box-sizing:border-box} body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--paper)}
+  main{max-width:860px;margin:0 auto;padding:16px}
+  h1{font-size:1.4rem;margin:.2rem 0} h2{font-size:1.1rem;margin:0 0 .5rem} .muted{color:#5c574d}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--pine);background:var(--pine);color:#fff;font-weight:600;text-decoration:none}
+  .btn.ghost{background:#fff;color:var(--pine)}
+  .item{border-top:1px solid var(--line);padding:10px 0} .item:first-child{border-top:0}
+  .warn{color:var(--brandy);font-weight:600}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+  .tiles a{display:block;min-height:64px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);text-decoration:none}
+  .tiles b{display:block}
+</style>
+</head>
+<body>
+<main>
+  <h1>Downtown Stube</h1>
+  <p class="muted">Your store's back room, inside Shopify. Day-to-day jobs are buttons in Shopify POS; the rest is here and in the full app.</p>
+  <div class="card" id="orders" aria-live="polite"><h2>Customer orders waiting for your OK</h2><p class="muted">Loading…</p></div>
+  <div class="card">
+    <h2>Open in Downtown Stube</h2>
+    <div class="tiles">
+      <a href="#" data-go="wantbook"><b>⚡ Order a book</b><span class="muted">Approve and place customer orders</span></a>
+      <a href="#" data-go="tobuy"><b>🧺 Running order list</b><span class="muted">Everything to order, per vendor</span></a>
+      <a href="#" data-go="stuckmap"><b>📍 Where people get stuck</b><span class="muted">Register jobs, by step</span></a>
+      <a href="#" data-go="posguide"><b>🧭 Guide me in POS</b><span class="muted">Returns, exchanges, gift cards</span></a>
+      <a href="#" data-go="checkout"><b>🧾 Checkout</b><span class="muted">Today's sales and receipts</span></a>
+      <a href="#" data-go="home"><b>🏠 Today</b><span class="muted">What needs you</span></a>
+    </div>
+    <p class="muted">These open the full app in a new tab (it keeps you signed in there).</p>
+  </div>
+  <div class="card">
+    <h2>On the register (Shopify POS)</h2>
+    <p>Add the <b>Customer order</b> and <b>Stock check</b> tiles: Shopify admin › Point of Sale › POS editor › smart grid › add tile › Apps › Downtown Stube.</p>
+  </div>
+</main>
+<script>
+// Shopify's App Bridge gives a signed token for this store (shopify.idToken()); the backend checks it like the POS buttons'.
+(function(){
+  const API = 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/pos-api';
+  const APP = new URL('./', location.href).href;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const money = n => n == null ? '?' : '$' + (+n).toFixed(2);
+  document.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); window.open(APP + '#/' + a.dataset.go, '_blank', 'noopener'); }));
+  async function load(){
+    const box = document.getElementById('orders');
+    if (!window.shopify || !shopify.idToken){ box.innerHTML = '<h2>Customer orders waiting for your OK</h2><p class="muted">Open this page from Shopify admin (Apps › Downtown Stube) to see your store here.</p>'; return; }
+    try {
+      const t = await shopify.idToken();
+      const r = await fetch(API, {method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer ' + t}, body:JSON.stringify({action:'summary'})});
+      const j = await r.json(); if (!r.ok || j.error) throw new Error(j.error || r.status);
+      const rows = (j.open || []).map(x => '<div class="item"><b>' + esc(x.title) + '</b> for ' + esc(x.name || '?') + ' · ' + money(x.price) + (x.deposit ? ' (deposit ' + money(x.deposit) + ')' : '') +
+        (x.needBy ? ' · needs it by ' + esc(x.needBy) : '') + '<br><span class="muted">' + (x.pick ? esc(x.pick.t) + ' · costs ' + money(x.pick.cost) + (x.pick.margin != null ? ' · ' + Math.round(x.pick.margin * 100) + '% margin' : '') + (x.pick.at ? ' · here about ' + esc(x.pick.at) : '') : 'no source picked') +
+        (x.via ? ' · from ' + esc(x.via) : '') + '</span>' + (x.pick && x.pick.margin != null && x.pick.margin < 0.5 ? ' <span class="warn">under 50%</span>' : '') + '</div>').join('');
+      box.innerHTML = '<h2>Customer orders waiting for your OK (' + (j.open || []).length + ')</h2>' + (rows || '<p class="muted">Nothing waiting.</p>') +
+        '<p class="muted">Last 30 days: ' + j.last30.asked + ' asked, ' + j.last30.declined + ' said no.</p><p><a class="btn" href="#" data-go2="wantbook">Approve in Downtown Stube</a></p>';
+      box.querySelector('[data-go2]').addEventListener('click', e => { e.preventDefault(); window.open(APP + '#/wantbook', '_blank', 'noopener'); });
+    } catch(e){ box.innerHTML = '<h2>Customer orders waiting for your OK</h2><p class="warn">Couldn\'t load them (' + esc(e.message) + '). The store\'s server may need the pos-api function deployed.</p>'; }
+  }
+  load();
+})();
+</script>
+</body>
+</html>

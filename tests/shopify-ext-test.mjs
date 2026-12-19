@@ -1,0 +1,28 @@
+// Run: node tests/shopify-ext-test.mjs
+// The plain-words helpers the Shopify POS buttons use (shopify-app/shared/api.js): talking to the backend, the quote
+// screen's choices and words, the deposit. The buttons themselves are checked by bundling them (tools in CI) and on a
+// real iPad (shopify app dev).
+import { call, optionLine, quoteView, depositFor, day, money } from '../shopify-app/shared/api.js';
+let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+
+ok(day('2026-12-24') === 'Thu Dec 24' && money(13.5) === '$13.50' && money(null) === '?', 'dates and money read plainly');
+ok(optionLine({t:'Faire', cost:13.49, ship:0, margin:0.46, at:'2027-01-02', fit:'late'}) === 'Faire · costs $13.49 with shipping · 46% margin (under 50%) · here about Sat Jan 2 · TOO LATE', 'one option in one line, flags under 50% and too late');
+ok(/type the price with shipping/.test(optionLine({t:'eBay (used)', cost:null})), 'an option without a price says to type it');
+const q = {ask:'The Wandering Inn', list:24.99, needBy:'2026-12-22', usedOk:true, pick:'prh', noneOk:false, noneInTime:false, shelf:{here:0},
+  options:[{id:'prh', t:'PRH', cost:12.5, ship:0, margin:0.5, at:'2026-12-21', fit:'ok', charge:24.99}, {id:'amazonFast', t:'Amazon fast', cost:16, ship:0, margin:0.36, at:'2026-12-20', fit:'ok', charge:31.99}]};
+let v = quoteView(q);
+ok(v.chosen.id === 'prh' && v.charge === 24.99 && /\$24\.99 new/.test(v.say) && v.others.length === 1 && !v.raised && v.tags.join() === 'Needs it by Tue Dec 22,Used is OK', 'recommended first, the words to say, the others below');
+v = quoteView(q, 'amazonFast');
+ok(v.chosen.id === 'amazonFast' && v.charge === 31.99 && v.raised, 'picking the fast one raises the price to keep the margin, and says so');
+ok(/2 on the shelf/.test(quoteView(Object.assign({}, q, {shelf:{here:2}})).shelf), 'on the shelf: walk them to it first');
+ok(/Nothing gets here by/.test(quoteView(Object.assign({}, q, {noneInTime:true})).warn), 'nothing in time: says so');
+ok(depositFor(24.99, 0.5) === 13 && depositFor(5, 2) === 5 && depositFor(31.99) === 16, 'deposit: whole dollars, never more than the price');
+
+// the backend call
+const fake = (status, body) => async () => ({ ok: status < 400, status, json: async () => body });
+ok((await call(async () => '', {})).error.includes('sign-in'), 'no Shopify token: plain message');
+ok((await call(async () => 't', {}, fake(403, {error:'wrong-store'}))).error.includes('different store'), 'server error codes become plain words');
+ok((await call(async () => 't', {}, async () => { throw new Error('offline'); })).error.includes('No internet'), 'offline: write it down and try again');
+const got = await call(async () => 'tok', {action:'stock'}, async (url, o) => ({ ok: true, status: 200, json: async () => ({ items: [], auth: o.headers.Authorization }) }));
+ok(got.auth === 'Bearer tok', 'sends Shopify\'s token as Bearer');
+console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

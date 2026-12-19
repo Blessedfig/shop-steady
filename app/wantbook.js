@@ -71,11 +71,16 @@
   function options(inp){
     const set = inp.set || {target:0.5, channels:{}}, target = set.target || 0.5, list = +inp.list || 0, typed = inp.typed || {};
     const g = LO.groupOf(inp.isbn, inp.pub).g, press = pressOf(inp.isbn, inp.pub), out = [];
+    // Shipping per copy is part of the cost (Christian, Dec 17: margin is checked AFTER shipping, before any quote).
+    // Typed prices (Amazon, used sellers, a publisher's quote) already include it; for % off list we add the channel's
+    // per-copy shipping (store setting channels[id].ship, else SHIP_EACH).
+    const shipOf = (id, src) => /typed|quote/.test(src || '') ? 0 : +(((set.channels || {})[id] || {}).ship ?? SHIP_EACH[id] ?? 0) || 0;
     const mk = (id, t, cost, src, lead, extra) => {
-      const c = cost == null || cost === '' || !(+cost > 0) ? null : +cost;
+      const base = cost == null || cost === '' || !(+cost > 0) ? null : +cost, ship = base == null ? 0 : shipOf(id, src);
+      const c = base == null ? null : Math.round((base + ship) * 100) / 100;
       const m = c != null && list ? (list - c) / list : null, ar = LO.arrival(inp.today, lead, inp.needBy || '');
       out.push(Object.assign({id, t, cost:c, src:c == null ? '' : src, margin:m, ok:m == null ? null : m >= target - 0.001, need:c != null ? LO.priceFor(c, target) : null,
-        at:ar.at, fit:ar.fit, lead, open:true, why:''}, extra || {}));
+        at:ar.at, fit:ar.fit, lead, open:true, why:'', ship}, extra || {}));
     };
     const route = (set.routes && set.routes[g]) || LO.ROUTES[g] || LO.ROUTES.other;
     route.forEach(id => {
@@ -117,6 +122,76 @@
     biblio:{t:'Biblio (used)', lead:9, site:q => 'https://www.biblio.com/search.php?keyisbn=' + encodeURIComponent(q), note:'Independent booksellers.'},
     alibris:{t:'Alibris (used)', lead:9, site:q => 'https://www.alibris.com/booksearch?keyword=' + encodeURIComponent(q), note:'Independent booksellers.'}};
   const CONDS = ['Like new','Very good','Good','Acceptable'];
+  // Typical shipping per copy when buying at a % off list, until the store types its own (Settings, per channel).
+  // PRH, Faire and the publisher accounts ship a special order inside the store's regular order (free freight over the
+  // minimum), so a single copy adds nothing; a one-book publisher-direct parcel or a wholesaler box share does.
+  const SHIP_EACH = {prh:0, faire:0, ssd:0, hbg:0, scholastic:0, bookazine:2, direct:6};
+
+  // ---------- what was said at the counter ----------
+  // "she wants the third wandering inn by christmas, used is fine, for Heidi" -> {ask, needBy, usedOk, name, newOnly}
+  // Works on spoken words (dictation has no punctuation) and on typed notes. today = 'YYYY-MM-DD'.
+  const MONTHS = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+  const DAYS = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+  const ORD = {first:1, second:2, third:3, fourth:4, fifth:5, sixth:6, seventh:7, eighth:8, ninth:9, tenth:10};
+  function parseSpoken(text, today){
+    let t = ' ' + String(text || '').replace(/\s+/g, ' ').trim() + ' ';
+    const out = {ask:'', needBy:'', needWords:'', usedOk:false, newOnly:false, name:''};
+    const cut = re => { const m = re.exec(t); if (m) t = t.replace(m[0], ' '); return m; };
+    // used / new
+    if (cut(/[,.]?\s*(?:a\s+)?used(?:\s+(?:is|copy|one|copies))?\s*(?:is\s+)?(?:fine|ok|okay|good|works)\b/i) || cut(/\b(?:doesn'?t|does not|don'?t) (?:mind|care if it'?s?) used\b/i)) out.usedOk = true;
+    else if (cut(/\b(?:has to be|must be|only|wants? it)\s+new\b/i)) out.newOnly = true;
+    // when
+    const d0 = new Date((today || new Date().toISOString().slice(0, 10)) + 'T12:00:00');
+    const iso = d => d.toISOString().slice(0, 10);
+    const ahead = (mo, day) => { const d = new Date(d0); d.setMonth(mo, day); if (d < d0) d.setFullYear(d.getFullYear() + 1); return iso(d); };
+    let m;
+    if ((m = cut(/\b(?:by|before|for|needs? it (?:by|for))\s+christmas(?:\s+eve)?\b/i))){ out.needBy = ahead(11, /eve/i.test(m[0]) ? 23 : 22); out.needWords = 'before Christmas'; }
+    else if ((m = cut(/\b(?:by|before|for)\s+(?:her|his|their|a|the)?\s*birthday\s+(?:on\s+)?(\w+)\s+(\d{1,2})(?:st|nd|rd|th)?\b/i)) && MONTHS.includes(m[1].toLowerCase())){ out.needBy = ahead(MONTHS.indexOf(m[1].toLowerCase()), +m[2]); out.needWords = 'by ' + m[1] + ' ' + m[2]; }
+    else if ((m = cut(/\b(?:by|before|needs? it by)\s+(january|february|march|april|may|june|july|august|september|october|november|december)\s+(\d{1,2})(?:st|nd|rd|th)?\b/i))){ out.needBy = ahead(MONTHS.indexOf(m[1].toLowerCase()), +m[2]); out.needWords = 'by ' + m[1] + ' ' + m[2]; }
+    else if ((m = cut(/\b(?:by|before|needs? it by)\s+(?:this\s+|next\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i))){
+      const want = DAYS.indexOf(m[1].toLowerCase()); let n = (want - d0.getDay() + 7) % 7 || 7; if (/next/i.test(m[0]) && n < 7) n += 7;
+      const d = new Date(d0); d.setDate(d.getDate() + n); out.needBy = iso(d); out.needWords = 'by ' + m[1]; }
+    else if ((m = cut(/\b(?:by\s+)?(tomorrow|next week|this week|in (?:two|2) weeks|end of the month)\b/i))){
+      const k = m[1].toLowerCase(), add = k === 'tomorrow' ? 1 : k === 'this week' ? (6 - d0.getDay()) || 1 : k === 'next week' ? 7 : k === 'end of the month' ? null : 14;
+      const d = new Date(d0); if (add == null){ d.setMonth(d.getMonth() + 1, 0); } else d.setDate(d.getDate() + add); out.needBy = iso(d); out.needWords = k; }
+    else if (cut(/\b(?:no rush|whenever|no hurry)\b/i)) out.needWords = 'no rush';
+    // who it's for (a name the customer gave), "for Heidi", "name is Heidi", "it's for Max"
+    if ((m = cut(/\b(?:(?:her|his|their|the) name is|name'?s|for|it'?s for)\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)\b(?!\s+(?:book|series|volume))/))) out.name = m[1];
+    // what: drop the counter chatter, keep the book words
+    t = t.replace(/\b(?:she|he|they|the customer|customer|someone|this (?:lady|guy|person))\s+(?:wants|needs|is looking for|asked for|asked about|would like)\s+/i, ' ')
+      .replace(/\b(?:do you have|can you (?:get|order)|looking for|i'?m looking for|i want|we need to order)\s+/i, ' ')
+      .replace(/^\s*(?:um+|uh+|so|okay|ok)[,\s]+/i, ' ');
+    // "the third wandering inn" -> "wandering inn 3"
+    t = t.replace(/\bthe\s+(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\s+(?:one\s+(?:of|in)\s+)?(?:the\s+)?(.+?)(?=\s*(?:[,.;]|$|\s+by\s|\s+for\s))/i, (_, o, rest) => rest.trim() + ' ' + ORD[o.toLowerCase()]);
+    t = t.replace(/\b(?:volume|vol\.?|book|number|no\.?)\s+(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b/gi, (_, n) => 'vol ' + ({one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10}[String(n).toLowerCase()] || n));
+    out.ask = t.replace(/\s*[,.;?!]+\s*$/, '').replace(/^[\s,.;]+/, '').replace(/\s{2,}/g, ' ').replace(/\s+([,.;])/g, '$1').trim();
+    return out;
+  }
+
+  // ---------- the read-back and the customer's copy ----------
+  // The statement staff read before the customer says yes (owner can edit the words in Settings; this is the starter).
+  // It goes on the customer's written copy too, which is the record (no audio is kept).
+  const STATEMENT = {
+    all:'This is a special order, so we\'re getting it just for you. Arrival dates come from the seller and sometimes slip. If it\'s lost in the mail or doesn\'t come, we\'ll reorder it or refund you in full, your choice.',
+    used:'Used books vary. We\'ll check it when it arrives. If it\'s worse than described, you don\'t have to take it.',
+    deposit:'Your deposit holds the order and goes toward the price.'};
+  // o = the picked option, price = what we charge, dep = deposit dollars, words = the store's own STATEMENT (or the starter)
+  function readBack(r, o, price, dep, fmtDate, words){
+    const w = Object.assign({}, STATEMENT, words || {}), when = o ? (fmtDate ? fmtDate(o.at) : o.at) : '';
+    const lines = [(r.title || 'The book') + (r.author ? ' by ' + r.author : '') + (r.isbn ? ' (ISBN ' + r.isbn + ')' : '') + (o && o.used ? ', used' + (o.cond ? ', ' + o.cond.toLowerCase() : '') : ', new'),
+      'Price $' + (+price).toFixed(2) + (dep > 0 ? ', deposit today $' + (+dep).toFixed(2) + ', $' + Math.max(0, price - dep).toFixed(2) + ' when it comes in' : ''),
+      when ? 'Should be here about ' + when : ''];
+    const say = [w.all, o && o.used ? w.used : '', dep > 0 ? w.deposit : ''].filter(Boolean);
+    return {lines:lines.filter(Boolean), say, text:lines.filter(Boolean).join('\n') + '\n\n' + say.join(' ')};
+  }
+  // What to charge: list price, or more when the pick costs too much to keep the margin target (e.g. fast shipping).
+  // Never under list. Rounded up to the next .99 so it looks like a price.
+  function chargeFor(o, list, target){
+    const l = +list || 0; if (!o || o.cost == null) return l;
+    const need = LO.priceFor(o.cost, target || 0.5);
+    if (need <= l) return l;
+    return Math.ceil(need) - 0.01 >= need ? Math.ceil(need) - 0.01 : Math.ceil(need) + 0.99;
+  }
   // Fastest that arrives in time, best margin, and the one to recommend:
   // in time first, then at or above the margin target, then the higher margin, then sooner.
   function rank(opts){
@@ -177,7 +252,7 @@
   const NEED = [['today','Today',0],['2d','In 2 days',2],['week','This week',6],['2w','In 2 weeks',14],['none','No rush','']];
   const needDate = (today, k) => { const x = NEED.find(n => n[0] === k); return !x || x[2] === '' ? '' : LO.addDays(today, x[2]); };
 
-  const api = {canBuy, baseCh, USED, CONDS, parseAsk, ambiguous, PRESSES, pressOf, options, rank, quoteText, directEmail, REASONS, declineStats, needDate, NEED};
+  const api = {canBuy, baseCh, USED, CONDS, SHIP_EACH, parseSpoken, STATEMENT, readBack, chargeFor, parseAsk, ambiguous, PRESSES, pressOf, options, rank, quoteText, directEmail, REASONS, declineStats, needDate, NEED};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window === 'undefined') return;
   window.SSWantBook = api;
