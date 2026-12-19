@@ -341,3 +341,8 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Evidence: zv102, zv96 never saw the over/short limit the Day 1 rule points to; zv101's unrung $10 deposit made her count "over" and failed Day 1.
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES (limit on Cash drawer too; any unrung cash; count matches the register only). Built; kept the "don't add your own money" shortage step (see verdict-r20). Test drawlimit19. sw v204.
 - Next: bot round 18 (zv103+) re-testing fixes 18-20.
+
+### Dec 19 (app day, fix 21): help box says "not sure" on loose matches
+- Evidence: round 18 (zv103-106, avg 6.8, floor 6.6, no blockers): zv104/zv106 got confident wrong ? answers on loose word matches; zv105 asked "what's left before I run the store alone?".
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; all built (generic words, score floor, no amounts in limit answers, fixed intents for "what's left" and "share today's numbers", "Not sure which one you mean" with closest links). Owner-away check moved first (referee-test). Test helpbox19 extended. sw v205.
+- Next from round 18: What-ifs keep progress on reload (zv106); screen reader names on ? panel/search/drawer fields (zv103); "Something's broken" follow-up chips (zv104).

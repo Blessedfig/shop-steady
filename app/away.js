@@ -26,6 +26,8 @@
   // One matcher for every "what do I do?" box (round 15, council r10): word starts only ("pet" no longer finds
   // "competitor"); the title and everyday words count double, the rule text once. Ready answers, best first.
   const STOP = new Set('the and for her his she him they them our you your with what how can does did was are has have not but this that when who where why from into about there their will just its any all some get got want wants need needs customer customers someone asks asking ask inside store bring'.split(' '));
+  // Round 18 (council r21): words that alone can't make a confident match ("left" found gift card balance).
+  const GENERIC = new Set('left number numbers phone receipt book books card cards item items help today money pay paid time day thing things want wants what'.split(' '));
   const words = t => String(t || '').toLowerCase().split(/[^a-z0-9$.']+/).map(w => w.replace(/^[.']+|[.']+$/g, '')).filter(Boolean);
   const qwords = q => words(q).filter(w => (w.length > 2 || /\d/.test(w)) && !STOP.has(w));
   const starts = (hay, w) => hay.some(x => x.startsWith(w) || (x.length > 4 && w.startsWith(x))); // "shoplifting" finds "shoplift"
@@ -34,7 +36,8 @@
     return R.SITUATIONS.filter(s => s[0] !== 'other').map(s => {
       const rule = (R.RULES.find(x => x[0] === s[4]) || [])[2] || '', top = words(s[2] + ' ' + (SYN[s[0]] || '')), body = words(rule);
       const tops = qs.filter(w => starts(top, w)).length, sc = tops * 2 + qs.filter(w => !starts(top, w) && starts(body, w)).length;
-      return {id:s[0], ic:s[1], t:s[2], kind:s[3], sc, tops};
+      const strong = qs.filter(w => !GENERIC.has(w) && starts(top, w)).length; // a specific word, not "left" or "number"
+      return {id:s[0], ic:s[1], t:s[2], kind:s[3], sc, tops, strong};
     }).filter(x => x.sc >= (min || 1) && (!(min >= 2) || x.tops)).sort((a, b) => b.sc - a.sc); // strong = a title or everyday-word hit
   }
   A.findSituations = findSituations;

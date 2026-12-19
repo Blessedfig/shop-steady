@@ -82,16 +82,27 @@
     if (/\b(what'?s next|what (do|should) i do|what now|next step|where do i start|i'?m lost)\b/.test(s)) return nextReply();
     if (/\b(this screen|what is this|what'?s this|where am i)\b/.test(s)) return screenReply(here);
     if (/\b(hours|open today|close today|when (do|are) we (open|close))\b/.test(s)) return hoursReply();
-    // Round 17 (council r18): Need a decision? answers first, strong matches only ("dog in a vest" got Dog Man books;
-    // "kid spilled soda" got the 18+ warning). The tapped "Something's broken" chip keeps its building/911 reply.
-    if (!/^something'?s broken$/.test(s) && A.findSituations && A.viewOn('away')){ const top = A.findSituations(q, 2).filter(x => x.kind === 'rule')[0], r = top && A.situationRule(top.id); // limits (refund, discount) need their form: below
-      if (r){ const st = A.splitSteps(r.t);
-        return {t:top.ic+' '+top.t+(r.starter ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+(st.intro ? st.intro.replace(/:$/, '')+':\n' : '')+(st.steps.length ? st.steps.map((x, i) => (i + 1)+'. '+x).join('\n') : r.t),
-          acts:[['Open the full answer','#/away/'+top.id]]}; } }
-    if (/\b(broke|broken|leak|alarm|lock|power|internet|wifi|wi-fi|flood|emergency)\b/.test(s)) return brokenReply(q);
-    if (/^a customer (is asking|wants)/.test(s)) return customerReply();
+    // Round 18 (council r21): fixed intents first, then a Need a decision? answer only on a clear match; otherwise "not
+    // sure" with the closest few. (Round 17: "dog in a vest" got Dog Man books; round 18: "what's left" got gift cards.)
+    if (A.VIEWS.runweek && A.viewOn('runweek') && /\b(what'?s|what is|whats) (still )?left\b|\brun (the store|it) (alone|on my own|by myself)\b|\bbefore i can run\b|\bsolo day\b/.test(s))
+      return {t:'What\'s left is the first list on the week page: one line per day, with the day check and the jobs left.', acts:[['What\'s left','#/runweek']]};
+    if (/\b(share|send|tell|say)\b.*\b(today'?s |the day'?s |day'?s )?numbers\b|\b(today'?s|the day'?s) (numbers|sales)\b/.test(s)){ const w = A.runWeek && (A.runWeek.DAYS[4].tasks || []).find(x => x.id === 'wnum');
+      return {t:w ? w.why : 'Today\'s cash sales are on Cash drawer when you count out.', acts:A.viewOn('till') ? [['Cash drawer','#/till']] : []}; }
     if (A.VIEWS.away && A.viewOn('away') && (/\b(owner|boss)('?s)?\b.*\b(away|gone|out|off|not here)\b|^need a decision|\bcan i (give|do|refund|discount|close|comp)\b|\b(close early|called in sick)\b/.test(s)))
       return {t:(A.awayNow && A.awayNow() ? 'The owner is away, and already decided a lot of this. ' : '')+'Tap what\'s going on: inside the owner\'s limits the answer is yes, and over them I\'ll tell you who to ask.', acts:[['Need a decision?','#/away'], ['Store rules','#/rules']]};
+    if (!/^something'?s broken$/.test(s) && A.findSituations && A.viewOn('away')){
+      const all = A.findSituations(q, 2).sort((a, b) => b.strong - a.strong || b.sc - a.sc), top = all[0], next = all[1];
+      const sure = top && top.strong >= 1 && top.sc >= 2 && (!next || next.strong < top.strong);
+      if (sure && top.kind === 'limit') return {t:top.ic+' '+top.t+'\nThis one has a limit the owner set. Open it to check the amount: it says what you can do on your own and what to say.', acts:[['Open it','#/away/'+top.id]]};
+      const r = sure && A.situationRule(top.id);
+      if (r){ const st = A.splitSteps(r.t);
+        return {t:top.ic+' '+top.t+(r.starter ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+(st.steps.length ? (st.intro ? st.intro.replace(/:$/, '')+':\n' : '')+st.steps.map((x, k) => (k + 1)+'. '+x).join('\n') : r.t),
+          acts:[['Open the full answer','#/away/'+top.id]]}; }
+      if (all.length && !sure){ const hits = search(q).slice(0, 3);
+        return {t:'Not sure which one you mean. Closest answers:', acts:all.slice(0, 3).map(x => [x.ic+' '+x.t, '#/away/'+x.id]), list:hits}; }
+    }
+    if (/\b(broke|broken|leak|alarm|lock|power|internet|wifi|wi-fi|flood|emergency)\b/.test(s)) return brokenReply(q);
+    if (/^a customer (is asking|wants)/.test(s)) return customerReply();
     if (/^ask a mentor/.test(s)) return {t:'Who would you like? Each one has a different angle.', acts:Object.keys(MENT()).map(id => [MENT()[id].name.split(' ')[0]+' ('+MENT()[id].role.replace(/^The /,'')+')', {say:'Ask '+MENT()[id].name.split(' ')[0]}])};
     const who = Object.keys(MENT()).find(id => s === 'ask '+MENT()[id].name.split(' ')[0].toLowerCase()); if (who) return mentorIntro(who);
     const hits = search(q);

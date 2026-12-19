@@ -39,6 +39,17 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await shot('helpbox19');
   r = await ask('mop wet floor sign');
   ok(r.href === '#/away/spill', 'mop wet floor sign -> spill, not Sign-in safety');
+  // Round 18 (council r21): loose matches say "not sure"; fixed intents; limits open their form.
+  r = await ask('what is left before i can run the store alone');
+  ok(r.href === '#/runweek' && !/Gift card/.test(r.t), 'what is left before I can run the store alone -> the week list, not gift cards');
+  r = await ask("How do I share today's numbers?");
+  ok(r.href === '#/till' && !/uncomfortable/i.test(r.t), "share today's numbers -> the Day 5 how-to and Cash drawer");
+  r = await ask('refund 30 no receipt');
+  ok(r.href === '#/away/refund' && /limit the owner set/.test(r.t) && !/Gift wrap/.test(r.t) && !/\$\d/.test(r.t.replace('30', '')), 'refund with no receipt -> the refund limit form, no amount stated');
+  r = await ask('customer wants a refund without receipt');
+  ok(r.href === '#/away/refund', 'customer wants a refund without receipt -> refund');
+  r = await ask('no price on book');
+  ok(!/sell us used books/.test(r.t.split('\n')[0]) && (/Not sure/.test(r.t) || r.href === '#/away/pricetag'), 'no price on book -> the price answer or "not sure" with choices, never a wrong card: ' + r.t.split('\n')[0]);
   r = await ask("Something's broken");
   ok(/call 911 first/.test(r.t), 'the Something\'s broken chip keeps its building / 911 reply');
   await page.evaluate(() => { location.hash = '#/away/spill'; SSApp.route(); }); await page.waitForTimeout(500);
