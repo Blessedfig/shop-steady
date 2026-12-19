@@ -366,14 +366,15 @@
     steps:['Find the exact item: title and author (and the ISBN if you can, in Title search).',
       'Quote the price from the special-order screen (it adds the store\'s margin and any shipping) and say how long it usually takes.',
       'Take their name and the best phone number, and a deposit if the store asks for one.',
-      'Save it as a special order. A manager adds it to the vendor\'s next order.',
+      'Save it as a special order, then tap "Text receipt" so they leave with the price, what they paid and when to expect it. No cell phone? Print it for them.',
+      'A manager adds it to the vendor\'s next order.',
       'When it arrives, check-in says "Special order for…". Put it on the hold shelf and tell them.'],
     roles:{
       customer:'Ask at the counter, call the order line, or use "Hold a book for me" in the rewards app. Tell us the title, author or ISBN and anything that matters (paperback or hardcover, how many, when you need it). We check our shelf first, then order it in, and text or call you when it\'s ready to pick up. Some orders ask for a small deposit.',
-      staff:'Write down the exact item, the customer\'s name and best phone number. Quote the price the app shows and the usual wait. If you can\'t place it, save it as a special order; a manager orders it. When it arrives, put it on the hold shelf with their name and tap "It\'s here, told them".',
+      staff:'Write down the exact item, the customer\'s name and best phone number. Quote the price the app shows and the usual wait. Save it as a special order and text them the receipt before they leave; a manager orders it. When it arrives, put it on the hold shelf with their name and tap "It\'s here, told them".',
       lead:'Same as the counter, and you can check in the shipment it comes on. Requests from the rewards app and the phone robot show up for managers.',
       manager:'Add special orders to the vendor\'s open order (Orders), send the order, and answer "Hold a book" and phone requests. Mark any you can\'t get so the customer hears back.',
-      owner:'Set the margin rules (Vendors and customers > special-order pricing), the deposit rule, and the phone robot\'s auto-order limit.'},
+      owner:'Set the margin rules and the sales tax for receipts (Vendors and customers > special-order pricing), the deposit rule, and the phone robot\'s auto-order limit.'},
     tags:'special order hold customer order in'};
 
   // Who does what, for every guide in a group. A guide's own roles:{...} wins. The owner always sees the full steps.
