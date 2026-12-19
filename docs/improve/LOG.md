@@ -230,3 +230,9 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: also test price set later (collect price minus deposit) and deposit larger than price. Built.
 - Built: jot.js makeSpecial carries paid + needBy; frontdesk due() "Price not set yet · they paid a $X deposit: take it off the price"; pickup line shows Needed by. Test depositcarry19 (CI). sw v185.
 - "Sender name lost" (4 bots) = driver artifact (typed into the closed section's heading); noted in summary.
+
+## Dec 19 (Sat) pass 2: Take a deposit steps
+- Proposal: 2 of 5 round-13 staff bots (zv83, zv85) couldn't ring up a special-order deposit: the deposit box's link went to general Ring up steps and Ask gave cash-sale steps. Add "Take a deposit" steps using Shopify POS's own partial payment (Split payment, Mark as partially paid; at pickup Orders, Partially paid, Collect payment).
+- Evidence: help.shopify.com "Multiple and partial payments"; checklist research (one documented path); Nielsen #10.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: drawer-balance line, one action per line with exact button names, "No Split payment button? tell the owner" fallback, re-test with slow readers. Built all; marked Starter steps for the owner to confirm.
+- Built: frontdesk RING.deposit/depositPickup/depositSetup + "Take a deposit" section (#/ringup/deposit opens it); wantbook deposit boxes link there; ask.js deposit-ringing answer ahead of the general ring-up one. Test depositsteps19 (CI). sw v186.

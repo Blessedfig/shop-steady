@@ -78,6 +78,17 @@
       t: 'Need a decision?',
       say: () => ruleSay(id),
     })),
+    // Round 13 (Dec 19): "how do I ring up the deposit" got general cash steps.
+    {
+      re: /\b(ring|take|taking|charge|collect|register|pay|rest|balance)\b.*\bdeposit\b|\bdeposit\b.*\b(register|ring|pick ?up|balance|rest|left)\b/i,
+      href: '#/ringup/deposit',
+      t: 'Take a deposit',
+      say: () =>
+        (A.ringSteps
+          ? A.ringSteps.deposit.map((x, i) => i + 1 + '. ' + x).join(' ')
+          : 'Use Split payment, then Mark as partially paid.') +
+        ' At pickup: Orders, the order marked Partially paid, Collect payment.',
+    },
     {
       re: /\b(ring(ing)? (it |them |this |a sale )?up|cash (sale|button)|pay(ing|s)? (with |in |by )?(cash|card)|which button|register|checkout|check out a customer|take (a )?payment|pos)\b/i,
       href: '#/ringup',

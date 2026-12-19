@@ -303,6 +303,25 @@
       'Tap Print if they want a paper receipt, then tap Done.'],
     // Round 6: "half cash, half card" had no steps anywhere.
     split:['Ring up the items as usual, then tap Checkout.','Tap Cash and type only the cash part (say $20), then accept it.','The register shows what is left. Tap Card for that part and the customer taps or inserts.','Only the cash part goes in the drawer.'],
+    // Round 13 (Dec 19, council): two new hires stuck on "ring up the deposit". Shopify POS's own partial payment
+    // (help.shopify.com, Multiple and partial payments), one action per line. Starter steps: the owner confirms them.
+    deposit:['Add the book to the cart. Not in the register? Tap Custom sale, type the title and the full price.',
+      'Tap Checkout.',
+      'Tap Split payment.',
+      'Tap how they pay (cash or card).',
+      'Type the deposit amount, then tap Accept.',
+      'Take the payment.',
+      'Tap Mark as partially paid, then confirm.',
+      'Add the customer (name and phone), then tap Done.',
+      'Write the deposit in this app (Deposit taken box on the order).',
+      'Cash deposit? It goes in the drawer like any sale. The register counts it, so the drawer still balances.',
+      'No Split payment button? The register isn\'t set up for it yet. Don\'t guess: take their name and number, and tell the owner.'],
+    depositPickup:['On the register, tap Orders.',
+      'Find their order. It says Partially paid.',
+      'Tap Collect payment. The amount is what is left.',
+      'Take the payment, then tap Done.',
+      'Mark it Picked up on Customer pickup in this app.'],
+    depositSetup:'Owner, once: on the register device, turn on Accept split payments and Allow split payments to be marked as partially paid (Settings, Checkout).',
     stuck:['Wrong item in the cart? Tap it in the cart and remove it before Checkout.',
       'Card declined twice? Keep it quiet and kind. Store rule: you may type the card in by hand on the register (tap Card, then the option to type the card in) with the customer there, or they pay cash, or you hold the items until they have the money (Need a decision? > Hold for a customer). Never write a card number down.',
       A.READER.short,
@@ -353,10 +372,16 @@
     v.append(h('div',{class:'card'}, h('h2',null,'1. Ring it up'), list(RING.start)),
       h('div',{class:'card'}, h('h2',null,'2. How are they paying?'), h('div',{class:'row'}, tabs)), how,
       changeHelper(),
+      h('details',{class:'card ringdeposit',id:'deposit',open:A.param() === 'deposit'}, h('summary',null, h('b',null,'Take a deposit (special order)')),
+        h('p',{class:'small'}, h('span',{class:'chip grey'},'Starter steps'), ' The owner confirms or changes them in Store rules.'),
+        h('h3',null,'Taking the deposit'), list(RING.deposit),
+        h('h3',null,'When they pick it up'), list(RING.depositPickup),
+        h('p',{class:'small muted'}, RING.depositSetup)),
       h('details',{class:'card'}, h('summary',null, h('b',null,'Stuck?')), list(RING.stuck)),
       h('p',{class:'small muted'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. Steps checked against Shopify\'s help pages on '+A.fmtDate(POS_CHECKED)+': ',
         POS_SRC.map(([t, u], i) => [i ? ', ' : '', h('a',{href:u,target:'_blank',rel:'noopener'}, t)])));
     pick('cash');
+    if (A.param() === 'deposit') setTimeout(() => { const d = document.getElementById('deposit'); if (d) d.scrollIntoView({block:'start'}); }, 50);
   }
   A.ringSteps = RING; // Ask and the tests read the same steps
 

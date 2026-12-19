@@ -1962,8 +1962,8 @@
               (rule.under ? '; none under $' + rule.under : '') +
               '). '
             : '') +
-          'Taking $5 now holds the order. Ring it up on the register (see ',
-        h('a', { href: '#/ringup' }, 'Ring up a sale'),
+          'Taking $5 now holds the order. Ring it up on the register as a deposit (see ',
+        h('a', { href: '#/ringup/deposit' }, 'Take a deposit'),
         '), then write the amount here. Not paying now is fine too.',
       ),
       h('label', { class: 'f' }, 'Deposit taken now ($, leave blank if none)', got),
@@ -1999,8 +1999,8 @@
         ? h(
             'p',
             { class: 'small' },
-            'Ring it up on the register like a sale (',
-            h('a', { href: '#/ringup' }, 'how'),
+            'Ring it up on the register as a deposit (',
+            h('a', { href: '#/ringup/deposit' }, 'deposit steps'),
             '), then write what they paid here.',
           )
         : null,
