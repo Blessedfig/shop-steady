@@ -269,3 +269,9 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Proposal + council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES (say whose rule; no "may change"; $0 = ask owner or manager; same wording on deposit steps). Built.
 - Built: SSApp.STARTER_SAY on Need a decision? starters and deposit steps; owner-only "confirm in Store rules"; pricetag starter $0 step (needs Christian's confirm, like all starters); "0.00", "no price" find it. Test starterwords19. sw v191.
 - Next: spill starter (zv84: wet books / hot drink); "+ damaged" check-in confirmation (zv82); "I did this" self-ticks supervised tasks (zv82).
+
+### Dec 19 (app day, fix 8): spill starter
+- Evidence: zv84 cocoa spill matched only "A customer broke something" (pieces, dustpans), and its "Report damage" wasn't a link.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES (slip first, kind without a script, leaks/electrical to the owner now, no unlinked Report damage). Built.
+- Built: 'spill' starter (needs Christian's confirm) + situation ☕, search words, Ask route. Test spill19. sw v192.
+- Next: new bot round zv91+ to re-test fixes 4-8; then "+ damaged" check-in confirmation (zv82), "I did this" self-ticks (zv82).

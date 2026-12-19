@@ -155,6 +155,11 @@
       'You never take on someone else\'s package without the owner\'s OK.',
       'A signed-for box is the store\'s problem if it goes missing.',
       'Not a discipline rule.'],
+    // Round 13 (Dec 19, council r9): a cocoa spill on books matched only "broke something" (pieces, dustpans). Starter.
+    ['spill', 'Customers', 'Something spilled (a drink or water) on books or the floor: 1. Hot drink? Check nobody is burned first (Someone got hurt). 2. Put a sign or a chair on the wet spot so nobody slips, or stand by it. 3. Then wipe the floor dry. 4. Move dry books away from it. 5. Wet books: blot with paper towels, don\'t rub. Stand them up with the pages fanned to dry. Don\'t put them back on the shelf. 6. A customer spilled it? Be kind, and don\'t charge them unless the owner\'s rule says so. 7. Tell the owner which books got wet. A leak from the ceiling or a pipe, or water near outlets or cords? Keep people away from it and call or text the owner now.',
+      'Nobody slips while you deal with the books.',
+      'Blotting saves pages that rubbing would tear.',
+      'Not a discipline rule.'],
     ['online', 'Customers', 'A message on Facebook or the website asks if a book is in stock, or for a hold: 1. Only answer the store\'s messages if the owner has said staff do. If not, leave it for the owner. 2. To check: search the title in Title search, then look on the shelf. No Title search? Check the shelf and the Shopify POS product search. 3. Say only what you saw: "Yes, we have 1 copy on the shelf." 4. A hold follows the hold rule (Hold for a customer). 5. Not sure? Reply "Let me check and get back to you today," and tap I need the owner.',
       'You never have to guess. You say what you saw on the shelf.',
       'A quick, true answer online brings the customer in the door.',
@@ -275,6 +280,7 @@
     ['rude', '🗣️', 'A customer complains a coworker was rude', 'rule', 'rude', ''],
     ['favor', '🔌', 'Charge a phone, or leave something behind the counter', 'rule', 'favor', ''],
     ['notours', '📦', 'A package that isn\'t for the store', 'rule', 'notours', ''],
+    ['spill', '☕', 'Something spilled (a drink, water, a leak)', 'rule', 'spill', ''],
     ['online', '💬', 'A Facebook or website message (in stock? a hold?)', 'rule', 'online', ''],
     ['other', '❓', 'Something else', 'other', '', '']];
   // Pay steps: what earns each step, from the app's own numbers. tasks = everyday tasks at "I can do it" (skills.js
