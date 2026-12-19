@@ -36,6 +36,13 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/Saved by you today/.test(toasts[0] || '') && !/More room page/.test(toasts[0] || ''), 'it names where to remove it later (Saved by you today)');
   await page.locator('.toast button', { hasText: 'Undo' }).first().click(); await page.waitForTimeout(400);
   ok(await page.locator('.toast button', { hasText: 'Undo' }).count() === 0 && (await page.evaluate(() => ((SSApp.state().wants || {}).list || []).some(w => /grandson/.test(w.text)))) === false && /Taken back/.test(await page.locator('body').innerText()), 'after Undo no Undo is left and the note is gone');
+  // round 34 (council r73): messages stack instead of piling up, at most two unless they carry an Undo
+  await page.evaluate(() => { SSApp.toast('one'); SSApp.toast('two'); SSApp.undoToast('three with undo', () => {}, 8000, 'Undo'); SSApp.toast('four'); });
+  await page.waitForTimeout(200);
+  const left = await page.locator('#toasttray .toast').allInnerTexts();
+  ok(left.length <= 3 && left.some(x => /three with undo/.test(x)) && left.some(x => /four/.test(x)) && !left.some(x => /^one/.test(x)), 'messages stack in one column; old plain ones close, an Undo stays (' + left.length + ')');
+  const boxes = await page.locator('#toasttray .toast').evaluateAll(ts => ts.map(t => t.getBoundingClientRect()).map(r => [Math.round(r.top), Math.round(r.bottom)]));
+  ok(boxes.every((r, i) => i === 0 || r[0] >= boxes[i - 1][1] - 1), 'and they don\'t sit on top of each other');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
   console.log(fails ? fails + ' FAILED' : 'All passed'); process.exit(fails ? 1 : 0);

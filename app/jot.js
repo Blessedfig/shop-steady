@@ -237,7 +237,7 @@
         // Only requests with a name or phone are listed on Customer pickup (round 20, zv111 looked there and found nothing).
         (s.name || s.contact
           ? '. Find it again under Customer pickup (Saved requests).'
-          : ". It waits on the owner's list to sort (no name or phone, so not on Customer pickup).") +
+          : ". No name or phone, so it goes on the owner's list.") +
         (A.sameCustomer && A.sameCustomer(W()[0]).length
           ? ' This customer already had a request saved: if it is the same one, remove one there.'
           : ''),
@@ -259,12 +259,7 @@
     // nobody could find: the real place is said instead.
     document.querySelectorAll('.toast[data-saveid="' + id + '"]').forEach(t => t.remove());
     if (A.undoToast) {
-      const t = A.undoToast(
-        msg + ' Saved by mistake? Undo now, or remove it later under Saved by you today (Customer wants… page).',
-        undo,
-        20000,
-        'Undo',
-      );
+      const t = A.undoToast(msg + ' Wrong? Undo, or later: Saved by you today.', undo, 20000, 'Undo');
       if (t && t.dataset) t.dataset.saveid = id;
     } else toast(msg);
   }

@@ -33,6 +33,16 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(await page.locator('main .refundlim').count() === 1 && /Don't give it yet: type the amount below/.test(t), 'and over the limit: don\'t give it yet, type the amount and send it to the owner');
   await page.locator('main .refundlim button').click(); await page.waitForTimeout(300);
   ok(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('aria-label') === 'Amount in dollars'), '"Type the amount now" puts the cursor in the amount box');
+  // round 34 (zv167, council r73): a second tap doesn't record the same refund twice, unless asked
+  const nref = () => page.evaluate(() => { const st = SSApp.state(); const hb = (st.handbook || {})[st.site] || {}; return (hb.awayLog || []).filter(x => x.sit === 'refund' && x.amt === 32).length; });
+  await page.fill('main input[aria-label="Amount in dollars"]', '32');
+  const check = page.locator('main button', { hasText: 'Check and tell the owner' }).first();
+  await check.click(); await page.waitForTimeout(1700);
+  ok((await nref()) === 1, 'the first tap records the refund');
+  await check.click(); await page.waitForTimeout(400);
+  ok((await nref()) === 1 && (await page.locator('.toast button', { hasText: 'Record it again' }).count()) === 1, 'a second tap adds nothing and offers "Record it again"');
+  await page.locator('.toast button', { hasText: 'Record it again' }).click(); await page.waitForTimeout(400);
+  ok((await nref()) === 2, '"Record it again" records a second one');
   await shot('refundlim33');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();

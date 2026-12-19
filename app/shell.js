@@ -88,7 +88,7 @@
   // toast(msg) or toast(msg, {who, mood}). A face shows only when the caller names a cast member (no unexplained character, Dec 9).
   function toast(msg, o){ const text = plain(msg);
     const face = o && o.who && o.mood ? emote(o.who, o.mood, 32) : null;
-    const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); document.body.append(t);
+    const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); tray(t);
     setTimeout(()=>t.remove(), Math.min(9000, Math.max(2600, text.length * 55))); } // long messages stay long enough to read
   // Owner message boxes (round 11: text was cut at about 120 characters with no warning). Any box marked data-count
   // shows "N characters left" under it, only in the last 100 characters.
@@ -102,7 +102,17 @@
     // Round 33 (zv163, zv164; council r70): an Undo followed people to other pages, where a stray tap could undo a real
     // hold or a safety switch. It closes when the page changes (not in the first moment, so a save that opens its page keeps it).
     t.dataset.page = pageOf(); t.dataset.at = String(Date.now());
-    document.body.append(t); setTimeout(() => t.remove(), ms || 10000); return t;
+    t.dataset.undo = '1'; tray(t); setTimeout(() => t.remove(), ms || 10000); return t;
+  }
+  // Round 34 (zv167, zv168; council r73): every message was drawn at the same spot, so two or three sat on top of each
+  // other. They stack in one column above the bottom bar, newest last; past two, the oldest plain message closes
+  // (a message with an Undo is never closed to make room).
+  function tray(t){
+    let c = document.getElementById('toasttray');
+    if (!c){ c = h('div',{id:'toasttray'}); document.body.append(c); }
+    c.append(t);
+    const all = [...c.children];
+    for (const x of all){ if (c.children.length <= 2) break; if (!x.dataset.undo && x !== t) x.remove(); }
   }
   const pageOf = () => (location.hash.split('/')[1] || 'home').split('?')[0];
   window.addEventListener('hashchange', () => { const pg = pageOf();

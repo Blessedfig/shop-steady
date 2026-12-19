@@ -139,8 +139,13 @@
       { const e = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]); if (e && !e.undone && (Date.now() - Date.parse(e.at) < 2 * 36e5 || (e.ok === false && !e.sent && String(e.at).slice(0, 10) === new Date().toISOString().slice(0, 10)))) showRes(e); }
       box.append(h('p',null, L ? 'Up to '+fmtLim(key, L)+' is yours to decide. The owner set this so you don\'t have to wait.' : 'The owner hasn\'t set a limit for this, so it needs a yes from them or '+inCharge()+'.'),
         h('div',{class:'grid g2'}, h('label',{class:'f'}, key === 'discount' ? 'How much off (%)' : 'How much', amt), h('label',{class:'f'},'Note', note)),
-        h('button',{class:'btn',type:'button',onclick:() => { const v = +amt.value || 0; if (!v) return toast('Enter the amount');
-          const entry = log({amt:v, note:note.value.trim(), ok:v <= L, lim:L, how:rh.v || null}); lastRes[id] = entry.id; showRes(entry); }},'Check and tell the owner'), h('p',{class:'small muted'},'Tapping it checks the limit and writes your decision on the owner\'s list.'), out);
+        h('button',{class:'btn',type:'button',onclick:e => { const v = +amt.value || 0; if (!v) return toast('Enter the amount');
+          // Round 34 (zv167, council r73): a second tap after the page grew recorded the same decision twice.
+          const prev = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]);
+          const rec = () => { const entry = log({amt:v, note:note.value.trim(), ok:v <= L, lim:L, how:rh.v || null}); lastRes[id] = entry.id; showRes(entry); };
+          if (prev && !prev.undone && prev.amt === v && (prev.how || null) === (rh.v || null) && Date.now() - Date.parse(prev.at) < 5 * 6e4){ showRes(prev);
+            return A.undoToast('This '+fmtLim(key, v)+' was already recorded a moment ago, so it wasn\'t added twice. A second one (another item)?', rec, 12000, 'Record it again'); }
+          rec(); const b = e.currentTarget; b.disabled = true; setTimeout(() => { b.disabled = false; }, 1500); }},'Check and tell the owner'), h('p',{class:'small muted'},'Tapping it checks the limit and writes your decision on the owner\'s list.'), out);
       const rid = key === 'refund' ? 'returns' : key === 'discount' ? 'discount' : null, r = rid && A.storeRules && A.storeRules().find(x => x.sid === rid);
       if (key === 'refund') box.insertBefore(returnHelp(r, Object.assign(rh, {lim:L, amt})), box.children[1]);
       else if (r) box.append(h('p',{class:'small'}, h('b',null,'Store rule: '), r.rule, r.you ? ' Why: '+r.you : ''));

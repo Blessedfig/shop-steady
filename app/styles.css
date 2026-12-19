@@ -1303,3 +1303,6 @@ a.qstype{text-decoration:none}
 .rw-marked .rw-best .chip.calm{background:var(--calm);color:#fff}
 input.needed{border:2px solid var(--brandy, #b5651d)}input.needed::placeholder{color:#7a3e0e;opacity:1}
 input.bigtime{font-size:1.3rem;min-height:48px;min-width:10rem}
+/* round 34: messages stack in one column (shell.js tray) */
+#toasttray{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.4rem;z-index:40;width:calc(100% - 32px);max-width:560px;pointer-events:none}
+#toasttray .toast{position:static;transform:none;left:auto;bottom:auto;max-width:100%}
