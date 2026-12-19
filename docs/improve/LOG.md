@@ -389,3 +389,7 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 ### Dec 19 (app day, fix 30): the ? box works out change
 - Evidence: zv114 asked "$50 cash for an $18.25 book" and got "not sure"; the helper is collapsed two screens down Ring up a sale.
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r30). Test changeask19. sw v215.
+
+### Dec 19 (app day, fix 31): count-out passes on today's numbers
+- Evidence: zv113, zv108, zv105: Day 5 "share today's numbers" had nowhere to go; they wrote notes by hand and ticked the job themselves.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r31). Test sharenums19. sw v216.

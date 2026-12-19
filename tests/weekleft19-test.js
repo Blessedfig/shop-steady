@@ -40,7 +40,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(labels.length === btns.length && new Set(labels).size === labels.length, 'each box has its own day in its name');
   // Round 16 (council r14): Day 5's numbers job goes where staff can see numbers (Cash drawer), with a no-manager fallback.
   const wnum = await page.evaluate(() => { const t = SSApp.runWeek.DAYS[4].tasks.find(x => x.id === 'wnum'); return t && { href: t.href, why: t.why }; });
-  ok(wnum && wnum.href === '#/till' && /count out first/.test(wnum.why) && /No manager around\? Share the cash sales alone/.test(wnum.why), 'Day 5 numbers job opens Cash drawer, with a no-manager fallback');
+  ok(wnum && wnum.href === '#/till' && /count out first/.test(wnum.why) && /No manager around\? Leave that box empty/.test(wnum.why) && /Pass on today's numbers/.test(wnum.why), 'Day 5 numbers job opens Cash drawer, with a no-manager fallback');
   // Round 16 (council r17): one state on both pages. Pass Day 6's check (What-ifs) with its jobs not all done.
   await page.evaluate(() => { const p = SSApp.runWeek.myWeek(); SSApp.runWeek.wk(p).rooms.whatifs = { best: 5, at: new Date().toISOString(), tries: 1 }; SSApp.save(); location.hash = '#/runweek/' + p.id; SSApp.route(); });
   await page.waitForTimeout(400);

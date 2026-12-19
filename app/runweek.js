@@ -84,7 +84,7 @@
         T('wexp', 'Log a receipt', 'Snap it; the app fills the form and you check it.', '#/expenses', 5, { visit: true }),
         T('wre', 'Build a reorder', 'What sold, what\'s low, and what it costs against what it sells for.', '#/reorder', 15, { visit: true }),
         // Round 16 (zv96, zv97 BLOCKER, council r14): staff don't see sales on Today; cash sales are on the drawer count-out.
-        T('wnum', 'Read today\'s numbers', 'Today\'s cash sales are on Cash drawer: count out first (it fills them in from the register). Last week\'s same day: ask a manager (they see it on Today). No manager around? Share the cash sales alone and say you couldn\'t compare. Then tell whoever is working with you: say it, sign it, or write it.', '#/till', 5),
+        T('wnum', 'Read today\'s numbers', 'Today\'s cash sales are on Cash drawer: count out first (it fills them in from the register). Last week\'s same day: ask a manager (they see it on Today). No manager around? Leave that box empty. Then tap "Pass on today\'s numbers" under the count-out: the owner and the next shift see them on Today, and this job ticks itself.', '#/till', 5),
       ] },
     { t: 'When things go wrong', say: ['roscoe', 'Things go wrong. Most of the answers were decided before you walked in. Your job is knowing where they are, not making them up.'],
       pass: 'Got 4 of 5 right in the What-ifs room, and knows where "Need a decision?" is.', auto: p => ((p.wk.rooms || {}).whatifs || {}).best >= 4,
@@ -574,5 +574,7 @@
   const logAsk = (why, gap) => { const p = myWeek(); if (p) ask(p, why, gap); }; // I need the owner (frontdesk.js) counts here too
   // Everything that puts a question on the owner's list (Ask, Something else, I need the owner) counts once too.
   if (A.knowAsk && !A.knowAsk.week) { const kAsk = A.knowAsk; A.knowAsk = (q, ...r) => { const out = kAsk(q, ...r); logAsk(q); return out; }; A.knowAsk.week = true; }
-  A.runWeek = { DAYS, ROOMS, score, passed, wk, myWeek, askHere, logAsk };
+  // Day 5 "Read today's numbers" ticks itself when the numbers are passed on from the count-out (round 20, zv113, zv108).
+  const tickJob = id => { const p = myWeek(); if (p) { p.done = p.done || {}; if (!p.done[id]) { p.done[id] = new Date().toISOString(); A.save(); } } };
+  A.runWeek = { DAYS, ROOMS, score, passed, wk, myWeek, askHere, logAsk, tickJob };
 })();

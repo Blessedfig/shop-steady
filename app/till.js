@@ -84,6 +84,63 @@
   const openSession = () => T().sessions.find(x => !x.closeAt);
   // Over or short at count-out: what to do, right where it shows (bot playtest round 2: "the screen that told me didn't
   // tell me what to do"), and a note the manager sees.
+  // Round 20 (zv113, zv108, council r31): Day 5's "share today's numbers" had nowhere to go. Right after count-out the
+  // numbers are written out, ready to pass on to the owner and the next shift (Note for next shift), in one tap.
+  function shareNums(x) {
+    if (!A.handoffAdd) return null;
+    if (x.shared) {
+      const n = (A.state().handoff || []).find(y => y.id === x.sharedId),
+        seen = n ? Object.keys(n.seen || {}).filter(k => k !== n.by) : [];
+      return h(
+        'p',
+        { class: 'small', role: 'status' },
+        "✓ Today's numbers passed on. The owner and the next shift see them on Today." +
+          (seen.length ? ' Seen by ' + seen.join(', ') + '.' : ' Not seen yet.'),
+      );
+    }
+    const line =
+      'Cash sales ' +
+      money(x.sales || 0) +
+      (x.refunds ? ', cash refunds ' + money(x.refunds) : '') +
+      '. Drawer ' +
+      (Math.abs(x.diff) < 0.005 ? 'balanced' : money(Math.abs(x.diff)) + (x.diff > 0 ? ' over' : ' short')) +
+      '.';
+    const extra = h('input', {
+      maxlength: '200',
+      placeholder: "Last week's same day, if a manager told you",
+      'aria-label': "Last week's same day (optional)",
+    });
+    return h(
+      'div',
+      { class: 'sharenums' },
+      h('p', null, h('b', null, "Today's numbers: "), line),
+      h('label', { class: 'f' }, "Last week's same day (optional)", extra),
+      h(
+        'button',
+        {
+          class: 'btn sm',
+          type: 'button',
+          onclick: () => {
+            let n = null;
+            try {
+              n = A.handoffAdd({
+                numbers: line + ' Last week: ' + (extra.value.trim() || "couldn't compare (no manager to ask)."),
+              });
+            } catch (e) {
+              console.error(e);
+            }
+            if (!n) return toast("Couldn't pass them on. Try again, or write them in Note for next shift.");
+            x.shared = new Date().toISOString();
+            x.sharedId = n.id;
+            if (A.runWeek && A.runWeek.tickJob) A.runWeek.tickJob('wnum');
+            A.save();
+            A.route();
+          },
+        },
+        "Pass on today's numbers",
+      ),
+    );
+  }
   function offNote(x) {
     const n = h('input', {
       type: 'text',
@@ -327,6 +384,7 @@
               ? h('p', { class: 'small muted' }, 'Write the date, the amount and your initials on the envelope.')
               : null,
             Math.abs(prev.diff) >= 0.005 ? offNote(prev) : null,
+            shareNums(prev),
           ),
         );
       // Opening order (zero-experience test, Dec 10): clock in first, then the drawer.
