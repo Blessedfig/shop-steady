@@ -163,7 +163,7 @@
       } catch(e){}
     }
     // 4. Open Library: title, author and the year the work first came out
-    if (r.isbn && (!r.title || !r.firstYear) && r.kind === 'book'){
+    if (r.isbn && (!r.title || !r.year) && r.kind === 'book'){
       try { const res = await within(fetch('https://openlibrary.org/search.json?limit=1&fields=title,author_name,first_publish_year&isbn=' + r.isbn), 6000);
         const j = res && res.ok ? await res.json() : null, d = j && j.docs && j.docs[0];
         // first_publish_year is when the WORK first came out (The Odyssey: 1614), not this edition: kept apart, so a

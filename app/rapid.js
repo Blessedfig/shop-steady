@@ -40,8 +40,8 @@
       if (WORDS[x] == null) continue;
       const v = WORDS[x]; seen = true;
       if (v === 100){ cur = (cur || 1) * 100; continue; }
-      // "seven fifty" = 7.50: a 10s word straight after a single digit, with no "dollars" between
-      if (cur > 0 && cur < 10 && v >= 10 && cents === null && !/dollar/.test(w[i - 1] || '')){ cents = v; continue; }
+      // "seven fifty" = 7.50, "ten fifty" = 10.50: a tens word straight after a whole number, with no "dollars" between
+      if (cur > 0 && cur < 100 && v >= 10 && cents === null && !/dollar/.test(w[i - 1] || '')){ cents = v; continue; }
       if (cents !== null && v < 10){ cents += v; continue; }
       cur += v;
     }
@@ -53,7 +53,9 @@
   // -> {cond, act, price, format, paid, title}
   function parseSay(text){
     const t = ' ' + String(text || '').toLowerCase().replace(/[.,!?]/g, ' ').replace(/\s+/g, ' ').trim() + ' ', o = {};
-    for (const [c, re] of COND_SAY) if (re.test(t)){ o.cond = c; break; }
+    // "sounds good", "good to go", "all good" mean yes, not the condition Good
+    const tc = t.replace(/\b(sounds good|good to go|all good|that's good|thats good|good job|good one)\b/g, ' yes ');
+    for (const [c, re] of COND_SAY) if (re.test(tc)){ o.cond = c; break; }
     if (/\b(hard ?cover|hardback)\b/.test(t)) o.format = 'hardcover';
     else if (/\b(paperback|soft ?cover|mass market)\b/.test(t)) o.format = 'paperback';
     let m = /\b(?:bought|paid)(?: it| them| the box| the lot)? for (.+)$/.exec(t); if (m){ const n = numberIn(m[1]); if (n != null) o.paid = n; }
@@ -66,9 +68,17 @@
     else if (/\b(donate|donation|recycle|toss)\b/.test(t)) o.act = 'donate';
     else if (/\b(skip|next|pass|no thanks|nope|no)\b/.test(t) && !o.cond) o.act = 'skip';
     else if (/\b(snap|take (a|the) (photo|picture)|copyright|read it|photo)\b/.test(t)) o.act = 'snap';
+    else if (/\b(go on|resume|continue|keep going|unpause|carry on)\b/.test(t)) o.act = 'resume';
     else if (/\b(pause|hold on|wait)\b/.test(t)) o.act = 'pause';
-    else if (/\b(yes|yeah|yep|add it|keep it|keep|ok|okay|sure|sounds good|do it|sticker it|good to go)\b/.test(t) && (!o.cond || / (yes|yeah|yep|ok|okay|keep it|add it)\b/.test(t.replace(/\bvery good\b|\bgood\b/g, '')))) o.act = 'yes';
+    else if (/\b(yes|yeah|yep|add it|keep it|keep|ok|okay|sure|do it|sticker it)\b/.test(tc)) o.act = 'yes';
     return o;
+  }
+
+  // Is what the microphone heard just the app's own voice coming back? (most of its words were in the last spoken line)
+  function isEcho(heardText, saidText){
+    const W = x => String(x || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean);
+    const h = W(heardText), s = new Set(W(saidText)); if (!h.length || !s.size) return false;
+    return h.filter(w => s.has(w)).length / h.length >= 0.6;
   }
 
   // ---------- coaching, like a bank-card scan (pure) ----------
@@ -140,15 +150,18 @@
     const l = Object.assign({id:b.id, kind:'tier', code, title:'Used book $' + tp, price:tp}, base);
     u.lines.unshift(l); return l;
   }
-  // What you paid for the box, split evenly over every copy that went into the pile.
-  function splitCost(paid, lines){
-    const n = lines.reduce((a, l) => a + (+l.qty || 1), 0); if (!(paid > 0) || !n) return 0;
+  // What you paid for the box, split evenly over the copies THIS box added. entries: [{line, added}]. A line that already
+  // had copies from before keeps a weighted cost (or this box's cost when the old copies had none).
+  function splitCost(paid, entries){
+    const n = entries.reduce((a, e) => a + (+e.added || 0), 0); if (!(paid > 0) || !n) return 0;
     const each = Math.round(paid / n * 100) / 100;
-    lines.forEach(l => { if (l.kind === 'used') l.cost = each; });
+    entries.forEach(e => { const l = e.line, add = +e.added || 0; if (!l || !add) return;
+      const old = Math.max(0, (+l.qty || 0) - add);
+      l.cost = old && l.cost != null && l.cost !== '' ? Math.round((+l.cost * old + each * add) / (old + add) * 100) / 100 : each; });
     return each;
   }
 
-  const api = {DEF_SET, numberIn, parseSay, coach, codeKind, afterRead, priceFor, factsFor, hookFor, toPile, splitCost};
+  const api = {DEF_SET, numberIn, parseSay, isEcho, coach, codeKind, afterRead, priceFor, factsFor, hookFor, toPile, splitCost};
   if (isNode){ module.exports = api; return; }
   window.SSRapid = api;
 
@@ -163,12 +176,14 @@
   const hint = t => newMode() ? h('p',{class:'small muted'}, t) : '';
   const live = () => !A.demo && !!A.sb;
   function M(){ const s = S(); s.rapid = s.rapid || {}; const m = s.rapid[s.site] = s.rapid[s.site] || {}; m.set = Object.assign({}, DEF_SET, m.set || {});
-    m.pile = m.pile || {id:uid(), paid:0, at:new Date().toISOString(), ids:[]}; m.log = m.log || []; return m; }
+    m.pile = m.pile || newPile(); m.pile.qty = m.pile.qty || {}; m.log = m.log || []; return m; }
+  const newPile = () => ({id:uid(), paid:0, at:new Date().toISOString(), qty:{}});
   function U(){ const s = S(); s.usedin = s.usedin || {}; const u = s.usedin[s.site] = s.usedin[s.site] || {}; u.lines = u.lines || []; return u; }
   const usedSet = () => { const u = (S().usedin || {})[S().site]; return Object.assign({}, UB.DEF_SET, u && u.set || {}); };
   const intakeSet = () => { const i = (S().intake || {})[S().site]; return Object.assign({discount:0.2, soldWeight:2}, i && i.set || {}); };
-  const pileLines = () => { const ids = M().pile.ids; return U().lines.filter(l => ids.includes(l.id)); };
-  const pileCount = () => pileLines().reduce((a, l) => a + (+l.qty || 1), 0);
+  // pile.qty: {line id: copies this box added}. Lines can be shared with books stickered earlier.
+  const pileEntries = () => { const q = M().pile.qty; return U().lines.filter(l => q[l.id] > 0).map(l => ({line:l, added:q[l.id]})); };
+  const pileCount = () => pileEntries().reduce((a, e) => a + e.added, 0);
   const costEach = () => { const p = M().pile, n = pileCount() + (cur && !cur.done ? 1 : 0); return p.paid > 0 && n ? p.paid / n : 0; };
 
   // ---------- the run: camera, voice, coaching ----------
@@ -176,15 +191,18 @@
   let cur = null;   // the book in hand: {id, title, author, year, isbn, isbnRaw, list, cond, store, from, facts, ...}
   let status = '';  // one line, also read aloud
   let heard = '';   // what the microphone last heard
-  let rec = null, speaking = false, lastSaid = '';
+  let rec = null, speaking = false, speakingUntil = 0, sayTok = 0, lastSaid = '', lastSaidAt = 0, starting = false;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
   function say(t, o){
     status = t; paint();
     if (!M().set.talk || !window.speechSynthesis || !t) return;
     if (t === lastSaid && !(o && o.again)) return; lastSaid = t;
-    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/\$(\d+)\.00\b/g, '$$$1')); u.rate = 1.08;
-      speaking = true; u.onend = u.onerror = () => { speaking = false; }; speechSynthesis.speak(u); } catch(e){ speaking = false; }
+    lastSaidAt = Date.now();
+    // The microphone ignores anything heard while the app talks and for a moment after (the echo), and anything that is
+    // mostly the app's own last line (final results can arrive after the speech ends).
+    try { const tok = ++sayTok; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/\$(\d+)\.00\b/g, '$$$1')); u.rate = 1.08;
+      speaking = true; u.onend = u.onerror = () => { if (tok !== sayTok) return; speaking = false; speakingUntil = Date.now() + 1200; }; speechSynthesis.speak(u); } catch(e){ speaking = false; }
   }
   function beep(ok){ if (A.scanner && A.scanner.beep) A.scanner.beep(ok); }
 
@@ -192,7 +210,11 @@
     try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch(e){ return []; }
   }
   async function start(){
-    if (run) return;
+    if (run || starting) return;
+    starting = true;
+    try { await start1(); } finally { starting = false; }
+  }
+  async function start1(){
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ toast('This browser can\'t open the camera. Use Price used books with a scanner instead.', {mood:'worried'}); return; }
     const det = A.scanner && A.scanner.detector ? await A.scanner.detector() : null;
     if (!det){ toast('The barcode reader couldn\'t load on this device. You can still Snap each book.', {mood:'thinking'}); }
@@ -201,7 +223,7 @@
     try {
       stream = await navigator.mediaDevices.getUserMedia({audio:false, video:camId ? {deviceId:{exact:camId}, width:{ideal:1920}} : {facingMode:'environment', width:{ideal:1920}}});
     } catch(e){
-      if (camId){ try { localStorage.removeItem('ss-rapid-cam'); } catch(x){} return start(); }
+      if (camId){ try { localStorage.removeItem('ss-rapid-cam'); } catch(x){} return start1(); }
       toast(/NotAllowed|Permission/i.test(e.name + e.message) ? 'Camera permission was not given. Allow the camera for this site, then tap Start.' : 'No camera found. Plug in a webcam or use a phone.', {mood:'worried'}); return;
     }
     const video = h('video',{playsinline:'', muted:'', class:'camview', 'aria-label':'Camera view', style:'width:100%;max-height:52vh;object-fit:cover;border-radius:12px;background:#111'});
@@ -227,13 +249,15 @@
             if (f[0]){ const v = f[0].rawValue; if (v !== r.last || Date.now() - r.lastAt > 4000){ r.last = v; r.lastAt = Date.now(); onCode(v); } } } catch(e){}
         }
         const c = coach((Date.now() - r.started) / 1000, r.said, M().set);
-        if (c){ r.said[c.step] = true; say(c.say); if (c.step === 'snap' && M().set.autoSnap) snap(); }
+        if (c){ r.said[c.step] = true;
+          if (c.step === 'snap' && cur.snaps >= 2) say('Say snap when it\'s ready, or type the title below.');
+          else { say(c.say); if (c.step === 'snap' && M().set.autoSnap) snap(); } }
       }
       await new Promise(res => setTimeout(res, 140));
     }
   }
   function nextBook(first){
-    cur = {id:uid(), found:false, cond:M().set.cond || '', at:new Date().toISOString()};
+    cur = {id:uid(), found:false, looking:false, snaps:0, cond:M().set.cond || '', at:new Date().toISOString()};
     if (run){ run.started = Date.now(); run.said = {}; run.last = ''; }
     say(first ? 'Ready. Hold up the first book, barcode toward the camera.' : 'Next book.');
   }
@@ -250,18 +274,21 @@
   }
   // a still from the live camera -> the photo reader
   async function snap(){
-    if (!cur || cur.found || (run && run.busy)) return;
+    const b = cur;
+    if (!b || b.found || (run && run.busy)) return;
     if (!live()){ say('Reading photos needs the live app. Type the title below.'); return; }
     const img = still(); if (!img){ say('No picture yet. Start the camera first.'); return; }
-    if (run){ run.busy = true; run.said.snap = true; }
+    b.snaps = (b.snaps || 0) + 1;
+    const r = run; if (r){ r.busy = true; r.said.snap = true; }
     status = 'Reading the photo…'; paint();
     try {
       const {data, error} = await A.sb.functions.invoke('doc-import', {body:{mode:'book', image:img}});
       if (error) await A.fnThrow('doc-import', error, null, {busy:'The reader is busy. Try again in a minute.', limit:'That\'s today\'s photo limit for this login.', 'too-long':'Hold the book a little farther away.'});
       if (data && data.error) throw new Error(data.hint || data.error);
-      await takeRead(data);
-    } catch(e){ say(e.message || 'The photo couldn\'t be read. Type the title below.'); }
-    if (run){ run.busy = false; }
+      if (r) r.busy = false;
+      await takeRead(data, b);
+    } catch(e){ if (cur === b) say(e.message || 'The photo couldn\'t be read. Type the title below.'); }
+    if (r) r.busy = false;
   }
   function still(){
     if (!run || !run.video.videoWidth) return null;
@@ -269,8 +296,9 @@
     cv.width = Math.round(v.videoWidth * sc); cv.height = Math.round(v.videoHeight * sc);
     cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.85);
   }
-  async function takeRead(d){
+  async function takeRead(d, b){
     if (!cur) nextBook();
+    if (b && (cur !== b || b.found)) return; // the person moved on, or a barcode found it first
     const next = afterRead(d);
     if (next && !(d && d.title && d.sure !== 'low')){ say(next); if (run){ run.started = Date.now() - M().set.pageAfter * 1000; run.said = {flip:true, page:true}; } return; }
     Object.assign(cur, {found:true, from:'photo', seen:d.seen || '', sure:d.sure || '', side:d.side || '', numberLine:d.number_line || '', edition:d.edition || '', publisher:d.publisher || ''});
@@ -285,17 +313,22 @@
 
   // who it is: our Shopify count + price (live), the catalog's cover price, Open Library's first year
   async function identify(q){
-    const b = cur; status = 'Looking it up…'; paint();
+    const b = cur; b.looking = true; status = 'Looking it up…'; paint();
     let r = null;
     try { r = A.priceLookFind ? await A.priceLookFind(q) : null; } catch(e){}
-    if (cur !== b) return;
+    if (cur !== b){ b.looking = false; return; }
     if (r){
-      b.title = b.title || r.title || q.title || ''; b.author = b.author || r.author || q.author || ''; if (!b.year && r.year){ b.year = r.year; b.yearFrom = b.yearFrom || 'the catalog'; }
-      if (r.firstYear) b.firstYear = r.firstYear;
-      if (!b.list && r.list > 0 && r.listFrom !== 'typed') b.list = +r.list; b.store = r.store || null; b.isbn = b.isbn || r.isbn || ''; b.publisher = b.publisher || r.publisher || '';
+      const rt = /^Not found/.test(r.title || '') ? '' : r.title;
+      b.title = b.title || q.title || rt || ''; b.author = b.author || q.author || r.author || '';
+      if (q.code){ // only an exact code says which edition: a title match could be any printing
+        if (!b.year && r.year){ b.year = r.year; b.yearFrom = b.yearFrom || 'the catalog'; }
+        if (r.firstYear) b.firstYear = r.firstYear;
+        if (!b.list && r.list > 0 && r.listFrom !== 'typed') b.list = +r.list; b.store = r.store || null; b.isbn = b.isbn || r.isbn || ''; b.publisher = b.publisher || r.publisher || '';
+      }
     } else { b.title = b.title || q.title || ''; b.author = b.author || q.author || ''; }
     if (b.isbn && !b.firstYear){ try { const res = await Promise.race([fetch('https://openlibrary.org/search.json?limit=1&fields=first_publish_year&isbn=' + b.isbn), new Promise(x => setTimeout(() => x(null), 5000))]);
       const j = res && res.ok ? await res.json() : null, d = j && j.docs && j.docs[0]; if (d && d.first_publish_year) b.firstYear = d.first_publish_year; } catch(e){} }
+    b.looking = false;
     if (cur !== b) return;
     if (!b.title) b.title = b.isbn ? 'Unknown book (ISBN ' + (b.isbnRaw || b.isbn) + ')' : 'Unknown book';
     b.facts = factsFor(b);
@@ -314,7 +347,8 @@
   function act(o){
     if (o.paid != null){ M().pile.paid = o.paid; A.save(); say('Got it: this box cost $' + o.paid + '.'); }
     if (o.act === 'stop'){ finish(); return; }
-    if (o.act === 'pause'){ if (run) run.paused = !run.paused; say(run && run.paused ? 'Paused. Say go on, or tap Resume.' : 'Going on.'); return; }
+    if (o.act === 'pause' || o.act === 'resume'){ if (!run) return; run.paused = o.act === 'pause' ? true : false; if (!run.paused){ run.started = Date.now(); run.said = {}; }
+      say(run.paused ? 'Paused. Say go on, or tap Resume.' : 'Going on.'); A.route(); return; }
     if (o.act === 'undo'){ undo(); return; }
     if (!cur) return;
     if (o.title && !cur.found){ cur.found = true; cur.from = 'said'; identify({title:o.title, how:'typed'}); return; }
@@ -329,18 +363,20 @@
   }
   function keep(){
     if (!cur || !cur.found){ say('Show me the book first.'); return; }
+    if (cur.looking){ say('One second, still looking it up.'); return; }
     if (!cur.cond){ say('What condition? Like new, very good, good, fair or rough.'); return; }
     const p = priced(); cur.why = p.why; cur.hook = hookFor(cur, p.price, A.site().name);
-    const l = toPile(U(), cur, p.price, usedSet().tiers, A.me());
-    if (!M().pile.ids.includes(l.id)) M().pile.ids.push(l.id);
+    const l = toPile(U(), cur, p.price, usedSet().tiers, A.me()), q = M().pile.qty;
+    q[l.id] = (q[l.id] || 0) + 1;
     log('kept', p.price, l.id); beep(true); A.save();
     nextBook();
   }
   function rare(){
-    if (!cur) return;
+    if (!cur || !cur.found){ say('Show me the book first.'); return; }
+    if (cur.looking){ say('One second, still looking it up.'); return; }
     const b = cur; log('rare');
-    if (A.intakeFromUsed){ A.intakeFromUsed({id:b.id, title:b.title || 'Unknown book', author:b.author || '', isbn:b.isbn || '', year:b.year || '', look:['odd'], lookWhy:'Set aside in Rapid intake' + (b.seen ? ': ' + b.seen : '') + ((b.facts || []).length ? '. ' + b.facts.map(f => f.t).join(' ') : '')});
-      say('Sent to Old and rare books.'); location.hash = '#/rapid'; }
+    if (A.intakeFromUsed){ A.intakeFromUsed({id:b.id, title:b.title || 'Unknown book', author:b.author || '', isbn:b.isbn || '', year:b.year || '', look:['odd'], lookWhy:'Set aside in Rapid intake' + (b.seen ? ': ' + b.seen : '') + ((b.facts || []).length ? '. ' + b.facts.map(f => f.t).join(' ') : '')},
+      {stay:true}); say('Sent to Old and rare books.'); }
     else say('Set aside. Put it on the rare shelf.');
     nextBook();
   }
@@ -352,15 +388,17 @@
   function undo(){
     const m = M(), last = m.log.find(x => x.pile === m.pile.id && x.what === 'kept');
     if (!last){ say('Nothing to take back.'); return; }
-    const u = U(), l = u.lines.find(x => x.id === last.line || (x.status === 'pile' && last.isbn && x.isbn === last.isbn && x.cond === last.cond));
-    if (l){ if (l.qty > 1) l.qty -= 1; else { u.lines.splice(u.lines.indexOf(l), 1); m.pile.ids = m.pile.ids.filter(i => i !== l.id); } }
+    const u = U(), l = u.lines.find(x => x.id === last.line);
+    if (!l || l.status !== 'pile' || l.printed || !(m.pile.qty[l.id] > 0)){ say('That one was already printed or sent. Change it in Price used books.'); return; }
+    m.pile.qty[l.id] -= 1;
+    if (l.qty > 1) l.qty -= 1; else u.lines.splice(u.lines.indexOf(l), 1);
     last.what = 'undone'; A.save(); say('Took back ' + short(last.title) + '.');
   }
   function finish(){
-    const m = M(), lines = pileLines(), n = pileCount();
-    const each = splitCost(m.pile.paid, lines);
+    const m = M(), entries = pileEntries().filter(e => e.line.status === 'pile'), n = pileCount();
+    const each = splitCost(m.pile.paid, entries);
     m.log.unshift({at:new Date().toISOString(), what:'pile', n, paid:m.pile.paid, each, pile:m.pile.id});
-    m.pile = {id:uid(), paid:0, at:new Date().toISOString(), ids:[]}; A.save();
+    m.pile = newPile(); A.save();
     stop();
     toast(n + ' book' + (n === 1 ? '' : 's') + ' in the sticker pile' + (each ? ', cost $' + each.toFixed(2) + ' each' : '') + '.', {mood:'celebrating'});
     location.hash = '#/usedin';
@@ -370,8 +408,10 @@
   function listen(){
     if (!SR || rec) return;
     rec = new SR(); rec.continuous = true; rec.interimResults = false; rec.lang = 'en-US';
-    rec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++){ const r = e.results[i]; if (!r.isFinal || speaking) continue;
-      heard = r[0].transcript.trim(); const o = parseSay(heard); paint(); if (Object.keys(o).length) act(o); } };
+    rec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++){ const r = e.results[i]; if (!r.isFinal) continue;
+      const t = r[0].transcript.trim();
+      if (speaking || Date.now() < speakingUntil || (Date.now() - lastSaidAt < 10000 && isEcho(t, lastSaid))) continue; // its own voice
+      heard = t; const o = parseSay(heard); paint(); if (Object.keys(o).length) act(o); } };
     rec.onerror = e => { if (e.error === 'not-allowed'){ M().set.listen = false; A.save(); toast('The microphone is blocked. Use the buttons, or allow the mic and turn Listen back on.'); } };
     rec.onend = () => { rec = null; if (run && M().set.listen) setTimeout(() => { if (run) listen(); }, 250); }; // browsers stop listening every minute or so
     try { rec.start(); } catch(e){ rec = null; }

@@ -70,7 +70,16 @@ R.toPile(u, {id:'a', isbn:'9780140449136', title:'Odyssey', cond:'G'}, 6, [1, 2,
 R.toPile(u, {id:'b', isbn:'9780140449136', title:'Odyssey', cond:'G'}, 6, [1, 2, 5, 10]);
 R.toPile(u, {id:'c', isbn:'', title:'No ISBN book', cond:'G'}, 4, [1, 2, 5, 10]);
 ok(u.lines.length === 2 && u.lines.find(l => l.code === 'U9780140449136G').qty === 2 && u.lines.find(l => l.code === 'UT0500'), 'same book merges by sticker code; no ISBN gets the next tier ($5)');
-ok(R.splitCost(30, u.lines) === 10 && u.lines.find(l => l.kind === 'used').cost === 10, '$30 box over 3 books = $10 each as cost');
+ok(R.splitCost(30, u.lines.map(l => ({line:l, added:l.qty}))) === 10 && u.lines.find(l => l.kind === 'used').cost === 10, '$30 box over 3 books = $10 each as cost');
+// a line that already had 2 copies at $1 from an earlier box: this box added 1 at $4 -> weighted $2
+const shared = {kind:'used', qty:3, cost:1};
+ok(R.splitCost(4, [{line:shared, added:1}]) === 4 && shared.cost === 2, 'only the copies this box added count; a shared line gets a weighted cost');
+// the app's own voice coming back through the microphone
+ok(R.isEcho('very good five dollars yes', 'Odyssey, very good, $5.00. Yes?') && R.isEcho('no barcode open to the copyright page', 'No barcode. Open to the copyright page and hold it up.'), 'its own voice is ignored');
+ok(!R.isEcho('fair', 'Odyssey, very good, $5.00. Yes?') && !R.isEcho('skip', 'Next book.'), 'a real answer is not an echo');
+ok(R.parseSay('sounds good').act === 'yes' && !R.parseSay('sounds good').cond && R.parseSay('good to go').act === 'yes', '"sounds good", "good to go" mean yes, not the condition Good');
+ok(R.parseSay('go on').act === 'resume' && R.parseSay('keep going').act === 'resume', '"go on" resumes');
+ok(R.numberIn('ten fifty') === 10.5 && R.numberIn('twenty five') === 25, '"ten fifty" = $10.50');
 
 // B. in the browser
 (async () => {
@@ -124,6 +133,7 @@ ok(R.splitCost(30, u.lines) === 10 && u.lines.find(l => l.kind === 'used').cost 
     await page.evaluate(() => { if (location.hash !== '#/rapid') location.hash = '#/rapid'; }); await page.waitForTimeout(300);
     t = await txt();
     ok(/This box: 1 book in the pile/.test(t), tag + ': a rare one is set aside, not stickered');
+    ok(await page.evaluate(() => location.hash === '#/rapid' && (SSApp.state().intake[SSApp.state().site].books || []).some(b => b.title === 'The Shining')), tag + ': it is in Old and rare books, and the camera screen stays open');
     // 3. a mass-market UPC is not the ISBN
     await page.evaluate(() => SSApp.rapidCode('070999008501')); await page.waitForTimeout(200);
     ok(/store code, not the ISBN/.test(await txt()), tag + ': a paperback UPC: "that\'s a store code, not the ISBN"');
