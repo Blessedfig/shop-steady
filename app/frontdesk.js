@@ -259,10 +259,15 @@
     ['jot','✍️','Just jot it down','A title or idea to sort out later. Takes ten seconds.'],
     ['out','📝','We ran out of something','It sold out or is running low. A manager reorders it.'],
     ['custvoice','🗣️','A question, idea or complaint','Write it down so the owner hears it.']];
+  const digits = t => String(t || '').replace(/\D/g, '').slice(-10);
+  A.sameCustomer = x => ((S().wants && S().wants.list) || []).filter(y => y !== x && y.id !== x.id && y.site === x.site && y.status === 'new' && !(x.notDup || []).includes(y.id) &&
+    ((digits(x.contact).length >= 7 && digits(y.contact) === digits(x.contact)) || (x.name && y.name && String(x.name).trim().toLowerCase() === String(y.name).trim().toLowerCase())));
   const savedReqs = () => ((S().wants && S().wants.list) || []).filter(x => x.site === S().site && x.status === 'new' && (x.name || x.contact));
   const reqLines = (reqs, act) => h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, h('b',null, x.text),
     h('span',{class:'small'}, ' · '+[x.name, x.contact].filter(Boolean).join(', ')+(x.needBy ? ' · needed by '+A.fmtDate(x.needBy) : '')+' · '+(x.paid ? '$'+(+x.paid).toFixed(2)+' deposit taken' : 'no deposit')),
     x.needBy && new Date(x.needBy+'T23:59') - Date.now() < 4*864e5 ? h('span',{class:'chip amber'},'needed soon') : null,
+    A.sameCustomer && A.sameCustomer(x).length ? h('span',{class:'chip amber'},'Possible duplicate: same customer on another request',
+      act ? h('button',{class:'linkbtn small',type:'button',onclick:() => { A.sameCustomer(x).forEach(y => { x.notDup = (x.notDup || []).concat(y.id); y.notDup = (y.notDup || []).concat(x.id); }); A.save(); act.redraw(); }},' · Not the same') : null) : null,
     act ? reqActions(x, act) : null)));
   // Round 14 re-test (Dec 19, council r5): 3 of 3 new hires were stuck on a saved request: no late deposit, no "it's
   // here", no amount owed. Staff can now add or fix the deposit and hand it over; both can be undone. Ordering it
@@ -273,6 +278,14 @@
     const field = (label, val, save, btn) => { const i = h('input',{type:'number',min:'0',step:'0.01',inputmode:'decimal','aria-label':label,value:val != null ? String(val) : ''});
       box.replaceChildren(h('label',{class:'f'}, label, i), h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => save(i.value)}, btn), h('button',{class:'linkbtn',type:'button',onclick:act.redraw},'Cancel')));
       setTimeout(() => i.focus(), 30); };
+    // Round 19 (zv109, council r27): a duplicate or mistaken request had no way out. Remove keeps it for the owner
+    // (marked removed, who and when), with undo; a deposit on it is named first so money isn't lost track of.
+    const remove = () => { const was = x.status;
+      const other = A.sameCustomer ? A.sameCustomer(x)[0] : null;
+      const doIt = () => { Object.assign(x, {status:'removed', removedAt:new Date().toISOString(), removedBy:A.me()}, x.paid ? {depositNote: other && other.paid ? 'deposit kept on the other request' : 'had a deposit marked'} : {}); A.save(); act.redraw();
+        A.undoToast('Removed. The owner can still see it was removed.', () => { x.status = was; delete x.removedAt; delete x.removedBy; A.save(); act.redraw(); }); };
+      box.replaceChildren(h('p',{class:'small',role:'status'}, h('b',null,'Remove this request? '), x.paid ? 'It has a '+money2(x.paid)+' deposit marked. If it was saved twice, the money was taken once: keep the deposit on the other one.' : 'Use this for a mistake or one saved twice.'),
+        h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:doIt}, x.paid && other && other.paid ? 'Remove it: the deposit is on the other one' : 'Remove it'), h('button',{class:'linkbtn',type:'button',onclick:act.redraw},'Keep it'))); };
     box.append(h('p',{class:'small muted'},'Not ordered yet: the owner or a manager orders it.'),
       h('div',{class:'row'},
         h('button',{class:'btn ghost sm',type:'button',onclick:() => field('Deposit taken ($)', x.paid || '', v => {
@@ -283,7 +296,8 @@
           const was = {status:x.status, price:x.price, pickedAt:x.pickedAt, pickedBy:x.pickedBy};
           Object.assign(x, {price, status:'done', pickedUp:true, pickedAt:new Date().toISOString(), pickedBy:A.me()}); A.save();
           const d = due({price, paid:x.paid}); act.picked(x, d); act.redraw();
-          A.undoToast(d.collect+' on the register'+(d.note ? ' ('+d.note+')' : '')+'.', () => { Object.assign(x, was); delete x.pickedUp; act.picked(x, null); A.save(); act.redraw(); }); }, 'Picked up: show what to collect')}, 'It\'s here: picked up')));
+          A.undoToast(d.collect+' on the register'+(d.note ? ' ('+d.note+')' : '')+'.', () => { Object.assign(x, was); delete x.pickedUp; act.picked(x, null); A.save(); act.redraw(); }); }, 'Picked up: show what to collect')}, 'It\'s here: picked up'),
+        h('button',{class:'linkbtn small',type:'button',onclick:remove},'Mistake or saved twice? Remove')));
     return box;
   }
   function cwant(v){

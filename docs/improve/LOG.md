@@ -369,3 +369,7 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 ### Dec 19 (app day, fix 26): Today box asks before dropping a deposit or date
 - Evidence: zv109 typed a special order with "$10 deposit, needed in 2 weeks" in the Today box; it saved a plain note ("no deposit", no date) and he re-entered it, making a duplicate; a saved order's date came back after a reload.
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r26). Test quickdeposit19. sw v210.
+
+### Dec 19 (app day, fix 27): a request saved twice is flagged and can be removed
+- Evidence: zv109 had two requests for one phone, each "$10.00 deposit taken", and no way to remove one.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r27). Test dupreq19. sw v211.

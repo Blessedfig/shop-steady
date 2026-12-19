@@ -107,7 +107,10 @@
         (s.contact ? ' · ' + s.contact : '') +
         (extra && extra.needBy && A.fmtDate ? ' · needed by ' + A.fmtDate(extra.needBy) : '') +
         (extra ? (extra.paid ? ' · $' + (+extra.paid).toFixed(2) + ' deposit' : ' · no deposit') : '') +
-        '. Find it again under Customer pickup (Saved requests).',
+        '. Find it again under Customer pickup (Saved requests).' +
+        (A.sameCustomer && A.sameCustomer(W()[0]).length
+          ? ' This customer already had a request saved: if it is the same one, remove one there.'
+          : ''),
     );
     return s;
   }
@@ -713,6 +716,7 @@
       request: "Waiting for the owner's OK",
       buying: 'Being ordered',
       declined: 'Customer said no',
+      removed: 'Removed by staff (a mistake or saved twice)',
     };
     if (past.length)
       v.append(
