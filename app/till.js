@@ -66,6 +66,11 @@
       link,
     );
   };
+  const dayStart = () => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d.toISOString();
+  };
   let closingIn = false; // round 25 (council r45): a count-in made at closing because nobody counted in
   let justFinished = null; // the shift just counted out: its result gets the focus once (round 23, zv124)
   const DENOMS = [
@@ -429,7 +434,33 @@
                 '. They count it out in the app tomorrow.',
               ),
             ),
-            h('p', { class: 'small muted' }, 'Five minutes of training next shift and you can count it here yourself.'),
+            // Round 26 (zv135, council r48): the paper route left the closing checklist step unticked, and the faster
+            // way (train now, then count here) wasn't mentioned.
+            h(
+              'p',
+              { class: 'small' },
+              'Have 5 minutes? ',
+              h('a', { href: '#/cashtrain' }, 'Take the cash training now ›'),
+              ', then count it here instead of on paper.',
+            ),
+            h(
+              'button',
+              {
+                class: 'btn ghost sm paperdone',
+                type: 'button',
+                onclick: e => {
+                  T();
+                  const t = S().till;
+                  t.paperCloses = t.paperCloses || [];
+                  t.paperCloses.push({ at: new Date().toISOString(), who: me.n, site: S().site });
+                  if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
+                  A.save();
+                  e.target.disabled = true;
+                  e.target.textContent = 'Done: the closing checklist step is ticked, and the owner sees a paper count';
+                },
+              },
+              'I did the paper count and told the owner',
+            ),
           ),
           h(
             'p',
@@ -791,7 +822,19 @@
       outCard.insertBefore(fromPos, sales.closest('label'));
       if (!A.demo && A.sb)
         A.sb
-          .rpc('till_cash', { p_from: o.inAt, p_to: new Date().toISOString() })
+          // a closing count (nobody counted in) takes the whole day's register cash, from midnight
+          // council r48: from midnight, or from the last shift counted out today, so nothing is counted twice
+          .rpc('till_cash', {
+            p_from: o.closingIn
+              ? st.sessions
+                  .filter(x => x.closeAt && x.closeAt >= dayStart())
+                  .map(x => x.closeAt)
+                  .concat(dayStart())
+                  .sort()
+                  .pop()
+              : o.inAt,
+            p_to: new Date().toISOString(),
+          })
           .then(r => {
             const x = r && !r.error && r.data;
             if (!x) {
@@ -814,8 +857,7 @@
               (x.orders || 0) +
               ' order' +
               (x.orders === 1 ? '' : 's') +
-              ' since ' +
-              A.fmtTime(o.inAt) +
+              (o.closingIn ? ' today' : ' since ' + A.fmtTime(o.inAt)) +
               ', after change and cash refunds. Check it matches the register, then count.' +
               (x.synced_to && Date.now() - new Date(x.synced_to) > 15 * 60000
                 ? ' (Last synced ' + A.fmtTime(x.synced_to) + ', so the newest sales may be missing.)'
@@ -921,6 +963,47 @@
       );
       v.append(outCard);
     }
+    // Round 26 (council r48): paper counts made at closing by someone without cash training, for the owner to count out
+    const papers = ((S().till || {}).paperCloses || []).filter(x => x.site === S().site && !x.checkedAt);
+    if (isMgr() && papers.length)
+      v.append(
+        h(
+          'div',
+          { class: 'card warn papercloses' },
+          h('h2', null, 'Paper counts to check (' + papers.length + ')'),
+          h(
+            'p',
+            { class: 'small' },
+            'Closed on paper by someone without cash training. Find the paper in the drawer and count it out here.',
+          ),
+          h(
+            'ul',
+            { class: 'small' },
+            papers.map(x =>
+              h(
+                'li',
+                null,
+                x.who + ' · ' + A.fmtDate(x.at.slice(0, 10)) + ' ' + A.fmtTime(x.at) + ' ',
+                // council r48: the owner clears each one once the paper is counted
+                h(
+                  'button',
+                  {
+                    class: 'btn quiet sm',
+                    type: 'button',
+                    onclick: () => {
+                      x.checkedAt = new Date().toISOString();
+                      x.checkedBy = me.n;
+                      A.save();
+                      A.route();
+                    },
+                  },
+                  'Counted it ✓',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
     // history: your own shifts, or everyone's for managers
     const hist = st.sessions
       .filter(x => x.closeAt && (isMgr() || x.who === me.n))
