@@ -15,6 +15,32 @@
   const A = window.SSApp, R = window.SSReferee; if (!A || !R) return;
   const {h, head, toast, uid, isoDay, money} = A;
   const S = () => A.state();
+  const SYN = {hurt:'injured bleeding fire smoke threat gun knife fight unconscious', faint:'dizzy faint fainted passed woozy sick ill collapse floor seizure diabetic', firstaid:'cut nosebleed bandage scrape',
+      broke:'broke broken smashed shattered dropped spilled accident mess', pricetag:'price tag sticker wrong price different mismatch label zero 0.00 $0 blank no price free', giftcard:'gift card balance giftcard left',
+      coupon:'coupon price match competitor walmart target amazon cheaper', declined:'card declined denied', discount:'discount deal cheaper', refund:'refund return money back exchange',
+      uncomfortable:'creepy harass number stalking flirt',
+      cod:'cod c.o.d. cash on delivery driver pay the driver invoice freight', group:'group bulk book club class school many copies wholesale',
+      job:'job apply application applying hiring hire work here resume', rude:'rude complain complaint coworker co-worker staff mean attitude',
+      favor:'charge charger charging phone battery outlet plug bag backpack leave behind counter favour', online:'facebook message messenger website online instagram dm in stock have it', theft:'steal stealing shoplift', lostchild:'lost kid missing child', registerdown:'frozen tablet down crashed', spill:'spill spilled spilt coffee cocoa tea drink soda wet water leak leaking puddle slip slippery mop', notours:'package parcel sign signature signing guest neighbor neighbour tenant upstairs rental addressed ups fedex usps amazon box'};
+  // One matcher for every "what do I do?" box (round 15, council r10): word starts only ("pet" no longer finds
+  // "competitor"); the title and everyday words count double, the rule text once. Ready answers, best first.
+  const STOP = new Set('the and for her his she him they them our you your with what how can does did was are has have not but this that when who where why from into about there their will just its any all some get got want wants need needs'.split(' '));
+  const words = t => String(t || '').toLowerCase().split(/[^a-z0-9$.']+/).map(w => w.replace(/^[.']+|[.']+$/g, '')).filter(Boolean);
+  const qwords = q => words(q).filter(w => (w.length > 2 || /\d/.test(w)) && !STOP.has(w));
+  const starts = (hay, w) => hay.some(x => x.startsWith(w) || (x.length > 4 && w.startsWith(x))); // "shoplifting" finds "shoplift"
+  function findSituations(q, min){
+    const qs = qwords(q); if (!qs.length) return [];
+    return R.SITUATIONS.filter(s => s[0] !== 'other').map(s => {
+      const rule = (R.RULES.find(x => x[0] === s[4]) || [])[2] || '', top = words(s[2] + ' ' + (SYN[s[0]] || '')), body = words(rule);
+      const sc = qs.reduce((n, w) => n + (starts(top, w) ? 2 : starts(body, w) ? 1 : 0), 0);
+      return {id:s[0], ic:s[1], t:s[2], sc};
+    }).filter(x => x.sc >= (min || 1)).sort((a, b) => b.sc - a.sc);
+  }
+  A.findSituations = findSituations;
+  // Big pointers to ready answers, for screens that would otherwise say "not written down yet".
+  A.readyAnswers = (q, n) => { const hits = findSituations(q, 2).slice(0, n || 2); if (!hits.length) return null;
+    return h('div',{class:'readyans'}, h('p',{class:'small'}, h('b',null,'Ready answer on Need a decision?')),
+      ...hits.map(x => h('a',{class:'btn ghost',href:'#/away/'+x.id,style:'display:flex;min-height:3rem;font-size:1.1rem;text-align:left;justify-content:flex-start;margin:.25rem 0'}, h('span',{'aria-hidden':'true'}, x.ic+' '), x.t+' ›'))); };
   const isMgr = () => A.RANK[S().tier] >= A.RANK.manager && (A.demo || !A.myRole || A.RANK[A.myRole] >= A.RANK.manager);
   const HB = () => { const s = S(); s.handbook = s.handbook || {}; const x = s.handbook[s.site] = s.handbook[s.site] || {};
     x.away = x.away || {}; x.away.lim = Object.assign({}, R.LIMIT_DEFAULTS, x.away.lim || {}); x.awayLog = Array.isArray(x.awayLog) ? x.awayLog : []; x.contacts = x.contacts || []; return x; };
@@ -208,13 +234,7 @@
     const grid = h('div',{class:'sit-grid',role:'group','aria-label':'What\'s going on'}, R.SITUATIONS.map(s => h('button',{type:'button','data-sit':s[0],'aria-pressed':String(pick === s[0]),onclick:() => { pick = pick === s[0] ? null : s[0]; jump = !!pick; A.route(); }}, h('span',{'aria-hidden':'true'}, s[1]), s[2])));
     const find = h('input',{type:'search',placeholder:'Type a word: card, child, tax, hold…','aria-label':'Find what\'s going on',autocomplete:'off'});
     // Everyday words for each button, and never an empty result (round 9: "dizzy" and "gift card" found nothing).
-    const SYN = {hurt:'injured bleeding fire smoke threat gun knife fight unconscious', faint:'dizzy faint fainted passed woozy sick ill collapse floor seizure diabetic', firstaid:'cut nosebleed bandage scrape',
-      broke:'broke broken smashed shattered dropped spilled accident mess', pricetag:'price tag sticker wrong price different mismatch label zero 0.00 $0 blank no price free', giftcard:'gift card balance giftcard left',
-      coupon:'coupon price match competitor walmart target amazon cheaper', declined:'card declined denied', discount:'discount deal cheaper', refund:'refund return money back exchange',
-      uncomfortable:'creepy harass number stalking flirt',
-      cod:'cod c.o.d. cash on delivery driver pay the driver invoice freight', group:'group bulk book club class school many copies wholesale',
-      job:'job apply application applying hiring hire work here resume', rude:'rude complain complaint coworker co-worker staff mean attitude',
-      favor:'charge charger charging phone battery outlet plug bag backpack leave behind counter favour', online:'facebook message messenger website online instagram dm in stock have it', theft:'steal stealing shoplift', lostchild:'lost kid missing child', registerdown:'frozen tablet down crashed', spill:'spill spilled spilt coffee cocoa tea drink soda wet water leak leaking puddle slip slippery mop', notours:'package parcel sign signature signing guest neighbor neighbour tenant upstairs rental addressed ups fedex usps amazon box'};
+
     const SAFETY = /\b(sick|ill|faint|dizz|hurt|bleed|blood|breath|chest|seizure|unconscious|passed out|collaps|fire|smoke|threat|weapon|gun|knife|fight|overdose|allerg)/;
     const MONEY = /\b(price|cost|pay|paid|money|cash|card|coupon|discount|refund|charge|\$)/;
     const none = h('p',{class:'msg', role:'status', hidden:true});
@@ -222,9 +242,9 @@
     const PAYWAY = /\b(split|two cards|2 cards|separate cards|half|halves|each pay)/;
     const payhint = h('p',{class:'msg payhint', hidden:true}, h('b',null,'Paying in parts? '), 'Two cards, or some cash and the rest on card: ', h('a',{href:'#/ringup/twocards'},'steps on Ring up a sale ›'));
     find.addEventListener('input', () => { const q = find.value.trim().toLowerCase(), w = q.split(/\s+/).filter(x => x.length > 1); let shown = 0;
-      grid.querySelectorAll('button').forEach(b => { const st = R.SITUATIONS.find(x => x[0] === b.dataset.sit), rule = (R.RULES.find(x => x[0] === st[4]) || [])[2] || '';
-        const hay = (st[2]+' '+rule+' '+(SYN[st[0]] || '')).toLowerCase();
-        b.hidden = !!w.length && st[0] !== 'other' && !w.some(x => hay.includes(x)); if (!b.hidden && st[0] !== 'other') shown++; });
+      const hits = new Set(findSituations(q).map(x => x.id));
+      grid.querySelectorAll('button').forEach(b => { const st = R.SITUATIONS.find(x => x[0] === b.dataset.sit);
+        b.hidden = !!w.length && st[0] !== 'other' && !hits.has(st[0]); if (!b.hidden && st[0] !== 'other') shown++; });
       none.hidden = !w.length || shown > 0;
       payhint.hidden = !PAYWAY.test(q);
       none.replaceChildren(...(SAFETY.test(q) ? [h('b',null,'Anyone sick, hurt or unsafe: '), 'their safety comes first. Stay with them and call 911 if you\'re not sure. Then tap 🚑 Someone got hurt below, and text the owner.']

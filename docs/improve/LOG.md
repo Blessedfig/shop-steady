@@ -280,3 +280,9 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Round 15 (4 new staff bots: 67 low vision iPad, 19 ADHD iPhone SE, 41 Deaf ASL-first, 24 dyslexia Android): all fixes 4-8 worked (late deposit + hand-over, two cards, What-ifs saved without Finish, $0 answer, spill found). No blockers, no data loss. Avg 6.9, floor 6.4, 0 of 4 alone. Grade D+.
 - Fix 9 (regression from fix 6, no council needed): "null" printed under each practice room's intro (zv91, zv92, zv94). The Score saved chip now sits in its own line; roomkeep19 checks all 3 rooms. sw v193.
 - Top left: (1) "How we do it here"/Ask say "not written down" while a Need a decision? starter has the answer (zv91 dead end, zv93); (2) Ring up a sale buried under More on Home (zv92, zv94); (3) say-it-out-loud steps and a Day 5 pass rule a Deaf worker can't do (zv93); (4) Day 7 "what's left" is a wall of text (zv92, zv93, zv94); (5) Need a decision? search matches inside words ("pet" -> competitor) and results land below the fold.
+
+### Dec 19 (app day, fix 10): ready answers where it said "not written down"
+- Evidence: zv91 spill dead end ("How we do it here", Store rules, I need the owner all said not written down; the answer was tile 44 of 45); zv93 package; zv94 "pet" found "competitor".
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES (also Store rules + I need the owner; Ask the owner stays first; big targets; re-run old searches). Built.
+- Built: SSApp.findSituations (word starts, title + everyday words weighted) used by Need a decision? search; SSApp.readyAnswers on How we do it here (no hit) and I need the owner (as you type); Store rules empty state points to Need a decision?. Test readyans19. sw v194.
+- Next: Ring up a sale on Home's main list (zv92, zv94); say/sign/write wording for Deaf staff (zv93); Day 7 "what's left" short list (zv92-94).

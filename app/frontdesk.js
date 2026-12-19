@@ -437,9 +437,13 @@
     v.append(head('Front desk', 'I need the owner', 'A question only the owner can answer, or a call they have to make.'));
     const q = h('textarea',{rows:'3',maxlength:'1000','data-count':'','aria-label':'What do you need the owner for?',placeholder:'e.g. Where is the key? Can I give 20% off a bent cover?'});
     const urg = h('input',{type:'checkbox'});
+    // Round 15 (council r10): a ready answer, if Need a decision? has one, shows while they type. Sending stays one tap.
+    const ready = h('div',{'aria-live':'polite'});
+    q.addEventListener('input', () => ready.replaceChildren(...[A.readyAnswers ? A.readyAnswers(q.value) : null].filter(Boolean)));
     const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
     if (on.text) v.append(h('p',{class:'card soft'}, h('b',null,'Can\'t wait? Text: '), on.text)); // round 6: locked out at 6:45 with no number
     v.append(h('div',{class:'card'}, h('label',{class:'f'},'What do you need the owner for?', q),
+      ready,
       h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)')),
       h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (!A.ownerAsk(q.value, urg.checked)) return toast('Write the question first.'); A.route(); }},'Send to the owner')),
       h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.')));

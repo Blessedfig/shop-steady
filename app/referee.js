@@ -164,7 +164,7 @@
     v.append(head('How this store runs', 'Store rules, with the why', 'The rules everyone works by, each with the reason. When a rule has to be enforced, show the rule, not your mood.'));
     const mine = rules(), mgr = isMgr();
     if (editing){ const r = mine.find(x => x.id === editing); v.append(ruleForm(r)); return; }
-    if (!mine.length) v.append(h('div',{class:'card'}, h('p',null, mgr ? 'No rules written yet. Start from the suggestions below: keep, change or skip each one.' : 'The owner hasn\'t written the store rules down yet. Ask them, or use "Message the owner".')));
+    if (!mine.length) v.append(h('div',{class:'card'}, h('p',null, mgr ? 'No rules written yet. Start from the suggestions below: keep, change or skip each one.' : 'The owner hasn\'t written the store rules down yet. Ask them, or use "Message the owner".'), mgr ? null : h('p',null,'Until then, ', h('a',{href:'#/away'},'Need a decision?'),' has a ready answer for common things (a spill, a refund, a package, a declined card), with search.')));
     const byArea = {}; mine.forEach(r => (byArea[r.area || 'Other'] = byArea[r.area || 'Other'] || []).push(r));
     for (const a in byArea){ v.append(h('h2',{class:'sect'}, a)); byArea[a].forEach(r => v.append(ruleCard(r, mgr))); }
     v.append(stepsCard());

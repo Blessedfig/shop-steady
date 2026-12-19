@@ -112,6 +112,8 @@ jobs:
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/starterwords19-test.js
       - name: Spill starter (round 13)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/spill19-test.js
+      - name: Ready answers where it used to say not written down (round 15)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/readyans19-test.js
       - name: Safekeeping (sign-out wipe, undo, backups, change log screens)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/safekeep-app-test.js
       - name: Backup and restore tools
