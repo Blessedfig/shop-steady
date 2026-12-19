@@ -84,6 +84,15 @@
     // Council r25: a topic in the question (reader, refund...) always beats the generic what's-next.
     const topic = () => (A.askLocal && A.askLocal(q)) || (A.findSituations && A.findSituations(q, 2).some(x => x.strong >= 1));
     if (words <= 6 && /\b(what'?s next|what (do|should) i do|what now|next step|where do i start|i'?m lost)\b/.test(s) && !topic()) return nextReply();
+    // Round 20 (zv114, council r30): "$50 cash for an $18.25 book" got "not sure". Two amounts and a cash word: work it out.
+    { const am = (q.match(/\$?\d+(?:\.\d{1,2})?/g) || []).map(x => +x.replace('$', '')).filter(n => n > 0 && n < 10000);
+      if (A.changeFor && am.length === 2 && /\b(change|cash|paid|pays|paying|gave|gives|hand(s|ed)?|bill|owe)\b/.test(s) && !/\b(refund\w*|discount|deposit|return\w*|off|percent|limit|split|half|each)\b|%/.test(s)){
+        const g = Math.max(...am), t = Math.min(...am), r = A.changeFor(t, g); A.changePre = {t, g};
+        const acts = A.viewOn('ringup') ? [['🧮 Open the change helper','#/ringup/change'], ['Other way round? (total '+A.money(g)+')', () => { A.changePre = {t:g, g:t}; location.hash = '#/ringup/change'; A.route(); }]] : [];
+        if (r && r.change != null) return {t:'Change: '+A.money(r.change)+'\n(Total '+A.money(t)+', they handed you '+A.money(g)+'.)'+(r.change ? '\nGive: '+r.parts.join(', ')+'.' : '\nIt\'s exact: no change.')
+          +(r.steps.length ? '\nCount it back (say it, or show each piece): "'+A.money(t)+'... '+r.steps.join('... ')+'."' : ''), acts}; }
+      if (A.changeFor && am.length === 1 && /\b(work out|give|make|count|what) (the )?change\b|\bchange (for|from)\b/.test(s))
+        return {t:'I need two amounts: the total, and what they handed you. For example: "$18.25, they gave $50".', acts:A.viewOn('ringup') ? [['🧮 Open the change helper','#/ringup/change']] : []}; }
     // Round 19 (zv107): "what-ifs" and "practice room" found nothing; list the three rooms.
     if (A.runWeek && A.runWeek.ROOMS && A.viewOn('runweek') && /\bwhat[- ]?ifs?\b|\bpractice rooms?\b/.test(s)){ const R2 = A.runWeek.ROOMS;
       return {t:'Three practice rooms. Made-up numbers, nothing real changes:', acts:Object.keys(R2).map(k => [R2[k].ic+' '+R2[k].t, '#/room/'+k])}; }

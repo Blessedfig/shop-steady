@@ -409,7 +409,9 @@
           r.extra ? h('p',null, h('b',null,'Why the odd amount? '), 'They added '+A.money(r.extra)+' so you can hand back an even '+A.money(r.change)+' instead of a pile of coins. Just give the '+(r.parts.length === 1 ? r.parts[0].replace(/^1 /,'') : A.money(r.change))+'.') : null,
           h('p',{class:'small'}, 'Type exactly what they handed you on the register too, and it shows the same change.'))); };
     tot.addEventListener('input', draw); got.addEventListener('input', draw);
-    return h('details',{class:'card'}, h('summary',null, h('b',null,'🧮 Work out the change')),
+    // #/ringup/change opens it (round 20, zv114: the ? box now links here with the numbers filled in)
+    const pre = A.param() === 'change' ? (A.changePre || {}) : {}; if (pre.t) tot.value = String(pre.t); if (pre.g) got.value = String(pre.g); if (pre.t && pre.g) setTimeout(draw, 0);
+    return h('details',{class:'card',id:'change',open:A.param() === 'change' || null}, h('summary',null, h('b',null,'🧮 Work out the change')),
       h('div',{class:'grid g2'}, h('label',{class:'f'}, 'Total', tot), h('label',{class:'f'}, 'They handed you', got)), out,
       h('p',{class:'small muted'}, SMALLBILLS));
   }
@@ -432,6 +434,7 @@
         POS_SRC.map(([t, u], i) => [i ? ', ' : '', h('a',{href:u,target:'_blank',rel:'noopener'}, t)])));
     pick(A.param() === 'twocards' ? 'twocards' : 'cash');
     if (A.param() === 'deposit') setTimeout(() => { const d = document.getElementById('deposit'); if (d) d.scrollIntoView({block:'start'}); }, 50);
+    if (A.param() === 'change') setTimeout(() => { const d = document.getElementById('change'); if (d) d.scrollIntoView({block:'start'}); }, 50);
   }
   A.ringSteps = RING; // Ask and the tests read the same steps
 

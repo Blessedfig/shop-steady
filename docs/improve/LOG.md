@@ -385,3 +385,7 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 
 ### Dec 19 (app day, fix 29): one send box that keeps the phone; refunds typed on Today go to the refund card
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r29). Tests overlimit19 + quickdeposit19 extended. sw v214.
+
+### Dec 19 (app day, fix 30): the ? box works out change
+- Evidence: zv114 asked "$50 cash for an $18.25 book" and got "not sure"; the helper is collapsed two screens down Ring up a sale.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r30). Test changeask19. sw v215.
