@@ -455,7 +455,7 @@
     const ready = h('div',{'aria-live':'polite'});
     q.addEventListener('input', () => ready.replaceChildren(...[A.readyAnswers ? A.readyAnswers(q.value) : null].filter(Boolean)));
     const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
-    if (on.text) v.append(h('p',{class:'card soft'}, h('b',null,'Can\'t wait? Text: '), on.text)); // round 6: locked out at 6:45 with no number
+    if (on.text) v.append(h('p',{class:'card soft'}, h('b',null,'Can\'t wait? Text: '), on.text, h('span',{class:'small muted'},' · For staff only: never give this number to customers.'))); // round 6: locked out at 6:45 with no number
     v.append(h('div',{class:'card'}, h('label',{class:'f'},'What do you need the owner for?', q),
       ready,
       h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)')),

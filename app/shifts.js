@@ -513,7 +513,7 @@
   function openingAlone(){
     const all = X().openNote = X().openNote || {}, n = all[S().site] || {}, has = OPEN_F.some(([k]) => n[k]);
     const box = h('details',{class:'card soft openalone',open:!has || null}, h('summary',null, h('b',null,'🔑 Opening alone')));
-    if (has) box.append(h('dl',{class:'small'}, OPEN_F.filter(([k]) => n[k]).flatMap(([k, t]) => [h('dt',null,t), h('dd',null,n[k])])));
+    if (has) box.append(h('dl',{class:'small'}, OPEN_F.filter(([k]) => n[k]).flatMap(([k, t]) => [h('dt',null,t), h('dd',null,n[k])])), h('p',{class:'small muted'},'For staff only: never give these numbers to customers.'));
     else box.append(h('p',{class:'small'}, isMgr() ? 'Write this once so anyone can open alone: how they get in (key or door code), any alarm, how they get the code, who to text.'
       : 'The owner hasn\'t written this down yet. Don\'t open alone without it: text the owner or a manager now, and tap "I need the owner" so it gets written down.'));
     if (isMgr()){ const ins = OPEN_F.map(([k, t]) => h('label',{class:'f'}, t, h('input',{maxlength:'200',value:n[k] || ''}))); box.append(...ins,

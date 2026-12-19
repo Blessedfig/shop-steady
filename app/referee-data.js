@@ -162,6 +162,10 @@
       'Not a discipline rule.'],
     // Round 16 (Dec 19, council r16): "can I bring my dog in?" had no answer (zv94, zv96). Service-animal part follows the
     // ADA (28 CFR 36.302(c)); the pet part is a starter the owner sets.
+    ['ownerphone', 'Customers', 'A customer wants the owner\'s cell or personal number: 1. Don\'t give out the owner\'s personal number or home address, even if they insist. The numbers on your screens are for staff only. 2. Say kindly: "I can\'t give out personal numbers, but I\'ll make sure they get your message. The owner will call you if they choose to." You are never in trouble for saying no to this. If writing is easier, show them this line. 3. Take their name, number and what it\'s about, and send it to the owner on "I need the owner". 4. If they want to call back, give the store\'s own phone or email. 5. Upset or threatening: stay calm, don\'t argue, and open "Someone is making me uncomfortable".',
+      'A personal number given out can\'t be taken back; a message taken gets the same result.',
+      'Taking their name and number shows the customer they will be heard.',
+      'Not a discipline rule.'],
     ['pets', 'Customers', 'A customer wants to bring a dog or other animal in: 1. First decide: service animal or pet. A service animal is a dog trained to help with a disability. If it\'s not obvious, you may ask only two things: "Is the dog needed because of a disability?" and "What task is it trained to do?" Never ask for papers or a vest, or to see the task. 2. Service animal: always welcome. 3. A pet, or an emotional-support animal (not a service animal under the ADA): the owner hasn\'t written a pet rule yet. Kindly say "Let me check," and text the owner. The customer may step outside for a moment while you check. 4. Any animal that is out of control or has an accident: kindly ask them to take it out. They are welcome back without it.',
       'Service animals are the law; asking more than the two questions is not allowed.',
       'A quick "let me check" keeps the customer welcome while the owner decides about pets.',
@@ -288,6 +292,7 @@
     ['notours', '📦', 'A package that isn\'t for the store', 'rule', 'notours', ''],
     ['spill', '☕', 'Something spilled (a drink, water, a leak)', 'rule', 'spill', ''],
     ['pets', '🐕', 'A customer wants to bring a dog or pet in', 'rule', 'pets', ''],
+    ['ownerphone', '📵', 'A customer wants the owner\'s cell number', 'rule', 'ownerphone', ''],
     ['online', '💬', 'A Facebook or website message (in stock? a hold?)', 'rule', 'online', ''],
     ['other', '❓', 'Something else', 'other', '', '']];
   // Pay steps: what earns each step, from the app's own numbers. tasks = everyday tasks at "I can do it" (skills.js

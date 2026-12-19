@@ -18,7 +18,7 @@
   const SYN = {hurt:'injured bleeding fire smoke threat gun knife fight unconscious', faint:'dizzy faint fainted passed woozy sick ill collapse floor seizure diabetic', firstaid:'cut nosebleed bandage scrape',
       broke:'broke broken smashed shattered dropped spilled accident mess', pricetag:'price tag sticker wrong price different mismatch label zero 0.00 $0 blank no price free', giftcard:'gift card balance giftcard left',
       coupon:'coupon price match competitor walmart target amazon cheaper', declined:'card declined denied', discount:'discount deal cheaper', refund:'refund return money back exchange',
-      uncomfortable:'creepy harass number stalking flirt', bathroom:'bathroom restroom toilet washroom lavatory loo potty pee',
+      uncomfortable:'creepy harass number stalking flirt', ownerphone:'cell cellphone personal private mobile owner boss number call text home address', bathroom:'bathroom restroom toilet washroom lavatory loo potty pee',
       cod:'cod c.o.d. cash on delivery driver pay the driver invoice freight', group:'group bulk book club class school many copies wholesale',
       job:'job apply application applying hiring hire work here resume', rude:'rude complain complaint coworker co-worker staff mean attitude',
       favor:'charge charger charging phone battery outlet plug bag backpack leave behind counter favour', online:'facebook message messenger website online instagram dm in stock have it', theft:'steal stealing shoplift', lostchild:'lost kid missing child', registerdown:'frozen tablet down crashed', pets:'dog dogs puppy pet pets cat animal animals service leash emotional support',
@@ -49,6 +49,7 @@
   A.stepsEl = t => { const r = splitSteps(t); if (!r.steps.length) return h('p',null, t);
     return h('div',{class:'stepsans'}, r.intro ? h('p',null, h('b',null, r.intro.replace(/:$/, ''))) : null, h('ol',{class:'gsteps',style:'font-size:1.05rem;line-height:1.5'}, r.steps.map(x => h('li',null,x)))); };
   // The store's own rule for a situation, else the starter (marked).
+  A.situationInfo = id => { const st = R.SITUATIONS.find(x => x[0] === id); return st ? {id:st[0], ic:st[1], t:st[2], kind:st[3]} : null; };
   A.situationRule = id => { const st = R.SITUATIONS.find(x => x[0] === id); if (!st) return null; const key = st[4] || id;
     const mine = A.storeRules && A.storeRules().find(x => x.sid === key), start = R.RULES.find(x => x[0] === key);
     return mine ? {t:mine.rule, starter:false} : start ? {t:start[2], starter:true} : null; };
@@ -140,7 +141,7 @@
         : h('div',null, h('p',{class:'small muted starter-mark'}, h('b',null,'Follow this. '), A.STARTER_SAY, S().tier === 'owner' ? h('span',null,' Owner: confirm or change it in ', h('a',{href:'#/rules'},'Store rules'), '.') : null), A.stepsEl((R.RULES.find(x => x[0] === key) || [])[2] || '')),
         h('p',{class:'small muted'}, awayNow() ? inCharge()+' is in charge today.' : ''));
       const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
-      if (/^(building|lockout|firstaid)$/.test(key) && on.text) box.append(h('p',null, h('b',null,'Who to text: '), on.text));
+      if (/^(building|lockout|firstaid)$/.test(key) && on.text) box.append(h('p',null, h('b',null,'Who to text: '), on.text, h('span',{class:'small muted'},' · For staff only: never give this number to customers.')));
       if (key === 'lockout' && on.solo) box.append(h('p',{class:'small'}, h('b',null,'The owner wrote: '), on.solo));
       if (id === 'sick'){ const sch = A.VIEWS.schedule && A.viewOn('schedule'); if (sch) box.append(h('a',{class:'btn ghost sm',href:'#/schedule'},'See who could cover')); }
       if (id === 'money' && A.VIEWS.till && A.viewOn('till')) box.append(h('a',{class:'btn ghost sm',href:'#/till'},'Open the cash drawer screen'));

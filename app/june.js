@@ -95,19 +95,23 @@
       return {t:'What\'s left is the first list on the week page: one line per day, with the day check and the jobs left.', acts:[['What\'s left','#/runweek']]};
     if (/\b(share|send|tell|say)\b.*\b(today'?s |the day'?s |day'?s )?numbers\b|\b(today'?s|the day'?s) (numbers|sales)\b/.test(s)){ const w = A.runWeek && (A.runWeek.DAYS[4].tasks || []).find(x => x.id === 'wnum');
       return {t:w ? w.why : 'Today\'s cash sales are on Cash drawer when you count out.', acts:A.viewOn('till') ? [['Cash drawer','#/till']] : []}; }
-    if (A.VIEWS.away && A.viewOn('away') && (/\b(owner|boss)('?s)?\b.*\b(away|gone|out|off|not here)\b|^need a decision|\bcan i (give|do|refund|discount|close|comp)\b|\b(close early|called in sick)\b/.test(s)))
+    if (A.VIEWS.away && A.viewOn('away') && (/\b(owner|boss)('?s)?\b.*\b(away|gone|out|off|not here)\b|^need a decision|\bcan i (give|do|refund|discount|close|comp)\b(?!.*\b(number|phone|cell|address)\b)|\b(close early|called in sick)\b/.test(s)))
       return {t:(A.awayNow && A.awayNow() ? 'The owner is away, and already decided a lot of this. ' : '')+'Tap what\'s going on: inside the owner\'s limits the answer is yes, and over them I\'ll tell you who to ask.', acts:[['Need a decision?','#/away'], ['Store rules','#/rules']]};
     if (!/^something'?s broken$/.test(s) && A.findSituations && A.viewOn('away')){
       const all = A.findSituations(q, 2).sort((a, b) => b.strong - a.strong || b.sc - a.sc), top = all[0], next = all[1];
       const sure = top && top.strong >= 1 && top.sc >= 2 && (!next || next.strong < top.strong);
       if (sure && top.kind === 'limit') return {t:top.ic+' '+top.t+'\nThis one has a limit the owner set. Open it to check the amount: it says what you can do on your own and what to say.', acts:[['Open it','#/away/'+top.id]]};
-      const r = sure && A.situationRule(top.id);
-      if (r){ const st = A.splitSteps(r.t);
-        return {t:top.ic+' '+top.t+(r.starter ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+(st.steps.length ? (st.intro ? st.intro.replace(/:$/, '')+':\n' : '')+st.steps.map((x, k) => (k + 1)+'. '+x).join('\n') : r.t),
-          acts:[['Open the full answer','#/away/'+top.id]]}; }
+      const ruleReply = sit => { const r = sit && A.situationRule(sit.id); if (!r) return null; const st = A.splitSteps(r.t);
+        return {t:sit.ic+' '+sit.t+(r.starter ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+(st.steps.length ? (st.intro ? st.intro.replace(/:$/, '')+':\n' : '')+st.steps.map((x, k) => (k + 1)+'. '+x).join('\n') : r.t),
+          acts:[['Open the full answer','#/away/'+sit.id]]}; };
+      const rr = sure && ruleReply(top);
+      if (rr) return rr;
       // Round 19 (zv109): the app's own how-to answers (card reader down, big bill...) beat a loose situation guess.
+      // One that points at a store rule is shown the same way as above, starter mark included (council r28).
       const loc = !sure && A.askLocal && A.askLocal(q);
-      if (loc) return {t:loc.say(), acts:loc.href ? [['Open '+loc.t, loc.href]] : []};
+      if (loc){ const m = /^#\/away\/(\w+)$/.exec(loc.href || ''), sit = m && A.situationInfo && A.situationInfo(m[1]);
+        const viaRule = sit && sit.kind === 'rule' && ruleReply(sit);
+        return viaRule || {t:loc.say(), acts:loc.href ? [['Open '+loc.t, loc.href]] : []}; }
       if (all.length && !sure){ const hits = search(q).slice(0, 3);
         return {t:'Not sure which one you mean. Closest answers:', acts:all.slice(0, 3).map(x => [x.ic+' '+x.t, '#/away/'+x.id]), list:hits}; }
     }

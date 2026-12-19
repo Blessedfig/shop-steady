@@ -373,3 +373,7 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 ### Dec 19 (app day, fix 27): a request saved twice is flagged and can be removed
 - Evidence: zv109 had two requests for one phone, each "$10.00 deposit taken", and no way to remove one.
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r27). Test dupreq19. sw v211.
+
+### Dec 19 (app day, fix 28): owner's cell number starter; numbers staff only
+- Evidence: zv110 (deaf) could find nothing for a customer demanding the owner's cell; the number shows on staff screens with no warning.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r28). Starter awaits Christian's confirm. Help box: a how-to that points to a store rule is shown with the starter mark. Test ownerphone19. sw v212.
