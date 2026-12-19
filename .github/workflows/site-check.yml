@@ -158,6 +158,8 @@ jobs:
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/havestock22-test.js
       - name: Keyboard focus stays on the pressed button after a redraw (round 22)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/kbfocus22-test.js
+      - name: Do we have it reads Shopify stock and gives register steps (round 23)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/havelive23-test.js
       - name: Safekeeping (sign-out wipe, undo, backups, change log screens)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/safekeep-app-test.js
       - name: Backup and restore tools

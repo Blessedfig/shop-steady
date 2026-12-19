@@ -264,16 +264,34 @@
     return inv.filter(it => it && it.t).map(it => { if (code.length >= 8 && [it.isbn, it.sku, it.code].some(c => c && String(c).replace(/[^0-9xX]/g, '') === code)) return {it, sc:99};
       const tw = new Set(wordsOf(it.t + ' ' + (it.a || ''))); const hit = qw.filter(w => tw.has(w) || [...tw].some(y => y.length > 3 && y.startsWith(w) && w.length > 3)).length;
       return {it, sc:hit / qw.length}; }).filter(r => r.sc >= 0.6).sort((a, b) => b.sc - a.sc).slice(0, 5).map(r => r.it); };
+  // Round 23 (zv123 BLOCKER, zv126, council r37): on a real store the stock list on this device was often empty. Every
+  // signed-in member can read Shopify's own stock (shopify_variants, kept by the sync), so ask it first.
+  A.haveLive = async q => { if (A.demo || !A.sb) return null; const code = String(q || '').replace(/[^0-9xX]/g, ''), ws = wordsOf(q).filter(w => w.length > 2).slice(0, 4);
+    if (!ws.length && code.length < 8) return [];
+    const ors = [...(code.length >= 8 ? ['barcode.eq.'+code, 'sku.eq.'+code] : []), ...(ws.length ? ['product_title.ilike.%'+ws.join('%')+'%'] : [])].join(',');
+    try { const r = await A.sb.from('shopify_variants').select('product_title,variant_title,product_type,price,available,barcode,sku,updated_at').neq('status', 'ARCHIVED').or(ors).limit(8);
+      if (r.error) return null;
+      // council r37: an exact ISBN/barcode match first; each row keeps when Shopify last updated it
+      const exact = x => code.length >= 8 && [x.barcode, x.sku].some(c => String(c || '').replace(/[^0-9xX]/g, '') === code);
+      return (r.data || []).sort((a, b) => exact(b) - exact(a)).map(x => ({t:x.product_title + (x.variant_title && !/default/i.test(x.variant_title) ? ' ('+x.variant_title+')' : ''), cat:x.product_type || '', price:+x.price || 0, have:+x.available || 0, live:true, at:x.updated_at || ''})); } catch(e){ return null; } };
+  // "as of 2:05 PM", or the date and a warning when Shopify's numbers are more than 6 hours old
+  A.haveAsOf = rows => { const at = rows.map(x => x.at).filter(Boolean).sort().pop(); if (!at) return ''; const d = new Date(at), old = Date.now() - d > 6 * 36e5;
+    return old ? ' (last updated '+A.fmtDate(at.slice(0, 10))+' '+d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+': it may be out of date)' : ' (as of '+d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+')'; };
+  A.REG_LOOKUP = 'On the register: tap Search at the top, type the title, then tap the book: it shows how many are in stock.';
   A.haveLine = it => it.t+(it.a ? ' · '+it.a : '')+': '+((+it.have || 0) > 0 ? (+it.have)+' in stock' : '0 in stock on the list: check the shelf once')+(it.cat ? ' · '+it.cat : '')+(it.price ? ' · '+A.money(+it.price) : '');
   function haveBox(){
     const q = h('input',{type:'search',autocomplete:'off',placeholder:'Title, author or ISBN','aria-label':'Do we have it? Title, author or ISBN'}), out = h('div',{role:'status'});
-    const look = () => { const t = q.value.trim(); if (!t) return out.replaceChildren();
-      const r = A.haveIt(t), any = ((S().inv || {})[S().site] || []).length;
-      out.replaceChildren(!any ? h('p',{class:'small'},'The stock list isn\'t loaded on this device yet. Look the title up on the register, then check the shelf.')
+    let seq = 0, timer = null;
+    const look = async () => { const t = q.value.trim(), my = ++seq; if (!t) return out.replaceChildren();
+      const live = await A.haveLive(t); if (my !== seq) return;
+      const r = live && live.length ? live : A.haveIt(t), any = (live && live.length) || ((S().inv || {})[S().site] || []).length || live;
+      const src = live && live.length ? 'From Shopify\'s stock count'+A.haveAsOf(live) : 'From the store\'s stock list';
+      out.replaceChildren(!any ? h('div',null, h('p',{class:'small'},'This device can\'t see the stock count yet (the owner connects Shopify, or loads the stock list).'),
+          h('ol',{class:'small'}, h('li',null, A.REG_LOOKUP), h('li',null,'Walk to the section and check the shelf.'), h('li',null,'Not there? ', A.viewOn('wantbook') ? h('a',{href:'#/wantbook'},'A book we don\'t have') : 'Take their name and number', '.')))
         : r.length ? h('div',null, h('ul',{class:'list'}, r.map(it => h('li',null, h('b',null,it.t), h('span',{class:'small'}, A.haveLine(it).slice(it.t.length))))),
-            h('p',{class:'small muted'},'From the store\'s stock list, not a live count: it can be a few copies off. Walk to the section and check the shelf.'+(r.length > 1 ? ' More than one match: ask which edition or volume.' : '')))
+            h('p',{class:'small muted'}, src+', not a live count: it can be a few copies off. Walk to the section and check the shelf.'+(r.length > 1 ? ' More than one match: ask which edition or volume.' : '')))
         : h('p',{class:'small'},'Not in our stock list. Check the shelf once, then: ', A.viewOn('wantbook') ? h('a',{href:'#/wantbook'},'A book we don\'t have') : 'take their name and number', '.')); };
-    q.addEventListener('input', look); q.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); look(); } });
+    q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(look, 300); }); q.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); look(); } });
     if (A.scanner) A.scanner.listen(q, code => { q.value = code; look(); });
     return h('section',{class:'card soft','aria-label':'Do we have it?'}, h('h2',null,'🔎 Do we have it?'), h('label',{class:'f'}, 'Title, author or ISBN', q), out);
   }

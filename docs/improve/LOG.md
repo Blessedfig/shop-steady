@@ -424,3 +424,11 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Evidence: zv120 (keyboard only) lost focus to the page top after "Helped a customer" and other buttons (~13 Tabs back each time); Escape didn't close the Menu.
 - Built: the shared redraw puts focus back on the same control (stable key, then words without counts, then position, then the heading), without scrolling; text boxes untouched; Escape closes the Menu and returns focus to it.
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r36). Test kbfocus22. sw v221.
+
+### Dec 19 (app day): bot round 23 (zv123-126)
+- Personas: zv123 41, Ukrainian-English careful reader, iPhone; zv124 55, low vision, keyboard + 200% zoom, laptop; zv125 19, ADHD fast tapper, low-battery Android; zv126 70, retired-teacher volunteer, iPad, money-worried. Scores avg 6.0, floor 5.4 (zv123), grade D; 0 of 4 alone.
+- Top: "Do we have it?" BLOCKER on a real store (stock list empty, no register steps) (zv123, zv126); hold/deposit saved with no name or phone, can't be found or fixed, re-entry doubles the deposit (zv123, zv125); count-out result off screen after Finish (zv124); I need the owner suggestions shift the page and a typed message was lost (zv126, again); no record of past drawer counts for staff (zv126); refund card records before questions are answered (zv125); "special order" alone triggers the deposit/date question (zv125); Take an order ticks without an order (zv123); ? box misses "where is the special order I saved", "saved requests" (zv125); research walls under lessons and the Cash drawer ? (zv123, zv126).
+
+### Dec 19 (app day, fix 37): "Do we have it?" reads Shopify's stock
+- Built: on a signed-in device the box and the ? box read Shopify's own stock table (title words or ISBN; title, type, price, available; "as of" time, warning past 6 hours), then the app's stock list; with neither, a plain "this device can't see the stock count yet" and 3 register steps.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r37). Test havelive23. sw v222.
