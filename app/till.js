@@ -649,15 +649,22 @@
         ),
       );
       // count out
+      // council r43: text boxes that take "$86.50" or "1,086.50" (a number box read those as empty)
       const sales = h('input', {
-          type: 'number',
+          type: 'text',
+          inputmode: 'decimal',
           name: 'sales',
-          min: '0',
-          step: '0.01',
-          required: true,
+          autocomplete: 'off',
           oninput: touch,
         }),
-        refunds = h('input', { type: 'number', name: 'refunds', min: '0', step: '0.01', value: '0', oninput: touch }),
+        refunds = h('input', {
+          type: 'text',
+          inputmode: 'decimal',
+          name: 'refunds',
+          autocomplete: 'off',
+          value: '0',
+          oninput: touch,
+        }),
         // Round 8 (Dec 11): the lessons say "count again, then write it down", but there was nowhere to write it.
         outNote = h('input', {
           type: 'text',
@@ -666,6 +673,14 @@
           placeholder: 'Only if something was off: what happened?',
           oninput: touch,
         });
+      const amt = i => {
+        const t = String(i.value || '')
+          .replace(/[$,\s]/g, '')
+          .trim();
+        return t === '' ? 0 : /^\d*\.?\d+$|^\d+\.$/.test(t) ? r2(+t) : NaN;
+      };
+      const typed = new Set();
+      [sales, refunds].forEach(i => ['input', 'keydown'].forEach(ev => i.addEventListener(ev, () => typed.add(i))));
       let posCash = null,
         warned = false,
         offWarned = -1; // the register's own cash figure, when Shopify is connected
@@ -698,7 +713,7 @@
       // Shopify connected: fill the cash sales from the POS orders since this drawer was counted in (one total,
       // through till_cash() in supabase/till-cash.sql, so staff never read the orders themselves). The person checks
       // it against Shopify POS before finishing. Christian, Dec 9 2026: "Is it synced with Shopify?"
-      const fromPos = h('p', { class: 'small muted' }, '');
+      const fromPos = h('p', { class: 'small muted', 'aria-live': 'polite' }, '');
       outCard.insertBefore(fromPos, sales.closest('label'));
       if (!A.demo && A.sb)
         A.sb
@@ -711,10 +726,15 @@
               return;
             }
             posCash = r2(+x.cash || 0);
-            if (sales.value === '') sales.value = String(posCash);
-            refunds.value = '0';
+            // Round 25 (zv134, council r43): the register answer can come late. Never write over what the person typed
+            // (a "$86.50" a number box can't read counts as typed too); the register figure is shown beside it instead.
+            if (!typed.has(sales) && sales.value.trim() === '') sales.value = String(posCash);
+            if (!typed.has(refunds) && (refunds.value.trim() === '' || amt(refunds) === 0)) refunds.value = '0';
+            const mine = !isNaN(amt(sales)) && Math.abs(amt(sales) - posCash) > 0.009;
             fromPos.textContent =
-              'Filled from Shopify POS: ' +
+              (mine
+                ? 'You typed ' + money(amt(sales)) + '; the register (Shopify POS) says '
+                : 'Filled from Shopify POS: ') +
               money(+x.cash || 0) +
               ' cash on ' +
               (x.orders || 0) +
@@ -732,25 +752,33 @@
         countForm(
           'Finish my drawer',
           (tot, c) => {
-            if (sales.value === '') {
+            if (sales.value.trim() !== '' && isNaN(amt(sales))) {
+              sales.focus();
+              return toast('Can\'t read "' + sales.value + '" as money. Type just the number, like 86.50');
+            }
+            if (refunds.value.trim() !== '' && isNaN(amt(refunds))) {
+              refunds.focus();
+              return toast('Can\'t read "' + refunds.value + '" as money. Type just the number, like 2.50');
+            }
+            if (sales.value.trim() === '') {
               sales.focus();
               return toast('Add the cash sales from the register first');
             }
             // A typed figure that isn't the register's would make a short drawer look balanced.
-            if (posCash != null && Math.abs(r2(+sales.value) - posCash) > 0.009 && !warned) {
+            if (posCash != null && Math.abs(amt(sales) - posCash) > 0.009 && !warned) {
               warned = true;
               sales.focus();
               return toast(
                 'The register says ' +
                   money(posCash) +
                   ' in cash sales, not ' +
-                  money(r2(+sales.value)) +
+                  money(amt(sales)) +
                   '. Check the register. Tap Finish again to keep your number; a manager will see it.',
               );
             }
             // An empty or far-off count is checked once before it goes down as over or short (round 3: an empty
             // form became "$150 short" for good).
-            const want = expected(Object.assign({}, o, { sales: r2(+sales.value), refunds: r2(+refunds.value || 0) }));
+            const want = expected(Object.assign({}, o, { sales: amt(sales), refunds: amt(refunds) || 0 }));
             // Off by even a little (within the store's limit): one calm "count again?" before it is kept (round 8:
             // $1 short saved at once, then the toast said to recount).
             if (
@@ -776,10 +804,10 @@
                   '. Count again, bill by bill. Tap Finish my drawer again to keep your count.',
               );
             }
-            o.sales = r2(+sales.value);
+            o.sales = amt(sales);
             if (posCash != null && Math.abs(o.sales - posCash) > 0.009)
               o.salesFlag = 'Cash sales typed as ' + money(o.sales) + '; the register said ' + money(posCash) + '.';
-            o.refunds = r2(+refunds.value || 0);
+            o.refunds = amt(refunds) || 0;
             o.outTotal = tot;
             if (outNote.value.trim()) o.outNote = outNote.value.trim();
             o.outCount = c;

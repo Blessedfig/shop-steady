@@ -168,6 +168,8 @@ jobs:
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/needowner23-test.js
       - name: Counter shorthand reads as a deposit and an unfinished order shows on Today (round 24)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/shorthand24-test.js
+      - name: Count-out never writes over a typed cash-sales number (round 25)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/tilltyped25-test.js
       - name: Safekeeping (sign-out wipe, undo, backups, change log screens)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/safekeep-app-test.js
       - name: Backup and restore tools
