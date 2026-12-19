@@ -41,7 +41,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // B
   await page.click('a:has-text("Report damage on this order")'); await page.waitForTimeout(250);
-  ok(/Report to Faire by Dec 18/.test(await page.innerText('main')), 'Faire window: 14 days from Dec 4 = Dec 18');
+  ok(/(Report to Faire by|Faire's window closed) Dec 18/.test(await page.innerText('main')), 'Faire window: 14 days from Dec 4 = Dec 18 ("closed" once that day has passed)');
   await page.selectOption('select[aria-label="Which item"]', { label:'The Screwtape Letters' });
   await page.fill('input[name="n"]', '2'); await page.selectOption('select[name="why"]', 'dirty');
   await page.fill('input[name="box"]', 'invoice 1605541, carton 1 of 2'); await page.fill('input[name="note"]', 'The carton was torn near the label and crushed at one corner');
