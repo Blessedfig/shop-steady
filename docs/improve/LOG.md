@@ -249,3 +249,10 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: store + show deposit and owed amount; Collect only after a price is typed; undo for both. Built.
 - Built: frontdesk reqActions (+ undo toasts), pickup done card, no "Not found" under a hand-over; RING.deposit/depositPickup extra steps. Test reqact19 (CI). sw v188.
 - Next: card + card split steps (zv90); scorecard "What-ifs not tried" after 5 of 5 (zv90, reproduce); "Starter answer" line wording for staff (zv88).
+
+### Dec 19 (app day, fix 5): two cards on one sale
+- Evidence: zv90 (round 14) could not split one sale across two friends' cards; Ring up a sale only had cash + card. Shopify POS help (Multiple and partial payments) covers card + card through Split payment.
+- Proposal: a "Two cards" tab on Ring up a sale, with Ask and Need a decision? search pointing to it.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: second card is the exact rest shown; decline = retry or another way; explicit no-button fallback (two separate sales, say which); add "each pay half". Built.
+- Built: RING.twocards + 4th tab (#/ringup/twocards opens it), Ask route before the cash+card one, payhint on Need a decision? search. Test twocards19 (CI). sw v189.
+- Next: scorecard "What-ifs not tried" after 5 of 5 (zv90, reproduce); "Starter answer" line wording for staff (zv88).

@@ -218,15 +218,19 @@
     const SAFETY = /\b(sick|ill|faint|dizz|hurt|bleed|blood|breath|chest|seizure|unconscious|passed out|collaps|fire|smoke|threat|weapon|gun|knife|fight|overdose|allerg)/;
     const MONEY = /\b(price|cost|pay|paid|money|cash|card|coupon|discount|refund|charge|\$)/;
     const none = h('p',{class:'msg', role:'status', hidden:true});
+    // Round 14 (Dec 19): "split", "two cards", "each pay half" is a ringing question, not a decision: point to the steps.
+    const PAYWAY = /\b(split|two cards|2 cards|separate cards|half|halves|each pay)/;
+    const payhint = h('p',{class:'msg payhint', hidden:true}, h('b',null,'Paying in parts? '), 'Two cards, or some cash and the rest on card: ', h('a',{href:'#/ringup/twocards'},'steps on Ring up a sale ›'));
     find.addEventListener('input', () => { const q = find.value.trim().toLowerCase(), w = q.split(/\s+/).filter(x => x.length > 1); let shown = 0;
       grid.querySelectorAll('button').forEach(b => { const st = R.SITUATIONS.find(x => x[0] === b.dataset.sit), rule = (R.RULES.find(x => x[0] === st[4]) || [])[2] || '';
         const hay = (st[2]+' '+rule+' '+(SYN[st[0]] || '')).toLowerCase();
         b.hidden = !!w.length && st[0] !== 'other' && !w.some(x => hay.includes(x)); if (!b.hidden && st[0] !== 'other') shown++; });
       none.hidden = !w.length || shown > 0;
+      payhint.hidden = !PAYWAY.test(q);
       none.replaceChildren(...(SAFETY.test(q) ? [h('b',null,'Anyone sick, hurt or unsafe: '), 'their safety comes first. Stay with them and call 911 if you\'re not sure. Then tap 🚑 Someone got hurt below, and text the owner.']
         : MONEY.test(q) ? [h('b',null,'A money or price question: '), 'don\'t promise anything you\'re not sure of. Anything inside your limits (discount, refund) is yours to give. Otherwise say: ', A.SAFE_SAY || '"Let me check with the owner and get back to you as soon as I can."', ' Then tap ❓ Something else to send it to the owner.']
         : [h('b',null,'Nothing written for that yet. '), 'Say: ', A.SAFE_SAY || '"Let me check with the owner and get back to you as soon as I can."', ' Then tap ❓ Something else to send it to the owner.'])); });
-    v.append(h('label',{class:'f'}, find), none, grid);
+    v.append(h('label',{class:'f'}, find), payhint, none, grid);
     const s = pick && R.SITUATIONS.find(x => x[0] === pick);
     // The answer opens where the eye is (zero-experience test, Dec 10: it drew far below the tapped button).
     if (s){ const ans = answerFor(s); ans.classList.add('away-ans'); ans.setAttribute('tabindex','-1'); v.append(ans);

@@ -326,6 +326,16 @@
       'Tap Print if they want a paper receipt, then tap Done.'],
     // Round 6: "half cash, half card" had no steps anywhere.
     split:['Ring up the items as usual, then tap Checkout.','Tap Cash and type only the cash part (say $20), then accept it.','The register shows what is left. Tap Card for that part and the customer taps or inserts.','Only the cash part goes in the drawer.'],
+    // Round 14 (Dec 19, council r6): two friends each paying half on their own card had no steps (only cash + card).
+    twocards:['Ring up all the items as usual, then tap Checkout.',
+      'Tap Split payment.',
+      'Tap Card. Type the first person\'s part (half the total, or what they tell you), then tap Accept.',
+      'The first person taps or inserts their card. Wait for Approved.',
+      'The register shows what is left. Tap Card again. Leave the amount as is: it is the exact rest.',
+      'The second person taps or inserts their card. Tap Done. Each can get a receipt.',
+      'Half of an odd total? One of them pays the extra cent.',
+      'Second card declined? Try it once more, or they pay that part another way (another card, or cash). The first part is already paid: don\'t ring it again.',
+      'No Split payment button? Ring two separate sales instead: put some items on each sale, or, for one item, use Custom sale twice ("Half of " and the title, half the price each). Tell the owner which you did.'],
     // Round 13 (Dec 19, council): two new hires stuck on "ring up the deposit". Shopify POS's own partial payment
     // (help.shopify.com, Multiple and partial payments), one action per line. Starter steps: the owner confirms them.
     deposit:['Add the book to the cart. Not in the register? Tap Custom sale, type the title and the full price.',
@@ -392,8 +402,8 @@
     v.append(head('Front desk', 'Ring up a sale', 'On the store\'s register, step by step. This app doesn\'t take the payment; the register does.'));
     const list = steps => h('ol',{class:'gsteps ringsteps'}, steps.map(t => h('li',null,t)));
     const how = h('div');
-    const pick = k => { how.replaceChildren(h('div',{class:'card'}, h('h2',null, k === 'cash' ? '💵 Paying cash' : k === 'split' ? '💵+💳 Some cash, rest on card' : '💳 Paying by card'), list(RING[k]))); tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k))); };
-    const tabs = [['cash','💵 Cash'],['card','💳 Card'],['split','💵+💳 Both']].map(([k, t]) => h('button',{class:'btn ghost',type:'button','data-k':k,'aria-pressed':'false',style:'min-height:3rem;font-size:1.05rem;flex:1',onclick:()=>pick(k)}, t));
+    const pick = k => { how.replaceChildren(h('div',{class:'card'}, h('h2',null, k === 'cash' ? '💵 Paying cash' : k === 'split' ? '💵+💳 Some cash, rest on card' : k === 'twocards' ? '💳+💳 Two cards (each pays a part)' : '💳 Paying by card'), list(RING[k]))); tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k))); };
+    const tabs = [['cash','💵 Cash'],['card','💳 Card'],['split','💵+💳 Both'],['twocards','💳+💳 Two cards']].map(([k, t]) => h('button',{class:'btn ghost',type:'button','data-k':k,'aria-pressed':'false',style:'min-height:3rem;font-size:1.05rem;flex:1 1 40%',onclick:()=>pick(k)}, t));
     v.append(h('div',{class:'card'}, h('h2',null,'1. Ring it up'), list(RING.start)),
       h('div',{class:'card'}, h('h2',null,'2. How are they paying?'), h('div',{class:'row'}, tabs)), how,
       changeHelper(),
@@ -405,7 +415,7 @@
       h('details',{class:'card'}, h('summary',null, h('b',null,'Stuck?')), list(RING.stuck)),
       h('p',{class:'small muted'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. Steps checked against Shopify\'s help pages on '+A.fmtDate(POS_CHECKED)+': ',
         POS_SRC.map(([t, u], i) => [i ? ', ' : '', h('a',{href:u,target:'_blank',rel:'noopener'}, t)])));
-    pick('cash');
+    pick(A.param() === 'twocards' ? 'twocards' : 'cash');
     if (A.param() === 'deposit') setTimeout(() => { const d = document.getElementById('deposit'); if (d) d.scrollIntoView({block:'start'}); }, 50);
   }
   A.ringSteps = RING; // Ask and the tests read the same steps
