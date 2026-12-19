@@ -117,7 +117,7 @@
       'You don\'t have to ask for money in an awkward moment.',
       'A kind word over a broken mug brings a family back; a bill sends them away.',
       'Not a discipline rule.'],
-    ['pricetag', 'Money', 'The shelf tag and the register don\'t match: 1. Tag lower: charge the tag price. 2. Tag higher: charge the register price. 3. Fix or pull the wrong tag. 4. Tell the owner which item it was.',
+    ['pricetag', 'Money', 'The shelf tag and the register don\'t match: 1. Tag lower: charge the tag price. 2. Tag higher: charge the register price. 3. Register shows $0.00 or no price (with or without a tag)? Don\'t sell it at $0. Ask the owner or a manager for the price (call or text). Can\'t reach them? Set it aside with the customer\'s name and number. 4. Fix or pull the wrong tag. 5. Tell the owner which item it was.',
       'A clear rule means no haggling and no guessing in front of a line.',
       'Honouring the tag keeps trust; fixing it stops the next mix-up.',
       'Not a discipline rule.'],

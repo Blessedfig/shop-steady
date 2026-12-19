@@ -408,7 +408,7 @@
       h('div',{class:'card'}, h('h2',null,'2. How are they paying?'), h('div',{class:'row'}, tabs)), how,
       changeHelper(),
       h('details',{class:'card ringdeposit',id:'deposit',open:A.param() === 'deposit'}, h('summary',null, h('b',null,'Take a deposit (special order)')),
-        h('p',{class:'small'}, h('span',{class:'chip grey'},'Starter steps'), ' The owner confirms or changes them in Store rules.'),
+        h('p',{class:'small starter-mark'}, h('b',null,'Follow these steps. '), A.STARTER_SAY, A.state().tier === 'owner' ? ' Owner: confirm or change them in Store rules.' : ''),
         h('h3',null,'Taking the deposit'), list(RING.deposit),
         h('h3',null,'When they pick it up'), list(RING.depositPickup),
         h('p',{class:'small muted'}, RING.depositSetup)),

@@ -30,7 +30,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(await d.evaluate(x => x.open), 'the deposit link opens Take a deposit on Ring up a sale');
   const t = await d.innerText();
   ok(/Tap Split payment/.test(t) && /Mark as partially paid/.test(t) && /Collect payment/.test(t), 'steps name the exact register buttons, taking and at pickup');
-  ok(/drawer still balances/.test(t) && /No Split payment button\?/.test(t) && /Starter steps/.test(t), 'drawer-balance line, no-button fallback, marked as starter steps');
+  ok(/drawer still balances/.test(t) && /No Split payment button\?/.test(t) && /Follow these steps\. It.s the standard way/.test(t), 'drawer-balance line, no-button fallback, marked as starter steps');
   await shot('depositsteps19-ringup');
   await page.evaluate(() => { location.hash = '#/wantbook'; SSApp.route(); }); await page.waitForTimeout(500);
   await page.locator('button', { hasText: /^By Sat/ }).first().click().catch(() => {});

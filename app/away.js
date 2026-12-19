@@ -88,7 +88,7 @@
       const r = A.storeRules && A.storeRules().find(x => x.sid === key);
       // No store rule yet: the app's starter, marked so nobody takes it for the owner's word (round 11, council item C).
       box.append(r ? h('div',null, h('p',null, h('b',null,'The store rule: '), r.rule), r.you ? h('p',{class:'small'}, h('b',null,'Why: '), r.you) : null)
-        : h('div',null, h('p',{class:'small muted starter-mark'}, h('b',null,'Starter answer: '), 'the owner confirms or changes it in Store rules.'), h('p',null, (R.RULES.find(x => x[0] === key) || [])[2] || '')),
+        : h('div',null, h('p',{class:'small muted starter-mark'}, h('b',null,'Follow this. '), A.STARTER_SAY, S().tier === 'owner' ? h('span',null,' Owner: confirm or change it in ', h('a',{href:'#/rules'},'Store rules'), '.') : null), h('p',null, (R.RULES.find(x => x[0] === key) || [])[2] || '')),
         h('p',{class:'small muted'}, awayNow() ? inCharge()+' is in charge today.' : ''));
       const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
       if (/^(building|lockout|firstaid)$/.test(key) && on.text) box.append(h('p',null, h('b',null,'Who to text: '), on.text));
@@ -209,7 +209,7 @@
     const find = h('input',{type:'search',placeholder:'Type a word: card, child, tax, hold…','aria-label':'Find what\'s going on',autocomplete:'off'});
     // Everyday words for each button, and never an empty result (round 9: "dizzy" and "gift card" found nothing).
     const SYN = {hurt:'injured bleeding fire smoke threat gun knife fight unconscious', faint:'dizzy faint fainted passed woozy sick ill collapse floor seizure diabetic', firstaid:'cut nosebleed bandage scrape',
-      broke:'broke broken smashed shattered dropped spilled accident mess', pricetag:'price tag sticker wrong price different mismatch label', giftcard:'gift card balance giftcard left',
+      broke:'broke broken smashed shattered dropped spilled accident mess', pricetag:'price tag sticker wrong price different mismatch label zero 0.00 $0 blank no price free', giftcard:'gift card balance giftcard left',
       coupon:'coupon price match competitor walmart target amazon cheaper', declined:'card declined denied', discount:'discount deal cheaper', refund:'refund return money back exchange',
       uncomfortable:'creepy harass number stalking flirt',
       cod:'cod c.o.d. cash on delivery driver pay the driver invoice freight', group:'group bulk book club class school many copies wholesale',

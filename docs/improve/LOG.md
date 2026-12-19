@@ -263,3 +263,9 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: count the try once; keep the best and say so; show "Score saved" at the last answer. Built.
 - Built: runweek keep() called from the last reveal and from finish; "✓ Score saved to your week" chip; scorecard "What-ifs best N of 5". Test roomkeep19 (fails before the fix). sw v190.
 - Next: "Starter answer" label wording for staff (zv88); $0 price scan starter; spill starter.
+
+### Dec 19 (app day, fix 7): starter answers read as drafts; $0 price
+- Evidence: zv88 "can't tell if this IS the store's rule or a draft", "Starter steps ... is owner talk"; zv82 read "Tag higher: charge the register price" on a $0.00 scan as giving it away; zv84 discounted a starter.
+- Proposal + council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES (say whose rule; no "may change"; $0 = ask owner or manager; same wording on deposit steps). Built.
+- Built: SSApp.STARTER_SAY on Need a decision? starters and deposit steps; owner-only "confirm in Store rules"; pricetag starter $0 step (needs Christian's confirm, like all starters); "0.00", "no price" find it. Test starterwords19. sw v191.
+- Next: spill starter (zv84: wet books / hot drink); "+ damaged" check-in confirmation (zv82); "I did this" self-ticks supervised tasks (zv82).
