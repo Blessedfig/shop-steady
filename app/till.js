@@ -66,6 +66,11 @@
       link,
     );
   };
+  // the owner's make-it-right limit (Need a decision? limits), for wrong-change claims (council r49)
+  const compLim = () => {
+    const l = ((((S().handbook || {})[S().site] || {}).away || {}).lim || {}).comp;
+    return l != null ? +l || 0 : (window.SSReferee && SSReferee.LIMIT_DEFAULTS.comp) || 0;
+  };
   const dayStart = () => {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
@@ -216,8 +221,8 @@
         h('li', null, "Still off? Don't add your own money or take any out to make it match."),
         h('li', null, 'Write what might have happened. Small differences happen; the note is what matters.'),
       ),
-      x.staffNote
-        ? h('p', { class: 'small' }, '✓ Your note: ' + x.staffNote)
+      x.staffNote || x.outNote
+        ? h('p', { class: 'small' }, '✓ Your note: ' + (x.staffNote || x.outNote))
         : h(
             'div',
             { class: 'row' },
@@ -466,7 +471,11 @@
             'p',
             { class: 'small' },
             h('b', null, 'A customer says the change was wrong? '),
-            "Stay calm and don't argue. Never pay from your own pocket. Write down their name, phone, the time and the amount, and tell the owner. ",
+            "Stay calm and don't argue. Never pay from your own pocket. " +
+              (compLim() > 0
+                ? 'Up to ' + money(compLim()) + ' (the make-it-right limit) you may give it back now. More than that: '
+                : '') +
+              'Write down their name, phone, the time and the amount, and tell the owner. ',
             h('a', { href: '#/away/wrongchange' }, 'The full answer ›'),
           ),
         ),
@@ -494,7 +503,12 @@
               null,
               Math.abs(prev.diff) < 0.005
                 ? '✅ Balanced'
-                : money(Math.abs(prev.diff)) + (prev.diff > 0 ? ' over' : ' short'),
+                : money(Math.abs(prev.diff)) +
+                    (prev.diff > 0 ? ' over' : ' short') +
+                    // round 26 (zv136, council r49): inside the store's limit reads as fine, not as a problem
+                    (Math.abs(prev.diff) <= st.allow + 0.004
+                      ? " · within the store's " + money(st.allow) + ' limit ✓'
+                      : ''),
             ),
             prev.toSafe > 0
               ? h(
@@ -884,12 +898,20 @@
             if (posCash != null && Math.abs(amt(sales) - posCash) > 0.009 && !warned) {
               warned = true;
               sales.focus();
+              // round 26 (zv136, council r49): say the over/short with this number now, so the next tap is the last
+              const w0 = expected(Object.assign({}, o, { sales: amt(sales), refunds: amt(refunds) || 0 })),
+                d0 = r2(tot - w0);
+              offWarned = tot;
               return toast(
                 'The register says ' +
                   money(posCash) +
                   ' in cash sales, not ' +
                   money(amt(sales)) +
-                  '. Check the register. Tap Finish again to keep your number; a manager will see it.',
+                  '. Check the register. ' +
+                  (Math.abs(d0) >= 0.005
+                    ? 'With your number the drawer is ' + money(Math.abs(d0)) + (d0 > 0 ? ' over' : ' short') + '. '
+                    : 'With your number the drawer balances. ') +
+                  'Tap Finish again to keep your number; a manager will see it.',
               );
             }
             // An empty or far-off count is checked once before it goes down as over or short (round 3: an empty
@@ -900,7 +922,8 @@
             if (
               Math.abs(tot - want) >= 0.005 &&
               Math.abs(tot - want) <= Math.max(st.allow, 0.004) &&
-              offWarned !== tot
+              offWarned !== tot &&
+              !outNote.value.trim() // a note already says why: no second ask (zv136)
             ) {
               offWarned = tot;
               outNote.focus();

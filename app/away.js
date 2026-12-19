@@ -150,6 +150,8 @@
       if (/^(building|lockout|firstaid)$/.test(key) && on.text) box.append(h('p',null, h('b',null,'Who to text: '), on.text, h('span',{class:'small muted'},' · For staff only: never give this number to customers.')));
       if (key === 'lockout' && on.solo) box.append(h('p',{class:'small'}, h('b',null,'The owner wrote: '), on.solo));
       if (id === 'sick'){ const sch = A.VIEWS.schedule && A.viewOn('schedule'); if (sch) box.append(h('a',{class:'btn ghost sm',href:'#/schedule'},'See who could cover')); }
+      // Round 26 (zv138, council r49; open since round 23): the wrong-change answer named a make-it-right limit with no number.
+      if (id === 'wrongchange') box.append(h('p',{class:'card soft limitnum'}, h('b',null,'Make-it-right limit at this store: '+money(+lim.comp || 0)+'. '), a.limAt ? null : h('span',{class:'small muted'},'(the app\'s starting amount until the owner sets their own) '), +lim.comp > 0 ? 'Up to that, you may give it back now and write it down. More than that: don\'t pay now; take their name and number and say the drawer gets counted at close.' : 'The owner set no amount: don\'t pay now; take their name and number and tell the owner.', A.VIEWS.till && A.viewOn('till') ? h('span',null,' ', h('a',{href:'#/till'},'Cash drawer ›')) : null));
       if (id === 'money' && A.VIEWS.till && A.viewOn('till')) box.append(h('a',{class:'btn ghost sm',href:'#/till'},'Open the cash drawer screen'));
       const go = (href, t) => h('a',{class:'btn ghost sm',href}, t), on2 = k => A.VIEWS[k] && A.viewOn(k);
       if (id === 'cod' && on2('till')) box.append(go('#/till','Open the cash drawer screen'));
@@ -215,7 +217,7 @@
       h('div',{class:'grid g2'}, R.SITUATIONS.filter(s => s[3] === 'limit').map(s => h('label',{class:'f'}, s[5], h('input',{type:'number',min:'0',name:s[4],value:String(a.lim[s[4]])})))),
       h('label',{class:'f'},'Closing early', h('select',{name:'early'}, [['ask','Ask the person in charge first'],['yes','They can decide (safety or no cover)'],['no','Stay open on posted hours']].map(([k, t]) => h('option',{value:k,selected:a.lim.early === k}, t)))),
       h('button',{class:'btn sm',type:'submit'},'Save limits'));
-    f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); R.SITUATIONS.filter(s => s[3] === 'limit').forEach(s => a.lim[s[4]] = Math.max(0, +d.get(s[4]) || 0)); a.lim.early = String(d.get('early')); A.save(); toast('Saved'); A.route(); });
+    f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); R.SITUATIONS.filter(s => s[3] === 'limit').forEach(s => a.lim[s[4]] = Math.max(0, +d.get(s[4]) || 0)); a.lim.early = String(d.get('early')); a.limAt = new Date().toISOString(); A.save(); toast('Saved'); A.route(); });
 
     const w = h('form',{class:'card grid'}, h('h2',null, awayNow() ? '🌙 You\'re away' : 'Going away?'),
       h('p',{class:'small muted'},'A newborn, a sick day, a trip, or a manager out: switch this on and everyone sees who\'s in charge and that the app answers first.'),
