@@ -151,7 +151,10 @@
     }
     A.save();
     // Say back exactly what was kept, so a rushed person at the counter can trust it (bot playtest, Dec 9).
-    toast(
+    // Round 27 (zv140, council r54): a wrong save could not be found or taken back; Undo removes it right away.
+    const id = W()[0].id;
+    sayUndo(
+      id,
       'Saved: ' +
         s.text.slice(0, 60) +
         (s.name ? ' · for ' + s.name : '') +
@@ -167,6 +170,20 @@
           : ''),
     );
     return s;
+  }
+  function sayUndo(id, msg) {
+    const undo = () => {
+      const L = W(),
+        i = L.findIndex(x => x.id === id && x.status === 'new');
+      if (i < 0) return toast('Already picked up by someone: find it under Customer pickup.');
+      L.splice(i, 1);
+      A.save();
+      toast('Taken back: nothing was saved.');
+      A.route();
+    };
+    if (A.undoToast)
+      A.undoToast(msg + ' Saved by mistake? Undo, or remove it later on the More room page.', undo, 20000, 'Undo');
+    else toast(msg);
   }
   // Money or a date in the words (round 19, zv109) and what they say (round 21, zv116: "10 deposit" and a name before
   // "special order" were missed). Shared by the box on Today and the "More room" page.
@@ -646,7 +663,8 @@
         const typed = box.value,
           s = add(typed);
         if (s) {
-          toast(
+          sayUndo(
+            W()[0].id,
             (MD.test(typed) ? 'Saved as a plain note: no deposit and no date kept.' : 'Saved as a note.') +
               (s.name || s.contact
                 ? ' Find it under Customer pickup (Saved requests).'
@@ -942,6 +960,65 @@
     // Round 25 (zv131, council r46): orders and holds saved here showed both in this list and under Saved requests, so
     // it looked unfinished. This list is notes to sort; saved orders and holds are named once, with where they are.
     const isReq = x => +x.paid > 0 || x.hold || !!x.needBy;
+    // Council r54 (zv140): what I saved today, each with Remove, so a wrong save can be taken back after the toast is gone
+    const mineToday = here()
+      .filter(x => x.status === 'new' && x.by === A.me() && Date.now() - new Date(x.at) < 12 * 36e5)
+      .slice(0, 10);
+    if (mineToday.length && !kiosk())
+      v.append(
+        h(
+          'div',
+          { class: 'card soft mysaved' },
+          h('h2', null, 'Saved by you today (' + mineToday.length + ')'),
+          h('p', { class: 'small muted' }, 'Saved one by mistake? Remove it here until someone picks it up.'),
+          h(
+            'ul',
+            { class: 'list' },
+            mineToday.map(x =>
+              h(
+                'li',
+                null,
+                h(
+                  'span',
+                  null,
+                  x.text,
+                  x.name ? ' · ' + x.name : '',
+                  h('span', { class: 'small muted' }, ' · ' + A.fmtTime(x.at)),
+                ),
+                ' ',
+                h(
+                  'button',
+                  {
+                    class: 'btn ghost sm',
+                    type: 'button',
+                    'aria-label': 'Remove ' + x.text,
+                    onclick: () => {
+                      const L = W(),
+                        i = L.findIndex(y => y.id === x.id && y.status === 'new');
+                      if (i < 0) return toast('Someone already picked it up: find it under Customer pickup.');
+                      const [gone] = L.splice(i, 1);
+                      A.save();
+                      A.route();
+                      if (A.undoToast)
+                        A.undoToast(
+                          'Removed: ' + gone.text.slice(0, 40) + '.',
+                          () => {
+                            W().unshift(gone);
+                            A.save();
+                            A.route();
+                          },
+                          20000,
+                          'Put it back',
+                        );
+                    },
+                  },
+                  'Remove',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
     const allNew = here().filter(x => x.status === 'new'),
       reqs = allNew.filter(isReq),
       mine = allNew.filter(x => !isReq(x)).slice(0, 8);
