@@ -100,7 +100,7 @@
             ? 'This is a shared device (store mode, or marked shared), so it signs out after 12 hours without use and the time clock asks for a PIN.'
             : on ? 'On: your own phone or computer stays signed in, even after you close the app. Turn it off on a device other people use.'
                  : 'Off: this device signs out after 12 hours without use.'),
-          helpNew() ? h('p',{class:'small muted'},'On iPhone, the app on your home screen keeps its own sign-in, separate from Safari: sign in once inside it. Two-step sign-in still asks for a code when you sign in fresh.') : null);
+          helpNew() ? h('p',{class:'small muted'},'On iPhone, the app on your home screen keeps its own sign-in, separate from Safari: sign in once inside it. Two-step sign-in still asks for a code when you sign in fresh.') : '');
       };
       drawStay(); v.append(box);
     }

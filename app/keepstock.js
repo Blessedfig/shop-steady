@@ -197,7 +197,7 @@
         over = g.keep != null ? Math.max(0, (g.shelfNow || 0) + g.onOrder + want - g.keep) : 0;
       box.replaceChildren(
         ...g.already.map(l => h('p', { class: 'guard-line' }, h('b', null, '⚠ '), lineText(l))),
-        g.cut > 0 ? h('p', { class: 'small' }, 'So the suggestion went down by ' + g.cut + '.') : null,
+        g.cut > 0 ? h('p', { class: 'small' }, 'So the suggestion went down by ' + g.cut + '.') : '',
         over > 0
           ? h(
               'p',
@@ -205,7 +205,7 @@
               h('b', null, '⚠ '),
               'This would be ' + over + ' more than your keep-in-stock number (' + g.keep + ' for ' + g.series + ').',
             )
-          : null,
+          : '',
       );
       box.hidden = !box.childNodes.length;
     };

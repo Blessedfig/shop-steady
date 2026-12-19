@@ -464,11 +464,11 @@
       .replace(/,?\s*(?:paid|deposit(?: of)?)\s?\$?\d+(?:\.\d{1,2})?(?:\s?deposit)?/gi, '')
       .replace(/,?\s*(?:needs?|needed|wants? it)?\s*(?:by|in)\s+\d+\s(?:days?|weeks?)\b/gi, '')
       .replace(
-        /,?\s*(?:needs?|needed|wants? it)?(?:\s*it)?\s*(?:(?:by|until|till) next|by|next|until|till) (?:mon|tues|wednes|thurs|fri|satur|sun)day\b/gi,
+        /,?\s*(?:needs?|needed|wants? it)?(?:\s+it\b)?\s*(?:(?:by|until|till) next|by|next|until|till) (?:mon|tues|wednes|thurs|fri|satur|sun)day\b/gi,
         '',
       )
       .replace(
-        /,?\s*(?:needs?|needed|wants? it)?(?:\s*it)?\s*(?:by|until|till) (?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?|\d{1,2}\/\d{1,2})\b/gi,
+        /,?\s*(?:needs?|needed|wants? it)?(?:\s+it\b)?\s*(?:by|until|till) (?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?|\d{1,2}\/\d{1,2})\b/gi,
         '',
       )
       .replace(/,?\s*(?:needs?|needed|wants? it)?\s*(?:by|until|till)?\s*tomorrow\b/gi, '')

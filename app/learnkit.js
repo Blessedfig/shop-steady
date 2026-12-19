@@ -543,7 +543,7 @@
                 'With the browser helper on, tap "Fill this form" there and it types your business details in. ',
                 h('a', { href: '#/guide/helper' }, 'Get the helper'),
               )
-            : null,
+            : '',
         );
     });
     return h('div', { class: 'lk-do' }, row, panel);

@@ -1285,7 +1285,7 @@
                 },
                 'Save it as a request for ' + (d.name || 'this customer'),
               )
-            : null,
+            : '',
           h(
             'p',
             { class: 'small muted' },

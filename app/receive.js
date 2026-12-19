@@ -1666,10 +1666,10 @@
               { class: 'small muted' },
               'No credit coming: log the copies under Tax records as damaged stock so the loss is a write-off, or sell them marked down as "hurt books".',
             )
-          : null,
+          : '',
         c.outcome.k === 'replaced'
           ? h('p', { class: 'small muted' }, 'Check the new copies in like any delivery, so your counts go up.')
-          : null,
+          : '',
       );
     return box;
   }

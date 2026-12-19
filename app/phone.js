@@ -1039,7 +1039,7 @@
             { type: 'tel', placeholder: '(715) 555-0199', autocomplete: 'off' },
             "Only the owner sees this. Callers never hear it. If you don't pick up, the robot takes an urgent message and texts you.",
           )
-        : null,
+        : '',
       h(
         'p',
         { class: 'small muted' },
@@ -1069,7 +1069,7 @@
         { type: 'tel', placeholder: '+17155550100' },
         'The number callers dial. Twilio sends its calls to the robot.',
       ),
-      A.guide ? A.guide('twilio') : null,
+      A.guide ? A.guide('twilio') : '',
       inp('store_name', 'Store name, as the robot says it', { maxlength: '80' }),
       inp('owner_name', 'Who follows up', { maxlength: '40' }, 'Used like this: "Sam will call you back."'),
       inp('service_name', 'What the service is called', { maxlength: '60' }),
@@ -1120,7 +1120,7 @@
         inp('deposit_min', 'Smallest deposit ($)', { type: 'number', min: '0', step: '1' }),
       ),
       preview,
-      A.guide ? A.guide('stripe', 'Where to find this info: deposit links') : null,
+      A.guide ? A.guide('stripe', 'Where to find this info: deposit links') : '',
       h(
         'p',
         { class: 'small muted' },

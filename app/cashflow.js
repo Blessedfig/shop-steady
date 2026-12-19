@@ -432,7 +432,7 @@
                 big.map(e => h('li', null, h('span', null, A.fmtDate(e.d) + ' · ' + e.t), h('b', null, whole(e.amt)))),
               ),
             )
-          : null,
+          : '',
       );
     };
     // sliders: the hidden effect before you decide

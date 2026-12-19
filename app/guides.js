@@ -154,7 +154,7 @@
       h('table',{class:'tbl small gfields'}, h('thead',null, h('tr',null, h('th',null,'The box asks for'), h('th',null,'Where to find it'))),
         h('tbody',null, g.fields.map(([f, w]) => h('tr',null, h('td',null, f), h('td',null, w))))));
     if (g.steps && g.steps.length) full.append(h('h3',null, expert ? 'Quick steps' : g.stepsTitle || 'Step by step'), stepList(g.steps, g, 's', expert));
-    (g.more || []).forEach((m, j) => full.append(h('h3',null, m.t), m.steps ? stepList(m.steps, g, 'm'+j+'-', expert) : null, m.p && !expert ? h('p',{class:'small'}, m.p) : null, expert ? null : pic(m)));
+    (g.more || []).forEach((m, j) => full.append(h('h3',null, m.t), m.steps ? stepList(m.steps, g, 'm'+j+'-', expert) : '', m.p && !expert ? h('p',{class:'small'}, m.p) : '', expert ? null : pic(m)));
     if (expert){ (g.steps || []).concat(...(g.more || []).map(m => m.steps || [])).forEach(st => { if (st && (st.path || st.form || st.svg)) more.append(h('p',{class:'small'}, st.t), pic(st)); });
       (g.more || []).forEach(m => { if (m.p) more.append(h('p',{class:'small'}, h('b',null, m.t+': '), m.p)); if (m.svg) more.append(pic(m)); }); }
     if (g.expect && g.expect.length) more.append(h('h3',null,'What to expect'), h('ul',{class:'small'}, g.expect.map(x => h('li',null, x))));

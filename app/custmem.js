@@ -423,12 +423,12 @@
       const nNew = p.people.filter(x => !x.match).length, nOld = p.people.length - nNew, nOwe = p.people.filter(x => x.add.owes.length).length;
       out.append(h('p',null, h('b',null, p.people.length+' customers found: '+nNew+' new, '+nOld+' already here (their notes get added, nothing is doubled).')),
         h('p',{class:'small'}, 'Columns: '+p.cols.map(([x, k]) => x+' → '+({pref:'how to reach them',tags:'group',owes:'not paid',paid:'note (paid)',first:'first name',last:'last name',name:'name',aka:'nickname',email:'email',phone:'phone',notify:'notify me',wants:'note (what they asked for)',likes:'likes',spent:'note (total spent)',notes:'note',other:'note'})[k]).join(' · ')),
-        nOwe ? h('p',{class:'small'}, nOwe+' with something marked not paid. Old sheets hold years of records, so these come in as "check": on each card you choose Still owed, Paid or Let it go.') : null,
-        p.dropped ? h('p',{class:'small'}, p.dropped+' cell'+(p.dropped === 1 ? '' : 's')+' left out because they looked like health or other personal details.') : null,
-        p.left.length ? h('p',{class:'small muted'}, p.left.length+' row'+(p.left.length === 1 ? '' : 's')+' with no name left out.') : null,
+        nOwe ? h('p',{class:'small'}, nOwe+' with something marked not paid. Old sheets hold years of records, so these come in as "check": on each card you choose Still owed, Paid or Let it go.') : '',
+        p.dropped ? h('p',{class:'small'}, p.dropped+' cell'+(p.dropped === 1 ? '' : 's')+' left out because they looked like health or other personal details.') : '',
+        p.left.length ? h('p',{class:'small muted'}, p.left.length+' row'+(p.left.length === 1 ? '' : 's')+' with no name left out.') : '',
         h('div',{class:'list'}, p.people.slice(0, 8).map(x => h('div',{class:'item'}, h('b',null, x.n+(x.match ? ' (already here)' : '')),
           h('span',{class:'small muted'}, [x.add.phone, x.add.email, x.add.pref ? PREF[x.add.pref] : '', x.add.tags.join(', '), x.add.owes.length ? 'not paid: '+x.add.owes.join(', ') : '', x.add.likes.join(', '), x.add.notify.length ? 'notify: '+x.add.notify.join(', ') : '', x.add.notes.concat(x.add.wants).slice(0, 2).join(' · ')].filter(Boolean).join(' · '))))),
-        p.people.length > 8 ? h('p',{class:'small muted'},'…and '+(p.people.length - 8)+' more.') : null,
+        p.people.length > 8 ? h('p',{class:'small muted'},'…and '+(p.people.length - 8)+' more.') : '',
         h('button',{class:'btn',type:'button',onclick:()=>{ const r = runImport(p, from); if (r.err) return toast(r.err); toast('Brought in '+r.added+' new and updated '+r.merged); ta.value = ''; A.route(); }},'Bring them in'));
     };
     file.addEventListener('change', () => { const f0 = file.files && file.files[0]; if (!f0) return; if (f0.size > 5e6) return toast('That file is over 5 MB. Download just the customer tab.');

@@ -1337,7 +1337,7 @@
                   ),
                 ),
             )
-          : null,
+          : '',
         fresh.length
           ? h(
               'button',
@@ -1365,7 +1365,7 @@
               },
               'Load new files now',
             )
-          : null,
+          : '',
       );
     })();
     return card;
@@ -1522,10 +1522,10 @@
                 (Object.keys(r.columns).join(', ') || 'none') +
                 '. A list price plus a discount, or a wholesale cost, sets your cost.',
             )
-          : null,
+          : '',
         r.kind === 'stock'
           ? h('p', { class: 'small muted' }, 'Stock feeds update titles already loaded from this vendor’s title list.')
-          : null,
+          : '',
         h(
           'ul',
           null,

@@ -216,7 +216,7 @@
             null,
             'Email watch is not set up in the database yet. Run supabase/order-watch.sql (also in the go-live file).',
           ),
-          A.sqlLinks ? A.sqlLinks('order-watch.sql') : null,
+          A.sqlLinks ? A.sqlLinks('order-watch.sql') : '',
         );
       } else {
         const by = m => (rows || []).filter(r => r.mailbox === m);

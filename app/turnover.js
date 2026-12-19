@@ -118,7 +118,7 @@
     const set = (s, st) => { const z = X().supplies.find(q => q.id === s.id); z.status = st; A.save(true); redraw(); };
     if (asked.length) card.append(h('h3', {class:'small'}, 'New'), h('div', {class:'list'}, asked.map(s => line(s, [
       h('button', {type:'button', class:'btn sm', onclick:() => set(s, 'ok')}, 'OK to buy'), h('button', {type:'button', class:'btn quiet sm', onclick:() => set(s, 'no')}, 'Not now')]))),
-      asked.length > 1 ? h('button', {type:'button', class:'btn quiet sm', onclick:() => { X().supplies.forEach(s => { if (s.status === 'asked') s.status = 'ok'; }); A.save(true); redraw(); }}, 'OK all ' + asked.length) : null);
+      asked.length > 1 ? h('button', {type:'button', class:'btn quiet sm', onclick:() => { X().supplies.forEach(s => { if (s.status === 'asked') s.status = 'ok'; }); A.save(true); redraw(); }}, 'OK all ' + asked.length) : '');
     if (ok.length){
       const picks = new Set(ok.map(s => s.id));
       card.append(h('h3', {class:'small'}, 'To buy'), h('div', {class:'list'}, ok.map(s => h('label', {class:'checkrow'},

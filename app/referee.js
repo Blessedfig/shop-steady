@@ -226,7 +226,7 @@
       h('label',{class:'f'},'What you decided', h('textarea',{name:'what',rows:'2',maxlength:'600',required:true})),
       h('label',{class:'f'},'Why, in plain words they\'ll read', h('textarea',{name:'reason',rows:'3',maxlength:'1200',placeholder:'January sales are about a third lower every year, and payroll has to follow sales.'})),
       h('label',{class:'f'},'Numbers you\'re OK sharing with them', h('textarea',{name:'nums',rows:'2',maxlength:'600',placeholder:'Last January: $6,100 in sales. Payroll target: under 25% of sales.'})),
-      rules().length ? h('label',{class:'f'},'The store rule it follows (if any)', h('select',{name:'rid'}, h('option',{value:''},'(none)'), rules().map(r => h('option',{value:r.id}, r.rule.slice(0,80))))) : null,
+      rules().length ? h('label',{class:'f'},'The store rule it follows (if any)', h('select',{name:'rid'}, h('option',{value:''},'(none)'), rules().map(r => h('option',{value:r.id}, r.rule.slice(0,80))))) : '',
       h('label',{class:'f'},'What would change it', h('textarea',{name:'change',rows:'2',maxlength:'600',placeholder:'If February sales are back over $8,000, the hours come back.'})),
       h('label',{class:'f'},'Look at it again by', h('input',{type:'date',name:'revisit',value:addDays(today(), 60)})),
       h('label',{class:'f'},'Would you decide the same for anyone else in their spot?', h('select',{name:'same',required:true}, ['','Yes','Not sure','No'].map(x => h('option',{value:x}, x || '(pick one)')))),

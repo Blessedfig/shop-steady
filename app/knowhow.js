@@ -194,7 +194,7 @@
     const out = h('div',{class:'grid','aria-live':'polite'});
     const ask = () => { const t = q.value.trim(); if (!t) return; const hits = search(t);
       out.replaceChildren(...(hits.length ? hits.map(x => h('a',{class:'item knowhit',href:'#/know/'+x.id}, h('b',null,x.t), h('span',{class:'small muted'}, cut((x.steps || []).join(' '), 120)), placeName(x.where) ? h('span',{class:'small'},'📍 '+placeName(x.where)) : null))
-        : [h('div',{class:'msg'}, 'That one isn\'t written down yet. ', h('button',{class:'btn sm',type:'button',onclick:() => { A.knowAsk(t); out.replaceChildren(h('p',{class:'msg'},'Sent. The owner sees it on Teach your store, and the answer lands here.')); }},'Ask the owner to add it')), A.readyAnswers ? A.readyAnswers(t) : null])); };
+        : [h('div',{class:'msg'}, 'That one isn\'t written down yet. ', h('button',{class:'btn sm',type:'button',onclick:() => { A.knowAsk(t); out.replaceChildren(h('p',{class:'msg'},'Sent. The owner sees it on Teach your store, and the answer lands here.')); }},'Ask the owner to add it')), A.readyAnswers ? A.readyAnswers(t) : ''])); };
     v.append(h('form',{class:'card grid',onsubmit:e => { e.preventDefault(); ask(); }}, h('label',{class:'f'},'Ask how we do something', h('div',{class:'row'}, q, h('button',{class:'btn',type:'submit'},'Ask'), mic(q))), out));
     // Nothing yet (Christian, Dec 9 2026): one clear way in for the owner, talking first; plain words for everyone else.
     if (!r.length){

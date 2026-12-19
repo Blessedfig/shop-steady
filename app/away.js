@@ -170,10 +170,10 @@
       box.append(h('p',null, h('b',null,'If anyone could get hurt, or there\'s fire, gas, a break-in or a threat: call 911 first.'), ' Can\'t call? Text 911 where your county takes texts, or ask anyone nearby to call for you. Then text the owner.'),
         h('ol',null, h('li',null,'911'), awayNow() && a.reach !== 'none' ? h('li',null, owner()+(a.phone ? ' · '+a.phone : '')+' (emergencies always reach them)') : null,
           h('li',null, inCharge()), calls.map(c => h('li',null, c.role+': '+c.name+(c.phone ? ' · '+c.phone : '')))),
-        A.VIEWS.handbook ? h('a',{class:'btn ghost sm',href:'#/handbook'},'Who to call for what') : null, noteForm(log, 'What happened (after everyone is safe)'));
+        A.VIEWS.handbook ? h('a',{class:'btn ghost sm',href:'#/handbook'},'Who to call for what') : '', noteForm(log, 'What happened (after everyone is safe)'));
     } else if (kind === 'ask'){
       box.append(h('p',null,'Vendors and deliveries wait for '+inCharge()+' or the owner. Be friendly, take the rep\'s card or photo the packing slip, and don\'t sign for anything damaged without writing "damaged" on it.'),
-        A.VIEWS.checkin && A.viewOn('checkin') ? h('a',{class:'btn ghost sm',href:'#/checkin'},'Check in a delivery') : null, noteForm(log, 'Who came, or what was wrong'));
+        A.VIEWS.checkin && A.viewOn('checkin') ? h('a',{class:'btn ghost sm',href:'#/checkin'},'Check in a delivery') : '', noteForm(log, 'Who came, or what was wrong'));
     } else {
       const q = h('input',{maxlength:'1000','data-count':'',placeholder:'What do you need to know?','aria-label':'What do you need to know?'}), out = h('div');
       // Round 28 (zv144, council r55): typed here, went to help a customer, came back to an empty box. Kept until asked.
@@ -189,8 +189,8 @@
           hits.length ? h('div',null, h('p',{class:'small'}, loc ? 'Here\'s how the store does it:' : 'Maybe related (not an answer to this):'), hits.map(x => h('a',{class:'btn ghost sm',href:'#/know/'+x.id}, x.t))) : '',
           loc ? '' : h('div',{class:'msg'}, h('b',null,'If a customer is waiting, say: '), A.SAFE_SAY || '"Good question. Let me check with the owner and get back to you as soon as I can. Can I get your name and number?"'),
           h('p',{class:'small'}, (loc || hits.length ? 'Written down for the owner too. ' : 'Written down for the owner. ')+'If it can\'t wait: '+escal),
-          A.ownerAsk ? h('button',{class:'btn sm',type:'button',onclick:e => { A.ownerAsk(t, true, !(loc || hits.length)); const b = e.currentTarget; b.disabled = true; b.textContent = 'Sent to the owner ✓ '+A.fmtTime(new Date().toISOString()); b.after(h('p',{class:'small',role:'status'}, 'Sent. The owner gets it on their phone and it is on their list. Their answer shows under I need the owner > My questions.')); }},'Send to the owner now (needed today)') : null);
-        out.scrollIntoView({block:'nearest'}); }},'Ask')), q.value ? h('p',{class:'small muted draftback'},'Your unsent words are back. Tap Ask when ready.') : null, out);
+          A.ownerAsk ? h('button',{class:'btn sm',type:'button',onclick:e => { A.ownerAsk(t, true, !(loc || hits.length)); const b = e.currentTarget; b.disabled = true; b.textContent = 'Sent to the owner ✓ '+A.fmtTime(new Date().toISOString()); b.after(h('p',{class:'small',role:'status'}, 'Sent. The owner gets it on their phone and it is on their list. Their answer shows under I need the owner > My questions.')); }},'Send to the owner now (needed today)') : '');
+        out.scrollIntoView({block:'nearest'}); }},'Ask')), q.value ? h('p',{class:'small muted draftback'},'Your unsent words are back. Tap Ask when ready.') : '', out);
     }
     return box;
   }
@@ -266,7 +266,7 @@
     c.append(h('div',{class:'list'}, L.slice(0, 30).map(x => h('div',{class:'item'+(x.seen ? ' muted' : '')},
       h('span',{class:'small muted'}, A.fmtTime(x.at)+' · '+x.by+' · '+sitT(x.sit)+(x.undone ? ' · taken back (undone)' : '')), h('p',null, (x.amt ? (x.ok ? '✓ ' : '⚠ over limit · ')+fmtLim((R.SITUATIONS.find(s => s[0] === x.sit) || [])[4], x.amt)+' · ' : '')+(x.note || '')),
       !x.seen ? h('button',{class:'linkbtn small',type:'button',onclick:() => { x.seen = new Date().toISOString(); A.save(); A.route(); }},'Seen') : null))),
-      open.length > 1 ? h('button',{class:'btn ghost sm',type:'button',onclick:() => { open.forEach(x => x.seen = new Date().toISOString()); A.save(); A.route(); }},'Mark all seen') : null,
+      open.length > 1 ? h('button',{class:'btn ghost sm',type:'button',onclick:() => { open.forEach(x => x.seen = new Date().toISOString()); A.save(); A.route(); }},'Mark all seen') : '',
       h('p',{class:'small muted'},'If the same question keeps coming up, make it a store rule or raise the limit, and it stops reaching you.'));
     return c;
   }

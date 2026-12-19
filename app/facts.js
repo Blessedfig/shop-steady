@@ -360,7 +360,7 @@
       try { await set(k, v); toast('Saved. Everything that uses it now has it.'); done && done(); } catch(e){ toast(e.message); }
     };
     inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); save(); } });
-    wrap.append(inp, f.kind === 'percent' ? h('span',{class:'small'},'%') : f.kind === 'sqft' ? h('span',{class:'small'},'sq ft') : null, h('button',{class:'btn sm', type:'button', onclick:save}, 'Save'));
+    wrap.append(inp, f.kind === 'percent' ? h('span',{class:'small'},'%') : f.kind === 'sqft' ? h('span',{class:'small'},'sq ft') : '', h('button',{class:'btn sm', type:'button', onclick:save}, 'Save'));
     return wrap;
   }
   function hoursEditor(k, done){
