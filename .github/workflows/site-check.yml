@@ -216,6 +216,8 @@ jobs:
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/drawerdraft38-test.js
       - name: Saved by you today one tap away (round 38)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/mysaved38-test.js
+      - name: Titles keep The Book and holds read the name (round 39)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/holdname39-test.js
       - name: Safekeeping (sign-out wipe, undo, backups, change log screens)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/safekeep-app-test.js
       - name: Backup and restore tools

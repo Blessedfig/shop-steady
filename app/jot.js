@@ -114,7 +114,8 @@
         t = m[1];
       }
     }
-    t = t.replace(/^(?:the book|a book called|book)\s+/i, '').replace(/[\s,.;-]+$/, '');
+    // Round 39 (zv187, council r81): "Lady wants The Book of Hope" lost "The Book". Only a lowercase lead-in goes.
+    t = t.replace(/^(?:[Tt]he book|[Aa] book called|book)\s+/, '').replace(/[\s,.;-]+$/, '');
     return { text: t, name: n, contact: c };
   }
 
@@ -361,7 +362,13 @@
                 toast("A hold needs the customer's name and phone (or email). Add them, then save.");
                 return (nm2 ? hp : hn).focus();
               }
-              const s = add(holdTitle(o.ask), nm2, ph2, {
+              // round 39 (zv189, zv185): "…for Theo" is the name, so it leaves the title
+              const esc = nm2.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+              const ttl = holdTitle(o.ask)
+                .replace(new RegExp('\\s*\\bfor\\s+' + esc + '\\b', 'i'), ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+              const s = add(ttl, nm2, ph2, {
                 hold: true,
                 holdUntil: u,
                 ...(paid > 0 ? { paid } : {}),
@@ -401,7 +408,15 @@
         o = orderFrom(t, n, c),
         max = holdDays();
       until.value = o.needBy || (A.addDays ? A.addDays(localToday(), max) : '');
-      hn.value = o.name || n || '';
+      // Round 39 (zv189, zv185; council r81): "hold Spy x Family 12 for Theo til Saturday" left the name empty. A hold is
+      // for someone, so a capitalised name after "for" is the name (not a title word like "for Book Club").
+      const forName = (() => {
+        const m = String(t || '').match(
+          /\bfor\s+((?:(?:Mr|Mrs|Ms|Miss|Dr)\.?\s)?[A-Z][\w'’-]+)(?=\s*(?:$|[,.;]|\s(?:til|till|until|by|on|next|tomorrow|tmrw|mon|tue|wed|thu|fri|sat|sun)))/,
+        );
+        return m && !NOTNAME.test(m[1]) ? m[1] : '';
+      })();
+      hn.value = o.name || n || forName;
       hp.value = o.contact || c || '';
       dep.value = o.paid ? String(o.paid) : '';
       const say = () => {
