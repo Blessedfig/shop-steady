@@ -215,7 +215,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   if (!(await page.locator('text=Looks read or used').count())) { await page.locator('.sit-grid button', { hasText: /refund/i }).first().click(); await page.waitForTimeout(800); } // section 6 may have it open already
   await page.locator('[aria-label="Did they buy it here?"] button', { hasText: /^Yes$/ }).click(); await page.click('text=Looks read or used'); await page.click('text=In the last 30 days'); await page.click('text=No receipt'); await page.waitForTimeout(200);
   t = await txt();
-  ok(/Store credit\./.test(t), 'a read book with no receipt gets store credit, not a refund');
+  ok(/Store credit( if it's \$[\d.]+ or less)?\./.test(t), 'a read book with no receipt gets store credit, not a refund');
   await open('staff', '#/wantbook');
   const ta = page.locator('main textarea').first();
   if (await ta.count()) {
@@ -241,7 +241,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('.away-ans [aria-label="Did they buy it here?"] button', { hasText: /^Yes$/ }).click(); for (const w of ['Like new or unopened', 'In the last 30 days', 'Gift receipt (it was a present)']) await page.locator('.away-ans button', { hasText: w }).first().click();
   await page.waitForTimeout(200);
   t = await txt();
-  ok(/Store credit, or swap it/.test(t) && /On the register:/.test(t), 'a gift return gets store credit, with the register steps');
+  ok(/Store credit( if it's \$[\d.]+ or less)?, or swap it/.test(t) && /On the register:/.test(t), 'a gift return gets store credit, with the register steps');
   await open('staff', '#/checklists');
   await page.locator('.seg button', { hasText: /^Closing/ }).first().click(); await page.waitForTimeout(300);
   ok(/we close in 10 minutes/.test(await txt()), 'the last-customer step carries the words to say');

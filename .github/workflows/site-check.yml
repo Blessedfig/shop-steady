@@ -204,6 +204,10 @@ jobs:
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/asksent31-test.js
       - name: Selling a gift card has steps and holds keep clean titles (round 32)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/giftsell32-test.js
+      - name: No PIN can still send a stop time and Undo closes on a page change (round 33)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/nopin33-test.js
+      - name: The refund answer names the limit first (round 33)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/refundlim33-test.js
       - name: Safekeeping (sign-out wipe, undo, backups, change log screens)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/safekeep-app-test.js
       - name: Backup and restore tools

@@ -557,6 +557,9 @@
   // Round 28 (zv143, council r57): a late clock-in gets fixed by the owner (staff never edit punches). The message is
   // written for them, with the date and the app's clock-in time; they pick the real start time, and it can't go with a blank.
   A.startFixText = at => 'TIME FIX: I forgot to clock in on '+new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})+'. I started at __'+(at ? ' (the app clocked me in at '+at+')' : '')+'. Please fix my start time.';
+  // Round 33 (zv164, council r70): no PIN on the shared tablet meant no way to clock out. The stop time goes to the owner
+  // the same way, picked, never blank.
+  A.stopFixText = () => 'TIME FIX: I have no PIN for the shared tablet, so I could not clock out on '+new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})+'. I stopped at __. Please add my end time.';
   function needowner(v){
     v.append(head('Front desk', 'I need the owner', 'A question only the owner can answer, or a call they have to make.'));
     const q = h('textarea',{rows:'3',maxlength:'1000','data-count':'','aria-label':'What do you need the owner for?',placeholder:'e.g. Where is the key? Can I give 20% off a bent cover?'});
@@ -572,10 +575,11 @@
     const keep = () => { try { if (q.value.trim()) localStorage.setItem(DK, JSON.stringify({q:q.value, urg:urg.checked, at:Date.now()})); else localStorage.removeItem(DK); } catch(e){} };
     // Council r57: the start time is picked, not typed; "__" stays until it is.
     const startAt = h('input',{type:'time','aria-label':'Your real start time',class:'bigtime'});
-    const startRow = h('label',{class:'f startfix',hidden:true},'Your real start time', startAt);
-    const fixShown = () => { startRow.hidden = !/I started at __/.test(q.value) && !startAt.value; };
+    const startLab = h('span',null,'Your real start time'), startRow = h('label',{class:'f startfix',hidden:true}, startLab, startAt);
+    const fixShown = () => { const stop = /I stopped at/.test(q.value); startLab.textContent = stop ? 'The time you stopped working' : 'Your real start time'; startAt.setAttribute('aria-label', startLab.textContent);
+      startRow.hidden = !/I (started|stopped) at __/.test(q.value) && !startAt.value; };
     startAt.addEventListener('input', () => { if (!startAt.value) return; const [hh, mm] = startAt.value.split(':').map(Number), t = ((hh + 11) % 12 + 1)+':'+String(mm).padStart(2,'0')+(hh < 12 ? ' AM' : ' PM');
-      q.value = q.value.replace(/I started at (__|\d{1,2}:\d{2} [AP]M)/, 'I started at '+t); keep(); });
+      q.value = q.value.replace(/I (started|stopped) at (__|\d{1,2}:\d{2} [AP]M)/, 'I $1 at '+t); keep(); });
     q.addEventListener('input', fixShown);
     urg.addEventListener('change', keep);
     // Round 15 (council r10): a ready answer, if Need a decision? has one, shows while they type. Round 23: it sits
@@ -598,8 +602,10 @@
     v.append(h('div',{class:'card'}, h('label',{class:'f'},'What do you need the owner for?', q),
       startRow,
       h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)')),
-      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (/I started at __/.test(q.value)){ startRow.hidden = false; startAt.focus(); return toast('Pick your real start time first.'); }
-        if (!A.ownerAsk(q.value, urg.checked)) return toast('Write the question first.'); try { localStorage.removeItem(DK); } catch(e){} A.route(); }},'Send to the owner')),
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (/I (started|stopped) at __/.test(q.value)){ fixShown(); startRow.hidden = false; startAt.focus(); return toast(/stopped/.test(q.value) ? 'Pick the time you stopped first.' : 'Pick your real start time first.'); }
+        const fix = /^TIME FIX:/.test(q.value.trim());
+        if (!A.ownerAsk(q.value, urg.checked)) return toast('Write the question first.'); try { localStorage.removeItem(DK); } catch(e){} A.route();
+        if (fix) toast('Sent. The owner fixes your time; until then it shows as waiting on your hours.'); }},'Send to the owner')),
       restored,
       ready,
       h('p',{class:'small'}, 'Forgot to clock in? ', h('button',{class:'linkbtn startfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.startFixText('') + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); startAt.focus(); }},'Ask the owner to fix my start time')),

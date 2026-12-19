@@ -96,7 +96,11 @@
       if (!q.here || !q.cond || !q.when || !q.rec) return out.replaceChildren(q.here === 'unsure' ? h('p',{class:'small'}, h('b',null,'Not sure? '), 'Look for our price sticker or stamp, or find the sale on the register (name, date or card). Still can\'t tell: treat it as no receipt, or ask the owner.') : '');
       const full = q.here === 'yes' && q.cond === 'new' && q.when === 'in' && q.rec === 'yes', gift = q.rec === 'gift' && q.cond === 'new';
       st.v = full ? 'full' : 'credit';
-      out.replaceChildren(h('div',{class:'msg'}, h('b',null, full ? 'Full refund, the way they paid. ' : gift ? 'Store credit, or swap it for another book. ' : 'Store credit. '),
+      // Round 33 (zv165, council r71): "Store credit." read as a go-ahead before the amount was checked ($28 over a $25
+      // limit). The answer names the limit first, and over it goes to the owner.
+      const upto = st.lim ? ' if it\'s '+fmtLim('refund', st.lim)+' or less' : '';
+      out.replaceChildren(st.lim ? h('p',{class:'msg warn refundlim'}, h('b',null,'Over '+fmtLim('refund', st.lim)+'? '), 'Don\'t give it yet: type the amount below and send it to the owner. ', st.amt ? h('button',{class:'linkbtn',type:'button',onclick:() => { st.amt.scrollIntoView({block:'center'}); st.amt.focus(); }},'Type the amount now ›') : '') : '',
+        h('div',{class:'msg'}, h('b',null, full ? 'Full refund, the way they paid'+upto+'. ' : gift ? 'Store credit'+upto+', or swap it for another book. ' : 'Store credit'+upto+'. '),
         full ? 'Then check the amount below against your limit.' : gift ? 'The money goes to the person who has the gift, not back to the buyer\'s card.' : q.rec === 'no' ? 'No receipt: first try their name on Customer pickup. Not found? Store credit at today\'s price, said kindly: "I can do store credit for it today."'
           : 'Say it kindly: "I can give you store credit for it today." If they push back, take their name and number and the owner gets back to them.'), how,
         h('p',{class:'small'}, 'They don\'t want store credit? Stay kind: "I understand. Let me get the owner to look at it." Then tap ', h('a',{href:'#/needowner'},'I need the owner'), '.'));
@@ -138,7 +142,7 @@
         h('button',{class:'btn',type:'button',onclick:() => { const v = +amt.value || 0; if (!v) return toast('Enter the amount');
           const entry = log({amt:v, note:note.value.trim(), ok:v <= L, lim:L, how:rh.v || null}); lastRes[id] = entry.id; showRes(entry); }},'Check and tell the owner'), h('p',{class:'small muted'},'Tapping it checks the limit and writes your decision on the owner\'s list.'), out);
       const rid = key === 'refund' ? 'returns' : key === 'discount' ? 'discount' : null, r = rid && A.storeRules && A.storeRules().find(x => x.sid === rid);
-      if (key === 'refund') box.insertBefore(returnHelp(r, rh), box.children[1]);
+      if (key === 'refund') box.insertBefore(returnHelp(r, Object.assign(rh, {lim:L, amt})), box.children[1]);
       else if (r) box.append(h('p',{class:'small'}, h('b',null,'Store rule: '), r.rule, r.you ? ' Why: '+r.you : ''));
     } else if (kind === 'rule'){
       const r = A.storeRules && A.storeRules().find(x => x.sid === key);

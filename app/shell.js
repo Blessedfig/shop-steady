@@ -99,8 +99,14 @@
   // "Done · Undo" for a few seconds after something is removed or changed by one tap (playtest Dec 9: a slip had no way back).
   function undoToast(text, fn, ms, label){
     const t = h('div',{class:'toast long',role:'status'}, text+' ', h('button',{class:'linkbtn',type:'button',onclick:() => { t.remove(); try { fn(); } catch(e){ console.error(e); } }}, label || 'Undo'));
+    // Round 33 (zv163, zv164; council r70): an Undo followed people to other pages, where a stray tap could undo a real
+    // hold or a safety switch. It closes when the page changes (not in the first moment, so a save that opens its page keeps it).
+    t.dataset.page = pageOf(); t.dataset.at = String(Date.now());
     document.body.append(t); setTimeout(() => t.remove(), ms || 10000); return t;
   }
+  const pageOf = () => (location.hash.split('/')[1] || 'home').split('?')[0];
+  window.addEventListener('hashchange', () => { const pg = pageOf();
+    document.querySelectorAll('.toast[data-page]').forEach(t => { if (t.dataset.page !== pg && Date.now() - +t.dataset.at > 1500) t.remove(); }); });
   function copy(text, btn){
     const done = () => { if(btn){ const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(()=>btn.textContent=o,1500);} else toast('Copied'); };
     try { navigator.clipboard.writeText(text).then(done, ()=>toast('Select the text and copy it')); } catch(e){ toast('Select the text and copy it'); }
