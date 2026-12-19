@@ -187,6 +187,8 @@
   const holdTitle = t => {
     const o = String(t || '');
     const c = o
+      .replace(/^\s*Hold(?=\s+(?:The|A|An|My|Our|This|That)\b)\s*/, '') // round 26: "Hold The Night Circus" (zv135)
+      .replace(/[\s,:;-]*\b(?:until|till|by)\s*$/i, '') // a date word left behind once the date was read
       .replace(new RegExp('^\\s*' + HW + '\\b[\\s,:;-]*'), '')
       .replace(new RegExp('[\\s,:;-]*\\b' + HW + '\\s*$'), '')
       .trim();
@@ -300,7 +302,8 @@
         const long = until.value && A.addDays && until.value > A.addDays(localToday(), max);
         // Round 25 (zv131, council r46): the store's hold rule shows before saving, while the customer is still here,
         // with a one-tap way back to the limit.
-        note.replaceChildren(
+        // round 26 (zv135): replaceChildren writes a bare null as the word "null"; only real parts go in
+        const parts = [
           (o.needBy
             ? 'Read from what you typed: check the date. '
             : 'No date typed: the store keeps holds up to ' + max + ' days. ') +
@@ -326,7 +329,8 @@
                 'Use the ' + max + '-day limit',
               )
             : null,
-        );
+        ];
+        note.replaceChildren(...parts.filter(Boolean));
       };
       until.onchange = say;
       dep.oninput = say;
@@ -419,7 +423,7 @@
       .replace(/,?\s*(?:paid|deposit(?: of)?)\s?\$?\d+(?:\.\d{1,2})?(?:\s?deposit)?/gi, '')
       .replace(/,?\s*(?:needs?|needed|wants? it)?\s*(?:by|in)\s+\d+\s(?:days?|weeks?)\b/gi, '')
       .replace(
-        /,?\s*(?:needs?|needed|wants? it)?(?:\s*it)?\s*(?:by|next|until|till) (?:mon|tues|wednes|thurs|fri|satur|sun)day\b/gi,
+        /,?\s*(?:needs?|needed|wants? it)?(?:\s*it)?\s*(?:(?:by|until|till) next|by|next|until|till) (?:mon|tues|wednes|thurs|fri|satur|sun)day\b/gi,
         '',
       )
       .replace(
@@ -427,6 +431,11 @@
         '',
       )
       .replace(/,?\s*(?:needs?|needed|wants? it)?\s*(?:by|until|till)?\s*tomorrow\b/gi, '')
+      .replace(
+        /[,.;\s]*\b(?:paid nothing(?: yet)?|nothing paid(?: yet)?|no deposit(?: yet)?|not paid(?: yet)?)\b/gi,
+        '',
+      ) // round 26 (zv137)
+      .replace(/\.{2,}/g, '.')
       .replace(/\s*special order\b/i, '')
       .replace(/,?\s*(?:until|till|on|by) (?:pay ?day|next pay ?check)\b/gi, '')
       .replace(/[\s,.;-]+$/, '')

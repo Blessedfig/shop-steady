@@ -33,7 +33,7 @@
   const starts = (hay, w) => hay.some(x => x.startsWith(w) || (x.length > 4 && w.startsWith(x))); // "shoplifting" finds "shoplift"
   // Round 23 (zv126, zv121): "a kid broke a mug... the parent won't pay" suggested the lost-child answer. Some
   // answers need their own key word before they can match at all.
-  const FAV = /\b(phones?|charg(er|ing)|battery|outlet|plug|bags?|backpack|leave|left|behind|hold on to|keep (it|this|my))\b/i;
+  const FAV = /\b(phones?|charg(er|ing)|battery|outlet|plug|bags?|backpack|purse|coat|stroller|leave|left|behind|counter(?![- ]?offer)|hold on to|keep(?! the change)|watch (my|their|her|his))\b/i; // round 26 (zv137): bag, keep, counter (not "keep the change", "counter-offer")
   // "charge" alone, or "charge my phone", is the favor; "I did not charge them" is not (CI: starters11 + needowner23)
   const NEED = {favor:{test:q => FAV.test(q) || /^\s*charge\s*$/i.test(q) || /\bcharge (my|a|her|his|their|the|your) /i.test(q)}, lostchild:/\b(lost|missing|can'?t find|cannot find|wander\w*|separated|where'?s? (is )?(my|her|his|their|the) (kid|child|son|daughter))\b/i};
   function findSituations(q, min){

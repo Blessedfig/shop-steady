@@ -30,6 +30,14 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(o.needBy && new Date(o.needBy + 'T12:00').getDay() === 5, '"til fri" is a Friday: ' + JSON.stringify(o));
   ok(await page.evaluate(() => SSApp.holdTitle(SSApp.orderFrom('the hobbit hold til fri, Dev, 715-555-0144').ask)) === 'the hobbit', 'the hold words leave the title');
   o = await of('Dune pickup tmrw'); ok(!!o.needBy && !/tmrw|tomorrow/i.test(o.ask), '"tmrw" is tomorrow and leaves the title: ' + JSON.stringify(o));
+  ok(await page.evaluate(() => SSApp.holdTitle(SSApp.orderFrom('Hold The Night Circus (paperback) until next Tuesday').ask)) === 'The Night Circus (paperback)', 'round 26: "Hold The Night Circus … until next Tuesday" saves as the book');
+  o = await of('The Hobbit hardcover. Paid nothing yet, needs it by Friday'); ok(!/paid nothing|\.\./i.test(o.ask) && /The Hobbit hardcover/.test(o.ask), 'round 26: "Paid nothing yet" leaves the title: ' + JSON.stringify(o));
+  const fav = q => page.evaluate(q => SSApp.findSituations(q).some(x => x.id === 'favor'), q);
+  ok((await fav('bag')) && (await fav('keep')) && (await fav('counter')), 'council r47: "bag", "keep", "counter" find the behind-the-counter card');
+  ok(!(await fav('they said keep the change')) && !(await fav('counter-offer on a used book')) && !(await fav('I did not charge them')), 'council r47: "keep the change", "counter-offer", "did not charge them" do not');
+  o = await of('Dune, paid in full'); ok(/paid in full/.test(o.ask), '"paid in full" is not stripped: ' + JSON.stringify(o));
+  o = await of('Dune deposit $20'); ok(o.paid === 20 && o.ask === 'Dune', '"deposit $20" is still read: ' + JSON.stringify(o));
+  ok(await page.evaluate(() => ['Hold the hobbit', 'Hold Me Closer', 'the hobbit hold til fri', 'Dune'].every(t => !/null|undefined/.test(SSApp.holdTitle(SSApp.orderFrom(t).ask) + ' ' + SSApp.orderFrom(t).ask + ' ' + SSApp.orderFrom(t).name))), 'council r47: no "null" or "undefined" in any read');
   o = await of('Friday Night Lights'); ok(!o.needBy, '"Friday Night Lights" is a title, not a date');
   o = await of('Sat Nov poems'); ok(!o.needBy, '"Sat Nov" is not a date');
   ok(await page.evaluate(() => SSApp.holdTitle('The Hold Steady') === 'The Hold Steady' && SSApp.holdTitle('Hold Me Closer') === 'Hold Me Closer'), 'titles with Hold in them keep it');
@@ -45,6 +53,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('input[aria-label="Hold until"]:visible').fill('2027-01-30'); await page.locator('input[aria-label="Hold until"]:visible').dispatchEvent('change'); await page.waitForTimeout(100);
   await page.locator('input[aria-label="Deposit taken, in dollars"]:visible').fill('10'); await page.waitForTimeout(100);
   ok(/Deposit read as \$10\.00/.test(await page.locator('main').innerText()), 'the note follows what is typed');
+  ok(!/\bnull\b/.test(await page.locator('main').innerText()), 'round 26: no stray "null" on the hold card');
   await page.locator('main button:visible', { hasText: /^Save as a hold$/ }).click(); await page.waitForTimeout(400);
   const w = await page.evaluate(() => SSApp.state().wants.list[0]);
   ok(w.hold && w.text === 'Dune', 'saved hold title is just the book: ' + w.text);
