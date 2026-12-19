@@ -348,6 +348,28 @@
         h('button',{class:'btn sm',type:'button',onclick:() => { box.replaceChildren(h('div',{class:'grid g2'}, h('label',{class:'f'},'Name', nm), h('label',{class:'f'},'Phone or email', ph)),
           h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { const was = {name:x.name, contact:x.contact}; x.name = nm.value.trim(); x.contact = ph.value.trim(); A.save(); act.redraw();
             A.undoToast('Saved: '+[x.name, x.contact].filter(Boolean).join(', ')+'.', () => { Object.assign(x, was); A.save(); act.redraw(); }); }},'Save'), h('button',{class:'linkbtn',type:'button',onclick:act.redraw},'Cancel'))); setTimeout(() => nm.focus(), 30); }}, 'Add name and phone'))); }
+    // Round 29 (zv147 "The Hobb", zv150 wrong phone, zv145; council r59): a saved hold or request can be fixed in place:
+    // title, name, phone, hold-until. The deposit stays as it is (its own button); every change is kept for the owner
+    // (who, when, what it was) and can be undone.
+    const edit = () => { const t = h('input',{type:'text',maxlength:'400','aria-label':'Book or item',value:x.text || ''}), nm = h('input',{type:'text',maxlength:'80','aria-label':'Customer name',value:x.name || ''}),
+        ph = h('input',{type:'tel',maxlength:'120','aria-label':'Phone or email',value:x.contact || ''}), un = x.hold ? h('input',{type:'date','aria-label':'Hold until',value:x.holdUntil || ''}) : null;
+      box.replaceChildren(h('div',{class:'grid g2 reqedit'}, h('label',{class:'f'},'Book or item', t), h('label',{class:'f'},'Name', nm), h('label',{class:'f'},'Phone or email', ph), un ? h('label',{class:'f'},'Hold until', un) : ''),
+        x.paid ? h('p',{class:'small muted'}, 'The '+money2(x.paid)+' deposit stays on it.') : '',
+        h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => {
+          if (!t.value.trim()) return toast('The book or item can\'t be empty.');
+          if (x.paid && !nm.value.trim()) return toast('A deposit was taken: keep the customer\'s name on it.');
+          const pv = ph.value.trim(); if (pv && !/@/.test(pv) && pv.replace(/\D/g, '').length < 7) return toast('That phone looks short: check the number (at least 7 digits), or type an email.');
+          const was = {text:x.text, name:x.name, contact:x.contact, holdUntil:x.holdUntil};
+          const now = {text:t.value.trim(), name:nm.value.trim(), contact:ph.value.trim(), ...(un ? {holdUntil:un.value} : {})};
+          const changed = Object.keys(now).filter(k => (now[k] || '') !== (was[k] || ''));
+          if (!changed.length) return act.redraw();
+          Object.assign(x, now); if (x.contact) delete x.noContact;
+          (x.edits = x.edits || []).push({at:new Date().toISOString(), by:A.me(), was:Object.fromEntries(changed.map(k => [k, was[k] || '']))}); A.save(); act.redraw();
+          // council r59: undo puts back only what this edit changed (a later edit by someone else stays)
+          const back = () => { const e = x.edits[x.edits.length - 1]; if (!e) return; Object.assign(x, e.was); x.edits.pop(); A.save(); act.redraw(); };
+          A.undoToast('Fixed: '+[x.text, x.name, x.contact].filter(Boolean).join(' · ')+'.', back, 20000); }}, 'Save changes'),
+          h('button',{class:'linkbtn',type:'button',onclick:act.redraw},'Cancel')));
+      setTimeout(() => t.focus(), 30); };
     box.append(h('p',{class:'small muted'}, x.hold ? 'Behind the counter with a slip (name, phone, hold-until date). Not picked up by then: back on the shelf, and tap Remove.' : 'Not ordered yet: the owner or a manager orders it.'),
       h('div',{class:'row'},
         h('button',{class:'btn ghost sm',type:'button',onclick:() => field('Deposit taken ($)', x.paid || '', v => {
@@ -359,7 +381,12 @@
           Object.assign(x, {price, status:'done', pickedUp:true, pickedAt:new Date().toISOString(), pickedBy:A.me()}); A.save();
           const d = due({price, paid:x.paid}); act.picked(x, d); act.redraw();
           A.undoToast(d.collect+' on the register'+(d.note ? ' ('+d.note+')' : '')+'.', () => { Object.assign(x, was); delete x.pickedUp; act.picked(x, null); A.save(); act.redraw(); }); }, 'Picked up: show what to collect')}, 'It\'s here: picked up'),
-        h('button',{class:'linkbtn small',type:'button',onclick:remove},'Mistake or saved twice? Remove')));
+        h('button',{class:'btn ghost sm reqeditbtn',type:'button',onclick:edit},'Fix name, phone or title'),
+        h('button',{class:'linkbtn small',type:'button',onclick:remove},'Mistake or saved twice? Remove')),
+      x.edits && x.edits.length ? (() => { const e = x.edits[x.edits.length - 1];
+        // council r59: the old values stay on the entry, so the last fix can be put back at any time, not only for 20 seconds
+        return h('p',{class:'small muted'}, 'Fixed, last by '+(e.by || 'staff')+' '+A.fmtTime(e.at)+' (was: '+Object.values(e.was).filter(Boolean).join(' · ')+'). ',
+          h('button',{class:'linkbtn small',type:'button',onclick:() => { Object.assign(x, e.was); x.edits.pop(); A.save(); act.redraw(); toast('Put back as it was.'); }},'Put that back')); })() : '');
     return box;
   }
   function cwant(v){
