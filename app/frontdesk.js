@@ -266,7 +266,17 @@
       return {it, sc:hit / qw.length}; }).filter(r => r.sc >= 0.6).sort((a, b) => b.sc - a.sc).slice(0, 5).map(r => r.it); };
   // Round 23 (zv123 BLOCKER, zv126, council r37): on a real store the stock list on this device was often empty. Every
   // signed-in member can read Shopify's own stock (shopify_variants, kept by the sync), so ask it first.
-  A.haveLive = async q => { if (A.demo || !A.sb) return null; const code = String(q || '').replace(/[^0-9xX]/g, ''), ws = wordsOf(q).filter(w => w.length > 2).slice(0, 4);
+  // Round 24 (zv130): an empty Shopify table (not connected yet) answered "Not in our stock list" for everything.
+  // Check once that Shopify has any products before trusting a "none found".
+  // council r41: a "no" is re-checked after 5 minutes (so a fresh sync shows up), and the newest Shopify update is kept for a stale warning.
+  let liveHas = null, liveAt = 0, liveNewest = '';
+  const liveReady = async () => { if (liveHas || (liveHas === false && Date.now() - liveAt < 3e5)) return liveHas;
+    try { let qq = A.sb.from('shopify_variants').select('variant_id,updated_at'); if (qq.order) qq = qq.order('updated_at', {ascending:false});
+      const r = await qq.limit(1); liveHas = !r.error && !!(r.data && r.data.length); liveNewest = liveHas ? r.data[0].updated_at || '' : ''; } catch(e){ liveHas = false; }
+    liveAt = Date.now(); return liveHas; };
+  A.haveLiveReset = () => { liveHas = null; liveAt = 0; liveNewest = ''; };
+  A.haveLiveStale = () => (liveNewest && Date.now() - new Date(liveNewest) > 6 * 36e5 ? liveNewest : '');
+  A.haveLive = async q => { if (A.demo || !A.sb || !(await liveReady())) return null; const code = String(q || '').replace(/[^0-9xX]/g, ''), ws = wordsOf(q).filter(w => w.length > 2).slice(0, 4);
     if (!ws.length && code.length < 8) return [];
     const ors = [...(code.length >= 8 ? ['barcode.eq.'+code, 'sku.eq.'+code] : []), ...(ws.length ? ['product_title.ilike.%'+ws.join('%')+'%'] : [])].join(',');
     try { const r = await A.sb.from('shopify_variants').select('product_title,variant_title,product_type,price,available,barcode,sku,updated_at').neq('status', 'ARCHIVED').or(ors).limit(8);
@@ -290,7 +300,8 @@
           h('ol',{class:'small'}, h('li',null, A.REG_LOOKUP), h('li',null,'Walk to the section and check the shelf.'), h('li',null,'Not there? ', A.viewOn('wantbook') ? h('a',{href:'#/wantbook'},'A book we don\'t have') : 'Take their name and number', '.')))
         : r.length ? h('div',null, h('ul',{class:'list'}, r.map(it => h('li',null, h('b',null,it.t), h('span',{class:'small'}, A.haveLine(it).slice(it.t.length))))),
             h('p',{class:'small muted'}, src+', not a live count: it can be a few copies off. Walk to the section and check the shelf.'+(r.length > 1 ? ' More than one match: ask which edition or volume.' : '')))
-        : h('p',{class:'small'},'Not in our stock list. Check the shelf once, then: ', A.viewOn('wantbook') ? h('a',{href:'#/wantbook'},'A book we don\'t have') : 'take their name and number', '.')); };
+        : h('div',null, h('p',{class:'small'},'Not in our stock list. Check the shelf once, then: ', A.viewOn('wantbook') ? h('a',{href:'#/wantbook'},'A book we don\'t have') : 'take their name and number', '.'),
+            live && A.haveLiveStale() ? h('p',{class:'small warn'},'Shopify\'s list was last updated '+A.fmtDate(A.haveLiveStale().slice(0, 10))+', so it may be out of date. '+A.REG_LOOKUP) : null)); };
     q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(look, 300); }); q.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); look(); } });
     if (A.scanner) A.scanner.listen(q, code => { q.value = code; look(); });
     return h('section',{class:'card soft','aria-label':'Do we have it?'}, h('h2',null,'🔎 Do we have it?'), h('label',{class:'f'}, 'Title, author or ISBN', q), out);
@@ -364,7 +375,7 @@
     if (reqs.length){
       reqs.sort((a, b) => (a.needBy || '9') < (b.needBy || '9') ? -1 : 1);
       v.append(h('section',{class:'card','aria-label':'Saved requests'}, h('h2',null,'Saved requests ('+reqs.length+')'),
-        h('p',{class:'small muted'},'Waiting for someone to look up and order. Soonest needed first.'),
+        h('p',{class:'small muted'},'Orders waiting to be looked up and ordered, and holds waiting on the shelf. Soonest needed first.'),
         reqLines(reqs),
         reqs.length > 12 ? h('p',{class:'small muted'},'And '+(reqs.length - 12)+' more in Notes.') : null));
     }

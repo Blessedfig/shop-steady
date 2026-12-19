@@ -595,6 +595,8 @@
         'p',
         { class: 'small muted' },
         h('a', { href: '#/jot' }, 'More room: name, phone, or talk'),
+        ' · ',
+        h('a', { href: '#/cwant', class: 'havelink' }, '🔎 Do we have it?'),
         n && A.viewOn('wants') ? [' · ', h('a', { href: '#/wants' }, n + ' waiting to sort')] : null,
       ),
     );

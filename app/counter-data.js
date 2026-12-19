@@ -359,7 +359,7 @@
           list: [
             '"The big one" usually means an omnibus, box set or deluxe edition. Ask: "One thick book with all of it, or the separate volumes?"',
             'A series ask: get the first and last volume they want, and whether they already own any.',
-            "Only a description? Write their words exactly, plus who it's for and where they heard of it. Title search or a lead can find it.",
+            'Only a description? Write their words exactly, plus who it\'s for and where they heard of it. "Do we have it?" (on Customer wants) or a lead can find it.',
             'Several asks over a few minutes ("oh, and also...")? Same order, same name. Don\'t start a second slip.',
           ],
         },
@@ -419,7 +419,7 @@
       min: 3,
       who: 'staff',
       now: 'Helping someone find the right book is the part of the job people remember. Two habits do most of it: one more question, and never guessing.',
-      tip: 'Don\'t know? Say "Let me find out" and look it up in Ask, Title search or with a lead. A guess you have to take back costs more than a minute.',
+      tip: 'Don\'t know? Say "Let me find out" and look it up: "Do we have it?" on Customer wants for stock, Ask for rules, or a lead. A guess you have to take back costs more than a minute.',
       short: [
         'When someone asks for "something like that one I loved," the first answer is rarely the right one. One follow-up question ("What did you love about it?") finds it faster than walking the whole store.',
         'And when you don\'t know a policy, a price or whether we have it, "Let me find out" is the professional answer. Customers trust the person who checks.',
@@ -427,7 +427,7 @@
       steps: [
         'Ask what they\'re after, then ask one follow-up: "What did you like about it?", "Who\'s it for?", "How old are they?"',
         'Walk them to the shelf and hand them a couple of choices.',
-        'Not sure? Say "Let me find out," then check Ask, Title search, or a lead. Don\'t guess at prices, dates or policies.',
+        'Not sure? Say "Let me find out," then check "Do we have it?" (stock), Ask (rules), or a lead. Don\'t guess at prices, dates or policies.',
         'Not in stock? Offer to order it (take the order the right way) and log it in A customer asked.',
       ],
       body: [
@@ -612,7 +612,7 @@
       exec: [
         'Ask one follow-up question: what did you love about it, who is it for?',
         'Walk them to the shelf; hand them a couple of choices.',
-        'Don\'t know? "Let me find out," then check Ask, Title search or a lead.',
+        'Don\'t know? "Let me find out," then check "Do we have it?" (stock), Ask (rules) or a lead.',
         'Not in stock? Offer to order it.',
       ],
       simple: [
@@ -827,7 +827,7 @@
               note: 'Example numbers: a typical paperback price and one visit a month.',
             },
             learn:
-              'One follow-up question ("What was it about? Who\'s it for?") finds the book faster than guessing. Not sure? "Let me find out," then use Ask or Title search.',
+              'One follow-up question ("What was it about? Who\'s it for?") finds the book faster than guessing. Not sure? "Let me find out," then use "Do we have it?" on Customer wants, or Ask.',
             step: 1,
           },
         ],

@@ -445,3 +445,7 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Evidence: 3 rounds running (zv115, zv121, zv126): suggestions pushed Send down, a passing word ("charge", "kid") brought a wrong answer, a tap left the page and the message was lost.
 - Built: suggestions under the Send button, after a pause, real topic words only (favor and lost-child answers need their own words), open in place; the message and "Needed today" kept per person for 8 hours with "Your unsent message is back · Clear it"; cleared once sent.
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r40). Test needowner23. sw v225.
+
+## Dec 19: round 24 re-test + fix 41
+- Round 24 (zv127-130, re-test of fixes 33-40): D+ avg 6.8, floor 6.2 (zv127 6.4, zv128 7.8, zv129 6.2, zv130 6.8). Top: "Do we have it?" said "Not in our stock list" for everything when the Shopify table was empty (zv130); no stock check from Home (zv127); an unfinished order with a deposit was lost on Home (zv129); deposit shorthand "$15 dep pd" not read.
+- Fix 41 (council r41, backed with changes): "Do we have it?" checks that Shopify has products before trusting a "none found" (empty = "This device can't see the stock count yet" + register steps; re-checked after 5 minutes); a "no" on a Shopify list older than 6 hours says it may be out of date; "🔎 Do we have it?" link in the Today box; counter tips say "Do we have it?" instead of "Title search"; Saved requests header names holds. Test havelive23 (sw v226).
