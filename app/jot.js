@@ -48,15 +48,38 @@
       n = String(name || '').trim(),
       c = String(contact || '').trim();
     if (!c) {
-      const m = t.match(EMAIL) || t.match(PHONE) || t.match(/\b\d{3}[-.]\d{4}\b/); // a local 7-digit number too (round 22)
+      // round 30 (zv153): a mistyped number ("555-01999") is still the phone, so add() can ask about it
+      const m =
+        t.match(EMAIL) ||
+        t.match(PHONE) ||
+        t.match(/\b\d{3}[-.]\d{4}\b/) ||
+        t.match(/\b\d{3}[-. ]\d{3,6}(?:[-. ]\d{2,5})?\b/); // a local 7-digit number too (round 22)
       if (m) {
         c = m[0].trim();
+        // Round 30 (zv151, zv153, council r62): the word right before the number ("call", "phone:") goes with it,
+        // and only that one, so a title like "The Last Phone Call, Bo 555-0101" keeps its words.
+        const at = t.indexOf(m[0]),
+          before = t
+            .slice(0, at)
+            .replace(/[\s,.;:-]*\b(?:call|text|phone|cell|ph|tel|number|reach (?:her|him|them) at)\b[\s:#.]*$/i, '');
+        t = (before + ' ' + t.slice(at + m[0].length)).replace(/\s+/g, ' ').trim();
+      }
+    }
+    // Round 30 (zv151, zv154): a labelled name ("Name Sarah Lin") leaves the title; "Mr. Chen wants", "Raj Patel holds"
+    // and "for Mrs Abbott" read as names.
+    t = t.replace(/\s+([,.;])/g, '$1').trim();
+    if (!n) {
+      const m = t.match(
+        /(?:^|[\s,.;-])[Nn]ame[:\s]+((?:(?:Mr|Mrs|Ms|Miss|Dr)\.?\s)?[A-Z][\w'’-]*(?:\s[A-Z][\w'’-]*)?)/,
+      );
+      if (m) {
+        n = m[1];
         t = t.replace(m[0], ' ').replace(/\s+/g, ' ').trim();
       }
     }
     if (!n) {
       const m = t.match(
-        /^([A-Z][\w'’-]*(?:\s(?:and|&)\s[A-Z][\w'’-]*|\s[A-Z][\w'’-]*)?)\s+(?:wants|would like|is looking for|asked for|needs)\s+(.+)$/,
+        /^((?:(?:Mr|Mrs|Ms|Miss|Dr)\.?\s)?[A-Z][\w'’-]*(?:\s(?:and|&)\s[A-Z][\w'’-]*|\s[A-Z][\w'’-]*)?)\s+(?:wants|would like|is looking for|asked for|needs|holds|is holding|wants to hold)\s+(.+)$/,
       );
       if (m) {
         n = m[1];
@@ -67,6 +90,14 @@
     if (!n && c) {
       const m = t.match(/^(.+?)\s*(?:[-–—,;]|\bfor\b)\s*([A-Z][\w'’-]+(?:\s[A-Z][\w'’-]+)?)[\s,.;-]*$/);
       if (m && !/\bby$/i.test(m[1].trim()) && !NOTNAME.test(m[2])) {
+        n = m[2];
+        t = m[1];
+      }
+    }
+    // "Lonesome Dove for Mrs Abbott": with Mr/Mrs/Ms/Dr it's a person even with no phone
+    if (!n) {
+      const m = t.match(/^(.+?)\s*(?:[-–—,;]|\bfor\b)\s*((?:Mr|Mrs|Ms|Miss|Dr)\.?\s[A-Z][\w'’-]+)[\s,.;-]*$/);
+      if (m) {
         n = m[2];
         t = m[1];
       }
@@ -99,6 +130,28 @@
       else toast(msg);
       return null;
     }
+    // Round 30 (zv153, council r62): a phone with one digit too many or too few was saved without a word. It saves as
+    // typed (nothing extra to tap at a busy counter), marked "check this number", with a Fix that opens it on Customer pickup.
+    const digits = /@/.test(s.contact || '') ? 0 : String(s.contact || '').replace(/\D/g, '').length;
+    const phoneCheck = digits && ![7, 10, 11].includes(digits);
+    if (phoneCheck)
+      setTimeout(
+        () =>
+          A.undoToast(
+            'Saved. That phone has ' +
+              digits +
+              ' digits (a phone has 7 or 10): ' +
+              s.contact +
+              '. Check it with the customer.',
+            () => {
+              A.pickupFind = s.name || s.contact;
+              location.hash = '#/pickup';
+            },
+            20000,
+            'Fix it',
+          ),
+        60,
+      );
     // the same title with the same deposit saved in the last hour: say so instead of saving it again
     if (extra && +extra.paid > 0) {
       const norm = v =>
@@ -140,6 +193,7 @@
       status: 'new',
       ...(extra || {}), // wantbook.js: needBy and any deposit already taken (paid)
       again: undefined,
+      ...(phoneCheck ? { phoneCheck: true } : {}),
     });
     if (W().length > 1000) {
       const keep = W().filter(x => x.status === 'new');

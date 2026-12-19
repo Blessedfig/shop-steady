@@ -33,6 +33,7 @@
   function pickup(v){
     v.append(head('Front desk', 'Customer pickup', 'Type part of their name or phone number.'));
     const q = h('input',{type:'search',placeholder:'Name or phone',autocomplete:'off','aria-label':'Customer name or phone',style:'font-size:1.2rem'});
+    if (A.pickupFind){ q.value = A.pickupFind; A.pickupFind = ''; } // jot.js "Fix it" on a phone that looks off (round 30)
     const out = h('div',{class:'list'});
     let done = null;
     const draw = () => {
@@ -363,13 +364,14 @@
           const now = {text:t.value.trim(), name:nm.value.trim(), contact:ph.value.trim(), ...(un ? {holdUntil:un.value} : {})};
           const changed = Object.keys(now).filter(k => (now[k] || '') !== (was[k] || ''));
           if (!changed.length) return act.redraw();
-          Object.assign(x, now); if (x.contact) delete x.noContact;
+          Object.assign(x, now); if (x.contact) delete x.noContact; if (changed.includes('contact')) delete x.phoneCheck;
           (x.edits = x.edits || []).push({at:new Date().toISOString(), by:A.me(), was:Object.fromEntries(changed.map(k => [k, was[k] || '']))}); A.save(); act.redraw();
           // council r59: undo puts back only what this edit changed (a later edit by someone else stays)
           const back = () => { const e = x.edits[x.edits.length - 1]; if (!e) return; Object.assign(x, e.was); x.edits.pop(); A.save(); act.redraw(); };
           A.undoToast('Fixed: '+[x.text, x.name, x.contact].filter(Boolean).join(' · ')+'.', back, 20000); }}, 'Save changes'),
           h('button',{class:'linkbtn',type:'button',onclick:act.redraw},'Cancel')));
       setTimeout(() => t.focus(), 30); };
+    if (x.phoneCheck) box.append(h('p',{class:'small'}, h('span',{class:'chip amber'},'Check this number'), ' '+x.contact+' doesn\'t have 7 or 10 digits. ', h('button',{class:'linkbtn',type:'button',onclick:edit},'Fix it')));
     box.append(h('p',{class:'small muted'}, x.hold ? 'Behind the counter with a slip (name, phone, hold-until date). Not picked up by then: back on the shelf, and tap Remove.' : 'Not ordered yet: the owner or a manager orders it.'),
       h('div',{class:'row'},
         h('button',{class:'btn ghost sm',type:'button',onclick:() => field('Deposit taken ($)', x.paid || '', v => {
