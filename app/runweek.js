@@ -426,14 +426,32 @@
   };
   // Shuffle that is the same for a given room + lock (so the right answer isn't always first, and tests stay stable).
   const mix = (arr, seed) => arr.map((x, i) => [x, Math.sin(seed * 97 + i * 31) * 1e4 % 1]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+  // Rooms in progress survive a reload or a closed tab for a few hours (round 18, zv106: a reload sent What-ifs back to
+  // 1 of 5). Council r22: kept per person (a shared tablet doesn't resume someone else's run), 4-hour limit, dropped if
+  // the questions change, and a resumed room says so with a "Start fresh" button. Answers already seen stay locked.
+  const RUNKEY = 'ss-rooms-run', RUNMS = 4 * 36e5, who = () => { try { return String(A.me() || ''); } catch (e) { return ''; } };
+  const ver = id => ROOMS[id] ? ROOMS[id].locks.length + ':' + ROOMS[id].locks.map(l => l.t).join('|') : '';
   const run = {};
+  let runWho = null;
+  const readAll = () => { try { const o = JSON.parse(localStorage.getItem(RUNKEY) || '{}'); return o && typeof o === 'object' && !o.who ? o : {}; } catch (e) { return {}; } };
+  const loadRun = () => { const me = who(); if (runWho === me) return; runWho = me; for (const k in run) delete run[k];
+    const mine = readAll()[me] || {}, now = Date.now();
+    for (const k in mine) { const g = mine[k];
+      if (g && typeof g.i === 'number' && g.answered && g.start && now - g.start < RUNMS && g.ver === ver(k)) { g.resumed = g.i > 0 || Object.keys(g.answered).length > 0; run[k] = g; } } };
+  const saveRun = () => { const all = readAll(), now = Date.now(); all[runWho] = run;
+    for (const n in all) if (!Object.values(all[n] || {}).some(g => g && now - g.start < RUNMS)) delete all[n];
+    try { localStorage.setItem(RUNKEY, JSON.stringify(all)); } catch (e) { /* private mode: keep it in memory */ } };
   function roomView(v) {
     const id = A.param() || 'closing', room = ROOMS[id]; if (!room) return A.go('runweek');
     // A finished game stays on its results for a few minutes: any redraw used to start it over at 1 of 5 ("0 of 0").
-    const g = run[id] = run[id] && (!run[id].won || Date.now() - run[id].wonAt < 5 * 60000) ? run[id] : { i: 0, stars: 5, right: 0, start: Date.now(), hints: {}, picked: [], answered: {} };
+    loadRun();
+    const g = run[id] = run[id] && (!run[id].won || Date.now() - run[id].wonAt < 5 * 60000) ? run[id] : { i: 0, stars: 5, right: 0, start: Date.now(), hints: {}, picked: [], answered: {}, ver: ver(id) };
+    saveRun();
     const p = myWeek();
     v.append(head('Practice room', room.ic + ' ' + room.t, room.story));
     v.append(h('p', { class: 'small muted' }, 'Made-up numbers, nothing real changes. ' + (id !== 'whatifs' ? 'Stars: ' + '★'.repeat(g.stars) + '☆'.repeat(5 - g.stars) + ' · a hint costs one.' : 'Right so far: ' + g.right + ' of ' + Object.keys(g.answered).length + '.')), ...(g.won && p ? [h('p', null, h('span', { class: 'chip calm rw-saved' }, '✓ Score saved to your week'))] : []));
+    if (g.resumed && !g.won) v.append(h('p', { class: 'small rw-resumed' }, 'Picked up where you left off. ',
+      h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { delete run[id]; A.route(); } }, 'Start fresh')));
     if (g.i >= room.locks.length) return finish(v, id, room, g, p);
     const L = room.locks[g.i], card = h('div', { class: 'card rw-lock', role: 'group', 'aria-live': 'polite' }, h('span', { class: 'eyebrow' }, (id === 'closing' ? 'Lock ' : id === 'sale' ? 'Step ' : 'What-if ') + (g.i + 1) + ' of ' + room.locks.length), h('h2', { tabindex: '-1', class: 'rw-q' }, L.t), h('p', null, L.q));
     const done = g.answered[g.i];

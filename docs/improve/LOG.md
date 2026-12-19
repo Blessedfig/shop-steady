@@ -346,3 +346,7 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Evidence: round 18 (zv103-106, avg 6.8, floor 6.6, no blockers): zv104/zv106 got confident wrong ? answers on loose word matches; zv105 asked "what's left before I run the store alone?".
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; all built (generic words, score floor, no amounts in limit answers, fixed intents for "what's left" and "share today's numbers", "Not sure which one you mean" with closest links). Owner-away check moved first (referee-test). Test helpbox19 extended. sw v205.
 - Next from round 18: What-ifs keep progress on reload (zv106); screen reader names on ? panel/search/drawer fields (zv103); "Something's broken" follow-up chips (zv104).
+
+### Dec 19 (app day, fix 22): What-ifs keep progress after a reload
+- Evidence: zv106 (round 18) pulled to refresh mid-room and was sent back to What-if 1 of 5 with the score lost.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built per person, 4-hour limit, version check, "Picked up where you left off · Start fresh" (see verdict-r22). Test whatifskeep19. sw v206.
