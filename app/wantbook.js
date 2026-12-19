@@ -691,6 +691,28 @@
       return null;
     }
   };
+  const blankDraft = () => ({
+    id: uid(),
+    need: '',
+    needBy: '',
+    ask: '',
+    name: '',
+    contact: '',
+    cands: null,
+    isbn: '',
+    title: '',
+    author: '',
+    pub: '',
+    list: 0,
+    typed: {},
+  });
+  // Round 19 (zv109, council r26): the one-line box on Today saved "…paid 10, needed in 2 weeks" as a plain note with
+  // no deposit and no date. When the words mention money or a date, it opens this form with what was typed instead.
+  A.startWant = o => {
+    draft = Object.assign(blankDraft(), o || {}, { fromQuick: true });
+    keepDraft();
+    A.go('wantbook');
+  };
   const buyers = () => {
     const st = loSet();
     st.buyers = st.buyers || [];
@@ -822,22 +844,7 @@
       draft.back = true; // says so until they type again (the screen can redraw more than once)
       delete draft.at;
     }
-    if (!draft)
-      draft = {
-        id: uid(),
-        need: '',
-        needBy: '',
-        ask: '',
-        name: '',
-        contact: '',
-        cands: null,
-        isbn: '',
-        title: '',
-        author: '',
-        pub: '',
-        list: 0,
-        typed: {},
-      };
+    if (!draft) draft = blankDraft();
     const d = draft,
       redraw = () => {
         keepDraft();
@@ -845,10 +852,20 @@
       };
     v.addEventListener('input', () => {
       d.back = false;
+      d.fromQuick = false;
       setTimeout(keepDraft, 0);
     });
     v.addEventListener('change', () => setTimeout(keepDraft, 0));
-    if (d.back)
+    if (d.fromQuick)
+      v.append(
+        h(
+          'p',
+          { class: 'msg', role: 'status' },
+          h('b', null, 'Finish it here. '),
+          'What you typed on Today mentions a deposit or a date. Check the deposit and needed-by date below: they get saved right here.',
+        ),
+      );
+    else if (d.back)
       v.append(
         h(
           'p',
@@ -1245,6 +1262,8 @@
                       d.ask = '';
                       d.name = '';
                       d.contact = '';
+                      d.needBy = ''; // round 19 (zv109): a kept date brought a saved order "back" after a reload
+                      d.need = '';
                       redraw();
                     }
                   },

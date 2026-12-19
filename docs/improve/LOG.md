@@ -365,3 +365,7 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 ### Dec 19 (app day, fix 25): help box understands long sentences and everyday words
 - Evidence: zv109's mid-sale card-reader sentence got "Close the store"; zv107's "bathroom" and "What-ifs" got "not sure"/"don't know"; zv109: no warning about charging twice after a reader restart.
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r25). Test helpwords19. sw v209.
+
+### Dec 19 (app day, fix 26): Today box asks before dropping a deposit or date
+- Evidence: zv109 typed a special order with "$10 deposit, needed in 2 weeks" in the Today box; it saved a plain note ("no deposit", no date) and he re-entered it, making a duplicate; a saved order's date came back after a reload.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r26). Test quickdeposit19. sw v210.

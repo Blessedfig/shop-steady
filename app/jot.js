@@ -121,7 +121,84 @@
       placeholder: 'Title, author, their name and phone',
       'aria-label': 'A customer wants',
     });
+    const MD =
+      /\$\s?\d|\b(deposit|paid|prepaid|pre-paid|special order|needed? (it )?by|in \d+ (days?|weeks?)|next (week|month)|by (mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
+    let plainOk = false;
+    const toForm = () => {
+      const s = split(box.value),
+        v = box.value;
+      const paid =
+        /\b(deposit|paid|prepaid|pre-paid)\b/i.test(v) &&
+        (
+          v.match(
+            /\$\s?(\d+(?:\.\d{1,2})?)|\b(\d+(?:\.\d{1,2})?)\s?(?:dollars?|bucks)\b|\b(?:paid|deposit(?: of)?)\s?\$?(\d+(?:\.\d{1,2})?)\b/i,
+          ) || []
+        )
+          .slice(1)
+          .find(Boolean);
+      const m = v.match(/\bin (\d+) (days?|weeks?)\b/i);
+      const needBy =
+        m && A.addDays ? A.addDays(new Date().toISOString().slice(0, 10), +m[1] * (/week/i.test(m[2]) ? 7 : 1)) : '';
+      A.startWant({
+        ask: s.text,
+        name: s.name || '',
+        contact: s.contact || '',
+        paid: paid ? +paid : null,
+        needBy,
+        need: needBy ? 'date' : '',
+      });
+    };
+    const ask = h(
+      'div',
+      { class: 'msg', role: 'status', hidden: true },
+      h(
+        'p',
+        null,
+        h('b', null, 'Looks like a deposit or a date. '),
+        'The order form keeps those; a plain note does not.',
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        h('button', { class: 'btn sm', type: 'button', onclick: toForm }, 'Finish on the order form'),
+        h(
+          'button',
+          {
+            class: 'btn ghost sm',
+            type: 'button',
+            onclick: () => {
+              plainOk = true;
+              go();
+            },
+          },
+          'Save as a plain note',
+        ),
+      ),
+    );
     const go = () => {
+      // Money or a date in the words (round 19, zv109: "paid $10, needed in 2 weeks" became a plain note). Council r26:
+      // ask, one tap either way, since a title can hold those words too ("Paid in Full").
+      if (A.startWant && A.viewOn('wantbook') && MD.test(box.value) && !plainOk) {
+        const s = split(box.value);
+        if (s.text) {
+          ask.hidden = false;
+          return ask.querySelector('button').focus();
+        }
+      }
+      const wasMD = plainOk;
+      plainOk = false;
+      ask.hidden = true;
+      if (wasMD) {
+        const s = add(box.value);
+        if (s) {
+          toast(
+            'Saved as a plain note: no deposit and no date kept. ' + 'Find it under Customer pickup (Saved requests).',
+          );
+          box.value = '';
+          A.route();
+        }
+        return;
+      }
       if (add(box.value)) {
         box.value = '';
         A.route();
@@ -154,6 +231,7 @@
         h('button', { class: 'btn sm', type: 'button', onclick: go }, 'Save'),
         A.scanner ? A.scanner.camButton(scanned, camBox, { once: true, camText: '📷 Scan' }) : null,
       ),
+      ask,
       camBox,
       h(
         'p',
