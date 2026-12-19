@@ -24,6 +24,7 @@
   // would charge twice). One helper for the card, the done note and the toast, so they never disagree.
   function due(o){
     const price = Math.round((+o.price || 0) * 100), paid = Math.round((+o.paid || 0) * 100), m = c => A.money(c / 100);
+    if (!price) return {collect:'Price not set yet', note:paid ? 'they paid a '+m(paid)+' deposit: take it off the price' : 'no deposit'};
     if (!paid) return {collect:'Collect '+m(price), note:'no deposit'};
     if (paid > price) return {collect:'Collect $0.00', note:'they paid '+m(paid)+' already, overpaid '+m(paid - price)+': refund '+m(paid - price)};
     return {collect:'Collect '+m(price - paid), note:'they paid a '+m(paid)+' deposit, total '+m(price)};
@@ -49,10 +50,11 @@
         const orders = (c.orders||[]).filter(o => o.status !== 'Picked up');
         return h('div',{class:'item'}, h('b',null,c.n), c.phone ? h('span',{class:'small'},' · ', h('a',{href:'tel:'+String(c.phone).replace(/[^\d+]/g,'')}, c.phone)) : null,
           orders.length ? h('div',{class:'list'}, orders.map(o => h('div',{class:'item'}, h('b',null,o.item), ' ', h('span',{class:'chip '+(o.status === 'Arrived, customer told' ? 'calm' : 'grey')}, o.status === 'Arrived, customer told' ? 'Here, on hold' : o.status === 'Ordered' ? 'On its way' : 'Not ordered yet'),
-            o.price ? h('div',{class:'small pickpay'}, h('b',null,due(o).collect), due(o).note ? ' · '+due(o).note : '') : null,
+            o.price || o.paid ? h('div',{class:'small pickpay'}, h('b',null,due(o).collect), due(o).note ? ' · '+due(o).note : '') : null,
+            o.needBy ? h('div',{class:'small'}, 'Needed by '+A.fmtDate(o.needBy)) : null,
             h('div',{class:'row'},
               o.status !== 'Arrived, customer told' ? big('It\'s here, told them', () => { o.status = 'Arrived, customer told'; o.toldAt = new Date().toISOString(); o.toldBy = A.me(); A.save(); toast('Marked as here'); draw(); }, 'quiet') : null,
-              big('Picked up', () => { o.status = 'Picked up'; o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); done = {who:c.n, item:o.item, d:o.price ? due(o) : null};
+              big('Picked up', () => { o.status = 'Picked up'; o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); done = {who:c.n, item:o.item, d:o.price || o.paid ? due(o) : null};
                 toast(done.d ? done.d.collect+' on the register'+(done.d.note ? ' ('+done.d.note+')' : '')+'.' : 'Picked up. Now ring it up on the register (Ring up a sale shows how).'); draw(); }))))) : h('p',{class:'small muted'},'Nothing waiting for them.'));
       }) : t && !reqs.length ? [h('div',{class:'card soft'}, h('p',null, h('b',null,'Not found under "'+q.value.trim()+'". Try:')),
           h('ol',{class:'small'}, h('li',null,'Their phone number, or just the last name.'), h('li',null,'Another name in the household: "Could it be under your husband\'s, wife\'s or parent\'s name?"'),

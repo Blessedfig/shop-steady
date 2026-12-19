@@ -413,6 +413,9 @@
       price: q ? q.price : 0,
       status: 'To order',
       from: 'quick note',
+      // Round 13 (Dec 19, council): the deposit and the needed-by date move with it, or pickup charges in full.
+      paid: Math.round((+x.paid || 0) * 100) / 100,
+      needBy: x.needBy || '',
     });
     x.status = 'special';
     x.title = title;

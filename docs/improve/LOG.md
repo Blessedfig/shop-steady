@@ -222,3 +222,11 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Evidence: round 12 candidate list; Nielsen #4 consistency; PCI DSS (no card numbers on paper); restart-first is the standard reader troubleshooting step.
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: one source, short on Ring up and full in Ask/Skills, owner's written rule still wins, step 4 names a manager if the owner doesn't answer.
 - Built: shell.js SSApp.READER {short, full}; frontdesk Stuck?, ask.js, skills.js use it. Test reader18 (CI). sw v184. Also: damage-test accepts "Faire's window closed Dec 18" (date-bound check, same fix as PR 158).
+
+## Dec 19 (Sat) app day, pass 1: round 13 + deposit carried to the special order
+- Round 13: 5 new staff bots (zv82-86) + 1 owner (zv87). Grade D+ (staff 7.2, floor 7.0, 1 of 5 alone; owner 4.2). Summary /mnt/project-files/playtest-dec19-round13/SUMMARY.md.
+- Proposal: a saved request's deposit and needed-by date were dropped on "Make it a special order" (zv87; confirmed in jot.js makeSpecial). Carry both; pickup shows them even before a price is set.
+- Evidence: data loss caps the grade at D (GRADE.md); double charging erodes trust; Nielsen #1.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: also test price set later (collect price minus deposit) and deposit larger than price. Built.
+- Built: jot.js makeSpecial carries paid + needBy; frontdesk due() "Price not set yet · they paid a $X deposit: take it off the price"; pickup line shows Needed by. Test depositcarry19 (CI). sw v185.
+- "Sender name lost" (4 bots) = driver artifact (typed into the closed section's heading); noted in summary.
