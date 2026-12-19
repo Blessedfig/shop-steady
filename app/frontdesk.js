@@ -43,7 +43,7 @@
         || (t.length >= 3 && (c.orders||[]).some(o => OPEN.includes(o.status) && String(o.item||'').toLowerCase().includes(t))));
       // Saved requests not ordered yet (round 4: a saved order "waits under Customer wants" but Pickup said not found).
       const reqs = savedReqs().filter(x => !t || [x.name, x.text].some(y => String(y || '').toLowerCase().includes(t)) || (digits.length >= 3 && String(x.contact || '').replace(/\D/g,'').includes(digits)));
-      const reqCard = reqs.length ? [h('div',{class:'card soft','aria-label':'Saved requests, not ordered yet'}, h('b',null,'Saved requests (not ordered yet)'), reqLines(reqs))] : [];
+      const reqCard = reqs.length ? [h('div',{class:'card soft','aria-label':'Saved requests, not ordered yet'}, h('b',null,'Saved requests (not ordered yet)'), reqLines(reqs, {redraw:draw, picked:(x, d) => { done = d ? {who:x.name || 'the customer', item:x.text, d} : null; }}))] : [];
       // Council r2 Dec 17: what was just picked up stays on screen with the amount to collect (a toast alone is missed).
       const doneCard = done ? [h('div',{class:'card calm pickdone',role:'status'}, h('b',null,'✓ Picked up: '+done.item+' for '+done.who), h('p',null, done.d ? h('b',null,done.d.collect+' on the register') : 'Ring it up on the register.', done.d && done.d.note ? ' ('+done.d.note+')' : ''), h('p',{class:'small'}, h('a',{href:'#/ringup'},'How to ring up a sale ›')))] : [];
       out.replaceChildren(...doneCard, ...reqCard, ...(list.length ? list.slice(0, 20).map(c => {
@@ -56,7 +56,7 @@
               o.status !== 'Arrived, customer told' ? big('It\'s here, told them', () => { o.status = 'Arrived, customer told'; o.toldAt = new Date().toISOString(); o.toldBy = A.me(); A.save(); toast('Marked as here'); draw(); }, 'quiet') : null,
               big('Picked up', () => { o.status = 'Picked up'; o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); done = {who:c.n, item:o.item, d:o.price || o.paid ? due(o) : null};
                 toast(done.d ? done.d.collect+' on the register'+(done.d.note ? ' ('+done.d.note+')' : '')+'.' : 'Picked up. Now ring it up on the register (Ring up a sale shows how).'); draw(); }))))) : h('p',{class:'small muted'},'Nothing waiting for them.'));
-      }) : t && !reqs.length ? [h('div',{class:'card soft'}, h('p',null, h('b',null,'Not found under "'+q.value.trim()+'". Try:')),
+      }) : t && !reqs.length && !done ? [h('div',{class:'card soft'}, h('p',null, h('b',null,'Not found under "'+q.value.trim()+'". Try:')),
           h('ol',{class:'small'}, h('li',null,'Their phone number, or just the last name.'), h('li',null,'Another name in the household: "Could it be under your husband\'s, wife\'s or parent\'s name?"'),
             h('li',null,'The book\'s title (type it here).'), h('li',null,'The hold shelf: orders sit there by last name with a slip. If you find it, hand it over and ring it up.')),
           h('p',{class:'small'}, 'Still nothing? Take their name and number and tell them the store will get back to them today. ', h('a',{href:'#/needowner'},'I need the owner ›')))]
@@ -260,9 +260,32 @@
     ['out','📝','We ran out of something','It sold out or is running low. A manager reorders it.'],
     ['custvoice','🗣️','A question, idea or complaint','Write it down so the owner hears it.']];
   const savedReqs = () => ((S().wants && S().wants.list) || []).filter(x => x.site === S().site && x.status === 'new' && (x.name || x.contact));
-  const reqLines = reqs => h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, h('b',null, x.text),
+  const reqLines = (reqs, act) => h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, h('b',null, x.text),
     h('span',{class:'small'}, ' · '+[x.name, x.contact].filter(Boolean).join(', ')+(x.needBy ? ' · needed by '+A.fmtDate(x.needBy) : '')+' · '+(x.paid ? '$'+(+x.paid).toFixed(2)+' deposit taken' : 'no deposit')),
-    x.needBy && new Date(x.needBy+'T23:59') - Date.now() < 4*864e5 ? h('span',{class:'chip amber'},'needed soon') : null)));
+    x.needBy && new Date(x.needBy+'T23:59') - Date.now() < 4*864e5 ? h('span',{class:'chip amber'},'needed soon') : null,
+    act ? reqActions(x, act) : null)));
+  // Round 14 re-test (Dec 19, council r5): 3 of 3 new hires were stuck on a saved request: no late deposit, no "it's
+  // here", no amount owed. Staff can now add or fix the deposit and hand it over; both can be undone. Ordering it
+  // stays with the owner or a manager.
+  function reqActions(x, act){
+    const money2 = n => A.money(Math.round((+n || 0) * 100) / 100);
+    const box = h('div',{class:'reqact'});
+    const field = (label, val, save, btn) => { const i = h('input',{type:'number',min:'0',step:'0.01',inputmode:'decimal','aria-label':label,value:val != null ? String(val) : ''});
+      box.replaceChildren(h('label',{class:'f'}, label, i), h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => save(i.value)}, btn), h('button',{class:'linkbtn',type:'button',onclick:act.redraw},'Cancel')));
+      setTimeout(() => i.focus(), 30); };
+    box.append(h('p',{class:'small muted'},'Not ordered yet: the owner or a manager orders it.'),
+      h('div',{class:'row'},
+        h('button',{class:'btn ghost sm',type:'button',onclick:() => field('Deposit taken ($)', x.paid || '', v => {
+          const was = x.paid; x.paid = Math.max(0, Math.round((+v || 0) * 100) / 100); A.save(); act.redraw();
+          A.undoToast('Deposit is now '+money2(x.paid)+'.', () => { x.paid = was; A.save(); act.redraw(); }); }, 'Save deposit')}, x.paid ? 'Change deposit' : 'Add deposit'),
+        h('button',{class:'btn ghost sm',type:'button',onclick:() => field('Price on the register ($)', x.price || '', v => {
+          const price = Math.round((+v || 0) * 100) / 100; if (!(price > 0)) return toast('Type the price the register shows first');
+          const was = {status:x.status, price:x.price, pickedAt:x.pickedAt, pickedBy:x.pickedBy};
+          Object.assign(x, {price, status:'done', pickedUp:true, pickedAt:new Date().toISOString(), pickedBy:A.me()}); A.save();
+          const d = due({price, paid:x.paid}); act.picked(x, d); act.redraw();
+          A.undoToast(d.collect+' on the register'+(d.note ? ' ('+d.note+')' : '')+'.', () => { Object.assign(x, was); delete x.pickedUp; act.picked(x, null); A.save(); act.redraw(); }); }, 'Picked up: show what to collect')}, 'It\'s here: picked up')));
+    return box;
+  }
   function cwant(v){
     v.append(head('Front desk', 'Customer wants…', 'Pick the closest one.'));
     const n = savedReqs().length;
@@ -315,12 +338,14 @@
       'Add the customer (name and phone), then tap Done.',
       'Write the deposit in this app (Deposit taken box on the order).',
       'Cash deposit? It goes in the drawer like any sale. The register counts it, so the drawer still balances.',
-      'No Split payment button? The register isn\'t set up for it yet. Don\'t guess: take their name and number, and tell the owner.'],
+      'No Split payment button? The register isn\'t set up for it yet. Don\'t guess: take their name and number, and tell the owner.',
+      'No price yet (the book isn\'t found)? Tap Custom sale, name it "Deposit: " and the title, type just the deposit, turn tax off for it, take the payment, then Done.'],
     depositPickup:['On the register, tap Orders.',
       'Find their order. It says Partially paid.',
       'Tap Collect payment. The amount is what is left.',
       'Take the payment, then tap Done.',
-      'Mark it Picked up on Customer pickup in this app.'],
+      'Mark it Picked up on Customer pickup in this app.',
+      'Deposit was rung on its own (a "Deposit:" custom sale)? Ring the book as usual, then take the deposit off with a discount for that exact amount. The app shows what to collect.'],
     depositSetup:'Owner, once: on the register device, turn on Accept split payments and Allow split payments to be marked as partially paid (Settings, Checkout).',
     stuck:['Wrong item in the cart? Tap it in the cart and remove it before Checkout.',
       'Card declined twice? Keep it quiet and kind. Store rule: you may type the card in by hand on the register (tap Card, then the option to type the card in) with the customer there, or they pay cash, or you hold the items until they have the money (Need a decision? > Hold for a customer). Never write a card number down.',

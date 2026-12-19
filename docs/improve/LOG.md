@@ -242,3 +242,10 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Evidence: Nielsen #5/#9; automation bias (Parasuraman & Manzey 2010); carrier practice (the signer takes responsibility).
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: only claim "on the owner's list" when saved (the existing "Written down for the owner" line follows the save), add an if-it-can't-wait step. Built.
 - Built: away.js nomatch wording + maybe-related label, SYN notours; referee-data notours rule + situation; ask.js notours route (not triggered by an unexpected store delivery). Test nomatch19 (CI). sw v187.
+
+## Dec 19 (Sat) pass 4: re-test round 14 + saved requests get staff actions
+- Round 14 re-test (zv88-90, 3 new staff bots): the package starter worked (zv88); the gift-from-another-store refund worked (zv89). All 3 hit the same BLOCKER: a saved request on Customer pickup had no actions (no late deposit, no "it's here", no amount owed). Grade D+ (avg 6.9, floor 6.2, 0 of 3 alone).
+- Proposal: each saved request on pickup says "Not ordered yet: the owner or a manager orders it", with "Add deposit" and "It's here: picked up" (asks the register price, then Collect price minus deposit, kept on screen); no-price deposit path in Take a deposit (a "Deposit:" custom sale, tax off; at pickup a discount for that amount).
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: store + show deposit and owed amount; Collect only after a price is typed; undo for both. Built.
+- Built: frontdesk reqActions (+ undo toasts), pickup done card, no "Not found" under a hand-over; RING.deposit/depositPickup extra steps. Test reqact19 (CI). sw v188.
+- Next: card + card split steps (zv90); scorecard "What-ifs not tried" after 5 of 5 (zv90, reproduce); "Starter answer" line wording for staff (zv88).
