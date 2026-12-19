@@ -1009,3 +1009,18 @@ li.right{font-weight:600;color:var(--pine)}
 .rrtip{margin:0}
 /* a hidden grid stays hidden (Expenses' meal questions showed for every category: .grid's display beat [hidden]) */
 .grid[hidden]{display:none}
+
+/* special-order receipts (people.js receipt row, receipt.html) */
+.receipt-row{margin-top:.5rem;border-top:1px dashed var(--line,#ccc);padding-top:.4rem}
+.receipt-row summary{cursor:pointer;display:flex;gap:.5rem;align-items:center;font-weight:600}
+.receipt-row.fresh{background:color-mix(in srgb,var(--mustard) 18%,transparent);border-radius:8px;padding:.5rem}
+.receipt-text{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font-family:inherit;background:rgba(0,0,0,.04);padding:.5rem .7rem;border-radius:8px;margin:.5rem 0}
+.receipt-page .view{max-width:520px;margin:0 auto;padding:1rem}
+.slip{border-top:6px solid var(--pine)}
+.slip h1{margin:.1rem 0 .2rem}
+.slip-item{font-size:1.2rem;margin:.8rem 0}
+.slip-lines{border-top:1px dashed currentColor;border-bottom:1px dashed currentColor;padding:.4rem 0;margin:.6rem 0}
+.slip-line{display:flex;justify-content:space-between;gap:1rem;padding:.2rem 0}
+.slip-line.total,.slip-line.due{font-size:1.1rem}
+.slip-thanks{font-family:var(--script);color:var(--brandy);font-size:1.2rem;text-align:center;margin-top:1rem}
+@media print{.noprint{display:none}.slip{box-shadow:none;border:0}}

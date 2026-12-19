@@ -136,7 +136,8 @@
     qf.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(qf), c = list.find(x => x.id === d.get('c')), q = quote(+d.get('cost'), +d.get('ship')||0);
       if (!c) return toast('Add the customer first (bottom of this page)');
       c.orders.push({id:uid(), at:isoDay(new Date()), item:String(d.get('item')).trim(), ven:d.get('ven'), cost:+d.get('cost'), ship:+d.get('ship')||0, price:q.price, status:'To order',
-        noret:!!d.get('noret'), paid:Math.round((+d.get('paid')||0)*100)/100, when:{'To order':isoDay(new Date())}, contacts:[], orderRef:String(d.get('oref')||'').trim()}); A.save(); toast('Special order saved for '+c.n); A.route(); });
+        noret:!!d.get('noret'), paid:Math.round((+d.get('paid')||0)*100)/100, when:{'To order':isoDay(new Date())}, contacts:[], orderRef:String(d.get('oref')||'').trim()}); justSaved = c.orders[c.orders.length-1].id; A.save(); toast('Saved. Now send '+c.n.split(' ')[0]+' the receipt.'); A.route();
+      setTimeout(() => { const el = document.querySelector('.receipt-row.fresh'); if (el && el.scrollIntoView) el.scrollIntoView({block:'center'}); }, 60); });
     v.append(waitingCard(list), qf);
     A.scanner.listen(qf, soScan); { const carried = A.scanner.take(); if (carried) soScan(carried); }
     // customer cards
@@ -212,7 +213,62 @@
       h('div',{class:'row'},
         h('button',{class:'btn quiet sm',type:'button',onclick:()=>log('left')},'Left a message'),
         h('button',{class:'btn quiet sm',type:'button',onclick:()=>log('spoke')},'Spoke to them')),
-      (o.contacts||[]).length ? h('p',{class:'small muted'}, 'Contact log: '+o.contacts.map(x => A.fmtTime(x.at)+' '+({left:'left a message',spoke:'spoke to them',sent:'sent the message'}[x.k]||x.k)+' ('+x.by+')').join(' · ')) : null);
+      (o.contacts||[]).length ? h('p',{class:'small muted'}, 'Contact log: '+o.contacts.map(x => A.fmtTime(x.at)+' '+({left:'left a message',spoke:'spoke to them',sent:'sent the message',receipt:'sent the receipt'}[x.k]||x.k)+' ('+x.by+')').join(' · ')) : null);
+  }
+  // ---------- receipts: text, email or print one for every special order ----------
+  // Christian, Dec 19 2026: send a receipt to everyone who orders through us, to their phone.
+  // The text goes out from the store's own phone (an sms: link opens Messages with it typed in); the app sends nothing itself.
+  // The link in it opens receipt.html, which draws the receipt from the link alone (nothing is stored on a server).
+  const taxPct = () => { const t = P().tax; return t === undefined || t === null || t === '' || isNaN(+t) ? null : +t; };
+  const vendorLead = name => { const v = vendors().find(x => x.name === name); return v && v.lead > 0 ? +v.lead : 0; };
+  const etaOf = o => o.eta || (o.at && vendorLead(o.ven) ? addDays(o.at, vendorLead(o.ven) + 2) : '');
+  const receiptNo = o => String(o.id || '').replace(/[^a-z0-9]/gi,'').slice(-6).toUpperCase();
+  function receiptData(c, o){
+    const tp = taxPct(), price = +(o.price || 0), tax = tp ? Math.round(price * tp) / 100 : 0, total = +(price + tax).toFixed(2), paid = +(o.paid || 0),
+      phone = A.facts && A.facts.get ? String(A.facts.get('business.phone') || '') : '';
+    return {v:1, s:A.site().name, p:phone, n:c.n, i:o.item, d:o.at || isoDay(new Date()), pr:price, tp, tx:tax, t:total, pd:paid, du:Math.max(0, +(total - paid).toFixed(2)),
+      e:etaOf(o), no:receiptNo(o), nr:!!o.noret, st:statusOf(o)};
+  }
+  function receiptLink(r){
+    if (!/^https?:$/.test(location.protocol)) return ''; // the installed Android app has no web address to share
+    const bytes = new TextEncoder().encode(JSON.stringify(r)); let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
+    return new URL('receipt.html', location.href).href.split('#')[0] + '#r=' + btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  }
+  function receiptText(c, o, link){
+    const r = receiptData(c, o), first = c.n.split(' ')[0];
+    const lines = [r.s+' receipt #'+r.no, 'Thanks for your order, '+first+'!', r.i,
+      r.tp ? 'Price '+money(r.pr)+' + tax '+money(r.tx)+' = '+money(r.t) : 'Price '+money(r.pr)+' plus sales tax',
+      r.pd > 0 ? 'Paid '+money(r.pd)+'. '+(r.du > 0 ? 'Due at pickup: '+money(r.du)+(r.tp ? '' : ' plus tax')+'.' : 'Paid in full.') : 'Nothing paid yet. Due at pickup: '+money(r.t)+(r.tp ? '' : ' plus tax')+'.',
+      HOLD.includes(r.st) ? 'It\'s here and waiting for you at the counter.' : (r.e ? 'We expect it about '+A.fmtDate(r.e)+'. ' : '')+'We\'ll text you when it arrives.'];
+    if (r.nr) lines.push('Special orders like this one can\'t be returned.');
+    if (link) lines.push('Your receipt: '+link);
+    if (r.p) lines.push('Questions? '+r.p);
+    return lines.join('\n');
+  }
+  A.soReceipt = {data:receiptData, text:receiptText, link:receiptLink}; // other screens and tests use the same receipt
+  let justSaved = ''; // the order saved a moment ago opens with its receipt ready to send
+  function receiptRow(c, o){
+    const r = receiptData(c, o), link = receiptLink(r), t = receiptText(c, o, link), cell = String(c.phone || '').replace(/[^\d+]/g,'');
+    const sent = k => { o.receipt = {at:new Date().toISOString(), by:A.me(), how:k}; (o.contacts = o.contacts || []).push({id:uid(), at:o.receipt.at, k:'receipt', by:A.me()}); justSaved = ''; A.save(); A.route(); };
+    const sms = cell ? 'sms:'+cell+'?&body='+encodeURIComponent(t) : null,
+      mail = c.email ? 'mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('Your order receipt from '+r.s)+'&body='+encodeURIComponent(t) : null;
+    const addCell = h('form',{class:'row'}, h('label',{class:'f small'},'Their cell number, to text the receipt', h('input',{type:'tel',name:'cell',maxlength:'30',autocomplete:'off',inputmode:'tel'})),
+      h('button',{class:'btn sm',type:'submit'},'Save number'));
+    addCell.addEventListener('submit', e => { e.preventDefault(); const v2 = String(new FormData(addCell).get('cell')||'').trim(); if (v2.replace(/\D/g,'').length < 7) return toast('Type the whole number, with area code');
+      c.phone = v2; A.save(); toast('Saved. Now tap Text receipt.'); A.route(); });
+    const open = justSaved === o.id;
+    return h('details',{class:'receipt-row'+(open ? ' fresh' : ''), open:open || null},
+      h('summary',null, '🧾 Receipt', o.receipt ? h('span',{class:'chip calm'}, (o.receipt.how === 'email' ? 'Emailed ' : o.receipt.how === 'print' ? 'Printed ' : 'Texted ')+A.fmtDate(o.receipt.at.slice(0,10))) : h('span',{class:'chip amber'},'Not sent yet')),
+      h('pre',{class:'receipt-text small'}, receiptText(c, o, '')+(link ? '\nYour receipt: (link to a printable copy)' : '')),
+      c.updates === false ? h('p',{class:'small muted'},'They asked not to get order messages, so print it or hand it over instead.') : null,
+      h('div',{class:'row'},
+        sms && c.updates !== false ? h('a',{class:'btn sm',href:sms,onclick:()=>sent('text')},'💬 Text receipt') : null,
+        mail && c.updates !== false ? h('a',{class:'btn ghost sm',href:mail,onclick:()=>sent('email')},'Email it') : null,
+        h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy(t, e.target)},'Copy'),
+        link ? h('a',{class:'btn ghost sm',href:link,target:'_blank',rel:'noopener',onclick:()=>{ if (!o.receipt) sent('print'); }},'🖨️ Print') : null),
+      !cell && c.updates !== false ? addCell : null,
+      h('p',{class:'small muted'}, sms ? 'Text receipt opens your phone\'s Messages with this typed in. Tap Send there. Works on a phone or a tablet that can text.' :
+        'Add their cell number to text it, or print it for them.'));
   }
   function orderItem(c, o){
     const st = statusOf(o), w = waited(o), due = Math.max(0, +(o.price - (o.paid||0)).toFixed(2));
@@ -225,7 +281,10 @@
       h('div',{class:'row'}, STEPS.map(s2 => h('button',{class:'btn sm '+(st===s2?'':'quiet'),type:'button','aria-pressed':String(st===s2),onclick:()=>setStatus(s2)}, s2))),
       OPEN.includes(st) ? h('label',{class:'f small'},'Their order number (so "Are my orders all in?" can follow it)', h('input',{type:'text',maxlength:'40',value:o.orderRef||'',placeholder:'From the order email',
         onchange:e=>{ o.orderRef = e.target.value.trim(); A.save(); toast('Saved'); }})) : null,
-      HOLD.includes(st) ? contactRow(c, o) : null);
+      OPEN.includes(st) ? h('label',{class:'f small'},'Expected by (shows on their receipt)', h('input',{type:'date',value:etaOf(o),
+        onchange:e=>{ o.eta = e.target.value; A.save(); toast('Saved'); A.route(); }})) : null,
+      HOLD.includes(st) ? contactRow(c, o) : null,
+      st !== 'Back to stock' ? receiptRow(c, o) : null);
   }
   function waitingCard(list){
     const rows = list.flatMap(c => c.orders.filter(o => HOLD.includes(statusOf(o))).map(o => ({c, o, w:waited(o)}))).sort((a,b) => b.w - a.w);
@@ -244,8 +303,11 @@
     const T = P().margin.tiers, f = h('form',{class:'card grid'});
     T.forEach(([upTo,m],i) => f.append(h('label',{class:'f'}, (i === T.length-1 ? 'Orders over '+money(T[i-1][0]) : 'Orders up to '+money(upTo))+': margin %',
       h('input',{type:'number',name:'m'+i,min:'0',max:'80',value:String(Math.round(m*100))}))));
-    f.append(h('p',{class:'small muted'},'Example: a $20 cost at 45% margin is priced at $36.49. Margin is profit as a share of the price.'), h('button',{class:'btn',type:'submit'},'Save pricing'));
-    f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); T.forEach((t,i) => t[1] = Math.min(0.8, Math.max(0, (+d.get('m'+i)||0)/100))); A.save(); toast('Saved'); A.route(); });
+    f.append(h('p',{class:'small muted'},'Example: a $20 cost at 45% margin is priced at $36.49. Margin is profit as a share of the price.'),
+      h('label',{class:'f'},'Sales tax % on receipts (state plus county; leave blank to say "plus sales tax")', h('input',{type:'number',name:'tax',min:'0',max:'15',step:'0.001',value:taxPct() === null ? '' : String(taxPct()),placeholder:'e.g. 5.5'})),
+      h('button',{class:'btn',type:'submit'},'Save pricing'));
+    f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); T.forEach((t,i) => t[1] = Math.min(0.8, Math.max(0, (+d.get('m'+i)||0)/100)));
+      const tx = String(d.get('tax')||'').trim(); P().tax = tx === '' ? null : Math.min(15, Math.max(0, +tx || 0)); A.save(); toast('Saved'); A.route(); });
     v.append(f);
   }
 
@@ -258,5 +320,5 @@
     if (b.length || waiting.length || held.length) v.append(h('div',{class:'card'}, h('h2',null,'Customers this week'),
       b.length ? h('p',null,'Birthdays: '+b.map(c => c.n).join(', ')) : null, waiting.length ? h('p',null, waiting.length+' special orders not in yet. ', h('a',{href:'#/customers'},'See them')) : null,
       held.length ? h('p',null, held.length+' waiting for pickup'+(late ? ', '+late+' for a week or more' : '')+'. ', h('a',{href:'#/customers'},'Tell them')) : null)); });
-  window.SSPeople = {quote, marginFor};
+  window.SSPeople = {quote, marginFor, receiptData, receiptText};
 })();
