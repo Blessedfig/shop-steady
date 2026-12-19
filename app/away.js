@@ -21,7 +21,7 @@
       uncomfortable:'creepy harass number stalking flirt', ownerphone:'cell cellphone personal private mobile owner boss number call text home address', bathroom:'bathroom restroom toilet washroom lavatory loo potty pee',
       cod:'cod c.o.d. cash on delivery driver pay the driver invoice freight', group:'group bulk book club class school many copies wholesale',
       job:'job apply application applying hiring hire work here resume', rude:'rude complain complaint coworker co-worker staff mean attitude',
-      favor:'charge charger charging phone battery outlet plug bag backpack leave behind counter favour', online:'facebook message messenger website online instagram dm in stock have it', theft:'steal stealing shoplift', lostchild:'lost kid missing child', registerdown:'frozen tablet down crashed', pets:'dog dogs puppy pet pets cat animal animals service leash emotional support',
+      favor:'charge charger charging phone battery outlet plug bag backpack purse coat jacket umbrella stroller keep leave behind counter favour', online:'facebook message messenger website online instagram dm in stock have it', theft:'steal stealing shoplift', lostchild:'lost kid missing child', registerdown:'frozen tablet down crashed', pets:'dog dogs puppy pet pets cat animal animals service leash emotional support',
       spill:'spill spilled spilt coffee cocoa tea drink soda wet water leak leaking puddle slip slippery mop', notours:'package parcel sign signature signing guest neighbor neighbour tenant upstairs rental addressed ups fedex usps amazon box'};
   // One matcher for every "what do I do?" box (round 15, council r10): word starts only ("pet" no longer finds
   // "competitor"); the title and everyday words count double, the rule text once. Ready answers, best first.
@@ -30,10 +30,10 @@
   const GENERIC = new Set('left number numbers phone receipt book books card cards item items help today money pay paid time day thing things want wants what small big new old good bad should grow stay right wrong way'.split(' '));
   const words = t => String(t || '').toLowerCase().split(/[^a-z0-9$.']+/).map(w => w.replace(/^[.']+|[.']+$/g, '')).filter(Boolean);
   const qwords = q => words(q).filter(w => (w.length > 2 || /\d/.test(w)) && !STOP.has(w));
-  const starts = (hay, w) => hay.some(x => x.startsWith(w) || (x.length > 4 && w.startsWith(x))); // "shoplifting" finds "shoplift"
+  const starts = (hay, w) => hay.some(x => x.startsWith(w) || (x.length >= 4 && w.startsWith(x) && (x.length > 4 || /^e?s$/.test(w.slice(x.length))))); // plurals of 4-letter words too: "coats" (council r53) // "shoplifting" finds "shoplift"
   // Round 23 (zv126, zv121): "a kid broke a mug... the parent won't pay" suggested the lost-child answer. Some
   // answers need their own key word before they can match at all.
-  const FAV = /\b(phones?|charg(er|ing)|battery|outlet|plug|bags?|backpack|purse|coat|stroller|leave|left|behind|counter(?![- ]?offer)|hold on to|keep(?! the change)|watch (my|their|her|his))\b/i; // round 26 (zv137): bag, keep, counter (not "keep the change", "counter-offer")
+  const FAV = /\b(phones?|charg(er|ing)|battery|outlet|plug|bags?|backpacks?|purses?|coats?|jackets?|umbrellas?|strollers?|leave|left|behind|counter(?![- ]?offer)|hold on to|keep(?! the change)|watch (my|their|her|his))\b/i; // round 26 (zv137): bag, keep, counter (not "keep the change", "counter-offer")
   // "charge" alone, or "charge my phone", is the favor; "I did not charge them" is not (CI: starters11 + needowner23)
   const NEED = {favor:{test:q => FAV.test(q) || /^\s*charge\s*$/i.test(q) || /\bcharge (my|a|her|his|their|the|your) /i.test(q)}, lostchild:/\b(lost|missing|can'?t find|cannot find|wander\w*|separated|where'?s? (is )?(my|her|his|their|the) (kid|child|son|daughter))\b/i};
   function findSituations(q, min){

@@ -13,7 +13,7 @@ let fails = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 
 const NEW = ['cod', 'group', 'job', 'rude', 'favor', 'online'];
-const WORDS = [['charge', 'favor'], ['charger', 'favor'], ['phone', 'favor'], ['bag', 'favor'], ['keep', 'favor'], ['counter', 'favor'], ['COD', 'cod'], ['cash on delivery', 'cod'], ['driver', 'cod'],
+const WORDS = [['charge', 'favor'], ['charger', 'favor'], ['phone', 'favor'], ['bag', 'favor'], ['keep', 'favor'], ['counter', 'favor'], ['coat', 'favor'], ['umbrella', 'favor'], ['coats', 'favor'], ['COD', 'cod'], ['cash on delivery', 'cod'], ['driver', 'cod'],
   ['book club', 'group'], ['bulk', 'group'], ['group', 'group'], ['job', 'job'], ['apply', 'job'], ['application', 'job'], ['hiring', 'job'],
   ['rude', 'rude'], ['complain', 'rude'], ['coworker', 'rude'], ['Facebook', 'online'], ['message', 'online'], ['online', 'online'], ['in stock', 'online'],
   // round 9 matches still work

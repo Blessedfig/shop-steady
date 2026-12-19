@@ -37,7 +37,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const box = page.locator('input[aria-label="Do we have it? Title, author or ISBN"]');
   await box.fill('little women'); await box.press('Enter'); await page.waitForTimeout(500);
   let t = await page.locator('[aria-label="Do we have it?"]').innerText();
-  ok(/Little Women/.test(t) && /3 in stock/.test(t) && /Shopify's stock count \(as of /.test(t) && !/Default Title/.test(t), 'signed in, it shows Shopify\'s count: ' + t.replace(/\n/g, ' / ').slice(0, 160));
+  ok(/Little Women/.test(t) && /3 in stock/.test(t) && /register's stock count \(as of /.test(t) && !/Default Title/.test(t), 'signed in, it shows Shopify\'s count: ' + t.replace(/\n/g, ' / ').slice(0, 160));
   ok(await page.evaluate(() => window.__q.some(f => /product_title\.ilike\.%little%women%/.test(f))), 'it asked Shopify by title words');
   await box.fill('9780147514011'); await box.press('Enter'); await page.waitForTimeout(500);
   ok(await page.evaluate(() => window.__q.some(f => /barcode\.eq\.9780147514011/.test(f))) && /Little Women/.test(await page.locator('[aria-label="Do we have it?"]').innerText()), 'and by ISBN');
@@ -52,13 +52,14 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { SSApp.sb = { from: () => ({ select() { return this; }, neq() { return this; }, or() { return this; }, limit: () => Promise.resolve({ data: null, error: { message: 'no' } }) }) }; SSApp.state().inv[SSApp.state().site] = []; });
   await box.fill('Old Man and the Sea'); await box.press('Enter'); await page.waitForTimeout(500);
   t = await page.locator('[aria-label="Do we have it?"]').innerText();
-  ok(/can't see the stock count yet/.test(t) && /tap Search at the top, type the title, then tap the book/.test(t) && !/isn't loaded/.test(t), 'no count at all: it says so plainly and gives the register steps');
+  ok(/can't see how many we have yet/.test(t) && /tap Search at the top, type the title, then tap the book/.test(t) && !/isn't loaded/.test(t), 'no count at all: it says so plainly and gives the register steps');
   ok(/tap Search at the top/.test(await ask('do you have The Old Man and the Sea?')), 'the ? box gives the same register steps');
   // Shopify reachable but empty (not connected yet), stock list empty: not "not in stock", but "can't see"
   await page.evaluate(() => { const c = { select() { return c; }, neq() { return c; }, or() { return c; }, limit: () => Promise.resolve({ data: [], error: null }) }; SSApp.sb = { from: () => c }; SSApp.haveLiveReset(); });
   await box.fill('Little Women'); await box.press('Enter'); await page.waitForTimeout(500);
   t = await page.locator('[aria-label="Do we have it?"]').innerText();
-  ok(/can't see the stock count yet/.test(t) && !/Not in our stock list/.test(t), 'an empty Shopify list is "can\'t see the count yet", not "not in stock"');
+  ok(/can't see how many we have yet/.test(t) && !/Not in our stock list/.test(t), 'an empty Shopify list is "can\'t see the count yet", not "not in stock"');
+  ok(!/Shopify/.test(t), 'round 27 (zv142, council r53): no "Shopify" in what staff read here');
   // council r41: Shopify has rows but its newest update is two days old: a "no" warns it may be out of date
   await page.evaluate(() => { const old = new Date(Date.now() - 2 * 864e5).toISOString(); const c = { _or: '', select() { return c; }, neq() { return c; }, order() { return c; }, or(f) { c._or = f; return c; }, limit: () => Promise.resolve({ data: c._or ? [] : [{ variant_id: 1, updated_at: old }], error: null }) }; SSApp.sb = { from: () => c }; SSApp.haveLiveReset(); });
   await box.fill('Moby Dick'); await box.press('Enter'); await page.waitForTimeout(500);
