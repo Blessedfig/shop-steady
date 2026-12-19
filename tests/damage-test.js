@@ -20,6 +20,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const f = path.join(ROOT, p); if (!f.startsWith(ROOT) || !fs.existsSync(f)) return r.fulfill({ status:404, body:'nf' });
     r.fulfill({ status:200, body:fs.readFileSync(f), contentType:types[path.extname(f)] || 'application/octet-stream' }); });
   const page = await ctx.newPage(); const errs = [];
+  await page.clock.setFixedTime(new Date('2026-12-06T10:00:00')); // claim window math needs a day before Dec 18
   page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/404|Failed to load resource|net::ERR/.test(m.text())) errs.push(m.text()); });
   const go = async (hash, tier = 'owner') => {
     await page.goto('https://shop.test/shop-steady/app/?demo#/home'); await page.waitForFunction(() => window.SSApp && window.SSApp.VIEWS);
