@@ -2033,6 +2033,15 @@
       h('label', { class: 'f' }, 'Deposit taken ($)', got),
     );
   }
+  // council r50 (zv137): the confirmation repeats what was saved, so nobody wonders whether the phone or deposit stuck
+  const savedSay = x =>
+    ' Saved for ' +
+    (x.name || 'no name') +
+    ' · Phone: ' +
+    (x.contact || 'none given') +
+    ' · Deposit: ' +
+    (+x.paid > 0 ? money(+x.paid) + ' taken' : 'none') +
+    '.';
   function save(d, o, opts, status) {
     const price = +d.price || +d.list || 0;
     // Round 23 (zv125, council r38): a deposit needs someone to give it back to.
@@ -2104,8 +2113,8 @@
       status === 'declined'
         ? 'Saved as declined: ' + REASONS[x.why]
         : isMgr()
-          ? 'Saved. Approve it below to order.'
-          : 'Sent to the owner for an OK',
+          ? 'Saved. Approve it below to order.' + savedSay(x)
+          : 'Sent to the owner for an OK.' + savedSay(x),
       { mood: status === 'declined' ? 'worried' : 'happy' },
     );
     A.route();
@@ -2126,6 +2135,9 @@
           { class: 'small' },
           [
             x.name ? 'for ' + x.name : '',
+            // round 26 (zv137, council r50): the phone and the deposit are on the line, so a later look shows they saved
+            'Phone: ' + (x.contact || 'none given'),
+            'Deposit: ' + (+x.paid > 0 ? money(+x.paid) + ' taken' : 'none'),
             x.needBy ? 'needed by ' + A.fmtDate(x.needBy) : 'no rush',
             p.t ? 'from ' + p.t : '',
             p.cost != null ? 'cost ' + money(p.cost) : '',
