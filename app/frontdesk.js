@@ -317,8 +317,8 @@
       'They handed you more than the total? Tap one of the amounts under the Cash box, or tap the Cash box, type what they handed you, and tap Done.',
       'Tap Accept. The screen shows the change to give back.',
       'Leave their bills on top of the drawer, not inside, until the change is in their hand.',
-      'Count the change into their hand, starting from the total: "That\'s $17.50... $18, $19, $20."',
-      'Ask "Would you like a receipt?", pick their answer on the screen, then tap Done.',
+      'Count the change into their hand, starting from the total: say it ("That\'s $17.50... $18, $19, $20.") or show each bill and coin as you hand it over.',
+      'Ask "Would you like a receipt?" (or show them the screen and point), pick their answer, then tap Done.',
       'Now put their bills in the drawer and close it.'],
     card:['Tap Card.',
       'The customer taps their card or phone on the reader, or puts the chip card in and follows the screen. Swipe only if the chip fails.',
@@ -390,7 +390,7 @@
     const draw = () => { const r = changeFor(+tot.value, +got.value);
       out.replaceChildren(!r ? '' : r.short != null ? h('p',{class:'msg'}, 'That\'s '+A.money(r.short)+' less than the total. Ask for '+A.money(r.short)+' more.')
         : h('div',{class:'msg'}, h('p',null, h('b',null,'Change: '+A.money(r.change)), r.change ? ' · give '+r.parts.join(', ') : ' · none, it\'s exact'),
-          r.steps.length ? h('p',null, 'Count it back: "'+A.money(+tot.value)+'... '+r.steps.join('... ')+'."') : null,
+          r.steps.length ? h('p',null, 'Count it back (say it, or show each piece as you hand it over): "'+A.money(+tot.value)+'... '+r.steps.join('... ')+'."') : null,
           r.extra ? h('p',null, h('b',null,'Why the odd amount? '), 'They added '+A.money(r.extra)+' so you can hand back an even '+A.money(r.change)+' instead of a pile of coins. Just give the '+(r.parts.length === 1 ? r.parts[0].replace(/^1 /,'') : A.money(r.change))+'.') : null,
           h('p',{class:'small'}, 'Type exactly what they handed you on the register too, and it shows the same change.'))); };
     tot.addEventListener('input', draw); got.addEventListener('input', draw);

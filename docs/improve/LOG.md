@@ -309,3 +309,9 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Round 16 (16 first job 320px; 52 wheelchair, flat tablet; 35 Deaf lip-reader; 61 Spanish-first Android): fixes 9-13 worked (ready answer for spill/package, Ring up a sale tile, day list, two cards, late deposit). Avg 6.8, floor 6.2, 0 of 4 alone, 1 BLOCKER (Day 5 numbers, zv96 + zv97). Grade D+.
 - Fix 14 (council r14 BACK WITH CHANGES): Day 5 numbers job opens Cash drawer (cash sales on count-out), last week optional via a manager, no-manager fallback. Staff seeing sales -> ideas list. sw v198.
 - Left (ranked): What-ifs next question off-screen on small phones (zv92, zv95); cash steps + change helper still voice-only (zv97); pets/service-animal starter (zv94, zv96; ADA: service dogs allowed); Day 6 passed on week page vs "2 of 3" on First days (zv92, zv95); deposit box doesn't say to take it on the register (zv98); "Pass it on" shift note gives no confirmation (zv96); readyAnswers suggested wrong cards for "dog" (zv96: weak matches); Cash drawer doesn't show the allowed over/short (zv96); help bot "The The register" typo (zv97).
+
+### Dec 19 (app day, fix 15): next What-if on top; cash say-or-show
+- Evidence: zv92, zv95 (320px) saw the next What-if off-screen; zv97 (Deaf) cash steps and change helper voice-only.
+- Council (one fresh Claude subagent; other AIs not reached): A BACK WITH CHANGES, B BACK. Built.
+- Built: runweek next() scrolls the new question to the top and focuses it (aria-live card); RING.cash + change helper "say it or show". Test whatifscroll19. sw v199.
+- Next: pets / service animal starter (zv94, zv96); Day 6 one source of truth (zv92, zv95); deposit box "take it on the register" line (zv98).

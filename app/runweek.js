@@ -430,9 +430,11 @@
     v.append(head('Practice room', room.ic + ' ' + room.t, room.story));
     v.append(h('p', { class: 'small muted' }, 'Made-up numbers, nothing real changes. ' + (id !== 'whatifs' ? 'Stars: ' + '★'.repeat(g.stars) + '☆'.repeat(5 - g.stars) + ' · a hint costs one.' : 'Right so far: ' + g.right + ' of ' + Object.keys(g.answered).length + '.')), ...(g.won && p ? [h('p', null, h('span', { class: 'chip calm rw-saved' }, '✓ Score saved to your week'))] : []));
     if (g.i >= room.locks.length) return finish(v, id, room, g, p);
-    const L = room.locks[g.i], card = h('div', { class: 'card rw-lock' }, h('span', { class: 'eyebrow' }, (id === 'closing' ? 'Lock ' : id === 'sale' ? 'Step ' : 'What-if ') + (g.i + 1) + ' of ' + room.locks.length), h('h2', null, L.t), h('p', null, L.q));
+    const L = room.locks[g.i], card = h('div', { class: 'card rw-lock', role: 'group', 'aria-live': 'polite' }, h('span', { class: 'eyebrow' }, (id === 'closing' ? 'Lock ' : id === 'sale' ? 'Step ' : 'What-if ') + (g.i + 1) + ' of ' + room.locks.length), h('h2', { tabindex: '-1', class: 'rw-q' }, L.t), h('p', null, L.q));
     const done = g.answered[g.i];
-    const next = () => { g.i++; A.route(); };
+    // Round 16 (zv92, zv95 on 320px, council r15): the next question opened off-screen; bring it to the top, once.
+    const next = () => { g.i++; A.route(); setTimeout(() => { const q = document.querySelector('main .rw-lock .rw-q, main .rw-win h2'); if (!q) return;
+      q.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); q.focus({ preventScroll: true }); }, 30); };
     const reveal = good => { g.answered[g.i] = good ? 'right' : 'wrong'; if (good) g.right++; if (g.i + 1 >= room.locks.length && (good || id === 'whatifs')) keep(id, g, p); A.route(); };
     const picks = g.pick = g.pick || {};
     if (done && L.why) {
