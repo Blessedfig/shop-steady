@@ -14,6 +14,16 @@
 
   function render(v){
     v.append(head('Your login', 'Sign-in safety', 'Keep the store\'s money, pay and people records safe, even if a password gets out.'));
+    // Round 30 (zv154, council r63): "Turn it off under Sign-in safety" pointed here and there was no switch. First on the
+    // page, signed in or not, whenever this device was marked as a shared tablet (not store mode, which has its own way out).
+    { let marked = false; try { marked = localStorage.getItem('shop-steady-shared') === '1' && !localStorage.getItem('shop-steady-kiosk'); } catch(e){}
+      if (marked){ const c = h('div',{class:'card sharedcard'}, h('h2',null,'This device asks for a PIN'),
+        h('p',null,'It was marked as a shared tablet, so clocking in or out needs a PIN.'),
+        h('button',{class:'btn ghost sm sharedoff',type:'button',onclick:() => {
+          if (!confirm('Only do this on your own phone: anyone holding it could clock in as you.')) return;
+          try { localStorage.removeItem('shop-steady-shared'); } catch(e){}
+          c.replaceChildren(h('p',{role:'status'},'This is your own device again: one tap clocks you in or out, no PIN.')); }}, 'This is my own phone: stop asking for a PIN'));
+        v.append(c); } }
     if (A.demo || !A.sb){
       v.append(h('div',{class:'card'}, h('h2',null,'Two-step sign-in'),
         h('p',null,'Once you sign in for real, you can add a second step to your login: after your password, a 6-digit code from an app on your phone. Someone who learns your password still can\'t get in without your phone.'),

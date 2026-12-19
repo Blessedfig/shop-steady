@@ -359,7 +359,7 @@
     bizinfo:'Your business numbers, saved once, filled into vendor forms when you click.', papers:'The papers vendors ask for (EIN letter, resale certificates, signature, storefront photos), each with why they ask. Upload once, attach anywhere.', records:'Leases, loans, insurance and tax papers, sorted.',
     importrec:'Drop a folder of papers; each file is sorted for you to check.', notes:'Write it your way; the app makes it professional.',
     taxlog:'Log mileage, receipts and write-offs as they happen.', vendorsetup:'Open a new vendor account, step by step.', catalogs:'Load vendor title lists so Title search covers them.',
-    schedule:'Tap a day to see or change who works.', kiosk:'Turn this device into the store tablet: people clock in with a PIN.',
+    schedule:'Your shifts and hours. Managers and the owner tap a day to change who works.', kiosk:'Turn this device into the store tablet: people clock in with a PIN.',
     week:'Last week\'s sales, costs and what was left over.', hr:'One file per person. Medical papers stay out of the app.',
     ask:'Ask anything about the store or the app. It answers from the store\'s own records.', alerts:'Get a notice on this device when something needs you.'
   });

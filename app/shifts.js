@@ -215,7 +215,9 @@
     else card.append(h('details',{class:'small'}, h('summary',null,'Why this matters'), h('p',{class:'muted'}, WHY_CLOCK)));
     card.append(h('button',{class:'linkbtn small',type:'button',onclick:()=>{
       if (!confirm('Is this a shared tablet or someone else\'s phone? It will ask for a PIN from now on, on this device only.')) return;
-      setShared(true); toast('This device now asks for a PIN. Your own phone? Turn it off under Sign-in safety.'); A.route(); }}, 'Shared tablet? Turn on PINs for this device'));
+      setShared(true); A.route();
+      // Round 30 (zv154): one tap with no way back took Clock out away from a volunteer. Undo right here, and a real off switch on Sign-in safety.
+      A.undoToast('This device now asks for a PIN to clock in or out. Your own phone? Undo, or turn it off later under Sign-in safety (no PIN needed for that).', () => { setShared(false); A.route(); }, 60000, 'Undo'); }}, 'Shared tablet? Turn on PINs for this device'));
     return card;
   }
   // Quick start (start.js): add a person in one step, PIN and own-phone link included. Returns 'ok' or what to fix.
@@ -290,7 +292,14 @@
     if (!me) return h('div',{class:'card soft'}, h('h2',null,'Your hours and pay'), h('p',{class:'small muted'},'Ask a manager to link your sign-in to your name on the team list. Then your hours and pay show here.'));
     const m = weekHours(S().site, wk)[me.n] || 0, rate = signedIn ? +(A.myPay.rate || 0) : rateOf(me), x = payFor(rate, m);
     return h('div',{class:'card soft'}, h('h2',null,'Your hours and pay'),
-      h('p',null, hrs(m)+' h worked this week'+(x.ot ? ' ('+hrs(x.ot)+' h overtime)' : '')+(rate ? ' · about '+money(x.pay)+' before taxes at '+money(rate)+'/h' : '')),
+      // council r63: with a time fix waiting, the number is "so far, not final", never a bare $0.00
+      h('p',null, hrs(m)+' h worked this week'+(x.ot ? ' ('+hrs(x.ot)+' h overtime)' : '')+(rate ? ' · about '+money(x.pay)+' before taxes at '+money(rate)+'/h' : '')+((A.knowMine ? A.knowMine() : []).some(a => /^TIME FIX:/.test(a.q || '') && !a.done) ? ' (so far, not final: a time fix is waiting)' : '')),
+      // Round 30 (zv152): "0 h · about $0.00" with a time fix waiting and nothing said about it. Show the fix and today's punches.
+      (() => { const fx = (A.knowMine ? A.knowMine() : []).filter(a => /^TIME FIX:/.test(a.q || '') && !a.done);
+        return fx.length ? h('p',{class:'timefixpay'}, h('span',{class:'chip amber'}, fx.length === 1 ? '1 time fix waiting' : fx.length+' time fixes waiting'), ' ',
+          fx[0].q.replace(/^TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), ' These hours change once the owner fixes it.') : ''; })(),
+      (() => { const td = punches().filter(pu => mine(pu, me) && dayOf(pu.in) === today());
+        return td.length ? h('p',{class:'small'}, 'Today: '+td.map(pu => 'in '+clockT(pu.in)+(pu.out ? ', out '+clockT(pu.out) : ', still clocked in')).join(' · ')) : ''; })(),
       h('p',{class:'small muted'},'Only you, managers and the owner can see this.'));
   }
 
