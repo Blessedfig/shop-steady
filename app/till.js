@@ -1122,6 +1122,7 @@
       'If anyone demands money, give it to them. Your safety matters more than cash. Do not count cash where customers can see it, and never say how much is in the drawer or safe.',
     ],
   ];
+  const quiz = { picks: {}, wrong: {} }; // kept across redraws until passed
   const QUIZ = [
     [
       'The drawer does not match the float when you count in. What do you do?',
@@ -1210,26 +1211,75 @@
       QUIZ.map(([q, opts], i) =>
         h(
           'fieldset',
-          { class: 'grid' },
+          { class: 'grid' + (quiz.wrong[i] ? ' quizwrong' : ''), id: 'quiz-q' + (i + 1) },
           h('legend', null, i + 1 + '. ' + q),
+          quiz.wrong[i]
+            ? h(
+                'p',
+                { class: 'msg err', role: 'status' },
+                quiz.wrong[i] === 'none'
+                  ? 'Not answered yet: pick one.'
+                  : 'Look again: not this one yet. Re-read the cards above, then pick again.',
+              )
+            : null,
           opts.map((o, j) =>
             h(
               'label',
               { class: 'checkrow' },
-              h('input', { type: 'radio', name: 'q' + i, value: String(j), required: true, onchange: touch }),
+              h('input', {
+                type: 'radio',
+                name: 'q' + i,
+                value: String(j),
+                checked: quiz.picks[i] === j || null,
+                onchange: () => {
+                  quiz.picks[i] = j;
+                  delete quiz.wrong[i];
+                  touch();
+                },
+              }),
               o,
             ),
           ),
         ),
       ),
+      Object.keys(quiz.wrong).length
+        ? h(
+            'p',
+            { class: 'msg', role: 'status' },
+            Object.keys(quiz.wrong).length + ' to look at again (marked above). Your other answers are kept.',
+          )
+        : null,
       h('button', { class: 'btn', type: 'submit' }, 'Check my answers'),
     );
     f.addEventListener('submit', e => {
       e.preventDefault();
+      // Round 21 (zv117, council r32): a wrong or missing answer used to blank every answer with only a passing toast.
+      // Answers stay, each one to look at again is marked, and the page goes to the first.
       const d = new FormData(f),
-        wrong = QUIZ.map(([, , a], i) => (+d.get('q' + i) === a ? null : i + 1)).filter(Boolean);
-      if (wrong.length)
-        return toast('Not yet: look again at question' + (wrong.length > 1 ? 's ' : ' ') + wrong.join(', ') + '.');
+        wrong = QUIZ.map(([, , a], i) => (+d.get('q' + i) === a && d.get('q' + i) != null ? null : i + 1)).filter(
+          Boolean,
+        );
+      if (wrong.length) {
+        quiz.wrong = {};
+        wrong.forEach(n => (quiz.wrong[n - 1] = d.get('q' + (n - 1)) == null ? 'none' : 'wrong'));
+        toast(
+          'Not yet: look again at question' +
+            (wrong.length > 1 ? 's ' : ' ') +
+            wrong.join(', ') +
+            '. Your other answers are kept.',
+        );
+        A.route();
+        return setTimeout(() => {
+          const el = document.getElementById('quiz-q' + wrong[0]);
+          if (el) {
+            el.scrollIntoView({ block: 'start' });
+            const r = el.querySelector('input');
+            if (r) r.focus({ preventScroll: true });
+          }
+        }, 30);
+      }
+      quiz.picks = {};
+      quiz.wrong = {};
       T();
       S().till.trained[me.n] = new Date().toISOString();
       A.save();

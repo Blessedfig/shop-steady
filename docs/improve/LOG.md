@@ -393,3 +393,10 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 ### Dec 19 (app day, fix 31): count-out passes on today's numbers
 - Evidence: zv113, zv108, zv105: Day 5 "share today's numbers" had nowhere to go; they wrote notes by hand and ticked the job themselves.
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r31). Test sharenums19. sw v216.
+
+### Dec 19 (app day): bot round 21 (zv115-118)
+- Personas: zv115 55, shaky hands; zv116 21, Hmong-English, budget Android; zv117 67, retired nurse, 200% magnifier tablet; zv118 26, gamer who pokes edges. Scores avg 7.1, floor 6.6 (best floor so far), grade D+; 1 of 4 "mostly yes" alone (zv116). Fixes 29-31 confirmed (refund box offer, change answer, pass on numbers, duplicate remove, What-ifs resume).
+- Top: count-out typed numbers blanked once (zv115; not reproduced: a redraw and a sync copy keep them, only a changed session id would wipe); cash quiz wipes answers (zv117); "More room" page drops deposit/date (zv116); "do we have Return of the King" in ? box -> refunds, "25% off" in Today box saved as a note, Ask page customer script for a staff question (zv118); fainting answer has no owner button (zv117); I need the owner suggestions push Send down (zv115).
+
+### Dec 19 (app day, fix 32): cash quiz keeps answers and marks what to look at again
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r32). Tip now says nine cards, six questions. Test cashquiz19. sw v217.

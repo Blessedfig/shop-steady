@@ -316,7 +316,7 @@
   // where it is needed (not in a text wall before), nothing is locked or forced, and each day ends with a short recap.
   const TIPS = {
     '#/checklists':'Tap each step as you do it. If one can\'t be done, say why: it goes to the manager, not the void.',
-    '#/cashtrain':'Five short cards and a quick check. Pass it and the cash drawer opens for you.',
+    '#/cashtrain':'Nine short cards and six quick questions. Pass it and the cash drawer opens for you.',
     '#/orders':'Start from "what needs reordering" and the order fills itself. Nothing goes to the vendor until you press Send.',
     '#/receiving':'Open a shipment, tap each line that arrived. Short or damaged? Mark it here and the claim date is tracked.',
     '#/inventory':'Red rows sold faster than they were restocked. That\'s your reorder list.',
