@@ -91,6 +91,9 @@
     const add = x => out.push(x);
     // orders: vendor emails, matched to what came in
     const X = window.SSAllIn;
+    if (X && X.orderRisks && A.viewOn('allin')){ let k = null; try { k = X.orderRisks(); } catch(e){ console.error(e); }
+      if (k){ k.paid.forEach(x => add({kind:'problem', due:t0, from:'Customer orders', href:'#/allin', t:'Paid, never ordered: '+x.o.item, sub:'For '+x.c.n+' · $'+(+x.o.paid).toFixed(2)+' taken'}));
+        k.cancelled.forEach(x => add({kind:'problem', due:t0, from:'Customer orders', href:'#/allin', t:x.n.ven+' cancelled '+x.c.n+'\'s order: '+x.o.item, sub:'Reorder it or tell them today'})); } }
     if (X && A.viewOn('allin')){ let r = null; try { r = X.check(); } catch(e){ console.error(e); }
       if (r){
         r.payments.forEach(x => add({kind:'problem', due:x.n.cancelOn || '', from:'Orders', href:'#/allin',

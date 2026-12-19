@@ -249,6 +249,11 @@
     v.append(head('Customer memory · '+A.site().name, c.n, summary(c) || 'Nothing to remember yet. Add a note below.'));
     v.append(h('div',{class:'row'}, h('a',{class:'linkbtn small',href:'#/whois'},'← Find someone else')));
     // traits: one tap each
+    // VIP (Dec 18 2026: "You guys get the VIP treatment"): a star so their asks are never dropped. It lists them first under
+    // VIPs on Who's this?, puts a star on their name, and an open order of theirs shows on the owner's list sooner.
+    v.append(h('div',{class:'row'}, h('button',{class:'btn sm '+(k.vip ? '' : 'quiet'),type:'button','aria-pressed':String(!!k.vip),
+      onclick:()=>{ k.vip = !k.vip; A.save(); toast(k.vip ? 'Marked VIP: their asks show first' : 'VIP star off'); A.route(); }}, k.vip ? '⭐ VIP' : '☆ Mark as VIP'),
+      h('span',{class:'small muted'}, k.vip ? 'Their asks show first, and any order of theirs not in after 3 days lands on your list.' : 'For your best regulars: their asks are never dropped.')));
     v.append(h('div',{class:'card'}, h('h2',null,'At a glance'),
       k.aka.length ? h('p',{class:'small'}, 'Also called: '+k.aka.join(', ')) : null,
       (c.phone || c.email) ? h('p',{class:'small'}, [c.phone, c.email].filter(Boolean).join(' · ')+(c.updates === false ? ' · asked for no order messages' : '')) : null,
@@ -463,8 +468,10 @@
     const hits = shelfHits();
     if (hits.length) v.append(h('div',{class:'card'}, h('h2',null,'On the shelf for someone who asked'),
       h('div',{class:'list'}, hits.map(({c, w, it}) => h('div',{class:'item'}, h('b',null, c.n+': '+w.t), h('span',{class:'small muted'}, it.t+' · '+it.have+' on hand'), tellRow(c, w, it.t))))));
+    const vips = custs().filter(c => peek(c.id).vip);
+    if (vips.length) v.append(h('div',{class:'card'}, h('h2',null,'⭐ VIPs'), h('div',{class:'list'}, vips.map(c => h('a',{class:'item',href:'#/regular/'+encodeURIComponent(c.id)}, h('b',null,'⭐ '+c.n), h('span',{class:'small muted'}, summary(c) || 'Nothing open'))))));
     const list = custs(), recent = list.filter(c => (peek(c.id).notes||[]).length || (c.orders||[]).length).slice(-6).reverse();
-    if (recent.length) v.append(h('div',{class:'card'}, h('h2',null,'Regulars'), h('div',{class:'list'}, recent.map(c => h('a',{class:'item',href:'#/regular/'+encodeURIComponent(c.id)}, h('b',null,c.n), h('span',{class:'small muted'}, summary(c)))))));
+    if (recent.length) v.append(h('div',{class:'card'}, h('h2',null,'Regulars'), h('div',{class:'list'}, recent.map(c => h('a',{class:'item',href:'#/regular/'+encodeURIComponent(c.id)}, h('b',null,(peek(c.id).vip ? '⭐ ' : '')+c.n), h('span',{class:'small muted'}, summary(c)))))));
     v.append(h('p',{class:'small muted'}, list.length+' customers. Only you and your store manager see this screen.'+(A.custmemShared === false && A.sb ? ' Notes stay on this device until secure.sql has run again in Supabase (it adds customer memory to the private areas).' : '')));
     if (A.sb){ const st = h('p',{class:'small muted'}, M().shopAt ? 'Shopify customers last brought in '+A.fmtDate(M().shopAt.slice(0, 10))+'.' : 'Shopify customers not brought in yet.');
       const go = async btn => { if (btn) btn.disabled = true; try { const r = await pullShopify(); st.textContent = 'From Shopify: '+r.added+' new, '+r.linked+' matched to people already here.'; if (r.added || r.linked) setTimeout(() => A.route(), 1200); }
@@ -526,7 +533,7 @@
   A.custWatchMatch = title => isMgr() ? watchMatch(title) : [];
   A.custTellRow = tellRow;
   A.custLink = c => isMgr() && A.viewOn && A.viewOn('whois') ? h('a',{class:'linkbtn small',href:'#/regular/'+encodeURIComponent(c.id)},'Memory card') : null;
-  window.SSCustMem = {whoFrom, prefOf, placeFab, search, planImport, runImport, parseCsv, guessCols, sensitive, watchMatch, shelfHits, summary, near, card, M};
+  window.SSCustMem = {vipWaiting, whoFrom, prefOf, placeFab, search, planImport, runImport, parseCsv, guessCols, sensitive, watchMatch, shelfHits, summary, near, card, M};
 
   A.register({id:'custmem', name:'Customer memory', what:'Find any customer from a scrap you remember (name, book, "talks a lot"), with their orders, notify-me list, likes, Shopify purchases and your notes. Imports your old sheet. Store manager and owner only.', tiers:['manager','owner'],
     views:{whois:{t:'Who\'s this?', ic:'🧠', render:whois, area:'grow', group:'Customers and community', min:'manager'}, regular:{t:'Customer memory', ic:'🧠', render:regular, hidden:true, area:'grow', min:'manager'}}});
@@ -535,6 +542,9 @@
   A.homeHooks.push(v => { if (!isMgr() || !A.viewOn('whois')) return; const sb = searchBox({noAdd:true});
     const n = shelfHits().length;
     v.append(h('div',{class:'card'}, h('h2',null,'Who\'s this?'), sb.el, n ? h('p',{class:'small'}, h('a',{href:'#/whois'}, n+' notify-me request'+(n === 1 ? ' is' : 's are')+' on the shelf: tell them')) : null)); });
+  // A VIP's special order still not in after 3 days, or still not ordered: on the owner's list.
+  function vipWaiting(){ return custs().filter(c => peek(c.id).vip).flatMap(c => (c.orders||[]).filter(o => OPEN.includes(o.status) && o.at && (Date.now() - new Date(o.at+'T12:00:00')) / 864e5 >= 3).map(o => ({c, o}))); }
+  if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr()) return []; const w = vipWaiting(); return w.length ? [{t:'⭐ '+w.length+' VIP order'+(w.length === 1 ? '' : 's')+' waiting 3+ days ('+[...new Set(w.map(x => x.c.n))].slice(0, 3).join(', ')+')', href:'#/allin', area:'stock'}] : []; });
   if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr()) return []; const n = shelfHits().length; return n ? [{t:n+' customer'+(n === 1 ? '' : 's')+' to tell: what they asked for is on the shelf', href:'#/whois', area:'grow'}] : []; });
   if (A.addScreenTips) A.addScreenTips({whois:'Type any scrap: a name, a book they wanted, "talks a lot". Tap the card. Add a note on the spot; it\'s private to managers and you.', regular:'Everything about one customer. Tap a trait, add what they\'re waiting for, and jot a note while it\'s fresh.'});
 })();

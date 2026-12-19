@@ -322,5 +322,20 @@ ok(
   'vendor names map to the right account',
 );
 
+// Dec 18 counter lesson: a series ask becomes one line per volume, minus the ones they have
+{
+  const ex = L.parseList('Siege of Terra 1-4, 7\nAjin vol 1, 3, 4 (has 2)\nDog Man 15\nMia - Death Note 1 & 2');
+  ok(ex.length === 11, 'series asks expand to one line per volume (' + ex.length + ')');
+  ok(
+    ex.filter(l => /Ajin/.test(l.raw)).length === 3 && !ex.some(l => /Ajin vol 2/.test(l.raw)),
+    'volumes they have are left out',
+  );
+  ok(ex.filter(l => l.forWho === 'Mia').length === 2, 'the "for" name stays on each volume');
+  ok(
+    L.expandSeries('Fahrenheit 451').length === 1 && L.expandSeries('Catch-22').length === 1,
+    'a title ending in a number stays one book',
+  );
+}
+
 console.log(fails ? fails + ' FAILED' : 'All passed');
 process.exit(fails ? 1 : 0);
