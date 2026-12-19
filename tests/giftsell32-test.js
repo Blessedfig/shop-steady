@@ -36,6 +36,12 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const gift = page.locator('main #giftcard');
   ok(await gift.count() === 1 && await gift.evaluate(d => d.open) && /Custom sale/.test(await gift.innerText()) && /Charge taxes OFF/.test(await gift.innerText()), 'Ring up a sale opens "Sell a gift card" with the custom-sale steps');
   ok(/owner|Store rules|starting/i.test(await gift.locator('.starter-mark').innerText()), 'the steps are marked as a starter for the owner to confirm');
+  // round 34 (council r74): a shortcut row under the title
+  await page.evaluate(() => { location.hash = '#/ringup'; SSApp.route(); }); await page.waitForTimeout(500);
+  const jump = page.locator('main nav.ringjump a');
+  ok((await jump.allInnerTexts()).join('|') === '↩️ Return or refund|🎫 Sell a gift card|💰 Take a deposit', 'Ring up a sale has Return or refund, Sell a gift card and Take a deposit at the top');
+  await jump.first().click(); await page.waitForTimeout(500);
+  ok((await page.evaluate(() => location.hash)) === '#/away/refund' && /Did they buy it here/.test(await page.locator('main').innerText()), 'Return or refund opens the refund card');
   await page.evaluate(() => { location.hash = '#/away'; SSApp.route(); }); await page.waitForTimeout(500);
   await page.fill('main input[aria-label="Find what\'s going on"], main label.f input', 'gift card');
   await page.waitForTimeout(200);

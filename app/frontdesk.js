@@ -516,6 +516,12 @@
   }
   function ringup(v){
     v.append(head('Front desk', 'Ring up a sale', 'On the store\'s register, step by step. This app doesn\'t take the payment; the register does.'));
+    // Round 34 (zv169, zv165, zv164; council r74): returns, gift cards and deposits were far down or behind "Stuck?".
+    // One compact row of shortcuts; the sale itself is on the register, so leaving this page loses nothing (Back returns).
+    v.append(h('nav',{class:'row ringjump','aria-label':'Other counter jobs'},
+      h('a',{class:'btn ghost sm',href:'#/away/refund'},'↩️ Return or refund'),
+      h('a',{class:'btn ghost sm',href:'#/ringup/giftcard'},'🎫 Sell a gift card'),
+      h('a',{class:'btn ghost sm',href:'#/ringup/deposit'},'💰 Take a deposit')));
     const list = steps => h('ol',{class:'gsteps ringsteps'}, steps.map(t => h('li',null,t)));
     const how = h('div');
     const pick = k => { how.replaceChildren(h('div',{class:'card'}, h('h2',null, k === 'cash' ? '💵 Paying cash' : k === 'split' ? '💵+💳 Some cash, rest on card' : k === 'twocards' ? '💳+💳 Two cards (each pays a part)' : '💳 Paying by card'), list(RING[k]))); tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k))); };
