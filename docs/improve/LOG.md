@@ -400,3 +400,4 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 
 ### Dec 19 (app day, fix 32): cash quiz keeps answers and marks what to look at again
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r32). Tip now says nine cards, six questions. Test cashquiz19. sw v217.
+- CI catch (Dec 19): deafwords19 still looked for "say it, sign it, or write it" in Day 5's job; it now checks the written pass-on (fix 31). All round 17-19 tests re-run locally: green.

@@ -26,7 +26,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
   const days = await page.evaluate(() => JSON.stringify(SSApp.runWeek.DAYS));
   ok(/Shared today's numbers in one sentence \(said, signed or written\)/.test(days), 'Day 5 pass rule can be said, signed or written');
-  ok(/say it, sign it, or write it/.test(days), 'Day 5 task: say, sign or write it');
+  ok(/Pass on today's numbers/.test(days), 'Day 5 task: passes the numbers on in writing (the note for the next shift)');
   ok(/type or write it/.test(days) && !/Ask out loud/.test(days), 'Day 1: ask by speaking, typing or writing');
   const rooms = await page.evaluate(() => JSON.stringify(SSApp.runWeek.ROOMS));
   ok(!/"Say the total out loud"/.test(rooms) && /Say or show the total/.test(rooms), 'practice room: say or show the total');
