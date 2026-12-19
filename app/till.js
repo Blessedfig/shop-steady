@@ -1027,7 +1027,7 @@
     ],
     [
       'Count change back',
-      "Count the change into the customer's hand, out loud, up from the price. Close the drawer after every sale. Never leave it open or the register unattended.",
+      "Count the change into the customer's hand, up from the price: out loud, or bill by bill where they can see it. Close the drawer after every sale. Never leave it open or the register unattended.",
     ],
     [
       'Paid-outs need paper',

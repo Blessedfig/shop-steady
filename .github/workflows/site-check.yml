@@ -116,6 +116,8 @@ jobs:
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/readyans19-test.js
       - name: Ring up a sale is a main Home tile (round 15)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/ringtile19-test.js
+      - name: Every week step can be said, signed or written (round 15)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/deafwords19-test.js
       - name: Safekeeping (sign-out wipe, undo, backups, change log screens)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/safekeep-app-test.js
       - name: Backup and restore tools

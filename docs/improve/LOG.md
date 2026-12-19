@@ -292,3 +292,9 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES (first or second; maybe drop a low-use tile; retest at 320px). Built second; kept Need a decision? (answer hub), so 9 tiles.
 - Built: shell.js SIMPLE gets ringup second. Test ringtile19 (320px). sw v195.
 - Next: say/sign/write wording for Deaf staff (zv93); Day 7 "what's left" short list (zv92-94).
+
+### Dec 19 (app day, fix 12): say, sign or write
+- Evidence: zv93 (Deaf, ASL first) could not pass Day 5 ("Said the day's numbers... Say it out loud"); Day 1 "Ask out loud"; cash steps spoken only.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES (say who/how; screen the customer can see or paper; sweep all speech-only steps; re-test with a Deaf persona). Built; big-text "Show the customer" button went to the ideas list.
+- Built: runweek day 1/5 wording, practice room order steps, counter-data cash lesson, till.js count-back. Test deafwords19 (+ runweek-test strings). sw v196.
+- Next: Day 7 "what's left" short list + day names on "What you did alone" boxes (zv92-94).

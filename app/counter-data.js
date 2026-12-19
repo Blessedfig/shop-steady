@@ -29,10 +29,10 @@
       tip: "Leave the customer's bill on top of the drawer until their change is in their hand. If anything gets confusing, close the drawer and start over.",
       short: [
         "Most drawer shortages aren't theft by staff. They're a quick count, a bill that went in the wrong slot, or a customer who talks fast and keeps changing what they want until the cashier loses track.",
-        'So slow it down: say the amount out loud, keep their bill on the ledge until the change is in their hand, count the change back into their hand, and never make change for anything but a sale. The moment it gets confusing, shut the drawer and start the sale again.',
+        'So slow it down: say the amount out loud (or show it on the register screen the customer can see, or on paper), keep their bill on the ledge until the change is in their hand, count the change back into their hand, and never make change for anything but a sale. The moment it gets confusing, shut the drawer and start the sale again.',
       ],
       steps: [
-        'Say the total and what they gave you out loud: "That\'s $14.50 out of twenty."',
+        'Say the total and what they gave you out loud: "That\'s $14.50 out of twenty." Can\'t say it? Point to both on the register screen the customer can see, or write them down.',
         "Leave their bill on top of the drawer, not in a slot, until you've handed over the change.",
         'Count the change back into their hand, up from the total: "$14.50, fifteen, and five makes twenty."',
         'Big bills ($50 and $100): feel the paper, tilt it to see the number change color, hold it to the light for the face and the thread. Then it goes under the tray.',
@@ -539,15 +539,15 @@
   window.SSCounterLearn = {
     'lesson:drawer': {
       exec: [
-        'Say the amount out loud.',
+        'Say the amount out loud, or show it (screen or paper).',
         'Leave their bill on the drawer until the change is in their hand.',
         'Count change back into their hand.',
         'Check big bills: feel, tilt, light. Then under the tray.',
         'Confusing? Close the drawer and start over.',
       ],
       simple: [
-        { t: 'Say the total out loud.' },
-        { t: 'Say how much they gave you.' },
+        { t: 'Say or show the total (screen or paper).' },
+        { t: 'Say or show how much they gave you.' },
         { t: 'Put their bill on top of the drawer. Do not put it in a slot yet.' },
         { t: 'Count the change into their hand. Start from the total and count up.' },
         { t: 'Then put their bill in its slot.' },
