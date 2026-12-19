@@ -1014,7 +1014,7 @@
       type: 'text',
       maxlength: '80',
       value: d.name,
-      placeholder: 'Their name (optional)',
+      placeholder: 'Their name (needed if they pay a deposit)',
       'aria-label': 'Customer name',
     });
     const contact = h('input', {
@@ -1022,7 +1022,7 @@
       maxlength: '120',
       value: d.contact,
       inputmode: 'tel',
-      placeholder: 'Phone or email (optional)',
+      placeholder: 'Phone or email (needed with a deposit)',
       'aria-label': 'Phone or email',
     });
     // Keep what's typed through a redraw (bot playtest round 2: picking the date wiped the title, name and phone).
@@ -2003,13 +2003,14 @@
       min: '0',
       step: '0.01',
       inputmode: 'decimal',
-      value: d.paid != null ? String(d.paid) : dep.amount ? String(dep.amount) : '0',
+      // Round 22-23 (zv120, council r34/r38): never pre-fill money that wasn't taken. The suggestion is a placeholder.
+      value: d.paid ? String(d.paid) : '',
+      placeholder: dep.amount ? 'suggested ' + String(dep.amount) : '0',
       'aria-label': 'Deposit taken, in dollars',
       oninput: e => {
         d.paid = Math.max(0, +e.target.value || 0);
       },
     });
-    if (d.paid == null) d.paid = dep.amount;
     return h(
       'div',
       { class: 'card ' + (dep.amount ? 'warn' : 'soft'), role: 'note' },
@@ -2028,6 +2029,23 @@
   }
   function save(d, o, opts, status) {
     const price = +d.price || +d.list || 0;
+    // Round 23 (zv125, council r38): a deposit needs someone to give it back to.
+    const okC = c => /@/.test(c) || String(c || '').replace(/\D/g, '').length >= 7;
+    if (status !== 'declined' && +d.paid > 0 && !d.noContact && !(String(d.name || '').trim() && okC(d.contact))) {
+      const msg =
+        "A deposit needs the customer's name and a phone (or email), so it can be found and given back. Add them at the top, then save.";
+      if (String(d.name || '').trim() && !String(d.contact || '').trim())
+        return A.undoToast(
+          msg,
+          () => {
+            d.noContact = true;
+            save(d, o, opts, status);
+          },
+          12000,
+          "They won't give a phone: save with the name",
+        );
+      return toast(msg);
+    }
     const x = {
       id: uid(),
       site: S().site,
@@ -2046,6 +2064,7 @@
       price,
       needBy: d.needBy || '',
       paid: status === 'declined' ? 0 : +d.paid || 0,
+      ...(d.noContact ? { noContact: true } : {}),
       why: status === 'declined' ? d.why || 'other' : '',
       pick: o
         ? {

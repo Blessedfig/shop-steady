@@ -97,8 +97,8 @@
     let c = host.nextElementSibling; if (!c || !c.classList.contains('charleft')){ c = h('p',{class:'small muted charleft'}); host.after(c); }
     c.hidden = left > 100; c.textContent = left+' character'+(left === 1 ? '' : 's')+' left'; });
   // "Done · Undo" for a few seconds after something is removed or changed by one tap (playtest Dec 9: a slip had no way back).
-  function undoToast(text, fn, ms){
-    const t = h('div',{class:'toast long',role:'status'}, text+' ', h('button',{class:'linkbtn',type:'button',onclick:() => { t.remove(); try { fn(); } catch(e){ console.error(e); } }},'Undo'));
+  function undoToast(text, fn, ms, label){
+    const t = h('div',{class:'toast long',role:'status'}, text+' ', h('button',{class:'linkbtn',type:'button',onclick:() => { t.remove(); try { fn(); } catch(e){ console.error(e); } }}, label || 'Undo'));
     document.body.append(t); setTimeout(() => t.remove(), ms || 10000); return t;
   }
   function copy(text, btn){

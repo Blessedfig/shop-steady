@@ -77,6 +77,54 @@
   function add(text, name, contact, extra) {
     const s = split(text, name, contact);
     if (!s.text) return null;
+    // Round 23 (zv125, zv123, council r38): money taken or a book kept aside needs someone to give it back to. Without a
+    // name and a phone (or email) it could not be found again, and saving it twice doubled the deposit.
+    // Council r38: the phone is checked loosely (7+ digits or an @); "they won't give one" is allowed, the name is not.
+    const okContact = c => /@/.test(c) || String(c || '').replace(/\D/g, '').length >= 7;
+    if (extra && (+extra.paid > 0 || extra.hold) && !(s.name && (okContact(s.contact) || extra.noContact))) {
+      const msg =
+        (extra.hold ? 'A hold' : 'A deposit') +
+        " needs the customer's name and a phone (or email), so it can be found and given back. Add them, then save.";
+      if (s.name && !s.contact)
+        A.undoToast(
+          msg,
+          () => {
+            if (add(text, name, contact, { ...extra, noContact: true })) A.route();
+          },
+          12000,
+          "They won't give a phone: save with the name",
+        );
+      else toast(msg);
+      return null;
+    }
+    // the same title with the same deposit saved in the last hour: say so instead of saving it again
+    if (extra && +extra.paid > 0) {
+      const norm = v =>
+          String(v || '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, ' ')
+            .trim(),
+        t = norm(s.text),
+        dup = W().find(
+          x =>
+            x.status === 'new' && norm(x.text) === t && +x.paid === +extra.paid && Date.now() - new Date(x.at) < 36e5,
+        );
+      if (dup && !extra.again) {
+        A.undoToast(
+          'Already saved ' +
+            Math.max(1, Math.round((Date.now() - new Date(dup.at)) / 6e4)) +
+            ' min ago with the same $' +
+            (+dup.paid).toFixed(2) +
+            ' deposit. Find it under Customer pickup and fix it there. Really a second one?',
+          () => {
+            if (add(text, name, contact, { ...extra, again: true })) A.route();
+          },
+          12000,
+          'Save anyway',
+        );
+        return null;
+      }
+    }
     A.timing && A.timing.unit(1);
     W().unshift({
       id: uid(),
@@ -89,6 +137,7 @@
       contact: s.contact,
       status: 'new',
       ...(extra || {}), // wantbook.js: needBy and any deposit already taken (paid)
+      again: undefined,
     });
     if (W().length > 1000) {
       const keep = W().filter(x => x.status === 'new');
@@ -142,7 +191,11 @@
         'aria-label': 'Deposit taken, in dollars',
         placeholder: 'none',
       }),
-      note = h('p', { class: 'small' });
+      note = h('p', { class: 'small' }),
+      // Round 23 (zv123, council r38): name and phone on the hold itself, so it can be found and they can be called
+      hn = h('input', { type: 'text', maxlength: '80', 'aria-label': 'Hold for (name)', autocomplete: 'off' }),
+      hp = h('input', { type: 'tel', maxlength: '120', 'aria-label': 'Their phone or email', autocomplete: 'off' });
+    const noPh = h('input', { type: 'checkbox' });
     const el = h(
       'div',
       { class: 'msg', role: 'status', hidden: true },
@@ -155,6 +208,14 @@
       h(
         'div',
         { class: 'grid g2' },
+        h('label', { class: 'f' }, 'Name', hn),
+        h(
+          'label',
+          { class: 'f' },
+          'Phone or email',
+          hp,
+          h('label', { class: 'checkrow small' }, noPh, " They won't give one"),
+        ),
         h('label', { class: 'f' }, 'Hold until', until),
         h('label', { class: 'f' }, 'Deposit taken ($)', dep),
       ),
@@ -174,19 +235,33 @@
                 u = until.value,
                 paid = Math.round((+dep.value || 0) * 100) / 100,
                 long = u && A.addDays && u > A.addDays(localToday(), max);
-              const s = add(o.ask, o.name || n, o.contact || c, {
+              const nm2 = hn.value.trim(),
+                ph2 = hp.value.trim();
+              if (!nm2 || (!ph2 && !noPh.checked)) {
+                toast("A hold needs the customer's name and phone (or email). Add them, then save.");
+                return (nm2 ? hp : hn).focus();
+              }
+              const s = add(o.ask, nm2, ph2, {
                 hold: true,
                 holdUntil: u,
                 ...(paid > 0 ? { paid } : {}),
+                ...(!ph2 ? { noContact: true } : {}),
               });
-              if (!s) return toast('Type what they want first');
+              if (!s) return;
               el.hidden = true;
               toast(
                 'Hold saved' +
                   (u ? ' until ' + A.fmtDate(u) : '') +
                   '. Put it behind the counter with a slip: name, phone, hold-until date.' +
                   (long
-                    ? " That is longer than the store's " + max + ' days: ask for a deposit, or ask the owner.'
+                    ? paid > 0
+                      ? " Longer than the store's " + max + ' days, with a deposit: OK.'
+                      : " That is longer than the store's " + max + ' days: ask for a deposit, or ask the owner.'
+                    : '') +
+                  (paid > 0
+                    ? ' Ring the $' +
+                      paid.toFixed(2) +
+                      ' on the register as a deposit (Ring up a sale > Take a deposit).'
                     : '') +
                   ' Find it under Customer pickup.',
               );
@@ -203,6 +278,8 @@
         o = orderFrom(t, n, c),
         max = holdDays();
       until.value = o.needBy || (A.addDays ? A.addDays(localToday(), max) : '');
+      hn.value = o.name || n || '';
+      hp.value = o.contact || c || '';
       dep.value = o.paid ? String(o.paid) : '';
       note.textContent =
         (o.needBy
@@ -863,6 +940,17 @@
     v.append(h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/jot' }, '+ New quick note')));
     const open = here().filter(x => x.status === 'new');
     if (!open.length) v.append(h('div', { class: 'card' }, h('p', { class: 'muted' }, 'Nothing to sort. Nice.')));
+    // Council r38: money or a hold with nobody to call. Counted at the top so they get fixed, not just shown.
+    const lost = open.filter(x => (+x.paid > 0 || x.hold) && !(x.name && (x.contact || x.noContact))).length;
+    if (lost)
+      v.append(
+        h(
+          'div',
+          { class: 'msg', role: 'note' },
+          h('b', null, lost + (lost > 1 ? ' have' : ' has') + ' money or a hold but no name or phone. '),
+          'Add who it is for on each one below (or on Customer pickup), so the deposit can be given back.',
+        ),
+      );
     const vens = ((people() && people().vendors[S().site]) || [])
       .filter(y => y.status !== 'Not using')
       .map(y => y.name);
@@ -968,6 +1056,52 @@
               .filter(Boolean)
               .join(' · '),
           ),
+          !(x.name && x.contact) && (+x.paid > 0 || x.hold)
+            ? h(
+                'div',
+                { class: 'grid g2' },
+                h(
+                  'label',
+                  { class: 'f' },
+                  'Name',
+                  h('input', {
+                    type: 'text',
+                    value: x.name || '',
+                    'aria-label': 'Customer name',
+                    onchange: e => {
+                      x.name = e.target.value.trim();
+                      A.save();
+                    },
+                  }),
+                ),
+                h(
+                  'label',
+                  { class: 'f' },
+                  'Phone or email',
+                  h('input', {
+                    type: 'tel',
+                    value: x.contact || '',
+                    'aria-label': 'Phone or email',
+                    onchange: e => {
+                      x.contact = e.target.value.trim();
+                      A.save();
+                    },
+                  }),
+                ),
+              )
+            : null,
+          x.paid || x.hold
+            ? h(
+                'p',
+                { class: 'small' },
+                [
+                  x.paid ? '$' + (+x.paid).toFixed(2) + ' deposit taken' : '',
+                  x.needBy ? 'needed by ' + A.fmtDate(x.needBy) : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+              )
+            : null,
           h('label', { class: 'f' }, 'Title or ISBN (fix it up)', title),
           stockMsg,
           h(

@@ -305,7 +305,8 @@
   const digits = t => String(t || '').replace(/\D/g, '').slice(-10);
   A.sameCustomer = x => ((S().wants && S().wants.list) || []).filter(y => y !== x && y.id !== x.id && y.site === x.site && y.status === 'new' && !(x.notDup || []).includes(y.id) &&
     ((digits(x.contact).length >= 7 && digits(y.contact) === digits(x.contact)) || (x.name && y.name && String(x.name).trim().toLowerCase() === String(y.name).trim().toLowerCase())));
-  const savedReqs = () => ((S().wants && S().wants.list) || []).filter(x => x.site === S().site && x.status === 'new' && (x.name || x.contact));
+  // Round 23 (zv125): one with money on it or a hold is listed even with no name, so it can be found and fixed.
+  const savedReqs = () => ((S().wants && S().wants.list) || []).filter(x => x.site === S().site && x.status === 'new' && (x.name || x.contact || +x.paid > 0 || x.hold));
   const reqLines = (reqs, act) => h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, x.hold ? h('span',{class:'chip calm'},'Hold · on our shelf') : null, x.hold ? ' ' : null, h('b',null, x.text),
     // Round 22 (zv120, council r34): a hold is not an order. Its date is the hold-until date; past it, back to the shelf.
     x.hold && x.holdUntil ? h('span',{class:'chip '+(x.holdUntil < new Date().toISOString().slice(0, 10) ? 'amber' : 'grey')}, (x.holdUntil < new Date().toISOString().slice(0, 10) ? 'Hold ran out ' : 'Hold until ')+A.fmtDate(x.holdUntil)) : null,
@@ -331,6 +332,11 @@
         A.undoToast('Removed. The owner can still see it was removed.', () => { x.status = was; delete x.removedAt; delete x.removedBy; A.save(); act.redraw(); }); };
       box.replaceChildren(h('p',{class:'small',role:'status'}, h('b',null,'Remove this request? '), x.paid ? 'It has a '+money2(x.paid)+' deposit marked. If it was saved twice, the money was taken once: keep the deposit on the other one.' : 'Use this for a mistake or one saved twice.'),
         h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:doIt}, x.paid && other && other.paid ? 'Remove it: the deposit is on the other one' : 'Remove it'), h('button',{class:'linkbtn',type:'button',onclick:act.redraw},'Keep it'))); };
+    if (!(x.name && x.contact)){ const nm = h('input',{type:'text',maxlength:'80','aria-label':'Customer name',value:x.name || ''}), ph = h('input',{type:'tel',maxlength:'120','aria-label':'Phone or email',value:x.contact || ''});
+      box.append(h('p',{class:'small'}, h('span',{class:'chip amber'}, 'No '+[!x.name ? 'name' : '', !x.contact ? 'phone' : ''].filter(Boolean).join(' or ')), ' ',
+        h('button',{class:'btn sm',type:'button',onclick:() => { box.replaceChildren(h('div',{class:'grid g2'}, h('label',{class:'f'},'Name', nm), h('label',{class:'f'},'Phone or email', ph)),
+          h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { const was = {name:x.name, contact:x.contact}; x.name = nm.value.trim(); x.contact = ph.value.trim(); A.save(); act.redraw();
+            A.undoToast('Saved: '+[x.name, x.contact].filter(Boolean).join(', ')+'.', () => { Object.assign(x, was); A.save(); act.redraw(); }); }},'Save'), h('button',{class:'linkbtn',type:'button',onclick:act.redraw},'Cancel'))); setTimeout(() => nm.focus(), 30); }}, 'Add name and phone'))); }
     box.append(h('p',{class:'small muted'}, x.hold ? 'Behind the counter with a slip (name, phone, hold-until date). Not picked up by then: back on the shelf, and tap Remove.' : 'Not ordered yet: the owner or a manager orders it.'),
       h('div',{class:'row'},
         h('button',{class:'btn ghost sm',type:'button',onclick:() => field('Deposit taken ($)', x.paid || '', v => {

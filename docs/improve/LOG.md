@@ -432,3 +432,7 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 ### Dec 19 (app day, fix 37): "Do we have it?" reads Shopify's stock
 - Built: on a signed-in device the box and the ? box read Shopify's own stock table (title words or ISBN; title, type, price, available; "as of" time, warning past 6 hours), then the app's stock list; with neither, a plain "this device can't see the stock count yet" and 3 register steps.
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r37). Test havelive23. sw v222.
+
+### Dec 19 (app day, fix 38): money and holds always have someone to give them back to
+- Built: a deposit or hold can't be saved without a name and a phone/email (loose check; "They won't give a phone: save with the name"); the hold question has Name/Phone; same title + deposit within an hour warns with "Save anyway"; old ones without a name show on Customer pickup with "Add name and phone" and are counted on the owner's sort list; the order form's "Deposit taken" starts empty; the hold message says to ring the deposit.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r38). Test depositname23. sw v223.
