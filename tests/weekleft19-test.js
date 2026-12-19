@@ -38,6 +38,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(btns.length >= 4 && new Set(btns).size === btns.length, 'each "I did Day N alone" button names its day: ' + btns.join(', '));
   const labels = await page.locator('main input[aria-label^="What you did alone on Day"]').evaluateAll(xs => xs.map(x => x.getAttribute('aria-label')));
   ok(labels.length === btns.length && new Set(labels).size === labels.length, 'each box has its own day in its name');
+  // Round 16 (council r14): Day 5's numbers job goes where staff can see numbers (Cash drawer), with a no-manager fallback.
+  const wnum = await page.evaluate(() => { const t = SSApp.runWeek.DAYS[4].tasks.find(x => x.id === 'wnum'); return t && { href: t.href, why: t.why }; });
+  ok(wnum && wnum.href === '#/till' && /count out first/.test(wnum.why) && /No manager around\? Share the cash sales alone/.test(wnum.why), 'Day 5 numbers job opens Cash drawer, with a no-manager fallback');
   await shot('weekleft19');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();

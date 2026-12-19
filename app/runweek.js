@@ -78,12 +78,13 @@
         T('whelp', 'Help 10 customers find something', 'Tap "Helped a customer" each time on the challenge page.', '', 0, { auto: c => helpedTotal(c.plan) >= 10 }),
       ] },
     { t: 'Money and reorders', say: ['margot', 'One sentence: what came in, what went out, and whether today beat last week. That\'s the whole daily money job. The rest is detail.'],
-      pass: 'Shared the day\'s numbers in one sentence (said, signed or written), and built a reorder that keeps the store\'s margin.', skills: ['ordering'],
+      pass: 'Shared today\'s numbers in one sentence (said, signed or written): cash sales, plus last week\'s same day if a manager can tell you. And built a reorder that keeps the store\'s margin.', skills: ['ordering'],
       tasks: [
         T('wpol', 'Store policies', 'Returns, holds and discounts, the way this store does them.', '#/course/policies', 3, { auto: trained('policies') }),
         T('wexp', 'Log a receipt', 'Snap it; the app fills the form and you check it.', '#/expenses', 5, { visit: true }),
         T('wre', 'Build a reorder', 'What sold, what\'s low, and what it costs against what it sells for.', '#/reorder', 15, { visit: true }),
-        T('wnum', 'Read today against last week', 'On Today. Tell whoever is working with you: say it, sign it, or write it.', '#/home', 5),
+        // Round 16 (zv96, zv97 BLOCKER, council r14): staff don't see sales on Today; cash sales are on the drawer count-out.
+        T('wnum', 'Read today\'s numbers', 'Today\'s cash sales are on Cash drawer: count out first (it fills them in from the register). Last week\'s same day: ask a manager (they see it on Today). No manager around? Share the cash sales alone and say you couldn\'t compare. Then tell whoever is working with you: say it, sign it, or write it.', '#/till', 5),
       ] },
     { t: 'When things go wrong', say: ['roscoe', 'Things go wrong. Most of the answers were decided before you walked in. Your job is knowing where they are, not making them up.'],
       pass: 'Got 4 of 5 right in the What-ifs room, and knows where "Need a decision?" is.', auto: p => ((p.wk.rooms || {}).whatifs || {}).best >= 4,
