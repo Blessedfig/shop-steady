@@ -15,6 +15,58 @@
   const { h, head, toast, money, uid } = A;
   const S = () => A.state();
   const MGR = ['manager', 'owner'];
+  // Round 23 (zv124): a wrong-change claim written down this shift, next to an over drawer, so the two agree.
+  // Council r39: the advice only when the overage matches the claim; otherwise say they don't match.
+  const claimNote = o => {
+    const hb = (S().handbook || {})[S().site] || {},
+      cs = (hb.awayLog || []).filter(
+        x => x.sit === 'wrongchange' && x.by === o.who && !x.undone && x.at >= o.inAt && x.at <= o.closeAt,
+      );
+    if (!cs.length || Math.abs(o.diff) < 0.005) return null;
+    const st = ((S().till || {}).sites || {})[S().site] || {},
+      allow = Math.max(+st.allow || 0, 0.5),
+      amt = cs.reduce((n, x) => n + (+x.amt || 0), 0),
+      head = h(
+        'b',
+        null,
+        'You wrote down ' +
+          (cs.length > 1 ? cs.length + ' wrong-change claims' : 'a wrong-change claim') +
+          ' this shift' +
+          (amt ? ' (' + money(amt) + ')' : '') +
+          '. ',
+      ),
+      link = h('a', { href: '#/away/wrongchange' }, 'The wrong-change answer');
+    if (o.diff < 0)
+      return h(
+        'p',
+        { class: 'msg' },
+        head,
+        'The drawer is short, so the count does not back the claim. Do not pay anything back; tell the owner. ',
+        link,
+      );
+    if (amt && Math.abs(o.diff - amt) > allow)
+      return h(
+        'p',
+        { class: 'msg' },
+        head,
+        'The drawer is ' + money(o.diff) + ' over, which does not match. Do not pay it back yet; tell the owner. ',
+        link,
+      );
+    return h(
+      'p',
+      { class: 'msg' },
+      head,
+      'The drawer is ' +
+        money(o.diff) +
+        ' over' +
+        (amt ? ', about the same' : '') +
+        '. The store rule: if the drawer is over by about that amount, the store pays them back. Put ' +
+        money(amt || o.diff) +
+        ' aside with their name and number, and tell the owner. ',
+      link,
+    );
+  };
+  let justFinished = null; // the shift just counted out: its result gets the focus once (round 23, zv124)
   const DENOMS = [
     ['b100', 100, '$100 bills'],
     ['b50', 50, '$50 bills'],
@@ -357,11 +409,19 @@
     if (!o) {
       const prev = st.sessions.filter(x => x.closeAt).slice(-1)[0];
       // Just counted out: what to do with the cash stays on the screen (a toast was gone before anyone read it).
-      if (prev && prev.closedBy === me.n && Date.now() - new Date(prev.closeAt) < 30 * 60000 && prev.toSafe != null)
+      // Round 23 (zv124, council r39): after Finish the result was off screen and a fresh count-in form sat where
+      // they were, so it looked like starting over. Go to the result and put focus on it; the count-in waits folded.
+      const fresh =
+        prev && prev.closedBy === me.n && Date.now() - new Date(prev.closeAt) < 30 * 60000 && prev.toSafe != null;
+      if (fresh)
         v.append(
           h(
             'div',
-            { class: 'card calm', role: 'status' },
+            {
+              class: 'card calm tillresult',
+              role: 'status',
+              tabindex: '-1',
+            },
             h(
               'h2',
               null,
@@ -384,9 +444,19 @@
               ? h('p', { class: 'small muted' }, 'Write the date, the amount and your initials on the envelope.')
               : null,
             Math.abs(prev.diff) >= 0.005 ? offNote(prev) : null,
+            claimNote(prev),
             shareNums(prev),
           ),
         );
+      if (fresh && justFinished === prev.id) {
+        justFinished = null;
+        setTimeout(() => {
+          const el = document.querySelector('.tillresult');
+          if (!el) return;
+          el.scrollIntoView({ block: 'start' });
+          el.focus({ preventScroll: true });
+        }, 80);
+      }
       // Opening order (zero-experience test, Dec 10): clock in first, then the drawer.
       const SH = window.SSShifts;
       if (SH && SH.clockedIn && !SH.clockedIn(me.n) && A.VIEWS.clock)
@@ -456,7 +526,16 @@
             A.route();
           }),
         );
-      v.append(card);
+      if (fresh)
+        v.append(
+          h(
+            'details',
+            { class: 'tillnext' },
+            h('summary', null, 'Starting the next shift, or someone else counting in? Count the drawer in'),
+            card,
+          ),
+        );
+      else v.append(card);
     } else {
       const mine = o.who === me.n;
       v.append(
@@ -709,6 +788,7 @@
             o.closeAt = new Date().toISOString();
             o.closedBy = me.n;
             dropDraft('ss-till-out-' + o.id);
+            justFinished = o.id;
             if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
             // leave the float for the next shift; the rest goes to the safe in a deposit envelope
             o.left = Math.min(tot, st.float);

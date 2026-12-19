@@ -436,3 +436,7 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 ### Dec 19 (app day, fix 38): money and holds always have someone to give them back to
 - Built: a deposit or hold can't be saved without a name and a phone/email (loose check; "They won't give a phone: save with the name"); the hold question has Name/Phone; same title + deposit within an hour warns with "Save anyway"; old ones without a name show on Customer pickup with "Add name and phone" and are counted on the owner's sort list; the order form's "Deposit taken" starts empty; the hold message says to ring the deposit.
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r38). Test depositname23. sw v223.
+
+### Dec 19 (app day, fix 39): the count-out result is where you are
+- Built: after Finish my drawer the result card gets scrolled to and focused once; the next count-in waits folded for 30 minutes; a wrong-change claim written this shift is set beside the over/short result (matches: set it aside and tell the owner; doesn't match or short: don't pay yet, tell the owner).
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r39). Test tillresult23. sw v224.
