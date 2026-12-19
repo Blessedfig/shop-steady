@@ -414,3 +414,8 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 ### Dec 19 (app day, fix 34): holds are holds
 - Built: "Hold something we have" on Customer wants, "A hold?" question in the Today box and More room with a Hold until date and deposit to check, saved as Hold · on our shelf (amber once it ran out), never an order; deposit = amount next to the word; "Dec 28", "12/28", "next Thursday", "until payday", 7-digit phones read; Store policies not written yet -> read Store rules + "I read the store rules" (stand-in pass, cleared when the owner writes the course).
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r34). Test holdsave22. sw v219.
+
+### Dec 19 (app day, fix 35): "Do we have it?"
+- Evidence: zv119 gave up on "do you have Lonesome Dove?" (dead end): Ask and the ? box pointed to Title search, which shows vendor lists, not our count; Inventory is lead and up.
+- Built: read-only "Do we have it?" box on Customer wants (title, author or ISBN, scanner) with count, section, retail price from the stock list and "not a live count: check the shelf"; ? box answers from the same list; Title search's empty result links to it.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r35). Test havestock22. sw v220.

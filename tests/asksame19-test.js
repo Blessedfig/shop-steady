@@ -68,10 +68,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const ask = q => page.evaluate(async q => { const r = await SSJune.answer(q); return { t: r.t || '', acts: (r.acts || []).map(a => [a[0], typeof a[1] === 'string' ? a[1] : '']) }; }, q);
   for (const q of ['do we have return of the king', 'Do you carry Refund Wars?', 'is Fourth Wing in stock']) {
     const r = await ask(q);
-    ok(/see if we have a book/.test(r.t) && !/refund/i.test(r.t.split('\n')[0]) && r.acts.some(a => a[1] === '#/wantbook') && r.acts.some(a => a[1] === '#/away/refund'), 'stock question, not a refund: "' + q + '"');
+    ok(/see if we have a book|Not in our stock list|Our stock list says/.test(r.t) && !/^\W*refunds?\b/i.test(r.t) && r.acts.some(a => a[1] === '#/wantbook') && r.acts.some(a => a[1] === '#/away/refund'), 'stock question, not a refund: "' + q + '"');
   }
   const r2 = await ask('customer wants to return a book with receipt');
-  ok(!/see if we have a book/.test(r2.t), 'a real return still goes to returns');
+  ok(!/see if we have a book|stock list/.test(r2.t), 'a real return still goes to returns');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
   console.log(fails ? fails + ' FAILED' : 'All passed'); process.exit(fails ? 1 : 0);

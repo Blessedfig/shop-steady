@@ -940,7 +940,14 @@
           h(
             'div',
             { class: 'card' },
-            h('p', null, 'No vendor list has this yet.'),
+            h(
+              'p',
+              null,
+              'No vendor list has this yet. ',
+              A.VIEWS.cwant && A.viewOn('cwant')
+                ? h('a', { href: '#/cwant' }, 'Do we have it on our shelf? Look it up here')
+                : null,
+            ),
             isb
               ? h(
                   'button',

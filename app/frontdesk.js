@@ -254,6 +254,29 @@
         h('div',{class:'row'}, ['Ordered','Not reordering'].map(t => h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ r.status = t === 'Ordered' ? 'ordered' : 'skip'; r.doneBy = A.me(); r.doneAt = isoDay(new Date()); A.save(); A.route(); }}, t))))))));
   });
 
+  // Round 22 (zv119 dead end, council r35): "Do we have it?" Staff had no screen with our own count (Inventory is
+  // lead and up; Title search shows vendors). The store's stock list, read-only: count, section, price. The list
+  // can be off, so the answer always says to check the shelf. Council r35: shows only count, section and retail
+  // price (never cost or vendor), and nothing can be changed here.
+  const wordsOf = t => String(t || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 1 && !/^(the|a|an|of|and|vol|by)$/.test(w));
+  A.haveIt = q => { const inv = ((S().inv || {})[S().site]) || [], qw = wordsOf(q), code = String(q || '').replace(/[^0-9xX]/g, '');
+    if (!qw.length && code.length < 8) return [];
+    return inv.filter(it => it && it.t).map(it => { if (code.length >= 8 && [it.isbn, it.sku, it.code].some(c => c && String(c).replace(/[^0-9xX]/g, '') === code)) return {it, sc:99};
+      const tw = new Set(wordsOf(it.t + ' ' + (it.a || ''))); const hit = qw.filter(w => tw.has(w) || [...tw].some(y => y.length > 3 && y.startsWith(w) && w.length > 3)).length;
+      return {it, sc:hit / qw.length}; }).filter(r => r.sc >= 0.6).sort((a, b) => b.sc - a.sc).slice(0, 5).map(r => r.it); };
+  A.haveLine = it => it.t+(it.a ? ' · '+it.a : '')+': '+((+it.have || 0) > 0 ? (+it.have)+' in stock' : '0 in stock on the list: check the shelf once')+(it.cat ? ' · '+it.cat : '')+(it.price ? ' · '+A.money(+it.price) : '');
+  function haveBox(){
+    const q = h('input',{type:'search',autocomplete:'off',placeholder:'Title, author or ISBN','aria-label':'Do we have it? Title, author or ISBN'}), out = h('div',{role:'status'});
+    const look = () => { const t = q.value.trim(); if (!t) return out.replaceChildren();
+      const r = A.haveIt(t), any = ((S().inv || {})[S().site] || []).length;
+      out.replaceChildren(!any ? h('p',{class:'small'},'The stock list isn\'t loaded on this device yet. Look the title up on the register, then check the shelf.')
+        : r.length ? h('div',null, h('ul',{class:'list'}, r.map(it => h('li',null, h('b',null,it.t), h('span',{class:'small'}, A.haveLine(it).slice(it.t.length))))),
+            h('p',{class:'small muted'},'From the store\'s stock list, not a live count: it can be a few copies off. Walk to the section and check the shelf.'+(r.length > 1 ? ' More than one match: ask which edition or volume.' : '')))
+        : h('p',{class:'small'},'Not in our stock list. Check the shelf once, then: ', A.viewOn('wantbook') ? h('a',{href:'#/wantbook'},'A book we don\'t have') : 'take their name and number', '.')); };
+    q.addEventListener('input', look); q.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); look(); } });
+    if (A.scanner) A.scanner.listen(q, code => { q.value = code; look(); });
+    return h('section',{class:'card soft','aria-label':'Do we have it?'}, h('h2',null,'🔎 Do we have it?'), h('label',{class:'f'}, 'Title, author or ISBN', q), out);
+  }
   // "Customer wants...": one door at the counter for every kind of ask, so nobody has to pick between five buttons.
   const WANTS = [['wantbook','📚','A book we don\'t have','Look it up, see how fast it can come, take their name.'],
     ['away/refund','↩️','A refund or return','Checks what you can do on your own, and tells the owner.'],
@@ -309,8 +332,9 @@
     const n = savedReqs().length;
     if (n) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/cwant',onclick:e => { e.preventDefault(); const el = document.querySelector('[aria-label="Saved requests"]'); if (el) el.scrollIntoView({block:'start'}); }}, '📋 Saved requests ('+n+') ↓')));
     const on = WANTS.filter(([k]) => A.VIEWS[k.split('/')[0]] && A.viewOn(k.split('/')[0]));
+    v.append(haveBox());
     v.append(h('div',{class:'bigtiles'}, on.map(([k, ic, t, sub]) => h('a',{class:'tile big',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},ic), h('b',null,t), h('span',{class:'small'},sub)))));
-    v.append(h('p',{class:'small muted'}, 'Have it on the shelf? Walk them to it. A special order waiting for them? Use Customer pickup.'));
+    v.append(h('p',{class:'small muted'}, 'Found it above? Walk them to the shelf. A special order waiting for them? Use Customer pickup.'));
     // Saved requests (bot playtest round 2, Dec 10: "Saved requests wait under Customer wants", but nothing was listed).
     const reqs = savedReqs();
     if (reqs.length){
