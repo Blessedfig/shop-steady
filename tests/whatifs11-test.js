@@ -80,7 +80,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(await calls() === 3, 'I need the owner counts (' + await calls() + ')');
   // The challenge-page button still counts, and once with the owner's list
   await go('#/runweek/' + id, 'staff');
-  ok(/Times the owner was needed\s*3 in all/.test(await text()), 'scorecard shows 3 in all');
+  ok(/Questions you asked\s*3 in all/.test(await text()), 'scorecard shows 3 in all');
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();

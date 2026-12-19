@@ -29,6 +29,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { SSApp.state().tier = 'manager'; location.hash = '#/clock'; SSApp.route(); }); await page.waitForTimeout(1200);
   await page.locator('main button', { hasText: 'Shared tablet? Turn on PINs for this device' }).click(); await page.waitForTimeout(400);
   ok((await shared()) === '1', 'turning PINs on marks the device shared');
+  ok(/signs out after 12 hours without use/.test(await page.locator('.toast').last().innerText()), 'round 31: the message says a shared device also signs out after 12 hours');
   await page.locator('.toast button', { hasText: 'Undo' }).last().click(); await page.waitForTimeout(400);
   ok(!(await shared()), 'Undo right away turns it off again');
   await page.evaluate(() => { localStorage.setItem('shop-steady-shared', '1'); location.hash = '#/safety'; SSApp.route(); }); await page.waitForTimeout(600);
@@ -36,6 +37,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(await off.count() === 1, 'Sign-in safety has the off switch the message points to');
   await off.click(); await page.waitForTimeout(300);
   ok(!(await shared()), 'and it turns PINs off');
+  ok(await page.locator('main .sharedcard').count() === 0 && !/This is a shared device/.test(await page.locator('main').innerText()), 'round 31: the page redraws, so the Stay signed in card agrees at once');
   // hours and pay: a waiting time fix shows
   await page.evaluate(() => { SSApp.state().tier = 'staff'; });
   await page.evaluate(() => SSApp.ownerAsk('TIME FIX: I forgot to clock in on Sat, Dec 19. I started at 10:00 AM (the app clocked me in at 2:41 PM). Please fix my start time.', false));

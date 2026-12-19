@@ -20,9 +20,10 @@
       if (marked){ const c = h('div',{class:'card sharedcard'}, h('h2',null,'This device asks for a PIN'),
         h('p',null,'It was marked as a shared tablet, so clocking in or out needs a PIN.'),
         h('button',{class:'btn ghost sm sharedoff',type:'button',onclick:() => {
-          if (!confirm('Only do this on your own phone: anyone holding it could clock in as you.')) return;
+          if (!confirm('Only do this on your own phone or computer: anyone holding it could clock in as you.')) return;
           try { localStorage.removeItem('shop-steady-shared'); } catch(e){}
-          c.replaceChildren(h('p',{role:'status'},'This is your own device again: one tap clocks you in or out, no PIN.')); }}, 'This is my own phone: stop asking for a PIN'));
+          // round 31 (council r66): redraw the whole page so the Stay signed in card agrees right away
+          toast('This is your own device again: one tap clocks you in or out, no PIN.'); A.route(); }}, 'This is my own phone or computer: stop asking for a PIN'));
         v.append(c); } }
     if (A.demo || !A.sb){
       v.append(h('div',{class:'card'}, h('h2',null,'Two-step sign-in'),

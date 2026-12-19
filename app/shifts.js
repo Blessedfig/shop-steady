@@ -214,10 +214,10 @@
     if (helpNew()) card.append(h('p',{class:'small muted'}, WHY_CLOCK+' Tap when you start working, not when you walk in.'));
     else card.append(h('details',{class:'small'}, h('summary',null,'Why this matters'), h('p',{class:'muted'}, WHY_CLOCK)));
     card.append(h('button',{class:'linkbtn small',type:'button',onclick:()=>{
-      if (!confirm('Is this a shared tablet or someone else\'s phone? It will ask for a PIN from now on, on this device only.')) return;
+      if (!confirm('Is this a shared tablet or someone else\'s phone? It will ask for a PIN from now on, on this device only. It also signs out after 12 hours without use.')) return;
       setShared(true); A.route();
       // Round 30 (zv154): one tap with no way back took Clock out away from a volunteer. Undo right here, and a real off switch on Sign-in safety.
-      A.undoToast('This device now asks for a PIN to clock in or out. Your own phone? Undo, or turn it off later under Sign-in safety (no PIN needed for that).', () => { setShared(false); A.route(); }, 60000, 'Undo'); }}, 'Shared tablet? Turn on PINs for this device'));
+      A.undoToast('This device now asks for a PIN to clock in or out, and signs out after 12 hours without use. Your own phone or computer? Undo, or turn it off later under Sign-in safety (no PIN needed for that).', () => { setShared(false); A.route(); }, 60000, 'Undo'); }}, 'Shared tablet? Turn on PINs for this device'));
     return card;
   }
   // Quick start (start.js): add a person in one step, PIN and own-phone link included. Returns 'ok' or what to fix.
@@ -634,7 +634,7 @@
         v.append(h('p',{class:'small'}, h('b',null,'No PIN yet? '), 'The owner or a manager gives you one (they set it on the Team screen). Until then, ask them to clock you in, or tell them the time you started.'));
         if (once){ if (A.demo) v.append(h('p',{class:'small muted'},'Sample PINs: 1111 or 2222 staff, 3333 manager, 9999 owner.'));
           if (markedShared() && !kioskOn()) v.append(h('p',{class:'small muted'},'This device asks for a PIN because it was marked as shared. ',
-            h('button',{class:'linkbtn small',type:'button',onclick:()=>{ if (!confirm('Only do this on your own phone: anyone holding it could clock in as you.')) return; setShared(false); A.route(); }},'This is my own phone')));
+            h('button',{class:'linkbtn small',type:'button',onclick:()=>{ if (!confirm('Only do this on your own phone or computer: anyone holding it could clock in as you.')) return; setShared(false); A.route(); }},'This is my own phone or computer')));
           else { const hint = A.clockHint(); if (hint) v.append(h('p',{class:'small muted'}, hint)); }
           return; }
         // No PIN needed: it can only add a quick note (jot.js), then it comes straight back here.

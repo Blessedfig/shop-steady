@@ -163,7 +163,7 @@
     rows.push(o.tried ? { k: 'orders', t: 'Customer orders right', v: (o.right || 0) + ' of ' + o.tried, pct: Math.min(1, (o.right || 0) / o.tried) } : { k: 'orders', t: 'Customer orders right', v: 'Not checked yet', pct: null });
     // Round 8: a question the app had no answer for is the app's gap, not the person's, so it isn't scored.
     const fixes = w.asks.filter(a => a.timefix).length, asks = w.asks.filter(a => !a.timefix), calls = asks.length, gaps = asks.filter(a => a.gap).length, late = asks.filter(a => a.day >= DAYS.length - 2 && !a.gap).length;
-    rows.push({ k: 'calls', t: 'Times the owner was needed', v: calls + ' in all · ' + late + ' on days 6 and 7' + (gaps ? ' · ' + gaps + ' the app had no answer for (not counted)' : '') + (fixes ? ' · ' + fixes + ' time fix' + (fixes === 1 ? '' : 'es') + ' sent (not counted)' : ''), pct: late || st.cur >= DAYS.length - 2 || st.finished ? Math.max(0, 1 - Math.max(0, late - w.lim.calls) * 0.2) : null,
+    rows.push({ k: 'calls', t: 'Questions you asked', v: calls + ' in all (asking on days 1 to 5 is how you learn) · ' + late + ' on days 6 and 7' + (gaps ? ' · ' + gaps + ' the app had no answer for (not counted)' : '') + (fixes ? ' · ' + fixes + ' time fix' + (fixes === 1 ? '' : 'es') + ' sent (not counted)' : ''), pct: late || st.cur >= DAYS.length - 2 || st.finished ? Math.max(0, 1 - Math.max(0, late - w.lim.calls) * 0.2) : null,
       note: 'Ask as much as you like on days 1 to 5: that is how anyone learns, and every question shows the owner what to write down. Only days 6 and 7 are scored, to show how much less the owner is needed by the end.' });
     const lessons = COURSES.filter(c => trained(c)(ctx)).length + (cashOk(ctx) ? 1 : 0);
     rows.push({ k: 'lessons', t: 'Lesson checks passed', v: lessons + ' of ' + (COURSES.length + 1), pct: lessons / (COURSES.length + 1) });
@@ -333,7 +333,7 @@
       h('p', { class: 'rw-head' }, sc.solo ? '✅ Ran the store alone' : '⏳ Solo day not passed yet'),
       h('table', { class: 'rw-score' }, h('tbody', null, sc.rows.map(r => h('tr', null, h('th', { scope: 'row' }, r.t), h('td', null, r.v),
         h('td', null, r.pct == null ? '' : h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.round(100 * r.pct) + '%' }))))))),
-      h('p', { class: 'small muted' }, 'The grade averages the scored rows. There is no ranking against other people: the only race is against needing the owner. ',
+      h('p', { class: 'small muted' }, 'The grade averages the scored rows. There is no ranking against other people. Questions never lower the grade on days 1 to 5. ',
         sc.rows.find(r => r.k === 'calls').note));
   }
   function rooms(p) {
