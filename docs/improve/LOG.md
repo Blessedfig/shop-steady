@@ -256,3 +256,10 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: second card is the exact rest shown; decline = retry or another way; explicit no-button fallback (two separate sales, say which); add "each pay half". Built.
 - Built: RING.twocards + 4th tab (#/ringup/twocards opens it), Ask route before the cash+card one, payhint on Need a decision? search. Test twocards19 (CI). sw v189.
 - Next: scorecard "What-ifs not tried" after 5 of 5 (zv90, reproduce); "Starter answer" line wording for staff (zv88).
+
+### Dec 19 (app day, fix 6): practice score lost without Finish
+- Evidence: zv90 (round 14) got 5 of 5 in What-ifs, but the week scorecard said "What-ifs not tried". Reproduced: the score was saved only on Finish.
+- Proposal: save the room's score when the last answer is in; Finish still shows results.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: count the try once; keep the best and say so; show "Score saved" at the last answer. Built.
+- Built: runweek keep() called from the last reveal and from finish; "✓ Score saved to your week" chip; scorecard "What-ifs best N of 5". Test roomkeep19 (fails before the fix). sw v190.
+- Next: "Starter answer" label wording for staff (zv88); $0 price scan starter; spill starter.

@@ -163,7 +163,7 @@
     rows.push({ k: 'lessons', t: 'Lesson checks passed', v: lessons + ' of ' + (COURSES.length + 1), pct: lessons / (COURSES.length + 1) });
     const rc = w.rooms.closing || {}, rw = w.rooms.whatifs || {};
     const rp = [rc.best != null ? rc.best / 5 : null, rw.best != null ? rw.best / 5 : null].filter(x => x != null);
-    rows.push({ k: 'rooms', t: 'Practice rooms', v: (rc.best != null ? 'Closing Time ' + rc.best + '★' : 'Closing Time not tried') + ' · ' + (rw.best != null ? 'What-ifs ' + rw.best + ' of 5' : 'What-ifs not tried'), pct: rp.length ? rp.reduce((a, b) => a + b, 0) / rp.length : null });
+    rows.push({ k: 'rooms', t: 'Practice rooms', v: (rc.best != null ? 'Closing Time ' + rc.best + '★' : 'Closing Time not tried') + ' · ' + (rw.best != null ? 'What-ifs best ' + rw.best + ' of 5' : 'What-ifs not tried'), pct: rp.length ? rp.reduce((a, b) => a + b, 0) / rp.length : null });
     rows.push({ k: 'helped', t: 'Customers helped', v: String(helpedTotal(p)), pct: null });
     const graded = rows.filter(r => r.pct != null), avg = graded.length ? graded.reduce((n, r) => n + r.pct, 0) / graded.length : 0;
     const grade = avg >= 0.9 ? 'A' : avg >= 0.8 ? 'B' : avg >= 0.7 ? 'C' : 'Still learning';
@@ -415,12 +415,12 @@
     const g = run[id] = run[id] && (!run[id].won || Date.now() - run[id].wonAt < 5 * 60000) ? run[id] : { i: 0, stars: 5, right: 0, start: Date.now(), hints: {}, picked: [], answered: {} };
     const p = myWeek();
     v.append(head('Practice room', room.ic + ' ' + room.t, room.story));
-    v.append(h('p', { class: 'small muted' }, 'Made-up numbers, nothing real changes. ' + (id !== 'whatifs' ? 'Stars: ' + '★'.repeat(g.stars) + '☆'.repeat(5 - g.stars) + ' · a hint costs one.' : 'Right so far: ' + g.right + ' of ' + Object.keys(g.answered).length + '.')));
+    v.append(h('p', { class: 'small muted' }, 'Made-up numbers, nothing real changes. ' + (id !== 'whatifs' ? 'Stars: ' + '★'.repeat(g.stars) + '☆'.repeat(5 - g.stars) + ' · a hint costs one.' : 'Right so far: ' + g.right + ' of ' + Object.keys(g.answered).length + '.')), g.won && p ? h('span', { class: 'chip calm rw-saved' }, '✓ Score saved to your week') : null);
     if (g.i >= room.locks.length) return finish(v, id, room, g, p);
     const L = room.locks[g.i], card = h('div', { class: 'card rw-lock' }, h('span', { class: 'eyebrow' }, (id === 'closing' ? 'Lock ' : id === 'sale' ? 'Step ' : 'What-if ') + (g.i + 1) + ' of ' + room.locks.length), h('h2', null, L.t), h('p', null, L.q));
     const done = g.answered[g.i];
     const next = () => { g.i++; A.route(); };
-    const reveal = good => { g.answered[g.i] = good ? 'right' : 'wrong'; if (good) g.right++; A.route(); };
+    const reveal = good => { g.answered[g.i] = good ? 'right' : 'wrong'; if (good) g.right++; if (g.i + 1 >= room.locks.length && (good || id === 'whatifs')) keep(id, g, p); A.route(); };
     const picks = g.pick = g.pick || {};
     if (done && L.why) {
       // Round 11 (zv62): the choices stay on screen after a pick, marked, each with its own reason.
@@ -454,7 +454,9 @@
       : h('button', { class: 'btn quiet sm', type: 'button', onclick: () => { g.hints[g.i] = true; g.stars = Math.max(1, g.stars - 1); A.route(); } }, '💡 Hint from ' + WHO[L.hint[0]] + ' (costs a star)'));
     v.append(card);
   }
-  function finish(v, id, room, g, p) {
+  // Record a finished room in the week. Called when the last answer is in, not only on Finish (round 14, zv90: "5 of 5"
+  // on screen, but the scorecard said "What-ifs not tried" because Finish was never tapped).
+  function keep(id, g, p) {
     const secs = Math.round((Date.now() - g.start) / 1000), best = id !== 'whatifs' ? g.stars : g.right;
     const fresh = !g.won;
     if (fresh) { g.won = true; g.wonAt = Date.now(); g.secs = secs; }
@@ -464,6 +466,9 @@
       if (fresh || !(r.best >= best) || !r.at || Date.parse(r.at) < g.wonAt - 1000) {
         if (fresh || !r.at || Date.parse(r.at) < g.wonAt - 1000) { r.at = new Date(g.wonAt).toISOString(); r.tries = (r.tries || 0) + 1; }
         r.best = Math.max(r.best || 0, best); r.secs = r.secs ? Math.min(r.secs, g.secs) : g.secs; A.save(); } }
+  }
+  function finish(v, id, room, g, p) {
+    keep(id, g, p);
     const mins = Math.floor(g.secs / 60) + ':' + String(g.secs % 60).padStart(2, '0');
     v.append(h('div', { class: 'card rw-win' + (id === 'closing' ? ' rw-dark' : '') }, h('h2', null, id === 'closing' ? '🌙 Lights out.' : id === 'sale' ? '🧾 First sale, done right.' : (g.right >= 4 ? '⚡ Handled.' : '⚡ Good practice.')),
       h('p', null, id === 'sale' ? 'Right total, right change, counted back so nobody can argue, a scam stopped and a return handled kindly. The real register\'s buttons are on the store\'s register guide; the thinking is the same.' : id === 'closing' ? 'The drawer\'s right, Lori gets her call, the reorder makes money, everyone\'s safe and the alarm is set. The store is ready for tomorrow.'
