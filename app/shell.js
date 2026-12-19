@@ -379,6 +379,9 @@
     // A sync redraw (sync.js) keeps what someone typed but hadn't saved yet (round 3: a box's sender, typed then
     // the button tapped, came out as "Box with no order yet").
     const typed = same && window.SSApp.keepTyped ? typedNow(main) : null; window.SSApp.keepTyped = false;
+    // Round 28 (zv145, council r56): a background sync redraw closed the open "A hold?" box under a big-font phone user,
+    // so Save as a hold seemed to do nothing. Boxes marked data-keepopen stay open across a redraw of the same screen.
+    const openBoxes = same ? [...main.querySelectorAll('[data-keepopen]')].filter(b => !b.hidden).map(b => b.dataset.keepopen) : [];
     // Round 22 (zv120, keyboard only, council r36): a redraw of the same screen dropped keyboard focus to the top
     // (13 Tabs back to "Helped a customer"). Keep it on the same button, or the one in its place.
     const focusWas = same ? focusNow(main) : null;
@@ -416,6 +419,7 @@
     lastHash = location.hash;
     if (keep) reopen(main, keep);
     if (typed) putTyped(main, typed);
+    openBoxes.forEach(k => { const b = main.querySelector('[data-keepopen="'+k+'"]'); if (b && b.hidden){ if (b.reopen) b.reopen(); else b.hidden = false; } });
     if (focusWas) putFocus(main, focusWas);
     window.scrollTo(0, same ? y : 0);
     if (same) setTimeout(() => { main.style.minHeight = ''; }, back ? 4000 : 2000); else main.style.minHeight = '';

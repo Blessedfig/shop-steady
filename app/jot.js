@@ -213,7 +213,7 @@
   };
   A.holdTitle = holdTitle;
   // The hold choice, shared by the Today box and the More room page. vals() gives [text, name, contact].
-  function holdAsk(vals, after, no) {
+  function holdAsk(vals, after, no, keepKey) {
     // Council r34: show the date read from the words (or the store's limit) and let them fix it before saving.
     const localToday = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     const until = h('input', { type: 'date', 'aria-label': 'Hold until' }),
@@ -232,7 +232,7 @@
     const noPh = h('input', { type: 'checkbox' });
     const el = h(
       'div',
-      { class: 'msg', role: 'status', hidden: true },
+      { class: 'msg', role: 'status', hidden: true, 'data-keepopen': keepKey || 'hold' },
       h(
         'p',
         null,
@@ -328,9 +328,12 @@
             ? 'Read from what you typed: check the date. '
             : 'No date typed: the store keeps holds up to ' + max + ' days. ') +
             (long
-              ? "That date is past the store's " +
-                max +
-                '-day hold limit: ask for a deposit, or a shorter date, or ask the owner. '
+              ? +dep.value > 0
+                ? // round 28 (zv145): the warning stayed after the deposit was typed
+                  "Past the store's " + max + '-day hold limit, with a deposit: OK. '
+                : "That date is past the store's " +
+                  max +
+                  '-day hold limit: ask for a deposit, or a shorter date, or ask the owner. '
               : '') +
             (+dep.value > 0
               ? 'Deposit read as $' +
@@ -360,6 +363,17 @@
       say();
       el.hidden = false;
       el.querySelector('.row button').focus();
+    };
+    // After a redraw (shell.js): open again with what was typed in the box itself kept, not read again from the words.
+    el.reopen = () => {
+      const had = [hn, hp, until, dep].map(x => x.value),
+        f = document.activeElement;
+      el.show();
+      [hn, hp, until, dep].forEach((x, i) => {
+        if (had[i] !== '') x.value = had[i];
+      });
+      dep.oninput();
+      if (f && f !== document.body && f.isConnected) f.focus({ preventScroll: true });
     };
     return el;
   }
@@ -520,10 +534,11 @@
         askHold.hidden = true;
         go();
       },
+      'hold-today',
     );
     const ask = h(
       'div',
-      { class: 'msg', role: 'status', hidden: true },
+      { class: 'msg', role: 'status', hidden: true, 'data-keepopen': 'md-today' },
       h(
         'p',
         null,
@@ -794,7 +809,7 @@
     let plainOk = false;
     const ask = h(
       'div',
-      { class: 'msg', role: 'status', hidden: true },
+      { class: 'msg', role: 'status', hidden: true, 'data-keepopen': 'md-page' },
       h(
         'p',
         null,
@@ -839,6 +854,7 @@
         askHold.hidden = true;
         save();
       },
+      'hold-page',
     );
     const save = () => {
       if ((holdMode || HOLD.test(what.value)) && !holdNo && !plainOk && what.value.trim()) {

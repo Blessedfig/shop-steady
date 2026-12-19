@@ -94,7 +94,8 @@
     if (OWNER_ONLY.includes(k) && A.myRole !== 'owner') return false;
     return shareable(k); }
   const waiting = () => sb ? SHARED.filter(mine).length : 0;
-  const typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button'; };
+  // Council r56: an open "A hold?"-style box (data-keepopen) also waits, so a background sync never redraws under it.
+  const typing = () => { const a = document.activeElement; return (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button') || [...document.querySelectorAll('main [data-keepopen]')].some(b => !b.hidden); };
   let rerender = false;
   function refresh(){ if (typing()){ rerender = true; return; } rerender = false; A.keepTyped = true; A.fillSwitchers(); A.route(); } // keepTyped: shell.js puts back what was typed
   document.addEventListener('focusout', () => setTimeout(() => { if (rerender && !typing()) refresh(); }, 300));
