@@ -140,6 +140,7 @@
     'intake.js',
     'stack.js',
     'pricelook.js',
+    'rapid.js',
     'talkorder.js',
     'reorder.js',
     'reinvest.js',

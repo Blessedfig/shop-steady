@@ -3,6 +3,8 @@
 // mode "stack": a photo of a stack of used books a customer brings to the counter -> each book in it, for app/stack.js;
 // mode "searchshot": a screenshot of a web or AI search a customer shows at the counter -> the books named in it, for app/wantbook.js;
 // mode "item": a photo of one book or product (cover, spine, back or label) -> what it is, for the price checker app/pricelook.js;
+// mode "book": a still from the live camera in Rapid intake (app/rapid.js): which side is showing, the title, the year,
+//   the printing line and any printed ISBN, so the app can coach ("open to the copyright page") and price it;
 // mode "receipt": a photo of one store receipt -> the fields of the expense form, for app/receiptread.js)
 // turn a document's text (distributor invoice, packing slip,
 // publisher catalog, consignment agreement list, vendor price sheet) into structured inventory rows.
@@ -279,6 +281,52 @@ const ITEM_SCHEMA = {
     note: { type: "string" },
   },
 };
+// mode "book": one still from the live camera while someone works through a box of used books (app/rapid.js). Like
+// "item", plus which side is showing (so the app can say "open to the copyright page") and the printing clues on a
+// copyright page. It never prices: the app prices from Shopify, the catalog and the store's own rules.
+const BOOK_SYSTEM = `You read one still from a camera pointed at ONE used book a bookseller is pricing. Say what is showing
+and what is printed, so the shop can identify the exact edition. Give: side ("front", "back", "spine", "copyright" for the
+copyright or title-page verso, "inside" for any other page, "none" if no book is visible), title (as printed, "" if none is
+readable), author ("" if not printed), publisher ("" if not printed), year (4 digits only if a publication or copyright
+year is printed; on a copyright page use the latest printing date shown, else the copyright year; else ""), edition (words
+printed such as "First Edition", "First Printing", "Book Club Edition", "Mass Market"; else ""), number_line (the printer's
+key exactly as printed, e.g. "10 9 8 7 6 5 4 3 2 1", else ""), isbn (only if every digit is printed and readable, no
+dashes, else ""), printed_price (digits only like "7.99" if a cover price is printed, else ""), sure ("high" when the title
+is clearly readable, "medium" from partial text, "low" when mostly a guess), seen (the exact words you can read, under 120
+characters, so a person can check you) and note (one short tip if it was hard to read, else "").
+Never invent an ISBN, year, edition, number line or price: the shop prices from what you say. Never judge what it is worth.`;
+const BOOK_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "side",
+    "title",
+    "author",
+    "publisher",
+    "year",
+    "edition",
+    "number_line",
+    "isbn",
+    "printed_price",
+    "sure",
+    "seen",
+    "note",
+  ],
+  properties: {
+    side: { type: "string", enum: ["front", "back", "spine", "copyright", "inside", "none"] },
+    title: { type: "string" },
+    author: { type: "string" },
+    publisher: { type: "string" },
+    year: { type: "string" },
+    edition: { type: "string" },
+    number_line: { type: "string" },
+    isbn: { type: "string" },
+    printed_price: { type: "string" },
+    sure: { type: "string", enum: ["high", "medium", "low"] },
+    seen: { type: "string" },
+    note: { type: "string" },
+  },
+};
 // mode "searchshot": a phone screenshot of a search (Google, an AI answer, Amazon, Goodreads) that a customer shows at the
 // counter -> every distinct book it names. A person picks the edition afterwards; the app looks up ISBNs itself.
 const SHOT_SYSTEM = `You read a screenshot of a search result that a bookstore customer is showing to staff. List every distinct
@@ -423,7 +471,7 @@ Deno.serve(async req => {
   // daily limit per person (supabase/secure.sql): a stolen or runaway login can't run up the AI bill
   const { data: take, error: takeErr } = await db.rpc("ai_take", {
     p_kind:
-      body.mode === "shelf" || body.mode === "stack" || body.mode === "item"
+      body.mode === "shelf" || body.mode === "stack" || body.mode === "item" || body.mode === "book"
         ? "shelf"
         : body.mode === "receipt"
           ? "receipt"
@@ -544,6 +592,68 @@ Deno.serve(async req => {
         edition: clip(x.edition, 60),
         isbn: isbn && isbnOk(isbn) ? isbn : "",
         upc: upc.length >= 8 && upc.length <= 14 ? upc : "",
+        printed_price: pp > 0 && pp < 10000 ? pp : null,
+        sure: ["high", "medium", "low"].includes(x.sure) ? x.sure : "low",
+        seen: clip(x.seen, 140),
+        note: clip(x.note, 200),
+      });
+    } catch (e) {
+      if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
+      if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
+      if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
+      if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);
+      return json({ error: "server" }, 500);
+    }
+  }
+  if (body.mode === "book") {
+    // Any team member: it only reads the still. Counts toward the same daily photo limit as shelf, stack and item photos.
+    if (!img) return json({ error: "no-input" }, 400);
+    try {
+      // deno-lint-ignore no-explicit-any
+      const params: any = {
+        model: MODEL,
+        max_tokens: 2000,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: { effort: "low", format: { type: "json_schema", schema: BOOK_SCHEMA } },
+        system: [{ type: "text", text: BOOK_SYSTEM, cache_control: { type: "ephemeral" } }],
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "image", source: { type: "base64", media_type: `image/${img[1]}`, data: img[2] } },
+              { type: "text", text: "Which side of the book is showing, and what is printed on it?" },
+            ],
+          },
+        ],
+      };
+      const res = await client.beta.messages.create(params);
+      if (res.stop_reason === "refusal") return json({ error: "refused" }, 422);
+      const block = res.content.find(b => b.type === "text");
+      if (!block) return json({ error: "no-output" }, 502);
+      // deno-lint-ignore no-explicit-any
+      const x: any = JSON.parse((block as any).text);
+      const clip = (v: unknown, n: number) =>
+        unprivate(
+          String(v ?? "")
+            .replace(/[\u0000-\u001f]/g, " ")
+            .trim()
+            .slice(0, n),
+        );
+      const isbn = clip(x.isbn, 20).replace(/[\s-]/g, "");
+      const pp = Number(String(x.printed_price ?? "").replace(/[^0-9.]/g, ""));
+      return json({
+        side: ["front", "back", "spine", "copyright", "inside", "none"].includes(x.side) ? x.side : "none",
+        title: clip(x.title, 160),
+        author: clip(x.author, 80),
+        publisher: clip(x.publisher, 60),
+        year: /^\d{4}$/.test(String(x.year)) ? String(x.year) : "",
+        edition: clip(x.edition, 60),
+        number_line: clip(x.number_line, 60)
+          .replace(/[^0-9 ]/g, " ")
+          .replace(/\s+/g, " ")
+          .trim(),
+        isbn: isbn && isbnOk(isbn) ? isbn : "",
         printed_price: pp > 0 && pp < 10000 ? pp : null,
         sure: ["high", "medium", "low"].includes(x.sure) ? x.sure : "low",
         seen: clip(x.seen, 140),

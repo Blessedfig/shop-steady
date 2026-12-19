@@ -245,12 +245,13 @@
     m.books.unshift(b); A.save(); return b;
   }
   // From "Price used books": a book set aside for a closer look moves here with what staff saw.
-  A.intakeFromUsed = l => {
-    const m = M(), had = m.books.find(b => b.fromUsed === l.id); if (had){ open = had.id; goIntake(); return; }
+  // o.stay: add it without leaving the screen you're on (Rapid intake keeps the camera running).
+  A.intakeFromUsed = (l, o) => {
+    const stay = o && o.stay, m = M(), had = m.books.find(b => b.fromUsed === l.id); if (had){ open = had.id; if (!stay) goIntake(); return; }
     const why = [l.lookWhy, (l.look || []).join(', ')].filter(Boolean).join(' · ');
     const b = newBook({title:l.title || '', author:l.author || '', isbn:l.isbn || '', year:l.year || '', fromUsed:l.id, cost:l.cost == null ? '' : l.cost,
       signed:(l.look || []).includes('signed') ? 'Signed (unverified)' : '', firstEd:(l.look || []).includes('first') ? 'Unconfirmed' : '', notes:why ? 'From Price used books: ' + why : ''});
-    open = b.id; goIntake();
+    open = b.id; if (!stay) goIntake();
   };
   const goIntake = () => { if (location.hash === '#/intake') A.route(); else location.hash = '#/intake'; };
 
