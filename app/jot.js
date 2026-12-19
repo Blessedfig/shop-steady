@@ -262,6 +262,8 @@
                 hold: true,
                 holdUntil: u,
                 ...(paid > 0 ? { paid } : {}),
+                // council r52: cash taken after count-out sits in an envelope; the owner's list says so
+                ...(paid > 0 && A.afterCountOut && A.afterCountOut() ? { envelope: true } : {}),
                 ...(!ph2 ? { noContact: true } : {}),
               });
               if (!s) return;
@@ -278,7 +280,8 @@
                   (paid > 0
                     ? ' Ring the $' +
                       paid.toFixed(2) +
-                      ' on the register as a deposit (Ring up a sale > Take a deposit).'
+                      ' on the register as a deposit (Ring up a sale > Take a deposit).' +
+                      (A.afterCountOut ? A.afterCountOut() : '')
                     : '') +
                   ' Find it under Customer pickup.',
               );
@@ -313,7 +316,10 @@
                 '-day hold limit: ask for a deposit, or a shorter date, or ask the owner. '
               : '') +
             (+dep.value > 0
-              ? 'Deposit read as $' + (+dep.value).toFixed(2) + ': check it.'
+              ? 'Deposit read as $' +
+                (+dep.value).toFixed(2) +
+                ': check it.' +
+                (A.afterCountOut ? A.afterCountOut() : '')
               : 'No deposit read. Took one? Type it.'),
           long && A.addDays
             ? h(
@@ -1184,7 +1190,12 @@
                 { class: 'msg' },
                 'Hold: it is on our shelf, behind the counter' +
                   (x.holdUntil ? ' until ' + A.fmtDate(x.holdUntil) : '') +
-                  (x.paid ? ', $' + (+x.paid).toFixed(2) + ' deposit taken' : '') +
+                  (x.paid
+                    ? ', $' +
+                      (+x.paid).toFixed(2) +
+                      ' deposit taken' +
+                      (x.envelope ? ' (in an envelope, after count-out)' : '')
+                    : '') +
                   '. Not an order.',
               )
             : null,
@@ -1234,7 +1245,12 @@
                 'p',
                 { class: 'small' },
                 [
-                  x.paid ? '$' + (+x.paid).toFixed(2) + ' deposit taken' : '',
+                  x.paid
+                    ? '$' +
+                      (+x.paid).toFixed(2) +
+                      ' deposit taken' +
+                      (x.envelope ? ' (cash in an envelope: taken after count-out)' : '')
+                    : '',
                   x.needBy ? 'needed by ' + A.fmtDate(x.needBy) : '',
                 ]
                   .filter(Boolean)

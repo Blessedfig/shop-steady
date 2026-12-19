@@ -180,6 +180,8 @@ jobs:
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/calmcount26-test.js
       - name: Title carries to the order form and Waiting for an OK shows phone and deposit (round 26)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/titlecarry26-test.js
+      - name: Cash after count-out goes in an envelope and clocked-out ticks ask to clock in (round 27)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/aftercount27-test.js
       - name: Safekeeping (sign-out wipe, undo, backups, change log screens)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/safekeep-app-test.js
       - name: Backup and restore tools

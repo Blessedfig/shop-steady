@@ -1601,6 +1601,16 @@
   }
 
   // store mode: drawer status under the clock card
+  // Round 27 (zv139, council r52): cash taken after the drawer was counted out would make the next count over.
+  // Returns the extra words for a deposit message, or '' while a drawer is open (or none was counted today).
+  A.afterCountOut = () => {
+    const t = (S().till && S().till.sites && S().till.sites[S().site]) || {},
+      ss = t.sessions || [];
+    if (ss.some(x => !x.closeAt)) return '';
+    const today = dayStart();
+    if (!ss.some(x => x.closeAt && x.closeAt >= today)) return '';
+    return ' The drawer is already counted out today: ring it on the register, but put the cash in an envelope (name, amount, date) next to the deposit envelope, not in the drawer.';
+  };
   A.tillCard = who => {
     const o = openSession(),
       st = T();

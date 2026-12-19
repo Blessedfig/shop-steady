@@ -2037,7 +2037,7 @@
             { class: 'small' },
             'Ring it up on the register as a deposit (',
             h('a', { href: '#/ringup/deposit' }, 'deposit steps'),
-            '), then write what they paid here.',
+            '), then write what they paid here.' + (A.afterCountOut ? A.afterCountOut() : ''),
           )
         : null,
       h('label', { class: 'f' }, 'Deposit taken ($)', got),
