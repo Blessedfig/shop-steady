@@ -298,3 +298,9 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES (say who/how; screen the customer can see or paper; sweep all speech-only steps; re-test with a Deaf persona). Built; big-text "Show the customer" button went to the ideas list.
 - Built: runweek day 1/5 wording, practice room order steps, counter-data cash lesson, till.js count-back. Test deafwords19 (+ runweek-test strings). sw v196.
 - Next: Day 7 "what's left" short list + day names on "What you did alone" boxes (zv92-94).
+
+### Dec 19 (app day, fix 13): week page opens with what's left
+- Evidence: zv92, zv93, zv94 found "what's left" only at the bottom of a 5,400px page; the pass rule repeated 5 times; 5 unnamed "I did it alone" boxes.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES (very top, jumpable heading, done state; rule once; day in accessible names). Built.
+- Built: runweek leftCard (first card), daysCard rule once + ids, "I did Day N alone" + labels. Test weekleft19. sw v197.
+- Next: bot round 16 (zv95+) re-testing fixes 9-13.

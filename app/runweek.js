@@ -180,6 +180,7 @@
     const list = weekPlans(), pick = A.param() && list.find(p => p.id === A.param());
     const p = pick || myWeek();
     v.append(head('Training', 'Run the store in a week', 'One part of the store a day, a check to pass each day, and on day 7 you run it alone. Pass it and anyone you hand the store to can do the same.'));
+    if (p) v.append(leftCard(p));
     v.append(h('div', { class: 'card rw-test' }, h('b', null, 'The test: '), 'if someone coming in with no experience can run the store with this app, the store no longer depends on one person.'));
     if (p) planCard(v, p);
     else if (!isMgr()) v.append(h('div', { class: 'card' }, h('p', null, 'Nobody has started a week here yet. Ask a manager to start one for you, or try a practice room now: nothing real changes.'), rooms(null)));
@@ -250,14 +251,25 @@
     if (row && row.parentNode) row.after(box); else v.prepend(box);
     box.scrollIntoView({ block: 'center' }); why.focus();
   }
+  // Round 15 (council r13): what's left before the solo day, first on the page, one line per day (zv92-94 found it only
+  // in the scorecard at the bottom of a long page).
+  function leftCard(p) {
+    const left = DAYS.map((d, i) => ({ d, i })).filter(x => !passed(p, x.i));
+    const go = i => e => { e.preventDefault(); const el = document.getElementById('rw-day-' + (i + 1)); if (el) { el.scrollIntoView({ block: 'start' }); el.focus({ preventScroll: true }); } };
+    return h('section', { class: 'card rw-left', 'aria-labelledby': 'rw-left-h' }, h('h2', { id: 'rw-left-h' }, 'Before you run the store alone'),
+      left.length ? h('ol', null, left.map(x => h('li', null, h('a', { href: '#rw-day-' + (x.i + 1), onclick: go(x.i) }, 'Day ' + (x.i + 1) + ': ' + x.d.t))))
+        : h('p', null, h('b', null, '✓ All days passed. '), 'You can run the store alone.'));
+  }
   function daysCard(p) {
     const w = wk(p);
-    return h('div', { class: 'card' }, h('h2', null, 'Daily checks'), h('ol', { class: 'rw-days' }, DAYS.map((d, i) => {
+    return h('div', { class: 'card', id: 'rw-checks' }, h('h2', null, 'Daily checks'),
+      h('p', { class: 'small' }, 'How a day passes: a manager watches you do it once. Working alone? Tap "I did Day N alone" under that day. The owner checks the record and signs it off.'),
+      h('ol', { class: 'rw-days' }, DAYS.map((d, i) => {
       const ok = passed(p, i), rec = w.pass[i] || {};
       const left = ok ? [] : (R.status(p).days[i] || { left: [] }).left;
-      const li = h('li', { class: ok ? 'done' : null }, h('b', null, (ok ? '✓ ' : '') + 'Day ' + (i + 1) + ': ' + d.t), h('p', { class: 'small muted' }, d.pass),
+      const li = h('li', { class: ok ? 'done' : null, id: 'rw-day-' + (i + 1), tabindex: '-1' }, h('b', null, (ok ? '✓ ' : '') + 'Day ' + (i + 1) + ': ' + d.t), h('p', { class: 'small muted' }, d.pass),
         ok ? null : h('p', { class: 'small' }, h('b', null, 'Still to do: '), left.length ? left.map(t => t.t).join(' · ') + '. ' : '',
-          d.solo ? 'The owner grades the solo day at close.' : d.auto ? 'Get 4 of 5 right in What-ifs.' : (left.length ? 'Then ' : '') + 'a manager watches once and marks it passed, or, working alone, tap "I did it alone" and the owner signs it off later from the record.'),
+          d.solo ? 'The owner grades the solo day at close.' : d.auto ? 'Get 4 of 5 right in What-ifs.' : (left.length ? 'Then ' : '') + 'a manager watches, or tap "I did Day ' + (i + 1) + ' alone".'),
         rec.note ? h('p', { class: 'small' }, '“' + rec.note + '” · ' + (rec.by || '')) : null,
         ok && d.skills && isMgr() ? h('p', { class: 'small' }, 'Sign off ', h('a', { href: '#/skills' }, d.skills.map(k => (A.skills && (A.skills.TASKS.find(t => t[0] === k) || [])[1]) || k).join(', ')), ' at "I can do it".') : null);
       if (isMgr() && !d.solo && !d.auto) li.append(passForm(p, i));
@@ -267,11 +279,11 @@
   // Round 4 bots (5 of 8) worked alone: every daily check needed a manager watching, so nobody could finish a day.
   // Now the person says what they did; the owner checks it against the record (drawer, checklist ticks) and signs off.
   function selfForm(p, i) {
-    const w = wk(p), note = h('input', { maxlength: '200', placeholder: 'What you did, in a few words', 'aria-label': 'What you did alone' });
+    const w = wk(p), note = h('input', { maxlength: '200', placeholder: 'What you did, in a few words', 'aria-label': 'What you did alone on Day ' + (i + 1) });
     return h('div', { class: 'rw-pass' }, h('div', { class: 'row' }, note, h('button', { class: 'btn quiet sm', type: 'button', onclick: () => {
       if (!note.value.trim()) return toast('Write a few words about what you did.');
       w.pass[i] = { ok: false, self: true, note: note.value.trim(), by: String(p.who || '').split(' ')[0], at: new Date().toISOString() };
-      A.save(); toast('Sent for sign-off. The owner checks it against the record.'); A.route(); } }, 'I did it alone')));
+      A.save(); toast('Sent for sign-off. The owner checks it against the record.'); A.route(); } }, 'I did Day ' + (i + 1) + ' alone')));
   }
   function passForm(p, i) {
     const w = wk(p), rec = w.pass[i] || {}, d = DAYS[i];
