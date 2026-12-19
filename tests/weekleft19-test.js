@@ -41,6 +41,15 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // Round 16 (council r14): Day 5's numbers job goes where staff can see numbers (Cash drawer), with a no-manager fallback.
   const wnum = await page.evaluate(() => { const t = SSApp.runWeek.DAYS[4].tasks.find(x => x.id === 'wnum'); return t && { href: t.href, why: t.why }; });
   ok(wnum && wnum.href === '#/till' && /count out first/.test(wnum.why) && /No manager around\? Share the cash sales alone/.test(wnum.why), 'Day 5 numbers job opens Cash drawer, with a no-manager fallback');
+  // Round 16 (council r17): one state on both pages. Pass Day 6's check (What-ifs) with its jobs not all done.
+  await page.evaluate(() => { const p = SSApp.runWeek.myWeek(); SSApp.runWeek.wk(p).rooms.whatifs = { best: 5, at: new Date().toISOString(), tries: 1 }; SSApp.save(); location.hash = '#/runweek/' + p.id; SSApp.route(); });
+  await page.waitForTimeout(400);
+  const l6 = await page.locator('main .rw-left li', { hasText: 'Day 6' }).innerText().catch(() => '');
+  ok(/Day check passed ✓ · Jobs left: /.test(l6), 'week page: Day 6 says day check passed and which jobs are left: ' + l6);
+  ok(/Day check passed ✓ · Jobs left/.test(await page.locator('#rw-day-6').innerText()), 'Daily checks: Day 6 lists the jobs left too');
+  await page.evaluate(() => { location.hash = '#/ramp'; SSApp.route(); }); await page.waitForTimeout(400);
+  const r6 = await page.locator('main details.rampday', { hasText: 'Day 6' }).locator('summary').innerText();
+  ok(/Day check passed ✓ · Jobs: \d of \d done/.test(r6), 'First days: Day 6 shows the same day check, then jobs: ' + r6.replace(/\n/g, ' '));
   await shot('weekleft19');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();

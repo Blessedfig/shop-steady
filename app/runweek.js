@@ -255,11 +255,16 @@
   // Round 15 (council r13): what's left before the solo day, first on the page, one line per day (zv92-94 found it only
   // in the scorecard at the bottom of a long page).
   function leftCard(p) {
-    const left = DAYS.map((d, i) => ({ d, i })).filter(x => !passed(p, x.i));
+    const jobs = i => ((R.status(p).days[i] || { left: [] }).left || []).map(t => t.t);
+    const left = DAYS.map((d, i) => ({ d, i, jobs: jobs(i), ok: passed(p, i) })).filter(x => !x.ok || x.jobs.length);
+    const need = left.filter(x => !x.ok);
     const go = i => e => { e.preventDefault(); const el = document.getElementById('rw-day-' + (i + 1)); if (el) { el.scrollIntoView({ block: 'start' }); el.focus({ preventScroll: true }); } };
     return h('section', { class: 'card rw-left', 'aria-labelledby': 'rw-left-h' }, h('h2', { id: 'rw-left-h' }, 'Before you run the store alone'),
-      left.length ? h('ol', null, left.map(x => h('li', null, h('a', { href: '#rw-day-' + (x.i + 1), onclick: go(x.i) }, 'Day ' + (x.i + 1) + ': ' + x.d.t))))
-        : h('p', null, h('b', null, '✓ All days passed. '), 'You can run the store alone.'));
+      h('p', { class: 'small' }, 'Each day has a day check (what passes it) and jobs (the way there). The solo day needs every day check passed; do the jobs too.'),
+      left.length ? h('ol', null, left.map(x => h('li', null, h('a', { href: '#rw-day-' + (x.i + 1), onclick: go(x.i) }, 'Day ' + (x.i + 1) + ': ' + x.d.t),
+        h('span', { class: 'small' }, x.ok ? ' · Day check passed ✓ · Jobs left: ' + x.jobs.join(', ') : ' · Day check not passed yet' + (x.d.auto ? ': get 4 of 5 in What-ifs' : '') + (x.jobs.length ? ' · Jobs left: ' + x.jobs.length : '')))))
+        : null,
+      !need.length ? h('p', null, h('b', null, '✓ All day checks passed. '), left.length ? 'Finish the jobs left above, then you can run the store alone.' : 'You can run the store alone.') : null);
   }
   function daysCard(p) {
     const w = wk(p);
@@ -267,9 +272,9 @@
       h('p', { class: 'small' }, 'How a day passes: a manager watches you do it once. Working alone? Tap "I did Day N alone" under that day. The owner checks the record and signs it off.'),
       h('ol', { class: 'rw-days' }, DAYS.map((d, i) => {
       const ok = passed(p, i), rec = w.pass[i] || {};
-      const left = ok ? [] : (R.status(p).days[i] || { left: [] }).left;
+      const left = (R.status(p).days[i] || { left: [] }).left || [];
       const li = h('li', { class: ok ? 'done' : null, id: 'rw-day-' + (i + 1), tabindex: '-1' }, h('b', null, (ok ? '✓ ' : '') + 'Day ' + (i + 1) + ': ' + d.t), h('p', { class: 'small muted' }, d.pass),
-        ok ? null : h('p', { class: 'small' }, h('b', null, 'Still to do: '), left.length ? left.map(t => t.t).join(' · ') + '. ' : '',
+        ok ? (left.length ? h('p', { class: 'small' }, h('b', null, 'Day check passed ✓ · Jobs left: '), left.map(t => t.t).join(' · ')) : null) : h('p', { class: 'small' }, h('b', null, 'Still to do: '), left.length ? left.map(t => t.t).join(' · ') + '. ' : '',
           d.solo ? 'The owner grades the solo day at close.' : d.auto ? 'Get 4 of 5 right in What-ifs.' : (left.length ? 'Then ' : '') + 'a manager watches, or tap "I did Day ' + (i + 1) + ' alone".'),
         rec.note ? h('p', { class: 'small' }, '“' + rec.note + '” · ' + (rec.by || '')) : null,
         ok && d.skills && isMgr() ? h('p', { class: 'small' }, 'Sign off ', h('a', { href: '#/skills' }, d.skills.map(k => (A.skills && (A.skills.TASKS.find(t => t[0] === k) || [])[1]) || k).join(', ')), ' at "I can do it".') : null);

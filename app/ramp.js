@@ -290,7 +290,7 @@
       const doneDay = !x.left.length, open = i === st.cur || (st.finished && false);
       const det = h('details',{class:'card rampday'+(doneDay ? ' done' : '')+(i === st.cur ? ' now' : ''),open:open || null},
         h('summary',null, h('span',{class:'rampnum','aria-hidden':'true'}, doneDay ? '✓' : String(i+1)),
-          h('span',null, h('b',null, st.tr.unit+' '+(i+1)+': '+x.d.t), h('span',{class:'small muted'}, ' · '+(x.ts.length - x.left.length)+' of '+x.ts.length+' done'))));
+          h('span',null, h('b',null, st.tr.unit+' '+(i+1)+': '+x.d.t), h('span',{class:'small muted'}, (p.track === 'week' && A.runWeek ? (A.runWeek.passed(p, i) ? ' · Day check passed ✓' : ' · Day check not passed yet') + ' · Jobs: ' : ' · ')+(x.ts.length - x.left.length)+' of '+x.ts.length+' done'))));
       if (x.d.intro) det.append(h('p',{class:'small muted'}, x.d.intro));
       // A task the app can check (a quiz, a practice room, a checklist) ticks only from the real thing (round 4: one tap
       // marked What-ifs done after 1 of 5 answers).

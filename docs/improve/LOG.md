@@ -321,3 +321,8 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES (decide first; step outside while you check; ESA not ADA). Built.
 - Built: 'pets' starter (ADA 28 CFR 36.302(c) two questions; pet part is a starter for Christian), 🐕 situation, search words, Ask route; matcher ignores "customer/someone/asks/bring". Test pets19. sw v200.
 - Next: Day 6 one source of truth (zv92, zv95); deposit box "take it on the register" line (zv98); shift note confirmation (zv96).
+
+### Dec 19 (app day, fix 17): one done-state per day on both pages
+- Evidence: zv92, zv95: week page "✓ Day 6" vs First days "2 of 3 done".
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES. Built: "Day check passed ✓ · Jobs: N of M" on First days; week page list + Daily checks show jobs left on passed days. weekleft19 extended. sw v201.
+- Next: bot round 17 (zv99+) re-testing fixes 14-17.
