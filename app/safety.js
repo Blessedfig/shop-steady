@@ -19,11 +19,9 @@
     { let marked = false; try { marked = localStorage.getItem('shop-steady-shared') === '1' && !localStorage.getItem('shop-steady-kiosk'); } catch(e){}
       if (marked){ const c = h('div',{class:'card sharedcard'}, h('h2',null,'This device asks for a PIN'),
         h('p',null,'It was marked as a shared tablet, so clocking in or out needs a PIN.'),
-        h('button',{class:'btn ghost sm sharedoff',type:'button',onclick:() => {
-          if (!confirm('Only do this on your own phone or computer: anyone holding it could clock in as you.')) return;
-          try { localStorage.removeItem('shop-steady-shared'); } catch(e){}
-          // round 31 (council r66): redraw the whole page so the Stay signed in card agrees right away
-          toast('This is your own device again: one tap clocks you in or out, no PIN.'); A.route(); }}, 'This is my own phone or computer: stop asking for a PIN'));
+        h('p',{class:'small muted'},'Turning it off takes a manager\'s or the owner\'s PIN, so nobody can quietly clock in as someone else.'),
+        // round 31 (council r66): the page redraws so the Stay signed in card agrees; round 32 (council r69): manager or owner PIN
+        h('button',{class:'btn ghost sm sharedoff',type:'button',onclick:() => A.pinOff ? A.pinOff() : null}, 'Stop asking for a PIN on this device'));
         v.append(c); } }
     if (A.demo || !A.sb){
       v.append(h('div',{class:'card'}, h('h2',null,'Two-step sign-in'),

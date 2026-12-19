@@ -21,7 +21,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   });
   const page = await ctx.newPage(); const errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  page.on('dialog', d => d.accept());
+  let pinAns = '3333'; // the sample manager PIN
+  page.on('dialog', d => d.type() === 'prompt' ? d.accept(pinAns) : d.accept());
   const shot = n => OUT ? page.screenshot({ path: path.join(OUT, n + '.png'), fullPage: true }) : null;
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
@@ -35,9 +36,19 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { localStorage.setItem('shop-steady-shared', '1'); location.hash = '#/safety'; SSApp.route(); }); await page.waitForTimeout(600);
   const off = page.locator('main .sharedoff');
   ok(await off.count() === 1, 'Sign-in safety has the off switch the message points to');
-  await off.click(); await page.waitForTimeout(300);
-  ok(!(await shared()), 'and it turns PINs off');
+  pinAns = '1111'; // a staff PIN is not enough (round 32, council r69)
+  await off.click(); await page.waitForTimeout(600);
+  ok((await shared()) === '1', 'round 32: a staff PIN does not turn PINs off');
+  ok(/ss-needowner-draft/.test(await page.evaluate(() => Object.keys(localStorage).join(' '))), 'and the owner message is written, ready on I need the owner');
+  pinAns = '3333';
+  await off.click(); await page.waitForTimeout(600);
+  ok(!(await shared()), 'a manager PIN turns PINs off');
   ok(await page.locator('main .sharedcard').count() === 0 && !/This is a shared device/.test(await page.locator('main').innerText()), 'round 31: the page redraws, so the Stay signed in card agrees at once');
+  const pr = await page.evaluate(() => ['what is my PIN', 'I forgot my pin number', 'pin this to our pinterest board'].map(q => (SSApp.askLocal(q) || {}).href || 'none'));
+  ok(pr[0] === '#/clock' && pr[1] === '#/clock' && pr[2] !== '#/clock', 'round 32: Ask sends "what is my PIN" to the clock, not Pinterest (' + pr.join(' ') + ')');
+  await page.evaluate(() => { localStorage.setItem('shop-steady-shared', '1'); SSApp.state().tier = 'staff'; location.hash = '#/clock'; SSApp.route(); }); await page.waitForTimeout(1200);
+  ok(await page.locator('main .pinson').count() === 1 && /Ask the owner or a manager to set one for you now/.test(await page.locator('main').innerText()), 'the PIN pad says PINs are on here and how to get a PIN');
+  await page.evaluate(() => localStorage.removeItem('shop-steady-shared'));
   // hours and pay: a waiting time fix shows
   await page.evaluate(() => { SSApp.state().tier = 'staff'; });
   await page.evaluate(() => SSApp.ownerAsk('TIME FIX: I forgot to clock in on Sat, Dec 19. I started at 10:00 AM (the app clocked me in at 2:41 PM). Please fix my start time.', false));

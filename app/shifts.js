@@ -217,7 +217,7 @@
       if (!confirm('Is this a shared tablet or someone else\'s phone? It will ask for a PIN from now on, on this device only. It also signs out after 12 hours without use.')) return;
       setShared(true); A.route();
       // Round 30 (zv154): one tap with no way back took Clock out away from a volunteer. Undo right here, and a real off switch on Sign-in safety.
-      A.undoToast('This device now asks for a PIN to clock in or out, and signs out after 12 hours without use. Your own phone or computer? Undo, or turn it off later under Sign-in safety (no PIN needed for that).', () => { setShared(false); A.route(); }, 60000, 'Undo'); }}, 'Shared tablet? Turn on PINs for this device'));
+      A.undoToast('This device now asks for a PIN to clock in or out, and signs out after 12 hours without use. Your own phone or computer? Undo now. Later, turning it off takes a manager\'s or the owner\'s PIN.', () => { setShared(false); A.route(); }, 60000, 'Undo'); }}, 'Shared tablet? Turn on PINs for this device'));
     return card;
   }
   // Quick start (start.js): add a person in one step, PIN and own-phone link included. Returns 'ok' or what to fix.
@@ -237,6 +237,21 @@
   A.clockState = () => { if (!myClockOn()) return null; const per = mePerson();
     return {in:!!openPunch(per), shiftToday:sched().some(s => s.date === today() && s.who === per.n), card:big => myClockCard(big)}; };
   A.clockShared = () => sharedDevice();
+  // Round 32 (zv162, zv160; council r69): anyone could turn a shared tablet's PINs off in one tap, and the switch said
+  // "my own phone", which a store laptop isn't. Now it takes a manager's or the owner's PIN every time (a signed-in
+  // session may be left open on a shared device); no PIN at hand goes to the owner, already written.
+  A.pinOff = async after => {
+    const pin = prompt('To stop asking for a PIN on this device, a manager or the owner types their PIN:');
+    if (pin == null) return;
+    await ensure();
+    const {p, msg} = pin.trim() ? await findByPin(pin.trim()) : {msg:'No PIN typed.'};
+    if (!p || !/^(manager|owner)$/.test(p.tier || '')){
+      toast(p ? 'That PIN isn\'t a manager\'s or the owner\'s. Ask the owner (I need the owner) to turn it off.' : msg+' Ask the owner (I need the owner) to turn it off.');
+      try { localStorage.setItem('ss-needowner-draft:'+A.me(), JSON.stringify({q:'Please turn off PINs on the device I use for the clock (it was marked as a shared tablet).', urg:false, at:Date.now()})); } catch(e){}
+      return;
+    }
+    setShared(false); toast('This device stops asking for a PIN. Clock in and out with one tap again.'); if (after) after(); else A.route();
+  };
   // One line on Front desk when there is no card: why, and how to get one tap.
   A.clockHint = () => {
     if (!A.VIEWS.clock || !A.viewOn('kiosk') || myClockOn() || !(S().shifts && S().shifts.v === 1)) return null;
@@ -631,10 +646,10 @@
           S().kioskWho = {n:p.n, id:p.id, at:Date.now()}; A.save(); A.route();
         }, 'Enter your PIN')));
         // Bot playtest round 2 (Dec 10): "a PIN nobody gave me". Say where it comes from, every time.
-        v.append(h('p',{class:'small'}, h('b',null,'No PIN yet? '), 'The owner or a manager gives you one (they set it on the Team screen). Until then, ask them to clock you in, or tell them the time you started.'));
+        v.append(h('p',{class:'small'}, h('b',null,'No PIN yet? '), 'Ask the owner or a manager to set one for you now (on the Team screen, under your name). Until then, ask them to clock you in, or tell them the time you started.'));
         if (once){ if (A.demo) v.append(h('p',{class:'small muted'},'Sample PINs: 1111 or 2222 staff, 3333 manager, 9999 owner.'));
-          if (markedShared() && !kioskOn()) v.append(h('p',{class:'small muted'},'This device asks for a PIN because it was marked as shared. ',
-            h('button',{class:'linkbtn small',type:'button',onclick:()=>{ if (!confirm('Only do this on your own phone or computer: anyone holding it could clock in as you.')) return; setShared(false); A.route(); }},'This is my own phone or computer')));
+          if (markedShared() && !kioskOn()) v.append(h('p',{class:'small muted pinson'},h('b',null,'PINs are on for this device'),' (it was marked as a shared tablet). ',
+            h('button',{class:'linkbtn small',type:'button',onclick:()=>A.pinOff()},'Stop asking for a PIN on this device')));
           else { const hint = A.clockHint(); if (hint) v.append(h('p',{class:'small muted'}, hint)); }
           return; }
         // No PIN needed: it can only add a quick note (jot.js), then it comes straight back here.
