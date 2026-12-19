@@ -513,6 +513,9 @@
     toast('Sent. The owner sees it on their list' + (urgent ? ' and gets a ping now' : '') + '. The answer shows up under My questions on I need the owner.');
     return true;
   };
+  // Round 28 (zv143, council r57): a late clock-in gets fixed by the owner (staff never edit punches). The message is
+  // written for them, with the date and the app's clock-in time; they pick the real start time, and it can't go with a blank.
+  A.startFixText = at => 'TIME FIX: I forgot to clock in on '+new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})+'. I started at __'+(at ? ' (the app clocked me in at '+at+')' : '')+'. Please fix my start time.';
   function needowner(v){
     v.append(head('Front desk', 'I need the owner', 'A question only the owner can answer, or a call they have to make.'));
     const q = h('textarea',{rows:'3',maxlength:'1000','data-count':'','aria-label':'What do you need the owner for?',placeholder:'e.g. Where is the key? Can I give 20% off a bent cover?'});
@@ -526,6 +529,13 @@
       A.undoToast('Message cleared.', () => { q.value = was.q; urg.checked = was.urg; keep(); restored.hidden = false; showReady(); }, 20000, 'Put it back'); }},'Clear it'));
     if (dr && dr.q && Date.now() - dr.at < 8 * 36e5){ q.value = dr.q; urg.checked = !!dr.urg; restored.hidden = false; }
     const keep = () => { try { if (q.value.trim()) localStorage.setItem(DK, JSON.stringify({q:q.value, urg:urg.checked, at:Date.now()})); else localStorage.removeItem(DK); } catch(e){} };
+    // Council r57: the start time is picked, not typed; "__" stays until it is.
+    const startAt = h('input',{type:'time','aria-label':'Your real start time',class:'bigtime'});
+    const startRow = h('label',{class:'f startfix',hidden:true},'Your real start time', startAt);
+    const fixShown = () => { startRow.hidden = !/I started at __/.test(q.value) && !startAt.value; };
+    startAt.addEventListener('input', () => { if (!startAt.value) return; const [hh, mm] = startAt.value.split(':').map(Number), t = ((hh + 11) % 12 + 1)+':'+String(mm).padStart(2,'0')+(hh < 12 ? ' AM' : ' PM');
+      q.value = q.value.replace(/I started at (__|\d{1,2}:\d{2} [AP]M)/, 'I started at '+t); keep(); });
+    q.addEventListener('input', fixShown);
     urg.addEventListener('change', keep);
     // Round 15 (council r10): a ready answer, if Need a decision? has one, shows while they type. Round 23: it sits
     // under the Send button (nothing moves above it), waits for a pause in typing, and only shows real topic matches.
@@ -539,15 +549,19 @@
             r ? A.stepsEl(r.t) : null, h('a',{class:'small',href:'#/away/'+x.id},'Open the full answer (limits and buttons) ›')); }))] : [])); };
     q.addEventListener('input', () => { keep(); clearTimeout(rt); rt = setTimeout(showReady, 700); });
     if (q.value) showReady();
+    fixShown(); if (!startRow.hidden) setTimeout(() => startAt.focus({preventScroll:false}), 50);
     const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
     if (on.text) v.append(h('p',{class:'card soft'}, h('b',null,'Can\'t wait? Text: '), on.text, h('span',{class:'small muted'},' · For staff only: never give this number to customers.'))); // round 6: locked out at 6:45 with no number
     // Round 28 (zv144, zv140 three rounds running): the "back" line and its Clear it sat between the box and the tick,
     // so everything moved under the mouse and a click meant for "Needed today" wiped the message. It now sits under Send.
     v.append(h('div',{class:'card'}, h('label',{class:'f'},'What do you need the owner for?', q),
+      startRow,
       h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)')),
-      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (!A.ownerAsk(q.value, urg.checked)) return toast('Write the question first.'); try { localStorage.removeItem(DK); } catch(e){} A.route(); }},'Send to the owner')),
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (/I started at __/.test(q.value)){ startRow.hidden = false; startAt.focus(); return toast('Pick your real start time first.'); }
+        if (!A.ownerAsk(q.value, urg.checked)) return toast('Write the question first.'); try { localStorage.removeItem(DK); } catch(e){} A.route(); }},'Send to the owner')),
       restored,
       ready,
+      h('p',{class:'small'}, 'Forgot to clock in? ', h('button',{class:'linkbtn startfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.startFixText('') + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); startAt.focus(); }},'Ask the owner to fix my start time')),
       h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.')));
     const mine = A.knowMine ? A.knowMine().slice(0, 10) : [];
     if (mine.length) v.append(h('section',{class:'card','aria-label':'My questions'}, h('h2',null,'My questions ('+mine.length+')'),

@@ -50,6 +50,32 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     if (again[0]) { again[0].click(); await new Promise(r => setTimeout(r, 400)); }
     SSApp.undoToast = real; return { n: boxes.length, msgs, on: !!(window.SSShifts && SSShifts.clockedIn && SSShifts.clockedIn(SSApp.me())) }; });
   ok(asked.n === 0 || asked.on || (asked.msgs.length === 1 && /clocked out.*Clock in now/.test(asked.msgs[0])), 'clocked out: one "Clock in now" ask, not one per tick: ' + JSON.stringify(asked));
+  // Round 28 (zv143): after "Clock in now", one tap writes the real start time to the owner
+  await page.reload(); await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
+  await page.evaluate(() => { SSApp.state().tier = 'staff'; }); await page.waitForTimeout(200);
+  const fixStart = await page.evaluate(async () => { const got = []; const real = SSApp.undoToast; SSApp.undoToast = (t, fn, ms, label) => got.push({ t, fn, label });
+    localStorage.removeItem('ss-needowner-draft:' + SSApp.me()); location.hash = '#/checklists'; SSApp.route(); await new Promise(r => setTimeout(r, 400));
+    const c = [...document.querySelectorAll('main .cl-steps input[type=checkbox]')].filter(b => !b.checked && !/clock|drawer/i.test(b.closest('label, div').innerText));
+    if (!c[0] || !got.length) { c[0] && c[0].click(); await new Promise(r => setTimeout(r, 400)); }
+    const ask = got.find(x => x.label === 'Clock in now'); if (!ask) { SSApp.undoToast = real; return { skipped: true, got: got.map(x => x.label) }; }
+    ask.fn(); await new Promise(r => setTimeout(r, 300));
+    const tell = got.find(x => /real start time/.test(x.label || '')); SSApp.undoToast = real; if (!tell) return { tell: false, got: got.map(x => x.t + '|' + x.label) };
+    tell.fn(); await new Promise(r => setTimeout(r, 600));
+    const ta = document.querySelector('main textarea'); return { tell: true, hash: location.hash, text: ta ? ta.value : '' }; });
+  ok(fixStart.tell && fixStart.hash === '#/needowner' && /TIME FIX: I forgot to clock in on .+\. I started at __ \(the app clocked me in at /.test(fixStart.text), 'after clocking in late, "Tell the owner my real start time" opens I need the owner with it written: ' + JSON.stringify(fixStart));
+  // council r57: a blank start time can't be sent; the time is picked, then it goes
+  const send = page.locator('main button', { hasText: 'Send to the owner' });
+  await send.click(); await page.waitForTimeout(200);
+  ok(await page.locator('main .startfix').isVisible() && /Pick your real start time first/.test(await page.locator('body').innerText()), 'with "__" still in it, Send asks for the start time');
+  await page.locator('main input[aria-label="Your real start time"]').fill('16:55'); await page.waitForTimeout(200);
+  ok(/I started at 4:55 PM \(/.test(await page.locator('main textarea').inputValue()), 'the picked time goes into the message');
+  const nq = await page.evaluate(() => (SSApp.knowMine ? SSApp.knowMine() : []).length);
+  await send.click(); await page.waitForTimeout(400);
+  ok((await page.evaluate(() => (SSApp.knowMine ? SSApp.knowMine() : []).length)) === nq + 1, 'then it sends');
+  // noticed later: the link on I need the owner writes it too
+  await page.evaluate(() => { location.hash = '#/needowner'; SSApp.route(); }); await page.waitForTimeout(400);
+  await page.locator('main .startfixlink').click(); await page.waitForTimeout(200);
+  ok(/TIME FIX: I forgot to clock in on .+I started at __\. Please/.test(await page.locator('main textarea').inputValue()) && await page.locator('main .startfix').isVisible(), '"Forgot to clock in?" link on I need the owner writes it, with the time picker');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
   console.log(fails ? fails + ' FAILED' : 'All passed'); process.exit(fails ? 1 : 0);

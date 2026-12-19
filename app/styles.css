@@ -1302,3 +1302,4 @@ a.qstype{text-decoration:none}
 .rw-marked .rw-tags{display:flex;gap:.3rem;margin-bottom:.35rem}
 .rw-marked .rw-best .chip.calm{background:var(--calm);color:#fff}
 input.needed{border:2px solid var(--brandy, #b5651d)}input.needed::placeholder{color:#7a3e0e;opacity:1}
+input.bigtime{font-size:1.3rem;min-height:48px;min-width:10rem}
