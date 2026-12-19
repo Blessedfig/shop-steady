@@ -132,7 +132,7 @@ jobs:
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/drawlimit19-test.js
       - name: What-ifs keep progress after a reload
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/whatifskeep19-test.js
-      - name: Screen reader names: help answers read out, Go links, labels
+      - name: Screen reader names (help answers read out, Go links, labels)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/srnames19-test.js
       - name: Over-limit result stays with a send box (round 19)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/overlimit19-test.js
