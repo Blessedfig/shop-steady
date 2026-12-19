@@ -130,12 +130,14 @@
   // Round 11 (4 of 6 bots): only the challenge button counted. Now every route to the owner lands here (the button,
   // Ask, Need a decision? > Something else, I need the owner), once per question a day: same words, same day, one ask.
   const askKey = t => String(t || '').replace(/^(TODAY: |Call back .*? about: )/, '').trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  // Round 32 (zv159, council r67): money and safety questions are always right to ask, so days 6 and 7 never count them.
+  const MONEYSAFE = /\b(refund\w*|money|cash|drawer|\$\d|price|discount|charge\w*|card|deposit|gift card|check|hurt|injur\w*|sick|bleed\w*|911|fire|smoke|unsafe|threat\w*|stol\w*|steal\w*|theft|police|lost child|alarm|lock\w*)\b/i;
   function ask(p, why, gap) {
     const w = wk(p), day = dayOf(p), k = askKey(why), same = k && w.asks.find(a => a.day === day && askKey(a.why) === k);
     if (same) { if (gap && !same.gap) { same.gap = true; A.save(); } return; }
     // Round 29 (zv148, council r60): a pay fix ("TIME FIX: I forgot to clock in…") is logged on its own line, not as needing the owner.
     const wy = String(why || '').replace(/^TODAY: /, '');
-    w.asks.push(Object.assign({ at: new Date().toISOString(), day, why: wy.slice(0, 1000) }, gap ? { gap: true } : {}, /^TIME FIX:/.test(wy) ? { timefix: true } : {}));
+    w.asks.push(Object.assign({ at: new Date().toISOString(), day, why: wy.slice(0, 1000) }, gap ? { gap: true } : {}, /^TIME FIX:/.test(wy) ? { timefix: true } : {}, MONEYSAFE.test(wy) ? { must: true } : {}));
     A.save();
   }
   function helped(p) { const w = wk(p), d = isoDay(new Date()); w.helped[d] = (+w.helped[d] || 0) + 1; A.save(); }
@@ -162,8 +164,8 @@
     const o = w.pass[3] || {};
     rows.push(o.tried ? { k: 'orders', t: 'Customer orders right', v: (o.right || 0) + ' of ' + o.tried, pct: Math.min(1, (o.right || 0) / o.tried) } : { k: 'orders', t: 'Customer orders right', v: 'Not checked yet', pct: null });
     // Round 8: a question the app had no answer for is the app's gap, not the person's, so it isn't scored.
-    const fixes = w.asks.filter(a => a.timefix).length, asks = w.asks.filter(a => !a.timefix), calls = asks.length, gaps = asks.filter(a => a.gap).length, late = asks.filter(a => a.day >= DAYS.length - 2 && !a.gap).length;
-    rows.push({ k: 'calls', t: 'Questions you asked', v: calls + ' in all (asking on days 1 to 5 is how you learn) · ' + late + ' on days 6 and 7' + (gaps ? ' · ' + gaps + ' the app had no answer for (not counted)' : '') + (fixes ? ' · ' + fixes + ' time fix' + (fixes === 1 ? '' : 'es') + ' sent (not counted)' : ''), pct: late || st.cur >= DAYS.length - 2 || st.finished ? Math.max(0, 1 - Math.max(0, late - w.lim.calls) * 0.2) : null,
+    const fixes = w.asks.filter(a => a.timefix).length, asks = w.asks.filter(a => !a.timefix), calls = asks.length, gaps = asks.filter(a => a.gap).length, late = asks.filter(a => a.day >= DAYS.length - 2 && !a.gap && !a.must).length, must = asks.filter(a => a.day >= DAYS.length - 2 && a.must).length;
+    rows.push({ k: 'calls', t: 'Questions you asked', v: calls + ' in all (asking on days 1 to 5 is how you learn) · ' + late + ' judgment calls on days 6 and 7' + (must ? ' · ' + must + ' about money or safety (always right to ask, not counted)' : '') + (gaps ? ' · ' + gaps + ' the app had no answer for (not counted)' : '') + (fixes ? ' · ' + fixes + ' time fix' + (fixes === 1 ? '' : 'es') + ' sent (not counted)' : ''), pct: late || st.cur >= DAYS.length - 2 || st.finished ? Math.max(0, 1 - Math.max(0, late - w.lim.calls) * 0.2) : null,
       note: 'Ask as much as you like on days 1 to 5: that is how anyone learns, and every question shows the owner what to write down. Only days 6 and 7 are scored, to show how much less the owner is needed by the end.' });
     const lessons = COURSES.filter(c => trained(c)(ctx)).length + (cashOk(ctx) ? 1 : 0);
     rows.push({ k: 'lessons', t: 'Lesson checks passed', v: lessons + ' of ' + (COURSES.length + 1), pct: lessons / (COURSES.length + 1) });
@@ -333,7 +335,7 @@
       h('p', { class: 'rw-head' }, sc.solo ? '✅ Ran the store alone' : '⏳ Solo day not passed yet'),
       h('table', { class: 'rw-score' }, h('tbody', null, sc.rows.map(r => h('tr', null, h('th', { scope: 'row' }, r.t), h('td', null, r.v),
         h('td', null, r.pct == null ? '' : h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.round(100 * r.pct) + '%' }))))))),
-      h('p', { class: 'small muted' }, 'The grade averages the scored rows. There is no ranking against other people. Questions never lower the grade on days 1 to 5. ',
+      h('p', { class: 'small muted' }, 'The grade averages the scored rows. There is no ranking against other people. Questions never lower the grade on days 1 to 5, and questions about money or safety never do. ',
         sc.rows.find(r => r.k === 'calls').note));
   }
   function rooms(p) {

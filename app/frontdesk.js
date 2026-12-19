@@ -430,6 +430,14 @@
       'The customer taps their card or phone on the reader, or puts the chip card in and follows the screen. Swipe only if the chip fails.',
       'If it asks, they type their PIN. If the card fails or they cancel, you may need to type your own POS PIN again.',
       'Tap Print if they want a paper receipt, then tap Done.'],
+    // Round 32 (zv162, council r67): selling a gift card was a dead end (six places tried). Starter steps from how the
+    // store does it today (a custom sale, a card-stock card, written down), marked for the owner to confirm.
+    giftsell:['Register has an Add gift card button? Use it, and skip the rest.',
+      'No button: tap Custom sale. Name it "Gift card". Type the amount.',
+      'Turn Charge taxes OFF. (A gift card is taxed when it is spent, not when it is sold.)',
+      'Tap Checkout and take the payment as usual (cash or card).',
+      'On a store gift card, write the amount, the date and your initials. Hand it over.',
+      'Write it on the owner\'s gift card list (amount, date, who bought it). Can\'t find the list? Tell the owner: "Sold a $__ gift card today."'],
     // Round 6: "half cash, half card" had no steps anywhere.
     split:['Ring up the items as usual, then tap Checkout.','Tap Cash and type only the cash part (say $20), then accept it.','The register shows what is left. Tap Card for that part and the customer taps or inserts.','Only the cash part goes in the drawer.'],
     // Round 14 (Dec 19, council r6): two friends each paying half on their own card had no steps (only cash + card).
@@ -520,11 +528,15 @@
         h('h3',null,'Taking the deposit'), list(RING.deposit),
         h('h3',null,'When they pick it up'), list(RING.depositPickup),
         h('p',{class:'small muted'}, RING.depositSetup)),
+      h('details',{class:'card ringgift',id:'giftcard',open:A.param() === 'giftcard' || null}, h('summary',null, h('b',null,'🎫 Sell a gift card')),
+        h('p',{class:'small starter-mark'}, h('b',null,'Follow these steps. '), A.STARTER_SAY, A.state().tier === 'owner' ? ' Owner: confirm or change them in Store rules.' : ''),
+        list(RING.giftsell), h('p',{class:'small'}, 'Someone wants to use one or check what\'s left? ', h('a',{href:'#/away/giftcard'},'Gift card balance ›'))),
       h('details',{class:'card'}, h('summary',null, h('b',null,'Stuck?')), list(RING.stuck)),
       h('p',{class:'small muted'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. Steps checked against Shopify\'s help pages on '+A.fmtDate(POS_CHECKED)+': ',
         POS_SRC.map(([t, u], i) => [i ? ', ' : '', h('a',{href:u,target:'_blank',rel:'noopener'}, t)])));
     pick(A.param() === 'twocards' ? 'twocards' : 'cash');
     if (A.param() === 'deposit') setTimeout(() => { const d = document.getElementById('deposit'); if (d) d.scrollIntoView({block:'start'}); }, 50);
+    if (A.param() === 'giftcard') setTimeout(() => { const d = document.getElementById('giftcard'); if (d) d.scrollIntoView({block:'start'}); }, 50);
     if (A.param() === 'change') setTimeout(() => { const d = document.getElementById('change'); if (d) d.scrollIntoView({block:'start'}); }, 50);
   }
   A.ringSteps = RING; // Ask and the tests read the same steps

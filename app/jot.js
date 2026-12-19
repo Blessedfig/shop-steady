@@ -67,7 +67,8 @@
         const hon = !n && t.slice(0, at).match(/\s((?:Mr|Mrs|Ms|Miss|Dr)\.?\s[A-Z][\w'’-]+)[\s,:-]*$/);
         if (hon) {
           n = hon[1];
-          t = t.slice(0, at - hon[0].length) + ' ' + t.slice(at);
+          // round 32 (zv162): "Hold Fourth Wing for Mr Lee 715…": the "for" goes with the name, not the title
+          t = t.slice(0, at - hon[0].length).replace(/\s+(?:for|to)$/i, '') + ' ' + t.slice(at);
         }
         const at2 = t.indexOf(m[0]),
           before = t
@@ -713,7 +714,59 @@
         ),
       ),
     );
+    // Round 32 (zv162, council r67): "gift card" was saved as a note for the owner. Selling one has steps on Ring up a
+    // sale; using one or checking what is left is the Gift card balance card.
+    const GC = /\bgift ?(card|certificate)s?\b/i;
+    const askGift = h(
+      'div',
+      { class: 'msg giftask', role: 'status', hidden: true },
+      h('p', null, h('b', null, 'A gift card? '), 'Selling one, or checking what is left on one, has its own steps.'),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'a',
+          {
+            class: 'btn sm',
+            href: '#/ringup/giftcard',
+            onclick: () => {
+              box.value = '';
+            },
+          },
+          'Sell a gift card',
+        ),
+        h(
+          'a',
+          {
+            class: 'btn ghost sm',
+            href: '#/away/giftcard',
+            onclick: () => {
+              box.value = '';
+            },
+          },
+          'Check or use one',
+        ),
+        h(
+          'button',
+          {
+            class: 'btn ghost sm',
+            type: 'button',
+            onclick: () => {
+              plainOk = true;
+              go();
+            },
+          },
+          'No, save it as a note',
+        ),
+      ),
+    );
     const go = () => {
+      if (GC.test(box.value) && !plainOk) {
+        askGift.hidden = false;
+        ask.hidden = true;
+        return askGift.querySelector('a').focus();
+      }
+      askGift.hidden = true;
       if (A.viewOn('away') && DS.test(box.value) && !RF.test(box.value) && !plainOk) {
         askDisc.hidden = false;
         ask.hidden = true;
@@ -821,6 +874,7 @@
       ask,
       askHold,
       askRefund,
+      askGift,
       askDisc,
       camBox,
       h(

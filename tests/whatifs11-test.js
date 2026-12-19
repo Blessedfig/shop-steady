@@ -81,6 +81,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // The challenge-page button still counts, and once with the owner's list
   await go('#/runweek/' + id, 'staff');
   ok(/Questions you asked\s*3 in all/.test(await text()), 'scorecard shows 3 in all');
+  const must = await page.evaluate(id => SSApp.runWeek.wk(SSRamp.plans().find(p => p.id === id)).asks.map(a => !!a.must).join(), id);
+  ok(must === 'false,true,false', 'round 32: a money question is marked always-right-to-ask, the others are not (' + must + ')');
+  ok(/judgment calls on days 6 and 7/.test(await text()) && /questions about money or safety never do/.test(await text()), 'the scorecard says money and safety questions never count');
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
