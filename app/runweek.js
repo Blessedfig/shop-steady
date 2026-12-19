@@ -36,6 +36,9 @@
     const f = x => String(x || '').split(' ')[0].toLowerCase(), t = (S().till && S().till.sites && S().till.sites[S().site]) || {};
     return (t.sessions || []).some(x => x.closeAt && f(x.who) === f(c.plan.who));
   };
+  // Round 25 (zv133, council r44): "Take an order" ticked when the screen was opened, with the order still unfinished.
+  // Now it ticks once this person saved a customer order (from the order form or the Today box, with a date or deposit).
+  const orderSaved = c => ((S().wants || {}).list || []).some(x => x.site === S().site && first(x.by) === first(c.who) && x.status !== 'declined' && (x.via === 'order request' || +x.paid > 0 || !!x.needBy));
   const roomDone = id => c => { const r = ((c.plan.wk || {}).rooms || {})[id]; return !!(r && r.at); };
   const T = (id, t, why, href, min, o) => Object.assign({ id, t, why, href, min }, o || {});
 
@@ -74,7 +77,7 @@
       tasks: [
         T('wsvc', 'Customer service', 'How we greet, help and say no kindly.', '#/course/service', 4, { auto: trained('service') }),
         T('wso', 'Special orders and pickups', 'Ordering something in for someone, and handing it over.', '#/course/specialorders', 4, { auto: trained('specialorders') }),
-        T('wwant', 'Take an order for a customer', 'Needed-by date first, then the fast way and the good-deal way.', '#/wantbook', 10, { visit: true }),
+        T('wwant', 'Take an order for a customer', 'Needed-by date first, then the fast way and the good-deal way. This ticks when you save the order.', '#/wantbook', 10, { auto: orderSaved }),
         T('whelp', 'Help 10 customers find something', 'Tap "Helped a customer" each time on the challenge page.', '', 0, { auto: c => helpedTotal(c.plan) >= 10 }),
       ] },
     { t: 'Money and reorders', say: ['margot', 'One sentence: what came in, what went out, and whether today beat last week. That\'s the whole daily money job. The rest is detail.'],
