@@ -212,7 +212,8 @@
     /\b(?:can|may|could|is it ok(?:ay)?|are (?:we|they) allowed to|should (?:we|i))\b[^?.!]{0,50}?\b(?:leave|put up|post|hang|bring|eat|drink|smoke|vape|film|record|park|borrow|lend|advertise|sell (?:their|his|her|my)|trade|donate|plug|sleep|nurse|sit)(?:s|ing)?\b|\bdo (?:we|you|they) (?:buy|trade|sell|carry|allow|let|do consign|consign|take donations)\b|\b(?:are|is) (?:customers?|people|kids|they|someone|anyone) allowed to\b|\b(?:what'?s|what is) (?:our|the|the store'?s) (?:policy|rule)\b|\bpolicy (?:on|about|for)\b/i;
   const howto = q => {
     const l = word(q) || HOWTO.find(x => x.re.test(q));
-    return l && POLICY.test(q) ? Object.assign({}, l, { maybe: true }) : l;
+    // a store-rule answer (pets, filming, holds…) is the answer to a policy question; only how-tos become maybe
+    return l && POLICY.test(q) && !/^#\/away\//.test(l.href || '') ? Object.assign({}, l, { maybe: true }) : l;
   };
   A.askPolicy = q => POLICY.test(String(q || ''));
   A.askLocal = howto; // away.js "Something else" answers from the same list

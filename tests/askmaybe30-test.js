@@ -28,13 +28,14 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
   const m = await page.evaluate(() => Object.fromEntries([
     'Can a customer leave flyers for a church concert by the register?', 'do we buy used comics for cash or store credit?',
-    'can a customer pay with two cards?', 'the card reader is down', 'customer wants a refund, no receipt', 'is it ok if someone eats lunch by the register?', "what's our policy on flyers by the register?", 'are customers allowed to charge their phone at the register?', 'how do I ring up a sale on the register?',
+    'can a customer pay with two cards?', 'the card reader is down', 'customer wants a refund, no receipt', 'is it ok if someone eats lunch by the register?', "what's our policy on flyers by the register?", 'are customers allowed to charge their phone at the register?', 'how do I ring up a sale on the register?', 'can a customer bring their dog in', 'can someone film a video in the store?',
   ].map(q => { const l = SSApp.askLocal(q); return [q, l ? (l.maybe ? 'maybe' : 'answer') : 'none']; })));
   ok(m['Can a customer leave flyers for a church concert by the register?'] !== 'answer', 'flyers by the register is not answered with register steps: ' + JSON.stringify(m));
   ok(m['do we buy used comics for cash or store credit?'] !== 'answer', 'buying used comics is not answered with the refund rule');
   ok(m['is it ok if someone eats lunch by the register?'] !== 'answer', 'eating by the register is not a register how-to');
   ok(m["what's our policy on flyers by the register?"] !== 'answer' && m['are customers allowed to charge their phone at the register?'] !== 'answer', 'policy and allowed-to phrasings are not answered from one word');
   ok(m['how do I ring up a sale on the register?'] !== 'maybe', 'a real how-to is not blocked');
+  ok(m['can a customer bring their dog in'] === 'answer' && m['can someone film a video in the store?'] === 'answer', 'policy questions with a store rule (pets, filming) still answer from the rule');
   ok(m['can a customer pay with two cards?'] === 'answer', 'two cards still answers');
   ok(m['customer wants a refund, no receipt'] === 'answer', 'a refund still answers');
   // the ? box (June) and Something else say "no rule yet" first
