@@ -129,7 +129,7 @@
     },
     // Round 3 (Dec 10): a dead card reader and a $100 bill mid-rush.
     {
-      re: /\b(card reader|reader|card machine|tap to pay|chip)\b.*\b(down|broken|not working|won'?t|stopped|dead|offline)\b|\b(can'?t|cannot) take cards?\b/i,
+      re: /\b(card reader|reader|card machine|tap to pay|chip)\b.*\b(down|broken|not working|won'?t|stopped|dead|offline|restart\w*|reboot\w*|froze|frozen|turned off|shut off|went off)\b|\b(power|lights?)\b.*\b(flicker\w*|out|went off|cut)\b.*\b(sale|card|reader|register)\b|\b(can'?t|cannot) take cards?\b/i,
       href: '#/ringup',
       t: 'Ring up a sale',
       say: () => A.READER.full + ' More under Stuck? on Ring up a sale.',

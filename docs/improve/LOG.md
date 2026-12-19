@@ -361,3 +361,7 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 
 ### Dec 19 (app day, fix 24): over-limit result stays, with a send box
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES (see verdict-r24). Test overlimit19. Also fixed tests still looking for the search box's old aria-label (fix 23 gave it a visible label). sw v208.
+
+### Dec 19 (app day, fix 25): help box understands long sentences and everyday words
+- Evidence: zv109's mid-sale card-reader sentence got "Close the store"; zv107's "bathroom" and "What-ifs" got "not sure"/"don't know"; zv109: no warning about charging twice after a reader restart.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r25). Test helpwords19. sw v209.

@@ -79,7 +79,14 @@
   // The answer to one message: instant when the app knows it, else the Ask assistant (signed in), else an honest "don't know".
   async function answer(q){
     const s = q.toLowerCase(), here = A.VIEWS[curView()] ? curView() : 'home';
-    if (/\b(what'?s next|what (do|should) i do|what now|next step|where do i start|i'?m lost)\b/.test(s)) return nextReply();
+    // Round 19 (zv109): "the card reader restarted mid-sale, what do I do" got "Close the store". Only a short ask means "what's next".
+    const words = s.split(/\s+/).filter(Boolean).length;
+    // Council r25: a topic in the question (reader, refund...) always beats the generic what's-next.
+    const topic = () => (A.askLocal && A.askLocal(q)) || (A.findSituations && A.findSituations(q, 2).some(x => x.strong >= 1));
+    if (words <= 6 && /\b(what'?s next|what (do|should) i do|what now|next step|where do i start|i'?m lost)\b/.test(s) && !topic()) return nextReply();
+    // Round 19 (zv107): "what-ifs" and "practice room" found nothing; list the three rooms.
+    if (A.runWeek && A.runWeek.ROOMS && A.viewOn('runweek') && /\bwhat[- ]?ifs?\b|\bpractice rooms?\b/.test(s)){ const R2 = A.runWeek.ROOMS;
+      return {t:'Three practice rooms. Made-up numbers, nothing real changes:', acts:Object.keys(R2).map(k => [R2[k].ic+' '+R2[k].t, '#/room/'+k])}; }
     if (/\b(this screen|what is this|what'?s this|where am i)\b/.test(s)) return screenReply(here);
     if (/\b(hours|open today|close today|when (do|are) we (open|close))\b/.test(s)) return hoursReply();
     // Round 18 (council r21): fixed intents first, then a Need a decision? answer only on a clear match; otherwise "not
@@ -98,6 +105,9 @@
       if (r){ const st = A.splitSteps(r.t);
         return {t:top.ic+' '+top.t+(r.starter ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+(st.steps.length ? (st.intro ? st.intro.replace(/:$/, '')+':\n' : '')+st.steps.map((x, k) => (k + 1)+'. '+x).join('\n') : r.t),
           acts:[['Open the full answer','#/away/'+top.id]]}; }
+      // Round 19 (zv109): the app's own how-to answers (card reader down, big bill...) beat a loose situation guess.
+      const loc = !sure && A.askLocal && A.askLocal(q);
+      if (loc) return {t:loc.say(), acts:loc.href ? [['Open '+loc.t, loc.href]] : []};
       if (all.length && !sure){ const hits = search(q).slice(0, 3);
         return {t:'Not sure which one you mean. Closest answers:', acts:all.slice(0, 3).map(x => [x.ic+' '+x.t, '#/away/'+x.id]), list:hits}; }
     }

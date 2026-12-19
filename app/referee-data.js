@@ -67,7 +67,7 @@
       'Nobody expects you to be a guard. Your safety comes first.',
       'A book is replaceable; a wrong accusation or an injury is not.',
       'Not a discipline rule.'],
-    ['registerdown', 'Money', 'The register or tablet won\'t work (dead, frozen, after a power flicker): check it is plugged in, then hold the power button to restart it. Still down: take cash, or write each sale on paper (title or barcode, price, cash or card, time) to ring in later. Never write down card numbers. Text the owner. Power out completely: close the drawer and stay at the counter.',
+    ['registerdown', 'Money', 'The register or tablet won\'t work (dead, frozen, after a power flicker): if it stopped in the middle of a sale, first look at Orders on the register; if the payment went through, don\'t charge again. Then check it is plugged in, then hold the power button to restart it. Still down: take cash, or write each sale on paper (title or barcode, price, cash or card, time) to ring in later. Never write down card numbers. Text the owner. Power out completely: close the drawer and stay at the counter.',
       'Customers can still buy, and you have a plan while you wait.',
       'Sales get recorded later instead of lost.',
       'Not a discipline rule.'],

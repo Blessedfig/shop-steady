@@ -36,8 +36,8 @@
   // Round 14 (Dec 19, council r8): staff couldn't tell if a starter answer was the store's rule. One line, everywhere.
   const STARTER_SAY = 'It\'s the standard way to handle this. The owner hasn\'t written their own rule for it yet.';
   const READER = {
-    short: 'The card reader stops working? 1. Restart it once (hold its power button, or unplug it 10 seconds). 2. Tell the customer it\'s the reader, not their card, and offer cash. 3. No cash? Write the sale on paper and hold the item. 4. Text the owner (no answer: a manager). Never write a card number on paper.',
-    full: '1. Restart the reader once (hold its power button, or unplug it for 10 seconds). 2. Still down? Tell the customer it\'s the reader, not their card. 3. Offer cash. 4. No cash: write the sale on paper (title, price, their name and number) and hold the item, then text the owner; if the owner doesn\'t answer, tell a manager. Never write a card number on paper. Keying a card in on the register: only if your store rules say so.',
+    short: 'The card reader stops working? Mid-sale: check Orders first so you don\'t charge twice. 1. Restart it once (hold its power button, or unplug it 10 seconds). 2. Tell the customer it\'s the reader, not their card, and offer cash. 3. No cash? Write the sale on paper and hold the item. 4. Text the owner (no answer: a manager). Never write a card number on paper.',
+    full: 'Stopped in the middle of a sale? First look at Orders on the register: if the payment went through, don\'t charge again. 1. Restart the reader once (hold its power button, or unplug it for 10 seconds). 2. Still down? Tell the customer it\'s the reader, not their card. 3. Offer cash. 4. No cash: write the sale on paper (title, price, their name and number) and hold the item, then text the owner; if the owner doesn\'t answer, tell a manager. Never write a card number on paper. Keying a card in on the register: only if your store rules say so.',
   };
   const pad = n => String(n).padStart(2,'0');
   const isoDay = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
