@@ -37,6 +37,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('.away-ans input[type=tel]').fill('715-555-0101');
   await page.evaluate(() => SSApp.route()); await page.waitForTimeout(400);
   ok(await page.locator('.away-ans input[type=tel]').inputValue() === '715-555-0101', 'a redraw keeps the typed phone number');
+  // a sync that replaces the saved entries with fresh copies (round 20, zv111 + zv113: the phone was wiped)
+  await page.evaluate(() => { const s = SSApp.state(), hb = s.handbook[s.site]; hb.awayLog = JSON.parse(JSON.stringify(hb.awayLog)); SSApp.route(); }); await page.waitForTimeout(400);
+  ok(await page.locator('.away-ans input[type=tel]').inputValue() === '715-555-0101', 'a sync that replaces the entries keeps the typed phone too');
+  ok(await page.locator('main button', { hasText: /Send to the owner/ }).count() === 1, 'only one Send to the owner button on screen');
+  ok(await page.locator('main button', { hasText: /Undo/ }).count() === 1, 'only one Undo for it on screen');
   await page.locator('.away-ans button', { hasText: /^Send to the owner \(needed today\)$/ }).click(); await page.waitForTimeout(400);
   await page.evaluate(() => SSApp.route()); await page.waitForTimeout(400);
   ok(/Sent to the owner ✓/.test(await page.locator('.away-ans').innerText()), 'after sending (and a redraw) it says Sent to the owner ✓');
@@ -50,7 +55,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('.away-ans button', { hasText: /^Check and tell the owner$/ }).click(); await page.waitForTimeout(300);
   t = await page.locator('.away-ans').innerText();
   ok(/Let me check with the owner\. Can I take your number/.test(t) && !/I can do \$/.test(t), 'refund over the limit: check with the owner, take their number');
-  await page.evaluate(() => { location.hash = '#/away'; SSApp.route(); }); await page.waitForTimeout(400);
+  await page.evaluate(() => { location.hash = '#/away/discount'; SSApp.route(); }); await page.waitForTimeout(400);
   const btn = page.locator('main section[aria-label="What you decided today"] button', { hasText: /Send to the owner/ });
   ok(await btn.count() === 1, 'an unsent over-limit decision has "Send to the owner" in the list');
   await btn.click(); await page.waitForTimeout(500);

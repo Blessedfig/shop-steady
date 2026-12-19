@@ -256,6 +256,7 @@
 
   // "Customer wants...": one door at the counter for every kind of ask, so nobody has to pick between five buttons.
   const WANTS = [['wantbook','📚','A book we don\'t have','Look it up, see how fast it can come, take their name.'],
+    ['away/refund','↩️','A refund or return','Checks what you can do on your own, and tells the owner.'],
     ['jot','✍️','Just jot it down','A title or idea to sort out later. Takes ten seconds.'],
     ['out','📝','We ran out of something','It sold out or is running low. A manager reorders it.'],
     ['custvoice','🗣️','A question, idea or complaint','Write it down so the owner hears it.']];
@@ -304,7 +305,7 @@
     v.append(head('Front desk', 'Customer wants…', 'Pick the closest one.'));
     const n = savedReqs().length;
     if (n) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/cwant',onclick:e => { e.preventDefault(); const el = document.querySelector('[aria-label="Saved requests"]'); if (el) el.scrollIntoView({block:'start'}); }}, '📋 Saved requests ('+n+') ↓')));
-    const on = WANTS.filter(([k]) => A.VIEWS[k] && A.viewOn(k));
+    const on = WANTS.filter(([k]) => A.VIEWS[k.split('/')[0]] && A.viewOn(k.split('/')[0]));
     v.append(h('div',{class:'bigtiles'}, on.map(([k, ic, t, sub]) => h('a',{class:'tile big',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},ic), h('b',null,t), h('span',{class:'small'},sub)))));
     v.append(h('p',{class:'small muted'}, 'Have it on the shelf? Walk them to it. A special order waiting for them? Use Customer pickup.'));
     // Saved requests (bot playtest round 2, Dec 10: "Saved requests wait under Customer wants", but nothing was listed).

@@ -378,3 +378,10 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Evidence: zv110 (deaf) could find nothing for a customer demanding the owner's cell; the number shows on staff screens with no warning.
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r28). Starter awaits Christian's confirm. Help box: a how-to that points to a store rule is shown with the starter mark. Test ownerphone19. sw v212.
 - CI catch (Dec 19): why-test and knowhow-test (feature checks) failed since fix 21: "should I grow or stay small" got the small-injury card; "where are the cleaning supplies" got the supplies limit instead of the store's own know-how. Fixed: more everyday words can't make a match sure (small, big, grow, stay...); with only everyday-word hits the handbook answers; the store's own know-how answers "where/how do I" questions first. sw v213.
+
+### Dec 19 (app day): bot round 20 (zv111-114)
+- Personas: zv111 62, no reading glasses, iPhone SE; zv112 17, autistic literal reader; zv113 38, ex-bank teller, keyboard only; zv114 29, hard of hearing + dyslexia, big text. Scores avg 6.6, floor 5.8 (zv111), grade D+; 1 of 4 alone (zv113). No blockers. Fixes 24-28 confirmed working (over-limit send + "asked the owner ✓", toilet/restroom, card reader sentence, duplicate remove, cell-number card, What-ifs resume).
+- Top: phone box wiped + two Send/Undo (zv111, zv113); refund typed in Today box lost (zv111); change helper not found from ? (zv114); Day 5 share numbers has no place (zv113, also zv108); saved-request card cut off at 360px (zv112); What-if 5 names the wrong screen (zv112); week page wall of text (zv111, zv114); "Friday" = Christmas Day (zv111).
+
+### Dec 19 (app day, fix 29): one send box that keeps the phone; refunds typed on Today go to the refund card
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r29). Tests overlimit19 + quickdeposit19 extended. sw v214.

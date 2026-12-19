@@ -50,6 +50,22 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('input[aria-label="A customer wants"]').first().fill('Paid in Full by Tony Brown - Cal 715-555-0199'); await page.locator('input[aria-label="A customer wants"]').first().press('Enter'); await page.waitForTimeout(300);
   await page.locator('main button', { hasText: /^Save as a plain note$/ }).click(); await page.waitForTimeout(400);
   ok(await page.evaluate(() => ((SSApp.state().wants || {}).list || []).length) === n0 + 2, 'a title with "Paid" can still be saved as a plain note');
+  // a refund typed in the box goes to the refund card (round 20, zv111)
+  await page.evaluate(() => { location.hash = '#/home'; }); await page.waitForTimeout(600);
+  await page.evaluate(() => { if (!document.querySelector('input[aria-label="A customer wants"]')) document.querySelector('main').prepend(SSApp.quickJot()); }); await page.waitForTimeout(300);
+  await page.locator('input[aria-label="A customer wants"]').first().fill('customer wants refund 40 dollars has receipt'); await page.locator('input[aria-label="A customer wants"]').first().press('Enter'); await page.waitForTimeout(300);
+  ok(/A refund or return\?/.test(await page.locator('main').innerText()), 'a refund typed in the box offers the refund card');
+  await page.locator('main a', { hasText: 'Open the refund card' }).click(); await page.waitForTimeout(500);
+  ok(/#\/away\/refund/.test(await page.evaluate(() => location.hash)) && await page.locator('.away-ans').count() === 1, 'which opens it');
+  ok(await page.evaluate(() => ((SSApp.state().wants || {}).list || []).length) === n0 + 2, 'and nothing was saved as a request');
+  for (const t of ['The Return of the King for Lee 715-555-0122', 'Book Exchange guide, Sue 715-555-0133']) {
+    await page.evaluate(() => { location.hash = '#/home'; }); await page.waitForTimeout(500);
+    await page.evaluate(() => { if (!document.querySelector('input[aria-label="A customer wants"]')) document.querySelector('main').prepend(SSApp.quickJot()); }); await page.waitForTimeout(300);
+    await page.locator('input[aria-label="A customer wants"]').first().fill(t); await page.locator('input[aria-label="A customer wants"]').first().press('Enter'); await page.waitForTimeout(300);
+    ok(!/A refund or return\?/.test(await page.locator('main').innerText()), 'a title with "return"/"exchange" is not taken for a refund: ' + t);
+  }
+  await page.evaluate(() => { location.hash = '#/cwant'; }); await page.waitForTimeout(500);
+  ok(await page.locator('main a[href="#/away/refund"]').count() === 1, 'Customer wants… has a refund or return tile');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
   console.log(fails ? fails + ' FAILED' : 'All passed'); process.exit(fails ? 1 : 0);

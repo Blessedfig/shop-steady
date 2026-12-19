@@ -107,7 +107,10 @@
         (s.contact ? ' · ' + s.contact : '') +
         (extra && extra.needBy && A.fmtDate ? ' · needed by ' + A.fmtDate(extra.needBy) : '') +
         (extra ? (extra.paid ? ' · $' + (+extra.paid).toFixed(2) + ' deposit' : ' · no deposit') : '') +
-        '. Find it again under Customer pickup (Saved requests).' +
+        // Only requests with a name or phone are listed on Customer pickup (round 20, zv111 looked there and found nothing).
+        (s.name || s.contact
+          ? '. Find it again under Customer pickup (Saved requests).'
+          : ". It waits on the owner's list to sort (no name or phone, so not on Customer pickup).") +
         (A.sameCustomer && A.sameCustomer(W()[0]).length
           ? ' This customer already had a request saved: if it is the same one, remove one there.'
           : ''),
@@ -178,7 +181,54 @@
         ),
       ),
     );
+    // Round 20 (zv111, council r29): "customer wants refund 40 dollars" was saved as a request nobody could find.
+    // A refund or return goes to its own card, which checks the limit and tells the owner.
+    const RF =
+      /\b(refund\w*|money back)\b|\b(return|exchange)\s+(it|this|that|them|a book|the book|for)\b|\bwants? to (return|exchange)\b|\b(a|make a) return\b/i; // not "The Return of the King"
+    const askRefund = h(
+      'div',
+      { class: 'msg', role: 'status', hidden: true },
+      h(
+        'p',
+        null,
+        h('b', null, 'A refund or return? '),
+        'Those have their own card: it checks what you can do on your own and tells the owner.',
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'a',
+          {
+            class: 'btn sm',
+            href: '#/away/refund',
+            onclick: () => {
+              box.value = '';
+            },
+          },
+          'Open the refund card',
+        ),
+        h(
+          'button',
+          {
+            class: 'btn ghost sm',
+            type: 'button',
+            onclick: () => {
+              plainOk = true;
+              go();
+            },
+          },
+          'No, save it as a note',
+        ),
+      ),
+    );
     const go = () => {
+      if (A.viewOn('away') && RF.test(box.value) && !plainOk) {
+        askRefund.hidden = false;
+        ask.hidden = true;
+        return askRefund.querySelector('a').focus();
+      }
+      askRefund.hidden = true;
       // Money or a date in the words (round 19, zv109: "paid $10, needed in 2 weeks" became a plain note). Council r26:
       // ask, one tap either way, since a title can hold those words too ("Paid in Full").
       if (A.startWant && A.viewOn('wantbook') && MD.test(box.value) && !plainOk) {
@@ -192,10 +242,14 @@
       plainOk = false;
       ask.hidden = true;
       if (wasMD) {
-        const s = add(box.value);
+        const typed = box.value,
+          s = add(typed);
         if (s) {
           toast(
-            'Saved as a plain note: no deposit and no date kept. ' + 'Find it under Customer pickup (Saved requests).',
+            (MD.test(typed) ? 'Saved as a plain note: no deposit and no date kept.' : 'Saved as a note.') +
+              (s.name || s.contact
+                ? ' Find it under Customer pickup (Saved requests).'
+                : " It waits on the owner's list to sort."),
           );
           box.value = '';
           A.route();
@@ -235,6 +289,7 @@
         A.scanner ? A.scanner.camButton(scanned, camBox, { once: true, camText: '📷 Scan' }) : null,
       ),
       ask,
+      askRefund,
       camBox,
       h(
         'p',
