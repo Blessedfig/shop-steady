@@ -379,6 +379,9 @@
     // A sync redraw (sync.js) keeps what someone typed but hadn't saved yet (round 3: a box's sender, typed then
     // the button tapped, came out as "Box with no order yet").
     const typed = same && window.SSApp.keepTyped ? typedNow(main) : null; window.SSApp.keepTyped = false;
+    // Round 22 (zv120, keyboard only, council r36): a redraw of the same screen dropped keyboard focus to the top
+    // (13 Tabs back to "Helped a customer"). Keep it on the same button, or the one in its place.
+    const focusWas = same ? focusNow(main) : null;
     if (back) main.style.minHeight = (back.y + innerHeight) + 'px';
     else if (same) main.style.minHeight = main.offsetHeight + 'px';
     main.textContent = '';
@@ -413,9 +416,24 @@
     lastHash = location.hash;
     if (keep) reopen(main, keep);
     if (typed) putTyped(main, typed);
+    if (focusWas) putFocus(main, focusWas);
     window.scrollTo(0, same ? y : 0);
     if (same) setTimeout(() => { main.style.minHeight = ''; }, back ? 4000 : 2000); else main.style.minHeight = '';
   }
+  const FOCUSABLE = 'button:not([disabled]),a[href],select,summary,input[type=checkbox],input[type=radio]';
+  // Council r36: a stable key first (id, data-*, href), then the words with any "(3)" count taken off, then position.
+  const focusKey = el => { const d = Object.keys(el.dataset || {}).map(k => k+'='+el.dataset[k]).join(',');
+    return el.tagName+'|'+(el.id ? '#'+el.id : d ? d : el.getAttribute('href') && el.getAttribute('href') !== '#' ? 'href='+el.getAttribute('href')
+      : (el.getAttribute('aria-label') || el.textContent || el.value || '').replace(/\(\d+\)|\d+/g, '#').trim().slice(0, 80)); };
+  function focusNow(main){ const el = document.activeElement; if (!el || !main.contains(el) || !el.matches(FOCUSABLE)) return null;
+    const all = [...main.querySelectorAll(FOCUSABLE)], k = focusKey(el);
+    return {k, nth:all.filter(x => focusKey(x) === k).indexOf(el), idx:all.indexOf(el)}; }
+  function putFocus(main, f){ const all = [...main.querySelectorAll(FOCUSABLE)].filter(x => x.offsetParent !== null);
+    // something else already took focus on purpose (an answer box, a new field): leave it
+    if (document.activeElement && document.activeElement !== document.body && main.contains(document.activeElement)) return;
+    const same = all.filter(x => focusKey(x) === f.k), el = same[Math.min(f.nth, same.length - 1)] || all[Math.min(f.idx, all.length - 1)];
+    const hd = !el && main.querySelector('h1, h2'); if (hd && !hd.hasAttribute('tabindex')) hd.setAttribute('tabindex', '-1');
+    try { (el || hd) && (el || hd).focus({preventScroll:true}); } catch(e){} }
   const TYPED = 'input:not([type]),input[type=text],input[type=search],input[type=tel],input[type=email],input[type=number],input[type=date],textarea';
   const fieldKey = (el, seen) => { const t = el.getAttribute('aria-label') || el.name || el.placeholder || el.id || ''; seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };
   // Selects count too (a bot's "Question" pick on Team voice came back as "Idea" after a sync redraw).
@@ -439,7 +457,9 @@
   // Front desk (and everyone on a phone, see styles.css) gets a slim header: the level and store switchers, Password and Sign out sit behind one Menu button.
   { const mb = $('menuBtn'), top = document.querySelector('header.top');
     if (mb && top){ mb.addEventListener('click', () => { const open = !top.classList.contains('open'); top.classList.toggle('open', open); mb.setAttribute('aria-expanded', String(open)); });
-      window.addEventListener('hashchange', () => { top.classList.remove('open'); mb.setAttribute('aria-expanded','false'); }); } }
+      window.addEventListener('hashchange', () => { top.classList.remove('open'); mb.setAttribute('aria-expanded','false'); });
+      // Escape closes the menu and puts focus back on its button (round 22, zv120 keyboard only)
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && top.classList.contains('open')){ top.classList.remove('open'); mb.setAttribute('aria-expanded','false'); mb.focus(); } }); } }
 
   // Offline: a plain banner says the work is safe on this device and how much is waiting to send (sync.js tells us).
   function netbar(){

@@ -419,3 +419,8 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Evidence: zv119 gave up on "do you have Lonesome Dove?" (dead end): Ask and the ? box pointed to Title search, which shows vendor lists, not our count; Inventory is lead and up.
 - Built: read-only "Do we have it?" box on Customer wants (title, author or ISBN, scanner) with count, section, retail price from the stock list and "not a live count: check the shelf"; ? box answers from the same list; Title search's empty result links to it.
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r35). Test havestock22. sw v220.
+
+### Dec 19 (app day, fix 36): keyboard focus stays put
+- Evidence: zv120 (keyboard only) lost focus to the page top after "Helped a customer" and other buttons (~13 Tabs back each time); Escape didn't close the Menu.
+- Built: the shared redraw puts focus back on the same control (stable key, then words without counts, then position, then the heading), without scrolling; text boxes untouched; Escape closes the Menu and returns focus to it.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r36). Test kbfocus22. sw v221.
