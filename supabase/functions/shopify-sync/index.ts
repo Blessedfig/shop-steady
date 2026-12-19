@@ -439,7 +439,9 @@ Deno.serve(async (req) => {
   }
 
   // ---------- one-off items from "Add a one-off item" (app/oneoff.js), manager or owner ----------
-  // body: { action:"oneoff-add", lines:[{code:"Q2612170423", title, price, qty, cost, cat, details, online, photo:"data:image/jpeg;base64,..."}] }
+  // body: { action:"oneoff-add", lines:[{code:"Q2612170423", title, price, qty, cost, cat, details, online, weight_lb, photo:"data:image/jpeg;base64,..."}] }
+  // weight_lb (optional, the item's own weight, often the photo reader's guess checked by a person) goes on the inventory
+  // item, so Shopify can work out shipping rates for the item later.
   // One Shopify product per item: SKU and barcode = the tag code, vendor "One-off items", product type = the kind, count set
   // at the store's location, Point of Sale (and the Online Store when asked). The photo goes up through Shopify's staged
   // upload. A code already in Shopify that this app didn't make comes back as taken, and the app makes a new one.
@@ -450,7 +452,8 @@ Deno.serve(async (req) => {
     const lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, 10).map((l: any) => ({
       code: String(l.code ?? "").toUpperCase(), title: String(l.title ?? "").trim().slice(0, 120), price: Number(l.price), qty: Math.round(Number(l.qty)),
       cost: l.cost == null || l.cost === "" ? null : Number(l.cost), cat: String(l.cat ?? "").trim().slice(0, 40), details: String(l.details ?? "").trim().slice(0, 1000),
-      online: l.online === true, photo: typeof l.photo === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(l.photo) && l.photo.length < 3_000_000 ? l.photo : "",
+      online: l.online === true, weight: Number(l.weight_lb) > 0 && Number(l.weight_lb) < 500 ? Math.round(Number(l.weight_lb) * 100) / 100 : null,
+      photo: typeof l.photo === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(l.photo) && l.photo.length < 3_000_000 ? l.photo : "",
     })).filter((l: { code: string; price: number; qty: number; title: string }) =>
       /^Q\d{10}$/.test(l.code) && l.title && l.price > 0 && l.price < 100000 && l.qty > 0 && l.qty < 1000);
     if (!lines.length) return json({ error: "nothing-to-add" }, 400);
@@ -493,7 +496,8 @@ Deno.serve(async (req) => {
           tags: ["one-off", ...(l.cat ? ["kind:" + l.cat.toLowerCase()] : [])],
           productOptions: [{ name: "Title", values: [{ name: "Default Title" }] }],
           variants: [{ optionValues: [{ optionName: "Title", name: "Default Title" }], price: l.price.toFixed(2), sku: l.code, barcode: l.code, inventoryPolicy: "DENY",
-            inventoryItem: { tracked: true, requiresShipping: true, ...(l.cost != null && l.cost >= 0 && l.cost < 100000 ? { cost: l.cost.toFixed(2) } : {}) },
+            inventoryItem: { tracked: true, requiresShipping: true, ...(l.cost != null && l.cost >= 0 && l.cost < 100000 ? { cost: l.cost.toFixed(2) } : {}),
+              ...(l.weight ? { measurement: { weight: { unit: "POUNDS", value: l.weight } } } : {}) },
             inventoryQuantities: [{ locationId: loc.id, name: "available", quantity: l.qty }] }],
         };
         if (source) input.files = [{ originalSource: source, contentType: "IMAGE", alt: l.title.slice(0, 200) }];

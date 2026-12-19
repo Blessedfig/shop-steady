@@ -1,7 +1,9 @@
 // Supabase Edge Function "doc-import": (mode "vendors": supplier notes or applications -> vendor records, managers only;
 // mode "shelf": a photo of one store shelf -> the spines on it, left to right, for app/shelf.js;
 // mode "searchshot": a screenshot of a web or AI search a customer shows at the counter -> the books named in it, for app/wantbook.js;
-// mode "receipt": a photo of one store receipt -> the fields of the expense form, for app/receiptread.js)
+// mode "receipt": a photo of one store receipt -> the fields of the expense form, for app/receiptread.js;
+// mode "newitem": a photo of one thing for sale (antique, gift, used goods) -> a name, kind, details and a weight guess
+//   for "Add a one-off item", app/oneoff.js. A person checks every field and types the price.)
 // turn a document's text (distributor invoice, packing slip,
 // publisher catalog, consignment agreement list, vendor price sheet) into structured inventory rows.
 // Pattern reused from Steady Shift's procedure import:
@@ -159,6 +161,37 @@ const receiptSchema = (cats: string[]) => ({
     note: { type: "string" },
   },
 });
+// mode "newitem": one photo of one thing a store is about to sell -> the fields Shopify's Add product page asks for, so a
+// person checks instead of types. Christian, Dec 19 2026: "Most of the time, that can be inferred from a picture and
+// populated." No price: the person sets it (the app links to sold listings to compare). The weight is a guess, labelled so.
+const ITEM_SYSTEM = `You look at a photo of ONE item a small Midwest shop (books, antiques, gifts, used goods) is about to put
+on the shelf, and fill in its product listing for a clerk to check. Give:
+title: what a shopper would call it, under 60 characters, most telling words first (e.g. "Brass oil lamp, 1920s style",
+  "Pyrex Butterprint mixing bowl, 2.5 qt"). Say "style" or "about" unless a mark or label proves the age or maker.
+kind: the ONE best fit from the store's list you are given, or "" if none fits.
+details: 1 to 3 short plain sentences for the listing: what it is, material and color, any maker's mark or label you can
+  read, rough size, and visible condition (chips, wear, missing parts). Never claim value, rarity or authenticity.
+marks: printed, stamped or written words you can actually read on it, copied exactly ("" if none).
+barcode: the digits of a barcode or ISBN printed on it, only if every digit is readable ("" otherwise).
+condition: "new" (sealed or tagged), "like new", "good", "fair" or "worn".
+size_in: rough longest side in inches, a number (null if the photo gives no sense of scale).
+weight_lb: your best guess of the item's own weight in pounds without packaging, to 0.1 lb (null if you cannot judge).
+weight_why: a few words on what the guess is based on (e.g. "small glass bowl, about 1.5 lb").
+check: up to 3 things the clerk should check by hand before pricing (e.g. "look for chips under the rim",
+  "see if the lamp wiring works"). sure: "high" when the item is plain to see, "medium", or "low" when the photo is blurry,
+  dark or shows several things. note: photo advice if it would help ("" otherwise).
+Never copy a person's name, address, phone or any account number written on the item.`;
+const itemSchema = (cats: string[]) => ({
+  type: "object", additionalProperties: false,
+  required: ["title", "kind", "details", "marks", "barcode", "condition", "size_in", "weight_lb", "weight_why", "check", "sure", "note"],
+  properties: {
+    title: { type: "string" }, kind: { type: "string", enum: [...cats, ""] }, details: { type: "string" }, marks: { type: "string" },
+    barcode: { type: "string" }, condition: { type: "string", enum: ["new", "like new", "good", "fair", "worn"] },
+    size_in: { type: ["number", "null"] }, weight_lb: { type: ["number", "null"] }, weight_why: { type: "string" },
+    check: { type: "array", items: { type: "string" } }, sure: { type: "string", enum: ["high", "medium", "low"] }, note: { type: "string" },
+  },
+});
+
 // Anything shaped like a tax id, SSN or card/bank number is removed before and after the model sees the text.
 const PRIVATE = /\b\d{3}-\d{2}-\d{4}\b|\b\d{2}-\d{7}\b|\b(?:\d[ -]?){12,19}\b/g;
 const unprivate = (t: string) => t.replace(PRIVATE, (m) => /^97[89]\d{10}$/.test(m.replace(/\D/g, "")) ? m : "[removed]");
@@ -193,7 +226,7 @@ Deno.serve(async (req) => {
   if (!text.trim() && !img) return json({ error: "no-input" }, 400);
   if (text.length > 200000) return json({ error: "too-long", hint: "Split the document and send it in parts." }, 413);
   // daily limit per person (supabase/secure.sql): a stolen or runaway login can't run up the AI bill
-  const { data: take, error: takeErr } = await db.rpc("ai_take", { p_kind: body.mode === "shelf" ? "shelf" : body.mode === "receipt" ? "receipt" : "doc-import" });
+  const { data: take, error: takeErr } = await db.rpc("ai_take", { p_kind: body.mode === "shelf" || body.mode === "newitem" ? "shelf" : body.mode === "receipt" ? "receipt" : "doc-import" });
   if (takeErr) return json({ error: "not-set-up", hint: "Run supabase/secure.sql in Supabase once." }, 503);
   if (!take?.ok) return json({ error: "limit", limit: take?.limit ?? 0, hint: "That's today's limit for this login. It resets tomorrow." }, 429);
   if (img && img[2].length > 6_000_000) return json({ error: "too-long", hint: "Take the photo again a little farther away." }, 413);
@@ -306,6 +339,46 @@ Deno.serve(async (req) => {
         category: cats.includes(out.category) ? out.category : "", category_why: clip(out.category_why, 160),
         meal: out.meal === "yes", sure: ["high", "medium", "low"].includes(out.sure) ? out.sure : "low",
         quotes: { payee: clip(q.payee, 60), date: clip(q.date, 60), total: clip(q.total, 60) }, note: clip(out.note, 200),
+      });
+    } catch (e) {
+      if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
+      if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
+      if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
+      if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);
+      return json({ error: "server" }, 500);
+    }
+  }
+  if (body.mode === "newitem") {
+    if (!img) return json({ error: "no-input" }, 400);
+    // the store's own kinds (Add a one-off item settings), cleaned; the model may only pick one of these
+    const cats = [...new Set((Array.isArray(body.cats) ? body.cats : []).map((c: unknown) => String(c ?? "").replace(/[^\w &'(),./-]/g, "").trim().slice(0, 40)).filter(Boolean))].slice(0, 20) as string[];
+    try {
+      // deno-lint-ignore no-explicit-any
+      const params: any = {
+        model: MODEL, max_tokens: 4000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+        output_config: { effort: "low", format: { type: "json_schema", schema: itemSchema(cats) } },
+        system: [{ type: "text", text: ITEM_SYSTEM, cache_control: { type: "ephemeral" } }],
+        messages: [{ role: "user", content: [
+          { type: "image", source: { type: "base64", media_type: `image/${img[1]}`, data: img[2] } },
+          { type: "text", text: `The store's kinds: ${cats.join(" | ") || "(none)"}. Fill in this item's listing.` }] }],
+      };
+      const res = await client.beta.messages.create(params);
+      if (res.stop_reason === "refusal") return json({ error: "refused" }, 422);
+      const block = res.content.find((b) => b.type === "text");
+      if (!block) return json({ error: "no-output" }, 502);
+      // deno-lint-ignore no-explicit-any
+      const out = JSON.parse((block as any).text);
+      const clip = (x: unknown, n: number) => unprivate(String(x ?? "").replace(/[\u0000-\u001f]/g, " ").trim()).slice(0, n);
+      const pos = (x: unknown, max: number) => typeof x === "number" && isFinite(x) && x > 0 && x < max ? Math.round(x * 10) / 10 : null;
+      // barcodes: digits only; an ISBN must pass its check digit, other codes 8 to 14 digits
+      const bc = clip(out.barcode, 20).replace(/[\s-]/g, "");
+      const barcode = /^97[89]\d{10}$|^\d{9}[\dX]$/.test(bc) ? (isbnOk(bc) ? bc : "") : /^\d{8,14}$/.test(bc) ? bc : "";
+      return json({
+        title: clip(out.title, 120), kind: cats.includes(out.kind) ? out.kind : "", details: clip(out.details, 600), marks: clip(out.marks, 160), barcode,
+        condition: ["new", "like new", "good", "fair", "worn"].includes(out.condition) ? out.condition : "",
+        size_in: pos(out.size_in, 200), weight_lb: pos(out.weight_lb, 500), weight_why: clip(out.weight_why, 120),
+        check: (Array.isArray(out.check) ? out.check : []).slice(0, 3).map((x: unknown) => clip(x, 120)).filter(Boolean),
+        sure: ["high", "medium", "low"].includes(out.sure) ? out.sure : "low", note: clip(out.note, 200),
       });
     } catch (e) {
       if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
