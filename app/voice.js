@@ -51,7 +51,7 @@
       h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'anon'}), 'Post anonymously (managers won\'t see your name)'),
       h('button',{class:'btn',type:'submit'},'Send'));
     f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), anon = !!d.get('anon');
-      V().staff.push({id:uid(), site:S().site, at:isoDay(new Date()), kind:d.get('kind'), what:String(d.get('what')).trim(), anon, by:anon ? '' : me(), status:'open', replies:[]}); A.save(); toast('Sent. Thank you for saying it.'); A.route(); });
+      V().staff.push({id:uid(), site:S().site, at:isoDay(new Date()), kind:d.get('kind'), what:String(d.get('what')).trim(), anon, by:anon ? '' : me(), status:'open', replies:[]}); A.save(); if (A.pushOut) A.pushOut('team', 'New team post', String(d.get('what')).trim().slice(0, 120), '#/teamvoice'); toast('Sent. Thank you for saying it.'); A.route(); });
     v.append(f);
     // weekly check-in: four short questions
     const ci = h('form',{class:'card grid'}, h('h2',null,'Weekly check-in'), h('p',{class:'small muted'},'Two minutes. Answers go to managers, and you can skip any question.'),

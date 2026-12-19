@@ -57,13 +57,22 @@
       quiz:[
       ['You cannot finish a closing step. What do you do?', ['Skip it quietly','Tap "Report not done" and say why','Tick it anyway'], 1],
       ['What comes before clocking out if you ran the register?', ['Count the cash drawer out','Nothing','Turn off the lights'], 0]]},
-    {id:'safety', ic:'🛟', t:'Safety', for:'staff', min:3, lessons:[
+    {id:'safety', ic:'🛟', t:'Safety', for:'staff', min:5, lessons:[
       ['You come first', 'If anyone threatens you or demands money, do what they ask and stay safe. Call 911 when it is safe, then the manager.', "Money can be replaced and insured. You can't. Nobody will ever be upset that you handed it over.", "No amount in the drawer is worth an injury, a lawsuit or losing a good employee."],
       ['Emergencies', 'Know where the first aid kit, fire extinguisher and exits are. In a fire, get everyone out and call 911 from outside.', "In a real emergency nobody thinks clearly. Knowing where things are before you need them is the whole trick.", "Minutes matter in a fire or an injury, and so does being able to show you trained people."],
       ['Slips and lifting', 'Clean up spills right away or block them off. Lift boxes with your legs, and split heavy boxes instead of straining.', "A hurt back can follow you for years. Splitting a box costs one minute.", "Injuries cost the store in workers' comp, coverage and short shifts."],
-      ['Report it', 'Tell a manager about any injury, even a small one, the same day.', "Telling someone the same day makes it simple for workers' comp to cover you if a small cut turns into something bigger.", "Reporting late can complicate a claim, and the store needs to know about hazards to fix them."]],
+      ['Report it', 'Tell a manager about any injury, even a small one, the same day.', "Telling someone the same day makes it simple for workers' comp to cover you if a small cut turns into something bigger.", "Reporting late can complicate a claim, and the store needs to know about hazards to fix them."],
+      ['Working alone', 'Text the store\'s check-in person when you open and when you lock up. Greet everyone who comes in, keep the drawer low, and know where the panic button is.', "When you're alone, the real danger is that nobody knows to come. Ten seconds of texting fixes that.", "A staff member who is safe alone is a store that can stay open with one person on."],
+      ['Going downstairs', 'Tap Going downstairs before you take anyone to the basement or a back room. Keep a stranger in front of you, your phone on you, and bring the book up if you are not comfortable.', "If you're not back up when the timer ends, your phone asks if you're OK and can text your person. And bringing a book up is always allowed.", "The back rooms are part of the store. Using them safely keeps them that way."],
+      ['Kids and closed rooms', 'Never be alone with a child in the basement or a closed room. Bring the parent along, or bring the book up. Doors stay open.', "This rule protects you from a claim you could never disprove, as much as it protects the child.", "One accusation, true or not, can close a small store."],
+      ['Someone pockets something', 'Walk over friendly and offer: "Want me to ring that up, or should I put it back?" If they run, let them go. Never grab, block a door, chase or search. Write down what, when, who and which way, and tell the person in charge.', "You never have to catch anyone. A friendly way out ends most of it, and nobody gets hurt over a book.", "Chasing and grabbing is how clerks get hurt and the wrong person gets stopped; the note and the camera clip are what get the item back."],
+      ['If someone starts shooting', 'Run if you can: the nearest safe way out. Can\'t? Hide: lock and block a door, lights off, phone silent. Fight only as a last resort. Call 911 when safe with the address. When police come, show empty hands.', "It's very rare. Knowing three words ahead of time is what lets you move instead of freeze.", "Most incidents end within minutes, so the first minute is yours. The one-page emergency plan shows this store's exits and hide room."]],
       quiz:[
       ['Someone demands the money in the drawer. What do you do?', ['Refuse','Give it and stay safe, then call 911 and the manager','Chase them'], 1],
+      ['A customer you don\'t know wants a book from the basement. What comes first?', ['Tap Going downstairs, or bring the book up','Go down and leave the counter','Send them down alone'], 0],
+      ['A child asks to see the basement. What do you do?', ['Take them down','Get their parent to come too, or bring the book up','Tell them to go look'], 1],
+      ['Two kids slip a comic into a backpack. What do you do?', ['Block the door','Offer to ring it up or put it back, and let them go if they run','Grab the backpack'], 1],
+      ['You hear gunshots near the front. What comes first?', ['Get out the nearest safe way, or lock yourself in if you can\'t','Go look','Call your family'], 0],
       ['You cut your hand on a box cutter. It is small. What do you do?', ['Nothing','Treat it and tell a manager the same day','Wait until your next shift'], 1]]},
     {id:'pos', ic:'🧾', t:'The register (Shopify POS)', for:'staff', min:3, lessons:[
       ['Ringing up', 'Scan each item. If it will not scan, search by title or type the barcode. Check the total with the customer before they pay.', "Checking the total together catches mistakes while they're easy to fix, before they turn into a refund or a short drawer.", "Fewer voids and refunds, and customers trust the price they see."],
@@ -187,9 +196,11 @@
     v.append(head('Training', c.t, (c.quiz||[]).length ? 'Read it through, then answer '+c.quiz.length+' question'+(c.quiz.length > 1 ? 's' : '')+'.' : 'Read it through, then tap I\'ve read it.'));
     if (p) v.append(h('div',{class:'msg'}, '✓ '+me.n+' finished this on '+A.fmtDate(String(p).slice(0,10))+'. You can read it again any time.'));
     v.append(h('div',{class:'card'}, h('ol',{class:'grid'}, (c.lessons||[]).map(([t,b,why,store]) => h('li',null, h('b',null,t), h('p',{class:'small'},b), whyBox(c, t, why, store))))));
-    if (A.researchBox) v.append(A.researchBox('course:'+c.id, true));
-    const th = A.whyDeep && A.whyDeep(COURSE_WHY[c.id], '🔬 The research behind this course'); if (th) v.append(th);
-    const st = A.storyCard && A.storyCard({course:c.id}); if (st) v.append(st);
+    // The research and owners' stories come AFTER the quick check (rounds 4-6: every bot scrolled past German banks
+    // and Bain figures to reach the quiz). Still one tap away for anyone who wants the why.
+    const later = () => { if (A.researchBox) v.append(A.researchBox('course:'+c.id, ['owner','manager'].includes(A.state().tier)));
+      const th = A.whyDeep && A.whyDeep(COURSE_WHY[c.id], '🔬 The research behind this course'); if (th) v.append(th);
+      const st = A.storyCard && A.storyCard({course:c.id}); if (st) v.append(st); };
     const pass = () => { TR().done[c.id] = TR().done[c.id] || {}; TR().done[c.id][me.n] = new Date().toISOString(); A.save(); toast('Done. Nice work!'); A.go('training'); };
     if (!(c.quiz||[]).length){ v.append(h('button',{class:'btn',type:'button',onclick:pass},'I\'ve read it')); }
     else {
@@ -197,9 +208,11 @@
         opts.map((o, j) => h('label',{class:'checkrow'}, h('input',{type:'radio',name:'q'+i,value:String(j),required:true,onchange:touch}), o)))),
         h('button',{class:'btn',type:'submit'},'Check my answers'));
       f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), wrong = c.quiz.map(([,,a], i) => +d.get('q'+i) === a ? null : i+1).filter(Boolean);
-        if (wrong.length) return toast('Not yet: look again at question'+(wrong.length > 1 ? 's ' : ' ')+wrong.join(', ')+'.'); pass(); });
+        if (wrong.length){ const fs = f.querySelectorAll('fieldset')[wrong[0] - 1]; if (fs) fs.scrollIntoView({block:'center'}); // your right answers stay
+          return toast('Not yet: look again at question'+(wrong.length > 1 ? 's ' : ' ')+wrong.join(', ')+'. Your other answers are kept.'); } pass(); });
       v.append(f);
     }
+    later();
     if (isOwner()) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/courseedit/'+c.id},'Edit this course')));
   }
 
@@ -258,7 +271,52 @@
       h('a',{class:'btn',href:'#/courseedit/new'},'Add a course'));
   }
 
+  // ---------- refreshers ----------
+  // Spaced quick checks (testing beats re-reading, more with the answer explained; spacing beats cramming:
+  // Rowland 2014, Cepeda 2006, Wisniewski 2020; evidence-data 'design:quiz'). A week after someone passes a course
+  // with questions, Today offers two of its questions; a month after that, two more; then it stops.
+  const GAPS = [7, 30];
+  const RF = () => { const t = TR(); return t.refresh = t.refresh || {}; };
+  function refreshDue(n){
+    n = n || actor().n; const now = Date.now();
+    return courses().filter(c => visible(c) && !c.link && (c.quiz||[]).length).map(c => {
+      const done = (TR().done[c.id] || {})[n]; if (!done) return null;
+      const r = (RF()[c.id] || {})[n] || {k:0, at:done}; if (r.k >= GAPS.length) return null;
+      const due = Date.parse(r.at) + GAPS[r.k] * 864e5; return due <= now ? {c, r, due} : null; }).filter(Boolean).sort((a, b) => a.due - b.due)[0] || null;
+  }
+  // The lesson a question comes from: the one sharing the most words with the question and its right answer.
+  const words = t => new Set(String(t).toLowerCase().match(/[a-z]{4,}/g) || []);
+  function lessonFor(c, text){ const w = words(text); let best = null, top = 0;
+    (c.lessons || []).forEach(l => { const lw = words(l[0]+' '+l[1]); let n = 0; w.forEach(x => { if (lw.has(x)) n++; }); if (n > top){ top = n; best = l; } });
+    return top >= 2 ? best : null; }
+  const pick = (c, k) => { const q = c.quiz.map((x, i) => i); const seed = (c.id.length * 7 + k * 3) % q.length; return [q[seed], q[(seed + 1) % q.length]].filter((x, i, a) => a.indexOf(x) === i); };
+  function refreshCard(){ const d = refreshDue(); if (!d) return null;
+    return h('a',{class:'card refreshcard', href:'#/refresh/'+d.c.id, style:'display:block;text-decoration:none;color:inherit'},
+      h('b',null,'🔁 Quick refresher: '+d.c.t), h('p',{class:'small muted'}, 'Two questions from a course you passed '+(d.r.k ? 'a while' : 'a week')+' ago. About a minute. Answering again is what makes it stick.')); }
+  A.homeHooks.push(v => { if (A.simple && A.simple()) return; const c = refreshCard(); if (c) v.append(c); });
+  function refresh(v){
+    const c = courses().find(x => x.id === A.param()), me = actor();
+    v.append(h('a',{class:'small',href:'#/home'},'← Today'));
+    if (!c || !(c.quiz||[]).length){ v.append(h('div',{class:'card'},'That refresher was not found.')); return; }
+    const r = (RF()[c.id] || {})[me.n] || {k:0}, qs = pick(c, r.k);
+    v.append(head('Training', 'Quick refresher: '+c.t, 'Two questions. You see the right answer and why right after.'));
+    const f = h('form',{class:'card grid'}, qs.map(i => { const [q, opts] = c.quiz[i]; return h('fieldset',{class:'grid', 'data-q':String(i)}, h('legend',null, q),
+      opts.map((o, j) => h('label',{class:'checkrow'}, h('input',{type:'radio',name:'q'+i,value:String(j),required:true}), o))); }),
+      h('button',{class:'btn',type:'submit'},'Check my answers'));
+    f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); let right = 0;
+      qs.forEach(i => { const [, opts, a] = c.quiz[i], got = +d.get('q'+i), ok = got === a; if (ok) right++;
+        const fs = f.querySelector('[data-q="'+i+'"]'), les = lessonFor(c, c.quiz[i][0]+' '+opts[a]);
+        fs.append(h('p',{class:'small '+(ok ? 'ok' : 'warn')}, ok ? '✓ Right. ' : '✗ The answer is: '+opts[a]+'. ', les && les[2] ? 'Why it matters: '+les[2] : '')); });
+      const t = RF(); t[c.id] = t[c.id] || {}; t[c.id][me.n] = {k:r.k + 1, at:new Date().toISOString(), right, of:qs.length}; A.save();
+      f.querySelector('button[type=submit]').replaceWith(h('div',{class:'msg'}, right === qs.length ? 'Both right. Nice: that one is sticking.' : 'Now you have it. '+(r.k + 1 < GAPS.length ? 'One more refresher comes in about a month.' : 'That was the last refresher for this course.'),
+        ' ', h('a',{href:'#/course/'+c.id},'Read the course again')));
+    });
+    v.append(f);
+  }
+  window.SSTraining = Object.assign(window.SSTraining || {}, {refreshDue, refreshCard, GAPS});
+
   A.register({id:'training', name:'Training', what:'Short courses for every job, each step with why it helps the person doing it, and a quick check: front desk, special orders, customer service, opening and closing, safety, the register, cash and ordering. The owner can edit them and add their own.', tiers:['staff','lead','manager','owner'],
     views:{training:{t:'Training', ic:'🎓', render:list}, course:{t:'Course', ic:'🎓', render:course, hidden:true}, courseedit:{t:'Edit course', ic:'🎓', render:edit, hidden:true, min:'owner'},
-      reasons:{t:'Why you do it this way', ic:'✍️', render:reasons, hidden:true, min:'owner'}}});
+      reasons:{t:'Why you do it this way', ic:'✍️', render:reasons, hidden:true, min:'owner'},
+      refresh:{t:'Quick refresher', ic:'🔁', render:refresh, hidden:true}}});
 })();

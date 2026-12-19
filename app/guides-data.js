@@ -208,6 +208,91 @@
     unsure:['Lunar\'s website would not load for our checker, so these steps come from Lunar\'s own reply email, not their site. Check the form as you go.'],
     checked:CHECKED, sources:['https://lunardistribution.com/account/register'], tags:'comics manga dc viz yen lunar'},
 
+  // ======================= game and hobby vendors (D&D, Warhammer, dice, paints) =======================
+  // Checked Dec 6 2026 against each vendor's own pages. Games Workshop sells to US stores directly (no distributor);
+  // D&D books and most other RPGs, dice and paints come through hobby distributors (Wizards left PRH at the end of 2023).
+  gw: {group:'games', ic:'⚔️', name:'Games Workshop (Warhammer, direct)', short:'Games Workshop', types:['bookstore','retail'], match:'games workshop|warhammer|citadel|black library|\\bgw\\b',
+    what:'Warhammer 40,000, Age of Sigmar, Kill Team, Citadel paints and Black Library novels. In the US Games Workshop sells to stores itself: one trade account covers all of it.',
+    apply:{url:'https://trade.games-workshop.com/common-questions/', t:'Request a callback ("Start your Application Today!")'},
+    email:{to:'sales@gwplc.com'},
+    fields:[['Name, store name, email, phone, city, state, country','Settings > Business details'],['Best time for the call','Pick a quiet hour: the call is where they explain the opening order, margin and terms for your store.']],
+    steps:[{t:'Fill in the callback form on Games Workshop\'s trade site (it is near the bottom of the page):', url:'https://trade.games-workshop.com/common-questions/'},
+      'No reply in a week? Call 1-800-394-4263 and press 2 (US and Canada), or email sales@gwplc.com.',
+      'On the call, ask four things and write the answers into Vendor notes: the opening order amount, the reorder minimum, your discount off their retail prices, and whether you can pay up front (they call it "proforma").',
+      'Say you will prepay. That is this store\'s rule for new vendors, and Games Workshop offers it.',
+      'They send the account application. Fill it in, attach your resale certificate, and send it the way they ask.',
+      'Build the opening order with them. Ask for their "best sellers" starter list for a store your size and for display stands or samples.',
+      'Once open: new releases are announced on Saturdays and the pre-order is due by Tuesday evening. Put a weekly reminder in the store calendar.'],
+    expect:['You need a real shop open to the public at least 20 hours a week, run by your own staff, with at least 12 months left on your lease (or you own the building).',
+      'Their products must be on display with prices, and you need a posted returns policy.',
+      'Every account has an opening order and a minimum order. Smaller orders wait until they add up to the minimum. One order a week.',
+      'Keep stock on hand at least worth the minimum order. Go six months without ordering and you must place a full opening order again.',
+      'You set your own prices. You may sell online too, as long as you also have the shop. No selling pre-painted models (painting services are fine) and no selling to people who split boxes to resell.',
+      'New releases have set dates and times: don\'t sell or show them early.',
+      'Don\'t put their pictures, names or text into AI tools. Their terms forbid it, and that includes this app\'s helpers.'],
+    unsure:['Games Workshop does not publish US dollar amounts: the opening order, minimum order and discount come on the call. Their posted trade terms (June 2025) are the "rest of world" version; ask for the US schedule.',
+      'Store owners commonly report a discount near 40% to 45% off Games Workshop\'s retail price, under this store\'s 50% margin aim. Not confirmed by Games Workshop.'],
+    checked:'2026-12-06', sources:['https://trade.games-workshop.com/common-questions/','https://trade.games-workshop.com/wp-content/uploads/2025/05/7TLQKx9MwSsyNp8o.pdf','https://icv2.com/articles/columns/view/56892/rolling-initiative-still-woes-games-workshop'],
+    tags:'warhammer 40k age of sigmar citadel paint miniatures black library kill team gw tabletop'},
+
+  universal: {group:'games', ic:'🎲', name:'Universal Distribution (was Alliance Games)', short:'Universal', types:['bookstore','retail'], match:'universal dist|alliance game|alliance-games|universaldist',
+    what:'The biggest US hobby game distributor: D&D books, other role-playing games, dice, board games, card games, and now DC comics too. Alliance Game Distributors took the Universal name at the end of 2025.',
+    apply:{url:'https://us.universaldist.com/register', t:'Register on Universal\'s site'},
+    needs:['permit','s211','signature'],
+    fields:[['Business license or seller\'s permit','Your Wisconsin seller\'s permit (Business papers kit)'],['Resale certificate','A signed S-211 made out to Universal Distribution'],['Photo ID','A copy of your driver\'s license. Send it straight to them; this app does not keep ID copies.'],['How you pay','Card or COD to start (prepay)']],
+    steps:[{t:'Start the retailer registration on Universal\'s site:', url:'https://us.universaldist.com/register'},
+      'They send an account application to sign by hand. Alliance\'s rule was "all forms must be hand signed": print, sign in ink, scan.',
+      'Send back the signed application, your seller\'s permit, a copy of your photo ID and your S-211, the way they ask.',
+      'Choose card payment to start. Leave the credit and bank reference parts blank (this store prepays).',
+      'Once open, ask for a sales rep and their D&D release calendar. Order D&D books ahead of each release date.'],
+    expect:['Alliance\'s posted terms (still the latest we could find): $50 smallest order; free freight at $500 from your home warehouse.',
+      'Discount grows with what you buy each quarter: 40% under $1,200, 45% from $1,200, 47% from $2,500, up to 50% at $25,000. Some items are "net priced" or capped lower.',
+      'Paying by check adds 2% off; paying by card takes that 2% back. New accounts pay by card or COD; terms can come after about 90 days of buying.'],
+    unsure:['These numbers come from Alliance\'s new account FAQ and discount policy. Universal rebuilt the website and systems after the rename, so confirm the minimum, freight and discount tiers with the rep.',
+      'The registration page\'s own fields would not show for our checker.'],
+    checked:'2026-12-06', sources:['https://us.universaldist.com/register','https://www.alliance-games.com/Downloads/Alliance_New_Account_FAQ.PDF','https://www.alliance-games.com/Downloads/discountpolicy.pdf','https://icv2.com/articles/news/view/61309/alliance-game-distributors-rebranded-universal'],
+    tags:'alliance universal d&d dnd dungeons dragons rpg dice board games distributor wizards'},
+
+  acd: {group:'games', ic:'🧀', name:'ACD Distribution (Wisconsin)', short:'ACD', types:['bookstore','retail'], match:'\\bacd\\b|acdd',
+    what:'Toy and game distributor in Middleton, Wisconsin, about 27,000 items: board games, role-playing games, dice, puzzles and toys. Close by, so ground shipping is short.',
+    site:{url:'https://www.acdd.com/', t:'ACD Distribution'},
+    needs:['permit','s211'],
+    steps:[{t:'Open ACD\'s site and look for the retailer sign-up or Contact Us page:', url:'https://www.acdd.com/contact-us'},
+      'Ask for a new retailer account application, the opening and per-order minimums, the free freight amount and the discount, and write the answers in Vendor notes.',
+      'Choose card payment to start (this store prepays new vendors).',
+      'Send the signed application with your seller\'s permit and S-211.'],
+    unsure:['ACD\'s website would not load for our checker, so these steps are general. Read the form as you go.',
+      'Wizards of the Coast\'s D&D books came to ACD through Penguin Random House until 2023; ask ACD whether they carry the current D&D books before counting on them for those.'],
+    checked:'2026-12-06', sources:['https://www.acdd.com/','https://icv2.com/articles/news/view/55248/penguin-random-house-dumps-distribution-dungeons-dungeons'],
+    tags:'acd wisconsin middleton board games rpg dice puzzles toys distributor'},
+
+  phd: {group:'games', ic:'🧩', name:'PHD Games (distributor)', short:'PHD', types:['bookstore','retail'], match:'\\bphd\\b',
+    what:'Hobby game distributor: role-playing games including D&D, card games and board games. A second source when Universal is out of something.',
+    apply:{url:'https://www.phdgames.com/pre-qualification-application/', t:'Fill in PHD\'s pre-qualification form'},
+    needs:['permit','s211','signature'],
+    fields:[['Sales tax certificate','Your Wisconsin seller\'s permit'],['Photo ID','Every owner\'s ID. Send it straight to them; this app does not keep ID copies.'],['Credit card','Card details on the application, or their separate card form']],
+    steps:[{t:'Fill in the short pre-qualification form first:', url:'https://www.phdgames.com/pre-qualification-application/'},
+      'If you qualify, they send the full application. Sign and date it (the owner).',
+      'Email it with your seller\'s permit and a copy of your photo ID. They usually set up the account within 48 hours of complete paperwork.',
+      'Choose credit card. Leave the bank section blank: it\'s only for check or net terms.'],
+    expect:['Their FAQ lists $250 for game orders (likely the smallest order).','Every order has a $7.50 handling fee. Free ground shipping at $750 from one warehouse.','New accounts pay by card or certified COD. Check or net terms need a year of business banking and six months of buying from PHD.','Discounts depend on the maker and item: ask your account manager.'],
+    unsure:['PHD\'s FAQ doesn\'t name its warehouses or say whether it carries Games Workshop (it doesn\'t sell GW in the US: GW is direct only).'],
+    checked:'2026-12-06', sources:['https://www.phdgames.com/pre-qualification-application/','https://www.phdgames.com/faqs/'],
+    tags:'phd d&d dnd rpg card games distributor'},
+
+  wpn: {group:'games', ic:'🧙', name:'Wizards Play Network (D&D and Magic store program)', short:'WPN', types:['bookstore','retail'], match:'wizards play network|\\bwpn\\b',
+    what:'Wizards of the Coast\'s program for game stores that host play: store locator, event support, and early in-store sales of big D&D books. Not needed to SELL D&D: a distributor account is enough. Only worth it if you set up a play space.',
+    apply:{url:'https://wpn.wizards.com/news/how-apply-wpn', t:'How to apply to WPN'},
+    steps:['Decide first: WPN is for stores that are gathering places for play. Skip it unless you will host D&D or Magic nights.',
+      'Make a personal Wizards account (in your own name, not the store\'s).',
+      'Upload two papers that each show at least two of: owner\'s name, store name, store address. A business license, tax ID letter, LLC articles or signed lease work; utility bills and IDs don\'t.',
+      'Film one slow, continuous, sideways walk-through video: outside with the sign, the counter, the play area, restrooms, and the back rooms with doors open.',
+      'Submit. Complete applications are usually reviewed in 1 to 3 business days.'],
+    expect:['A play space with seats for at least 8 players (show it set up).','At least four displays of Magic: The Gathering sealed product from the last two years, on the floor.','Public restrooms, a clean and welcoming store, and a store that does not share space with another business.'],
+    unsure:['The page doesn\'t list a fee or the D&D early-access rules; ask through AskWPN after you join.'],
+    checked:'2026-12-06', sources:['https://wpn.wizards.com/news/how-apply-wpn','https://wpn.wizards.com/en/news/local-game-store-early-access-for-d-and-d-book-sales'],
+    tags:'wpn wizards magic mtg d&d dnd events play space store locator'},
+
   // ======================= retail vendors and marketplaces =======================
   faire: {group:'retail', ic:'🛍️', name:'Faire (wholesale marketplace)', match:'faire',
     what:'An online wholesale market with thousands of small brands (gifts, cards, toys, food, home). One checkout for many makers.',
@@ -386,6 +471,10 @@
       lead:'You check in this vendor\'s shipments in Receiving: count against the packing slip and mark anything damaged.',
       manager:'Track the application in Vendor setup and change its status as it moves (Applying, Approved, Active). Once Active you build and send orders. The owner signs the application and decides prepay or terms.',
       customer:null},
+    games:{staff:'Games, dice, paints and minis come from these vendors. Gamers ask about release dates: check the store calendar, and take a special order or pre-order note if it isn\'t in.',
+      lead:'You check these shipments in at Receiving. Count the small items (dice, paints) against the packing slip; they are easy to miss.',
+      manager:'Order once the owner has opened the account. Watch each vendor\'s smallest order and free-freight amount, and Games Workshop\'s Tuesday pre-order deadline.',
+      customer:null},
     retail:{staff:'Gifts and sidelines come from these vendors. If a maker or rep asks about selling here, take their name and contact and leave a Vendor note for a manager.',
       lead:'You check in these shipments in Receiving and report damage within a few days of arrival.',
       manager:'You can order on these sites once the owner has opened the account. Keep an eye on each brand\'s minimum.',
@@ -419,12 +508,19 @@
     lunar:{s211:'Lunar asks for your resale certificate when you register.',
       storefront:'Lunar sells only to real shops. A storefront photo is the proof they asked this store for.',
       lease:'Lunar accepts your lease instead of a storefront photo.'},
+    universal:{permit:'Universal (Alliance) asks for a copy of your business license or state sales tax license.',
+      s211:'They keep your resale certificate on file so orders come without sales tax.',
+      signature:'Alliance\'s rule: every form signed by hand. Print, sign in ink, scan.'},
+    acd:{permit:'Distributors only sell to registered businesses; the seller\'s permit proves it.', s211:'So ACD doesn\'t charge sales tax on stock you resell.'},
+    phd:{permit:'PHD asks for your sales tax certificate with the application.', s211:'So PHD doesn\'t charge sales tax on stock you resell.', signature:'The owner signs and dates the account agreement.'},
+    gw:{s211:'Games Workshop needs your resale certificate to sell without sales tax.', storefront:'Games Workshop sells only to real shops open 20+ hours a week; photos of the shop help.', lease:'They require 12+ months of right to be in the building: a lease page or your deed shows it.'},
+    wpn:{articles:'WPN takes LLC articles as one of the two papers showing the owner, store name and address.', lease:'A signed lease is another paper WPN accepts.'},
     faire:{permit:'Faire calls your seller\'s permit number a "resale tax ID". With it, Faire stops charging you sales tax.',
       storefront:'Faire may ask for proof of a store when it verifies you after your first order.'},
     amazon:{s211:'Upload the signed S-211 to Amazon\'s Tax Exemption Program. Amazon won\'t take the seller\'s permit by itself.'}
   };
   // Nice to have, or one of two choices (Lunar takes a storefront photo OR your lease): shown, but not counted as missing.
-  const PAPERS_OPTIONAL = {prh:['san'], ss:['san'], lunar:['lease']};
+  const PAPERS_OPTIONAL = {prh:['san'], ss:['san'], lunar:['lease'], gw:['lease'], wpn:['lease']};
   Object.entries(PAPERS_FOR).forEach(([id, why]) => { if (guides[id]){ guides[id].needs = Object.keys(why); guides[id].needsWhy = why; guides[id].needsOptional = PAPERS_OPTIONAL[id] || []; } });
   guides.macmillan.needsInk = ['signature']; // MPS takes ink signatures only: no tick for a saved signature
 
@@ -439,7 +535,7 @@
   guides.mailbox.roles = {manager:'Shipping emails attach tracking to orders by themselves. Until the mailbox is connected, paste a shipping email on the Orders screen.'};
 
   // About how long each takes, shown before you start, so nobody is surprised.
-  Object.entries({ein:15, permit:20, s211:10, san:10, refs:20, storefront:10, prh:20, prhss:5, ss:25, hachette:20, harper:20, macmillan:25, scholastic:25, bookazine:5, lunar:15, faire:15, amazon:15, shopify:15, quickbooks:15, twilio:30, stripe:15, facebook:20, instagram:15, pinterest:30, mailbox:15, helper:5, orderin:3}).forEach(([k, m]) => { if (guides[k]) guides[k].min = m; });
+  Object.entries({ein:15, permit:20, s211:10, san:10, refs:20, storefront:10, prh:20, prhss:5, ss:25, hachette:20, harper:20, macmillan:25, scholastic:25, bookazine:5, lunar:15, gw:20, universal:25, acd:15, phd:20, wpn:45, faire:15, amazon:15, shopify:15, quickbooks:15, twilio:30, stripe:15, facebook:20, instagram:15, pinterest:30, mailbox:15, helper:5, orderin:3}).forEach(([k, m]) => { if (guides[k]) guides[k].min = m; });
 
   // Pictures made in ChatGPT (art/guides/prompts.json). List an id here once its file is saved as art/guides/<id>.webp.
   const ART = ['cast', 'basics', 'mentors', 'mentor-margot', 'mentor-augustus', 'mentor-roscoe', 'role-staff', 'role-manager', 'role-owner', 'role-customer', 'group-docs', 'group-books', 'group-retail', 'group-connect', 'step-apply', 'step-terms', 'step-returns', 'step-coop'];
@@ -492,7 +588,7 @@
     {ic:'📇', t:'Trade references and opening minimums', counter:'If another store or vendor calls asking for a reference about us, pass it to the owner.',
       p:['Trade references are other vendors who already give you terms. A credit department calls them to ask how much you buy and whether you pay on time. A bank reference confirms you have a business account in good standing.',
         'An opening minimum is the smallest first order a vendor accepts. Some have none; others ask a set amount on the first order, and smaller reorder minimums after that.'],
-      table:[['Vendor','Opening order','For terms'],['Scholastic','$1,500 net (Trade)','2 bank + 3 trade references'],['Hachette','None with the application','1 bank + 3 trade (Net 30)'],['Macmillan','None (first orders checked by hand)','Ask for a credit application'],['Simon & Schuster','Not published','$1,000 credit possible without publisher references'],['Faire brands','Each brand sets one','Net 60 through Faire']],
+      table:[['Vendor','Opening order','For terms'],['Scholastic','$1,500 net (Trade)','2 bank + 3 trade references'],['Hachette','None with the application','1 bank + 3 trade (Net 30)'],['Macmillan','None (first orders checked by hand)','Ask for a credit application'],['Simon & Schuster','Not published','$1,000 credit possible without publisher references'],['Faire brands','Each brand sets one','Net 60 through Faire'],['Games Workshop','Set by GW on the call','Prepay ("proforma") or GW terms'],['Universal (games)','$50 an order; free freight at $500','Card or COD first; terms after about 90 days']],
       guides:['refs']},
     {ic:'🧾', t:'Resale certificates and sales tax', counter:'Customers always pay sales tax on taxable items, unless they show a tax-exempt certificate: ask a manager before ringing those up.',
       p:['You collect sales tax from your customers. So when you buy stock to resell, the vendor shouldn\'t charge you sales tax too. A resale certificate proves you\'re buying to resell.',
@@ -503,6 +599,7 @@
     {ic:'🏷️', t:'Discounts, margin and freight', counter:'Cost and margin are private: if a customer asks what we paid, say the price is set by the publisher\'s list price.', svg:'discount',
       p:['Books are priced from the list price printed on them. The publisher gives a discount off list, and that discount is your margin. Gift and general goods usually have a wholesale price and a suggested retail price; doubling wholesale is called keystone.',
         'Freight is shipping to you. Some vendors ship free over an amount, some always free, some never. Freight, card fees and returns all come out of the margin, so a 46% discount is not 46% profit.'],
+      list:['Games are thinner: hobby distributors give about 40% to 47% off retail on D&D books and most games, Games Workshop sets its own, and Amazon often sells D&D books below list. Dice, paints and accessories usually earn more.'],
       books:'Typical trade discounts for bookstores run roughly 40% to 46% returnable; non-returnable buys earn more (PRH lists 50%). Expensive or academic books are often "short discount", 20% to 30%.',
       app:'Title search shows your cost and margin per vendor; Ripple effects shows what an order really earns after costs.'},
     {ic:'↩️', t:'Returns', art:'step-returns', counter:'When you check in a box, mark anything bent, wet or wrong right away. That is how the store gets credit back.', svg:'returns',
@@ -521,5 +618,13 @@
       list:['Keep one folder per vendor: application, certificate, terms letter, rep contact.','Update a vendor\'s status in Vendor setup as it moves from Applying to Active.']}
   ];
 
+  // Know the crowd (Christian, Dec 7 2026): every product line comes with a culture. Who comes in, what earns their trust, what drives them off,
+  // and what role the store (and the person at the counter) has to play for them. Shown on the vendor guide that brings that product in.
+  const crowd = (who, trust, off, role) => ({t:'Know the crowd', p:'Who comes in: ' + who + ' What earns their trust: ' + trust + ' What drives them off: ' + off + ' The role you play: ' + role});
+  guides.gw.more = (guides.gw.more || []).concat([crowd('hobby painters and builders, mostly adults, loyal for years.', 'paints, glue and brushes always in stock, a spot to paint, knowing the Saturday announcements.', 'running out of paints, staff who shrug at the hobby.', 'the patient hobby supplier, not a hype shop. A painted model on the counter says more than a sign.')]);
+  guides.universal.more = (guides.universal.more || []).concat([crowd('new and returning D&D players, families, teens, readers. Magic players are a different crowd: competitive and price-checking on their phones.', 'someone who can explain how to start, a starter set in stock, a welcoming tone.', 'gatekeeping ("you\'re playing it wrong"), and for Magic: charging list price on boosters that sell below it online.', 'the friendly guide into the hobby. A bookstore can own "how to start"; a weekly Magic tournament night is a game store\'s role.')]);
+  guides.wpn.more = (guides.wpn.more || []).concat([crowd('regular players who come for a weekly night at a table.', 'the same night every week, a fair host, a rules person.', 'cancelled nights, no seats, cliques.', 'tournament host. Only take this role on if you want to run game nights for years.')]);
+  guides.prh.more = (guides.prh.more || []).concat([{t:'D&D books you can already get here', p:'Penguin Random House no longer distributes Wizards of the Coast\'s rulebooks (since 2024: those come through game distributors like Universal), but it still publishes licensed D&D books: the Young Adventurer\'s Guides for kids (Ten Speed Press), Lore & Legends, the Heroes\' Feast cookbooks and more. They come on your normal PRH account at your PRH discount.'}]);
+  guides.prh.tags += ' d&d dnd dungeons dragons';
   window.SSGuideData = {guides, basics, pictures, roles, art, basicsChecked:CHECKED};
 })();

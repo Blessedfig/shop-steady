@@ -258,7 +258,7 @@
     pro:'If shrink jumps suddenly or cash runs short more than once: talk to the police non-emergency line, your insurance agent (crime coverage), and your accountant.',
     roles:{staff:'Greet everyone, keep an eye on the door, check boxes against the slip, and count the drawer carefully. Never confront anyone: tell the person in charge.', lead:'Do the weekly section count and note anything short.', manager:'Look at which sections and shifts run short, and fix the process before blaming people.'},
     deep:[{t:'Where shrink comes from, and the fix', table:[['Source','Fix'],['Shoplifting','Greet everyone, clear sight lines, small pricey items near the counter'],['Receiving errors','Check every box against the slip before shelving'],['Register errors','Scan, don\'t type; fix voids right away'],['Damaged goods never written off','Record damage the day you find it'],['Employee theft','Split duties, two-person drawer counts, read the bank statement yourself']]}],
-    calc:'ripple:order', links:[['Stock counts','#/count'],['Receiving','#/receiving'],['Theft, insurance and write-offs','#/lesson/theft']],
+    calc:'ripple:order', links:[['Stock counts','#/count'],['Receiving','#/receiving'],['Theft, insurance and write-offs','#/lesson/theft'],['Cameras and security','#/security']],
     sources:['https://www.irs.gov/publications/p334'],
     unsure:[]},
 
@@ -339,6 +339,28 @@
     sources:['https://www.dwd.wisconsin.gov/wc/employers/','https://www.dwd.wisconsin.gov/ui201/t1201.htm','https://www.irs.gov/businesses/small-businesses-self-employed/independent-contractor-self-employed-or-employee'],
     unsure:['Whether you as the LLC owner must cover yourself under workers\' comp: DWD has a separate page for sole proprietors and LLC members we did not open. Ask your agent.']},
 
+  rulechange: {ch:'team', ic:'🔮', t:'When the rules change: wages, hiring costs, automation', min:3, who:'manager', checked:'2026-12-07',
+    now:'Minimum wage, payroll taxes, required benefits and taxes on automation can all change after an election. Owners who ran the numbers early adjust calmly; the rest find out from the first paycheck.',
+    tip:'Rules about pay and hiring change every few years. Try a what-if on your own numbers before the news makes you guess.',
+    short:['Nobody can tell you which way the rules will go, and people disagree about which way they should. What you can know is what each change would cost your store, so you are ready for any of them. The app runs it on your own pay rates, hours and sales.',
+      'Most changes come with months of notice and phase in over years. Michigan\'s minimum reached $15 in steps from 2025 to 2027. A plan made now, on a calm day, beats a scramble later.'],
+    steps:[{t:'Open "If the rules change" and tap the $15 what-if. Your own numbers are already filled in.', href:'#/ripple/future'},
+      'Write down one number: how much more you would need to sell a month to cover it.',
+      'Pick your first move if it happened: prices on gifts and used books, open hours, a new service, or a tool that takes the computer chores.',
+      'Keep a few months of that extra cost in your cash cushion.',
+      {t:'Save it as a plan in Decisions, so it is there if the rule passes.', href:'#/decide'}],
+    proof:[],
+    numbers:[['Wisconsin minimum wage','$7.25 an hour, the same as federal, unchanged since 2009'],['Nearby on Jan 1, 2027','Michigan $15.00, Nebraska $15.26, South Dakota $12.30, Minnesota $11.87, Ohio $11.40'],['Highest state minimum, 2027','Washington, $17.73'],['Paid sick leave required','18 states and DC; not Wisconsin'],['US tax on automation or robots','None; proposals only (Oct 2026)']],
+    pro:'When a new rule passes: your payroll service sets the new rates, and an accountant can check your prices and staffing plan. The Wisconsin SBDC gives a free planning session.',
+    deep:[{t:'Why people disagree about these', p:['Supporters of a higher minimum wage say it lifts low earners and the money gets spent in town; critics say it can cut hours or jobs at small employers. Studies disagree on how big each effect is, and much depends on how high the minimum is compared with local pay.',
+        'Taxes on automation are newer. Supporters want to fund workers whose jobs change; critics say they slow tools that make small firms more productive and are hard to define. None has passed in the US.',
+        'The app takes no side. It shows the cost of each future on your numbers, so your plan holds whichever way it goes.']},
+      {t:'Moves that help in any future', list:['A cash cushion: a few months of costs set aside.','Know your staff cost as a share of sales, every month.','Cross-train people, so fewer hours still cover the store.','Review prices on what you set yourself (gifts, used books, events) once a year.','Let software do the chores (reorders, counts, data entry) and put people on what only people do: the welcome, the recommendation, the community.']},
+      {t:'Learn what lasts', p:['Computer chores change every few years; much of today\'s setup and data entry will be done by software soon. Spend learning time on what stays: knowing your customers and your numbers, judging people, and building a community that comes back. This app tries to carry the chores so you can.']}],
+    calc:'ripple:future', links:[['If the rules change (Ripple effects)','#/ripple/future'],['Your first hire','#/lesson/hiring'],['Cash cushion','#/lesson/cash'],['Free help','#/lesson/help']],
+    sources:['https://dwd.wisconsin.gov/er/laborstandards/minimumwage.htm','https://www.epi.org/?p=328650','https://www.kff.org/womens-health-policy/paid-family-and-sick-leave-in-the-u-s/','https://news.bloomberglaw.com/us-law-week/senate-democrat-gallego-floats-ai-tax-to-fund-economic-jobs-plan'],
+    unsure:['How much a higher minimum changes hours or jobs at small stores: studies disagree, so the app shows costs, not predictions.','The 2027 state rates come from the Economic Policy Institute\'s list, not each state\'s own page.','Whether a future benefit or sick-leave rule would exempt very small employers depends on how it is written.']},
+
   // ======================= Getting help =======================
   help: {ch:'help', ic:'🧭', t:'Free experts, and when to pay one', min:3, who:'staff',
     now:'You don\'t have to know everything or afford everyone. Wisconsin has free business help most owners never use.',
@@ -361,12 +383,15 @@
   // Mentors who voice the lessons (from the guides thread's story outline, not yet approved by Christian, so keyed by id
   // and names can change). Pictures: art/guides/mentor-<id>.webp on PR #41's branch; until they exist, a lettered badge shows.
   //   margot   the MBA: the by-the-book view (pricing, margin, cash flow, budgets, break-even, reports, payroll costs)
+  //   (Christian, Dec 6: the mentors stay elite experts people don't have nearby, written as friendly. Augustus is a wealthy
+  //    old entrepreneur who invests in this downtown and is nurturing its future, which is why he takes the time.)
   //   augustus the old entrepreneur: wisdom and relationships (vendors, customers, hiring, growth, borrowing, walking away)
   //   roscoe   the lawyer: the limits (entity, sales tax, insurance, contracts, leases, employment rules, what is risky)
   const MENTORS = {
-    margot:{name:'Margot Vance', role:'The MBA', ic:'📈', face:[242,77]},
-    augustus:{name:'Augustus Harlan', role:'The old entrepreneur', ic:'🧭', face:[448,105]},
-    roscoe:{name:'Roscoe Pell', role:'The lawyer', ic:'⚖️', face:[315,84]}
+    // bio: one friendly line shown on How business works, so people know why these three are helping
+    margot:{name:'Margot Vance', bio:'Ran the numbers for big companies for twenty years. Now she\'d rather see a Main Street shop make it.', role:'The MBA, in your corner', ic:'📈', face:[242,77]},
+    augustus:{name:'Augustus Harlan', bio:'Built and sold businesses for sixty years. Now he\'s putting his money and his phone book into this downtown, and he wants you to last.', role:'Old entrepreneur, investing in downtown', ic:'🧭', face:[448,105]},
+    roscoe:{name:'Roscoe Pell', bio:'Has seen every way a small business gets in trouble. Would rather keep you out of it than bill you for it.', role:'The lawyer who knows the lines', ic:'⚖️', face:[315,84]}
   };
   // face: where the face is in the 720x480 picture, so the round badge zooms in on it.
   // List a mentor's id here once art/guides/mentor-<id>.webp is in the build; until then a badge shows (no 404s).
@@ -389,6 +414,7 @@
     disaster:['augustus','Make the plan on a calm Tuesday. Nobody thinks clearly at 2 a.m. with the alarm going.', 'roscoe','Records kept somewhere else are what turn a claim into a payment.'],
     contracts:['roscoe','Read how it ends before you read how it starts. Renewal, cancellation and who pays when it goes wrong: that\'s the whole contract.', 'augustus','A handshake is a fine start. Then write it down, so you both stay friends.'],
     records:['roscoe','An audit is only a request for proof. Keep the proof and it\'s a dull afternoon.', 'margot','Snap the receipt the day you pay. Recreating a year of records in March costs more than any software.'],
+    rulechange:['augustus','I\'ve seen the rules change six times. The owners who did fine had run the numbers before the vote, not after.', 'margot','Model three futures, not one. Then the plan you need is already written.'],
     hiring:['augustus','Hire for kindness and reliability; you can teach the register. Then treat them so they stay.', 'roscoe','Workers\' comp starts before the first shift, not after the first injury.'],
     help:['augustus','I didn\'t know half of this when I started. Nobody does. Ask for help early; it\'s the most profitable habit there is.']
   };
@@ -396,7 +422,7 @@
   // Which lesson's one-line tip shows on which screen (once per person, the first time they open it).
   const TIP_AT = {loans:'loans', expenses:'writeoffs', books:'writeoffs', equipment:'writeoffs', taxlog:'theft', yearend:'incometax', ownerpay:'ownerpay',
     payroll:'hiring', payrollsetup:'hiring', team:'hiring', till:'shrink', count:'shrink', receiving:'shrink', week:'cash', safe:'cash',
-    bizinfo:'structure', setup:'licenses', records:'records', importrec:'records', vendorsetup:'contracts', opps:'help', decide:'cash'};
+    bizinfo:'structure', setup:'licenses', records:'records', importrec:'records', vendorsetup:'contracts', opps:'help', decide:'cash', ripple:'rulechange'};
 
   // Pictures made in ChatGPT (art/basics/prompts.json). List an id here once its file is saved as art/basics/<id>.webp.
   const ART = [];

@@ -132,7 +132,7 @@ where key = 'shifts' and data::text like '%"pinHash"%';
 
 -- ---------- 2. employee file notes ----------
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays') $$;
 
 create or replace function public.notes_split(d jsonb, staff boolean) returns jsonb language sql immutable as $$
   select case when jsonb_typeof(d) = 'array' then coalesce((

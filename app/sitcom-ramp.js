@@ -24,7 +24,7 @@
      ],
      [
       "walt",
-      "Then let's get the rest out of MY head before it walks out too.",
+      "Then let's get the rest out of my head before it walks out too.",
       30
      ]
     ],
@@ -314,7 +314,7 @@
      ],
      [
       "walt",
-      "I do make excellent coffee.",
+      "I do make a pretty fair cup of coffee.",
       80
      ]
     ],
@@ -338,7 +338,7 @@
      ],
      [
       "augustus",
-      "I kept six. Slept like a baby.",
+      "I kept six. Slept like a baby: up every two hours, but happy.",
       50
      ],
      [
@@ -401,7 +401,7 @@
      ],
      [
       "walt",
-      "Do you still have the napkin?",
+      "That's how we got a manga wall. The kids kept asking.",
       80
      ]
     ],
@@ -430,7 +430,7 @@
      ],
      [
       "walt",
-      "Dinner at home. Is that allowed?",
+      "Dinner at home. I've heard of it.",
       80
      ]
     ],

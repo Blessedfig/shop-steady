@@ -1,0 +1,224 @@
+# Improvement passes: log
+
+Newest first. One entry per run: date, item, what changed, tests run, anything unsure.
+
+## 2026-12-09, run 3 (9:43 PM Central, Dec 8 local)
+- Item 1: merged PR 109 (bot-playtest fixes). That also brings in PRs 106, 107 (data-loss fixes, includes PR 90),
+  108 (comic stills, 3 tutorials, Learn this coverage; includes 86, 104, 105). Clean merge, no conflicts (the other
+  threads had already resolved them against this branch). Offline cache v131.
+- Tests on the combined branch:
+  - sql-apply: both passes clean.
+  - e2e-smoke: 1104 screen checks, 0 failed.
+  - Playtest regressions (fixes-test, database seeded "lived"): all passed.
+  - Data-safety: engine 0 of 18 failed, staff 0 of 7, photos passed.
+  - Also pass: sw-shell (181 offline files), why-notes, golive, backing (110 tutorials, none unbacked), sitcom.
+- Unsure:
+  - engine-test logs one page error ("receiving.filter is not a function"). It comes from the test's own generic add() turning an
+    empty `receiving` list into an object, not from the app; it didn't fail any check.
+  - staff-test needs a fresh database (`db.sh`) when run after other data-safety tests.
+- How to run the database tests: `PG_MODULE=<dir>/node_modules/pg`, `bash tests/data-safety/db.sh`, then each test; for fixes-test, seed a
+  `pt_fix` copy with `tests/playtest/seed.js lived` (see tests/playtest/PLAYBOOK.md).
+- Next run: PR 84.
+
+## 2026-12-08, run 2 (1:43 PM Central)
+- Item 1, slice 1: merged PRs 79, 80, 81, 82, 83 into this branch, in order.
+- How the clashes were settled:
+  - `app/sw.js`: highest cache number, file list = both sides joined, stray cache names dropped; bumped to v127.
+  - `app/index.html`: PR 82's core-first page kept. New modules (golive.js, stock-data.js, connectai.js, connectai-data.js) went into `app/later.js`.
+  - `site-check.yml`: test lists joined.
+  - One-paste SQL: parts are now setup-status, push and ai-connect, in that order; `go-live-everything.sql` rebuilt.
+  - PR 79 deletes `deploy-functions.yml`, so PR 83's `store-mcp` no-verify flag moved into `go-live.yml`.
+  - `areas.js`: Learn tab (PR 82) plus golive (79), storeway (82) and connectai (83) in Settings; "Why the app is built this way" (81) sits under Learn > Why it works.
+  - `styles.css`: PR 82's phone header kept, plus PR 80's bottom padding.
+  - `prompts.json`: merged picture by picture; storyboard paths follow PR 82's move to `_art/sets`.
+- Tests on the combined branch:
+  - sql-apply: both passes clean, all SQL checks.
+  - e2e-smoke: 1096 screen checks, 0 failed.
+  - Also pass: sw-shell (174 offline files, 0 problems), why-notes, golive, fade-refresh, connectai, why, guides (29 guides x 4 roles), sitcom, backing.
+- Unsure: no phone screenshot taken this run (smoke test covers every screen at phone size). The original PRs 79-83 stay open until merge day; close them after this one merges.
+- Next run: slice 84-88.
+
+## 2026-12-08, run 1 (9:43 PM Central, Dec 7 local)
+- Item 2a (Christian asked for it that evening, so it went ahead of item 1): mapped all 120 story cards from his Dec 7 talks
+  to the lesson, course or screen each should appear in, and to the evidence round that backs or contradicts it.
+  14 LOCKED cards are listed as private only. 3 riffs with no card yet (heating and neighbors, what we carry, call-out posts)
+  are listed with a next step. File: the private project-files folder (`improve/christian-lessons-map.md`; kept out of this public repo). Docs only; no app change.
+- Self-check: every card in the source file appears once (120 rows); no staff names or family details in the map.
+- Next run: item 1 (merge-day bundle), first slice PRs 79-83.
+
+## 2026-12-08 (setup)
+- Set up the loop: `LOOP.md` (how each run works), `BACKLOG.md` (ranked list, 19 items, item 2 added the same evening at Christian's ask), this log.
+- Found while building the backlog: 24 open PRs (79-102) are each clean against `main` and green, but they overlap
+  heavily (17 touch `app/sw.js`, 15 `app/index.html`, 15 `app/why-data.js`, 18 `site-check.yml`), so they will
+  conflict with each other on merge day. That is item 1.
+- Fast checks on `main`: why-test, why-notes-test (129 screens x 4 levels), guides-test (28 guides x 4 roles),
+  sitcom-test all pass.
+
+## 2026-12-09 (merge day, at Christian's "yes")
+- Folded every open app PR into this batch: 79-102, 104-110, 113, 117-120 (dependabot PRs left alone). Repaired the
+  data files that auto-merge broke (why, learn, backroom, evidence, facts) and checked every JS file parses after each merge.
+- Christian asked to stop signing in every time: added "Stay signed in on this device" (Sign-in safety, on by default).
+  Shared devices (store mode, or marked shared) keep the 12-hour sign-out and the PIN clock. tests/stay-signed-in-test.js.
+- Lit Window icon links carry `?v=lit` so phones fetch the new picture. Offline cache v134.
+- Checks: sql-apply clean twice; e2e 1320 screen checks 0 failed; a11y 26 pages ok; 55 feature tests; data-safety
+  engine/staff/photos/every-form; playtest regressions; prettier, eslint, SQL lint clean. future-test updated for
+  gem-first lessons (numbers sit under Tell me more).
+
+## 2026-12-09 run 4 (1:43 PM)
+- Item 6, early-access note: Payroll, Paid pay runs and Timesheets show the owner a calm "nightly backups aren't
+  running yet, keep your own copy" card (with a link to Sign-in safety) until the last backup is under 36 hours old.
+  Hidden for managers, the sample store, and when the database can't tell yet. Asks `safekeep_status` at most every
+  10 minutes. tests/early-access-test.js (8 checks) in site-check; e2e 1344 checks 0 failed; data-safety staff and
+  every-form pass. Offline cache v138.
+
+## 2026-12-09 run 5 (9:43 PM)
+- Refresh: folded PRs 121 (Calm Today), 124 (Price a stack), 125 (Stay safe lessons, one-page emergency plan) into
+  the batch; sw SHELL unioned; all 70+ feature tests pass. Offline cache v142.
+- Item 4: audited all 135 screens a person can open. Every one already had its one-line why; 28 lacked the "?" help
+  line and 17 working screens offered no lesson. Added the help lines and Learn-this links (existing lessons only:
+  e.g. used books -> Buying used books, turnover -> sweep/restroom/sick cleanup, store rules -> One voice).
+  New tests/help-coverage-test.js keeps it that way for every future screen. e2e 1360 checks 0 failed.
+
+## 2026-12-10 (between runs)
+- Folded PR 128 (phone check run: store mode asks before locking, no fake loss with no sales, no stray "null",
+  Bluetooth scanner on Order a book, Customer wants a book keeps its place); its leftovers went to backlog 2.5.
+  checkrun-test, playtest fixes-test, every feature test and e2e (1360 checks) pass. Offline cache v143.
+
+
+## 2026-12-10 (beginner blockers, three bot rounds)
+- Christian: do all the bot-test fixes now, rerun with new variants each time, several bots at once, skip a stuck bot
+  past the step and log it. Round 1 fixes, then 4 variants (zv1-4), fixes, then 4 fresh variants (zv5-8), fixes.
+  Averages went up (never a dead end 3 -> 4.5, intuitive 5 -> 6.3); every bot still said "not alone yet" (alarm code,
+  unwritten store rules, Ask not connected). New tests/beginner-fixes-test.js (in site check). Offline cache v148.
+
+## 2026-12-10 1:43 PM run
+- Bot round 3 leftover: a sync redraw now keeps unsaved picks in dropdowns too (Team voice "Question" came back as "Idea"). beginner-fixes-test covers it; e2e 1400 checks pass. Offline cache v149.
+
+## Dec 10, evening: the owner's answers (returns, big bills) and a sturdier Ask
+- Returns starter rule now follows a working owner's habit: like new or unopened within 30 days is a full refund, longer or read is store credit (referee-data, knowhow-data).
+- Big bills: ask for something smaller or a card first (the morning drawer is short on change), then make it work and check $50/$100 (Ask how-to + Ring up a sale "Stuck?").
+- Ask edge function: answers from store rules and know-how first, then the app's own answers (sent as appHelp), then general practice; numbered steps; never invents codes. A missing store rule ends in "GAP: topic", which the app adds to the owner's Teach your store list. sw v150.
+
+## Dec 10, late: rounds 4 and 5 of the bot playtest (16 new people) and the A+ bar
+- Christian: "we might be a D+ right now, and we need an A+ product." Rubric in docs/improve/GRADE.md; every round now reports its grade.
+- Round 4 graded D+, round 5 D. Fixes for both are in this batch (see GRADE.md "Holding it back"), each with a check in tests/beginner-fixes-test.js. sw v152.
+- Test driver: the persona clock now keeps running across reopen/new device (it jumped back, which made punches look like the future).
+
+## Dec 11 – round 7 (zv33-40), grade D-
+- All 8 lost clock-ins; the test clock ran ahead of the server, but it showed a real fault: when the server refuses a clock time, sync put back the whole shift record and wiped every checklist tick made with it. Now only the clock times are put back, other changes are kept and resent, and the message says the device clock looks wrong (tests/playtest/fixes-test.js #9). Playtest databases widen the punch window so persona clocks work.
+- Seven starter rules + Need a decision? tiles: lost child, theft, register/tablet down, checks, pickup for a friend, used-book sellers, website returns. Ask routes those questions to them; #/away/<id> opens one directly.
+- Needed-by: Tomorrow plus "By Sat 12" day buttons. Customer pickup always lists saved requests. Save toast names the deposit (or "no deposit") and where to find it. Ask, when not switched on, puts the question on the owner's list. Menu "Safety" renamed "Sign-in safety". Linked logins aren't told to "tap your PIN".
+
+## Dec 11 – round 8 (zv41-48), grade D+ (avg 6.8, 2 of 8 alone; up from D-)
+- Starter rules + tiles: someone making staff uncomfortable, holds, declined card, tax-exempt groups (S-211), gift wrap/receipt, filming, donation asks. Ask routes them; a word box narrows the 33 situations.
+- Ring up a sale: "Work out the change" helper (change, which bills/coins, count-back words). Declined-card line has words to say.
+- Needed-by "Tomorrow (Sat 12)". Register course subtitle no longer promises returns/gift cards. Closing step: "Clock out (on your phone after you lock up is fine)".
+
+## Dec 11 9:43 PM pass – delivery check-in names its lines
+- Round 2-8 bots: surprise-box lines showed only barcodes, so "+ damaged" was a guess, and the sender typed first vanished. An unknown barcode now asks for "Title on the cover"; known titles show the barcode underneath; "Who is it from?" stays editable on the check-in (beginner-fixes-test §2). sw v157.
+
+## Dec 11 morning – Christian's answers + round 8 leftovers
+- House rules from Christian: no gift wrap (pack breakables), declined twice = key in / cash / hold, short holds with a reminder, odd change explained + protect small bills, tax-exempt S-211 steps (fallback: ring with tax, owner refunds within 90 days).
+- Drawer count-out: a small difference asks once to recount and offers a note (kept on the shift history).
+- Scorecard no longer scores questions the app had no answer for; "Send to the owner" says it was sent and where the answer shows. sw v160.
+
+## Dec 11 – PR 133 folded in
+- Buying budget (Christian: "I need a working reordering budget on my app") fast-forwarded into PR 103 (head 3d43172, sw v163). buybudget-test, beginner-fixes, help-coverage, sw-shell, checkall pass. After merge: close PR 133 as merged-into-103.
+
+## Dec 11 1:43 PM pass – "wordless buttons" were the test driver
+- Rounds 4-8 bots reported paid-out/drop buttons and Home tiles with "(no words)". Those are real labeled buttons inside closed sections (Paid out, Drop, More); the driver listed hidden elements with empty innerText. Driver now skips anything inside a closed <details> or not rendered; Home lookall shows 0 wordless controls. Not an app change.
+
+## Dec 11 9:43 PM pass – saved request keeps a "Tell the owner now"
+- Round 8: "tap I need the owner once it is saved" vanished when the form cleared, so bots retyped the order. After saving, a card repeats the details (item, name, phone, needed-by, deposit) with one tap to tell the owner (Needed today). beginner-fixes-test §11; sw v164.
+
+## Dec 12: Store Sim game (Christian picked "A store-sim game inside the app")
+- New app/storesim.js, #/sim (People > Training and files, and linked from Practice rooms). Five pretend days that unlock with 2 stars: A quiet Tuesday, Saturday rush, Holiday week, The owner is away (owner calls cost points), Owner for a day (50% margin, prepay vendors).
+- Events: sales where you type the change (uses the real change helper), odd amounts, big bills, and choices checked against the store's own rules (Store rules first, else the starter rule). Feedback shows the rule; the results card links missed rules to Need a decision?.
+- Made-up money, fresh mix each play, best scores kept on the device only (localStorage ss-sim); no store data changes. Test: tests/storesim-test.js. sw v165.
+
+## Dec 12, 1:43 PM pass (first evidence + council pass)
+- Proposal: when Ask has no answer (bot round 8: "the customer is standing there; a 'what to tell them meanwhile' line would help"), show "If a customer is waiting, say:" with a safe line, plus an optional name-and-number box that saves a call back for the owner.
+- Evidence: Maister 1985 (unexplained waits feel longer), Katz & Martin 1989; indirect, plus the bot report.
+- Council (Claude reviewer; other AIs not reached this pass) + referee: build, with changes: "as soon as I can" not "today", label it for when a customer is waiting, contact optional. Built that way (ask.js holdLine + A.SAFE_SAY, away.js uses the same line). Test: beginner-fixes §12. sw v166.
+
+## Dec 12 evening: round 9 (zv49-54) + council-backed fix
+- Round 9 grade D+ (avg 6.9, floor 6.8 up from 6.2, 0/6 alone). 5 of 6 surprises had no store answer. Summary in project files (playtest-dec12-round9).
+- Proposal: five starter situations (customer feels faint, customer broke something, tag vs register price, gift card balance, other store's coupon/price match), plus a forgiving search on Need a decision? (everyday words per button) that never comes up empty: health words get "safety first, 911 if unsure", money words get the limits + check-with-owner line, anything else the check-with-owner line and where to send it.
+- Evidence: the round's dead ends; lay first-aid practice (life safety first, call 911 if unsure); job aids for rare tasks under stress (indirect).
+- Council (Claude reviewer; others not reached) + referee: build with changes (faint: don't make them stand, water only if alert; honour the lower tag price, not tied to the discount limit; gift card fallback; synonyms per button; retest with new surprises). Built that way. Starters need the owner's confirm. Test: beginner-fixes §13. sw v167.
+- Next pass (same evening): saved special order button said "Tell the owner now (needed today)"; 4 of 6 round 9 bots read it as the order's date. Council (Claude reviewer) + referee: drop "(needed today)", add a line that says what the tap does and whether it's needed (needed within 3 days: do it; else not needed). Built. Also round 9's "Day 2 stays 1 of 4" checked against the bot databases: open and close checklists did tick their tasks (2 of 4); the other two are the course and the Closing Time room, so not a bug.
+- Christian (Dec 12): "let's give commands on what to do": the five new starters rewritten as numbered, do-this steps.
+
+## Dec 12, 9:43 PM pass
+- Round 9: "the sender I typed was blank on the next screen" (4 of 6). Checked: the value does carry over; the first field had no visible label (placeholder only), so it couldn't be found by its words and disappeared on typing.
+- Evidence: WCAG 3.3.2 (Labels or Instructions), NN/g on placeholders as labels. Council (Claude reviewer) + referee: build; keep the carry-over (already there). Built: visible label "Who is it from? (name on the label or packing slip)", example placeholder. Test: beginner-fixes §14. sw v171.
+
+## Dec 13 morning: round 10 (zv55-60) + council-backed fix (Christian: "Ok, continue")
+- Grade D (avg 6.6, floor 6.2, 0/6 alone); data-trust reports pull it down (to reproduce next). Summary in project files (playtest-dec13-round10).
+- Proposal: the refund screen asks "Did they buy it here?" first (somewhere else = a kind, firm no, with words to say), and the amount check follows the helper ("Yes, as store credit (not cash)" / "refund it the way they paid"), never a bare "Yes, go ahead" for refunds.
+- Evidence: the bot's wrong cash "yes" for an Amazon book; return-fraud guidance (refunds for goods never sold); one screen shouldn't give two answers.
+- Council (Claude reviewer; others not reached) + referee: build with changes: "Not sure" isn't lumped with Yes (check our sticker or the register's sales, else treat as no receipt or ask the owner); whether the store ever takes outside books is the owner's call (the no says "unless the owner's rule says so"). Built. Tests: beginner-fixes §15, referee-test wording. sw v172.
+
+## Dec 13, 1:43 PM pass
+- Reproduced round 10's "21.49 came back as 21.48": a mouse wheel over a focused number box steps its value in Chromium. Real on laptops/tablets with a mouse or trackpad.
+- Evidence: known browser behaviour; money fields must not change unseen. Council (Claude reviewer) + referee: build the app-wide blur-on-wheel fix now; switching money boxes to text+decimal keyboard is the fuller fix for later. Built in shell.js. Test: beginner-fixes §16 (fails without the fix). sw v173.
+- Still to check from round 10: phone number cleared after "Find it" (wantbook), one order's deposit/date lost, rapid checklist ticks lost.
+
+## Dec 13 PM: round 11 + four parallel fixer agents (sw v174)
+- Round 11 bots zv61-66: grade D+ (avg 7.3, floor 6.4, 1 of 6 partly alone, 6 blockers, data loss reported but unconfirmed). Summary in project files (playtest-dec13-round11).
+- Christian: "Multiple agents! Have them well versed in this." Wrote a briefing (goals, rules, tests, findings) every fixer read first; four agents worked in separate worktrees, merged here.
+- Council (run 7, one fresh Claude subagent; other AIs not reached) ranked C, A, E, B, D and backed all, D as "fix keys and option lengths first".
+- C: six starter answers (cash-on-delivery driver, group discount, job applicant with name/phone box, complaint about a coworker, phone charging / items behind the counter, Facebook or website stock question). Every unconfirmed rule answer now says "Starter answer: the owner confirms or changes it in Store rules." Test starters11.
+- A: check-in lines: +1 and + damaged 48px with a gap, "− 1" at the far end with its space reserved, plain counts ("2 copies: 1 good, 1 damaged"), running total, in-page warning at 0 copies, "Checked in: N copies. Edit count", each tap re-finds the current saved line (likely cause of the lost +1). Test surprisebox11.
+- E: Ask always shows "Looking…", then an answer or, after 8 s / error / off, the owner's-list line + hold line; first tap no longer eaten by a sync redraw; owner boxes take 1000 characters with a counter near the end. Test askstate11.
+- B + D: "Times the owner was needed" counts every route once per question a day; What-ifs: each choice has its own reason, wrong options as long and believable as the right one, choices stay visible with "Your pick" / "Best answer". Test whatifs11.
+- Next: round 12 (zv67+) to check the grade moves; Ask doesn't yet route the six new topics; the Need a decision? list is long on phones (43 buttons).
+
+## Dec 14 (Sun 9:43 PM pass): round 12 + sender shown as text (sw v177)
+- Round 12 bots zv67-72 (wheelchair/tablet, colorblind student, Polish-English, tired nurse landscape, autistic iPad mini, hard-of-hearing big text): grade D, avg 6.8, floor 6.4, 2 of 6 "almost" alone, 4 blockers (card reader dies, unpriced item, pay next week, no-receipt gift return had no final answer). Round 11's six new answers were not hit as blockers.
+- Picked: 4 of 6 said the sender name typed on "A box nobody expected?" was lost. Reproduced with the driver: it is kept, but the next screen asks the same labelled question again, which reads as "it forgot".
+- Evidence: NN/g heuristics (don't ask twice, show what was saved); evidence base: feedback that says what happened.
+- Council (run-2026-12-14-loop, one fresh Claude subagent; other AIs not reached): BUILD, small, ~80% helps.
+- Built: started box shows "From: Ingram" + Change (field opens on tap); no name shows "From: not written yet" + "Add who it's from". Test fromline12; beginner-fixes lines 63 and 342 updated to the new wording.
+- Next candidates: reproduce zv68 needed-by not shown on a saved order and zv70 What-ifs result not counted; one card-reader answer everywhere; exact words to say on each Need a decision? answer.
+
+## Dec 14 (Mon 1:43 PM pass): one place to find a saved order (sw v178)
+- Used round 12. Checked zv68's "needed-by date lost": reproduced the flow (By Sat, lookup down, $5, save); the date and deposit are saved and shown. Not a bug; not built.
+- Picked: 4 of 6 round 12 bots (and round 11) said the order screen says saved requests "wait under Customer wants" while the save message says "Customer pickup (Saved requests)". Both list them; Customer pickup is where staff go when the customer comes back.
+- Evidence: NN/g heuristic 4 (consistency); bots: "I don't know which one is real".
+- Council (run-2026-12-14-loop r2, one fresh Claude subagent; other AIs not reached): BUILD, ~90%.
+- Built: order screen now says "Find it again under Customer pickup (Saved requests)" with a link. Test savedwhere12 (both lines match, date + deposit saved, listed under pickup).
+
+## Dec 17: owner round (Christian's ask) + one mileage rate (sw v180)
+- Christian: run the improvement bots as downtown owners who improve the system through day-to-day pragmatism: a former PhD accountant who runs an antique store, three common downtown businesses, another bookstore. Bots zv77-81 (antique, coffee shop, hair salon, hardware + gift, bookstore). Owner side avg 5.2 (floor 4.4), far below the staff side; trust scores 3-6.
+- Merged main first (used books #95, one-off items #149) into this branch.
+- Picked: the accountant found the same miles valued at 70 cents (mileage log, its CSV, tax summary) and 72.5 cents (Tax year page). Verified in code: the log used a stored rate defaulting to 2025's 70 cents.
+- Evidence: a money fact in two places drifts (her change #3, "one place for each money fact"); IRS 2026 standard rate 72.5 cents (already in the yearly table).
+- Council (run-2026-12-17-loop, one fresh Claude subagent; other AIs not reached): BUILD, ~90%.
+- Built: A.mileRate(year) = the owner's own rate for that year, else the IRS table; mileage log, tax summary, export and Tax year page all use it; the log names which ("the IRS rate for 2026" / "your rate for 2026") and shows 72.5¢ unrounded. Test milerate17.
+- Scope ideas (products without Shopify, store-type wording, renters, shift templates, lot cost split, bookstore buying) went to the ideas list for his pick.
+
+## Dec 17 (Thu) 1:43 PM pass: pickup shows the deposit and the amount to collect
+- Proposal: Customer pickup shows "Collect $22.00 · they paid a $6.00 deposit, total $28.00"; the Picked up message leads with the amount; a "Picked up" note stays on screen with it.
+- Evidence: owner round (zv81, bookstore owner): the pickup card showed $28.00 but not the $6 already paid, so staff would charge twice. Recognition over recall (Nielsen #6): put the number at the point of action.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES. All five changes built: max(0, price − paid), overpaid shows a refund amount, missing deposit = "no deposit", one shared helper for card, note and toast, amount stays on screen.
+- Built: app/frontdesk.js due() + A.pickupDue; test tests/pickupdue17-test.js (CI); sw v181. Also merged main (#151 website comic still).
+
+## Dec 17 (Thu) 9:43 PM pass: no stray "null" on any screen
+- Proposal: remove the word "null" shown under Quick start step 3 (3 of 5 owner bots saw it on the first-run screen); a sweep of every screen found it on Shelf count and Store trial notes too. Add a check so it can't come back.
+- Evidence: owner round zv77-81; first-run impressions + "feel finished and calm" (FEEL principle, trial target "first useful result"); visible developer leftovers lower trust (Fogg web credibility; Nielsen #8).
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: fix the pattern with a shared helper, sweep visible text only with an allow list, cover empty stores not only demo data, keep it fast.
+- Built: shell.js A.add(el, ...parts) skips empty parts (native append printed null); used in start.js, shelf.js, trial.js. Test tests/nostraynull17-test.js sweeps all 179 screens + 5 quick start steps in the demo AND an empty new store (~11 s; fails on the old code). sw v182.
+
+## Dec 18 (Fri) 1:43 PM pass: Tax year says when stock bought counts as a cost
+- Proposal: with no shelf value (no Shopify, no count), cost of goods = every dollar of stock bought, so the headline shows a loss. Say so next to the numbers and lead to the box that fixes it; the math is unchanged.
+- Evidence: owner round (antique owner, former PhD accountant; hardware owner, both without Shopify). IRS Pub 334 / Schedule C Part III: COGS = start + purchases − end. Nielsen #1/#9.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: shorter profit tag, Set aside for tax gets the caveat too, note leads with the action, link focuses the box, note goes once values are in.
+- Built: books.js overview: warn note "Type a rough Dec 31 shelf value…" (then "Now type the Jan 1 shelf value (0 if you opened this year)", since the formula needs both), link focuses the right box; stats renamed "Stock bought (no shelf count yet)", "Estimated profit (low until you add shelf value)", "Set aside for tax (likely low…)"; plain loss line hidden in this case. Test noshelf18 (CI). sw v183.
+
+## Dec 18 (Fri) 9:43 PM pass: one card-reader answer
+- Checked first: owner-round "blank link names" did not reproduce (sweep of every screen: none; driver hides text). "Upstairs stays" in fresh setups' store picker = the built-in location list (data.js SITES), a multi-store direction question: added to IDEAS-TO-CHECK, not built.
+- Proposal: "card reader stopped working" had four answers (Ring up/Ask, Skills, store-rule starter, know-how starter), and "Never type card numbers by hand" went against the owner's own rule (a card declined twice may be keyed in). One shared answer.
+- Evidence: round 12 candidate list; Nielsen #4 consistency; PCI DSS (no card numbers on paper); restart-first is the standard reader troubleshooting step.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: one source, short on Ring up and full in Ask/Skills, owner's written rule still wins, step 4 names a manager if the owner doesn't answer.
+- Built: shell.js SSApp.READER {short, full}; frontdesk Stuck?, ask.js, skills.js use it. Test reader18 (CI). sw v184. Also: damage-test accepts "Faire's window closed Dec 18" (date-bound check, same fix as PR 158).

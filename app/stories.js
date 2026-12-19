@@ -61,6 +61,6 @@
 
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('stories')) t.modules.push('stories'); });
   A.register({id:'stories', name:'Owners who lived it', what:'Real small-business owner stories next to the textbook (MBA) advice and the research, marking where they agree and where they clash. Every story is cited.', tiers:['staff','lead','manager','owner'],
-    views:{stories:{t:'Owners who lived it', ic:'📖', render:listView, area:'grow', group:'Plans'},
-           story:{t:'Story', ic:'📖', render:storyView, hidden:true, area:'grow'}}});
+    views:{stories:{t:'Owners who lived it', ic:'📖', render:listView, area:'learn', group:'Lessons'},
+           story:{t:'Story', ic:'📖', render:storyView, hidden:true, area:'learn'}}});
 })();

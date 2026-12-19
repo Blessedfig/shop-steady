@@ -1,18 +1,21 @@
 -- Checks secure.sql part 6 on the throwaway test database (run by tests/sql-apply.sh after every file has applied).
 -- A Front desk login must not read other people's finished punches, item costs or expenses, and its saves must
 -- keep what it couldn't see.
+-- The team list uses the app's real shape (one list per location); Dec 8: a flat list here hid a bug that made every
+-- Front desk read fail.
 \set ON_ERROR_STOP 1
 begin;
 insert into public.desk_members (email, role) values ('owner@test.local','owner'), ('desk@test.local','staff') on conflict (email) do update set role = excluded.role;
-delete from public.app_docs where key in ('shifts','inv','exp','pay');
+delete from public.app_docs where key in ('shifts','inv','exp','pay','stays');
 insert into public.app_docs (key, data, version) values
  ('pay',    '{"people":{"p1":{"rate":15,"email":"desk@test.local"},"p2":{"rate":18,"email":"other@test.local"}}}', 1),
- ('shifts', '{"v":1,"team":[{"id":"p1","n":"Dee"},{"id":"p2","n":"Ollie"}],"punches":{"main":[
+ ('shifts', '{"v":1,"team":{"main":[{"id":"p1","n":"Dee"},{"id":"p2","n":"Ollie"}]},"punches":{"main":[
      {"id":"a","pid":"p1","who":"Dee","in":"2026-12-01T15:00:00Z","out":"2026-12-01T20:00:00Z"},
      {"id":"b","pid":"p2","who":"Ollie","in":"2026-12-01T15:00:00Z","out":"2026-12-01T21:00:00Z"},
      {"id":"c","pid":"p2","who":"Ollie","in":"2026-12-02T15:00:00Z","out":null}]}}', 1),
  ('inv',    '{"main":[{"isbn":"9780000000101","t":"Novel","cost":10.8,"price":18,"have":2}]}', 1),
- ('exp',    '[{"id":"e1","amt":40}]', 1);
+ ('exp',    '[{"id":"e1","amt":40}]', 1),
+ ('stays',  '{"stays":{"inc":[{"id":"s1","guest":"Pat","payout":242.5}]}}', 1);
 
 -- as the Front desk login
 set local role authenticated;
@@ -27,6 +30,8 @@ begin
   if d::text like '%cost%' then raise exception 'staff saw item costs: %', d; end if;
   select count(*) into n from public.read_docs(array['exp']);
   if n <> 0 then raise exception 'staff read expenses'; end if;
+  select count(*) into n from public.read_docs(array['stays']);
+  if n <> 0 then raise exception 'staff read rental money'; end if;
   select count(*) into n from public.app_docs where key in ('shifts','inv','exp');
   if n <> 0 then raise exception 'staff read masked areas straight from the table (% rows)', n; end if;
   -- saves keep what staff couldn't see
@@ -42,6 +47,21 @@ begin
   if (d -> 'main' -> 0 ->> 'cost') is distinct from '10.8' or (d -> 'main' -> 0 ->> 'have') <> '1' then raise exception 'inv save lost the cost or the change: %', d; end if;
   select data into d from public.app_docs where key = 'shifts';
   if jsonb_array_length(d -> 'punches' -> 'main') <> 3 then raise exception 'shifts save lost punches: %', d -> 'punches'; end if;
+end $$;
+-- phone alerts: nobody signed in reads the push key; each person sees only their own devices
+reset role;
+insert into public.push_keys (id, public_key, private_key) values (1, 'pub', 'secret') on conflict (id) do nothing;
+insert into public.push_subs (email, endpoint, p256dh, auth) values ('owner@test.local', 'https://push.test/owner', 'k', 'a') on conflict do nothing;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"desk@test.local","sub":"00000000-0000-0000-0000-000000000001"}', true);
+do $$
+declare n int;
+begin
+  begin perform 1 from public.push_keys; raise exception 'staff could read the push key';
+  exception when insufficient_privilege then null; end;
+  select count(*) into n from public.push_subs; if n <> 0 then raise exception 'staff saw someone else''s alert devices'; end if;
+  insert into public.push_subs (endpoint, p256dh, auth) values ('https://push.test/desk', 'k', 'a');
+  select count(*) into n from public.push_subs; if n <> 1 then raise exception 'staff should see only their own device, saw %', n; end if;
 end $$;
 -- the owner still sees everything
 set local role authenticated;

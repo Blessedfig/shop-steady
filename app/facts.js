@@ -236,7 +236,7 @@
     if (!sb || A.demo) return false;
     const r = await sb.rpc('facts_read');
     if (r.error){ if (/could not find the function|schema cache|does not exist/i.test(r.error.message || '')){ live = false; return false; } throw r.error; }
-    const d = r.data || {}, facts = {};
+    const d = r.data || {}, facts = {}, wasLive = live, before = JSON.stringify([cache.facts, cache.spaces, cache.routines]);
     (d.facts || []).forEach(x => { (facts[x.site] = facts[x.site] || {})[x.key] = {val:x.val, source:x.source, at:x.at, by:x.by || null}; });
     // anything still waiting to go up stays on top of the server copy
     const wait = cache.pending.slice();
@@ -248,7 +248,13 @@
       if (op.fn === 'routine_save'){ const x = fromRoutine(Object.assign({}, a.p, {when_kind:a.p.when, space_id:a.p.zone || null, where_text:a.p.whereText, done_check:a.p.check})); cache.routines = cache.routines.filter(y => y.id !== x.id).concat([x]); }
       if (op.fn === 'space_remove') cache.spaces = cache.spaces.filter(y => y.id !== a.p_id);
       if (op.fn === 'routine_remove') cache.routines = cache.routines.filter(y => y.id !== a.p_id); });
-    keep(); return true;
+    keep();
+    // The screen may have been drawn from the older device copy (or before the facts arrived at all): draw it again,
+    // unless someone is typing (then the next screen change shows it). Playtest Dec 9: a saved checklist looked lost after reopening.
+    if (!wasLive || before !== JSON.stringify([cache.facts, cache.spaces, cache.routines])) setTimeout(() => {
+      const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button' && a.value;
+      const app = document.getElementById('app'); if (!typing && app && !app.hidden) { try { A.route(); } catch(e){ console.error(e); } } }, 0);
+    return true;
   }
   async function flush(){
     if (!sb || !cache.pending.length) return;
@@ -302,7 +308,7 @@
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') flush().then(pull).catch(() => {}); });
     window.addEventListener('online', () => flush().then(pull).catch(() => {}));
   }
-  if (A.demo) document.addEventListener('DOMContentLoaded', () => { migrate().catch(() => {}); });
+  if (A.demo) A.afterAll(() => { migrate().catch(() => {}); });
 
   // ---------- "Where this is used" ----------
   function usedBy(k){ return (FD.USED[k] || []).filter(v => A.VIEWS[v]).map(v => ({id:v, t:A.VIEWS[v].t, ic:A.VIEWS[v].ic})); }
@@ -367,7 +373,7 @@
       cb.onchange = o.onchange = c.onchange = sync;
       grid.append(h('label',{class:'checkrow'}, cb, name), o, c); });
     return h('div',{class:'grid'}, grid, h('div',{class:'row'}, h('button',{class:'btn sm', type:'button', onclick:async () => {
-      try { await set(k, w); toast('Hours saved. Checklists, the handbook and June use them now.'); done && done(); } catch(e){ toast(e.message); } }}, 'Save hours')));
+      try { await set(k, w); toast('Hours saved. Checklists, the handbook and Ask a question use them now.'); done && done(); } catch(e){ toast(e.message); } }}, 'Save hours')));
   }
 
   // ---------- "Say it": typed or spoken sentences into fields, with plain rules (no AI) ----------
@@ -394,15 +400,16 @@
       if (len > 0 && wid > 0 && len < 1000 && wid < 1000) out.push({space:{name:name.charAt(0).toUpperCase() + name.slice(1), kind:'room', len, wid, sqft:round1(len * wid),
         use:/apartment|airbnb|rental/i.test(name) ? 'rental' : /office/i.test(name) ? 'office' : /stock|back room|storage|basement|attic/i.test(name) ? 'stock' : /kitchen/i.test(name) ? 'kitchen' : 'sales'}, said:m[0].trim()}); }
     // hours: "Monday through Friday 10 to 6", "Saturday 10-4", "closed Sundays"
-    const w = Object.assign({}, base || get('hours.week') || {}); let hoursHit = [];
+    const had = base || get('hours.week'), w = Object.assign({}, had || {}); let hoursHit = [], spans = 0;
     const span = new RegExp(DAYRE + '(?:\\s*(?:-|–|to|through|thru)\\s*' + DAYRE + ')?\\s*(?:from\\s*)?' + TRE + '\\s*(?:-|–|to|until|till)\\s*' + TRE, 'gi');
     while ((m = span.exec(t))){ const a = dayKey(m[1]), b = m[2] ? dayKey(m[2]) : a; if (a == null || b == null) continue;
       const o = to24(m[3], m[4], m[5], false), c = to24(m[6], m[7], m[8], true, +o.slice(0, 2));
       for (let i = DAYIX[a]; ; i = (i + 1) % 7){ w[FD.DAYS[i][0]] = [o, c]; if (i === DAYIX[b]) break; }
-      hoursHit.push(m[0]); }
+      hoursHit.push(m[0]); spans++; }
     const shut = new RegExp('closed\\s+(?:on\\s+)?' + DAYRE + '(?:\\s*(?:and|&|,)\\s*' + DAYRE + ')?', 'gi');
     while ((m = shut.exec(t))){ [m[1], m[2]].filter(Boolean).forEach(d => { const k = dayKey(d); if (k) w[k] = null; }); hoursHit.push(m[0]); }
-    if (hoursHit.length){ FD.DAYS.forEach(([d]) => { if (!(d in w)) w[d] = null; }); add('hours.week', w, hoursHit.join('; ')); }
+    // "closed Monday" alone, with no hours known yet, must not mark every other day closed
+    if (hoursHit.length && (spans || had)){ FD.DAYS.forEach(([d]) => { if (!(d in w)) w[d] = null; }); add('hours.week', w, hoursHit.join('; ')); }
     // margin
     if ((m = /(\d{1,2}(?:\.\d)?)\s*%\s*(?:gross\s*)?margin|margin\s*(?:target\s*)?(?:of|is|at|to)?\s*(?:at\s*least\s*)?(\d{1,2}(?:\.\d)?)\s*%/i.exec(t))) add('money.margin_target', +(m[1] || m[2]) / 100, m[0]);
     // place
@@ -547,5 +554,5 @@
   A.register({id:'facts', name:'Store facts', what:'Everything about your store told once (rooms and sizes, hours, place, margin target, routines) and reused by every screen.', tiers:['staff','lead','manager','owner'],
     views:{facts:{t:'Store facts', ic:'🧱', render:view, min:'lead', area:'settings', group:'This store'}}});
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('facts')) t.modules.push('facts'); });
-  document.addEventListener('DOMContentLoaded', () => { if (A.addScreenTips) A.addScreenTips({facts:'Each thing about your store, told once. Change it here and every screen that uses it follows. "Also used by" shows where.'}); });
+  A.afterAll(() => { if (A.addScreenTips) A.addScreenTips({facts:'Each thing about your store, told once. Change it here and every screen that uses it follows. "Also used by" shows where.'}); });
 })();

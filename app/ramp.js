@@ -12,10 +12,15 @@
   const isMgr = () => RANK[S().tier] >= RANK.manager;
 
   // ---------- what the app can see ----------
-  const trained = id => c => !!(((S().training || {}).done || {})[id] || {})[c.who];
-  const cashOk = c => !!((S().till || {}).trained || {})[c.who];
+  // Training and the till save the full name ("Kayla Berg"); a plan may say "Kayla" (bot playtest Dec 10). Match the first name too.
+  const byName = (o, who) => !!o && (!!o[who] || Object.keys(o).some(k => o[k] && first(k) === first(who)));
+  const trained = id => c => byName(((S().training || {}).done || {})[id], c.who);
+  const cashOk = c => byName((S().till || {}).trained, c.who);
+  // Done when a whole opening (or closing) list was ticked on one day, not one step (round 3: counting the drawer in
+  // ticked "Open the store" before the store was opened).
   const checklist = part => () => { const ch = (S().shifts || {}).checks || {}, site = S().site;
-    return Object.keys(ch).some(k => k.startsWith(site+':') && Object.keys(ch[k] || {}).some(x => x.startsWith(part))); };
+    const n = window.SSShifts && SSShifts.lists ? (SSShifts.lists()[part] || []).length : 0;
+    return Object.keys(ch).some(k => k.startsWith(site+':') && Object.keys(ch[k] || {}).filter(x => x.startsWith(part)).length >= Math.max(1, n)); };
   const lastExport = () => !!S().lastExport;
   const decided = () => (S().decisions || []).some(x => x.site === S().site);
   const teamAdded = () => (((S().shifts || {}).team || {})[S().site] || []).some(p => p.tier !== 'owner' && !/\(sample\)/.test(p.n));
@@ -39,7 +44,8 @@
         T('reorder','See what needs reordering','The reorder list is built from what sold. Empty shelves are lost sales you never see.','#/inventory',10,{visit:true}),
         T('vendors','Learn how each vendor takes orders','Every vendor works differently: a website, an email to a rep, Faire. This is the list.','#/vendors',10,{visit:true}),
         T('order1','Build one order','Start one order from the reorder list. It waits as a draft until you send it.','#/orders',15,{visit:true}),
-        T('receive1','Check in a delivery','Counting boxes against the packing slip is how you catch short or damaged shipments in time to claim them.','#/receiving',10,{visit:true})]},
+        T('receive1','Check in a delivery','Counting boxes against the packing slip is how you catch short or damaged shipments in time to claim them.','#/receiving',10,{visit:true}),
+        T('scanday','Run a scan-in day with a new person','Counting the store section by section teaches a new person where everything lives, and fixes the numbers your reorder list is built from.','#/count',240,{visit:true})]},
       {t:'Customers', tasks:[
         T('so','Take the special orders course','Ordering a book in for someone is the quickest way to win a regular.','#/course/specialorders',4,{basic:true,auto:trained('specialorders')}),
         T('asked','Read what customers asked for','The things people asked for and you didn\'t have are your next best sellers.','#/voicesum',5,{visit:true}),
@@ -67,6 +73,7 @@
         T('reorder','See what needs reordering','Built from what sold, so you order what actually moves.','#/inventory',10,{visit:true}),
         T('vendors','Learn how each vendor takes orders','A website, a rep, Faire: each one is different.','#/vendors',10,{visit:true}),
         T('ordering','Take the ordering course','Minimums, terms and when to order for the holidays.','#/course/ordering',4,{basic:true,auto:trained('ordering')}),
+        T('scanday','Run a scan-in day with a new person','Each new person counts a few sections: they learn the store, and Shopify\'s numbers get fixed.','#/count',240,{visit:true}),
         T('receive1','Check in a delivery','Catch short or damaged boxes while you can still claim them.','#/receiving',10,{visit:true})]},
       {t:'Your team', tasks:[
         T('training','See who has finished which training','Gaps here are the mistakes you will see at the counter.','#/training',5,{visit:true}),
@@ -84,7 +91,7 @@
         T('cash','Cash handling','Pass it and the cash drawer opens for you.','#/cashtrain',5,{auto:cashOk}),
         T('open1','Open the store with someone','Tap each step on the checklist as you go.','#/checklists',15,{auto:checklist('open')})]},
       {t:'The counter', tasks:[
-        T('pos','The register','Ringing up, returns and gift cards.','#/course/pos',3,{auto:trained('pos')}),
+        T('pos','The register','Ringing up cash and card sales on the register.','#/course/pos',3,{auto:trained('pos')}),
         T('svc','Customer service','How we greet, help and say no kindly.','#/course/service',4,{basic:true,auto:trained('service')}),
         T('so','Special orders and pickups','Ordering a book in for someone, and handing it over.','#/course/specialorders',4,{auto:trained('specialorders')}),
         T('checkin','Check in a delivery','Count the boxes against the slip and tap what came.','#/checkin',10,{visit:true})]},
@@ -188,8 +195,15 @@
     if (p){ const st = status(p); if (!st.finished){ const x = st.days[st.cur], t = x.left[0];
       return {kind:'plan', kicker:st.tr.unit+' '+(st.cur+1)+' of '+st.days.length+' · '+x.d.t, t:t.t, why:t.why, href:t.href || '#/ramp', min:t.min, task:t, plan:p,
         progress:{done:st.done, all:st.all}}; } }
+    // 1a. A new owner: quick start first (5 minutes), then the hand-over. One "Start here", never two.
+    const qs = A.quickStartLeft && A.quickStartLeft();
+    // A brand-new store (Christian, Dec 9): one step, connect the register; sales, stock and the store's name come in with it.
+    if (qs){ const shop = A.VIEWS.shopify && A.viewOn('shopify');
+      return {kind:'start', kicker:'Start here', t:shop ? 'Connect Shopify' : 'Get your store running',
+        why:shop ? 'Your sales and stock come in by themselves, so the app knows your store from day one. About 5 minutes.' : 'Five short steps, about 5 minutes: your store, you, a helper and your register.',
+        href:shop ? '#/shopify' : '#/start', go:shop ? 'Connect Shopify' : 'Start', alt:shop ? ['No Shopify? Set up without it', '#/start'] : null}; }
     // 1b. A store nobody has written down yet: the hand-over is the first thing to do (owner and managers).
-    if (isMgr() && !plans().length && A.handbook && !A.handbook.HB().who && A.viewOn('handover'))
+    if (isMgr() && !plans().length && A.handbook && !A.handbook.HB().who && A.viewOn('handover') && !(A.storeRunning && A.storeRunning()))
       return {kind:'start', kicker:'Start here', t:'Set the store up so anyone can run it', why:'About 20 minutes. For taking over a store, opening a new one, or someone new joining.', href:'#/handover'};
     // 2. The checklist the time of day calls for.
     const hrs = A.handbook && A.handbook.todayHours(), now = new Date(), m = now.getHours()*60 + now.getMinutes();
@@ -200,6 +214,10 @@
     // 3b. The most urgent gap from the "What am I missing?" checkup (basics.js), managers and up.
     if (isMgr() && A.checkupGaps){ try { const g = A.checkupGaps().filter(x => x.level === 'urgent' || x.level === 'soon');
       if (g.length) return {kind:'gap', kicker:g[0].level === 'urgent' ? 'Worth doing this week' : 'Coming up', t:g[0].t, why:g[0].why, href:g[0].href, more:g.length - 1}; } catch(e){} }
+    // 3b. Nobody can open alone until the owner writes where the key is and how the alarm works (round 5: every bot
+    // stalled at the door). Managers and the owner see this until it's filled in.
+    if (isMgr() && window.SSShifts && SSShifts.openNoteMissing && A.viewOn('checklists')){ try { if (SSShifts.openNoteMissing())
+      return {kind:'gap', kicker:'Before anyone opens alone', t:'Fill in the Opening alone card', why:'Where the key is, the alarm panel and how many seconds, how staff get the code, who to text. Two minutes, and nobody stands at a locked door.', href:'#/checklists'}; } catch(e){} }
     // 4. Today's part of the weekly rhythm.
     const r = rhythmToday(); if (r.length) return {kind:'rhythm', kicker:'Today\'s job', t:r[0].t, href:r[0].href || '', rhythm:r[0], more:r.length - 1};
     return {kind:'clear', kicker:'All caught up', t:'Nothing waiting right now.', why:'Help a customer, face a shelf, or read how this store runs.', href:'#/handbook'};
@@ -211,9 +229,10 @@
     const el = h('section',{class:'card nextup'+(x.kind === 'clear' ? ' calm' : ''),'aria-label':'Do this next'},
       h('span',{class:'nextkick'}, x.kicker), h('h2',{class:'nexttitle'}, x.t), x.why ? h('p',{class:'nextwhy'}, x.why) : null,
       h('div',{class:'row'}, go,
-        x.kind === 'plan' ? h('button',{class:'btn quiet sm nextdid',type:'button',onclick:() => { tick(x.plan, x.task.id, true); toast('Ticked off. On to the next one.'); A.route(); }}, x.task.href === '#/home' ? 'Done for today' : 'I did this') : null,
+        x.kind === 'plan' && !(x.task.auto && !x.task.visit) ? h('button',{class:'btn quiet sm nextdid',type:'button',onclick:() => { tick(x.plan, x.task.id, true); toast('Ticked off. On to the next one.'); A.route(); }}, x.task.href === '#/home' ? 'Done for today' : 'I did this') : null,
         x.kind === 'rhythm' ? h('button',{class:'btn quiet sm nextdid',type:'button',onclick:() => { A.handbook.HB().rhythmDone[x.rhythm.id] = isoDay(new Date()); A.save(); A.route(); }}, 'Done') : null,
-        x.min ? h('span',{class:'small nextmin'}, 'About '+x.min+' min') : null),
+        x.min ? h('span',{class:'small nextmin'}, 'About '+x.min+' min') : null,
+        A.runWeek && A.runWeek.myWeek() ? h('button',{class:'btn quiet sm nextdid',type:'button',onclick:e => A.runWeek.askHere(e.currentTarget)}, '🙋 I had to ask the owner') : null),
       x.progress ? h('div',{class:'nextbar'}, h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+Math.round(100*x.progress.done/x.progress.all)+'%'})),
         h('a',{class:'small',href:'#/ramp'}, x.progress.done+' of '+x.progress.all+' done · see the whole plan')) : null,
       x.more ? h('p',{class:'small nextmore'}, '+ '+x.more+' more after this') : null);
@@ -238,12 +257,12 @@
   function addForm(v, fold){
     const team = ((S().shifts && S().shifts.team && S().shifts.team[S().site]) || []).map(p => p.n.replace(' (sample)',''));
     const n = h('input',{type:'text',maxlength:'60',placeholder:'Their first name',list:'rampteam',required:true});
-    const tr = h('select',null, [['staff','New hire (3 days)'],['manager','New manager (4 days)'],['owner','Taking over as owner (5 days)'],['founder','Opening a new store (6 stages)']].map(([k, t]) => h('option',{value:k}, t)));
+    const tr = h('select',null, [['staff','New hire (3 days)'],['manager','New manager (4 days)'],['owner','Taking over as owner (5 days)'],['founder','Opening a new store (6 stages)']].concat(TRACKS.week ? [['week','Run the store in a week (7 days, ends with a solo day)']] : []).map(([k, t]) => h('option',{value:k}, t)));
     const d = h('input',{type:'date',value:isoDay(new Date())});
     const md = h('select',null, h('option',{value:'new'},'New to this: show them around'), h('option',{value:'expert'},'Has done this job before: skip the basics'));
     const out = fold ? h('details',{class:'card'}, h('summary',{class:'rampadd'},'Someone new starting? Make them a plan')) : null;
     (out ? (v.append(out), out) : v).append(h('form',{class:fold ? 'grid' : 'card grid',onsubmit:e => { e.preventDefault(); const who = n.value.trim(); if (!who) return;
-      const tier = tr.value === 'founder' || tr.value === 'owner' ? 'owner' : tr.value; const p = add({who, tier, track:tr.value, start:d.value, mode:md.value});
+      const tier = tr.value === 'founder' || tr.value === 'owner' ? 'owner' : tr.value === 'week' ? 'staff' : tr.value; const p = add({who, tier, track:tr.value, start:d.value, mode:md.value});
       toast(who+'\'s plan is ready'); A.go('ramp/'+p.id); }},
       h('h2',null,'Someone new starting?'), h('p',{class:'small muted'},'Taking over a whole store? Use the ', h('a',{href:'#/handover'},'hand-over'), ' first: it writes down how the store runs, then makes the plan.'),
       h('div',{class:'grid g3'}, h('label',{class:'f'},'Name', n, h('datalist',{id:'rampteam'}, team.map(x => h('option',{value:x})))), h('label',{class:'f'},'Plan', tr), h('label',{class:'f'},'First day', d)), h('label',{class:'f'},'Experience', md),
@@ -262,6 +281,7 @@
     v.append(h('div',{class:'seg modeseg',role:'group','aria-label':'How much help'}, [['new','🌱 Show me around'],['expert','🧭 I know my way']].map(([k, t]) =>
       h('button',{type:'button','aria-pressed':String((p.mode || 'new') === k),onclick:() => { p.mode = k; A.save(); if (mine) setMode(k); else A.route(); }}, t))),
       ...(p.mode === 'expert' ? [h('p',{class:'small muted'},'Expert: the basics are skipped and tips stay hidden. The "?" by any title still explains that screen.')] : []));
+    if (p.track === 'week' && A.VIEWS.runweek) v.append(h('div',{class:'card'}, h('b',null,'🏁 Daily checks, practice rooms and the scorecard are on '), h('a',{href:'#/runweek/'+p.id},'the challenge page'), '.'));
     if (st.finished) v.append(h('div',{class:'card rampdone'}, h('h2',null,'🎉 '+(mine ? 'You\'re ready' : p.who+' is ready')),
       h('p',null, p.track === 'founder' ? 'You have built the store most people only dream about, and you know how every part of it works.'
         : 'You know how this store runs, and it\'s written down, so it never depends on one person\'s memory again.'),
@@ -272,10 +292,12 @@
         h('summary',null, h('span',{class:'rampnum','aria-hidden':'true'}, doneDay ? '✓' : String(i+1)),
           h('span',null, h('b',null, st.tr.unit+' '+(i+1)+': '+x.d.t), h('span',{class:'small muted'}, ' · '+(x.ts.length - x.left.length)+' of '+x.ts.length+' done'))));
       if (x.d.intro) det.append(h('p',{class:'small muted'}, x.d.intro));
-      det.append(h('ul',{class:'ramptasks'}, x.ts.map(t => { const d = isDone(p, t), auto = !p.done[t.id] && d;
+      // A task the app can check (a quiz, a practice room, a checklist) ticks only from the real thing (round 4: one tap
+      // marked What-ifs done after 1 of 5 answers).
+      det.append(h('ul',{class:'ramptasks'}, x.ts.map(t => { const d = isDone(p, t), auto = !p.done[t.id] && d, self = !!t.auto && !t.visit && !d;
         return h('li',{class:d ? 'done' : null},
-          h('input',{type:'checkbox',checked:d,disabled:auto,'aria-label':(d ? 'Done: ' : 'Mark done: ')+t.t,onchange:e => { tick(p, t.id, e.target.checked); A.route(); }}),
-          h('div',null, h('b',null, t.t), h('p',{class:'small muted'}, t.why, t.min ? ' About '+t.min+' min.' : '', auto ? ' Done in the app.' : '')),
+          h('input',{type:'checkbox',checked:d,disabled:auto || self,'aria-label':(d ? 'Done: ' : self ? 'Ticks itself when done: ' : 'Mark done: ')+t.t,onchange:e => { tick(p, t.id, e.target.checked); A.route(); }}),
+          h('div',null, h('b',null, t.t), h('p',{class:'small muted'}, t.why, t.min ? ' About '+t.min+' min.' : '', auto ? ' Done in the app.' : self ? ' Ticks itself when you finish it.' : '')),
           t.href && t.href !== '#/home' && !d ? h('a',{class:'btn ghost sm',href:t.href}, 'Go') : null); })));
       v.append(det);
     });
@@ -331,7 +353,7 @@
     books:'The tax year in one place, tied to Shopify sales.', social:'Draft a post with a photo; the owner says OK; it goes out.',
     rewards:'Points on every sale, rewards customers use at the register.', events:'Log events and partners; the impact report builds itself.',
     opps:'Grants, loans and credits that fit this store, with deadlines.', ripple:'Move a slider and see every effect a money decision has.',
-    quests:'Small jobs worth points and sometimes a bonus.', calendar:'Everything coming up, on Today and in one list.',
+    quests:'Small jobs worth points and sometimes a bonus.', storeway:'Three answers about how your store talks; every screen follows them.', cwant:'Pick the closest kind of ask and the right screen opens.', calendar:'Everything coming up, on Today and in one list.',
     team:'Add each person, link their login so they clock in with one tap on their phone, and give them a PIN for the store tablet.', clock:'Tap Clock in when you start working. Your pay comes from these times.', timesheets:'Fix missed punches, then export for payroll.',
     logins:'Who can sign in, and at what level.', access:'Every account, key and code, who can get in, and where each one is kept. Never the password itself. Someone leaving? Make their checklist here.', setup:'The store\'s name, type and role names, and a download of all your data.',
     bizinfo:'Your business numbers, saved once, filled into vendor forms when you click.', papers:'The papers vendors ask for (EIN letter, resale certificates, signature, storefront photos), each with why they ask. Upload once, attach anywhere.', records:'Leases, loans, insurance and tax papers, sorted.',
@@ -361,24 +383,60 @@
     if (row.children.length) box.append(row);
     return box;
   }
+  // Help that fades as you learn (expertise reversal: the step-by-step that helps a beginner slows an expert down;
+  // Kalyuga 2007, evidence-data 'design:newexpert'). In guided mode, each person's uses of each screen are counted
+  // (at most once per 10 minutes); from the FADE_AT-th use the long help tucks itself away behind one tap. Per device.
+  const USEKEY = 'shop-steady-uses', KEEPKEY = 'shop-steady-keephelp', FADE_AT = 5, GAP = 10 * 60e3;
+  const ld = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch(e){ return {}; } };
+  const sv = (k, o) => { try { localStorage.setItem(k, JSON.stringify(o)); } catch(e){} };
+  const who = () => { try { return String((A.me && A.me()) || 'me'); } catch(e){ return 'me'; } };
+  const hereKey = () => (location.hash || '#/home').split('?')[0];
+  const uk = k => who()+'|'+k;
+  function noteUse(k){ const u = ld(USEKEY), x = u[uk(k)] || {n:0, t:0}, now = Date.now(); if (now - x.t < GAP) return; u[uk(k)] = {n:x.n + 1, t:now}; sv(USEKEY, u); }
+  const uses = k => (ld(USEKEY)[uk(k || hereKey())] || {n:0}).n;
+  A.helpUses = uses;
+  A.helpFaded = k => { k = k || hereKey(); return mode() === 'new' && uses(k) >= FADE_AT && !ld(KEEPKEY)[uk(k)]; };
+  A.keepHelp = (k, on) => { k = k || hereKey(); const x = ld(KEEPKEY); if (on) x[uk(k)] = 1; else delete x[uk(k)]; sv(KEEPKEY, x); A.route(); };
+  A.fadeNote = k => { k = k || hereKey();
+    return h('p',{class:'small muted fadenote'}, 'You have used this '+uses(k)+' times, so the step-by-step is tucked away. ',
+      h('button',{class:'linkbtn small',type:'button',onclick:() => A.keepHelp(k, true)},'Show the full help again')); };
+  // Once several screens have faded, Today offers Expert mode (dismissable).
+  const FADEOFFER = 'shop-steady-fadeoffer';
+  function fadeOffer(){
+    if (mode() !== 'new') return null; try { if (localStorage.getItem(FADEOFFER)) return null; } catch(e){}
+    const me = who()+'|', n = Object.entries(ld(USEKEY)).filter(([k, x]) => k.indexOf(me) === 0 && x.n >= FADE_AT).length; if (n < 6) return null;
+    const el = h('aside',{class:'card fadeoffer',role:'note'}, h('p',null, h('b',null,'You know your way around now. '), n+' screens have their long help tucked away already. Switch to "I know my way" to hide the rest of the tips?'),
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { try { localStorage.setItem(FADEOFFER, '1'); } catch(e){} setMode('expert'); }},'Switch to I know my way'),
+        h('button',{class:'btn quiet sm',type:'button',onclick:() => { try { localStorage.setItem(FADEOFFER, '1'); } catch(e){} el.remove(); }},'Keep the tips')));
+    return el;
+  }
   // Called by shell.js on every screen it draws: the "?" on the title, and (guided) the tip for this screen.
   function decorate(view, id){
+    try { noteUse(hereKey()); } catch(e){}
     const h1 = view.querySelector('.head h1, .simplehead h1, h1');
     if (h1 && id !== 'home'){ let open = null;
       const q = h('button',{class:'helpq',type:'button','aria-expanded':'false','aria-label':'Explain this screen',title:'Explain this screen',onclick:() => {
         if (open){ open.remove(); open = null; q.setAttribute('aria-expanded','false'); return; }
         open = explain(id); (h1.closest('.head') || h1).after(open); q.setAttribute('aria-expanded','true'); }}, '?');
       h1.append(' ', q); }
-    const hs = document.getElementById('helpSel'); if (hs){ hs.value = mode(); if (!hs.dataset.on){ hs.dataset.on = '1'; hs.addEventListener('change', e => setMode(e.target.value)); } }
+    const hs = document.getElementById('helpSel'); if (hs){
+      // Until someone picks, the menu says so instead of showing a choice they never made.
+      const unset = !devMode() && !myPlan(); let o0 = hs.querySelector('option[value=""]');
+      if (unset && !o0){ o0 = document.createElement('option'); o0.value = ''; o0.disabled = true; o0.textContent = 'Not chosen yet'; hs.prepend(o0); }
+      if (!unset && o0) o0.remove();
+      hs.value = unset ? '' : mode(); if (!hs.dataset.on){ hs.dataset.on = '1'; hs.addEventListener('change', e => setMode(e.target.value)); } }
     if (mode() !== 'new') return;
+    if (id === 'home'){ const fo = fadeOffer(); if (fo){ const hd = view.querySelector('.head, h1'); if (hd) hd.after(fo); else view.prepend(fo); } }
+    if (A.helpFaded()) return; // used it enough: no first-time tip
     if (A.skills && A.skills.knows(id)) return; // they can already do this job alone (skills.js)
     const p = myPlan(), here = location.hash || '#/home';
     let hit = null;
-    if (p){ const st = status(p); st.days.some((x, i) => x.left.some(t => { if (t.href && t.href !== '#/home' && (here === t.href || here.startsWith(t.href+'/'))){ hit = {t, i, st}; return true; } return false; })); }
+    // Only today's day or earlier: never a later day's tip (bot playtest round 2: a Day 7 tip on Day 1).
+    if (p){ const st = status(p); st.days.some((x, i) => (st.cur < 0 || i <= Math.max(st.cur, st.cal - 1)) && x.left.some(t => { if (t.href && t.href !== '#/home' && (here === t.href || here.startsWith(t.href+'/'))){ hit = {t, i, st}; return true; } return false; })); }
     const k = hit ? p.id+':'+hit.t.id : 'screen:'+id, s0 = seen(); if (s0[k]) return;
     const hx = id !== 'home' ? HELP[id] : null, tip = hit ? (hit.t.tip || TIPS[hit.t.href] || hit.t.why) : tipText(hx); if (!tip) return;
-    const el = h('aside',{class:'coach',role:'note','aria-label':'Tip'}, h('span',{class:'coachface','aria-hidden':'true'},'J'),
-      h('div',null, h('span',{class:'coachwho'}, hit ? 'June · '+hit.st.tr.unit+' '+(hit.i+1)+': '+hit.t.t : 'June · first time here'), h('p',null, tip, !hit && hx && hx.href ? [' ', h('a',{href:hx.href}, hx.label || 'Learn more')] : null)),
+    const el = h('aside',{class:'coach',role:'note','aria-label':'Tip'}, h('span',{class:'coachface','aria-hidden':'true'},'💡'),
+      h('div',null, h('span',{class:'coachwho'}, hit ? 'Tip · '+hit.st.tr.unit+' '+(hit.i+1)+': '+hit.t.t : 'Tip · first time here'), h('p',null, tip, !hit && hx && hx.href ? [' ', h('a',{href:hx.href}, hx.label || 'Learn more')] : null)),
       h('button',{class:'linkbtn small',type:'button',onclick:() => { const s1 = seen(); s1[k] = 1; try { localStorage.setItem(TIPKEY, JSON.stringify(s1)); } catch(e){} el.remove(); }},'Got it'));
     const after = view.querySelector('.crumb, .backhome, .viewbar'); if (after) after.after(el); else view.prepend(el);
   }
@@ -432,6 +490,6 @@
   A.badges.ramp = () => { const p = myPlan(); if (!p) return null; const st = status(p); return st.finished ? null : {t:st.tr.unit+' '+(st.cur+1)+' of '+st.days.length, hot:true}; };
 
   A.helpLevel = mode; A.setHelpLevel = setMode; // guides.js reads this: full steps (new) or a short checklist (expert)
-  window.SSRamp = {TRACKS, plans, add, myPlan, status, nextUp, card, mark, visit, focus, focusing, simpleLater, showAll, recap, decorate, explain, mode, setMode, askMode, tick, helpLines:() => HELP};
+  window.SSRamp = {fadeOffer, FADE_AT, TRACKS, plans, add, myPlan, status, nextUp, card, mark, visit, focus, focusing, simpleLater, showAll, recap, decorate, explain, mode, setMode, askMode, tick, helpLines:() => HELP};
   A.register({id:'handover', views:{ramp:{t:'First days', ic:'🧭', render:rampView, area:'home', group:'Start here'}}});
 })();

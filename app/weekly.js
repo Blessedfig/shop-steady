@@ -17,8 +17,9 @@
   const pct = (a, b) => b ? Math.round(1000*a/b)/10+'%' : '—';
 
   async function sales(wk, end){
-    if (A.demo || !A.sb) return null;
     end = end || addDays(wk, 7);
+    if (A.demo) return A.demoSales(wk, end); // the demo's made-up store, so the summary reads like a real week
+    if (!A.sb) return null;
     const r = await A.sb.from('shopify_order_lines').select('order_id,variant_id,qty,net').gte('day', wk).lt('day', end).eq('cancelled', false).limit(5000);
     if (r.error) throw r.error;
     const lines = r.data || [], ids = [...new Set(lines.map(l => l.variant_id).filter(Boolean))];
@@ -54,26 +55,43 @@
     return {wk, s, l, o, gross, left: s ? gross - l.cost - o : null};
   }
 
-  function table(a, b){
+  // noShop: Shopify isn't connected, so the sales rows say so instead of showing $0.00 (Christian, Dec 9 2026).
+  function table(a, b, noShop){
     const row = (t, x, y, strong) => h('tr',null, h('td',null, strong ? h('b',null,t) : t), h('td',null, strong ? h('b',null,x) : x), h('td',{class:'muted'}, y));
     const m = v => v == null ? '—' : money(v);
+    const ns = noShop ? h('a',{class:'small', href:'#/shopify'},'Connect Shopify') : null, sh = (x, y) => noShop ? [ns.cloneNode(true), h('span',{class:'small muted'},'—')] : [x, y];
+    const r = (t, pair, strong) => row(t, pair[0], pair[1], strong);
     return h('table',{class:'tbl'}, h('thead',null, h('tr',null, h('th',null,''), h('th',null,'Week of '+A.fmtDate(a.wk)), h('th',null,'Week before'))),
       h('tbody',null,
-        row('Sales', m(a.s && a.s.net), m(b.s && b.s.net), true),
-        row('Orders', a.s ? String(a.s.orders) : '—', b.s ? String(b.s.orders) : '—'),
-        row('Cost of items sold', m(a.s && a.s.cogs), m(b.s && b.s.cogs)),
-        row('Gross profit', m(a.gross), m(b.gross)),
-        row('Gross margin', a.s ? pct(a.s.covered - a.s.cogs, a.s.covered) : '—', b.s ? pct(b.s.covered - b.s.cogs, b.s.covered) : '—'),
+        r('Sales', sh(m(a.s && a.s.net), m(b.s && b.s.net)), true),
+        r('Orders', sh(a.s ? String(a.s.orders) : '—', b.s ? String(b.s.orders) : '—')),
+        r('Cost of items sold', sh(m(a.s && a.s.cogs), m(b.s && b.s.cogs))),
+        r('Gross profit', sh(m(a.gross), m(b.gross))),
+        r('Gross margin', sh(a.s ? pct(a.s.covered - a.s.cogs, a.s.covered) : '—', b.s ? pct(b.s.covered - b.s.cogs, b.s.covered) : '—')),
         row('Labor ('+Math.round(a.l.hours)+' h)', m(a.l.cost), m(b.l.cost)),
-        row('Labor as % of sales', a.s ? pct(a.l.cost, a.s.net) : '—', b.s ? pct(b.l.cost, b.s.net) : '—', true),
+        r('Labor as % of sales', sh(a.s ? pct(a.l.cost, a.s.net) : '—', b.s ? pct(b.l.cost, b.s.net) : '—'), true),
         row('Other costs (Expenses)', m(a.o), m(b.o)),
-        row('Left over', m(a.left), m(b.left), true)));
+        r('Left over', noShop ? ['—', h('span',{class:'small muted'},'—')] : [m(a.left), m(b.left)], true)));
+  }
+  // A made-up week, only behind a tap and labelled, so the rows make sense before your own numbers come in.
+  function example(){
+    const x = (window.SSFillIn.sections.week || {}).example; if (!x) return null;
+    const v = Object.fromEntries(x.rows), gross = v['Sales'] - v['Cost of items sold'], left = gross - v['Labor (40 h)'] - v['Other costs (Expenses)'];
+    const row = (t, val, strong) => h('tr',null, h('td',null, strong ? h('b',null,t) : t), h('td',null, strong ? h('b',null,val) : val));
+    return h('details',{class:'card gbox'}, h('summary',null, h('b',null,'See an example week'), h('span',{class:'chip grey'},'Example, not your store')),
+      h('p',{class:'small muted'}, x.note),
+      h('table',{class:'tbl'}, h('tbody',null,
+        row('Sales', money(v['Sales']), true), row('Orders', String(v['Orders'])), row('Cost of items sold', money(v['Cost of items sold'])),
+        row('Gross profit', money(gross)), row('Gross margin', pct(gross, v['Sales'])), row('Labor (40 h)', money(v['Labor (40 h)'])),
+        row('Labor as % of sales', pct(v['Labor (40 h)'], v['Sales']), true), row('Other costs (Expenses)', money(v['Other costs (Expenses)'])),
+        row('Left over', money(left), true))),
+      h('p',{class:'small'}, 'Read it top to bottom: what came in, minus what the books cost you, is gross profit. Take out pay and the bills, and what\'s left is the week\'s real result.'));
   }
   function notes(a){
     const out = [];
     if (a.s && a.s.missing) out.push(a.s.missing+' sales lines had no cost in Shopify, so cost and margin are only for the rest. Receiving fills costs in.');
     if (a.l.unknown.length) out.push('No pay rate for '+a.l.unknown.join(', ')+' (Team screen), so their hours count as $0.');
-    if (a.s && a.s.net && a.l.cost / a.s.net > 0.25) out.push('Labor is over 25% of sales. Many small bookstores aim for 15 to 20%.');
+    if (a.s && a.s.net && a.l.cost / a.s.net > 0.25) out.push('Labor is over 25% of sales. In the ABA\'s ABACUS study (2018 data) the typical independent bookstore\'s payroll was about 24% of sales.');
     out.push('Rent, utilities and other monthly bills count only in the week you log them in Expenses.');
     return h('ul',{class:'small muted'}, out.map(x => h('li',null,x)));
   }
@@ -84,10 +102,19 @@
     const pick = h('input',{type:'date',value:A.param() || addDays(weekStart(isoDay(new Date())), -7),'aria-label':'Week starting',onchange:e=>{ location.hash = '#/week/'+weekStart(e.target.value); }});
     v.append(h('div',{class:'row'}, h('span',null,'Week starting '), pick));
     const box = h('div',{class:'card'}, h('p',{class:'muted'},'Adding it up…')); v.append(box);
-    if (A.demo){ box.replaceChildren(h('p',null,'The weekly summary uses your real Shopify sales once you sign in.')); return; }
+    if (A.demo) v.insertBefore(h('p',{class:'small muted'},'Demo: made-up sales. Signed in, this uses your real Shopify sales.'), box);
     try {
       const wk = weekStart(pick.value), [a, b] = await Promise.all([week(wk), week(addDays(wk, -7))]);
-      box.replaceChildren(table(a, b), notes(a));
+      const src = A.fillIn && !A.demo ? await A.fillIn.status('week') : [], shop = src.find(x => x.id === 'shopify'), noShop = !!(shop && shop.state === 'missing');
+      const empty = (!a.s || !a.s.lines) && !a.l.cost && !a.o && (!b.s || !b.s.lines) && !b.l.cost && !b.o;
+      if (empty && !A.demo){ // nothing in at all: say what fills it instead of a table of $0.00
+        box.replaceChildren(h('h2',null,'Nothing to add up for this week yet'),
+          h('p',null, noShop ? 'Sales, item costs and margin come from Shopify, which isn\'t connected yet. Labor comes from the time clock and other costs from Expenses. As soon as any of them is in, this fills itself.'
+            : 'No sales, hours or expenses landed in the week of '+A.fmtDate(wk)+'. Pick another week above, or check that the store was open.'),
+          noShop ? h('div',{class:'row'}, h('a',{class:'btn', href:'#/shopify'},'Connect Shopify'), h('a',{class:'btn ghost', href:'#/expenses'},'Add an expense')) : null);
+        const ex = example(); if (ex) v.append(ex); return; }
+      box.replaceChildren(table(a, b, noShop), notes(a));
+      if (noShop){ const ex = example(); if (ex) v.append(ex); }
     } catch(e){ box.replaceChildren(h('p',null,'Could not load sales: '+(e.message || e)+'. Is Shopify connected? ', h('a',{href:'#/shopify'},'Check Shopify'))); }
   }
 
@@ -106,12 +133,38 @@
     const o = (S().exp || []).filter(x => x.site === S().site && x.date >= start && x.date <= today && !SKIP_EXP.includes(x.cat)).reduce((a, x) => a + (+x.amt || 0), 0);
     const left = s.net - s.cogs - lab - o;
     const x = {n:money(left).replace(/\.\d\d$/,''), label:left >= 0 ? 'left over so far this month' : 'short so far this month',
-      sub:'Sales '+money(s.net)+' minus item costs '+money(s.cogs)+', labor about '+money(lab)+' and other spending '+money(o)+'.'+(s.missing ? ' '+s.missing+' sales lines have no cost yet.' : '')};
+      sub:'Sales '+money(s.net)+' minus item costs '+money(s.cogs)+(lab ? ', labor about '+money(lab) : '')+' and other spending '+money(o)+'.'+(s.missing ? ' '+s.missing+' sales lines have no cost yet.' : '')};
     monthCache = {key, at:Date.now(), x}; return x;
   }
-  if (window.SSAreas) window.SSAreas.headline('money', () => { if (A.demo || !A.sb || !isMgr()) return null; return month(); });
+  // Today's good-news line: yesterday's sales, once Shopify sales sync (managers and owners).
+  async function yesterday(){
+    const today = isoDay(new Date()), y = addDays(today, -1), s = await sales(y, today);
+    if (!s || !s.lines || !(s.net > 0)) return null;
+    const g = window.SSAreas.greeting ? window.SSAreas.greeting() : 'Hello';
+    // Next to the same day last week (Christian, Dec 9: one line, how yesterday went), so a slow Tuesday isn't compared to a Saturday.
+    const wk = await sales(addDays(y, -7), addDays(today, -7)), day = new Date(y+'T12:00:00').toLocaleDateString(undefined, {weekday:'long'});
+    let vs = '';
+    if (wk && wk.lines && wk.net > 0){ const pct = Math.round((s.net - wk.net) / wk.net * 100);
+      vs = Math.abs(pct) < 3 ? 'About the same as last '+day : (pct > 0 ? 'Up ' : 'Down ')+Math.abs(pct)+'% from last '+day+' ('+money(wk.net).replace(/\.\d\d$/,'')+')'; }
+    return {n:money(s.net).replace(/\.\d\d$/,''), label:'in sales yesterday', sub:(vs ? vs+'. ' : '')+g+'.'};
+  }
+  // Mondays (Christian, Dec 6): Today leads with how last week really went, next to the week before, one tap to the details.
+  // A week that came out ahead leads with what was left over; a short week leads with sales and says the shortfall plainly.
+  async function lastWeek(){
+    const wk = addDays(weekStart(isoDay(new Date())), -7), [a, b] = await Promise.all([week(wk), week(addDays(wk, -7))]);
+    if (!a.s || !a.s.lines) return yesterday();
+    const g = window.SSAreas.greeting ? window.SSAreas.greeting() : 'Hello', r = v => money(v).replace(/\.\d\d$/,'');
+    const before = b.s && b.s.lines ? ' The week before: sales '+r(b.s.net)+', left over '+r(b.left)+'.' : '';
+    const lab = a.s.net ? ' Labor was '+pct(a.l.cost, a.s.net)+' of sales.' : '';
+    const act = {t:'See last week', href:'#/week/'+wk};
+    if (a.left >= 0) return {n:r(a.left), label:'left over last week', sub:g+'. Sales '+r(a.s.net)+'.'+lab+before, act};
+    return {n:r(a.s.net), label:'in sales last week', sub:g+'. After item costs, labor and other costs the week came out '+r(-a.left)+' short.'+lab+before, act};
+  }
+  const monday = () => new Date().getDay() === 1;
+  if (window.SSAreas) window.SSAreas.headline('home', () => { if ((!A.demo && !A.sb) || !isMgr()) return null; return monday() ? lastWeek() : yesterday(); });
+  if (window.SSAreas) window.SSAreas.headline('money', () => { if ((!A.demo && !A.sb) || !isMgr()) return null; return month(); });
 
-  A.ownerHooks.push(v => { if (A.demo || !A.sb) return;
+  A.ownerHooks.push(v => { if ((!A.demo && !A.sb) || monday()) return; // on Mondays it is Today's headline instead
     const wk = addDays(weekStart(isoDay(new Date())), -7), c = h('div',{class:'card'}, h('h2',null,'Last week'), h('p',{class:'muted small'},'Adding it up…')); v.append(c);
     week(wk).then(a => { c.lastChild.remove(); if (!a.s || !a.s.lines){ c.append(h('p',{class:'small muted'},'No Shopify sales synced for last week yet. ', h('a',{href:'#/shopify'},'Shopify'))); return; }
       c.append(h('p',null, 'Sales '+money(a.s.net)+' · labor '+pct(a.l.cost, a.s.net)+' of sales · left over '+money(a.left)+'. ', h('a',{href:'#/week/'+wk},'Details'))); })

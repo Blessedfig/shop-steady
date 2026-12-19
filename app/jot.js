@@ -7,188 +7,872 @@
 //            Owners and managers also make private quick-note links here (app/jot.html, no sign-in, add-only).
 // Data: shared area 'wants' {list:[{id, site, at, by, via, text, name, contact, status, title, done...}]}.
 // Statuses: new, special (special order made), reorder (on the reorder list), done, skip.
-(function(){
-  const A = window.SSApp; if (!A) return;
-  const {h, head, toast, uid, isoDay, money, download, toCsv} = A;
+(function () {
+  const A = window.SSApp;
+  if (!A) return;
+  const { h, head, toast, uid, isoDay, money, download, toCsv } = A;
   const S = () => A.state();
-  const LEAD = ['lead','manager','owner'], MGR = ['manager','owner'];
-  const W = () => { const s = S(); if (!s.wants || !Array.isArray(s.wants.list)) s.wants = {list:[]}; return s.wants.list; };
+  const LEAD = ['lead', 'manager', 'owner'],
+    MGR = ['manager', 'owner'];
+  const W = () => {
+    const s = S();
+    if (!s.wants || !Array.isArray(s.wants.list)) s.wants = { list: [] };
+    return s.wants.list;
+  };
   const here = () => W().filter(x => x.site === S().site);
   const FIRST = 'shop-steady-jot-first';
   // Dec 2026: off unless someone turns it on for this device. Leads and up have a note box on Today instead.
-  const firstOn = () => { try { return localStorage.getItem(FIRST) === 'on'; } catch(e){ return false; } };
-  const setFirst = on => { try { localStorage.setItem(FIRST, on ? 'on' : 'off'); } catch(e){} };
+  const firstOn = () => {
+    try {
+      return localStorage.getItem(FIRST) === 'on';
+    } catch (e) {
+      return false;
+    }
+  };
+  const setFirst = on => {
+    try {
+      localStorage.setItem(FIRST, on ? 'on' : 'off');
+    } catch (e) {}
+  };
   const kiosk = () => document.body.classList.contains('kiosk');
 
   // "Abby wants I Have No Mouth by Harlan Ellison 715-555-0100" -> name, what, contact. Anything it can't split stays in the note.
-  const PHONE = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/, EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
-  function split(text, name, contact){
-    let t = String(text||'').replace(/\s+/g,' ').trim(), n = String(name||'').trim(), c = String(contact||'').trim();
-    if (!c){ const m = t.match(EMAIL) || t.match(PHONE); if (m){ c = m[0].trim(); t = t.replace(m[0], ' ').replace(/\s+/g,' ').trim(); } }
-    if (!n){ const m = t.match(/^([A-Z][\w'’-]*(?:\s(?:and|&)\s[A-Z][\w'’-]*|\s[A-Z][\w'’-]*)?)\s+(?:wants|would like|is looking for|asked for|needs)\s+(.+)$/);
-      if (m){ n = m[1]; t = m[2]; } }
-    t = t.replace(/^(?:the book|a book called|book)\s+/i,'').replace(/[\s,.;-]+$/,'');
-    return {text:t, name:n, contact:c};
+  const PHONE = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/,
+    EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
+  function split(text, name, contact) {
+    let t = String(text || '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+      n = String(name || '').trim(),
+      c = String(contact || '').trim();
+    if (!c) {
+      const m = t.match(EMAIL) || t.match(PHONE);
+      if (m) {
+        c = m[0].trim();
+        t = t.replace(m[0], ' ').replace(/\s+/g, ' ').trim();
+      }
+    }
+    if (!n) {
+      const m = t.match(
+        /^([A-Z][\w'’-]*(?:\s(?:and|&)\s[A-Z][\w'’-]*|\s[A-Z][\w'’-]*)?)\s+(?:wants|would like|is looking for|asked for|needs)\s+(.+)$/,
+      );
+      if (m) {
+        n = m[1];
+        t = m[2];
+      }
+    }
+    // "Iron Flame by Rebecca Yarros - Barb 715-555-0142": a name typed just before the phone, after a dash, comma or "for"
+    if (!n && c) {
+      const m = t.match(/^(.+?)\s*(?:[-–—,;]|\bfor\b)\s*([A-Z][\w'’-]+(?:\s[A-Z][\w'’-]+)?)[\s,.;-]*$/);
+      if (m && !/\bby$/i.test(m[1].trim())) {
+        n = m[2];
+        t = m[1];
+      }
+    }
+    t = t.replace(/^(?:the book|a book called|book)\s+/i, '').replace(/[\s,.;-]+$/, '');
+    return { text: t, name: n, contact: c };
   }
 
   // ---------- one-box capture ----------
-  function add(text, name, contact){
-    const s = split(text, name, contact); if (!s.text) return null;
-    W().unshift({id:uid(), site:S().site, at:new Date().toISOString(), by:A.me(), via:kiosk() ? 'store tablet' : 'app', text:s.text, name:s.name, contact:s.contact, status:'new'});
-    if (W().length > 1000){ const keep = W().filter(x => x.status === 'new'); S().wants.list = keep.concat(W().filter(x => x.status !== 'new').slice(0, Math.max(0, 1000 - keep.length))); }
-    A.save(); toast('Saved'+(s.name ? ' for '+s.name : '')+'. Sort it later.'); return s;
+  function add(text, name, contact, extra) {
+    const s = split(text, name, contact);
+    if (!s.text) return null;
+    A.timing && A.timing.unit(1);
+    W().unshift({
+      id: uid(),
+      site: S().site,
+      at: new Date().toISOString(),
+      by: A.me(),
+      via: kiosk() ? 'store tablet' : 'app',
+      text: s.text,
+      name: s.name,
+      contact: s.contact,
+      status: 'new',
+      ...(extra || {}), // wantbook.js: needBy and any deposit already taken (paid)
+    });
+    if (W().length > 1000) {
+      const keep = W().filter(x => x.status === 'new');
+      S().wants.list = keep.concat(
+        W()
+          .filter(x => x.status !== 'new')
+          .slice(0, Math.max(0, 1000 - keep.length)),
+      );
+    }
+    A.save();
+    // Say back exactly what was kept, so a rushed person at the counter can trust it (bot playtest, Dec 9).
+    toast(
+      'Saved: ' +
+        s.text.slice(0, 60) +
+        (s.name ? ' · for ' + s.name : '') +
+        (s.contact ? ' · ' + s.contact : '') +
+        (extra && extra.needBy && A.fmtDate ? ' · needed by ' + A.fmtDate(extra.needBy) : '') +
+        (extra ? (extra.paid ? ' · $' + (+extra.paid).toFixed(2) + ' deposit' : ' · no deposit') : '') +
+        '. Find it again under Customer pickup (Saved requests).',
+    );
+    return s;
   }
   // The one-line box at the top of Today (areas.js): type and Enter, or open the full screen to talk or scan.
   A.quickJot = () => {
     if (!A.viewOn('jot')) return null;
-    const box = h('input',{type:'text',maxlength:'400',autocomplete:'off',placeholder:'A customer wants… (title, author, their name)','aria-label':'A customer wants'});
-    const go = () => { if (add(box.value)){ box.value = ''; A.route(); } else box.focus(); };
-    box.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); go(); } });
+    const box = h('input', {
+      type: 'text',
+      maxlength: '400',
+      autocomplete: 'off',
+      placeholder: 'Title, author, their name and phone',
+      'aria-label': 'A customer wants',
+    });
+    const go = () => {
+      if (add(box.value)) {
+        box.value = '';
+        A.route();
+      } else box.focus();
+    };
+    box.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        go();
+      }
+    });
     const n = here().filter(x => x.status === 'new').length;
-    return h('div',{class:'card soft'}, h('div',{class:'quickjot'}, box, h('button',{class:'btn sm',type:'button',onclick:go},'Save')),
-      h('p',{class:'small muted'}, h('a',{href:'#/jot'},'Talk or scan instead'), n && A.viewOn('wants') ? [' · ', h('a',{href:'#/wants'}, n+' waiting to sort')] : null));
+    // Scan right here (Dec 9, the counter moment): the book's title and ISBN drop into the box.
+    const camBox = h('div', { class: 'camwrap' });
+    const scanned = async code => {
+      const r = await A.scanner.lookup(code);
+      const t = (r.title ? A.scanner.label(r) + ' ' : '') + (r.isbn ? 'ISBN ' + r.isbn : r.code);
+      box.value = box.value.trim() ? box.value.trim() + ', ' + t : t;
+      box.focus();
+    };
+    if (A.scanner) A.scanner.listen(box, scanned);
+    return h(
+      'div',
+      { class: 'card soft jotcard' },
+      h('b', { class: 'jothead' }, 'A customer wants…'),
+      h(
+        'div',
+        { class: 'quickjot' },
+        box,
+        h('button', { class: 'btn sm', type: 'button', onclick: go }, 'Save'),
+        A.scanner ? A.scanner.camButton(scanned, camBox, { once: true, camText: '📷 Scan' }) : null,
+      ),
+      camBox,
+      h(
+        'p',
+        { class: 'small muted' },
+        h('a', { href: '#/jot' }, 'More room: name, phone, or talk'),
+        n && A.viewOn('wants') ? [' · ', h('a', { href: '#/wants' }, n + ' waiting to sort')] : null,
+      ),
+    );
   };
-  function jot(v){
-    v.append(head('Quick note · '+A.site().name, 'A customer wants…', 'Type or talk. Title, author, anything you caught. The rest can wait.'));
-    if (A.viewOn('wantbook') && !kiosk()) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/wantbook'},'⚡ Customer still here? Price it and get it ordered')));
-    const what = h('textarea',{rows:'3',maxlength:'400',autocomplete:'off','aria-label':'What do they want','placeholder':'e.g. Abby wants I Have No Mouth and I Must Scream, Harlan Ellison',style:'font-size:1.25rem'});
-    const name = h('input',{type:'text',maxlength:'80',autocomplete:'off',placeholder:'Their name (optional)','aria-label':'Customer name (optional)'});
-    const contact = h('input',{type:'text',maxlength:'120',autocomplete:'off',inputmode:'tel',placeholder:'Phone or email (optional)','aria-label':'Phone or email (optional)'});
+  function jot(v) {
+    v.append(
+      head(
+        'Quick note · ' + A.site().name,
+        'A customer wants…',
+        'Type or talk. Title, author, anything you caught. The rest can wait.',
+      ),
+    );
+    if (A.viewOn('wantbook') && !kiosk())
+      v.append(
+        h(
+          'p',
+          null,
+          h('a', { class: 'btn ghost sm', href: '#/wantbook' }, '⚡ Customer still here? Price it and get it ordered'),
+        ),
+      );
+    const what = h('textarea', {
+      rows: '3',
+      maxlength: '400',
+      autocomplete: 'off',
+      'aria-label': 'What do they want',
+      placeholder: 'e.g. Abby wants I Have No Mouth and I Must Scream, Harlan Ellison',
+      style: 'font-size:1.25rem',
+    });
+    const name = h('input', {
+      type: 'text',
+      maxlength: '80',
+      autocomplete: 'off',
+      placeholder: 'Their name (optional)',
+      'aria-label': 'Customer name (optional)',
+    });
+    const contact = h('input', {
+      type: 'text',
+      maxlength: '120',
+      autocomplete: 'off',
+      inputmode: 'tel',
+      placeholder: 'Phone or email (optional)',
+      'aria-label': 'Phone or email (optional)',
+    });
     const save = () => {
-      const s = add(what.value, name.value, contact.value); if (!s) { toast('Type what they want first'); what.focus(); return; }
+      const s = add(what.value, name.value, contact.value);
+      if (!s) {
+        toast('Type what they want first');
+        what.focus();
+        return;
+      }
       what.value = name.value = contact.value = '';
-      if (kiosk()) { location.hash = '#/kiosk'; return; }
+      if (kiosk()) {
+        location.hash = '#/kiosk';
+        return;
+      }
       A.route();
     };
-    what.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); save(); } });
-    [name, contact].forEach(x => x.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); save(); } }));
+    what.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        save();
+      }
+    });
+    [name, contact].forEach(x =>
+      x.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          save();
+        }
+      }),
+    );
     const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const mic = Rec ? h('button',{class:'btn ghost',type:'button',style:'min-height:3rem',onclick:()=>{
-      const r = new Rec(); r.lang = navigator.language || 'en-US'; r.interimResults = false; r.maxAlternatives = 1;
-      mic.textContent = '🎙️ Listening…'; mic.disabled = true;
-      r.onresult = e => { const said = e.results[0][0].transcript; what.value = (what.value ? what.value+' ' : '')+said; };
-      r.onend = r.onerror = () => { mic.textContent = '🎙️ Talk'; mic.disabled = false; what.focus(); };
-      try { r.start(); } catch(e){ r.onend(); } }},'🎙️ Talk') : null;
+    const mic = Rec
+      ? h(
+          'button',
+          {
+            class: 'btn ghost',
+            type: 'button',
+            style: 'min-height:3rem',
+            onclick: () => {
+              const r = new Rec();
+              r.lang = navigator.language || 'en-US';
+              r.interimResults = false;
+              r.maxAlternatives = 1;
+              mic.textContent = '🎙️ Listening…';
+              mic.disabled = true;
+              r.onresult = e => {
+                const said = e.results[0][0].transcript;
+                what.value = (what.value ? what.value + ' ' : '') + said;
+              };
+              r.onend = r.onerror = () => {
+                mic.textContent = '🎙️ Talk';
+                mic.disabled = false;
+                what.focus();
+              };
+              try {
+                r.start();
+              } catch (e) {
+                r.onend();
+              }
+            },
+          },
+          '🎙️ Talk',
+        )
+      : null;
     // a scanned book (scanner anywhere on this screen, or the camera) goes into the box as its title and ISBN
-    const scanned = async code => { const r = await A.scanner.lookup(code); const t = (r.title ? A.scanner.label(r)+' ' : '')+(r.isbn ? 'ISBN '+r.isbn : r.code);
-      what.value = what.value.trim() ? what.value.trim()+', '+t : t; what.focus(); toast(r.title ? 'Added '+r.title : 'Added the code. Add the title if you know it.'); };
+    const scanned = async code => {
+      const r = await A.scanner.lookup(code);
+      const t = (r.title ? A.scanner.label(r) + ' ' : '') + (r.isbn ? 'ISBN ' + r.isbn : r.code);
+      what.value = what.value.trim() ? what.value.trim() + ', ' + t : t;
+      what.focus();
+      toast(r.title ? 'Added ' + r.title : 'Added the code. Add the title if you know it.');
+    };
     A.scanner.listen(what, scanned);
-    const camBox = h('div',{class:'camwrap'});
-    v.append(h('div',{class:'card'}, what, h('div',{class:'grid g2'}, name, contact),
-      h('div',{class:'row'}, h('button',{class:'btn',type:'button',style:'min-height:3rem;font-size:1.1rem;flex:1',onclick:save},'Save'), mic,
-        A.scanner.camButton(scanned, camBox, {once:true, camText:'📷 Scan the book'})), camBox,
-      h('p',{class:'small muted'}, Rec ? 'Talk fills the box. You can also say "Abby wants…" and the name is picked out for you.' : 'Tip: tap the microphone on your keyboard to talk instead of typing.')));
-    { const carried = A.scanner.take(); if (carried) scanned(carried); }
-    const mine = here().filter(x => x.status === 'new').slice(0, 8);
-    if (mine.length && !kiosk()) v.append(h('div',{class:'card'}, h('h2',null,'Waiting to be sorted ('+here().filter(x => x.status === 'new').length+')'),
-      h('ul',null, mine.map(x => h('li',null, x.text, x.name ? ' · '+x.name : '', h('span',{class:'small muted'},' · '+A.fmtTime(x.at))))),
-      LEAD.includes(S().tier) ? h('a',{class:'btn quiet sm',href:'#/wants'},'Sort them now') : null));
-    if (kiosk()) v.append(h('a',{class:'btn ghost',href:'#/kiosk'},'← Back to the PIN pad'));
-    else v.append(h('div',{class:'card soft'},
-      h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:firstOn(),onchange:e=>{ setFirst(e.target.checked); toast(e.target.checked ? 'The app will open here on this device' : 'The app opens on Home'); }}),
-        'Open the app on this screen on this device (for a phone kept at the counter).'),
-      h('a',{class:'small',href:'#/home'},'Go to Home')));
-    setTimeout(() => what.focus(), 50);
+    const camBox = h('div', { class: 'camwrap' });
+    v.append(
+      h(
+        'div',
+        { class: 'card' },
+        what,
+        h('div', { class: 'grid g2' }, name, contact),
+        h(
+          'div',
+          { class: 'row' },
+          h(
+            'button',
+            { class: 'btn', type: 'button', style: 'min-height:3rem;font-size:1.1rem;flex:1', onclick: save },
+            'Save',
+          ),
+          mic,
+          A.scanner.camButton(scanned, camBox, { once: true, camText: '📷 Scan the book' }),
+        ),
+        camBox,
+        h(
+          'p',
+          { class: 'small muted' },
+          Rec
+            ? 'Talk fills the box. You can also say "Abby wants…" and the name is picked out for you.'
+            : 'Tip: tap the microphone on your keyboard to talk instead of typing.',
+        ),
+      ),
+    );
+    {
+      const carried = A.scanner.take();
+      if (carried) scanned(carried);
+    }
+    const mine = here()
+      .filter(x => x.status === 'new')
+      .slice(0, 8);
+    if (mine.length && !kiosk())
+      v.append(
+        h(
+          'div',
+          { class: 'card' },
+          h('h2', null, 'Waiting to be sorted (' + here().filter(x => x.status === 'new').length + ')'),
+          h(
+            'ul',
+            null,
+            mine.map(x =>
+              h(
+                'li',
+                null,
+                x.text,
+                x.name ? ' · ' + x.name : '',
+                h('span', { class: 'small muted' }, ' · ' + A.fmtTime(x.at)),
+              ),
+            ),
+          ),
+          LEAD.includes(S().tier) ? h('a', { class: 'btn quiet sm', href: '#/wants' }, 'Sort them now') : null,
+        ),
+      );
+    if (kiosk()) v.append(h('a', { class: 'btn ghost', href: '#/kiosk' }, '← Back to the PIN pad'));
+    else
+      v.append(
+        h(
+          'div',
+          { class: 'card soft' },
+          h(
+            'label',
+            { class: 'checkrow' },
+            h('input', {
+              type: 'checkbox',
+              checked: firstOn(),
+              onchange: e => {
+                setFirst(e.target.checked);
+                toast(e.target.checked ? 'The app will open here on this device' : 'The app opens on Home');
+              },
+            }),
+            'Open the app on this screen on this device (for a phone kept at the counter).',
+          ),
+          h('a', { class: 'small', href: '#/home' }, 'Go to Home'),
+        ),
+      );
+    // preventScroll: a redraw (sync, a save) must not pull someone who scrolled down back to the box at the top.
+    setTimeout(() => what.focus({ preventScroll: true }), 50);
   }
 
   // ---------- sort them later (shift lead and up) ----------
-  const findStock = t => { const q = String(t||'').toLowerCase().replace(/[^a-z0-9 ]/g,''); if (q.length < 4) return null;
-    const inv = (S().inv && S().inv[S().site]) || []; return inv.find(x => { const tt = String(x.t||'').toLowerCase().replace(/[^a-z0-9 ]/g,''); return tt && (tt.includes(q) || q.includes(tt)); }) || null; };
-  const ol = t => 'https://openlibrary.org/search?q='+encodeURIComponent(t);
+  const findStock = t => {
+    const q = String(t || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9 ]/g, '');
+    if (q.length < 4) return null;
+    const inv = (S().inv && S().inv[S().site]) || [];
+    return (
+      inv.find(x => {
+        const tt = String(x.t || '')
+          .toLowerCase()
+          .replace(/[^a-z0-9 ]/g, '');
+        return tt && (tt.includes(q) || q.includes(tt));
+      }) || null
+    );
+  };
+  const ol = t => 'https://openlibrary.org/search?q=' + encodeURIComponent(t);
   const people = () => (A.peopleData ? A.peopleData() : null);
 
-  function makeSpecial(x, title, cost, ven){
-    const P = people(); if (!P) { toast('Turn on Vendors and customers first'); return false; }
-    const list = P.customers[S().site] = P.customers[S().site] || [];
+  function makeSpecial(x, title, cost, ven) {
+    const P = people();
+    if (!P) {
+      toast('Turn on Vendors and customers first');
+      return false;
+    }
+    const list = (P.customers[S().site] = P.customers[S().site] || []);
     const nm = (x.name || 'Walk-in (no name)').trim();
     let c = list.find(y => y.n.toLowerCase() === nm.toLowerCase());
-    if (!c){ c = {id:uid(), n:nm, email:EMAIL.test(x.contact) ? x.contact : '', phone:EMAIL.test(x.contact) ? '' : (x.contact||''), bday:'', likes:'', consent:false, notes:'Added from a quick note', orders:[], since:isoDay(new Date())}; list.push(c); }
-    else if (x.contact && !c.phone && !c.email){ if (EMAIL.test(x.contact)) c.email = x.contact; else c.phone = x.contact; }
+    if (!c) {
+      c = {
+        id: uid(),
+        n: nm,
+        email: EMAIL.test(x.contact) ? x.contact : '',
+        phone: EMAIL.test(x.contact) ? '' : x.contact || '',
+        bday: '',
+        likes: '',
+        consent: false,
+        notes: 'Added from a quick note',
+        orders: [],
+        since: isoDay(new Date()),
+      };
+      list.push(c);
+    } else if (x.contact && !c.phone && !c.email) {
+      if (EMAIL.test(x.contact)) c.email = x.contact;
+      else c.phone = x.contact;
+    }
     const q = cost > 0 && A.specialQuote ? A.specialQuote(cost, 0) : null;
-    c.orders.push({id:uid(), at:isoDay(new Date()), item:title, ven:ven || '', cost:cost > 0 ? cost : 0, ship:0, price:q ? q.price : 0, status:'To order', from:'quick note'});
-    x.status = 'special'; x.title = title; x.cust = c.id; x.doneBy = A.me(); x.doneAt = isoDay(new Date());
+    c.orders.push({
+      id: uid(),
+      at: isoDay(new Date()),
+      item: title,
+      ven: ven || '',
+      cost: cost > 0 ? cost : 0,
+      ship: 0,
+      price: q ? q.price : 0,
+      status: 'To order',
+      from: 'quick note',
+    });
+    x.status = 'special';
+    x.title = title;
+    x.cust = c.id;
+    x.doneBy = A.me();
+    x.doneAt = isoDay(new Date());
     return true;
   }
 
-  function wants(v){
-    v.append(head('Customers · '+A.site().name, 'Customer wants', 'Quick notes from the counter. Match each one to a title, then make it a special order or put it on the reorder list.'));
-    v.append(h('div',{class:'row'}, h('a',{class:'btn',href:'#/jot'},'+ New quick note')));
+  let sortedAt = 0;
+  function wants(v) {
+    v.append(
+      head(
+        'Customers · ' + A.site().name,
+        'Customer wants',
+        'Quick notes from the counter. Match each one to a title, then make it a special order or put it on the reorder list.',
+      ),
+    );
+    v.append(h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/jot' }, '+ New quick note')));
     const open = here().filter(x => x.status === 'new');
-    if (!open.length) v.append(h('div',{class:'card'}, h('p',{class:'muted'},'Nothing to sort. Nice.')));
-    const vens = (people() && people().vendors[S().site] || []).filter(y => y.status !== 'Not using').map(y => y.name);
+    if (!open.length) v.append(h('div', { class: 'card' }, h('p', { class: 'muted' }, 'Nothing to sort. Nice.')));
+    const vens = ((people() && people().vendors[S().site]) || [])
+      .filter(y => y.status !== 'Not using')
+      .map(y => y.name);
     open.forEach(x => {
-      const title = h('input',{type:'text',maxlength:'160',value:x.title || x.text,'aria-label':'Title or ISBN'});
-      const cost = h('input',{type:'number',step:'0.01',min:'0',placeholder:'Your cost (optional)','aria-label':'Your cost in dollars (optional)'});
-      const ven = h('select',{'aria-label':'Vendor'}, h('option',{value:''},'Vendor (pick later)'), vens.map(n => h('option',null,n)));
-      const price = h('p',{class:'small muted','aria-live':'polite'});
-      const stockMsg = h('p',{class:'small'});
-      const look = () => { const s = findStock(title.value); stockMsg.textContent = s ? 'In stock here: '+s.t+' · '+(s.have||0)+' on hand. Pull it and set it aside.' : ''; };
-      cost.addEventListener('input', () => { const c = +cost.value; if (!(c > 0) || !A.specialQuote) { price.textContent = ''; return; }
-        const q = A.specialQuote(c, 0); price.textContent = 'Charge '+money(q.price)+' · margin '+Math.round(q.m*100)+'% · you make '+money(q.profit)+'. Your target is 40 to 50% on single books.'; });
-      title.addEventListener('input', look); look();
-      const act = (t, fn, cls) => h('button',{class:'btn sm '+(cls||''),type:'button',onclick:fn}, t);
-      v.append(h('div',{class:'card'},
-        h('div',null, h('b',{style:'font-size:1.1rem'}, x.text), x.name ? h('span',null,' · for ', h('b',null,x.name)) : null),
-        h('p',{class:'small muted'}, [x.contact, x.by ? 'noted by '+x.by : '', x.via === 'link' ? 'via quick-note link' : '', A.fmtTime(x.at)].filter(Boolean).join(' · ')),
-        h('label',{class:'f'},'Title or ISBN (fix it up)', title), stockMsg,
-        h('div',{class:'row small'}, h('a',{href:ol(title.value),target:'_blank',rel:'noopener noreferrer',onclick:e=>{ e.currentTarget.href = ol(title.value); }},'Look it up on Open Library ↗')),
-        h('details',null, h('summary',null,'Special order details (cost and vendor)'), h('div',{class:'grid g2'}, cost, ven), price),
-        h('div',{class:'row'},
-          act('Make it a special order', () => { const t = title.value.trim(); if (!t) return toast('Add the title first'); if (makeSpecial(x, t, +cost.value, ven.value)){ A.save(); toast('Special order saved'+(x.name ? ' for '+x.name : '')); A.route(); } }),
-          act('Add to reorder list', () => { const t = title.value.trim(); if (!t) return toast('Add the title first'); const s = S(); if (!Array.isArray(s.requests)) s.requests = [];
-            s.requests.unshift({id:uid(), site:s.site, at:new Date().toISOString(), by:A.me(), code:/^[\dXx -]{10,17}$/.test(t) ? t.replace(/[\s-]/g,'') : '', t, kind:'out', asked:true, status:'open', from:'quick note'});
-            x.status = 'reorder'; x.title = t; x.doneBy = A.me(); x.doneAt = isoDay(new Date()); A.save(); toast('On the reorder list'); A.route(); }, 'quiet'),
-          act('Done', () => { x.status = 'done'; x.doneBy = A.me(); x.doneAt = isoDay(new Date()); A.save(); A.route(); }, 'ghost'),
-          act('Can\'t get it', () => { x.status = 'skip'; x.doneBy = A.me(); x.doneAt = isoDay(new Date()); A.save(); A.route(); }, 'ghost'))));
+      const title = h('input', {
+        type: 'text',
+        maxlength: '160',
+        value: x.title || x.text,
+        'aria-label': 'Title or ISBN',
+      });
+      const cost = h('input', {
+        type: 'number',
+        step: '0.01',
+        min: '0',
+        placeholder: 'Your cost (optional)',
+        'aria-label': 'Your cost in dollars (optional)',
+      });
+      const ven = h(
+        'select',
+        { 'aria-label': 'Vendor' },
+        h('option', { value: '' }, 'Vendor (pick later)'),
+        vens.map(n => h('option', null, n)),
+      );
+      const price = h('p', { class: 'small muted', 'aria-live': 'polite' });
+      const stockMsg = h('p', { class: 'small' });
+      const look = () => {
+        const s = findStock(title.value);
+        stockMsg.textContent = s
+          ? 'In stock here: ' + s.t + ' · ' + (s.have || 0) + ' on hand. Pull it and set it aside.'
+          : '';
+      };
+      cost.addEventListener('input', () => {
+        const c = +cost.value;
+        if (!(c > 0) || !A.specialQuote) {
+          price.textContent = '';
+          return;
+        }
+        const q = A.specialQuote(c, 0);
+        price.textContent =
+          'Charge ' +
+          money(q.price) +
+          ' · margin ' +
+          Math.round(q.m * 100) +
+          '% · you make ' +
+          money(q.profit) +
+          '. Your target is 40 to 50% on single books.';
+      });
+      title.addEventListener('input', look);
+      look();
+      // Sorting one want moves the next card up under the finger: a double tap must not sort that one too (playtest Dec 9).
+      // Each sort also offers Undo for a few seconds.
+      const act = (t, fn, cls) =>
+        h(
+          'button',
+          {
+            class: 'btn sm ' + (cls || ''),
+            type: 'button',
+            onclick: () => {
+              if (Date.now() - sortedAt < 1500) return;
+              const was = JSON.stringify(x);
+              fn();
+              if (x.status === 'new') return;
+              sortedAt = Date.now();
+              if (A.undoToast && (x.status === 'done' || x.status === 'skip'))
+                A.undoToast(
+                  'Sorted: ' + (x.title || x.text).slice(0, 40) + '.',
+                  () => {
+                    Object.keys(x).forEach(k => delete x[k]);
+                    Object.assign(x, JSON.parse(was));
+                    A.save();
+                    A.route();
+                  },
+                  8000,
+                );
+            },
+          },
+          t,
+        );
+      v.append(
+        h(
+          'div',
+          { class: 'card' },
+          h(
+            'div',
+            null,
+            h('b', { style: 'font-size:1.1rem' }, x.text),
+            x.name ? h('span', null, ' · for ', h('b', null, x.name)) : null,
+          ),
+          h(
+            'p',
+            { class: 'small muted' },
+            [x.contact, x.by ? 'noted by ' + x.by : '', x.via === 'link' ? 'via quick-note link' : '', A.fmtTime(x.at)]
+              .filter(Boolean)
+              .join(' · '),
+          ),
+          h('label', { class: 'f' }, 'Title or ISBN (fix it up)', title),
+          stockMsg,
+          h(
+            'div',
+            { class: 'row small' },
+            h(
+              'a',
+              {
+                href: ol(title.value),
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                onclick: e => {
+                  e.currentTarget.href = ol(title.value);
+                },
+              },
+              'Look it up on Open Library ↗',
+            ),
+          ),
+          h(
+            'details',
+            null,
+            h('summary', null, 'Special order details (cost and vendor)'),
+            h('div', { class: 'grid g2' }, cost, ven),
+            price,
+          ),
+          h(
+            'div',
+            { class: 'row' },
+            act('Make it a special order', () => {
+              const t = title.value.trim();
+              if (!t) return toast('Add the title first');
+              if (makeSpecial(x, t, +cost.value, ven.value)) {
+                A.save();
+                toast('Special order saved' + (x.name ? ' for ' + x.name : ''));
+                A.route();
+              }
+            }),
+            act(
+              'Add to reorder list',
+              () => {
+                const t = title.value.trim();
+                if (!t) return toast('Add the title first');
+                const s = S();
+                if (!Array.isArray(s.requests)) s.requests = [];
+                s.requests.unshift({
+                  id: uid(),
+                  site: s.site,
+                  at: new Date().toISOString(),
+                  by: A.me(),
+                  code: /^[\dXx -]{10,17}$/.test(t) ? t.replace(/[\s-]/g, '') : '',
+                  t,
+                  kind: 'out',
+                  asked: true,
+                  status: 'open',
+                  from: 'quick note',
+                });
+                x.status = 'reorder';
+                x.title = t;
+                x.doneBy = A.me();
+                x.doneAt = isoDay(new Date());
+                A.save();
+                toast('On the reorder list');
+                A.route();
+              },
+              'quiet',
+            ),
+            act(
+              'Done',
+              () => {
+                x.status = 'done';
+                x.doneBy = A.me();
+                x.doneAt = isoDay(new Date());
+                A.save();
+                A.route();
+              },
+              'ghost',
+            ),
+            act(
+              "Can't get it",
+              () => {
+                x.status = 'skip';
+                x.doneBy = A.me();
+                x.doneAt = isoDay(new Date());
+                A.save();
+                A.route();
+              },
+              'ghost',
+            ),
+          ),
+        ),
+      );
     });
-    const past = here().filter(x => x.status !== 'new').slice(0, 30);
-    const LBL = {special:'Special order', reorder:'Reorder list', done:'Done', skip:'Can\'t get it', request:'Waiting for the owner\'s OK', buying:'Being ordered', declined:'Customer said no'};
-    if (past.length) v.append(h('details',{class:'card'}, h('summary',null,'Sorted ('+past.length+')'),
-      h('div',{class:'list'}, past.map(x => h('div',{class:'item'}, h('b',null, x.title || x.text), x.name ? ' · '+x.name : '', h('span',{class:'small muted'},' · '+(LBL[x.status]||x.status)+(x.doneBy ? ' · '+x.doneBy : '')+(x.doneAt ? ' · '+A.fmtDate(x.doneAt) : '')),
-        h('button',{class:'linkbtn small',type:'button',onclick:()=>{ x.status = 'new'; A.save(); A.route(); }},' put back'))))));
-    if (MGR.includes(S().tier)) v.append(h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:()=>download('customer-wants-'+isoDay(new Date())+'.csv','text/csv',
-      toCsv([['When','What they asked for','Matched title','Name','Contact','Status','Noted by'], ...here().map(x => [x.at, x.text, x.title||'', x.name||'', x.contact||'', LBL[x.status]||'New', x.by||''])]))},'Download (.csv)')));
+    const past = here()
+      .filter(x => x.status !== 'new')
+      .slice(0, 30);
+    const LBL = {
+      special: 'Special order',
+      reorder: 'Reorder list',
+      done: 'Done',
+      skip: "Can't get it",
+      request: "Waiting for the owner's OK",
+      buying: 'Being ordered',
+      declined: 'Customer said no',
+    };
+    if (past.length)
+      v.append(
+        h(
+          'details',
+          { class: 'card' },
+          h('summary', null, 'Sorted (' + past.length + ')'),
+          h(
+            'div',
+            { class: 'list' },
+            past.map(x =>
+              h(
+                'div',
+                { class: 'item' },
+                h('b', null, x.title || x.text),
+                x.name ? ' · ' + x.name : '',
+                h(
+                  'span',
+                  { class: 'small muted' },
+                  ' · ' +
+                    (LBL[x.status] || x.status) +
+                    (x.doneBy ? ' · ' + x.doneBy : '') +
+                    (x.doneAt ? ' · ' + A.fmtDate(x.doneAt) : ''),
+                ),
+                h(
+                  'button',
+                  {
+                    class: 'linkbtn small',
+                    type: 'button',
+                    onclick: () => {
+                      x.status = 'new';
+                      A.save();
+                      A.route();
+                    },
+                  },
+                  ' put back',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    if (MGR.includes(S().tier))
+      v.append(
+        h(
+          'div',
+          { class: 'row' },
+          h(
+            'button',
+            {
+              class: 'btn quiet sm',
+              type: 'button',
+              onclick: () =>
+                download(
+                  'customer-wants-' + isoDay(new Date()) + '.csv',
+                  'text/csv',
+                  toCsv([
+                    ['When', 'What they asked for', 'Matched title', 'Name', 'Contact', 'Status', 'Noted by'],
+                    ...here().map(x => [
+                      x.at,
+                      x.text,
+                      x.title || '',
+                      x.name || '',
+                      x.contact || '',
+                      LBL[x.status] || 'New',
+                      x.by || '',
+                    ]),
+                  ]),
+                ),
+            },
+            'Download (.csv)',
+          ),
+        ),
+      );
     links(v);
   }
 
   // ---------- private no-sign-in links (manager and owner, live app only) ----------
-  function links(v){
+  function links(v) {
     if (!MGR.includes(S().tier)) return;
-    const card = h('details',{class:'card'}, h('summary',null,'Quick-note link for your phone (no sign-in)'),
-      h('p',{class:'small'},'A private link that opens one box and can only add a note. It can\'t see any store data, not even the notes it sent. Save it to your phone\'s home screen. If a phone is lost, stop its link here.'));
+    const card = h(
+      'details',
+      { class: 'card' },
+      h('summary', null, 'Quick-note link for your phone (no sign-in)'),
+      h(
+        'p',
+        { class: 'small' },
+        "A private link that opens one box and can only add a note. It can't see any store data, not even the notes it sent. Save it to your phone's home screen. If a phone is lost, stop its link here.",
+      ),
+    );
     v.append(card);
-    if (A.demo || !A.sb){ card.append(h('p',{class:'small muted'},'Links work in the live app, after supabase/jot.sql has been run.')); return; }
-    const box = h('div',{class:'list'}), made = h('div');
-    const base = location.origin + location.pathname.replace(/[^/]*$/,'') + 'jot.html#k=';
-    const load = async () => { const r = await A.sb.rpc('jot_links_list', {p_site:S().site});
-      if (r.error){ box.replaceChildren(h('p',{class:'small muted'},'Run supabase/jot.sql in Supabase first, then reload.', A.sqlLinks('jot.sql'))); return; }
-      box.replaceChildren(...(r.data.length ? r.data.map(l => h('div',{class:'item'}, h('b',null,l.label), h('span',{class:'small muted'},' · made '+A.fmtDate(l.made_at)+' · used '+l.uses+' times'+(l.last_used ? ', last '+A.fmtTime(l.last_used) : '')),
-        l.stopped ? h('span',{class:'chip grey'},'Stopped') : h('button',{class:'btn ghost sm',type:'button',onclick:async()=>{ if (!confirm('Stop this link? Anyone using it will no longer be able to add notes.')) return; await A.sb.rpc('jot_link_stop',{p_id:l.id}); toast('Stopped'); load(); }},'Stop this link')))
-        : [h('p',{class:'small muted'},'No links yet.')])); };
-    const label = h('input',{type:'text',maxlength:'60',placeholder:'Whose phone, e.g. Christian\'s phone','aria-label':'Link name'});
-    card.append(h('div',{class:'row'}, label, h('button',{class:'btn sm',type:'button',onclick:async()=>{
-      const r = await A.sb.rpc('jot_link_new', {p_site:S().site, p_label:label.value.trim() || 'Quick note link'});
-      if (r.error) return toast('Could not make a link: '+r.error.message);
-      const url = base + r.data; label.value = '';
-      made.replaceChildren(h('div',{class:'msg'}, h('b',null,'Open this on the phone, then Share › Add to Home Screen. It is shown only once.'),
-        h('p',{class:'small',style:'word-break:break-all'}, url), h('button',{class:'btn quiet sm',type:'button',onclick:e=>A.copy(url, e.currentTarget)},'Copy link')));
-      load(); }},'Make a link')), made, box);
-    card.addEventListener('toggle', () => { if (card.open) load(); }, {once:true});
+    if (A.demo || !A.sb) {
+      card.append(h('p', { class: 'small muted' }, 'Links work in the live app, after supabase/jot.sql has been run.'));
+      return;
+    }
+    const box = h('div', { class: 'list' }),
+      made = h('div');
+    const base = location.origin + location.pathname.replace(/[^/]*$/, '') + 'jot.html#k=';
+    const load = async () => {
+      const r = await A.sb.rpc('jot_links_list', { p_site: S().site });
+      if (r.error) {
+        box.replaceChildren(
+          h(
+            'p',
+            { class: 'small muted' },
+            'Run supabase/jot.sql in Supabase first, then reload.',
+            A.sqlLinks('jot.sql'),
+          ),
+        );
+        return;
+      }
+      box.replaceChildren(
+        ...(r.data.length
+          ? r.data.map(l =>
+              h(
+                'div',
+                { class: 'item' },
+                h('b', null, l.label),
+                h(
+                  'span',
+                  { class: 'small muted' },
+                  ' · made ' +
+                    A.fmtDate(l.made_at) +
+                    ' · used ' +
+                    l.uses +
+                    ' times' +
+                    (l.last_used ? ', last ' + A.fmtTime(l.last_used) : ''),
+                ),
+                l.stopped
+                  ? h('span', { class: 'chip grey' }, 'Stopped')
+                  : h(
+                      'button',
+                      {
+                        class: 'btn ghost sm',
+                        type: 'button',
+                        onclick: async () => {
+                          if (!confirm('Stop this link? Anyone using it will no longer be able to add notes.')) return;
+                          await A.sb.rpc('jot_link_stop', { p_id: l.id });
+                          toast('Stopped');
+                          load();
+                        },
+                      },
+                      'Stop this link',
+                    ),
+              ),
+            )
+          : [h('p', { class: 'small muted' }, 'No links yet.')]),
+      );
+    };
+    const label = h('input', {
+      type: 'text',
+      maxlength: '60',
+      placeholder: "Whose phone, e.g. Christian's phone",
+      'aria-label': 'Link name',
+    });
+    card.append(
+      h(
+        'div',
+        { class: 'row' },
+        label,
+        h(
+          'button',
+          {
+            class: 'btn sm',
+            type: 'button',
+            onclick: async () => {
+              const r = await A.sb.rpc('jot_link_new', {
+                p_site: S().site,
+                p_label: label.value.trim() || 'Quick note link',
+              });
+              if (r.error) return toast('Could not make a link: ' + r.error.message);
+              const url = base + r.data;
+              label.value = '';
+              made.replaceChildren(
+                h(
+                  'div',
+                  { class: 'msg' },
+                  h('b', null, 'Open this on the phone, then Share › Add to Home Screen. It is shown only once.'),
+                  h('p', { class: 'small', style: 'word-break:break-all' }, url),
+                  h(
+                    'button',
+                    { class: 'btn quiet sm', type: 'button', onclick: e => A.copy(url, e.currentTarget) },
+                    'Copy link',
+                  ),
+                ),
+              );
+              load();
+            },
+          },
+          'Make a link',
+        ),
+      ),
+      made,
+      box,
+    );
+    card.addEventListener(
+      'toggle',
+      () => {
+        if (card.open) load();
+      },
+      { once: true },
+    );
   }
 
   // Home: a card for leads and up while notes wait; Front desk gets the big button (shell.js SIMPLE list).
   A.homeHooks.push(v => {
     if (!LEAD.includes(S().tier)) return;
-    const open = here().filter(x => x.status === 'new'); if (!open.length) return;
-    v.append(h('div',{class:'card'}, h('h2',null,'Customer wants ('+open.length+')'),
-      h('ul',null, open.slice(0, 5).map(x => h('li',null, x.text+(x.name ? ' · '+x.name : '')))), h('a',{class:'btn sm',href:'#/wants'},'Sort them')));
+    const open = here().filter(x => x.status === 'new');
+    if (!open.length) return;
+    v.append(
+      h(
+        'div',
+        { class: 'card' },
+        h('h2', null, 'Customer wants (' + open.length + ')'),
+        h(
+          'ul',
+          null,
+          open.slice(0, 5).map(x => h('li', null, x.text + (x.name ? ' · ' + x.name : ''))),
+        ),
+        h('a', { class: 'btn sm', href: '#/wants' }, 'Sort them'),
+      ),
+    );
   });
 
-  A.register({id:'frontdesk', name:'Front desk', tiers:['staff','lead','manager','owner'],
-    views:{jot:{t:'Customer wants a book', ic:'✍️', render:jot}, wants:{t:'Customer wants', ic:'📚', render:wants, min:'lead'}}});
+  A.register({
+    id: 'frontdesk',
+    name: 'Front desk',
+    tiers: ['staff', 'lead', 'manager', 'owner'],
+    views: {
+      jot: { t: 'Customer wants a book', ic: '✍️', render: jot },
+      wants: { t: 'Customer wants', ic: '📚', render: wants, min: 'lead' },
+    },
+  });
 
   // Opens first: on this device, unless switched off (work mode) or the device is the store tablet.
-  let kioskDev = false; try { kioskDev = !!localStorage.getItem('shop-steady-kiosk'); } catch(e){}
-  if (firstOn() && !kioskDev && (!location.hash || location.hash === '#/' || location.hash === '#/home')) location.replace('#/jot');
+  let kioskDev = false;
+  try {
+    kioskDev = !!localStorage.getItem('shop-steady-kiosk');
+  } catch (e) {}
+  if (firstOn() && !kioskDev && (!location.hash || location.hash === '#/' || location.hash === '#/home'))
+    location.replace('#/jot');
   A.jotSplit = split; // for tests
+  A.jotAdd = add; // other screens save a request here when they can't finish (wantbook.js: lookup down)
 })();

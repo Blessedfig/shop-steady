@@ -1,0 +1,20 @@
+Hello,
+
+Thank you for your order!
+Order # requires prepayment.
+Please call customer service at 800-733-3000 and we will be happy to assist you.
+
+If payment is not received the order will cancel on 12/14/2026 ; at time of payment, please be sure to ask the Customer Service Rep to remove this date.
+
+Account #:000000000
+Account Name: SAMPLE BOOKSTORE LLC
+Order #: 1234567        PO #: 12420260000
+
+Qty: 1 | ISBN: 9780141181264 | Title: FINNEGANS WAKE | On Sale: 12/01/1999
+Qty: 3 | ISBN: 9781984896698 | Title: KIKI'S DELIVERY SERVICE | On Sale: 06/08/2021
+
+Please resubmit on the portal or call customer service at 800-733-3000 (US or International) or 888-523-9292 (Canada) if you wish to reinstate this order.
+
+Sincerely,
+Customer Solutions
+Penguin Random House

@@ -259,6 +259,7 @@
           sec.append(h('div',{class:'item'}, h('b',null, it.title),
             h('span',{class:'small muted'}, [it.item_key.replace(/^sku:/,'SKU '), 'sold ' + it.sold, it.available + ' on shelf', it.on_order ? it.on_order + ' on order' : '', it.cost != null ? fmt(+it.cost) + ' cost' : '', it.price != null ? fmt(+it.price) + ' shelf' : ''].filter(Boolean).join(' · ')),
             window.SSTrends ? SSTrends.hotChip(it.title) : null,
+            window.SSMix && SSMix.chip ? SSMix.chip(it.title, /^97[89]/.test(it.item_key) ? it.item_key : '', G ? G.suggest : it.suggest) : null,
             G ? SSKeep.guardBox(G, qty) : null,
             h('div',{class:'row'}, h('label',{class:'small'}, 'Order ', qty), sel)));
         });
@@ -292,7 +293,7 @@
         const want = Math.max(1, Math.min(it.sold30, 5)), G = window.SSKeep ? SSKeep.guard({code:it.item_key, title:it.title, want, shelf:it.available, po:0}) : null;
         const n = G ? G.suggest : want, label = n > 0 ? 'Add ' + n : 'Already on order';
         const add = g.vendor_id ? h('button',{class:'btn ' + (n > 0 ? 'quiet' : 'ghost') + ' sm', type:'button', onclick:async e => { if (await addToOrder(g.vendor_id, it.item_key, Math.max(1, n), 'Reorder', null, it.title)) { e.target.textContent = 'Added ✓'; e.target.disabled = true; } }}, label) : null;
-        card.append(h('div',{class:'row small'}, h('span',null, it.title + ' · ' + it.available + ' left · sold ' + it.sold30 + ' in 30 days'), window.SSTrends ? SSTrends.hotChip(it.title) : null, add), G ? SSKeep.guardBox(G) : null);
+        card.append(h('div',{class:'row small'}, h('span',null, it.title + ' · ' + it.available + ' left · sold ' + it.sold30 + ' in 30 days'), window.SSTrends ? SSTrends.hotChip(it.title) : null, window.SSMix && SSMix.chip ? SSMix.chip(it.title, /^97[89]/.test(it.item_key) ? it.item_key : '', n) : null, add), G ? SSKeep.guardBox(G) : null);
       });
       if (!g.vendor_id) card.append(h('p',{class:'small muted'},'Link this Shopify vendor to the vendor you order from under Catalog imports, and these can be added to an order.'));
     });
