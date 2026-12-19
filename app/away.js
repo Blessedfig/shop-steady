@@ -21,10 +21,11 @@
       uncomfortable:'creepy harass number stalking flirt',
       cod:'cod c.o.d. cash on delivery driver pay the driver invoice freight', group:'group bulk book club class school many copies wholesale',
       job:'job apply application applying hiring hire work here resume', rude:'rude complain complaint coworker co-worker staff mean attitude',
-      favor:'charge charger charging phone battery outlet plug bag backpack leave behind counter favour', online:'facebook message messenger website online instagram dm in stock have it', theft:'steal stealing shoplift', lostchild:'lost kid missing child', registerdown:'frozen tablet down crashed', spill:'spill spilled spilt coffee cocoa tea drink soda wet water leak leaking puddle slip slippery mop', notours:'package parcel sign signature signing guest neighbor neighbour tenant upstairs rental addressed ups fedex usps amazon box'};
+      favor:'charge charger charging phone battery outlet plug bag backpack leave behind counter favour', online:'facebook message messenger website online instagram dm in stock have it', theft:'steal stealing shoplift', lostchild:'lost kid missing child', registerdown:'frozen tablet down crashed', pets:'dog dogs puppy pet pets cat animal animals service leash emotional support',
+      spill:'spill spilled spilt coffee cocoa tea drink soda wet water leak leaking puddle slip slippery mop', notours:'package parcel sign signature signing guest neighbor neighbour tenant upstairs rental addressed ups fedex usps amazon box'};
   // One matcher for every "what do I do?" box (round 15, council r10): word starts only ("pet" no longer finds
   // "competitor"); the title and everyday words count double, the rule text once. Ready answers, best first.
-  const STOP = new Set('the and for her his she him they them our you your with what how can does did was are has have not but this that when who where why from into about there their will just its any all some get got want wants need needs'.split(' '));
+  const STOP = new Set('the and for her his she him they them our you your with what how can does did was are has have not but this that when who where why from into about there their will just its any all some get got want wants need needs customer customers someone asks asking ask inside store bring'.split(' '));
   const words = t => String(t || '').toLowerCase().split(/[^a-z0-9$.']+/).map(w => w.replace(/^[.']+|[.']+$/g, '')).filter(Boolean);
   const qwords = q => words(q).filter(w => (w.length > 2 || /\d/.test(w)) && !STOP.has(w));
   const starts = (hay, w) => hay.some(x => x.startsWith(w) || (x.length > 4 && w.startsWith(x))); // "shoplifting" finds "shoplift"

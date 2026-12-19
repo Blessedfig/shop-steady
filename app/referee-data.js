@@ -160,6 +160,12 @@
       'Nobody slips while you deal with the books.',
       'Blotting saves pages that rubbing would tear.',
       'Not a discipline rule.'],
+    // Round 16 (Dec 19, council r16): "can I bring my dog in?" had no answer (zv94, zv96). Service-animal part follows the
+    // ADA (28 CFR 36.302(c)); the pet part is a starter the owner sets.
+    ['pets', 'Customers', 'A customer wants to bring a dog or other animal in: 1. First decide: service animal or pet. A service animal is a dog trained to help with a disability. If it\'s not obvious, you may ask only two things: "Is the dog needed because of a disability?" and "What task is it trained to do?" Never ask for papers or a vest, or to see the task. 2. Service animal: always welcome. 3. A pet, or an emotional-support animal (not a service animal under the ADA): the owner hasn\'t written a pet rule yet. Kindly say "Let me check," and text the owner. The customer may step outside for a moment while you check. 4. Any animal that is out of control or has an accident: kindly ask them to take it out. They are welcome back without it.',
+      'Service animals are the law; asking more than the two questions is not allowed.',
+      'A quick "let me check" keeps the customer welcome while the owner decides about pets.',
+      'Not a discipline rule.'],
     ['online', 'Customers', 'A message on Facebook or the website asks if a book is in stock, or for a hold: 1. Only answer the store\'s messages if the owner has said staff do. If not, leave it for the owner. 2. To check: search the title in Title search, then look on the shelf. No Title search? Check the shelf and the Shopify POS product search. 3. Say only what you saw: "Yes, we have 1 copy on the shelf." 4. A hold follows the hold rule (Hold for a customer). 5. Not sure? Reply "Let me check and get back to you today," and tap I need the owner.',
       'You never have to guess. You say what you saw on the shelf.',
       'A quick, true answer online brings the customer in the door.',
@@ -281,6 +287,7 @@
     ['favor', '🔌', 'Charge a phone, or leave something behind the counter', 'rule', 'favor', ''],
     ['notours', '📦', 'A package that isn\'t for the store', 'rule', 'notours', ''],
     ['spill', '☕', 'Something spilled (a drink, water, a leak)', 'rule', 'spill', ''],
+    ['pets', '🐕', 'A customer wants to bring a dog or pet in', 'rule', 'pets', ''],
     ['online', '💬', 'A Facebook or website message (in stock? a hold?)', 'rule', 'online', ''],
     ['other', '❓', 'Something else', 'other', '', '']];
   // Pay steps: what earns each step, from the app's own numbers. tasks = everyday tasks at "I can do it" (skills.js

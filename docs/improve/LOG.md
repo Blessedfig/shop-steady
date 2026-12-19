@@ -315,3 +315,9 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Council (one fresh Claude subagent; other AIs not reached): A BACK WITH CHANGES, B BACK. Built.
 - Built: runweek next() scrolls the new question to the top and focuses it (aria-live card); RING.cash + change helper "say it or show". Test whatifscroll19. sw v199.
 - Next: pets / service animal starter (zv94, zv96); Day 6 one source of truth (zv92, zv95); deposit box "take it on the register" line (zv98).
+
+### Dec 19 (app day, fix 16): pets and service animals
+- Evidence: zv94, zv96 asked "can I bring my dog in?"; nothing on Need a decision?; zv96 got unrelated suggestions (wrong change, checks) from I need the owner.
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES (decide first; step outside while you check; ESA not ADA). Built.
+- Built: 'pets' starter (ADA 28 CFR 36.302(c) two questions; pet part is a starter for Christian), 🐕 situation, search words, Ask route; matcher ignores "customer/someone/asks/bring". Test pets19. sw v200.
+- Next: Day 6 one source of truth (zv92, zv95); deposit box "take it on the register" line (zv98); shift note confirmation (zv96).
