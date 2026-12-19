@@ -27,7 +27,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
   const open = async tier => { await page.evaluate(t => { SSApp.state().tier = t; location.hash = '#/away'; SSApp.route(); }, tier); await page.waitForTimeout(400);
-    await page.fill('input[aria-label="Find what\'s going on"]', '0.00'); await page.waitForTimeout(200);
+    await page.fill('main input[type=search]', '0.00'); await page.waitForTimeout(200);
     ok(await page.locator('button[data-sit="pricetag"]').isVisible(), tier + ': searching "0.00" finds the price tag answer');
     if (await page.locator('button[data-sit="pricetag"]').getAttribute('aria-pressed') !== 'true') { await page.locator('button[data-sit="pricetag"]').click(); await page.waitForTimeout(500); }
     return page.locator('main').innerText(); };

@@ -28,7 +28,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
   await page.evaluate(() => { SSApp.state().tier = 'staff'; location.hash = '#/away'; SSApp.route(); }); await page.waitForTimeout(500);
   // search finds the new starter
-  await page.fill('input[aria-label="Find what\'s going on"]', 'signature'); await page.waitForTimeout(200);
+  await page.fill('main input[type=search]', 'signature'); await page.waitForTimeout(200);
   ok(await page.locator('button[data-sit="notours"]').isVisible(), 'searching "signature" finds A package that isn\'t for the store');
   await page.locator('button[data-sit="notours"]').click(); await page.waitForTimeout(500);
   let t = await text();

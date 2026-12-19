@@ -52,7 +52,7 @@ const WORDS = [['charge', 'favor'], ['charger', 'favor'], ['phone', 'favor'], ['
 
   // The screen: search finds each by everyday words, and the answer is marked as a starter.
   await page.evaluate(() => { SSApp.state().tier = 'staff'; location.hash = '#/away'; SSApp.route(); }); await page.waitForTimeout(500);
-  const find = 'input[aria-label="Find what\'s going on"]';
+  const find = 'main input[type=search]';
   const vis = () => page.$$eval('.sit-grid button', bs => bs.filter(b => !b.hidden).map(b => b.dataset.sit));
   for (const [word, sit] of WORDS) {
     await page.fill(find, word); await page.waitForTimeout(120);

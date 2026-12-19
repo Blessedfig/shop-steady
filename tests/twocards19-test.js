@@ -50,11 +50,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.click('button:has-text("Ask")'); await page.waitForTimeout(400);
   ok(/Tap Cash/i.test(await page.locator('.askmsg.bot').last().innerText()) || /cash part/.test(await page.locator('.askmsg.bot').last().innerText()), 'cash + card still gets the cash-part answer');
   await page.evaluate(() => { location.hash = '#/away'; SSApp.route(); }); await page.waitForTimeout(400);
-  await page.fill('input[aria-label="Find what\'s going on"]', 'each pay half');
+  await page.fill('main input[type=search]', 'each pay half');
   await page.waitForTimeout(200);
   const hint = page.locator('main .payhint');
   ok(await hint.isVisible() && await hint.locator('a[href="#/ringup/twocards"]').count() === 1, 'Need a decision? search for "each pay half" links to the two-card steps');
-  await page.fill('input[aria-label="Find what\'s going on"]', 'refund');
+  await page.fill('main input[type=search]', 'refund');
   ok(!(await hint.isVisible()), 'hint hides for other words');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();

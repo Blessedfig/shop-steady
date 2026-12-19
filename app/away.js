@@ -111,20 +111,25 @@
       const L = +lim[key] || 0, amt = h('input',{type:'number',min:'0',step:key === 'discount' ? '1' : '0.01',inputmode:'decimal','aria-label':key === 'discount' ? 'Discount in percent' : 'Amount in dollars',placeholder:key === 'discount' ? '%' : '$'});
       const note = h('input',{maxlength:'200',placeholder:'What it was for, customer\'s name and number if they\'re waiting'});
       const out = h('div'), rh = {};
+      // Round 19 (zv108, zv110, council r24): the over-limit result was wiped by the next redraw a few seconds later, so
+      // "Send to the owner" vanished. The result is drawn from the saved entry, every time, until it's sent or undone.
+      const showRes = entry => { const v = entry.amt, ok = entry.ok, n = entry.note || '';
+        const undo = h('button',{class:'btn quiet sm',type:'button',onclick:e => { entry.undone = new Date().toISOString(); A.save(); e.currentTarget.replaceWith(h('span',{class:'small',role:'status'},'Undone. The owner sees it was taken back.')); }}, 'Not doing it? Undo');
+        if (key === 'refund' && entry.how === 'elsewhere') return out.replaceChildren(h('div',{class:'msg err'}, h('b',null,'No refund: it wasn\'t bought here. '), 'See the answer above for what to say. ', undo));
+        if (ok){ const yes = key !== 'refund' ? 'Yes, go ahead. ' : entry.how === 'full' ? 'Yes, refund it the way they paid. ' : entry.how === 'credit' ? 'Yes, as store credit (not cash). ' : 'Yes, up to the limit. Answer the questions above first: they say whether it\'s a refund or store credit. ';
+          return out.replaceChildren(h('div',{class:'msg',role:'status'}, h('b',null,yes), 'It\'s written down for the owner to see. Nobody needs to call anyone. ', undo)); }
+        const say = key === 'refund' ? '"Let me check with the owner. Can I take your number? They\'ll get back to you." ' : L ? 'You can offer up to '+fmtLim(key, L)+' now, on your own: "I can do '+fmtLim(key, L)+' today, and I\'ll ask the owner about the rest." ' : '';
+        const sendBox = !A.ownerAsk ? null : entry.sent ? h('p',{class:'chip calm',role:'status'},'Sent to the owner ✓ (needed today)')
+          : (() => { const ph = h('input',{type:'tel',autocomplete:'off',placeholder:'If they\'ll leave it',value:entry.phoneDraft || '',oninput:() => { entry.phoneDraft = ph.value; }});
+            return h('div',{class:'row'}, h('label',{class:'f'},'Customer\'s phone', ph), h('button',{class:'btn',type:'button',onclick:() => {
+              entry.phone = ph.value.trim(); entry.sent = new Date().toISOString(); A.save();
+              A.ownerAsk(t+': '+fmtLim(key, v)+' asked, over the '+fmtLim(key, L)+' limit. Not given yet.'+(n ? ' '+n : '')+(entry.phone ? ' Customer: '+entry.phone : ''), true); showRes(entry); }}, 'Send to the owner (needed today)')); })();
+        out.replaceChildren(h('div',{class:'msg err',role:'status'}, h('b',null,'That\'s over the '+fmtLim(key, L)+' limit: not given. '), h('span',null, say, escal)), sendBox, h('p',null, undo)); };
+      { const e = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]); if (e && !e.undone && (Date.now() - Date.parse(e.at) < 2 * 36e5 || (e.ok === false && !e.sent && String(e.at).slice(0, 10) === new Date().toISOString().slice(0, 10)))) showRes(e); }
       box.append(h('p',null, L ? 'Up to '+fmtLim(key, L)+' is yours to decide. The owner set this so you don\'t have to wait.' : 'The owner hasn\'t set a limit for this, so it needs a yes from them or '+inCharge()+'.'),
         h('div',{class:'grid g2'}, h('label',{class:'f'}, key === 'discount' ? 'How much off (%)' : 'How much', amt), h('label',{class:'f'},'Note', note)),
         h('button',{class:'btn',type:'button',onclick:() => { const v = +amt.value || 0; if (!v) return toast('Enter the amount');
-          const ok = v <= L, n = note.value.trim(), entry = log({amt:v, note:n, ok, lim:L});
-          // Round 17 (zv100, council r19): the log stays (the owner sees every decision), but a mistake can be taken back,
-          // and the owner sees it was undone rather than a silent delete.
-          const undo = h('button',{class:'btn quiet sm',type:'button',onclick:e => { entry.undone = new Date().toISOString(); A.save(); e.currentTarget.replaceWith(h('span',{class:'small'},'Undone. The owner sees it was taken back.')); }}, 'Not doing it? Undo');
-          // Over the limit used to dead-end at "ask the owner" (round 5): now say what you CAN do and send it in one tap.
-          const send = ok || !A.ownerAsk ? null : h('button',{class:'btn sm',type:'button',onclick:e => { A.ownerAsk(t+': '+fmtLim(key, v)+' asked, over the '+fmtLim(key, L)+' limit.'+(n ? ' '+n : ''), true); e.currentTarget.disabled = true; e.currentTarget.textContent = 'Sent to the owner ✓'; }}, 'Send to the owner (needed today)');
-          if (key === 'refund' && rh.v === 'elsewhere') return out.replaceChildren(h('div',{class:'msg err'}, h('b',null,'No refund: it wasn\'t bought here. '), 'See the answer above for what to say. ', undo));
-          const yes = key !== 'refund' ? 'Yes, go ahead. ' : rh.v === 'full' ? 'Yes, refund it the way they paid. ' : rh.v === 'credit' ? 'Yes, as store credit (not cash). ' : 'Yes, up to the limit. Answer the questions above first: they say whether it\'s a refund or store credit. ';
-          out.replaceChildren(h('div',{class:'msg'+(ok ? '' : ' err')}, ok ? h('b',null,yes) : h('b',null,'That\'s over the '+fmtLim(key, L)+' limit. '),
-            ok ? 'It\'s written down for the owner to see. Nobody needs to call anyone.'
-              : h('span',null, L ? 'You can offer up to '+fmtLim(key, L)+' now, on your own: "I can do '+fmtLim(key, L)+' today, and I\'ll ask the owner about the rest." ' : '', escal), send, ' ', undo)); }},'Check and tell the owner'), h('p',{class:'small muted'},'Tapping it checks the limit and writes your decision on the owner\'s list.'), out);
+          const entry = log({amt:v, note:note.value.trim(), ok:v <= L, lim:L, how:rh.v || null}); lastRes[id] = entry.id; showRes(entry); }},'Check and tell the owner'), h('p',{class:'small muted'},'Tapping it checks the limit and writes your decision on the owner\'s list.'), out);
       const rid = key === 'refund' ? 'returns' : key === 'discount' ? 'discount' : null, r = rid && A.storeRules && A.storeRules().find(x => x.sid === rid);
       if (key === 'refund') box.insertBefore(returnHelp(r, rh), box.children[1]);
       else if (r) box.append(h('p',{class:'small'}, h('b',null,'Store rule: '), r.rule, r.you ? ' Why: '+r.you : ''));
@@ -189,6 +194,7 @@
         log({note:'Job applicant: '+n+' (sent to the owner)', ok:null}); const b = e.currentTarget; b.disabled = true; b.textContent = 'Saved for the owner ✓';
         b.after(h('p',{class:'small',role:'status'}, 'Say: "Thanks! If that changes, we have your number."')); }}, 'Save for the owner'));
   }
+  const lastRes = {}; // situation -> the entry just checked, so a redraw keeps its result on screen
   function noteForm(log, label){
     const t = h('input',{maxlength:'300',placeholder:label,'aria-label':label});
     return h('div',{class:'row'}, t, h('button',{class:'btn quiet sm',type:'button',onclick:e => { if (!t.value.trim()) return toast('Write a few words first'); log({note:t.value.trim(), ok:null}); t.value = ''; e.target.textContent = 'Written ✓'; }},'Save note'));
@@ -278,8 +284,9 @@
     if (mine.length) v.append(h('section',{class:'card','aria-label':'What you decided today'}, h('h2',null,'What you decided today'),
       h('ul',{class:'list'}, mine.map(x => { const st = R.SITUATIONS.find(y => y[0] === x.sit) || [];
         return h('li',null, h('span',null, (st[2] || x.sit)+(x.amt ? ': '+fmtLim(st[4], x.amt) : '')+(x.note ? ' · '+x.note : '')), ' ',
-          h('span',{class:'chip'+(x.undone ? ' grey' : x.ok === false ? ' amber' : '')}, x.undone ? 'Taken back' : x.ok === false ? 'Over the limit' : x.seen ? 'Owner saw it' : 'Written down'),
-          !x.undone && x.amt ? h('button',{class:'linkbtn small',type:'button',onclick:() => { x.undone = new Date().toISOString(); A.save(); A.route(); }},' Undo') : null); })),
+          h('span',{class:'chip'+(x.undone ? ' grey' : x.ok === false ? ' amber' : '')}, x.undone ? 'Taken back' : x.ok === false ? (x.sent ? 'Not given · asked the owner ✓' : 'Not given · over the limit') : x.seen ? 'Owner saw it' : 'Written down'),
+          !x.undone && x.ok === false && !x.sent ? h('button',{class:'linkbtn small',type:'button',onclick:() => { lastRes[x.sit] = x.id; pick = x.sit; jump = true; A.route(); }},' Send to the owner') : null,
+          !x.undone && x.amt ? h('button',{class:'linkbtn small',type:'button',onclick:() => { x.undone = new Date().toISOString(); A.save(); A.route(); }},' Undo', h('span',{class:'sr'},' '+(st[2] || x.sit))) : null); })),
       h('p',{class:'small muted'},'The owner sees these too.')));
     if (isMgr()) ownerPart(v);
   }

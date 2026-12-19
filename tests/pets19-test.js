@@ -25,7 +25,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
   await page.evaluate(() => { SSApp.state().tier = 'staff'; location.hash = '#/away'; SSApp.route(); }); await page.waitForTimeout(400);
-  await page.fill('input[aria-label="Find what\'s going on"]', 'dog'); await page.waitForTimeout(200);
+  await page.fill('main input[type=search]', 'dog'); await page.waitForTimeout(200);
   ok(await page.locator('button[data-sit="pets"]').isVisible(), 'searching "dog" finds the pets answer');
   await page.locator('button[data-sit="pets"]').click(); await page.waitForTimeout(400);
   const t = await page.locator('main').innerText();

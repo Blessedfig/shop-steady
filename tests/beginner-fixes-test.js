@@ -282,7 +282,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(routes8.join() === ['uncomfortable', 'declined', 'holds', 'taxexempt', 'giftwrap', 'filming', 'donation'].map(x => '#/away/' + x).join(), 'Ask sends each round-8 ask to its rule (' + routes8.join(' ') + ')');
   await open('staff', '#/away/uncomfortable');
   ok(/can't give that out/.test(await txt()), 'someone making staff uncomfortable: words to say');
-  await page.fill('input[aria-label="Find what\'s going on"]', 'tax');
+  await page.fill('main input[type=search]', 'tax');
   const shown = await page.evaluate(() => [...document.querySelectorAll('.sit-grid button')].filter(b => !b.hidden).map(b => b.dataset.sit));
   ok(shown.includes('taxexempt') && shown.length < 8, 'the word box narrows the situations (' + shown.join(',') + ')');
   const ch = await page.evaluate(() => SSApp.changeFor(15.25, 20.25));
@@ -321,14 +321,14 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { location.hash = '#/away'; SSApp.route(); }); await page.waitForTimeout(400);
   const vis9 = async () => page.$$eval('.sit-grid button', bs => bs.filter(b => !b.hidden).map(b => b.dataset.sit));
   for (const [word, sit] of [['dizzy', 'faint'], ['smashed', 'broke'], ['sticker', 'pricetag'], ['gift card', 'giftcard'], ['walmart', 'coupon']]) {
-    await page.fill('input[aria-label="Find what\'s going on"]', word); await page.waitForTimeout(150);
+    await page.fill('main input[type=search]', word); await page.waitForTimeout(150);
     ok((await vis9()).includes(sit), '"' + word + '" finds ' + sit);
   }
-  await page.fill('input[aria-label="Find what\'s going on"]', 'zzq allergic reaction'); await page.waitForTimeout(150);
+  await page.fill('main input[type=search]', 'zzq allergic reaction'); await page.waitForTimeout(150);
   t = await txt(); ok(/Anyone sick, hurt or unsafe/.test(t) && /911/.test(t), 'no match with a health word: safety first');
-  await page.fill('input[aria-label="Find what\'s going on"]', 'zzq layaway'); await page.waitForTimeout(150);
+  await page.fill('main input[type=search]', 'zzq layaway'); await page.waitForTimeout(150);
   t = await txt(); ok(/Nothing written for that yet/.test(t) && /Something else/.test(t), 'no match at all: a line to say and where to send it');
-  await page.fill('input[aria-label="Find what\'s going on"]', ''); await page.waitForTimeout(150);
+  await page.fill('main input[type=search]', ''); await page.waitForTimeout(150);
   await page.locator('.sit-grid button[data-sit="faint"]').click(); await page.waitForTimeout(400);
   t = await txt(); ok(/Don't make them stand up/.test(t) && /Call 911/.test(t), 'faint answer: stay, sit, 911 if unsure');
   await shot('beginner-away-faint-phone');

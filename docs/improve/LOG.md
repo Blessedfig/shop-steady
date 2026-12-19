@@ -354,3 +354,10 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 ### Dec 19 (app day, fix 23): screen reader names
 - Evidence: zv103 (blind, VoiceOver, round 18): ? answers never read out, every "Go" link named "Go", search box with placeholder only, emoji read aloud before titles. WCAG 4.1.3, 2.4.4, 3.3.2, 1.1.1.
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES; built (see verdict-r23). Test srnames19. sw v207.
+
+### Dec 19 (app day): bot round 19 (zv107-110)
+- Personas: zv107 71, low vision + VoiceOver; zv108 19, ESL, 320px; zv109 45, ADHD, app-skeptic, laptop; zv110 24, deaf. Scores avg 6.3, floor 5.4 (zv109), grade D; 1 of 4 "yes, mostly" alone (zv110). No blockers.
+- Top: over-limit "Send to the owner" vanished on redraw (zv108, zv110); help box wrong on a long card-reader sentence + "bathroom"/"what-ifs" not matched (zv109, zv107); Home quick box drops deposit/date (zv109); duplicate special order can't be removed (zv109); Practice room hub missing (zv107); Save note no confirmation (zv107); owner's cell number request has no answer (zv110); Two cards doesn't compute the half (zv108); Day 5 share has no numbers card (zv108).
+
+### Dec 19 (app day, fix 24): over-limit result stays, with a send box
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES (see verdict-r24). Test overlimit19. Also fixed tests still looking for the search box's old aria-label (fix 23 gave it a visible label). sw v208.
