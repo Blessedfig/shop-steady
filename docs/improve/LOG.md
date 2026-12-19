@@ -275,3 +275,8 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES (slip first, kind without a script, leaks/electrical to the owner now, no unlinked Report damage). Built.
 - Built: 'spill' starter (needs Christian's confirm) + situation ☕, search words, Ask route. Test spill19. sw v192.
 - Next: new bot round zv91+ to re-test fixes 4-8; then "+ damaged" check-in confirmation (zv82), "I did this" self-ticks (zv82).
+
+### Dec 19 (app day): round 15 re-test (zv91-94) + fix 9
+- Round 15 (4 new staff bots: 67 low vision iPad, 19 ADHD iPhone SE, 41 Deaf ASL-first, 24 dyslexia Android): all fixes 4-8 worked (late deposit + hand-over, two cards, What-ifs saved without Finish, $0 answer, spill found). No blockers, no data loss. Avg 6.9, floor 6.4, 0 of 4 alone. Grade D+.
+- Fix 9 (regression from fix 6, no council needed): "null" printed under each practice room's intro (zv91, zv92, zv94). The Score saved chip now sits in its own line; roomkeep19 checks all 3 rooms. sw v193.
+- Top left: (1) "How we do it here"/Ask say "not written down" while a Need a decision? starter has the answer (zv91 dead end, zv93); (2) Ring up a sale buried under More on Home (zv92, zv94); (3) say-it-out-loud steps and a Day 5 pass rule a Deaf worker can't do (zv93); (4) Day 7 "what's left" is a wall of text (zv92, zv93, zv94); (5) Need a decision? search matches inside words ("pet" -> competitor) and results land below the fold.

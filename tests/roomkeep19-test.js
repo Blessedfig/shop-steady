@@ -28,6 +28,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const row = async () => { await page.evaluate(() => { location.hash = '#/runweek/' + window._pid; SSApp.route(); }); await page.waitForTimeout(400);
     return ((await page.locator('main').innerText()).match(/What-ifs (not tried|best \d of 5)/) || [''])[0]; };
   ok(await row() === 'What-ifs not tried', 'a new week starts with What-ifs not tried');
+  for (const r of ['whatifs', 'sale', 'closing']) { // round 15 (zv91, zv92, zv94): a stray "null" under the room's intro
+    await page.evaluate(r => { location.hash = '#/room/' + r; SSApp.route(); }, r); await page.waitForTimeout(300);
+    ok(!/\bnull\b/.test(await page.locator('main').innerText()), r + ' room shows no stray "null"'); }
   await page.evaluate(() => { location.hash = '#/room/whatifs'; SSApp.route(); }); await page.waitForTimeout(300);
   const locks = await page.evaluate(() => SSApp.runWeek.ROOMS.whatifs.locks.map(l => l.a[0]));
   for (let i = 0; i < locks.length; i++) {

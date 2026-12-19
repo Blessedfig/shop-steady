@@ -415,7 +415,7 @@
     const g = run[id] = run[id] && (!run[id].won || Date.now() - run[id].wonAt < 5 * 60000) ? run[id] : { i: 0, stars: 5, right: 0, start: Date.now(), hints: {}, picked: [], answered: {} };
     const p = myWeek();
     v.append(head('Practice room', room.ic + ' ' + room.t, room.story));
-    v.append(h('p', { class: 'small muted' }, 'Made-up numbers, nothing real changes. ' + (id !== 'whatifs' ? 'Stars: ' + '★'.repeat(g.stars) + '☆'.repeat(5 - g.stars) + ' · a hint costs one.' : 'Right so far: ' + g.right + ' of ' + Object.keys(g.answered).length + '.')), g.won && p ? h('span', { class: 'chip calm rw-saved' }, '✓ Score saved to your week') : null);
+    v.append(h('p', { class: 'small muted' }, 'Made-up numbers, nothing real changes. ' + (id !== 'whatifs' ? 'Stars: ' + '★'.repeat(g.stars) + '☆'.repeat(5 - g.stars) + ' · a hint costs one.' : 'Right so far: ' + g.right + ' of ' + Object.keys(g.answered).length + '.')), ...(g.won && p ? [h('p', null, h('span', { class: 'chip calm rw-saved' }, '✓ Score saved to your week'))] : []));
     if (g.i >= room.locks.length) return finish(v, id, room, g, p);
     const L = room.locks[g.i], card = h('div', { class: 'card rw-lock' }, h('span', { class: 'eyebrow' }, (id === 'closing' ? 'Lock ' : id === 'sale' ? 'Step ' : 'What-if ') + (g.i + 1) + ' of ' + room.locks.length), h('h2', null, L.t), h('p', null, L.q));
     const done = g.answered[g.i];
