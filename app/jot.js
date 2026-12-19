@@ -180,6 +180,19 @@
       m = r && /up to (\d+) days?/i.exec(r.t);
     return m ? +m[1] : 3;
   };
+  // Round 25 (zv131): "the hobbit hold til fri" was saved as the title. The hold words go; the book stays.
+  // Council r46: only a lowercase command at the start or end goes ("The Hold Steady", "Hold Me Closer" stay).
+  const HW =
+    '(?:(?:please )?(?:on )?hold(?:ing)?(?: it| this| them)?(?: for (?:me|them|her|him))?|(?:put|set) (?:it |this |them )?(?:aside|back)|save (?:it|this|them) for)';
+  const holdTitle = t => {
+    const o = String(t || '');
+    const c = o
+      .replace(new RegExp('^\\s*' + HW + '\\b[\\s,:;-]*'), '')
+      .replace(new RegExp('[\\s,:;-]*\\b' + HW + '\\s*$'), '')
+      .trim();
+    return c || o;
+  };
+  A.holdTitle = holdTitle;
   // The hold choice, shared by the Today box and the More room page. vals() gives [text, name, contact].
   function holdAsk(vals, after, no) {
     // Council r34: show the date read from the words (or the store's limit) and let them fix it before saving.
@@ -243,7 +256,7 @@
                 toast("A hold needs the customer's name and phone (or email). Add them, then save.");
                 return (nm2 ? hp : hn).focus();
               }
-              const s = add(o.ask, nm2, ph2, {
+              const s = add(holdTitle(o.ask), nm2, ph2, {
                 hold: true,
                 holdUntil: u,
                 ...(paid > 0 ? { paid } : {}),
@@ -283,11 +296,41 @@
       hn.value = o.name || n || '';
       hp.value = o.contact || c || '';
       dep.value = o.paid ? String(o.paid) : '';
-      note.textContent =
-        (o.needBy
-          ? 'Read from what you typed: check the date. '
-          : 'No date typed: the store keeps holds up to ' + max + ' days. ') +
-        (o.paid ? 'Deposit read as $' + (+o.paid).toFixed(2) + ': check it.' : 'No deposit read. Took one? Type it.');
+      const say = () => {
+        const long = until.value && A.addDays && until.value > A.addDays(localToday(), max);
+        // Round 25 (zv131, council r46): the store's hold rule shows before saving, while the customer is still here,
+        // with a one-tap way back to the limit.
+        note.replaceChildren(
+          (o.needBy
+            ? 'Read from what you typed: check the date. '
+            : 'No date typed: the store keeps holds up to ' + max + ' days. ') +
+            (long
+              ? "That date is past the store's " +
+                max +
+                '-day hold limit: ask for a deposit, or a shorter date, or ask the owner. '
+              : '') +
+            (+dep.value > 0
+              ? 'Deposit read as $' + (+dep.value).toFixed(2) + ': check it.'
+              : 'No deposit read. Took one? Type it.'),
+          long && A.addDays
+            ? h(
+                'button',
+                {
+                  class: 'btn quiet sm holdmax',
+                  type: 'button',
+                  onclick: () => {
+                    until.value = A.addDays(localToday(), max);
+                    say();
+                  },
+                },
+                'Use the ' + max + '-day limit',
+              )
+            : null,
+        );
+      };
+      until.onchange = say;
+      dep.oninput = say;
+      say();
       el.hidden = false;
       el.querySelector('.row button').focus();
     };
@@ -298,7 +341,29 @@
     String(v || '')
       .replace(/\bdep(?:osit)?\.?\s*(?:pd|paid)\b\.?/gi, 'deposit')
       .replace(/\bdep\b\.?/gi, 'deposit')
-      .replace(/\b(?:pd|ppd)\b\.?/gi, 'paid');
+      .replace(/\b(?:pd|ppd)\b\.?/gi, 'paid')
+      // round 25 (zv131): "til fri", "thru sat", "tmrw"
+      .replace(/\b(?:til|thru|through)\b/gi, 'until')
+      .replace(/\b(?:tmrw|tmw|tmr|tomorow)\b/gi, 'tomorrow')
+      .replace(
+        /\b(until|till|by|next|on)\s+(mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun)\b\.?/gi,
+        (m, w, d) =>
+          w +
+          ' ' +
+          {
+            mon: 'monday',
+            tue: 'tuesday',
+            tues: 'tuesday',
+            wed: 'wednesday',
+            weds: 'wednesday',
+            thu: 'thursday',
+            thur: 'thursday',
+            thurs: 'thursday',
+            fri: 'friday',
+            sat: 'saturday',
+            sun: 'sunday',
+          }[d.toLowerCase()],
+      );
   A.jotShorthand = shorthand;
   function orderFrom(v, name, contact) {
     v = shorthand(v);
@@ -323,6 +388,7 @@
       ),
       today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); // local day, not UTC
     let needBy = m && A.addDays ? A.addDays(today, +m[1] * (/week/i.test(m[2]) ? 7 : 1)) : '';
+    if (!needBy && /\btomorrow\b/i.test(v) && A.addDays) needBy = A.addDays(today, 1);
     if (!needBy && wd && A.addDays) {
       const want = ['sun', 'mon', 'tues', 'wednes', 'thurs', 'fri', 'satur'].indexOf(wd[1].toLowerCase()),
         now = new Date(today + 'T12:00:00').getDay();
@@ -360,6 +426,7 @@
         /,?\s*(?:needs?|needed|wants? it)?(?:\s*it)?\s*(?:by|until|till) (?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?|\d{1,2}\/\d{1,2})\b/gi,
         '',
       )
+      .replace(/,?\s*(?:needs?|needed|wants? it)?\s*(?:by|until|till)?\s*tomorrow\b/gi, '')
       .replace(/\s*special order\b/i, '')
       .replace(/,?\s*(?:until|till|on|by) (?:pay ?day|next pay ?check)\b/gi, '')
       .replace(/[\s,.;-]+$/, '')
@@ -847,15 +914,29 @@
       const carried = A.scanner.take();
       if (carried) scanned(carried);
     }
-    const mine = here()
-      .filter(x => x.status === 'new')
-      .slice(0, 8);
+    // Round 25 (zv131, council r46): orders and holds saved here showed both in this list and under Saved requests, so
+    // it looked unfinished. This list is notes to sort; saved orders and holds are named once, with where they are.
+    const isReq = x => +x.paid > 0 || x.hold || !!x.needBy;
+    const allNew = here().filter(x => x.status === 'new'),
+      reqs = allNew.filter(isReq),
+      mine = allNew.filter(x => !isReq(x)).slice(0, 8);
+    if (reqs.length && !kiosk())
+      v.append(
+        h(
+          'p',
+          { class: 'card soft small savedwhere' },
+          h('b', null, reqs.length + (reqs.length === 1 ? ' order or hold saved. ' : ' orders and holds saved. ')),
+          'Nothing more to do here: they wait under ',
+          h('a', { href: '#/pickup' }, 'Customer pickup › Saved requests'),
+          '.',
+        ),
+      );
     if (mine.length && !kiosk())
       v.append(
         h(
           'div',
           { class: 'card' },
-          h('h2', null, 'Waiting to be sorted (' + here().filter(x => x.status === 'new').length + ')'),
+          h('h2', null, 'Notes waiting to be sorted (' + allNew.filter(x => !isReq(x)).length + ')'),
           h(
             'ul',
             null,

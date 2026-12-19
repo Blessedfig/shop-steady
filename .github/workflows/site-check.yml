@@ -174,6 +174,8 @@ jobs:
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/wantdone25-test.js
       - name: Closing with no count-in or before cash training has a way through (round 25)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/closeup25-test.js
+      - name: Hold dates in shorthand, hold rule before saving, saved items named once (round 25)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/holdfri25-test.js
       - name: Safekeeping (sign-out wipe, undo, backups, change log screens)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/safekeep-app-test.js
       - name: Backup and restore tools
