@@ -97,6 +97,9 @@
       return {t:w ? w.why : 'Today\'s cash sales are on Cash drawer when you count out.', acts:A.viewOn('till') ? [['Cash drawer','#/till']] : []}; }
     if (A.VIEWS.away && A.viewOn('away') && (/\b(owner|boss)('?s)?\b.*\b(away|gone|out|off|not here)\b|^need a decision|\bcan i (give|do|refund|discount|close|comp)\b(?!.*\b(number|phone|cell|address)\b)|\b(close early|called in sick)\b/.test(s)))
       return {t:(A.awayNow && A.awayNow() ? 'The owner is away, and already decided a lot of this. ' : '')+'Tap what\'s going on: inside the owner\'s limits the answer is yes, and over them I\'ll tell you who to ask.', acts:[['Need a decision?','#/away'], ['Store rules','#/rules']]};
+    // The store's own know-how (Teach your store) answers first when it matches: "where are the cleaning supplies"
+    // is the owner's written answer, not the "ran out of supplies" limit.
+    { const own = search(q).filter(x => x.own); if (own.length && /\b(where|how do (i|we)|how to)\b/.test(s)) return {t:own.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:own.slice(0, 3)}; }
     if (!/^something'?s broken$/.test(s) && A.findSituations && A.viewOn('away')){
       const all = A.findSituations(q, 2).sort((a, b) => b.strong - a.strong || b.sc - a.sc), top = all[0], next = all[1];
       const sure = top && top.strong >= 1 && top.sc >= 2 && (!next || next.strong < top.strong);
@@ -113,6 +116,8 @@
         const viaRule = sit && sit.kind === 'rule' && ruleReply(sit);
         return viaRule || {t:loc.say(), acts:loc.href ? [['Open '+loc.t, loc.href]] : []}; }
       if (all.length && !sure){ const hits = search(q).slice(0, 3);
+        // Only everyday words matched a situation ("small" in "grow or stay small"): the handbook answers instead.
+        if (!(top.strong >= 1) && hits.length) return {t:hits.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:hits};
         return {t:'Not sure which one you mean. Closest answers:', acts:all.slice(0, 3).map(x => [x.ic+' '+x.t, '#/away/'+x.id]), list:hits}; }
     }
     if (/\b(broke|broken|leak|alarm|lock|power|internet|wifi|wi-fi|flood|emergency)\b/.test(s)) return brokenReply(q);

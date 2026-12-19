@@ -27,7 +27,7 @@
   // "competitor"); the title and everyday words count double, the rule text once. Ready answers, best first.
   const STOP = new Set('the and for her his she him they them our you your with what how can does did was are has have not but this that when who where why from into about there their will just its any all some get got want wants need needs customer customers someone asks asking ask inside store bring'.split(' '));
   // Round 18 (council r21): words that alone can't make a confident match ("left" found gift card balance).
-  const GENERIC = new Set('left number numbers phone receipt book books card cards item items help today money pay paid time day thing things want wants what'.split(' '));
+  const GENERIC = new Set('left number numbers phone receipt book books card cards item items help today money pay paid time day thing things want wants what small big new old good bad should grow stay right wrong way'.split(' '));
   const words = t => String(t || '').toLowerCase().split(/[^a-z0-9$.']+/).map(w => w.replace(/^[.']+|[.']+$/g, '')).filter(Boolean);
   const qwords = q => words(q).filter(w => (w.length > 2 || /\d/.test(w)) && !STOP.has(w));
   const starts = (hay, w) => hay.some(x => x.startsWith(w) || (x.length > 4 && w.startsWith(x))); // "shoplifting" finds "shoplift"
