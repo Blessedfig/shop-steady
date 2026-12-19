@@ -100,6 +100,8 @@ jobs:
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/depositcarry19-test.js
       - name: Take a deposit steps on Ring up, linked from orders and Ask
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/depositsteps19-test.js
+      - name: Something else says when there is no rule; package-not-ours starter
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/nomatch19-test.js
       - name: Safekeeping (sign-out wipe, undo, backups, change log screens)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/safekeep-app-test.js
       - name: Backup and restore tools

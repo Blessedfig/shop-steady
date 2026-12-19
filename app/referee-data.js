@@ -150,6 +150,11 @@
       'You can be kind without taking on someone\'s things.',
       'Nobody can blame the store for a lost bag it never took.',
       'Not a discipline rule.'],
+    // Round 13 (Dec 19): a box for someone who isn't the store (an upstairs guest, a neighbour). Starter; owner confirms.
+    ['notours', 'Customers', 'A driver wants you to sign for a package that isn\'t for the store (an upstairs guest, a neighbour, a tenant): 1. Don\'t sign for it unless the owner has said staff may. 2. Ask the driver to deliver it to the person, or to leave their usual notice. 3. If the owner says yes: sign with your name, write the person\'s name on it, keep it behind the counter, and text the owner. 4. Never open it, and never hand it to anyone but that person or the owner.',
+      'You never take on someone else\'s package without the owner\'s OK.',
+      'A signed-for box is the store\'s problem if it goes missing.',
+      'Not a discipline rule.'],
     ['online', 'Customers', 'A message on Facebook or the website asks if a book is in stock, or for a hold: 1. Only answer the store\'s messages if the owner has said staff do. If not, leave it for the owner. 2. To check: search the title in Title search, then look on the shelf. No Title search? Check the shelf and the Shopify POS product search. 3. Say only what you saw: "Yes, we have 1 copy on the shelf." 4. A hold follows the hold rule (Hold for a customer). 5. Not sure? Reply "Let me check and get back to you today," and tap I need the owner.',
       'You never have to guess. You say what you saw on the shelf.',
       'A quick, true answer online brings the customer in the door.',
@@ -269,6 +274,7 @@
     ['job', '🙋', 'Someone wants to apply for a job', 'rule', 'job', ''],
     ['rude', '🗣️', 'A customer complains a coworker was rude', 'rule', 'rude', ''],
     ['favor', '🔌', 'Charge a phone, or leave something behind the counter', 'rule', 'favor', ''],
+    ['notours', '📦', 'A package that isn\'t for the store', 'rule', 'notours', ''],
     ['online', '💬', 'A Facebook or website message (in stock? a hold?)', 'rule', 'online', ''],
     ['other', '❓', 'Something else', 'other', '', '']];
   // Pay steps: what earns each step, from the app's own numbers. tasks = everyday tasks at "I can do it" (skills.js

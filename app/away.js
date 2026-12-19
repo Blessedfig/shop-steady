@@ -123,8 +123,11 @@
         log({note:t, ok:null}); if (A.knowAsk) A.knowAsk(t);
         const loc = A.askLocal && A.askLocal(t); // the built-in answers (card reader down, a big bill, returns...)
         out.replaceChildren(loc ? h('div',{class:'msg'}, h('p',null, loc.say()), loc.href ? h('a',{class:'btn ghost sm',href:loc.href}, 'Open '+loc.t+' ›') : null) : '',
-          hits.length ? h('div',null, h('p',null,'Here\'s how the store does it:'), hits.map(x => h('a',{class:'btn ghost sm',href:'#/know/'+x.id}, x.t))) : '',
-          loc || hits.length ? '' : h('div',{class:'msg'}, h('b',null,'If a customer is waiting, say: '), A.SAFE_SAY || '"Good question. Let me check with the owner and get back to you as soon as I can. Can I get your name and number?"'),
+          // Round 13 (Dec 19, council): a word match isn't an answer. Say plainly there's no rule for this exact thing,
+          // and show matches only as "maybe related", so nobody follows the wrong rule (a guest's package got the Holds rule).
+          loc ? '' : h('p',{class:'msg err nomatch'}, h('b',null,'No rule for exactly this yet. '), 'Until the owner answers, don\'t guess. If it can\'t wait, call or text the owner.'),
+          hits.length ? h('div',null, h('p',{class:'small'}, loc ? 'Here\'s how the store does it:' : 'Maybe related (not an answer to this):'), hits.map(x => h('a',{class:'btn ghost sm',href:'#/know/'+x.id}, x.t))) : '',
+          loc ? '' : h('div',{class:'msg'}, h('b',null,'If a customer is waiting, say: '), A.SAFE_SAY || '"Good question. Let me check with the owner and get back to you as soon as I can. Can I get your name and number?"'),
           h('p',{class:'small'}, (loc || hits.length ? 'Written down for the owner too. ' : 'Written down for the owner. ')+'If it can\'t wait: '+escal),
           A.ownerAsk ? h('button',{class:'btn sm',type:'button',onclick:e => { A.ownerAsk(t, true, !(loc || hits.length)); const b = e.currentTarget; b.disabled = true; b.textContent = 'Sent to the owner ✓ '+A.fmtTime(new Date().toISOString()); b.after(h('p',{class:'small',role:'status'}, 'Sent. The owner gets it on their phone and it is on their list. Their answer shows under I need the owner > My questions.')); }},'Send to the owner now (needed today)') : null);
         out.scrollIntoView({block:'nearest'}); }},'Ask')), out);
@@ -211,7 +214,7 @@
       uncomfortable:'creepy harass number stalking flirt',
       cod:'cod c.o.d. cash on delivery driver pay the driver invoice freight', group:'group bulk book club class school many copies wholesale',
       job:'job apply application applying hiring hire work here resume', rude:'rude complain complaint coworker co-worker staff mean attitude',
-      favor:'charge charger charging phone battery outlet plug bag backpack leave behind counter favour', online:'facebook message messenger website online instagram dm in stock have it', theft:'steal stealing shoplift', lostchild:'lost kid missing child', registerdown:'frozen tablet down crashed'};
+      favor:'charge charger charging phone battery outlet plug bag backpack leave behind counter favour', online:'facebook message messenger website online instagram dm in stock have it', theft:'steal stealing shoplift', lostchild:'lost kid missing child', registerdown:'frozen tablet down crashed', notours:'package parcel sign signature signing guest neighbor neighbour tenant upstairs rental addressed ups fedex usps amazon box'};
     const SAFETY = /\b(sick|ill|faint|dizz|hurt|bleed|blood|breath|chest|seizure|unconscious|passed out|collaps|fire|smoke|threat|weapon|gun|knife|fight|overdose|allerg)/;
     const MONEY = /\b(price|cost|pay|paid|money|cash|card|coupon|discount|refund|charge|\$)/;
     const none = h('p',{class:'msg', role:'status', hidden:true});

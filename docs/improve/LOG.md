@@ -236,3 +236,9 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Evidence: help.shopify.com "Multiple and partial payments"; checklist research (one documented path); Nielsen #10.
 - Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: drawer-balance line, one action per line with exact button names, "No Split payment button? tell the owner" fallback, re-test with slow readers. Built all; marked Starter steps for the owner to confirm.
 - Built: frontdesk RING.deposit/depositPickup/depositSetup + "Take a deposit" section (#/ringup/deposit opens it); wantbook deposit boxes link there; ask.js deposit-ringing answer ahead of the general ring-up one. Test depositsteps19 (CI). sw v186.
+
+## Dec 19 (Sat) pass 3: "Something else" says when there's no rule; package-not-ours starter
+- Proposal: zv83 asked Something else about signing for an upstairs guest's package and got the Holds rule (a word match shown as the answer); zv86 got nothing for foreign coins. Lead with "No rule for exactly this yet. Until the owner answers, don't guess. If it can't wait, call or text the owner."; word matches only as "Maybe related (not an answer to this)". New starter 'notours' (a package that isn't for the store: don't sign unless the owner said staff may...), with search words and an Ask route.
+- Evidence: Nielsen #5/#9; automation bias (Parasuraman & Manzey 2010); carrier practice (the signer takes responsibility).
+- Council (one fresh Claude subagent; other AIs not reached): BACK WITH CHANGES: only claim "on the owner's list" when saved (the existing "Written down for the owner" line follows the save), add an if-it-can't-wait step. Built.
+- Built: away.js nomatch wording + maybe-related label, SYN notours; referee-data notours rule + situation; ask.js notours route (not triggered by an unexpected store delivery). Test nomatch19 (CI). sw v187.
