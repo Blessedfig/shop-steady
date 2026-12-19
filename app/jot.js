@@ -119,7 +119,7 @@
   }
 
   // ---------- one-box capture ----------
-  function add(text, name, contact, extra) {
+  function add(text, name, contact, extra, say) {
     const s = split(text, name, contact);
     if (!s.text) return null;
     // Round 23 (zv125, zv123, council r38): money taken or a book kept aside needs someone to give it back to. Without a
@@ -224,6 +224,8 @@
     // Say back exactly what was kept, so a rushed person at the counter can trust it (bot playtest, Dec 9).
     // Round 27 (zv140, council r54): a wrong save could not be found or taken back; Undo removes it right away.
     const id = W()[0].id;
+    // council r72: a caller with its own words passes them here, so one save says one thing
+    if (say) return (sayUndo(id, say(s)), s);
     sayUndo(
       id,
       'Saved: ' +
@@ -252,9 +254,19 @@
       toast('Taken back: nothing was saved.');
       A.route();
     };
-    if (A.undoToast)
-      A.undoToast(msg + ' Saved by mistake? Undo, or remove it later on the More room page.', undo, 20000, 'Undo');
-    else toast(msg);
+    // Round 33 (zv163, council r72): one save showed two messages, each with its own Undo, and after one Undo the other
+    // still said "Saved". One message per saved item: a newer one replaces the older. "More room page" named a page
+    // nobody could find: the real place is said instead.
+    document.querySelectorAll('.toast[data-saveid="' + id + '"]').forEach(t => t.remove());
+    if (A.undoToast) {
+      const t = A.undoToast(
+        msg + ' Saved by mistake? Undo now, or remove it later under Saved by you today (Customer wants… page).',
+        undo,
+        20000,
+        'Undo',
+      );
+      if (t && t.dataset) t.dataset.saveid = id;
+    } else toast(msg);
   }
   // Money or a date in the words (round 19, zv109) and what they say (round 21, zv116: "10 deposit" and a name before
   // "special order" were missed). Shared by the box on Today and the "More room" page.
@@ -308,7 +320,7 @@
         'p',
         null,
         h('b', null, 'A hold? '),
-        "It's on our shelf, so it isn't an order: it goes behind the counter with a slip.",
+        "Find it on the shelf first. A hold isn't an order: it goes behind the counter with a slip.",
       ),
       h(
         'div',
@@ -799,15 +811,18 @@
       ask.hidden = true;
       if (wasMD) {
         const typed = box.value,
-          s = add(typed);
-        if (s) {
-          sayUndo(
-            W()[0].id,
-            (MD.test(typed) ? 'Saved as a plain note: no deposit and no date kept.' : 'Saved as a note.') +
+          s = add(
+            typed,
+            undefined,
+            undefined,
+            undefined,
+            s =>
+              (MD.test(typed) ? 'Saved as a plain note: no deposit and no date kept.' : 'Saved as a note.') +
               (s.name || s.contact
                 ? ' Find it under Customer pickup (Saved requests).'
                 : " It waits on the owner's list to sort."),
           );
+        if (s) {
           box.value = '';
           A.route();
         }
