@@ -174,7 +174,7 @@
         h('b',{style:'font-size:1.1rem'}, (c.ic || '🎓')+' '+c.t), ' ',
         p ? h('span',{class:'chip calm'},'Done') : h('span',{class:'chip grey'},'About '+(c.min || 3)+' min'),
         c.for !== 'staff' ? h('span',{class:'small muted'},' · '+A.tierName(c.for)+' and up') : null,
-        c.ownerFirst && !c.edited ? h('div',{class:'small muted'},'Only you see this until you fill it in.') : null); })));
+        c.ownerFirst && !c.edited ? h('div',{class:'small muted'},'Only you see this until you fill it in.'+(Object.keys((TR().fallback || {})[c.id] || {}).length ? ' Read the store rules instead for now: '+Object.keys(TR().fallback[c.id]).join(', ')+'.' : '')) : null); })));
     if (isMgr()) v.append(progress(all));
     if (isOwner()) v.append(ownerTools());
   }
@@ -190,6 +190,18 @@
   function course(v){
     const c = courses().find(x => x.id === A.param());
     v.append(h('a',{class:'small',href:'#/training'},'← All training'));
+    // Round 22 (zv120 dead end, council r34): the store's own course the owner hasn't written yet. The week asks for it,
+    // so staff read the store rules (returns, holds, discounts) instead and tick it here; the owner is told it's unwritten.
+    if (c && c.ownerFirst && !c.edited && RANK[S().tier] >= RANK[c.for || 'staff']){ const me = actor(), p = passed(c, me.n);
+      v.append(head('Training', c.t, 'The owner hasn\'t written this one for the store yet.'));
+      v.append(h('div',{class:'card'}, h('p',null,'Until they do, read the store rules instead: returns, holds and discounts are there, with what you can do on your own.'),
+        h('ol',{class:'small'}, h('li',null,'Open Store rules and read Returns, Holds and Discounts.'), h('li',null,'Come back and tap "I read the store rules". That counts for this job.')),
+        p ? h('div',{class:'msg'},'✓ '+me.n+' read the store rules on '+A.fmtDate(String(p).slice(0,10))+'.') : null,
+        h('div',{class:'row'}, h('a',{class:'btn ghost',href:'#/rules'},'Store rules'),
+          p ? null : h('button',{class:'btn',type:'button',onclick:() => { TR().done[c.id] = TR().done[c.id] || {}; TR().done[c.id][me.n] = new Date().toISOString();
+            const fb = TR().fallback = TR().fallback || {}; (fb[c.id] = fb[c.id] || {})[me.n] = true;
+            A.save(); toast('Counted for this job, until the owner writes the store\'s own version.'); A.route(); }},'I read the store rules'))));
+      return; }
     if (!c || !visible(c)){ v.append(h('div',{class:'card'},'That course was not found.')); return; }
     if (c.link){ location.hash = c.link; return; }
     const me = actor(), p = passed(c, me.n);
@@ -252,7 +264,9 @@
       const out = {t:String(d.get('t')).trim(), for:String(d.get('for')), lessons:parseLessons(String(d.get('lessons')||'')), quiz};
       out.min = Math.max(2, Math.round((out.lessons.length + out.quiz.length) * 0.7));
       if (custom){ const x = t.custom.find(y => y.id === c.id); if (x) Object.assign(x, out); else t.custom.push({id:c.id, ic:'🎓', ...out}); }
-      else t.edits[c.id] = out;
+      else { t.edits[c.id] = out;
+        // Council r34: "read the store rules" stood in until the owner wrote this course. Now it's written, those people take the real one.
+        const fb = (t.fallback || {})[c.id]; if (fb){ Object.keys(fb).forEach(n => { if (t.done[c.id]) delete t.done[c.id][n]; }); delete t.fallback[c.id]; } }
       A.save(); toast('Saved'); location.hash = '#/course/'+c.id; });
     v.append(f);
   }

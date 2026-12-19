@@ -257,6 +257,7 @@
   // "Customer wants...": one door at the counter for every kind of ask, so nobody has to pick between five buttons.
   const WANTS = [['wantbook','📚','A book we don\'t have','Look it up, see how fast it can come, take their name.'],
     ['away/refund','↩️','A refund or return','Checks what you can do on your own, and tells the owner.'],
+    ['jot/hold','🗂️','Hold something we have','On our shelf, kept behind the counter until a date. Not an order.'],
     ['jot','✍️','Just jot it down','A title or idea to sort out later. Takes ten seconds.'],
     ['out','📝','We ran out of something','It sold out or is running low. A manager reorders it.'],
     ['custvoice','🗣️','A question, idea or complaint','Write it down so the owner hears it.']];
@@ -264,7 +265,9 @@
   A.sameCustomer = x => ((S().wants && S().wants.list) || []).filter(y => y !== x && y.id !== x.id && y.site === x.site && y.status === 'new' && !(x.notDup || []).includes(y.id) &&
     ((digits(x.contact).length >= 7 && digits(y.contact) === digits(x.contact)) || (x.name && y.name && String(x.name).trim().toLowerCase() === String(y.name).trim().toLowerCase())));
   const savedReqs = () => ((S().wants && S().wants.list) || []).filter(x => x.site === S().site && x.status === 'new' && (x.name || x.contact));
-  const reqLines = (reqs, act) => h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, h('b',null, x.text),
+  const reqLines = (reqs, act) => h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, x.hold ? h('span',{class:'chip calm'},'Hold · on our shelf') : null, x.hold ? ' ' : null, h('b',null, x.text),
+    // Round 22 (zv120, council r34): a hold is not an order. Its date is the hold-until date; past it, back to the shelf.
+    x.hold && x.holdUntil ? h('span',{class:'chip '+(x.holdUntil < new Date().toISOString().slice(0, 10) ? 'amber' : 'grey')}, (x.holdUntil < new Date().toISOString().slice(0, 10) ? 'Hold ran out ' : 'Hold until ')+A.fmtDate(x.holdUntil)) : null,
     h('span',{class:'small'}, ' · '+[x.name, x.contact].filter(Boolean).join(', ')+(x.needBy ? ' · needed by '+A.fmtDate(x.needBy) : '')+' · '+(x.paid ? '$'+(+x.paid).toFixed(2)+' deposit taken' : 'no deposit')),
     x.needBy && new Date(x.needBy+'T23:59') - Date.now() < 4*864e5 ? h('span',{class:'chip amber'},'needed soon') : null,
     A.sameCustomer && A.sameCustomer(x).length ? h('span',{class:'chip amber'},'Possible duplicate: same customer on another request',
@@ -287,7 +290,7 @@
         A.undoToast('Removed. The owner can still see it was removed.', () => { x.status = was; delete x.removedAt; delete x.removedBy; A.save(); act.redraw(); }); };
       box.replaceChildren(h('p',{class:'small',role:'status'}, h('b',null,'Remove this request? '), x.paid ? 'It has a '+money2(x.paid)+' deposit marked. If it was saved twice, the money was taken once: keep the deposit on the other one.' : 'Use this for a mistake or one saved twice.'),
         h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:doIt}, x.paid && other && other.paid ? 'Remove it: the deposit is on the other one' : 'Remove it'), h('button',{class:'linkbtn',type:'button',onclick:act.redraw},'Keep it'))); };
-    box.append(h('p',{class:'small muted'},'Not ordered yet: the owner or a manager orders it.'),
+    box.append(h('p',{class:'small muted'}, x.hold ? 'Behind the counter with a slip (name, phone, hold-until date). Not picked up by then: back on the shelf, and tap Remove.' : 'Not ordered yet: the owner or a manager orders it.'),
       h('div',{class:'row'},
         h('button',{class:'btn ghost sm',type:'button',onclick:() => field('Deposit taken ($)', x.paid || '', v => {
           const was = x.paid; x.paid = Math.max(0, Math.round((+v || 0) * 100) / 100); A.save(); act.redraw();

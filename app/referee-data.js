@@ -96,7 +96,7 @@
       'You have words that save the customer\'s pride.',
       'They leave with their dignity and usually come back to buy.',
       'Not a discipline rule.'],
-    ['holds', 'Customers', 'Holds are OK sometimes, but people forget them, so keep them short: up to 3 days. Take their name and phone, put the items behind the counter with a slip (name, phone, "hold until" date), and save it on Customer wants so it shows on Customer pickup. Text or call them the day before it runs out. Not picked up by the date: the items go back on the shelf. Longer than that: ask for a deposit, or ask the owner.',
+    ['holds', 'Customers', 'Holds are OK sometimes, but people forget them, so keep them short: up to 3 days. Take their name and phone, put the items behind the counter with a slip (name, phone, "hold until" date), and save it on Customer wants > Hold something we have, so it shows on Customer pickup. Text or call them the day before it runs out. Not picked up by the date: the items go back on the shelf. Longer than that: ask for a deposit, or ask the owner.',
       'You can say yes to a regular without checking first, and you know when to put things back.',
       'Forgotten holds tie up stock; a reminder and a set date keep it selling.',
       'Not a discipline rule.'],

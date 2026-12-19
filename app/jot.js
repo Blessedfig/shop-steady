@@ -46,7 +46,7 @@
       n = String(name || '').trim(),
       c = String(contact || '').trim();
     if (!c) {
-      const m = t.match(EMAIL) || t.match(PHONE);
+      const m = t.match(EMAIL) || t.match(PHONE) || t.match(/\b\d{3}[-.]\d{4}\b/); // a local 7-digit number too (round 22)
       if (m) {
         c = m[0].trim();
         t = t.replace(m[0], ' ').replace(/\s+/g, ' ').trim();
@@ -120,26 +120,138 @@
   // Money or a date in the words (round 19, zv109) and what they say (round 21, zv116: "10 deposit" and a name before
   // "special order" were missed). Shared by the box on Today and the "More room" page.
   const MD =
-    /\$\s?\d|\b(deposit|paid|prepaid|pre-paid|special order|needed? (it )?by|in \d+ (days?|weeks?)|next (week|month)|by (mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
+    /\$\s?\d|\b(deposit|paid|prepaid|pre-paid|special order|needed? (it )?by|in \d+ (days?|weeks?)|next (week|month)|(by|next) (mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
+  // Round 22 (zv120, council r34): a hold is a book on our shelf, kept behind the counter. It was saved as an order.
+  const HOLD =
+    /\b(hold|holding|put (it |this |them )?(aside|back)|set (it |this |them )?aside|save (it|this|them) for|until payday|till payday)\b/i;
+  const holdDays = () => {
+    const r = A.situationRule && A.situationRule('holds'),
+      m = r && /up to (\d+) days?/i.exec(r.t);
+    return m ? +m[1] : 3;
+  };
+  // The hold choice, shared by the Today box and the More room page. vals() gives [text, name, contact].
+  function holdAsk(vals, after, no) {
+    // Council r34: show the date read from the words (or the store's limit) and let them fix it before saving.
+    const localToday = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const until = h('input', { type: 'date', 'aria-label': 'Hold until' }),
+      dep = h('input', {
+        type: 'number',
+        min: '0',
+        step: '0.01',
+        inputmode: 'decimal',
+        'aria-label': 'Deposit taken, in dollars',
+        placeholder: 'none',
+      }),
+      note = h('p', { class: 'small' });
+    const el = h(
+      'div',
+      { class: 'msg', role: 'status', hidden: true },
+      h(
+        'p',
+        null,
+        h('b', null, 'A hold? '),
+        "It's on our shelf, so it isn't an order: it goes behind the counter with a slip.",
+      ),
+      h(
+        'div',
+        { class: 'grid g2' },
+        h('label', { class: 'f' }, 'Hold until', until),
+        h('label', { class: 'f' }, 'Deposit taken ($)', dep),
+      ),
+      note,
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          {
+            class: 'btn sm',
+            type: 'button',
+            onclick: () => {
+              const [t, n, c] = vals(),
+                o = orderFrom(t, n, c),
+                max = holdDays(),
+                u = until.value,
+                paid = Math.round((+dep.value || 0) * 100) / 100,
+                long = u && A.addDays && u > A.addDays(localToday(), max);
+              const s = add(o.ask, o.name || n, o.contact || c, {
+                hold: true,
+                holdUntil: u,
+                ...(paid > 0 ? { paid } : {}),
+              });
+              if (!s) return toast('Type what they want first');
+              el.hidden = true;
+              toast(
+                'Hold saved' +
+                  (u ? ' until ' + A.fmtDate(u) : '') +
+                  '. Put it behind the counter with a slip: name, phone, hold-until date.' +
+                  (long
+                    ? " That is longer than the store's " + max + ' days: ask for a deposit, or ask the owner.'
+                    : '') +
+                  ' Find it under Customer pickup.',
+              );
+              after();
+            },
+          },
+          'Save as a hold',
+        ),
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: no }, "No, it's an order or a note"),
+      ),
+    );
+    el.show = () => {
+      const [t, n, c] = vals(),
+        o = orderFrom(t, n, c),
+        max = holdDays();
+      until.value = o.needBy || (A.addDays ? A.addDays(localToday(), max) : '');
+      dep.value = o.paid ? String(o.paid) : '';
+      note.textContent =
+        (o.needBy
+          ? 'Read from what you typed: check the date. '
+          : 'No date typed: the store keeps holds up to ' + max + ' days. ') +
+        (o.paid ? 'Deposit read as $' + (+o.paid).toFixed(2) + ': check it.' : 'No deposit read. Took one? Type it.');
+      el.hidden = false;
+      el.querySelector('.row button').focus();
+    };
+    return el;
+  }
   function orderFrom(v, name, contact) {
     const s = split(v, name, contact);
+    // Round 22 (zv120): "boxed set 32 dollars, 10 dollar deposit" filled 32. The amount next to the word wins; a lone
+    // amount counts only when it is the only one typed.
+    const v2 = v
+      .replace(EMAIL, ' ')
+      .replace(PHONE, ' ')
+      .replace(/\b\d{3}[-.]\d{4}\b/, ' ');
+    const near = v2.match(
+        /\b(?:paid|deposit(?: of)?)\s?\$?(\d+(?:\.\d{1,2})?)\b|\$?\b(\d+(?:\.\d{1,2})?)\s?(?:dollars?\s|bucks\s)?(?:deposit|paid)\b/i,
+      ),
+      amts = v2.match(/\$\s?\d+(?:\.\d{1,2})?|\b\d+(?:\.\d{1,2})?\s?(?:dollars?|bucks)\b/gi) || [];
     const paid =
       /\b(deposit|paid|prepaid|pre-paid)\b/i.test(v) &&
-      (
-        v.match(
-          /\$\s?(\d+(?:\.\d{1,2})?)|\b(\d+(?:\.\d{1,2})?)\s?(?:dollars?|bucks)\b|\b(?:paid|deposit(?: of)?)\s?\$?(\d+(?:\.\d{1,2})?)\b|\b(\d+(?:\.\d{1,2})?)\s?(?:dollar\s)?deposit\b/i,
-        ) || []
-      )
-        .slice(1)
-        .find(Boolean);
+      ((near && (near[1] || near[2])) || (amts.length === 1 ? amts[0].replace(/[^\d.]/g, '') : null));
     const m = v.match(/\bin (\d+) (days?|weeks?)\b/i),
-      wd = v.match(/\bby (mon|tues|wednes|thurs|fri|satur|sun)day\b/i),
+      wd = v.match(/\b(?:by|next|until|till|on) (mon|tues|wednes|thurs|fri|satur|sun)day\b/i),
+      md = v.match(
+        /\b(?:by|until|till|on|for)?\s?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (\d{1,2})(?:st|nd|rd|th)?\b|\b(?:by|until|till|on) (\d{1,2})\/(\d{1,2})\b/i,
+      ),
       today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); // local day, not UTC
     let needBy = m && A.addDays ? A.addDays(today, +m[1] * (/week/i.test(m[2]) ? 7 : 1)) : '';
     if (!needBy && wd && A.addDays) {
       const want = ['sun', 'mon', 'tues', 'wednes', 'thurs', 'fri', 'satur'].indexOf(wd[1].toLowerCase()),
         now = new Date(today + 'T12:00:00').getDay();
       needBy = A.addDays(today, (want - now + 7) % 7 || 7);
+    }
+    if (!needBy && md) {
+      const mo = md[1]
+          ? 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(md[1].toLowerCase().slice(0, 3)) / 3
+          : +md[3] - 1,
+        dd = +(md[2] || md[4]),
+        y = +today.slice(0, 4);
+      if (mo >= 0 && mo < 12 && dd >= 1 && dd <= 31) {
+        let d = y + '-' + String(mo + 1).padStart(2, '0') + '-' + String(dd).padStart(2, '0');
+        if (d < today) d = y + 1 + d.slice(4);
+        needBy = d;
+      }
     }
     let text = s.text,
       nm = s.name || '';
@@ -153,8 +265,16 @@
       .replace(/,?\s*(?:paid\s*)?\$?\d+(?:\.\d{1,2})?\s?(?:dollars?\s)?(?:deposit|paid)\b/gi, '')
       .replace(/,?\s*(?:paid|deposit(?: of)?)\s?\$?\d+(?:\.\d{1,2})?(?:\s?deposit)?/gi, '')
       .replace(/,?\s*(?:needs?|needed|wants? it)?\s*(?:by|in)\s+\d+\s(?:days?|weeks?)\b/gi, '')
-      .replace(/,?\s*(?:needs?|needed|wants? it)?\s*by (?:mon|tues|wednes|thurs|fri|satur|sun)day\b/gi, '')
+      .replace(
+        /,?\s*(?:needs?|needed|wants? it)?(?:\s*it)?\s*(?:by|next|until|till) (?:mon|tues|wednes|thurs|fri|satur|sun)day\b/gi,
+        '',
+      )
+      .replace(
+        /,?\s*(?:needs?|needed|wants? it)?(?:\s*it)?\s*(?:by|until|till) (?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?|\d{1,2}\/\d{1,2})\b/gi,
+        '',
+      )
       .replace(/\s*special order\b/i, '')
+      .replace(/,?\s*(?:until|till|on|by) (?:pay ?day|next pay ?check)\b/gi, '')
       .replace(/[\s,.;-]+$/, '')
       .trim();
     if (!nm) {
@@ -189,8 +309,21 @@
       placeholder: 'Title, author, their name and phone',
       'aria-label': 'A customer wants',
     });
-    let plainOk = false;
+    let plainOk = false,
+      holdNo = false;
     const toForm = () => A.startWant(orderFrom(box.value));
+    const askHold = holdAsk(
+      () => [box.value, '', ''],
+      () => {
+        box.value = '';
+        A.route();
+      },
+      () => {
+        holdNo = true;
+        askHold.hidden = true;
+        go();
+      },
+    );
     const ask = h(
       'div',
       { class: 'msg', role: 'status', hidden: true },
@@ -311,6 +444,12 @@
         return askRefund.querySelector('a').focus();
       }
       askRefund.hidden = true;
+      if (HOLD.test(box.value) && !holdNo && !plainOk && split(box.value).text) {
+        ask.hidden = true;
+        return askHold.show();
+      }
+      holdNo = false;
+      askHold.hidden = true;
       // Money or a date in the words (round 19, zv109: "paid $10, needed in 2 weeks" became a plain note). Council r26:
       // ask, one tap either way, since a title can hold those words too ("Paid in Full").
       if (A.startWant && A.viewOn('wantbook') && MD.test(box.value) && !plainOk) {
@@ -371,6 +510,7 @@
         A.scanner ? A.scanner.camButton(scanned, camBox, { once: true, camText: '📷 Scan' }) : null,
       ),
       ask,
+      askHold,
       askRefund,
       askDisc,
       camBox,
@@ -383,14 +523,17 @@
     );
   };
   function jot(v) {
+    const holdMode = A.param() === 'hold'; // from Customer wants > Hold something we have (round 22)
     v.append(
       head(
         'Quick note · ' + A.site().name,
-        'A customer wants…',
-        'Type or talk. Title, author, anything you caught. The rest can wait.',
+        holdMode ? 'Hold something we have' : 'A customer wants…',
+        holdMode
+          ? 'What it is, their name and phone, and when they will pick it up. It goes behind the counter with a slip.'
+          : 'Type or talk. Title, author, anything you caught. The rest can wait.',
       ),
     );
-    if (A.viewOn('wantbook') && !kiosk())
+    if (A.viewOn('wantbook') && !kiosk() && !holdMode)
       v.append(
         h(
           'p',
@@ -458,7 +601,26 @@
         ),
       ),
     );
+    let holdNo = false;
+    const askHold = holdAsk(
+      () => [what.value, name.value, contact.value],
+      () => {
+        what.value = '';
+        A.go('jot');
+      },
+      () => {
+        holdNo = true;
+        askHold.hidden = true;
+        save();
+      },
+    );
     const save = () => {
+      if ((holdMode || HOLD.test(what.value)) && !holdNo && !plainOk && what.value.trim()) {
+        ask.hidden = true;
+        return askHold.show();
+      }
+      holdNo = false;
+      askHold.hidden = true;
       if (A.startWant && A.viewOn('wantbook') && !kiosk() && MD.test(what.value) && !plainOk) {
         ask.hidden = false;
         return ask.querySelector('button').focus();
@@ -554,6 +716,7 @@
           A.scanner.camButton(scanned, camBox, { once: true, camText: '📷 Scan the book' }),
         ),
         ask,
+        askHold,
         camBox,
         h(
           'p',
@@ -788,6 +951,16 @@
             h('b', { style: 'font-size:1.1rem' }, x.text),
             x.name ? h('span', null, ' · for ', h('b', null, x.name)) : null,
           ),
+          x.hold
+            ? h(
+                'div',
+                { class: 'msg' },
+                'Hold: it is on our shelf, behind the counter' +
+                  (x.holdUntil ? ' until ' + A.fmtDate(x.holdUntil) : '') +
+                  (x.paid ? ', $' + (+x.paid).toFixed(2) + ' deposit taken' : '') +
+                  '. Not an order.',
+              )
+            : null,
           h(
             'p',
             { class: 'small muted' },
