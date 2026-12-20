@@ -13,7 +13,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 const ex = P.guideById('exchange');
 ok(P.stepsFor(ex, false).some(s => s.id === 'lite') && !P.stepsFor(ex, false).some(s => s.id === 'pro'), 'exchange without POS Pro: return, then a new sale');
 ok(P.stepsFor(ex, true).some(s => s.id === 'pro') && !P.stepsFor(ex, true).some(s => s.id === 'lite'), 'exchange with POS Pro: one step');
-ok(P.GUIDES.every(g => g.src.startsWith('https://help.shopify.com/') && g.checked && g.steps.every(s => s.see && s.do)), 'every guide links Shopify\'s page, has a checked date, every step says what you see and what to do');
+ok(P.GUIDES.every(g => (g.tile ? /^https:\/\//.test(g.src) : g.src.startsWith('https://help.shopify.com/')) && g.checked && g.steps.every(s => s.see && s.do)), 'every guide links Shopify\'s page (or our own for our tiles), has a checked date, every step says what you see and what to do');
 ok(/no "select all"/i.test(P.guideById('return').steps.find(s => s.id === 'qty').do), 'return guide says there is no select all');
 
 const day = 86400000, now = Date.parse('2026-12-19T15:00:00Z');
@@ -50,6 +50,17 @@ ok(st.return.starts === 3 && st.return.done === 1 && st.return.rate === 33 && st
 ok(st.return.hardest[0].s === 'refund' && st.return.hardest[0].n === 2 && st.return.hardest[1].s === 'qty', 'hardest step: refund (2 quit there), then qty (1 stuck)');
 ok(!st.giftcard, 'older than the window is left out');
 ok(!JSON.stringify(ev).match(/"who"|"name"/), 'events carry a level, never a name');
+
+// voice commands + pictures (Christian, Dec 20 2026)
+const want = {'order book for guest':'order', 'gift card':'giftcard', 'checkout':'checkout', 'look up':'lookup', 'how much is this one':'lookup',
+  'she wants to return this':'return', 'swap it for a different copy':'exchange', 'the card reader won\'t connect':'open', 'did my special order come in':'specials',
+  'ring it up, she\'s paying cash':'checkout', 'take something off the sale':'remove', 'apply a coupon':'discount', 'sell a gift card for cash':'giftcard'};
+Object.entries(want).forEach(([t, id]) => { const m = P.matchCommand(t); ok(m && m.id === id, 'voice: "' + t + '" -> ' + id + (m ? ' (got ' + m.id + ')' : ' (no match)')); });
+ok(P.matchCommand('order book for guest').tile === 'Customer order' && P.matchCommand('look up').tile === 'Stock check' && P.matchCommand('xyzzy') === null, 'commands that use our own tiles name the tile; nonsense matches nothing');
+ok(P.matchMove('what next') === 'next' && P.matchMove('I\'m stuck') === 'stuck' && P.matchMove('go back') === 'back' && P.matchMove('say that again') === 'again' && P.matchMove('stop') === 'stop', 'hands-free: next, stuck, back, again, stop');
+const noArt = []; P.GUIDES.forEach(g => g.steps.forEach(st => { const a = P.artFor(g, st); if (!a || !fs.existsSync(path.join(ROOT, 'app', a))) noArt.push(g.id + '.' + st.id); }));
+ok(!noArt.length, 'every step has a picture with the button circled' + (noArt.length ? ': missing ' + noArt.join(', ') : ''));
+ok(/^Step 1 of 7\. Tap Orders/.test(P.sayStep(P.guideById('return'), P.guideById('return').steps[0], 0, 7)), 'read-aloud words: step number, then what to tap');
 
 // B. in the browser
 (async () => {

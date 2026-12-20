@@ -26,6 +26,7 @@ function Modal() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [yes, setYes] = useState(false);
+  const [full, setFull] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [savedId, setSavedId] = useState('');
@@ -47,22 +48,23 @@ function Modal() {
     setQ(r); setPick(r.pick); if (r.said && r.said.name && !name) setName(r.said.name); if (!list && r.list) setList(String(r.list));
     setStep('quote');
   }
-  async function save() {
+  async function save(tapped) {
     const v = quoteView(q, pick); if (!v.chosen) return;
     setBusy(true); setErr('');
     const dep = depositFor(v.charge, share());
     const r = await call(token, { action: 'save', req: { text, title: q.ask, author: q.author, isbn: q.isbn, list: q.list, price: v.charge, deposit: dep, needBy: q.needBy,
-      name, contact: phone, agreed: yes, said: q.readBack ? q.readBack.text : '', pick: { id: v.chosen.id, t: v.chosen.t, cost: v.chosen.cost, margin: v.chosen.margin, at: v.chosen.at, used: v.chosen.used } } });
+      name, contact: phone, agreed: true, agreedBy: tapped === true ? 'customer tapped I agree' : 'said yes out loud', said: q.readBack ? q.readBack.text : '', pick: { id: v.chosen.id, t: v.chosen.t, cost: v.chosen.cost, margin: v.chosen.margin, at: v.chosen.at, used: v.chosen.used } } });
     setBusy(false);
     if (r.error) { setErr(r.error); return; }
     setSavedId(r.id || '');
     setStep('done');
   }
   async function addDeposit() {
-    const v = quoteView(q, pick), dep = depositFor(v.charge, share());
-    try { await shopify.cart.addCustomSale({ title: 'Special order deposit: ' + q.ask + ' (about ' + day(v.chosen.at) + ')', price: dep.toFixed(2), quantity: 1, taxable: false }); shopify.toast.show('Deposit added to the cart');
+    const v = quoteView(q, pick), dep = full ? v.charge : depositFor(v.charge, share());
+    // a deposit isn't taxed until the sale is finished; paid in full is the sale, so it's taxed now
+    try { await shopify.cart.addCustomSale({ title: (full ? 'Special order (paid in full): ' : 'Special order deposit: ') + q.ask + ' (about ' + day(v.chosen.at) + ')', price: (+dep).toFixed(2), quantity: 1, taxable: !!full }); shopify.toast.show(full ? 'Added to the cart, paid in full' : 'Deposit added to the cart');
       // mark it paid on the Special orders board, so the alarm rings if nobody orders it
-      if (savedId) call(token, { action: 'move', id: savedId, to: 'paid' }); }
+      if (savedId) call(token, { action: 'move', id: savedId, to: 'paid', full }); }
     catch (e) { setErr('Couldn\'t add it to the cart. Ring a custom sale for ' + money(dep) + ' called "Special order deposit".'); }
   }
 
@@ -120,9 +122,22 @@ function Modal() {
               <s-box padding="base"><s-text>{'Say: "' + (q.readBack.say || []).join(' ') + '"'}</s-text></s-box>
               <s-text-field label="Their name" value={name} onInput={e => setName(e.currentTarget.value)} />
               <s-text-field label="Phone or email (for the 'it's here' message)" value={phone} onInput={e => setPhone(e.currentTarget.value)} />
-              <s-switch label="They said yes" checked={yes} onChange={e => setYes(e.currentTarget.checked)} />
-              <s-button variant="primary" disabled={!yes || !name.trim() || busy} loading={busy} onClick={save}>Save the order</s-button>
+              <s-button variant="primary" disabled={!name.trim()} onClick={() => setStep('agree')}>Turn the iPad to them: "Agree to the order"</s-button>
+              <s-switch label="They said yes out loud instead (phone order)" checked={yes} onChange={e => setYes(e.currentTarget.checked)} />
+              {yes ? <s-button disabled={!name.trim() || busy} loading={busy} onClick={save}>Save the order</s-button> : null}
               <s-button variant="secondary" onClick={() => setStep('quote')}>Back</s-button>
+            </s-stack>
+          </s-section>
+        ) : null}
+        {step === 'agree' && v ? (
+          <s-section heading="Your special order">
+            <s-stack direction="block" gap="base">
+              <s-heading>{q.ask + (q.author ? ' by ' + q.author : '')}</s-heading>
+              <s-text>{(v.chosen && v.chosen.used ? 'Used copy' : 'New copy') + ' · ' + money(v.charge) + ' · should be here about ' + day(v.chosen.at)}</s-text>
+              {(q.readBack.say || []).map(t => <s-text>{t}</s-text>)}
+              <s-text>{'Deposit today: ' + money(depositFor(v.charge, share())) + ' (or pay in full). For: ' + name}</s-text>
+              <s-button variant="primary" loading={busy} disabled={busy} onClick={() => { setYes(true); save(true); }}>I agree to this order</s-button>
+              <s-button variant="secondary" onClick={() => setStep('read')}>Not yet: hand it back</s-button>
             </s-stack>
           </s-section>
         ) : null}
@@ -130,8 +145,9 @@ function Modal() {
           <s-section heading="Saved">
             <s-stack direction="block" gap="base">
               <s-text>{'On the owner\'s order list in Downtown Stube: ' + q.ask + ' for ' + name + '.'}</s-text>
-              <s-button variant="primary" onClick={addDeposit}>{'Add the ' + money(depositFor(v.charge, share())) + ' deposit to the cart'}</s-button>
-              <s-text>No deposit? Close this with the X at the top.</s-text>
+              <s-switch label={'Charge it all now (' + money(v.charge) + ') instead of a deposit'} checked={full} onChange={e => setFull(e.currentTarget.checked)} />
+              <s-button variant="primary" onClick={addDeposit}>{full ? 'Add ' + money(v.charge) + ' (paid in full) to the cart' : 'Add the ' + money(depositFor(v.charge, share())) + ' deposit to the cart'}</s-button>
+              <s-text>Then check out as usual. No charge today? Close this with the X at the top.</s-text>
             </s-stack>
           </s-section>
         ) : null}

@@ -99,6 +99,10 @@ ok(r.j.plan === 'pro' && r.j.has.includes('quote'), 'billing off (our own store)
 const saved = DB.app_docs.find(x => x.key === 'wants').data.list[0];
 r = await call({ action: 'move', id: saved.id, to: 'paid' });
 ok(r.j.ok && saved.paid && saved.paidAt && saved.log[0].by === 'POS staff 42', 'deposit rung: marked paid, logged by staff id');
+r = await call({ action: 'guide-ev', g: 'giftcard', s: 'code', k: 'stuck', d: 'p1' });
+const pg = DB.app_docs.find(x => x.key === 'posguide');
+ok(r.j.ok && pg.data.ev[0].g === 'giftcard' && pg.data.ev[0].k === 'stuck' && pg.data.ev[0].r === 'pos', 'Help me: stuck step counted for the owner (no names)');
+ok((await call({ action: 'guide-ev', g: 'x', k: 'hack' })).status === 400, 'Help me: unknown event refused');
 saved.paidAt = new Date(Date.now() - 30 * 3600000).toISOString();
 r = await call({ action: 'track' });
 const first = r.j.open[0];

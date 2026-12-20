@@ -43,6 +43,7 @@ jobs:
       - name: Shopify POS buttons (shared rules up to date, pos-api backend, button helpers, bundles)
         run: |
           node shop-steady/tools/build-shared.js --check
+          node shop-steady/tools/posguide-art.js --check
           node --experimental-strip-types --no-warnings shop-steady/tests/pos-api-fn-test.mjs
           node shop-steady/tests/shopify-ext-test.mjs
           npm install --silent --no-save --prefix /tmp/posb esbuild preact @preact/signals @shopify/ui-extensions@2026.10
