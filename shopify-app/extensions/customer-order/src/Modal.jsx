@@ -10,7 +10,7 @@
 //   4. Saved to the owner's list in Downtown Stube; add the deposit to the cart as a custom sale in one tap.
 import '@shopify/ui-extensions/preact';
 import { render } from 'preact';
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useRef } from 'preact/hooks';
 import { call, money, optionLine, quoteView, depositFor, day } from '../../../shared/api.js';
 
 export default async () => { render(<Modal />, document.body); };
@@ -34,20 +34,28 @@ function Modal() {
   // the store's deposit share (the quote's deposit over its price), 50% if unknown
   const share = () => q && q.price > 0 && q.deposit != null ? q.deposit / q.price : 0.5;
 
-  // a scanned barcode fills the ISBN (and starts the lookup when nothing was typed)
+  // a scanned barcode fills the ISBN (and starts the lookup when nothing was typed). One subscription for the whole
+  // modal; the typed text is read through a ref so typing doesn't resubscribe on every key.
+  const textRef = useRef(''); textRef.current = text;
+  const lookRef = useRef(null);
+  const seq = useRef(0);
+  const [added, setAdded] = useState(false);
   useEffect(() => {
-    const off = shopify.scanner && shopify.scanner.scannerData && shopify.scanner.scannerData.current.subscribe(d => { if (d && d.data){ setIsbn(String(d.data)); if (!text) look(String(d.data), ''); } });
+    const off = shopify.scanner && shopify.scanner.scannerData && shopify.scanner.scannerData.current.subscribe(d => { if (d && d.data){ setIsbn(String(d.data)); if (!textRef.current) lookRef.current(String(d.data), ''); } });
     return () => { if (typeof off === 'function') off(); };
-  }, [text]);
+  }, []);
 
   async function look(code, words, extra) {
+    const mine = ++seq.current;
     setBusy(true); setErr('');
     const r = await call(token, Object.assign({ action: 'quote', text: words != null ? words : text, isbn: code != null ? code : isbn, list: +list || undefined, typed }, extra || {}));
+    if (mine !== seq.current) return; // an older lookup finished after a newer one started
     setBusy(false);
     if (r.error) { setErr(r.error); return; }
     setQ(r); setPick(r.pick); if (r.said && r.said.name && !name) setName(r.said.name); if (!list && r.list) setList(String(r.list));
     setStep('quote');
   }
+  lookRef.current = look;
   async function save(tapped) {
     const v = quoteView(q, pick); if (!v.chosen) return;
     setBusy(true); setErr('');
@@ -60,12 +68,14 @@ function Modal() {
     setStep('done');
   }
   async function addDeposit() {
+    if (added) return; // one charge per order, even on a double tap
+    setAdded(true);
     const v = quoteView(q, pick), dep = full ? v.charge : depositFor(v.charge, share());
     // a deposit isn't taxed until the sale is finished; paid in full is the sale, so it's taxed now
     try { await shopify.cart.addCustomSale({ title: (full ? 'Special order (paid in full): ' : 'Special order deposit: ') + q.ask + ' (about ' + day(v.chosen.at) + ')', price: (+dep).toFixed(2), quantity: 1, taxable: !!full }); shopify.toast.show(full ? 'Added to the cart, paid in full' : 'Deposit added to the cart');
       // mark it paid on the Special orders board, so the alarm rings if nobody orders it
       if (savedId) call(token, { action: 'move', id: savedId, to: 'paid', full }); }
-    catch (e) { setErr('Couldn\'t add it to the cart. Ring a custom sale for ' + money(dep) + ' called "Special order deposit".'); }
+    catch (e) { setAdded(false); setErr('Couldn\'t add it to the cart. Ring a custom sale for ' + money(dep) + ' called "Special order deposit".'); }
   }
 
   const v = quoteView(q, pick);
@@ -146,7 +156,7 @@ function Modal() {
             <s-stack direction="block" gap="base">
               <s-text>{'On the owner\'s order list in Downtown Stube: ' + q.ask + ' for ' + name + '.'}</s-text>
               <s-switch label={'Charge it all now (' + money(v.charge) + ') instead of a deposit'} checked={full} onChange={e => setFull(e.currentTarget.checked)} />
-              <s-button variant="primary" onClick={addDeposit}>{full ? 'Add ' + money(v.charge) + ' (paid in full) to the cart' : 'Add the ' + money(depositFor(v.charge, share())) + ' deposit to the cart'}</s-button>
+              <s-button variant="primary" disabled={added} onClick={addDeposit}>{full ? 'Add ' + money(v.charge) + ' (paid in full) to the cart' : 'Add the ' + money(depositFor(v.charge, share())) + ' deposit to the cart'}</s-button>
               <s-text>Then check out as usual. No charge today? Close this with the X at the top.</s-text>
             </s-stack>
           </s-section>

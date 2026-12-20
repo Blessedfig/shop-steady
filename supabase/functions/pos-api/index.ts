@@ -52,6 +52,8 @@ async function verify(token: string, secret: string, clientId: string): Promise<
   } catch (_) { return null; }
 }
 
+const PLAN_CACHE = new Map<string, { plan: string; until: number }>();
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
@@ -75,9 +77,17 @@ Deno.serve(async (req) => {
     const set = Object.assign({ target: 0.5, channels: {} }, all[site]?.set ?? {});
     return { site, set };
   }
-  // which plan: Shopify's active subscription when billing is on; otherwise Pro (our own store)
+  // which plan: Shopify's active subscription when billing is on; otherwise Pro (our own store). Kept 10 minutes per
+  // server instance so a lookup doesn't wait on a second call to Shopify every time.
   async function plan(): Promise<string> {
     if ((Deno.env.get("POS_BILLING") ?? "off") !== "on") return "pro";
+    const hit = PLAN_CACHE.get(who!.shop);
+    if (hit && hit.until > Date.now()) return hit.plan;
+    const p = await planLive();
+    PLAN_CACHE.set(who!.shop, { plan: p, until: Date.now() + Number(Deno.env.get("POS_PLAN_CACHE_MS") ?? 600000) });
+    return p;
+  }
+  async function planLive(): Promise<string> {
     const { data: c } = await admin.from("shopify_conn").select("access_token").eq("id", 1).single();
     if (!c?.access_token) return "free";
     try {
@@ -148,7 +158,7 @@ Deno.serve(async (req) => {
     if (!isbn && (ask.title || said.ask)) {
       try {
         const q = [ask.title || said.ask, ask.author].filter(Boolean).join(" ");
-        const r = await fetch("https://openlibrary.org/search.json?limit=6&fields=title,author_name,isbn,publisher,first_publish_year&q=" + encodeURIComponent(q), { signal: AbortSignal.timeout(8000) });
+        const r = await fetch("https://openlibrary.org/search.json?limit=6&fields=title,author_name,isbn,publisher,first_publish_year&q=" + encodeURIComponent(q), { signal: AbortSignal.timeout(5000) });
         const j = await r.json();
         // deno-lint-ignore no-explicit-any
         cands = (j.docs ?? []).map((d: any) => ({ title: d.title, author: (d.author_name ?? [])[0] ?? "", year: d.first_publish_year ?? "", pub: (d.publisher ?? [])[0] ?? "",
