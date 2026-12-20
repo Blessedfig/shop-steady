@@ -743,17 +743,35 @@
         }, 80);
       }
       // Opening order (zero-experience test, Dec 10): clock in first, then the drawer.
+      // Round 53 (zv245 and zv228, zv230, zv234, zv236; council r109): people counted the drawer and ran a shift
+      // clocked out (unpaid time). One button clocks in right here and stays on the drawer; a shared PIN tablet
+      // goes to the clock page instead.
       const SH = window.SSShifts;
-      if (SH && SH.clockedIn && !SH.clockedIn(me.n) && A.VIEWS.clock)
+      const outNow = () => !!(SH && SH.clockedIn && !SH.clockedIn(me.n) && A.VIEWS.clock);
+      const clockHere = () => {
+        const r = A.clockInNow ? A.clockInNow() : 'Clock in on the clock page.';
+        if (!r || /already/i.test(r)) {
+          toast(
+            'Clocked in at ' +
+              new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) +
+              '. Your hours count from now.',
+          );
+          return A.route();
+        }
+        toast(r);
+        location.hash = '#/clock';
+      };
+      if (outNow())
         v.append(
           h(
-            'p',
-            { class: 'card soft small', role: 'note' },
-            h('b', null, 'Clocked in yet? '),
+            'div',
+            { class: 'card soft small clockfirst', role: 'note' },
+            h('b', null, 'Not clocked in yet. '),
             'Clock in first, so your hours count from now. ',
-            h('a', { href: '#/clock' }, 'Clock in ›'),
+            h('button', { class: 'btn sm clockhere', type: 'button', onclick: clockHere }, 'Clock in now'),
           ),
         );
+      let clockAsked = false;
       const card = h(
         'div',
         { class: 'card grid' },
@@ -869,6 +887,35 @@
           countForm(
             'Start my drawer',
             (tot, c) => {
+              // council r109: once per count-in, a clocked-out start pauses with Clock in now (main) or count anyway
+              // (managers and owners set their own hours: only staff and leads get the pause)
+              if (outNow() && !isMgr() && !clockAsked) {
+                clockAsked = true;
+                const f = card.querySelector('form');
+                const pause = h(
+                  'p',
+                  { class: 'clockpause', role: 'alert' },
+                  "You're not clocked in, so this time isn't counted yet. ",
+                  h('button', { class: 'btn', type: 'button', onclick: clockHere }, 'Clock in now'),
+                  ' ',
+                  h(
+                    'button',
+                    {
+                      class: 'linkbtn small',
+                      type: 'button',
+                      onclick: () => {
+                        pause.remove();
+                        if (f && f.requestSubmit) f.requestSubmit();
+                      },
+                    },
+                    'Count without clocking in',
+                  ),
+                );
+                const b0 = f && f.querySelector('button[type=submit]');
+                if (b0) b0.before(pause);
+                else card.append(pause);
+                return;
+              }
               const want = prev && prev.left != null ? prev.left : st.float;
               // A slip of the finger shouldn't go down as "short" on day one (bot playtest round 2): check once first.
               // Round 38 (zv183, council r79): off by exactly last night's late cash sale: say so, in one line.
@@ -916,6 +963,8 @@
                 sales: null,
                 refunds: null,
                 ...(closingIn ? { closingIn: true } : {}),
+                // council r109: the owner can see a drawer counted while clocked out
+                ...(outNow() ? { clockedOut: true } : {}),
                 ...(inNote.value.trim() ? { inNote: inNote.value.trim().slice(0, 200) } : {}),
               });
               inOffState = null;
@@ -1000,7 +1049,8 @@
                   (o.inTotal > o.inWant ? ' over' : ' short') +
                   ' at the start)'
                 : '') +
-              (o.inNote ? ' · Note: ' + o.inNote : ''),
+              (o.inNote ? ' · Note: ' + o.inNote : '') +
+              (o.clockedOut ? ' · counted in while clocked out' : ''),
           ),
           mine &&
             !o.events.length &&

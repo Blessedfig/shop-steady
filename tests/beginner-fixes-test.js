@@ -105,6 +105,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { const S = SSApp.state(), st = S.till.sites[S.site]; st.sessions = []; st.float = 150; SSApp.save(true); });
   await open('staff', '#/till');
   await page.fill('input[name="b20"]', '5'); await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(300);
+  // council r109: clocked out, the first Start pauses with Clock in now; "Count without clocking in" goes on
+  ok(await page.locator('.clockpause').count() === 1, 'clocked out: Start pauses once with Clock in now');
+  await page.click('.clockpause button:has-text("Count without clocking in")'); await page.waitForTimeout(300);
   const started = () => page.evaluate(() => { const S = SSApp.state(); return S.till.sites[S.site].sessions.length; });
   ok(await started() === 0 && /should be \$150/.test(await page.locator('.toast, [role="status"], .inoff').allInnerTexts().then(x => x.join(' '))), 'count-in that does not match is checked first, not saved');
   await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(400);
