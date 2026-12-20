@@ -514,6 +514,7 @@
     ownerpay:'Pay yourself on a schedule and set aside the tax first.',
     payrollsetup:'Set up payroll once: the provider, pay schedule and each person\'s pay.',
     yearend:'What to do before Dec 31 to lower this year\'s taxes, in order.',
+    household:'Your own bare minimum, what you really bring home after tax, a partner\'s side, and how marriage or a child changes it.',
     safety:'Turn on two-step sign-in, and require it for everyone.',
     handoff:'Write what the next shift needs to know. They see it when they start.',
     skills:'What you can do alone. Ask a lead to sign off the next one.',
