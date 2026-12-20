@@ -175,6 +175,7 @@
     events:['Events are why people come in person. Logging them builds your impact report.', 'community'],
     impact:['Proof that the store matters to the town, for grants, the city and the paper.', 'community'],
     social:['Posts keep the store in people\'s week between visits.', 'community'],
+    socialhub:['Posting, answering and checking what worked usually means five apps and five logins, so it slips. One screen shows what went out this week, who is waiting for an answer and what to post next, and only the person the owner picked has to look.', 'community'],
     post:['One good photo and a sentence is enough. The owner says OK before it goes out.', 'community'],
     calendar:['Everything coming up in one list, so nothing sneaks up on the store.', 'handoffs'],
     till:['Counting in and out makes the drawer your proof, not your problem.', 'shrink'],

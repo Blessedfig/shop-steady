@@ -73,14 +73,15 @@
       if (!photo && !confirm('Send it without a photo? Posts with a photo do much better, and Instagram and Pinterest need one.')) return;
       if (!nets.length) return toast('Pick at least one place for it to go');
       const rec = {kind:d.get('kind'), item:String(d.get('item') || '').trim(), caption:String(d.get('caption')).trim(), photo, nets};
+      const skip = !isOwner() && A.socialHub && A.socialHub.mayPostNoOk(); // the owner said this person's posts skip the OK (Social media › Owner controls)
       let p = editing;
-      if (p){ Object.assign(p, rec, {status:isOwner() ? 'approved' : 'waiting', note:'', at:new Date().toISOString()}); }
-      else { p = {id:uid(), site:site(), by:who, at:new Date().toISOString(), status:isOwner() ? 'approved' : 'waiting', qid:q ? q.id : null, calId:cal ? cal.id : null, ...rec}; X().posts.push(p); }
-      if (isOwner()){ p.okBy = A.me(); p.okAt = new Date().toISOString(); }
+      if (p){ Object.assign(p, rec, {status:isOwner() || skip ? 'approved' : 'waiting', note:'', at:new Date().toISOString()}); }
+      else { p = {id:uid(), site:site(), by:who, at:new Date().toISOString(), status:isOwner() || skip ? 'approved' : 'waiting', qid:q ? q.id : null, calId:cal ? cal.id : null, ...rec}; X().posts.push(p); }
+      if (isOwner() || skip){ p.okBy = isOwner() ? A.me() : A.me()+' (no OK needed)'; p.okAt = new Date().toISOString(); }
       if (q && !A.quests.recFor(p.id)) A.quests.submit(q.id, {postId:p.id, calId:p.calId, note:p.item || KINDS[p.kind], by:p.by});
       const rq = A.quests && A.quests.recFor(p.id); if (rq && isOwner()) A.quests.check(rq, true);
-      A.save(); toast(isOwner() ? 'Ready to go out' : 'Sent for OK. You\'ll see it under Quests.');
-      A.go(isOwner() ? 'social' : (A.viewOn('quests') ? 'quests' : 'post'));
+      A.save(); toast(isOwner() || skip ? 'Ready to go out' : 'Sent for OK. You\'ll see it under Quests.');
+      A.go(isOwner() ? 'social' : skip && A.viewOn('socialhub') ? 'socialhub' : (A.viewOn('quests') ? 'quests' : 'post'));
     });
     v.append(f);
     const mine = posts().filter(p => p.by === who && p.id !== (editing && editing.id)).sort((a,b) => b.at.localeCompare(a.at)).slice(0, 6);
@@ -206,6 +207,7 @@
       h('label',{class:'f'},'What the team ticks before sending (one per line)', h('textarea',{name:'checks',rows:'4',disabled:!own}, s.checks.join('\n'))),
       h('h2',null,'Who says OK'),
       h('label',{class:'f'},'Before a post goes out', h('select',{name:'approve',disabled:!own}, h('option',{value:'owner',selected:s.approve !== 'manager'},'Only me (the owner)'), h('option',{value:'manager',selected:s.approve === 'manager'},'Me or a store manager'))),
+      h('p',{class:'small'}, h('a',{href:'#/socialhub'},'Who runs social media, and what each person may do: Social media › Owner controls ›')),
       h('button',{class:'btn',type:'submit'},'Save'));
     f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f);
       if (own){ Object.keys(NETS).forEach(n => { s.nets[n] = !!d.get('net_'+n); }); s.checks = String(d.get('checks') || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8); s.approve = d.get('approve'); }
@@ -255,5 +257,5 @@
     const svg = (bg, t) => 'data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="'+bg+'"/><text x="300" y="310" font-size="44" text-anchor="middle" fill="#fff" font-family="Georgia">'+t+'</text></svg>');
     x.posts.push({id:'demo-post-1', site:'main', by:'Alex (sample)', at:new Date(Date.now()-3600e3).toISOString(), kind:'pick', item:'Sample Novel by A. Author', caption:'Staff pick from Alex: Sample Novel. I read it in one weekend and still think about the ending. Come find it on the front table.', photo:svg('#2f4a3a','Staff pick'), nets:['facebook','instagram'], status:'waiting', qid:'qs-main-pick'},
       {id:'demo-post-2', site:'main', by:'Jordan (sample)', at:new Date(Date.now()-864e5).toISOString(), kind:'arrival', item:'Sample Manga, Vol. 1', caption:'Just in: Sample Manga, Vol. 1. Six copies on the manga wall, and volume 2 is on the way.', photo:svg('#b8642a','Just in'), nets:['facebook','instagram'], status:'approved', okBy:'Owner', okAt:new Date().toISOString()}); } }
-  A.social = {posts, full, share};
+  A.social = {posts, full, share, markPosted};
 })();
