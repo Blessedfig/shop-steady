@@ -495,7 +495,7 @@
         return;
       }
       // No AI (fact ai.help, Dec 18 2026): the photo is kept as proof; the person types the fields.
-      if (!A.demo && A.ai && !A.ai.builtIn()) {
+      if (!A.demo && A.ai && !A.ai.ready()) {
         box.replaceChildren(
           h('p', { class: 'small muted' }, 'Photo kept as proof. ' + A.ai.offLine('Reading the receipt')),
         );

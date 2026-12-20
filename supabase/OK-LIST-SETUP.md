@@ -25,3 +25,23 @@ Decided Dec 20 2026 after the AI council (8 AIs); Christian said "ok" to buildin
 - Email text is data: quoted, fixed JSON answer, every field re-checked in `receipt.mjs` (amount, date, category).
 - Stops at the monthly cap (`ai_spend` vs `ok_settings.cap_usd`) and says so in the log.
 - Respects the store's AI help switch (`ai_help_mode`) when that is installed: No AI = no emails read.
+
+## Claude is included in the plan (Dec 20 2026)
+
+Stores never bring their own Claude key. Every AI feature (Ask, reading photos and papers, note tidying, the page
+helper, records sorting, old-book research, the phone line, the store-email reader and these nightly drafts) uses the
+one `ANTHROPIC_API_KEY` secret and goes through `supabase/functions/_shared/aimeter.mjs`:
+
+- Before each call it checks `ok_budget()`. Under $0.02 left this month, no call goes out and the function answers
+  `ai-cap`; the app remembers that for the month and every screen uses its by-hand way (the same one "No AI" uses).
+- After each call it records model, tokens, web searches and dollars in `ai_spend`.
+- `ok_settings.plan_usd` is what the store's plan pays for each month (default $25). Only we set it (SQL or the server
+  key); the owner's limit on this screen can be the same or lower, never higher.
+
+Set a store's plan amount: `update public.ok_settings set plan_usd = 15 where id = 1;`
+
+## Offline
+
+Every screen opens and works with no internet once the app has been opened online one time (the service worker keeps
+an offline copy; changes wait on the device and sync later). AI buttons switch to their by-hand way while offline.
+`tests/offline-test.js` cuts the network and opens all screens at every level.

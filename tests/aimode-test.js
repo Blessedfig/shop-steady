@@ -79,7 +79,7 @@ const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/htm
   else bad('picking No AI did not save');
 
   await go('#/ask');
-  if (/runs Ask without AI/.test(await main())) ok('Ask says it answers from guides and know-how');
+  if (/runs without AI: answers come from your guides/.test(await main())) ok('Ask says it answers from guides and know-how');
   else bad('Ask has no No-AI line');
 
   await p.evaluate(() => {
@@ -107,8 +107,28 @@ const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/htm
   if ((await p.evaluate(() => SSApp.ai.builtIn()))) ok('back on Built-in AI');
   else bad('could not switch back');
   await go('#/ask');
-  if (!/runs Ask without AI/.test(await main())) ok('Ask No-AI line gone again');
+  if (!/runs without AI: answers come from your guides/.test(await main())) ok('Ask No-AI line gone again');
   else bad('Ask still says No AI');
+
+  // Built-in AI, but offline or over this month's AI budget: the same by-hand answers, with the reason (Dec 20 2026).
+  await go('#/home');
+  await ctx.setOffline(true);
+  if (!(await p.evaluate(() => SSApp.ai.ready()))) ok('offline: AI not ready, screens use the by-hand way');
+  else bad('offline but AI still ready');
+  await go('#/ask');
+  if (/You're offline: answers come from your guides/.test(await main())) ok('Ask offline says it answers from guides');
+  else bad('Ask offline has no line');
+  if (/needs the internet/.test(await p.evaluate(() => SSApp.ai.offLine('Reading a receipt')))) ok('offline line says why');
+  else bad('offline line wrong');
+  await ctx.setOffline(false);
+  await p.evaluate(() => SSApp.ai.noteCap());
+  await go('#/home');
+  await go('#/ask');
+  if (/AI help is used up: answers come from your guides/.test(await main())) ok('Ask over the AI budget answers from guides');
+  else bad('Ask over budget has no line');
+  await p.evaluate(() => localStorage.removeItem('shop-steady-ai-cap'));
+  if (await p.evaluate(() => SSApp.ai.ready())) ok('next month (cap note gone) AI is ready again');
+  else bad('AI not ready after the cap note is gone');
 
   await b.close();
   console.log(errs.length ? errs.length + ' FAILED' : 'AI help setting: all checks passed');

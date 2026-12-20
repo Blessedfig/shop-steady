@@ -89,7 +89,8 @@ Deno.serve(async (req) => {
       const r = await client.messages.parse({
         model: MODEL,
         max_tokens: 1024,
-        output_config: { effort: "low", format: jsonSchemaOutputFormat(RECEIPT_SCHEMA) },
+        // deno-lint-ignore no-explicit-any
+        output_config: { effort: "low", format: jsonSchemaOutputFormat(RECEIPT_SCHEMA as any) },
         system: SYSTEM + "\nThe store's expense categories: " + cats.join(", ") + ".",
         messages: [{ role: "user", content: "<email>\n" + emailText(m) + "\n</email>" }],
       });

@@ -86,7 +86,7 @@
   async function aiRead(file, vendor) {
     if (A.demo || !A.sb)
       throw new Error('Reading invoices needs you signed in (not the demo). CSV files and scanning work here.');
-    if (A.ai && !A.ai.builtIn())
+    if (A.ai && !A.ai.ready())
       throw new Error(A.ai.offLine('Reading an invoice') + ' CSV files and scanning work here.'); // fact ai.help
     let body;
     if (/^image\//.test(file.type)) {

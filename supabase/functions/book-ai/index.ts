@@ -15,6 +15,7 @@
 // The Anthropic key lives only here, as the secret ANTHROPIC_API_KEY. Daily limit per person: ai_take('book-ai') (secure.sql).
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { AiCapError, gate, metered } from "../_shared/aimeter.mjs";
 
 const MODEL = Deno.env.get("BOOK_AI_MODEL") ?? "claude-opus-5-5";
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "https://blessedfig.github.io";
@@ -263,7 +264,7 @@ Deno.serve(async (req) => {
   const { data: take, error: takeErr } = await db.rpc("ai_take", { p_kind: "book-ai" });
   if (takeErr) return json({ error: "not-set-up", hint: "Run supabase/secure.sql in Supabase once." }, 503);
   if (!take?.ok) return json({ error: "limit", limit: take?.limit ?? 0, hint: "That's today's AI limit for this login. It resets tomorrow." }, 429);
-  const client = new Anthropic({ apiKey });
+  const client = metered(new Anthropic({ apiKey }), admin, "book-ai");
   const typed = body.book ?? body.typed ?? {};
 
   try {
@@ -304,6 +305,7 @@ Deno.serve(async (req) => {
         system: [{ type: "text", text: ID_SYSTEM, cache_control: { type: "ephemeral" } }],
         messages: [{ role: "user", content }],
       };
+      await gate(admin);
       const res = await client.beta.messages.stream(params).finalMessage();
       if (res.stop_reason === "refusal") return json({ error: "refused" }, 422);
       const block = res.content.find((b) => b.type === "text");
@@ -327,6 +329,7 @@ Deno.serve(async (req) => {
       // deno-lint-ignore no-explicit-any
       let res: any;
       for (let turn = 0; turn < 4; turn++) {
+        await gate(admin);
         res = await client.beta.messages.stream({
           model: MODEL, max_tokens: 16000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default", output_config: { effort: "low" },
           tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 5 }], messages,
@@ -358,6 +361,7 @@ Deno.serve(async (req) => {
       "Mark each as Sold (sold, completed, realized or hammer price) or Asking (for sale). Rate how closely it matches this edition and printing. Convert to US dollars. Only use what is on the page. " +
       `If a listing has its own link, use it; otherwise use the page link ${pageUrl || "(none given)"}.\n\n` +
       (text ? `Page text:\n"""\n${text}\n"""\n\n` : "") + "Reply with one JSON object inside <json></json> tags: " + COMP_SHAPE });
+    await gate(admin);
     const res = await client.beta.messages.stream({ model: MODEL, max_tokens: 8000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
       // deno-lint-ignore no-explicit-any
       output_config: { effort: "low" }, messages: [{ role: "user", content }] } as any).finalMessage();
@@ -370,6 +374,7 @@ Deno.serve(async (req) => {
     return json(finishComps(data, "Comps read from a page" + (pageUrl ? " (" + pageUrl + ")" : "")));
   } catch (e) {
     if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
+    if (e instanceof AiCapError) return json({ error: "ai-cap" }, 402);
     if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
     if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
     if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);

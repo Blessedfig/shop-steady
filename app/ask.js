@@ -302,13 +302,11 @@
         });
         return;
       }
-      // No AI (fact ai.help, Dec 18 2026): answer from the store's own guides, lessons, courses and know-how, never an AI.
-      if (A.ai && !A.ai.builtIn()) {
+      // No AI, offline, or this month's AI budget used up: answer from the store's own guides, lessons, courses and
+      // know-how (the same search June uses), never an AI. The question still reaches the owner when nothing fits.
+      const fromGuides = why => {
         const hits = A.helpSearch ? A.helpSearch(q) : [];
-        if (!hits.length)
-          return fail(
-            'This store runs Ask without AI, so it answers from your guides and rules, and none of them fit.',
-          );
+        if (!hits.length) return fail(why + ', so Ask answers from your guides and rules, and none of them fit.');
         const top = hits[0],
           body = String(top.body || '')
             .split('\n')[0]
@@ -329,8 +327,8 @@
               : ''),
           link: top.href ? { href: top.href, t: top.label || 'Open it' } : null,
         });
-        return;
-      }
+      };
+      if (A.ai && !A.ai.ready()) return fromGuides(A.ai.why());
       const now = new Date();
       const late = new Promise(res => (timer = setTimeout(() => res({ late: true }), ASK_WAIT)));
       const r = await Promise.race([
@@ -344,6 +342,7 @@
         }),
         late,
       ]);
+      if (r.late && navigator.onLine === false && A.helpSearch) return fromGuides("You're offline");
       if (r.late)
         return fail(
           navigator.onLine === false ? "You look offline, so I can't look that up." : 'No answer came back in time.',
@@ -354,6 +353,12 @@
         try {
           j = await error.context.json();
         } catch (e) {}
+        if (j.error === 'ai-cap' && A.ai) {
+          A.ai.noteCap();
+          return fromGuides(A.ai.why());
+        }
+        if (j.error === 'ai-off') return fromGuides('This store runs without AI');
+        if (navigator.onLine === false && A.helpSearch) return fromGuides("You're offline");
         if (j.error === 'limit')
           return chat.push({
             role: 'assistant',
@@ -480,12 +485,12 @@
         "Answers come from the store's own data, only what you're allowed to see. It can't change anything.",
       ),
     );
-    if (A.ai && !A.ai.builtIn())
+    if (A.ai && !A.ai.ready())
       v.append(
         h(
           'p',
           { class: 'small muted' },
-          "This store runs Ask without AI: answers come from your guides, lessons and the store's own know-how. ",
+          A.ai.why() + ": answers come from your guides, lessons and the store's own know-how. ",
           h('a', { href: A.ai.settingHref }, 'AI help setting'),
         ),
       );

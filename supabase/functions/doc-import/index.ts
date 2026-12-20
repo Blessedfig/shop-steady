@@ -13,6 +13,7 @@
 //   - The Anthropic API key lives only here, as the secret ANTHROPIC_API_KEY. Never put it in the repo or page.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { AiCapError, metered } from "../_shared/aimeter.mjs";
 
 // AI help switch (Dec 18 2026, supabase/facts.sql ai_help_mode): when the store picked "No AI" or "Only my own AI",
 // this function refuses before any AI call, so a no-AI store never sends anything to an AI model. If the switch isn't
@@ -403,7 +404,13 @@ Deno.serve(async req => {
   if (img && img[2].length > 6_000_000)
     return json({ error: "too-long", hint: "Take the photo again a little farther away." }, 413);
 
-  const client = new Anthropic({ apiKey });
+  const client = metered(
+    new Anthropic({ apiKey }),
+    createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+      auth: { persistSession: false },
+    }),
+    "doc-import",
+  );
   if (body.mode === "searchshot") {
     if (!img) return json({ error: "no-input" }, 400);
     try {
@@ -456,6 +463,7 @@ Deno.serve(async req => {
       return json({ books, note: clip(out.note, 300) });
     } catch (e) {
       if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
+      if (e instanceof AiCapError) return json({ error: "ai-cap" }, 402);
       if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
       if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
       if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);
@@ -533,6 +541,7 @@ Deno.serve(async req => {
       return json({ spines, unread, note: clip(out.note, 300) });
     } catch (e) {
       if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
+      if (e instanceof AiCapError) return json({ error: "ai-cap" }, 402);
       if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
       if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
       if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);
@@ -611,6 +620,7 @@ Deno.serve(async req => {
       });
     } catch (e) {
       if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
+      if (e instanceof AiCapError) return json({ error: "ai-cap" }, 402);
       if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
       if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
       if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);
@@ -668,6 +678,7 @@ Deno.serve(async req => {
       return json({ vendors });
     } catch (e) {
       if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
+      if (e instanceof AiCapError) return json({ error: "ai-cap" }, 402);
       if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
       if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
       if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);
@@ -716,6 +727,7 @@ Deno.serve(async req => {
     });
   } catch (e) {
     if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
+    if (e instanceof AiCapError) return json({ error: "ai-cap" }, 402);
     if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
     if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
     if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);

@@ -600,7 +600,10 @@
     let msg = code || (error && error.message) || 'Something went wrong', fix = null;
     // Plain words first (playtest Dec 9: "doc-import ... not deployed" read as "I broke it"); the setup detail sits behind the owner's link.
     const feat = FEATURE[name] || 'This part of the app', soon = ' Everything else works, and you can do this by hand meanwhile.';
-    if (/not-configured|no-key/.test(code || '')) { msg = feat+' isn\'t switched on for this store yet.'+soon+(owner ? '' : ask); fix = SUPA.secrets(); }
+    if (code === 'ai-cap'){ if (A.ai) A.ai.noteCap(); msg = feat+' uses AI, and this month\'s AI help is used up. It comes back on the 1st.'+soon; }
+    else if (code === 'ai-off') msg = feat+' uses AI, and this store runs without the app\'s AI.'+soon;
+    else if (navigator.onLine === false) msg = 'You\'re offline. '+feat+' needs the internet; it works again once you\'re back online.'+soon;
+    else if (/not-configured|no-key/.test(code || '')) { msg = feat+' isn\'t switched on for this store yet.'+soon+(owner ? '' : ask); fix = SUPA.secrets(); }
     else if (code === 'bad-key') { msg = feat+' stopped working: its account key was turned down. It needs a fresh key.'+(owner ? '' : ask); fix = SUPA.secrets(); }
     else if (code === 'limit') msg = 'That\'s today\'s limit for this login. It resets tomorrow.';
     else if (code === 'not-set-up') { msg = 'This needs the latest database update. Finish setup shows the one-time step that makes updates automatic.'+(owner ? '' : ask); fix = '#/golive'; }

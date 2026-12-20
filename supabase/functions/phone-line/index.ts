@@ -22,6 +22,7 @@
 // in the store's bank). Optional: PHONE_PAID_URL (page shown after paying), PHONE_MODEL, PHONE_VOICE.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { metered } from "../_shared/aimeter.mjs";
 import * as P from "./persona.js";
 
 const MODEL = Deno.env.get("PHONE_MODEL") ?? "claude-haiku-5-5"; // fast: callers are waiting on every reply
@@ -143,7 +144,7 @@ async function lookUp(site: string, q: string, qty = 1) {
 async function think(s: Any, caller: Any, lines: Line[], site: string, lookups: Map<string, Any>, d: Any = null) {
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
   if (!apiKey) throw new Error("no-key");
-  const client = new Anthropic({ apiKey });
+  const client = metered(new Anthropic({ apiKey }), admin, "phone-line");
   for (let hop = 0; hop < 3; hop++) {
     const res = await client.messages.create({
       model: MODEL,

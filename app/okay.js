@@ -62,7 +62,7 @@
     return data;
   }
   async function settings(){
-    if (!live()){ const d = demo(); return {cap:d.cap, jobs:d.jobs, budget:{cap:d.cap, spent:d.spent, left:d.cap - d.spent, calls:d.calls}}; }
+    if (!live()){ const d = demo(); return {cap:d.cap, plan:PLAN_DEMO, jobs:d.jobs, budget:{cap:d.cap, plan:PLAN_DEMO, spent:d.spent, left:d.cap - d.spent, calls:d.calls}}; }
     const {data} = await A.sb.rpc('ok_settings_get'); return data;
   }
   async function fixes(){
@@ -95,7 +95,8 @@
     if (error){ toast(words(error.message)); return false; }
     return true;
   }
-  const WORDS = {'already-sent':'That order was already sent to the vendor, so it can\'t come off here. Change it with the vendor.', 'too-old':'Undo works for 7 days.',
+  const PLAN_DEMO = 25; // the AI a plan includes each month in the demo (live: ok_settings.plan_usd, set by us)
+  const WORDS = {'over-plan':'That is more than your plan includes. Your plan pays for the AI up to its amount; a lower cap is fine.', 'already-sent':'That order was already sent to the vendor, so it can\'t come off here. Change it with the vendor.', 'too-old':'Undo works for 7 days.',
     'manager-only':'That needs the Store manager level or higher.', 'lead-only':'That needs the Shift lead level or higher.', 'nothing-to-add':'Every count is 0, so nothing would be added. Tap No instead.',
     'already-ok':'Someone already said OK to this one.', 'already-no':'Someone already said No to this one.', 'not-in-draft':'Only titles in Claude\'s draft can be added here.'};
   const words = m => { const k = Object.keys(WORDS).find(w => String(m).includes(w)); return k ? WORDS[k] : 'Not saved: ' + m; };
@@ -203,19 +204,22 @@
     if (!st || rank() < 3) return null;
     const b = st.budget || {}, pct = b.cap ? Math.min(100, Math.round((b.spent || 0) / b.cap * 100)) : 0;
     const card = h('div',{class:'card'}, h('h2',null,'What Claude costs this month'));
-    card.append(h('p',null, h('b',null, money(b.spent || 0)), ' of your ' + money(b.cap || 0) + ' cap · ' + (b.calls || 0) + ' reads'),
+    const plan = b.plan != null ? b.plan : st.plan;
+    card.append(h('p',null, h('b',null, money(b.spent || 0)), ' of ' + money(b.cap || 0) + ' this month · ' + (b.calls || 0) + ' AI calls'),
       h('div',{class:'meter', role:'img', 'aria-label':pct + '% of the cap used', style:'height:8px;background:var(--line,#ddd);border-radius:4px'}, h('div',{style:'height:8px;border-radius:4px;background:var(--accent,#2f5d50);width:' + pct + '%'})),
-      h('p',{class:'small muted'}, 'Arrivals and reorder drafts are free (plain checks). Only reading receipt emails uses Claude, about a tenth of a cent each. At the cap it stops until next month.'));
+      h('p',{class:'small muted'}, (plan != null ? 'Your plan includes ' + money(plan) + ' of AI a month; you never pay Claude yourself or need a key. ' : '') +
+        'Every AI helper in the app counts here (Ask, reading photos and papers, note tidying, the phone line, these overnight drafts). Arrivals and reorder drafts are free plain checks. At the limit each helper switches to its by-hand way until the 1st; nothing stops working.'));
     if (rank() < 4) return card;
-    const cap = h('input',{type:'number', min:'0', max:'500', step:'1', value:String(st.cap), 'aria-label':'Monthly cap in dollars', style:'width:6em'});
+    const most = st.plan != null ? +st.plan : 500;
+    const cap = h('input',{type:'number', min:'0', max:String(most), step:'1', value:String(st.cap), 'aria-label':'Monthly AI limit in dollars', style:'width:6em'});
     const sw = k => { const c = h('input',{type:'checkbox', checked:(st.jobs || {})[k] !== false}); return [c, h('label',{class:'row small'}, c, ' ' + JOBS[k].ic + ' ' + JOBS[k].t)]; };
     const boxes = Object.keys(JOBS).map(sw);
     const save = h('button',{class:'btn sm',type:'button'}, 'Save');
     save.addEventListener('click', async () => {
       const p = {cap:+cap.value, jobs:Object.fromEntries(Object.keys(JOBS).map((k, n) => [k, boxes[n][0].checked]))};
-      if (!(p.cap >= 0 && p.cap <= 500)) return toast('The cap is $0 to $500 a month.');
+      if (!(p.cap >= 0 && p.cap <= most)) return toast('The limit is $0 to ' + money(most) + ' a month (what your plan includes).');
       if (!live()){ Object.assign(demo(), p); A.save(true); toast('Saved'); return redraw(); }
-      const {error} = await A.sb.rpc('ok_settings_set', {p}); if (error) toast(error.message); else { toast('Saved'); redraw(); }
+      const {error} = await A.sb.rpc('ok_settings_set', {p}); if (error) toast(WORDS[(String(error.message).match(/over-plan|bad-cap|owner-only/) || [])[0]] || error.message); else { toast('Saved'); redraw(); }
     });
     const run = h('button',{class:'btn ghost sm',type:'button'}, 'Run tonight\'s checks now');
     run.addEventListener('click', async () => {
@@ -229,8 +233,8 @@
         redraw();
       } finally { run.disabled = false; run.textContent = 'Run tonight\'s checks now'; }
     });
-    card.append(h('details',null, h('summary',null,'Owner: cap and nightly jobs'),
-      h('label',{class:'f'}, 'Monthly cap ($)', cap), ...boxes.map(b2 => b2[1]), h('div',{class:'row'}, save, run),
+    card.append(h('details',null, h('summary',null,'Owner: AI limit and nightly jobs'),
+      h('label',{class:'f'}, 'Monthly AI limit ($, up to your plan)', cap), ...boxes.map(b2 => b2[1]), h('div',{class:'row'}, save, run),
       h('p',{class:'small muted'}, 'Every night at about 1 AM. Claude never sends, orders, pays, refunds or changes tax settings; it only drafts for this list.')));
     return card;
   }

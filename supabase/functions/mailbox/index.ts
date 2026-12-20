@@ -17,6 +17,7 @@
 // The function only reads mail. It never sends, moves or deletes anything in the mailbox.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { AiCapError, metered } from "../_shared/aimeter.mjs";
 import { parsePrhAsn } from "./prh.js";
 
 const MODEL = Deno.env.get("IMPORT_MODEL") ?? "claude-opus-5-5";
@@ -85,7 +86,13 @@ async function aiOff(db: any): Promise<boolean> {
 async function aiRead(text: string): Promise<Notice | null> {
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
   if (!apiKey || !aiAllowed) return null;
-  const client = new Anthropic({ apiKey });
+  const client = metered(
+    new Anthropic({ apiKey }),
+    createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+      auth: { persistSession: false },
+    }),
+    "mailbox",
+  );
   // deno-lint-ignore no-explicit-any
   const params: any = {
     model: MODEL,
@@ -96,7 +103,17 @@ async function aiRead(text: string): Promise<Notice | null> {
     system: SYSTEM,
     messages: [{ role: "user", content: text.slice(0, 60000) }],
   };
-  const res = await client.beta.messages.create(params);
+  let res;
+  try {
+    res = await client.beta.messages.create(params);
+  } catch (e) {
+    // the month's AI budget is used up: stop reading other vendors' emails with AI until next month (PRH still read in code)
+    if (e instanceof AiCapError) {
+      aiAllowed = false;
+      return null;
+    }
+    throw e;
+  }
   const block = res.content.find(b => b.type === "text");
   if (!block) return null;
   // deno-lint-ignore no-explicit-any

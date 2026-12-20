@@ -689,7 +689,7 @@
           return;
         }
         // No AI (fact ai.help, Dec 18 2026): point to the lines of this tutorial that share the most words with the question.
-        if (A.ai && !A.ai.builtIn()) {
+        if (A.ai && !A.ai.ready()) {
           const ws = x =>
               String(x)
                 .toLowerCase()
@@ -705,8 +705,9 @@
           chat.push({
             role: 'assistant',
             content: best.length
-              ? 'This store runs without AI. The closest lines in this tutorial:\n' + best.join('\n')
-              : "This store runs without AI, and no line in this tutorial matches. Try the Ask screen, which searches every guide and the store's own know-how.",
+              ? A.ai.why() + '. The closest lines in this tutorial:\n' + best.join('\n')
+              : A.ai.why() +
+                ", and no line in this tutorial matches. Try the Ask screen, which searches every guide and the store's own know-how.",
           });
           return;
         }

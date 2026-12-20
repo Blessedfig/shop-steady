@@ -2,17 +2,9 @@
 // tests/claude-nightly-test.mjs runs them in Node: which emails are worth reading, the email text Claude sees, the
 // fixed answer shape, the checks on every field, and the cost of a call.
 
-// Dollars per million tokens (platform.claude.com pricing, checked Dec 20 2026). Unknown models cost as Sonnet,
-// so the cap is never under-counted.
-export const PRICES = {
-  'claude-haiku-5-5': [0.1, 0.5],
-  'claude-sonnet-5-5': [2, 10],
-  'claude-opus-5-5': [4, 20],
-};
-export function usd(model, inTok, outTok) {
-  const p = PRICES[model] || PRICES['claude-sonnet-5-5'];
-  return Math.round(((inTok || 0) * p[0] + (outTok || 0) * p[1]) / 1e6 * 1e6) / 1e6;
-}
+// Prices and cost live in one place for every AI call (supabase/functions/_shared/aimeter.mjs).
+import { PRICES, usd } from '../_shared/aimeter.mjs';
+export { PRICES, usd };
 
 // Receipts, order confirmations and invoices; not shipping notices, statements or marketing.
 const YES = /receipt|order confirm|your order|order #|order no|invoice|payment (received|confirmation)|thanks for (your )?(order|purchase)|purchase confirm/i;

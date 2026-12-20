@@ -32,7 +32,7 @@ ok('every field checked again: not-a-receipt, amount range, date range, made-up 
 
 assert.equal(usd('claude-haiku-5-5', 1_000_000, 0), 0.1);
 assert.equal(usd('claude-haiku-5-5', 2000, 200), 0.0003);
-assert.equal(usd('some-new-model', 1_000_000, 0), 2);
+assert.equal(usd('some-new-model', 1_000_000, 0), 4); // unknown models cost as Opus, so the cap is never under-counted
 ok('cost per call: Haiku $0.10/$0.50 per million; unknown models counted at Sonnet price');
 
 assert.equal(RECEIPT_SCHEMA.additionalProperties, false);

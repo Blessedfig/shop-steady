@@ -911,7 +911,7 @@
     );
   }
   function photoCard(c, cat, reload) {
-    if (!A.demo && A.ai && !A.ai.builtIn() && A.scanner) return scanCard(c, cat);
+    if (!A.demo && A.ai && !A.ai.ready() && A.scanner) return scanCard(c, cat);
     const status = h('p', { class: 'small', role: 'status' });
     const take = h(
       'button',
@@ -932,7 +932,7 @@
       take.disabled = true;
       status.textContent = 'Reading the spines… (about 20 seconds)';
       try {
-        if (!data && A.ai && !A.ai.builtIn()) throw new Error(A.ai.offLine('Reading shelf photos'));
+        if (!data && A.ai && !A.ai.ready()) throw new Error(A.ai.offLine('Reading shelf photos'));
         if (!data) data = await readPhoto(img, c.section);
         const n = addShelf(c, data, await small(img, 420));
         A.timing && A.timing.unit(data.spines.reduce((a, s) => a + (s.copies || 1), 0));

@@ -550,11 +550,27 @@
 
   // ---------- AI help: one store setting every AI feature checks (fact ai.help; the Edge Functions check it too) ----------
   const aiMode = () => { const v = get('ai.help'); return v === 'off' || v === 'own' ? v : 'built'; };
+  // The plan pays for the app's AI up to a monthly budget (supabase/functions/_shared/aimeter.mjs). When the server
+  // answers "ai-cap" this device remembers it for the rest of the month, so screens go straight to the by-hand way.
+  const month = () => new Date().toISOString().slice(0, 7), CAPKEY = 'shop-steady-ai-cap';
+  const capped = () => { try { return localStorage.getItem(CAPKEY) === month(); } catch(e){ return false; } };
+  const noNet = () => typeof navigator !== 'undefined' && navigator.onLine === false;
   A.ai = {
     mode: aiMode,
     builtIn: () => aiMode() === 'built',
+    // Built in AND reachable right now: online and inside this month's AI budget. Every AI button checks this, and
+    // every one of them has a by-hand way that works with no AI and no internet.
+    ready: () => aiMode() === 'built' && !noNet() && !capped(),
+    capped,
+    // why the by-hand way is showing, as the start of a sentence
+    why: () => aiMode() === 'built' && noNet() ? 'You\'re offline' : aiMode() === 'built' && capped() ? 'This month\'s AI help is used up' : 'This store runs without AI',
+    noteCap: () => { try { localStorage.setItem(CAPKEY, month()); } catch(e){} },
     // the plain line a screen shows in place of its AI button
-    offLine: what => (what ? what + ' uses AI, and this store runs without the app\'s AI. ' : 'This store runs without the app\'s AI. ') +
+    offLine: what => aiMode() === 'built' && noNet()
+      ? (what ? what + ' needs the internet. ' : '') + 'You\'re offline: do it by hand here, nothing is lost. It comes back when you\'re online.'
+      : aiMode() === 'built' && capped()
+      ? (what ? what + ' uses AI, and ' : '') + 'this month\'s AI help is used up (it comes back on the 1st). Do it by hand here; nothing is lost.'
+      : (what ? what + ' uses AI, and this store runs without the app\'s AI. ' : 'This store runs without the app\'s AI. ') +
       (aiMode() === 'own' ? 'Use your own AI on Connect your AI, or do it by hand here.' : 'Do it by hand here; nothing is lost.'),
     settingHref: '#/facts'
   };

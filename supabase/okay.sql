@@ -39,6 +39,10 @@ create table if not exists public.ok_settings (
   updated_by text
 );
 insert into public.ok_settings (id) values (1) on conflict (id) do nothing;
+-- The AI this store's plan pays for each month (Dec 20 2026: we supply Claude, priced into the subscription, so stores
+-- never need their own key). Set by us with the server key or SQL, never from the app; the owner's cap_usd can only be
+-- the same or lower. Every AI call in every Edge Function checks it (supabase/functions/_shared/aimeter.mjs).
+alter table public.ok_settings add column if not exists plan_usd numeric(8,2) not null default 25 check (plan_usd between 0 and 500);
 alter table public.ok_settings enable row level security;
 revoke all on public.ok_settings from anon, authenticated;
 
@@ -103,7 +107,8 @@ create or replace function public.ok_me() returns text language sql stable as $$
 -- this month (store time) so far, against the owner's cap
 create or replace function public.ok_budget() returns jsonb
 language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('cap', s.cap_usd, 'spent', round(coalesce(m.usd, 0), 2), 'left', greatest(0, round(s.cap_usd - coalesce(m.usd, 0), 2)),
+  select jsonb_build_object('cap', least(s.cap_usd, s.plan_usd), 'plan', s.plan_usd, 'spent', round(coalesce(m.usd, 0), 2),
+    'left', greatest(0, round(least(s.cap_usd, s.plan_usd) - coalesce(m.usd, 0), 2)),
     'calls', coalesce(m.n, 0), 'month', to_char(now() at time zone 'America/Chicago', 'YYYY-MM'))
   from public.ok_settings s
   left join (select sum(usd) as usd, count(*) as n from public.ai_spend
@@ -112,7 +117,7 @@ language sql stable security definer set search_path = public as $$
 
 create or replace function public.ok_settings_get() returns jsonb
 language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('cap', s.cap_usd, 'jobs', s.jobs, 'updated_at', s.updated_at, 'updated_by', s.updated_by, 'budget', public.ok_budget())
+  select jsonb_build_object('cap', least(s.cap_usd, s.plan_usd), 'plan', s.plan_usd, 'jobs', s.jobs, 'updated_at', s.updated_at, 'updated_by', s.updated_by, 'budget', public.ok_budget())
   from public.ok_settings s where s.id = 1 and public.role_rank(public.my_role()) >= 3 $$;
 
 create or replace function public.ok_settings_set(p jsonb) returns jsonb
@@ -121,6 +126,7 @@ declare j jsonb;
 begin
   if public.my_role() is distinct from 'owner' then raise exception 'owner-only'; end if;
   if p ? 'cap' and (p ->> 'cap')::numeric not between 0 and 500 then raise exception 'bad-cap'; end if;
+  if p ? 'cap' and (p ->> 'cap')::numeric > (select plan_usd from public.ok_settings where id = 1) then raise exception 'over-plan'; end if;
   select jobs into j from public.ok_settings where id = 1;
   if jsonb_typeof(p -> 'jobs') = 'object' then
     select j || coalesce(jsonb_object_agg(k, to_jsonb((p -> 'jobs' ->> k)::boolean)), '{}'::jsonb) into j
