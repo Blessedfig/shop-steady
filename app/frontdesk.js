@@ -322,7 +322,13 @@
     return String(t || '').toLowerCase().split(':')[0].replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w && !DUPSTOP.has(w) && !nm.has(w) && !/^\d{3,}$/.test(w)).join(' '); };
   const near = (a, b) => { if (Math.abs(a.length - b.length) > 2) return false; const d = Array.from({length:b.length + 1}, (_, j) => j);
     for (let i = 1; i <= a.length; i++){ let p = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++){ const t = d[j]; d[j] = Math.min(d[j] + 1, d[j-1] + 1, p + (a[i-1] === b[j-1] ? 0 : 1)); p = t; } } return d[b.length] <= 2; };
+  // Round 48 (zv225, council r102): "spy x family 12" and "13" were flagged as the same book. Different volume numbers
+  // with the rest of the title the same are different books ("12" = "012"; years and "x2" are not volumes).
+  const volsOf = t => (String(t || '').match(/(?<![\d.])\b\d{1,3}\b(?![\d.])/g) || []).map(Number);
+  const restOf = (t, name) => titleKey(String(t || '').replace(/(?<![\d.])\b\d{1,3}\b(?![\d.])/g, ' '), name);
   A.titlesAlike = (x, y) => { const a = titleKey(x.text, x.name), b = titleKey(y.text, y.name); if (!a || !b) return true;
+    const va = volsOf(x.text), vb = volsOf(y.text);
+    if (va.length && vb.length && !va.some(n => vb.includes(n)) && restOf(x.text, x.name) === restOf(y.text, y.name)) return false;
     if (a === b || a.includes(b) || b.includes(a) || near(a, b)) return true;
     const wb = new Set(b.split(' ')); return a.split(' ').some(w => w.length >= 4 && wb.has(w)); };
   const custMatch = (x, y) => y !== x && y.id !== x.id && y.site === x.site && y.status === 'new' &&
