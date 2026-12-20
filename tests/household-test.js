@@ -26,10 +26,15 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const m = await page.evaluate(() => { const H = SSApp.household;
       return { single: H.taxYear(2026, 60000, 0, 'single', 0).total, hoh: H.taxYear(2026, 60000, 0, 'hoh', 0).total, kid: H.taxYear(2026, 60000, 0, 'single', 1).total,
         mfj: H.taxYear(2026, 60000, 30000, 'mfj', 0).total, mfs: H.taxYear(2026, 60000, 0, 'mfs', 0).total + H.taxYear(2026, 0, 30000, 'mfs', 0).total,
+        owe: H.oweCost(10000, 0, 12, false).total, owePlan: H.oweCost(10000, 0, 12, true).total, wi: H.oweCost(0, 10000, 12, false).total, loan: H.loanCost(10000, 10, 12), card: H.cardCost(10000, 24, 12),
         pay: H.payoffMonths([{ b: 10000, apr: 0 }], 1000), never: H.payoffMonths([{ b: 10000, apr: 24 }], 100) }; });
     ok(m.hoh < m.single, tag + ': head of household pays less than single (' + Math.round(m.single - m.hoh) + ')');
     ok(m.single - m.kid >= 2200 && m.single - m.kid < 2260, tag + ': one child takes $2,200 off (plus a Wisconsin $700 exemption)');
     ok(m.mfs > m.mfj, tag + ': married separate costs more than joint');
+    ok(m.owe > 1400 && m.owe < 1480, tag + ': owing the IRS $10,000 a year costs about $1,430 (8% interest + 6% penalty): ' + Math.round(m.owe));
+    ok(m.owePlan < m.owe - 250, tag + ': a payment plan halves the penalty');
+    ok(Math.round(m.wi) === 2300, tag + ': Wisconsin a year: 12% for 3 months, 18% after, plus the 6.5% fee (' + Math.round(m.wi) + ')');
+    ok(Math.round(m.loan) === 1000 && m.card > 2600 && m.card < 2700, tag + ': loan and card costs (' + Math.round(m.loan) + ', ' + Math.round(m.card) + ')');
     ok(m.pay === 10 && m.never === null, tag + ': payoff months (10, and never when interest outruns the payment)');
 
     // B. screen
@@ -48,6 +53,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       const s = await txt(); ok(!/\bnull\b|NaN|undefined/.test(s), tag + ': ' + t + ' tab shows no null/NaN');
       if (OUT && tag === 'phone') await page.screenshot({ path: path.join(OUT, 'household-' + t.replace(/ /g, '-') + '.png'), fullPage: true }); }
     const w = await txt();
+    await page.getByRole('tab', { name: 'Taxes' }).click(); await page.waitForTimeout(250);
+    const tx = await txt(); ok(/What if I don't set the tax aside/.test(tx) && /Owe the IRS and Wisconsin/.test(tx) && /File on time, always/.test(tx) && /has to earn more than/.test(tx), tag + ': tax-as-working-capital card with the loan and card side by side');
+    await page.getByRole('tab', { name: 'What if' }).click(); await page.waitForTimeout(250);
     ok(/Rentals half booked/.test(w) && /Rentals 3\/4 booked/.test(w) && /Another child/.test(w) && /Store sales up 10%/.test(w), tag + ': what-ifs for rentals, growth and another child');
     ok(/Not tax, legal or benefits advice/.test(w), tag + ': marked general info');
 
