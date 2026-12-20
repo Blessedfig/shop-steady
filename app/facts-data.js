@@ -82,7 +82,7 @@
     'building.sqft_by_tax_use':['facts'],
     'building.shelf_ft':['compare'],
     'building.spaces':['compare'],
-    'hours.week':['handover','handbook','home'],
+    'hours.week':['handover','handbook','home','website'],
     'routines.open':['checklists','kiosk','handover','handbook'],
     'routines.close':['checklists','kiosk','handover','handbook'],
     'money.margin_target':['listorder','tobuy'],
