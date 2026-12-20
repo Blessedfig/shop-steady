@@ -3028,7 +3028,149 @@
       ],
       "where": "Plan your building for a bad day lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
       "prompt": "Afternoon. Camera C near the back of the shop. Walt stands by the back door holding a clipboard against his chest with one hand and pointing at the door with the other; curious: head tilted. June stands beside him holding a tablet in one hand and pointing with the other toward the back room; organized: confident half smile. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
-    }
+    },
+    {
+      "id": "sitcom-fivecs-1",
+      "size": "1536x1024",
+      "setting": "margot",
+      "cast": [
+        "margot",
+        "walt"
+      ],
+      "where": "How a lender judges you lesson, scene 1 (Cold open)",
+      "camera": "margot-A",
+      "storyboard": true,
+      "redraw_call": [
+        "margot",
+        [
+          "margot",
+          "walt"
+        ],
+        "Winter afternoon. Camera A, Margot's office. Margot: sitting in her chair behind the walnut desk, holding up one open hand with five fingers spread, counting, her other hand flat on the desk; warm but exacting: closed-mouth smile, eyebrows slightly up, glasses on. Walt: perched on the front edge of the front visitor chair, clutching an overflowing shoebox of crumpled receipts on his lap with both hands; nervous: eyebrows up, tight smile. Placement, left to right: Margot, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+      ]
+    },
+    {
+      "id": "sitcom-dscr-1",
+      "size": "1536x1024",
+      "setting": "margot",
+      "cast": [
+        "margot",
+        "june"
+      ],
+      "where": "DSCR lesson, scene 1 (Cold open)",
+      "camera": "margot-A",
+      "storyboard": true,
+      "redraw_call": [
+        "margot",
+        [
+          "margot",
+          "june"
+        ],
+        "Winter afternoon. Camera A, Margot's office. Margot: sitting behind the walnut desk, holding up a single blank sheet of paper in one hand and tapping it with a pen held in her other hand; teacherly: chin level, eyebrows up, mouth mid-word. June: sitting in the front visitor chair, holding her tablet up toward Margot with both hands, its screen facing Margot (we see the back of the tablet); quick and pleased: small sly smile, no pencil in her hair. Placement, left to right: Margot, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+      ]
+    },
+    {
+      "id": "sitcom-fundingpaths-1",
+      "size": "1536x1024",
+      "setting": "den",
+      "cast": [
+        "augustus",
+        "walt"
+      ],
+      "where": "True cost of money lesson, scene 1 (Cold open)",
+      "camera": "den-A",
+      "storyboard": true,
+      "redraw_call": [
+        "den-A",
+        [
+          "augustus",
+          "walt"
+        ],
+        "Winter evening. Camera A, Augustus's den facing the fireplace. Augustus: sits in wingback R by the globe, a crystal glass in one hand, peering over his reading glasses at the paper Walt holds out, his other hand resting on the chair arm; deadpan: flat face, one eyebrow raised. Walt: in wingback L, leaning toward Augustus, holding out one blank printed letter at arm's length in one hand, the other hand on his knee; pleased with himself: big grin, chest out. Placement, left to right: Walt, then Augustus. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+      ]
+    },
+    {
+      "id": "sitcom-buscredit-1",
+      "size": "1536x1024",
+      "setting": "den",
+      "cast": [
+        "augustus",
+        "sam"
+      ],
+      "where": "Building business credit lesson, scene 1 (Cold open)",
+      "camera": "den-A",
+      "storyboard": true,
+      "redraw_call": [
+        "den-A",
+        [
+          "augustus",
+          "sam"
+        ],
+        "Winter evening. Camera A, Augustus's den facing the fireplace. Augustus: sits in wingback R by the globe, holding up one old faded ledger page toward Sam in one hand, his other hand resting on the chair arm; fond: soft smile, eyes crinkled. Sam: sitting on a low footstool in front of wingback L, leaning in toward Augustus, a small notebook on his knee held open with one hand and a pen in the other; curious: eyebrows up, mouth slightly open. Placement, left to right: Sam, then Augustus. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+      ]
+    },
+    {
+      "id": "sitcom-persguar-1",
+      "size": "1536x1024",
+      "setting": "roscoe",
+      "cast": [
+        "roscoe",
+        "walt"
+      ],
+      "where": "Personal guarantees lesson, scene 1 (Cold open)",
+      "camera": "roscoe-A",
+      "storyboard": true,
+      "redraw_call": [
+        "roscoe",
+        [
+          "roscoe",
+          "walt"
+        ],
+        "Winter afternoon. Camera A, Roscoe's office. Roscoe: standing behind the glossy desk, leaning far across it, one finger pressed on a single line of a multi-page document lying at the front edge of the desk, his other hand flat on the desk; serious for once: no grin, eyebrows down, looking at Walt. Walt: sitting in the right client chair pulled up close to the desk, leaning forward, a pen frozen just above the document in one hand, his other hand on his knee; caught: eyes wide, mouth a small o. Placement, left to right: Roscoe, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+      ]
+    },
+    {
+      "id": "sitcom-mca-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june"
+      ],
+      "where": "Merchant cash advances lesson, scene 1 (Cold open)",
+      "camera": "shop-C",
+      "storyboard": true,
+      "redraw_call": [
+        "shop-C",
+        [
+          "walt",
+          "june"
+        ],
+        "Winter afternoon. Camera C, the counter. Walt: behind the counter, holding the store phone to his ear with one hand, his other hand reaching for a pen on the counter, his cream mug set down on the counter beside him; tempted: eyebrows high, half smile. June: standing beside him behind the counter, holding her tablet up toward Walt with both hands, its screen facing Walt (we see the back of the tablet); alarmed but calm: eyebrows drawn together, lips pressed, no pencil in her hair. Placement, left to right: Walt, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+      ]
+    },
+    {
+      "id": "sitcom-loanmeeting-1",
+      "size": "1536x1024",
+      "setting": "margot",
+      "cast": [
+        "margot",
+        "walt"
+      ],
+      "where": "Loan meeting lesson, scene 1 (Cold open)",
+      "camera": "margot-A",
+      "storyboard": true,
+      "redraw_call": [
+        "margot",
+        [
+          "margot",
+          "walt"
+        ],
+        "Winter afternoon. Camera A, Margot's office. Margot: sitting behind the walnut desk, holding open a neat green folder with tabbed pages in both hands; approving: warm closed-mouth smile, eyebrows up. Walt: standing in front of the desk beside the visitor chair, wearing a tie, both hands folded in front of him; proud: standing straight, chin up, small smile. Placement, left to right: Margot, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+      ]
+    },
+    {"id": "sitcom-shopcapital-1", "size": "1536x1024", "setting": "roscoe", "cast": ["roscoe", "june"], "where": "Is Shopify Capital a good deal lesson, scene 1 (Cold open)", "camera": "roscoe-A", "storyboard": true, "redraw_call": ["roscoe", ["roscoe", "june"], "Winter afternoon. Camera A, Roscoe's office. Roscoe: standing behind the glossy desk, leaning forward, holding a large round magnifying glass in one hand over the tablet June holds out, his other hand flat on the desk; judicious: one eyebrow raised, lips pursed, studying the screen. June: sitting in the right client chair pulled up close to the desk, leaning forward, holding her tablet out across the desk with both hands, its screen facing Roscoe (we see the back of the tablet); curious: eyebrows up, small hopeful smile, no pencil in her hair. Placement, left to right: Roscoe, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."]},
+    {"id": "sitcom-paycash-1", "size": "1536x1024", "setting": "den", "cast": ["augustus", "walt"], "where": "Why paying cash can be better lesson, scene 1 (Cold open)", "camera": "den-A", "storyboard": true, "redraw_call": ["den-A", ["augustus", "walt"], "Winter evening. Camera A, Augustus's den facing the fireplace. Augustus: sits in wingback R by the globe, holding up an old dented plain metal coffee can (no label) in one hand toward Walt, his other hand resting on the chair arm; dry and pleased: small closed-mouth smile, one eyebrow up. Walt: in wingback L, leaning toward Augustus, holding one plain blank letter in one hand on his knee, his other hand on the chair arm; surprised: eyebrows up, mouth open in a small o. Placement, left to right: Walt, then Augustus. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."]}
   ],
   "settings": {
     "shop": "A small-town Midwest (northern Wisconsin) brick-and-mortar shop: wood floors and counters, full wooden shelves, potted plants, a front window looking onto a little brick main street.",

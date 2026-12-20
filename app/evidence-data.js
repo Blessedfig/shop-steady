@@ -426,7 +426,7 @@
     ['shopsec','facts','Shopify: the store owner should not share their login with anyone, including staff; each user should have a unique staff account with specific permissions; two-step authentication is required for Shopify Payments.','Shopify Help Center, Account security','https://help.shopify.com/manual/your-account/account-security',2026,'Vendor help page','n/a','One login per person','official','direct','full text, Dec 8 2026','lesson:shopifyconnect'],
     ['shopperm','facts','Shopify lets the owner set each staff member\'s permissions, so each person sees only what their job needs.','Shopify Help Center, Setting staff account permissions','https://help.shopify.com/manual/your-account/staff-accounts/staff-permissions',2026,'Vendor help page','n/a','Per-person permissions','official','direct','page, Dec 8 2026','lesson:shopifyconnect'],
     ['shophid','facts','HID barcode scanners emulate a keyboard: pair in system settings, test by scanning into a text field; the on-screen keyboard is hidden while one is connected; one barcode per scan.','Shopify Help Center, HID barcode scanners','https://help.shopify.com/en/manual/sell-in-person/hardware/barcode-scanners/hid-scanners',2026,'Vendor help page','n/a','Scanner acts as a keyboard','official','direct','full text, Dec 8 2026','lesson:scanner']
-  ].concat((window.SSSecurityData && window.SSSecurityData.rows) || [], (window.SSEmergencyData && window.SSEmergencyData.rows) || []);   // round 26 records live in security-data.js
+  ].concat((window.SSSecurityData && window.SSSecurityData.rows) || [], (window.SSCapitalData && window.SSCapitalData.rows) || [], (window.SSEmergencyData && window.SSEmergencyData.rows) || []);   // round 26 records live in security-data.js
   // Cleaning and upkeep (Dec 6 2026): the sources live once in upkeep-data.js (shared with the services app), each read
   // on its own page; graded here as official guidance or a professional manual. Health-care and child-care guidance
   // carries to a store in direction (fit 'partly').
@@ -557,6 +557,7 @@
     'course:cash':{kind:'research', ids:['uscurrency','ilpolice','osha2009'], note:'Spotting fake bills and counting back are official guidance; keeping the drawer low and dropping cash to a safe is federal safety advice. Neither has been tested for how much it saves.'}
   };
   if (window.SSSecurityData) Object.assign(LINKS, window.SSSecurityData.links);
+  if (window.SSCapitalData){ Object.assign(LINKS, window.SSCapitalData.links); Object.assign(TOPICS, window.SSCapitalData.topic); }
   const RANKG = {solid:5, some:4, official:3, thin:2, industry:2, thumb:1, concept:1, myth:0};
   const LEVEL = {
     strong:['Strong evidence', 'Backed by solid studies.', 'calm'],
