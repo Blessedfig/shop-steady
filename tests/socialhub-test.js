@@ -21,6 +21,7 @@ ok(H.access(hub, 'staff', [null, 'Tablet', 'SAM@x.com']).see, 'matched by sign-i
 hub.mgrs = 'see'; ok(H.access(hub, 'manager', []).see && !H.access(hub, 'manager', []).reply, 'managers: see only');
 hub.mgrs = 'none'; ok(!H.access(hub, 'manager', ['Kim']).see, 'managers kept out unless named');
 hub.on = false; ok(!H.access(hub, 'staff', ['Sam Lee']).see && H.access(hub, 'owner', []).see, 'hub off: only the owner');
+ok(H.profileUrl('twitch', 'blessedfig') === 'https://www.twitch.tv/blessedfig' && H.VIDEO.every(([k, , u]) => H.NETS[k] && /^https:\/\//.test(u)), 'Twitch and the video/live pages');
 ok(H.profileUrl('instagram', '@blessedfig') === 'https://www.instagram.com/blessedfig/' && H.profileUrl('tiktok', 'fig') === 'https://www.tiktok.com/@fig', 'handles become addresses');
 ok(H.profileUrl('facebook', 'facebook.com/blessedfig') === 'https://facebook.com/blessedfig' && H.profileUrl('google', 'http://g.page/fig') === 'https://g.page/fig', 'addresses kept (and made https)');
 ok(H.profileUrl('google', '@fig') === '' && H.profileUrl('instagram', 'bad name!') === '' && H.profileUrl('facebook', 'javascript:alert(1)') === '', 'junk refused');
@@ -63,7 +64,7 @@ ok(H.replyStart('thanks', '@kim.reads') === 'Thank you, Kim! That means a lot to
 
     await go('owner', '#/socialhub');
     let t = await txt();
-    ok(/This week/.test(t) && /Comments to answer \(3\)/.test(t) && /Your accounts/.test(t) && /Ready to go out/.test(t) && /Ideas to post/.test(t) && /Best this month/.test(t), tag + ': owner sees every part with sample numbers');
+    ok(/This week/.test(t) && /Comments to answer \(3\)/.test(t) && /Your accounts/.test(t) && /Ready to go out/.test(t) && /Ideas to post/.test(t) && /Video and going live/.test(t) && /Best this month/.test(t), tag + ': owner sees every part with sample numbers');
     ok(/4\.2K/.test(t) && /Owner controls/.test(t), tag + ': followers and the owner controls');
     if (OUT) await page.screenshot({ path: path.join(OUT, 'socialhub-' + tag + '-owner.png'), fullPage: true });
     // answer a comment with a starting line

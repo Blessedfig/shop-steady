@@ -4,10 +4,12 @@ Every social account in one spot, for whoever runs the store's social media. Own
 
 ## Works with no setup
 - This week: posts out vs the weekly goal, posts waiting for an OK, posts ready to go out.
-- An Open button for each account (Facebook, Instagram, Pinterest, Google Business Profile, TikTok, YouTube) once the
+- An Open button for each account (Facebook, Instagram, Pinterest, Google Business Profile, TikTok, YouTube, Twitch) once the
   owner pastes its address or @name under Owner controls, plus a Messages button that opens Meta's inbox.
 - Ready to go out: share or copy posts the owner already OK'd.
 - Ideas to post from the calendar and the social quests.
+- Video and going live: upload/live pages for TikTok, Facebook, Instagram, YouTube and Twitch (store camera or OBS
+  streams with each network's own key; keys never go in the app).
 
 ## Live numbers and answering comments (one-time setup)
 1. Connect the accounts once: Social posts > Accounts > Advanced (same tokens as one-tap posting).

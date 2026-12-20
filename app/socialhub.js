@@ -30,8 +30,18 @@
     pinterest:{t:'Pinterest', ic:'📌', live:true, base:'https://www.pinterest.com/'},
     google:   {t:'Google Business Profile', ic:'📍', base:'', tip:'Reviews here count more for local search than posts do. Answer every review.'},
     tiktok:   {t:'TikTok', ic:'🎵', base:'https://www.tiktok.com/@'},
-    youtube:  {t:'YouTube', ic:'▶️', base:'https://www.youtube.com/@'}
+    youtube:  {t:'YouTube', ic:'▶️', base:'https://www.youtube.com/@'},
+    twitch:   {t:'Twitch', ic:'🟣', base:'https://www.twitch.tv/'}
   };
+  // Video and going live (Christian set up a Wi-Fi store camera, Dec 20 2026, for TikTok/Facebook videos and Twitch
+  // streams). Each network's own upload or live page; the camera or OBS streams there with the key the network gives.
+  const VIDEO = [
+    ['tiktok','Post a video','https://www.tiktok.com/tiktokstudio/upload'],
+    ['facebook','Post a reel or go live','https://www.facebook.com/live/producer'],
+    ['instagram','Post a reel','https://www.instagram.com/'],
+    ['youtube','Upload or go live','https://studio.youtube.com/'],
+    ['twitch','Go live','https://dashboard.twitch.tv/stream-manager']
+  ];
   const DEF = () => ({on:true, goal:4, mgrs:'reply', team:[], links:{}, done:[], seen:null});
   function hubOf(st){ const x = st.hub = Object.assign(DEF(), st.hub || {}); x.team = x.team || []; x.links = x.links || {}; x.done = x.done || []; return x; }
 
@@ -107,7 +117,7 @@
   const firstName = who => { const s = String(who || '').replace(/^@/, '').trim(); const f = s.split(/[ ._]/)[0]; return f && f.length < 25 ? f.charAt(0).toUpperCase() + f.slice(1) : 'there'; };
   const replyStart = (k, who) => (REPLIES[k] ? REPLIES[k][1] : '').replace('{name}', firstName(who));
 
-  const api = {NETS, DEF, hubOf, profileUrl, access, weekStart, weekCount, openComments, best, ideas, REPLIES, replyStart, firstName};
+  const api = {NETS, VIDEO, DEF, hubOf, profileUrl, access, weekStart, weekCount, openComments, best, ideas, REPLIES, replyStart, firstName};
   if (typeof module !== 'undefined' && module.exports){ module.exports = api; return; }
 
   // ================= the screen =================
@@ -260,6 +270,16 @@
     return box;
   }
 
+  function videoCard(){
+    const x = hub(), on = VIDEO.filter(([k]) => x.links[k] || (feed && feed.nets && feed.nets[k] && feed.nets[k].ok));
+    const list = on.length ? on : VIDEO;
+    return h('div',{class:'card'}, h('h2',null,'🎥 Video and going live'),
+      hint('Short videos reach the most new people right now. Film one thing at a time: unboxing a delivery, a staff pick in 30 seconds, the shop at opening. Keep faces of customers and kids out unless they said yes.'),
+      h('div',{class:'row'}, list.map(([k, t, url]) => h('a',{class:'btn ghost sm',href:url,target:'_blank',rel:'noopener'}, NETS[k].ic + ' ' + NETS[k].t + ': ' + t))),
+      hint('Going live: put it on the store calendar first, so it shows under Ideas and people can be told. The store camera or OBS streams with the stream key each network gives you; keep keys out of the app and off shared notes.'),
+      A.viewOn('calendar') ? h('a',{class:'btn sm',href:'#/calendar'},'📅 Plan a live stream') : null);
+  }
+
   // ---------- owner controls ----------
   let logins = null; // [{email, role, name}] from the database, owner only
   function controlsCard(){
@@ -319,7 +339,7 @@
     v.append(bar);
     if (feedErr) v.append(h('div',{class:'card soft'}, h('p',{class:'small'}, '⚠️ ' + feedErr)));
     if (a.controls && !hub().on) v.append(h('div',{class:'card soft'}, h('p',{class:'small'},'The hub is off for everyone but you. Turn it on under Owner controls.')));
-    v.append(weekCard(), accountsCard(), commentsCard(), readyCard(), ideasCard(), postsCard());
+    v.append(weekCard(), accountsCard(), commentsCard(), readyCard(), ideasCard(), videoCard(), postsCard());
     if (a.controls) v.append(controlsCard());
     if (tried !== site() && !loading && (A.demo || live())){ tried = site(); load().then(() => { if (v.isConnected) A.route(); }); }
   }
@@ -342,7 +362,7 @@
   A.socialHub = {access:can, mayPostNoOk:() => S().tier !== 'owner' && can().post, hubOf, profileUrl};
   // The one button on a Front desk home, only for the people the owner named.
   if (A.tileGate) A.tileGate.socialhub = () => can().see;
-  if (A.addScreenTips) A.addScreenTips({socialhub:'This week at the top, then comments to answer, every account, posts ready to share, ideas, and what did best.'});
+  if (A.addScreenTips) A.addScreenTips({socialhub:'This week at the top, then every account, comments to answer, posts ready to share, ideas, video and going live, and what did best.'});
   if (window.SSAreas && SSAreas.needs){
     SSAreas.needs.push(() => { if (!A.viewOn('socialhub') || !can().reply) return []; const s = hub().seen; const n = s ? s.open : 0;
       return n ? [{t:n + ' comment' + (n > 1 ? 's' : '') + ' on social media to answer', href:'#/socialhub', area:'grow'}] : []; });
