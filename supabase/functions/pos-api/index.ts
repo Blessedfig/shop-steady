@@ -19,7 +19,11 @@
 //   {action:"track"}  -> open special orders by stage, alarms first (PAID but never ordered, late, not told, not picked up).
 //   {action:"order", id}  -> one order for the Return/exchange guide: items with what's still returnable, how it was paid,
 //        age, open returns, the store's return-days rule. Read-only; no customer name/phone/email.
-//   {action:"opened", checks}  -> the "Ready to open?" result, kept (last 60) for the owner. No customer data.
+//   {action:"health"}  -> what "Ready to open?" checks by itself on the server side: the Shopify link (a tiny call with the
+//        store's token) and when stock counts last synced, today's opening checklist and schedule (shared area 'shifts'),
+//        the desk station's last sign of life ('posdesk'.seen), the last nightly backup ('backupran'). Read-only.
+//   {action:"opened", checks, st?}  -> the "Ready to open?" result (st = green/yellow/red per item), kept (last 60) for
+//        the owner. No customer data.
 //   {action:"guide-ev", g, s, k, d}  -> one "Help me" event (start/step/stuck/done) for the Where-people-get-stuck map.
 //   {action:"move", id, to:"paid"|"ordered"|"here"|"told"|"picked"|"cancel", ref?, why?}  -> moves one order along.
 // Billing: Shopify bills App Store plans (Managed Pricing, plan names "Special orders" / "Pro"). POS_BILLING=on makes
@@ -99,7 +103,7 @@ Deno.serve(async (req) => {
       return WB.planOf(subs, "free");
     } catch (_) { return "free"; }
   }
-  const NEEDS: Record<string, string> = { "guide-ev": "stock", order: "quote", opened: "stock", quote: "quote", save: "quote", track: "track", move: "track", stock: "stock", summary: "stock", plan: "stock" };
+  const NEEDS: Record<string, string> = { health: "stock", "guide-ev": "stock", order: "quote", opened: "stock", quote: "quote", save: "quote", track: "track", move: "track", stock: "stock", summary: "stock", plan: "stock" };
   const myPlan = await plan();
   if (NEEDS[action] && !WB.allows(myPlan, NEEDS[action])) return json({ error: "plan", plan: myPlan, needs: NEEDS[action] === "quote" ? "pro" : "orders" }, 402);
   if (action === "plan") return json({ plan: myPlan, t: WB.PLANS[myPlan].t, has: WB.PLANS[myPlan].has, plans: WB.PLANS });
@@ -270,10 +274,45 @@ Deno.serve(async (req) => {
     return (out as any).error ? json(out, 409) : json(out);
   }
 
+  if (action === "health") {
+    // deno-lint-ignore no-explicit-any
+    const doc = async (key: string) => ((await admin.from("app_docs").select("data").eq("key", key).maybeSingle()).data?.data ?? null) as any;
+    const [sh, desk, bk, sync, tok] = await Promise.all([doc("shifts"), doc("posdesk"), doc("backupran"),
+      admin.from("shopify_sync_log").select("at,ok").eq("ok", true).order("at", { ascending: false }).limit(1),
+      admin.from("shopify_conn").select("access_token").eq("id", 1).single()]);
+    // Shopify: one tiny call with the store's own token proves the link still works
+    const shopify: { ok: boolean; name?: string; why?: string; syncAt?: string } = { ok: false };
+    if (!tok.data?.access_token) shopify.why = "The app isn't connected to Shopify yet.";
+    else {
+      try {
+        const r = await fetch(`https://${who.shop}/admin/api/2026-10/graphql.json`, { method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": tok.data.access_token },
+          body: JSON.stringify({ query: "{ shop { name } }" }), signal: AbortSignal.timeout(6000) });
+        const j = await r.json();
+        if (j?.data?.shop?.name) { shopify.ok = true; shopify.name = clip(j.data.shop.name, 60); }
+        else shopify.why = r.status === 401 || r.status === 403 ? "Shopify turned the app's key down." : "Shopify didn't answer the app.";
+      } catch (_) { shopify.why = "Shopify didn't answer the app in time."; }
+    }
+    const last = (sync.data ?? [])[0];
+    if (last?.at) shopify.syncAt = new Date(last.at).toISOString();
+    // today's opening checklist and schedule from the app's shared 'shifts' area (main location)
+    const site = "main", lists = sh?.lists?.[site] ?? null, checks = sh?.checks?.[site + ":" + today] ?? {};
+    // no list of their own yet = the app's standard list for the business type (only the app knows its length)
+    const open: string[] = Array.isArray(lists?.open) ? lists.open : [];
+    const listOut = { total: open.length, std: !!sh && !lists, done: Object.keys(checks).filter((k) => /^open\d+$/.test(k) && checks[k]).length };
+    const first = (n: unknown) => clip(String(n ?? "").split(/\s+/)[0], 20);
+    const hm = (t: string) => { const [a, b] = String(t || "0:0").split(":").map(Number); return (a % 12 || 12) + (b ? ":" + String(b).padStart(2, "0") : "") + (a < 12 ? "am" : "pm"); };
+    // deno-lint-ignore no-explicit-any
+    const todays = ((sh?.sched?.[site] ?? []) as any[]).filter((x) => x && x.date === today).sort((a, b) => String(a.start).localeCompare(String(b.start)));
+    const sched = { n: todays.length, lines: todays.slice(0, 6).map((x) => (first(x.who) || "Open shift") + " " + hm(x.start) + "–" + hm(x.end)) };
+    return json({ at: new Date().toISOString(), shopify, list: listOut, sched,
+      desk: { used: !!desk, seen: desk?.seen ? String(desk.seen) : "" }, backup: { at: bk?.at ? String(bk.at) : "" } });
+  }
+
   if (action === "opened") {
     const ch = body.checks && typeof body.checks === "object" ? body.checks : {};
     const rec = { at: new Date().toISOString(), by: "POS staff " + clip(who.sub, 30), device: clip(body.device, 60),
-      internet: !!ch.internet, printer: ch.printer == null ? null : !!ch.printer, scanner: ch.scanner == null ? null : !!ch.scanner, reader: ch.reader == null ? null : !!ch.reader, drawer: ch.drawer == null ? null : !!ch.drawer, note: clip(body.note, 200) };
+      internet: !!ch.internet, printer: ch.printer == null ? null : !!ch.printer, scanner: ch.scanner == null ? null : !!ch.scanner, reader: ch.reader == null ? null : !!ch.reader, drawer: ch.drawer == null ? null : !!ch.drawer, note: clip(body.note, 200),
+      st: Object.fromEntries(Object.entries(body.st && typeof body.st === "object" ? body.st : {}).filter(([k, v]) => /^[a-z]{2,12}$/.test(k) && ["ok", "warn", "bad", "hand", "wait"].includes(String(v))).slice(0, 20)) };
     for (let i = 0; i < 4; i++) {
       const { data: row } = await admin.from("app_docs").select("data,version").eq("key", "posopen").maybeSingle();
       const doc = (row?.data ?? { list: [] }) as { list: unknown[] };

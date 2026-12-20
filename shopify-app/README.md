@@ -15,8 +15,14 @@ Five buttons, an order-screen guide that sit on the Shopify POS home screen, plu
   to tap per item ("return all" in one list, since POS has no select-all), where the money will go, warnings (gift card,
   two payments, past the store's return days, an open return), and for an exchange on Basic: refund to store credit,
   then a new sale. It never moves money; staff finish on Shopify's screens.
-- **Ready to open?**: internet, card reader, scanner, receipt printer (test slip), cash drawer, each with the fix.
-  The last result shows on the admin page.
+- **Ready to open?**: checks itself the moment it opens and shows green (good), yellow (look when you can) or red
+  (fix before customers) on each thing, with the fix. By itself: internet, how fast the server answers, the Downtown
+  Stube server, the Shopify link and how fresh the app's stock counts are, receipt printers (POS says which are
+  connected), whether a Bluetooth scanner is paired, today's opening checklist and schedule, the desk station, the last
+  backup (owner item; never holds up opening). By hand, because Shopify tells apps nothing about them: the card reader,
+  the cash drawer actually opening, and one real scan. Greens fold into one box; "Check again" reruns everything.
+  The last result (with each color) shows on the admin page. Backups show once `nightly-backup` runs (it now stamps
+  `backupran`); the desk station shows once the Desk screen stamps `posdesk.seen`.
 - **Help me**: staff say (iPad keyboard 🎤) or tap what they need: "order a book for a guest", "gift card", "check out",
   "look up", "return"… Each step shows a simplified picture of the POS screen with the button circled
   (`app/posguide-art/`, drawn by `node tools/posguide-art.js`), what to tap, and "I'm stuck" tips. POS apps can't

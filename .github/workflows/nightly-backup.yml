@@ -63,3 +63,14 @@ jobs:
           git clone -q --depth 1 "https://x-access-token:${T}@github.com/Blessedfig/fig-backup.git" fb
           mkdir -p fb/db && cp "$NAME" fb/db/ && ls -1t fb/db/*.enc | tail -n +61 | xargs -r rm
           cd fb && git add -A db && git -c user.name="Stube backup" -c user.email="backup@users.noreply.github.com" commit -qm "Nightly database backup" && git push -q
+      - name: Tell the app the backup ran (shows on "Ready to open?")
+        if: steps.ready.outputs.ok == 'yes'
+        env:
+          U: ${{ secrets.SUPABASE_URL }}
+          K: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          at=$(date -u +%FT%TZ)
+          curl -fsS -X POST "${U%/}/rest/v1/app_docs?on_conflict=key" -H "apikey: $K" -H "Authorization: Bearer $K" \
+            -H "Content-Type: application/json" -H "Prefer: resolution=merge-duplicates,return=minimal" \
+            -d "{\"key\":\"backupran\",\"data\":{\"at\":\"$at\",\"file\":\"$NAME\"},\"updated_by\":\"nightly-backup\"}" \
+            || echo "::warning::Couldn't mark the backup in the app (the backup itself is saved)."

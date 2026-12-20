@@ -37,7 +37,7 @@ globalThis.Deno = { env: { get: k => ENV[k] }, serve: fn => { handler = fn; } };
 const realFetch = globalThis.fetch;
 let SUBS = [];
 globalThis.fetch = async url => {
-  if (String(url).includes('/admin/api/')) return { json: async () => ({ data: { currentAppInstallation: { activeSubscriptions: SUBS },
+  if (String(url).includes('/admin/api/')) return { status: 200, json: async () => ({ data: { shop: { name: 'The Blessed Fig Tree' }, currentAppInstallation: { activeSubscriptions: SUBS },
     order: { name: '#1050', createdAt: '2026-12-01T10:00:00Z', displayFinancialStatus: 'PAID', returns: { nodes: [] },
       lineItems: { nodes: [{ title: 'Dune', variantTitle: 'Default Title', quantity: 2, refundableQuantity: 1, originalUnitPriceSet: { shopMoney: { amount: '10.00' } } }] },
       transactions: [{ kind: 'SALE', status: 'SUCCESS', gateway: 'cash', amountSet: { shopMoney: { amount: '21.10' } } }, { kind: 'SALE', status: 'FAILURE', gateway: 'shopify_payments', amountSet: { shopMoney: { amount: '21.10' } } }] } } }) };
@@ -127,6 +127,22 @@ ok((await call({ action: 'order', id: '' })).status === 400, 'order without an i
 r = await call({ action: 'opened', checks: { internet: true, reader: false }, device: 'Counter iPad' });
 const po = DB.app_docs.find(x => x.key === 'posopen');
 ok(r.j.ok && po && po.data.list[0].reader === false && po.data.list[0].printer === null && po.data.list[0].device === 'Counter iPad', 'opening check saved for the owner (unchecked stays empty)');
+r = await call({ action: 'opened', checks: { internet: true }, st: { printer: 'bad', backup: 'warn', 'x y': 'ok', list: 'evil' } });
+ok(r.j.ok && JSON.stringify(po.data.list[0].st) === '{"printer":"bad","backup":"warn"}', 'opening check keeps the green/yellow/red per item (only known words)');
+// self-check from the server side
+const tday = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+DB.shopify_sync_log = [{ at: '2026-12-21T14:40:00Z', ok: true }];
+DB.app_docs.push({ key: 'shifts', version: 1, data: { v: 1, team: { main: [] }, lists: {}, checks: { ['main:' + tday]: { open0: true, open2: true, close0: true } },
+  sched: { main: [{ id: 'a', date: tday, start: '14:00', end: '19:00', who: 'Sam Lee' }, { id: 'b', date: tday, start: '10:00', end: '15:30', who: 'June Park' }, { id: 'c', date: '2020-01-01', start: '10:00', end: '11:00', who: 'Old' }] } } });
+DB.app_docs.push({ key: 'backupran', version: 1, data: { at: '2026-12-21T08:00:00Z' } });
+r = await call({ action: 'health' });
+ok(r.status === 200 && r.j.shopify.ok && r.j.shopify.name === 'The Blessed Fig Tree' && r.j.shopify.syncAt === '2026-12-21T14:40:00.000Z', 'health: Shopify link checked live + last stock sync');
+ok(r.j.list.std && r.j.list.done === 2 && r.j.sched.n === 2 && r.j.sched.lines.join('|') === 'June 10am–3:30pm|Sam 2pm–7pm', 'health: standard opening list with 2 ticked, today\'s shifts by first name in time order');
+ok(r.j.backup.at === '2026-12-21T08:00:00Z' && r.j.desk.used === false && !/Lee|Park/.test(JSON.stringify(r.j)), 'health: last backup, no desk station yet, first names only');
+DB.shopify_conn[0].access_token = '';
+r = await call({ action: 'health' });
+ok(!r.j.shopify.ok && /isn't connected/.test(r.j.shopify.why), 'health: no Shopify token = not connected, said plainly');
+DB.shopify_conn[0].access_token = 'shpat_x';
 // ---------- plans (billing on, like an App Store store) ----------
 ENV.POS_BILLING = 'on'; DB.shopify_conn[0].access_token = 'shpat_x';
 SUBS = [{ name: 'Special orders', status: 'ACTIVE' }];

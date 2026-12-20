@@ -67,8 +67,13 @@
         (x.needBy ? ' · needs it by ' + esc(x.needBy) : '') + '<br><span class="muted">' + (x.pick ? esc(x.pick.t) + ' · costs ' + money(x.pick.cost) + (x.pick.margin != null ? ' · ' + Math.round(x.pick.margin * 100) + '% margin' : '') + (x.pick.at ? ' · here about ' + esc(x.pick.at) : '') : 'no source picked') +
         (x.via ? ' · from ' + esc(x.via) : '') + '</span>' + (x.pick && x.pick.margin != null && x.pick.margin < 0.5 ? ' <span class="warn">under 50%</span>' : '') + '</div>').join('');
       const al = (j.alarms || []).map(x => '<div class="item"><b>' + esc(x.title) + '</b>' + (x.name ? ' for ' + esc(x.name) : '') + ' · ' + esc(x.stageT) + '<br>' + x.alarms.map(a => '<span class="' + (a.level === 'red' ? 'red' : 'amber') + '">' + esc(a.t) + '</span>').join('<br>') + '</div>').join('');
-      const op = j.opened, bad = op ? ['internet','reader','scanner','printer','drawer'].filter(k => op[k] === false) : [];
-      const opLine = op ? '<p class="' + (bad.length ? 'red' : 'muted') + '">Last "Ready to open?" check: ' + esc(new Date(op.at).toLocaleString()) + (op.device ? ' on ' + esc(op.device) : '') + (bad.length ? ' · problem: ' + esc(bad.join(', ')) : ' · all OK') + '</p>' : '';
+      // newer checks carry a green/yellow/red status per item (st); older ones only yes/no
+      const OPN = {internet:'internet', speed:'internet speed', server:'server', shopify:'Shopify link', reader:'card reader', scanner:'scanner', printer:'printer', drawer:'cash drawer', list:'opening checklist', sched:'schedule', desk:'desk station', backup:'backups'};
+      const op = j.opened, st = op && op.st && Object.keys(op.st).length ? op.st : null;
+      const bad = op ? (st ? Object.keys(st).filter(k => st[k] === 'bad') : ['internet','reader','scanner','printer','drawer'].filter(k => op[k] === false)) : [];
+      const look = st ? Object.keys(st).filter(k => st[k] === 'warn' || st[k] === 'hand') : [];
+      const nm = ks => esc(ks.map(k => OPN[k] || k).join(', '));
+      const opLine = op ? '<p class="' + (bad.length ? 'red' : 'muted') + '">Last "Ready to open?" check: ' + esc(new Date(op.at).toLocaleString()) + (op.device ? ' on ' + esc(op.device) : '') + (bad.length ? ' · problem: ' + nm(bad) : ' · nothing red') + (look.length ? '<br><span class="amber">To look at: ' + nm(look) + '</span>' : '') + '</p>' : '';
       box.innerHTML = opLine + (al ? '<h2>Special orders that need someone (' + j.alarms.length + ')</h2>' + al : '') + '<h2>Customer orders waiting for your OK (' + (j.open || []).length + ')</h2>' + (rows || '<p class="muted">Nothing waiting.</p>') +
         '<p class="muted">Last 30 days: ' + j.last30.asked + ' asked, ' + j.last30.declined + ' said no.</p><p><a class="btn" href="#" data-go2="wantbook">Approve in Downtown Stube</a></p>';
       box.querySelector('[data-go2]').addEventListener('click', e => { e.preventDefault(); window.open(APP + '#/wantbook', '_blank', 'noopener'); });

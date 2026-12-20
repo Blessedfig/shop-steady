@@ -4,5 +4,5 @@ import { render } from 'preact';
 
 export default async () => { render(<Tile />, document.body); };
 function Tile() {
-  return <s-tile heading="Ready to open?" subheading="Internet, card reader, scanner, printer" onClick={() => shopify.action.presentModal()} />;
+  return <s-tile heading="Ready to open?" subheading="Checks itself: internet, Shopify, printer, scanner, today" onClick={() => shopify.action.presentModal()} />;
 }
