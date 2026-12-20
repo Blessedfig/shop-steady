@@ -147,6 +147,22 @@
       ),
     );
   };
+  // council r91: the count-in warning lives outside the drawing, so a redraw can't wipe it (keyed to the counted total)
+  let inOffState = null;
+  // council r91: "Picked up where you left off" only for a draft from before this page load or from before leaving the
+  // drawer screen, never after a redraw of the same screen
+  const oldDrafts = new Set();
+  const markDrafts = () => {
+    try {
+      Object.keys(localStorage)
+        .filter(k => k.startsWith('ss-till-'))
+        .forEach(k => oldDrafts.add(k));
+    } catch (e) {}
+  };
+  markDrafts();
+  window.addEventListener('hashchange', e => {
+    if (/#\/till/.test(e.oldURL || '') && !/#\/till/.test(location.hash)) markDrafts();
+  });
   let closingIn = false; // round 25 (council r45): a count-in made at closing because nobody counted in
   let justFinished = null; // the shift just counted out: its result gets the focus once (round 23, zv124)
   const DENOMS = [
@@ -381,7 +397,8 @@
       f.querySelectorAll('input[name]').forEach(i => i.value !== '' && (d[i.name] = i.value));
       (extra || []).forEach(i => i.value !== '' && (d['x:' + i.name] = i.value));
       try {
-        localStorage.setItem(draft, JSON.stringify(d));
+        if (Object.keys(d).length) localStorage.setItem(draft, JSON.stringify(d));
+        else localStorage.removeItem(draft); // council r91: an empty draft is nothing to pick up
       } catch (e) {}
     };
     (extra || []).forEach(i => i.addEventListener('input', keep));
@@ -431,11 +448,12 @@
       onDone(calc(), c);
     });
     const was = draft && loadDraft(draft);
-    if (was) {
+    if (was && Object.keys(was).length) {
       f.querySelectorAll('input[name]').forEach(i => was[i.name] != null && (i.value = was[i.name]));
       (extra || []).forEach(i => was['x:' + i.name] != null && (i.value = was['x:' + i.name]));
       calc();
-      f.prepend(h('p', { class: 'msg' }, 'Picked up where you left off. Check the numbers, then carry on.'));
+      if (oldDrafts.has(draft))
+        f.prepend(h('p', { class: 'msg' }, 'Picked up where you left off. Check the numbers, then carry on.'));
     }
     return f;
   }
@@ -700,11 +718,12 @@
         inOffMsg = h('p', { role: 'alert' }),
         inOff = h(
           'div',
-          { class: 'msg warn inoff', hidden: true },
+          { class: 'msg warn inoff', hidden: true, 'data-keepopen': 'inoff' },
           inOffMsg,
           h('label', { class: 'f' }, 'What happened? (optional, the owner sees this)', inNote),
         );
-      const showOff = t => {
+      const showOff = (t, tot) => {
+        inOffState = { tot, t };
         inOff.hidden = false;
         inOffMsg.textContent = '';
         setTimeout(() => {
@@ -731,6 +750,7 @@
                     ' out, put it in its envelope for the owner, then count ' +
                     money(want) +
                     '.',
+                  tot,
                 );
               }
               if (Math.abs(tot - want) > 0.004 && inWarned !== tot) {
@@ -743,6 +763,7 @@
                     '. Check each box and count again. Tap Start my drawer again to keep ' +
                     money(tot) +
                     '.',
+                  tot,
                 );
               }
               st.sessions.push({
@@ -759,6 +780,7 @@
                 ...(closingIn ? { closingIn: true } : {}),
                 ...(inNote.value.trim() ? { inNote: inNote.value.trim().slice(0, 200) } : {}),
               });
+              inOffState = null;
               closingIn = false;
               dropDraft(inDraft);
               if (A.autoTick) A.autoTick('open', /drawer in|count .*\bin\b/i, me.n);
@@ -773,7 +795,7 @@
                   : Math.abs(tot - want) > 0.004
                     ? 'Started. It is ' +
                       money(Math.abs(tot - want)) +
-                      (tot > want ? ' over' : ' short') +
+                      (tot > want ? ' more than' : ' less than') +
                       " what should be there. It's on the drawer record the owner sees" +
                       (inNote.value.trim() ? ', with your note.' : '.')
                     : 'Drawer started. It matches.',
@@ -790,6 +812,24 @@
           b = f && f.querySelector('button[type=submit]');
         if (b) f.insertBefore(inOff, b);
         if (inNote.value) inOff.hidden = false;
+        // council r91: put the warning back after any redraw while the count is the same; any change to a count clears it
+        const nowTot = () => {
+          let t = 0;
+          DENOMS.forEach(([k, v]) => (t += (+((f.elements[k] || {}).value || 0) || 0) * v));
+          return r2(t);
+        };
+        if (f && inOffState && Math.abs(inOffState.tot - nowTot()) < 0.005) {
+          inWarned = inOffState.tot;
+          inOff.hidden = false;
+          inOffMsg.textContent = inOffState.t;
+        } else inOffState = null;
+        if (f)
+          f.addEventListener('input', e => {
+            if (e.target === inNote || !inOffState || Math.abs(inOffState.tot - nowTot()) < 0.005) return;
+            inOffState = null;
+            inOffMsg.textContent = '';
+            if (!inNote.value.trim()) inOff.hidden = true;
+          });
       }
       if (fresh)
         v.append(

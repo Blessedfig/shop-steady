@@ -95,10 +95,16 @@
     return shareable(k); }
   const waiting = () => sb ? SHARED.filter(mine).length : 0;
   // Council r56: an open "A hold?"-style box (data-keepopen) also waits, so a background sync never redraws under it.
-  const typing = () => { const a = document.activeElement; return (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button') || [...document.querySelectorAll('main [data-keepopen]')].some(b => !b.hidden); };
-  let rerender = false;
-  function refresh(){ if (typing()){ rerender = true; return; } rerender = false; A.keepTyped = true; A.fillSwitchers(); A.route(); } // keepTyped: shell.js puts back what was typed
-  document.addEventListener('focusout', () => setTimeout(() => { if (rerender && !typing()) refresh(); }, 300));
+  // Round 44 (zv210, council r91): a waiting redraw fired 300 ms after a box lost focus, which is right after a tap on
+  // the form's button, and wiped the warning that tap had just shown. It now also waits 1.5 s after the last tap or key.
+  let lastAct = 0; const acted = () => { lastAct = Date.now(); };
+  document.addEventListener('pointerdown', acted, true); document.addEventListener('keydown', acted, true);
+  const actedLately = () => Date.now() - lastAct < 1500;
+  const typing = () => { const a = document.activeElement; return actedLately() || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button') || [...document.querySelectorAll('main [data-keepopen]')].some(b => !b.hidden); };
+  let rerender = false, retry = null;
+  const later = () => { if (retry) return; retry = setTimeout(() => { retry = null; if (rerender) refresh(); }, 1600); };
+  function refresh(){ if (typing()){ rerender = true; if (actedLately()) later(); return; } rerender = false; A.keepTyped = true; A.fillSwitchers(); A.route(); } // keepTyped: shell.js puts back what was typed
+  document.addEventListener('focusout', () => setTimeout(() => { if (rerender && !typing()) refresh(); else if (rerender && actedLately()) later(); }, 300));
 
   // Reads go through read_docs() (supabase/secure.sql part 6): a Front desk login gets its areas without item costs or
   // other people's finished clock hours. Before that file has run, the plain table read is used.

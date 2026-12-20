@@ -106,7 +106,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await open('staff', '#/till');
   await page.fill('input[name="b20"]', '5'); await page.click('button:has-text("Start my drawer")'); await page.waitForTimeout(300);
   const started = () => page.evaluate(() => { const S = SSApp.state(); return S.till.sites[S.site].sessions.length; });
-  ok(await started() === 0 && /should be \$150/.test(await page.locator('.toast, [role="status"]').allInnerTexts().then(x => x.join(' '))), 'count-in that does not match is checked first, not saved');
+  ok(await started() === 0 && /should be \$150/.test(await page.locator('.toast, [role="status"], .inoff').allInnerTexts().then(x => x.join(' '))), 'count-in that does not match is checked first, not saved');
   await page.click('button:has-text("Start my drawer")'); await page.waitForTimeout(400);
   ok(await started() === 1 && /Typed it wrong\? Recount/.test(await txt()), 'tapping again keeps it, and a recount is offered');
   await page.click('summary:has-text("Recount")'); await page.fill('input[aria-label="Recounted total, in dollars"]', '150'); await page.click('button:has-text("Save the recount")'); await page.waitForTimeout(400);
