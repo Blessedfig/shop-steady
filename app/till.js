@@ -687,6 +687,31 @@
       let inWarned = -1;
       // Round 37-38 (zv180, zv184; council r79): a reload mid count-in wiped every box; the count-out already kept a draft.
       const inDraft = 'ss-till-in-' + S().site + '-' + me.n;
+      // Round 43 (zv204, low vision; council r90): the mismatch was only a pop-up that vanished, and there was nowhere
+      // to say what happened. It now stays in the form, above Start my drawer, with an optional note for the owner.
+      const inNote = h('input', {
+          type: 'text',
+          name: 'innote',
+          maxlength: '200',
+          class: 'innote',
+          'aria-label': 'What happened? (the owner sees this)',
+          placeholder: 'For example: counted twice, $5 bill missing',
+        }),
+        inOffMsg = h('p', { role: 'alert' }),
+        inOff = h(
+          'div',
+          { class: 'msg warn inoff', hidden: true },
+          inOffMsg,
+          h('label', { class: 'f' }, 'What happened? (optional, the owner sees this)', inNote),
+        );
+      const showOff = t => {
+        inOff.hidden = false;
+        inOffMsg.textContent = '';
+        setTimeout(() => {
+          inOffMsg.textContent = t;
+          inOff.scrollIntoView({ block: 'center' });
+        }, 30);
+      };
       if (trained(me.n) || isMgr())
         card.append(
           countForm(
@@ -698,7 +723,7 @@
               const late = prev ? lateSum(prev) : 0;
               if (late > 0 && Math.abs(tot - want - late) < 0.005 && inWarned !== tot) {
                 inWarned = tot;
-                return toast(
+                return showOff(
                   "That's last night's " +
                     money(late) +
                     ' late cash sale. Take ' +
@@ -710,7 +735,7 @@
               }
               if (Math.abs(tot - want) > 0.004 && inWarned !== tot) {
                 inWarned = tot;
-                return toast(
+                return showOff(
                   'You counted ' +
                     money(tot) +
                     '; it should be ' +
@@ -732,6 +757,7 @@
                 sales: null,
                 refunds: null,
                 ...(closingIn ? { closingIn: true } : {}),
+                ...(inNote.value.trim() ? { inNote: inNote.value.trim().slice(0, 200) } : {}),
               });
               closingIn = false;
               dropDraft(inDraft);
@@ -748,15 +774,23 @@
                     ? 'Started. It is ' +
                       money(Math.abs(tot - want)) +
                       (tot > want ? ' over' : ' short') +
-                      ' what should be there, so a manager will see a note.'
+                      " what should be there. It's on the drawer record the owner sees" +
+                      (inNote.value.trim() ? ', with your note.' : '.')
                     : 'Drawer started. It matches.',
               );
               A.route();
             },
             '',
             inDraft,
+            [inNote],
           ),
         );
+      {
+        const f = card.querySelector('form'),
+          b = f && f.querySelector('button[type=submit]');
+        if (b) f.insertBefore(inOff, b);
+        if (inNote.value) inOff.hidden = false;
+      }
       if (fresh)
         v.append(
           h(
@@ -784,7 +818,8 @@
                   money(Math.abs(o.inTotal - o.inWant)) +
                   (o.inTotal > o.inWant ? ' over' : ' short') +
                   ' at the start)'
-                : ''),
+                : '') +
+              (o.inNote ? ' · Note: ' + o.inNote : ''),
           ),
           mine &&
             !o.events.length &&
@@ -1184,6 +1219,7 @@
                     { class: 'small' },
                     'In ' +
                       money(x.inTotal) +
+                      (x.inNote ? ' (note: ' + x.inNote + ')' : '') +
                       ' · sales ' +
                       money(x.sales) +
                       (x.refunds ? ' · refunds ' + money(x.refunds) : '') +
