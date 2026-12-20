@@ -42,12 +42,39 @@
     EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
   // council r42: title words after a comma ("Dune, Part One") are not a customer's name
   const NOTNAME = /^(part|book|vol|volume|the|a|an|box|set|season|series|edition|deluxe|special|collector'?s?)\b/i;
+  // council r97: words after "for" that are not a person (relatives, groups, times, gifts). A word in this list never
+  // becomes a name; a word in NAMEWORD (also a name: Hope, Will) is asked about, never guessed.
+  const NAMESTOP = new Set(
+    (
+      'a an the my our his her their your me us him them you it this that these those someone somebody everyone her ' +
+      'mom dad mother father mum mommy daddy mama papa parents parent nana grandma grandpa granny gramps grandmother ' +
+      'grandfather grandson granddaughter grandkids grandkid grandchild grandchildren son sons daughter daughters kid ' +
+      'kids child children baby babies boy boys girl girls teen teens toddler twins wife husband partner sister sisters ' +
+      'brother brothers sis bro aunt aunts uncle uncles cousin cousins niece nieces nephew nephews family friend friends ' +
+      'boyfriend girlfriend fiance fiancee boss coworker coworkers neighbor neighbors teacher teachers student students ' +
+      'class classes school church work office library club group team book books reading readers reader gift gifts ' +
+      'present presents christmas xmas birthday bday easter halloween thanksgiving valentines valentine anniversary ' +
+      'graduation wedding shower party holiday holidays later now today tomorrow tonight next week weekend monday tuesday ' +
+      'wednesday thursday friday saturday sunday pickup delivery shipping order hold sale cash card store home sure real ' +
+      'free fun herself himself themselves myself self one two three set series collection copy copies new used whole ' +
+      'all both each sale everybody secret santa exchange stocking stocking stuffer swap'
+    ).split(' '),
+  );
+  const NAMEWORD = new Set(
+    (
+      'hope joy will grace faith rose may june april august art bill dawn iris ivy jack jade lily mark max pat penny ray ' +
+      'rich rob ruby sue summer autumn sky angel amber crystal daisy holly robin violet hunter chase chance frank gene ' +
+      'guy honor jasmine lane mason page sage storm wade willow winter lucky sunny star bob don drew'
+    ).split(' '),
+  );
+  const cap = w => w.replace(/(^|[-'’])([a-z])/g, (_, a, b) => a + b.toUpperCase());
   function split(text, name, contact) {
     let t = String(text || '')
         .replace(/\s+/g, ' ')
         .trim(),
       n = String(name || '').trim(),
-      c = String(contact || '').trim();
+      c = String(contact || '').trim(),
+      atEnd = false;
     if (!c) {
       // round 30 (zv153): a mistyped number ("555-01999") is still the phone, so add() can ask about it
       const m =
@@ -60,6 +87,7 @@
         const ext = t.slice(t.indexOf(m[0]) + m[0].length).match(/^\s*,?\s*(?:ext\.?|x)\s*\d{1,5}\b/i);
         if (ext) m[0] += ext[0];
         c = m[0].trim();
+        atEnd = !/[a-z0-9]/i.test(t.slice(t.indexOf(m[0]) + m[0].length));
         // Round 30 (zv151, zv153, council r62): the word right before the number ("call", "phone:") goes with it,
         // and only that one, so a title like "The Last Phone Call, Bo 555-0101" keeps its words.
         const at = t.indexOf(m[0]);
@@ -106,6 +134,27 @@
         t = m[1];
       }
     }
+    // Round 46 (zv208, zv213, zv215, zv217; council r97): names typed all lowercase on a phone ("six of crows for tess
+    // 7155550293") were saved with no name. Only right before the phone: "for tess" is read as the name when neither
+    // word is a common word; a word that is also a name ("for hope") or a lone word with no "for" ("percy jackson 6
+    // nora 715…") is never guessed: the save message asks with one tap.
+    let guess = '',
+      ask = '';
+    if (!n && c && atEnd) {
+      const m = t.match(/^(.+?)\s+for\s+([a-z][a-z'’-]+(?:\s[a-z][a-z'’-]+)?)[\s,.;-]*$/);
+      if (m && !/\bby$/i.test(m[1].trim())) {
+        const ws = m[2].split(' ');
+        if (ws.every(w => !NAMESTOP.has(w) && !NAMEWORD.has(w) && w.length > 1)) {
+          n = ws.map(cap).join(' ');
+          t = m[1];
+          guess = m[2];
+        } else if (ws.length === 1 && NAMEWORD.has(ws[0])) ask = ws[0];
+      } else if (!m) {
+        // only after a number or a dash/comma ("percy jackson 6 nora"), so "the hobbit 715…" never asks about "hobbit"
+        const l = t.match(/(?:\d|[,;–—-])\s*([a-z][a-z'’-]{1,14})[\s,.;-]*$/);
+        if (l && /[a-z]/i.test(t.slice(0, l.index)) && !NAMESTOP.has(l[1])) ask = l[1];
+      }
+    }
     // "Lonesome Dove for Mrs Abbott": with Mr/Mrs/Ms/Dr it's a person even with no phone
     if (!n) {
       const m = t.match(/^(.+?)\s*(?:[-–—,;]|\bfor\b)\s*((?:Mr|Mrs|Ms|Miss|Dr)\.?\s[A-Z][\w'’-]+)[\s,.;-]*$/);
@@ -116,7 +165,7 @@
     }
     // Round 39 (zv187, council r81): "Lady wants The Book of Hope" lost "The Book". Only a lowercase lead-in goes.
     t = t.replace(/^(?:[Tt]he book|[Aa] book called|book)\s+/, '').replace(/[\s,.;-]+$/, '');
-    return { text: t, name: n, contact: c };
+    return { text: t, name: n, contact: c, ...(guess ? { guess } : {}), ...(ask ? { ask } : {}) };
   }
 
   // ---------- one-box capture ----------
@@ -220,6 +269,7 @@
       ...(extra || {}), // wantbook.js: needBy and any deposit already taken (paid)
       again: undefined,
       ...(phoneCheck ? { phoneCheck: true } : {}),
+      ...(s.guess ? { nameGuess: s.guess } : s.ask ? { nameAsk: s.ask } : {}),
     });
     if (W().length > 1000) {
       const keep = W().filter(x => x.status === 'new');
@@ -261,8 +311,9 @@
             '.'
           : '';
     const dup = dupLine();
-    if (say) return (sayUndo(id, (/already has/.test(dup) ? dup.trim() + ' ' : '') + say(s)), s);
-    sayUndo(
+    if (say) return (nameFix(id, s, sayUndo(id, (/already has/.test(dup) ? dup.trim() + ' ' : '') + say(s))), s);
+    const lack = !s.name && !okContact(s.contact) ? 'the name and phone' : !s.name ? "the customer's name" : 'a phone';
+    const shown = sayUndo(
       id,
       (/already has/.test(dup) ? dup.trim() + ' ' : '') +
         'Saved: ' +
@@ -281,11 +332,48 @@
         A.runWeek &&
         A.runWeek.myWeek &&
         A.runWeek.myWeek()
-          ? ' Training: add the name and phone (or a date or deposit) to count as taking an order.'
+          ? ' Training: add ' + lack + ' (or a date or deposit) to count as taking an order.'
           : '') +
         (/already has/.test(dup) ? '' : dup),
     );
+    nameFix(id, s, shown);
     return s;
+  }
+  // council r97: a name read from lowercase words can be taken back in one tap, and a maybe-name is asked, never guessed.
+  // What was tapped is kept on the request (nameFix) so wrong guesses can be counted.
+  function nameFix(id, s, t) {
+    if (!t || !t.querySelector || !(s.guess || s.ask)) return;
+    const word = s.guess || s.ask,
+      b = h(
+        'button',
+        {
+          class: 'linkbtn namefix',
+          type: 'button',
+          onclick: () => {
+            const x = W().find(y => y.id === id);
+            if (!x) return;
+            if (s.guess) {
+              x.text = x.text + ' for ' + word;
+              x.name = '';
+              x.nameFix = 'not a name';
+              toast('Fixed: "' + word + '" is back in the title, and it has no name. Add the name on Customer pickup.');
+            } else {
+              x.text = x.text
+                .replace(new RegExp('[\\s,;–—-]*' + word.replace(/[^a-z]/gi, '') + '[\\s,.;-]*$'), '')
+                .trim();
+              x.name = cap(word);
+              x.nameFix = 'yes';
+              toast('Fixed: saved for ' + x.name + ': ' + x.text + '.');
+            }
+            A.save();
+            t.remove();
+            A.route();
+          },
+        },
+        s.guess ? '"' + cap(word) + '" is not a name' : 'Is "' + word + '" the name? Yes',
+      );
+    t.insertBefore(b, t.querySelector('button'));
+    t.insertBefore(document.createTextNode(' '), t.querySelector('button'));
   }
   function sayUndo(id, msg) {
     const undo = () => {
@@ -315,6 +403,7 @@
         );
         t.insertBefore(document.createTextNode('. '), t.querySelector('button'));
       }
+      return t;
     } else toast(msg);
   }
   // Money or a date in the words (round 19, zv109) and what they say (round 21, zv116: "10 deposit" and a name before
