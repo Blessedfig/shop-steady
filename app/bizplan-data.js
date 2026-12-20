@@ -230,7 +230,18 @@
     {id:'planreaders', t:'Print it', do:'Print or save as PDF. Attach the papers on the list. Date it, and come back every three months.', go:'#/bizplanprint'}
   ];
 
-  window.SSBizPlanData = {checked:CHECKED, src:SRC, grade:GRADE, aud:AUD, sections:SECTIONS, attach:ATTACH,
+  // Evidence records for the evidence base (evidence-data.js reads rows, links and topic). Two sources are already records
+  // from Get loan-ready (same page), so they keep those ids. [id, topic, claim, src, url, year, design, n, effect, grade, fit, seen, uses]
+  const SAME = {brinck:'brinckmann2010', sbasmall:'sbasmall2026'};
+  const RID = k => SAME[k] || 'bp_' + k;
+  const G = {official:['official','direct','Official rule or guidance'], research:['some','partly','Study'], expert:['industry','partly','Expert guide'], secondary:['industry','direct','Summary of an official rule'], news:['industry','direct','News report']};
+  const ROWS = Object.entries(SRC).filter(([k]) => !SAME[k]).map(([k, x]) => [RID(k), 'bizplan', x[0], x[1], x[2], +x[3], G[x[4]][2], 'n/a', 'See the claim', G[x[4]][0], G[x[4]][1], 'page, Dec 20 2026', 'screen:bizplan']);
+  const LINKS = {
+    'lesson:planreaders':{kind:'research', ids:['sbaplan','sbasmall','sop508','brinck'].map(RID), note:'What goes in a plan is SBA\'s own guidance; coverage and equity rules are SBA minimums, and each lender sets its own.'},
+    'lesson:investorfit':{kind:'research', ids:['score5','wiltbank','mainstreet','rbf','secfam','wicrowd','honeycomb'].map(RID), note:'Angel returns come from one large study of exits; local-investor return ranges are expert estimates. Not legal advice.'},
+    'lesson:buildingneeds':{kind:'research', ids:['nachi','pca','sba504','epaaai','ada44'].map(RID), note:'Life spans are typical ranges for homes from a home-inspector association; your inspector\'s read wins.'}
+  };
+  window.SSBizPlanData = {rows:ROWS, links:LINKS, topic:{bizplan:{n:ROWS.length + 2, t:'Business plans, investors and buildings', report:'business-plan/research-lenders-angels.md', checked:CHECKED}}, checked:CHECKED, src:SRC, grade:GRADE, aud:AUD, sections:SECTIONS, attach:ATTACH,
     systems:SYSTEMS, upkeep:UPKEEP, lenderBuilding:LENDER_BUILDING, investorBuilding:INVESTOR_BUILDING, buildingHelp:BUILDING_HELP, path:PATH};
 })();
 
@@ -316,6 +327,34 @@
       simple:[{t:'Pick An investor.'},{t:'Read Honest fit.'},{t:'Write the deal.'},{t:'Compare it with a loan.'},{t:'See a lawyer.'}]},
     'lesson:buildingneeds':{exec:['List each big system, its year and its typical life.','Cost ÷ years left = the monthly set-aside.','A lender checks appraisal, title, environment, insurance, condition.','SBA building loans: business uses 51%, about 10% down.'],
       simple:[{t:'Open Your building.'},{t:'Fill in own or rent.'},{t:'Type each system\'s year.'},{t:'Read Coming due.'},{t:'Save the monthly amount.'}]}
+  });
+  // Cold opens (scripted; stills pending in sitcom-data.js PENDING until drawn and QA-checked). Each shows the lesson's one step (PURPOSE RULE).
+  const SC = window.SSSitcomData;
+  if (SC) Object.assign(SC.SCENES, {
+    'lesson:planreaders':{ep:'Two Copies', trope:'The mix-up', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-planreaders-1',
+        feel:{margot:'amused: behind her desk, holding up two printed plans side by side, one green cover, one gold', walt:'sheepish: standing, hand on the back of his neck'},
+        say:[['margot','You brought me the investor copy, Walt. It opens with your dream.', 30], ['walt','The bank copy opens with the payment. Same store!', 72]],
+        numbers:{head:'Coverage a lender looks for: cash flow for each $1 of payments.', unit:'x',
+          rows:[['good','Most banks and credit unions',1.25],['bad','SBA small-loan floor',1.1]],
+          note:'Rules of thumb and SBA\'s floor for 7(a) small loans (from March 2026).'},
+        learn:'Pick the reader first: the payback for a lender, the upside for an investor.', step:1}]},
+    'lesson:investorfit':{ep:'The Angel', trope:'The rich stranger', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-investorfit-1',
+        feel:{augustus:'deadpan: in wingback R by the globe, glass in hand, holding up ten fingers', june:'eager: in wingback L, tablet on her knee showing a store sales chart'},
+        say:[['june','An angel could fund the whole back room!', 30], ['augustus','Angels want ten times their money. Your back room wants rent.', 72]],
+        numbers:{head:'What angels made across about 1,200 exits.', unit:'x',
+          rows:[['good','Average, about 4 years',2.5],['bad','A typical single investment',0.9]],
+          note:'Wiltbank study: under half of single investments made money; a few big wins carry the average.'},
+        learn:'For a steady store, offer a revenue share or a note, and see a lawyer.', step:3}]},
+    'lesson:buildingneeds':{ep:'Drip', trope:'The leak', scenes:[
+      {at:'now', title:'Cold open', art:'sitcom-buildingneeds-1',
+        feel:{walt:'alarmed: in the store, holding a bucket under a ceiling drip over the bookshelves', sam:'helpful: on a step stool, holding a clipboard with a list of years'},
+        say:[['sam','Roof, 2008. Water heater, 2016. Boiler, nobody knows.', 30], ['walt','Then nobody knows is next on the list, Sam.', 72]],
+        numbers:{head:'A $24,000 roof with 4 years left: pay it at once, or a little each month.',
+          rows:[['bad','All at once, when it fails',24000],['good','Set aside each month',500]],
+          note:'Example: $24,000 ÷ 48 months. Typical flat-roof life is about 20 years (InterNACHI).'},
+        learn:'Write the year each big system was done. Cost ÷ years left = the monthly set-aside.', step:3}]}
   });
   B.learnAt = Object.assign(B.learnAt || {}, {bizplan:['planreaders','investorfit','buildingneeds','loanmeeting','dscr'], bizplanprint:['planreaders'], building:['buildingneeds','planreaders']});
   const HELP = {
