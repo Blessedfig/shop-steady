@@ -132,13 +132,18 @@ async function run(cmd, args){
 (async () => {
   br = await chromium.launch();
   await open(true);
+  let queue = Promise.resolve();
   http.createServer((req, res) => {
     let body = ''; req.on('data', c => body += c); req.on('end', async () => {
-      let out, a; try { a = JSON.parse(body); n++; out = await run(a.cmd, a.args || []); }
-      catch(e){ out = 'Could not do that: ' + e.message.split('\n')[0]; }
-      if (errs.length) out += '\n(Behind the scenes: ' + errs.slice(0, 5).join(' | ') + ')';
-      log({cmd:a && a.cmd, args:a && a.args, hash:await page.evaluate(() => location.hash).catch(() => '?'), errs});
-      res.end(out);
+      // Round 42 (zv202): a bot sent 4 "type" commands at once; each one's look() renumbered the screen under the
+      // others, so counts went into the wrong boxes or vanished, which read as an app redraw. One command at a time.
+      queue = queue.then(async () => {
+        let out, a; try { a = JSON.parse(body); n++; out = await run(a.cmd, a.args || []); }
+        catch(e){ out = 'Could not do that: ' + e.message.split('\n')[0]; }
+        if (errs.length) out += '\n(Behind the scenes: ' + errs.slice(0, 5).join(' | ') + ')';
+        log({cmd:a && a.cmd, args:a && a.args, hash:await page.evaluate(() => location.hash).catch(() => '?'), errs});
+        res.end(out);
+      }).catch(() => {});
     });
   }).listen(PORT, '127.0.0.1', () => { console.log('playtest driver for ' + id + ' on ' + PORT); fs.writeFileSync(path.join(OUT, 'ready'), String(PORT)); });
 })().catch(e => { console.error(e); process.exit(1); });
