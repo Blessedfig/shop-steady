@@ -355,6 +355,66 @@
       })(),
     );
   }
+  // Round 52 (zv241, council r108): a count-out typed wrong had no way back (count-in has one). For 15 minutes, before
+  // any late cash or next count-in, the person who counted can recount once; the first figure and both times are kept.
+  function recountOut(o) {
+    const st = T();
+    const end = new Date(new Date(o.closeAt).getTime() + 15 * 60000);
+    if (o.recountOut)
+      return h(
+        'p',
+        { class: 'small recounted' },
+        'Recounted: first count ' +
+          money(o.recountOut.was) +
+          ' at ' +
+          A.fmtTime(o.recountOut.wasAt) +
+          ', recount ' +
+          money(o.outTotal) +
+          ' at ' +
+          A.fmtTime(o.recountOut.at) +
+          '. The owner sees both.',
+      );
+    if (
+      o.closedBy !== actor().n ||
+      Date.now() > end ||
+      (o.late || []).length ||
+      st.sessions.some(x => x !== o && x.inAt > o.closeAt)
+    )
+      return null;
+    const box = h('input', {
+      type: 'number',
+      min: '0',
+      step: '0.01',
+      inputmode: 'decimal',
+      'aria-label': 'Recounted total, in dollars',
+    });
+    return h(
+      'details',
+      { class: 'small recountout' },
+      h('summary', null, 'Typed it wrong? Recount (until ' + A.fmtTime(end.toISOString()) + ')'),
+      h('label', { class: 'f' }, 'What the drawer really holds ($)', box),
+      h(
+        'button',
+        {
+          class: 'btn sm',
+          type: 'button',
+          onclick: () => {
+            const v = r2(+box.value);
+            if (box.value.trim() === '' || !(v >= 0)) return box.focus();
+            o.recountOut = { was: o.outTotal, wasAt: o.closeAt, at: new Date().toISOString(), by: actor().n };
+            o.outTotal = v;
+            o.diff = r2(v - o.expected);
+            o.left = Math.min(v, st.float);
+            o.toSafe = r2(v - o.left);
+            A.save();
+            toast('Recount saved: ' + money(v) + '. The owner sees the first count too.');
+            A.route();
+          },
+        },
+        'Save the recount',
+      ),
+    );
+  }
   // Fix a count-in typed wrong, within 15 minutes and before any paid-out or drop. The first figure is kept.
   function recountIn(o) {
     const box = h('input', {
@@ -492,7 +552,12 @@
         const n = +d.get(k) || 0;
         if (n) c[k] = n;
       });
-      onDone(calc(), c);
+      // round 52 (council r108): whether any box was typed in, so an all-empty count is never kept as $0.00
+      onDone(
+        calc(),
+        c,
+        DENOMS.some(([k]) => f.elements[k] && String(f.elements[k].value).trim() !== ''),
+      );
     });
     const was = draft && loadDraft(draft);
     if (was && Object.keys(was).length) {
@@ -662,6 +727,7 @@
               : null,
             underF(prev) ? h('p', { class: 'underfloat' }, underF(prev)) : '',
             Math.abs(prev.diff) >= 0.005 ? offNote(prev) : null,
+            recountOut(prev),
             claimNote(prev),
             shareNums(prev),
           ),
@@ -1089,7 +1155,12 @@
         ),
         h('label', { class: 'f' }, 'Cash sales on the register this shift ($)', sales),
         h('label', { class: 'f' }, 'Cash refunds given ($)', refunds),
-        h('label', { class: 'f' }, 'Note for the manager (optional)', outNote),
+        h(
+          'label',
+          { class: 'f' },
+          'Note for the manager (needed if off by more than ' + money(st.allow) + ')',
+          outNote,
+        ),
       );
       // Shopify connected: fill the cash sales from the POS orders since this drawer was counted in (one total,
       // through till_cash() in supabase/till-cash.sql, so staff never read the orders themselves). The person checks
@@ -1143,7 +1214,7 @@
       outCard.append(
         countForm(
           'Finish my drawer',
-          (tot, c) => {
+          (tot, c, typedAny) => {
             if (sales.value.trim() !== '' && isNaN(amt(sales))) {
               sales.focus();
               return toast('Can\'t read "' + sales.value + '" as money. Type just the number, like 86.50');
@@ -1196,13 +1267,39 @@
                   '. Count once more, bill by bill. Same number? Write a few words in the note if you know why, then tap Finish my drawer again. Small differences happen.',
               );
             }
-            if (Math.abs(tot - want) > Math.max(st.allow, 0.004) && offWarned !== tot) {
-              offWarned = tot;
+            // Round 52 (zv241, council r108): a thumb double-tap kept an all-empty count as "$150.00 short" for good.
+            // An empty count is never kept; a truly empty drawer needs a 0 typed in a box.
+            if (!typedAny) {
+              const b0 = document.querySelector('.tillout input[name]') || document.querySelector('form input[name]');
+              if (b0) b0.focus();
               return toast(
-                (tot === 0 ? 'Nothing counted yet. ' : 'You counted ' + money(tot) + '; ') +
-                  'the drawer should hold about ' +
+                'Nothing typed in the count yet: every bill and coin box is empty. Type how many of each (0 if none), then tap Finish my drawer.',
+              );
+            }
+            const over = Math.abs(tot - want) > Math.max(st.allow, 0.004);
+            if (over && offWarned !== tot) {
+              offWarned = tot;
+              outNote.focus();
+              return toast(
+                'Counted ' +
+                  money(tot) +
+                  ', expected ' +
                   money(want) +
-                  '. Count again, bill by bill. Tap Finish my drawer again to keep your count.',
+                  ': ' +
+                  money(Math.abs(tot - want)) +
+                  (tot > want ? ' over' : ' short') +
+                  ' (more than the ' +
+                  money(st.allow) +
+                  ' limit). Count again. Same number? Add a note, then tap Finish my drawer again.',
+              );
+            }
+            // council r108: past the limit the store rule asks for a note, so it is needed before Finish ("Don't know" is fine)
+            if (over && !outNote.value.trim()) {
+              outNote.focus();
+              return toast(
+                'Write a few words in the note first: the store rule asks for one when the drawer is off by more than ' +
+                  money(st.allow) +
+                  '. "Don\'t know why" is fine.',
               );
             }
             o.sales = amt(sales);
