@@ -22,6 +22,7 @@
 // in the store's bank). Optional: PHONE_PAID_URL (page shown after paying), PHONE_MODEL, PHONE_VOICE.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { metered } from "../_shared/aimeter.mjs";
 import * as P from "./persona.js";
 
 const MODEL = Deno.env.get("PHONE_MODEL") ?? "claude-haiku-5-5"; // fast: callers are waiting on every reply
@@ -143,7 +144,7 @@ async function lookUp(site: string, q: string, qty = 1) {
 async function think(s: Any, caller: Any, lines: Line[], site: string, lookups: Map<string, Any>, d: Any = null) {
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
   if (!apiKey) throw new Error("no-key");
-  const client = new Anthropic({ apiKey });
+  const client = metered(new Anthropic({ apiKey }), admin, "phone-line");
   for (let hop = 0; hop < 3; hop++) {
     const res = await client.messages.create({
       model: MODEL,
@@ -452,6 +453,10 @@ async function appStep(req: Request, step: string) {
     return json({ ok: true, url: link, texted: !!r.text_ok });
   }
   // step === "test": the robot by typing. Nothing is saved; look-ups are real.
+  {
+    const { data: aiMode, error: aiErr } = await admin.rpc("ai_help_mode", { p_site: site });
+    if (!aiErr && aiMode != null && aiMode !== "built") return json({ error: "ai-off" }, 403);
+  }
   const lines: Line[] = (Array.isArray(body.lines) ? body.lines : [])
     .slice(-40)
     .map((l: Any) => ({ role: l.role, text: String(l.text ?? "").slice(0, 600), q: l.q }))
@@ -502,6 +507,9 @@ async function callStep(req: Request, step: string) {
   if (step === "voice") {
     const s = await settingsFor(to);
     if (!s || !s.line_on) return xmlRes(P.sayAndHangUp(VOICE, P.LINE_OFF(s ?? {})));
+    // AI help switch (Dec 18 2026): the robot is AI, so a store set to "No AI" or "Only my own AI" gets the line-off message.
+    const { data: aiMode, error: aiErr } = await admin.rpc("ai_help_mode", { p_site: s.site });
+    if (!aiErr && aiMode != null && aiMode !== "built") return xmlRes(P.sayAndHangUp(VOICE, P.LINE_OFF(s)));
     const caller = await callerFor(s.site, from, true);
     const d = P.dayOff(s);
     const vip = d.on && caller?.vip && P.mayRing(s, "vip");

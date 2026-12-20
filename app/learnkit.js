@@ -688,6 +688,29 @@
           });
           return;
         }
+        // No AI (fact ai.help, Dec 18 2026): point to the lines of this tutorial that share the most words with the question.
+        if (A.ai && !A.ai.ready()) {
+          const ws = x =>
+              String(x)
+                .toLowerCase()
+                .match(/[a-z0-9]{4,}/g) || [],
+            qw = new Set(ws(q)),
+            best = String(text())
+              .split(/\n+/)
+              .map(l => [l.trim(), ws(l).filter(w => qw.has(w)).length])
+              .filter(x => x[0] && x[1])
+              .sort((a, b) => b[1] - a[1])
+              .slice(0, 2)
+              .map(x => x[0]);
+          chat.push({
+            role: 'assistant',
+            content: best.length
+              ? A.ai.why() + '. The closest lines in this tutorial:\n' + best.join('\n')
+              : A.ai.why() +
+                ", and no line in this tutorial matches. Try the Ask screen, which searches every guide and the store's own know-how.",
+          });
+          return;
+        }
         const now = new Date();
         const { data, error } = await A.sb.functions.invoke('ask', {
           body: {

@@ -10,6 +10,20 @@
 //   - The Anthropic API key lives only here, as the secret ANTHROPIC_API_KEY.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { AiCapError, metered } from "../_shared/aimeter.mjs";
+
+// AI help switch (Dec 18 2026, supabase/facts.sql ai_help_mode): when the store picked "No AI" or "Only my own AI",
+// this function refuses before any AI call, so a no-AI store never sends anything to an AI model. If the switch isn't
+// installed yet (old database), the call goes ahead as before.
+// deno-lint-ignore no-explicit-any
+async function aiOff(db: any, site?: unknown): Promise<boolean> {
+  const s =
+    String(site ?? "main")
+      .replace(/[^a-z0-9_-]/gi, "")
+      .slice(0, 40) || "main";
+  const { data, error } = await db.rpc("ai_help_mode", { p_site: s });
+  return !error && data != null && data !== "built";
+}
 
 const MODEL = Deno.env.get("RECORDS_MODEL") ?? "claude-opus-5-5";
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "https://blessedfig.github.io";
@@ -176,6 +190,7 @@ Deno.serve(async req => {
   }
   if (body.ping) return json({ ok: !!apiKey, files_left: allow?.files_left ?? 0 });
   if (!apiKey) return json({ error: "not-configured" }, 503);
+  if (await aiOff(db, body?.site)) return json({ error: "ai-off" }, 403);
   if (!allow || allow.files_left <= 0) return json({ error: "no-allowance", files_left: 0 }, 402);
 
   const name = clip(body.name, 200),
@@ -187,7 +202,13 @@ Deno.serve(async req => {
   if (img && img[2].length > 4_000_000) return json({ error: "too-long" }, 413);
   const label = `File "${name}" in folder "${path}".` + (cut ? " Only the first part of a long file is shown." : "");
 
-  const client = new Anthropic({ apiKey });
+  const client = metered(
+    new Anthropic({ apiKey }),
+    createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+      auth: { persistSession: false },
+    }),
+    "records-import",
+  );
   try {
     // deno-lint-ignore no-explicit-any
     const params: any = {
@@ -261,6 +282,7 @@ Deno.serve(async req => {
     });
   } catch (e) {
     if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
+    if (e instanceof AiCapError) return json({ error: "ai-cap" }, 402);
     if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
     if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
     if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);

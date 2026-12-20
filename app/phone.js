@@ -1239,6 +1239,16 @@
         "Your order line's robot takes the call, prices it and saves it here. Deposit paid and under your limit: it orders by itself.",
       ),
     );
+    // No AI (fact ai.help, Dec 18 2026): the robot is AI, so the line plays its "line off" message; requests stay here.
+    if (A.ai && !A.ai.builtIn())
+      v.append(
+        h(
+          'div',
+          { class: 'msg' },
+          'The phone robot is off: it needs AI, and this store runs without the app\'s AI. Callers hear your "line off" message. ',
+          h('a', { href: A.ai.settingHref }, 'AI help setting'),
+        ),
+      );
     const n = cache && !cache.error ? awayList(cache).length : 0;
     const tabs = [
       ['requests', '📋 Requests'],
