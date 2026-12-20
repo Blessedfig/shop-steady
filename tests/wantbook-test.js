@@ -63,4 +63,13 @@ ok(W.needDate('2026-12-05', '2d') === '2026-12-07' && W.needDate('2026-12-05', '
 const e = W.directEmail({email:'customercare@schifferbooks.com', title:'A Tale of Two Rivers', isbn:'9780764344404', needBy:'2026-12-10'}, {name:'The Store', addr:'1 Main St'});
 ok(/9780764344404/.test(e.subject) && /2026-12-10/.test(e.body) && !/\n\n\n/.test(e.body), 'publisher email drafted with ISBN and needed-by');
 
+// special-order tracker + paid-never-ordered alarm (Christian approved Dec 19 2026)
+const NOW = Date.parse('2026-12-19T15:00:00Z');
+const T = W.track([{id:'a', site:'m', status:'request', at:'2026-12-17T10:00:00Z', paid:true, paidAt:'2026-12-17T10:00:00Z', name:'Heidi'},
+  {id:'b', site:'m', status:'special', at:'2026-12-01', pick:{at:'2026-12-10'}}, {id:'c', site:'m', status:'special', arrivedAt:'2026-12-17T00:00:00Z'},
+  {id:'d', site:'m', status:'special', pickedAt:'2026-12-18'}, {id:'e', site:'other', status:'request', at:'2026-12-01'}], NOW, {}, 'm');
+ok(T.open.map(r => r.x.id).join() === 'a,b,c' && T.open[0].alarms[0].k === 'paid' && T.red === 1, 'board: paid-but-not-ordered on top in red; picked-up and other stores left out');
+ok(T.open[1].alarms.some(a => a.k === 'late') && T.open[2].alarms.some(a => a.k === 'tell'), 'late from the seller, and here but nobody told them');
+ok(W.move({status:'request'}, 'here', 'x') === null && W.move({status:'special'}, 'here', 't').arrivedAt === 't', 'moves only fit the stage');
+ok(W.planOf(['Pro']) === 'pro' && W.planOf(['Special orders']) === 'orders' && W.planOf([], 'pro') === 'pro' && !W.allows('orders', 'quote') && W.allows('free', 'stock'), 'plans: Free stock, $14 tracker, $29 Customer order');
 console.log(fails ? fails + ' failed' : 'All passed'); process.exit(fails ? 1 : 0);

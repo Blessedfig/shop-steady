@@ -1,0 +1,16 @@
+api_version = "2026-10"
+uid = "bcabed5d-194c-61d9-653a-33ad34a2b85064ef0d70"
+
+[[extensions]]
+type = "ui_extension"
+name = "Special orders"
+handle = "special-orders"
+description = "Every customer order from ask to pickup, with an alarm when a customer paid and nobody ordered it."
+
+[[extensions.targeting]]
+target = "pos.home.tile.render"
+module = "./src/Tile.jsx"
+
+[[extensions.targeting]]
+target = "pos.home.modal.render"
+module = "./src/Modal.jsx"

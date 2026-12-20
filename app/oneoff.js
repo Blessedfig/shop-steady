@@ -17,6 +17,11 @@
 // refuses a code it already has and the app makes a new one.
 // Data: S().oneoff[site] = {set, lines}. Photos stay on the device (A.photos, IndexedDB) until sent.
 // Shopify: Edge Function shopify-sync action oneoff-add (manager or owner).
+// Fill in from the photo (Christian, Dec 19 2026: Shopify's add-product screen asks for weight and everything else, and
+// "most of the time, that can be inferred from a picture and populated"): after the photo, the app asks the photo reader
+// (Edge Function doc-import, mode "newitem") for a name, kind, details and a weight guess, and fills only the boxes the
+// person left empty. The person checks it and types the price; the app links to sold listings to compare. The weight
+// goes to Shopify so shipping rates work later.
 (function(){
   'use strict';
 
@@ -42,14 +47,32 @@
     if (+d.price >= MAX_PRICE) return 'That price looks too big. Check it.';
     const q = +d.qty; if (!(q >= 1 && q <= MAX_QTY && Math.round(q) === q)) return 'How many should be a whole number, 1 or more.';
     if (d.cost !== '' && d.cost != null && !(+d.cost >= 0)) return 'What we paid should be a number (or leave it empty).';
+    if (d.weight !== '' && d.weight != null && !(+d.weight > 0 && +d.weight < 500)) return 'The weight should be pounds, more than 0 (or leave it empty).';
     return '';
   }
   // The line kept in the app (no photo data: that lives in IndexedDB).
   function makeLine(d, code, by){
     return {id:d.id, code, title:String(d.title).trim().slice(0, 120), price:+(+d.price).toFixed(2), qty:Math.round(+d.qty || 1), cat:String(d.cat || '').slice(0, 40),
-      cost:d.cost === '' || d.cost == null ? null : +(+d.cost).toFixed(2), details:String(d.details || '').trim().slice(0, 1000), online:!!d.online,
+      cost:d.cost === '' || d.cost == null ? null : +(+d.cost).toFixed(2), weight:d.weight === '' || d.weight == null ? null : +(+d.weight).toFixed(2), details:String(d.details || '').trim().slice(0, 1000), online:!!d.online,
       photo:!!d.photo, thumb:d.thumb || '', status:'waiting', note:'', by:by || '', at:new Date().toISOString(), printed:0};
   }
+  // What the photo reader found (doc-import mode "newitem") -> the empty boxes of the draft. Never overwrites what the
+  // person typed. Returns the names of the boxes it filled.
+  function applyFill(d, r, cats){
+    const got = [];
+    if (!r || typeof r !== 'object') return got;
+    if (!String(d.title || '').trim() && r.title){ d.title = String(r.title).slice(0, 120); got.push('name'); }
+    if (!d.cat && r.kind && (cats || []).includes(r.kind)){ d.cat = r.kind; got.push('kind'); }
+    if (!String(d.details || '').trim()){
+      const bits = [r.details, r.marks ? 'Marked: "' + r.marks + '".' : '', r.condition && r.condition !== 'new' ? 'Condition: ' + r.condition + '.' : ''].filter(Boolean);
+      if (bits.length){ d.details = bits.join(' ').slice(0, 1000); got.push('details'); }
+    }
+    if ((d.weight === '' || d.weight == null) && +r.weight_lb > 0 && +r.weight_lb < 500){ d.weight = String(Math.round(+r.weight_lb * 10) / 10); got.push('weight'); }
+    return got;
+  }
+  // Where to see what the same thing sold for (the person sets the price; the reader never guesses one).
+  const soldLinks = title => { const q = encodeURIComponent(String(title || '').replace(/\b(about|style)\b/gi, ' ').replace(/\s+/g, ' ').trim());
+    return q ? [{t:'eBay sold listings', href:'https://www.ebay.com/sch/i.html?_nkw=' + q + '&LH_Sold=1&LH_Complete=1'}, {t:'Etsy', href:'https://www.etsy.com/search?q=' + q}] : []; };
   const margin = l => l.cost != null && l.price > 0 ? Math.round((l.price - l.cost) / l.price * 100) : null;
 
   // ---------- printing ----------
@@ -94,15 +117,16 @@
   const handle = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70);
   function shopifyCsv(lines){
     const cols = ['Handle','Title','Body (HTML)','Vendor','Type','Tags','Published','Option1 Name','Option1 Value','Variant SKU','Variant Inventory Tracker','Variant Inventory Qty',
-      'Variant Inventory Policy','Variant Fulfillment Service','Variant Price','Variant Requires Shipping','Variant Taxable','Variant Barcode','Cost per item','Status'];
+      'Variant Inventory Policy','Variant Fulfillment Service','Variant Price','Variant Requires Shipping','Variant Taxable','Variant Barcode','Cost per item','Status','Variant Grams','Variant Weight Unit'];
     const rows = [cols];
     (lines || []).filter(l => l.status !== 'sent').forEach(l => rows.push([handle(l.title) + '-' + l.code.toLowerCase(), l.title, l.details ? '<p>' + esc(l.details) + '</p>' : '', 'One-off items', l.cat || 'Other',
       ['one-off'].concat(l.cat ? ['kind:' + l.cat.toLowerCase()] : []).join(', '), l.online ? 'TRUE' : 'FALSE', 'Title', 'Default Title', l.code, 'shopify', l.qty, 'deny', 'manual',
-      l.price.toFixed(2), 'TRUE', 'TRUE', l.code, l.cost != null ? l.cost.toFixed(2) : '', 'active']));
+      l.price.toFixed(2), 'TRUE', 'TRUE', l.code, l.cost != null ? l.cost.toFixed(2) : '', 'active',
+      l.weight ? Math.round(l.weight * 453.592) : '', l.weight ? 'lb' : '']));
     return rows;
   }
 
-  const api = {DEF_SET, makeCode, isCode, freshCode, problem, makeLine, margin, tags, batchSheet, blankSheet, shopifyCsv};
+  const api = {DEF_SET, makeCode, isCode, freshCode, problem, makeLine, applyFill, soldLinks, margin, tags, batchSheet, blankSheet, shopifyCsv};
   if (typeof module !== 'undefined' && module.exports){ module.exports = api; return; }
   window.SSOneOff = api;
 
@@ -121,7 +145,7 @@
   const photoKey = id => 'oneoff:' + id;
   const store = () => A.site().name;
   let draft = null;
-  const blankDraft = () => ({id:uid(), title:'', price:'', qty:1, cat:M().set.lastCat || '', cost:'', details:'', online:!!M().set.online, photo:'', thumb:''});
+  const blankDraft = () => ({id:uid(), title:'', price:'', qty:1, cat:M().set.lastCat || '', cost:'', weight:'', details:'', online:!!M().set.online, photo:'', thumb:'', fill:null});
 
   // a small square thumbnail (for the list and the paper batch sheet), from the photo
   function thumbOf(dataUrl){
@@ -158,7 +182,7 @@
       const part = lines.slice(i, i + 5);
       const body = [];
       for (const l of part){ let photo = ''; if (l.photo && A.photos){ try { photo = await A.photos.get(photoKey(l.id)) || ''; } catch(e){} }
-        body.push({code:l.code, title:l.title, price:l.price, qty:l.qty, cost:l.cost, cat:l.cat, details:l.details, online:l.online, photo}); }
+        body.push({code:l.code, title:l.title, price:l.price, qty:l.qty, cost:l.cost, cat:l.cat, details:l.details, online:l.online, weight_lb:l.weight, photo}); }
       const {data, error} = await A.sb.functions.invoke('shopify-sync', {body:{action:'oneoff-add', lines:body}});
       let msg = data && data.error;
       if (error && !msg){ try { msg = (await error.context.json()).error; } catch(_){ msg = error.message; } }
@@ -174,6 +198,47 @@
     A.save();
     toast(bad.length ? sent + ' in Shopify; ' + bad.length + ' not yet: ' + bad[0].note : (sent === 1 ? 'In Shopify' : 'All ' + sent + ' in Shopify') + (loc ? ' at ' + loc : '') + '.', {mood:bad.length ? 'worried' : 'celebrating'});
     A.route();
+  }
+
+  // ---------- fill in from the photo ----------
+  const DEMO_FILL = {title:'Brass oil lamp, 1920s style', kind:'Antique', details:'Brass table oil lamp with a clear glass chimney and a cloth wick. About 14 inches tall. Light tarnish on the base.',
+    marks:'P&A MFG CO', barcode:'', condition:'good', size_in:14, weight_lb:2.4, weight_why:'brass base with a glass chimney, about 14 in tall',
+    check:['see if the wick turns up and down', 'look for cracks in the chimney'], sure:'medium', note:''};
+  let filling = false;
+  async function fillFromPhoto(){
+    const d = draft; if (!d || !d.photo || filling) return;
+    filling = true; d.fill = {busy:true}; redrawForm();
+    try {
+      let r;
+      if (A.demo){ await new Promise(ok => setTimeout(ok, 400)); r = JSON.parse(JSON.stringify(DEMO_FILL)); }
+      else {
+        if (!A.sb) throw new Error('Filling in from a photo needs you signed in. Type it in for now.');
+        const {data, error} = await A.sb.functions.invoke('doc-import', {body:{mode:'newitem', image:d.photo, cats:M().set.cats}});
+        if (error) await A.fnThrow('doc-import', error, null, {busy:'The photo reader is busy. Try again in a minute, or type it in.', limit:'That\'s today\'s photo-reading limit for this login. It resets tomorrow; type this one in.',
+          'too-long':'That photo is too big. Take it again a little farther away.', 'not-configured':'The photo reader isn\'t set up yet (the owner adds the AI key in Supabase). Type it in for now.'});
+        if (data && data.error) throw new Error(data.hint || data.error);
+        r = data;
+      }
+      if (draft !== d) return; // the person already added it and moved on
+      d.fill = {r, got:applyFill(d, r, M().set.cats)};
+    } catch(e){ if (draft === d) d.fill = {err:e.message || 'The photo reader could not read it. Type it in.'}; }
+    finally { filling = false; }
+    redrawForm();
+    if (draft === d && d.fill && d.fill.got && !d.price) setTimeout(() => { const p = document.querySelector('#oo-price'); if (p) p.focus(); }, 60);
+  }
+  function redrawForm(){ const old = document.querySelector('#oo-form'); if (old) old.replaceWith(formCard(M())); }
+  function fillCard(d){
+    const f = d.fill; if (!f) return '';
+    if (f.busy) return h('p',{class:'small', 'aria-live':'polite'}, '✨ Looking at the photo…');
+    if (f.err) return h('p',{class:'small', 'aria-live':'polite'}, '⚠️ ' + f.err);
+    const r = f.r || {}, links = soldLinks(d.title || r.title);
+    return h('div',{class:'card soft small', 'aria-live':'polite'},
+      h('b',null, f.got.length ? '✨ Filled in from the photo: ' + f.got.join(', ') + '. Check them.' : '✨ The photo reader found nothing new to fill in.'),
+      r.sure === 'low' ? h('p',null,'It wasn\'t sure about this one' + (r.note ? ': ' + r.note : '.')) : '',
+      f.got.includes('weight') ? h('p',null,'Weight is a guess (' + (r.weight_why || 'from the photo') + '). Put it on a scale if you can.') : '',
+      r.barcode ? h('p',null,'Barcode on it: ' + r.barcode) : '',
+      (r.check || []).length ? h('div',null,'Check by hand: ', h('ul',null, ...r.check.map(c => h('li',null,c)))) : '',
+      links.length ? h('p',null,'Price: you set it. See what it sold for: ', ...links.flatMap((l, i) => [i ? ' · ' : '', h('a',{href:l.href, target:'_blank', rel:'noopener'}, l.t)])) : '');
   }
 
   // ---------- add ----------
@@ -197,7 +262,7 @@
     if (!draft) draft = blankDraft();
     v.append(head('Stock · ' + store(), 'Add a one-off item', 'Antiques, used goods, single gifts: photo, a few words, price, done. The tag prints and it goes into Shopify.'));
     if (newMode()) v.append(h('div',{class:'card soft'}, h('b',null,'How it works'), h('ol',{class:'small'},
-      h('li',null,'Take a photo (optional), type a few words for what it is, and the price.'),
+      h('li',null,'Take a photo. The app fills in what it is, the kind, details and a weight guess. Check them and type the price.'),
       h('li',null,'Tap what kind it is. It stays picked for the next one.'),
       h('li',null,'Press Add and print tag. Stick the tag on the item, or tie it on.'),
       h('li',null,'At the register, scan the tag. ' + (isMgr() ? 'It is already in Shopify.' : 'A manager sends today\'s batch to Shopify first.')))));
@@ -214,12 +279,14 @@
     const showPhoto = () => ph.replaceChildren(d.photo ? h('img',{src:d.thumb || d.photo, alt:'Photo of the item', style:'width:96px;height:96px;object-fit:cover;border-radius:8px'}) : '',
       h('button',{class:'btn ' + (d.photo ? 'ghost sm' : ''), type:'button', onclick:async () => {
         const got = A.scanner && A.scanner.photo ? await A.scanner.photo({max:1200, quality:0.8}) : null; if (!got) return;
-        d.photo = got; d.thumb = await thumbOf(got); showPhoto(); }}, d.photo ? 'Retake photo' : '📸 Take a photo'),
-      d.photo ? h('button',{class:'linkbtn small', type:'button', onclick:() => { d.photo = ''; d.thumb = ''; showPhoto(); }}, 'No photo') : '');
+        d.photo = got; d.thumb = await thumbOf(got); d.fill = null;
+        if (M().set.fill !== false && !String(d.title || '').trim()) fillFromPhoto(); else redrawForm(); }}, d.photo ? 'Retake photo' : '📸 Take a photo'),
+      d.photo && !(d.fill && d.fill.busy) ? h('button',{class:'btn ghost sm', type:'button', onclick:fillFromPhoto}, '✨ Fill in from photo') : '',
+      d.photo ? h('button',{class:'linkbtn small', type:'button', onclick:() => { d.photo = ''; d.thumb = ''; d.fill = null; redrawForm(); }}, 'No photo') : '');
     showPhoto();
     const what = h('input',{type:'text', id:'oo-what', value:d.title, maxlength:'120', autocomplete:'off', 'aria-label':'What is it', placeholder:'e.g. Brass oil lamp, 1920s'});
     what.addEventListener('input', () => { d.title = what.value; });
-    const price = h('input',{type:'number', step:'0.01', min:'0', inputmode:'decimal', value:d.price, 'aria-label':'Price', placeholder:'0.00', style:'max-width:7em;font-size:1.3rem;font-weight:700'});
+    const price = h('input',{type:'number', id:'oo-price', step:'0.01', min:'0', inputmode:'decimal', value:d.price, 'aria-label':'Price', placeholder:'0.00', style:'max-width:7em;font-size:1.3rem;font-weight:700'});
     price.addEventListener('input', () => { d.price = price.value; });
     const qty = h('input',{type:'number', step:'1', min:'1', max:String(MAX_QTY), inputmode:'numeric', value:d.qty, 'aria-label':'How many', style:'max-width:5em'});
     qty.addEventListener('input', () => { d.qty = qty.value; });
@@ -233,13 +300,15 @@
     cost.addEventListener('input', () => { d.cost = cost.value; showMargin(); }); price.addEventListener('input', showMargin); showMargin();
     const details = h('textarea',{rows:2, maxlength:'1000', 'aria-label':'Details', placeholder:'Condition, maker, age, size… (goes on the Shopify listing)'}, d.details);
     details.addEventListener('input', () => { d.details = details.value; });
+    const weight = h('input',{type:'number', step:'0.1', min:'0', inputmode:'decimal', value:d.weight, placeholder:'optional', 'aria-label':'Weight in pounds', style:'max-width:6em'});
+    weight.addEventListener('input', () => { d.weight = weight.value; });
     const online = h('input',{type:'checkbox', checked:d.online}); online.addEventListener('change', () => { d.online = online.checked; });
-    const more = h('details',{class:'small', open:d.cost !== '' || d.details ? '' : null}, h('summary',null,'More (what we paid, details, sell online)'),
-      h('div',{class:'grid small'}, h('label',null,'We paid $ ', cost, ' ', mg), h('label',null,'Details ', details)),
+    const more = h('details',{class:'small', open:d.cost !== '' || d.details || d.weight !== '' ? '' : null}, h('summary',null,'More (what we paid, details, weight, sell online)'),
+      h('div',{class:'grid small'}, h('label',null,'We paid $ ', cost, ' ', mg), h('label',null,'Details ', details), h('label',null,'Weight (lb) ', weight)),
       h('label',{style:'display:block;margin-top:.4rem'}, online, ' Also sell it on the website (best with a photo)'));
     const enterAdds = e => { if (e.key === 'Enter' && !e.shiftKey && e.target.tagName !== 'TEXTAREA'){ e.preventDefault(); add(true); } };
     [what, price, qty].forEach(x => x.addEventListener('keydown', enterAdds));
-    box.append(h('h2',null,'New item'), ph,
+    box.append(h('h2',null,'New item'), ph, fillCard(d),
       h('label',{class:'small', style:'display:block'}, 'What is it? ', what),
       h('div',{class:'row'}, h('label',null,'Price $ ', price), h('label',null,'How many ', qty)),
       h('h3',null,'Kind'), chips, more,
@@ -296,7 +365,9 @@
     const cats = h('input',{type:'text', value:set.cats.join(', '), 'aria-label':'Kinds', style:'max-width:28em'});
     cats.addEventListener('change', () => { const c = cats.value.split(',').map(x => x.trim().slice(0, 40)).filter(Boolean); if (c.length){ set.cats = Array.from(new Set(c)).slice(0, 20); A.save(); A.route(); } });
     const online = h('input',{type:'checkbox', checked:set.online}); online.addEventListener('change', () => { set.online = online.checked; A.save(); });
+    const fill = h('input',{type:'checkbox', checked:set.fill !== false}); fill.addEventListener('change', () => { set.fill = fill.checked; A.save(); });
     return h('details',{class:'card soft'}, h('summary',null,'Settings (managers and owner)'),
+      h('label',{class:'small', style:'display:block'}, fill, ' Fill in from the photo right after it\'s taken (uses the photo reader; the button still works when this is off)'),
       h('label',{class:'small', style:'display:block'}, 'Kinds (comma between): ', cats),
       h('label',{class:'small', style:'display:block'}, online, ' New items also go on the website unless unticked'),
       hint('The kind becomes the Shopify product type, so Shopify reports can show how antiques sell next to gifts.'));

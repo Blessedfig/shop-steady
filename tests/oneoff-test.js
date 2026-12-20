@@ -32,6 +32,25 @@ ok((bs.html.match(/<tr>/g) || []).length === 19 && /Kinds: Antique, Gift/.test(b
 const csv = O.shopifyCsv([l, Object.assign({}, l, {code:'Q2612170425', status:'sent'})]);
 ok(csv.length === 2 && csv[1][9] === 'Q2612170423' && csv[1][17] === 'Q2612170423' && csv[1][11] === 2 && csv[1][4] === 'Antique' && csv[1][6] === 'TRUE' && csv[1][18] === '12.50', 'Shopify file: waiting items only, code as SKU and barcode');
 
+// fill in from the photo: only empty boxes, kinds from the store's list, weight in pounds
+{
+  const r = {title:'Brass oil lamp, 1920s style', kind:'Antique', details:'Brass table lamp.', marks:'P&A MFG CO', condition:'good', weight_lb:2.44};
+  const d1 = {title:'', cat:'', details:'', weight:''};
+  const got = O.applyFill(d1, r, ['Antique', 'Gift']);
+  ok(got.join() === 'name,kind,details,weight' && d1.title === r.title && d1.cat === 'Antique' && d1.weight === '2.4' && /Marked: "P&A MFG CO"\. Condition: good\./.test(d1.details), 'photo fill: fills empty name, kind, details (with marks and condition), weight');
+  const d2 = {title:'My lamp', cat:'Gift', details:'mine', weight:'3'};
+  ok(O.applyFill(d2, r, ['Antique', 'Gift']).length === 0 && d2.title === 'My lamp' && d2.cat === 'Gift' && d2.weight === '3', 'photo fill: never overwrites what the person typed');
+  const d3 = {title:'', cat:'', details:'', weight:''};
+  O.applyFill(d3, Object.assign({}, r, {kind:'Furniture', weight_lb:-1}), ['Antique']);
+  ok(d3.cat === '' && d3.weight === '', 'photo fill: a kind not on the list or a bad weight is left empty');
+  const sl = O.soldLinks('Brass oil lamp, 1920s style');
+  ok(sl.length === 2 && /LH_Sold=1/.test(sl[0].href) && !/style/.test(sl[0].href), 'sold-price links search without "style"');
+  ok(/pounds/.test(O.problem({title:'Lamp', price:5, qty:1, weight:'-2'})) && O.problem({title:'Lamp', price:5, qty:1, weight:'2.4'}) === '', 'a bad weight is caught, a good one passes');
+  const lw = O.makeLine({id:'w', title:'Lamp', price:5, qty:1, weight:'2.4'}, 'Q2612190001', 'sam');
+  const cw = O.shopifyCsv([lw]);
+  ok(lw.weight === 2.4 && cw[0][20] === 'Variant Grams' && cw[1][20] === 1089 && cw[1][21] === 'lb', 'weight kept and in the Shopify file (grams + lb)');
+}
+
 // B. in the browser
 (async () => {
   let pw; try { pw = require('playwright'); } catch (e) { console.log('SKIP browser part (no Playwright)'); return done(); }
@@ -61,14 +80,22 @@ ok(csv.length === 2 && csv[1][9] === 'Q2612170423' && csv[1][17] === 'Q261217042
     { const t0 = await txt(); ok(/Add a one-off item/.test(t0) && /New item/.test(t0) && !/\bnull\b|undefined/.test(t0), tag + ': staff open the screen'); }
     await page.getByRole('button', { name: /Take a photo/ }).click();
     await page.waitForSelector('#oo-form img');
+    // the photo reader fills the empty boxes (demo answer), then the cursor waits in Price
+    await page.waitForSelector('text=Filled in from the photo');
+    ok(await page.getByLabel('What is it').inputValue() === 'Brass oil lamp, 1920s style' && await page.getByRole('radio', { name: 'Antique' }).getAttribute('aria-checked') === 'true' &&
+      await page.getByLabel('Weight in pounds').inputValue() === '2.4' && /Marked: "P&A MFG CO"/.test(await page.getByLabel('Details').inputValue()), tag + ': photo fills name, kind, weight, details');
+    ok(/Weight is a guess/.test(await txt()) && /eBay sold listings/.test(await txt()) && /Check by hand/.test(await txt()), tag + ': says the weight is a guess, what to check, where to compare prices');
+    ok(await page.evaluate(() => document.activeElement && document.activeElement.id === 'oo-price'), tag + ': cursor goes to Price');
+    if (OUT && tag === 'phone') await page.screenshot({ path: path.join(OUT, 'oneoff-0-photo-fill-phone.png'), fullPage: true });
     await page.getByLabel('What is it').fill('Brass oil lamp, 1920s');
     await page.getByLabel('Price', { exact: true }).fill('45');
-    await page.getByRole('radio', { name: 'Antique' }).click();
     if (OUT && tag === 'phone') await page.screenshot({ path: path.join(OUT, 'oneoff-1-form-phone.png'), fullPage: true });
     await page.getByRole('button', { name: /Add and print tag/ }).click(); await page.waitForTimeout(300);
     ok(await page.evaluate(() => window.__printed) === 1 && await page.locator('.oo-print .ub-st').count() === 1, tag + ': one press prints one tag');
     ok(/Today's batch: 1 item/.test(await txt()) && /Brass oil lamp/.test(await txt()) && /waiting for Shopify/.test(await txt()), tag + ': in today\'s batch, waiting for a manager');
     ok(await page.getByRole('radio', { name: 'Antique' }).getAttribute('aria-checked') === 'true' && await page.getByLabel('What is it').inputValue() === '', tag + ': form cleared, kind still picked');
+    ok(await page.evaluate(() => SSApp.state().oneoff[SSApp.state().site].lines[0].weight === 2.4), tag + ': the weight is saved with the item');
+    ok(!/Filled in from the photo/.test(await txt()), tag + ': the next item starts clean');
     ok(await page.evaluate(async () => { const l = SSApp.state().oneoff[SSApp.state().site].lines[0]; return l.photo && !!(await SSApp.photos.get('oneoff:' + l.id)) && l.thumb.length < 20000; }), tag + ': photo kept on the device, small thumbnail in the list');
     // Enter adds the next one (typing from a paper sheet)
     await page.getByLabel('What is it').fill('Blue glass vase'); await page.getByLabel('Price', { exact: true }).fill('18'); await page.getByLabel('How many').fill('3');
