@@ -4576,6 +4576,490 @@
      "pose": "sit"
     }
    ]
+  },
+  {
+   "id": "sitcom-naming-1",
+   "set": "shop",
+   "cam": "E",
+   "title": "Naming: the sign",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "roscoe",
+     "at": [
+      345,
+      -35
+     ],
+     "face": 200,
+     "does": "on the snowy sidewalk below, holding up a plain opened business letter in one hand toward Walt, the torn envelope in his other hand",
+     "feel": "amused and knowing: one eyebrow up, small tight closed-mouth grin, looking up at Walt",
+     "screen": [
+      0.28,
+      0.9,
+      0.55
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      290,
+      -15
+     ],
+     "face": 270,
+     "does": "standing on a short stepladder by the green door with his cream mug in one hand, the other hand resting on the frame of a big freshly painted wooden sign (only a painted fig leaf emblem, no lettering) just hung under the awning, a paint can and brush on the ladder's top step",
+     "feel": "proud, then caught: beaming but eyebrows starting to rise as he looks down at the letter",
+     "screen": [
+      0.58,
+      0.72,
+      0.46
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-giveaway-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Giveaways: two rulebooks",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "roscoe",
+     "at": [
+      480,
+      115
+     ],
+     "face": 0,
+     "does": "on the customer side of the counter, leaning in with both hands flat on the countertop, admiring Sam's tablet",
+     "feel": "delighted like a kid in a candy store: wide grin, eyebrows high, leaning forward",
+     "screen": [
+      0.38,
+      0.86,
+      0.58
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      552,
+      140
+     ],
+     "face": 180,
+     "does": "behind the counter, holding his tablet up in both hands with its screen turned toward Roscoe",
+     "feel": "proud and hopeful: big open smile, chest out, shoulders up",
+     "screen": [
+      0.6,
+      0.74,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-reviewaunts-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Reviews: all from his aunts",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "augustus",
+     "at": [
+      480,
+      120
+     ],
+     "face": 0,
+     "does": "on the customer side of the counter, leaning on his cane with one hand, the other hand holding out a small blank table-tent card toward Sam",
+     "feel": "deadpan: eyebrows raised, mouth flat, patient, steady gaze at Sam",
+     "screen": [
+      0.38,
+      0.86,
+      0.62
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      552,
+      140
+     ],
+     "face": 180,
+     "does": "behind the counter, holding his phone up in one hand with its screen turned toward Augustus, the other hand giving a thumbs up",
+     "feel": "proud: big grin, chin up, bouncing on his toes",
+     "screen": [
+      0.6,
+      0.74,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-hours-1",
+   "set": "shop",
+   "cam": "E",
+   "title": "Google listing: holiday hours",
+   "when": "holiday evening, dark",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      292,
+      12
+     ],
+     "face": 270,
+     "does": "inside the shop just behind the glass of the closed green door, in a cozy brown bathrobe over his flannel shirt, holding his cream mug, only a small lamp lit behind him",
+     "feel": "sheepish: eyebrows up, wincing smile, free hand rubbing the back of his neck",
+     "screen": [
+      0.57,
+      0.8,
+      0.44
+     ]
+    },
+    {
+     "name": "customer",
+     "at": [
+      318,
+      -22
+     ],
+     "face": 90,
+     "does": "a customer in a winter coat and hat on the snowy sidewalk outside the green door, holding a phone up toward the door with its screen facing Walt",
+     "feel": "puzzled: brows knit, head tilted, mouth open",
+     "screen": [
+      0.42,
+      0.84,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-salesign-1",
+   "set": "shop",
+   "cam": "A",
+   "title": "Sale signs: 70 percent off what?",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      190,
+      235
+     ],
+     "face": 60,
+     "does": "standing by the display table, holding her tablet in one hand with its screen toward Sam, her other hand resting calmly on the edge of a big bright starburst sale poster (blank, no text) that she has just lifted off the table",
+     "feel": "calm and certain: upright, head slightly tilted, closed-mouth smile, steady eyes on Sam",
+     "screen": [
+      0.32,
+      0.84,
+      0.62
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      290,
+      265
+     ],
+     "face": 300,
+     "does": "standing by the display table holding a roll of tape in one hand and a price-sticker gun in the other",
+     "feel": "caught: eyebrows up, sheepish grin, shoulders up toward his ears",
+     "screen": [
+      0.56,
+      0.86,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-emaillist-1",
+   "set": "shop",
+   "cam": "D",
+   "title": "Email: everyone since 2019",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "june",
+     "at": [
+      200,
+      720
+     ],
+     "face": 60,
+     "does": "sitting at the back-room desk, turned in her chair toward Walt, one hand on the laptop's touchpad; the laptop screen faces her, away from the viewer",
+     "feel": "proud tech-whiz: confident closed-mouth smile, eyebrows up",
+     "screen": [
+      0.82,
+      0.74,
+      0.32
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "walt",
+     "at": [
+      240,
+      700
+     ],
+     "face": 60,
+     "does": "standing beside the desk holding his cream mug, leaning to peek over June's shoulder at the laptop screen",
+     "feel": "uneasy: eyebrows knit, mouth pulled to one side, rubbing his neck with his free hand",
+     "screen": [
+      0.62,
+      0.8,
+      0.44
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-photos-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Pictures: the letter",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "augustus",
+     "at": [
+      480,
+      120
+     ],
+     "face": 0,
+     "does": "on the customer side of the counter, holding out a simple compact camera toward Walt in one open hand, his cane hooked over his other forearm",
+     "feel": "deadpan: eyebrows raised, flat mouth, patient",
+     "screen": [
+      0.38,
+      0.86,
+      0.62
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      552,
+      140
+     ],
+     "face": 180,
+     "does": "behind the counter, holding a stack of colorful flyers in one hand and a plain opened letter in the other, staring at the letter; his cream mug on the counter beside him",
+     "feel": "shocked: jaw dropped, eyebrows high, letter held out at arm's length",
+     "screen": [
+      0.6,
+      0.74,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-hireads-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Hiring ads: three words",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      552,
+      125
+     ],
+     "face": 190,
+     "does": "behind the counter, holding a pen in one hand over a notepad on the countertop, his draft written on it",
+     "feel": "pleased with himself: grin, pen raised mid-flourish",
+     "screen": [
+      0.46,
+      0.74,
+      0.56
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      552,
+      165
+     ],
+     "face": 200,
+     "does": "behind the counter beside Sam, holding up a neat index card (her rewritten ad, shown only as tidy lines) beside his notepad in one hand, her other hand on her hip",
+     "feel": "teasing coach: one eyebrow up, head tilt, closed-mouth smile",
+     "screen": [
+      0.64,
+      0.74,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-scamcall-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Scams: pay with gift cards",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      495,
+      125
+     ],
+     "face": 20,
+     "does": "on the customer side of the counter, holding up a plain paper utility bill in one hand and her own phone to her ear with the other",
+     "feel": "calm and in charge: upright, steady eyes on Sam, small reassuring closed-mouth smile",
+     "screen": [
+      0.42,
+      0.86,
+      0.62
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      552,
+      140
+     ],
+     "face": 190,
+     "does": "behind the counter, holding the shop's phone handset to his ear with one hand and a fan of gift cards (blank faces) from the counter rack in the other hand, frozen mid-reach",
+     "feel": "panicked: eyebrows high, mouth open, shoulders up near his ears",
+     "screen": [
+      0.6,
+      0.74,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-freetote-1",
+   "set": "shop",
+   "cam": "A",
+   "title": "Free offers: the tiny star",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      245,
+      255
+     ],
+     "face": 0,
+     "does": "standing by the display table, holding a hand-lettered sign board (only a big drawing of a tote bag and a tiny star in the corner, no lettering) in one hand and a price-sticker gun in the other, about to re-sticker a book; his cream mug sits on the display table beside him",
+     "feel": "cheerful schemer: proud grin, eyebrows up",
+     "screen": [
+      0.42,
+      0.86,
+      0.44
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      300,
+      255
+     ],
+     "face": 180,
+     "does": "standing across the display table holding a plain canvas tote bag up in one hand, her other palm open toward the tiny star on Walt's sign",
+     "feel": "teasing: one eyebrow raised, head tilt, closed-mouth smile",
+     "screen": [
+      0.57,
+      0.86,
+      0.44
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-drawer-2",
+   "set": "shop",
+   "cam": "C",
+   "title": "Pay: count it on the clock",
+   "when": "winter evening",
+   "who": [
+    {
+     "name": "roscoe",
+     "at": [
+      495,
+      190
+     ],
+     "face": 20,
+     "does": "on the customer side of the counter, in his coat, both hands up and open in a 'whoa, wait' gesture",
+     "feel": "warm alarm: eyebrows high, open-mouthed grin, leaning in",
+     "screen": [
+      0.72,
+      0.86,
+      0.56
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      552,
+      95
+     ],
+     "face": 200,
+     "does": "behind the counter in his winter coat and hat, the open cash-register drawer tray on the counter in front of him, a few bills in one hand",
+     "feel": "confused: eyebrows knit, mouth half open, looking from Walt to Roscoe",
+     "screen": [
+      0.4,
+      0.74,
+      0.42
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      552,
+      140
+     ],
+     "face": 200,
+     "does": "behind the counter beside Sam, holding his cream mug, the other hand giving a casual wave toward the drawer",
+     "feel": "caught: easy smile freezing into a wince",
+     "screen": [
+      0.53,
+      0.74,
+      0.36
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-aisle-1",
+   "set": "shop",
+   "cam": "A",
+   "title": "Accessibility: the box wall",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "customer",
+     "at": [
+      140,
+      320
+     ],
+     "face": 343,
+     "does": "an older customer with a white cane, in a winter coat, stopped in the aisle in front of a waist-high stack of cardboard shipping boxes blocking the way",
+     "feel": "patient but stuck: small tight smile, cane tip touching the boxes",
+     "screen": [
+      0.3,
+      0.9,
+      0.5
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      270,
+      280
+     ],
+     "face": 163,
+     "does": "hurrying up the aisle from the other side with both arms reaching for the top box of the stack",
+     "feel": "apologetic and eager: eyebrows up, open caring smile, leaning toward the customer",
+     "screen": [
+      0.56,
+      0.82,
+      0.42
+     ]
+    }
+   ]
   }
  ]
 }
