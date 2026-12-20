@@ -118,7 +118,9 @@ export function returnPlan(order, today, days, want) {
       : 'Before tapping Refund, read where the money goes (below). Store credit instead? Under Options tap Refund to store credit. After Refund it can\'t be undone.',
     'Done? Tap the X until you\'re back home for the next customer.',
   ];
-  return { taps, total: Math.round(total * 100) / 100, ways, age, warn, say, steps, can: left.length > 0 && !o.openReturns };
+  // the other exchange path Shopify documents for stores without POS Pro (council, Dec 20 2026: show both)
+  const alt = w === 'exchange' ? 'Or a manager can do it in one go in Shopify admin: Orders › this order › Return › add exchange items. Use that when the new item costs more and they pay the difference, or online orders are involved.' : '';
+  return { alt, taps, total: Math.round(total * 100) / 100, ways, age, warn, say, steps, can: left.length > 0 && !o.openReturns };
 }
 
 // ---------- Ready to open? ----------

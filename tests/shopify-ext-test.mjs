@@ -36,7 +36,7 @@ ok(rp.taps.map(t => t.t).join('|') === 'Dune: tap + 2 times|Bookmark: tap + 1 ti
 ok(rp.warn.some(w => /gift card/.test(w.t) && w.level === 'red') && rp.warn.some(w => /two ways/.test(w.t)) && rp.warn.some(w => /80 days/.test(w.t)), 'warns: gift card, split payment, past the store days');
 ok(rp.steps.some(s => /Refund to store credit/.test(s)) && rp.can, 'steps point to Shopify\'s own Refund to store credit option');
 rp = returnPlan(Object.assign({}, ord, { openReturns: 1 }), '2026-12-20', 30, 'exchange');
-ok(!rp.can && rp.warn[0].t.includes('open return') && rp.steps.some(s => /new sale/.test(s)), 'open return blocks; exchange on Basic = store credit then a new sale');
+ok(!rp.can && rp.warn[0].t.includes('open return') && rp.steps.some(s => /new sale/.test(s)) && /Shopify admin/.test(rp.alt), 'open return blocks; exchange on Basic = store credit then a new sale, or the admin exchange path');
 ok(!returnPlan({ lines: [{ title: 'A', left: 0 }] }, '2026-12-20', 30).can, 'nothing left to return: can\'t');
 // opening check
 let os = openSummary({ internet: true, reader: false, scanner: true, printer: true, drawer: true });

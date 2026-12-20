@@ -47,6 +47,7 @@ function Modal() {
                 <s-text>{want === 'exchange' ? 'The refund goes to store credit on their customer profile.' : 'Shopify will send the money back to ' + (p.ways.length ? p.ways.map(w => WAYS[w]).join(' and ') : 'the way they paid') + ' unless you pick store credit.'}</s-text>
                 {p.say.map(s => <s-text>{'Say: "' + s + '"'}</s-text>)}
               </s-box>
+              {p.alt ? <s-banner tone="info" heading={p.alt} /> : null}
               <s-text>Close this with the X, then follow the steps on the order.</s-text>
               <s-button variant="secondary" onClick={() => setWant('')}>Back</s-button>
             </s-stack>
