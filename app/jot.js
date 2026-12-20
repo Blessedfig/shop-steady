@@ -67,7 +67,7 @@
       'guy honor jasmine lane mason page sage storm wade willow winter lucky sunny star bob don drew'
     ).split(' '),
   );
-  const cap = w => w.replace(/(^|[-'’])([a-z])/g, (_, a, b) => a + b.toUpperCase());
+  const cap = w => w.replace(/(^|[\s'’-])([a-z])/g, (_, a, b) => a + b.toUpperCase());
   function split(text, name, contact) {
     let t = String(text || '')
         .replace(/\s+/g, ' ')
@@ -369,8 +369,9 @@
           if (!x) return;
           const was = { name: x.name, text: x.text };
           if (s.ask) {
+            // round 49 (zv228, council r103): "the women for rob" + Yes left "the women for": the "for" goes too
             x.text = x.text
-              .replace(new RegExp('[\\s,;–—-]*' + word.replace(/[^a-z]/gi, '') + '[\\s,.;-]*$'), '')
+              .replace(new RegExp('[\\s,;–—-]*(?:\\bfor\\s+)?' + word.replace(/[^a-z]/gi, '') + '[\\s,.;-]*$'), '')
               .trim();
             x.name = cap(word);
             x.nameFix = 'yes';
@@ -392,7 +393,12 @@
           });
           const save = () => {
             const v = inp.value.trim();
-            if (!v || v === x.name) return toast('Nothing changed: it stays saved for ' + x.name + '.');
+            if (!v || v === x.name)
+              return toast(
+                x.name
+                  ? 'Nothing changed: it stays saved for ' + x.name + '.'
+                  : 'Kept with no name for now. Add it later with Fix on Saved by you today.',
+              );
             x.name = nice(v);
             x.nameFix = 'changed';
             A.save();
@@ -410,14 +416,19 @@
                 {
                   class: 'linkbtn titlepart',
                   type: 'button',
+                  // round 49 (zv229, council r103): the title is fixed and the name is asked for right away (it fell to
+                  // the owner's notes as "Saved for no name" before); an empty box keeps it as a note
                   onclick: () => {
-                    q.remove();
                     x.text = x.text + ' for ' + word;
                     x.name = '';
                     x.nameFix = 'title word';
                     A.save();
                     A.route();
-                    told(x, was);
+                    q.firstChild.textContent = 'Title fixed: ' + x.text + '. Who is it for? ';
+                    q.querySelector('.titlepart').remove();
+                    inp.value = '';
+                    q.dataset.at = String(Date.now());
+                    setTimeout(() => inp.focus(), 0);
                   },
                 },
                 '"' + word + '" is part of the title',

@@ -71,6 +71,14 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.click('.toast .titlepart'); await page.waitForTimeout(300);
   x = await last();
   ok(!x.name && x.text === 'the girl for tess' && x.nameFix === 'title word', '"is part of the title" puts the word back in the title');
+  ok(/Title fixed: the girl for tess\. Who is it for\?/.test(await page.locator('#toasttray').innerText()) && (await page.inputValue('.toast input.namefixin')) === '', 'then it asks who it is for, with an empty box (zv229)');
+  await page.locator('.toast input.namefixin').pressSequentially('rosa diaz', { delay: 100 }); await page.locator('.toast input.namefixin').press('Enter'); await page.waitForTimeout(300);
+  x = await last();
+  ok(x.name === 'Rosa Diaz' && x.text === 'the girl for tess', 'the real name is saved and the title stays whole: ' + JSON.stringify([x.name, x.text]));
+  await save('the women for rob 7155550511');
+  await page.click('.toast[data-saveid] .namefix'); await page.waitForTimeout(300);
+  x = await last();
+  ok(x.name === 'Rob' && x.text === 'the women', 'Yes on "for rob" takes the "for" out of the title too (zv228): ' + x.text);
   await save('dog man for gran 7155550312');
   x = await last();
   ok(!x.name && /for gran/.test(x.text), '"for gran" is never guessed');

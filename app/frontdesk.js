@@ -326,7 +326,12 @@
   // with the rest of the title the same are different books ("12" = "012"; years and "x2" are not volumes).
   const volsOf = t => (String(t || '').match(/(?<![\d.])\b\d{1,3}\b(?![\d.])/g) || []).map(Number);
   const restOf = (t, name) => titleKey(String(t || '').replace(/(?<![\d.])\b\d{1,3}\b(?![\d.])/g, ' '), name);
-  A.titlesAlike = (x, y) => { const a = titleKey(x.text, x.name), b = titleKey(y.text, y.name); if (!a || !b) return true;
+  // Round 49 (zv227, council r103): "jjk9" is volume 9 when another title has "jjk 7"; "v9", "vol9", "#9" always.
+  // Other glued letters+digits ("x2", "mp3") stay as they are.
+  const glue = (t, other) => String(t || '').replace(/\b(v|vol|volume|no)\.?(\d{1,3})\s*$/i, '$1 $2').replace(/\b([a-z]{2,})(\d{1,3})\s*$/i, (m, w, d) =>
+    new RegExp('\\b' + w + '\\s+\\d', 'i').test(String(other || '')) ? w + ' ' + d : m);
+  A.titlesAlike = (x0, y0) => { const x = {...x0, text:glue(x0.text, y0.text)}, y = {...y0, text:glue(y0.text, x0.text)};
+    const a = titleKey(x.text, x.name), b = titleKey(y.text, y.name); if (!a || !b) return true;
     const va = volsOf(x.text), vb = volsOf(y.text);
     if (va.length && vb.length && !va.some(n => vb.includes(n)) && restOf(x.text, x.name) === restOf(y.text, y.name)) return false;
     if (a === b || a.includes(b) || b.includes(a) || near(a, b)) return true;

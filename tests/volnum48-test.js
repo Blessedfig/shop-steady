@@ -38,6 +38,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
       nonum: m('spy x family', 'spy x family 13'),
       dbz: m('dragon ball 3', 'dragon ball z 4'),
       year: m('best american essays 2024', 'best american essays 2025'),
+      glued: m('jjk9', 'jjk 8'),
+      glued2: m('jjk 7', 'jjk9'),
+      gluedSame: m('jjk8', 'jjk 8'),
+      v9: m('naruto v9', 'naruto v10'),
+      x2: m('lego x2', 'lego x3'),
     };
   });
   ok(r.v12v13 === false, 'vol 12 and vol 13 are different books');
@@ -46,6 +51,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(r.hash === false && r.big === false && r.book2 === false, '"#13" vs 14, 105 vs 106, book 2 vs book 3 are different');
   ok(r.nonum === true, 'no number on one side keeps the usual check');
   ok(r.dbz === true, 'a different rest of the title falls back to the usual check');
+  ok(r.glued === false && r.glued2 === false && r.gluedSame === true, '"jjk9" is volume 9 next to "jjk 8" (zv227), "jjk8" = "jjk 8"');
+  ok(r.v9 === false, '"v9" vs "v10" are different volumes');
+  ok(r.x2 === true, '"x2"-style glued words are not volumes (usual check)');
   ok(r.year === true, 'years are not volume numbers (usual check)');
   // on the page: saving vol 13 after vol 12 says "also has", not "Same book?"
   await page.evaluate(() => { SSApp.state().tier = 'staff'; SSApp.state().wants = { list: [] }; SSApp.route = () => document.querySelector('main').replaceChildren(SSApp.quickJot()); SSApp.route(); });
