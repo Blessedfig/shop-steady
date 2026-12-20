@@ -1,6 +1,6 @@
 # Downtown Stube buttons for Shopify POS
 
-Three buttons that sit on the Shopify POS home screen, plus a page inside the Shopify admin.
+Four buttons, an order-screen guide that sit on the Shopify POS home screen, plus a page inside the Shopify admin.
 
 - **Customer order**: staff type or dictate what the customer wants ("the third Wings of Fire, by Christmas, used is fine").
   It looks up the book, checks your shelf, prices each place to order it **including shipping**, keeps your margin
@@ -11,6 +11,12 @@ Three buttons that sit on the Shopify POS home screen, plus a page inside the Sh
   a customer **paid a deposit and nobody ordered it**, or the date they needed it passed; amber when the seller is late,
   it's here but nobody told them, or it wasn't picked up. One tap: I ordered it (with order number), It came in, I told
   them, Picked up. Money never moves here.
+- **Return or exchange guide** (on any order: tap the order's menu): before anyone taps Refund, it shows exactly what
+  to tap per item ("return all" in one list, since POS has no select-all), where the money will go, warnings (gift card,
+  two payments, past the store's return days, an open return), and for an exchange on Basic: refund to store credit,
+  then a new sale. It never moves money; staff finish on Shopify's screens.
+- **Ready to open?**: internet, card reader, scanner, receipt printer (test slip), cash drawer, each with the fix.
+  The last result shows on the admin page.
 - **Stock check**: scan or type to see price and how many are here, without adding anything to the cart.
 - **Admin page** (Shopify admin > Apps): open requests and asks/declines for the last 30 days, with links into the full app.
 
@@ -33,14 +39,17 @@ The pricing rules come from the same code the app uses (`app/listorder.js`, `app
    npx shopify app deploy
    ```
 4. **Add the tiles in POS**: Shopify admin > Settings > Apps and sales channels > Point of Sale > Customize POS
-   (or on the iPad: smart grid > Edit > Add tile) > add "Customer order", "Special orders" and "Stock check".
+   (or on the iPad: smart grid > Edit > Add tile) > add "Customer order", "Special orders", "Ready to open?" and "Stock check". Put them on one smart-grid page
+   called "Counter mode". The return guide appears by itself in each order's menu.
+5. **Store credit refunds** (for the return guide's store-credit steps): Shopify admin > Settings > Apps and sales
+   channels > Point of Sale > turn on refunding to store credit. Staff need the "Refund orders" permission.
 
 ## Plans (Christian approved Dec 19 2026)
 | Plan | Price | Buttons |
 |---|---|---|
-| Free | $0 | Stock check |
+| Free | $0 | Stock check, Ready to open? |
 | Special orders | $14/mo | + Special orders board and the paid-but-never-ordered alarm |
-| Pro | $29/mo | + Customer order (sourcing, cost with shipping, margin, arrival, read-back) |
+| Pro | $29/mo | + Customer order (sourcing, cost with shipping, margin, arrival, read-back), Return or exchange guide |
 
 Shopify bills App Store plans (App Store rule 1.2). Set them up as Managed Pricing in the Partner Dashboard with the
 names "Special orders" and "Pro". The server reads the store's active subscription only when the Supabase secret

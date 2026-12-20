@@ -87,3 +87,53 @@ export function tileLine(t) {
   const n = (t.open || []).length;
   return n ? n + ' open, all on track' : 'No open orders';
 }
+
+// ---------- Return or exchange guide ----------
+// Shopify POS's return screen has no "select all" and no scanning, and the blue Refund bar refunds at once to the way
+// they paid. This works out, BEFORE anyone taps it: what to tap for each item, where the money will go, and what to
+// watch for. The guide never moves money; staff finish on Shopify's own screens.
+const GATE = g => { const x = String(g || '').toLowerCase();
+  return /gift/.test(x) ? 'gift' : /cash/.test(x) ? 'cash' : /shopify_payments|card|stripe|tap|visa|master|amex|discover/.test(x) ? 'card' : /store.?credit/.test(x) ? 'credit' : 'other'; };
+export function returnPlan(order, today, days, want) {
+  const o = order || {}, lines = o.lines || [], w = want || 'all';
+  const left = lines.filter(l => (l.left || 0) > 0);
+  const taps = left.map(l => ({ title: l.title, n: l.left, t: l.title + ': tap + ' + l.left + ' time' + (l.left === 1 ? '' : 's') }));
+  const total = left.reduce((s, l) => s + (l.left || 0) * (l.price || 0), 0);
+  const ways = Array.from(new Set((o.paid || []).map(p => GATE(p.gateway))));
+  const warn = [], say = [];
+  const age = o.createdAt && today ? Math.round((Date.parse(today + 'T12:00:00Z') - Date.parse(o.createdAt)) / 86400000) : null;
+  if (!left.length) warn.push({ level: 'red', t: 'Everything on ' + (o.name || 'this order') + ' was already returned. Nothing to refund.' });
+  if (o.openReturns) warn.push({ level: 'red', t: 'This order has an open return started in Shopify admin. Close it there first, or POS will block the return.' });
+  if (age != null && days && age > days) warn.push({ level: 'amber', t: 'Bought ' + age + ' days ago. The store rule is ' + days + ' days: offer store credit, or ask the owner.' });
+  if (ways.includes('gift')) warn.push({ level: 'red', t: 'They paid with a gift card. The Refund bar puts the money back on that gift card. No card with them? Under Options tap Refund to store credit, before tapping Refund.' });
+  if (ways.length > 1) warn.push({ level: 'amber', t: 'They paid two ways (' + ways.join(' + ') + '). Check the split on the refund screen before tapping Refund.' });
+  if (ways.includes('card')) say.push('The money goes back to their card. It can take 5 to 10 days to show up.');
+  if (ways.includes('cash')) say.push('Cash comes out of the drawer. Count it back to them.');
+  const steps = [
+    'Tap Return (or Return or exchange) on this order.',
+    ...(w === 'all' ? taps.map(t => t.t) : ['Tap + on each item they brought back.']),
+    'Tap Next, pick the reason, tap Next.',
+    w === 'exchange'
+      ? 'Under Options tap Refund to store credit (the order needs a customer; POS asks to add one). Tap Refund. Then start a new sale, add the new item, and pay with their store credit. Any difference they pay as usual.'
+      : 'Before tapping Refund, read where the money goes (below). Store credit instead? Under Options tap Refund to store credit. After Refund it can\'t be undone.',
+    'Done? Tap the X until you\'re back home for the next customer.',
+  ];
+  return { taps, total: Math.round(total * 100) / 100, ways, age, warn, say, steps, can: left.length > 0 && !o.openReturns };
+}
+
+// ---------- Ready to open? ----------
+// Shopify can't tell an app about the card reader; the rest it can. results: {internet, printer, scanner, reader, drawer}
+// (true / false / null = not checked). Returns the line to show and what to do for each problem.
+export const OPEN_FIX = {
+  internet: 'No internet: check the Wi-Fi on this iPad (Settings > Wi-Fi). Card payments need it.',
+  printer: 'Printer not found: turn it off and on, then in POS go to Settings > Hardware > Printers and connect it again.',
+  scanner: 'Scanner didn\'t answer: wake it (pull the trigger), check the battery, then pair it again in iPad Settings > Bluetooth.',
+  reader: 'Card reader: in POS go to Settings > Hardware > Card readers. Not "Connected"? Hold its button 10 seconds, then connect it again.',
+  drawer: 'Cash drawer didn\'t open: check its cable to the printer, and that the printer is connected.',
+};
+export function openSummary(r) {
+  const keys = ['internet', 'reader', 'scanner', 'printer', 'drawer'], x = r || {};
+  const bad = keys.filter(k => x[k] === false), left = keys.filter(k => x[k] == null);
+  return { ready: !bad.length && !left.length, bad, left, fixes: bad.map(k => OPEN_FIX[k]),
+    line: bad.length ? bad.length + ' problem' + (bad.length === 1 ? '' : 's') + ' to fix before customers come in' : left.length ? left.length + ' still to check' : 'All set. Have a good day!' };
+}

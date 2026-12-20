@@ -19,7 +19,7 @@ shipping, your margin, and the arrival date.
   special-order terms; add the deposit to the cart.
 - Free in every plan: Stock check. Scan or type to see price and count without touching the cart.
 
-**Pricing:** Free (Stock check) · Special orders $14/mo · Pro $29/mo. Billed through Shopify.
+**Pricing:** Free (Stock check, Ready to open?) · Special orders $14/mo · Pro $29/mo (adds Customer order and the Return or exchange guide). Billed through Shopify.
 
 **Why it's different (checked Dec 19 2026):** four special-order apps launched in 2026, none with reviews, none that
 finds where to order a book or prices it with shipping.

@@ -37,7 +37,10 @@ globalThis.Deno = { env: { get: k => ENV[k] }, serve: fn => { handler = fn; } };
 const realFetch = globalThis.fetch;
 let SUBS = [];
 globalThis.fetch = async url => {
-  if (String(url).includes('/admin/api/')) return { json: async () => ({ data: { currentAppInstallation: { activeSubscriptions: SUBS } } }) };
+  if (String(url).includes('/admin/api/')) return { json: async () => ({ data: { currentAppInstallation: { activeSubscriptions: SUBS },
+    order: { name: '#1050', createdAt: '2026-12-01T10:00:00Z', displayFinancialStatus: 'PAID', returns: { nodes: [] },
+      lineItems: { nodes: [{ title: 'Dune', variantTitle: 'Default Title', quantity: 2, refundableQuantity: 1, originalUnitPriceSet: { shopMoney: { amount: '10.00' } } }] },
+      transactions: [{ kind: 'SALE', status: 'SUCCESS', gateway: 'cash', amountSet: { shopMoney: { amount: '21.10' } } }, { kind: 'SALE', status: 'FAILURE', gateway: 'shopify_payments', amountSet: { shopMoney: { amount: '21.10' } } }] } } }) };
   if (String(url).includes('openlibrary.org')) return { json: async () => ({ docs: [
     { title: 'The Wandering Inn', author_name: ['pirateaba'], isbn: ['9781982143695', '1982143692'], publisher: ['Simon & Schuster'], first_publish_year: 2022 },
     { title: 'Wandering Inn fan guide', author_name: ['Someone'], isbn: [], publisher: [] }] }) };
@@ -111,6 +114,15 @@ r = await call({ action: 'track' });
 ok(saved.pickedAt && !r.j.open.some(x => x.id === saved.id), 'here -> told -> picked up: off the board');
 r = await call({ action: 'summary' });
 ok(Array.isArray(r.j.alarms) && r.j.alarms.every(a => a.contact === ''), 'admin summary alarms carry no phone numbers');
+// ---------- return guide + opening check ----------
+DB.shopify_conn[0].access_token = 'shpat_x';
+r = await call({ action: 'order', id: 'gid://shopify/Order/5551234' });
+ok(r.status === 200 && r.j.order.lines[0].left === 1 && r.j.order.lines[0].title === 'Dune' && r.j.order.paid.length === 1 && r.j.order.paid[0].gateway === 'cash' && r.j.days === 30, 'order for the return guide: returnable count, successful payments only, store days');
+ok(!JSON.stringify(r.j).match(/email|phone/i), 'order for the return guide: no customer contact');
+ok((await call({ action: 'order', id: '' })).status === 400, 'order without an id: 400');
+r = await call({ action: 'opened', checks: { internet: true, reader: false }, device: 'Counter iPad' });
+const po = DB.app_docs.find(x => x.key === 'posopen');
+ok(r.j.ok && po && po.data.list[0].reader === false && po.data.list[0].printer === null && po.data.list[0].device === 'Counter iPad', 'opening check saved for the owner (unchecked stays empty)');
 // ---------- plans (billing on, like an App Store store) ----------
 ENV.POS_BILLING = 'on'; DB.shopify_conn[0].access_token = 'shpat_x';
 SUBS = [{ name: 'Special orders', status: 'ACTIVE' }];

@@ -17,6 +17,9 @@
 //        store's "Order a book" list in the app for the owner's OK (the same list the app's own screen uses).
 //   {action:"plan"}  -> which plan this store has and what it unlocks (Free: stock; Special orders $14: track; Pro $29: quote).
 //   {action:"track"}  -> open special orders by stage, alarms first (PAID but never ordered, late, not told, not picked up).
+//   {action:"order", id}  -> one order for the Return/exchange guide: items with what's still returnable, how it was paid,
+//        age, open returns, the store's return-days rule. Read-only; no customer name/phone/email.
+//   {action:"opened", checks}  -> the "Ready to open?" result, kept (last 60) for the owner. No customer data.
 //   {action:"move", id, to:"paid"|"ordered"|"here"|"told"|"picked"|"cancel", ref?, why?}  -> moves one order along.
 // Billing: Shopify bills App Store plans (Managed Pricing, plan names "Special orders" / "Pro"). POS_BILLING=on makes
 // the server read the store's active subscription; off (our own store, the default) means everything is unlocked.
@@ -85,7 +88,7 @@ Deno.serve(async (req) => {
       return WB.planOf(subs, "free");
     } catch (_) { return "free"; }
   }
-  const NEEDS: Record<string, string> = { quote: "quote", save: "quote", track: "track", move: "track", stock: "stock", summary: "stock", plan: "stock" };
+  const NEEDS: Record<string, string> = { order: "quote", opened: "stock", quote: "quote", save: "quote", track: "track", move: "track", stock: "stock", summary: "stock", plan: "stock" };
   const myPlan = await plan();
   if (NEEDS[action] && !WB.allows(myPlan, NEEDS[action])) return json({ error: "plan", plan: myPlan, needs: NEEDS[action] === "quote" ? "pro" : "orders" }, 402);
   if (action === "plan") return json({ plan: myPlan, t: WB.PLANS[myPlan].t, has: WB.PLANS[myPlan].has, plans: WB.PLANS });
@@ -192,7 +195,10 @@ Deno.serve(async (req) => {
     // deno-lint-ignore no-explicit-any
     const declined = recent.filter((x: any) => x.status === "declined").length;
     const { set } = await settings(), board = WB.track(list, Date.now(), set, site);
-    return json({ open, last30: { asked: recent.length, declined }, alarms: board.open.filter((r: { alarms: unknown[] }) => r.alarms.length).slice(0, 30).map((r: unknown) => ({ ...card(r), contact: "" })), count: board.count, plan: myPlan });
+    const { data: po } = await admin.from("app_docs").select("data").eq("key", "posopen").maybeSingle();
+    // deno-lint-ignore no-explicit-any
+    const opened = ((po?.data as any)?.list ?? [])[0] ?? null;
+    return json({ open, last30: { asked: recent.length, declined }, alarms: board.open.filter((r: { alarms: unknown[] }) => r.alarms.length).slice(0, 30).map((r: unknown) => ({ ...card(r), contact: "" })), count: board.count, plan: myPlan, opened });
   }
 
   if (action === "save") {
@@ -209,6 +215,54 @@ Deno.serve(async (req) => {
     // deno-lint-ignore no-explicit-any
     return (out as any).error ? json(out, 409) : json(out);
   }
+  if (action === "order") {
+    const id = String(body.id ?? "").replace(/\D/g, "").slice(0, 20);
+    if (!id) return json({ error: "no-order" }, 400);
+    const { data: c } = await admin.from("shopify_conn").select("access_token").eq("id", 1).single();
+    if (!c?.access_token) return json({ error: "not-connected" }, 409);
+    const money = "amountSet { shopMoney { amount } }";
+    const Q = `query($id: ID!) { order(id: $id) { name createdAt displayFinancialStatus
+      lineItems(first: 60) { nodes { title variantTitle sku quantity refundableQuantity originalUnitPriceSet { shopMoney { amount } } } }
+      transactions { kind status gateway ${money} }
+      returns(first: 10) { nodes { status } } } }`;
+    // deno-lint-ignore no-explicit-any
+    let o: any = null;
+    try {
+      const r = await fetch(`https://${who.shop}/admin/api/2026-10/graphql.json`, { method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": c.access_token },
+        body: JSON.stringify({ query: Q, variables: { id: "gid://shopify/Order/" + id } }), signal: AbortSignal.timeout(10000) });
+      o = (await r.json())?.data?.order ?? null;
+    } catch (_) { o = null; }
+    if (!o) return json({ error: "no-order" }, 404);
+    const { data: pg } = await admin.from("app_docs").select("data").eq("key", "posguide").maybeSingle();
+    // deno-lint-ignore no-explicit-any
+    const days = Number((pg?.data as any)?.set?.days) || 30;
+    // deno-lint-ignore no-explicit-any
+    const amt = (x: any) => Number(x?.amountSet?.shopMoney?.amount ?? x?.originalUnitPriceSet?.shopMoney?.amount ?? 0);
+    return json({ order: { name: o.name, createdAt: o.createdAt, status: o.displayFinancialStatus,
+      // deno-lint-ignore no-explicit-any
+      lines: (o.lineItems?.nodes ?? []).map((l: any) => ({ title: l.title + (l.variantTitle && l.variantTitle !== "Default Title" ? " · " + l.variantTitle : ""), qty: l.quantity, left: l.refundableQuantity ?? l.quantity, price: amt(l) })),
+      // deno-lint-ignore no-explicit-any
+      paid: (o.transactions ?? []).filter((t: any) => (t.kind === "SALE" || t.kind === "CAPTURE") && t.status === "SUCCESS").map((t: any) => ({ gateway: String(t.gateway ?? ""), amount: amt(t) })),
+      // deno-lint-ignore no-explicit-any
+      openReturns: (o.returns?.nodes ?? []).filter((r: any) => r.status === "OPEN" || r.status === "REQUESTED").length }, days, today });
+  }
+
+  if (action === "opened") {
+    const ch = body.checks && typeof body.checks === "object" ? body.checks : {};
+    const rec = { at: new Date().toISOString(), by: "POS staff " + clip(who.sub, 30), device: clip(body.device, 60),
+      internet: !!ch.internet, printer: ch.printer == null ? null : !!ch.printer, scanner: ch.scanner == null ? null : !!ch.scanner, reader: ch.reader == null ? null : !!ch.reader, drawer: ch.drawer == null ? null : !!ch.drawer, note: clip(body.note, 200) };
+    for (let i = 0; i < 4; i++) {
+      const { data: row } = await admin.from("app_docs").select("data,version").eq("key", "posopen").maybeSingle();
+      const doc = (row?.data ?? { list: [] }) as { list: unknown[] };
+      if (!Array.isArray(doc.list)) doc.list = [];
+      doc.list = [rec, ...doc.list].slice(0, 60);
+      if (!row) { const { error } = await admin.from("app_docs").insert({ key: "posopen", data: doc, version: 1, updated_by: "shopify-pos" }); if (!error) return json({ ok: true }); continue; }
+      const { data: upd, error } = await admin.from("app_docs").update({ data: doc, version: row.version + 1, updated_at: new Date().toISOString(), updated_by: "shopify-pos" }).eq("key", "posopen").eq("version", row.version).select("version");
+      if (!error && upd && upd.length) return json({ ok: true });
+    }
+    return json({ error: "busy" }, 409);
+  }
+
   if (action === "track") {
     const { site, set } = await settings();
     const { data: row } = await admin.from("app_docs").select("data").eq("key", "wants").maybeSingle();

@@ -2,7 +2,7 @@
 // The plain-words helpers the Shopify POS buttons use (shopify-app/shared/api.js): talking to the backend, the quote
 // screen's choices and words, the deposit. The buttons themselves are checked by bundling them (tools in CI) and on a
 // real iPad (shopify app dev).
-import { call, optionLine, quoteView, depositFor, day, money, NEXT, orderLine, tileLine } from '../shopify-app/shared/api.js';
+import { call, optionLine, quoteView, depositFor, day, money, NEXT, orderLine, tileLine, returnPlan, openSummary } from '../shopify-app/shared/api.js';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 
 ok(day('2026-12-24') === 'Thu Dec 24' && money(13.5) === '$13.50' && money(null) === '?', 'dates and money read plainly');
@@ -28,4 +28,18 @@ ok(got.auth === 'Bearer tok', 'sends Shopify\'s token as Bearer');
 ok(tileLine({ red: 1, amber: 2, open: [1, 2, 3] }) === '1 needs you now, 2 to check' && tileLine({ red: 0, amber: 0, open: [1] }) === '1 open, all on track' && /start to pickup/.test(tileLine({ error: 'x' })), 'tile words: alarms first, else open count');
 ok(/deposit \$10\.00 not paid/.test(orderLine({ name: 'Heidi', price: 20, deposit: 10, paid: false, stage: 'request' })) && /Faire #A1/.test(orderLine({ from: 'Faire', ref: 'A1', stage: 'ordered', due: '2026-12-22' })), 'order line: who, price, deposit paid or not, seller and order number');
 ok(NEXT.ordered[0][0] === 'here' && NEXT.here.some(n => n[0] === 'told') && !NEXT.done, 'next steps per stage; nothing after pickup');
+// return guide
+const ord = { name: '#1050', createdAt: '2026-10-01T10:00:00Z', openReturns: 0, paid: [{ gateway: 'gift_card', amount: 15 }, { gateway: 'shopify_payments', amount: 10 }],
+  lines: [{ title: 'Dune', qty: 2, left: 2, price: 10 }, { title: 'Map', qty: 1, left: 0, price: 5 }, { title: 'Bookmark', qty: 1, left: 1, price: 5 }] };
+let rp = returnPlan(ord, '2026-12-20', 30, 'all');
+ok(rp.taps.map(t => t.t).join('|') === 'Dune: tap + 2 times|Bookmark: tap + 1 time' && rp.total === 25, 'return all: exact taps per item, already-returned left out, total');
+ok(rp.warn.some(w => /gift card/.test(w.t) && w.level === 'red') && rp.warn.some(w => /two ways/.test(w.t)) && rp.warn.some(w => /80 days/.test(w.t)), 'warns: gift card, split payment, past the store days');
+ok(rp.steps.some(s => /Refund to store credit/.test(s)) && rp.can, 'steps point to Shopify\'s own Refund to store credit option');
+rp = returnPlan(Object.assign({}, ord, { openReturns: 1 }), '2026-12-20', 30, 'exchange');
+ok(!rp.can && rp.warn[0].t.includes('open return') && rp.steps.some(s => /new sale/.test(s)), 'open return blocks; exchange on Basic = store credit then a new sale');
+ok(!returnPlan({ lines: [{ title: 'A', left: 0 }] }, '2026-12-20', 30).can, 'nothing left to return: can\'t');
+// opening check
+let os = openSummary({ internet: true, reader: false, scanner: true, printer: true, drawer: true });
+ok(!os.ready && os.bad[0] === 'reader' && /Card readers/.test(os.fixes[0]), 'opening check: card reader problem with the fix');
+ok(openSummary({ internet: true, reader: true, scanner: true, printer: true, drawer: true }).ready && openSummary({ internet: true }).left.length === 4, 'all OK = ready; unchecked counted');
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);
