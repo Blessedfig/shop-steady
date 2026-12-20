@@ -7,7 +7,9 @@
   'use strict';
   const KEY = 'ss.look';
   const $ = id => document.getElementById(id);
-  const on = () => { try { return localStorage.getItem(KEY) === 'game'; } catch(e){ return false; } };
+  const look = () => { try { return localStorage.getItem(KEY) || 'plain'; } catch(e){ return 'plain'; } };
+  // 'game' = painted look with story scenes (story.js); 'game-quiet' = the same look, no scenes.
+  const on = () => look() === 'game' || look() === 'game-quiet';
 
   // Which painted set sits behind each area. Every set is a locked set from art/sets (same room, same shelves).
   const SET_OF_AREA = {home:'shop-C', stock:'shop-D', people:'shop-B', money:'den-A', grow:'margot-A', settings:'shop-A'};
@@ -54,11 +56,11 @@
     if (clock) clock.hidden = !g;
     if (g) paint();
     else { if (scene){ scene.remove(); scene = null; } delete document.body.dataset.tod; }
-    const sel = $('lookSel'); if (sel) sel.value = g ? 'game' : 'plain';
+    const sel = $('lookSel'); if (sel) sel.value = g ? look() : 'plain';
   }
 
   function set(v){
-    try { if (v === 'game') localStorage.setItem(KEY, 'game'); else localStorage.removeItem(KEY); } catch(e){}
+    try { if (v === 'game' || v === 'game-quiet') localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch(e){}
     apply();
   }
 
@@ -73,7 +75,7 @@
     const lab = document.createElement('label'); lab.className = 'switch';
     lab.append('Look');
     const sel = document.createElement('select'); sel.id = 'lookSel'; sel.setAttribute('aria-label','How the app looks');
-    [['plain','Plain'],['game','Game']].forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.append(o); });
+    [['plain','Plain'],['game','Game'],['game-quiet','Game, story off']].forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.append(o); });
     sel.addEventListener('change', e => set(e.target.value));
     lab.append(sel);
     const help = $('helpSel'); const after = help && help.closest('.switch');

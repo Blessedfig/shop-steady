@@ -666,6 +666,8 @@
   // Teach your store (knowhow.js): add a taught job to the checklist in one tap; each step links to its how-to.
   // With the store facts layer (facts.js), the checklist is its open/close routines; otherwise the list kept here.
   const curList = part => (A.facts && A.facts.checklist && A.facts.checklist(part)) || lists()[part] || [];
+  A.checklistLen = part => curList(part).length; // story.js: how many steps a full opening has
+  A.sharedDevice = sharedDevice; // story.js: no story scenes on a shared counter device
   A.checklistHas = (part, t) => curList(part).some(x => x.toLowerCase() === String(t).toLowerCase());
   A.checklistAdd = (part, t) => { if (A.checklistHas(part, t)) return; const next = curList(part).concat(String(t).trim());
     if (A.facts && A.facts.setChecklist) return A.facts.setChecklist(part, next);
