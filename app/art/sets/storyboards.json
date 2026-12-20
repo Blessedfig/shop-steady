@@ -4591,8 +4591,8 @@
       -35
      ],
      "face": 200,
-     "does": "on the snowy sidewalk below, holding up a plain opened business letter in one hand toward Walt, the torn envelope in his other hand",
-     "feel": "amused and knowing: one eyebrow up, small tight closed-mouth grin, looking up at Walt",
+     "does": "standing on the snowy sidewalk, holding up a plain opened business letter in one hand toward Walt, the torn envelope in his other hand",
+     "feel": "amused and knowing: one eyebrow up, small tight closed-mouth grin, looking down at Walt",
      "screen": [
       0.28,
       0.9,
@@ -4606,12 +4606,12 @@
       -15
      ],
      "face": 270,
-     "does": "standing on a short stepladder by the green door with his cream mug in one hand, the other hand resting on the frame of a big freshly painted wooden sign (only a painted fig leaf emblem, no lettering) just hung under the awning, a paint can and brush on the ladder's top step",
-     "feel": "proud, then caught: beaming but eyebrows starting to rise as he looks down at the letter",
+     "does": "kneeling on the shoveled sidewalk by the green door beside a freshly painted wooden sidewalk A-frame sign (its face blank except a painted green fig leaf emblem), a paintbrush in one hand and his cream mug in the other, the mounted shop sign above the awning behind him",
+     "feel": "proud, then caught: beaming but eyebrows starting to rise as he looks up at the letter",
      "screen": [
-      0.58,
-      0.72,
-      0.46
+      0.6,
+      0.92,
+      0.36
      ]
     }
    ]
@@ -4630,7 +4630,7 @@
       115
      ],
      "face": 0,
-     "does": "on the customer side of the counter, leaning in with both hands flat on the countertop, admiring Sam's tablet",
+     "does": "standing fully on the customer side in front of the counter, both shoes on the floor a step out from the counter's base, bending forward at the waist with both hands flat on the countertop, admiring Sam's tablet; his legs stay in front of the counter, never through it",
      "feel": "delighted like a kid in a candy store: wide grin, eyebrows high, leaning forward",
      "screen": [
       0.38,
@@ -4723,7 +4723,7 @@
       -22
      ],
      "face": 90,
-     "does": "a customer in a winter coat and hat on the snowy sidewalk outside the green door, holding a phone up toward the door with its screen facing Walt",
+     "does": "an older gray-bearded man (not one of the cast) in a red-and-black plaid wool hunting coat and a fur-lined earflap cap, on the snowy sidewalk outside the green door, holding a phone up toward the door with its screen facing Walt",
      "feel": "puzzled: brows knit, head tilted, mouth open",
      "screen": [
       0.42,
