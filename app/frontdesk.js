@@ -414,7 +414,7 @@
           const changed = Object.keys(now).filter(k => (now[k] || '') !== (was[k] || ''));
           if (!changed.length) return act.redraw();
           Object.assign(x, now); if (x.contact) delete x.noContact; if (changed.includes('contact')){ const dg = /@/.test(x.contact || '') ? 0 : String(x.contact || '').replace(/\s*(?:ext\.?|x)\s*\d+$/i, '').replace(/\D/g, '').length; if (dg && !(dg === 7 || dg === 10 || (dg === 11 && /^\D*1/.test(x.contact)))) x.phoneCheck = true; else delete x.phoneCheck; } // round 31 (zv155): the fix form checks the digits too
-          (x.edits = x.edits || []).push({at:new Date().toISOString(), by:A.me(), was:Object.fromEntries(changed.map(k => [k, was[k] || '']))}); A.save(); act.redraw();
+          (x.edits = x.edits || []).push({at:new Date().toISOString(), by:A.me(), was:Object.fromEntries(changed.map(k => [k, was[k] || '']))}); A.save(); /* council r106: an older save pop-up for this request closes once it is fixed by hand */ document.querySelectorAll('.toast[data-saveid="' + x.id + '"]').forEach(t => t.remove()); act.redraw();
           // council r59: undo puts back only what this edit changed (a later edit by someone else stays)
           const back = () => { const e = x.edits[x.edits.length - 1]; if (!e) return; Object.assign(x, e.was); x.edits.pop(); A.save(); act.redraw(); };
           A.undoToast('Fixed: '+[x.text, x.name, x.contact].filter(Boolean).join(' · ')+'.', back, 20000); }}, 'Save changes'),

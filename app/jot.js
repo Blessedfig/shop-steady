@@ -362,109 +362,130 @@
         20000,
         'Undo',
       );
+    // Round 51 (zv237, council r106): an old pop-up's "Yes" overwrote a name fixed by hand since. Its buttons act only
+    // while the request is exactly as saved (name, title and its edit count); otherwise they just say what is saved.
+    const stamp = x => [x.name || '', x.text, (x.edits || []).length, x.nameFix || ''].join('|');
+    const x0 = W().find(y => y.id === id);
+    const at = x0 ? stamp(x0) : '';
+    const go = mode => {
+      const x = W().find(y => y.id === id);
+      if (!x) return;
+      if (stamp(x) !== at) {
+        t.remove();
+        return toast('Already fixed: saved for ' + (x.name || 'no name') + ': ' + x.text + '.');
+      }
+      const was = { name: x.name, text: x.text };
+      const adding = addMode || mode === 'no';
+      if (mode === 'no') {
+        // council r106: "No" is a real answer: the word stays in the title, and the name is asked for
+        x.nameFix = 'no';
+        A.save();
+      }
+      if (s.ask && mode === 'yes') {
+        // round 49 (zv228, council r103): "the women for rob" + Yes left "the women for": the "for" goes too
+        x.text = x.text
+          .replace(new RegExp('[\\s,;–—-]*(?:\\bfor\\s+)?' + word.replace(/[^a-z]/gi, '') + '[\\s,.;-]*$'), '')
+          .trim();
+        x.name = cap(word);
+        x.nameFix = 'yes';
+        A.save();
+        t.remove();
+        A.route();
+        return told(x, was);
+      }
+      // Round 47-48 (zv219, zv223; councils r98, r101): a wrong guess ("for sam" when it's under Jess) is changed right
+      // here: the box starts with the guess, selected, so typing replaces it; the old name does not go into the title.
+      // "It's part of the title" is the other way out, for a title word read as a name.
+      t.remove();
+      const inp = h('input', {
+        class: 'namefixin',
+        'aria-label': 'Customer name',
+        autocomplete: 'off',
+        autocapitalize: 'words',
+        value: x.name || '',
+      });
+      const save = () => {
+        const v = inp.value.trim();
+        if (!v || v === x.name)
+          return toast(
+            x.name
+              ? 'Nothing changed: it stays saved for ' + x.name + '.'
+              : 'Kept with no name for now. Add it later with Fix on Saved by you today.',
+          );
+        x.name = nice(v);
+        x.nameFix = adding ? 'added' : 'changed';
+        A.save();
+        A.route();
+        told(x, was);
+      };
+      if (adding) inp.value = '';
+      const q = A.undoToast(
+        adding
+          ? 'Who is it for? (the person picking it up: ' + x.text + ')'
+          : 'What name is it under? (' + x.text + ')',
+        save,
+        120000,
+        'Save name',
+      );
+      if (adding && q && q.querySelector)
+        setTimeout(() => q.querySelector('.titlepart') && q.querySelector('.titlepart').remove(), 0);
+      if (q && q.insertBefore) {
+        q.insertBefore(inp, q.querySelector('button'));
+        q.insertBefore(document.createTextNode(' '), q.querySelector('button'));
+        q.append(
+          ' ',
+          h(
+            'button',
+            {
+              class: 'linkbtn titlepart',
+              type: 'button',
+              // round 49 (zv229, council r103): the title is fixed and the name is asked for right away (it fell to
+              // the owner's notes as "Saved for no name" before); an empty box keeps it as a note
+              onclick: () => {
+                x.text = x.text + ' for ' + word;
+                x.name = '';
+                x.nameFix = 'title word';
+                A.save();
+                A.route();
+                q.firstChild.textContent = 'Title fixed: ' + x.text + '. Who is it for? ';
+                q.querySelector('.titlepart').remove();
+                inp.value = '';
+                q.dataset.at = String(Date.now());
+                setTimeout(() => inp.focus(), 0);
+              },
+            },
+            '"' + word + '" is part of the title',
+          ),
+        );
+        inp.addEventListener('keydown', e => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            q.remove();
+            save();
+          } else if (e.key === 'Escape') q.remove();
+        });
+        setTimeout(() => {
+          inp.focus();
+          inp.select();
+        }, 0);
+      }
+    };
     const b = h(
       'button',
-      {
-        class: 'linkbtn namefix',
-        type: 'button',
-        onclick: () => {
-          const x = W().find(y => y.id === id);
-          if (!x) return;
-          const was = { name: x.name, text: x.text };
-          if (s.ask) {
-            // round 49 (zv228, council r103): "the women for rob" + Yes left "the women for": the "for" goes too
-            x.text = x.text
-              .replace(new RegExp('[\\s,;–—-]*(?:\\bfor\\s+)?' + word.replace(/[^a-z]/gi, '') + '[\\s,.;-]*$'), '')
-              .trim();
-            x.name = cap(word);
-            x.nameFix = 'yes';
-            A.save();
-            t.remove();
-            A.route();
-            return told(x, was);
-          }
-          // Round 47-48 (zv219, zv223; councils r98, r101): a wrong guess ("for sam" when it's under Jess) is changed right
-          // here: the box starts with the guess, selected, so typing replaces it; the old name does not go into the title.
-          // "It's part of the title" is the other way out, for a title word read as a name.
-          t.remove();
-          const inp = h('input', {
-            class: 'namefixin',
-            'aria-label': 'Customer name',
-            autocomplete: 'off',
-            autocapitalize: 'words',
-            value: x.name || '',
-          });
-          const save = () => {
-            const v = inp.value.trim();
-            if (!v || v === x.name)
-              return toast(
-                x.name
-                  ? 'Nothing changed: it stays saved for ' + x.name + '.'
-                  : 'Kept with no name for now. Add it later with Fix on Saved by you today.',
-              );
-            x.name = nice(v);
-            x.nameFix = addMode ? 'added' : 'changed';
-            A.save();
-            A.route();
-            told(x, was);
-          };
-          if (addMode) inp.value = '';
-          const q = A.undoToast(
-            addMode
-              ? 'Who is it for? (the person picking it up: ' + x.text + ')'
-              : 'What name is it under? (' + x.text + ')',
-            save,
-            120000,
-            'Save name',
-          );
-          if (addMode && q && q.querySelector)
-            setTimeout(() => q.querySelector('.titlepart') && q.querySelector('.titlepart').remove(), 0);
-          if (q && q.insertBefore) {
-            q.insertBefore(inp, q.querySelector('button'));
-            q.insertBefore(document.createTextNode(' '), q.querySelector('button'));
-            q.append(
-              ' ',
-              h(
-                'button',
-                {
-                  class: 'linkbtn titlepart',
-                  type: 'button',
-                  // round 49 (zv229, council r103): the title is fixed and the name is asked for right away (it fell to
-                  // the owner's notes as "Saved for no name" before); an empty box keeps it as a note
-                  onclick: () => {
-                    x.text = x.text + ' for ' + word;
-                    x.name = '';
-                    x.nameFix = 'title word';
-                    A.save();
-                    A.route();
-                    q.firstChild.textContent = 'Title fixed: ' + x.text + '. Who is it for? ';
-                    q.querySelector('.titlepart').remove();
-                    inp.value = '';
-                    q.dataset.at = String(Date.now());
-                    setTimeout(() => inp.focus(), 0);
-                  },
-                },
-                '"' + word + '" is part of the title',
-              ),
-            );
-            inp.addEventListener('keydown', e => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                q.remove();
-                save();
-              } else if (e.key === 'Escape') q.remove();
-            });
-            setTimeout(() => {
-              inp.focus();
-              inp.select();
-            }, 0);
-          }
-        },
-      },
+      { class: 'linkbtn namefix', type: 'button', onclick: () => go('yes') },
       addMode ? 'Add the name' : s.guess ? 'Wrong name? Change it' : 'Is "' + word + '" the name? Yes',
     );
     t.insertBefore(b, t.querySelector('button'));
     t.insertBefore(document.createTextNode(' '), t.querySelector('button'));
+    if (s.ask) {
+      const no = h(
+        'button',
+        { class: 'linkbtn namefixno', type: 'button', onclick: () => go('no') },
+        "No, it's the title",
+      );
+      t.insertBefore(no, t.querySelector('button'));
+      t.insertBefore(document.createTextNode(' '), t.querySelector('button'));
+    }
   }
 
   function sayUndo(id, msg) {
