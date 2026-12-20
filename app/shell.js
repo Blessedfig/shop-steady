@@ -358,6 +358,7 @@
       if (p && (p.tier === 'manager' || p.tier === 'owner')) return false; }
     return true;
   }
+  let routeLater = 0, inCarry = false, changedEl = null, clearing = false; // keep-typing redraws (council r110, below)
   let lastHash = null; // re-drawing the same screen (a tick, an add) keeps your place; a new screen starts at the top
   // Coming back to the app after the phone closed it (switching apps can do that): the first draw puts back the
   // screen's place and open sections, if it is the same screen and under an hour old (Christian, Dec 9).
@@ -401,9 +402,18 @@
     // Round 22 (zv120, keyboard only, council r36): a redraw of the same screen dropped keyboard focus to the top
     // (13 Tabs back to "Helped a customer"). Keep it on the same button, or the one in its place.
     const focusWas = same ? focusNow(main) : null;
+    // Round 54 (zv247, zv248, zv250, council r110): a box saves on "change" and its screen redraws, which happened in the
+    // middle of moving to the next box, so that box was replaced and the keys went nowhere ("amounts emptied themselves").
+    // Wait for the move to land, then redraw and put the person back in the box they are in, with its text and cursor.
+    const ev = window.event;
+    // Emptying the screen can make the box being typed in fire its own "change" as it goes: that save runs, its redraw waits.
+    if (clearing){ clearTimeout(routeLater); routeLater = setTimeout(() => { inCarry = true; try { route(); } finally { inCarry = false; } }, 0); return; }
+    if (same && !back && ev && ev.type === 'change' && ev.target && ev.target.matches && ev.target.matches(TYPED) && !inCarry){
+      changedEl = ev.target; clearTimeout(routeLater); routeLater = setTimeout(() => { inCarry = true; try { route(); } finally { inCarry = false; changedEl = null; } }, 0); return; }
+    const carry = same ? typingNow(main) : null;
     if (back) main.style.minHeight = (back.y + innerHeight) + 'px';
     else if (same) main.style.minHeight = main.offsetHeight + 'px';
-    main.textContent = '';
+    clearing = true; try { main.textContent = ''; } finally { clearing = false; }
     document.body.classList.toggle('simple', simple());
     document.body.classList.toggle('stafflogin', window.SSApp.myRole === 'staff');
     const view = h('div',{class:'view'});
@@ -437,9 +447,35 @@
     if (typed) putTyped(main, typed);
     openBoxes.forEach(k => { const b = main.querySelector('[data-keepopen="'+k+'"]'); if (b && b.hidden){ if (b.reopen) b.reopen(); else b.hidden = false; } });
     if (focusWas) putFocus(main, focusWas);
+    if (carry) putTyping(main, carry, view);
     window.scrollTo(0, same ? y : 0);
     if (same) setTimeout(() => { main.style.minHeight = ''; }, back ? 4000 : 2000); else main.style.minHeight = '';
   }
+  // The box someone is typing in, across a redraw of the same screen (council r110): its place, text and cursor.
+  function typingNow(main){ const el = document.activeElement; if (!el || !main.contains(el) || !el.matches(TYPED)) return null;
+    const seen = {}; let k = null; main.querySelectorAll(TYPED+',select').forEach(x => { const kk = fieldKey(x, seen); if (x === el) k = kk; });
+    let a = null, b = null; try { a = el.selectionStart; b = el.selectionEnd; } catch(e){}
+    return {k, v:el.value, a, b, mine:el !== changedEl}; }
+  function putTyping(main, c, view, n){ const seen = {}; let el = null; main.querySelectorAll(TYPED+',select').forEach(x => { if (fieldKey(x, seen) === c.k) el = x; });
+    // Some screens draw after a short wait (Household money reads its numbers first): try again for up to a second.
+    if (!el){ if ((n || 0) < 20 && view && view.isConnected) setTimeout(() => putTyping(main, c, view, (n || 0) + 1), 50); return; }
+    if (el.tagName === 'SELECT') return;
+    if (document.activeElement && document.activeElement !== document.body && document.activeElement !== el && main.contains(document.activeElement)) return; // they moved on
+    // Text typed into the box after the last save (not the box that just saved) goes back in and still saves on leaving.
+    if (c.mine && el.value !== c.v){ el.value = c.v; el.dataset.typing = '1'; el.dispatchEvent(new Event('input', {bubbles:true})); }
+    try { el.focus({preventScroll:true}); if (c.a != null) el.setSelectionRange(c.a, c.b);
+      else if (el.type === 'number'){ const L = el.value.length; el.type = 'text'; el.setSelectionRange(L, L); el.type = 'number'; } } catch(e){} } // number boxes have no cursor API: put it at the end
+  // Typed but not yet saved: it saves after a short pause, when leaving a refilled box, and when the app is hidden or closed
+  // (an owner reloaded mid-answer and lost it, every time). Only boxes someone really edited.
+  const flushTyping = el => { if (el && el.dataset && el.dataset.typing && el.isConnected){ delete el.dataset.typing; el.dispatchEvent(new Event('change', {bubbles:true})); } };
+  let idleSave = 0;
+  document.addEventListener('input', e => { const el = e.target; if (!el.matches || !el.matches(TYPED) || !e.isTrusted && !el.dataset.typing) return;
+    el.dataset.typing = '1'; clearTimeout(idleSave); if (el.type !== 'date') idleSave = setTimeout(() => { if (document.activeElement === el) flushTyping(el); }, 2000); }, true);
+  document.addEventListener('change', e => { if (e.target && e.target.dataset) delete e.target.dataset.typing; }, true);
+  document.addEventListener('focusout', e => flushTyping(e.target), true);
+  const flushActive = () => { clearTimeout(idleSave); flushTyping(document.activeElement); };
+  window.addEventListener('pagehide', flushActive);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushActive(); });
   const FOCUSABLE = 'button:not([disabled]),a[href],select,summary,input[type=checkbox],input[type=radio]';
   // Council r36: a stable key first (id, data-*, href), then the words with any "(3)" count taken off, then position.
   const focusKey = el => { const d = Object.keys(el.dataset || {}).map(k => k+'='+el.dataset[k]).join(',');
