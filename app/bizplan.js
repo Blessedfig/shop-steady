@@ -95,6 +95,10 @@
   const isOwner = () => S().tier === 'owner' && (A.demo || !A.sb || A.myRole === 'owner');
   const expert = () => A.helpLevel && A.helpLevel() === 'expert';
   const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter(k => k != null && k !== false));
+  // Redraws after an edit run after the event, never inside it: a change fired by blur while the page is swapping screens
+  // would otherwise redraw a box that is being removed. The field the person moved to keeps its focus.
+  const after = (...fns) => setTimeout(() => { const a = W.document.activeElement, key = a && a.getAttribute && a.getAttribute('aria-label');
+    fns.forEach(f => f()); if (key){ const nx = W.document.querySelector('[aria-label="' + key.replace(/"/g, '\\"') + '"]'); if (nx && nx !== a) nx.focus({preventScroll:true}); } }, 0);
   const site = () => S().site;
   const BP = () => { const s = S(); s.bizplan = s.bizplan || {}; const m = s.bizplan[site()] = s.bizplan[site()] || {};
     m.f = m.f || {}; m.ticks = m.ticks || {}; m.path = m.path || {}; m.proj = m.proj || {g:[5, 4, 3], extra:[0, 0, 0], infl:3}; m.deal = m.deal || {kind:'rev', multiple:1.5, pct:5, share:20, rate:8, years:5}; m.aud = m.aud || 'master'; return m; };
@@ -223,7 +227,7 @@
         expert() ? h('details', {class:'bp-explain'}, h('summary', {class:'small'}, 'Explain this'), ...explain) : h('div', {class:'bp-explain'}, ...explain),
         autoBox(s.auto.flatMap(k => auto(k, n, m.aud))),
         ...fields.map(x => { const t = h('textarea', {rows:'3', placeholder:x.eg, 'aria-label':x.t}, getF(x) || '');
-          t.addEventListener('change', () => { setF(x, t.value); cnt.textContent = ' · ' + filled() + ' of ' + fields.length; drawTop(); });
+          t.addEventListener('change', () => { setF(x, t.value); cnt.textContent = ' · ' + filled() + ' of ' + fields.length; after(drawTop); });
           return h('label', {class:'f'}, h('b', null, x.t, x.need || (x.needFor || []).includes(m.aud) ? '' : h('span', {class:'small muted'}, ' (optional)')), h('span', {class:'small muted'}, x.q), t,
             x.lr ? h('span', {class:'small muted'}, 'Also on Get loan-ready\'s short plan.') : null); }),
         s.id === 'financials' ? projCard() : null,
@@ -242,13 +246,13 @@
           r.addEventListener('input', () => { p.g[i] = +r.value; o.textContent = (p.g[i] > 0 ? '+' : '') + p.g[i] + '%'; tbl(); }); r.addEventListener('change', save);
           return h('label', {class:'f lr-sl'}, 'Year ' + (i + 1) + ' sales: ', o, r); };
         const ex = (i) => { const x = h('input', {type:'number', inputmode:'numeric', min:'0', step:'500', value:p.extra[i] || '', placeholder:'0', class:'lr-in', 'aria-label':'New yearly costs, year ' + (i + 1)});
-          x.addEventListener('change', () => { p.extra[i] = Math.max(0, +x.value || 0); save(); tbl(); }); return h('label', {class:'small lr-numl'}, 'New costs, year ' + (i + 1), x); };
+          x.addEventListener('change', () => { p.extra[i] = Math.max(0, +x.value || 0); save(); after(tbl); }); return h('label', {class:'small lr-numl'}, 'New costs, year ' + (i + 1), x); };
         const inf = h('input', {type:'number', min:'0', max:'15', step:'0.5', value:String(p.infl), class:'lr-nin', 'aria-label':'Running costs rise, % a year'});
-        inf.addEventListener('change', () => { p.infl = Math.max(0, Math.min(15, +inf.value || 0)); save(); tbl(); });
+        inf.addEventListener('change', () => { p.infl = Math.max(0, Math.min(15, +inf.value || 0)); save(); after(tbl); });
         const hi = h('input', {type:'number', inputmode:'numeric', min:'0', step:'1000', value:p.hire || '', placeholder:'0', class:'lr-in', 'aria-label':'A hire: yearly cost with taxes'});
-        hi.addEventListener('change', () => { p.hire = Math.max(0, +hi.value || 0); save(); tbl(); });
+        hi.addEventListener('change', () => { p.hire = Math.max(0, +hi.value || 0); save(); after(tbl); });
         const hy = h('select', {'aria-label':'The hire starts in'}, ...[1, 2, 3].map(y => h('option', {value:String(y), selected:(p.hireYr || 1) === y}, 'Year ' + y)));
-        hy.onchange = () => { p.hireYr = +hy.value; save(); tbl(); };
+        hy.onchange = () => { p.hireYr = +hy.value; save(); after(tbl); };
         const tb = h('div', {class:'lr-scroll'}), note = h('p', {class:'small', role:'status'});
         function tbl(){
           const opt = x => ({g:p.g, extra:x, infl:p.infl, loanYear:n.pay ? n.pay * 12 : 0});
@@ -283,9 +287,9 @@
       function draw(){
         const amt = n.amount || 25000, msales = n.sales ? n.sales / 12 : null, g = m.proj.g[0] || 0;
         const kinds = [['rev','A share of sales until a set amount is repaid'],['note','A note: fixed payments with interest'],['equity','A share of the business']];
-        const sel = h('select', {'aria-label':'Kind of deal'}, ...kinds.map(([k, t]) => h('option', {value:k, selected:dl.kind === k}, t))); sel.onchange = () => { dl.kind = sel.value; save(); draw(); };
+        const sel = h('select', {'aria-label':'Kind of deal'}, ...kinds.map(([k, t]) => h('option', {value:k, selected:dl.kind === k}, t))); sel.onchange = () => { dl.kind = sel.value; save(); after(draw); };
         const num = (k, label, lo, hi, step) => { const i = h('input', {type:'number', min:String(lo), max:String(hi), step:String(step), value:String(dl[k]), class:'lr-nin', 'aria-label':label});
-          i.addEventListener('change', () => { dl[k] = Math.max(lo, Math.min(hi, +i.value || lo)); save(); draw(); }); return h('label', {class:'small lr-numl'}, label, i); };
+          i.addEventListener('change', () => { dl[k] = Math.max(lo, Math.min(hi, +i.value || lo)); save(); after(draw); }); return h('label', {class:'small lr-numl'}, label, i); };
         const res = [];
         const loanInt = n.pay && n.years ? n.pay * n.years * 12 - amt : null;
         if (dl.kind === 'rev'){
@@ -312,7 +316,7 @@
     function attachCard(){
       const box = h('div', {class:'bp-attach'});
       const draw = () => { const items = D().attach.filter(a => a[1].includes(m.aud)), done = items.filter(a => m.ticks[a[0]]).length;
-        fill(box, h('p', {class:'small'}, done + ' of ' + items.length + ' ready'), h('ul', {class:'ticklist'}, ...items.map(([t]) => { const b = h('input', {type:'checkbox', checked:!!m.ticks[t]}); b.onchange = () => { m.ticks[t] = b.checked; save(); draw(); };
+        fill(box, h('p', {class:'small'}, done + ' of ' + items.length + ' ready'), h('ul', {class:'ticklist'}, ...items.map(([t]) => { const b = h('input', {type:'checkbox', checked:!!m.ticks[t]}); b.onchange = () => { m.ticks[t] = b.checked; save(); after(draw); };
           return h('li', null, h('label', null, b, ' ' + t)); })),
           h('p', {class:'small muted'}, 'Your lender\'s or lawyer\'s list wins. ', h('a', {href:'#/papers'}, 'Business papers'), ' · ', h('a', {href:'#/loanpack'}, 'Lender package (prints the debt schedule and statements)'))); };
       draw(); return box;
@@ -383,12 +387,12 @@
     const c1 = h('div', {class:'card', id:'bd-basics'}), c2 = h('div', {class:'card', id:'bd-systems'}), c3 = h('details', {class:'card', id:'bd-upkeep'}), c4 = h('details', {class:'card', id:'bd-lender'}), c5 = h('details', {class:'card', id:'bd-help'});
     v.append(h('p', {class:'small muted'}, 'Stays on this device. Your rooms and sizes live in ', h('a', {href:'#/facts/rooms'}, 'Store facts'), '; your layout in ', h('a', {href:'#/space'}, 'Your space'), '.'), c1, c2, c3, c4, c5);
     const inp = (k, label, o) => { o = o || {}; const i = h('input', {type:o.type || 'number', inputmode:o.type ? null : 'numeric', value:b[k] != null ? b[k] : '', placeholder:o.ph || '', class:'lr-in', 'aria-label':label});
-      i.addEventListener('change', () => { b[k] = i.value === '' ? null : (o.type ? i.value : +i.value); save(); if (o.redraw) o.redraw(); }); return h('label', {class:'f'}, label, i, o.help ? h('span', {class:'small muted'}, o.help) : null); };
+      i.addEventListener('change', () => { b[k] = i.value === '' ? null : (o.type ? i.value : +i.value); save(); if (o.redraw) after(o.redraw); }); return h('label', {class:'f'}, label, i, o.help ? h('span', {class:'small muted'}, o.help) : null); };
 
     function drawBasics(){
       const own = fact('building.ownership') || 'unsure';
       const sel = h('select', {'aria-label':'Own or rent'}, ...[['own','We own it'],['rent','We rent or lease it'],['unsure','Not sure']].map(([k, t]) => h('option', {value:k, selected:own === k}, t)));
-      sel.onchange = async () => { try { await A.facts.set('building.ownership', sel.value); } catch (e){ A.toast && A.toast(String(e.message || e)); } drawBasics(); };
+      sel.onchange = async () => { try { await A.facts.set('building.ownership', sel.value); } catch (e){ A.toast && A.toast(String(e.message || e)); } after(drawBasics); };
       const sq = factShow('building.total_sqft');
       fill(c1, h('h2', null, 'The basics'), h('label', {class:'f'}, 'Own or rent?', sel, h('span', {class:'small muted'}, 'Saved in store facts, so every screen reads the same answer.')),
         h('p', {class:'small'}, 'Size: ', sq && sq !== '—' ? sq : 'not filled in yet', ' · ', h('a', {href:'#/facts/rooms'}, factHas('building.total_sqft') ? 'Rooms' : 'Add your rooms')),
@@ -410,11 +414,11 @@
       const r = reserve(Object.entries(b.sys).map(([id, x]) => Object.assign({id}, x)), D().systems, yr);
       const row = ([id, t, life, note]) => { const x = b.sys[id] = b.sys[id] || {};
         const yrIn = h('input', {type:'number', min:'1850', max:String(yr), value:x.done != null ? x.done : '', placeholder:'Year', class:'lr-nin', 'aria-label':t + ': year last done'});
-        yrIn.addEventListener('change', () => { const v2 = yrIn.value === '' ? null : Math.max(1850, Math.min(yr, Math.round(+yrIn.value))); x.done = v2; save(); drawSystems(); drawBasics(); });
+        yrIn.addEventListener('change', () => { const v2 = yrIn.value === '' ? null : Math.max(1850, Math.min(yr, Math.round(+yrIn.value))); x.done = v2; save(); after(drawSystems, drawBasics); });
         const cost = h('input', {type:'number', min:'0', step:'100', value:x.cost != null ? x.cost : '', placeholder:'$', class:'lr-nin', 'aria-label':t + ': cost to replace'});
-        cost.addEventListener('change', () => { x.cost = cost.value === '' ? null : Math.max(0, +cost.value); save(); drawSystems(); drawBasics(); });
+        cost.addEventListener('change', () => { x.cost = cost.value === '' ? null : Math.max(0, +cost.value); save(); after(drawSystems, drawBasics); });
         const cond = h('select', {'aria-label':t + ': condition'}, ...[['','Condition?'],['good','Good'],['fair','Fair'],['poor','Poor'],['unknown','Don\'t know']].map(([k, tt]) => h('option', {value:k, selected:(x.cond || '') === k}, tt)));
-        cond.onchange = () => { x.cond = cond.value; save(); drawSystems(); };
+        cond.onchange = () => { x.cond = cond.value; save(); after(drawSystems); };
         const lifeTxt = life[1] <= 1 ? 'yearly inspection' : life[1] === 0 ? '' : life[0] === life[1] ? life[0] + ' years' : life[0] + ' to ' + life[1] + ' years';
         const it = r.list.find(z => z.id === id);
         const tag = !it ? null : it.status === 'now' ? h('span', {class:'chip bd-now'}, 'Due now') : it.status === 'soon' ? h('span', {class:'chip bd-soon'}, 'Due about ' + it.due) : it.status === 'later' ? h('span', {class:'chip calm'}, 'About ' + it.due) : null;
@@ -436,7 +440,7 @@
     function drawUpkeep(){
       const U = D().upkeep, done = U.filter((u, i) => b.ticks['up' + i]).length;
       fill(c3, h('summary', null, h('h2', {style:'display:inline'}, 'Upkeep on a schedule'), h('span', {class:'small muted'}, ' · ' + done + ' of ' + U.length + ' in your routine')),
-        h('ul', {class:'ticklist'}, ...U.map(([w, t, why], i) => { const c = h('input', {type:'checkbox', checked:!!b.ticks['up' + i]}); c.onchange = () => { b.ticks['up' + i] = c.checked; save(); drawUpkeep(); };
+        h('ul', {class:'ticklist'}, ...U.map(([w, t, why], i) => { const c = h('input', {type:'checkbox', checked:!!b.ticks['up' + i]}); c.onchange = () => { b.ticks['up' + i] = c.checked; save(); after(drawUpkeep); };
           return h('li', null, h('label', null, c, ' ', h('b', null, w + ': '), t), h('div', {class:'small muted'}, why)); })),
         h('p', {class:'small'}, 'Tick what you already do. Put the rest in ', h('a', {href:'#/calendar'}, 'the calendar'), ' or ', h('a', {href:'#/upkeep'}, 'Cleaning and upkeep'), '.'));
       if (!expert()) c3.open = c3.open || false;
@@ -446,7 +450,7 @@
       const L = D().lenderBuilding, done = L.filter((x, i) => b.ticks['ln' + i]).length;
       fill(c4, h('summary', null, h('h2', {style:'display:inline'}, 'What a lender or investor will ask'), h('span', {class:'small muted'}, ' · ' + done + ' of ' + L.length + ' ready')),
         h('p', {class:'small'}, 'When the building is part of a loan (buying, refinancing, or offered as collateral), lenders ask for these. Tick what you have.'),
-        h('ul', {class:'ticklist'}, ...L.map(([t, why, src], i) => { const c = h('input', {type:'checkbox', checked:!!b.ticks['ln' + i]}); c.onchange = () => { b.ticks['ln' + i] = c.checked; save(); drawLender(); };
+        h('ul', {class:'ticklist'}, ...L.map(([t, why, src], i) => { const c = h('input', {type:'checkbox', checked:!!b.ticks['ln' + i]}); c.onchange = () => { b.ticks['ln' + i] = c.checked; save(); after(drawLender); };
           return h('li', null, h('label', null, c, ' ' + t), h('div', {class:'small muted'}, why, ' ', src ? chips([src]) : null)); })),
         h('h3', null, 'An investor will ask'), h('ul', {class:'small'}, ...D().investorBuilding.map(t => h('li', null, t))),
         h('p', {class:'small'}, h('a', {href:'#/lesson/buildingneeds'}, 'Lesson: what your building needs, and what a lender checks'), ' · ', h('a', {href:'#/bizplan'}, 'Business plan')));
