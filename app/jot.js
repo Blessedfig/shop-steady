@@ -739,13 +739,56 @@
       placeholder: 'Title, author, their name and phone',
       'aria-label': 'A customer wants',
     });
+    // Round 46 (zv215, council r96): the Home box lost what was typed when someone was pulled away; More room kept it
+    // (fix 93). Same keeping here: per person, 8 hours, cleared once saved, held, sent to the order form or signed out.
+    const hKey = 'ss-jot-page-home-' + A.me();
+    const hDrop = () => {
+      try {
+        localStorage.removeItem(hKey);
+      } catch (e) {}
+    };
+    box.addEventListener('input', () => {
+      try {
+        if (box.value.trim()) localStorage.setItem(hKey, JSON.stringify({ w: box.value, at: Date.now() }));
+        else hDrop();
+      } catch (e) {}
+    });
+    let hWas = null;
+    try {
+      hWas = JSON.parse(localStorage.getItem(hKey) || 'null');
+    } catch (e) {}
+    if (hWas && Date.now() - hWas.at > 8 * 36e5) (hDrop(), (hWas = null));
+    if (hWas && hWas.w) box.value = hWas.w;
+    const hNote =
+      hWas && hWas.w
+        ? h(
+            'p',
+            { class: 'small hkept', role: 'status' },
+            'Kept what you typed before you left (on this device only). ',
+            h(
+              'button',
+              {
+                class: 'linkbtn',
+                type: 'button',
+                onclick: e => {
+                  box.value = '';
+                  hDrop();
+                  e.currentTarget.parentNode.remove();
+                  box.focus();
+                },
+              },
+              'Clear it',
+            ),
+          )
+        : '';
     let plainOk = false,
       holdNo = false;
-    const toForm = () => A.startWant(orderFrom(box.value));
+    const toForm = () => (hDrop(), A.startWant(orderFrom(box.value)));
     const askHold = holdAsk(
       () => [box.value, '', ''],
       () => {
         box.value = '';
+        hDrop();
         A.route();
       },
       () => {
@@ -805,6 +848,7 @@
             href: '#/away/discount',
             onclick: () => {
               box.value = '';
+              hDrop();
             },
           },
           'Open the discount card',
@@ -844,6 +888,7 @@
             href: '#/away/refund',
             onclick: () => {
               box.value = '';
+              hDrop();
             },
           },
           'Open the refund card',
@@ -879,6 +924,7 @@
             href: '#/ringup/giftcard',
             onclick: () => {
               box.value = '';
+              hDrop();
             },
           },
           'Sell a gift card',
@@ -890,6 +936,7 @@
             href: '#/away/giftcard',
             onclick: () => {
               box.value = '';
+              hDrop();
             },
           },
           'Check or use one',
@@ -960,12 +1007,14 @@
           );
         if (s) {
           box.value = '';
+          hDrop();
           A.route();
         }
         return;
       }
       if (add(box.value)) {
         box.value = '';
+        hDrop();
         A.route();
         // Round 35 (zv171, zv168; council r75): after Enter the page was redrawn and the cursor left the box, so the
         // next request typed right away went nowhere. The cursor goes back into the new box.
@@ -1029,6 +1078,7 @@
       { class: 'card soft jotcard' },
       h('b', { class: 'jothead' }, 'A customer wants…'),
       unfinished,
+      hNote,
       h(
         'div',
         { class: 'quickjot' },
