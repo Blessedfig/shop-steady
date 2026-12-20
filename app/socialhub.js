@@ -58,13 +58,13 @@
 
   // What this person may do here. tier: staff|lead|manager|owner. names: the name (and sign-in email) of who is using it.
   function access(hub, tier, names){
-    const none = {see:false, reply:false, post:false, controls:false};
-    if (tier === 'owner') return {see:true, reply:true, post:true, controls:true};
+    const none = {see:false, reply:false, post:false, site:false, controls:false};
+    if (tier === 'owner') return {see:true, reply:true, post:true, site:true, controls:true};
     if (!hub.on) return Object.assign(none, {why:'The owner turned the social hub off for now.'});
-    if (tier === 'manager' && hub.mgrs !== 'none') return {see:true, reply:hub.mgrs === 'reply', post:false, controls:false};
+    if (tier === 'manager' && hub.mgrs !== 'none') return {see:true, reply:hub.mgrs === 'reply', post:false, site:false, controls:false};
     const ids = (names || []).filter(Boolean).map(s => String(s).toLowerCase().trim());
     const m = hub.team.find(t => ids.includes(String(t.who || '').toLowerCase().trim()) || (t.email && ids.includes(String(t.email).toLowerCase())));
-    if (m) return {see:true, reply:!!m.reply, post:!!m.post, controls:false};
+    if (m) return {see:true, reply:!!m.reply, post:!!m.post, site:!!m.site, controls:false};
     return Object.assign(none, {why:tier === 'manager' ? 'The owner keeps the social hub to the people they named.' : 'The owner picks who runs the store\'s social media. Ask them to add you.'});
   }
 
@@ -280,6 +280,15 @@
       A.viewOn('calendar') ? h('a',{class:'btn sm',href:'#/calendar'},'📅 Plan a live stream') : null);
   }
 
+  function websiteCard(){
+    if (!A.website || !A.viewOn('website')) return null;
+    const c = A.website.web(), st = A.website.status();
+    if (!st && c.url) A.website.check().then(() => { const el = document.getElementById('webcard'); if (el && el.isConnected) el.replaceWith(websiteCard()); });
+    const line = !c.url ? 'Add your website so it sits next to your social accounts.' : !st ? 'Checking the website…' : (st.up ? '✅ Up' : '⚠️ Not answering') + (st.json && st.json.notice && st.json.notice.text ? ' · Notice: ' + st.json.notice.text : ' · No notice at the top');
+    return h('div',{class:'card',id:'webcard'}, h('h2',null,'🌐 Your website'), h('p',{class:'small'}, line),
+      h('div',{class:'row'}, h('a',{class:'btn sm',href:'#/website'}, can().site ? 'Change the website' : 'Website status'), c.url ? h('a',{class:'btn ghost sm',href:c.url,target:'_blank',rel:'noopener'},'Open it') : null));
+  }
+
   // ---------- owner controls ----------
   let logins = null; // [{email, role, name}] from the database, owner only
   function controlsCard(){
@@ -300,9 +309,12 @@
     x.team.forEach(m => {
       const rep = h('input',{type:'checkbox',checked:!!m.reply}); rep.addEventListener('change', () => { m.reply = rep.checked; save(m); });
       const po = h('input',{type:'checkbox',checked:!!m.post}); po.addEventListener('change', () => { m.post = po.checked; save(m); });
+      const wb = h('input',{type:'checkbox',checked:!!m.site}); wb.addEventListener('change', async () => { m.site = wb.checked; A.save();
+        if (live() && m.email){ const r = await A.sb.rpc('social_team_site', {p_site:site(), p_email:m.email, p_can_site:m.site}); if (r.error) toast(/does not exist/.test(r.error.message) ? 'Run supabase/social-hub.sql once' : r.error.message); } });
       team.append(h('div',{class:'item'}, h('div',null, h('b',null, m.who), m.email ? h('span',{class:'small muted'}, ' · ' + m.email) : null,
         h('label',{class:'checkrow small'}, rep, 'May answer comments as the store'),
         h('label',{class:'checkrow small'}, po, 'Their posts skip the OK and go straight to Ready to go out'),
+        h('label',{class:'checkrow small'}, wb, 'May change the website (home page order and the line at the top)'),
         h('button',{class:'linkbtn small',type:'button',onclick:async () => { x.team.splice(x.team.indexOf(m), 1); A.save();
           if (live() && m.email) await A.sb.rpc('social_team_set', {p_site:site(), p_email:m.email, p_on:false, p_can_reply:false}); A.route(); }},'Take them off'))));
     });
@@ -316,7 +328,7 @@
       dl, h('div',{class:'row'}, who, h('button',{class:'btn sm',type:'button',onclick:() => { const n = who.value.trim(); if (!n) return;
         const l = (logins || []).find(z => (z.name || '').toLowerCase() === n.toLowerCase() || z.email === n.toLowerCase());
         if (x.team.some(t => t.who.toLowerCase() === (l ? l.name || l.email : n).toLowerCase())) return toast('Already on the list');
-        const m = {who:l ? (l.name || l.email) : n, email:l ? l.email : (/@/.test(n) ? n.toLowerCase() : ''), reply:true, post:false}; x.team.push(m); save(m); A.route(); }},'Add')),
+        const m = {who:l ? (l.name || l.email) : n, email:l ? l.email : (/@/.test(n) ? n.toLowerCase() : ''), reply:true, post:false, site:false}; x.team.push(m); save(m); A.route(); }},'Add')),
       live() ? hint('For the store tablet, also add the tablet\'s own login, so the live numbers load there.') : null);
 
     // account addresses
@@ -331,7 +343,7 @@
   // ---------- the page ----------
   function view(v){
     const a = can();
-    v.append(head('Grow · ' + A.site().name, 'Social media', 'Every account in one spot: what went out, what people said, and what to post next.'));
+    v.append(head('Grow · ' + A.site().name, 'Social media', 'Every account and the website in one spot: what went out, what people said, and what to post next.'));
     if (!a.see){ v.append(h('div',{class:'card'}, h('p',null, a.why), hint('Anyone can still make a post: it goes to the owner for an OK.'), h('a',{class:'btn sm',href:'#/post'},'📷 Make a post'))); return; }
     const bar = h('div',{class:'row'}, h('a',{class:'btn sm',href:'#/post'},'📷 Make a post'),
       live() ? h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true; await load(true); A.route(); }}, loading ? 'Loading…' : '↻ Refresh') : null,
@@ -339,7 +351,7 @@
     v.append(bar);
     if (feedErr) v.append(h('div',{class:'card soft'}, h('p',{class:'small'}, '⚠️ ' + feedErr)));
     if (a.controls && !hub().on) v.append(h('div',{class:'card soft'}, h('p',{class:'small'},'The hub is off for everyone but you. Turn it on under Owner controls.')));
-    v.append(weekCard(), accountsCard(), commentsCard(), readyCard(), ideasCard(), videoCard(), postsCard());
+    v.append(weekCard(), accountsCard(), websiteCard(), commentsCard(), readyCard(), ideasCard(), videoCard(), postsCard());
     if (a.controls) v.append(controlsCard());
     if (tried !== site() && !loading && (A.demo || live())){ tried = site(); load().then(() => { if (v.isConnected) A.route(); }); }
   }
@@ -359,7 +371,7 @@
   }
 
   A.register({id:'social', name:'Social posts', views:{socialhub:{t:'Social media', ic:'📣', render:view, area:'grow', group:'Get the word out'}}});
-  A.socialHub = {access:can, mayPostNoOk:() => S().tier !== 'owner' && can().post, hubOf, profileUrl};
+  A.socialHub = {access:can, hub, mayPostNoOk:() => S().tier !== 'owner' && can().post, hubOf, profileUrl};
   // The one button on a Front desk home, only for the people the owner named.
   if (A.tileGate) A.tileGate.socialhub = () => can().see;
   if (A.addScreenTips) A.addScreenTips({socialhub:'This week at the top, then every account, comments to answer, posts ready to share, ideas, video and going live, and what did best.'});

@@ -27,3 +27,13 @@ Meta retired the old "reach" numbers in Graph API v25; the hub shows `post_total
 - Named people (any level): a "Social media" button on their Front desk home; per person "may answer comments" and
   "posts skip the OK". On the store tablet, the person is whoever tapped their PIN; add the tablet's own login to the
   team too so live numbers load there.
+
+## Website (#/website)
+Status (is it up, how fast, last change from GitHub), the home page sections in order with show/hide, and one line at
+the top (holiday hours, an event) that takes itself down after its date. Works for any site builder: Shopify,
+Squarespace, Wix and WordPress get their editor button and a notice to copy.
+- Sites that read a `site.json` (The Blessed Fig Tree: blessedfig-shop PR 220, `site-layout.js`) can be changed here.
+- No setup: Copy the settings + Open the file on GitHub, paste, Commit changes.
+- One-tap Publish: run `supabase/social-hub.sql`, deploy `supabase functions deploy site-publish`, then Website ›
+  Setup: paste a fine-grained GitHub token limited to that one repository with Contents: Read and write.
+- Who: the owner, and people on the social team with "May change the website". Managers see the status.
