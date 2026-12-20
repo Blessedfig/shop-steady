@@ -265,8 +265,9 @@ Deno.serve(async (req) => {
 
   if (action === "guide-ev") {
     const k = clip(body.k, 8);
-    if (!["start", "step", "stuck", "ask", "done"].includes(k)) return json({ error: "bad-event" }, 400);
-    const e = { g: clip(body.g, 20), s: clip(body.s, 20), k, d: clip(body.d, 20), at: new Date().toISOString(), r: "pos" };
+    if (!["start", "step", "stuck", "ask", "done", "miss"].includes(k)) return json({ error: "bad-event" }, 400);
+    // "miss" keeps what was said (80 chars, no names asked for) so the owner can see phrasings Help me didn't understand.
+    const e = { g: clip(body.g, 20), s: clip(body.s, k === "miss" ? 80 : 20), k, d: clip(body.d, 20), at: new Date().toISOString(), r: "pos" };
     // deno-lint-ignore no-explicit-any
     const out = await editDoc("posguide", (doc: any) => { doc.ev = Array.isArray(doc.ev) ? doc.ev : []; doc.ev.push(e); if (doc.ev.length > 3000) doc.ev.splice(0, doc.ev.length - 3000); return { ok: true }; });
     // deno-lint-ignore no-explicit-any

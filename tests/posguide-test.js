@@ -55,6 +55,11 @@ ok(!JSON.stringify(ev).match(/"who"|"name"/), 'events carry a level, never a nam
 const want = {'order book for guest':'order', 'gift card':'giftcard', 'checkout':'checkout', 'look up':'lookup', 'how much is this one':'lookup',
   'she wants to return this':'return', 'swap it for a different copy':'exchange', 'the card reader won\'t connect':'open', 'did my special order come in':'specials',
   'ring it up, she\'s paying cash':'checkout', 'take something off the sale':'remove', 'apply a coupon':'discount', 'sell a gift card for cash':'giftcard'};
+// Dec 20 playtest: everyday phrasing, split verbs, repeats from dictation
+Object.entries({'I need help checking this guy out':'checkout', 'I need help checking this guy out. I need help checking this guy out':'checkout',
+  'ring her up':'checkout', 'can you look this up for me':'lookup', 'give him his money back':'return', 'customer wants a book we dont have':'order',
+  'scanned the wrong thing':'remove'}).forEach(([t, id]) => { const m = P.matchCommand(t); ok(m && m.id === id, 'everyday: "' + t + '" -> ' + id + (m ? ' (got ' + m.id + ')' : ' (no match)')); });
+ok(P.guessCommands('xyzzy').length === 0 && P.matchCommand('help') === null, 'filler alone matches nothing, no wild guesses');
 Object.entries(want).forEach(([t, id]) => { const m = P.matchCommand(t); ok(m && m.id === id, 'voice: "' + t + '" -> ' + id + (m ? ' (got ' + m.id + ')' : ' (no match)')); });
 ok(P.matchCommand('order book for guest').tile === 'Customer order' && P.matchCommand('look up').tile === 'Stock check' && P.matchCommand('xyzzy') === null, 'commands that use our own tiles name the tile; nonsense matches nothing');
 ok(P.matchMove('what next') === 'next' && P.matchMove('I\'m stuck') === 'stuck' && P.matchMove('go back') === 'back' && P.matchMove('say that again') === 'again' && P.matchMove('stop') === 'stop', 'hands-free: next, stuck, back, again, stop');
