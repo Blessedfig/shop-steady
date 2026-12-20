@@ -397,15 +397,20 @@
     // title, name, phone, hold-until. The deposit stays as it is (its own button); every change is kept for the owner
     // (who, when, what it was) and can be undone.
     const edit = () => { const t = h('input',{type:'text',maxlength:'400','aria-label':'Book or item',value:x.text || ''}), nm = h('input',{type:'text',maxlength:'80','aria-label':'Customer name',value:x.name || ''}),
-        ph = h('input',{type:'tel',maxlength:'120','aria-label':'Phone or email',value:x.contact || ''}), un = x.hold ? h('input',{type:'date','aria-label':'Hold until',value:x.holdUntil || ''}) : null;
-      box.replaceChildren(h('div',{class:'grid g2 reqedit'}, h('label',{class:'f'},'Book or item', t), h('label',{class:'f'},'Name', nm), h('label',{class:'f'},'Phone or email', ph), un ? h('label',{class:'f'},'Hold until', un) : ''),
+        ph = h('input',{type:'tel',maxlength:'120','aria-label':'Phone or email',value:x.contact || ''}), un = x.hold ? h('input',{type:'date','aria-label':'Hold until',value:x.holdUntil || ''}) : null,
+        // Round 50 (zv227, zv231, zv233; council r105): a saved request could not become a full order (Day 4 wants a
+        // needed-by date and a deposit). Both can be added here, in the same pass, with the same history and undo.
+        nb = x.hold ? null : h('input',{type:'date','aria-label':'Needed by',value:x.needBy || ''}), dp = x.hold || +x.paid > 0 ? null : h('input',{type:'number',min:'0',step:'0.01',inputmode:'decimal','aria-label':'Deposit taken ($)',value:''});
+      box.replaceChildren(h('div',{class:'grid g2 reqedit'}, h('label',{class:'f'},'Book or item', t), h('label',{class:'f'},'Name', nm), h('label',{class:'f'},'Phone or email', ph), un ? h('label',{class:'f'},'Hold until', un) : '', nb ? h('label',{class:'f'},'Needed by (makes it a full order)', nb) : '', dp ? h('label',{class:'f'},'Deposit taken ($), after ringing it on the register', dp) : ''),
         x.paid ? h('p',{class:'small muted'}, 'The '+money2(x.paid)+' deposit stays on it.') : '',
         h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => {
           if (!t.value.trim()) return toast('The book or item can\'t be empty.');
           if (x.paid && !nm.value.trim()) return toast('A deposit was taken: keep the customer\'s name on it.');
           const pv = ph.value.trim(); if (pv && !/@/.test(pv) && pv.replace(/\D/g, '').length < 7) return toast('That phone looks short: check the number (at least 7 digits), or type an email.');
-          const was = {text:x.text, name:x.name, contact:x.contact, holdUntil:x.holdUntil};
-          const now = {text:t.value.trim(), name:nm.value.trim(), contact:ph.value.trim(), ...(un ? {holdUntil:un.value} : {})};
+          const dv = dp ? Math.round((+dp.value || 0) * 100) / 100 : 0; if (dp && dp.value.trim() && !(dv > 0)) return toast('Type the deposit as an amount, like 10.');
+          if (dv > 0 && !nm.value.trim()) return toast('A deposit was taken: keep the customer\'s name on it.');
+          const was = {text:x.text, name:x.name, contact:x.contact, holdUntil:x.holdUntil, needBy:x.needBy, paid:x.paid};
+          const now = {text:t.value.trim(), name:nm.value.trim(), contact:ph.value.trim(), ...(un ? {holdUntil:un.value} : {}), ...(nb ? {needBy:nb.value} : {}), ...(dv > 0 ? {paid:dv} : {})};
           const changed = Object.keys(now).filter(k => (now[k] || '') !== (was[k] || ''));
           if (!changed.length) return act.redraw();
           Object.assign(x, now); if (x.contact) delete x.noContact; if (changed.includes('contact')){ const dg = /@/.test(x.contact || '') ? 0 : String(x.contact || '').replace(/\s*(?:ext\.?|x)\s*\d+$/i, '').replace(/\D/g, '').length; if (dg && !(dg === 7 || dg === 10 || (dg === 11 && /^\D*1/.test(x.contact)))) x.phoneCheck = true; else delete x.phoneCheck; } // round 31 (zv155): the fix form checks the digits too

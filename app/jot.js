@@ -342,8 +342,11 @@
   // council r97: a name read from lowercase words can be taken back in one tap, and a maybe-name is asked, never guessed.
   // What was tapped is kept on the request (nameFix) so wrong guesses can be counted.
   function nameFix(id, s, t) {
-    if (!t || !t.querySelector || !(s.guess || s.ask)) return;
-    const word = s.guess || s.ask;
+    // Round 50 (zv233, council r105): with no name at all ("dog man 5 for grandma") there was no button, only a training
+    // line; "Add the name" opens the same box (relatives stay in the title as a note, never guessed).
+    const addMode = !s.name && !s.guess && !s.ask;
+    if (!t || !t.querySelector || !(s.guess || s.ask || addMode)) return;
+    const word = s.guess || s.ask || '';
     // council r98: a person's typed name keeps its own capitals ("McKay"); only an all-lowercase one gets them
     const nice = v => (v === v.toLowerCase() ? cap(v) : v);
     // council r101: every name change says "Saved for X: title." with an Undo that puts the name and title back
@@ -400,12 +403,22 @@
                   : 'Kept with no name for now. Add it later with Fix on Saved by you today.',
               );
             x.name = nice(v);
-            x.nameFix = 'changed';
+            x.nameFix = addMode ? 'added' : 'changed';
             A.save();
             A.route();
             told(x, was);
           };
-          const q = A.undoToast('What name is it under? (' + x.text + ')', save, 120000, 'Save name');
+          if (addMode) inp.value = '';
+          const q = A.undoToast(
+            addMode
+              ? 'Who is it for? (the person picking it up: ' + x.text + ')'
+              : 'What name is it under? (' + x.text + ')',
+            save,
+            120000,
+            'Save name',
+          );
+          if (addMode && q && q.querySelector)
+            setTimeout(() => q.querySelector('.titlepart') && q.querySelector('.titlepart').remove(), 0);
           if (q && q.insertBefore) {
             q.insertBefore(inp, q.querySelector('button'));
             q.insertBefore(document.createTextNode(' '), q.querySelector('button'));
@@ -448,7 +461,7 @@
           }
         },
       },
-      s.guess ? 'Wrong name? Change it' : 'Is "' + word + '" the name? Yes',
+      addMode ? 'Add the name' : s.guess ? 'Wrong name? Change it' : 'Is "' + word + '" the name? Yes',
     );
     t.insertBefore(b, t.querySelector('button'));
     t.insertBefore(document.createTextNode(' '), t.querySelector('button'));
