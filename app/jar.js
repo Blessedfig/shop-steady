@@ -66,7 +66,7 @@
     {id:'jar', ic:'🫙', t:'People offer money so kids can get books', when:'Within a day or two, while people still want to give.',
       story:'Dec 10 2026: a post about kids and shoplifting drew three people offering to fund a jar so a kid who can\'t afford a book can just have one.',
       steps:{
-        yes:['Decide who it\'s for, in one sentence you can say at the counter: "Any kid who wants a book and can\'t pay for it." No forms, no proof, no questions: asking a kid to prove they\'re poor costs more than the book.',
+        yes:['Decide who it\'s for, in one sentence you can say at the counter: "Any kid who wants a book and can\'t pay for it." No forms, no proof, no questions: asking a kid to prove they\'re poor costs more than the book. Regulars count too: plenty of kids have money some days and not others.',
           'Decide what a jar book costs the jar: shelf price plus tax (the store keeps its normal margin, and the wording says "pays our regular shelf price plus sales tax, just like any customer") or our cost (the store makes nothing, and the wording says so). Either is honest; what matters is that the page says which. Set it below (Jar rules).',
           'Pick a cap per visit (one book per kid per visit is normal) so the jar lasts.',
           'Two ways to give: money in the jar, or buy a book to give. A bought book goes on a small "gift shelf" (a basket by the register works) and a kid can pick from it first.'],
@@ -175,11 +175,11 @@
   function wording(storeName, rule){
     const n = storeName || 'our store';
     if (rule !== 'cost') return {
-      page:'Give a kid a book.\nAny kid who wants a book and can\'t pay for it can pick one from our shelves, no questions asked. The book jar pays our regular shelf price plus sales tax, just like any customer. We post how many books have gone home.\n\nYou can also buy a specific book to give: add it to your cart, choose in-store pickup, and write "for the book jar" in the order note. It goes on our gift shelf for the next kid.\n\nPlease note: ' + n + ' is a small business, not a charity, so this gift isn\'t tax-deductible.',
+      page:'Give a kid a book.\nAny kid who can\'t afford a book today can pick one from our shelves. No proof, no forms, no questions, and regulars too. One book per kid per visit, and they pick it. The book jar pays our regular shelf price plus sales tax, just like any customer. We post how many books have gone home.\n\nYou can also buy a specific book to give: add it to your cart, choose in-store pickup, and write "for the book jar" in the order note. It goes on our gift shelf for the next kid.\n\nPlease note: ' + n + ' is a small business, not a charity, so this gift isn\'t tax-deductible.',
       card:'BOOK JAR\nIf a kid wants a book and can\'t pay, the jar pays.\nThe jar pays our regular shelf price plus tax, like any customer.\n(We\'re a small business, not a charity: not tax-deductible.)'
     };
     return {
-      page:'Give a kid a book.\nAny kid who wants a book and can\'t pay for it can pick one from our shelves, no questions asked. Your gift goes in the book jar and pays for those books at our cost, so ' + n + ' doesn\'t make anything on it. We post how many books have gone home.\n\nPlease note: ' + n + ' is a small business, not a charity, so this gift isn\'t tax-deductible. Card fees come out like any purchase.',
+      page:'Give a kid a book.\nAny kid who can\'t afford a book today can pick one from our shelves. No proof, no forms, no questions, and regulars too. One book per kid per visit, and they pick it. Your gift goes in the book jar and pays for those books at our cost, so ' + n + ' doesn\'t make anything on it. We post how many books have gone home.\n\nPlease note: ' + n + ' is a small business, not a charity, so this gift isn\'t tax-deductible. Card fees come out like any purchase.',
       card:'BOOK JAR\nIf a kid wants a book and can\'t pay, the jar pays.\nEvery dollar buys books at our cost.\n(We\'re a small business, not a charity: not tax-deductible.)'
     };
   }
