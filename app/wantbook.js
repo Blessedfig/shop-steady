@@ -1147,7 +1147,13 @@
           A.scanner ? A.scanner.camButton(scanAdd, cam, { camText: 'Scan the barcode' }) : null,
         ),
         cam,
-        h('div', { class: 'grid g2' }, name, contact),
+        (() => {
+          // council r94: say what this customer already has while typing, before anything is saved
+          const g = h('div', { class: 'grid g2' }, name, contact);
+          const hint = A.dupHint ? A.dupHint(g, () => [ta.value, name.value, contact.value]) : '';
+          if (A.dupHint) ta.addEventListener('input', () => g.dispatchEvent(new Event('input')));
+          return [g, hint];
+        })(),
         status,
         h('button', { class: 'btn', type: 'button', onclick: find }, 'Find it'),
       ),

@@ -1036,6 +1036,13 @@
         h('button', { class: 'btn sm', type: 'button', onclick: go }, 'Save'),
         A.scanner ? A.scanner.camButton(scanned, camBox, { once: true, camText: '📷 Scan' }) : null,
       ),
+      // council r94: as they type "Heartstopper 5 for Robin 715-…", say if Robin already has it, before Save
+      A.dupHint
+        ? A.dupHint(box, () => {
+            const q = split(box.value, '', '');
+            return [q.text, q.name, q.contact];
+          })
+        : '',
       ask,
       askHold,
       askRefund,
@@ -1315,6 +1322,22 @@
         pgNote,
         what,
         h('div', { class: 'grid g2' }, name, contact),
+        // council r94: the same customer's same book, named before saving
+        A.dupHint
+          ? (() => {
+              const hb = h('div');
+              [what, name, contact].forEach(x =>
+                x.addEventListener('input', () => hb.dispatchEvent(new Event('input'))),
+              );
+              return [
+                hb,
+                A.dupHint(hb, () => {
+                  const q = split(what.value, name.value, contact.value);
+                  return [q.text, q.name, q.contact];
+                }),
+              ];
+            })()
+          : '',
         h(
           'div',
           { class: 'row' },

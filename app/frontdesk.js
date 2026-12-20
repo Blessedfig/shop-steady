@@ -331,6 +331,21 @@
   // council r89: one way to show a request's title: a hold reads "Hold: Babel" (older records saved "Hold Babel")
   A.reqTitle = y => y.hold ? 'Hold: ' + String(y.text || '').replace(/^hold\s+(?=\S)/i, '') : String(y.text || '');
   A.sameCustomer = x => allWants().filter(y => custMatch(x, y) && !(x.notDup || []).includes(y.id) && A.titlesAlike(x, y));
+  // Round 45 (zv213, zv208; council r94): the duplicate was only named after Save, in a toast that faded. While the
+  // name or phone and the words are typed, a line that stays says what this customer already has, before saving.
+  A.dupHint = (box, get) => {
+    const out = h('p',{class:'msg warn duphint',role:'status',hidden:true});
+    let t = null;
+    const check = () => { const [text, name, contact] = get(); const x = {id:'_new', text, name, contact, site:S().site, status:'new'};
+      const tw = (String(text || '').trim().length >= 4 && (String(name || '').trim() || digits(contact).length >= 7)) ? A.sameCustomer(x) : [];
+      if (!tw.length){ out.hidden = true; out.textContent = ''; return; }
+      const y = tw[0], who = y.name || name || 'This customer';
+      out.replaceChildren('⚠️ ', h('b',null, who+' already has '+A.reqTitle(y)), ' ('+(y.hold ? 'on hold' : 'not ordered yet')+')'+(tw.length > 1 ? ' +'+(tw.length - 1)+' more' : '')+'. Same one? ',
+        h('a',{href:'#/pickup'}, tw.length > 1 ? 'See them on Customer pickup ›' : 'See it on Customer pickup ›'));
+      out.hidden = false; };
+    box.addEventListener('input', () => { clearTimeout(t); t = setTimeout(check, 250); });
+    setTimeout(check, 0);
+    return out; };
   // the same customer's other requests (different books): a calm line, not a warning
   A.alsoForCustomer = x => allWants().filter(y => custMatch(x, y) && !A.titlesAlike(x, y));
   // Round 23 (zv125): one with money on it or a hold is listed even with no name, so it can be found and fixed.
