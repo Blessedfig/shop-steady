@@ -429,8 +429,11 @@
   // Zero-experience test, Dec 10: the #1 blocker was "which button for cash?". Steps and button names follow Shopify's
   // own help pages (checked below); the app never touches the sale, it only shows the way.
   const POS_CHECKED = '2026-12-10';
-  const POS_SRC = [['Shopify Help: cash payments','https://help.shopify.com/en/manual/sell-in-person/shopify-pos/payment-management/cash-payments'],
+  const POS_SRC = [['Shopify Help: cash payments','https://help.shopify.com/en/manual/sell-in-person/shopify-pos/payment-management/cash-payments'], ['Shopify Help: discounts (checked Dec 19)','https://help.shopify.com/en/manual/sell-in-person/shopify-pos/discount-management/applying-discounts'],
     ['Shopify Help: card payments','https://help.shopify.com/en/manual/sell-in-person/shopify-pos/payment-management/card-payments']];
+  const DISC_CHECKED = '2026-12-19';
+  A.discountSteps = () => RING.discount.slice(1);
+  A.discountChecked = () => DISC_CHECKED;
   const RING = {
     start:['On the register (the Shopify POS app), scan each item\'s barcode, or search the title and tap it. Each one goes in the cart.',
       'Check the cart with the customer: the right books, the right number of each.',
@@ -448,6 +451,15 @@
       'Tap Print if they want a paper receipt, then tap Done.'],
     // Round 32 (zv162, council r67): selling a gift card was a dead end (six places tried). Starter steps from how the
     // store does it today (a custom sale, a card-stock card, written down), marked for the owner to confirm.
+    // Round 44 (zv209; zv203 round 43; council r92): a discount got a "Yes, go ahead" and no way to put it on the register.
+    // Checked against Shopify Help (applying discounts) Dec 19 2026.
+    discount:['Check it\'s within your limit first (Need a decision? → A customer wants a discount).',
+      'On the register, tap the item in the cart.',
+      'Tap Apply custom discount, then Percentage.',
+      'Type the number (for 10% off, type 10) and tap Apply. Check the new total with the customer.',
+      'Wrong number? Tap the item again, then Edit custom discount, Clear, and Apply. Then do it again.',
+      'Whole sale instead of one item? In the cart tap ··· (More actions), then Apply discount, then Apply custom order discount, then Percentage.',
+      'No Apply custom discount button? Your login needs the "Apply custom discounts" permission in Shopify, which the owner turns on. Until then, don\'t give it: tell the owner on I need the owner.'],
     giftsell:['Register has an Add gift card button? Use it, and skip the rest.',
       'No button: tap Custom sale. Name it "Gift card". Type the amount.',
       'Turn Charge taxes OFF. (A gift card is taxed when it is spent, not when it is sold.)',
@@ -537,7 +549,8 @@
     v.append(h('nav',{class:'row ringjump','aria-label':'Other counter jobs'},
       h('a',{class:'btn ghost sm',href:'#/away/refund',onclick:() => { try { sessionStorage.setItem('ss-from-sale', String(Date.now())); } catch(e){} }},'↩️ Return or refund'),
       h('a',{class:'btn ghost sm',href:'#/ringup/giftcard'},'🎫 Sell a gift card'),
-      h('a',{class:'btn ghost sm',href:'#/ringup/deposit'},'💰 Take a deposit')));
+      h('a',{class:'btn ghost sm',href:'#/ringup/deposit'},'💰 Take a deposit'),
+      h('a',{class:'btn ghost sm',href:'#/ringup/discount'},'🏷️ Discount')));
     // Round 37 (zv182, zv176; council r78): a cash sale after the drawer was counted out had no steps anywhere.
     if (A.afterCountOut && A.afterCountOut() && A.tillLateSteps) v.append(h('p',{class:'msg latesale',role:'note'}, h('b',null,'The drawer is already counted out today. '), 'Cash sale now? '+A.tillLateSteps()+' ', h('a',{href:'#/till/late'},'Add it to tonight\'s count ›')));
     const list = steps => h('ol',{class:'gsteps ringsteps'}, steps.map(t => h('li',null,t)));
@@ -555,10 +568,13 @@
       h('details',{class:'card ringgift',id:'giftcard',open:A.param() === 'giftcard' || null}, h('summary',null, h('b',null,'🎫 Sell a gift card')),
         h('p',{class:'small starter-mark'}, h('b',null,'Follow these steps. '), A.STARTER_SAY, A.state().tier === 'owner' ? ' Owner: confirm or change them in Store rules.' : ''),
         list(RING.giftsell), h('p',{class:'small'}, 'Someone wants to use one or check what\'s left? ', h('a',{href:'#/away/giftcard'},'Gift card balance ›'))),
+      h('details',{class:'card ringdiscount',id:'discount',open:A.param() === 'discount' || null}, h('summary',null, h('b',null,'🏷️ Take money off (a discount)')),
+        list(RING.discount), h('p',{class:'small'}, h('a',{href:'#/away/discount'},'Check your discount limit ›')), h('p',{class:'small muted'}, 'Steps checked against Shopify Help (applying discounts) on '+A.fmtDate(DISC_CHECKED)+'.')),
       h('details',{class:'card'}, h('summary',null, h('b',null,'Stuck?')), list(RING.stuck)),
       h('p',{class:'small muted'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. Steps checked against Shopify\'s help pages on '+A.fmtDate(POS_CHECKED)+': ',
         POS_SRC.map(([t, u], i) => [i ? ', ' : '', h('a',{href:u,target:'_blank',rel:'noopener'}, t)])));
     pick(A.param() === 'twocards' ? 'twocards' : 'cash');
+    if (A.param() === 'discount') setTimeout(() => { const d = document.getElementById('discount'); if (d) d.scrollIntoView({block:'start'}); }, 50);
     if (A.param() === 'deposit') setTimeout(() => { const d = document.getElementById('deposit'); if (d) d.scrollIntoView({block:'start'}); }, 50);
     if (A.param() === 'giftcard') setTimeout(() => { const d = document.getElementById('giftcard'); if (d) d.scrollIntoView({block:'start'}); }, 50);
     if (A.param() === 'change') setTimeout(() => { const d = document.getElementById('change'); if (d) d.scrollIntoView({block:'start'}); }, 50);

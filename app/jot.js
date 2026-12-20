@@ -1378,14 +1378,25 @@
                     o.decs.map(x =>
                       h(
                         'li',
-                        null,
+                        x.amt && x.ok === false ? { class: 'notgiven' } : null,
+                        // council r92: a refused amount is marked apart, not listed like one given
+                        x.amt && x.ok === false
+                          ? h(
+                              'span',
+                              { class: 'chip amber' },
+                              'Not given: over your ' +
+                                (x.lim && A.fmtSitAmt ? A.fmtSitAmt(x.sit, x.lim) + ' ' : '') +
+                                'limit',
+                            )
+                          : '',
+                        x.amt && x.ok === false ? ' ' : '',
                         (x.amt ? (A.fmtSitAmt ? A.fmtSitAmt(x.sit, x.amt) : '$' + (+x.amt).toFixed(2)) + ' · ' : '') +
                           ((A.situationInfo && (A.situationInfo(x.sit) || {}).t) || x.sit) +
                           (x.note ? ' · ' + x.note : ''),
                         h(
                           'span',
                           { class: 'small muted' },
-                          ' · ' + A.fmtTime(x.at) + (x.undone ? ' · taken back' : ''),
+                          ' · ' + A.fmtTime(x.at) + '' + (x.undone ? ' · taken back' : ''),
                         ),
                       ),
                     ),
