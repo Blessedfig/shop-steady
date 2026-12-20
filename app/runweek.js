@@ -163,7 +163,7 @@
     // Round 35 (zv174, council r75): an honest over or short count with a note written is a pass (the training says to
     // record it honestly; scoring it a fail teaches people to fudge).
     // Council r75: a real reason (15+ characters), and only up to 4x the limit; shown apart from "within", never merged.
-    const told = x => Math.abs(x.diff || 0) > allow && Math.abs(x.diff || 0) <= allow * 4 && String(x.note || '').trim().length >= 15;
+    const told = x => Math.abs(x.diff || 0) > allow && Math.abs(x.diff || 0) <= allow * 4 && String(x.note || x.outNote || x.staffNote || '').trim().length >= 15; // round 49 (zv230, council r104): the drawer saves outNote / staffNote
     return { n: mine.length, told: mine.filter(told).length, ok: mine.filter(x => Math.abs(x.diff || 0) <= allow).length, worst: mine.reduce((m, x) => Math.max(m, Math.abs(x.diff || 0)), 0), allow };
   }
   const COURSES = ['frontdesk', 'pos', 'service', 'specialorders', 'openclose', 'safety', 'policies'];
@@ -599,5 +599,5 @@
   if (A.knowAsk && !A.knowAsk.week) { const kAsk = A.knowAsk; A.knowAsk = (q, ...r) => { const out = kAsk(q, ...r); logAsk(q); return out; }; A.knowAsk.week = true; }
   // Day 5 "Read today's numbers" ticks itself when the numbers are passed on from the count-out (round 20, zv113, zv108).
   const tickJob = id => { const p = myWeek(); if (p) { p.done = p.done || {}; if (!p.done[id]) { p.done[id] = new Date().toISOString(); A.save(); } } };
-  A.runWeek = { DAYS, ROOMS, score, passed, wk, myWeek, askHere, logAsk, tickJob };
+  A.runWeek = { DAYS, ROOMS, score, passed, wk, myWeek, askHere, logAsk, tickJob, drawerStats };
 })();

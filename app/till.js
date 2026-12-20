@@ -301,6 +301,15 @@
     return h(
       'div',
       null,
+      offNoNote(x)
+        ? h(
+            'p',
+            { class: 'msg warn offask' },
+            'Please explain: off by more than ' +
+              money(T().allow) +
+              '. Write what might have happened below. The owner sees this shift with or without a note.',
+          )
+        : '',
       h(
         'ol',
         { class: 'small' },
@@ -330,7 +339,20 @@
               'Save note',
             ),
           ),
-      h('p', { class: 'small' }, h('a', { href: '#/away' }, "The owner's rule for a drawer that's off ›")),
+      // round 49 (zv230, council r104): the link opened the general decision list; the rule itself is shown here now
+      (() => {
+        const R = window.SSReferee,
+          mine = A.storeRules && A.storeRules().find(r => r.sid === 'drawer'),
+          start = R && R.RULES && R.RULES.find(r => r[0] === 'drawer'),
+          t = mine ? mine.rule : start ? start[2] : '';
+        return h(
+          'p',
+          { class: 'small drawrule' },
+          t ? h('b', null, "The owner's rule: ") : '',
+          t ? t + (mine ? ' ' : ' (starter rule) ') : '',
+          h('a', { href: '#/rules' }, t ? 'All store rules ›' : "The owner's rules ›"),
+        );
+      })(),
     );
   }
   // Fix a count-in typed wrong, within 15 minutes and before any paid-out or drop. The first figure is kept.
@@ -369,6 +391,9 @@
   const sum = (x, k) => x.events.filter(e => e.k === k).reduce((a, e) => a + e.amt, 0);
   // Round 47 (zv222, council r100): "Balanced" with $148 left read as hiding the $2 the drawer was short from the start.
   // When less than the float stays in the drawer, say so in plain short sentences, and whose record has it.
+  // Round 49 (zv230, council r104): off by more than the limit with no note written: ask for one (not a block; the
+  // count is already recorded) and say the owner sees the shift either way.
+  const offNoNote = x => Math.abs(x.diff || 0) > (T().allow || 0) + 0.004 && !(x.staffNote || x.outNote || x.note);
   const underF = x => {
     const fl = T().float || 0,
       gap = r2(fl - (x.left == null ? 0 : x.left));
@@ -386,7 +411,7 @@
         : 'It is on the drawer record the owner sees. ') +
       'The next person counts in ' +
       money(x.left) +
-      '. Nothing more to do.'
+      (offNoNote(x) ? '.' : '. Nothing more to do.')
     );
   };
   const expected = x => r2(x.inTotal + (x.sales || 0) - (x.refunds || 0) - sum(x, 'payout') - sum(x, 'drop'));
