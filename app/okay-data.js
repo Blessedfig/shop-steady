@@ -37,6 +37,22 @@
     simple:[{t:'Open Waiting for your OK.'},{t:'Read the Why line.'},{t:'Fix a number if it\'s wrong.'},{t:'Tap OK or No.'},{t:'Changed your mind? Undo.'}]}});
 
   // the owner's one-time setup, with the other connection guides
+  // Cold open. Reuses the drawn, QA-checked still sitcom-guide-helper (Sam ready to run, June at the screen), as
+  // Connect your AI does: same two characters in the same places, so the balloons sit where the picture puts them.
+  // It teaches the one rule of this screen: Claude drafts, a person checks the number and taps OK.
+  const SC = window.SSSitcomData;
+  if (SC) SC.SCENES['lesson:okay'] = {ep:'Overnight', trope:'The eager assistant', scenes:[
+    {at:'now', title:'Cold open', art:'sitcom-guide-helper',
+      say:[['sam', 'Claude made a reorder list overnight! I\'ll send it!', 30], ['june', 'It\'s a draft. Check the counts, then tap OK.', 70], ['sam', 'Six of a book we sold twice? Fixing it.', 30]],
+      numbers:{head:'One look before OK: $16 of books instead of $48.',
+        rows:[['bad','Six copies, sent as drafted',48],['good','Two copies, after a person fixed the count',16]],
+        note:'Example: a paperback that costs the store $8 and sold 2 last month. Fix the number on the card, then OK.'},
+      learn:'Claude does the legwork; nothing reaches an order, an expense or Shopify until a person taps OK.', step:5}]};
+  if (SC) SC.SCENES['guide:oklist'] = {ep:'Waiting for your OK', trope:'The eager assistant', scenes:[
+    {at:'now', title:'Two minutes', art:'sitcom-guide-helper',
+      say:[['sam', 'Who checks Claude\'s drafts?', 30], ['june', 'Whoever opens. Two minutes with coffee.', 70]],
+      learn:'Owner: run the setup once; then a lead or up opens the list each morning and taps OK or No.'}]};
+
   const G = window.SSGuideData;
   if (G && G.guides) G.guides.oklist = {group:'connect', ic:'✅', name:'Waiting for your OK (Claude\'s nightly drafts)',
     what:'Turns on the nightly drafts: boxes that have likely arrived and reorder drafts (free), and expenses read from receipt emails by Claude (inside the AI your plan includes).',
