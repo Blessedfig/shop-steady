@@ -1,0 +1,408 @@
+// Household money (#/household), OWNER ONLY. The owner's own money questions, answered in one place:
+//   Bare minimum  : what it costs each month to keep the business and your life running, business and personal lines,
+//                   with a one-tap fill from Bills and accounts.
+//   Real income   : store profit at this pace (Tax year, from Shopify sales), rentals and other income, minus the tax
+//                   set-aside, against the bare minimum. What's left, and when the debts on Bills are paid off at that pace.
+//   Together      : a partner's income and basics next to yours. Money that moves between you (child support, help with
+//                   bills) is counted once. Donut charts you can save as a picture and share, with amounts or percents only.
+//   Taxes         : the year-end estimate from live sales and write-offs (Year-end plan math), with the ways to lower it.
+//   What if       : rentals half or 3/4 booked, the store growing by a share, another child; take-home, what's left
+//                   and the year's tax for each, side by side.
+//   Life events   : filing status by where things stand on Dec 31 (single, joint, separate, head of household), a new
+//                   child (who claims, child tax credit), and benefit cliffs (Wisconsin BadgerCare, Marketplace help).
+// Data lives in the owner-only private area 'household' (supabase/household.sql); until the database confirms it is
+// owner-only, it stays on this device. General information from public IRS and state figures, not tax or legal advice.
+(function(){
+  const A = window.SSApp; if (!A) return;
+  const {h, head, uid, toast} = A;
+  const S = () => A.state();
+  Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('household')) t.modules.push('household'); });
+  const isOwner = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
+  const usd = n => (n < 0 ? '-$' : '$') + Math.round(Math.abs(+n || 0)).toLocaleString();
+  const PER = {month:'a month', year:'a year', week:'a week'};
+  const monthly = x => { const a = +x.amt || 0; return x.per === 'year' ? a / 12 : x.per === 'week' ? a * 52 / 12 : a; };
+  const COLORS = ['#1f7a4d','#d99a1c','#1d7fa8','#c0562a'], OTHER = '#9a948a'; // checked with the dataviz validator, labels always shown
+
+  // ---------- yearly figures (check each January; the Year-end plan's TAX table holds the tax brackets) ----------
+  // Federal poverty guidelines 2026 (HHS, used Feb 1 2026 to Jan 31 2027 by Wisconsin): $15,960 for 1, +$5,680 each.
+  const FPL = {2026:{base:15960, add:5680}};
+  const fpl = (n, y) => { const f = FPL[y] || FPL[2026]; return f.base + f.add * Math.max(0, n - 1); };
+  const BADGER = {adult:1.00, kids:3.06, kidPremium:2.01, market:4.00}; // share of the poverty line
+
+  const H = () => { const s = S(); const d = s.household = s.household || {};
+    d.costs = d.costs || []; d.incomes = d.incomes || []; d.partner = d.partner || {on:false, name:''}; d.store = d.store || {mode:'books', typed:''};
+    d.life = d.life || {married:'no', kids:[], payHome:true, partnerSE:false}; d.life.kids = d.life.kids || []; d.chart = d.chart || {}; return d; };
+  const save = () => A.save();
+
+  // Starter lines: the usual bare-minimum costs, amounts left blank for the owner to fill.
+  const STARTER = [
+    ['Utilities (heat, electric, water)','biz'], ['Property tax set-aside','biz'], ['Building insurance','biz'], ['Card and loan minimums','biz'],
+    ['Store software (POS, apps)','biz'], ['Phone and internet','biz'],
+    ['Food and gas','home'], ['Vehicle insurance','home'], ['Health insurance','home'], ['Rent or mortgage (home)','home'], ['Child support or family help','home', true]];
+
+  // ---------- the store's real profit (Tax year math: Shopify sales, cost of goods, write-offs) ----------
+  let booksCache = null, booksAt = 0;
+  async function storeYear(){
+    if (!A.books || !A.books.isOwner()) return null;
+    if (booksCache && Date.now() - booksAt < 60000) return booksCache;
+    try { const c = await A.books.compute(new Date().getFullYear()); booksCache = c; booksAt = Date.now(); return c; } catch(e){ return null; }
+  }
+  function storeMonthly(c){
+    const d = H();
+    if (d.store.mode === 'typed' && d.store.typed !== '') return {m:+d.store.typed, from:'your own number'};
+    if (!c) return {m:+d.store.typed || 0, from:d.store.typed !== '' ? 'your own number' : 'none'};
+    const withSales = c.months.filter(m => m.sales != null).length;
+    if (!withSales) return {m:+d.store.typed || 0, from:'none'};
+    return {m:c.profit / withSales, from:'Tax year (' + withSales + ' month' + (withSales === 1 ? '' : 's') + ' of sales)', c};
+  }
+
+  // ---------- money math ----------
+  const mine = d => d.costs.filter(x => x.who !== 'partner');
+  function totals(c){
+    const d = H(), st = storeMonthly(c), y = new Date().getFullYear();
+    const myIn = d.incomes.filter(x => x.who !== 'partner'), pIn = d.incomes.filter(x => x.who === 'partner');
+    const rentals = myIn.filter(x => x.kind === 'rent').reduce((a, x) => a + monthly(x), 0), otherMine = myIn.filter(x => x.kind !== 'rent').reduce((a, x) => a + monthly(x), 0);
+    const fs = filing(d, y).best, kidsY = kidsFor(d, y).filter(k => k.mine).length;
+    const t = taxYear(y, st.m * 12, (rentals + otherMine) * 12, fs, kidsY);
+    const setAside = Math.max(0, t.total) / 12;
+    const myCosts = mine(d), basics = myCosts.reduce((a, x) => a + monthly(x), 0), support = myCosts.filter(x => x.support).reduce((a, x) => a + monthly(x), 0);
+    const takeHome = st.m + rentals + otherMine - setAside;
+    const pCosts = d.costs.filter(x => x.who === 'partner'), pBasics = pCosts.reduce((a, x) => a + monthly(x), 0);
+    const pIncome = pIn.reduce((a, x) => a + monthly(x), 0), pFromMe = pIn.filter(x => x.fromMe).reduce((a, x) => a + monthly(x), 0);
+    return {d, st, y, fs, t, rentals, otherMine, setAside, basics, support, takeHome, left:takeHome - basics, pBasics, pIncome, pFromMe,
+      together:{inn:takeHome + pIncome - pFromMe, mine:basics - support, theirs:pBasics, left:takeHome + pIncome - pFromMe - (basics - support) - pBasics}};
+  }
+
+  // One year's tax with the Year-end plan's figures, plus the child tax credit. other = income besides store profit.
+  function taxYear(y, profit, other, fs, kids, deps){
+    if (!A.yearend) return {total:Math.max(0, profit + other) * 0.25, se:0, fed:0, wi:0, ctc:0, rough:true};
+    const base = A.yearend.taxFor(y, Math.max(0, profit), fs, {other, deps:deps != null ? deps : kids || 0});
+    const T = A.yearend.T(y), FS = A.yearend.FS(fs);
+    // Child tax credit: $2,200 a child, cuts federal income tax; up to $1,700 a child paid back even with no tax owed,
+    // limited to 15% of earned income over $2,500. Shrinks $50 per $1,000 over $200,000 ($400,000 joint).
+    const earned = Math.max(0, profit * 0.9235 - base.se / 2);
+    let ctc = (kids || 0) * T.ctc; ctc = Math.max(0, ctc - Math.ceil(Math.max(0, base.agi - T.ctcPhase[FS]) / 1000) * 50);
+    const used = Math.min(ctc, base.fed), refund = Math.min(ctc - used, (kids || 0) * T.ctcRefund, Math.max(0, earned - 2500) * 0.15);
+    return Object.assign({}, base, {ctc:used + refund, total:base.total - used - refund}); }
+
+  // ---------- filing status on Dec 31 ----------
+  // married: 'no' | 'yes' | 'apart' (married, lived apart the last 6 months of the year). Divorce final by Dec 31 = 'no'.
+  function kidsFor(d, y){
+    return d.life.kids.filter(k => k.born && +k.born.slice(0, 4) <= y).map(k => Object.assign({}, k, {mine:k.livesWith === 'me' || (k.livesWith === 'split' && k.tie === 'me')})); }
+  function filing(d, y){
+    const kids = kidsFor(d, y), myKid = kids.some(k => k.mine), m = d.life.married || 'no';
+    const can = [];
+    if (m === 'yes' || m === 'apart'){ can.push('mfj', 'mfs'); if (m === 'apart' && myKid && d.life.payHome) can.push('hoh'); }
+    else { can.push('single'); if (myKid && d.life.payHome) can.push('hoh'); }
+    const best = can.includes('hoh') ? 'hoh' : m === 'no' ? 'single' : d.life.filing && can.includes(d.life.filing) ? d.life.filing : 'mfj';
+    return {can, best, kids}; }
+  const FSNAME = {single:'Single', hoh:'Head of household', mfj:'Married, filing jointly', mfs:'Married, filing separately'};
+
+  // ---------- donut chart (SVG on screen, canvas for the picture you share) ----------
+  function slices(list){ // [{l, v}] -> at most 4 colors, the rest as Other
+    const s = list.filter(x => x.v > 0.5).sort((a, b) => b.v - a.v);
+    if (s.length <= 4) return s.map((x, i) => Object.assign({c:x.c || COLORS[i]}, x));
+    const top = s.slice(0, 3).map((x, i) => Object.assign({c:COLORS[i]}, x));
+    return top.concat([{l:'Everything else', v:s.slice(3).reduce((a, x) => a + x.v, 0), c:OTHER}]); }
+  function donutSvg(sl, centerA, centerB){
+    const tot = sl.reduce((a, x) => a + x.v, 0) || 1, R = 80, r = 52, cx = 100, cy = 100; let a0 = -Math.PI / 2;
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 200 200'); svg.setAttribute('width', '200'); svg.setAttribute('height', '200'); svg.setAttribute('aria-hidden', 'true');
+    const el = (n, at) => { const e = document.createElementNS(NS, n); for (const k in at) e.setAttribute(k, at[k]); return e; };
+    sl.forEach(x => { const a1 = a0 + x.v / tot * Math.PI * 2, big = a1 - a0 > Math.PI ? 1 : 0;
+      const p = sl.length === 1 ? 'M' + cx + ' ' + (cy - R) + 'A' + R + ' ' + R + ' 0 1 1 ' + (cx - 0.01) + ' ' + (cy - R) + 'L' + (cx - 0.01) + ' ' + (cy - r) + 'A' + r + ' ' + r + ' 0 1 0 ' + cx + ' ' + (cy - r) + 'Z'
+        : ['M', cx + R * Math.cos(a0), cy + R * Math.sin(a0), 'A', R, R, 0, big, 1, cx + R * Math.cos(a1), cy + R * Math.sin(a1), 'L', cx + r * Math.cos(a1), cy + r * Math.sin(a1), 'A', r, r, 0, big, 0, cx + r * Math.cos(a0), cy + r * Math.sin(a0), 'Z'].join(' ');
+      const path = el('path', {d:p, fill:x.c, stroke:'var(--surface,#fff)', 'stroke-width':'2'}); const tt = el('title', {}); tt.textContent = x.l + ': ' + usd(x.v); path.append(tt); svg.append(path); a0 = a1; });
+    const t1 = el('text', {x:cx, y:cy - 6, 'text-anchor':'middle', 'font-size':'9', fill:'currentColor', opacity:'.7'}); t1.textContent = centerA.length > 18 ? centerA.replace(/ per month| a month/, '') : centerA;
+    const t2 = el('text', {x:cx, y:cy + 14, 'text-anchor':'middle', 'font-size':'20', 'font-weight':'700', fill:'currentColor'}); t2.textContent = centerB;
+    svg.append(t1, t2); return svg; }
+  // A share card like the ones drawn for the owner by hand: title, legend with amounts, the donut, one plain sentence.
+  function cardPng(o){
+    const W = 1080, cv = document.createElement('canvas'), x = cv.getContext('2d'), lines = wrap(o.note || '', 52), foot = wrap(o.foot || '', 70);
+    const H0 = 360 + o.sl.length * 56 + 600 + lines.length * 46 + foot.length * 36 + 120; cv.width = W; cv.height = H0;
+    x.fillStyle = '#fdf8ef'; x.fillRect(0, 0, W, H0);
+    const font = (w, s) => { x.font = w + ' ' + s + 'px system-ui, -apple-system, "Segoe UI", sans-serif'; };
+    font(800, 56); x.fillStyle = '#1e4634'; x.fillText(o.title, 60, 120);
+    font(400, 32); x.fillStyle = '#6b665e'; x.fillText(o.sub || '', 60, 175);
+    const tot = o.sl.reduce((a, s) => a + s.v, 0) || 1; let yy = 250;
+    o.sl.forEach(s => { x.fillStyle = s.c; roundRect(x, 60, yy - 26, 30, 30, 7); x.fill(); font(400, 32); x.fillStyle = '#2a2722';
+      x.fillText(s.l + (o.hide ? '' : ' ' + usd(s.v)) + ' (' + Math.round(100 * s.v / tot) + '%)', 108, yy); yy += 56; });
+    const cx = W / 2, cy = yy + 290, R = 260, r = 165; let a0 = -Math.PI / 2;
+    o.sl.forEach(s => { const a1 = a0 + s.v / tot * Math.PI * 2; x.beginPath(); x.arc(cx, cy, R, a0, a1); x.arc(cx, cy, r, a1, a0, true); x.closePath(); x.fillStyle = s.c; x.fill();
+      x.lineWidth = 6; x.strokeStyle = '#fdf8ef'; x.stroke(); a0 = a1; });
+    x.textAlign = 'center'; font(400, 32); x.fillStyle = '#6b665e'; x.fillText(o.centerA, cx, cy - 20); font(800, 72); x.fillStyle = '#2a2722'; x.fillText(o.hide ? '100%' : o.centerB, cx, cy + 56); x.textAlign = 'left';
+    yy = cy + R + 80;
+    if (lines.length){ x.fillStyle = '#eef3ea'; roundRect(x, 50, yy - 50, W - 100, lines.length * 46 + 50, 24); x.fill(); font(400, 32); x.fillStyle = '#1e4634'; lines.forEach(l => { x.fillText(l, 80, yy); yy += 46; }); yy += 40; }
+    font(400, 26); x.fillStyle = '#8a8378'; foot.forEach(l => { x.fillText(l, 60, yy); yy += 36; });
+    const out = document.createElement('canvas'); out.width = W; out.height = Math.min(H0, yy + 30); out.getContext('2d').drawImage(cv, 0, 0); return out; }
+  function roundRect(x, a, b, w, hh, rr){ x.beginPath(); x.moveTo(a + rr, b); x.arcTo(a + w, b, a + w, b + hh, rr); x.arcTo(a + w, b + hh, a, b + hh, rr); x.arcTo(a, b + hh, a, b, rr); x.arcTo(a, b, a + w, b, rr); x.closePath(); }
+  function wrap(t, n){ const out = []; let cur = ''; String(t).split(/\s+/).filter(Boolean).forEach(w => { if ((cur + ' ' + w).trim().length > n){ out.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }); if (cur) out.push(cur); return out; }
+  async function sharePic(o, name){
+    const cv = cardPng(o), blob = await new Promise(r => cv.toBlob(r, 'image/png')), file = new File([blob], name, {type:'image/png'});
+    try { if (navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:o.title}); return; } } catch(e){ if (e && e.name === 'AbortError') return; }
+    const a = h('a',{href:URL.createObjectURL(blob), download:name}); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); toast('Saved ' + name); }
+  function donutCard(title, sub, list, centerA, note, foot, file){
+    const d = H(), sl = slices(list), tot = sl.reduce((a, x) => a + x.v, 0);
+    if (!tot) return h('div',{class:'card'}, h('h3',null,title), h('p',{class:'muted small'},'Fill in the amounts above and this chart draws itself.'));
+    const legend = h('ul',{class:'small',style:'list-style:none;padding:0;margin:.4rem 0'}, sl.map(x => h('li',{style:'display:flex;gap:.5rem;align-items:center;margin:.2rem 0'},
+      h('span',{style:'width:.9rem;height:.9rem;border-radius:3px;flex:none;background:' + x.c,'aria-hidden':'true'}), x.l + ' ' + usd(x.v) + ' (' + Math.round(100 * x.v / tot) + '%)')));
+    return h('div',{class:'card'}, h('h3',null,title), h('p',{class:'small muted'},sub),
+      h('div',{class:'row',style:'align-items:center;gap:1rem;flex-wrap:wrap'}, donutSvg(sl, centerA, usd(tot)), legend),
+      note ? h('p',null,note) : null, foot ? h('p',{class:'small muted'},foot) : null,
+      h('button',{class:'btn',type:'button',onclick:() => sharePic({title, sub, sl, centerA, centerB:usd(tot), note:d.chart.hide ? '' : note, foot, hide:!!d.chart.hide}, file)},'📤 Save or share this picture')); }
+
+  // ---------- editors ----------
+  function lineEditor(list, who, kind){ // kind 'cost' | 'in'
+    const d = H(), box = h('div');
+    const draw = () => { box.replaceChildren();
+      const rows = list().filter(x => (x.who || 'me') === who);
+      rows.forEach(x => box.append(h('div',{class:'row',style:'align-items:end;gap:.4rem;margin:.25rem 0'},
+        h('label',{class:'f',style:'flex:2;min-width:10rem'},'What', h('input',{value:x.t,onchange:e => { x.t = e.target.value; save(); }})),
+        h('label',{class:'f'},'Amount ($)', h('input',{type:'number',min:'0',step:'1',value:x.amt === '' || x.amt == null ? '' : String(x.amt),style:'width:7rem',onchange:e => { x.amt = e.target.value === '' ? '' : +e.target.value; save(); A.route(); }})),
+        h('label',{class:'f'},'How often', h('select',{onchange:e => { x.per = e.target.value; save(); A.route(); }}, Object.keys(PER).map(k => h('option',{value:k,selected:(x.per || 'month') === k}, PER[k])))),
+        kind === 'cost' ? h('label',{class:'f'},'Side', h('select',{onchange:e => { x.side = e.target.value; save(); A.route(); }}, h('option',{value:'biz',selected:x.side === 'biz'},'Business'), h('option',{value:'home',selected:x.side !== 'biz'},'Personal'))) :
+          who === 'me' ? h('label',{class:'f'},'Kind', h('select',{onchange:e => { x.kind = e.target.value; save(); A.route(); }}, h('option',{value:'rent',selected:x.kind === 'rent'},'Rentals'), h('option',{value:'other',selected:x.kind !== 'rent'},'Other'))) : null,
+        kind === 'cost' && who === 'me' ? h('label',{class:'small'}, h('input',{type:'checkbox',checked:!!x.support,onchange:e => { x.support = e.target.checked; save(); A.route(); }}),' Goes to my partner') : null,
+        kind === 'in' && who === 'partner' ? h('label',{class:'small'}, h('input',{type:'checkbox',checked:!!x.fromMe,onchange:e => { x.fromMe = e.target.checked; save(); A.route(); }}),' Comes from me') : null,
+        h('button',{class:'linkbtn small',type:'button','aria-label':'Remove ' + (x.t || 'line'),onclick:() => { const L = list(); L.splice(L.indexOf(x), 1); save(); A.route(); }},'Remove'))));
+      box.append(h('button',{class:'btn ghost',type:'button',onclick:() => { list().push({id:uid(), t:'', amt:'', per:'month', who, side:'home', kind:'other'}); save(); draw(); }},'+ Add a line')); };
+    draw(); return box; }
+
+  function fromBills(){ // card and loan minimums and monthly bills from Bills and accounts / Cash forecast, every location
+    const d = H(), have = new Set(d.costs.map(x => (x.src || '') + (x.t || '').toLowerCase())); let n = 0;
+    Object.values(S().cashflow || {}).forEach(c => {
+      (c.accounts || []).forEach(a => { if (!(+a.min > 0)) return; const t = a.name + ' minimum'; if (have.has('bills' + t.toLowerCase())) return;
+        d.costs.push({id:uid(), t, amt:Math.round(+a.min), per:'month', who:'me', side:'biz', src:'bills'}); n++; });
+      (c.bills || []).filter(b => !String(b.id || '').startsWith('acct-') && ['month','quarter','year','week'].includes(b.every)).forEach(b => { if (have.has('bills' + String(b.t).toLowerCase())) return;
+        d.costs.push({id:uid(), t:b.t, amt:Math.round(+b.amt || 0), per:b.every === 'quarter' ? 'year' : b.every, ...(b.every === 'quarter' ? {amt:Math.round((+b.amt || 0) * 4)} : {}), who:'me', side:'biz', src:'bills'}); n++; }); });
+    save(); toast(n ? 'Added ' + n + ' from Bills and the cash forecast' : 'Nothing new on Bills to add'); A.route(); }
+
+  function debts(){ const list = []; Object.values(S().cashflow || {}).forEach(c => (c.accounts || []).forEach(a => { if (+a.balance > 0) list.push({n:a.name, b:+a.balance, apr:+a.apr || 0}); })); return list; }
+  function payoffMonths(list, pay){ // pay the same total each month, highest rate first; null if it never ends
+    if (!list.length) return 0; let bal = list.map(x => Object.assign({}, x)), m = 0;
+    while (bal.some(x => x.b > 0.5) && m < 240){ m++; let p = pay;
+      bal.forEach(x => { x.b *= 1 + x.apr / 1200; });
+      bal.filter(x => x.b > 0).sort((a, b) => b.apr - a.apr).forEach(x => { const k = Math.min(p, x.b); x.b -= k; p -= k; });
+      if (m === 1 && bal.reduce((a, x) => a + x.b, 0) >= list.reduce((a, x) => a + x.b, 0)) return null; }
+    return m >= 240 ? null : m; }
+
+  // ---------- the screen ----------
+  const TABS = [['basics','Bare minimum'],['income','Real income'],['together','Together'],['taxes','Taxes'],['life','Life events'],['whatif','What if']];
+  async function view(v){
+    v.append(head('Owner only', 'Household money', 'Your own money, not just the store\'s: what you need each month, what you really bring home, a partner\'s side, this year\'s tax, and how marriage or a new child changes it.'));
+    if (!isOwner()){ v.append(A.needLevel('owner','Household money')); return; }
+    const d = H(), tab = d.tab || 'basics';
+    v.append(h('div',{class:'tabs',role:'tablist'}, TABS.map(([k, l]) => h('button',{type:'button',role:'tab','aria-selected':String(tab === k),onclick:() => { d.tab = k; A.save(true); A.route(); }}, l))));
+    const box = h('div',{class:'grid'}, h('p',{class:'muted'},'Adding it up…')); v.append(box);
+    const c = await storeYear(), T = totals(c);
+    box.replaceChildren(...[].concat(({basics, income, together, taxes, life, whatif})[tab](T, c) || []).filter(Boolean));
+    box.append(h('p',{class:'small muted'},'General information from public IRS and Wisconsin figures, to help you plan and to bring to a tax preparer. Not tax, legal or benefits advice. Only you (the owner) can see this screen.'));
+  }
+
+  function basics(T){
+    const d = T.d;
+    const start = !d.costs.some(x => x.who !== 'partner') ? h('div',{class:'card'}, h('h2',null,'Start here'),
+      h('p',null,'The bare minimum is what it costs to keep the doors open and your life running if sales slowed to a trickle: the bills that come no matter what. Not stock, not extras.'),
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { STARTER.forEach(([t, side, sup]) => d.costs.push({id:uid(), t, amt:'', per:'month', who:'me', side, support:!!sup})); save(); A.route(); }},'Start with the usual list'),
+        h('button',{class:'btn ghost',type:'button',onclick:fromBills},'Fill from Bills and accounts'))) : null;
+    const biz = mine(d).filter(x => x.side === 'biz').reduce((a, x) => a + monthly(x), 0), home = T.basics - biz;
+    return [start,
+      h('div',{class:'card'}, h('h2',null,'Your bare minimum each month'),
+        h('div',{class:'grid g3'}, stat(usd(T.basics), 'Bare minimum a month', 'warnc'), stat(usd(biz), 'Business side'), stat(usd(home), 'Personal side')),
+        h('p',{class:'small muted'},'Yearly bills (property tax, insurance) count as a twelfth each month, so you set it aside as you go. Winter heat? Use the winter number: the bare minimum should cover the hardest month.'),
+        lineEditor(() => d.costs, 'me', 'cost'),
+        d.costs.some(x => x.who !== 'partner') ? h('button',{class:'btn ghost small',type:'button',onclick:fromBills},'Add card minimums and bills from Bills and accounts') : null),
+      donutCard('Where the bare minimum goes', 'Each month', mine(d).map(x => ({l:x.t || 'Unnamed', v:monthly(x)})), 'Basics a month', '', '', 'bare-minimum.png')]; }
+
+  function income(T){
+    const d = T.d, st = T.st, dl = debts(), owe = dl.reduce((a, x) => a + x.b, 0), m = T.left > 0 ? payoffMonths(dl, T.left) : null;
+    const when = n => { const x = new Date(); x.setMonth(x.getMonth() + n); return x.toLocaleDateString(undefined, {month:'long', year:'numeric'}); };
+    return [
+      h('div',{class:'card'}, h('h2',null,'What you really bring home'),
+        h('div',{class:'grid g3'},
+          stat(usd(st.m), 'Store profit a month'), stat(usd(T.rentals + T.otherMine), 'Rentals and other income'), stat('-' + usd(T.setAside), 'Set aside for tax'),
+          stat(usd(T.takeHome), 'Take-home a month', 'good'), stat('-' + usd(T.basics), 'Bare minimum'), stat(usd(T.left), T.left >= 0 ? 'Left each month' : 'Short each month', T.left >= 0 ? 'good' : 'warnc')),
+        h('p',null, T.takeHome ? 'You bring home about ' + usd(T.takeHome) + ' a month after setting aside ' + usd(T.setAside) + ' for taxes. Against your ' + usd(T.basics) + ' bare minimum, ' +
+          (T.left >= 0 ? 'that leaves about ' + usd(T.left) + ' a month.' : 'you are about ' + usd(-T.left) + ' short each month.') : 'Add your store profit and other income below.'),
+        h('p',{class:'small muted'}, 'Store profit comes from ' + (st.from === 'none' ? 'nowhere yet: type it below, or connect Shopify so Tax year has sales' : st.from) +
+          '. The tax set-aside is this year\'s estimate as ' + FSNAME[T.fs] + ' (Taxes tab), spread over 12 months. Rentals are counted for income tax only; ask a preparer if your short stays come with hotel-style services.'),
+        h('div',{class:'row'},
+          h('label',{class:'f'},'Store profit from', h('select',{onchange:e => { d.store.mode = e.target.value; save(); A.route(); }}, h('option',{value:'books',selected:d.store.mode !== 'typed'},'Tax year (Shopify sales and write-offs)'), h('option',{value:'typed',selected:d.store.mode === 'typed'},'My own number'))),
+          h('label',{class:'f'},'My own monthly profit ($)', h('input',{type:'number',step:'50',value:String(d.store.typed ?? ''),style:'width:8rem',onchange:e => { d.store.typed = e.target.value === '' ? '' : +e.target.value; if (e.target.value !== '') d.store.mode = 'typed'; save(); A.route(); }})))),
+      h('div',{class:'card'}, h('h2',null,'Rentals and other income'), h('p',{class:'small muted'},'Only count money that really comes in. A rental with one booking so far? Put $0 until bookings are steady, and treat each new booking as extra.'),
+        lineEditor(() => d.incomes, 'me', 'in')),
+      h('div',{class:'card'}, h('h2',null,'Paying off what you owe'),
+        dl.length ? [h('p',null,'Bills and accounts shows ' + usd(owe) + ' owed across ' + dl.length + ' account' + (dl.length === 1 ? '' : 's') + '. ',
+            T.left <= 0 ? 'With nothing left over each month, only the minimums get paid.' : m == null ? 'At ' + usd(T.left) + ' a month the interest keeps up with the payments.' :
+              'Putting everything left over (' + usd(T.left) + ' a month) toward it, highest interest first, you\'d be debt-free in about ' + m + ' months (around ' + when(m) + '). After that, that money is yours.'),
+          h('p',{class:'small muted'},'Uses each account\'s balance and interest rate from Bills and accounts. Loans that take a share of sales (like Shopify Capital) are paid from sales, so they may finish sooner.')]
+          : h('p',{class:'small'},'Add your cards and loans with balances on ', h('a',{href:'#/bills'},'Bills and accounts'),' to see when you\'d be debt-free.')),
+      donutCard('Where my money goes', 'Each month, after the tax set-aside', [{l:'Left over', v:Math.max(0, T.left), c:COLORS[0]}, {l:'My basics', v:T.basics - T.support, c:COLORS[1]}, {l:'Support I pay', v:T.support, c:COLORS[2]}, {l:'Short', v:Math.max(0, -T.left), c:COLORS[3]}].filter(x => x.v > 0.5),
+        'Take-home a month', T.left >= 0 ? 'About ' + usd(T.left) + ' is left each month after the basics.' : '', '', 'my-income.png')]; }
+
+  function together(T){
+    const d = T.d, p = d.partner, name = p.name || 'Partner';
+    if (!p.on) return [h('div',{class:'card'}, h('h2',null,'Plan with a partner'),
+      h('p',null,'Add a partner\'s income and basics next to yours, to see the household as a whole. Money that goes from one of you to the other (child support, help with bills) is counted once, not twice.'),
+      h('label',{class:'f'},'Their name (only you see it)', h('input',{value:p.name || '',onchange:e => { p.name = e.target.value; save(); }})),
+      h('button',{class:'btn',type:'button',onclick:() => { p.on = true; save(); A.route(); }},'Add their side'))];
+    const mismatch = Math.abs(T.support - T.pFromMe) > 1 && (T.support || T.pFromMe);
+    const tg = T.together;
+    return [
+      h('div',{class:'card'}, h('h2',null, name + '\'s side'),
+        h('div',{class:'row'}, h('label',{class:'f'},'Name', h('input',{value:p.name || '',onchange:e => { p.name = e.target.value; save(); A.route(); }})),
+          h('label',{class:'small'}, h('input',{type:'checkbox',checked:!!d.chart.hide,onchange:e => { d.chart.hide = e.target.checked; save(); }}),' Pictures show percents only (no dollar amounts)'),
+          h('button',{class:'linkbtn small',type:'button',onclick:() => { if (!confirm('Remove ' + name + '\'s side? Their lines are deleted from this screen.')) return; d.partner = {on:false, name:''}; d.costs = d.costs.filter(x => x.who !== 'partner'); d.incomes = d.incomes.filter(x => x.who !== 'partner'); save(); A.route(); }},'Remove their side')),
+        h('h3',null,'Money coming in'), h('p',{class:'small muted'},'Tick "Comes from me" on anything you pay them (like child support), so it is counted once.'), lineEditor(() => d.incomes, 'partner', 'in'),
+        h('h3',null,'Their basics'), lineEditor(() => d.costs, 'partner', 'cost')),
+      mismatch ? h('div',{class:'card'}, h('p',null,'⚠ You pay ' + usd(T.support) + ' a month marked "Goes to my partner", but ' + name + '\'s side shows ' + usd(T.pFromMe) + ' "Comes from me". Make them match so nothing is counted twice.')) : null,
+      h('div',{class:'card'}, h('h2',null,'Together'),
+        h('div',{class:'grid g3'}, stat(usd(tg.inn), 'Coming in a month, both of you'), stat(usd(tg.mine + tg.theirs), 'Basics, both of you'), stat(usd(tg.left), tg.left >= 0 ? 'Left each month' : 'Short each month', tg.left >= 0 ? 'good' : 'warnc'))),
+      donutCard('Our money, together', 'Both of us combined, each month', [{l:'Left over', v:Math.max(0, tg.left), c:COLORS[0]}, {l:name + '\'s basics', v:tg.theirs, c:COLORS[2]}, {l:'My basics', v:tg.mine, c:COLORS[1]}],
+        'Coming in per month', 'Together we bring in about ' + usd(tg.inn) + ' a month' + (tg.left > 0 ? ', and about ' + usd(tg.left) + ' is left after the basics.' : '.'),
+        T.support ? 'Money one of us pays the other is counted once, not twice.' : '', 'our-money-together.png'),
+      donutCard(name + '\'s money', 'Each month', [{l:'Left over', v:Math.max(0, T.pIncome - T.pBasics), c:COLORS[0]}].concat(d.costs.filter(x => x.who === 'partner').map(x => ({l:x.t || 'Unnamed', v:monthly(x)}))),
+        'Coming in per month', '', '', 'partner-money.png')]; }
+
+  function taxes(T, c){
+    const y = T.y, fs = T.fs, kids = kidsFor(T.d, y).filter(k => k.mine).length, other = (T.rentals + T.otherMine) * 12;
+    const profit = T.st.m * 12, now = taxYear(y, profit, other, fs, kids);
+    const plan = (c && c.Y && c.Y.plan) || {}, paid = (+plan.paid || 0) + (+plan.withheld || 0), owe = Math.max(0, now.total - paid);
+    const apr = new Date(y + 1, 3, 15), months = Math.max(1, Math.ceil((apr - new Date()) / (30.4 * 864e5)));
+    const save1 = (dp, dx) => Math.max(0, now.total - taxYear(y, profit - (dp || 0), other, fs, kids, null).total + (dx ? 0 : 0));
+    const retireTry = Math.round(Math.min(profit * 0.15, 15000) / 500) * 500, hsa = A.yearend ? A.yearend.T(y).hsa.self : 4400;
+    const keepSave = amt => { if (!A.yearend) return 0; const b = A.yearend.taxFor(y, profit, fs, {other}), a = A.yearend.taxFor(y, profit, fs, {other, retire:amt}); return Math.max(0, b.total - a.total); };
+    const ways = [
+      ['Put money in a SEP-IRA or Solo 401(k)', retireTry, keepSave(retireTry), 'The money stays yours. Solo 401(k) must be opened by Dec 31; a SEP-IRA can be opened and funded up to the April filing date.'],
+      ['Health savings account (with a high-deductible plan)', hsa, keepSave(hsa), 'Fund it by the April filing date. Tax-free for medical bills later.'],
+      ['Buy equipment the store needs anyway, by Dec 31', 2500, save1(2500), 'Counts this year only if it is bought and in use by Dec 31. Only worth it if you needed it.'],
+      ['Log every mile and the home office', 1000, save1(1000), 'Bank runs, supply pickups, deliveries. Easy to forget, real money.'],
+      ['Pay your own child for real work (when they are old enough)', 0, 0, 'Wages to your child under 18 skip Social Security tax in a one-owner LLC.']];
+    return [
+      h('div',{class:'card'}, h('h2',null,'Your ' + y + ' tax, about'),
+        h('div',{class:'grid g3'}, stat(usd(profit), 'Store profit for the year (at this pace)'), stat(usd(other), 'Rentals and other income'), stat(usd(now.total), 'Tax, about', 'warnc'),
+          stat(usd(paid), 'Paid or withheld so far'), stat(usd(owe), 'Still to pay, about', owe > 0 ? 'warnc' : 'good'), stat(usd(owe / months), 'Set aside a month until Apr 15')),
+        A.yearend ? h('table',{class:'t'}, h('tbody',null,
+          h('tr',null, h('td',null,'Self-employment tax (Social Security and Medicare)'), h('td',null, usd(now.se))),
+          h('tr',null, h('td',null,'Federal income tax, as ' + FSNAME[fs]), h('td',null, usd(now.fed))),
+          now.ctc ? h('tr',null, h('td',null,'Child tax credit'), h('td',null, '-' + usd(now.ctc))) : null,
+          h('tr',null, h('td',null,'Wisconsin income tax'), h('td',null, usd(now.wi))))) : null,
+        h('p',{class:'small muted'},'Sales come live from Shopify through the Tax year screen, minus cost of goods and every logged write-off. Filing status comes from the Life events tab. Payments made so far come from the Year-end plan.'),
+        h('p',{class:'small'}, h('a',{href:'#/yearend'},'Year-end plan: slide each move'),' · ', h('a',{href:'#/books'},'Tax year and write-offs'),' · ', h('a',{href:'#/expenses'},'Add a missing expense'))),
+      h('div',{class:'card'}, h('h2',null,'Ways to lower it'),
+        h('table',{class:'t'}, h('thead',null, h('tr',null, h('th',null,'Move'), h('th',null,'Amount'), h('th',null,'Tax it saves, about'))),
+          h('tbody',null, ways.map(([t, amt, sv, why]) => h('tr',null, h('td',null, h('b',null,t), h('div',{class:'small muted'},why)), h('td',null, amt ? usd(amt) : '—'), h('td',null, amt ? usd(sv) : '—'))))),
+        h('p',{class:'small'},'Spending only to cut tax leaves you poorer: each $1 written off saves about ' + Math.round(100 * save1(1000) / 1000) + '¢. Retirement and health savings are different, because the money stays yours.'))]; }
+
+  function life(T){
+    const d = T.d, L = d.life, y = T.y, F = filing(d, y), ny = y + 1, F2 = filing(d, ny);
+    const set = (k, v) => { L[k] = v; save(); A.route(); };
+    const other = (T.rentals + T.otherMine) * 12, profit = T.st.m * 12;
+    const pTaxable = d.incomes.filter(x => x.who === 'partner' && !x.fromMe && !x.untaxed).reduce((a, x) => a + monthly(x), 0) * 12;
+    const kidsNow = F.kids, mineN = kidsNow.filter(k => k.mine).length, allN = kidsNow.length;
+    // Side by side: each status this owner can use, plus "if married" vs "not married".
+    const partnerAlone = pT => d.partner.on ? (L.partnerSE ? taxYear(y, pT, 0, 'single', 0) : taxYear(y, 0, pT, 'single', 0)).total : 0;
+    const rows = F.can.map(fs => { let mineT, theirs = 0;
+      if (fs === 'mfj') mineT = L.partnerSE ? taxYear(y, profit + pTaxable, other, 'mfj', allN).total : taxYear(y, profit, other + pTaxable, 'mfj', allN).total;
+      else { mineT = taxYear(y, profit, other, fs, mineN).total; theirs = fs === 'mfs' ? (L.partnerSE ? taxYear(y, pTaxable, 0, 'mfs', allN - mineN).total : taxYear(y, 0, pTaxable, 'mfs', allN - mineN).total) : 0; }
+      return {fs, t:mineT + theirs, note:fs === 'mfj' ? 'One return for both of you. Both of you are responsible for all of it, and it includes their income.' : fs === 'mfs' ? 'Each files alone. Usually more tax, and it cuts some credits (no earned income credit, smaller child and education credits).' : fs === 'hoh' ? 'Lower rates and a bigger standard deduction than single: you are unmarried (or lived apart the last 6 months), paid over half the cost of the home, and your child lived with you over half the year.' : 'Not married on Dec 31.'}; });
+    const best = rows.slice().sort((a, b) => a.t - b.t)[0];
+    // BadgerCare (Wisconsin's Medicaid): adults up to 100% of the poverty line, kids and pregnant people up to 306%.
+    const myMonthly = Math.max(0, T.st.m) + T.rentals + T.otherMine, pMonthly = pTaxable / 12, married = L.married !== 'no';
+    const kidsHome = d.life.kids.filter(k => k.livesWith !== 'partner').length;
+    const sizeMe = 1 + (married ? 1 : 0) + kidsHome + (L.expecting ? 1 : 0), incMe = myMonthly + (married ? pMonthly : 0);
+    const lim = (n, share) => fpl(n, y) * share / 12;
+    const bc = [['You (adult)', lim(sizeMe, BADGER.adult), incMe], ['Your children (and a pregnant partner)', lim(Math.max(2, sizeMe + (married ? 0 : 1)), BADGER.kids), married ? incMe : myMonthly + pMonthly],
+      ['Marketplace help (HealthCare.gov) ends above', lim(sizeMe, BADGER.market), incMe]];
+    return [
+      h('div',{class:'card'}, h('h2',null,'Where things stand on Dec 31'),
+        h('p',{class:'small muted'},'Your filing status for the whole year is set by where things stand on December 31. A divorce that is final by Dec 31 means you are unmarried for the whole year; one that is not final means you are still married for that year.'),
+        h('div',{class:'row'},
+          h('label',{class:'f'},'On Dec 31, ' + y + ' I am', h('select',{onchange:e => set('married', e.target.value)},
+            h('option',{value:'no',selected:L.married === 'no'},'Not married (or divorce final by then)'), h('option',{value:'yes',selected:L.married === 'yes'},'Married'), h('option',{value:'apart',selected:L.married === 'apart'},'Married, but we lived apart the last 6 months'))),
+          L.married !== 'no' ? h('label',{class:'f'},'If married, file', h('select',{onchange:e => set('filing', e.target.value)}, F.can.map(k => h('option',{value:k,selected:F.best === k}, FSNAME[k])))) : null,
+          h('label',{class:'small'}, h('input',{type:'checkbox',checked:!!L.payHome,onchange:e => set('payHome', e.target.checked)}),' I pay over half the cost of my home'),
+          d.partner.on ? h('label',{class:'small'}, h('input',{type:'checkbox',checked:!!L.partnerSE,onchange:e => set('partnerSE', e.target.checked)}),' My partner is self-employed') : null)),
+      h('div',{class:'card'}, h('h2',null,'Each way you could file for ' + y),
+        h('table',{class:'t'}, h('thead',null, h('tr',null, h('th',null,'Filing as'), h('th',null,'Tax, about'), h('th',null,'What it means'))),
+          h('tbody',null, rows.map(r => h('tr',null, h('td',null, h('b',null, FSNAME[r.fs]), r === best && rows.length > 1 ? h('div',null, h('span',{class:'chip calm'},'Lowest')) : null), h('td',null, usd(r.t), r.fs === 'mfs' ? h('div',{class:'small muted'},'both returns') : r.fs === 'mfj' ? h('div',{class:'small muted'},'one return') : null), h('td',{class:'small'}, r.note))))),
+        L.married !== 'no' && d.partner.on ? h('p',{class:'small'},'Joint only helps if your partner agrees and their income is low. Their income here: ' + usd(pTaxable) + ' a year (child support you pay them is left out: it is not taxable to them).') : null,
+        L.married !== 'no' && !d.partner.on ? h('p',{class:'small'},'Add your spouse\'s income on the Together tab to compare joint and separate.') : null,
+        L.married === 'no' && d.partner.on ? (() => { const mfj = L.partnerSE ? taxYear(y, profit + pTaxable, other, 'mfj', allN).total : taxYear(y, profit, other + pTaxable, 'mfj', allN).total, apart = best.t + partnerAlone(pTaxable);
+          return h('p',null,'If you two were married: about ' + usd(mfj) + ' together on a joint return, against about ' + usd(apart) + ' now (yours plus theirs filed alone). ' + (mfj < apart ? 'Marriage would lower income tax by about ' + usd(apart - mfj) + '.' : 'Marriage would raise income tax by about ' + usd(mfj - apart) + '.') + ' Check the benefits below too: marriage combines your incomes for BadgerCare.'); })() : null),
+      h('div',{class:'card'}, h('h2',null,'Children'),
+        h('p',{class:'small muted'},'A child born any time in the year counts for the whole year. The parent the child lives with more than half the nights claims them. If the nights are exactly even, the parent with the higher income claims them (unless the other parent signs Form 8332). Each child is worth up to $2,200 off the tax bill (' + y + '), and can make you head of household.'),
+        d.life.kids.map(k => h('div',{class:'row',style:'align-items:end;gap:.4rem;margin:.25rem 0'},
+          h('label',{class:'f'},'Name or nickname', h('input',{value:k.name || '',style:'width:9rem',onchange:e => { k.name = e.target.value; save(); }})),
+          h('label',{class:'f'},'Born or due', h('input',{type:'date',value:k.born || '',onchange:e => { k.born = e.target.value; save(); A.route(); }})),
+          h('label',{class:'f'},'Lives with', h('select',{onchange:e => { k.livesWith = e.target.value; save(); A.route(); }}, h('option',{value:'me',selected:k.livesWith === 'me'},'Me, most nights'), h('option',{value:'partner',selected:k.livesWith === 'partner'},'The other parent, most nights'), h('option',{value:'split',selected:k.livesWith === 'split'},'Exactly half and half'))),
+          k.livesWith === 'split' ? h('label',{class:'f'},'Higher income', h('select',{onchange:e => { k.tie = e.target.value; save(); A.route(); }}, h('option',{value:'me',selected:k.tie === 'me'},'Me'), h('option',{value:'partner',selected:k.tie !== 'me'},'The other parent'))) : null,
+          h('button',{class:'linkbtn small',type:'button',onclick:() => { d.life.kids.splice(d.life.kids.indexOf(k), 1); save(); A.route(); }},'Remove'))),
+        h('button',{class:'btn ghost',type:'button',onclick:() => { d.life.kids.push({id:uid(), name:'', born:'', livesWith:'me'}); save(); A.route(); }},'+ Add a child (or one on the way)'),
+        h('ul',{class:'small'}, [y, ny].map(yr => { const ks = kidsFor(d, yr), mk = ks.filter(k => k.mine), F3 = yr === y ? F : F2;
+          return h('li',null, h('b',null, String(yr) + ': '), !ks.length ? 'no child counts yet (a child due later counts from the year they are born).' :
+            mk.length ? 'you claim ' + mk.length + ' child' + (mk.length > 1 ? 'ren' : '') + ' (up to ' + usd(mk.length * 2200) + ' off your tax)' + (F3.can.includes('hoh') ? ', and you can file as head of household.' : L.payHome ? '.' : '. Paying over half the cost of your home would also let you file as head of household.') :
+            'the other parent claims ' + (ks.length > 1 ? 'them' : 'the child') + ', not you.'); }))),
+      h('div',{class:'card'}, h('h2',null,'Benefit cliffs (Wisconsin)'),
+        h('label',{class:'small'}, h('input',{type:'checkbox',checked:!!L.expecting,onchange:e => set('expecting', e.target.checked)}),' Someone in the household is pregnant'),
+        h('table',{class:'t'}, h('thead',null, h('tr',null, h('th',null,'Coverage'), h('th',null,'Limit a month'), h('th',null,'Your countable income'), h('th',null,''))),
+          h('tbody',null, bc.map(([t, limit, inc]) => h('tr',null, h('td',null,t), h('td',null, usd(limit)), h('td',null, usd(inc)),
+            h('td',null, inc <= limit ? h('span',{class:'chip calm'}, usd(limit - inc) + ' under') : h('span',{class:'chip red'}, usd(inc - limit) + ' over')))))),
+        h('ul',{class:'small'},
+          h('li',null,'Married: both incomes count together. Not married: each adult\'s own income counts for their own coverage, but a child who lives with both parents counts both parents\' income.'),
+          h('li',null,'Self-employment income counts as tax profit (after write-offs and depreciation). Loan principal does not lower it; retirement contributions do.'),
+          h('li',null,'Pregnancy coverage in Wisconsin continues 12 months after birth, whatever the income does.'),
+          h('li',null,'Marrying someone on BadgerCare can end their coverage if your combined income is over the limit. Check before the wedding, not after.')),
+        h('p',{class:'small muted'},'Limits use the ' + y + ' federal poverty line ($15,960 for one person, plus $5,680 for each added person; Wisconsin uses it Feb 1, 2026 to Jan 31, 2027). Household size here: ' + sizeMe + '. Confirm with Wisconsin ACCESS or your county income maintenance agency.')),
+      h('div',{class:'card'}, h('h2',null,'When life changes: what to do'),
+        [['Getting married', ['Decide joint or separate with the numbers above before Dec 31 comes.', 'Check BadgerCare and Marketplace help for both of you first.', 'Update your W-4 or quarterly estimates for the new combined tax.', 'Name changes: Social Security first, then IRS and the bank.', 'Update beneficiaries, insurance and your business papers.']],
+         ['Divorce or separation', ['Until the divorce is final, you are married for tax (joint or separate, or head of household if you lived apart the last 6 months and a child lives with you).', 'Agree in writing who claims each child; the other parent signs Form 8332 if needed.', 'Take your ex off business accounts, the LLC and insurance.', 'Child support paid is not deductible, and received is not taxable.']],
+         ['A new baby', ['Get the Social Security number at the hospital: the child tax credit needs it by the filing date.', 'Decide where the baby lives most nights: that parent claims the child.', 'Add the baby to health coverage within 60 days (Marketplace) or report to BadgerCare.', 'Childcare: the dependent care credit or a dependent care account can cover part of it.', 'Write a will and name a guardian.']],
+         ['Child support', ['Paying it: it is not a write-off. Count it once on the Together tab ("Goes to my partner" and "Comes from me").', 'Receiving it: not taxable income, but it can count for some benefits.']]].map(([t, steps]) =>
+          h('details',null, h('summary',null, h('b',null,t)), h('ol',{class:'small'}, steps.map(x => h('li',null,x))))))]; }
+
+
+  // ---------- what if: rentals booked more, the store growing, another child ----------
+  // w: {rentFull, occ, grow, kids, kidCost}. rentFull = what the rentals bring a month fully booked, after cleaning and fees.
+  function scenario(T, w){
+    const d = T.d, y = T.y + (w.next ? 1 : 0), m = d.life.married || 'no';
+    const store = T.st.m * (1 + (w.grow || 0) / 100);
+    const rent = w.rentFull != null ? w.rentFull * (w.occ || 0) / 100 : T.rentals;
+    const kids = kidsFor(d, y).filter(k => k.mine).length + (w.kidMine ? (w.kids || 0) : 0);
+    const fs = m === 'no' ? (kids && d.life.payHome ? 'hoh' : 'single') : filing(d, y).best;
+    const t = taxYear(y, store * 12, (rent + T.otherMine) * 12, fs, kids);
+    const takeHome = store + rent + T.otherMine - Math.max(0, t.total) / 12, basics = T.basics + (w.kids ? (+w.kidCost || 0) * w.kids : 0);
+    return {store, rent, fs, tax:t.total, takeHome, basics, left:takeHome - basics}; }
+
+  function whatif(T){
+    const d = T.d, W = d.whatif = d.whatif || {rentFull:'', grow:10, kidCost:400, kidMine:false};
+    const set = (k, v) => { W[k] = v; save(); A.route(); };
+    const full = W.rentFull === '' || W.rentFull == null ? null : +W.rentFull, g = +W.grow || 0, kc = +W.kidCost || 0;
+    const R = [['Now', {}]];
+    if (full != null){ R.push(['Rentals half booked', {rentFull:full, occ:50}], ['Rentals 3/4 booked', {rentFull:full, occ:75}]); }
+    R.push(['Store sales up ' + g + '%', {grow:g, next:true}], ['Another child', {kids:1, kidCost:kc, kidMine:!!W.kidMine, next:true}]);
+    if (full != null) R.push(['All together: half booked, +' + g + '%, another child', {rentFull:full, occ:50, grow:g, kids:1, kidCost:kc, kidMine:!!W.kidMine, next:true}],
+      ['All together: 3/4 booked, +' + g + '%, another child', {rentFull:full, occ:75, grow:g, kids:1, kidCost:kc, kidMine:!!W.kidMine, next:true}]);
+    const rows = R.map(([l, w]) => Object.assign({l}, scenario(T, w)));
+    return [
+      h('div',{class:'card'}, h('h2',null,'Try a what-if'),
+        h('p',{class:'small muted'},'Everything starts from your numbers on the other tabs. Change one thing at a time here; nothing on the other tabs changes.'),
+        h('div',{class:'row'},
+          h('label',{class:'f'},'Rentals fully booked bring a month ($, after cleaning and fees)', h('input',{type:'number',min:'0',step:'50',value:full == null ? '' : String(full),style:'width:8rem',onchange:e => set('rentFull', e.target.value === '' ? '' : +e.target.value)})),
+          h('label',{class:'f'},'Store sales grow by (%)', h('input',{type:'number',step:'1',value:String(g),style:'width:5rem',onchange:e => set('grow', +e.target.value || 0)})),
+          h('label',{class:'f'},'Another child costs a month ($: support, childcare, diapers)', h('input',{type:'number',min:'0',step:'25',value:String(kc),style:'width:7rem',onchange:e => set('kidCost', +e.target.value || 0)})),
+          h('label',{class:'small'}, h('input',{type:'checkbox',checked:!!W.kidMine,onchange:e => set('kidMine', e.target.checked)}),' The new child would live with me most nights (I claim the credit)')),
+        full == null ? h('p',{class:'small'},'Type what the rentals would bring fully booked to see half and 3/4 booked.') : null),
+      h('div',{class:'card'}, h('h2',null,'Side by side, each month'),
+        h('div',{class:'tablewrap'}, h('table',{class:'t'}, h('thead',null, h('tr',null, ['What if','Store profit','Rentals','Tax for the year','Take-home','Basics','Left each month'].map(x => h('th',null,x)))),
+          h('tbody',null, rows.map(r => h('tr',null, h('td',null, h('b',null, r.l)), h('td',null, usd(r.store)), h('td',null, usd(r.rent)), h('td',null, usd(r.tax), h('div',{class:'small muted'}, FSNAME[r.fs])),
+            h('td',null, usd(r.takeHome)), h('td',null, usd(r.basics)), h('td',null, h('b',{class:r.left >= 0 ? '' : 'warn'}, usd(r.left)))))))),
+        h('p',{class:'small muted'},'Store growth uses the same profit share as now (more sales means more profit, before any new costs). Another child adds the monthly cost you typed to the basics, and the $2,200 child tax credit only if the child lives with you most nights. Rentals are taxed as income here; short stays with hotel-style services can also owe self-employment tax.'),
+        h('p',{class:'small'}, (() => { const a = rows[0], b = rows[rows.length - 1]; return rows.length > 1 ? 'From now to "' + b.l + '": ' + (b.left - a.left >= 0 ? usd(b.left - a.left) + ' more' : usd(a.left - b.left) + ' less') + ' left each month, and ' + usd(Math.abs(b.tax - a.tax)) + (b.tax >= a.tax ? ' more' : ' less') + ' tax for the year.' : ''; })()))]; }
+
+  const stat = (v, l, cls) => h('div',{class:'stat' + (cls ? ' ' + cls : '')}, h('b',null,v), h('span',null,l));
+
+  A.register({id:'household', name:'Household money', what:'Owner only. Your bare minimum each month, what you really bring home after tax, a partner\'s side with shareable charts, this year\'s tax, and how marriage, a new child or benefit limits change it.', tiers:['owner'],
+    views:{household:{t:'Household money', ic:'🏡', render:v => { view(v); }, min:'owner'}}});
+  A.household = {scenario, totals, taxYear, filing, kidsFor, payoffMonths, slices, monthly, fpl};
+})();

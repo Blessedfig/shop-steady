@@ -256,7 +256,7 @@
       h('label',{class:'f'},'Tax year', h('select',{onchange:e=>{ S().booksYear = +e.target.value; A.save(true); A.route(); }}, years.map(y => h('option',{value:String(y),selected:y===curYear()},String(y))))),
       h('label',{class:'f'},'Location', h('select',{onchange:e=>{ S().booksSite = e.target.value; A.save(true); A.route(); }},
         h('option',{value:'all',selected:siteSel()==='all'},'All locations'), A.D.SITES.map(s => h('option',{value:s.id,selected:siteSel()===s.id}, A.setupOf(s.id).name)))),
-      h('nav',{class:'row small'}, h('a',{href:'#/books'},'Tax year'), h('a',{href:'#/purchases'},'Each purchase'), h('a',{href:'#/equipment'},'Equipment'), h('a',{href:'#/loans'},'Loans and capital'), h('a',{href:'#/yearend'},'Year-end plan'), h('a',{href:'#/taxsum'},'Tax records')));
+      h('nav',{class:'row small'}, h('a',{href:'#/books'},'Tax year'), h('a',{href:'#/purchases'},'Each purchase'), h('a',{href:'#/equipment'},'Equipment'), h('a',{href:'#/loans'},'Loans and capital'), h('a',{href:'#/yearend'},'Year-end plan'), h('a',{href:'#/household'},'Household money'), h('a',{href:'#/taxsum'},'Tax records')));
   }
   async function guarded(v, title, lede, body){
     v.append(head('Owner only', title, lede));
