@@ -281,7 +281,7 @@
     /\$\s?\d|\b(deposit|dep|pd|paid|prepaid|pre-paid|special order|needed? (it )?by|in \d+ (days?|weeks?)|next (week|month)|(by|next) (mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
   // Round 22 (zv120, council r34): a hold is a book on our shelf, kept behind the counter. It was saved as an order.
   const HOLD =
-    /\b(hold|holding|put (it |this |them )?(aside|back)|set (it |this |them )?aside|save (it|this|them) for|until payday|till payday)\b/i;
+    /\b(hold|holding|held (?:till|til|until|for)|keep (?:it |this |them )?(?:till|til|until) |put (it |this |them )?(aside|back)|set (it |this |them )?aside|save (it|this|them) for|until payday|till payday)\b/i;
   const holdDays = () => {
     const r = A.situationRule && A.situationRule('holds'),
       m = r && /up to (\d+) days?/i.exec(r.t);
@@ -663,6 +663,31 @@
   // what this person saved today (same rule as the list on the More room page)
   const mineNow = () =>
     here().filter(x => x.status === 'new' && x.by === A.me() && Date.now() - new Date(x.at) < 12 * 36e5);
+  // Round 41 (zv197, zv190; council r85): "Saved by you today (0)" after a refund decision and an owner question read as
+  // lost work. Those count too, and are listed (they live on their own pages).
+  const otherToday = () => {
+    const day = new Date().toISOString().slice(0, 10),
+      me = A.me(),
+      hb = (S().handbook || {})[S().site] || {};
+    return {
+      asks: (A.knowMine ? A.knowMine() : []).filter(a => String(a.at || '').slice(0, 10) === day),
+      decs: (hb.awayLog || []).filter(x => x.by === me && String(x.at || '').slice(0, 10) === day),
+    };
+  };
+  const otherCount = () => {
+    const o = otherToday();
+    return o.asks.length + o.decs.filter(x => !x.undone).length;
+  };
+  // council r85: say what the number counts ("3: 1 request, 1 question, 1 decision")
+  const savedLabel = () => {
+    const o = otherToday(),
+      r = mineNow().length,
+      q = o.asks.length,
+      d = o.decs.filter(x => !x.undone).length,
+      pl = (n, w) => n + ' ' + w + (n === 1 ? '' : 's'),
+      parts = [r ? pl(r, 'request') : '', q ? pl(q, 'question') : '', d ? pl(d, 'decision') : ''].filter(Boolean);
+    return '📝 Saved by you today (' + (r + q + d) + (parts.length > 1 || q || d ? ': ' + parts.join(', ') : '') + ')';
+  };
   A.quickJot = () => {
     if (!A.viewOn('jot')) return null;
     const box = h('input', {
@@ -922,7 +947,7 @@
       }
     });
     const n = here().filter(x => x.status === 'new').length,
-      mine = mineNow().length;
+      mine = mineNow().length + otherCount();
     // Scan right here (Dec 9, the counter moment): the book's title and ISBN drop into the box.
     const camBox = h('div', { class: 'camwrap' });
     const scanned = async code => {
@@ -982,14 +1007,7 @@
         ' · ',
         kiosk()
           ? ''
-          : [
-              h(
-                'a',
-                { href: '#/jot/mine', class: 'mysavedlink' + (mine ? '' : ' muted') },
-                '📝 Saved by you today (' + mine + ')',
-              ),
-              ' · ',
-            ],
+          : [h('a', { href: '#/jot/mine', class: 'mysavedlink' + (mine ? '' : ' muted') }, savedLabel()), ' · '],
         h('a', { href: '#/cwant', class: 'havelink' }, '🔎 Do we have it?'),
         n && A.viewOn('wants') ? [' · ', h('a', { href: '#/wants' }, n + ' waiting to sort')] : null,
       ),
@@ -1275,7 +1293,64 @@
       );
     // council r80: the link from Today and from the save message lands here
     if (A.param() === 'mine') {
-      if (!mineToday.length) v.append(h('p', { class: 'card soft mysaved' }, 'Nothing saved by you today yet.'));
+      const o = otherToday();
+      if (!mineToday.length)
+        v.append(
+          h(
+            'p',
+            { class: 'card soft mysaved' },
+            o.asks.length || o.decs.length
+              ? 'No customer requests saved by you today.'
+              : 'Nothing saved by you today yet.',
+          ),
+        );
+      if (o.asks.length || o.decs.length)
+        v.append(
+          h(
+            'div',
+            { class: 'card soft mysavedmore' },
+            o.asks.length
+              ? [
+                  h('h2', null, 'Questions to the owner today (' + o.asks.length + ')'),
+                  h(
+                    'ul',
+                    { class: 'list' },
+                    o.asks.map(a =>
+                      h(
+                        'li',
+                        null,
+                        a.q.slice(0, 120),
+                        h('span', { class: 'small muted' }, a.done ? ' · answered' : ' · waiting'),
+                      ),
+                    ),
+                  ),
+                  h('p', { class: 'small' }, h('a', { href: '#/needowner' }, 'See them under I need the owner ›')),
+                ]
+              : '',
+            o.decs.length
+              ? [
+                  h('h2', null, 'Decisions you wrote down today (' + o.decs.filter(x => !x.undone).length + ')'),
+                  h(
+                    'ul',
+                    { class: 'list' },
+                    o.decs.map(x =>
+                      h(
+                        'li',
+                        null,
+                        (x.amt ? '$' + (+x.amt).toFixed(2) + ' · ' : '') + (x.note || x.sit),
+                        h(
+                          'span',
+                          { class: 'small muted' },
+                          ' · ' + A.fmtTime(x.at) + (x.undone ? ' · taken back' : ''),
+                        ),
+                      ),
+                    ),
+                  ),
+                  h('p', { class: 'small' }, h('a', { href: '#/away' }, 'See them under Need a decision? ›')),
+                ]
+              : '',
+          ),
+        );
       setTimeout(() => {
         const el = document.querySelector('main .mysaved');
         if (el) {
