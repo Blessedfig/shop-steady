@@ -262,6 +262,8 @@
     space:['Where things sit decides what gets found and bought, and how many questions you answer; your room sizes also fill the tax split and license forms.', 'decisions'],
     facts:['Tell the app once and every screen has it: no fact typed twice, no two screens disagreeing, and a new manager finds it all in one place.', 'handoffs'],
     compare:['Shopify shows what you sold; this shows whether that\'s good, next to stores like yours, so you fix the gap that pays most.', 'cash'],
+    bizplan:['One plan, written once and kept current, prints the version a lender, an investor or a new manager needs in a minute, with the numbers straight from your books so the words and the numbers never disagree.', 'decisions'],
+    building:['The roof, the boiler and the water heater each have a date coming; written down, a surprise bill becomes a small monthly set-aside, and a lender\'s questions about the building are already answered.', 'decisions'],
     loanready:['A lender decides from a few numbers you can see first: cash flow against payments, what backs the loan, and your record. Seeing them before the meeting, with every option\'s true cost side by side, means you borrow what the store can carry, from the cheapest place that will say yes.', 'records'],
     loanpack:['A loan officer has to write your loan up for someone else; handing over a complete, readable package makes that the easiest file on their desk and gets an answer faster.', 'records'],
     bills:['Every lender\'s due date and sign-in page in one place: a missed minimum brings a late fee, and sometimes a higher interest rate.', 'cash'],

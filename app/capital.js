@@ -647,6 +647,8 @@
     draw();
   }
 
+  // Business plan (bizplan.js) reads the same numbers and the same loan, so the plan and the lender package never disagree.
+  A.capital = {storeNumbers, debtYear, LR, coverage, pmt, purposes:PURPOSES};
   A.register({id:'loanready', name:'Get loan-ready', what:'Owner only. How likely a lender would say yes from your own books, a loan calculator with hidden effects, every way to fund it compared, and a lender package to print.', tiers:['owner'],
     views:{loanready:{t:'Get loan-ready', ic:'🏦', render:view, min:'owner'}, loanpack:{t:'Lender package', ic:'📁', render:pack, min:'owner', hidden:true}}});
   Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => { if (t.modules && !t.modules.includes('loanready')) t.modules.push('loanready'); });

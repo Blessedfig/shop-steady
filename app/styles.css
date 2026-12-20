@@ -1345,3 +1345,19 @@ input.bigtime{font-size:1.3rem;min-height:48px;min-width:10rem}
 .lr-pack,.lr-pack section{min-width:0;max-width:100%}
 .lr-steps{padding-left:1.2rem}.lr-steps li{margin:.5rem 0}.lr-steps li.side{opacity:.92}.lr-steps .row{gap:1rem;flex-wrap:wrap}
 .lr-path-bar{height:8px}
+/* Business plan (bizplan.js) and Your building */
+.bp-pick{gap:.4rem;flex-wrap:wrap;margin:.4rem 0 .6rem}.bp-pick .btn{min-height:44px}
+.bp-wants ul{margin:.3rem 0 .4rem;padding-left:1.2rem}.bp-wants li{margin:.2rem 0}
+.bp-honest{border-left:4px solid var(--mustard);background:var(--bg);padding:.5rem .7rem;border-radius:8px;margin:.5rem 0;font-size:.95rem}
+.bp-ready{margin:.6rem 0}.bp-stale{color:var(--brandy)}
+.bp-auto{list-style:none;padding:.4rem .6rem;margin:.4rem 0 .6rem;background:var(--bg);border-radius:8px}.bp-auto li{margin:.2rem 0}
+.bp-explain{margin:.3rem 0}.bp-look{border-left:3px solid var(--pine);padding-left:.5rem}
+.bp-proj,.bp-deal,.bp-attach{border-top:1px solid var(--line,#ddd);margin-top:.8rem;padding-top:.6rem}
+.bp-ptable th{text-align:right}.bp-ptable th:first-child{text-align:left}
+.bp-todo{color:#777;font-style:italic}
+.bd-sys td{vertical-align:top;padding:.35rem .4rem;border-bottom:1px solid var(--line,#e4e4e4)}.bd-sys select,.bd-sys input{max-width:8rem}
+.chip.bd-now{background:var(--brandy);color:#fff}.chip.bd-soon{background:var(--mustard);color:#222}
+.bd-due{margin-top:.8rem}
+@media print{.bp-doc h3{font-size:11pt;margin:.4rem 0 .1rem}}
+.bp-sec label.f > span.small{font-weight:400;display:block}
+#bd-basics label.f > span.small{font-weight:400;display:block}
