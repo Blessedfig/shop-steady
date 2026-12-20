@@ -460,7 +460,11 @@
   // For June: every ready item, as one searchable entry (title, steps, where, why).
   A.knowCorpus = () => ready().filter(visibleTo).map(x => ({t:x.t, body:(x.steps || []).join(' ')+(placeName(x.where) ? '\nWhere: '+placeName(x.where) : '')+(x.why ? '\nWhy: '+x.why : ''), href:'#/know/'+x.id, label:'How we do it here'}));
   A.knowMine = () => KH().asks.filter(a => a.site === site() && a.by === me()); // I need the owner: my questions
-  A.knowAsk = q => { KH().asks.unshift({id:'q'+uid(), site:site(), q:String(q).slice(0, 1200), by:me(), at:now()}); KH().asks.splice(50); A.save(); };
+  // Round 40 (zv192, zv191, zv181; council r83): the Ask box and I need the owner both land here, so the same question
+  // still waiting from the same person isn't added twice ("TODAY: " counts as the same words).
+  const sameQ = x => String(x || '').replace(/^TODAY: /, '').replace(/[?.!\s]+$/, '').trim().toLowerCase();
+  A.knowAsk = q => { if (KH().asks.some(a => a.site === site() && a.by === me() && !a.done && sameQ(a.q) === sameQ(q) && !/^TODAY: /.test(q))) return false;
+    KH().asks.unshift({id:'q'+uid(), site:site(), q:String(q).slice(0, 1200), by:me(), at:now()}); KH().asks.splice(50); A.save(); };
   // For Today's checklist: the how-to behind a step with the same title.
   A.knowFor = t => { const k = String(t || '').trim().toLowerCase(); const x = k && ready().find(y => y.t.toLowerCase() === k); return x ? '#/know/'+x.id : null; };
   // For "How this store runs": everything taught, by part of the day.

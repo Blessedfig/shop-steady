@@ -579,7 +579,8 @@
     // so opening a ready answer and coming back loses nothing.
     // Council r40: kept per person (a shared tablet doesn't show one person's draft to the next), for 8 hours.
     const DK = 'ss-needowner-draft:'+A.me(), dr = (() => { try { return JSON.parse(localStorage.getItem(DK) || 'null'); } catch(e){ return null; } })();
-    const restored = h('p',{class:'small muted',hidden:true}, 'Your unsent message is back. ', h('button',{class:'linkbtn',type:'button',onclick:() => { const was = {q:q.value, urg:urg.checked}; q.value = ''; urg.checked = false; try { localStorage.removeItem(DK); } catch(e){} restored.hidden = true; ready.replaceChildren(); q.focus();
+    // Round 40 (zv175, zv179, zv185, zv194; council r83): a message the app wrote (a time fix) isn't "your unsent message"
+    const restored = h('p',{class:'small muted',hidden:true}, dr && dr.app ? 'Written for you: check it, then send. ' : 'Your unsent message is back. ', h('button',{class:'linkbtn',type:'button',onclick:() => { const was = {q:q.value, urg:urg.checked}; q.value = ''; urg.checked = false; try { localStorage.removeItem(DK); } catch(e){} restored.hidden = true; ready.replaceChildren(); q.focus();
       // Round 28 (zv144, zv140): a mis-click here wiped the whole message. It can be put back for 20 seconds.
       A.undoToast('Message cleared.', () => { q.value = was.q; urg.checked = was.urg; keep(); restored.hidden = false; showReady(); }, 20000, 'Put it back'); }},'Clear it'));
     if (dr && dr.q && Date.now() - dr.at < 8 * 36e5){ q.value = dr.q; urg.checked = !!dr.urg; restored.hidden = false; }
@@ -598,7 +599,7 @@
     const ready = h('div',{'aria-live':'polite'});
     let rt = null;
     // Council r40: a suggestion opens right here (tap to read the steps), so the page never changes under them.
-    const showReady = () => { const hits = A.findSituations ? A.findSituations(q.value, 2).filter(x => x.strong >= 1).sort((a, b) => b.strong - a.strong || b.sc - a.sc).slice(0, 2) : [];
+    const showReady = () => { const hits = A.findSituations && !/^\s*TIME FIX/.test(q.value) && !(dr && dr.app && q.value === dr.q) ? A.findSituations(q.value, 2).filter(x => x.strong >= 1).sort((a, b) => b.strong - a.strong || b.sc - a.sc).slice(0, 2) : [];
       ready.replaceChildren(...(hits.length ? [h('div',{class:'readyans'}, h('p',{class:'small'}, h('b',null,'Maybe already decided: '), 'tap to read it here. Your message stays.'),
         ...hits.map(x => { const r = A.situationRule && A.situationRule(x.id);
           return h('details',{class:'card soft'}, h('summary',null, h('span',{'aria-hidden':'true'}, x.ic+' '), x.t),

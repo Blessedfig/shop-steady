@@ -275,10 +275,14 @@
     draw();
     const fail = why => {
       // Every way it can go wrong ends here: the question goes on the owner's list, with a line for a waiting customer.
-      if (A.knowAsk) A.knowAsk(q);
+      // council r83: already waiting from you? Say so instead of a second copy
+      const added = A.knowAsk ? A.knowAsk(q) !== false : true;
       chat.push({
         role: 'assistant',
         content:
+          (added
+            ? ''
+            : "You already asked the owner this; it's still waiting under I need the owner > My questions. ") +
           why +
           ' ' +
           NO_ANSWER +
