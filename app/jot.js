@@ -250,7 +250,10 @@
       const L = W(),
         i = L.findIndex(x => x.id === id && x.status === 'new');
       if (i < 0) return toast('Already picked up by someone: find it under Customer pickup.');
-      L.splice(i, 1);
+      const [gone] = L.splice(i, 1);
+      // council r84: a hold and the order typed with it go back together
+      for (let j = L.length - 1; j >= 0; j--)
+        if (L[j].status === 'new' && (L[j].pair === id || (gone.pair && L[j].id === gone.pair))) L.splice(j, 1);
       A.save();
       toast('Taken back: nothing was saved.');
       A.route();
@@ -299,6 +302,19 @@
     return c || o;
   };
   A.holdTitle = holdTitle;
+  // Round 40 (zv193, council r84): "hold Iron Flame for Jess till Sunday and also order Onyx Storm for her" saved one hold
+  // titled "Iron Flame and order Onyx Storm", and the order was never made. The order part is split off and saved too.
+  const twoAsk = t => {
+    const m = String(t || '').match(
+      /^(.*?\S)(?:\s*[,;]\s*(?:[Aa]nd\s+)?|\s+[Aa]nd\s+)(?:[Aa]lso\s+)?(?:(?:[Ss]pecial[\s-]+)?[Oo]rder|get (?:her|him|them))\s+(.+)$/,
+    );
+    if (!m) return null;
+    const ord = m[2]
+      .replace(/[\s,;]+(?:for (?:her|him|them)(?: too)?|too|as well)\b.*$/i, '')
+      .replace(/[\s,;]+$/, '')
+      .trim();
+    return ord && /^hold\b|\bhold\b/i.test(m[1]) ? { hold: m[1], order: ord } : null;
+  };
   // The hold choice, shared by the Today box and the More room page. vals() gives [text, name, contact].
   function holdAsk(vals, after, no, keepKey) {
     // Council r34: show the date read from the words (or the store's limit) and let them fix it before saving.
@@ -313,6 +329,16 @@
         placeholder: 'none',
       }),
       note = h('p', { class: 'small' }),
+      twoBox = h('input', { type: 'checkbox', checked: true }),
+      twoHold = h('b'),
+      twoOrd = h('b'),
+      // council r84: a box per thing, not a sentence (zv193 skips long text)
+      twoNote = h(
+        'div',
+        { class: 'twoask', hidden: true },
+        h('p', { class: 'small' }, 'Hold: ', twoHold),
+        h('label', { class: 'checkrow' }, twoBox, h('span', null, 'Also save order: ', twoOrd)),
+      ),
       // Round 23 (zv123, council r38): name and phone on the hold itself, so it can be found and they can be called
       hn = h('input', { type: 'text', maxlength: '80', 'aria-label': 'Hold for (name)', autocomplete: 'off' }),
       hp = h('input', { type: 'tel', maxlength: '120', 'aria-label': 'Their phone or email', autocomplete: 'off' });
@@ -341,6 +367,7 @@
         h('label', { class: 'f' }, 'Deposit taken ($)', dep),
       ),
       note,
+      twoNote,
       h(
         'div',
         { class: 'row' },
@@ -364,7 +391,8 @@
               }
               // round 39 (zv189, zv185): "…for Theo" is the name, so it leaves the title
               const esc = nm2.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-              const ttl = holdTitle(o.ask)
+              const two = twoAsk(o.ask);
+              const ttl = holdTitle(two ? two.hold : o.ask)
                 .replace(new RegExp('\\s*\\bfor\\s+' + esc + '\\b', 'i'), ' ')
                 .replace(/\s+/g, ' ')
                 .trim();
@@ -377,6 +405,19 @@
                 ...(!ph2 ? { noContact: true } : {}),
               });
               if (!s) return;
+              if (two && twoBox.checked)
+                add(
+                  two.order,
+                  nm2,
+                  ph2,
+                  { pair: W()[0].id },
+                  s2 =>
+                    'Also saved the order: ' +
+                    s2.text.slice(0, 60) +
+                    ' for ' +
+                    nm2 +
+                    '. Find both under Customer pickup.',
+                );
               el.hidden = true;
               toast(
                 'Hold saved' +
@@ -416,6 +457,13 @@
         );
         return m && !NOTNAME.test(m[1]) ? m[1] : '';
       })();
+      const two = twoAsk(o.ask);
+      twoNote.hidden = !two;
+      if (two) {
+        twoHold.textContent = holdTitle(two.hold);
+        twoOrd.textContent = two.order;
+        twoBox.checked = true;
+      }
       hn.value = o.name || n || forName;
       hp.value = o.contact || c || '';
       dep.value = o.paid ? String(o.paid) : '';

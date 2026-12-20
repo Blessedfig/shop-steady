@@ -222,6 +222,8 @@ jobs:
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/askhome39-test.js
       - name: One copy of a waiting question and app-written messages (round 40)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/askdup40-test.js
+      - name: Hold and order in one line keeps both (round 40)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/holdorder40-test.js
       - name: Safekeeping (sign-out wipe, undo, backups, change log screens)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/safekeep-app-test.js
       - name: Backup and restore tools
