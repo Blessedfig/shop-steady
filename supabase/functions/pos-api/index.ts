@@ -21,6 +21,9 @@
 //        age, open returns, the store's return-days rule. Read-only; no customer name/phone/email.
 //   {action:"opened", checks}  -> the "Ready to open?" result, kept (last 60) for the owner. No customer data.
 //   {action:"guide-ev", g, s, k, d}  -> one "Help me" event (start/step/stuck/done) for the Where-people-get-stuck map.
+//   {action:"desk-ask", kind, text, ref?, device?}  -> sends a question from the counter to the desk station (shared area
+//        'posdesk'; phone numbers and emails are taken out; first name only). Returns {id}.
+//   {action:"desk-check", ids:[...]}  -> the desk's answers to those asks (only those). Read-only.
 //   {action:"move", id, to:"paid"|"ordered"|"here"|"told"|"picked"|"cancel", ref?, why?}  -> moves one order along.
 // Billing: Shopify bills App Store plans (Managed Pricing, plan names "Special orders" / "Pro"). POS_BILLING=on makes
 // the server read the store's active subscription; off (our own store, the default) means everything is unlocked.
@@ -99,7 +102,7 @@ Deno.serve(async (req) => {
       return WB.planOf(subs, "free");
     } catch (_) { return "free"; }
   }
-  const NEEDS: Record<string, string> = { "guide-ev": "stock", order: "quote", opened: "stock", quote: "quote", save: "quote", track: "track", move: "track", stock: "stock", summary: "stock", plan: "stock" };
+  const NEEDS: Record<string, string> = { "desk-ask": "stock", "desk-check": "stock", "guide-ev": "stock", order: "quote", opened: "stock", quote: "quote", save: "quote", track: "track", move: "track", stock: "stock", summary: "stock", plan: "stock" };
   const myPlan = await plan();
   if (NEEDS[action] && !WB.allows(myPlan, NEEDS[action])) return json({ error: "plan", plan: myPlan, needs: NEEDS[action] === "quote" ? "pro" : "orders" }, 402);
   if (action === "plan") return json({ plan: myPlan, t: WB.PLANS[myPlan].t, has: WB.PLANS[myPlan].has, plans: WB.PLANS });
@@ -292,6 +295,26 @@ Deno.serve(async (req) => {
     // deno-lint-ignore no-explicit-any
     const board = WB.track(((row?.data as any)?.list ?? []), Date.now(), set, site);
     return json({ open: board.open.slice(0, 80).map(card), count: board.count, red: board.red, amber: board.amber, stages: WB.STAGES });
+  }
+
+  if (action === "desk-ask") {
+    let saved: unknown = null;
+    // deno-lint-ignore no-explicit-any
+    const out = await editDoc("posdesk", (doc: any) => {
+      saved = WB.deskAsk(doc, { kind: clip(body.kind, 10), text: body.text, ref: body.ref, staff: clip(who.sub, 30), device: body.device }, Date.now());
+      return { ok: true };
+    });
+    // deno-lint-ignore no-explicit-any
+    if ((out as any).error) return json(out, 409);
+    // deno-lint-ignore no-explicit-any
+    return json({ ok: true, id: (saved as any).id });
+  }
+
+  if (action === "desk-check") {
+    const ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, 20).map((x: unknown) => clip(x, 40));
+    if (!ids.length) return json({ replies: [] });
+    const { data: row } = await admin.from("app_docs").select("data").eq("key", "posdesk").maybeSingle();
+    return json({ replies: WB.deskReplies(row?.data ?? {}, ids) });
   }
 
   if (action === "move") {

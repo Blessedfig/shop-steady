@@ -144,4 +144,18 @@ ok((await call({ action: 'track' })).status === 200, 'plan remembered between ca
 ENV.POS_PLAN_CACHE_MS = '0';
 ENV.POS_BILLING = 'off';
 
+// desk station: the counter asks, the desk answers, the counter gets only its own answers back
+r = await call({ action: 'desk-ask', kind: 'ok', text: 'Heidi (715) 610-4558 wants The Wandering Inn, $24.99 at 46%', device: 'Counter iPad' });
+ok(r.status === 200 && r.j.id, 'desk-ask saves a question and returns its id');
+const deskDoc = () => DB.app_docs.find(d => d.key === 'posdesk').data;
+const asked = deskDoc().list.find(a => a.id === r.j.id);
+ok(asked && !/610/.test(asked.text) && /\[phone\]/.test(asked.text) && asked.staff === '42', 'desk-ask takes the phone number out and keeps the POS staff id');
+await call({ action: 'desk-ask', kind: 'stuck', text: 'gift card' });
+let rc = await call({ action: 'desk-check', ids: [r.j.id] });
+ok(rc.status === 200 && rc.j.replies.length === 1 && rc.j.replies[0].status === 'open', 'desk-check: only the asked id, still open');
+asked.status = 'answered'; asked.answer = 'Yes, go ahead'; asked.by = 'Christian';
+rc = await call({ action: 'desk-check', ids: [r.j.id] });
+ok(rc.j.replies[0].answer === 'Yes, go ahead', 'desk-check returns the desk answer');
+ok((await call({ action: 'desk-check', ids: [] })).j.replies.length === 0, 'desk-check with no ids returns nothing');
+
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

@@ -155,3 +155,40 @@ export function stockRows(products, q) {
   return rows.slice(0, 8);
 }
 export const hereWords = it => it.here == null ? 'not counted' : it.here > 0 ? it.here + ' here' : 'none here' + (it.all > 0 ? ' (' + it.all + ' at other locations)' : '');
+
+// ---------- Send to desk (Christian, Dec 20 2026: "most of the front desk people would be communicating through that") ----------
+// The counter iPad keeps the asks it sent (POS storage, key 'desk') until the person taps "Got it" on the answer.
+// pending = [{id, kind, text, at, answer?, by?}]. Answers come from pos-api desk-check.
+export const DESK_KINDS = [['ok', 'OK needed', 'A price, an order or a discount the owner has to OK'], ['stuck', 'I\'m stuck', 'A screen or a step in POS'],
+  ['return', 'Return or refund', 'Past the return days, no receipt, or looks read'], ['price', 'Price question', 'No sticker, or the price looks wrong'], ['other', 'Something else', '']];
+export const DESK_MAX_PENDING = 12;
+export function deskAdd(pending, ask) {
+  const p = (pending || []).filter(x => x && x.id !== ask.id);
+  p.push({ id: ask.id, kind: ask.kind, text: ask.text, at: ask.at || new Date().toISOString() });
+  return p.slice(-DESK_MAX_PENDING);
+}
+// merge the server's replies into what this iPad is waiting on; fresh = answers that just arrived
+export function deskMerge(pending, replies) {
+  const by = {}; (replies || []).forEach(r => { by[r.id] = r; });
+  const fresh = [];
+  const next = (pending || []).map(x => {
+    const r = by[x.id];
+    if (r && r.status === 'answered' && !x.answer) { const y = Object.assign({}, x, { answer: r.answer, by: r.by }); fresh.push(y); return y; }
+    return x;
+  });
+  return { pending: next, fresh };
+}
+export const deskWaiting = pending => (pending || []).filter(x => !x.answer).length;
+export const deskAnswered = pending => (pending || []).filter(x => x.answer);
+export const deskDrop = (pending, id) => (pending || []).filter(x => x.id !== id);
+// what to do after an answer, in one line
+export function deskNext(x) {
+  const a = String(x.answer || '').toLowerCase();
+  if (/call me/.test(a)) return 'Call the owner now.';
+  if (/coming over/.test(a)) return 'Help is on the way. Keep the customer company.';
+  if (/help me/.test(a)) return 'Open the Help me button and pick the job.';
+  if (x.kind === 'ok' && /^(yes|ok)/.test(a)) return 'Go ahead. For a customer order, finish it in the Customer order button.';
+  if (/store credit/.test(a)) return 'Open the order > Return > refund to store credit. The Return guide on the order shows each tap.';
+  if (/^no/.test(a)) return 'Tell them kindly it\'s a no this time. Offer something else if you can.';
+  return '';
+}
