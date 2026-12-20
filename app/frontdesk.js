@@ -361,6 +361,8 @@
   // Round 14 re-test (Dec 19, council r5): 3 of 3 new hires were stuck on a saved request: no late deposit, no "it's
   // here", no amount owed. Staff can now add or fix the deposit and hand it over; both can be undone. Ordering it
   // stays with the owner or a manager.
+  // council r101: the same fix form, opened straight away, for "Saved by you today"
+  A.reqEdit = (x, redraw) => { const b = reqActions(x, {redraw}); const e = b.querySelector('.reqeditbtn'); if (e) e.click(); return b; };
   function reqActions(x, act){
     const money2 = n => A.money(Math.round((+n || 0) * 100) / 100);
     const box = h('div',{class:'reqact'});

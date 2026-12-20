@@ -49,10 +49,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(!res[9].name && !res[9].nameAsk, '"for christmas" is not a name');
   // the one-tap fixes
   await save('wings of fire 2 for jo 715-555-0130');
-  ok(/Not a name\? Fix it/.test(await lastToast()) && /for Jo/.test(await lastToast()), 'a guessed name says "for Jo" with a take-back');
+  ok(/Wrong name\? Change it/.test(await lastToast()) && /for Jo/.test(await lastToast()), 'a guessed name says "for Jo" with a take-back');
   await page.click('.toast[data-saveid] .namefix'); await page.waitForTimeout(300);
   let x = await last();
-  ok(x.name === 'Jo' && await page.locator('.toast input.namefixin').count() === 1, 'Fix it asks for the name right there, nothing changed yet');
+  ok(x.name === 'Jo' && await page.locator('.toast input.namefixin').count() === 1 && (await page.inputValue('.toast input.namefixin')) === 'Jo', 'Change it asks for the name right there, starting from the guess, nothing changed yet');
   await page.locator('.toast input.namefixin').press('Enter'); await page.waitForTimeout(300);
   x = await last();
   ok(x.name === 'Jo' && x.text === 'wings of fire 2', 'an empty name box keeps it as it was');
@@ -60,7 +60,17 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.click('.toast[data-saveid] .namefix'); await page.waitForTimeout(300);
   await page.locator('.toast input.namefixin').pressSequentially('lupe', { delay: 120 }); await page.locator('.toast input.namefixin').press('Enter'); await page.waitForTimeout(300);
   x = await last();
-  ok(x.name === 'Lupe' && x.text === 'wings of fire 4 (for jo)' && x.nameFix === 'not a name', 'typing the real name (lowercase) saves "Lupe", the words stay as a note, logged');
+  ok(x.name === 'Lupe' && x.text === 'wings of fire 4' && x.nameFix === 'changed', 'typing over the guess (lowercase) saves "Lupe" and the old name does not go into the title (zv223)');
+  ok(/Saved for Lupe: wings of fire 4\./.test(await page.locator('#toasttray').innerText()), 'it says "Saved for Lupe: …" (not "Fixed")');
+  await page.locator('.toast', { hasText: 'Saved for Lupe' }).locator('button', { hasText: 'Undo' }).click(); await page.waitForTimeout(300);
+  x = await last();
+  ok(x.name === 'Jo' && x.text === 'wings of fire 4', 'Undo puts the old name back');
+  await page.click('.toast[data-saveid] .namefix').catch(() => {});
+  await save('the girl for tess 7155550314');
+  await page.click('.toast[data-saveid] .namefix'); await page.waitForTimeout(300);
+  await page.click('.toast .titlepart'); await page.waitForTimeout(300);
+  x = await last();
+  ok(!x.name && x.text === 'the girl for tess' && x.nameFix === 'title word', '"is part of the title" puts the word back in the title');
   await save('dog man for gran 7155550312');
   x = await last();
   ok(!x.name && /for gran/.test(x.text), '"for gran" is never guessed');

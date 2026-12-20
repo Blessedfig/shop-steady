@@ -346,6 +346,19 @@
     const word = s.guess || s.ask;
     // council r98: a person's typed name keeps its own capitals ("McKay"); only an all-lowercase one gets them
     const nice = v => (v === v.toLowerCase() ? cap(v) : v);
+    // council r101: every name change says "Saved for X: title." with an Undo that puts the name and title back
+    const told = (x, was) =>
+      A.undoToast(
+        'Saved for ' + (x.name || 'no name') + ': ' + x.text + '.',
+        () => {
+          Object.assign(x, was);
+          delete x.nameFix;
+          A.save();
+          A.route();
+        },
+        20000,
+        'Undo',
+      );
     const b = h(
       'button',
       {
@@ -354,6 +367,7 @@
         onclick: () => {
           const x = W().find(y => y.id === id);
           if (!x) return;
+          const was = { name: x.name, text: x.text };
           if (s.ask) {
             x.text = x.text
               .replace(new RegExp('[\\s,;–—-]*' + word.replace(/[^a-z]/gi, '') + '[\\s,.;-]*$'), '')
@@ -362,38 +376,53 @@
             x.nameFix = 'yes';
             A.save();
             t.remove();
-            toast('Fixed: saved for ' + x.name + ': ' + x.text + '.');
-            return A.route();
+            A.route();
+            return told(x, was);
           }
-          // Round 47 (zv219, council r98): "Gran is not a name" left no name and no way to add one. The real name is asked
-          // right here; nothing changes until it's saved (an empty box or letting it close keeps the guess as it was).
+          // Round 47-48 (zv219, zv223; councils r98, r101): a wrong guess ("for sam" when it's under Jess) is changed right
+          // here: the box starts with the guess, selected, so typing replaces it; the old name does not go into the title.
+          // "It's part of the title" is the other way out, for a title word read as a name.
           t.remove();
           const inp = h('input', {
             class: 'namefixin',
             'aria-label': 'Customer name',
             autocomplete: 'off',
             autocapitalize: 'words',
-            placeholder: 'Name',
+            value: x.name || '',
           });
           const save = () => {
             const v = inp.value.trim();
-            if (!v) return toast('Nothing changed: it stays saved for ' + x.name + '.');
+            if (!v || v === x.name) return toast('Nothing changed: it stays saved for ' + x.name + '.');
             x.name = nice(v);
-            if (!/\(for /.test(x.text)) x.text = x.text + ' (for ' + word + ')';
-            x.nameFix = 'not a name';
+            x.nameFix = 'changed';
             A.save();
-            toast('Fixed: saved for ' + x.name + ': ' + x.text + '.');
             A.route();
+            told(x, was);
           };
-          const q = A.undoToast(
-            '"' + cap(word) + '" is not the name? Whose name is it under?',
-            save,
-            120000,
-            'Save name',
-          );
+          const q = A.undoToast('What name is it under? (' + x.text + ')', save, 120000, 'Save name');
           if (q && q.insertBefore) {
             q.insertBefore(inp, q.querySelector('button'));
             q.insertBefore(document.createTextNode(' '), q.querySelector('button'));
+            q.append(
+              ' ',
+              h(
+                'button',
+                {
+                  class: 'linkbtn titlepart',
+                  type: 'button',
+                  onclick: () => {
+                    q.remove();
+                    x.text = x.text + ' for ' + word;
+                    x.name = '';
+                    x.nameFix = 'title word';
+                    A.save();
+                    A.route();
+                    told(x, was);
+                  },
+                },
+                '"' + word + '" is part of the title',
+              ),
+            );
             inp.addEventListener('keydown', e => {
               if (e.key === 'Enter') {
                 e.preventDefault();
@@ -401,11 +430,14 @@
                 save();
               } else if (e.key === 'Escape') q.remove();
             });
-            setTimeout(() => inp.focus(), 0);
+            setTimeout(() => {
+              inp.focus();
+              inp.select();
+            }, 0);
           }
         },
       },
-      s.guess ? 'Not a name? Fix it' : 'Is "' + word + '" the name? Yes',
+      s.guess ? 'Wrong name? Change it' : 'Is "' + word + '" the name? Yes',
     );
     t.insertBefore(b, t.querySelector('button'));
     t.insertBefore(document.createTextNode(' '), t.querySelector('button'));
@@ -1580,6 +1612,25 @@
                         : " · on the owner's list to sort (you can still see it here)"),
                   ),
                 ),
+                ' ',
+                // Round 48 (zv223, council r101): only Remove was here, so a wrong name meant removing and retyping it all.
+                // Fix opens the same form as Customer pickup (with its history and undo), right in the row.
+                A.reqEdit && x.status === 'new'
+                  ? h(
+                      'button',
+                      {
+                        class: 'btn ghost sm minefix',
+                        type: 'button',
+                        'aria-label': 'Fix ' + x.text,
+                        onclick: e => {
+                          const li = e.target.closest('li');
+                          li.append(A.reqEdit(x, () => A.route()));
+                          e.target.remove();
+                        },
+                      },
+                      'Fix',
+                    )
+                  : '',
                 ' ',
                 h(
                   'button',
