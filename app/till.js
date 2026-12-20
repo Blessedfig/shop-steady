@@ -367,6 +367,28 @@
     );
   }
   const sum = (x, k) => x.events.filter(e => e.k === k).reduce((a, e) => a + e.amt, 0);
+  // Round 47 (zv222, council r100): "Balanced" with $148 left read as hiding the $2 the drawer was short from the start.
+  // When less than the float stays in the drawer, say so in plain short sentences, and whose record has it.
+  const underF = x => {
+    const fl = T().float || 0,
+      gap = r2(fl - (x.left == null ? 0 : x.left));
+    if (!fl || x.left == null || gap < 0.005) return '';
+    const atStart = x.inTotal != null && fl - x.inTotal >= 0.005;
+    return (
+      'The drawer is still ' +
+      money(gap) +
+      ' under the ' +
+      money(fl) +
+      ' float. ' +
+      (atStart
+        ? 'This is the same as when your shift started. ' +
+          (x.inNote ? 'Your note is with the owner. ' : 'It is on the drawer record the owner sees. ')
+        : 'It is on the drawer record the owner sees. ') +
+      'The next person counts in ' +
+      money(x.left) +
+      '. Nothing more to do.'
+    );
+  };
   const expected = x => r2(x.inTotal + (x.sales || 0) - (x.refunds || 0) - sum(x, 'payout') - sum(x, 'drop'));
   // Store mode asks this before clocking someone out.
   A.tillHolds = n => {
@@ -591,7 +613,7 @@
               'h2',
               null,
               Math.abs(prev.diff) < 0.005
-                ? '✅ Balanced'
+                ? '✅ Balanced' + (underF(prev) ? ' for your shift' : '')
                 : money(Math.abs(prev.diff)) +
                     (prev.diff > 0 ? ' over' : ' short') +
                     // round 26 (zv136, council r49): inside the store's limit reads as fine, not as a problem
@@ -613,6 +635,7 @@
             prev.toSafe > 0
               ? h('p', { class: 'small muted' }, 'Write the date, the amount and your initials on the envelope.')
               : null,
+            underF(prev) ? h('p', { class: 'underfloat' }, underF(prev)) : '',
             Math.abs(prev.diff) >= 0.005 ? offNote(prev) : null,
             claimNote(prev),
             shareNums(prev),
@@ -1177,7 +1200,9 @@
             A.save();
             const msg =
               Math.abs(o.diff) < 0.005
-                ? 'Balanced. '
+                ? underF(o)
+                  ? 'Balanced for your shift. '
+                  : 'Balanced. '
                 : o.diff > 0
                   ? money(o.diff) + ' over. '
                   : money(-o.diff) + ' short. ';
@@ -1189,7 +1214,8 @@
                     ' in the drawer and put ' +
                     money(o.toSafe) +
                     ' in a deposit envelope in the safe.'
-                  : 'Leave it all in the drawer.'),
+                  : 'Leave it all in the drawer.') +
+                (underF(o) ? ' ' + underF(o) : ''),
             );
             A.route();
           },
