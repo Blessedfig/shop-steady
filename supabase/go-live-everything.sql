@@ -6138,6 +6138,14 @@ create index if not exists ai_spend_at on public.ai_spend (at desc);
 alter table public.ai_spend enable row level security;
 revoke all on public.ai_spend from anon, authenticated;
 
+-- emails the nightly function read and found nothing to draft (not a receipt), so it never pays to read them twice
+create table if not exists public.ok_seen (
+  ref text primary key check (length(ref) <= 120),
+  at  timestamptz not null default now()
+);
+alter table public.ok_seen enable row level security;
+revoke all on public.ok_seen from anon, authenticated;
+
 create or replace function public.ok_me() returns text language sql stable as $$
   select coalesce(nullif(lower(auth.jwt() ->> 'email'), ''), 'nightly') $$;
 
@@ -6444,6 +6452,7 @@ do $$ begin
     grant execute on function public.ok_run_jobs() to service_role;
     grant select, update on public.ok_items to service_role;
     grant select on public.ok_settings to service_role;
+    grant select, insert, update on public.ok_seen to service_role;
   end if;
 end $$;
 
