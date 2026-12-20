@@ -48,7 +48,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/Count it in now with the float/.test(t) && /Count out right away/.test(t) && /closing count/.test(t), 'it says count in with the float, then count out at once, marked as a closing count');
   // a closing count is marked as one on the record
   await d2.locator('input.closingin').check();
-  await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.click('button:has-text("Start my drawer")'); await page.waitForTimeout(500);
+  await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(500);
   ok(await page.evaluate(() => { const S = SSApp.state(); return S.till.sites[S.site].sessions.slice(-1)[0].closingIn === true; }), 'the count-in made at closing is marked as a closing count');
   // round 26 (council r48): a closing count asks the register for the whole day, from midnight
   await page.evaluate(() => { window.__real = { demo: SSApp.demo, sb: SSApp.sb }; window.__from = null; SSApp.sb = Object.assign({}, SSApp.sb || {}, { rpc: (n, a) => { window.__from = a.p_from; return Promise.resolve({ data: { cash: 13.35, orders: 2 }, error: null }); } }); SSApp.demo = false; SSApp.route(); });

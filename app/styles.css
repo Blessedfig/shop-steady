@@ -99,6 +99,7 @@ main{padding:1.5rem max(16px,2vw) 7rem;min-width:0}
 .btn:hover{filter:brightness(1.07)}
 .btn.ghost{background:var(--surface);color:var(--sky)}
 .btn.quiet{background:transparent;border-color:var(--line);color:var(--ink)}
+.btn.keepstart{background:#8a5a00;border-color:#8a5a00;color:#fff;box-shadow:0 0 0 3px #f2c14e}
 .btn.red{background:var(--red);border-color:var(--red)}
 .btn.sm{min-height:40px;padding:.55rem .95rem;font-size:.9rem}
 .btn:disabled{opacity:.5;cursor:not-allowed}

@@ -27,7 +27,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { SSApp.state().tier = 'manager'; location.hash = '#/till'; SSApp.route(); }); await page.waitForTimeout(600);
   await page.evaluate(() => { const S = SSApp.state(), st = S.till.sites[S.site]; st.sessions = []; st.float = 150; SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(400);
   ok(await page.evaluate(() => SSApp.afterCountOut()) === '', 'no drawer counted today: nothing extra');
-  await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.click('button:has-text("Start my drawer")'); await page.waitForTimeout(500);
+  await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(500);
   ok(await page.evaluate(() => SSApp.afterCountOut()) === '', 'a drawer open: nothing extra (the cash goes in the drawer)');
   await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1');
   await page.locator('main label:has-text("Cash sales") input').first().fill('0');

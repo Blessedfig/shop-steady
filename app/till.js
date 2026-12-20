@@ -722,8 +722,27 @@
           inOffMsg,
           h('label', { class: 'f' }, 'What happened? (optional, the owner sees this)', inNote),
         );
-      const showOff = (t, tot) => {
-        inOffState = { tot, t };
+      // Round 46 (zv217, zv212; council r95): "Tap Start my drawer again" shared its words with the button, and a quiet
+      // first-weeker didn't trust the same button twice. After the warning the button itself says what it will do.
+      // council r95: one wording for the button and the message, with how far off it is, and a different look
+      const keepText = (tot, want, late) =>
+        'Keep ' +
+        money(tot) +
+        ' and start' +
+        (late
+          ? ' (with the late sale)'
+          : Math.abs(tot - want) > 0.004
+            ? ' (' + (tot < want ? 'short ' : 'over ') + money(Math.abs(tot - want)) + ')'
+            : '');
+      const keepLabel = (tot, want, late) => {
+        const b = card.querySelector('form button[type=submit]');
+        if (!b) return;
+        b.textContent = tot == null ? 'Start my drawer' : keepText(tot, want, late);
+        b.classList.toggle('keepstart', tot != null);
+      };
+      const showOff = (t, tot, want, late) => {
+        inOffState = { tot, t, want, late };
+        keepLabel(tot, want, late);
         inOff.hidden = false;
         inOffMsg.textContent = '';
         setTimeout(() => {
@@ -749,8 +768,12 @@
                     money(late) +
                     ' out, put it in its envelope for the owner, then count ' +
                     money(want) +
-                    '.',
+                    '. Or keep it in: tap "' +
+                    keepText(tot, want, true) +
+                    '" below.',
                   tot,
+                  want,
+                  true,
                 );
               }
               if (Math.abs(tot - want) > 0.004 && inWarned !== tot) {
@@ -760,10 +783,11 @@
                     money(tot) +
                     '; it should be ' +
                     money(want) +
-                    '. Check each box and count again. Tap Start my drawer again to keep ' +
-                    money(tot) +
-                    '.',
+                    '. Check each box and count again. Sure it is right? Tap "' +
+                    keepText(tot, want) +
+                    '" below.',
                   tot,
+                  want,
                 );
               }
               st.sessions.push({
@@ -822,6 +846,7 @@
           inWarned = inOffState.tot;
           inOff.hidden = false;
           inOffMsg.textContent = inOffState.t;
+          keepLabel(inOffState.tot, inOffState.want, inOffState.late);
         } else inOffState = null;
         if (f)
           f.addEventListener('input', e => {
@@ -829,6 +854,8 @@
             inOffState = null;
             inOffMsg.textContent = '';
             if (!inNote.value.trim()) inOff.hidden = true;
+            else inOffMsg.textContent = 'Count changed: tap Start my drawer to check it again.';
+            keepLabel(null);
           });
       }
       if (fresh)

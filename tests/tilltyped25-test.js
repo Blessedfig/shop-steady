@@ -26,7 +26,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
   await page.evaluate(() => { SSApp.state().tier = 'manager'; location.hash = '#/till'; SSApp.route(); }); await page.waitForTimeout(600);
   await page.evaluate(() => { const S = SSApp.state(), st = S.till.sites[S.site]; st.sessions = []; st.float = 150; SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(400);
-  await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.click('button:has-text("Start my drawer")'); await page.waitForTimeout(500);
+  await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(500);
   // the register answer comes late ($0: nothing synced yet), after the person typed
   await page.evaluate(() => { window.__real = { demo: SSApp.demo, sb: SSApp.sb }; const later = () => new Promise(r => setTimeout(() => r({ data: { cash: 0, orders: 0 }, error: null }), 900));
     const c = { select() { return c; }, eq() { return c; }, neq() { return c; }, or() { return c; }, order() { return c; }, limit: () => Promise.resolve({ data: [], error: null }), then: f => Promise.resolve({ data: [], error: null }).then(f) };

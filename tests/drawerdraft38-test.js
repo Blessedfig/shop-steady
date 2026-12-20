@@ -37,11 +37,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { SSApp.state().tier = 'manager'; location.hash = '#/till'; SSApp.route(); }); await page.waitForTimeout(600);
   ok((await page.inputValue('input[name="b20"]')) === '7' && (await page.inputValue('input[name="b10"]')) === '1' && /Picked up where you left off/.test(await page.locator('main').innerText()), 'a reload keeps the half-typed count-in');
   await page.fill('input[name="b10"]', '2'); await page.fill('input[name="b1"]', '4'); await page.waitForTimeout(200);
-  await page.click('button:has-text("Start my drawer")'); await page.waitForTimeout(400);
+  await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(400);
   const t = await page.locator('body').innerText();
   ok(/That's last night's \$14\.00 late cash sale\. Take \$14\.00 out, put it in its envelope for the owner, then count \$150\.00\./.test(t) && !/manager will see/.test(t), 'off by exactly the late sale: says so, calmly');
   await page.waitForTimeout(2600);
-  await page.click('button:has-text("Start my drawer")'); await page.waitForTimeout(500);
+  await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(500);
   ok(/including last night's \$14\.00 late cash sale/.test(await page.locator('body').innerText()), 'keeping $164 is allowed, with a plain note');
   ok(await page.evaluate(() => { const S = SSApp.state(); return !localStorage.getItem('ss-till-in-' + S.site + '-' + SSApp.me()) && S.till.sites[S.site].sessions.some(x => !x.closeAt && x.inTotal === 164); }), 'the drawer started and the draft is cleared');
   await page.evaluate(() => { const S = SSApp.state(), st = S.till.sites[S.site]; st.sessions.forEach(x => { if (!x.closeAt) { x.closeAt = new Date().toISOString(); x.closedBy = 'Someone'; x.toSafe = 20; } }); SSApp.save(true); });

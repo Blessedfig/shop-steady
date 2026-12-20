@@ -30,10 +30,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     st.float = 150; SSApp.save(true); location.hash = '#/till'; SSApp.route(); });
   await page.waitForTimeout(600);
   await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b1"]', '5'); await page.waitForTimeout(200);
-  await page.click('button:has-text("Start my drawer")'); await page.waitForTimeout(500);
+  await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(500);
   const off = page.locator('main .inoff');
   ok(await off.isVisible() && /You counted \$145\.00; it should be \$150\.00/.test(await off.innerText()), 'the $5-short warning stays in the form');
-  const order = await page.evaluate(() => { const o = document.querySelector('main .inoff'), b = [...document.querySelectorAll('main button')].find(x => /Start my drawer/.test(x.textContent)); return !!(o.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); });
+  const order = await page.evaluate(() => { const o = document.querySelector('main .inoff'), b = [...document.querySelectorAll('main button')].find(x => /Start my drawer|and start/.test(x.textContent)); return !!(o.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); });
   ok(order, 'just above Start my drawer');
   await page.waitForTimeout(3000);
   ok(await off.isVisible(), 'and is still there 3 seconds later');
@@ -41,8 +41,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.reload(); await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
   await page.evaluate(() => { SSApp.state().tier = 'manager'; location.hash = '#/till'; SSApp.route(); }); await page.waitForTimeout(600);
   ok((await page.inputValue('main input.innote')) === 'Counted twice, a $5 bill is missing' && await page.locator('main .inoff').isVisible(), 'the note survives a reload in the draft');
-  await page.click('button:has-text("Start my drawer")'); await page.waitForTimeout(500);
-  await page.click('button:has-text("Start my drawer")'); await page.waitForTimeout(600);
+  await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(500);
+  await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(600);
   const t = await page.locator('body').innerText();
   ok(/Counted in: \$145\.00 \(\$5\.00 short at the start\) · Note: Counted twice, a \$5 bill is missing/.test(t), 'the drawer record shows the shortage and the note');
   ok(/on the drawer record the owner sees, with your note/.test(t), 'and says honestly where the owner sees it');
