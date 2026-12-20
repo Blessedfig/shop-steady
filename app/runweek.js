@@ -46,9 +46,12 @@
   // (needed-by date and deposit) count toward the Day 4 check, and why it is not ticked.
   const mineW = c => ((S().wants || {}).list || []).filter(x => x.site === S().site && first(x.by) === first(c.who) && x.status !== 'declined' && x.status !== 'removed' && !x.hold);
   const isOrd = x => x.via === 'order request' || +x.paid > 0 || !!x.needBy || (x.text && x.name && okc(x.contact));
-  const orderSay = c => { const L = mineW(c), hit = L.find(isOrd), full = L.filter(x => x.needBy && +x.paid > 0).length, nm = x => String(x.text || '').slice(0, 40) + (x.name ? ' · ' + x.name : '');
+  // Round 51 (zv235, zv238; council r107): the line named the first request that ticked (not the full one) and always said
+  // the date and deposit were missing. It now names a full order first, says what the named request has, and only what's missing.
+  const orderSay = c => { const L = mineW(c), hit = L.find(x => x.needBy && +x.paid > 0) || L.find(isOrd), full = L.filter(x => x.needBy && +x.paid > 0).length, nm = x => String(x.text || '').slice(0, 40) + (x.name ? ' · ' + x.name : '');
     const fullLine = ' Full orders for the Day 4 check (needed-by date and deposit): ' + Math.min(full, 3) + ' of 3.';
-    if (hit) return 'Ticked by your saved request: ' + nm(hit) + '.' + (hit.needBy && +hit.paid > 0 ? '' : ' Needed-by date and deposit not added yet: use the order form.') + fullLine;
+    if (hit) { const has = [hit.needBy && 'needed by ' + (A.fmtDate ? A.fmtDate(hit.needBy) : hit.needBy), +hit.paid > 0 && 'the $' + (+hit.paid).toFixed(2) + ' deposit'].filter(Boolean), miss = [!hit.needBy && 'a needed-by date (No rush does not count)', !(+hit.paid > 0) && 'a deposit'].filter(Boolean);
+      return 'Ticked by your saved request: ' + nm(hit) + '.' + (has.length ? ' It has ' + has.join(' and ') + '.' : '') + (miss.length ? ' For the Day 4 check, add ' + miss.join(' and ') + ': "Fix name, phone or title" on Customer pickup, or Fix on Saved by you today.' : '') + fullLine; }
     const near = L.find(x => x.text);
     return near ? 'Not ticked yet: your request ' + nm(near) + ' has no ' + (!near.name && !okc(near.contact) ? 'customer name or phone' : !near.name ? 'customer name' : 'phone') + ' now. Add it on Customer pickup.' : ''; };
   const roomDone = id => c => { const r = ((c.plan.wk || {}).rooms || {})[id]; return !!(r && r.at); };

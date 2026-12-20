@@ -36,10 +36,19 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/Not ticked yet: your request dune for mom has no customer name now/.test(t), 'a request with no name says why it is not ticked: ' + t.replace(/\n/g, ' | '));
   await page.evaluate(() => { SSApp.state().wants.list[0].name = 'Amal'; SSApp.save(); });
   t = await job();
-  ok(/Ticked by your saved request: dune for mom · Amal\./.test(t) && /Needed-by date and deposit not added yet/.test(t) && /Day 4 check \(needed-by date and deposit\): 0 of 3/.test(t), 'a quick request says it ticked it, what a full order adds, and 0 of 3 full orders');
+  ok(/Ticked by your saved request: dune for mom · Amal\./.test(t) && /For the Day 4 check, add a needed-by date \(No rush does not count\) and a deposit: "Fix name, phone or title" on Customer pickup, or Fix on Saved by you today\./.test(t) && !/use the order form/.test(t) && /Day 4 check \(needed-by date and deposit\): 0 of 3/.test(t), 'a quick request says it ticked it, what a full order adds, and 0 of 3 full orders');
   await page.evaluate(() => { const w = SSApp.state().wants.list; w.unshift({ id: 'f1', site: SSApp.state().site, at: new Date().toISOString(), by: SSApp.me(), text: 'Babel', name: 'Lee', contact: '715-555-0100', status: 'new', needBy: '2026-12-30', paid: 10 }); SSApp.save(); });
   t = await job();
   ok(/Ticked by your saved request: Babel · Lee\./.test(t) && !/not added yet/.test(t) && /1 of 3/.test(t), 'a full order counts 1 of 3 with no missing line');
+  ok(!/add a/.test(t) && /It has needed by .* and the \$10\.00 deposit\./.test(t), 'the full order says what it has: ' + t.replace(/\n/g, ' | '));
+  // Round 51 (zv235, council r107): a full order saved after a partial one is still the one named
+  await page.evaluate(() => { const w = SSApp.state().wants.list; const f = w.shift(); w.push(f); SSApp.save(); });
+  t = await job();
+  ok(/Ticked by your saved request: Babel · Lee\./.test(t) && /1 of 3/.test(t) && !/add a/.test(t), 'the full order is named, not the newer partial request (zv235)');
+  // zv238: a deposit with "No rush": the deposit is said, only the date is missing
+  await page.evaluate(() => { SSApp.state().wants.list = [{ id: 'p1', site: SSApp.state().site, at: new Date().toISOString(), by: SSApp.me(), text: 'Wings of Fire 15', name: 'Arnie', contact: '715-555-0102', status: 'new', paid: 10 }]; SSApp.save(); });
+  t = await job();
+  ok(/It has the \$10\.00 deposit\./.test(t) && /add a needed-by date \(No rush does not count\):/.test(t) && !/and a deposit/.test(t) && /0 of 3/.test(t), 'a deposit with no date says the deposit is there and only the date is missing (zv238): ' + t.replace(/\n/g, ' | '));
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
   console.log(fails ? fails + ' FAILED' : 'All passed'); process.exit(fails ? 1 : 0);
