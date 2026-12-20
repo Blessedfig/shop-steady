@@ -238,6 +238,12 @@ Deno.serve(async (req) => {
   // deno-lint-ignore no-explicit-any
   const on = !!doc?.data && Object.values(doc.data as Record<string, any>).some((m) => m && m.set && m.set.ai === true);
   if (!on) return json({ error: "ai-off", hint: "The owner turns AI on in Old and rare books > Settings." }, 403);
+  // The store-wide AI help switch (Dec 18 2026, supabase/facts.sql ai_help_mode) wins over this screen's own switch.
+  {
+    const { data: aiMode, error: aiErr } = await admin.rpc("ai_help_mode", { p_site: "main" });
+    if (!aiErr && aiMode != null && aiMode !== "built")
+      return json({ error: "ai-off", hint: "This store runs without the app's AI (Settings > Your store, once > AI help)." }, 403);
+  }
 
   // The store's knowledge database (owner loads it on the screen). Kept in memory for 10 minutes.
   if (!REF || Date.now() - REF_AT > 600000) {

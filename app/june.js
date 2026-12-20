@@ -70,6 +70,7 @@
     return corpus().map(x => { let s = 0; qw.forEach(w => { if (x.tw.has(w)) s += 3; else if (x.w.has(w)) s += 2; else if ([...x.w].some(y => y.startsWith(w) || w.startsWith(y))) s += 1; }); return {x, s: s / Math.sqrt(qw.length) + (x.own && s ? .5 : 0)}; })
       .filter(r => r.s >= 1.4).sort((a, b) => b.s - a.s).slice(0, 3).map(r => r.x);
   }
+  A.helpSearch = search; // Ask uses the same search when the store runs without AI (fact ai.help)
   const DAYN = d => (A.handbook ? A.handbook.DAYS : []).find(x => x[0] === d);
   function hoursReply(){
     const hrs = A.handbook && A.handbook.hoursOf(); if (!hrs) return {t:'Nobody has written the hours down yet.', acts:A.RANK[S().tier] >= 3 ? [['Add the hours','#/handover/hours']] : []};
@@ -149,7 +150,7 @@
     const hits = search(q);
     if (hits.length){ const r = {t: hits.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:hits};
       const les = hits.find(x => x.lesson), m = les && mentorFor(les.lesson); if (m) r.more = [m]; return r; }
-    if (!A.demo && A.sb && A.viewOn('ask')) return askAI(q);
+    if (!A.demo && A.sb && A.viewOn('ask') && (!A.ai || A.ai.builtIn())) return askAI(q);
     return {t:'I don\'t know that one yet. '+(A.demo ? 'Once you\'re signed in, I can look it up in the store\'s own records.' : 'A manager will, and if it\'s something people ask a lot, it belongs in "How this store runs".'),
       acts:A.knowAsk && A.viewOn('knowhow') ? [['Ask the owner to write it down', () => { A.knowAsk(q); toast('Sent. The owner sees it on Teach your store, and the answer lands in How we do it here.'); }], ['How this store runs','#/handbook']]
         : [['I need the owner','#/needowner'], ['How this store runs','#/handbook']]};

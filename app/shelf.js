@@ -878,7 +878,40 @@
       ].filter(Boolean),
     );
   }
+  // No AI (fact ai.help, Dec 18 2026): count the section by scanning each book instead of photographing shelves.
+  // Scans land in c.scans, the same list the photo count's "scan by hand" uses, so steps 2 on work the same.
+  function scanCard(c, cat) {
+    const byCode = new Map(cat.items.filter(i => i.code).map(i => [i.code, i]));
+    const sf = A.scanner.field(
+      code => {
+        code = String(code).replace(/[\s-]/g, '');
+        const it = byCode.get(code);
+        c.scans = (c.scans || []).concat({ code, at: new Date().toISOString(), by: A.me() });
+        A.timing && A.timing.unit(1);
+        A.save();
+        toast(it ? '+1 ' + it.t : 'Scanned ' + code + ' (not in Shopify)');
+        if (A.scanner.beep) A.scanner.beep(!!it);
+        A.route();
+      },
+      { placeholder: 'Scan each book, then Enter', inputmode: 'text', label: 'Scan a book' },
+    );
+    return h(
+      'div',
+      { class: 'card' },
+      h('h2', null, c.section + ': step 1, scan each book'),
+      h(
+        'p',
+        { class: 'small' },
+        'Shelf by shelf, left to right: scan every copy, one beep each. ',
+        h('span', { class: 'muted' }, A.ai.offLine('Reading shelf photos')),
+      ),
+      h('div', { class: 'row' }, sf.input, sf.cam),
+      sf.box,
+      h('p', { class: 'small muted' }, (c.scans || []).length + ' scanned so far.'),
+    );
+  }
   function photoCard(c, cat, reload) {
+    if (!A.demo && A.ai && !A.ai.builtIn() && A.scanner) return scanCard(c, cat);
     const status = h('p', { class: 'small', role: 'status' });
     const take = h(
       'button',
@@ -899,6 +932,7 @@
       take.disabled = true;
       status.textContent = 'Reading the spines… (about 20 seconds)';
       try {
+        if (!data && A.ai && !A.ai.builtIn()) throw new Error(A.ai.offLine('Reading shelf photos'));
         if (!data) data = await readPhoto(img, c.section);
         const n = addShelf(c, data, await small(img, 420));
         A.timing && A.timing.unit(data.spines.reduce((a, s) => a + (s.copies || 1), 0));

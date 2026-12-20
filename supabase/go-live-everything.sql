@@ -4907,7 +4907,8 @@ insert into public.store_fact_keys (key, kind, see, label, opts, min_v, max_v) v
   ('building.shelf_ft', 'number', 'staff', 'Feet of shelf', null, null, null),
   ('hours.week', 'hours', 'staff', 'Open hours', null, null, null),
   ('money.margin_target', 'percent', 'lead', 'Margin you aim for on orders', null, 0, 0.95),
-  ('owner.hours_per_week', 'number', 'owner', 'Hours you work in the business in a usual week', null, 0, 120)
+  ('owner.hours_per_week', 'number', 'owner', 'Hours you work in the business in a usual week', null, 0, 120),
+  ('ai.help', 'choice', 'staff', 'How the app uses AI', array['built','off','own'], null, null)
 on conflict (key) do update set kind = excluded.kind, see = excluded.see, label = excluded.label, opts = excluded.opts, min_v = excluded.min_v, max_v = excluded.max_v;
 -- END FACT KEYS
 
@@ -5218,6 +5219,18 @@ do $$ begin
   end $g$;
   $f$;
 end $$;
+
+-- AI help (Dec 18 2026): the store's one switch for the app's own AI. The Edge Functions that call an AI model
+-- (ask, doc-import, note-polish, records-import, page-assist, phone-line, mailbox) ask this first and refuse when
+-- it isn't 'built'. Returns only the mode word, so any signed-in member (and the server key) may read it.
+create or replace function public.ai_help_mode(p_site text default 'main') returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce((select f.val #>> '{}' from public.store_facts f where f.site = coalesce(p_site, 'main') and f.key = 'ai.help'),
+                  (select f.val #>> '{}' from public.store_facts f where f.site = 'main' and f.key = 'ai.help'),
+                  'built');
+$$;
+revoke all on function public.ai_help_mode(text) from public, anon;
+grant execute on function public.ai_help_mode(text) to authenticated, service_role;
 
 
 -- ######################################################################

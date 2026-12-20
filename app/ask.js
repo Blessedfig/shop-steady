@@ -302,6 +302,35 @@
         });
         return;
       }
+      // No AI (fact ai.help, Dec 18 2026): answer from the store's own guides, lessons, courses and know-how, never an AI.
+      if (A.ai && !A.ai.builtIn()) {
+        const hits = A.helpSearch ? A.helpSearch(q) : [];
+        if (!hits.length)
+          return fail(
+            'This store runs Ask without AI, so it answers from your guides and rules, and none of them fit.',
+          );
+        const top = hits[0],
+          body = String(top.body || '')
+            .split('\n')[0]
+            .slice(0, 400);
+        chat.push({
+          role: 'assistant',
+          content:
+            'From your guides and rules: ' +
+            top.t +
+            (body ? '. ' + body : '') +
+            (hits.length > 1
+              ? '\nAlso close: ' +
+                hits
+                  .slice(1)
+                  .map(x => x.t)
+                  .join('; ') +
+                '.'
+              : ''),
+          link: top.href ? { href: top.href, t: top.label || 'Open it' } : null,
+        });
+        return;
+      }
       const now = new Date();
       const late = new Promise(res => (timer = setTimeout(() => res({ late: true }), ASK_WAIT)));
       const r = await Promise.race([
@@ -451,6 +480,15 @@
         "Answers come from the store's own data, only what you're allowed to see. It can't change anything.",
       ),
     );
+    if (A.ai && !A.ai.builtIn())
+      v.append(
+        h(
+          'p',
+          { class: 'small muted' },
+          "This store runs Ask without AI: answers come from your guides, lessons and the store's own know-how. ",
+          h('a', { href: A.ai.settingHref }, 'AI help setting'),
+        ),
+      );
     const box = h('div', { class: 'list asklist' }),
       input = h('textarea', {
         rows: '2',
