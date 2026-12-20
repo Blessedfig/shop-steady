@@ -1097,6 +1097,77 @@
       placeholder: 'Phone or email (optional)',
       'aria-label': 'Phone or email (optional)',
     });
+    // Round 45 (zv213, council r93): a half-typed request was lost on leaving this page (Home, Back). It is kept per
+    // person for 8 hours and comes back with a note and a Clear; a save, a hold or the order form clears it.
+    const pgKey = 'ss-jot-page-' + A.me();
+    const pgDrop = () => {
+      try {
+        localStorage.removeItem(pgKey);
+      } catch (e) {}
+    };
+    const pgKeep = () => {
+      try {
+        if (what.value.trim() || name.value.trim() || contact.value.trim())
+          localStorage.setItem(
+            pgKey,
+            JSON.stringify({ w: what.value, n: name.value, c: contact.value, at: Date.now() }),
+          );
+        else pgDrop();
+      } catch (e) {}
+    };
+    [what, name, contact].forEach(x => x.addEventListener('input', pgKeep));
+    let pgWas = null;
+    try {
+      pgWas = JSON.parse(localStorage.getItem(pgKey) || 'null');
+    } catch (e) {}
+    if (pgWas && Date.now() - pgWas.at > 8 * 36e5) (pgDrop(), (pgWas = null));
+    const pgNote = h('p', { class: 'msg pgkept', role: 'status', hidden: true });
+    // council r93: a page opened with words already in it keeps them; the older draft is offered, not swapped in
+    if (pgWas && (what.value || name.value || contact.value) && pgWas.w !== what.value) {
+      pgNote.hidden = false;
+      pgNote.append(
+        h('b', null, 'You also had a half-typed request: '),
+        String(pgWas.w || pgWas.n || '').slice(0, 60) + ' ',
+        h(
+          'button',
+          {
+            class: 'linkbtn',
+            type: 'button',
+            onclick: () => {
+              what.value = pgWas.w || '';
+              name.value = pgWas.n || '';
+              contact.value = pgWas.c || '';
+              pgNote.hidden = true;
+              pgKeep();
+            },
+          },
+          'Use that one instead',
+        ),
+      );
+    } else if (pgWas && !what.value && !name.value && !contact.value) {
+      what.value = pgWas.w || '';
+      name.value = pgWas.n || '';
+      contact.value = pgWas.c || '';
+      pgNote.hidden = false;
+      pgNote.append(
+        h('b', null, 'Kept what you typed before you left. '),
+        'Check it, then Save. ',
+        h(
+          'button',
+          {
+            class: 'linkbtn',
+            type: 'button',
+            onclick: () => {
+              what.value = name.value = contact.value = '';
+              pgDrop();
+              pgNote.hidden = true;
+              what.focus();
+            },
+          },
+          'Clear it',
+        ),
+      );
+    }
     // Round 21 (zv116, council r33): this page saved "$10 deposit, needed in 10 days" as a plain note. Same check as Today.
     let plainOk = false;
     const ask = h(
@@ -1116,7 +1187,10 @@
           {
             class: 'btn sm',
             type: 'button',
-            onclick: () => A.startWant(orderFrom(what.value, name.value, contact.value)),
+            onclick: () => {
+              pgDrop();
+              A.startWant(orderFrom(what.value, name.value, contact.value));
+            },
           },
           'Finish on the order form',
         ),
@@ -1139,6 +1213,7 @@
       () => [what.value, name.value, contact.value],
       () => {
         what.value = '';
+        pgDrop();
         A.go('jot');
       },
       () => {
@@ -1168,6 +1243,7 @@
         return;
       }
       what.value = name.value = contact.value = '';
+      pgDrop();
       if (kiosk()) {
         location.hash = '#/kiosk';
         return;
@@ -1236,6 +1312,7 @@
       h(
         'div',
         { class: 'card' },
+        pgNote,
         what,
         h('div', { class: 'grid g2' }, name, contact),
         h(

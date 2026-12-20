@@ -724,6 +724,8 @@
       if (left && !confirm(left+' change'+(left === 1 ? ' has' : 's have')+' not reached the shared copy yet (no connection?).\n\nOK: sign out and keep them on this device until you sign in again.\nCancel: stay signed in and try again when you\'re online.')) return;
       if (!left){ try { await sy.forget(); sy.clearWho(); } catch(e){} }
     }
+    // council r93: half-typed customer requests (names, phones) don't stay on a shared device after sign-out
+    try { Object.keys(localStorage).filter(k => k.startsWith('ss-jot-page-')).forEach(k => localStorage.removeItem(k)); } catch(e){}
     sb.auth.signOut();
   });
   $('pwChange').addEventListener('click', () => { if (window.SSPw && user) SSPw.change(sb, user); });
