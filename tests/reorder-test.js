@@ -47,4 +47,9 @@ ok(body.lineItems[0].attributes[0].productReference.id === '1442426713' && body.
 ok(body.lineItems[0].expectations[0].amount.amount === 4.99, 'expected unit price sent, so Amazon\'s price safeguard can refuse a jump');
 ok(body.attributes.some(a => a.attributeType === 'TrialMode') && body.attributes.some(a => a.paymentMethodReference && a.paymentMethodReference.paymentMethodReferenceType === 'StoredPaymentMethod'), 'trial mode, and Amazon\'s stored payment method (no card in the app)');
 ok(/PO-1 from Test Books/.test(R.poText({po:'PO-1', store:'Test Books', lines:[{qty:1, isbn:'9781', title:'X'}]})) && /no remainders/.test(R.poText({po:'P', store:'S', lines:[]})), 'email purchase order text');
+const links = R.amazonCartLinks([{asin:'1442426713', qty:2}, {asin:'bad', qty:1}, {asin:'b0example1', qty:0}]);
+ok(links.length === 1 && links[0] === 'https://www.amazon.com/gp/aws/cart/add.html?ASIN.1=1442426713&Quantity.1=2&ASIN.2=B0EXAMPLE1&Quantity.2=1', 'Amazon cart link: ASINs + quantities, bad ASINs dropped, quantity at least 1');
+const many = R.amazonCartLinks(Array.from({length:30}, (_, i) => ({asin:String(1000000000 + i), qty:1})));
+ok(many.length === 2 && /ASIN\.25=/.test(many[0]) && !/ASIN\.26=/.test(many[0]) && /^[^?]+\?ASIN\.1=1000000025/.test(many[1]), 'long Amazon lists split into links of 25, each numbered from 1');
+ok(R.amazonCartLinks([]).length === 0, 'no ISBNs: no cart link');
 console.log(fails ? fails + ' FAILED' : 'All passed'); process.exit(fails ? 1 : 0);
