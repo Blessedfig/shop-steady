@@ -81,6 +81,42 @@
   function askAbout(q){ log('ask', run ? run.g : '', run ? stepOf(run) : ''); A.askDraft = q; location.hash = '#/ask'; }
   const stepOf = r => { const g = P.guideById(r.g), st = P.stepsFor(g, M().set.pro); return st[r.i] ? st[r.i].id : ''; };
 
+  // ---------- voice: say what you need, hear the steps ----------
+  // Christian, Dec 20 2026: "an audio rundown of what to do next if stuck with a voice command". Shopify POS buttons
+  // can't use the microphone or speak, so the talking part lives here, on a phone or tablet next to the register.
+  // Speech is turned into words by the browser (no audio is kept); steps are read with the device's own voice.
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const canHear = !!Rec, canSpeak = 'speechSynthesis' in window;
+  let handsFree = false, rec = null;
+  function speak(text, then){
+    if (!canSpeak || !text) { if (then) then(); return; }
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; u.onend = () => { if (then) then(); }; speechSynthesis.speak(u); } catch(_){ if (then) then(); }
+  }
+  function listen(onText, onEnd){
+    if (!canHear) { toast('This browser can\'t listen. Type it instead (on iPhone, use Safari).'); return; }
+    try { if (rec) rec.abort(); } catch(_){}
+    rec = new Rec(); rec.lang = 'en-US'; rec.interimResults = false; rec.maxAlternatives = 1;
+    rec.onresult = e => { const t = e.results[0] && e.results[0][0] ? e.results[0][0].transcript : ''; if (t) onText(t); };
+    rec.onerror = () => { if (onEnd) onEnd(); }; rec.onend = () => { if (onEnd) onEnd(); };
+    try { rec.start(); } catch(_){}
+  }
+  const stopVoice = () => { handsFree = false; try { if (rec) rec.abort(); } catch(_){} try { speechSynthesis.cancel(); } catch(_){} };
+  function goCommand(text, out){
+    const m = P.matchCommand(text);
+    if (!m) { out.textContent = 'Heard "' + text + '". Try: gift card, return, check out, look up, order a book.'; speak('Sorry, try saying gift card, return, check out, or look up.'); return; }
+    if (!m.guide) { const msg = 'Use the ' + m.tile + ' tile on the Shopify POS home screen.'; out.textContent = msg; speak(msg); return; }
+    run = null; location.hash = '#/posguide/' + m.guide.id;
+  }
+  function askBox(){
+    const out = h('p',{class:'small', 'aria-live':'polite'});
+    const inp = h('input',{type:'text', placeholder:'Like: gift card, return, order a book for a guest', 'aria-label':'What do you need?'});
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && inp.value.trim()){ e.preventDefault(); goCommand(inp.value, out); } });
+    const mic = h('button',{class:'btn', type:'button', onclick:() => { out.textContent = 'Listening…'; listen(t => { inp.value = t; goCommand(t, out); }, () => { if (out.textContent === 'Listening…') out.textContent = ''; }); }}, '🎤 Say what you need');
+    return h('div',{class:'card'}, h('h2',null,'What do you need?'), h('div',{class:'row'}, canHear ? mic : '', inp,
+      h('button',{class:'btn ghost', type:'button', onclick:() => inp.value.trim() && goCommand(inp.value, out)}, 'Go')), out,
+      h('p',{class:'small muted'}, canSpeak ? 'In a guide, turn on 🔊 Talk me through it: it reads each step and listens for "next", "back", "I\'m stuck" and "say it again".' : ''));
+  }
+
   // ---------- the list ----------
   function listView(v){
     v.append(head('Register · Shopify POS', 'Guide me', 'Step by step through the register jobs people get wrong, in Shopify\'s own button words. Stuck partway? Pick what\'s on your screen and it starts there.'));
@@ -89,6 +125,7 @@
       h('li',null,'Do each step in Shopify POS, then tap Next here.'),
       h('li',null,'Already partway in? Tap "Where are you?" and pick what your screen shows.'),
       h('li',null,'After a return or exchange, "Done right?" reads the order back from Shopify and checks it.'))));
+    v.append(askBox());
     v.append(h('div',{class:'list'}, ...P.GUIDES.map(g => h('a',{class:'item', href:'#/posguide/' + g.id, style:'display:block;text-decoration:none;color:inherit'},
       h('b',{style:'font-size:1.1rem'}, g.ic + ' ' + g.t), h('span',{class:'small muted', style:'display:block'}, g.when)))));
     v.append(checkCard(null));
@@ -110,8 +147,10 @@
     v.append(where);
     // the step
     const stuck = h('div',{'aria-live':'polite'});
+    const art = P.artFor(g, st);
     const card = h('div',{class:'card pg-step'},
       h('p',{class:'small muted'}, 'Step ' + (i + 1) + ' of ' + steps.length + ' · On your screen: ' + st.see),
+      art ? h('img',{src:art, alt:'Simplified picture of the Shopify POS screen with the button to tap circled', loading:'lazy', style:'width:100%;max-width:560px;border-radius:12px;display:block;margin:.4rem 0'}) : '',
       h('p',{style:'font-size:1.15rem;line-height:1.45'}, st.do),
       st.why && newMode() ? h('p',{class:'small'}, h('b',null,'Why: '), st.why) : st.why ? h('details',{class:'small'}, h('summary',null,'Why'), st.why) : '',
       h('div',{class:'row'},
@@ -121,6 +160,24 @@
         h('button',{class:'btn quiet', type:'button', onclick:() => { log('stuck', g.id, st.id); showStuck(stuck, g, st); }}, '😕 I\'m stuck')),
       stuck);
     v.append(card);
+    // talk me through it: read the step, then listen for next / back / stuck / again / stop
+    const goTo = j => { run.i = j; log('step', g.id, steps[j].id); A.route(); };
+    const heard = t => {
+      const k = P.matchMove(t);
+      if (k === 'next') { if (i < steps.length - 1) goTo(i + 1); else { log('done', g.id); handsFree = false; speak('All done. Nice work.'); finish(v, g); } }
+      else if (k === 'back') { if (i > 0) goTo(i - 1); else readNow(); }
+      else if (k === 'stuck') { log('stuck', g.id, st.id); showStuck(stuck, g, st); speak(P.sayStep(g, st, i, steps.length, true), loop); }
+      else if (k === 'again') readNow();
+      else if (k === 'stop') { stopVoice(); A.route(); }
+      else { const m = P.matchCommand(t); if (m && m.guide && m.guide.id !== g.id) { run = null; location.hash = '#/posguide/' + m.guide.id; } else loop(); }
+    };
+    const loop = () => { if (handsFree && location.hash.indexOf('#/posguide/' + g.id) === 0) listen(heard); };
+    const readNow = () => speak(P.sayStep(g, st, i, steps.length), loop);
+    if (canSpeak) v.append(h('div',{class:'row'},
+      h('button',{class:'btn ghost', type:'button', onclick:readNow}, '🔊 Read it'),
+      canHear ? h('button',{class:handsFree ? 'btn' : 'btn ghost', type:'button', 'aria-pressed':String(handsFree), onclick:() => { if (handsFree) { stopVoice(); A.route(); } else { handsFree = true; A.route(); } }},
+        handsFree ? '⏹ Stop talking' : '🎧 Talk me through it') : ''));
+    if (handsFree) setTimeout(readNow, 150);
     if (g.check) v.append(checkCard(g));
     v.append(h('p',{class:'small muted'}, 'Steps from ', h('a',{href:g.src, target:'_blank', rel:'noopener'}, 'Shopify\'s help page'), ', checked ' + g.checked + '. Shopify changes POS often; if a button looks different, tap I\'m stuck.'));
   }
