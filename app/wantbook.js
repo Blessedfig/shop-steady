@@ -1260,7 +1260,7 @@
                   type: 'button',
                   onclick: () => {
                     // needBy goes in its own field (round 4: "(needed by Dec 12, 2026)" in the text got cut to "Dec ·").
-                    const extra = { needBy: d.needBy || '', paid: +d.paid || 0 };
+                    const extra = { needBy: d.needBy || '', paid: +d.paid || 0, via: 'order request' }; // round 41 (council r86): counts as an order
                     if (A.jotAdd(d.ask, d.name, d.contact, extra)) {
                       // keep a one-tap "tell the owner" after the form clears (round 8: the hint vanished on save)
                       justSaved = {

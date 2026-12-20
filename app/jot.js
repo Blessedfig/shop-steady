@@ -239,6 +239,14 @@
         (s.name || s.contact
           ? '. Find it again under Customer pickup (Saved requests).'
           : ". No name or phone, so it goes on the owner's list.") +
+        // council r86: on a training week, say when a save doesn't count as taking an order (and what would)
+        (!(extra && (extra.hold || +extra.paid > 0 || extra.needBy)) &&
+        !(s.name && okContact(s.contact)) &&
+        A.runWeek &&
+        A.runWeek.myWeek &&
+        A.runWeek.myWeek()
+          ? ' Training: add the name and phone (or a date or deposit) to count as taking an order.'
+          : '') +
         (A.sameCustomer && A.sameCustomer(W()[0]).length
           ? ' This customer already had a request saved: if it is the same one, remove one there.'
           : ''),

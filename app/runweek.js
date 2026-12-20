@@ -38,7 +38,9 @@
   };
   // Round 25 (zv133, council r44): "Take an order" ticked when the screen was opened, with the order still unfinished.
   // Now it ticks once this person saved a customer order (from the order form or the Today box, with a date or deposit).
-  const orderSaved = c => ((S().wants || {}).list || []).some(x => x.site === S().site && first(x.by) === first(c.who) && x.status !== 'declined' && x.status !== 'removed' && !x.hold && (x.via === 'order request' || +x.paid > 0 || !!x.needBy));
+  const okc = c => /@/.test(c || '') || String(c || '').replace(/\D/g, '').length >= 7;
+  const orderSaved = c => ((S().wants || {}).list || []).some(x => x.site === S().site && first(x.by) === first(c.who) && x.status !== 'declined' && x.status !== 'removed' && !x.hold && (x.via === 'order request' || +x.paid > 0 || !!x.needBy || (x.text && x.name && okc(x.contact))));
+  // Round 41 (6 bots, council r86): a counter request with the title, name and a real phone or email is taking an order too.
   const roomDone = id => c => { const r = ((c.plan.wk || {}).rooms || {})[id]; return !!(r && r.at); };
   const T = (id, t, why, href, min, o) => Object.assign({ id, t, why, href, min }, o || {});
 
