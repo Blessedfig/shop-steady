@@ -123,6 +123,14 @@
   function add(text, name, contact, extra, say) {
     const s = split(text, name, contact);
     if (!s.text) return null;
+    // Round 42-43 (zv199, zv203; council r89): the typed verb stayed in the title ("order Iron Flame", "Hold Babel").
+    // A lowercase "order"/"get" goes ("order of the phoenix" stays); a hold's "Hold" goes (its chip says hold).
+    const bare = s.text.replace(/^(?:please\s+)?(?:order|get)\s+(?!of\b)(?=\S)/, '');
+    if (bare.trim()) s.text = bare;
+    if (extra && extra.hold) {
+      const nh = s.text.replace(/^hold\s+(?=\S)/i, '');
+      if (nh.trim()) s.text = nh;
+    }
     // Round 23 (zv125, zv123, council r38): money taken or a book kept aside needs someone to give it back to. Without a
     // name and a phone (or email) it could not be found again, and saving it twice doubled the deposit.
     // Council r38: the phone is checked loosely (7+ digits or an @); "they won't give one" is allowed, the name is not.
@@ -226,10 +234,38 @@
     // Round 27 (zv140, council r54): a wrong save could not be found or taken back; Undo removes it right away.
     const id = W()[0].id;
     // council r72: a caller with its own words passes them here, so one save says one thing
-    if (say) return (sayUndo(id, say(s)), s);
+    // council r89: name the likely twin first (and only it), so nobody reads the other book as the match
+    const dupLine = () =>
+      A.sameCustomer && A.sameCustomer(W()[0]).length
+        ? (() => {
+            const tw = A.sameCustomer(W()[0]),
+              t = tw[0];
+            return (
+              ' ' +
+              (W()[0].name || 'This customer') +
+              ' already has ' +
+              (A.reqTitle ? A.reqTitle(t) : t.text) +
+              (t.hold && t.holdUntil && A.fmtDate ? ' (hold until ' + A.fmtDate(t.holdUntil) + ')' : '') +
+              (tw.length > 1 ? ' +' + (tw.length - 1) + ' more' : '') +
+              '. Same book? Tap Undo.'
+            );
+          })()
+        : A.alsoForCustomer && A.alsoForCustomer(W()[0]).length
+          ? ' ' +
+            (W()[0].name || 'This customer') +
+            ' also has: ' +
+            A.alsoForCustomer(W()[0])
+              .slice(0, 3)
+              .map(y => (A.reqTitle ? A.reqTitle(y) : y.text))
+              .join('; ') +
+            '.'
+          : '';
+    const dup = dupLine();
+    if (say) return (sayUndo(id, (/already has/.test(dup) ? dup.trim() + ' ' : '') + say(s)), s);
     sayUndo(
       id,
-      'Saved: ' +
+      (/already has/.test(dup) ? dup.trim() + ' ' : '') +
+        'Saved: ' +
         s.text.slice(0, 60) +
         (s.name ? ' · for ' + s.name : '') +
         (s.contact ? ' · ' + s.contact : '') +
@@ -247,20 +283,7 @@
         A.runWeek.myWeek()
           ? ' Training: add the name and phone (or a date or deposit) to count as taking an order.'
           : '') +
-        (A.sameCustomer && A.sameCustomer(W()[0]).length
-          ? ' This customer already had a request saved: if it is the same one, remove one there.'
-          : '') +
-        // council r88: a different book for the same customer is no duplicate, just say what else they have
-        (A.alsoForCustomer && A.alsoForCustomer(W()[0]).length
-          ? ' ' +
-            (W()[0].name || 'This customer') +
-            ' also has: ' +
-            A.alsoForCustomer(W()[0])
-              .slice(0, 3)
-              .map(y => y.text)
-              .join('; ') +
-            '.'
-          : ''),
+        (/already has/.test(dup) ? '' : dup),
     );
     return s;
   }

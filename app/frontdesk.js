@@ -328,17 +328,19 @@
   const custMatch = (x, y) => y !== x && y.id !== x.id && y.site === x.site && y.status === 'new' &&
     ((digits(x.contact).length >= 7 && digits(y.contact) === digits(x.contact)) || (x.name && y.name && String(x.name).trim().toLowerCase() === String(y.name).trim().toLowerCase()));
   const allWants = () => (S().wants && S().wants.list) || [];
+  // council r89: one way to show a request's title: a hold reads "Hold: Babel" (older records saved "Hold Babel")
+  A.reqTitle = y => y.hold ? 'Hold: ' + String(y.text || '').replace(/^hold\s+(?=\S)/i, '') : String(y.text || '');
   A.sameCustomer = x => allWants().filter(y => custMatch(x, y) && !(x.notDup || []).includes(y.id) && A.titlesAlike(x, y));
   // the same customer's other requests (different books): a calm line, not a warning
   A.alsoForCustomer = x => allWants().filter(y => custMatch(x, y) && !A.titlesAlike(x, y));
   // Round 23 (zv125): one with money on it or a hold is listed even with no name, so it can be found and fixed.
   const savedReqs = () => ((S().wants && S().wants.list) || []).filter(x => x.site === S().site && x.status === 'new' && (x.name || x.contact || +x.paid > 0 || x.hold));
-  const reqLines = (reqs, act) => h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, x.hold ? h('span',{class:'chip calm'},'Hold · on our shelf') : null, x.hold ? ' ' : null, h('b',null, x.text),
+  const reqLines = (reqs, act) => h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, x.hold ? h('span',{class:'chip calm'},'Hold · on our shelf') : null, x.hold ? ' ' : null, h('b',null, x.hold ? String(x.text || '').replace(/^hold\s+(?=\S)/i, '') : x.text),
     // Round 22 (zv120, council r34): a hold is not an order. Its date is the hold-until date; past it, back to the shelf.
     x.hold && x.holdUntil ? h('span',{class:'chip '+(x.holdUntil < new Date().toISOString().slice(0, 10) ? 'amber' : 'grey')}, (x.holdUntil < new Date().toISOString().slice(0, 10) ? 'Hold ran out ' : 'Hold until ')+A.fmtDate(x.holdUntil)) : null,
     h('span',{class:'small'}, ' · '+[x.name, x.contact].filter(Boolean).join(', ')+(x.needBy ? ' · needed by '+A.fmtDate(x.needBy) : '')+' · '+(x.paid ? '$'+(+x.paid).toFixed(2)+' deposit taken' : 'no deposit')),
     x.needBy && new Date(x.needBy+'T23:59') - Date.now() < 4*864e5 ? h('span',{class:'chip amber'},'needed soon') : null,
-    A.sameCustomer && A.sameCustomer(x).length ? h('span',{class:'chip amber'},'Possible duplicate: same customer on another request',
+    A.sameCustomer && A.sameCustomer(x).length ? h('span',{class:'chip amber'},'Possible duplicate of: '+A.reqTitle(A.sameCustomer(x)[0])+(A.sameCustomer(x).length > 1 ? ' +'+(A.sameCustomer(x).length - 1)+' more' : ''),
       act ? h('button',{class:'linkbtn small',type:'button',onclick:() => { A.sameCustomer(x).forEach(y => { x.notDup = (x.notDup || []).concat(y.id); y.notDup = (y.notDup || []).concat(x.id); }); A.save(); act.redraw(); }},' · Not the same') : null) : null,
     act ? reqActions(x, act) : null)));
   // Round 14 re-test (Dec 19, council r5): 3 of 3 new hires were stuck on a saved request: no late deposit, no "it's
