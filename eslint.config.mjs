@@ -34,7 +34,16 @@ const rules = {
 
 export default [
   {
-    ignores: ['app/vendor/**', 'app/art/**', 'mobile/**', 'node_modules/**', 'docs/**', '**/*.min.js'],
+    ignores: [
+      'app/vendor/**',
+      'app/art/**',
+      'mobile/**',
+      'shopify-app/**',
+      'supabase/functions/_shared/**',
+      'node_modules/**',
+      'docs/**',
+      '**/*.min.js',
+    ],
   },
   js.configs.recommended,
   {

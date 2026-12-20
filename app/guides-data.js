@@ -320,6 +320,21 @@
     unsure:['The sign-up form\'s fields were not on the pages we read.','Amazon\'s pages don\'t name Wisconsin or the S-211; they ask for a valid exemption document per state, dated, signed and describing the items. The S-211 is Wisconsin\'s.','An older Amazon page says Manage Exemptions > Add Tax Exemption; the newer help page path above is the one we used.'],
     checked:'2026-12-02', sources:['https://business.amazon.com/en/learn/atep-overview','https://digprjsurvey.amazon.com/csad/help/node/TRK3SQu8MNsJHVLTnF'], tags:'amazon business atep tax exempt'},
 
+  amazonorder: {group:'retail', ic:'🛒', name:'Order from Amazon through the app', short:'Amazon ordering', match:'amazon order|amazon api|cart link',
+    what:'Send the Amazon part of your order list to Amazon without retyping it. Today a link fills your Amazon cart and you check out. Later, once Amazon approves the store\'s app, one tap places the order. Never use a robot or a saved password: Amazon\'s rules ban robots, and a banned account loses its credit line.',
+    site:{url:'https://docs.business.amazon.com/docs/onboarding-overview', t:'Amazon Business API onboarding'},
+    needs:[],
+    steps:[{t:'Now: open the running order list, find the Amazon batch, tap Fill my Amazon cart. Check the prices on Amazon, place the order there, then type its order number back in and tap I placed this order.', path:['Stock','Running order list','Amazon Business','Fill my Amazon cart']},
+      'Why the order number matters: the app matches it to the ship and delivery emails, so it can tell the waiting customer and stop you ordering the same book twice.',
+      'One-tap later: fill in Amazon\'s API questionnaire (4 pages, about 15 minutes). Say it is for your own company only, name the store as the pilot, and ask only for Ordering, Order Status and Package Tracking. Asking for less gets approved faster and is safer.',
+      'Be exact on the AI questions: every order needs a person to approve it, and Amazon order data never goes to an AI. The form is a sworn statement, and a false answer can get your access pulled.',
+      'Amazon emails the next steps: an Amazon Business developer account, then a Solution Provider Portal profile. Amazon picks the roles.',
+      'In Amazon Business, make a buying group, set price limits, pick the payment method Amazon should charge, and turn on a purchasing system for the group (that gives the group ID). Amazon\'s setup email names the exact screens.',
+      'Approve the app once on Amazon\'s sign-in page, put the five keys in the store\'s Supabase secrets, and press Trial run. A trial places nothing. When it passes, switch the purchasing system from test to live.'],
+    expect:['Amazon doesn\'t publish how long approval takes.','Every new setup starts in trial mode.','You must tell Amazon within 30 days if the business, its AI use or where the data is kept changes.'],
+    unsure:['Amazon retired the docs for the cart link. It still worked when checked on Dec 20 2026; if it stops, open the Order sheet and add the books to your Amazon cart by hand.'],
+    checked:'2026-12-20', sources:['https://docs.business.amazon.com/docs/onboarding-overview','https://docs.business.amazon.com/docs/ordering-api-overview','https://docs.business.amazon.com/docs/validating-an-order-with-trial-mode'], tags:'amazon business order api cart link one tap approval'},
+
   damaged: {group:'retail', ic:'🩹', name:'Report a damaged or short shipment', short:'Damaged shipment',
     what:'Books came in dirty, bent, wet, or missing from the box. Report it to the vendor inside their window and you get new copies or your money back. Miss the window and the loss is yours.',
     steps:['Leave the damaged copies and the box as they are. Don\'t shelve them and don\'t throw the box out.',
@@ -535,7 +550,7 @@
   guides.mailbox.roles = {manager:'Shipping emails attach tracking to orders by themselves. Until the mailbox is connected, paste a shipping email on the Orders screen.'};
 
   // About how long each takes, shown before you start, so nobody is surprised.
-  Object.entries({ein:15, permit:20, s211:10, san:10, refs:20, storefront:10, prh:20, prhss:5, ss:25, hachette:20, harper:20, macmillan:25, scholastic:25, bookazine:5, lunar:15, gw:20, universal:25, acd:15, phd:20, wpn:45, faire:15, amazon:15, shopify:15, quickbooks:15, twilio:30, stripe:15, facebook:20, instagram:15, pinterest:30, mailbox:15, helper:5, orderin:3}).forEach(([k, m]) => { if (guides[k]) guides[k].min = m; });
+  Object.entries({ein:15, permit:20, s211:10, san:10, refs:20, storefront:10, prh:20, prhss:5, ss:25, hachette:20, harper:20, macmillan:25, scholastic:25, bookazine:5, lunar:15, gw:20, universal:25, acd:15, phd:20, wpn:45, faire:15, amazon:15, amazonorder:20, shopify:15, quickbooks:15, twilio:30, stripe:15, facebook:20, instagram:15, pinterest:30, mailbox:15, helper:5, orderin:3}).forEach(([k, m]) => { if (guides[k]) guides[k].min = m; });
 
   // Pictures made in ChatGPT (art/guides/prompts.json). List an id here once its file is saved as art/guides/<id>.webp.
   const ART = ['cast', 'basics', 'mentors', 'mentor-margot', 'mentor-augustus', 'mentor-roscoe', 'role-staff', 'role-manager', 'role-owner', 'role-customer', 'group-docs', 'group-books', 'group-retail', 'group-connect', 'step-apply', 'step-terms', 'step-returns', 'step-coop'];

@@ -1,0 +1,16 @@
+api_version = "2026-10"
+uid = "1252151e-38b7-fd7d-3aae-142b929709d72a5824dd"
+
+[[extensions]]
+type = "ui_extension"
+name = "Customer order"
+handle = "customer-order"
+description = "Say or type what the customer wants: where to get it, price with shipping, margin, when it arrives, then read it back and save."
+
+[[extensions.targeting]]
+target = "pos.home.tile.render"
+module = "./src/Tile.jsx"
+
+[[extensions.targeting]]
+target = "pos.home.modal.render"
+module = "./src/Modal.jsx"

@@ -50,6 +50,8 @@ const ok = (c, m) => {
   });
   const page = await ctx.newPage();
   const errs = [];
+  // The Faire deadline text depends on today's date: pin the clock to two days after the Dec 4 delivery.
+  await page.clock.setFixedTime(new Date('2026-12-06T15:00:00'));
   page.on('pageerror', e => errs.push(e.message));
   page.on('console', m => {
     if (m.type() === 'error' && !/404|Failed to load resource|net::ERR/.test(m.text())) errs.push(m.text());

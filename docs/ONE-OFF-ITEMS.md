@@ -26,6 +26,22 @@ Tag code: `Q` + date + 4 digits (`Q2612170423`). Made on the device, so a tag ca
 Shopify already has the code, the app makes a new one and asks for a reprint. Old store numbers (0000000001-0000003101)
 are left alone.
 
+## Fill in from the photo (Dec 19 2026)
+
+Christian: Shopify's add-product screen asks for weight and everything else; "most of the time, that can be inferred from a
+picture and populated." So after the photo is taken, the app sends it to the photo reader (Edge Function `doc-import`, mode
+`newitem`, counted under the `shelf` daily limit of 250) and fills only the boxes the person left empty:
+
+- **Name** (most telling words first; says "style"/"about" unless a mark proves age or maker)
+- **Kind** (only one of the store's own kinds)
+- **Details** (material, marks it can read, rough size, visible condition; never value or rarity)
+- **Weight in pounds** (a guess, labelled so, with what it is based on; goes to Shopify as the inventory item's weight so
+  shipping rates can work, and into the import file as Variant Grams)
+
+It never guesses a price. The card under the photo links to eBay sold listings and Etsy for the item's name, lists up to
+three things to check by hand, and the cursor goes to Price. Settings has a switch to turn the automatic fill off; the
+"Fill in from photo" button still works. Turn on: redeploy `doc-import` and `shopify-sync` after merge.
+
 ## Printing: what to buy
 Shopify's own route (Retail Barcode Labels app + DYMO LabelWriter 550 or Zebra ZD220/ZD421) needs a **computer**: Shopify
 says the label app can't print from the iPad app, and DYMO Wireless doesn't work with it on iOS or Android

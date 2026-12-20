@@ -501,6 +501,12 @@
         'aria-label': 'Your question',
         placeholder: 'Type your question',
       });
+    // handed over by another screen (Guide me in Shopify POS: "Ask about this step")
+    if (A.askDraft) {
+      input.value = A.askDraft;
+      A.askDraft = '';
+      setTimeout(() => input.focus(), 50);
+    }
     // Round 11: the first tap on Ask didn't send. Tapping moved focus off the box, a waiting sync re-drew the screen,
     // and the click landed on a button that was gone. Keeping focus in the box on press stops that re-draw.
     const btn = h(

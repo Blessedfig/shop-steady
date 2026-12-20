@@ -1,0 +1,16 @@
+api_version = "2026-10"
+uid = "cd97faaf-6216-025a-64a0-b1b5073714e4c2d2e201"
+
+[[extensions]]
+type = "ui_extension"
+name = "Return or exchange guide"
+handle = "return-guide"
+description = "Before the return: what to tap for each item, where the money will go, and what to watch for. Ends on Shopify's own Refund."
+
+[[extensions.targeting]]
+target = "pos.order-details.action.menu-item.render"
+module = "./src/MenuItem.jsx"
+
+[[extensions.targeting]]
+target = "pos.order-details.action.render"
+module = "./src/Modal.jsx"

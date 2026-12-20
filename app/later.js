@@ -138,6 +138,8 @@
     'wantbook.js',
     'usedin.js',
     'oneoff.js',
+    'posguide-data.js',
+    'posguide.js',
     'intake-data.js',
     'intake.js',
     'stack.js',

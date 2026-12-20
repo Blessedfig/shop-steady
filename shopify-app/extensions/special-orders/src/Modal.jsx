@@ -1,0 +1,62 @@
+// "Special orders" inside Shopify POS: every customer order from ask to pickup, the ones that need someone first.
+// Red = a customer PAID a deposit and nobody placed the order (the mistake that costs a customer for good), or the date
+// they needed it has passed. Amber = late from the seller, here but nobody told them, not picked up.
+// One tap moves an order along: I ordered it (with the order number), It came in, I told them, Picked up. Money never
+// moves here: deposits and the rest of the price are rung in POS as usual.
+import '@shopify/ui-extensions/preact';
+import { render } from 'preact';
+import { useState, useEffect } from 'preact/hooks';
+import { call, NEXT, orderLine } from '../../../shared/api.js';
+
+export default async () => { render(<Modal />, document.body); };
+
+function Modal() {
+  const [t, setT] = useState(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState('');
+  const [refFor, setRefFor] = useState('');
+  const [ref, setRef] = useState('');
+  const token = () => shopify.session.getSessionToken();
+  async function load() { const r = await call(token, { action: 'track' }); if (r.error) setErr(r.error); else { setErr(''); setT(r); } }
+  useEffect(() => { load(); }, []);
+  async function go(o, to, extra) {
+    if (to === 'ordered' && refFor !== o.id) { setRefFor(o.id); setRef(o.ref || ''); return; }
+    setBusy(o.id + to);
+    const r = await call(token, Object.assign({ action: 'move', id: o.id, to }, extra || {}));
+    setBusy(''); setRefFor('');
+    if (r.error) { setErr(r.error); return; }
+    shopify.toast.show(to === 'picked' ? 'Done. Nice work.' : 'Saved');
+    load();
+  }
+  const open = (t && t.open) || [];
+  return (
+    <s-page heading="Special orders">
+      <s-scroll-box>
+        {err ? <s-banner tone="critical" heading={err} /> : null}
+        {!t && !err ? <s-text>Loading…</s-text> : null}
+        {t && !open.length ? <s-section heading="No open orders"><s-text>New ones come from the Customer order button or the app.</s-text></s-section> : null}
+        {open.map(o => (
+          <s-section heading={o.title}>
+            <s-stack direction="block" gap="small">
+              <s-text>{o.stageT + (orderLine(o) ? ' · ' + orderLine(o) : '')}</s-text>
+              {o.alarms.map(a => <s-banner tone={a.level === 'red' ? 'critical' : 'warning'} heading={a.t} />)}
+              {o.contact && (o.stage === 'here' || o.alarms.some(a => a.k === 'missed' || a.k === 'late' || a.k === 'pickup')) ? <s-text>{'Reach them: ' + o.contact}</s-text> : null}
+              {refFor === o.id ? (
+                <s-stack direction="block" gap="small">
+                  <s-text-field label="Order number from the seller (optional)" value={ref} onInput={e => setRef(e.currentTarget.value)} />
+                  <s-button variant="primary" loading={busy === o.id + 'ordered'} onClick={() => go(o, 'ordered', { ref })}>Save: ordered</s-button>
+                </s-stack>
+              ) : (
+                <s-stack direction="inline" gap="base">
+                  {(NEXT[o.stage] || []).filter(([to]) => !(to === 'paid' && (o.paid || !o.deposit))).map(([to, words], i) => (
+                    <s-button variant={i === 0 ? 'primary' : 'secondary'} loading={busy === o.id + to} disabled={!!busy} onClick={() => go(o, to)}>{words}</s-button>
+                  ))}
+                </s-stack>
+              )}
+            </s-stack>
+          </s-section>
+        ))}
+      </s-scroll-box>
+    </s-page>
+  );
+}

@@ -1,0 +1,13 @@
+{
+  "name": "downtown-stube-shopify",
+  "private": true,
+  "workspaces": ["extensions/*"],
+  "scripts": {
+    "dev": "shopify app dev",
+    "deploy": "shopify app deploy",
+    "check": "node ../tests/shopify-ext-test.js"
+  },
+  "devDependencies": {
+    "@shopify/cli": "^3"
+  }
+}
