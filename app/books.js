@@ -964,6 +964,7 @@
         h('a', { href: '#/equipment' }, 'Equipment'),
         h('a', { href: '#/loans' }, 'Loans and capital'),
         h('a', { href: '#/yearend' }, 'Year-end plan'),
+        h('a', { href: '#/household' }, 'Household money'),
         h('a', { href: '#/taxsum' }, 'Tax records'),
       ),
     );

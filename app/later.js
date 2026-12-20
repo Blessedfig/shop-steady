@@ -140,6 +140,7 @@
     'oneoff.js',
     'posguide-data.js',
     'posguide.js',
+    'household.js',
     'intake-data.js',
     'intake.js',
     'stack.js',
