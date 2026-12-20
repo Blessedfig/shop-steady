@@ -556,6 +556,9 @@
   // managers, counts on the week challenge, and the answer comes back in How we do it here.
   A.ownerAsk = (q, urgent, gap) => { // gap: the app had no answer for it (not counted against the person)
     q = String(q || '').trim(); if (!q) return false;
+    // council r82 (zv181 asked twice): the same question already waiting isn't added again, unless it's now needed today
+    const norm = x => String(x || '').replace(/^TODAY: /, '').trim().toLowerCase();
+    if (!urgent && A.knowMine && A.knowMine().some(a => !a.done && norm(a.q) === norm(q))){ toast('That one is already waiting on the owner\'s list. The answer shows up under My questions on I need the owner.'); return true; }
     if (A.knowAsk) A.knowAsk((urgent ? 'TODAY: ' : '') + q);
     if (A.runWeek && A.runWeek.logAsk) A.runWeek.logAsk(q, gap);
     if (A.pushOut) A.pushOut('ownerq', urgent ? 'Needed today' : 'A question for the owner', q.slice(0, 120), '#/teach');
@@ -622,13 +625,23 @@
       h('p',{class:'small'}, 'Forgot to clock in? ', h('button',{class:'linkbtn startfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.startFixText('') + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); startAt.focus(); }},'Ask the owner to fix my start time')),
       h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.')));
     const mine = A.knowMine ? A.knowMine().slice(0, 10) : [];
-    if (mine.length) v.append(h('section',{class:'card','aria-label':'My questions'}, h('h2',null,'My questions ('+mine.length+')'),
-      h('ul',{class:'list'}, mine.map(a => h('li',null, h('span',null,a.q), ' ', h('span',{class:'chip'+(a.done ? '' : ' amber')}, a.done ? 'Answered' : 'Waiting'),
-        a.done ? h('a',{class:'small',href:'#/knowhow'},' see the answer') : null)))));
+    // Round 39 (zv181, zv184, zv190; council r82): answers are seen here, so the Home tile stops saying "answer for you"
+    if (mine.length){ seeAnswers(mine);
+      v.append(h('section',{class:'card','aria-label':'My questions'}, h('h2',null,'My questions ('+mine.length+')'),
+      h('ul',{class:'list'}, mine.map(a => h('li',null, h('span',null,a.q), ' ', h('span',{class:'chip'+(a.done ? '' : ' amber')}, !a.done ? 'Waiting' : a.done === 'dismissed' ? 'Closed by the owner' : 'Answered'),
+        a.done && a.done !== 'dismissed' ? h('a',{class:'small',href:'#/know/'+a.done},' see the answer') : null))))); }
   }
   A.register({id:'frontdesk', name:'Front desk', what:'The everyday counter jobs in a few taps: customer pickups, checking in deliveries, and telling managers what ran out.', tiers:['staff','lead','manager','owner'],
     views:{ringup:{t:'Ring up a sale', ic:'🧾', render:ringup}, pickup:{t:'Customer pickup', ic:'🛍️', render:pickup}, checkin:{t:'Check in a delivery', ic:'📦', render:checkin}, out:{t:'We\'re out of…', ic:'📝', render:out}, cwant:{t:'Customer wants…', ic:'🙋', render:cwant, hidden:true}, needowner:{t:'I need the owner', ic:'✋', render:needowner}}});
 
+  // Answers already looked at (per person, on this device), so a new answer stands out on Home.
+  const seenKey = () => 'ss-asks-seen:'+A.me();
+  const seenIds = () => { try { return JSON.parse(localStorage.getItem(seenKey()) || '[]'); } catch(e){ return []; } };
+  function seeAnswers(mine){ const ids = mine.filter(a => a.done).map(a => a.id || a.at); try { localStorage.setItem(seenKey(), JSON.stringify(ids.slice(0, 50))); } catch(e){} }
+  // Round 39 (zv181, zv184, zv190; council r82): Home never said a question was waiting or answered.
+  A.badges.needowner = () => { const mine = A.knowMine ? A.knowMine() : []; if (!mine.length) return null;
+    const seen = seenIds(), fresh = mine.filter(a => a.done && !seen.includes(a.id || a.at)).length, wait = mine.filter(a => !a.done).length;
+    return fresh ? {t:'🔔 '+plural(fresh, 'answer for you', 'answers for you'), hot:true} : wait ? {t:plural(wait, 'question waiting', 'questions waiting')} : null; };
   // Counts on the Front desk tiles (shell.js): what is waiting behind each button.
   const plural = (n, one, many) => n+' '+(n === 1 ? one : many);
   A.badges.pickup = () => { const n = custs().reduce((t,c) => t + (c.orders||[]).filter(o => o.status === 'Arrived, customer told').length, 0);
