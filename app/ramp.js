@@ -297,7 +297,9 @@
       det.append(h('ul',{class:'ramptasks'}, x.ts.map(t => { const d = isDone(p, t), auto = !p.done[t.id] && d, self = !!t.auto && !t.visit && !d;
         return h('li',{class:d ? 'done' : null},
           h('input',{type:'checkbox',checked:d,disabled:auto || self,'aria-label':(d ? 'Done: ' : self ? 'Ticks itself when done: ' : 'Mark done: ')+t.t,onchange:e => { tick(p, t.id, e.target.checked); A.route(); }}),
-          h('div',null, h('b',null, t.t), h('p',{class:'small muted'}, t.why, t.min ? ' About '+t.min+' min.' : '', auto ? ' Done in the app.' : self ? ' Ticks itself when you finish it.' : '')),
+          h('div',null, h('b',null, t.t), h('p',{class:'small muted'}, t.why, t.min ? ' About '+t.min+' min.' : '', auto ? ' Done in the app.' : self ? ' Ticks itself when you finish it.' : ''),
+            // council r99: what ticked it (or why not yet), said on the job itself
+            (() => { let w = ''; try { w = t.autoSay ? t.autoSay(ctx(p)) : ''; } catch(e){} return w ? h('p',{class:'small autosay'}, w) : ''; })()),
           t.href && t.href !== '#/home' && !d ? h('a',{class:'btn ghost sm',href:t.href}, 'Go') : null); })));
       v.append(det);
     });

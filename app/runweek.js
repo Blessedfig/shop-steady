@@ -41,6 +41,16 @@
   const okc = c => /@/.test(c || '') || String(c || '').replace(/\D/g, '').length >= 7;
   const orderSaved = c => ((S().wants || {}).list || []).some(x => x.site === S().site && first(x.by) === first(c.who) && x.status !== 'declined' && x.status !== 'removed' && !x.hold && (x.via === 'order request' || +x.paid > 0 || !!x.needBy || (x.text && x.name && okc(x.contact))));
   // Round 41 (6 bots, council r86): a counter request with the title, name and a real phone or email is taking an order too.
+  // Round 47 (zv222, zv219; council r99): the tick said nothing about what ticked it, so a quick request read as a full
+  // order, and a tick that went away gave no reason. The job now says which request ticked it, how many full orders
+  // (needed-by date and deposit) count toward the Day 4 check, and why it is not ticked.
+  const mineW = c => ((S().wants || {}).list || []).filter(x => x.site === S().site && first(x.by) === first(c.who) && x.status !== 'declined' && x.status !== 'removed' && !x.hold);
+  const isOrd = x => x.via === 'order request' || +x.paid > 0 || !!x.needBy || (x.text && x.name && okc(x.contact));
+  const orderSay = c => { const L = mineW(c), hit = L.find(isOrd), full = L.filter(x => x.needBy && +x.paid > 0).length, nm = x => String(x.text || '').slice(0, 40) + (x.name ? ' · ' + x.name : '');
+    const fullLine = ' Full orders for the Day 4 check (needed-by date and deposit): ' + Math.min(full, 3) + ' of 3.';
+    if (hit) return 'Ticked by your saved request: ' + nm(hit) + '.' + (hit.needBy && +hit.paid > 0 ? '' : ' Needed-by date and deposit not added yet: use the order form.') + fullLine;
+    const near = L.find(x => x.text);
+    return near ? 'Not ticked yet: your request ' + nm(near) + ' has no ' + (!near.name && !okc(near.contact) ? 'customer name or phone' : !near.name ? 'customer name' : 'phone') + ' now. Add it on Customer pickup.' : ''; };
   const roomDone = id => c => { const r = ((c.plan.wk || {}).rooms || {})[id]; return !!(r && r.at); };
   const T = (id, t, why, href, min, o) => Object.assign({ id, t, why, href, min }, o || {});
 
@@ -79,7 +89,7 @@
       tasks: [
         T('wsvc', 'Customer service', 'How we greet, help and say no kindly.', '#/course/service', 4, { auto: trained('service') }),
         T('wso', 'Special orders and pickups', 'Ordering something in for someone, and handing it over.', '#/course/specialorders', 4, { auto: trained('specialorders') }),
-        T('wwant', 'Take an order for a customer', 'Needed-by date first, then the fast way and the good-deal way. This ticks when you save the order.', '#/wantbook', 10, { auto: orderSaved }),
+        T('wwant', 'Take an order for a customer', 'Needed-by date first, then the fast way and the good-deal way. This ticks when you save the order.', '#/wantbook', 10, { auto: orderSaved, autoSay: orderSay }),
         T('whelp', 'Help 10 customers find something', 'Tap "Helped a customer" each time on the challenge page.', '', 0, { auto: c => helpedTotal(c.plan) >= 10 }),
       ] },
     { t: 'Money and reorders', say: ['margot', 'One sentence: what came in, what went out, and whether today beat last week. That\'s the whole daily money job. The rest is detail.'],
