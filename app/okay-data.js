@@ -15,13 +15,13 @@
       'A reorder OK puts the lines on that vendor\'s draft order. You still send the order yourself.',
       'Changed your mind? Show the last 7 days and tap Undo.'],
     numbers:[['What Claude changes by itself', 'Nothing: it drafts, a person taps OK'], ['Arrivals and reorder drafts', 'Free (plain checks, no AI)'],
-      ['Reading one receipt email', 'About a tenth of a cent (Claude Haiku)'], ['Monthly cap (owner sets it)', '$25 to start; it stops at the cap']],
+      ['Reading one receipt email', 'About a tenth of a cent (Claude Haiku)'], ['Monthly AI included in the plan', '$15 (the owner can set lower); at the limit each helper switches to by hand until the 1st']],
     roles:{lead:'Check in the boxes Claude says have likely arrived, and tell the special-order customers.', manager:'OK the reorder drafts and the expenses from receipt emails; fix the numbers that are off.',
-      owner:'Set the monthly cap and which nightly jobs run, send the surest Shopify fixes, and glance at the log now and then.'},
+      owner:'Set the monthly AI limit (up to what the plan includes) and which nightly jobs run, send the surest Shopify fixes, and glance at the log now and then.'},
     deep:[
       {t:'Why it drafts instead of doing', p:['Claude reads vendor emails and receipts that other people wrote. A sentence in one of them could try to steer it. So it only fills fixed fields (a count, an amount, a category), every field is checked again by plain code, and a person taps OK before anything lands. The email is treated as data, never as instructions.']},
       {t:'Why some of it is free', p:['Boxes that have likely arrived and what to reorder are simple rules on the store\'s own records (shipped 3+ days ago and not checked in; sold in 30 days, down to 1, not on order). No AI is needed, so they cost nothing. Claude is used only where reading is the hard part: receipt emails.']},
-      {t:'What the cap does', p:['Each time Claude reads an email, the app writes down what it cost. Before the next one it checks what is left of the owner\'s monthly cap; at the cap it stops and says so in the log, and starts again next month.']}],
+      {t:'What the limit does', p:['Your plan pays for Claude; you never need a key or get a Claude bill. Every time any AI helper in the app runs, the app writes down what it cost. Before the next one it checks what is left of this month\'s amount; at the limit each helper switches to its by-hand way and starts again on the 1st.']}],
     ev:[['OWASP\'s guidance for AI agents: give an agent the minimum tools and permissions, and "require a human to approve high-impact actions before they are taken."', 'OWASP Top 10 for LLM Applications 2025, LLM06', null, 'official'],
       ['Indirect prompt injection happens "when an LLM accepts input from external sources, such as websites or files"; mark untrusted content and keep a human in the loop for privileged operations.', 'OWASP Top 10 for LLM Applications 2025, LLM01', null, 'official'],
       ['AI council, Dec 20 2026: all 8 AIs (ChatGPT, Claude, Gemini, Perplexity, Grok, Copilot, Le Chat, DeepSeek) said the AI should draft and a person approve, with an action log and a cost cap.', 'Downtown Stube AI council run, Dec 20 2026', null, 'thin']],
@@ -33,13 +33,13 @@
   L.deep.push({t:'The research behind it', list:L.ev.map(([f, who, , st]) => f + ' (' + who + '; ' + (ST[st] || st).toLowerCase() + ')')});
   B.learnAt = Object.assign(B.learnAt || {}, {okay:['okay']});
   window.SSBackroomLearn = Object.assign(window.SSBackroomLearn || {}, {'lesson:okay': {
-    exec:['Claude drafts overnight: boxes that have likely arrived, reorder lists, expenses from receipt emails.','Nothing happens until a person taps OK; change a number first if it\'s off.','Every step is logged and an OK can be undone for 7 days.','The owner sets a monthly cap; arrivals and reorders are free.'],
+    exec:['Claude drafts overnight: boxes that have likely arrived, reorder lists, expenses from receipt emails.','Nothing happens until a person taps OK; change a number first if it\'s off.','Every step is logged and an OK can be undone for 7 days.','The plan includes a monthly amount of AI (the owner can set it lower); arrivals and reorders are free.'],
     simple:[{t:'Open Waiting for your OK.'},{t:'Read the Why line.'},{t:'Fix a number if it\'s wrong.'},{t:'Tap OK or No.'},{t:'Changed your mind? Undo.'}]}});
 
   // the owner's one-time setup, with the other connection guides
   const G = window.SSGuideData;
   if (G && G.guides) G.guides.oklist = {group:'connect', ic:'✅', name:'Waiting for your OK (Claude\'s nightly drafts)',
-    what:'Turns on the nightly drafts: boxes that have likely arrived and reorder drafts (free), and expenses read from receipt emails by Claude (inside a monthly cap you set).',
+    what:'Turns on the nightly drafts: boxes that have likely arrived and reorder drafts (free), and expenses read from receipt emails by Claude (inside the AI your plan includes).',
     steps:['In the SQL editor, run supabase/go-live-everything.sql again (it adds the OK list, the log and the cap; running it again is safe). GitHub does this by itself on a merge once its secrets are set.',
       'Deploy the claude-nightly function: Actions > Deploy Supabase functions > Run workflow (it goes up with "Verify JWT" off; it checks the timer\'s key or the owner\'s sign-in itself).',
       {t:'Check the Anthropic key is in Supabase secrets (the mailbox and receipt reader already use it).', path:['supabase.com','Your project','Edge Functions','Secrets','ANTHROPIC_API_KEY']},

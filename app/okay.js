@@ -38,7 +38,7 @@
     const s = S();
     if (!s.okDemo){
       const t = new Date(), ago = n => isoDay(new Date(t.getTime() - n * 864e5));
-      s.okDemo = {cap:25, jobs:{arrivals:true, reorder:true, receipts:true}, spent:0.42, calls:31, log:[], items:[
+      s.okDemo = {cap:15, jobs:{arrivals:true, reorder:true, receipts:true}, spent:0.42, calls:31, log:[], items:[
         {id:1, job:'arrivals', min_rank:2, status:'waiting', confidence:'medium', made_at:t.toISOString(), title:'Box from Penguin Random House (PO-1042) has likely arrived (sample)',
           detail:'Shipped ' + day(ago(4)) + ' by UPS. Check it in when it\'s here. Special order for: Pat (sample). Tell them once it\'s checked in.', why:'It shipped 3 or more days ago and the order isn\'t checked in yet.',
           sources:[{t:'Shipping notice from Penguin Random House', href:'#/allin'}], payload:{po_number:'PO-1042', href:'#/receiving'}},
@@ -95,7 +95,7 @@
     if (error){ toast(words(error.message)); return false; }
     return true;
   }
-  const PLAN_DEMO = 25; // the AI a plan includes each month in the demo (live: ok_settings.plan_usd, set by us)
+  const PLAN_DEMO = 15; // the AI a plan includes each month in the demo (live: ok_settings.plan_usd, set by us)
   const WORDS = {'over-plan':'That is more than your plan includes. Your plan pays for the AI up to its amount; a lower cap is fine.', 'already-sent':'That order was already sent to the vendor, so it can\'t come off here. Change it with the vendor.', 'too-old':'Undo works for 7 days.',
     'manager-only':'That needs the Store manager level or higher.', 'lead-only':'That needs the Shift lead level or higher.', 'nothing-to-add':'Every count is 0, so nothing would be added. Tap No instead.',
     'already-ok':'Someone already said OK to this one.', 'already-no':'Someone already said No to this one.', 'not-in-draft':'Only titles in Claude\'s draft can be added here.'};

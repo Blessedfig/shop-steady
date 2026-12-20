@@ -6095,7 +6095,7 @@ grant execute on function public.buying_sold(int) to authenticated;
 
 create table if not exists public.ok_settings (
   id         int primary key default 1 check (id = 1),
-  cap_usd    numeric(8,2) not null default 25 check (cap_usd between 0 and 500),
+  cap_usd    numeric(8,2) not null default 15 check (cap_usd between 0 and 500),
   jobs       jsonb not null default '{"arrivals":true,"reorder":true,"receipts":true}'::jsonb,
   updated_at timestamptz not null default now(),
   updated_by text
@@ -6104,7 +6104,7 @@ insert into public.ok_settings (id) values (1) on conflict (id) do nothing;
 -- The AI this store's plan pays for each month (Dec 20 2026: we supply Claude, priced into the subscription, so stores
 -- never need their own key). Set by us with the server key or SQL, never from the app; the owner's cap_usd can only be
 -- the same or lower. Every AI call in every Edge Function checks it (supabase/functions/_shared/aimeter.mjs).
-alter table public.ok_settings add column if not exists plan_usd numeric(8,2) not null default 25 check (plan_usd between 0 and 500);
+alter table public.ok_settings add column if not exists plan_usd numeric(8,2) not null default 15 check (plan_usd between 0 and 500);
 alter table public.ok_settings enable row level security;
 revoke all on public.ok_settings from anon, authenticated;
 

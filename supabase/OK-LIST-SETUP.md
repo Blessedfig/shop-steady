@@ -17,7 +17,7 @@ Decided Dec 20 2026 after the AI council (8 AIs); Christian said "ok" to buildin
 2. Deploy `supabase/functions/claude-nightly` with Verify JWT **off** (the go-live workflow does this). It checks the
    timer's `x-sync-key` or the owner's sign-in itself.
 3. `ANTHROPIC_API_KEY` must be in the function secrets (already there for mailbox/doc-import). Optional `OK_MODEL`.
-4. In the app: Today > Waiting for your OK > Owner: cap and nightly jobs. Set the cap (default $25), tap
+4. In the app: Today > Waiting for your OK > Owner: AI limit and nightly jobs. Set the limit (up to the plan amount, $15), tap
    "Run tonight's checks now".
 
 ## Rules it keeps
@@ -35,7 +35,7 @@ one `ANTHROPIC_API_KEY` secret and goes through `supabase/functions/_shared/aime
 - Before each call it checks `ok_budget()`. Under $0.02 left this month, no call goes out and the function answers
   `ai-cap`; the app remembers that for the month and every screen uses its by-hand way (the same one "No AI" uses).
 - After each call it records model, tokens, web searches and dollars in `ai_spend`.
-- `ok_settings.plan_usd` is what the store's plan pays for each month (default $25). Only we set it (SQL or the server
+- `ok_settings.plan_usd` is what the store's plan pays for each month (default $15, the $49 plan; Christian Dec 20). Only we set it (SQL or the server
   key); the owner's limit on this screen can be the same or lower, never higher.
 
 Set a store's plan amount: `update public.ok_settings set plan_usd = 15 where id = 1;`

@@ -57,7 +57,7 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
 
     // owner: cap and switches
     await setTier('owner'); await go('#/home'); await go('#/okay'); t = await main();
-    if (!t.includes('Owner: AI limit and nightly jobs') || !t.includes('Your plan includes $25.00 of AI') || !t.includes('Run tonight')) bad(label + ' owner switches missing'); else ok(label + ': owner gets the cap and nightly switches');
+    if (!t.includes('Owner: AI limit and nightly jobs') || !t.includes('Your plan includes $15.00 of AI') || !t.includes('Run tonight')) bad(label + ' owner switches missing'); else ok(label + ': owner gets the cap and nightly switches');
     const lesson = await p.evaluate(() => !!(window.SSBasicsData && SSBasicsData.lessons.okay && SSGuideData.guides.oklist && SSWhy.screens.okay));
     if (!lesson) bad(label + ' lesson/guide/why missing'); else ok(label + ': lesson, guide and why line are there');
     await p.screenshot({path:path.join(OUT, 'okay-' + label + '.png'), fullPage:true});

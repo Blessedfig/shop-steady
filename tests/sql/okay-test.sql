@@ -118,8 +118,8 @@ do $$ declare rid bigint; i jsonb; s jsonb; begin
   if (s -> 'budget' ->> 'spent')::numeric <> 0 or (s -> 'budget' ->> 'calls')::int <> 1 then raise exception 'budget: %', s; end if;
   begin perform public.ok_settings_set('{"cap":9000}'); raise exception 'took a huge cap'; exception when others then if sqlerrm !~ 'bad-cap' then raise; end if; end;
   -- the plan pays for its AI (plan_usd, set by us); the owner can lower the cap but never raise it past the plan
-  begin perform public.ok_settings_set('{"cap":26}'); raise exception 'cap above the plan'; exception when others then if sqlerrm !~ 'over-plan' then raise; end if; end;
-  if (public.ok_settings_get() ->> 'plan')::numeric <> 25 then raise exception 'plan amount not shown'; end if;
+  begin perform public.ok_settings_set('{"cap":16}'); raise exception 'cap above the plan'; exception when others then if sqlerrm !~ 'over-plan' then raise; end if; end;
+  if (public.ok_settings_get() ->> 'plan')::numeric <> 15 then raise exception 'plan amount not shown'; end if;
   if (public.ok_run_now() ->> 'reorder')::int <> 0 then raise exception 'reorder ran while switched off'; end if;
 end $$;
 -- a smaller plan wins over a bigger owner cap: the meter's "left" uses the lower of the two
