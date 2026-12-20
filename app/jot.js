@@ -249,6 +249,17 @@
           : '') +
         (A.sameCustomer && A.sameCustomer(W()[0]).length
           ? ' This customer already had a request saved: if it is the same one, remove one there.'
+          : '') +
+        // council r88: a different book for the same customer is no duplicate, just say what else they have
+        (A.alsoForCustomer && A.alsoForCustomer(W()[0]).length
+          ? ' ' +
+            (W()[0].name || 'This customer') +
+            ' also has: ' +
+            A.alsoForCustomer(W()[0])
+              .slice(0, 3)
+              .map(y => y.text)
+              .join('; ') +
+            '.'
           : ''),
     );
     return s;
