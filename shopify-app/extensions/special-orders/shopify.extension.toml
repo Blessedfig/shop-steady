@@ -1,4 +1,5 @@
 api_version = "2026-10"
+uid = "bcabed5d-194c-61d9-653a-33ad34a2b85064ef0d70"
 
 [[extensions]]
 type = "ui_extension"

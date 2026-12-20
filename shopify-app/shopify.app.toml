@@ -11,6 +11,9 @@ embedded = true
 # Same as supabase/functions/shopify-auth (that function does the install and keeps the token).
 scopes = "read_products,write_products,read_inventory,write_inventory,read_orders,read_returns,read_locations,read_shopify_payments_accounts,read_shopify_payments_payouts,read_publications,write_publications,read_customers,write_customers,read_discounts,write_discounts"
 
+[webhooks]
+api_version = "2026-10"
+
 [auth]
 redirect_urls = [ "https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/shopify-auth" ]
 
@@ -18,4 +21,3 @@ redirect_urls = [ "https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/shopify
 embedded = false
 
 [build]
-include_config_on_deploy = true
