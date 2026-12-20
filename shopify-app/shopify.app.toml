@@ -18,6 +18,6 @@ api_version = "2026-10"
 redirect_urls = [ "https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/shopify-auth" ]
 
 [pos]
-embedded = false
+embedded = true
 
 [build]
