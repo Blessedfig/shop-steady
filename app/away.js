@@ -72,6 +72,8 @@
   const owner = () => AW().who || 'The owner';
   const inCharge = () => AW().charge || 'the person in charge';
   const fmtLim = (k, v) => k === 'discount' ? v+'%' : money(+v || 0);
+  // Round 42 (zv200, council r87): Saved by you today showed a 12% discount as "$12.00". One way to show a decision's amount.
+  A.fmtSitAmt = (sit, v) => fmtLim((R.SITUATIONS.find(s => s[0] === sit) || [])[4], v);
   let pick = null, jump = false;
 
   // A return asks about the real case first: condition, how long ago, receipt (round 4 bots: the refund answer only

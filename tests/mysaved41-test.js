@@ -33,7 +33,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/📝 Saved by you today \(2: 1 question, 1 decision\)/.test(await page.locator('main').innerText()), 'the Home count includes the owner question and the refund decision');
   await page.evaluate(() => { SSApp.route = window.__route; location.hash = '#/jot/mine'; SSApp.route(); }); await page.waitForTimeout(700);
   const t = await page.locator('main').innerText();
-  ok(/Questions to the owner today \(1\)/.test(t) && /bathroom sink drips/.test(t) && /Decisions you wrote down today \(1\)/.test(t) && /\$18\.00 · Unopened, receipt/.test(t), 'the page lists both, with links to where they live');
+  ok(/Questions to the owner today \(1\)/.test(t) && /bathroom sink drips/.test(t) && /Decisions you wrote down today \(1\)/.test(t) && /\$18\.00 · .+ · Unopened, receipt/.test(t), 'the page lists both, with links to where they live');
   ok(/No customer requests saved by you today/.test(t) && !/Nothing saved by you today yet/.test(t), 'and does not say "nothing saved"');
   await page.evaluate(() => { SSApp.route = () => { document.querySelector('main').replaceChildren(SSApp.quickJot()); }; SSApp.route(); }); await page.waitForTimeout(300);
   const box = page.locator('input[aria-label="A customer wants"]').first();

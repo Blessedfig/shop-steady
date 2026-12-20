@@ -1345,7 +1345,9 @@
                       h(
                         'li',
                         null,
-                        (x.amt ? '$' + (+x.amt).toFixed(2) + ' · ' : '') + (x.note || x.sit),
+                        (x.amt ? (A.fmtSitAmt ? A.fmtSitAmt(x.sit, x.amt) : '$' + (+x.amt).toFixed(2)) + ' · ' : '') +
+                          ((A.situationInfo && (A.situationInfo(x.sit) || {}).t) || x.sit) +
+                          (x.note ? ' · ' + x.note : ''),
                         h(
                           'span',
                           { class: 'small muted' },
