@@ -682,11 +682,26 @@
       });
     return { cost: r2(cost), sales: r2(sales), margin: sales ? (sales - cost) / sales : null, unknown };
   }
+  // A line that names no book yet ("two more", "dad book", "something for my niece"). Dec 19 2026 counter lesson: a paid
+  // list ended with "two more + dad book" that nobody pinned down before the customer left, so it could not be ordered.
+  const VAGUE_RE =
+    /^(?:and\s+|plus\s+|\+\s*)?(?:(?:one|two|three|four|five|a few|a couple|couple|some|\d+)\s+more(?:\s+(?:books?|copies|of\s+(?:those|these|them)|for\b.*))?$|another\s+(?:one|book)$|(?:something|anything)(?:\s+(?:for|like|about|else|similar)\b.*)?$|(?:a\s+)?(?:book|gift|present)\s+for\b|(?:a\s+|the\s+)?(?:dad|mom|grandpa|grandma|kid|kids|son|daughter|wife|husband|niece|nephew)(?:'s)?\s+(?:book|gift|one)\b|tbd\b|\?+$)/i;
+  function isVague(l) {
+    if (!l || l.isbn) return false;
+    const t = String(l.ask || l.title || '').trim();
+    return !t || VAGUE_RE.test(t);
+  }
   // What has to be true before the owner can place a vendor's order.
   function problems(l, set) {
     const out = [],
       c = chan(set, l.ch),
       mg = marginOf(l, set);
+    if (isVague(l))
+      out.push(
+        '"' +
+          (l.ask || l.title || l.raw || '') +
+          '" is not a book yet: ask the customer which title before they leave.',
+      );
     if (blocked(c.t)) out.push(blocked(c.t));
     else if (!c.open)
       out.push(
@@ -834,6 +849,7 @@
     parseList,
     parseLine,
     expandSeries,
+    isVague,
     fromSheet,
     sheets,
     totals,

@@ -337,5 +337,21 @@ ok(
   );
 }
 
+// Dec 19 counter lesson: a line that names no book must be pinned down before the customer leaves
+{
+  const v = L.parseList(
+    'Sweetest Fig\ntwo more\ndad book\nsomething for my niece\nThe Farmer\nOne More Thing\nAnother Country\nSomething Wicked This Way Comes\nAnything Is Possible',
+  );
+  const vague = v.filter(L.isVague).map(l => l.ask);
+  ok(
+    vague.length === 3 && vague.includes('two more') && vague.includes('dad book'),
+    'vague lines are caught (' + vague.join(' | ') + ')',
+  );
+  ok(
+    !v.some(l => /One More Thing|Another Country|Farmer|Wicked|Possible/.test(l.ask) && L.isVague(l)),
+    'real titles are not called vague',
+  );
+}
+
 console.log(fails ? fails + ' FAILED' : 'All passed');
 process.exit(fails ? 1 : 0);
