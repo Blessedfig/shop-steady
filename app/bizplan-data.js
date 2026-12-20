@@ -202,7 +202,7 @@
     ['Property condition report, for larger loans', 'Repairs due now, within a year, and over about 12 years.', 'pca'],
     ['Insurance with the lender named on it', 'Proof the building is covered at replacement cost.'],
     ['Leases and rent roll for any apartments or tenants', 'Rental income can help cover the payment.'],
-    ['How much of the building the business uses', 'SBA building loans need the business to use at least 51% of an existing building.', 'sba504'],
+    ['How much of the building the business uses', 'SBA building loans need the business to use at least 51% of an existing building. A shop below and apartments above may not qualify: ask a Certified Development Company (CDC) in your state, and keep a bank or state-backed loan as the fallback.', 'sba504'],
     ['Down payment', 'SBA 504: usually 10%, 15% for a business 2 years old or less.', 'sba504']
   ];
   // What an investor asks about a building.
@@ -286,7 +286,7 @@
       now:'A roof doesn\'t fail on a schedule you pick. Write down the dates of the big things, and a $20,000 surprise turns into a $150 a month line.',
       tip:'List each big system with the year it was done and its typical life. Divide the replacement cost by the years left: that is what to set aside each month.',
       short:['Every building has a few big parts that wear out: the roof, heating and cooling, the water heater, the electrical panel, pipes, windows and mortar. Each has a typical life (a flat roof about 20 years, a water heater 6 to 12). If you know when each was last done, you know roughly when each comes due, and you can save for it instead of borrowing in a hurry.',
-        'When the building is part of a loan, the lender checks the same things: an appraisal, title, an environmental review, insurance at replacement cost, and for bigger loans a property condition report that sorts repairs into now, this year, and the next 12 years. SBA building loans need the business to use at least 51% of the building, with about 10% down (15% for a business 2 years old or less).'],
+        'When the building is part of a loan, the lender checks the same things: an appraisal, title, an environmental review, insurance at replacement cost, and for bigger loans a property condition report that sorts repairs into now, this year, and the next 12 years. SBA building loans need the business to use at least 51% of the building, with about 10% down (15% for a business 2 years old or less). With apartments upstairs, the rentals may count against that 51%, so ask a CDC before you plan around a 504.'],
       steps:[{t:'Open Your building.', href:'#/building'},
         'Pick own or rent, and fill in size, value, taxes and insurance.',
         'For each system, type the year it was last done and what it would cost to replace. Leave a guess blank rather than invent one.',

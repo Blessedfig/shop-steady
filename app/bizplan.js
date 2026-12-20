@@ -79,7 +79,10 @@
     const done = f.filter(o => String(get(o.x) || '').trim());
     return {total:f.length, done:done.length, missing:f.filter(o => !String(get(o.x) || '').trim())};
   }
-  const PURE = {project, byMonth, irr, revShare, equityCost, reserve, needed};
+  // A hire: the new costs by year with and without it (it starts in year `from`), and the extra monthly sales that pay for it.
+  function withHire(extra, hire, from){ return [0, 1, 2].map(i => (+(extra || [])[i] || 0) + (hire > 0 && i + 1 >= (from || 1) ? +hire : 0)); }
+  const hireSales = (hire, margin) => hire > 0 && margin > 0 ? r2(hire / 12 / margin) : null;
+  const PURE = {project, byMonth, irr, revShare, equityCost, reserve, needed, withHire, hireSales};
   if (!W.SSApp || !W.document){ W.SSBizPlan = PURE; if (typeof module !== 'undefined') module.exports = PURE; return; }
 
   // ---------- the screens ----------
@@ -242,9 +245,14 @@
           x.addEventListener('change', () => { p.extra[i] = Math.max(0, +x.value || 0); save(); tbl(); }); return h('label', {class:'small lr-numl'}, 'New costs, year ' + (i + 1), x); };
         const inf = h('input', {type:'number', min:'0', max:'15', step:'0.5', value:String(p.infl), class:'lr-nin', 'aria-label':'Running costs rise, % a year'});
         inf.addEventListener('change', () => { p.infl = Math.max(0, Math.min(15, +inf.value || 0)); save(); tbl(); });
+        const hi = h('input', {type:'number', inputmode:'numeric', min:'0', step:'1000', value:p.hire || '', placeholder:'0', class:'lr-in', 'aria-label':'A hire: yearly cost with taxes'});
+        hi.addEventListener('change', () => { p.hire = Math.max(0, +hi.value || 0); save(); tbl(); });
+        const hy = h('select', {'aria-label':'The hire starts in'}, ...[1, 2, 3].map(y => h('option', {value:String(y), selected:(p.hireYr || 1) === y}, 'Year ' + y)));
+        hy.onchange = () => { p.hireYr = +hy.value; save(); tbl(); };
         const tb = h('div', {class:'lr-scroll'}), note = h('p', {class:'small', role:'status'});
         function tbl(){
-          const rs = project(base, {g:p.g, extra:p.extra, infl:p.infl, loanYear:n.pay ? n.pay * 12 : 0}), m1 = byMonth(rs[0].sales, n.months);
+          const opt = x => ({g:p.g, extra:x, infl:p.infl, loanYear:n.pay ? n.pay * 12 : 0});
+          const rs = project(base, opt(withHire(p.extra, p.hire, p.hireYr))), m1 = byMonth(rs[0].sales, n.months), no = p.hire > 0 ? project(base, opt(p.extra)) : null;
           fill(tb, h('table', {class:'lr-num bp-ptable'}, h('thead', null, h('tr', null, h('th', null, ''), h('th', null, 'Last year'), ...rs.map(r => h('th', null, 'Year ' + r.y)))),
             h('tbody', null,
               h('tr', null, h('td', null, 'Sales'), h('td', {class:'num'}, usd(n.sales)), ...rs.map(r => h('td', {class:'num'}, usd(r.sales)))),
@@ -252,15 +260,18 @@
               h('tr', null, h('td', null, 'Running costs'), h('td', {class:'num'}, usd(n.sales - (n.cogs || 0) - n.profit)), ...rs.map(r => h('td', {class:'num'}, usd(r.opex)))),
               h('tr', {class:'sub'}, h('td', null, 'Profit'), h('td', {class:'num'}, usd(n.profit)), ...rs.map(r => h('td', {class:'num'}, usd(r.profit)))),
               h('tr', null, h('td', null, 'Loan payments' + (n.pay ? ' (with the new loan)' : '')), h('td', {class:'num'}, usd(n.debtYear)), ...rs.map(r => h('td', {class:'num'}, usd(r.ds)))),
-              h('tr', {class:'sub'}, h('td', null, 'Coverage'), h('td', {class:'num'}, n.debtYear ? cov((n.profit + n.interest + n.dep) / n.debtYear) : '—'), ...rs.map(r => h('td', {class:'num'}, cov(r.dscr))))))),
+              h('tr', {class:'sub'}, h('td', null, 'Coverage'), h('td', {class:'num'}, n.debtYear ? cov((n.profit + n.interest + n.dep) / n.debtYear) : '—'), ...rs.map(r => h('td', {class:'num'}, cov(r.dscr)))),
+              no ? h('tr', null, h('td', null, 'Coverage without the hire'), h('td', {class:'num'}, ''), ...no.map(r => h('td', {class:'num'}, cov(r.dscr)))) : null))),
             h('details', {class:'small'}, h('summary', null, 'Year 1 by month (shaped like ' + (n.months && n.months.filter(x => x && x.sales != null).length === 12 ? 'last year' : 'equal months: no full year in the books yet') + ')'),
               h('div', {class:'lr-scroll'}, h('table', {class:'lr-num'}, h('tbody', null, ...['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].map((mn, i) => h('tr', null, h('td', null, mn), h('td', {class:'num'}, usd(m1[i]))))))));
           const low = rs.filter(r => r.dscr != null && r.dscr < 1.25), neg = rs.find(r => r.profit < 0), big = p.g.some(g => g > 15);
           fill(note, low.length ? '⚠ Coverage under 1.25 in year ' + low.map(r => r.y).join(', ') + '. A lender will ask how; borrow less, longer, or grow first.' : rs.some(r => r.dscr != null) ? '✓ Coverage stays at 1.25 or more in all three years.' : '',
-            neg ? ' A loss in year ' + neg.y + ': say why and how it turns.' : '', big ? ' Growth over 15% a year needs a clear reason in "What the projection assumes".' : '');
+            neg ? ' A loss in year ' + neg.y + ': say why and how it turns.' : '', big ? ' Growth over 15% a year needs a clear reason in "What the projection assumes".' : '',
+            p.hire > 0 && n.cogs != null && n.sales ? ' The hire pays for itself once sales run about ' + usd(hireSales(p.hire, 1 - n.cogs / n.sales)) + ' a month above today (its cost ÷ your ' + pct(1 - n.cogs / n.sales) + ' margin). Plan it for when sales get there, and show a lender both coverage lines.' : '');
         }
         fill(box, h('h3', null, 'Your projection'), h('p', {class:'small muted'}, 'From last year\'s books. Cost of goods keeps its share of sales; running costs rise ' + p.infl + '% a year unless you change it. Readers trust a modest, explained guess.'),
-          h('div', {class:'grid'}, sl(0), sl(1), sl(2)), h('div', {class:'row'}, ex(0), ex(1), ex(2), h('label', {class:'small lr-numl'}, 'Running costs rise, % a year', inf)), tb, note);
+          h('div', {class:'grid'}, sl(0), sl(1), sl(2)), h('div', {class:'row'}, ex(0), ex(1), ex(2), h('label', {class:'small lr-numl'}, 'Running costs rise, % a year', inf)),
+          h('div', {class:'row'}, h('label', {class:'small lr-numl'}, 'Planning a hire? Yearly cost with taxes', hi), h('label', {class:'small lr-numl'}, 'Starts in', hy)), tb, note);
         tbl();
       }
       draw(); return box;
@@ -342,11 +353,13 @@
       const fields = s.fields.filter(x => !x.aud || x.aud.includes(m.aud)), facts = s.auto.flatMap(k => auto(k, n, m.aud)).filter(x => !/not filled|No sales numbers|Set the amount|aren't dated|Name the store|sets your numbers/.test(x.t));
       const extra = [];
       if (s.id === 'financials' && n.sales != null && n.profit != null){
-        const rs = project({sales:n.sales, cogs:n.cogs, profit:n.profit, interest:n.interest, dep:n.dep, debtYear:n.debtYear}, {g:m.proj.g, extra:m.proj.extra, infl:m.proj.infl, loanYear:n.pay ? n.pay * 12 : 0});
+        const pb = {sales:n.sales, cogs:n.cogs, profit:n.profit, interest:n.interest, dep:n.dep, debtYear:n.debtYear}, po = x => ({g:m.proj.g, extra:x, infl:m.proj.infl, loanYear:n.pay ? n.pay * 12 : 0});
+        const rs = project(pb, po(withHire(m.proj.extra, m.proj.hire, m.proj.hireYr))), noH = m.proj.hire > 0 ? project(pb, po(m.proj.extra)) : null;
         extra.push(h('table', null, h('thead', null, h('tr', null, h('th', null, ''), h('th', null, 'Last year'), ...rs.map(r => h('th', null, 'Year ' + r.y)))),
           h('tbody', null, ...[['Sales', n.sales, 'sales'], ['Gross profit', n.sales - (n.cogs || 0), 'gp'], ['Running costs', n.sales - (n.cogs || 0) - n.profit, 'opex'], ['Profit', n.profit, 'profit'], ['Loan payments', n.debtYear, 'ds']].map(([t, last, k]) => h('tr', {class:k === 'profit' ? 'sub' : ''}, h('td', null, t), h('td', {class:'num'}, usd(last)), ...rs.map(r => h('td', {class:'num'}, usd(r[k]))))),
-            h('tr', {class:'sub'}, h('td', null, 'Coverage'), h('td', {class:'num'}, n.debtYear ? cov((n.profit + n.interest + n.dep) / n.debtYear) : '—'), ...rs.map(r => h('td', {class:'num'}, cov(r.dscr)))))),
-          h('p', {class:'small'}, 'Growth: ' + m.proj.g.map((g, j) => 'year ' + (j + 1) + ' ' + (g > 0 ? '+' : '') + g + '%').join(', ') + '; running costs +' + m.proj.infl + '% a year. Source: ' + (n.src || (n.typed ? 'owner\'s figures' : 'owner\'s books')) + '.'));
+            h('tr', {class:'sub'}, h('td', null, 'Coverage'), h('td', {class:'num'}, n.debtYear ? cov((n.profit + n.interest + n.dep) / n.debtYear) : '—'), ...rs.map(r => h('td', {class:'num'}, cov(r.dscr)))),
+            noH ? h('tr', null, h('td', null, 'Coverage without the hire'), h('td', {class:'num'}, ''), ...noH.map(r => h('td', {class:'num'}, cov(r.dscr)))) : null)),
+          h('p', {class:'small'}, (m.proj.hire > 0 ? 'Includes a hire costing ' + usd(m.proj.hire) + ' a year from year ' + (m.proj.hireYr || 1) + '. ' : '') + 'Growth: ' + m.proj.g.map((g, j) => 'year ' + (j + 1) + ' ' + (g > 0 ? '+' : '') + g + '%').join(', ') + '; running costs +' + m.proj.infl + '% a year. Source: ' + (n.src || (n.typed ? 'owner\'s figures' : 'owner\'s books')) + '.'));
       }
       if (s.id === 'funding' && n.amount) extra.unshift(T([['Amount', usd(n.amount)], n.purpose ? ['For', n.purpose[1]] : null, m.aud !== 'investor' ? ['Term', n.years + ' years at ' + n.rate + '%'] : null, m.aud !== 'investor' && n.pay ? ['Payment', usd(n.pay) + ' a month'] : null]));
       return h('section', null, h('h2', null, (i + 1) + '. ' + s.t),

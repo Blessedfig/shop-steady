@@ -35,6 +35,10 @@ ok(X.revShare(25000, 1.5, 5, 10000, 20).months < 75, 'growing sales repay a reve
 ok(X.revShare(25000, 3, 1, 1000, 0).months === null, 'too slow to repay in 15 years says so (no made-up date)');
 ok(near(X.irr(1000, Array(12).fill(1000 / 12)), 0, 0.01) && near(X.irr(10000, Array(12).fill(10000 * 1.12 / 12)), 22.9, 1), 'yearly rate: no interest is 0%; a 12% flat fee over a year is about 23% a year');
 ok(X.equityCost(20, 40000, 5, 0) === 40000 && X.equityCost(20, -5000, 3, 0) === 0, 'a 20% share of $40,000 profit costs $40,000 over 5 years; a loss costs nothing');
+{ const ex = X.withHire([0, 1000, 0], 18000, 2); ok(ex[0] === 0 && ex[1] === 19000 && ex[2] === 18000, 'a hire from year 2 lands in years 2 and 3 on top of other new costs');
+  const withH = X.project(base, { g: [0, 0, 0], extra: X.withHire([0, 0, 0], 18000, 1), loanYear: 6000 }), noH = X.project(base, { g: [0, 0, 0], loanYear: 6000 });
+  ok(withH[0].dscr < noH[0].dscr - 1, 'an $18,000 hire cuts coverage hard (' + noH[0].dscr.toFixed(2) + ' -> ' + withH[0].dscr.toFixed(2) + ')');
+  ok(near(X.hireSales(18000, 0.55), 2727.27, 0.01), 'an $18,000 hire at a 55% margin needs about $2,727 a month more in sales'); }
 const sys = D.systems, R = X.reserve([{ id: 'roof', done: 2010, cost: 24000 }, { id: 'water', done: 2024, cost: 1800 }, { id: 'heat', done: 1990, cost: 15000, cond: 'poor' }], sys, 2026);
 const roof = R.list.find(x => x.id === 'roof'), wh = R.list.find(x => x.id === 'water'), heat = R.list.find(x => x.id === 'heat');
 ok(roof.due === 2035 && roof.status === 'later' && near(roof.monthly, 24000 / 9 / 12, 0.01), 'roof done 2010 (20-30 years): due about 2035, $222 a month set aside');
@@ -92,6 +96,8 @@ ok(!/Blessed|Antigo|Fig Tree/.test(fs.readFileSync(path.join(ROOT, 'app', 'bizpl
   const y1b = await page.evaluate(() => document.querySelector('.bp-ptable tbody tr td:nth-child(3)').textContent);
   ok(y1 === '$168,000' && y1b === '$192,000', 'the growth slider moves year 1 sales (' + y1 + ' -> ' + y1b + ')');
   ok(/needs a clear reason/.test(await txt()), 'big growth asks for a reason');
+  await page.locator('input[aria-label="A hire: yearly cost with taxes"]').fill('18000'); await page.locator('input[aria-label="A hire: yearly cost with taxes"]').dispatchEvent('change'); await page.waitForTimeout(200);
+  t = await txt(); ok(/Coverage without the hire/.test(t) && /pays for itself once sales run about \$3,158 a month/.test(t), 'a planned hire shows coverage with and without it, and the sales that pay for it');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'bizplan-phone.png'), fullPage: true });
 
   // Your building
