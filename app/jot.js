@@ -47,7 +47,7 @@
   const NAMESTOP = new Set(
     (
       'a an the my our his her their your me us him them you it this that these those someone somebody everyone her ' +
-      'mom dad mother father mum mommy daddy mama papa parents parent nana grandma grandpa granny gramps grandmother ' +
+      'mom dad mother father mum mommy daddy mama papa parents parent nana nan gran grams gram grandma grandpa granny gramps grandmother ' +
       'grandfather grandson granddaughter grandkids grandkid grandchild grandchildren son sons daughter daughters kid ' +
       'kids child children baby babies boy boys girl girls teen teens toddler twins wife husband partner sister sisters ' +
       'brother brothers sis bro aunt aunts uncle uncles cousin cousins niece nieces nephew nephews family friend friends ' +
@@ -343,38 +343,74 @@
   // What was tapped is kept on the request (nameFix) so wrong guesses can be counted.
   function nameFix(id, s, t) {
     if (!t || !t.querySelector || !(s.guess || s.ask)) return;
-    const word = s.guess || s.ask,
-      b = h(
-        'button',
-        {
-          class: 'linkbtn namefix',
-          type: 'button',
-          onclick: () => {
-            const x = W().find(y => y.id === id);
-            if (!x) return;
-            if (s.guess) {
-              x.text = x.text + ' for ' + word;
-              x.name = '';
-              x.nameFix = 'not a name';
-              toast('Fixed: "' + word + '" is back in the title, and it has no name. Add the name on Customer pickup.');
-            } else {
-              x.text = x.text
-                .replace(new RegExp('[\\s,;–—-]*' + word.replace(/[^a-z]/gi, '') + '[\\s,.;-]*$'), '')
-                .trim();
-              x.name = cap(word);
-              x.nameFix = 'yes';
-              toast('Fixed: saved for ' + x.name + ': ' + x.text + '.');
-            }
+    const word = s.guess || s.ask;
+    // council r98: a person's typed name keeps its own capitals ("McKay"); only an all-lowercase one gets them
+    const nice = v => (v === v.toLowerCase() ? cap(v) : v);
+    const b = h(
+      'button',
+      {
+        class: 'linkbtn namefix',
+        type: 'button',
+        onclick: () => {
+          const x = W().find(y => y.id === id);
+          if (!x) return;
+          if (s.ask) {
+            x.text = x.text
+              .replace(new RegExp('[\\s,;–—-]*' + word.replace(/[^a-z]/gi, '') + '[\\s,.;-]*$'), '')
+              .trim();
+            x.name = cap(word);
+            x.nameFix = 'yes';
             A.save();
             t.remove();
+            toast('Fixed: saved for ' + x.name + ': ' + x.text + '.');
+            return A.route();
+          }
+          // Round 47 (zv219, council r98): "Gran is not a name" left no name and no way to add one. The real name is asked
+          // right here; nothing changes until it's saved (an empty box or letting it close keeps the guess as it was).
+          t.remove();
+          const inp = h('input', {
+            class: 'namefixin',
+            'aria-label': 'Customer name',
+            autocomplete: 'off',
+            autocapitalize: 'words',
+            placeholder: 'Name',
+          });
+          const save = () => {
+            const v = inp.value.trim();
+            if (!v) return toast('Nothing changed: it stays saved for ' + x.name + '.');
+            x.name = nice(v);
+            if (!/\(for /.test(x.text)) x.text = x.text + ' (for ' + word + ')';
+            x.nameFix = 'not a name';
+            A.save();
+            toast('Fixed: saved for ' + x.name + ': ' + x.text + '.');
             A.route();
-          },
+          };
+          const q = A.undoToast(
+            '"' + cap(word) + '" is not the name? Whose name is it under?',
+            save,
+            120000,
+            'Save name',
+          );
+          if (q && q.insertBefore) {
+            q.insertBefore(inp, q.querySelector('button'));
+            q.insertBefore(document.createTextNode(' '), q.querySelector('button'));
+            inp.addEventListener('keydown', e => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                q.remove();
+                save();
+              } else if (e.key === 'Escape') q.remove();
+            });
+            setTimeout(() => inp.focus(), 0);
+          }
         },
-        s.guess ? '"' + cap(word) + '" is not a name' : 'Is "' + word + '" the name? Yes',
-      );
+      },
+      s.guess ? 'Not a name? Fix it' : 'Is "' + word + '" the name? Yes',
+    );
     t.insertBefore(b, t.querySelector('button'));
     t.insertBefore(document.createTextNode(' '), t.querySelector('button'));
   }
+
   function sayUndo(id, msg) {
     const undo = () => {
       const L = W(),
@@ -586,7 +622,13 @@
         const m = String(t || '').match(
           /\bfor\s+((?:(?:Mr|Mrs|Ms|Miss|Dr)\.?\s)?[A-Z][\w'’-]+)(?=\s*(?:$|[,.;]|\s(?:til|till|until|by|on|next|tomorrow|tmrw|mon|tue|wed|thu|fri|sat|sun)))/,
         );
-        return m && !NOTNAME.test(m[1]) ? m[1] : '';
+        if (m && !NOTNAME.test(m[1])) return m[1];
+        // Round 47 (zv220, council r98): "hold the women for hope 715…" left the box empty. One lowercase word after "for"
+        // at the end is put in the box to check (never mom, gran, book club…).
+        const l = String(t || '').match(
+          /\bfor\s+([a-z][a-z'’-]{1,14})(?=\s*(?:$|[,.;]|\s+[\d(+]|\s(?:til|till|until|by|on|next|tomorrow|tmrw|mon|tue|wed|thu|fri|sat|sun)))/,
+        );
+        return l && !NAMESTOP.has(l[1]) ? cap(l[1]) : '';
       })();
       const two = twoAsk(o.ask);
       twoNote.hidden = !two;
