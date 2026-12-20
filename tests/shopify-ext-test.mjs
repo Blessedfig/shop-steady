@@ -2,7 +2,7 @@
 // The plain-words helpers the Shopify POS buttons use (shopify-app/shared/api.js): talking to the backend, the quote
 // screen's choices and words, the deposit. The buttons themselves are checked by bundling them (tools in CI) and on a
 // real iPad (shopify app dev).
-import { call, optionLine, quoteView, depositFor, day, money, NEXT, orderLine, tileLine, returnPlan, openSummary } from '../shopify-app/shared/api.js';
+import { call, optionLine, quoteView, depositFor, day, money, NEXT, orderLine, tileLine, returnPlan, openSummary, stockRows, hereWords } from '../shopify-app/shared/api.js';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 
 ok(day('2026-12-24') === 'Thu Dec 24' && money(13.5) === '$13.50' && money(null) === '?', 'dates and money read plainly');
@@ -42,4 +42,11 @@ ok(!returnPlan({ lines: [{ title: 'A', left: 0 }] }, '2026-12-20', 30).can, 'not
 let os = openSummary({ internet: true, reader: false, scanner: true, printer: true, drawer: true });
 ok(!os.ready && os.bad[0] === 'reader' && /Card readers/.test(os.fixes[0]), 'opening check: card reader problem with the fix');
 ok(openSummary({ internet: true, reader: true, scanner: true, printer: true, drawer: true }).ready && openSummary({ internet: true }).left.length === 4, 'all OK = ready; unchecked counted');
+// stock check from POS's own search
+const prods = [{ title: 'Dune', hasOnlyDefaultVariant: true, variants: [{ title: 'Default Title', price: '18.99', barcode: '9780441013593', inventoryIsTracked: true, inventoryAtLocation: 0, inventoryAtAllLocations: 3 }] },
+  { title: 'Dune Messiah', hasOnlyDefaultVariant: true, variants: [{ title: 'Default Title', price: '17.00', barcode: '9780593098233', inventoryIsTracked: true, inventoryAtLocation: 2 }] }];
+let sr = stockRows(prods, '978-0441013593');
+ok(sr[0].title === 'Dune' && sr[0].exact && sr[0].price === 18.99 && hereWords(sr[0]) === 'none here (3 at other locations)', 'stock check: scanned ISBN first, live count for this location');
+sr = stockRows(prods, 'dune');
+ok(sr[0].title === 'Dune Messiah' && hereWords(sr[0]) === '2 here' && hereWords({ here: null }) === 'not counted', 'stock check: in-stock first when typed; untracked says so');
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

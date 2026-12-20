@@ -32,7 +32,7 @@ fs.writeFileSync('/tmp/pos-fake-sb.mjs', 'export const createClient = () => ({ f
 globalThis.__fakeFrom = q;
 const SECRET = 'shpss_test_secret', CLIENT = 'client123';
 let handler = null;
-const ENV = { SHOPIFY_CLIENT_SECRET: SECRET, SHOPIFY_CLIENT_ID: CLIENT, SUPABASE_URL: 'x', SUPABASE_SERVICE_ROLE_KEY: 'y' };
+const ENV = { POS_PLAN_CACHE_MS: '0', SHOPIFY_CLIENT_SECRET: SECRET, SHOPIFY_CLIENT_ID: CLIENT, SUPABASE_URL: 'x', SUPABASE_SERVICE_ROLE_KEY: 'y' };
 globalThis.Deno = { env: { get: k => ENV[k] }, serve: fn => { handler = fn; } };
 const realFetch = globalThis.fetch;
 let SUBS = [];
@@ -137,6 +137,11 @@ SUBS = [];
 ok((await call({ action: 'stock', q: 'red' })).status === 200 && (await call({ action: 'track' })).status === 402, 'no plan: Stock check free, tracker locked');
 SUBS = [{ name: 'Pro', status: 'ACTIVE' }];
 ok((await call({ action: 'quote', text: 'red rising', isbn: '9780345539786' })).status === 200, 'Pro: Customer order works');
+// plan is remembered for a while so lookups don't wait on Shopify every time
+ENV.POS_PLAN_CACHE_MS = '600000'; SUBS = [{ name: 'Pro', status: 'ACTIVE' }];
+await call({ action: 'track' }); SUBS = [];
+ok((await call({ action: 'track' })).status === 200, 'plan remembered between calls (no second Shopify call)');
+ENV.POS_PLAN_CACHE_MS = '0';
 ENV.POS_BILLING = 'off';
 
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

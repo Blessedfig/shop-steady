@@ -139,3 +139,19 @@ export function openSummary(r) {
   return { ready: !bad.length && !left.length, bad, left, fixes: bad.map(k => OPEN_FIX[k]),
     line: bad.length ? bad.length + ' problem' + (bad.length === 1 ? '' : 's') + ' to fix before customers come in' : left.length ? left.length + ' still to check' : 'All set. Have a good day!' };
 }
+
+// ---------- Stock check from POS itself ----------
+// POS's own product search (shopify.productSearch) answers from the iPad, with Shopify's live counts for this
+// location: faster than our server and always current (STOCK RULE: live Shopify stock, never an old copy).
+// products = searchProducts(...).items. Exact barcode/SKU matches first, then in-stock first.
+export function stockRows(products, q) {
+  const code = String(q || '').replace(/[\s-]/g, '').toLowerCase(), rows = [];
+  (products || []).forEach(p => (p.variants || []).forEach(v => rows.push({
+    title: p.title + (v.title && v.title !== 'Default Title' && !p.hasOnlyDefaultVariant ? ' · ' + v.title : ''),
+    price: +v.price, here: v.inventoryIsTracked === false ? null : (v.inventoryAtLocation != null ? v.inventoryAtLocation : null),
+    all: v.inventoryAtAllLocations != null ? v.inventoryAtAllLocations : null, code: v.barcode || v.sku || '',
+    exact: !!code && [v.barcode, v.sku].some(x => x && String(x).replace(/[\s-]/g, '').toLowerCase() === code) })));
+  rows.sort((a, b) => (b.exact - a.exact) || ((b.here > 0) - (a.here > 0)));
+  return rows.slice(0, 8);
+}
+export const hereWords = it => it.here == null ? 'not counted' : it.here > 0 ? it.here + ' here' : 'none here' + (it.all > 0 ? ' (' + it.all + ' at other locations)' : '');
