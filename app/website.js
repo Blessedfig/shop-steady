@@ -235,7 +235,7 @@
       const tok = h('input',{type:'password',autocomplete:'off',maxlength:'400','aria-label':'GitHub token'});
       box.append(h('h3',null,'One-tap publishing'),
         hint('On GitHub: Settings › Developer settings › Fine-grained tokens › Generate. Pick only this repository, and give it Contents: Read and write. Paste it here once; it is kept in your database and no phone ever gets it.'),
-        setup && setup.repo ? h('p',{class:'small'}, '✅ On for ' + setup.repo + ' since ' + A.fmtDate(setup.saved_at) + '.') : null,
+        setup && setup.repo ? h('p',{class:'small'}, '✅ On for ' + setup.repo + ' since ' + A.fmtDate(setup.saved_at) + '.') : '',
         h('div',{class:'row'}, tok, h('button',{class:'btn sm',type:'button',onclick:async () => { if (!okRepo(c.repo)) return toast('Save the repository first');
           const r = await A.sb.rpc('site_settings_save', {p_site:site(), p_repo:c.repo, p_branch:c.branch || 'main', p_token:tok.value.trim() || null});
           toast(r.error ? (/does not exist/.test(r.error.message) ? 'Run supabase/social-hub.sql first' : r.error.message) : 'Saved'); if (!r.error){ look = null; A.route(); } }}, setup && setup.repo ? 'Save' : 'Turn it on')),
