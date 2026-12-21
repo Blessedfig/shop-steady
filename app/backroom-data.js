@@ -682,6 +682,8 @@
     payrollsetup:'Set up payroll once: the provider, pay schedule and each person\'s pay.',
     yearend:'What to do before Dec 31 to lower this year\'s taxes, in order.',
     household:'Your own bare minimum, what you really bring home after tax, a partner\'s side, and how marriage or a child changes it.',
+    socialhub:'Every social account and the website in one spot: what to post, comments to answer, and who on the team may post or answer.',
+    website:'Your store page for customers: hours, address and links from Store facts. No website yet? Start a simple one here.',
     safety:'Turn on two-step sign-in, and require it for everyone.',
     handoff:'Write what the next shift needs to know. They see it when they start.',
     skills:'What you can do alone. Ask a lead to sign off the next one.',

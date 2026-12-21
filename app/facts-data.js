@@ -76,13 +76,13 @@
   };
   // Where each fact is used: screen ids (A.VIEWS). Checked against the code by tests/facts-test.js.
   const USED = {
-    'business.name':['handover','handbook','compare'],
-    'business.state':['compare','heading','opps','bizinfo','govpath','aichats','bizplan'],
+    'business.name':['handover','handbook','compare','website'],
+    'business.state':['compare','heading','opps','bizinfo','govpath','aichats','bizplan','website'],
     'business.county':['compare','heading','opps'],
-    'business.city':['opps','bizinfo','govpath','aichats','bizplan'],
+    'business.city':['opps','bizinfo','govpath','aichats','bizplan','website'],
     'business.downtown':['opps','bizplan'],
-    'business.street':['bizinfo','govpath'], 'business.zip':['bizinfo','govpath'], 'business.phone':['bizinfo'], 'business.website':['bizinfo'],
-    'business.store_type':['bizinfo','aichats','bizplan'], 'business.year_started':['bizinfo','bizplan'],
+    'business.street':['bizinfo','govpath','website'], 'business.zip':['bizinfo','govpath','website'], 'business.phone':['bizinfo','website'], 'business.website':['bizinfo'],
+    'business.store_type':['bizinfo','aichats','bizplan','website'], 'business.year_started':['bizinfo','bizplan'],
     'building.ownership':['opps','building'],
     'building.historic':['opps'],
     'building.sales_floor_sqft':['compare','bizinfo'],
@@ -90,7 +90,7 @@
     'building.sqft_by_tax_use':['facts'],
     'building.shelf_ft':['compare'],
     'building.spaces':['compare'],
-    'hours.week':['handover','handbook','home','aichats','bizplan'],
+    'hours.week':['handover','handbook','home','aichats','bizplan','website'],
     'routines.open':['checklists','kiosk','handover','handbook','bizplan'],
     'routines.close':['checklists','kiosk','handover','handbook','bizplan'],
     'money.margin_target':['listorder','tobuy','aichats'],

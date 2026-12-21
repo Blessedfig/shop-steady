@@ -102,6 +102,8 @@
     'calendar.js',
     'quests.js',
     'social.js',
+    'socialhub.js',
+    'website.js',
     'payroll.js',
     'lib/ripple.js',
     'lib/ripple-owner.js',
