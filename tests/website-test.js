@@ -14,6 +14,9 @@ ok(m.order.join() === 'stay,bookjar,visit' && m.hidden.join() === 'visit' && m.n
 ok(W.merge(cur, {hidden:['bookjar','visit','stay']}, 'd').error && W.merge(cur, {notice:{text:'x', link:'javascript:alert(1)'}}, 'd').error, 'all hidden or a bad link refused');
 ok(W.move(['a','b','c'], 'b', -1).join() === 'b,a,c' && W.move(['a','b','c'], 'a', -1).join() === 'a,b,c' && W.move(['a','b','c'], 'c', 1).join() === 'a,b,c', 'move up and down, ends stay put');
 ok(W.okRepo('Blessedfig/blessedfig-shop') && !W.okRepo('blessedfig') && W.okUrl('https://www.theblessedfigtree.com') && !W.okUrl('http://x.com') && !W.okUrl('javascript:1'), 'repository and address checks');
+const sp = W.storePage({name:'Fig <Tree>', kind:'Bookstore', street:'800 5th Ave', city:'Antigo', state:'WI', zip:'54409', phone:'715-628-0468', hours:'Tue–Sun 10 am–6 pm', links:[{t:'Facebook', url:'https://www.facebook.com/x'}, {t:'Bad', url:'javascript:alert(1)'}]});
+ok(/Fig &lt;Tree&gt;/.test(sp.html) && /tel:7156280468/.test(sp.html) && /maps\/search/.test(sp.html) && /Tue–Sun/.test(sp.html) && /facebook\.com\/x/.test(sp.html) && !/javascript:/.test(sp.html) && !sp.missing.length, 'store page: escaped, phone, map, hours, only https links');
+ok(W.storePage({}).missing.join() === 'store name,street address,hours,phone', 'store page says what is missing');
 ok(W.KINDS.wordpress.edit({url:'https://x.com/'}) === 'https://x.com/wp-admin/' && W.KINDS.github.edit({repo:'a/b'}) === 'https://github.com/a/b', 'editor links per builder');
 
 (async () => {
@@ -34,8 +37,16 @@ ok(W.KINDS.wordpress.edit({url:'https://x.com/'}) === 'https://x.com/wp-admin/' 
   await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
   const go = async (tier, hash, name) => { await page.evaluate(o => { const A = SSApp; A.myName = o.name || ''; A.state().tier = o.tier; A.save(true); if (location.hash === o.hash) A.route(); else location.hash = o.hash; }, { tier, hash, name }); await page.waitForTimeout(500); };
   const txt = () => page.locator('main').innerText();
+  // no website yet: the simple page comes first
+  await page.evaluate(() => { const h = SSApp.socialHub.hub(); h.web = {kind:'none', url:'', repo:'', branch:'main'}; SSApp.save(true); });
   await go('owner', '#/website'); await page.waitForTimeout(400);
   let t = await txt();
+  ok(/No website yet\? Start with one simple page/.test(t) && await page.locator('#nosite iframe').count() === 1 && /domain/i.test(await page.locator('#nosite').innerHTML()) && !/Is it up\?/.test(t), 'no website: simple page + plain words, no status card');
+  if (OUT) await page.screenshot({ path: path.join(OUT, 'website-nosite.png'), fullPage: true });
+  const dl = page.waitForEvent('download'); await page.getByRole('button', { name: 'Download the page' }).click(); ok((await dl).suggestedFilename() === 'index.html', 'download the page');
+  await page.evaluate(() => { const h = SSApp.socialHub.hub(); h.web = {kind:'github', url:'https://www.example.com', repo:'samplebookshop/website', branch:'main'}; SSApp.save(true); });
+  await go('owner', '#/website'); await page.waitForTimeout(400);
+  t = await txt();
   ok(/Is it up\?/.test(t) && /Up/.test(t) && /Home page/.test(t) && /1\. Book jar/.test(t), 'owner sees status and the home page sections');
   await page.getByRole('button', { name: 'Move Stay upstairs up' }).click(); await page.waitForTimeout(150);
   await page.getByRole('button', { name: 'Move Stay upstairs up' }).click(); await page.waitForTimeout(150);

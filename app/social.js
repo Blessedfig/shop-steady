@@ -70,7 +70,9 @@
       h('div',{class:'row'}, h('button',{class:'btn',type:'submit'}, isOwner() ? 'Save, ready to go out' : 'Send for OK'), h('a',{class:'btn ghost',href:'#/'+(A.viewOn('quests') && !isOwner() ? 'quests' : 'social')},'Cancel')));
     f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f);
       const nets = onNets().filter(n => d.get('net_'+n));
-      if (!photo && !confirm('Send it without a photo? Posts with a photo do much better, and Instagram and Pinterest need one.')) return;
+      if (!photo){ const need = nets.filter(n => n === 'instagram' || n === 'pinterest');
+        if (need.length) return toast(need.map(n => NETS[n][0]).join(' and ') + (need.length > 1 ? ' need' : ' needs') + ' a photo. Add one, or untick ' + (need.length > 1 ? 'them' : 'it') + '.');
+        if (!confirm('Send it without a photo? Posts with a photo do much better.')) return; }
       if (!nets.length) return toast('Pick at least one place for it to go');
       const rec = {kind:d.get('kind'), item:String(d.get('item') || '').trim(), caption:String(d.get('caption')).trim(), photo, nets};
       const skip = !isOwner() && A.socialHub && A.socialHub.mayPostNoOk(); // the owner said this person's posts skip the OK (Social media › Owner controls)
