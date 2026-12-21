@@ -133,6 +133,21 @@ export const OPEN_FIX = {
   reader: 'Card reader: in POS go to Settings > Hardware > Card readers. Not "Connected"? Hold its button 10 seconds, then connect it again.',
   drawer: 'Cash drawer didn\'t open: check its cable to the printer, and that the printer is connected.',
 };
+// Tap-by-tap fixes. Shopify doesn't let add-ons open its own Settings screens or the iPad's Settings app, so these
+// say exactly where to tap instead of "check the settings".
+export const OPEN_STEPS = {
+  internet: ['Swipe down from the top-right corner of the iPad', 'Tap and hold the Wi-Fi square', 'Pick the shop Wi-Fi', 'Come back here: this turns green by itself'],
+  reader: ['Close this check (X, top left)', 'In POS, tap Settings', 'Tap Hardware', 'Tap Card readers', 'Not "Connected"? Hold the reader\'s button 10 seconds, then tap Connect', 'Come back here and tap "It says Connected"'],
+  scanner: ['Pull the scanner trigger once to wake it', 'No light? Charge it or swap the battery', 'Still nothing: iPad Settings app > Bluetooth, tap the scanner\'s name', 'Scan a book here: this turns green by itself'],
+  printer: ['Turn the printer off, wait 5 seconds, turn it on', 'Close this check, then in POS tap Settings > Hardware > Printers', 'Tap the printer and tap Connect', 'Come back here: it re-checks every few seconds'],
+  drawer: ['Check the drawer cable is plugged into the back of the printer', 'Make sure the printer above is green', 'Tap "Pop the drawer" again'],
+};
+// What to do next: the first check that still needs a person, in the order you'd walk the counter.
+export function openNext(r) {
+  const x = r || {};
+  return ['internet', 'printer', 'drawer', 'scanner', 'reader'].find(k => x[k] === false) ||
+    ['reader', 'scanner', 'drawer', 'printer', 'internet'].find(k => x[k] == null) || null;
+}
 export function openSummary(r) {
   const keys = ['internet', 'reader', 'scanner', 'printer', 'drawer'], x = r || {};
   const bad = keys.filter(k => x[k] === false), left = keys.filter(k => x[k] == null);
