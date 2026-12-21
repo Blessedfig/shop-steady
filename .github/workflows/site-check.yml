@@ -286,6 +286,8 @@ jobs:
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/clockfirst53-test.js
       - name: Typed answers are never lost (next box, app hidden, reload, pause; round 54)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/keeptyping54-test.js
+      - name: Screens that draw after a wait keep open sections and typing (round 55)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/asyncredraw55-test.js
       - name: Social feed and site publish functions
         run: node shop-steady/tests/social-feed-test.mjs && node shop-steady/tests/site-publish-test.mjs
       - name: Safekeeping (sign-out wipe, undo, backups, change log screens)

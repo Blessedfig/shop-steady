@@ -432,7 +432,7 @@
     if (!blocked && storeLocked(current)){ view.append(h('div',{class:'card soft',role:'note'}, h('h2',null,'🔒 A manager opens this one'),
         h('p',null,'This tablet is the store tablet, so money, pay and team screens open only after a manager or the owner taps in with their PIN.'),
         h('a',{class:'btn',href:'#/kiosk'},'Tap in with a PIN'))); main.append(view); lastHash = location.hash; window.scrollTo(0,0); return; }
-    if (blocked) cantOpen(view, blocked); else (R[current] || R.home)(view);
+    let drawn = null; if (blocked) cantOpen(view, blocked); else drawn = (R[current] || R.home)(view);
     // "?" explain-this on every title, and (guided mode) a first-time tip (ramp.js)
     if (!blocked && window.SSRamp && window.SSRamp.decorate) try { window.SSRamp.decorate(view, current); } catch(e){ console.error(e); }
     // optional "Learn this" strip on the everyday Front desk screens (counter.js)
@@ -445,12 +445,21 @@
     if (A.timing) A.timing.decorate(view, blocked ? '' : current);
     main.append(view);
     lastHash = location.hash;
-    if (keep) reopen(main, keep);
-    if (typed) putTyped(main, typed);
-    openBoxes.forEach(k => { const b = main.querySelector('[data-keepopen="'+k+'"]'); if (b && b.hidden){ if (b.reopen) b.reopen(); else b.hidden = false; } });
-    if (focusWas) putFocus(main, focusWas);
-    if (carry) putTyping(main, carry, view);
-    window.scrollTo(0, same ? y : 0);
+    const restore = () => {
+      if (!view.isConnected) return;
+      if (keep) reopen(main, keep);
+      if (typed) putTyped(main, typed);
+      openBoxes.forEach(k => { const b = main.querySelector('[data-keepopen="'+k+'"]'); if (b && b.hidden){ if (b.reopen) b.reopen(); else b.hidden = false; } });
+      if (focusWas) putFocus(main, focusWas);
+      if (carry) putTyping(main, carry, view);
+      window.scrollTo(0, same ? y : 0); };
+    // Round 55 (zv251, zv253, zv254, council r112): Get loan-ready and Household money draw after reading their numbers
+    // first, so open sections, typed text and focus were put back before there was anything to put them into (sections
+    // snapped shut, a tick and fast-typed numbers were lost). Such a screen returns a promise: restore when it is done
+    // (or after 1.5 seconds at most), and scroll now so the page doesn't jump while it draws.
+    if (drawn && typeof drawn.then === 'function'){ window.scrollTo(0, same ? y : 0); let did = false; const once = () => { if (!did){ did = true; restore(); } };
+      drawn.then(once, once); setTimeout(once, 1500); }
+    else restore();
     if (same) setTimeout(() => { main.style.minHeight = ''; }, back ? 4000 : 2000); else main.style.minHeight = '';
   }
   // The box someone is typing in, across a redraw of the same screen (council r110): its place, text and cursor.

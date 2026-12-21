@@ -464,6 +464,6 @@
   const stat = (v, l, cls) => h('div',{class:'stat' + (cls ? ' ' + cls : '')}, h('b',null,v), h('span',null,l));
 
   A.register({id:'household', name:'Household money', what:'Owner only. Your bare minimum each month, what you really bring home after tax, a partner\'s side with shareable charts, this year\'s tax, and how marriage, a new child or benefit limits change it.', tiers:['owner'],
-    views:{household:{t:'Household money', ic:'🏡', render:v => { view(v); }, min:'owner'}}});
+    views:{household:{t:'Household money', ic:'🏡', render:v => view(v), min:'owner'}}});
   A.household = {oweCost, loanCost, cardCost, scenario, totals, taxYear, filing, kidsFor, payoffMonths, slices, monthly, fpl};
 })();
