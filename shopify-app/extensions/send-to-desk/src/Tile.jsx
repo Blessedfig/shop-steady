@@ -32,5 +32,5 @@ function Tile() {
   }, []);
   const got = deskAnswered(p).length, wait = deskWaiting(p);
   const sub = got ? got + ' answer' + (got === 1 ? '' : 's') + ' from the desk' : wait ? 'Waiting on the desk…' : 'Ask the owner or manager';
-  return <s-tile heading="Send to desk" subheading={sub} itemCount={got || undefined} tone={got ? 'accent' : 'neutral'} onClick={() => shopify.action.presentModal()} />;
+  return <s-tile heading="Send to desk" subheading={sub} itemCount={got || undefined} tone={got ? 'accent' : 'neutral'} onClick={() => { try { shopify.action.presentModal(); } catch (e) { shopify.toast.show("Couldn't open: " + ((e && e.message) || e)); } }} />;
 }
