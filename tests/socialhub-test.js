@@ -79,7 +79,7 @@ ok(H.replyStart('thanks', '@kim.reads') === 'Thank you, Kim! That means a lot to
     await page.locator('#controls summary').click();
     await page.locator('#controls').getByText('Their posts skip the OK').click();
     const team = await page.evaluate(() => SSApp.state().social.settings[SSApp.state().site].hub.team);
-    ok(team.length === 1 && team[0].who === 'Sam' && team[0].reply && team[0].post, tag + ': owner added Sam (may answer, posts skip the OK)');
+    ok(team.length === 1 && team[0].who === 'Sam' && !team[0].reply && team[0].post, tag + ': owner added Sam (answering starts off; posts skip the OK)');
     await page.getByLabel('Instagram').fill('@samplebookshop'); await page.getByLabel('Instagram').dispatchEvent('change');
     // the Front desk home: Sam gets the button, someone else doesn't
     await go('staff', '#/home', 'Sam');
@@ -93,6 +93,9 @@ ok(H.replyStart('thanks', '@kim.reads') === 'Thank you, Kim! That means a lot to
     await go('staff', '#/post', 'Sam');
     await page.locator('main textarea[name=caption]').fill('Story time this Saturday at 10!');
     for (const c of await page.locator('main input[name^=chk_]').all()) await c.check();
+    await page.locator('main button[type=submit]').click(); await page.waitForTimeout(300);
+    ok(await page.evaluate(() => !SSApp.state().social.posts.some(p => /Story time this Saturday/.test(p.caption))) && /Instagram needs a photo/.test(await page.locator('.toast').last().innerText()), tag + ': no photo + Instagram is stopped with the reason');
+    await page.locator('main input[name=net_instagram]').uncheck();
     page.once('dialog', d => d.accept());
     await page.locator('main button[type=submit]').click(); await page.waitForTimeout(500);
     const mine = await page.evaluate(() => SSApp.state().social.posts.filter(p => /Story time this Saturday/.test(p.caption)).map(p => p.status));

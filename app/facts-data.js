@@ -68,13 +68,13 @@
   };
   // Where each fact is used: screen ids (A.VIEWS). Checked against the code by tests/facts-test.js.
   const USED = {
-    'business.name':['handover','handbook','compare'],
-    'business.state':['compare','heading','opps','bizinfo'],
+    'business.name':['handover','handbook','compare','website'],
+    'business.state':['compare','heading','opps','bizinfo','website'],
     'business.county':['compare','heading','opps'],
-    'business.city':['opps','bizinfo'],
+    'business.city':['opps','bizinfo','website'],
     'business.downtown':['opps'],
-    'business.street':['bizinfo'], 'business.zip':['bizinfo'], 'business.phone':['bizinfo'], 'business.website':['bizinfo'],
-    'business.store_type':['bizinfo'], 'business.year_started':['bizinfo'],
+    'business.street':['bizinfo','website'], 'business.zip':['bizinfo','website'], 'business.phone':['bizinfo','website'], 'business.website':['bizinfo'],
+    'business.store_type':['bizinfo','website'], 'business.year_started':['bizinfo'],
     'building.ownership':['opps'],
     'building.historic':['opps'],
     'building.sales_floor_sqft':['compare','bizinfo'],

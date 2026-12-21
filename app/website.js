@@ -16,6 +16,7 @@
   'use strict';
 
   const KINDS = {
+    none:      {t:'I don\'t have a website yet', edit:() => ''},
     github:    {t:'Its own site files (GitHub Pages)', edit:c => c.repo ? 'https://github.com/' + c.repo : ''},
     shopify:   {t:'Shopify online store', edit:() => 'https://admin.shopify.com/'},
     squarespace:{t:'Squarespace', edit:() => 'https://account.squarespace.com/'},
@@ -47,7 +48,33 @@
   function move(order, id, dir){ const o = order.slice(), i = o.indexOf(id), j = i + dir; if (i < 0 || j < 0 || j >= o.length) return o; [o[i], o[j]] = [o[j], o[i]]; return o; }
   const daysSince = (iso, now) => iso ? Math.floor((now - Date.parse(iso)) / 864e5) : null;
 
-  const api = {KINDS, merge, move, safeLink, okRepo, okUrl, daysSince};
+  // "No website yet?": one plain public page from the store's own facts (only what customers should see: name, kind,
+  // address and map, hours, phone, social links). Nothing private goes on it. f = {name, kind, street, city, state,
+  // zip, phone, hours, links:[{t, url}]}. Returns {html, missing:[labels]}.
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+  function storePage(f){
+    f = f || {}; const missing = [];
+    const name = String(f.name || '').trim() || (missing.push('store name'), 'Your store');
+    const addr = [f.street, [f.city, [f.state, f.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', ');
+    if (!f.street) missing.push('street address'); if (!f.hours) missing.push('hours'); if (!f.phone) missing.push('phone');
+    const tel = String(f.phone || '').replace(/[^\d+]/g, '');
+    const links = (f.links || []).filter(l => l && /^https:\/\//.test(l.url));
+    const map = addr ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(name + ', ' + addr) : '';
+    const html = '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+      + '<title>' + esc(name) + '</title><meta name="description" content="' + esc([name, f.kind, addr].filter(Boolean).join(' · ')) + '">'
+      + '<style>body{margin:0;font:18px/1.5 Georgia,serif;background:#f6f1e6;color:#233}main{max-width:36rem;margin:0 auto;padding:2.5rem 1.25rem}'
+      + 'h1{font-size:2.2rem;margin:0 0 .3rem;color:#2f4a3a}.kind{margin:0 0 1.5rem;color:#8a5328}section{margin:1.2rem 0;padding:1rem 1.2rem;background:#fff;border-radius:12px;border:1px solid #e3d9c4}'
+      + 'h2{font-size:1rem;margin:0 0 .3rem;letter-spacing:.04em;text-transform:uppercase;color:#8a5328}a{color:#2f4a3a}.links a{display:inline-block;margin:.2rem .8rem .2rem 0}</style></head>'
+      + '<body><main><h1>' + esc(name) + '</h1>' + (f.kind ? '<p class="kind">' + esc(f.kind) + '</p>' : '')
+      + (f.hours ? '<section><h2>Hours</h2><p>' + esc(f.hours) + '</p></section>' : '')
+      + (addr ? '<section><h2>Find us</h2><p>' + esc(addr) + '<br><a href="' + esc(map) + '">Open in Maps</a></p></section>' : '')
+      + (tel ? '<section><h2>Call us</h2><p><a href="tel:' + esc(tel) + '">' + esc(f.phone) + '</a></p></section>' : '')
+      + (links.length ? '<section class="links"><h2>Follow along</h2><p>' + links.map(l => '<a href="' + esc(l.url) + '">' + esc(l.t) + '</a>').join('') + '</p></section>' : '')
+      + '</main></body></html>\n';
+    return {html, missing};
+  }
+
+  const api = {KINDS, merge, move, safeLink, okRepo, okUrl, daysSince, storePage, esc};
   if (typeof module !== 'undefined' && module.exports){ module.exports = api; return; }
 
   // ================= the screen =================
@@ -149,6 +176,33 @@
     return h('div',{class:'row'}, t, h('button',{class:'btn ghost sm',type:'button',onclick:e => t.value.trim() ? A.copy(t.value.trim(), e.target) : toast('Write it first')},'Copy'));
   }
 
+  function facts(){
+    const F = A.facts, g = k => { try { return F ? F.get(k) : null; } catch(e){ return null; } };
+    let hours = ''; try { const w = g('hours.week'); if (w) hours = F.hoursText(w); } catch(e){}
+    const hub = A.socialHub ? A.socialHub.hub() : {links:{}}, N = window.SSSocialNets || {};
+    const links = Object.entries(hub.links || {}).map(([k, v]) => ({t:(N[k] && N[k].t) || k, url:A.socialHub && A.socialHub.profileUrl ? A.socialHub.profileUrl(k, v) : ''})).filter(l => l.url);
+    return {name:g('business.name') || A.site().name, kind:g('business.store_type'), street:g('business.street'), city:g('business.city'), state:g('business.state'), zip:g('business.zip'),
+      phone:g('business.phone'), hours, links};
+  }
+  function noSiteCard(){
+    const p = storePage(facts()), may = A.socialHub ? A.socialHub.access() : {};
+    const frame = h('iframe',{title:'What customers will see',sandbox:'allow-same-origin',style:'width:100%;height:420px;border:1px solid var(--line);border-radius:12px;background:#fff'});
+    frame.srcdoc = p.html;
+    return h('div',{class:'card',id:'nosite'}, h('h2',null,'No website yet? Start with one simple page'),
+      hint('Most people look you up to check three things: are you open, where are you, and how do they reach you. This page answers those from your store facts, and nothing private goes on it.'),
+      p.missing.length ? h('p',{class:'small'}, h('b',null,'Still missing: '), p.missing.join(', ') + '. ', h('a',{href:'#/facts'},'Add them in Your store, once ›')) : null,
+      h('p',{class:'small'}, h('b',null,'What customers will see:')), frame,
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => A.download('index.html', 'text/html', p.html)},'Download the page'),
+        may.controls ? h('button',{class:'btn ghost sm',type:'button',onclick:() => { const s = document.getElementById('websetup'); if (s){ s.open = true; s.scrollIntoView({behavior:'smooth'}); } }},'I already have one') : null),
+      h('details',{class:'card soft'}, h('summary',null, h('b',null,'Putting it online, in plain words')),
+        h('p',{class:'small'}, h('b',null,'A domain '), 'is your address on the web, like yourstore.com. You rent it by the year (usually about $10 to $20 for a .com) from a company called a registrar. You don\'t need one to start: free hosting gives you an address of its own.'),
+        h('p',{class:'small'}, h('b',null,'Hosting '), 'is where the page lives. The simplest free way: open Netlify Drop and drag the file you downloaded onto it. It gives you a link right away; you can add your own domain later.'),
+        h('p',{class:'small'}, h('b',null,'Your Google listing '), '(Google Business Profile) is free and is where most people find your hours. Put this page\'s link on it.'),
+        h('p',{class:'small'}, h('b',null,'Want to sell online later? '), 'Shopify or Square Online make a store site that sells. Come back here and pick it under Setup.'),
+        h('div',{class:'row'}, h('a',{class:'btn ghost sm',href:'https://app.netlify.com/drop',target:'_blank',rel:'noopener'},'Open Netlify Drop'),
+          h('a',{class:'btn ghost sm',href:'https://business.google.com/',target:'_blank',rel:'noopener'},'Your Google listing'))));
+  }
+
   function rightCard(){
     let hrs = ''; try { const w = A.facts && A.facts.get('hours.week'); if (w) hrs = A.facts.hoursText(w); } catch(e){}
     const items = [
@@ -164,7 +218,7 @@
   function setupCard(){
     const c = web();
     const box = h('details',{class:'card',id:'websetup'}, h('summary',null, h('b',null,'⚙️ Setup (owner)')));
-    const kind = h('select',{'aria-label':'Built with'}, h('option',{value:''},'Pick one'), Object.entries(KINDS).map(([k, v]) => h('option',{value:k,selected:c.kind === k}, v.t)));
+    const kind = h('select',{'aria-label':'Built with'}, Object.entries(KINDS).map(([k, v]) => h('option',{value:k,selected:(c.kind || 'none') === k}, v.t)));
     const url = h('input',{type:'url',maxlength:'200',value:c.url,placeholder:'https://www.yourstore.com','aria-label':'Website address'});
     const repo = h('input',{type:'text',maxlength:'200',value:c.repo,placeholder:'owner/repository','aria-label':'Repository'});
     const br = h('input',{type:'text',maxlength:'100',value:c.branch || 'main','aria-label':'Branch',style:'max-width:9rem'});
@@ -174,7 +228,8 @@
     f.addEventListener('submit', e => { e.preventDefault(); const u = url.value.trim();
       if (u && !okUrl(u)) return toast('The address should start with https://');
       if (repo.value.trim() && !okRepo(repo.value.trim())) return toast('The repository looks like owner/name');
-      Object.assign(c, {kind:kind.value, url:u, repo:repo.value.trim(), branch:br.value.trim() || 'main', draft:null}); A.save(); look = null; toast('Saved'); A.route(); });
+      if (kind.value !== 'none' && !u) return toast('Add the website\'s address');
+      Object.assign(c, {kind:kind.value, url:kind.value === 'none' ? '' : u, repo:repo.value.trim(), branch:br.value.trim() || 'main', draft:null}); A.save(); look = null; toast('Saved'); A.route(); });
     box.append(f);
     if (live()){
       const tok = h('input',{type:'password',autocomplete:'off',maxlength:'400','aria-label':'GitHub token'});
@@ -191,18 +246,21 @@
 
   function view(v){
     const a = may();
-    v.append(head('Grow · ' + A.site().name, 'Website', 'Is it up, what the home page shows, and the line at the top. Your social media is one tap away.'));
+    const w0 = web(), none = !w0.url || w0.kind === 'none';
+    v.append(head('Grow · ' + A.site().name, 'Website', none && !A.demo ? 'Your store on the web: start with one simple page, or connect the site you have.' : 'Is it up, what the home page shows, and the line at the top. Your social media is one tap away.'));
     if (!a.see && !a.site){ v.append(h('div',{class:'card'}, h('p',null, a.why || 'The owner picks who looks after the website.'))); return; }
+    const c0 = web(); if (A.demo && !c0.kind && !c0.url) Object.assign(c0, {kind:'github', url:'https://www.example.com', repo:'samplebookshop/website', branch:'main'});
     v.append(h('div',{class:'row'}, h('a',{class:'btn ghost sm',href:'#/socialhub'},'📣 Social media')));
     const c = web();
     if (c.url && lookFor !== c.url && !looking) check().then(() => { if (v.isConnected) A.route(); });
-    v.append(statusCard(), homeCard(), rightCard());
+    if (!c.url || c.kind === 'none') v.append(noSiteCard());
+    if (c.url && c.kind !== 'none') v.append(statusCard(), homeCard());
+    v.append(rightCard());
     if (a.controls) v.append(setupCard());
   }
 
   const SAMPLE = {updated:'2026-12-20', sections:[{id:'bookjar',t:'Book jar'},{id:'visit',t:'Visit the shop'},{id:'shelves',t:'On the shelves'},{id:'stay',t:'Stay upstairs'},{id:'shop',t:'Shop online'},{id:'explore',t:'Explore the town'}],
     order:['bookjar','visit','shelves','stay','shop','explore'], hidden:[], notice:{text:'', link:'', until:''}};
-  if (A.demo){ const c = web(); if (!c.url) Object.assign(c, {kind:'github', url:'https://www.example.com', repo:'samplebookshop/website', branch:'main'}); }
 
   A.register({id:'social', name:'Social posts', views:{website:{t:'Website', ic:'🌐', render:view, area:'grow', group:'Get the word out'}}});
   A.website = {status:() => look, check, web};

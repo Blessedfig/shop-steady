@@ -137,7 +137,7 @@
   const hint = t => h('p',{class:'small muted'}, t);
 
   // ---------- the live numbers (kept on this device for the visit; only counts go into the shared copy) ----------
-  let feed = null, feedSite = null, loading = false, feedErr = '', tried = null; // tried: the store the hub last loaded for, so a failed load isn't retried in a loop
+  let feed = null, feedSite = null, loading = false, feedErr = '', notSetUp = false, tried = null; // tried: the store the hub last loaded for, so a failed load isn't retried in a loop
   async function load(force){
     if (loading) return; if (feed && feedSite === site() && !force) return;
     if (A.demo){ feed = sample(); feedSite = site(); return; }
@@ -145,7 +145,7 @@
     loading = true; feedErr = '';
     try {
       const r = await A.sb.functions.invoke('social-feed', {body:{site:site(), action:'summary'}});
-      if (r.error){ const e = await A.fnErr('social-feed', r.error); feedErr = /not-on-team/.test(e.code || '') ? 'Your login isn\'t on the social team on the server yet. The owner can add it under Owner controls.' : (e && e.msg) || 'Couldn\'t load the live numbers.'; feed = null; }
+      if (r.error){ const e = await A.fnErr('social-feed', r.error); feed = null; if (/not-on-team/.test(e.code || '')) feedErr = 'Your login isn\'t on the social team on the server yet. The owner can add it under Owner controls.'; else if (e && /switched on|not running|not deployed|setup file/i.test(e.msg || '')) notSetUp = true; else feedErr = (e && e.msg) || 'Couldn\'t load the live numbers.'; }
       else { feed = r.data; feedSite = site(); remember(); }
     } catch(e){ feedErr = 'Couldn\'t reach the live numbers. Check the connection.'; }
     loading = false;
@@ -183,7 +183,7 @@
     const box = h('div',{class:'card'}, h('h2',null,'Your accounts'));
     if (!cards.length) box.append(hint(can().controls ? 'Add your accounts under Owner controls below, and each gets an Open button here.' : 'The owner hasn\'t added the store\'s accounts yet.'));
     else box.append(h('div',{class:'grid g3'}, cards));
-    if (!conn.length && can().controls) box.append(hint(live() ? 'Live followers, posts and comments show here once Facebook, Instagram or Pinterest is connected (Social posts › Accounts › Advanced). Messages always open in Meta\'s inbox: Meta only lets apps it has reviewed read them.' : 'In the live app, connected accounts show their followers, posts and comments here.'));
+    if (!conn.length && can().controls) box.append(hint(live() && notSetUp ? 'Live followers, posts and comments aren\'t set up yet: that is a one-time step (docs/SOCIAL-HUB.md). Everything else here works now.' : live() ? 'Live followers, posts and comments show here once Facebook, Instagram or Pinterest is connected (Social posts › Accounts › Advanced). Messages always open in Meta\'s inbox: Meta only lets apps it has reviewed read them.' : 'In the live app, connected accounts show their followers, posts and comments here.'));
     return box;
   }
 
@@ -284,7 +284,7 @@
     if (!A.website || !A.viewOn('website')) return null;
     const c = A.website.web(), st = A.website.status();
     if (!st && c.url) A.website.check().then(() => { const el = document.getElementById('webcard'); if (el && el.isConnected) el.replaceWith(websiteCard()); });
-    const line = !c.url ? 'Add your website so it sits next to your social accounts.' : !st ? 'Checking the website…' : (st.up ? '✅ Up' : '⚠️ Not answering') + (st.json && st.json.notice && st.json.notice.text ? ' · Notice: ' + st.json.notice.text : ' · No notice at the top');
+    const line = !c.url ? 'No website yet? Start with one simple page made from your store facts.' : !st ? 'Checking the website…' : (st.up ? '✅ Up' : '⚠️ Not answering') + (st.json && st.json.notice && st.json.notice.text ? ' · Notice: ' + st.json.notice.text : ' · No notice at the top');
     return h('div',{class:'card',id:'webcard'}, h('h2',null,'🌐 Your website'), h('p',{class:'small'}, line),
       h('div',{class:'row'}, h('a',{class:'btn sm',href:'#/website'}, can().site ? 'Change the website' : 'Website status'), c.url ? h('a',{class:'btn ghost sm',href:c.url,target:'_blank',rel:'noopener'},'Open it') : null));
   }
@@ -328,13 +328,13 @@
       dl, h('div',{class:'row'}, who, h('button',{class:'btn sm',type:'button',onclick:() => { const n = who.value.trim(); if (!n) return;
         const l = (logins || []).find(z => (z.name || '').toLowerCase() === n.toLowerCase() || z.email === n.toLowerCase());
         if (x.team.some(t => t.who.toLowerCase() === (l ? l.name || l.email : n).toLowerCase())) return toast('Already on the list');
-        const m = {who:l ? (l.name || l.email) : n, email:l ? l.email : (/@/.test(n) ? n.toLowerCase() : ''), reply:true, post:false, site:false}; x.team.push(m); save(m); A.route(); }},'Add')),
+        const m = {who:l ? (l.name || l.email) : n, email:l ? l.email : (/@/.test(n) ? n.toLowerCase() : ''), reply:false, post:false, site:false}; x.team.push(m); save(m); A.route(); }},'Add')),
       live() ? hint('For the store tablet, also add the tablet\'s own login, so the live numbers load there.') : null);
 
     // account addresses
     box.append(h('h3',null,'Your accounts'), hint('Paste the address of each page, or just the @name. Each gets an Open button.'));
     Object.entries(NETS).forEach(([k, n]) => { const i = h('input',{type:'text',maxlength:'200',value:x.links[k] || '',placeholder:k === 'google' ? 'https://g.page/…' : '@yourstore','aria-label':n.t});
-      i.addEventListener('change', () => { const v = i.value.trim(); if (v && !profileUrl(k, v)) return toast('That doesn\'t look like a ' + n.t + ' address'); x.links[k] = v; A.save(); });
+      i.addEventListener('change', () => { const v = i.value.trim(); if (v && !profileUrl(k, v)) return toast('That doesn\'t look like a ' + n.t + ' address'); x.links[k] = v; A.save(); toast(v ? n.t + ' saved' : n.t + ' taken off'); });
       box.append(h('label',{class:'f'}, n.ic + ' ' + n.t, i)); });
     box.append(h('p',{class:'small'}, h('a',{href:'#/social'},'Hashtags, photo checks and one-tap posting are on Social posts › Settings and Accounts ›')));
     return box;
@@ -371,6 +371,7 @@
   }
 
   A.register({id:'social', name:'Social posts', views:{socialhub:{t:'Social media', ic:'📣', render:view, area:'grow', group:'Get the word out'}}});
+  window.SSSocialNets = NETS;
   A.socialHub = {access:can, hub, mayPostNoOk:() => S().tier !== 'owner' && can().post, hubOf, profileUrl};
   // The one button on a Front desk home, only for the people the owner named.
   if (A.tileGate) A.tileGate.socialhub = () => can().see;
