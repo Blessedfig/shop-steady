@@ -108,8 +108,9 @@ ok(Object.keys(D.links).length === 9, 'nine lessons are linked to their evidence
   ok(await page.locator('input[aria-label="Your score"]').inputValue() === '850', 'a credit score over 850 is kept to 850');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'loanready-phone.png'), fullPage: true });
   await page.evaluate(() => { const m = SSApp.state().loanready[SSApp.state().site]; m.pfs.living = 36000; m.pfs.home = 120000; m.pfs.mortgage = 80000; m.packPfs = true; SSApp.save(true); });
-  const syncSrc = fs.readFileSync(path.join(ROOT, 'app', 'sync.js'), 'utf8').match(/const SHARED = \[[^\]]*\]/)[0];
-  ok(!/'loanready'/.test(syncSrc), 'the personal statement and everything on Get loan-ready stay on this device (not a synced area)');
+  // Round 54 (Dec 20): owners lost these on a new device; they follow the owner's login now, owner only (never managers or staff).
+  const syncAll = fs.readFileSync(path.join(ROOT, 'app', 'sync.js'), 'utf8'), own = syncAll.match(/const OWNER_ONLY = \[[^\]]*\]/)[0], priv = syncAll.match(/const PRIVATE = \[[^\]]*\]/)[0];
+  ok(/'loanready'/.test(own) && /'loanready'/.test(priv), 'the personal statement and everything on Get loan-ready: owner-only synced areas (private and owner only)');
   await page.evaluate(() => { location.hash = '#/loanpack'; }); await page.waitForSelector('text=Loan request package', { timeout: 8000 });
   t = await txt();
   ok(/Profit and loss/.test(t) && /Balance sheet/.test(t) && /Debt schedule/.test(t) && /Debt service coverage/.test(t) && /Personal financial statement/.test(t) && /Net worth/.test(t), 'the package has P&L, balance sheet, debts, coverage and (ticked) the personal statement');

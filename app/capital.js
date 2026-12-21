@@ -13,7 +13,7 @@
 //                      pay my bills?; any number can be typed over
 //   5. Collateral, personal statement, checklists, business plan -> the lender package (#/loanpack, print or PDF)
 // Storage: state.loanready is NOT in sync.js SHARED, so everything typed here (credit score, the personal statement,
-// household money) stays on this device. The package says it's the owner's own numbers, not audited statements.
+// household money) is an owner-only shared area since Dec 20 (stays on this device until household.sql of Dec 20 runs). The package says it's the owner's own numbers, not audited statements.
 (function(){
   'use strict';
   const W = typeof window !== 'undefined' ? window : globalThis;
@@ -224,9 +224,10 @@
   const expert = () => A.helpLevel && A.helpLevel() === 'expert';
   const rec = id => W.SSEvidence && W.SSEvidence.findings[id];
   const chips = ids => h('span', {class:'sec-chips'}, ...(ids || []).map(id => { const f = rec(id); return f ? h('a', {class:'chip ' + (['solid','some'].includes(f.grade) ? 'calm' : 'grey'), href:f.url, target:'_blank', rel:'noopener', title:f.src}, (W.SSEvidence.grade[f.grade] || f.grade)) : null; }).filter(Boolean));
+  const whereKept = () => A.plansShared ? 'Saved to your login, owner only: it opens on your other devices, and managers and staff never see it.' : 'Stays on this device for now. Once the Dec 20 setup file has run, it follows your login (owner only).';
   const LR = () => { const s = S(); s.loanready = s.loanready || {}; const m = s.loanready[s.site] = s.loanready[s.site] || {};
     ['ticks','plan','pfs','over','pay'].forEach(k => m[k] = m[k] || {}); m.collat = m.collat || []; return m; };
-  const save = () => A.save(true);
+  const save = () => A.save();
   const PURPOSES = [[3,'Stock that sells (inventory)'],[5,'Equipment or fixtures'],[6,'A vehicle'],[4,'A building or big renovation'],[2,'Paying off costlier debt'],[1,'Working capital for a slow season'],[0,'Covering losses']];
 
   // What the books say. Cached per render; every number can be typed over (m.over).
@@ -272,7 +273,7 @@
     const set = (k, x) => { m[k] = x; save(); };
     m.amount = m.amount != null ? m.amount : 25000; m.rate = m.rate != null ? m.rate : r2(D().prime.rate + 2); m.years = m.years != null ? m.years : 5; m.purpose = m.purpose != null ? m.purpose : 3;
     const box = {loan:h('div', {class:'card', id:'lr-loan'}), odds:h('div', {class:'card', id:'lr-odds'}), opts:h('div', {class:'card', id:'lr-opts'})};
-    v.append(h('p', {class:'small muted'}, 'From your own books. An estimate to prepare with, not a lending decision: only a lender can say yes. Everything you type here stays on this device.'),
+    v.append(h('p', {class:'small muted'}, 'From your own books. An estimate to prepare with, not a lending decision: only a lender can say yes. ' + whereKept()),
       pathCard(m), box.loan, box.odds, box.opts);
 
     // live numbers used by all three cards
@@ -476,7 +477,7 @@
   function head(v){ v.append(A.head('Money · ' + ((A.site() || {}).name || ''), 'Get loan-ready', 'How a lender would see the store, what each way of borrowing really costs, and the package a lender asks for.')); }
 
   // ---------- The loan tutorial: one guided path through the lessons and this screen ----------
-  // Each step: learn it (a short lesson), then do it here. Ticks stay on this device.
+  // Each step: learn it (a short lesson), then do it here. Ticks are kept with the rest of Get loan-ready.
   function pathCard(m){
     m.path = m.path || {};
     const P = D().path || [], done = () => P.filter(p => m.path[p.id]).length;
@@ -487,7 +488,7 @@
       h('summary', null, h('h2', {style:'display:inline'}, 'The loan tutorial'), cnt, h('span', {class:'small'}, ' · ' + P.length + ' steps, open to start')),
       h('p', {class:'small'}, P.length + ' short steps, in the order a first-time borrower needs them. Read the lesson, then do that step on this screen. Skip the side topics that don\'t apply to you.'), bar,
       h('ol', {class:'lr-steps'}, ...P.map(p => { const les = L[p.id], b = h('input', {type:'checkbox', checked:!!m.path[p.id], 'aria-label':'Done: ' + p.t});
-        b.onchange = () => { m.path[p.id] = b.checked; A.save(true); upd(); };
+        b.onchange = () => { m.path[p.id] = b.checked; A.save(); upd(); };
         return h('li', {class:p.side ? 'side' : ''}, h('label', {class:'lr-tick'}, b, h('b', null, p.t)), p.side ? h('span', {class:'chip grey'}, 'If it applies') : null,
           h('div', {class:'small'}, p.do),
           h('div', {class:'row small'}, les ? h('a', {href:'#/lesson/' + p.id}, '📖 Learn it' + (les.min ? ' · ' + les.min + ' min' : '')) : null, p.go ? h('a', {href:p.go, onclick:e => { if (p.go[0] === '#' && p.go[1] !== '/'){ e.preventDefault(); const t = W.document.querySelector(p.go); if (t){ if (t.tagName === 'DETAILS') t.open = true; t.scrollIntoView({behavior:'smooth', block:'start'}); } } }}, '👉 Do it here') : null)); })));
@@ -498,7 +499,7 @@
   function numbersCard(v, N, m, val, redraw){
     const d = h('details', {class:'card', open:!N.c && !expert()});
     const row = (label, key, auto, hint) => { const i = h('input', {type:'number', step:'any', value:m.over[key] != null ? m.over[key] : '', placeholder:auto == null ? 'type it' : String(Math.round(auto)), 'aria-label':label, class:'lr-in'});
-      i.onchange = () => { m.over[key] = i.value === '' ? null : +i.value; A.save(true); later(redraw); };
+      i.onchange = () => { m.over[key] = i.value === '' ? null : +i.value; A.save(); later(redraw); };
       return h('tr', null, h('td', null, label, hint ? h('div', {class:'small muted'}, hint) : null), h('td', {class:'num'}, auto == null ? '—' : usd(auto)), h('td', null, i)); };
     d.append(h('summary', null, h('h2', {style:'display:inline'}, '4. Your numbers'), h('span', {class:'small muted'}, ' · ' + (N.c ? 'from ' + N.src : 'type them, or fill Tax year'))),
       h('table', {class:'lr-num'}, h('thead', null, h('tr', null, h('th', null, ''), h('th', null, 'From the books'), h('th', null, 'Use instead'))), h('tbody', null,
@@ -511,9 +512,9 @@
         row('Equipment and fixtures, worth today', 'equipNow', null, 'For the balance sheet; leave empty to use cost less tax depreciation'),
         row('Other debts owed (cards, sales tax due)', 'otherLiab', null, 'For the balance sheet'))),
       h('p', {class:'small muted'}, 'Not open yet? Type your first-year projection here, and tick "These are projections" so the package says so. ',
-        (() => { const b = h('input', {type:'checkbox', checked:!!m.projected}); b.onchange = () => { m.projected = b.checked; A.save(true); }; return h('label', {class:'lr-tick'}, b, ' These are projections'); })()),
+        (() => { const b = h('input', {type:'checkbox', checked:!!m.projected}); b.onchange = () => { m.projected = b.checked; A.save(); }; return h('label', {class:'lr-tick'}, b, ' These are projections'); })()),
       N.loans && N.loans.length ? h('div', null, h('h3', null, 'Debts from Loans and capital'), h('table', null, h('tbody', null, ...N.loans.map(x => { const i = h('input', {type:'number', step:'any', value:m.pay[x.l.id] != null ? m.pay[x.l.id] : '', placeholder:'auto', 'aria-label':'Monthly payment for ' + x.l.lender, style:'width:7rem'});
-        i.onchange = () => { m.pay[x.l.id] = i.value === '' ? null : Math.max(0, +i.value); A.save(true); later(redraw); };
+        i.onchange = () => { m.pay[x.l.id] = i.value === '' ? null : Math.max(0, +i.value); A.save(); later(redraw); };
         return h('tr', null, h('td', null, x.l.lender), h('td', {class:'num'}, usd(x.owed) + ' owed'), h('td', null, 'Monthly payment ', i)); })))) :
         h('p', {class:'small'}, 'No open debts in ', h('a', {href:'#/loans'}, 'Loans and capital'), '. Add them there so the package lists them.'),
       h('p', {class:'small muted'}, 'Fill ', h('a', {href:'#/books'}, 'Tax year'), ' and ', h('a', {href:'#/loans'}, 'Loans and capital'), ' once and these fill themselves.'));
@@ -526,9 +527,9 @@
       const t = h('input', {value:r.what || '', placeholder:'What it is', 'aria-label':'What it is'}), k = h('select', {'aria-label':'Kind'}, ...Object.entries(ADV).map(([key, [, lab]]) => h('option', {value:key, selected:r.kind === key}, lab)));
       const val = h('input', {type:'number', step:'any', value:r.value || '', placeholder:'Worth', 'aria-label':'Worth', style:'width:7rem'}), ow = h('input', {type:'number', step:'any', value:r.owed || '', placeholder:'Owed on it', 'aria-label':'Owed on it', style:'width:7rem'});
       const cell = h('td', {class:'num small'}, usd(collatOne(r)));
-      const ch = () => { r.what = t.value; r.kind = k.value; r.value = Math.max(0, +val.value || 0); r.owed = Math.max(0, +ow.value || 0); A.save(true); sum.textContent = usd(collatValue(m.collat)); cell.textContent = usd(collatOne(r)); later(redraw); };
+      const ch = () => { r.what = t.value; r.kind = k.value; r.value = Math.max(0, +val.value || 0); r.owed = Math.max(0, +ow.value || 0); A.save(); sum.textContent = usd(collatValue(m.collat)); cell.textContent = usd(collatOne(r)); later(redraw); };
       [t, k, val, ow].forEach(x => x.addEventListener('change', ch));
-      const del = h('button', {class:'linkbtn', type:'button', 'aria-label':'Remove'}, '✕'); del.onclick = () => { m.collat.splice(i, 1); A.save(true); draw(); redraw(); };
+      const del = h('button', {class:'linkbtn', type:'button', 'aria-label':'Remove'}, '✕'); del.onclick = () => { m.collat.splice(i, 1); A.save(); draw(); redraw(); };
       return h('tr', null, h('td', null, t), h('td', null, k), h('td', null, val), h('td', null, ow), cell, h('td', null, del)); })); };
     const sum = h('b', null, usd(collatValue(m.collat)));
     const add = h('button', {class:'btn ghost', type:'button'}, 'Add something'); add.onclick = () => { m.collat.push({kind:'equipment'}); draw(); };
@@ -538,17 +539,17 @@
       h('p', null, 'Total a lender might count: ', sum, ' ', chips(['sbacollat'])));
     draw(); v.append(d);
   }
-  // ---------- 6. Personal financial statement (this device only) ----------
+  // ---------- 6. Personal financial statement (owner only) ----------
   function pfsCard(v, m, redraw){
     const P = D().pfs, f = m.pfs, d = h('details', {class:'card', id:'lr-pfs'});
     const tot = () => { const a = P.assets.reduce((s, [k]) => s + (+f[k] || 0), 0), l = P.liabs.reduce((s, [k]) => s + (+f[k] || 0), 0); return {a, l, nw:a - l}; };
     const nw = h('p', {class:'small'});
     const showNw = () => { const t = tot(); nw.textContent = 'Assets ' + usd(t.a) + ' − debts ' + usd(t.l) + ' = net worth ' + usd(t.nw) + '.'; };
     const grp = (title, list) => h('fieldset', null, h('legend', null, title), ...list.map(([k, lab]) => { const i = h('input', {type:'number', step:'any', value:f[k] != null ? f[k] : '', 'aria-label':lab, style:'width:9rem'});
-      i.onchange = () => { f[k] = i.value === '' ? null : +i.value; A.save(true); showNw(); redraw(); }; return h('label', {class:'f'}, lab, i); }));
-    const asOf = h('input', {type:'date', value:f.asOf || '', 'aria-label':'As of'}); asOf.onchange = () => { f.asOf = asOf.value; A.save(true); };
-    d.append(h('summary', null, h('h2', {style:'display:inline'}, '6. Your personal financial statement'), h('span', {class:'small muted'}, ' · stays on this device')),
-      h('p', {class:'small'}, 'Lenders ask every owner for this (SBA uses Form 413, dated within 90 days). It is yours, not the store\'s: it never leaves this device unless you print it. Household costs and other income here feed the household coverage above.'),
+      i.onchange = () => { f[k] = i.value === '' ? null : +i.value; A.save(); showNw(); redraw(); }; return h('label', {class:'f'}, lab, i); }));
+    const asOf = h('input', {type:'date', value:f.asOf || '', 'aria-label':'As of'}); asOf.onchange = () => { f.asOf = asOf.value; A.save(); };
+    d.append(h('summary', null, h('h2', {style:'display:inline'}, '6. Your personal financial statement'), h('span', {class:'small muted'}, A.plansShared ? ' · owner only' : ' · stays on this device')),
+      h('p', {class:'small'}, 'Lenders ask every owner for this (SBA uses Form 413, dated within 90 days). It is yours, not the store\'s: only you (the owner) can open it, never managers or staff. Household costs and other income here feed the household coverage above.'),
       h('label', {class:'f'}, 'As of ', asOf), h('div', {class:'grid'}, grp('What you own', P.assets), grp('What you owe', P.liabs), grp('Income, a year', P.income), grp('Household, a year', P.yearly), grp('Could come due', P.contingent)), nw,
       h('p', {class:'small muted'}, 'SBA Form 413: ', h('a', {href:'https://www.sba.gov/managing-business/forms/small-business-forms/financial-assistance-forms/personal-financial-statement', target:'_blank', rel:'noopener'}, 'sba.gov')));
     showNw(); v.append(d);
@@ -559,9 +560,9 @@
     const sel = h('select', {'aria-label':'Loan type'}, ...Object.entries(Ck).map(([k, c]) => h('option', {value:k, selected:(m.checkType || 'cu') === k}, c.t)));
     const draw = () => { const k = m.checkType || 'cu', t = m.ticks['c_' + k] = m.ticks['c_' + k] || {}, lines = Ck[k].lines;
       fill(body, h('p', {class:'small'}, lines.filter((_, i) => t[i]).length + ' of ' + lines.length + ' ready'),
-        h('ul', {class:'ticklist'}, ...lines.map(([txt, src], i) => { const b = h('input', {type:'checkbox', checked:!!t[i]}); b.onchange = () => { t[i] = b.checked; A.save(true); draw(); };
+        h('ul', {class:'ticklist'}, ...lines.map(([txt, src], i) => { const b = h('input', {type:'checkbox', checked:!!t[i]}); b.onchange = () => { t[i] = b.checked; A.save(); draw(); };
           return h('li', null, h('label', null, b, ' ' + txt), src ? chips([src]) : null); }))); };
-    sel.onchange = () => { m.checkType = sel.value; A.save(true); draw(); };
+    sel.onchange = () => { m.checkType = sel.value; A.save(); draw(); };
     d.append(h('summary', null, h('h2', {style:'display:inline'}, '7. What to gather')), h('label', {class:'f'}, 'For ', sel), body,
       h('p', {class:'small muted'}, 'Your lender\'s list wins. ', h('a', {href:'#/lesson/loanmeeting'}, 'What to bring to a loan meeting'), ' · ', h('a', {href:'#/papers'}, 'Business papers')));
     draw(); v.append(d);
@@ -573,7 +574,7 @@
     const cnt = h('span', {class:'small muted'}, ' · ' + done() + ' of ' + D().plan.length + ' filled');
     d.append(h('summary', null, h('h2', {style:'display:inline'}, '8. A short business plan'), cnt),
       h('p', {class:'small'}, 'Nine short answers. Lenders read the first and the last most closely. The numbers come into the package from your books by themselves.'),
-      ...D().plan.map(p => { const t = h('textarea', {rows:'3', placeholder:p.eg, 'aria-label':p.t}, m.plan[p.id] || ''); t.addEventListener('change', () => { m.plan[p.id] = t.value; A.save(true); cnt.textContent = ' · ' + done() + ' of ' + D().plan.length + ' filled'; });
+      ...D().plan.map(p => { const t = h('textarea', {rows:'3', placeholder:p.eg, 'aria-label':p.t}, m.plan[p.id] || ''); t.addEventListener('change', () => { m.plan[p.id] = t.value; A.save(); cnt.textContent = ' · ' + done() + ' of ' + D().plan.length + ' filled'; });
         return h('label', {class:'f'}, h('b', null, p.t), h('span', {class:'small muted'}, p.q), t); }),
       h('p', {class:'small muted'}, 'Example text shows in each box until you type. ', chips(['brinckmann2010'])));
     v.append(d);
@@ -589,7 +590,7 @@
     const N = await storeNumbers(); wait.remove();
     const val = (k, def) => m.over[k] != null && m.over[k] !== '' ? +m.over[k] : def;
     const site = A.site() || {}, name = site.name || 'The store', today = A.isoDay(new Date());
-    const incl = h('input', {type:'checkbox', checked:!!m.packPfs}); incl.onchange = () => { m.packPfs = incl.checked; A.save(true); draw(); };
+    const incl = h('input', {type:'checkbox', checked:!!m.packPfs}); incl.onchange = () => { m.packPfs = incl.checked; A.save(); draw(); };
     const doc = h('div', {class:'lr-pack'});
     v.append(h('div', {class:'card noprint'}, h('p', null, 'Check it, then print or save as PDF (in the print box, pick "Save as PDF"). Add your tax returns and bank statements behind it.'),
       h('label', null, incl, ' Include my personal financial statement'), h('div', {class:'row'}, h('button', {class:'btn', type:'button', onclick:() => W.print()}, 'Print or save as PDF'), h('a', {class:'btn ghost', href:'#/loanready'}, 'Back to Get loan-ready'))), doc);

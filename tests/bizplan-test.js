@@ -45,6 +45,8 @@ ok(roof.due === 2035 && roof.status === 'later' && near(roof.monthly, 24000 / 9 
 ok(heat.status === 'now' && R.list[0].id === 'heat', 'a system in poor condition is due now and listed first');
 ok(wh.status === 'later' && R.unknown === R.list.length - 3 && !R.list.some(x => x.id === 'fire' || x.id === 'access'), 'undated systems are "unknown" (not guessed); yearly inspections and the access list aren\'t in the reserve');
 ok(near(R.monthly, R.list.reduce((a, x) => a + (x.monthly || 0), 0), 0.01), 'the monthly set-aside adds up every dated system with a cost');
+{ const P = X.reserve([{ id: 'roof', cost: 8400, cond: 'poor' }], sys, 2026), r = P.list.find(x => x.id === 'roof');
+  ok(r.status === 'now' && near(r.monthly, 700, 0.01) && P.list[0].id === 'roof', 'round 54: a roof marked Poor with a quote and no year is due now ($700 a month over the year)'); }
 const getAll = () => 'x', getNone = () => '';
 ok(X.needed('lender', D.sections, getAll).missing.length === 0 && X.needed('lender', D.sections, getNone).total > 8, 'every lender answer counts toward ready');
 ok(X.needed('investor', D.sections, getNone).missing.some(o => o.x.id === 'deal') && !X.needed('lender', D.sections, getNone).missing.some(o => o.x.id === 'deal'), 'the investor deal is needed for investors only');
@@ -122,8 +124,9 @@ ok(!/Blessed|Antigo|Fig Tree/.test(fs.readFileSync(path.join(ROOT, 'app', 'bizpl
   ok(/Executive summary/.test(t) && /Financials and projections/.test(t) && /Attached papers/.test(t) && /To follow/.test(t) && /A bookstore downtown since 2020/.test(t), 'the print version has every section, the answers, and "to follow" for blanks');
   ok(/not an offer to sell securities/.test(t), 'the investor version carries the securities line');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'bizplan-print-phone.png'), fullPage: true });
-  const syncSrc = fs.readFileSync(path.join(ROOT, 'app', 'sync.js'), 'utf8').match(/const SHARED = \[[^\]]*\]/)[0];
-  ok(!/'bizplan'|'building'/.test(syncSrc), 'the plan and the building stay on this device (not synced areas)');
+  // Round 54 (Dec 20): owners lost these on a new device; they follow the owner's login now, owner only (never managers or staff).
+  const syncAll = fs.readFileSync(path.join(ROOT, 'app', 'sync.js'), 'utf8'), own = syncAll.match(/const OWNER_ONLY = \[[^\]]*\]/)[0], priv = syncAll.match(/const PRIVATE = \[[^\]]*\]/)[0];
+  ok(/'bizplan'/.test(own) && /'bizplan'/.test(priv) && /'building'/.test(own) && /'building'/.test(priv), 'the plan and the building: owner-only synced areas (private and owner only)');
   await page.evaluate(() => { SSApp.state().tier = 'manager'; SSApp.save(true); location.hash = '#/home'; location.hash = '#/bizplan'; }); await page.waitForTimeout(500);
   ok(!/Who is it for\?/.test(await txt()), 'a manager doesn\'t see the owner\'s plan');
   await page.evaluate(() => { location.hash = '#/building'; }); await page.waitForTimeout(400);

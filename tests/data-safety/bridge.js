@@ -83,8 +83,10 @@ async function handle(route){
       const ov = ovs.find(o => keys.every(k => o.ins.includes(k))) || ovs[0];
       if (!ov) return j({message:'Could not find the function public.' + name + ' in the schema cache', code:'PGRST202'}, 404);
       const vals = [], parts = keys.map(k => { const t = ov.types[ov.ins.indexOf(k)]; let v = args[k];
-        if (v !== null && typeof v === 'object' && !Array.isArray(v)) v = JSON.stringify(v);
-        else if (Array.isArray(v) && /json/.test(t)) v = JSON.stringify(v);
+        // A json/jsonb argument is sent as JSON, whatever its type, like PostgREST does: a plain string "own" was
+        // passed as the text own and refused ("Token own is invalid"), so round 54's "Own or rent?" never saved here.
+        if (v !== null && v !== undefined && /json/.test(t)) v = JSON.stringify(v);
+        else if (v !== null && typeof v === 'object' && !Array.isArray(v)) v = JSON.stringify(v);
         vals.push(v); return `${ident(k)} => $${vals.length}::${t}`; });
       const r = await asUser(email, c => c.query(`select * from public.${ident(name)}(${parts.join(',')})`, vals));
       log.push({rpc:name, email, args: name === 'save_doc' ? {p_key:args.p_key, p_base:args.p_base} : args});

@@ -2152,7 +2152,7 @@ select public.is_owner() as you_are_owner, (select files_left from public.record
 -- ever saved where staff could read it.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 drop policy if exists "members read app data" on public.app_docs;
@@ -2196,11 +2196,11 @@ select public.private_doc('hr') as hr_private, public.private_doc('decisions') a
 -- owner's device.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 create or replace function public.owner_doc(k text) returns boolean language sql immutable as $$
-  select k in ('payroll','duties','household') $$;
+  select k in ('payroll','duties','household','bizplan','building','loanready') $$;
 grant execute on function public.owner_doc(text) to authenticated;
 
 drop policy if exists "members read app data" on public.app_docs;
@@ -2244,7 +2244,7 @@ select public.owner_doc('payroll') as payroll_owner_only;
 -- The app keeps 'opps' on the device until this has run (it asks private_doc('opps') first).
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 select public.private_doc('opps') as opps_private, public.private_doc('decisions') as decisions_private;
@@ -3895,7 +3895,7 @@ on conflict (id) do nothing;
 -- Every file that defines private_doc lists 'handmoney' too, so running an older file again keeps it private.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 select public.private_doc('handmoney') as handmoney_private;
@@ -4426,7 +4426,7 @@ select public.is_owner() as you_are_owner, (select count(*) from cron.job where 
 -- Every file that defines private_doc lists 'handmoney' too, so running an older file again keeps it private.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 select public.private_doc('handmoney') as handmoney_private;
@@ -4639,7 +4639,7 @@ grant execute on function public.security_status() to authenticated;
 -- Shift leads, managers and the owner see everything as before. The app reads through read_docs(), which does the
 -- hiding; Front desk logins can't read those three areas straight from the table any more.
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 create or replace function public.masked_doc(k text) returns boolean language sql immutable as $$
   select k in ('inv','receiving','shifts','usedin','oneoff','intake') $$;
@@ -4771,7 +4771,7 @@ select require_mfa as two_step_required, exists (select 1 from pg_trigger where 
 
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 create table if not exists public.shopify_customers (
@@ -5876,7 +5876,7 @@ create policy "owner removes photos" on public.app_photos for delete to authenti
 -- This is the full list of manager-and-owner areas (the one in customers.sql plus these two); a later file that
 -- redefines private_doc must keep them.
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 -- Area names may have capitals now (guideDone, guideReports); the old check (lowercase only) turned them away.
@@ -5897,7 +5897,7 @@ select count(*) as photos_saved from public.app_photos;
 -- Every other file that lists the private areas (secure.sql, customers.sql...) lists 'stays' too, so running an older
 -- file again never makes it readable by staff.
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 -- ######################################################################
@@ -6007,7 +6007,7 @@ create policy "book intake: owner replaces reference" on storage.objects for upd
 -- The app keeps it on the owner's device until this has run (it asks owner_doc('duties') first).
 -- Running it again is safe. payroll.sql defines the same list; keep both in step.
 create or replace function public.owner_doc(k text) returns boolean language sql immutable as $$
-  select k in ('payroll','duties','household') $$;
+  select k in ('payroll','duties','household','bizplan','building','loanready') $$;
 grant execute on function public.owner_doc(text) to authenticated;
 
 select public.owner_doc('duties') as duties_owner_only;
@@ -6486,15 +6486,18 @@ select public.ok_budget() is not null as ok_list_ready;
 --
 --   household : the owner's own money: bare-minimum costs, income, a partner's side, life events.
 --               OWNER ONLY: store managers and staff can never read or save it.
--- The app only shares this area once this file has run (it asks the database first); until then it stays on the
+--   bizplan, building, loanready : the Business plan, Your building and Get loan-ready answers (Dec 20, round 54:
+--               owners lost them on a new device). OWNER ONLY, like household.
+--   compare, checkup : back in the list (rentals.sql had dropped them, so they never left the device).
+-- The app only shares these areas once this file has run (it asks the database first); until then it stays on the
 -- owner's device. The read policy and save_doc already check these two lists, so nothing else changes.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 create or replace function public.owner_doc(k text) returns boolean language sql immutable as $$
-  select k in ('payroll','duties','household') $$;
+  select k in ('payroll','duties','household','bizplan','building','loanready') $$;
 grant execute on function public.owner_doc(text) to authenticated;
 
 select public.owner_doc('household') as household_owner_only;

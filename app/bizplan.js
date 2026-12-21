@@ -9,8 +9,8 @@
 //     same numbers Get loan-ready and the lender package use), store facts and Your building
 //   - a 3-year projection (first year by month) that keeps coverage in view, and an investor-deal cost next to a loan
 //   - print: the version for the reader picked, blanks marked "to follow"
-// Storage: state.bizplan and state.building are NOT in sync.js SHARED (owner money stays on this device, like
-// state.loanready). The nine short-plan answers live in state.loanready[site].plan, shared with Get loan-ready (data rule:
+// Storage: state.bizplan and state.building (and state.loanready) are owner-only shared areas in sync.js since
+// Dec 20 (round 54: owners lost their plan on a new device); until household.sql of Dec 20 runs they stay on this device. The nine short-plan answers live in state.loanready[site].plan, shared with Get loan-ready (data rule:
 // one home per answer). Own or rent lives in store facts (building.ownership).
 (function(){
   'use strict';
@@ -63,7 +63,9 @@
     const byId = {}; (rows || []).forEach(r => byId[r.id] = r);
     const list = sys.filter(s => s[2][1] > 1).map(([id, t, life]) => {
       const r = byId[id] || {}, done = isNum(r.done) ? +r.done : null, cost = isNum(r.cost) ? +r.cost : null, mid = (life[0] + life[1]) / 2;
-      if (done == null) return {id, t, life, done:null, cost, status:'unknown', left:null, monthly:null};
+      // Round 54 (zv248): a roof marked Poor with a quote and no year was "Nothing dated yet": Poor is due now, dated or not.
+      if (done == null) return r.cond === 'poor' ? {id, t, life, done:null, cost, due:year, dueLo:year, left:0, status:'now', monthly:cost == null ? null : r2(cost / 12)}
+        : {id, t, life, done:null, cost, status:'unknown', left:null, monthly:null};
       const dueLo = done + life[0], dueMid = Math.round(done + mid), left = dueMid - year;
       const status = r.cond === 'poor' || year >= done + life[1] ? 'now' : year >= dueLo || left <= 3 ? 'soon' : 'later';
       const monthly = cost == null ? null : r2(cost / Math.max(1, status === 'now' ? 1 : left) / 12);
@@ -88,7 +90,7 @@
   // ---------- the screens ----------
   const A = W.SSApp, {h} = A;
   const S = () => A.state();
-  const save = () => A.save(true);
+  const save = () => A.save();
   const usd = n => n == null || !isFinite(n) ? '—' : (n < 0 ? '-$' : '$') + Math.round(Math.abs(n)).toLocaleString('en-US');
   const pct = n => n == null || !isFinite(n) ? '—' : Math.round(n * 1000) / 10 + '%';
   const cov = x => x == null || !isFinite(x) ? '—' : x < 0 ? 'below 0' : x.toFixed(2);
@@ -100,6 +102,7 @@
   const after = (...fns) => setTimeout(() => { const a = W.document.activeElement, key = a && a.getAttribute && a.getAttribute('aria-label');
     fns.forEach(f => f()); if (key){ const nx = W.document.querySelector('[aria-label="' + key.replace(/"/g, '\\"') + '"]'); if (nx && nx !== a) nx.focus({preventScroll:true}); } }, 0);
   const site = () => S().site;
+  const whereKept = () => A.plansShared ? 'Saved to your login, owner only: it opens on your other devices, and managers and staff never see it.' : 'Stays on this device for now. Once the Dec 20 setup file has run, it follows your login (owner only).';
   const BP = () => { const s = S(); s.bizplan = s.bizplan || {}; const m = s.bizplan[site()] = s.bizplan[site()] || {};
     m.f = m.f || {}; m.ticks = m.ticks || {}; m.path = m.path || {}; m.proj = m.proj || {g:[5, 4, 3], extra:[0, 0, 0], infl:3}; m.deal = m.deal || {kind:'rev', multiple:1.5, pct:5, share:20, rate:8, years:5}; m.aud = m.aud || 'master'; return m; };
   const BLD = () => { const s = S(); s.building = s.building || {}; const m = s.building[site()] = s.building[site()] || {}; m.sys = m.sys || {}; m.ticks = m.ticks || {}; return m; };
@@ -162,8 +165,9 @@
       add(own === 'own' ? 'You own the building' : own === 'rent' ? 'You rent the space' + (isNum(b.rent) ? ', ' + usd(+b.rent) + ' a month' : '') + (b.leaseEnd ? ', lease to ' + A.fmtDate(b.leaseEnd) : '') : 'Own or rent: not filled in yet', '#/building', 'Your building');
       if (sq && sq !== '—') add('Size: ' + sq + (isNum(b.built) ? ', built about ' + b.built : '') + (isNum(b.units) && +b.units ? ', ' + b.units + ' rental ' + (+b.units === 1 ? 'unit' : 'units') + ' upstairs' : ''), '#/facts/rooms', 'Rooms');
       const due = r.list.filter(x => x.status === 'now' || x.status === 'soon');
-      if (due.length) add('Coming due: ' + due.slice(0, 3).map(x => x.t.toLowerCase() + ' (about ' + x.due + ')').join(', ') + (r.monthly ? '. Set aside ' + usd(r.monthly) + ' a month for all of it.' : ''), '#/building', 'Your building');
+      if (due.length) add('Coming due: ' + due.slice(0, 3).map(x => x.t.toLowerCase() + (x.status === 'now' ? ' (now' + (x.cost != null ? ', about ' + usd(x.cost) : '') + ')' : ' (about ' + x.due + ')')).join(', ') + (r.monthly ? '. Set aside ' + usd(r.monthly) + ' a month for all of it.' : ''), '#/building', 'Your building');
       else if (r.unknown === r.list.length) add('The big systems (roof, heat, water heater...) aren\'t dated yet', '#/building', 'Your building');
+      if (b.notes && String(b.notes).trim()) add('Notes: ' + String(b.notes).trim().slice(0, 400), '#/building', 'Your building');
       if (own === 'own' && isNum(b.value)) add('Worth about ' + usd(+b.value) + (isNum(b.owed) ? ', ' + usd(+b.owed) + ' owed on it' : ''), '#/building', 'Your building');
     }
     if (key === 'loan'){
@@ -191,7 +195,7 @@
     const m = BP(), wait = h('p', {class:'small muted'}, 'Reading your books…'); v.append(wait);
     const n = await numbers(); wait.remove();
     const top = h('div', {class:'card', id:'bp-aud'}), list = h('div', {id:'bp-sections'});
-    v.append(h('p', {class:'small muted'}, 'Everything you type here stays on this device. The short answers are shared with Get loan-ready, so you never write them twice.'), pathCard(m), top, list);
+    v.append(h('p', {class:'small muted'}, whereKept() + ' The short answers are shared with Get loan-ready, so you never write them twice.'), pathCard(m), top, list);
 
     function drawTop(){
       const a = D().aud[m.aud], need = needed(m.aud, D().sections, getF);
@@ -385,7 +389,7 @@
     if (!isOwner()){ v.append(h('div', {class:'card'}, h('p', null, 'Your building is for the owner: it holds the building\'s money and repair plans.'))); return; }
     const b = BLD(), yr = yearNow();
     const c1 = h('div', {class:'card', id:'bd-basics'}), c2 = h('div', {class:'card', id:'bd-systems'}), c3 = h('details', {class:'card', id:'bd-upkeep'}), c4 = h('details', {class:'card', id:'bd-lender'}), c5 = h('details', {class:'card', id:'bd-help'});
-    v.append(h('p', {class:'small muted'}, 'Stays on this device. Your rooms and sizes live in ', h('a', {href:'#/facts/rooms'}, 'Store facts'), '; your layout in ', h('a', {href:'#/space'}, 'Your space'), '.'), c1, c2, c3, c4, c5);
+    v.append(h('p', {class:'small muted'}, whereKept() + ' Your rooms and sizes live in ', h('a', {href:'#/facts/rooms'}, 'Store facts'), '; your layout in ', h('a', {href:'#/space'}, 'Your space'), '.'), c1, c2, c3, c4, c5);
     const inp = (k, label, o) => { o = o || {}; const i = h('input', {type:o.type || 'number', inputmode:o.type ? null : 'numeric', value:b[k] != null ? b[k] : '', placeholder:o.ph || '', class:'lr-in', 'aria-label':label});
       i.addEventListener('change', () => { b[k] = i.value === '' ? null : (o.type ? i.value : +i.value); save(); if (o.redraw) after(o.redraw); }); return h('label', {class:'f'}, label, i, o.help ? h('span', {class:'small muted'}, o.help) : null); };
 
@@ -431,7 +435,7 @@
         h('p', {class:'small'}, 'Type the year each was last replaced (a guess is fine; leave it blank if you don\'t know) and what a replacement would cost. The app works out when each comes due and what to set aside. ', chips(['nachi'])),
         h('div', {class:'lr-scroll'}, h('table', {class:'lr-collat-t bd-sys'}, h('thead', null, h('tr', null, h('th', null, 'System'), h('th', null, 'Last done'), h('th', null, 'Condition'), h('th', null, 'Cost to replace'))), h('tbody', null, ...D().systems.map(row)))),
         h('div', {class:'bd-due', role:'status'}, h('h3', null, 'Coming due'),
-          due.length ? h('ul', null, ...due.map(x => h('li', null, h('b', null, x.t), ': ' + (x.status === 'now' ? 'due now' : 'about ' + x.due + ' (' + Math.max(0, x.left) + (x.left === 1 ? ' year' : ' years') + ' left)') + (x.monthly != null ? '; set aside ' + usd(x.monthly) + ' a month' : '; type a cost to see the monthly set-aside')))) :
+          due.length ? h('ul', null, ...due.map(x => h('li', null, h('b', null, x.t), ': ' + (x.status === 'now' ? 'due now' : x.left <= 0 ? 'past its usual life (about ' + x.due + '): plan for it now' : 'about ' + x.due + ' (' + x.left + (x.left === 1 ? ' year' : ' years') + ' left)') + (x.monthly != null ? '; set aside ' + usd(x.monthly) + ' a month' : '; type a cost to see the monthly set-aside')))) :
             h('p', {class:'small'}, r.unknown === r.list.length ? 'Nothing dated yet. Start with the roof and the heat: they cost the most.' : 'Nothing due in the next 3 years.'),
           r.monthly ? h('p', null, h('b', null, 'Set aside about ' + usd(r.monthly) + ' a month'), ' for every dated system with a cost. ', h('a', {href:'#/cashflow'}, 'Add it to Can I pay my bills?')) : null,
           r.unknown && r.unknown < r.list.length ? h('p', {class:'small muted'}, r.unknown + ' systems not dated yet: the set-aside leaves them out.') : null));
