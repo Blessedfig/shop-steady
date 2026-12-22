@@ -191,6 +191,7 @@
   async function view(v){
     v.append(head('Owner only', 'Household money', 'Your own money, not just the store\'s: what you need each month, what you really bring home, a partner\'s side, this year\'s tax, and how marriage or a new child changes it.'));
     if (!isOwner()){ v.append(A.needLevel('owner','Household money')); return; }
+    const goalLine = A.goals && A.goals.line(); if (goalLine) v.append(goalLine);
     const d = H(), tab = d.tab || 'basics';
     v.append(h('div',{class:'tabs',role:'tablist'}, TABS.map(([k, l]) => h('button',{type:'button',role:'tab','aria-selected':String(tab === k),onclick:() => { d.tab = k; A.save(true); A.route(); }}, l))));
     const box = h('div',{class:'grid'}, h('p',{class:'muted'},'Adding it up…')); v.append(box);
