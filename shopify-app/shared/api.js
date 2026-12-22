@@ -124,15 +124,106 @@ export function returnPlan(order, today, days, want) {
 }
 
 // ---------- Ready to open? ----------
-// Shopify can't tell an app about the card reader; the rest it can. results: {internet, printer, scanner, reader, drawer}
-// (true / false / null = not checked). Returns the line to show and what to do for each problem.
+// Christian, Dec 20 2026: "make it self-checking", a green/yellow/red status on each thing, tested on its own where the
+// devices allow. What the button can test by itself (POS APIs and our server), and what stays a look-and-tap:
+//   by itself: internet (POS connectivity), how fast the server answers, our server, the Shopify link + how fresh the
+//     stock counts are, the receipt printer (POS printing API lists printers and whether each is connected), whether a
+//     Bluetooth scanner is paired (POS scanner sources), today's opening checklist and schedule, the last backup, the
+//     desk station.
+//   by hand: the card reader (Shopify tells apps nothing about it), the cash drawer (POS can pop it but can't see it
+//     open), a real scan (a paired scanner can still be asleep).
+// Status: 'ok' green, 'warn' yellow (look at it, doesn't stop you opening), 'bad' red (fix before customers),
+// 'hand' (check it by hand: a step to do), 'wait' (still checking). Owner items (backups) never hold up opening.
 export const OPEN_FIX = {
   internet: 'No internet: check the Wi-Fi on this iPad (Settings > Wi-Fi). Card payments need it.',
+  speed: 'The internet is slow. Move the iPad closer to the router or restart the router. Card payments may take longer.',
+  server: 'The Downtown Stube server didn\'t answer. Shopify checkout still works; Customer order, Special orders and Stock check won\'t until it\'s back. Tell the owner.',
+  shopify: 'The app lost its link to Shopify. Owner: open Downtown Stube > Settings > Shopify and connect again.',
+  stale: 'Stock counts in the app are old. Owner: open Downtown Stube > Settings > Shopify and tap Sync now. Shopify\'s own counts at the register are still right.',
   printer: 'Printer not found: turn it off and on, then in POS go to Settings > Hardware > Printers and connect it again.',
   scanner: 'Scanner didn\'t answer: wake it (pull the trigger), check the battery, then pair it again in iPad Settings > Bluetooth.',
   reader: 'Card reader: in POS go to Settings > Hardware > Card readers. Not "Connected"? Hold its button 10 seconds, then connect it again.',
   drawer: 'Cash drawer didn\'t open: check its cable to the printer, and that the printer is connected.',
+  list: 'No opening checklist yet. Owner: Downtown Stube > Shifts > Checklists > Edit lists.',
+  sched: 'Nobody is on today\'s schedule. If you\'re working, that\'s fine; the owner can add the shift in Downtown Stube > Shifts.',
+  backup: 'Backups haven\'t run lately. Owner: see "Backups" in Downtown Stube > Settings (docs/BACKUPS.md). Opening isn\'t affected.',
+  desk: 'The desk screen isn\'t open. Open Downtown Stube > Desk on the back computer or a manager\'s phone, so "Send to desk" gets answered.',
 };
+export const OPEN_LABEL = { internet: 'Internet', speed: 'Internet speed', server: 'Downtown Stube server', shopify: 'Shopify connection', reader: 'Card reader', scanner: 'Barcode scanner',
+  printer: 'Receipt printer', drawer: 'Cash drawer', list: 'Today\'s opening checklist', sched: 'Today\'s schedule', desk: 'Desk station', backup: 'Backups' };
+const ago = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 2 ? 'just now' : m < 90 ? m + ' min ago' : m < 48 * 60 ? Math.round(m / 60) + ' hours ago' : Math.round(m / 1440) + ' days ago'; };
+const secs = ms => (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + ' s';
+
+// x: what the button found. {internet: true|false|null, ping: {ms, ok, error?} | null, health: (pos-api "health") | null,
+//   printers: [{name, connected}] | null, printed: true|false|null, sources: ['external',...] | null, scanned, noScan,
+//   reader: true|false|null, drawerTry: 'ok'|'fail'|null, drawer: true|false|null}. now = Date.now().
+// Returns {items: [{k, label, st, line, fix, auto, owner}], ready, bad, warn, hand, wait, line}.
+export function openCheck(x, now) {
+  x = x || {}; now = now || Date.now();
+  const H = x.health || null, items = [];
+  const add = (k, st, line, auto, owner) => items.push({ k, label: OPEN_LABEL[k], st, line, fix: st === 'bad' || st === 'warn' ? OPEN_FIX[k === 'shopify' && st === 'warn' ? 'stale' : k] : '', auto: !!auto, owner: !!owner });
+  // internet + speed (the round trip to our server is the speed test: it's the path the buttons use)
+  add('internet', x.internet == null ? 'wait' : x.internet ? 'ok' : 'bad', x.internet == null ? 'Checking…' : x.internet ? 'This iPad is online.' : 'This iPad is offline.', true);
+  const p = x.ping;
+  if (x.internet === false) add('speed', 'bad', 'No internet, so no speed.', true);
+  else if (!p) add('speed', 'wait', 'Timing the server…', true);
+  else if (p.ms == null) add('speed', 'bad', 'Nothing came back.', true);
+  else add('speed', p.ms < 1500 ? 'ok' : p.ms < 4000 ? 'warn' : 'bad', 'The server answered in ' + secs(p.ms) + (p.ms < 1500 ? '.' : ': slow.'), true);
+  // our server and Shopify
+  if (!p) add('server', 'wait', 'Checking…', true);
+  else if (!H) add('server', 'bad', p.error ? p.error : 'No answer.', true);
+  else add('server', 'ok', 'Answering.', true);
+  if (!H) add('shopify', p ? 'hand' : 'wait', p ? 'Can\'t check without the server. Ring up a test item and void it.' : 'Checking…', true);
+  else {
+    const s = H.shopify || {};
+    const syncAge = s.syncAt ? now - Date.parse(s.syncAt) : null;
+    if (!s.ok) add('shopify', 'bad', s.why || 'Shopify didn\'t answer the app.', true);
+    else if (syncAge == null || syncAge > 26 * 3600000) add('shopify', 'warn', 'Connected to ' + (s.name || 'your shop') + '. ' + (syncAge == null ? 'The app has no stock counts from Shopify yet.' : 'Stock counts last updated ' + ago(syncAge) + '.'), true);
+    else add('shopify', 'ok', 'Connected to ' + (s.name || 'your shop') + '. Stock counts updated ' + ago(syncAge) + '.', true);
+  }
+  // hardware
+  add('reader', x.reader == null ? 'hand' : x.reader ? 'ok' : 'bad', 'Shopify doesn\'t let apps see the reader. In POS: Settings > Hardware > Card readers. Does it say Connected?');
+  const ext = (x.sources || []).includes('external');
+  if (x.scanned) add('scanner', 'ok', 'Got a scan.', true);
+  else if (x.noScan) add('scanner', 'bad', 'It won\'t scan.');
+  else if (x.sources == null) add('scanner', 'hand', 'Scan any book now. Nothing is added to a sale.');
+  else if (ext) add('scanner', 'hand', 'A scanner is paired with this iPad. Scan any book to finish the check (nothing is added to a sale).', true);
+  else add('scanner', 'warn', 'No Bluetooth scanner is paired with this iPad. The camera still scans. Using one? Pull its trigger to wake it, then scan a book.', true);
+  const ps = x.printers;
+  if (x.printed === false) add('printer', 'bad', 'Nothing printed.');
+  else if (x.printed === true) add('printer', 'ok', 'Test slip printed.');
+  else if (ps == null) add('printer', 'wait', 'Looking for printers…', true);
+  else if (!ps.length) add('printer', 'warn', 'No receipt printer is set up on this iPad. Using one? POS: Settings > Hardware > Printers.', true);
+  else if (ps.some(q => q.connected)) add('printer', 'ok', ps.filter(q => q.connected).map(q => q.name).join(', ') + ' connected.', true);
+  else add('printer', 'bad', ps.map(q => q.name).join(', ') + ': not connected.', true);
+  if (x.drawerTry === 'fail' || x.drawer === false) add('drawer', 'bad', 'The drawer didn\'t open.');
+  else add('drawer', x.drawer ? 'ok' : 'hand', x.drawer ? 'Opened.' : x.drawerTry === 'ok' ? 'POS sent "open". Did it open?' : 'Tap to pop it open, then say if it opened.');
+  // the day, from the app
+  if (H) {
+    const L = H.list || {};
+    const has = L.total || L.std, done = L.done ? ', ' + L.done + ' done so far' : '';
+    add('list', has ? 'ok' : 'warn', L.total ? L.total + ' steps loaded' + done + '. Tick them off in Downtown Stube > Checklists.' : L.std ? 'The standard opening list is ready' + done + '. Tick it off in Downtown Stube > Checklists.' : 'No opening checklist set up.', true);
+    const S = H.sched || {};
+    add('sched', S.n ? 'ok' : 'warn', S.n ? (S.lines || []).join('; ') + '.' : 'Nobody is on the schedule today.', true);
+    if (H.desk && H.desk.used) { const age = H.desk.seen ? now - Date.parse(H.desk.seen) : null;
+      add('desk', age != null && age < 3 * 60000 ? 'ok' : 'warn', age == null ? 'The desk screen hasn\'t been opened yet.' : age < 3 * 60000 ? 'Open (seen ' + ago(age) + ').' : 'Last open ' + ago(age) + '.', true); }
+    const b = H.backup || {}, bAge = b.at ? now - Date.parse(b.at) : null;
+    add('backup', bAge != null && bAge < 36 * 3600000 ? 'ok' : 'warn', bAge == null ? 'No backup has run yet.' : 'Last backup ' + ago(bAge) + '.', true, true);
+  } else if (p) {
+    add('list', 'hand', 'Can\'t load it without the server. Open Downtown Stube > Checklists on a phone.');
+    add('sched', 'hand', 'Can\'t load it without the server. Check who\'s on in Downtown Stube > Shifts.');
+  }
+  const mine = items.filter(i => !i.owner);
+  const bad = mine.filter(i => i.st === 'bad'), warn = items.filter(i => i.st === 'warn'), hand = mine.filter(i => i.st === 'hand'), wait = mine.filter(i => i.st === 'wait');
+  const n = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');
+  const line = bad.length ? n(bad.length, 'problem') + ' to fix before customers come in'
+    : wait.length ? 'Checking…' : hand.length ? n(hand.length, 'thing') + ' to check by hand' : warn.length ? 'Ready to open. ' + n(warn.length, 'thing') + ' to look at when you can.' : 'All set. Have a good day!';
+  return { items, ready: !bad.length && !hand.length && !wait.length, bad: bad.map(i => i.k), warn: warn.map(i => i.k), hand: hand.map(i => i.k), wait: wait.map(i => i.k), line,
+    fixes: bad.map(i => i.fix) };
+}
+export const OPEN_TONE = { ok: 'success', warn: 'caution', bad: 'critical', hand: 'info', wait: 'neutral' };
+export const OPEN_WORD = { ok: 'Good', warn: 'Look', bad: 'Fix', hand: 'Check by hand', wait: 'Checking' };
+// Kept for older callers: the yes/no results only ({internet, reader, scanner, printer, drawer}).
 export function openSummary(r) {
   const keys = ['internet', 'reader', 'scanner', 'printer', 'drawer'], x = r || {};
   const bad = keys.filter(k => x[k] === false), left = keys.filter(k => x[k] == null);

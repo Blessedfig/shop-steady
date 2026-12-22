@@ -5,7 +5,7 @@ uid = "e9c60b4c-be46-d4c6-83b7-c7d93f329f7b79f361f1"
 type = "ui_extension"
 name = "Ready to open?"
 handle = "open-check"
-description = "A two-minute check before customers come in: internet, card reader, scanner, receipt printer, cash drawer."
+description = "Checks itself before customers come in: internet and speed, server, Shopify link, printer, scanner, today's checklist and schedule, backups. Card reader and cash drawer by hand."
 
 [[extensions.targeting]]
 target = "pos.home.tile.render"

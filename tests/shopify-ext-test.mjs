@@ -2,7 +2,7 @@
 // The plain-words helpers the Shopify POS buttons use (shopify-app/shared/api.js): talking to the backend, the quote
 // screen's choices and words, the deposit. The buttons themselves are checked by bundling them (tools in CI) and on a
 // real iPad (shopify app dev).
-import { call, optionLine, quoteView, depositFor, day, money, NEXT, orderLine, tileLine, returnPlan, openSummary, stockRows, hereWords } from '../shopify-app/shared/api.js';
+import { call, optionLine, quoteView, depositFor, day, money, NEXT, orderLine, tileLine, returnPlan, openSummary, openCheck, stockRows, hereWords } from '../shopify-app/shared/api.js';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 
 ok(day('2026-12-24') === 'Thu Dec 24' && money(13.5) === '$13.50' && money(null) === '?', 'dates and money read plainly');
@@ -42,6 +42,32 @@ ok(!returnPlan({ lines: [{ title: 'A', left: 0 }] }, '2026-12-20', 30).can, 'not
 let os = openSummary({ internet: true, reader: false, scanner: true, printer: true, drawer: true });
 ok(!os.ready && os.bad[0] === 'reader' && /Card readers/.test(os.fixes[0]), 'opening check: card reader problem with the fix');
 ok(openSummary({ internet: true, reader: true, scanner: true, printer: true, drawer: true }).ready && openSummary({ internet: true }).left.length === 4, 'all OK = ready; unchecked counted');
+// self-checking opening check (Dec 20 2026): green/yellow/red per item, by itself where it can
+const NOW = Date.parse('2026-12-21T15:00:00Z');
+const HEALTH = { shopify: { ok: true, name: 'The Blessed Fig Tree', syncAt: '2026-12-21T14:40:00Z' }, list: { total: 5, done: 1 }, sched: { n: 1, lines: ['Sam 10am–5pm'] },
+  desk: { used: true, seen: '2026-12-21T14:59:30Z' }, backup: { at: '2026-12-21T08:00:00Z' } };
+const good = { internet: true, ping: { ms: 420 }, health: HEALTH, printers: [{ name: 'Star TSP143', connected: true }], sources: ['camera', 'external'], scanned: true, reader: true, drawer: true };
+let oc = openCheck(good, NOW);
+const stOf = (r, k) => (r.items.find(i => i.k === k) || {}).st;
+ok(oc.ready && !oc.bad.length && !oc.warn.length && /All set/.test(oc.line) && oc.items.length === 12, 'self-check: everything green = all set (12 items)');
+ok(['internet', 'speed', 'server', 'shopify', 'printer', 'list', 'sched', 'desk', 'backup'].every(k => oc.items.find(i => i.k === k).auto) && !oc.items.find(i => i.k === 'reader').auto, 'self-check: what it tests by itself vs the card reader by hand');
+ok(/Blessed Fig Tree/.test(oc.items.find(i => i.k === 'shopify').line) && /20 min ago/.test(oc.items.find(i => i.k === 'shopify').line) && /Sam 10am/.test(oc.items.find(i => i.k === 'sched').line), 'self-check: Shopify shop name + stock count age, who is on today');
+oc = openCheck(Object.assign({}, good, { reader: null, drawer: null, scanned: false }), NOW);
+ok(!oc.ready && !oc.bad.length && oc.hand.join() === 'reader,scanner,drawer' && /3 things to check by hand/.test(oc.line) && /paired/.test(oc.items.find(i => i.k === 'scanner').line), 'self-check: card reader, drawer and a real scan stay by hand (scanner seen paired)');
+oc = openCheck(Object.assign({}, good, { printers: [{ name: 'Star', connected: false }], ping: { ms: 5200 } }), NOW);
+ok(oc.bad.join() === 'speed,printer' && /Printers/.test(oc.items.find(i => i.k === 'printer').fix) && /2 problems/.test(oc.line), 'self-check: printer not connected + very slow internet are red, with the fix');
+oc = openCheck(Object.assign({}, good, { ping: { ms: 2500 }, sources: ['camera'], scanned: false, printers: [],
+  health: Object.assign({}, HEALTH, { shopify: { ok: true, name: 'X', syncAt: '2026-12-18T10:00:00Z' }, sched: { n: 0 }, backup: { at: '' }, desk: { used: true, seen: '2026-12-21T09:00:00Z' } }) }), NOW);
+ok(oc.ready && !oc.bad.length && ['speed', 'shopify', 'scanner', 'printer', 'sched', 'desk', 'backup'].every(k => stOf(oc, k) === 'warn') && /Ready to open\. 7 things to look at/.test(oc.line), 'self-check: slow, old stock counts, no scanner/printer, empty schedule, desk closed, no backup = yellow, still ready');
+ok(/Sync now/.test(oc.items.find(i => i.k === 'shopify').fix) && oc.items.find(i => i.k === 'backup').owner, 'self-check: old stock counts say how to sync; backups are an owner item');
+oc = openCheck({ internet: true, ping: { ms: 300, error: 'The store\'s server isn\'t set up' }, health: null, printers: [], sources: [] }, NOW);
+ok(stOf(oc, 'server') === 'bad' && stOf(oc, 'shopify') === 'hand' && stOf(oc, 'list') === 'hand' && !oc.items.some(i => i.k === 'backup'), 'self-check: server down = red, Shopify/checklist/schedule fall back to by hand');
+oc = openCheck({ internet: false, ping: { ms: null, error: 'No internet' } }, NOW);
+ok(stOf(oc, 'internet') === 'bad' && stOf(oc, 'speed') === 'bad' && /Wi-Fi/.test(oc.fixes[0]), 'self-check: offline = red with the Wi-Fi fix');
+oc = openCheck({ internet: true }, NOW);
+ok(!oc.ready && oc.line === 'Checking…' && stOf(oc, 'server') === 'wait', 'self-check: while it is still checking, it says so');
+oc = openCheck(Object.assign({}, good, { drawerTry: 'fail', drawer: null, health: Object.assign({}, HEALTH, { desk: { used: false }, shopify: { ok: false, why: 'Shopify turned the app\'s key down.' } }) }), NOW);
+ok(oc.bad.join() === 'shopify,drawer' && !oc.items.some(i => i.k === 'desk') && /connect again/.test(oc.items.find(i => i.k === 'shopify').fix), 'self-check: Shopify key refused + drawer failed to open = red; no desk station = not shown');
 // stock check from POS's own search
 const prods = [{ title: 'Dune', hasOnlyDefaultVariant: true, variants: [{ title: 'Default Title', price: '18.99', barcode: '9780441013593', inventoryIsTracked: true, inventoryAtLocation: 0, inventoryAtAllLocations: 3 }] },
   { title: 'Dune Messiah', hasOnlyDefaultVariant: true, variants: [{ title: 'Default Title', price: '17.00', barcode: '9780593098233', inventoryIsTracked: true, inventoryAtLocation: 2 }] }];
