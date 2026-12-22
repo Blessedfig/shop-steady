@@ -200,6 +200,7 @@
       out.push(h('div',{class:'card grid'},
         h('div',{class:'gprog' + (r.ready === r.total ? ' all' : '')}, h('div',{class:'gprog-bar'}, h('span',{style:'width:' + (r.total ? Math.round(r.ready / r.total * 100) : 0) + '%'})),
           h('span',{class:'small'}, r.ready === r.total ? '🎉 Your papers are ready. Any vendor application is a few minutes now.' : r.ready + ' of ' + r.total + ' papers ready.')),
+        r.ready < r.total && A.VIEWS.asks ? h('div',{class:'row'}, h('a',{class:'btn sm', href:'#/asks'}, '🤝 Do these one at a time, together')) : null,
         expert ? null : h('p',{class:'small'}, 'Vendors won\'t open an account until they can see you\'re a real, tax-registered store. These are the papers they use to check. Get each one once, add it here, and every application after that is just attaching files. Each vendor\'s how-to guide shows which of these it needs and ticks off what you have.'),
         h('label',{class:'checkrow'}, h('input',{type:'checkbox', checked:prepay(), onchange:e => { S().papersPrepay = e.target.checked; A.save(true); redraw(); }}), 'I prepay vendors for now (skip credit-only papers)'),
         h('p',{class:'small muted'}, '🔒 Only the owner can see these files. Never add passwords, bank or card numbers, voided checks, Social Security numbers or photo IDs.')));
@@ -211,6 +212,10 @@
     redraw(openId);
   }
   A.papersView = view;
+  // For the cast's paper asks (asks.js): the same rows, rules and storage, one paper at a time.
+  A.papers = {load, status, signPad, mine:isOwner, error:() => loadErr,
+    wanted:p => applies(p) && !(p.credit && prepay()),
+    add:(row, file) => { if (file && file.size > MAX){ toast('That file is over 10 MB. Save a smaller PDF or photo.'); return Promise.resolve(false); } return addRow(row, file || null); }};
 
   A.register({id:'bizinfo', name:'Business details', what:'Your business details for vendor forms (EIN, seller\'s permit, SAN, address), filled into vendor sites by the browser helper only when you click.', tiers:['owner'],
     views:{papers:{t:'Business papers', ic:'🗂️', render:view, min:'owner', area:'settings', group:'This store'}}});

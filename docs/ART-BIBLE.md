@@ -116,6 +116,12 @@ Baselines:
 - Walt: big and open, all heart. His tell is self-soothing (rubbing his neck, gripping the mug) when money scares him.
 - Sam: starts turtled, with shoulders high, hands hidden and eyes down. Lesson by lesson he gets more grounded and open until he stands like a leader. The art shows his arc.
 
+### Standing figures (cutouts)
+
+`app/art/cast/<who>-<pose>.webp` are waist-up figures with a see-through background, for scenes where someone talks to the owner (`app/asks.js`). Prompts are in `prompts.json` with the `cutout` setting (one flat blue background). `python3 tools/cut-figure.py picture.png app/art/cast/<name>.webp` clears the background.
+
+Margot's look when she speaks to you (Christian, Dec 22 2026: cute, "but not too cute", the "same dimension as everything else", with "cute body language"): almost front-on, chin slightly up, head tilted, eyes on the reader. The charm is in the pose and the look only. Her proportions, age, clothes and level of cartooning stay as on the lineup.
+
 ## Scene guidelines and the scene lint (Christian, Dec 4 2026)
 
 Goal: characters you actually feel for, in a believable small team running a brick-and-mortar shop. Each source below is
