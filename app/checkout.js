@@ -152,7 +152,7 @@
     views:{checkout:{t:'Checkout', ic:'🧾', render, min:'manager', area:'money', group:'How it\'s going'}}});
 
   // Owner home: today at the register in one line.
-  A.ownerHooks.push(v => { if (A.demo || !A.sb) return;
+  A.ownerHooks.push(v => { if (A.demo || !A.sb || (A.registerKind && A.registerKind() !== 'shopify')) return;
     const c = h('div',{class:'card'}, h('h2',null,'Today at the register'), h('p',{class:'muted small'},'Checking…')); v.append(c);
     A.sb.from('shopify_orders').select('total,sales,payments,cancelled').eq('day', isoDay(new Date())).limit(1000).then(({data, error}) => {
       c.lastChild.remove();

@@ -82,8 +82,13 @@
         h('details',{class:'card'}, h('summary',null, h('b',null,'Drop to the safe')), h('p',{class:'small muted'},'When the drawer holds more than '+money(st.cap)+' in bills, drop the extra large bills.'), ev('drop'))));
       // count out
       const sales = h('input',{type:'number',name:'sales',min:'0',step:'0.01',required:true,oninput:touch}), refunds = h('input',{type:'number',name:'refunds',min:'0',step:'0.01',value:'0',oninput:touch});
+      // Sales rung up in this app (register.js, "No register") fill these in by themselves.
+      const own = A.registerCash ? A.registerCash(o.inAt) : null;
+      if (own){ sales.value = own.sales.toFixed(2); refunds.value = own.refunds.toFixed(2); }
+      const regName = A.registerKind ? ({square:'Square', other:'your register'})[A.registerKind()] || 'Shopify POS' : 'Shopify POS';
       const outCard = h('div',{class:'card grid'}, h('h2',null,'Count the drawer out'),
-        h('p',{class:'small muted'},'From the register (Shopify POS): the cash taken in and cash refunds given during your shift. Then count everything in the drawer.'),
+        h('p',{class:'small muted'}, own ? 'Cash sales and refunds rung up in this app during your shift are filled in. Count everything in the drawer.'
+          : 'From the register ('+regName+'): the cash taken in and cash refunds given during your shift. Then count everything in the drawer.'),
         h('label',{class:'f'},'Cash sales on the register this shift ($)', sales), h('label',{class:'f'},'Cash refunds given ($)', refunds));
       outCard.append(countForm('Finish my drawer', (tot, c) => {
         if (sales.value === ''){ sales.focus(); return toast('Add the cash sales from the register first'); }
