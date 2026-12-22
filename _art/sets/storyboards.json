@@ -5948,7 +5948,7 @@
     {
      "name": "walt",
      "at": [
-      190,
+      175,
       300
      ],
      "face": 0,
@@ -5963,31 +5963,31 @@
     {
      "name": "sam",
      "at": [
-      300,
-      190
+      352,
+      205
      ],
-     "face": 150,
-     "does": "standing behind the back table, hugging a small stack of books against his chest with both arms, a yellow hard hat sitting crooked on his head",
+     "face": 180,
+     "does": "standing on the open floor of the aisle between the tables and the counter, a full step to the right of both tables, both shoes flat on the wooden floor and his whole body in view from hat to shoes with no table in front of him or behind his legs, hugging a small stack of books against his chest with both arms, a yellow hard hat sitting crooked on his head",
      "feel": "puzzled: one eyebrow up, head tilted toward Walt",
      "screen": [
-      0.45,
-      0.7,
-      0.5
+      0.6,
+      0.77,
+      0.52
      ]
     },
     {
      "name": "margot",
      "at": [
-      360,
-      250
+      375,
+      290
      ],
      "face": 180,
-     "does": "to the right of the tables, in front of the counter, holding one small blank index card up in one hand, her other hand resting open at her side",
+     "does": "standing in front of the wooden counter at the right, nearer to us than Sam, whole body in view, holding one small blank index card up in one hand, her other hand resting open at her side",
      "feel": "amused and firm: upright, warm closed-mouth smile, eyes on Walt",
      "screen": [
-      0.66,
-      0.84,
-      0.54
+      0.79,
+      0.9,
+      0.58
      ]
     }
    ]
