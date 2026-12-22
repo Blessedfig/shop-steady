@@ -26,6 +26,27 @@
     contact_name:'Sam Sample', contact_title:'Owner', email:'owner@example.com', phone:'(715) 555-0100', street:'100 Main St', city:'Anytown', state:'WI', zip:'54409', country:'United States', ship_same:true};
 
   const SHARED = {street:'business.street', city:'business.city', state:'business.state', zip:'business.zip', website:'business.website', store_type:'business.store_type', year_started:'business.year_started', square_feet:'building.sales_floor_sqft'};
+  // What's wrong with these values, in plain words, or '' (the form below and the paper asks use the same checks).
+  const problem = x => x.ein && !/^\d{2}-?\d{7}$/.test(x.ein) ? 'EIN: 9 digits, like 12-3456789'
+    : x.san && !/^[0-9-]{7,12}$/.test(x.san) ? 'SAN: digits only, like 123-4567'
+    : x.year_started && !/^\d{4}$/.test(x.year_started) ? 'Year started: 4 digits' : '';
+  // For the cast's paper asks (asks.js): read the details, and save only the boxes given (the rest stay as they are).
+  // Demo: kept in memory until you reload, never in this device's storage.
+  const demoSaved = {};
+  A.bizDetails = {problem,
+    get:async () => {
+      let p = demoSaved;
+      if (live()){ const r = await A.sb.rpc('business_profile_get', {p_site:'app', p_purpose:'view'}); if (r.error) throw new Error(r.error.message); p = r.data || {}; }
+      p = Object.assign({}, p);
+      const FX = A.facts && A.facts.ready() ? A.facts : null;
+      if (FX) for (const k in SHARED){ const x = FX.info(SHARED[k]); if (!['missing','default'].includes(x.src)) p[k] = x.val; }
+      return p;
+    },
+    save:async v => {
+      if (!live()){ Object.assign(demoSaved, v); return; }
+      const r = await A.sb.rpc('business_profile_save', {p:v}); if (r.error) throw new Error(r.error.message);
+      if (A.facts && A.facts.ready()) A.facts.pull().catch(() => {});
+    }};
   async function view(v){
     v.append(head('Settings · owner only', 'Business details', 'What vendor forms ask for, typed once. The browser helper fills these into a vendor\'s form only when you click, and never presses Submit.'));
     const body = h('div',{class:'grid'}, h('p',{class:'muted'},'Loading…')); v.append(body);
@@ -64,9 +85,7 @@
       GROUPS.forEach(([, fields]) => fields.forEach(([k]) => out[k] = String(d.get(k) || '').trim()));
       ['ship_street','ship_city','ship_state','ship_zip'].forEach(k => out[k] = String(d.get(k) || '').trim());
       out.ship_same = !!d.get('ship_same');
-      if (out.ein && !/^\d{2}-?\d{7}$/.test(out.ein)) return toast('EIN: 9 digits, like 12-3456789');
-      if (out.san && !/^[0-9-]{7,12}$/.test(out.san)) return toast('SAN: digits only, like 123-4567');
-      if (out.year_started && !/^\d{4}$/.test(out.year_started)) return toast('Year started: 4 digits');
+      const bad = problem(out); if (bad) return toast(bad);
       if (!live()){
         if (FX) for (const k in SHARED){ if (k in out && !(k === 'square_feet' && FX.info(SHARED[k]).src === 'rooms')){ const v = String(out[k] || '').trim(); try { await FX.set(SHARED[k], v === '' ? null : /year_started|square_feet/.test(k) ? +v : v); } catch(err){ return toast(err.message); } } }
         return toast('Demo: saved'); }

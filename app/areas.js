@@ -37,7 +37,7 @@
     stock:  {'Shelves':['inventory','usedin','oneoff','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['titles','orders','catalogs','pricing','receiving','allin','wantbook','listorder','tobuy','testbuys','orderlog','keepstock','trends','mailwatch'],
              'Vendors':['vendors','vendorsetup']},
     grow:   {'Customers and community':['whois','customers','phone','custvoice','events','impact'], 'Get the word out':['socialhub','website','social','post'], 'Plans':['decide','ripple','opps'], 'Your space':['space'], 'More':[]},
-    settings: {'This store':['start','setup','facts','bizinfo','papers','modules','logins','access','safety','scanner'], 'About this app':['credits']}
+    settings: {'This store':['start','setup','facts','bizinfo','asks','papers','modules','logins','access','safety','scanner'], 'About this app':['credits']}
   };
   // Screens reached by link only, so the right area lights up and the back link goes there.
   const HIDDEN_AREA = {shipment:'stock', decision:'grow', hrfile:'people', hirecand:'people', purchases:'money', course:'people', courseedit:'people', cashtrain:'home', opp:'grow', regular:'grow'};
@@ -158,7 +158,9 @@
     const ul = () => h('ul',{class:'needlist'}, list.map(x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)))));
     if (list.length) v.append(focusing ? h('details',{class:'card needs'}, h('summary',null, h('b',null, list.length+' more thing'+(list.length > 1 ? 's' : '')+' waiting'), h('span',{class:'small muted'},' when you have a minute')), ul())
       : h('div',{class:'card needs'}, h('h2',null,'Needs you'), ul()));
-    if (isOwner() && !focusing && !(A.ownerStart && A.ownerStart(v))) setupCard(v);
+    const starting = isOwner() && !focusing && !!(A.ownerStart && A.ownerStart(v));
+    if (isOwner() && !starting && A.askCard){ const ask = A.askCard(); if (ask) v.append(ask); } // one of the cast asks for the next business form (asks.js)
+    if (isOwner() && !focusing && !starting) setupCard(v);
     // Someone on their first-days plan sees only the tools the plan has reached (ramp.js); the rest is one tap away.
     if (window.SSRamp && SSRamp.focus(v)) return;
     v.append(tiles('home'));

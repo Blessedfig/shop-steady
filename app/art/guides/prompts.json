@@ -2360,6 +2360,26 @@
     ],
     "Winter afternoon. Camera A, Roscoe's office facing his desk. Roscoe: sitting back in his big chair behind the glossy desk, dangling a big ring of keys from one raised hand, the other hand on the armrest; knowing: half smile, one eyebrow up, looking at Walt. Walt: standing in front of the desk holding the handset of Roscoe's desk phone to his ear with one hand (its coiled cord runs to the phone on the near left corner of the desk) and a small blank sticky note in the other, squinting at it; flustered: brow furrowed, mouth open. Placement, left to right: Walt, then Roscoe. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
    ]
+  },
+  {
+   "id": "margot-ask",
+   "size": "1024x1024",
+   "setting": "cutout",
+   "cast": [
+    "margot"
+   ],
+   "where": "Paper asks (asks.js): Margot hands the owner a form to fill in",
+   "prompt": "MARGOT only, waist-up, one figure, centered, the whole head and hair inside the picture with clear space above and at both sides, cut off by the bottom edge at the waist. She faces us almost straight on (much more front-on than in the lineup), shoulders square and relaxed, blazer buttoned. Her head is tilted a little to one side with her chin slightly UP, and her green eyes look right at us through her glasses with a warm glance, eyebrows lightly raised as if asking a small favor, with a soft closed-mouth smile. With one hand she holds out a single blank cream form on a brown leather clipboard toward us at chest height, the paper facing us, showing only a few plain blank bars; her other hand rests, relaxed and open, palm up beside it in a friendly 'would you?' gesture. The charm comes only from the body language: the head tilt, the raised chin and the look. Same proportions, same age and same level of cartooning as in the lineup: do not make her younger, do not enlarge her eyes, do not slim or exaggerate her figure. Exactly two arms, two hands and five fingers on each hand."
+  },
+  {
+   "id": "margot-thanks",
+   "size": "1024x1024",
+   "setting": "cutout",
+   "cast": [
+    "margot"
+   ],
+   "where": "Paper asks (asks.js): Margot after the owner handed a form over",
+   "prompt": "MARGOT only, waist-up, one figure, centered, the whole head and hair inside the picture with clear space above and at both sides, cut off by the bottom edge at the waist. She faces us almost straight on (much more front-on than in the lineup), shoulders square and relaxed, blazer buttoned. She hugs a closed brown leather portfolio flat against her front with both forearms, both hands visible on its edge, pleased and proud: chin slightly UP, head tilted a little, green eyes looking right at us through her glasses, cheeks lifted in a real, warm smile that crinkles her eyes, mouth closed. The charm comes only from the body language: the head tilt, the raised chin and the look. Same proportions, same age and same level of cartooning as in the lineup: do not make her younger, do not enlarge her eyes, do not slim or exaggerate her figure. Exactly two arms, two hands and five fingers on each hand."
   }
  ],
  "settings": {
@@ -2367,7 +2387,8 @@
   "margot": "Margot's corner office high in a downtown Midwest high-rise: a sleek walnut desk, floor-to-ceiling windows onto a river city skyline, or the glass-walled meeting room next door with a long table.",
   "augustus": "Augustus's wood-paneled den in an old Wisconsin lake house: a stone fireplace with a low fire, oxblood leather wingback chairs, walls of old books, a globe, a decanter and crystal glasses, a window onto a northern lake with pines.",
   "roscoe": "Roscoe's small, slightly tacky strip-mall law office: wood-look paneling, a big glossy faux-mahogany desk, an oversized American flag on a pole, a faux-marble column, framed diplomas, a plastic potted palm, a water cooler, venetian blinds onto a small-town parking lot.",
-  "lineup": "A plain soft cream backdrop with a faint painted floor shadow, nothing else, like a character model sheet."
+  "lineup": "A plain soft cream backdrop with a faint painted floor shadow, nothing else, like a character model sheet.",
+  "cutout": "None. One flat, even, plain pale sky-blue background (#BFD9EA) edge to edge with no texture, no shadow, no floor and no gradient, so the figure can be cut out. Nothing else in the picture."
  },
  "reference_line": "A reference image is attached: a lineup sheet of the exact characters in the exact art style. Match it precisely: the same faces, eyes, hair, glasses, body shapes, heights relative to each other, outfits, colors and props, and the same line, paint texture, level of cartooning and expressive faces. Only the characters named below appear in this picture; leave everyone else in the lineup out. Change only the pose, expression and scene.",
  "refs": {

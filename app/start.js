@@ -84,6 +84,8 @@
       Q().done = true; A.save(true);
       const url = location.origin + location.pathname.replace(/index\.html$/, '');
       card.append(h('h2',null,'🎉 Your store is running'),
+        A.VIEWS.asks ? h('div',{class:'qsask'}, A.emote('margot','happy',72), h('div',null, h('b',null,'Margot: '), '“Shall we do the paperwork together? I\'ll ask for one form at a time. You hand me what you have.”',
+          h('div',{class:'row'}, h('a',{class:'btn sm',href:'#/asks'},'Start with Margot')))) : null,
         h('ol',{class:'qsnext'},
           h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for a '+(A.btype().name || 'shop').toLowerCase()+'. Change any step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),
           h('li',null, h('b',null,'Set up the store tablet. '), 'Open this link on it, sign in, and tap Store mode. Everyone clocks in there with their PIN. ',

@@ -1009,3 +1009,39 @@ li.right{font-weight:600;color:var(--pine)}
 .rrtip{margin:0}
 /* a hidden grid stays hidden (Expenses' meal questions showed for every category: .grid's display beat [hidden]) */
 .grid[hidden]{display:none}
+/* paper asks (asks.js): one of the cast stands in their painted room and asks for one form; you fill it in in the box below.
+   The box is solid cream with dark ink in light and dark mode, so the form reads the same over any picture. */
+.askview{display:grid;gap:1rem}
+.askstage{position:relative;border-radius:20px;border:4px solid var(--pine);background:#e9dfc8 center 30%/cover no-repeat;padding:1rem;display:grid;scroll-margin-top:90px;color-scheme:light}
+.askfig{height:230px;align-self:end;justify-self:center;margin-bottom:-14px;pointer-events:none}
+.askfig img{height:100%;width:auto;display:block;filter:drop-shadow(0 6px 10px rgba(30,18,8,.35))}
+.askfig.bust{height:auto;margin:1rem 0 1.4rem}
+.askfig.bust img{width:150px;height:150px;border-radius:50%;border:5px solid var(--mustard);background:#f4e6c4;filter:none;box-shadow:0 6px 0 #3b2412}
+.askbox{position:relative;background:#FBF5E6;color:#1d1a14;border:4px solid var(--pine);border-radius:18px;padding:1.5rem 1rem 1rem;display:grid;gap:.7rem;box-shadow:inset 0 0 0 3px var(--mustard)}
+.askwho,.askcount{position:absolute;top:-15px;border-radius:10px;padding:.15rem .7rem;font:700 .85rem/1.4 var(--body)}
+.askwho{left:16px;background:var(--pine);color:var(--mustard);border:2px solid var(--mustard)}
+.askcount{right:16px;background:var(--mustard);color:#12301f;border:2px solid var(--pine)}
+.askline{font-size:1.15rem;line-height:1.45;font-weight:600;margin:0;outline:0}
+.askwhy,.askskip{margin:0}
+.askbox label.f,.askbox .muted{color:#4b463a}
+.askbox input[type=text],.askbox input[type=email],.askbox input[type=tel],.askbox input[type=date]{background:#fff;color:#1d1a14;border-color:#8a7f66}
+.askbox a,.askbox .linkbtn{color:#14523a}
+.askbox a.btn:not(.ghost){color:#fff}
+.askbox .btn.ghost{background:#fff;color:#1B4332;border-color:#1B4332}
+.askact{display:flex;flex-wrap:wrap;gap:.5rem .8rem;align-items:center}
+.askhow summary{cursor:pointer;padding:.65rem 0;font-weight:600}
+.askskip{border-left:4px solid var(--mustard);padding-left:.7rem}
+.askall ul{list-style:none;margin:.6rem 0;padding:0}
+.askall li{padding:.15rem 0}
+.askall li a{display:inline-flex;gap:.4rem;align-items:center;min-height:44px}
+.askcard,.qsask{display:grid;grid-template-columns:auto 1fr;gap:.9rem;align-items:start}
+.askcard p{margin:.2rem 0 .5rem}
+.askcard img,.qsask img{border-radius:50%}
+.askslot:empty{display:none}
+@media (min-width:900px){
+  .askstage{grid-template-columns:minmax(300px,40%) 1fr;gap:1rem;align-items:end;min-height:560px}
+  .askfig{height:470px;margin-bottom:-1rem}
+  .askfig.bust{align-self:center;margin:0}
+  .askfig.bust img{width:220px;height:220px}
+}
+@media print{.askfig{display:none}}
