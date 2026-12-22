@@ -353,9 +353,9 @@
               june: 'amused: beside him, arm raised with an open palm toward the front window, at the shops across the street',
             },
             say: [
-              ['walt', 'I’ve been on hold with Washington for two hours.', 28],
-              ['june', 'Walt. The grant lady works across the street.', 72],
-              ['walt', 'I’m ninth in line, June. I’ve put in the time.', 28],
+              ['walt', 'I’ve been on hold with Washington for two hours.', 37],
+              ['june', 'Walt. The grant lady works across the street.', 66],
+              ['walt', 'I’m ninth in line, June. I’ve put in the time.', 37],
             ],
             numbers: {
               head: 'What one Wisconsin grant hands to a local group, to pass on to stores.',
@@ -384,9 +384,9 @@
               augustus: 'deadpan: in wingback R, glass in hand, one eyebrow up',
             },
             say: [
-              ['walt', 'Five thousand dollars, Augustus. Free!', 28],
-              ['augustus', 'You spend ten. In the spring, they mail you five.', 72],
-              ['walt', 'So I’ll be rich by spring.', 28],
+              ['walt', 'Five thousand dollars, Augustus. Free!', 32],
+              ['augustus', 'You spend ten. In the spring, they mail you five.', 79],
+              ['walt', 'So I’ll be rich by spring.', 32],
             ],
             numbers: {
               head: 'A half-and-half grant on a $10,000 project.',
@@ -415,8 +415,8 @@
               walt: 'proud, not getting it: in the guest chair, hands folded on his lap',
             },
             say: [
-              ['margot', 'Why does it matter? You wrote, “It just does.” Put a number in it.', 28],
-              ['walt', 'It just does, twice.', 72],
+              ['margot', 'Why does it matter? You wrote, “It just does.” Put a number in it.', 32],
+              ['walt', 'It just does, twice.', 76],
             ],
             numbers: {
               head: 'The same leaky windows, with a number in it.',
@@ -444,9 +444,9 @@
               roscoe: 'pained: behind his desk, one hand over his eyes',
             },
             say: [
-              ['sam', 'We won a government grant! They just need a $200 fee.', 72],
-              ['roscoe', 'Kid, did we apply for one?', 28],
-              ['sam', 'No! That’s how good we are!', 72],
+              ['sam', 'We won a government grant! They just need a $200 fee.', 71],
+              ['roscoe', 'Kid, did we apply for one?', 42],
+              ['sam', 'No! That’s how good we are!', 71],
             ],
             numbers: {
               head: 'What it costs to be given a government grant.',
