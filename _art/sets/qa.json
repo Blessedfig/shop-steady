@@ -2457,5 +2457,85 @@
    "gaze"
   ],
   "note": "Walt by staff picks scowls, aiming the pistol scanner at a book, mug on table; June beside him, tablet under arm, palm up toward the swing door; hands 5 fingers, no pencil, set B matches."
+ },
+ "sitcom-jobneeds-1": {
+  "date": "2026-12-22",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Walt holds the long blank list, Sam in a hard hat puzzled, Margot offers one short card; hands 5 fingers, each traced to its sleeve. Minor: the door bell is hidden behind Sam's hat; accepted."
+ },
+ "sitcom-jobneeds-2": {
+  "date": "2026-12-22",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Roscoe in the red wingback, palm up to stop Walt, who holds a mug and a clipboard; hands 5 fingers, each traced to its sleeve. Minor: plaid blanket on the wingback not visible; accepted."
+ },
+ "sitcom-jobneeds-3": {
+  "date": "2026-12-22",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "June at the kids' corner with tablet under one arm, palm toward the kids' table, Walt with ladle; hands 5 fingers, each traced to its sleeve, no pencil. Minor: small mustard edge under June's headband; accepted."
+ },
+ "sitcom-jobneeds-4": {
+  "date": "2026-12-22",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Second drawing (first added a side window to the left shelf wall, failed set). Sam holds the sanding block by the left front window frame, thumb up; Augustus on his cane, palm down to settle him; hands 5 fingers, each traced to its sleeve, set A matches."
  }
 }

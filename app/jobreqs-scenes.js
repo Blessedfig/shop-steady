@@ -1,4 +1,4 @@
-// Comic scenes for these pages (sitcom.js draws them). Script cards until each picture is drawn and passes the art QA
+// Comic scenes for these pages (sitcom.js draws them). A new one is a script card until its picture passes the art QA
 // (docs/ART-BIBLE.md); then move its id to ART in sitcom-data.js. PURPOSE RULE: each one shows the rule it sits next to.
 (function () {
   const SC = window.SSSitcomData;
@@ -13,9 +13,9 @@
           title: 'Cold open',
           art: 'sitcom-jobneeds-1',
           say: [
-            ['walt', 'One list. Everybody gets every test, every license. Fair is fair!', 20],
-            ['sam', 'Why do I need a crane license to shelve books?', 50],
-            ['margot', "Start with what they'll touch. Then pick the list.", 80],
+            ['walt', 'One list. Everybody gets every test, every license. Fair is fair!', 21],
+            ['sam', 'Why do I need a crane license to shelve books?', 51],
+            ['margot', "Start with what they'll touch. Then pick the list.", 71],
           ],
           learn:
             "Go by the task, not the title. A worker near patients, children, chemicals or cash needs more than one who isn't.",
@@ -31,8 +31,8 @@
           title: 'The interview',
           art: 'sitcom-jobneeds-2',
           say: [
-            ['walt', 'Welcome! Coffee? Any medical conditions?', 66],
-            ['roscoe', 'Whoa. Offer the job first. Then ask everyone in that job the same thing.', 50],
+            ['walt', 'Welcome! Coffee? Any medical conditions?', 72],
+            ['roscoe', 'Whoa. Offer the job first. Then ask everyone in that job the same thing.', 45],
           ],
           learn: 'Make the offer before any health or shot question, and keep the answers out of the HR file.',
         },
@@ -47,8 +47,8 @@
           title: "The kids' corner",
           art: 'sitcom-jobneeds-3',
           say: [
-            ['walt', "The cook doesn't need a background check. She only makes the soup.", 40],
-            ['june', 'And walks past twelve kids to make it.', 13],
+            ['walt', "The cook doesn't need a background check. She only makes the soup.", 68],
+            ['june', 'And walks past twelve kids to make it.', 21],
           ],
           learn: 'In child care the check follows who can reach a child, not who teaches one.',
         },
@@ -63,8 +63,8 @@
           title: 'The old window',
           art: 'sitcom-jobneeds-4',
           say: [
-            ['sam', "I'll have this old paint sanded off in ten minutes!", 24],
-            ['augustus', 'That paint is from 1931. So is the lead in it.', 52],
+            ['sam', "I'll have this old paint sanded off in ten minutes!", 27],
+            ['augustus', 'That paint is from 1931. So is the lead in it.', 57],
           ],
           learn:
             'Before anyone sands or scrapes in a home built before 1978, they need the lead-safe certificate. The dust harms children most.',
