@@ -4,6 +4,7 @@
 //   Managers and owners:  a step reported not done, a new team post, a delivery the front desk checked in,
 //                         a drawer count over or short.
 //   Shift leads and up:   a new "customer wants" note.
+//                         a grant or loan deadline or call-back coming up.
 //   Morning summary:      once a day, the first check after 8 AM: what needs you today (the Today list).
 // It works while the app is open or in the background. With the app fully closed (Dec 6): "Phone alerts with the app
 // closed" subscribes this device to Web Push (push_subs, supabase/push.sql), and the device where something happens
@@ -33,6 +34,9 @@
     drawer: {who:MGR, items:() => { const st = S().till && S().till.sites && S().till.sites[site()]; if (!st || !st.sessions) return [];
       const allow = st.allow == null ? 5 : st.allow;
       return st.sessions.filter(x => x.closeAt && Math.abs(x.diff) > allow && !x.note).map(x => ({id:x.id || x.closeAt, title:'Drawer count off', body:'A drawer closed '+(x.diff > 0 ? 'over' : 'short')+' by '+A.money(Math.abs(x.diff))+'.', href:'#/till'})); }},
+    // A grant or loan date reaching 30, 14, 7 or 1 days out, or a promised call-back (the id carries the notice, so each comes once).
+    money: {who:MGR, items:() => (A.opps && A.viewOn('opps') ? A.opps.moneyDates() : []).filter(x => x.kind === 'due' || x.days <= 0)
+      .map(x => ({id:x.id, title:x.kind === 'due' ? 'Money deadline' : x.kind === 'call' ? 'Time to call back' : 'Grant or loan reminder', body:A.opps.dateLine(x)+'.', href:x.href}))},
     wants: {who:LEAD, items:() => (((S().wants || {}).list) || []).filter(x => x.site === site() && x.status === 'new')
       .map(x => ({id:x.id, title:'A customer wants…', body:x.text+(x.name ? ' · '+x.name : ''), href:'#/wants'}))}
   };

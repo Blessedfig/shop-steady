@@ -40,6 +40,9 @@ mobile/ios/
 !app/cues-data.js
 !app/decide.js
 !app/events.js
+!app/find-money-data.js
+!app/find-money-learn-data.js
+!app/find-money.js
 !app/fix.js
 !app/handoff.js
 !app/hiretrust.js
@@ -113,6 +116,7 @@ mobile/ios/
 !tests/e2e-smoke.js
 !tests/emote-test.js
 !tests/facts-test.js
+!tests/find-money-test.js
 !tests/fixrules-test.js
 !tests/guides-test.js
 !tests/hire-test.js

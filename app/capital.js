@@ -476,8 +476,9 @@
           h('div', {class:'row'}, yn('Buy on Faire with net-60 terms?', 'onFaire'), yn('Store in a rural ZIP code (SBA fee waiver)?', 'rural'))),
         h('p', {class:'small muted'}, 'Defaults are published terms and starting guesses (checked ' + A.fmtDate(D().checked) + '); your real offer wins. ', h('a', {href:'#/lesson/fundingpaths'}, 'The true cost of each'), ' · ', h('a', {href:'#/lesson/mca'}, 'Cash advance traps')));
       box.opts.appendChild(h('div', {class:'card lr-find'}, h('h3', null, 'Find a lender (free)'),
-        h('p', {class:'small'}, 'Three free ways to reach lenders who make loans like these. Downtown Stube isn\'t a lender or a broker, isn\'t paid by any lender, and sends nothing to anyone: lenders named on this screen are examples, not endorsements. Bring your lender package and compare at least two offers.'),
+        h('p', {class:'small'}, 'Four free ways to reach lenders who make loans like these. Downtown Stube isn\'t a lender or a broker, isn\'t paid by any lender, and sends nothing to anyone: lenders named on this screen are examples, not endorsements. Bring your lender package and compare at least two offers.'),
         h('ul', {class:'small'},
+          h('li', null, h('a', {href:'#/findmoney'}, 'Money near you'), ': the people who hand out loans and grants in your town, county and state, with their numbers.'),
           h('li', null, h('a', {href:'https://www.sba.gov/funding-programs/loans/lender-match', target:'_blank', rel:'noopener'}, 'SBA Lender Match'), ': answer a short form and SBA-approved lenders near you can reply if interested.'),
           h('li', null, h('a', {href:'https://www.sba.gov/sbdc', target:'_blank', rel:'noopener'}, 'Your local Small Business Development Center (SBDC)'), ': free one-on-one help reading offers and getting the package ready.'),
           h('li', null, 'Your own bank or credit union, where the store already has its account: history with a lender counts (factor above).'))));

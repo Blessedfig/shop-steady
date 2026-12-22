@@ -110,14 +110,16 @@
       .toLowerCase()
       .replace(/\s+county$/, '');
 
-  function catalog() {
-    const p = profile(),
+  // `place` {state, county, city} looks at another town (Money near you); left out, it's this store's own.
+  function catalog(place) {
+    const p = place || profile(),
       type = A.site().type;
     const mine = O()
       .custom.filter(c => c.site === S().site)
       .map(c => Object.assign({ custom: true }, c));
     return (window.OPPS_CATALOG || []).concat(mine).filter(o => {
       if (o.types && !o.types.includes(type)) return false;
+      if (o.notIn && o.notIn.includes(String(p.state || '').toUpperCase())) return false;
       const w = o.where || {};
       if (w.state && norm(w.state) !== norm(p.state)) return false;
       if (w.county && norm(w.county) !== norm(p.county)) return false;
@@ -171,10 +173,65 @@
   }
   function dueText(o) {
     const n = nextDue(o);
+    // est: only last year's dates are known, so never state them as this year's deadline.
+    if (n && o.est) return 'Likely due around ' + A.fmtDate(n.date) + ' (last round’s date)';
     if (n) return (n.open ? 'Opens ' + A.fmtDate(n.open) + ', due ' : 'Due ') + A.fmtDate(n.date);
     return o.rolling ? 'Anytime' : 'No date set';
   }
   const daysTo = d => Math.round((new Date(d + 'T12:00:00') - new Date(today() + 'T12:00:00')) / 864e5);
+
+  // ---------- reminders ----------
+  // What's coming for the programs this store is chasing, plus call-backs promised to the people in Money near you.
+  // A date is told at 30, 14, 7 and 1 days out and on the day: `step` is the notice it has reached, and it's part of
+  // the id, so an alert (notify.js) goes out once for each notice instead of every day.
+  const STEPS = [0, 1, 7, 14, 30];
+  const stepFor = days => (days < 0 ? 0 : STEPS.find(s => days <= s));
+  function moneyDates() {
+    const o = O(),
+      out = [],
+      push = (id, date, kind, title, href) => {
+        const days = daysTo(date),
+          step = stepFor(days);
+        if (step != null) out.push({ id: id + ':' + date + ':' + step, date, days, kind, title, href });
+      };
+    catalog().forEach(x => {
+      const t = o.track[S().site + ':' + x.id];
+      if (!t || ['Won', 'Passed'].includes(t.status)) return;
+      const href = '#/opp/' + x.id,
+        n = nextDue(x);
+      if (t.remind) push('remind-' + x.id, t.remind, 'remind', x.name, href);
+      if (n && ['Looking into it', 'Applying'].includes(t.status)) push('due-' + x.id, n.date, 'due', x.name, href);
+    });
+    Object.values((o.calls || {})[S().site] || {}).forEach(c => {
+      if (c.next) push('call-' + c.id, c.next, 'call', c.who || c.org, '#/findmoney');
+    });
+    return out.sort((a, b) => (a.date < b.date ? -1 : 1));
+  }
+  const whenWords = d =>
+    d < -1 ? -d + ' days ago' : d === -1 ? 'yesterday' : d === 0 ? 'today' : d === 1 ? 'tomorrow' : 'in ' + d + ' days';
+  const dateLine = x =>
+    x.kind === 'due'
+      ? x.title + ' is due ' + whenWords(x.days)
+      : x.kind === 'call'
+        ? 'Call ' + x.title + ' back ' + whenWords(x.days)
+        : 'Reminder for ' + x.title + ': ' + whenWords(x.days);
+
+  // Everything here was read on a date; money programs change, so past 60 days the screens say so out loud.
+  function checkedLine() {
+    const c = window.OPPS_CHECKED;
+    if (!c) return null;
+    const old = -daysTo(c) > 60;
+    return h(
+      'p',
+      { class: old ? 'msg' : 'small muted' },
+      'Last checked ' +
+        A.fmtDate(c) +
+        '. ' +
+        (old
+          ? 'That’s a while ago, and programs change. Call before you count on any of it.'
+          : 'Amounts, dates and people change, so open the link or call before you apply.'),
+    );
+  }
 
   // ---------- money math ----------
   const pmt = (P, yr, n) => {
@@ -440,6 +497,14 @@
       v.append(A.needLevel('manager', 'Opportunities'));
       return;
     }
+    v.append(
+      h(
+        'div',
+        { class: 'row' },
+        h('a', { class: 'btn', href: '#/findmoney' }, 'Who to call near you'),
+        h('a', { class: 'btn quiet', href: '#/moneypath' }, 'Walk me through it'),
+      ),
+    );
     if (!A.demo && A.sync && A.sync.oppsOk && !A.sync.oppsOk())
       v.append(
         h(
@@ -712,13 +777,7 @@
       ),
     );
     if (isOwner()) v.append(addForm());
-    v.append(
-      h(
-        'p',
-        { class: 'small muted' },
-        'Programs checked Nov 28, 2026. Amounts and dates change; open the link before you apply.',
-      ),
-    );
+    v.append(checkedLine());
   }
 
   function addForm() {
@@ -827,6 +886,9 @@
         ),
         o.link
           ? h('p', null, h('a', { href: o.link, target: '_blank', rel: 'noopener' }, 'Open the program page'))
+          : null,
+        isOwner() && ['grant', 'loan'].includes(o.kind) && f.level !== 'no'
+          ? h('p', null, h('a', { class: 'btn', href: '#/moneyapp/' + o.id }, 'Write the application here'))
           : null,
       ),
     );
@@ -964,6 +1026,16 @@
     );
   }
 
+  // Today's list and the morning alert: only what this store chose to chase, from two weeks out.
+  if (window.SSAreas)
+    SSAreas.needs.push(() =>
+      isMgr()
+        ? moneyDates()
+            .filter(x => x.days <= (x.kind === 'due' ? 14 : 0))
+            .slice(0, 3)
+            .map(x => ({ t: dateLine(x), href: x.href, area: 'money' }))
+        : [],
+    );
   A.register({
     id: 'opps',
     name: 'Opportunities',
@@ -973,6 +1045,10 @@
       opps: { t: 'Opportunities', ic: '🌱', render: list, min: 'manager' },
       opp: { t: 'Opportunity', ic: '🌱', render: one, min: 'manager', hidden: true },
     },
+  });
+  // Every kind of store starts with it on: it was paused until the list had checked dates and a re-check (Dec 22 2026).
+  Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => {
+    if (t.modules && !t.modules.includes('opps')) t.modules.push('opps');
   });
   A.ownerHooks.push(v => {
     const soon = catalog().filter(o => {
@@ -1002,5 +1078,26 @@
         ),
       );
   });
-  A.opps = { pmt, trueRate }; // for tests
+  async function setPlace(place) {
+    const p = profile();
+    for (const k of ['state', 'county', 'city']) await setP(p, k, place[k]);
+  }
+  A.opps = {
+    pmt,
+    trueRate,
+    profile,
+    setPlace,
+    catalog,
+    fit,
+    FIT,
+    KIND,
+    trackOf,
+    dueText,
+    moneyDates,
+    dateLine,
+    checkedLine,
+    data: O,
+    isMgr,
+    isOwner,
+  };
 })();

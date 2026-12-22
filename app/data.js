@@ -37,8 +37,7 @@ window.APP_DATA = {
   // The owner can still switch any of them on under Modules.
   PAUSED: {
     phone:'Paused for now: a phone robot brings phone bills, call and text rules, and the risk of a bad call in front of a customer. Turn it on only if you want to try it.',
-    rewards:'Paused for now: Shopify POS already has rewards apps, and a second app for customers to install is extra work for them.',
-    opps:'Paused for now: grants and loans change often, so this list needs regular re-checking before you rely on it.'
+    rewards:'Paused for now: Shopify POS already has rewards apps, and a second app for customers to install is extra work for them.'
   },
   // Locations (Steady Shift called these "homes" or "sites"). One is enough to start.
   // The demo shows one retail store and one service business under the same owner.
