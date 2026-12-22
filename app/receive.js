@@ -328,7 +328,7 @@
     return c.n+' '+(c.n === 1 ? 'copy' : 'copies')+' of '+(c.t || 'this item')+(c.code ? ' ('+c.code+')' : '')+' '+(c.why === 'missing' ? 'were missing from' : 'arrived '+WHY[c.why]+' in')+' the shipment delivered '+A.fmtDate(deliveredOn(x))
       +(x.ref ? ', order '+x.ref : '')+(c.box ? ' ('+c.box+')' : '')+'. '+(c.why === 'missing' ? '' : 'They can\'t be sold as new. ')+(c.note ? c.note.replace(/\.?$/,'. ') : '')
       +(c.photos && c.photos.length ? 'Photos attached. ' : '')+(c.want === 'refund' ? 'Please credit '+(c.n === 1 ? 'it' : 'them')+'.' : 'Please send '+c.n+' replacement '+(c.n === 1 ? 'copy' : 'copies')+'.')
-      +(c.why === 'missing' ? '' : ' We\'re keeping the damaged '+(c.n === 1 ? 'copy' : 'copies')+' and the box in case you need them.')+(r.id === 'faire' ? '' : '\n\nThe Blessed Fig Tree');
+      +(c.why === 'missing' ? '' : ' We\'re keeping the damaged '+(c.n === 1 ? 'copy' : 'copies')+' and the box in case you need them.')+(r.id === 'faire' ? '' : '\n\n'+A.site().name);
   }
   function damageClaim(v){
     const [pid, qs] = String(A.param()).split('?'), wantLine = (/(?:^|&)line=([^&]+)/.exec(qs || '') || [])[1] || '';

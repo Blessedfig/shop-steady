@@ -449,9 +449,9 @@ declare k text;
 begin
   if not exists (select 1 from public.phone_outbox where sent_at is null and tries < 3) then return; end if;
   select cron_key into k from public.shopify_conn where id = 1;
-  if k is null then return; end if;
+  if k is null or public.fn_url('') is null then return; end if;
   perform net.http_post(
-    url := 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/phone-line?step=tick',
+    url := public.fn_url('phone-line?step=tick'),
     headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
     body := '{}'::jsonb, timeout_milliseconds := 60000);
 end $$;

@@ -3,15 +3,14 @@
 # Setup once, under Settings > Secrets and variables > Actions:
 #   SUPABASE_ACCESS_TOKEN  supabase.com > Account > Access tokens > Generate new token
 #   SUPABASE_PROJECT_REF   the id in your project's URL (https://<this>.supabase.co)
-# Functions called by a timer, Shopify, Stripe, Twilio or a customer (no app sign-in) deploy with "Verify JWT" off;
-# each of them checks its own key or signature instead (see the top of each index.ts).
+# Which functions skip Supabase's own sign-in check, and why: tools/deploy-functions.sh.
 name: Deploy Supabase functions
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['supabase/functions/**', '.github/workflows/deploy-functions.yml']
+    paths: ['supabase/functions/**', 'tools/deploy-functions.sh', '.github/workflows/deploy-functions.yml']
 
 permissions:
   contents: read
@@ -35,15 +34,11 @@ jobs:
           version: latest
       - name: Deploy
         if: steps.ready.outputs.ok == 'yes'
+        run: bash tools/deploy-functions.sh "$REF"
+      # Every store made with tools/new-store.mjs runs the same functions in its own project.
+      - name: Deploy to every other store
+        if: steps.ready.outputs.ok == 'yes'
         run: |
-          NOVERIFY=" pos-api mailbox phone-line product-fix shopify-sync shopify-auth rewards stripe-webhook "
-          # --yes: the CLI now asks to confirm and can't ask in a workflow (Dec 22 2026 run #6 stopped there).
-          # --remote=REF replaces --project-ref (deprecated, gone in CLI v4); it needs the "=", or the ref is read as a function name. One bad function no longer stops the rest.
           failed=""
-          for d in supabase/functions/*/; do
-            f=$(basename "$d"); [ -f "$d/index.ts" ] || continue
-            flag=""; case "$NOVERIFY" in *" $f "*) flag="--no-verify-jwt";; esac
-            echo "Deploying $f $flag"
-            supabase functions deploy "$f" --remote="$REF" --yes $flag || failed="$failed $f"
-          done
-          if [ -n "$failed" ]; then echo "::error::These functions didn't deploy:$failed"; exit 1; fi
+          for r in $(node tools/update-stores.mjs --refs); do bash tools/deploy-functions.sh "$r" || failed="$failed $r"; done
+          if [ -n "$failed" ]; then echo "::error::Stores that need another try:$failed"; exit 1; fi

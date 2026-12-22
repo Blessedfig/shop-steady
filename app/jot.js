@@ -159,13 +159,13 @@
     v.append(card);
     if (A.demo || !A.sb){ card.append(h('p',{class:'small muted'},'Links work in the live app, after supabase/jot.sql has been run.')); return; }
     const box = h('div',{class:'list'}), made = h('div');
-    const base = location.origin + location.pathname.replace(/[^/]*$/,'') + 'jot.html#k=';
+    const base = A.storeLink('jot.html') + '#k=';
     const load = async () => { const r = await A.sb.rpc('jot_links_list', {p_site:S().site});
       if (r.error){ box.replaceChildren(h('p',{class:'small muted'},'Run supabase/jot.sql in Supabase first, then reload.', A.sqlLinks('jot.sql'))); return; }
       box.replaceChildren(...(r.data.length ? r.data.map(l => h('div',{class:'item'}, h('b',null,l.label), h('span',{class:'small muted'},' · made '+A.fmtDate(l.made_at)+' · used '+l.uses+' times'+(l.last_used ? ', last '+A.fmtTime(l.last_used) : '')),
         l.stopped ? h('span',{class:'chip grey'},'Stopped') : h('button',{class:'btn ghost sm',type:'button',onclick:async()=>{ if (!confirm('Stop this link? Anyone using it will no longer be able to add notes.')) return; await A.sb.rpc('jot_link_stop',{p_id:l.id}); toast('Stopped'); load(); }},'Stop this link')))
         : [h('p',{class:'small muted'},'No links yet.')])); };
-    const label = h('input',{type:'text',maxlength:'60',placeholder:'Whose phone, e.g. Christian\'s phone','aria-label':'Link name'});
+    const label = h('input',{type:'text',maxlength:'60',placeholder:'Whose phone, e.g. Alex\'s phone','aria-label':'Link name'});
     card.append(h('div',{class:'row'}, label, h('button',{class:'btn sm',type:'button',onclick:async()=>{
       const r = await A.sb.rpc('jot_link_new', {p_site:S().site, p_label:label.value.trim() || 'Quick note link'});
       if (r.error) return toast('Could not make a link: '+r.error.message);

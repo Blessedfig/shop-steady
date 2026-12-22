@@ -31,7 +31,7 @@
 
     if (i === 0){
       let type = here.type;
-      const name = h('input',{type:'text',maxlength:'60',value:/Blessed Fig|Upstairs stays/.test(here.name) && !A.demo ? '' : here.name,placeholder:'Main Street Books','aria-label':'Store name'});
+      const name = h('input',{type:'text',maxlength:'60',value:/Blessed Fig|Upstairs stays|^Your store$/.test(here.name) && !A.demo ? '' : here.name,placeholder:'Main Street Books','aria-label':'Store name'});
       const pick = h('div',{class:'qstypes',role:'radiogroup','aria-label':'What kind of business'}, Object.entries(D.BUSINESS_TYPES).map(([id, t]) => {
         const b = h('button',{type:'button',class:'qstype',role:'radio','aria-checked':String(id === type),onclick:() => { type = id; pick.querySelectorAll('.qstype').forEach(x => x.setAttribute('aria-checked', String(x === b))); }},
           h('span',{class:'ic','aria-hidden':'true'}, TYPE_ICON[id] || '🏪'), t.name); return b; }));
@@ -82,7 +82,7 @@
     else {
       if (A.trial) A.trial.setupDone();
       Q().done = true; A.save(true);
-      const url = location.origin + location.pathname.replace(/index\.html$/, '');
+      const url = A.storeLink();
       card.append(h('h2',null,'🎉 Your store is running'),
         h('ol',{class:'qsnext'},
           h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for a '+(A.btype().name || 'shop').toLowerCase()+'. Change any step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),

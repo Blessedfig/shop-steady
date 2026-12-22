@@ -3,6 +3,7 @@
 // calendar/ICS/CSV/Teams/Google Chat helpers, and Supabase sign-in (password, emailed code, persistent session).
 // Feature modules (inventory.js, and later schedule.js, time.js...) plug in through window.SSApp.
 (function(){
+  if (window.STUBE && window.STUBE.hold) return; // leaving for another store's page (stores.js): touch nothing
   const D = window.APP_DATA;
   const $ = id => document.getElementById(id);
 
@@ -76,6 +77,10 @@
   const cfg = window.DESK_CONFIG || {};
   let demo = /[?&]demo\b/.test(location.search); try { demo = demo || sessionStorage.getItem('shop-steady-demo') === '1'; } catch(e){}
   demo = demo || !cfg.supabaseUrl || !window.supabase || /YOUR-PROJECT-REF/.test(cfg.supabaseUrl);
+  // Any store but the home store (stores.js) starts as one unnamed shop; its owner names it in quick start.
+  if (!demo && window.STUBE && window.STUBE.other) D.SITES.splice(0, D.SITES.length, {id:'main', name:'Your store', type:'retail'});
+  // A link to an app page that opens this same store on any device.
+  const storeLink = p => window.STUBE ? window.STUBE.link(p) : new URL(p || './', location.href).href.split(/[?#]/)[0];
   const fresh = () => Object.assign(demo ? JSON.parse(JSON.stringify(D.SEED)) : {inv:{}, exp:[]}, {tier:'owner', site:D.SITES[0].id, mods:{}, setup:{}});
   let S; try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch(e){ S = fresh(); }
   S.setup = S.setup || {};
@@ -256,7 +261,7 @@
 
   // ---------- calendar, spreadsheet and chat helpers (no customer details leave the app: title, role, link) ----------
   const TZ = D.TIMEZONE || 'America/Chicago';
-  const appUrl = e => location.origin + location.pathname + (e.link || '');
+  const appUrl = e => storeLink() + (e.link || '');
   const compact = (date, time) => date.replace(/-/g,'') + (time ? 'T'+time.replace(':','')+'00' : '');
   function addMin(time, m){ const [hh,mm] = time.split(':').map(Number); const t = hh*60+mm+m; return pad(Math.floor(t/60)%24)+':'+pad(t%60); }
   function gcalUrl(e){
@@ -400,7 +405,7 @@
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
   window.SSApp = {D, h, me, state:()=>S, save, toast, emote, copy, site, tier, btype, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate,
-    needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks};
+    storeLink, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks};
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------
   function gate(msg, err){ $('app').hidden = true; $('gate').hidden = false; const m = $('gateMsg'); m.textContent = msg||''; m.hidden = !msg; m.className = 'msg'+(err?' err':''); }
@@ -418,6 +423,8 @@
   }
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {auth:{flowType:'implicit',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   window.SSApp.sb = sb;
+  const gs = $('gateStore'), T = window.STUBE;
+  if (gs && T) gs.append(T.other ? 'Store code: '+T.code+'. ' : 'This sign-in is for '+D.SITES[0].name+'. ', h('a',{href:'store.html'},'Not your store?'));
   let user = null, how = '';
   const emailVal = () => $('email').value.trim().toLowerCase();
   $('pwForm').addEventListener('submit', async e => {
@@ -427,7 +434,7 @@
   });
   $('sendBtn').addEventListener('click', async () => {
     const email = emailVal(); if (!email){ gate('Type your email above first.', true); return; }
-    const {error} = await sb.auth.signInWithOtp({email, options:{shouldCreateUser:false, emailRedirectTo:location.origin+location.pathname}});
+    const {error} = await sb.auth.signInWithOtp({email, options:{shouldCreateUser:false, emailRedirectTo:storeLink()}});
     if (error) return gate(/signups? not allowed|not found/i.test(error.message) ? 'That email is not set up yet. Ask the owner to add you.' : 'Could not send the email: '+error.message, true);
     gate('Check '+email+' for a sign-in email. Type the code below, or tap the link.'); $('codeForm').hidden = false; $('code').focus();
   });
@@ -459,7 +466,7 @@
       if (al && al.nextLevel === 'aal2' && al.currentLevel !== 'aal2'){ gate(''); mfaStep(true); return; } } catch(e){}
     mfaStep(false);
     user = session.user;
-    if (location.hash && /access_token|error/.test(location.hash)) history.replaceState(null,'',location.pathname+'#/home');
+    if (location.hash && /access_token|error/.test(location.hash)) history.replaceState(null,'',location.pathname+location.search+'#/home');
     window.SSApp.myEmail = (user.email || '').toLowerCase();
     $('whoEmail').textContent = user.email || ''; $('gate').hidden = true; $('app').hidden = false;
     if (window.SSApp.sync) try { await window.SSApp.sync.start(sb); } catch(e){ console.error(e); }

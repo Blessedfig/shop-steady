@@ -56,6 +56,8 @@ jobs:
           node --experimental-strip-types --no-warnings shop-steady/tests/phone-line-fn-test.mjs
       - name: Database files apply cleanly (twice, on a throwaway Postgres)
         run: sudo bash shop-steady/tests/sql-apply.sh
+      - name: New stores (two stores set up on throwaway databases, kept apart)
+        run: sudo env "PATH=$PATH" node shop-steady/tests/new-store-test.mjs
       - name: Install checker
         run: |
           npm init -y >/dev/null
@@ -73,6 +75,6 @@ jobs:
       - name: Feature checks (bills, household money, compare, store facts, hand-over, hiring, keep in stock, papers, shelf count, comics, trends, why, guides, teach your store)
         run: |
           set -e
-          for t in bills-test compare-test credits-test facts-test handover-test hire-test keepstock-test papers-test shelf-test sitcom-test trends-test why-test why-notes-test guides-test knowhow-test backing-test receipt-test access-test usedin-test oneoff-test posguide-test household-test; do
+          for t in stores-test bills-test compare-test credits-test facts-test handover-test hire-test keepstock-test papers-test shelf-test sitcom-test trends-test why-test why-notes-test guides-test knowhow-test backing-test receipt-test access-test usedin-test oneoff-test posguide-test household-test; do
             echo "== $t"; NODE_PATH="$PWD/node_modules" node shop-steady/tests/$t.js
           done

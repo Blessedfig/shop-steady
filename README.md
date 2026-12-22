@@ -26,6 +26,7 @@ Live test version: https://blessedfig.github.io/shop-steady/app/ (made-up sample
 - **Payroll (owner only):** pay runs from the time clock with overtime per workweek, a file for Gusto or QuickBooks Payroll (they withhold federal and Wisconsin taxes, pay staff and file 941, WT-6, W-2s), the employer's cost, paid runs added to Expenses, and new-hire paperwork and deadlines. Turn on with `supabase/payroll.sql`.
 - **Store rewards (customer app):** `app/rewards.html` is a rewards app customers add to their home screen, like the big chains have. It has points on every Shopify sale, levels, single-use reward codes for Shopify POS, member deals and "hold a book" requests. Staff and owners manage it under **Store rewards**. Setup is in `supabase/REWARDS-SETUP.md`.
 - **Store facts, told once (#/facts):** rooms and sizes, open hours, place, margin target, routines and the rest live in typed database tables (`supabase/facts.sql`), and every screen reads them through `A.facts` (`app/facts.js`, list in `app/facts-data.js`). Each fact shows where it is used. "Say it" turns a spoken or typed sentence into fields with plain rules, and nothing is saved until the owner ticks it.
+- **Many stores, kept apart:** every store has its own private database; a store code opens the right one (`app/stores.js`, `app/store.html`). Set one up with `tools/new-store.mjs`. How it works: `docs/STORES.md`.
 - Installable on phones (PWA), Android test build, accessibility and security checks on every change.
 
 ## Coming next
