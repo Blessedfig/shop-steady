@@ -24,8 +24,10 @@ const DIR = { 'maple-42': { code:'maple-42', url:`https://${A}.supabase.co`, key
       const m = p.match(/^\/app\/stores\/([a-z0-9-]+)\.json$/); if (m) return DIR[m[1]] ? r.fulfill({ status:200, contentType:'application/json', body:JSON.stringify(DIR[m[1]]) }) : r.fulfill({ status:404, body:'nf' });
       const f = path.join(ROOT, p); if (!fs.existsSync(f)) return r.fulfill({ status:404, body:'nf' }); r.fulfill({ status:200, body:fs.readFileSync(f), contentType:types[path.extname(f)] || 'application/octet-stream' }); });
     const page = await ctx.newPage(); page.on('pageerror', e => errs.push(page.url() + ' ' + e.message)); return page; };
-  const ready = p => p.waitForFunction(() => window.SSApp && window.SSApp.sb);
-  const signIn = async p => { hosts.length = 0; await p.fill('#email', 'ann@maple.test'); await p.fill('#password', 'not-a-real-one'); await p.click('#pwForm button'); await p.waitForFunction(() => !document.getElementById('gateMsg').hidden); return [...new Set(hosts)].join(); };
+  // Our own wait: older Playwright's waitForFunction retries with eval, which the pages' security rules refuse.
+  const until = async (p, fn) => { for (let i = 0; i < 200; i++){ if (await p.evaluate(fn).catch(() => false)) return; await p.waitForTimeout(50); } throw new Error('timed out: ' + fn); };
+  const ready = p => until(p, () => !!(window.SSApp && window.SSApp.sb));
+  const signIn = async p => { hosts.length = 0; await p.fill('#email', 'ann@maple.test'); await p.fill('#password', 'not-a-real-one'); await p.click('#pwForm button'); await until(p, () => !document.getElementById('gateMsg').hidden); return [...new Set(hosts)].join(); };
   const code = p => p.evaluate(() => window.STUBE.code);
 
   // A
@@ -65,7 +67,7 @@ const DIR = { 'maple-42': { code:'maple-42', url:`https://${A}.supabase.co`, key
   await p.goto(APP + '?store=evil-1'); await p.waitForSelector('#msg:not([hidden])'); ok(/isn't ready/.test(await p.innerText('#msg')) && await p.evaluate(() => !localStorage.getItem('stube-store')), 'D. a server that isn\'t ours is never saved');
 
   // E
-  p = await device(); await p.goto(APP + 'jot.html?store=maple-42#k=' + '0a'.repeat(18)); await p.waitForURL(/jot\.html\?store=maple-42/); await p.waitForFunction(() => window.STUBE && STUBE.code === 'maple-42');
+  p = await device(); await p.goto(APP + 'jot.html?store=maple-42#k=' + '0a'.repeat(18)); await p.waitForURL(/jot\.html\?store=maple-42/); await until(p, () => !!window.STUBE && STUBE.code === 'maple-42');
   await p.fill('#what', 'a book'); hosts.length = 0; await p.click('#f [type=submit]'); await p.waitForSelector('#msg:not([hidden])');
   ok(hosts.join() === A && /#k=0a0a/.test(p.url()), 'E. a private note link opens the right store with its key');
   p = await device(); await p.goto(APP + '?store=maple-42#access_token=made-up'); await p.waitForURL(/index\.html\?store=maple-42/); await ready(p);
