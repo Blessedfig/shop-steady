@@ -32,7 +32,7 @@
       say:'Write the job down before you meet anyone. Otherwise the most charming person becomes the job description.',
       why:'Ten minutes now stops you hiring for the wrong job, and it gives you a fair yardstick for everyone you meet.',
       steps:['Write the job in three lines: what they do, when, and where (store, or clients\' homes)','Pick three must-haves (for example: reliable car, can lift 30 lb, weekends)','Set the pay range and see the true cost per hour'],
-      more:'The true cost of a helper is more than the wage: employer payroll taxes, workers\' comp and, for in-home work, a janitorial bond. The sliders below add those up. Check local pay with the BLS wage tables for your state.',
+      more:'The true cost of a helper is more than the wage: employer payroll taxes, workers\' comp and, for in-home work, a janitorial bond. The sliders below add those up. Some jobs also need a license, a health screening or shots: see What each job needs, under Hiring. Check local pay with the BLS wage tables for your state.',
       src:['bls'], tool:'job'},
     {id:'find', t:'Find people through people', ic:'🧑‍🤝‍🧑', lv:'light', who:'augustus',
       say:'The best hires I ever made, somebody I trusted brought to me. A vouch is a reference that shows up before the résumé.',

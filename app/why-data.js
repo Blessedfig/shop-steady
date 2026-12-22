@@ -243,6 +243,7 @@
     capture:['One question at a time, so teaching your store fits in a spare minute.', 'handoffs'],
     dump:['Your day as a list is the fastest start: the app turns each line into a lesson.', 'handoffs'],
     hire:['Hire for reliability and kindness; you can teach the register.', 'training'],
+    jobneeds:['Know what a job truly needs before you hire, so nobody works a shift they weren\'t cleared for and you don\'t pay for checks you don\'t need.', 'training'],
     storeway:['Answer three questions once and every screen talks the way your store does, not the way a stranger would.', 'voice'],
     cwant:['One door for every customer ask, so nothing a customer wants gets lost between buttons.', 'voice'],
     quests:['Small jobs worth points, and sometimes a bonus: helping out gets noticed.', 'voice'],

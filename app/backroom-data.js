@@ -671,6 +671,7 @@
     safe:'Log each safe drop with the amount and your name.',
     productfix:'Product data problems found in Shopify, with a fix for each. Nothing changes until you say OK.',
     checkout:'Every Shopify sale as it rings up. Payments stay in Shopify.',
+    jobneeds:'Pick the industry, then what the person will do. It shows the checks, shots, licenses and training for that job, and why.',
     hire:'Hire step by step: pick how formal, then follow the steps from posting to first day.',
     jot:'Type what the customer wants, their name and number. Read it back to them.',
     wants:'Everything customers asked for. Order it, or tell them we can\'t.',

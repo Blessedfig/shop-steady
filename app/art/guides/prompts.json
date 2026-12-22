@@ -3268,6 +3268,51 @@
         ],
         "Winter afternoon. Camera A, the store's main room by the bookshelves. Walt: standing, holding a metal bucket with both hands under a single drop of water falling from a small brown stain on the ceiling, the bucket held clear of the shelves; alarmed: eyebrows up, mouth open. Sam: standing on a two-step stool beside Walt, holding a clipboard in one hand and a pencil in the other, reading from the clipboard; helpful: earnest face, mouth mid-word. Placement, left to right: Walt, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
       ]
+    },
+    {
+      "id": "sitcom-jobneeds-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "sam",
+        "margot"
+      ],
+      "where": "What each job needs, opening scene (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Morning in the shop. Camera C from the counter toward the shelves. Walt stands at the left proudly holding up one very long paper list that unrolls down to the floor, held with both hands; beaming. Sam stands in the middle by a bookshelf, a small stack of books held against his chest with both arms and a yellow hard hat sitting crooked on his head; puzzled: one eyebrow up. Margot stands at the right, one hand on her hip and the other holding a single small index card; amused and firm: half smile, looking at Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-jobneeds-2",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "roscoe"
+      ],
+      "where": "Asking about shots and health the right way (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Afternoon in the shop. A small round table with two chairs and a coffee pot. Walt sits at the left side of the table, pouring coffee with one hand and holding a clipboard in the other; cheerful and unaware: big smile. Roscoe, sitting on the right side in the visitor chair, leans in with one palm raised in a gentle stop sign and his other hand flat on the table; alarmed but kind: eyebrows high, mouth open. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-jobneeds-3",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june"
+      ],
+      "where": "Child care page: why the cook needs the check too (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "A bright play corner: a low table with twelve tiny empty chairs, soft blocks and a toy shelf, with a kitchen doorway behind it where a big soup pot sits on a stove. Nobody else in the picture. Walt stands at the left holding a soup ladle in one hand, his other hand open in a shrug; easygoing. June stands at the right holding her tablet in one hand and pointing with the other along the row of tiny chairs toward the kitchen door; sly, knowing: one eyebrow raised, small closed-mouth smile. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. No words, letters or numbers anywhere in the picture."
+    },
+    {
+      "id": "sitcom-jobneeds-4",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "augustus"
+      ],
+      "where": "Contractors page: old paint and lead (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Daytime, by a tall old wooden window with thick, cracked, peeling white paint on its frame. Sam stands at the left beside the window, holding a hand sander up with one hand, not yet touching the frame, his other hand giving a thumbs up; eager: wide grin. Augustus stands at the right with one hand on his cane and the other raised calmly in a stop gesture; deadpan: flat mouth, heavy-lidded eyes. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. No words, letters or numbers anywhere in the picture."
     }
   ],
   "settings": {
