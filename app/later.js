@@ -83,6 +83,7 @@
     'social-learn-data.js',
     'setup-learn-data.js',
     'stock-data.js',
+    'choose-data.js',
     'basics.js',
     'learn-data.js',
     'learnkit.js',

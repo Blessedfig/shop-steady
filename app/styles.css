@@ -1041,6 +1041,10 @@ li.right{font-weight:600;color:var(--pine)}
 /* a hidden grid stays hidden (Expenses' meal questions showed for every category: .grid's display beat [hidden]) */
 .grid[hidden]{display:none}
 /* lesson gem (Dec 6): the point in one line, the steps, then "Tell me more" */
+.bas-counter{border-left:5px solid var(--mustard)}
+.bas-counter dl{margin:0}
+.bas-counter dt{font-weight:600;margin-top:.7rem}
+.bas-counter dd{margin:.15rem 0 0}
 .bas-gem .bas-gem-t{font-size:1.15rem;font-weight:600;color:var(--pine);margin:.2rem 0 .6rem}
 .bas-more>summary{list-style:none;cursor:pointer;margin:.25rem 0;display:inline-flex}
 .bas-more>summary::-webkit-details-marker{display:none}

@@ -3268,6 +3268,30 @@
         ],
         "Winter afternoon. Camera A, the store's main room by the bookshelves. Walt: standing, holding a metal bucket with both hands under a single drop of water falling from a small brown stain on the ceiling, the bucket held clear of the shelves; alarmed: eyebrows up, mouth open. Sam: standing on a two-step stool beside Walt, holding a clipboard in one hand and a pencil in the other, reading from the clipboard; helpful: earnest face, mouth mid-word. Placement, left to right: Walt, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
       ]
+    },
+    {
+      "id": "sitcom-whofor-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june"
+      ],
+      "where": "Who the store is for lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Morning. Camera C at the counter. Walt stands behind the counter on the left, both arms open wide over a countertop crowded with one of everything: a lamp, a teapot, a stack of plain books, a fishing lure box, a garden trowel, a folded quilt; proud: chest up, big closed smile. June stands on the customer side on the right, lifting one plain book out of the middle of the pile with both hands; curious: head tilted, eyebrows raised, no pencil. Walt and June look at each other.",
+      "camera": "C"
+    },
+    {
+      "id": "sitcom-myweek-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "margot"
+      ],
+      "where": "Which business gets your week lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Late afternoon. Camera C at the counter. Walt stands behind the counter on the left, both hands flat on the countertop on either side of five separate rings of keys laid in a row; worn out: shoulders low, eyebrows up in the middle. Margot stands on the customer side on the right, holding a pen in one hand over a plain notepad ruled into two empty columns, the other hand steadying the pad; calm: small closed smile. Walt and Margot look at each other.",
+      "camera": "C"
     }
   ],
   "settings": {
