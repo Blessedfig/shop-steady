@@ -84,6 +84,30 @@
 
   const ENDINGS = [['keep','Keep it as long as I can'], ['family','Hand it to family'], ['sell','Sell it someday'], ['team','Pass it to someone who works here'], ['unsure','I don\'t know yet']];
 
+  // Are you full? What holds a business at its size, and the ways to move that limit (or leave it where it is).
+  const LIMITS = {
+    me: {t:'My own hours', up:'Hand off one job, or stop doing the work that pays least for the time it takes.', go:['independence','See what someone else could take on']},
+    people: {t:'Finding good people', up:'Train someone with no experience on one job, or pay more and charge for it.', go:['hire','Hire someone you can trust']},
+    room: {t:'Room or equipment', up:'Clear out what earns least for the space first. It\'s cheaper than moving.', go:['space','Look at your space']},
+    town: {t:'Customers in this town', up:'You\'re not full, the town is. Sell something new to the people who already come, or sell beyond town.', go:['trends','See what might sell']},
+    money: {t:'Cash to buy stock or tools', up:'Free the cash sitting in slow sellers before you borrow.', go:['cashflow','Check the next 90 days of cash']}
+  };
+  // How full, by share of the hours you have. Kept under 100 on purpose: something always breaks or runs long.
+  const FULL = [
+    {to:60, cls:'amber', t:'You have room', p:'There\'s time here for more work, if you want it.'},
+    {to:85, cls:'calm', t:'Comfortably busy', p:'Busy, with enough slack for a sick day or a job that runs long.'},
+    {to:97, cls:'amber', t:'Nearly full', p:'One surprise now makes everybody wait.'},
+    {to:Infinity, cls:'red', t:'You\'re full', p:'Every new yes makes an old promise late.'}];
+  const FULL_BY_PATH = {
+    enough:'If the money is there too, this is the finish line. Staying here on purpose is a plan.',
+    craft:'Being hard to get can be part of being the best, as long as people hear an honest date.',
+    grow:'This is the point to add a person or raise prices. Taking more on without either just makes the work worse.',
+    steady:'If it\'s full because of you, it isn\'t a steady earner yet. Hand off a job before you start the next project.',
+    serial:'A buyer pays for a business with room left to grow. Show them where the room is.'};
+  // Saying no without burning a customer, or quoting a silly price and hoping they go away.
+  const KIND_NO = ['"We\'re full right now. The soonest I could do it right is March. Want me to put you down?"',
+    '"That one\'s not for us, but here\'s who I\'d call."', '"I can do this part by Friday. The rest would have to wait."'];
+
   // [finding, source, link, how far it carries]
   const EVIDENCE = {
     hurst: ['Most people starting a business don\'t want it to get big. In a national survey of new U.S. owners, nearly three in four wanted a size they could manage themselves or with a few key people, and over half named things like being their own boss or flexible hours among their top two reasons.',
@@ -106,9 +130,15 @@
       'Lafontaine & Shaw, Journal of Labor Economics, 2016', 'https://www.nber.org/papers/w20312', 'Small retail, so it fits well.'],
     bizbuysell: ['Small businesses that sold for under $1 million in the summer of 2026 went for about 2.3 times their yearly cash flow on average. The middle retail sale was $272,500.',
       'BizBuySell Insight Report, Q3 2026', 'https://smallbiztrends.com/small-business-sales-fall-7-as-median-sale-prices-jump-17/', 'Only counts businesses that found a buyer on that site.'],
+    bresnahan: ['A study of 202 separate small towns looked at how many of each business a town can support. One tire dealer needed about 500 people, and a plumber needed at least twice what a doctor or dentist did. With only one or two tire dealers in town, prices were higher; they fell until there were about three to five.',
+      'Bresnahan & Reiss, Journal of Political Economy, 1991', 'https://www.its.caltech.edu/%7Emshum/gradio/papers/bresreiss_jpe.pdf', 'Small U.S. towns, so it fits well, but the numbers are from decades ago. It didn\'t find the same pattern for plumbers.'],
+    highway: ['When California road builders already had most of their capacity tied up, they were about half as likely to bid on a new job, and new work cost them more to do.',
+      'Jofre-Bonet & Pesendorfer, European Economic Review, 2000', 'https://econ.lse.ac.uk/staff/mpesend/papers/BiddingBehavior.pdf', 'Big highway contracts, not house calls. The way a full business thinks is similar.'],
+    queue: ['In the basic math of waiting lines, a shop that is half busy keeps people about twice as long as the job itself takes. At 80% busy it is five times, and at 90% it is ten.',
+      'John D. Cook, on server utilization', 'https://www.johndcook.com/blog/?p=1395', 'A simple model with one worker and random arrivals. The shape is right; your real numbers will differ.'],
     harkin: ['Across 138 experiments with nearly 20,000 people, checking progress toward a goal made people more likely to reach it, and more so when they wrote it down. That\'s why this screen asks you to check in every three months.',
       'Harkin et al., Psychological Bulletin, 2016', 'https://eprints.whiterose.ac.uk/id/eprint/91437/', 'Mostly health and personal goals.']
   };
 
-  window.SSGoalsData = {PATHS, QUESTIONS, ENDINGS, EVIDENCE, CHECKED};
+  window.SSGoalsData = {PATHS, QUESTIONS, ENDINGS, LIMITS, FULL, FULL_BY_PATH, KIND_NO, EVIDENCE, CHECKED};
 })();

@@ -53,6 +53,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await type('Extra profit a year, before tax ($)', 12000); await type('Extra hours a week from you', 10);
     ok(/hard on your time/.test(await txt()), tag + ': the idea check answers on screen'); await shot('4-goal');
 
+    // full?
+    const z = await page.evaluate(() => { const G = SSApp.goals, t = (a, b) => (G.fullness(a, b) || {}).t; return { none: t(0, 5), room: t(60, 30), busy: t(60, 45), near: t(60, 55), full: t(60, 60), over: G.fullness(60, 70).stretch, x5: G.fullness(100, 80).stretch, lose: G.canLose(10, 45) }; });
+    ok(z.none === undefined && z.room === 'You have room' && z.busy === 'Comfortably busy' && z.near === 'Nearly full' && z.full === "You're full" && z.over === null, tag + ': how full, in four steps');
+    ok(Math.abs(z.x5 - 5) < 0.001 && Math.abs(z.lose - 18.18) < 0.01, tag + ': waiting and price-rise math');
+    await page.locator('summary', { hasText: 'Are you full?' }).click(); await type('Hours of work you and your team can do', 60); await type('Hours the work you have now really takes', 55);
+    await page.getByLabel('What stops you from doing more?').selectOption('me'); await type('Raise prices by (%)', 10); await type('What you keep of each sale now', 45);
+    t = await txt(); ok(/Nearly full/.test(t) && /Hand off one job/.test(t) && /lose up to 18%/.test(t), tag + ': the full check answers on screen'); await shot('5-full');
+
     // C. check-in and reminders
     await tap('Yes, save where I am'); ok((await page.evaluate(() => SSApp.state().household.goal.log.length)) === 1, tag + ': check-in saved');
     ok(!(await page.evaluate(() => SSApp.goals.due(SSApp.state().household.goal))), tag + ': not due right after');

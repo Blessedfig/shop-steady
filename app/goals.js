@@ -4,6 +4,8 @@
 //   Your goal : enough vs take-home now (Household money), hours limit vs hours now (store facts), weeks off, what this
 //               way asks of you, and three next steps in the app.
 //   Fit check : an idea's extra profit and hours against the goal: after tax, pay per hour, hours over the limit.
+//   Full?     : hours of work against hours you have, what the limit is, a kind way to say no, and how many sales a
+//               price rise could lose and still make the same money.
 //   Check in  : every three months, save where things stand and say if this is still the goal.
 // A one-line reminder (A.goals.line) shows on Household money, Where this is heading and the Decision planner.
 // Data lives inside the owner-only 'household' area (state.household.goal), so it follows the same privacy gate and
@@ -11,7 +13,7 @@
 (function(){
   const A = window.SSApp, G = window.SSGoalsData; if (!A || !G) return;
   const {h, head, isoDay, addDays, toast} = A;
-  const {PATHS, QUESTIONS, ENDINGS, EVIDENCE} = G;
+  const {PATHS, QUESTIONS, ENDINGS, LIMITS, FULL, FULL_BY_PATH, KIND_NO, EVIDENCE} = G;
   const S = () => A.state();
   const isOwner = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
   const usd = n => (n < 0 ? '-$' : '$') + Math.round(Math.abs(+n || 0)).toLocaleString();
@@ -63,6 +65,13 @@
     else if (there) v = ['calm', 'You could, but you don\'t need to', 'You\'re already at enough and it stays inside your hours. Do it because you want to.'];
     else v = ['calm', 'This fits', cap && hrs != null ? 'It moves you toward enough and stays inside your hours limit.' : 'It moves you toward enough. Fill in your hours above to check it against your limit.'];
     return {kept, perHour, over, after, cls:v[0], t:v[1], p:v[2]}; }
+
+  // ---------- how full is the business? ----------
+  function fullness(have, busy){ if (!(have > 0) || !(busy >= 0)) return null;
+    const pct = Math.round(busy / have * 100), zone = FULL.find(z => pct < z.to);
+    return Object.assign({pct, stretch:pct < 100 ? 1 / (1 - pct / 100) : null}, zone); } // stretch: time in line plus the job, in job lengths
+  // Share of sales you could lose after a price rise and still make the same gross profit.
+  const canLose = (rise, margin) => rise > 0 && margin > 0 ? rise / (margin + rise) * 100 : null;
 
   // ---------- pieces ----------
   const num = (label, val, set, o = {}) => h('label',{class:'f'}, label, h('input',{type:'number', min:o.min ?? '0', step:o.step || '1', max:o.max, value:val == null ? '' : String(val), placeholder:o.ph, style:'max-width:12rem', onchange:e => set(e.target.value === '' ? null : +e.target.value)}), o.help ? h('span',{class:'small muted'}, o.help) : null);
@@ -135,6 +144,26 @@
       h('div',{class:'row', style:'align-items:end'}, num('Extra profit a year, before tax ($)', o.profit, set('profit'), {step:'500', min:null, ph:'e.g. 12000'}), num('Extra hours a week from you', o.hours, set('hours'), {min:'-80', max:'80', ph:'e.g. 10'})),
       out, h('p',{class:'small muted'}, 'Use a minus number if it costs money or saves you hours. For every hidden cost, use the ', link('decide', 'Decision planner'), '.')); }
 
+  function fullCard(g){
+    const f = g.full = g.full || {}, out = h('div',{class:'grid', style:'gap:.75rem', 'aria-live':'polite'}), price = h('p',{'aria-live':'polite'});
+    const draw = () => { const r = fullness(+f.have, f.busy == null ? NaN : +f.busy), L = LIMITS[f.limit];
+      out.replaceChildren(...[r ? progress('How full', r.pct + '%', r.pct / 100, r.cls === 'calm') : null,
+        r ? h('p',null, h('b',null, r.t + '. '), r.p, r.pct >= 85 ? ' ' + FULL_BY_PATH[g.path] : '') : null,
+        r && r.pct >= 60 && r.stretch ? h('p',{class:'small muted'}, 'By the basic math of waiting lines, a one-hour job now takes about ' + Math.round(r.stretch) + ' hours to get done, counting the wait.') : null,
+        L ? h('p',null, h('b',null, 'If you want to move that limit: '), L.up + ' ', A.VIEWS[L.go[0]] ? h('a',{href:'#/' + L.go[0]}, L.go[1]) : null) : null].filter(Boolean));
+      const lose = canLose(+f.rise, +f.margin);
+      price.textContent = lose == null ? '' : 'Raise prices ' + f.rise + '% and you could lose up to ' + Math.floor(lose) + '% of those sales and still make the same money, with less work.'; };
+    const set = k => v => { f[k] = v; save(); draw(); };
+    draw();
+    return h('details',{class:'card', open:f.have || f.limit ? true : null}, h('summary',null, h('b',null, 'Are you full?')), h('div',{class:'grid', style:'gap:1rem;margin-top:.75rem'},
+      h('p',null, 'Every business has a most it can do well. When you\'re there, turning work down isn\'t bad service. Saying yes and doing it late is.'),
+      h('div',{class:'row', style:'align-items:end'}, num('Hours of work you and your team can do in a good week', f.have, set('have'), {ph:'e.g. 60'}), num('Hours the work you have now really takes', f.busy, set('busy'), {ph:'e.g. 55'})),
+      h('label',{class:'f'}, 'What stops you from doing more?', h('select',{onchange:e => set('limit')(e.target.value || null)}, h('option',{value:'', selected:!f.limit}, 'Pick one'), Object.keys(LIMITS).map(k => h('option',{value:k, selected:f.limit === k}, LIMITS[k].t)))),
+      out, h('h3',null, 'Saying no and keeping the customer'), h('ul',null, KIND_NO.map(x => h('li',null, x))),
+      h('p',{class:'small muted'}, 'Quoting a silly price so they go away works once. In a small town, people remember the price and not the reason.'),
+      h('h3',null, 'Or charge more and do less'), h('div',{class:'row', style:'align-items:end'}, num('Raise prices by (%)', f.rise, set('rise'), {ph:'e.g. 10'}), num('What you keep of each sale now (margin, %)', f.margin, set('margin'), {max:'100', ph:'e.g. 45'})), price,
+      h('p',{class:'small muted'}, 'This is for things you set the price on, like services, used books and gifts. New books have a price printed on them.'))); }
+
   const lastCheck = g => (g.log.length ? g.log[g.log.length - 1].d : g.at) || today();
   const due = g => isSet(g) && addDays(lastCheck(Object.assign({log:[]}, g)), CHECK_DAYS) <= today();
   function checkCard(g, now){
@@ -153,8 +182,8 @@
     const p = PATHS[g.path];
     box.replaceChildren(
       h('div',{class:'card calm'}, h('h2',null, p.ic + ' ' + p.t), h('p',null, p.line), h('button',{class:'btn quiet sm', type:'button', style:'justify-self:start', onclick:() => { g.step = STEPS[0]; save(); redraw(); }}, 'Change my goal')),
-      due(g) ? checkCard(g, now) : '', whereYouAre(g, now), wayCard(g), fitCard(g, now), due(g) ? '' : checkCard(g, now),
-      h('details',{class:'card'}, h('summary',null, h('b',null, 'The research behind this')), evidence(p.ev.concat('harkin')), h('p',{class:'small muted'}, 'Checked ' + A.fmtDate(G.CHECKED) + '. The five ways are our own grouping, not a tested scale.')),
+      due(g) ? checkCard(g, now) : '', whereYouAre(g, now), wayCard(g), fitCard(g, now), fullCard(g), due(g) ? '' : checkCard(g, now),
+      h('details',{class:'card'}, h('summary',null, h('b',null, 'The research behind this')), evidence(p.ev.concat('queue', 'highway', 'bresnahan', 'harkin')), h('p',{class:'small muted'}, 'Checked ' + A.fmtDate(G.CHECKED) + '. The five ways are our own grouping, not a tested scale.')),
       h('p',{class:'small muted'}, '🔒 Only you (the owner) can see this. Estimates to help you think, not financial or tax advice.')); }
 
   // ---------- the one-line reminder on other money screens ----------
@@ -167,5 +196,5 @@
     views:{goal:{t:'Your goal', ic:'🎯', render:v => { view(v); }, min:'owner', area:'grow', group:'Plans'}}});
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('goals')) t.modules.push('goals'); });
   if (window.SSAreas && window.SSAreas.needs) window.SSAreas.needs.push(() => isOwner() && due(read()) ? [{t:'Is your goal still your goal? Three-month check-in', href:'#/goal', area:'grow'}] : []);
-  A.goals = {line, fit, suggest, profitFor, moneyNow, due};
+  A.goals = {line, fit, fullness, canLose, suggest, profitFor, moneyNow, due};
 })();
