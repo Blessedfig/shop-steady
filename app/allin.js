@@ -382,8 +382,9 @@
   function specialText(sp){
     const first = String(sp.c.n||'').split(' ')[0], what = sp.line.t || sp.o.item || 'Your order',
       due = Math.max(0, +((+sp.o.price||0) - (+sp.o.paid||0)).toFixed(2));
-    return 'Hi'+(first ? ' '+first : '')+', good news from '+((A.site()||{}).name || 'the store')+': '+what+' is in and waiting for you at the counter. '+
-      (sp.o.price > 0 && due > 0 ? 'The balance is $'+due.toFixed(2)+'. ' : 'It is already paid for. ')+'See you soon!';
+    const owed = sp.o.price > 0 && due > 0 ? 'The balance is $'+due.toFixed(2)+'.' : 'It is already paid for.';
+    const plain = 'Hi'+(first ? ' '+first : '')+', good news from '+((A.site()||{}).name || 'the store')+': '+what+' is in and waiting for you at the counter. '+owed+' See you soon!';
+    return A.brandVoice ? A.brandVoice.arrived({greet:A.storeWay ? A.storeWay.greet(sp.c.n) : 'Hi'+(first ? ' '+first : ''), what, middle:owed}, plain) : plain;
   }
   function tellSpecial(sp){
     const first = String(sp.c.n||'').split(' ')[0] || 'them', t = specialText(sp),

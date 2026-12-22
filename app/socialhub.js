@@ -217,7 +217,7 @@
         c.postText ? h('p',{class:'small muted'}, 'On: ' + c.postText) : null,
         mayReply ? h('div',{class:'grid'},
           h('div',{class:'row small'}, Object.entries(REPLIES).map(([k, [t]]) => h('button',{class:'chip grey',type:'button',onclick:()=>{ ta.value = replyStart(k, c.who); ta.focus(); }}, t))),
-          ta) : null,
+          ta, A.brandVoice ? A.brandVoice.button(ta, {kind:'reply', context:c.text}) : null) : null,
         h('div',{class:'row'},
           mayReply ? h('button',{class:'btn sm',type:'button',onclick:e => send(e.target)},'Reply') : null,
           c.postUrl ? h('a',{class:'btn ghost sm',href:c.postUrl,target:'_blank',rel:'noopener'},'Open it') : null,

@@ -105,7 +105,8 @@
         // which box is whose: a special order that came in means a customer to tell
         r.after.forEach(x => {
           x.specials.forEach(sp => { const c = sp.c, what = sp.line.t || sp.o.item || 'Your book';
-            const msg = (A.storeWay ? A.storeWay.greet(c.n) : 'Hi '+first(c.n))+', it\'s '+A.site().name+'. '+what+' is in! We\'re holding it at the counter for you.';
+            const greet = A.storeWay ? A.storeWay.greet(c.n) : 'Hi '+first(c.n), plain = greet+', it\'s '+A.site().name+'. '+what+' is in! We\'re holding it at the counter for you.';
+            const msg = A.brandVoice ? A.brandVoice.arrived({greet, what}, plain) : plain;
             const sms = c.phone && c.updates !== false ? 'sms:'+String(c.phone).replace(/[^\d+]/g,'')+'?&body='+encodeURIComponent(msg) : null;
             add({kind:'do', due:t0, from:'Which box is whose', href:'#/allin', t:what+' is in for '+c.n, sub:'Came in the '+x.g.ven+' box, '+A.fmtDate(x.delivered)+'.',
               acts:[sms ? h('a',{class:'btn sm',href:sms},'Text '+first(c.n)) : h('a',{class:'btn ghost sm',href:'#/allin'},'Tell '+first(c.n))]}); });

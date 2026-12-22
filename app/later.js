@@ -101,6 +101,8 @@
     'events.js',
     'calendar.js',
     'quests.js',
+    'brandvoice-data.js',
+    'brandvoice.js',
     'social.js',
     'socialhub.js',
     'website.js',
