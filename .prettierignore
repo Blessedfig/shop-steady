@@ -43,6 +43,9 @@ mobile/ios/
 !app/fix.js
 !app/handoff.js
 !app/hiretrust.js
+!app/jobreqs-data.js
+!app/jobreqs.js
+!app/jobreqs-scenes.js
 !app/hr.js
 !app/inbox.js
 !app/independence.js
@@ -116,6 +119,7 @@ mobile/ios/
 !tests/fixrules-test.js
 !tests/guides-test.js
 !tests/hire-test.js
+!tests/jobreqs-test.js
 !tests/keepstock-test.js
 !tests/knowhow-test.js
 !tests/listorder-test.js

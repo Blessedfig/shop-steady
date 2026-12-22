@@ -1361,3 +1361,32 @@ input.bigtime{font-size:1.3rem;min-height:48px;min-width:10rem}
 @media print{.bp-doc h3{font-size:11pt;margin:.4rem 0 .1rem}}
 .bp-sec label.f > span.small{font-weight:400;display:block}
 #bd-basics label.f > span.small{font-weight:400;display:block}
+/* what each job needs (jobreqs.js) */
+.jr-need{border-top:1px solid var(--line);padding:.8rem 0}
+.jr-need p{margin:.35rem 0}
+.jr-need summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--sky);font-weight:600}
+.jr-need summary::before{content:'▸';margin-right:.4rem}
+.jr-need details[open] > summary::before{content:'▾'}
+#jr-compare{grid-template-columns:minmax(0,1fr)}
+.jr-top{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.jr-need .checkrow .chip{margin-left:auto}
+.jr-key > div{margin:.5rem 0}
+.jr-where li{margin:.5rem 0}
+.jr-table{border-collapse:collapse;font-size:.9rem}
+.jr-table th,.jr-table td{border-bottom:1px solid var(--line);padding:.5rem .6rem;text-align:left;vertical-align:top;min-width:7.5rem}
+.jr-lineup{display:grid;gap:.6rem}
+.jr-worker{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;justify-content:space-between;text-align:left;padding:.8rem .9rem;border:2px solid var(--line-strong);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.jr-worker[aria-pressed="true"]{border-color:var(--pine);background:var(--calm-soft)}
+.jr-worker:focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
+.jr-who{display:grid;gap:.15rem;flex:1 1 12rem;min-width:0}
+.jr-pics{display:flex;gap:.35rem;max-width:100%}
+.jr-pic{display:grid;justify-items:center;gap:.2rem;flex:0 1 3.4rem;min-width:0;font-size:.7rem}
+.jr-dot{display:inline-grid;place-items:center;width:2.4rem;height:2.4rem;border-radius:50%;font-style:normal;font-size:1.15rem;background:var(--surface);border:1px solid var(--line-strong)}
+.jr-dot.jr-law{border:3px solid var(--red);background:var(--red-soft)}
+.jr-dot.jr-some{border:3px dashed var(--amber);background:var(--amber-soft)}
+.jr-dot.jr-smart{border:2px solid var(--calm);background:var(--surface)}
+.jr-dot.jr-none{opacity:.25;filter:grayscale(1)}
+.jr-legend{display:flex;flex-wrap:wrap;gap:.4rem 1rem}
+.jr-legend span{display:inline-flex;align-items:center;gap:.4rem}
+.jr-legend .jr-dot{width:1.2rem;height:1.2rem}
+.jr-legend .jr-none{opacity:.6;background:var(--line)}

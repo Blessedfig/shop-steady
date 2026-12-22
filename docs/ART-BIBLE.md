@@ -49,7 +49,8 @@ Order, shortest to tallest: June, Walt (heads about level), Roscoe, Margot and s
 4. Depth and physics (Christian, Dec 4: Sam's legs in front of a counter he writes on): who is in front of what.
    Anyone writing on, leaning on or standing at a counter or desk is BEHIND it (legs hidden by its front) or clearly
    beside it, never with legs in front and hands on top. No body passing through furniture, no floating objects,
-   feet on the floor, cords and straps that connect to something, nothing melting.
+   feet on the floor (trace every leg from hip to shoe past each table edge: Christian, Dec 22, caught Sam's hips behind
+   one table and his shoes in front of the next), cords and straps that connect to something, nothing melting.
 5. Objects and tools are built and used like the real thing (Christian, Dec 4: a scanner whose window and trigger
    faced opposite ways; coins pouring out of a piggy bank's snout; a briefcase hanging in midair). Compare each prop
    with a photo of the real object: a barcode scanner has its window on the front tip and the trigger under it on the

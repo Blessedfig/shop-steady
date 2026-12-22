@@ -110,6 +110,9 @@
             const reviewDue = !last ? ago(f.start) > 90 : ago(last.at) > 365;
             const follow = f.actions.filter(a => a.follow && a.follow <= today() && !a.closed);
             if (reviewDue) due.push(p.n + ': review due');
+            (A.jobReqDue ? A.jobReqDue(f) : []).forEach(x =>
+              due.push(p.n + ': ' + x.t + (x.late ? ' ran out ' : ' runs out ') + A.fmtDate(x.at)),
+            );
             follow.forEach(a => due.push(p.n + ': follow up on ' + ACTION[a.kind].toLowerCase()));
             return h(
               'a',
@@ -274,6 +277,9 @@
     const i9 = i9Until(f);
     if (i9) pc.append(h('p', { class: 'small' }, h('b', null, 'I-9: '), i9));
     v.append(pc);
+
+    // background checks, shots, licenses and training for the job they do (jobreqs.js)
+    if (A.jobReqCard) v.append(A.jobReqCard(f, p.n));
 
     // reviews
     const rv = h('div', { class: 'card' }, h('h2', null, 'Reviews'));

@@ -45,7 +45,8 @@
     if (p.vendors && p.vendors.length) v.append(sect('Where you buy', list(p.vendors.map(([who, what]) => h('span',null, h('b',null, who), ': ' + what))), fold));
     const tiers = t.tiers || {};
     v.append(sect('Who you\'d hire', h('div',null, p.hire ? h('p',null, p.hire) : null,
-      h('p',{class:'small'}, 'The app\'s levels for this kind: ' + ['staff','lead','manager','owner'].map(k => tiers[k]).filter(Boolean).join(', ') + '. You can rename them.')), fold));
+      h('p',{class:'small'}, 'The app\'s levels for this kind: ' + ['staff','lead','manager','owner'].map(k => tiers[k]).filter(Boolean).join(', ') + '. You can rename them.'),
+      jobReqs(id)), fold));
     if (p.hard && p.hard.length) v.append(sect('What trips new owners', list(p.hard)));
     const on = Object.keys(D.MODULES).filter(m => (t.modules || []).includes(m) && !(t.hide || []).includes(m)).length;
     const off = (t.hide || []).map(m => (D.MODULES[m] || {}).name).filter(Boolean);
@@ -66,6 +67,11 @@
 
   // Today: a planner's card until they set up or let it go.
   // Shown at the top of Today, next to the quick start card (areas.js calls A.ownerStart there).
+  // The checks, shots and licenses each worker needs (jobreqs.js), for this kind of business.
+  function jobReqs(id){
+    const x = window.SSJobReqs && A.viewOn('jobneeds') && window.SSJobReqs.INDUSTRIES.find(i => i.kinds.includes(id));
+    return x ? h('p',null, h('a',{href:'#/jobneeds/' + x.id}, 'Background checks, shots and licenses each job needs, and why')) : '';
+  }
   const planCard = v => { const id = ST().planning, t = id && T()[id]; if (!t || !A.viewOn('whatittakes')) return;
     v.append(h('div',{class:'card'}, h('h2',null, (t.ic || '') + ' Planning: ' + t.name),
       h('p',null,'A normal day, what it takes to open, the money and what trips new owners, on one page.'),

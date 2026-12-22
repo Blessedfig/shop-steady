@@ -77,7 +77,7 @@
   // Where each fact is used: screen ids (A.VIEWS). Checked against the code by tests/facts-test.js.
   const USED = {
     'business.name':['handover','handbook','compare','website'],
-    'business.state':['compare','heading','opps','bizinfo','govpath','aichats','bizplan','website'],
+    'business.state':['compare','heading','opps','bizinfo','govpath','aichats','bizplan','website','jobneeds'],
     'business.county':['compare','heading','opps'],
     'business.city':['opps','bizinfo','govpath','aichats','bizplan','website'],
     'business.downtown':['opps','bizplan'],

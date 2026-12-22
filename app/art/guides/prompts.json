@@ -3268,6 +3268,59 @@
         ],
         "Winter afternoon. Camera A, the store's main room by the bookshelves. Walt: standing, holding a metal bucket with both hands under a single drop of water falling from a small brown stain on the ceiling, the bucket held clear of the shelves; alarmed: eyebrows up, mouth open. Sam: standing on a two-step stool beside Walt, holding a clipboard in one hand and a pencil in the other, reading from the clipboard; helpful: earnest face, mouth mid-word. Placement, left to right: Walt, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
       ]
+    },
+    {
+      "id": "sitcom-jobneeds-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "sam",
+        "margot"
+      ],
+      "where": "What each job needs, opening scene (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter morning. Camera A, the store. Walt: in the aisle left of the tables, holding up one very long blank paper list with both hands, its end trailing down onto the floor; his cream mug on the counter; beaming and proud: chest open, shoulders back, big smile under his mustache. Sam: standing on the open floor of the aisle between the tables and the counter, a full step to the right of both tables, both shoes flat on the wooden floor and his whole body in view from hat to shoes with no table in front of him or behind his legs, hugging a small stack of books against his chest with both arms, a yellow hard hat sitting crooked on his head; puzzled: one eyebrow up, head tilted toward Walt. Margot: standing in front of the wooden counter at the right, nearer to us than Sam, whole body in view, holding one small blank index card up in one hand, her other hand resting open at her side; amused and firm: upright, warm closed-mouth smile, eyes on Walt. Placement, left to right: Walt, then Sam, then Margot. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. The two book tables stand clear, with no legs or shoes near, under or between them. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-A",
+      "storyboard": true
+    },
+    {
+      "id": "sitcom-jobneeds-2",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "roscoe"
+      ],
+      "where": "Asking about shots and health the right way (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon. Camera B, the store. Roscoe: sitting forward on the front edge of the red wingback, one open palm raised in a gentle stop, the other hand flat on his own knee; alarmed but kind: eyebrows high, mouth open, leaning in. Walt: sitting in the green armchair, holding his cream mug in one hand and a blank clipboard on his lap with the other; cheerful and unaware: big smile, open body turned to Roscoe. Placement, left to right: Roscoe, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-B",
+      "storyboard": true
+    },
+    {
+      "id": "sitcom-jobneeds-3",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june"
+      ],
+      "where": "Child care page: why the cook needs the check too (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon. Camera B, the store. Walt: standing to the right of the kids' corner rug, holding a steel soup ladle in one hand, his other hand open in a small shrug; his cream mug on the front counter; easygoing: shoulders loose, half smile, looking at June. June: standing at the left edge of the kids' corner rug, tablet held against her side in one hand, her other hand open, palm up, toward the little round table and its small stools; knowing: one eyebrow raised, head tilted, closed-mouth smile, looking at Walt, no pencil in her hair. Placement, left to right: June, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-B",
+      "storyboard": true
+    },
+    {
+      "id": "sitcom-jobneeds-4",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "augustus"
+      ],
+      "where": "Contractors page: old paint and lead (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon. Camera A, the store. Sam: standing beside the left front window, holding a wooden sanding block near the old brown-painted window frame but not touching it, looking back over his shoulder at Augustus, other hand giving a thumbs up; eager: wide grin, bouncing on his toes. Augustus: standing in the aisle in front of the green door, one hand resting on the brass knob of his walnut cane, the other hand raised calmly, palm down, to settle Sam; deadpan: still, flat mouth, eyebrows level, steady eyes on Sam. Placement, left to right: Sam, then Augustus. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-A",
+      "storyboard": true
     }
   ],
   "settings": {
