@@ -56,29 +56,49 @@ function Modal() {
     setStep('quote');
   }
   lookRef.current = look;
-  async function save(tapped) {
-    const v = quoteView(q, pick); if (!v.chosen) return;
+  async function save(tapped, opt) {
+    const o = opt || {};
+    const v = quoteView(q, pick); if (!v.chosen) return '';
     setBusy(true); setErr('');
     const dep = depositFor(v.charge, share());
     const r = await call(token, { action: 'save', req: { text, title: q.ask, author: q.author, isbn: q.isbn, list: q.list, price: v.charge, deposit: dep, needBy: q.needBy,
-      name, contact: phone, agreed: true, agreedBy: tapped === true ? 'customer tapped I agree' : 'said yes out loud', said: q.readBack ? q.readBack.text : '', pick: { id: v.chosen.id, t: v.chosen.t, cost: v.chosen.cost, margin: v.chosen.margin, at: v.chosen.at, used: v.chosen.used } } });
+      name, contact: phone, agreed: !o.declined, agreedBy: o.declined ? '' : tapped === true ? 'customer tapped I agree' : 'said yes out loud', declined: !!o.declined, why: o.why || '', said: q.readBack ? q.readBack.text : '', pick: { id: v.chosen.id, t: v.chosen.t, cost: v.chosen.cost, margin: v.chosen.margin, at: v.chosen.at, used: v.chosen.used } } });
     setBusy(false);
-    if (r.error) { setErr(r.error); return; }
+    if (r.error) { setErr(r.error); return ''; }
     setSavedId(r.id || '');
-    setStep('done');
+    if (!o.stay) setStep('done');
+    return r.id || 'saved';
   }
-  async function addDeposit() {
-    if (added) return; // one charge per order, even on a double tap
+  // the customer's yes: save, put the charge in the cart, close. Shopify's Checkout is the next tap.
+  async function agreeAndPay(fullNow) {
+    if (added || busy) return;
+    const id = await save(true, { stay: true });
+    if (!id) return;
+    if (await toCart(fullNow, id === 'saved' ? '' : id)) { try { window.close(); } catch (e) { setStep('done'); } }
+    else setStep('done');
+  }
+  async function noThanks(why) {
+    if (busy) return;
+    const id = await save(false, { declined: true, why, stay: true });
+    if (!id) return;
+    shopify.toast.show('Noted. Thanks for asking!');
+    try { window.close(); } catch (e) { setStep('ask'); setQ(null); }
+  }
+  const addDeposit = () => toCart(full, savedId);
+  async function toCart(full, savedId) {
+    if (added) return false; // one charge per order, even on a double tap
     setAdded(true);
     const v = quoteView(q, pick), dep = full ? v.charge : depositFor(v.charge, share());
     // a deposit isn't taxed until the sale is finished; paid in full is the sale, so it's taxed now
     try { await shopify.cart.addCustomSale({ title: (full ? 'Special order (paid in full): ' : 'Special order deposit: ') + q.ask + ' (about ' + day(v.chosen.at) + ')', price: (+dep).toFixed(2), quantity: 1, taxable: !!full }); shopify.toast.show(full ? 'Added to the cart, paid in full' : 'Deposit added to the cart');
       // mark it paid on the Special orders board, so the alarm rings if nobody orders it
-      if (savedId) call(token, { action: 'move', id: savedId, to: 'paid', full }); }
-    catch (e) { setAdded(false); setErr('Couldn\'t add it to the cart. Ring a custom sale for ' + money(dep) + ' called "Special order deposit".'); }
+      if (savedId) call(token, { action: 'move', id: savedId, to: 'paid', full });
+      return true; }
+    catch (e) { setAdded(false); setErr('Couldn\'t add it to the cart. Ring a custom sale for ' + money(dep) + ' called "Special order deposit".'); return false; }
   }
 
   const v = quoteView(q, pick);
+  const choices = customerChoices(q, pick);
   return (
     <s-page heading="Customer order">
       <s-scroll-box>
@@ -96,6 +116,7 @@ function Modal() {
         {step === 'quote' && v ? (
           <s-section heading={q.ask + (q.author ? ' by ' + q.author : '')}>
             <s-stack direction="block" gap="base">
+              {coverUrl(q.isbn) ? <s-image src={coverUrl(q.isbn)} alt={'Cover of ' + q.ask} inlineSize="auto" /> : null}
               <s-text>{(q.isbn ? 'ISBN ' + q.isbn + ' · ' : '') + v.tags.join(' · ')}</s-text>
               {(q.cands || []).length > 1 ? <s-text>Other books with that name: {q.cands.slice(1, 4).map(c => c.title + (c.author ? ' (' + c.author + ')' : '')).join('; ')}. Ask which one they mean.</s-text> : null}
               {v.shelf ? <s-banner tone="success" heading={v.shelf} /> : null}
@@ -142,12 +163,29 @@ function Modal() {
         {step === 'agree' && v ? (
           <s-section heading="Your special order">
             <s-stack direction="block" gap="base">
+              {coverUrl(q.isbn) ? <s-image src={coverUrl(q.isbn)} alt={'Cover of ' + q.ask} inlineSize="auto" /> : null}
               <s-heading>{q.ask + (q.author ? ' by ' + q.author : '')}</s-heading>
-              <s-text>{(v.chosen && v.chosen.used ? 'Used copy' : 'New copy') + ' · ' + money(v.charge) + ' · should be here about ' + day(v.chosen.at)}</s-text>
+              {choices.length > 1 ? (
+                <s-stack direction="inline" gap="base">
+                  {choices.map(c => <s-button variant={v.chosen && v.chosen.id === c.id ? 'primary' : 'secondary'} onClick={() => setPick(c.id)}>{c.t + ': ' + money(c.charge) + ', about ' + day(c.at)}</s-button>)}
+                </s-stack>
+              ) : null}
+              <s-text>{(v.chosen && v.chosen.used ? 'Used copy' : 'New copy') + ' · ' + money(v.charge) + ' · should be here about ' + day(v.chosen.at) + ' · for ' + name}</s-text>
               {(q.readBack.say || []).map(t => <s-text>{t}</s-text>)}
-              <s-text>{'Deposit today: ' + money(depositFor(v.charge, share())) + ' (or pay in full). For: ' + name}</s-text>
-              <s-button variant="primary" loading={busy} disabled={busy} onClick={() => { setYes(true); save(true); }}>I agree to this order</s-button>
-              <s-button variant="secondary" onClick={() => setStep('read')}>Not yet: hand it back</s-button>
+              <s-button variant="primary" loading={busy} disabled={busy || added} onClick={() => agreeAndPay(false)}>{'Yes, I agree: pay the ' + money(depositFor(v.charge, share())) + ' deposit'}</s-button>
+              <s-button variant="primary" loading={busy} disabled={busy || added} onClick={() => agreeAndPay(true)}>{'Yes, I agree: pay all ' + money(v.charge) + ' now'}</s-button>
+              <s-text>Next: the register's Checkout screen takes the payment.</s-text>
+              <s-button variant="secondary" disabled={busy} onClick={() => setStep('nothanks')}>No thanks</s-button>
+              <s-button variant="secondary" onClick={() => setStep('read')}>Hand it back to the store</s-button>
+            </s-stack>
+          </s-section>
+        ) : null}
+        {step === 'nothanks' && v ? (
+          <s-section heading="No problem. What's the reason?">
+            <s-stack direction="block" gap="base">
+              {[['slow', 'Takes too long'], ['price', 'Too expensive'], ['used', 'Wanted it used'], ['elsewhere', 'Getting it elsewhere'], ['browsing', 'Just asking'], ['other', 'Other']].map(r =>
+                <s-button disabled={busy} onClick={() => noThanks(r[0])}>{r[1]}</s-button>)}
+              <s-button variant="secondary" onClick={() => setStep('agree')}>Back</s-button>
             </s-stack>
           </s-section>
         ) : null}

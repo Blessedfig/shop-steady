@@ -13,7 +13,7 @@
 //        count, every way to get it (cost with shipping, margin, arrival, in time?), the recommended one, the price to
 //        charge, the deposit, and the read-back words. Read-only.
 //   {action:"stock", q}  -> up to 8 matching items: title, price, how many here. Read-only.
-//   {action:"save", req:{...quote fields, name, contact, pick, price, deposit, said}}  -> the request goes on the
+//   {action:"save", req:{...quote fields, name, contact, pick, price, deposit, said, declined?, why?}}  -> the request goes on the
 //        store's "Order a book" list in the app for the owner's OK (the same list the app's own screen uses).
 //   {action:"plan"}  -> which plan this store has and what it unlocks (Free: stock; Special orders $14: track; Pro $29: quote).
 //   {action:"track"}  -> open special orders by stage, alarms first (PAID but never ordered, late, not told, not picked up).
@@ -225,8 +225,9 @@ Deno.serve(async (req) => {
     // deno-lint-ignore no-explicit-any
     const pick = r.pick && typeof r.pick === "object" ? { id: clip(r.pick.id, 30), t: clip(r.pick.t, 80), cost: Number(r.pick.cost) || null, margin: Number(r.pick.margin) || null, at: clip(r.pick.at, 10), used: !!r.pick.used, cond: clip(r.pick.cond, 30) } : null;
     const x = { id: "p" + crypto.randomUUID().slice(0, 12), site, at: new Date().toISOString(), by: "POS staff " + clip(who.sub, 30), via: "Shopify POS", text: clip(r.text, 600),
-      name: clip(r.name, 80), contact: clip(r.contact, 120), status: "request", title, author: clip(r.author, 120), isbn: LO.isbn13(clip(r.isbn, 20)) || "", pub: clip(r.pub, 80),
-      list: Number(r.list) || 0, price: Number(r.price) || 0, deposit: Number(r.deposit) || 0, needBy: clip(r.needBy, 10), why: "", pick, seen: [], said: clip(r.said, 2000), agreed: !!r.agreed, agreedBy: clip(r.agreedBy, 40), agreedAt: r.agreed ? new Date().toISOString() : "" };
+      name: clip(r.name, 80), contact: clip(r.contact, 120), status: r.declined ? "declined" : "request", title, author: clip(r.author, 120), isbn: LO.isbn13(clip(r.isbn, 20)) || "", pub: clip(r.pub, 80),
+      list: Number(r.list) || 0, price: Number(r.price) || 0, deposit: Number(r.deposit) || 0, needBy: clip(r.needBy, 10),
+      why: r.declined ? (["slow", "price", "used", "elsewhere", "browsing", "other"].includes(String(r.why)) ? String(r.why) : "other") : "", pick, seen: [], said: clip(r.said, 2000), agreed: !!r.agreed, agreedBy: clip(r.agreedBy, 40), agreedAt: r.agreed ? new Date().toISOString() : "" };
     const out = await editWants((doc) => { doc.list.unshift(x); return { ok: true, id: x.id }; });
     // deno-lint-ignore no-explicit-any
     return (out as any).error ? json(out, 409) : json(out);

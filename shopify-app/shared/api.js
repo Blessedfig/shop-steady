@@ -192,3 +192,19 @@ export function deskNext(x) {
   if (/^no/.test(a)) return 'Tell them kindly it\'s a no this time. Offer something else if you can.';
   return '';
 }
+
+// ---------- the customer's screen (Christian, Dec 22 2026) ----------
+// "Pull up a picture of the book cover ... new or used ... they can say yes or no right there on the screen ... check out
+// ... that doesn't need to go back to the actual register." Shopify lets an app put things in the cart but not take the
+// payment, so the customer's yes puts the charge in the cart and closes the screen: the next tap is Shopify's Checkout.
+// Covers come from Open Library by ISBN (free, no key); no cover = no picture, never a wrong one.
+export const coverUrl = isbn => { const d = String(isbn || '').replace(/[^0-9Xx]/g, ''); return d.length === 13 || d.length === 10 ? 'https://covers.openlibrary.org/b/isbn/' + d + '-M.jpg?default=false' : ''; };
+// the two choices a customer sees: the recommended new copy and, if used is OK and priced, the best used copy
+export function customerChoices(q, pickId) {
+  if (!q) return [];
+  const priced = (q.options || []).filter(o => o && o.charge > 0 && o.cost != null);
+  const pick = priced.find(o => o.id === (pickId || q.pick));
+  const neu = pick && !pick.used ? pick : priced.filter(o => !o.used).sort((a, b) => (a.fit === 'late') - (b.fit === 'late') || a.charge - b.charge)[0];
+  const used = q.usedOk ? (pick && pick.used ? pick : priced.filter(o => o.used).sort((a, b) => a.charge - b.charge)[0]) : null;
+  return [neu && { id: neu.id, k: 'new', t: 'New copy', charge: neu.charge, at: neu.at }, used && { id: used.id, k: 'used', t: 'Used copy', charge: used.charge, at: used.at }].filter(Boolean);
+}

@@ -144,6 +144,12 @@ ok((await call({ action: 'track' })).status === 200, 'plan remembered between ca
 ENV.POS_PLAN_CACHE_MS = '0';
 ENV.POS_BILLING = 'off';
 
+// the customer's "No thanks" is saved as a decline with its reason (counted on the app's declines card)
+r = await call({ action: 'save', req: { title: 'Dune Messiah', name: 'Pat', declined: true, why: 'slow', price: 20 } });
+{ const w = DB.app_docs.find(d => d.key === 'wants').data.list.find(x => x.id === r.j.id); ok(r.status === 200 && w.status === 'declined' && w.why === 'slow' && !w.agreed, 'No thanks: saved as declined, reason kept, not agreed'); }
+r = await call({ action: 'save', req: { title: 'Dune Messiah', declined: true, why: 'nonsense' } });
+ok(DB.app_docs.find(d => d.key === 'wants').data.list.find(x => x.id === r.j.id).why === 'other', 'No thanks: unknown reason becomes other');
+
 // desk station: the counter asks, the desk answers, the counter gets only its own answers back
 r = await call({ action: 'desk-ask', kind: 'ok', text: 'Heidi (715) 610-4558 wants The Wandering Inn, $24.99 at 46%', device: 'Counter iPad' });
 ok(r.status === 200 && r.j.id, 'desk-ask saves a question and returns its id');

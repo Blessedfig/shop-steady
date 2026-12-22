@@ -2,7 +2,7 @@
 // The plain-words helpers the Shopify POS buttons use (shopify-app/shared/api.js): talking to the backend, the quote
 // screen's choices and words, the deposit. The buttons themselves are checked by bundling them (tools in CI) and on a
 // real iPad (shopify app dev).
-import { call, optionLine, quoteView, depositFor, day, money, NEXT, orderLine, tileLine, returnPlan, openSummary, stockRows, hereWords, deskAdd, deskMerge, deskWaiting, deskAnswered, deskDrop, deskNext, DESK_MAX_PENDING } from '../shopify-app/shared/api.js';
+import { call, optionLine, quoteView, depositFor, day, money, NEXT, orderLine, tileLine, returnPlan, openSummary, stockRows, hereWords, deskAdd, deskMerge, deskWaiting, deskAnswered, deskDrop, deskNext, DESK_MAX_PENDING, coverUrl, customerChoices } from '../shopify-app/shared/api.js';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 
 ok(day('2026-12-24') === 'Thu Dec 24' && money(13.5) === '$13.50' && money(null) === '?', 'dates and money read plainly');
@@ -60,4 +60,11 @@ ok(/Customer order button/.test(deskNext(dm.fresh[0])) && /Call the owner/.test(
 ok(deskDrop(dm.pending, 'a').length === 1, 'desk: Got it clears the answer');
 let many = []; for (let i = 0; i < 20; i++) many = deskAdd(many, { id: 'm' + i, kind: 'other', text: 'q' });
 ok(many.length === DESK_MAX_PENDING && many[0].id === 'm8', 'desk: the iPad keeps only the last ' + DESK_MAX_PENDING);
+// customer's screen: cover by ISBN, new + used choices
+ok(coverUrl('978-1-9821-4369-5') === 'https://covers.openlibrary.org/b/isbn/9781982143695-M.jpg?default=false' && coverUrl('') === '' && coverUrl('123') === '', 'cover: Open Library by ISBN, none without a real ISBN');
+const cq = { pick: 'prh', usedOk: true, options: [{ id: 'prh', t: 'PRH', cost: 12.5, charge: 24.99, at: '2026-12-28', fit: 'ok' }, { id: 'u_abe', t: 'AbeBooks (used)', used: true, cost: 7, charge: 14, at: '2026-12-30' }, { id: 'u_ebay', used: true, cost: null, charge: 0 }] };
+let ch = customerChoices(cq);
+ok(ch.length === 2 && ch[0].k === 'new' && ch[0].charge === 24.99 && ch[1].k === 'used' && ch[1].charge === 14, 'customer sees new and the priced used copy');
+ok(customerChoices(Object.assign({}, cq, { usedOk: false })).length === 1, 'used hidden when they want new only');
+ok(customerChoices(cq, 'u_abe')[1].id === 'u_abe' && customerChoices(cq, 'u_abe')[0].id === 'prh', 'picking used still offers new');
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);
