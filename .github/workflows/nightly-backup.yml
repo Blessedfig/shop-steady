@@ -29,7 +29,7 @@ jobs:
           P: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
           if [ -z "$U" ] || [ -z "$K" ] || [ -z "$P" ]; then echo "::notice::Backups are not set up yet: add SUPABASE_URL, SUPABASE_SERVICE_KEY and BACKUP_PASSPHRASE (see docs/BACKUPS.md)."; echo "ok=no" >> "$GITHUB_OUTPUT"; else echo "ok=yes" >> "$GITHUB_OUTPUT"; fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.ready.outputs.ok == 'yes'
         with:
           node-version: 22
