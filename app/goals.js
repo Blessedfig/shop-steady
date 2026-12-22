@@ -6,14 +6,16 @@
 //   Fit check : an idea's extra profit and hours against the goal: after tax, pay per hour, hours over the limit.
 //   Full?     : hours of work against hours you have, what the limit is, a kind way to say no, and how many sales a
 //               price rise could lose and still make the same money.
+//   Best work : for owners staying this size: list the jobs, choose what matters (pay, ease, people, another goal), and see
+//               which to keep and which to reprice or let go first.
 //   Check in  : every three months, save where things stand and say if this is still the goal.
 // A one-line reminder (A.goals.line) shows on Household money, Where this is heading and the Decision planner.
 // Data lives inside the owner-only 'household' area (state.household.goal), so it follows the same privacy gate and
 // needs no new SQL. Fixed text and plain math only: works offline and without AI.
 (function(){
   const A = window.SSApp, G = window.SSGoalsData; if (!A || !G) return;
-  const {h, head, isoDay, addDays, toast} = A;
-  const {PATHS, QUESTIONS, ENDINGS, LIMITS, FULL, FULL_BY_PATH, KIND_NO, EVIDENCE} = G;
+  const {h, head, uid, isoDay, addDays, toast} = A;
+  const {PATHS, QUESTIONS, ENDINGS, LIMITS, AIMS, FULL, FULL_BY_PATH, KIND_NO, EVIDENCE} = G;
   const S = () => A.state();
   const isOwner = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
   const usd = n => (n < 0 ? '-$' : '$') + Math.round(Math.abs(+n || 0)).toLocaleString();
@@ -72,6 +74,16 @@
     return Object.assign({pct, stretch:pct < 100 ? 1 / (1 - pct / 100) : null}, zone); } // stretch: time in line plus the job, in job lengths
   // Share of sales you could lose after a price rise and still make the same gross profit.
   const canLose = (rise, margin) => rise > 0 && margin > 0 ? rise / (margin + rise) * 100 : null;
+
+  // ---------- staying this size: which work to keep ----------
+  // jobs: [{n, pay, hrs, times, ease, nice, helps}] pay and hrs are for one visit, times is visits a month.
+  function sortWork(jobs, aim){
+    const list = jobs.filter(j => +j.pay > 0 && +j.hrs > 0).map(j => Object.assign({}, j, {rate:j.pay / j.hrs, times:+j.times || 1}));
+    const hours = list.reduce((a, j) => a + j.hrs * j.times, 0), avg = hours ? list.reduce((a, j) => a + j.pay * j.times, 0) / hours : 0;
+    const by = {pay:() => 0, easy:j => +j.ease || 2, nice:j => +j.nice || 2, goal:j => j.helps ? 1 : 0}[aim] || (() => 0);
+    list.sort((a, b) => by(b) - by(a) || b.rate - a.rate);
+    const last = list.length >= 3 ? list[list.length - 1] : null;
+    return {list, avg, last, ask:last && last.rate < avg ? Math.ceil(avg * last.hrs / 5) * 5 : null}; } // ask: the price that matches your average
 
   // ---------- pieces ----------
   const num = (label, val, set, o = {}) => h('label',{class:'f'}, label, h('input',{type:'number', min:o.min ?? '0', step:o.step || '1', max:o.max, value:val == null ? '' : String(val), placeholder:o.ph, style:'max-width:12rem', onchange:e => set(e.target.value === '' ? null : +e.target.value)}), o.help ? h('span',{class:'small muted'}, o.help) : null);
@@ -149,20 +161,46 @@
     const draw = () => { const r = fullness(+f.have, f.busy == null ? NaN : +f.busy), L = LIMITS[f.limit];
       out.replaceChildren(...[r ? progress('How full', r.pct + '%', r.pct / 100, r.cls === 'calm') : null,
         r ? h('p',null, h('b',null, r.t + '. '), r.p, r.pct >= 85 ? ' ' + FULL_BY_PATH[g.path] : '') : null,
-        r && r.pct >= 60 && r.stretch ? h('p',{class:'small muted'}, 'By the basic math of waiting lines, a one-hour job now takes about ' + Math.round(r.stretch) + ' hours to get done, counting the wait.') : null,
+        r && f.unit !== 'spots' && r.pct >= 60 && r.stretch ? h('p',{class:'small muted'}, 'By the basic math of waiting lines, a one-hour job now takes about ' + Math.round(r.stretch) + ' hours to get done, counting the wait.') : null,
+        r && f.unit === 'spots' && r.pct < 85 ? h('p',{class:'small muted'}, 'An empty spot costs almost nothing to fill. Before adding a class or a room, fill the slow times.') : null,
         L ? h('p',null, h('b',null, 'If you want to move that limit: '), L.up + ' ', A.VIEWS[L.go[0]] ? h('a',{href:'#/' + L.go[0]}, L.go[1]) : null) : null].filter(Boolean));
       const lose = canLose(+f.rise, +f.margin);
       price.textContent = lose == null ? '' : 'Raise prices ' + f.rise + '% and you could lose up to ' + Math.floor(lose) + '% of those sales and still make the same money, with less work.'; };
     const set = k => v => { f[k] = v; save(); draw(); };
     draw();
-    return h('details',{class:'card', open:f.have || f.limit ? true : null}, h('summary',null, h('b',null, 'Are you full?')), h('div',{class:'grid', style:'gap:1rem;margin-top:.75rem'},
+    return h('details',{class:'card', open:f.have || f.limit || f.unit ? true : null}, h('summary',null, h('b',null, 'Are you full?')), h('div',{class:'grid', style:'gap:1rem;margin-top:.75rem'},
       h('p',null, 'Every business has a most it can do well. When you\'re there, turning work down isn\'t bad service. Saying yes and doing it late is.'),
-      h('div',{class:'row', style:'align-items:end'}, num('Hours of work you and your team can do in a good week', f.have, set('have'), {ph:'e.g. 60'}), num('Hours the work you have now really takes', f.busy, set('busy'), {ph:'e.g. 55'})),
+      h('label',{class:'f'}, 'What do you sell?', h('select',{onchange:e => { f.unit = e.target.value; f.have = f.busy = null; save(); redraw(); }}, h('option',{value:'hours', selected:f.unit !== 'spots'}, 'Work: jobs, orders, a store'), h('option',{value:'spots', selected:f.unit === 'spots'}, 'Spots: classes, tables, rooms'))),
+      h('div',{class:'row', style:'align-items:end'}, ...(f.unit === 'spots' ? [num('Spots you have in a week (seats or places, times sessions)', f.have, set('have'), {ph:'e.g. 200'}), num('Spots filled in a usual week', f.busy, set('busy'), {ph:'e.g. 140'})]
+        : [num('Hours of work you and your team can do in a good week', f.have, set('have'), {ph:'e.g. 60'}), num('Hours the work you have now really takes', f.busy, set('busy'), {ph:'e.g. 55'})])),
       h('label',{class:'f'}, 'What stops you from doing more?', h('select',{onchange:e => set('limit')(e.target.value || null)}, h('option',{value:'', selected:!f.limit}, 'Pick one'), Object.keys(LIMITS).map(k => h('option',{value:k, selected:f.limit === k}, LIMITS[k].t)))),
       out, h('h3',null, 'Saying no and keeping the customer'), h('ul',null, KIND_NO.map(x => h('li',null, x))),
       h('p',{class:'small muted'}, 'Quoting a silly price so they go away works once. In a small town, people remember the price and not the reason.'),
       h('h3',null, 'Or charge more and do less'), h('div',{class:'row', style:'align-items:end'}, num('Raise prices by (%)', f.rise, set('rise'), {ph:'e.g. 10'}), num('What you keep of each sale now (margin, %)', f.margin, set('margin'), {max:'100', ph:'e.g. 45'})), price,
       h('p',{class:'small muted'}, 'This is for things you set the price on, like services, used books and gifts. New books have a price printed on them.'))); }
+
+  function workCard(g){
+    const w = g.work = g.work || {}, out = h('div',{class:'grid', style:'gap:.75rem', 'aria-live':'polite'}), rows = h('div',{class:'grid', style:'gap:1rem'}); w.jobs = w.jobs || [];
+    const LEVEL = [['3','Good'],['2','OK'],['1','Hard']];
+    const pick = (label, j, k) => h('label',{class:'f'}, label, h('select',{onchange:e => { j[k] = +e.target.value; save(); draw(); }}, LEVEL.map(([v, t]) => h('option',{value:v, selected:String(j[k] || 2) === v}, t))));
+    const draw = () => { const r = sortWork(w.jobs, w.aim || 'pay'), name = j => j.n || 'Unnamed job';
+      if (r.list.length < 2){ out.replaceChildren(h('p',{class:'small muted'}, 'Add at least three jobs with pay and hours to see them sorted.')); return; }
+      out.replaceChildren(...[h('h3',null, 'Best first, by ' + AIMS[w.aim || 'pay'].by), h('ol',null, r.list.map(j => h('li',null, h('b',null, name(j)), ': ' + usd(j.rate) + ' an hour'))),
+        h('p',{class:'small muted'}, 'Your average is ' + usd(r.avg) + ' an hour. Ties go to the better pay.'),
+        r.last ? h('p',null, h('b',null, 'Change ' + name(r.last) + ' first. '), r.ask ? 'At ' + usd(r.ask) + ' a visit it would match your average. If they say yes, good. If they say no, you have room for a better one.'
+          : 'It comes last on what matters to you, but it pays at least your average. Only let it go if that trade is worth it.') : null].filter(Boolean)); };
+    const drawRows = () => { rows.replaceChildren(...w.jobs.map((j, i) => { const set = k => v => { j[k] = v; save(); draw(); };
+      return h('div',{class:'card inset', role:'group', 'aria-label':'Job ' + (i + 1)}, h('label',{class:'f'}, 'Job or customer', h('input',{type:'text', value:j.n || '', onchange:e => set('n')(e.target.value.trim())})),
+        h('div',{class:'row', style:'align-items:end'}, num('Pay each visit, after supplies ($)', j.pay, set('pay')), num('Hours each visit, with driving', j.hrs, set('hrs'), {step:'0.25'}), num('Visits a month', j.times, set('times'), {ph:'1'})),
+        h('div',{class:'row', style:'align-items:end'}, pick('How easy', j, 'ease'), pick('The people', j, 'nice'), h('label',{class:'small'}, h('input',{type:'checkbox', checked:!!j.helps, onchange:e => set('helps')(e.target.checked)}), ' Helps my other goal')),
+        h('button',{class:'linkbtn small', type:'button', style:'justify-self:start', 'aria-label':'Remove ' + (j.n || 'job ' + (i + 1)), onclick:() => { w.jobs.splice(w.jobs.indexOf(j), 1); save(); drawRows(); draw(); }}, 'Remove')); })); };
+    drawRows(); draw();
+    return h('details',{class:'card', open:w.jobs.length ? true : null}, h('summary',null, h('b',null, 'Staying this size? Keep your best work')), h('div',{class:'grid', style:'gap:1rem;margin-top:.75rem'},
+      h('p',null, 'If you\'re full and don\'t want to add people, you still get to choose which work fills your week. Decide what matters most, then swap your worst job for a better one.'),
+      h('label',{class:'f'}, 'What matters most to you?', h('select',{onchange:e => { w.aim = e.target.value; save(); draw(); }}, Object.keys(AIMS).map(k => h('option',{value:k, selected:(w.aim || 'pay') === k}, AIMS[k].t)))),
+      h('label',{class:'f'}, 'My other goal, if I have one', h('input',{type:'text', value:w.other || '', placeholder:'e.g. a business my kids can take over', onchange:e => { w.other = e.target.value; save(); }})),
+      rows, h('button',{class:'btn ghost', type:'button', style:'justify-self:start', onclick:() => { w.jobs.push({id:uid(), n:''}); save(); drawRows(); draw(); }}, '+ Add a job'), out,
+      h('p',{class:'small muted'}, 'Works for regular customers, kinds of jobs, or product lines.'))); }
 
   const lastCheck = g => (g.log.length ? g.log[g.log.length - 1].d : g.at) || today();
   const due = g => isSet(g) && addDays(lastCheck(Object.assign({log:[]}, g)), CHECK_DAYS) <= today();
@@ -182,7 +220,7 @@
     const p = PATHS[g.path];
     box.replaceChildren(
       h('div',{class:'card calm'}, h('h2',null, p.ic + ' ' + p.t), h('p',null, p.line), h('button',{class:'btn quiet sm', type:'button', style:'justify-self:start', onclick:() => { g.step = STEPS[0]; save(); redraw(); }}, 'Change my goal')),
-      due(g) ? checkCard(g, now) : '', whereYouAre(g, now), wayCard(g), fitCard(g, now), fullCard(g), due(g) ? '' : checkCard(g, now),
+      due(g) ? checkCard(g, now) : '', whereYouAre(g, now), wayCard(g), fitCard(g, now), fullCard(g), workCard(g), due(g) ? '' : checkCard(g, now),
       h('details',{class:'card'}, h('summary',null, h('b',null, 'The research behind this')), evidence(p.ev.concat('queue', 'highway', 'bresnahan', 'harkin')), h('p',{class:'small muted'}, 'Checked ' + A.fmtDate(G.CHECKED) + '. The five ways are our own grouping, not a tested scale.')),
       h('p',{class:'small muted'}, '🔒 Only you (the owner) can see this. Estimates to help you think, not financial or tax advice.')); }
 
@@ -196,5 +234,5 @@
     views:{goal:{t:'Your goal', ic:'🎯', render:v => { view(v); }, min:'owner', area:'grow', group:'Plans'}}});
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('goals')) t.modules.push('goals'); });
   if (window.SSAreas && window.SSAreas.needs) window.SSAreas.needs.push(() => isOwner() && due(read()) ? [{t:'Is your goal still your goal? Three-month check-in', href:'#/goal', area:'grow'}] : []);
-  A.goals = {line, fit, fullness, canLose, suggest, profitFor, moneyNow, due};
+  A.goals = {line, fit, fullness, canLose, sortWork, suggest, profitFor, moneyNow, due};
 })();

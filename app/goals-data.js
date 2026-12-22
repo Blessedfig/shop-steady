@@ -88,10 +88,17 @@
   const LIMITS = {
     me: {t:'My own hours', up:'Hand off one job, or stop doing the work that pays least for the time it takes.', go:['independence','See what someone else could take on']},
     people: {t:'Finding good people', up:'Train someone with no experience on one job, or pay more and charge for it.', go:['hire','Hire someone you can trust']},
+    trust: {t:'Trusting someone new', up:'Start small: a first shift beside you, then a job where little can go wrong, then the keys. References, a legal background check and a bond help too.', go:['hire','Hire someone you can trust, step by step']},
     room: {t:'Room or equipment', up:'Clear out what earns least for the space first. It\'s cheaper than moving.', go:['space','Look at your space']},
     town: {t:'Customers in this town', up:'You\'re not full, the town is. Sell something new to the people who already come, or sell beyond town.', go:['trends','See what might sell']},
     money: {t:'Cash to buy stock or tools', up:'Free the cash sitting in slow sellers before you borrow.', go:['cashflow','Check the next 90 days of cash']}
   };
+  // Staying this size: what to choose work by, once you can't take it all.
+  const AIMS = {
+    pay: {t:'The most money for my time', by:'pay for each hour'},
+    easy: {t:'The easiest work', by:'how easy it is'},
+    nice: {t:'The nicest people', by:'how good they are to work with'},
+    goal: {t:'Something else it leads to', by:'whether it helps your other goal'}};
   // How full, by share of the hours you have. Kept under 100 on purpose: something always breaks or runs long.
   const FULL = [
     {to:60, cls:'amber', t:'You have room', p:'There\'s time here for more work, if you want it.'},
@@ -140,5 +147,5 @@
       'Harkin et al., Psychological Bulletin, 2016', 'https://eprints.whiterose.ac.uk/id/eprint/91437/', 'Mostly health and personal goals.']
   };
 
-  window.SSGoalsData = {PATHS, QUESTIONS, ENDINGS, LIMITS, FULL, FULL_BY_PATH, KIND_NO, EVIDENCE, CHECKED};
+  window.SSGoalsData = {PATHS, QUESTIONS, ENDINGS, LIMITS, AIMS, FULL, FULL_BY_PATH, KIND_NO, EVIDENCE, CHECKED};
 })();

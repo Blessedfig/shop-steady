@@ -61,6 +61,20 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.getByLabel('What stops you from doing more?').selectOption('me'); await type('Raise prices by (%)', 10); await type('What you keep of each sale now', 45);
     t = await txt(); ok(/Nearly full/.test(t) && /Hand off one job/.test(t) && /lose up to 18%/.test(t), tag + ': the full check answers on screen'); await shot('5-full');
 
+    await page.getByLabel('What do you sell?').selectOption('spots'); await page.waitForTimeout(300); await type('Spots you have in a week', 200); await type('Spots filled in a usual week', 140);
+    t = await txt(); ok(/70%/.test(t) && /fill the slow times/.test(t) && !/waiting lines/.test(t), tag + ': classes and tables count spots, not hours');
+
+    // staying this size: made-up jobs
+    const s = await page.evaluate(() => { const J = [{ n: 'A', pay: 100, hrs: 4, times: 4, ease: 3 }, { n: 'B', pay: 160, hrs: 4, times: 4, ease: 1 }, { n: 'C', pay: 60, hrs: 4, times: 4, ease: 2, helps: true }, { n: 'No hours', pay: 50 }];
+      const f = aim => { const r = SSApp.goals.sortWork(J, aim); return { o: r.list.map(x => x.n).join(''), avg: r.avg, last: r.last.n, ask: r.ask }; }; return { pay: f('pay'), easy: f('easy'), goal: f('goal'), two: SSApp.goals.sortWork(J.slice(0, 2), 'pay').last }; });
+    ok(s.pay.o === 'BAC' && Math.abs(s.pay.avg - 26.67) < 0.01 && s.pay.ask === 110, tag + ': sorted by pay, with the price that matches the average');
+    ok(s.easy.o === 'ACB' && s.easy.ask === null && s.goal.o === 'CBA' && s.two === null, tag + ': sorted by ease or another goal; no push to drop a job that pays well, or with only two');
+    await page.locator('summary', { hasText: 'Staying this size?' }).click();
+    for (const [i, n, pay, hrs] of [[1, 'Lake house', 160, 4], [2, 'Office, weekly', 90, 2], [3, 'Big old house', 100, 5]]) { await tap('+ Add a job'); const c = page.getByRole('group', { name: 'Job ' + i, exact: true });
+      for (const [l, v] of [['Job or customer', n], ['Pay each visit', pay], ['Hours each visit', hrs], ['Visits a month', 4]]) { await c.getByLabel(l).fill(String(v)); await c.getByLabel(l).press('Tab'); } }
+    t = await txt(); ok(/Change Big old house first/.test(t) && /At \$160 a visit/.test(t), tag + ': says which job to reprice or let go first'); await shot('6-work');
+    await page.getByLabel('What stops you from doing more?').selectOption('trust'); ok(/Hire someone you can trust, step by step/.test(await txt()), tag + ': trust worry leads to the hiring steps');
+
     // C. check-in and reminders
     await tap('Yes, save where I am'); ok((await page.evaluate(() => SSApp.state().household.goal.log.length)) === 1, tag + ': check-in saved');
     ok(!(await page.evaluate(() => SSApp.goals.due(SSApp.state().household.goal))), tag + ': not due right after');
