@@ -48,7 +48,7 @@ jobs:
           tar -czf - db-backup | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BACKUP_PASSPHRASE -out "$name"
           rm -rf db-backup
           echo "NAME=$name" >> "$GITHUB_ENV"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.ready.outputs.ok == 'yes'
         with:
           name: ${{ env.NAME }}
