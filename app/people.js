@@ -205,8 +205,10 @@
   function depositTip(price, noret){ const d = depositFor(price, noret); return d.full ? 'Take full payment now (they can\'t send it back)' : d.amount ? 'Suggested deposit '+money(d.amount) : 'No deposit needed'; }
   function pickupText(c, o){
     const store = A.site().name, due = Math.max(0, +(o.price - (o.paid||0)).toFixed(2));
-    return (A.storeWay ? A.storeWay.greet(c.n) : 'Hi '+c.n.split(' ')[0])+', good news from '+store+': '+o.item+' is in and waiting for you at the counter. '+
-      (due > 0 ? 'The balance is '+money(due)+'. ' : 'It is already paid for. ')+'We\'ll hold it for '+HOLD_DAYS+' days. Thank you!';
+    const greet = A.storeWay ? A.storeWay.greet(c.n) : 'Hi '+c.n.split(' ')[0],
+      middle = (due > 0 ? 'The balance is '+money(due)+'. ' : 'It is already paid for. ')+'We\'ll hold it for '+HOLD_DAYS+' days.',
+      plain = greet+', good news from '+store+': '+o.item+' is in and waiting for you at the counter. '+middle+' Thank you!';
+    return A.brandVoice ? A.brandVoice.arrived({greet, what:o.item, middle}, plain) : plain;
   }
   function contactRow(c, o){
     const t = pickupText(c, o), mail = c.email ? 'mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('Your order is in')+'&body='+encodeURIComponent(t) : null,

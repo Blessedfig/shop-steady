@@ -58,6 +58,7 @@
     if (tags > 5) out.push(['tags', tags+' hashtags.', 'Instagram allows 5 at most, and hashtags don\'t raise Facebook reach. Keep 0 to 3 local or topic tags.']);
     const letters = t.replace(/[^A-Za-z]/g, ''), caps = letters.replace(/[^A-Z]/g, '').length;
     if ((letters.length > 20 && caps / letters.length > 0.6) || /!{3,}|you won'?t believe/i.test(t)) out.push(['shout', 'It reads like clickbait (all capitals, "!!!" or "you won\'t believe").', 'Facebook pushes clickbait down. Say it plainly; the photo does the shouting.']);
+    if (A.brandVoice) out.push(...A.brandVoice.flags(t, 'post')); // only once the owner has picked a voice
     if (t.trim().length > 15 && !NEXT_RE.test(t)) out.push(['next', 'No next step.', 'End with one thing to do: "message us to hold one", "on the front table now", or the store phone number.']);
     return out;
   }
@@ -86,7 +87,8 @@
       prev,
       h('label',{class:'f'},'What is it?', h('select',{name:'kind'}, Object.entries(KINDS).map(([k,t]) => h('option',{value:k, selected:(editing ? editing.kind : cal ? 'event' : q && /pick/i.test(q.t) ? 'pick' : q && /behind/i.test(q.t) ? 'behind' : 'arrival') === k}, t)))),
       h('label',{class:'f'},'The book, item or event (optional)', h('input',{type:'text',name:'item',list:'postitems',maxlength:'140',value:editing ? editing.item || '' : cal ? cal.t+' · '+window.SSCalendar.when(cal.date)+(cal.time ? ' at '+window.SSCalendar.fmtTime(cal.time) : '') : ''})), dl,
-      h('label',{class:'f'},'What you want to say', h('textarea',{name:'caption',rows:'5',maxlength:'1800',required:true,placeholder:'Two or three lines in your own words. Why would someone love it?'}, editing ? editing.caption : '')),
+      h('label',{class:'f'},'What you want to say', h('textarea',{name:'caption',rows:'5',maxlength:'1800',required:true,placeholder:'Two or three lines in your own words. Why would someone love it?'}, editing ? editing.caption : p0.say && A.brandVoice ? A.brandVoice.written() : '')),
+      h('div',{class:'voicewrap'}),
       h('button',{class:'linkbtn',type:'button',onclick:()=>{ const d = new FormData(f), ta = f.elements.caption; if (ta.value.trim() && !confirm('Replace what you wrote with a starting line?')) return;
         ta.value = (STARTS[d.get('kind')] || STARTS.other)(String(d.get('item') || '').trim()); ta.focus(); }},'Start me off'),
       h('div',{class:'postcheckwrap'}),
@@ -94,6 +96,7 @@
       st().checks.length ? h('fieldset',{class:'f'}, h('legend',null,'Before you send it'), st().checks.map((c, i) => h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'chk_'+i,required:true}), c))) : null,
       h('p',{class:'small muted'},'Added at the end when it posts: '+([st().signoff, st().tags].filter(Boolean).join(' · ') || 'nothing yet (the owner can add hashtags under Settings).')),
       h('div',{class:'row'}, h('button',{class:'btn',type:'submit'}, isOwner() ? 'Save, ready to go out' : 'Send for OK'), h('a',{class:'btn ghost',href:'#/'+(A.viewOn('quests') && !isOwner() ? 'quests' : 'social')},'Cancel')));
+    if (A.brandVoice) f.querySelector('.voicewrap').append(A.brandVoice.button(f.elements.caption, {kind:'post'}));
     const recheck = () => { const w = f.querySelector('.postcheckwrap'); if (w) w.replaceChildren(checkBox(check(f.elements.caption.value+'\n'+[st().signoff, st().tags].join('\n'), photo))); };
     f.elements.caption.addEventListener('input', recheck); f.addEventListener('click', () => setTimeout(recheck, 0)); f.addEventListener('change', recheck); recheck();
     f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f);

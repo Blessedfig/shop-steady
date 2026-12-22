@@ -103,6 +103,11 @@ mobile/ios/
 !supabase/functions/social-post/index.ts
 !supabase/functions/social-post/networks.js
 !supabase/functions/stripe-webhook/index.ts
+!app/brandvoice-data.js
+!app/brandvoice.js
+!supabase/functions/voice-write/index.ts
+!tests/brandvoice-test.js
+!tests/voice-write-fn-test.mjs
 !tests/access-test.js
 !tests/allin-test.js
 !tests/bills-test.js

@@ -137,7 +137,8 @@
     custs().forEach(c => (peek(c.id).watch||[]).forEach(w => { if (w.status !== 'waiting') return; const it = inv.find(x => (+x.have||0) > 0 && covers(w.t, x.t)); if (it) out.push({c, w, it}); }));
     return out;
   }
-  function tellText(c, what){ return (A.storeWay ? A.storeWay.greet(c.n) : 'Hi '+first(c.n))+', it\'s '+A.site().name+'. '+what+' is in! We\'re holding it at the counter for you.'; }
+  function tellText(c, what){ const greet = A.storeWay ? A.storeWay.greet(c.n) : 'Hi '+first(c.n), plain = greet+', it\'s '+A.site().name+'. '+what+' is in! We\'re holding it at the counter for you.';
+    return A.brandVoice ? A.brandVoice.arrived({greet, what}, plain) : plain; }
   function tellRow(c, w, what){
     const t = tellText(c, what), sms = c.phone && c.updates !== false ? 'sms:'+c.phone.replace(/[^\d+]/g,'')+'?&body='+encodeURIComponent(t) : null,
       mail = c.email && c.updates !== false ? 'mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('It\'s in')+'&body='+encodeURIComponent(t) : null;

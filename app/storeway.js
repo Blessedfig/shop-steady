@@ -48,6 +48,7 @@
   function view(v){
     v.append(head('This store', 'How your store talks', 'Three answers, and every screen follows them: the lessons, the messages to customers and the money lessons.'));
     v.append(h('div',{class:'card'}, form(() => { toast('Saved'); A.route(); })));
+    if (A.VIEWS.brandvoice) v.append(h('p',null, h('a',{href:'#/brandvoice'},'✍️ How it writes posts and emails: Your store\'s voice ›')));
   }
 
   A.storeWay = {get:way, set, answered, form, greet, moneyNote, DEFAULT};

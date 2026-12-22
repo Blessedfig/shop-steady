@@ -781,6 +781,7 @@ body.fabsaway .fab,body.fabsaway .notefab{transform:translateY(140%);opacity:0;p
 .qstype{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;text-align:left;padding:.85rem 1rem;min-height:64px;border:2px solid #E4DCCD;border-radius:14px;background:#fff;font:inherit;font-weight:600;color:inherit;cursor:pointer}
 .qstype .ic{font-size:1.5rem}.qstype .small{font-weight:400}
 .qstype[aria-checked="true"]{border-color:#1B4332;background:#E3EFE7}
+.bv-styles{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}.bv-ex{line-height:1.45}.voicewrap:empty{display:none}
 .qstype:focus-visible{outline:3px solid #D9A43A;outline-offset:2px}
 .qsnext li{margin:.6rem 0}
 .qsstart{border:2px solid #D9A43A;background:#FFF9EC}
