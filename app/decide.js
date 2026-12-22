@@ -77,6 +77,7 @@
 
   function list(v){
     v.append(head('Store manager and owner', 'Decision planner', 'Think it through, run the numbers, decide, and check back later whether it worked.'));
+    const goalLine = A.goals && A.goals.line(); if (goalLine) v.append(goalLine);
     if (!isMgr()){ v.append(A.needLevel('manager','The decision planner')); return; }
     if (!A.demo && A.sync && A.sync.gateOk && !A.sync.gateOk()) v.append(h('div',{class:'msg'},'Decisions are saved on this device only until the owner runs supabase/hr.sql. After that they sync privately to managers and the owner.', A.sqlLinks('hr.sql')));
     v.append(h('div',{class:'grid g3'}, Object.entries(KINDS).map(([k,kd]) => h('button',{class:'tile',type:'button',onclick:()=>{

@@ -358,6 +358,7 @@
   async function headingView(v){
     v.append(head('Money · owner only', 'Where this is heading', 'An honest look at the next three years from your own numbers: keep going, fix a few things, or think about a different path.'));
     if (!isOwner()){ v.append(A.needLevel('owner', 'Where this is heading')); return; }
+    const goalLine = A.goals && A.goals.line(); if (goalLine) v.append(goalLine);
     const c = C(), y = thisYear(), st = c.state || placeState(), W = CD.WAGES[st] || CD.WAGES.US, oh = ownerHours();
     v.append(h('p',{class:'small cmppriv'}, '🔒 Only you see this. It is a best guess from your numbers, not a prediction or financial advice.'));
     const box = h('div',{class:'grid'}, h('p',{class:'muted'},'Working it out…')); v.append(box);

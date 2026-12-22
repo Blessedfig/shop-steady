@@ -86,7 +86,7 @@
     'routines.open':['checklists','kiosk','handover','handbook'],
     'routines.close':['checklists','kiosk','handover','handbook'],
     'money.margin_target':['listorder','tobuy'],
-    'owner.hours_per_week':['heading'],
+    'owner.hours_per_week':['heading','goal'],
     'people.team':['team','schedule','timesheets'],
     'vendors.list':['vendors','checkin','listorder']
   };
