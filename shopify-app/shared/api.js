@@ -13,10 +13,12 @@ export async function call(getToken, body, fetchFn) {
   catch (e) { return { error: 'No internet right now. Write it down and try again in a minute.' }; }
   let j = {};
   try { j = await r.json(); } catch (e) { j = {}; }
+  if (r.status === 404 && !j.error) return { error: WORDS.off, off: true };
   if (!r.ok || j.error) return { error: WORDS[j.error] || ('Something went wrong (' + (j.error || r.status) + '). Write it down and tell the owner.') };
   return j;
 }
 export const WORDS = {
+  off: 'This button\'s server isn\'t switched on yet. Tell the owner (Downtown Stube setup: the two GitHub secrets).',
   'not-configured': 'The store\'s server isn\'t set up for the POS buttons yet. Tell the owner.',
   signin: 'Shopify\'s sign-in for this button didn\'t check out. Close it and open it again.',
   'wrong-store': 'This button is connected to a different store. Tell the owner.',
@@ -150,6 +152,7 @@ export function stockRows(products, q) {
     title: p.title + (v.title && v.title !== 'Default Title' && !p.hasOnlyDefaultVariant ? ' · ' + v.title : ''),
     price: +v.price, here: v.inventoryIsTracked === false ? null : (v.inventoryAtLocation != null ? v.inventoryAtLocation : null),
     all: v.inventoryAtAllLocations != null ? v.inventoryAtAllLocations : null, code: v.barcode || v.sku || '',
+    id: v.id, img: (typeof v.image === 'string' && v.image) || (typeof p.featuredImage === 'string' && p.featuredImage) || '',
     exact: !!code && [v.barcode, v.sku].some(x => x && String(x).replace(/[\s-]/g, '').toLowerCase() === code) })));
   rows.sort((a, b) => (b.exact - a.exact) || ((b.here > 0) - (a.here > 0)));
   return rows.slice(0, 8);
