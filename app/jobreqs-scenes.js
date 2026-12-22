@@ -31,8 +31,8 @@
           title: 'The interview',
           art: 'sitcom-jobneeds-2',
           say: [
-            ['walt', 'Welcome! Coffee? Any medical conditions?', 22],
-            ['roscoe', 'Whoa. Offer the job first. Then ask everyone in that job the same thing.', 80],
+            ['walt', 'Welcome! Coffee? Any medical conditions?', 66],
+            ['roscoe', 'Whoa. Offer the job first. Then ask everyone in that job the same thing.', 50],
           ],
           learn: 'Make the offer before any health or shot question, and keep the answers out of the HR file.',
         },
@@ -44,11 +44,11 @@
       scenes: [
         {
           at: 'now',
-          title: 'Twelve little chairs',
+          title: "The kids' corner",
           art: 'sitcom-jobneeds-3',
           say: [
-            ['walt', "The cook doesn't need a background check. She only makes the soup.", 24],
-            ['june', 'And walks past twelve kids to make it.', 76],
+            ['walt', "The cook doesn't need a background check. She only makes the soup.", 40],
+            ['june', 'And walks past twelve kids to make it.', 13],
           ],
           learn: 'In child care the check follows who can reach a child, not who teaches one.',
         },
@@ -63,8 +63,8 @@
           title: 'The old window',
           art: 'sitcom-jobneeds-4',
           say: [
-            ['sam', "I'll have this old paint sanded off in ten minutes!", 26],
-            ['augustus', 'That paint is from 1931. So is the lead in it.', 76],
+            ['sam', "I'll have this old paint sanded off in ten minutes!", 24],
+            ['augustus', 'That paint is from 1931. So is the lead in it.', 52],
           ],
           learn:
             'Before anyone sands or scrapes in a home built before 1978, they need the lead-safe certificate. The dust harms children most.',

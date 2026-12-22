@@ -5937,6 +5937,179 @@
      "pose": "sit"
     }
    ]
+  },
+  {
+   "id": "sitcom-jobneeds-1",
+   "set": "shop",
+   "cam": "A",
+   "title": "Job needs: one list fits all",
+   "when": "winter morning",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      190,
+      300
+     ],
+     "face": 0,
+     "does": "in the aisle left of the tables, holding up one very long blank paper list with both hands, its end trailing down onto the floor; his cream mug on the counter",
+     "feel": "beaming and proud: chest open, shoulders back, big smile under his mustache",
+     "screen": [
+      0.2,
+      0.88,
+      0.5
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      300,
+      190
+     ],
+     "face": 150,
+     "does": "standing behind the back table, hugging a small stack of books against his chest with both arms, a yellow hard hat sitting crooked on his head",
+     "feel": "puzzled: one eyebrow up, head tilted toward Walt",
+     "screen": [
+      0.45,
+      0.7,
+      0.5
+     ]
+    },
+    {
+     "name": "margot",
+     "at": [
+      360,
+      250
+     ],
+     "face": 180,
+     "does": "to the right of the tables, in front of the counter, holding one small blank index card up in one hand, her other hand resting open at her side",
+     "feel": "amused and firm: upright, warm closed-mouth smile, eyes on Walt",
+     "screen": [
+      0.66,
+      0.84,
+      0.54
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-jobneeds-2",
+   "set": "shop",
+   "cam": "B",
+   "title": "Job needs: the interview question",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "roscoe",
+     "at": [
+      95,
+      470
+     ],
+     "face": 0,
+     "does": "sitting forward on the front edge of the red wingback, one open palm raised in a gentle stop, the other hand flat on his own knee",
+     "feel": "alarmed but kind: eyebrows high, mouth open, leaning in",
+     "screen": [
+      0.5,
+      0.62,
+      0.34
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "walt",
+     "at": [
+      190,
+      470
+     ],
+     "face": 180,
+     "does": "sitting in the green armchair, holding his cream mug in one hand and a blank clipboard on his lap with the other",
+     "feel": "cheerful and unaware: big smile, open body turned to Roscoe",
+     "screen": [
+      0.66,
+      0.62,
+      0.32
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-jobneeds-3",
+   "set": "shop",
+   "cam": "B",
+   "title": "Job needs: she only makes the soup",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      330,
+      420
+     ],
+     "face": 0,
+     "does": "standing to the right of the kids' corner rug, holding a steel soup ladle in one hand, his other hand open in a small shrug; his cream mug on the front counter",
+     "feel": "easygoing: shoulders loose, half smile, looking at June",
+     "screen": [
+      0.4,
+      0.7,
+      0.42
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      420,
+      440
+     ],
+     "face": 180,
+     "does": "standing at the left edge of the kids' corner rug, tablet held against her side in one hand, her other hand open, palm up, toward the little round table and its small stools",
+     "feel": "knowing: one eyebrow raised, head tilted, closed-mouth smile, looking at Walt, no pencil in her hair",
+     "screen": [
+      0.13,
+      0.74,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-jobneeds-4",
+   "set": "shop",
+   "cam": "A",
+   "title": "Job needs: older than me",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      60,
+      60
+     ],
+     "face": 300,
+     "does": "standing beside the left front window, holding a wooden sanding block near the old brown-painted window frame but not touching it, looking back over his shoulder at Augustus, other hand giving a thumbs up",
+     "feel": "eager: wide grin, bouncing on his toes",
+     "screen": [
+      0.24,
+      0.72,
+      0.5
+     ]
+    },
+    {
+     "name": "augustus",
+     "at": [
+      250,
+      130
+     ],
+     "face": 180,
+     "does": "standing in the aisle in front of the green door, one hand resting on the brass knob of his walnut cane, the other hand raised calmly, palm down, to settle Sam",
+     "feel": "deadpan: still, flat mouth, eyebrows level, steady eyes on Sam",
+     "screen": [
+      0.5,
+      0.78,
+      0.52
+     ]
+    }
+   ]
   }
  ]
 }
