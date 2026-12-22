@@ -350,7 +350,7 @@
             art: 'sitcom-whomoney-1',
             feel: {
               walt: 'worn out: slumped on the counter, phone to his ear, chin in his other hand',
-              june: 'amused: beside him, pointing past him out the front window, at the shops across the street',
+              june: 'amused: beside him, arm raised with an open palm toward the front window, at the shops across the street',
             },
             say: [
               ['walt', 'I’ve been on hold with Washington for two hours.', 28],

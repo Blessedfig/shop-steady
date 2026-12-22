@@ -796,40 +796,42 @@
     function tally() {
       const s = split(app.rows, program, app.ask);
       sums.replaceChildren(
-        h(
-          'table',
-          { class: 'tbl' },
+        ...[
           h(
-            'tbody',
-            null,
-            [
-              ['Whole project', s.total],
-              [loan ? 'You’re asking to borrow' : 'You’re asking them for', s.from],
-              ['You pay', s.you],
-              program && program.reimburse ? ['Cash you need first (they pay you back later)', s.upFront] : null,
-            ]
-              .filter(Boolean)
-              .map(([t, n]) => h('tr', null, h('td', null, t), h('td', null, h('b', null, usd(n))))),
+            'table',
+            { class: 'tbl' },
+            h(
+              'tbody',
+              null,
+              [
+                ['Whole project', s.total],
+                [loan ? 'You’re asking to borrow' : 'You’re asking them for', s.from],
+                ['You pay', s.you],
+                program && program.reimburse ? ['Cash you need first (they pay you back later)', s.upFront] : null,
+              ]
+                .filter(Boolean)
+                .map(([t, n]) => h('tr', null, h('td', null, t), h('td', null, h('b', null, usd(n))))),
+            ),
           ),
-        ),
-        program && program.kind === 'grant' && program.share
-          ? h(
-              'p',
-              { class: 'small muted' },
-              'This grant pays up to ' +
-                Math.round(program.share * 100) +
-                '% of the project, and no more than ' +
-                usd(program.max) +
-                '. It usually counts as income at tax time.',
-            )
-          : null,
-        loan && s.from
-          ? h(
-              'p',
-              { class: 'small' },
-              h('a', { href: '#/loanready' }, 'See the monthly payment and whether the store can carry it'),
-            )
-          : null,
+          program && program.kind === 'grant' && program.share
+            ? h(
+                'p',
+                { class: 'small muted' },
+                'This grant pays up to ' +
+                  Math.round(program.share * 100) +
+                  '% of the project, and no more than ' +
+                  usd(program.max) +
+                  '. It usually counts as income at tax time.',
+              )
+            : null,
+          loan && s.from
+            ? h(
+                'p',
+                { class: 'small' },
+                h('a', { href: '#/loanready' }, 'See the monthly payment and whether the store can carry it'),
+              )
+            : null,
+        ].filter(Boolean),
       );
       const list = review(app, program, LR().plan, renter());
       checks.replaceChildren(
