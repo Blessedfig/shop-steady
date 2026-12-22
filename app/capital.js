@@ -51,6 +51,25 @@
     const owe = amount * factor, days = Math.max(1, Math.round(months * 21));
     return {owe:r2(owe), perMonth:r2(owe / months), fee:r2(owe - amount), apr:rateFor(amount, owe / days, days, 252)};
   }
+  // Household living costs for the household coverage, typed once (round 55): the personal statement's box wins; left empty, it
+  // reads Household money's Personal-side bare minimum (x12) plus that screen's income-tax set-aside, live (never saved as typed).
+  // Business-side lines are already in the store's costs, so they are left out; lines marked neither are counted nowhere and named.
+  function livingYear(pf){
+    if (pf && pf.living != null && pf.living !== '') return {v:+pf.living, from:'typed'};
+    const hh = S().household; if (!hh || !(hh.costs || []).length) return {v:null, from:'none'};
+    const mo = x => { const a = +x.amt || 0; return x.per === 'year' ? a / 12 : x.per === 'week' ? a * 52 / 12 : a; };
+    const mine = hh.costs.filter(x => x.who !== 'partner' && mo(x) > 0), home = mine.filter(x => x.side === 'home');
+    const unmarked = mine.filter(x => x.side !== 'home' && x.side !== 'biz').length;
+    if (!home.length) return {v:null, from:'none', unmarked};
+    const basics = home.reduce((a, x) => a + mo(x), 0), tax = hh.taxMonth != null ? Math.max(0, +hh.taxMonth || 0) : null;
+    return {v:Math.round((basics + (tax || 0)) * 12), from:'household', basics:Math.round(basics * 12), tax:tax == null ? null : Math.round(tax * 12), unmarked};
+  }
+  const livingNote = (L, pf) => L.from !== 'household' ? null : h('div', {class:'small muted lr-living'}, 'Household living costs: ' + usd(L.v) + ' a year from ',
+    h('a', {href:'#household'}, 'Household money'), ' (your Personal-side bare minimum, ' + usd(L.basics) + (L.tax != null ? ', plus ' + usd(L.tax) + ' income-tax set-aside' : ', before income tax: open Household money once to add its tax set-aside') + '). ' +
+    'A bare minimum is the least a lender will see; many expect fuller costs. Type a number in Your personal statement to use your own; clear it to go back.' +
+    (L.unmarked ? ' ' + L.unmarked + ' line' + (L.unmarked === 1 ? ' isn\'t' : 's aren\'t') + ' marked Business or Personal there, so ' + (L.unmarked === 1 ? 'it is' : 'they are') + ' left out: mark ' + (L.unmarked === 1 ? 'it' : 'them') + '.' : '') +
+    (pf && +pf.persdebt ? ' Personal debt payments count from the personal statement only; leave them off Household money\'s Personal side so they aren\'t counted twice.' : ''));
+
   // DSCR for the store and for the household (global). Inputs are yearly dollars.
   function coverage(o){
     // No profit known (not typed, no books) means coverage is unknown, never 0.
@@ -285,7 +304,7 @@
       debts.filter(d => d.x.l.kind === 'capital' || d.x.l.kind === 'card').sort((a, b) => b.year - a.year).forEach(d => { if (d.x.owed <= left){ left -= d.x.owed; payoff.push(d); } });
       const payoffYr = payoff.reduce((a, d) => a + d.year, 0);
       const debtYr = Math.max(0, val('debtYear', debts.reduce((a, d) => a + d.year, 0)) - payoffYr + (+m.over.otherDebtYear || 0));
-      const pf = m.pfs, living = pf.living != null && pf.living !== '' ? +pf.living : null, otherIncome = ['salary','rental','invest','otheri'].reduce((a, k) => a + (+pf[k] || 0), 0), persDebt = +pf.persdebt || 0;
+      const pf = m.pfs, L = livingYear(pf), living = L.v, otherIncome = ['salary','rental','invest','otheri'].reduce((a, k) => a + (+pf[k] || 0), 0), persDebt = +pf.persdebt || 0;
       const pay = pmt(m.amount, m.rate, m.years);
       const cov = coverage({profit, interest, dep, debtYear:debtYr, newYear:pay * 12, otherIncome, living, persDebt});
       const cf = (S().cashflow || {})[S().site] || {}, bank = cf.bank != null ? +cf.bank : (m.over.cash != null ? +m.over.cash : null);
@@ -303,7 +322,7 @@
       const most = yrs => room == null ? null : Math.max(0, maxLoan(room / 12, m.rate, yrs || m.years));
       // A slowest month from the books only describes the books: hide it when sales are typed over.
       const slow = m.over.sales == null || m.over.sales === '' ? N.slowMonth : null;
-      return {sales, profit, interest, dep, debts, debtYr, payoff, payoffYr, living, otherIncome, persDebt, pay, cov, bank, cushion, covAt, stressAt, capital, margin, service, room, most, slow};
+      return {sales, profit, interest, dep, debts, debtYr, payoff, payoffYr, living, L, otherIncome, persDebt, pay, cov, bank, cushion, covAt, stressAt, capital, margin, service, room, most, slow};
     };
     const rate = () => { const y = A.books && A.books.compute && N.c && N.c.rate; return {r:y || 0.28, guess:!y}; };
     let fast = 0; // slider drags redraw the loan card now and the other two once per frame
@@ -336,8 +355,8 @@
           (cv.cf <= 0 ? 'the store\'s cash flow was ' + usd(cv.cf) + ' last year, so no payment is covered yet. A lender will ask why and what changed.' :
             'store ' + covTxt(cv.store) + (cv.global != null ? ', household ' + covTxt(cv.global) : '') + ' (each $1 of payments has $' + covTxt(best) + ' to pay it). ' +
             (best >= 1.25 ? 'At or above the 1.25 most lenders look for.' : best >= 1.1 ? 'Meets SBA\'s 1.10 floor for small loans; under the 1.25 most banks want.' : best >= 1 ? 'Covers it, with nothing to spare.' : 'Doesn\'t cover the payments yet.')),
-          cv.store != null && cv.global == null ? h('div', {class:'small muted'}, 'Store only so far. Lenders also count what your household lives on: ', h('a', {href:'#lr-pfs'}, 'add it in Your personal statement'), '.') : null, chips(['sbasmall2026'])));
-        if (mostNow != null) pts.push(h('li', null, h('b', null, 'Most you could borrow at 1.25 coverage: '), cv.cf <= 0 || mostNow < 1 ? 'nothing yet: grow profit first. No amount or term fixes a negative cash flow.' : usd(mostNow) + ' at ' + m.rate + '% over ' + yrs + (mostNow < m.amount ? '. Borrow less, stretch the years, or grow profit first.' : '.')));
+          cv.store != null && cv.global == null ? h('div', {class:'small muted'}, 'Store only so far. Lenders also count what your household lives on: ', h('a', {href:'#household'}, 'fill the bare minimum in Household money'), ' or ', h('a', {href:'#lr-pfs'}, 'type it in Your personal statement'), '.') : null, cv.global != null ? livingNote(c2.L, m.pfs) : null, chips(['sbasmall2026'])));
+        if (mostNow != null) pts.push(h('li', null, h('b', null, 'Most you could borrow at 1.25 coverage: '), cv.cf <= 0 ? 'nothing yet: grow profit first. No amount or term fixes a negative cash flow.' : mostNow < 1 ? (cv.global != null && cv.global < cv.store ? 'nothing yet: after what your household lives on, nothing is left for a new payment. Grow profit, trim the bare minimum, or pay off a debt first.' : 'nothing yet: the payments you already make use up the cash flow. Pay one off or grow profit first.') : usd(mostNow) + ' at ' + m.rate + '% over ' + yrs + (mostNow < m.amount ? '. Borrow less, stretch the years, or grow profit first.' : '.')));
         // Tax: plain, short, and honest in a loss year.
         pts.push(h('li', null, h('b', null, 'Taxes: '), loss ? 'no tax saving this year: the store had no taxable profit. Unused losses may carry forward; ask your tax preparer.' :
           'interest on money spent on the business is usually deductible. In year one that is about ' + usd(y1) + ', worth about ' + usd(y1 * tx.r) + ' in tax at ' + Math.round(tx.r * 100) + '%' + (tx.guess ? ' (a guess: set your rate in Tax year)' : '') + '. Paying back the loan itself is not deductible. Check with your tax preparer.'));
@@ -546,6 +565,7 @@
     const nw = h('p', {class:'small'});
     const showNw = () => { const t = tot(); nw.textContent = 'Assets ' + usd(t.a) + ' − debts ' + usd(t.l) + ' = net worth ' + usd(t.nw) + '.'; };
     const grp = (title, list) => h('fieldset', null, h('legend', null, title), ...list.map(([k, lab]) => { const i = h('input', {type:'number', step:'any', value:f[k] != null ? f[k] : '', 'aria-label':lab, style:'width:9rem'});
+      if (k === 'living'){ const L = livingYear(null); if (L.v != null) i.placeholder = Math.round(L.v) + ' from Household money'; }
       i.onchange = () => { f[k] = i.value === '' ? null : +i.value; A.save(); showNw(); redraw(); }; return h('label', {class:'f'}, lab, i); }));
     const asOf = h('input', {type:'date', value:f.asOf || '', 'aria-label':'As of'}); asOf.onchange = () => { f.asOf = asOf.value; A.save(); };
     d.append(h('summary', null, h('h2', {style:'display:inline'}, '6. Your personal financial statement'), h('span', {class:'small muted'}, A.plansShared ? ' · owner only' : ' · stays on this device')),
@@ -602,7 +622,7 @@
       debts.filter(d => d.x.l.kind === 'capital' || d.x.l.kind === 'card').sort((a, b) => b.year - a.year).forEach(d => { if (d.x.owed <= left){ left -= d.x.owed; payoff.push(d); } });
       const payoffYr = payoff.reduce((a, d) => a + d.year, 0);
       const debtYr = Math.max(0, val('debtYear', debts.reduce((a, d) => a + d.year, 0)) - payoffYr + (+m.over.otherDebtYear || 0));
-      const pay = pmt(m.amount || 0, m.rate || 0, m.years || 5), f = m.pfs, living = f.living != null && f.living !== '' ? +f.living : null;
+      const pay = pmt(m.amount || 0, m.rate || 0, m.years || 5), f = m.pfs, living = livingYear(f).v;
       const typed = ['sales','cogs','profit'].some(k => m.over[k] != null && m.over[k] !== ''), src = m.projected ? 'Projection for the first year, typed by the owner' : typed ? 'Owner\'s figures, typed (they differ from the books' + (N.c ? ': ' + N.src : '') + ')' : N.c ? N.src : 'Typed by the owner';
       const cov = coverage({profit, interest, dep, debtYear:debtYr, newYear:pay * 12, otherIncome:['salary','rental','invest','otheri'].reduce((a, k) => a + (+f[k] || 0), 0), living, persDebt:+f.persdebt || 0});
       const cf = (S().cashflow || {})[S().site] || {}, cash = cf.bank != null ? +cf.bank : (m.over.cash != null ? +m.over.cash : null);

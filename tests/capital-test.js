@@ -107,6 +107,19 @@ ok(Object.keys(D.links).length === 9, 'nine lessons are linked to their evidence
   await page.locator('input[aria-label="Your score"]').fill('900'); await page.locator('input[aria-label="Your score"]').dispatchEvent('change'); await page.waitForTimeout(300);
   ok(await page.locator('input[aria-label="Your score"]').inputValue() === '850', 'a credit score over 850 is kept to 850');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'loanready-phone.png'), fullPage: true });
+  // Round 55 (Dec 21): the household bare minimum typed on Household money feeds the household coverage (typed once).
+  await page.evaluate(() => { const s = SSApp.state(); s.household = {costs:[{id:'a', t:'Food and gas', amt:910, per:'month', who:'me', side:'home'}, {id:'b', t:'Rent (home)', amt:600, per:'month', who:'me', side:'home'},
+    {id:'c', t:'Store software', amt:120, per:'month', who:'me', side:'biz'}, {id:'d', t:'Something', amt:50, per:'month', who:'me'}, {id:'e', t:'Partner car', amt:400, per:'month', who:'partner', side:'home'}], incomes:[], taxMonth:300};
+    s.loanready[s.site].pfs.living = null; SSApp.save(true); location.hash = '#/home'; location.hash = '#/loanready'; });
+  await page.waitForSelector('text=How likely is a yes', { timeout: 8000 }); await page.waitForTimeout(400);
+  t = await txt();
+  ok(/Household living costs: \$21,720 a year from Household money/.test(t) && /\$18,120, plus \$3,600 income-tax set-aside/.test(t), 'an empty living-costs box reads Household money: Personal side $1,510 x 12 plus the $300 tax set-aside, business and partner lines left out');
+  ok(/1 line isn't marked Business or Personal/.test(t) && !/Store only so far/.test(t), 'a line marked neither is named and left out; the coverage now counts the household');
+  ok(/counting your household/.test(t), 'the coverage row says it counts the household');
+  ok(!/negative cash flow/.test(t) || /after what your household lives on/.test(t), 'a profitable store isn\'t told it has a negative cash flow when the household is what leaves no room');
+  ok((await page.locator('input[aria-label="Household living costs (yearly)"]').getAttribute('placeholder') || '').startsWith('21720'), 'the personal statement box shows the linked number as a hint, not a typed value');
+  ok(await page.locator('input[aria-label="Household living costs (yearly)"]').inputValue() === '', 'the linked number isn\'t saved into the box');
+  if (OUT){ const li = page.locator('.lr-living').first(); await li.scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(OUT, 'loanready-household-linked.png') }); }
   await page.evaluate(() => { const m = SSApp.state().loanready[SSApp.state().site]; m.pfs.living = 36000; m.pfs.home = 120000; m.pfs.mortgage = 80000; m.packPfs = true; SSApp.save(true); });
   // Round 54 (Dec 20): owners lost these on a new device; they follow the owner's login now, owner only (never managers or staff).
   const syncAll = fs.readFileSync(path.join(ROOT, 'app', 'sync.js'), 'utf8'), own = syncAll.match(/const OWNER_ONLY = \[[^\]]*\]/)[0], priv = syncAll.match(/const PRIVATE = \[[^\]]*\]/)[0];

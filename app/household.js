@@ -195,6 +195,8 @@
     v.append(h('div',{class:'tabs',role:'tablist'}, TABS.map(([k, l]) => h('button',{type:'button',role:'tab','aria-selected':String(tab === k),onclick:() => { d.tab = k; A.save(true); A.route(); }}, l))));
     const box = h('div',{class:'grid'}, h('p',{class:'muted'},'Adding it up…')); v.append(box);
     const c = await storeYear(), T = totals(c);
+    // Get loan-ready reads this month's tax set-aside for the household coverage (owner-only, synced with the rest of this screen).
+    const tm = Math.round(T.setAside); if (d.taxMonth !== tm){ d.taxMonth = tm; save(); }
     box.replaceChildren(...[].concat(({basics, income, together, taxes, life, whatif})[tab](T, c) || []).filter(Boolean));
     box.append(h('p',{class:'small muted'},'General information from public IRS and Wisconsin figures, to help you plan and to bring to a tax preparer. Not tax, legal or benefits advice. Only you (the owner) can see this screen.'));
   }
