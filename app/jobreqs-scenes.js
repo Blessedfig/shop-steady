@@ -14,8 +14,8 @@
           art: 'sitcom-jobneeds-1',
           say: [
             ['walt', 'One list. Everybody gets every test, every license. Fair is fair!', 21],
-            ['sam', 'Why do I need a crane license to shelve books?', 51],
-            ['margot', "Start with what they'll touch. Then pick the list.", 71],
+            ['sam', 'Why do I need a crane license to shelve books?', 62],
+            ['margot', "Start with what they'll touch. Then pick the list.", 79],
           ],
           learn:
             "Go by the task, not the title. A worker near patients, children, chemicals or cash needs more than one who isn't.",
