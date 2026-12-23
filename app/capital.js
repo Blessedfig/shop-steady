@@ -247,7 +247,7 @@
   const chips = ids => h('span', {class:'sec-chips'}, ...(ids || []).map(id => { const f = rec(id); return f ? h('a', {class:'chip ' + (['solid','some'].includes(f.grade) ? 'calm' : 'grey'), href:f.url, target:'_blank', rel:'noopener', title:f.src}, (W.SSEvidence.grade[f.grade] || f.grade)) : null; }).filter(Boolean));
   const whereKept = () => A.plansShared ? 'Saved to your login, owner only: it opens on your other devices, and managers and staff never see it.' : 'Stays on this device for now. Once the Dec 20 setup file has run, it follows your login (owner only).';
   const LR = () => { const s = S(); s.loanready = s.loanready || {}; const m = s.loanready[s.site] = s.loanready[s.site] || {};
-    ['ticks','plan','pfs','over','pay'].forEach(k => m[k] = m[k] || {}); m.collat = m.collat || []; return m; };
+    ['ticks','plan','pfs','over','pay','have'].forEach(k => m[k] = m[k] || {}); m.collat = m.collat || []; return m; };
   const save = () => A.save();
   const PURPOSES = [[3,'Stock that sells (inventory)'],[5,'Equipment or fixtures'],[6,'A vehicle'],[4,'A building or big renovation'],[2,'Paying off costlier debt'],[1,'Working capital for a slow season'],[0,'Covering losses']];
 
@@ -582,13 +582,23 @@
     const Ck = D().checks, d = h('details', {class:'card', id:'lr-gather'}), body = h('div');
     const sel = h('select', {'aria-label':'Loan type'}, ...Object.entries(Ck).map(([k, c]) => h('option', {value:k, selected:(m.checkType || 'cu') === k}, c.t)));
     const draw = () => { const k = m.checkType || 'cu', t = m.ticks['c_' + k] = m.ticks['c_' + k] || {}, lines = Ck[k].lines;
-      fill(body, h('p', {class:'small'}, lines.filter((_, i) => t[i]).length + ' of ' + lines.length + ' ready'),
-        h('ul', {class:'ticklist'}, ...lines.map(([txt, src], i) => { const b = h('input', {type:'checkbox', checked:!!t[i]}); b.onchange = () => { t[i] = b.checked; A.save(); draw(); };
-          return h('li', null, h('label', null, b, ' ' + txt), src ? chips([src]) : null); }))); };
+      const on = (txt, i) => { const pk = D().paperKey(txt); return pk ? hasPaper(m, pk) : !!t[i]; };
+      fill(body, h('p', {class:'small'}, lines.filter(([txt], i) => on(txt, i)).length + ' of ' + lines.length + ' ready'),
+        h('ul', {class:'ticklist'}, ...lines.map(([txt, src], i) => { const pk = D().paperKey(txt), b = h('input', {type:'checkbox', checked:on(txt, i)});
+          b.onchange = () => { t[i] = b.checked; if (pk) m.have[pk] = b.checked; A.save(); draw(); };
+          return h('li', null, h('label', null, b, ' ' + txt), pk ? h('span', {class:'small muted'}, ' · also on the Business plan list') : null, src ? chips([src]) : null); }))); };
     sel.onchange = () => { m.checkType = sel.value; A.save(); draw(); };
     d.append(h('summary', null, h('h2', {style:'display:inline'}, '7. What to gather')), h('label', {class:'f'}, 'For ', sel), body,
       h('p', {class:'small muted'}, 'Your lender\'s list wins. ', h('a', {href:'#/lesson/loanmeeting'}, 'What to bring to a loan meeting'), ' · ', h('a', {href:'#/papers'}, 'Business papers')));
     draw(); v.append(d);
+  }
+  // A shared paper mark (m.have, in the owner-only Get loan-ready area). Before Dec 23 each list kept its own ticks: a tick on
+  // either old list counts until the owner changes it here or there; after that the shared mark wins (an untick isn't revived).
+  function hasPaper(m, pk){
+    m.have = m.have || {}; if (m.have[pk] != null) return !!m.have[pk];
+    const old = Object.keys(m.ticks || {}).some(g => g.startsWith('c_') && Object.entries(m.ticks[g] || {}).some(([i, v]) => v && D().checks[g.slice(2)] && D().paperKey((D().checks[g.slice(2)].lines[i] || [''])[0]) === pk));
+    const bp = (S().bizplan || {})[S().site] || {}, bt = bp.ticks || {};
+    return old || Object.keys(bt).some(t => bt[t] && D().paperKey(t) === pk);
   }
   // ---------- 8. Business plan builder ----------
   function planCard(v, m){
@@ -672,7 +682,7 @@
   }
 
   // Business plan (bizplan.js) reads the same numbers and the same loan, so the plan and the lender package never disagree.
-  A.capital = {storeNumbers, debtYear, LR, coverage, pmt, purposes:PURPOSES};
+  A.capital = {storeNumbers, debtYear, LR, coverage, pmt, purposes:PURPOSES, hasPaper};
   A.register({id:'loanready', name:'Get loan-ready', what:'Owner only. How likely a lender would say yes from your own books, a loan calculator with hidden effects, every way to fund it compared, and a lender package to print.', tiers:['owner'],
     views:{loanready:{t:'Get loan-ready', ic:'🏦', render:view, min:'owner'}, loanpack:{t:'Lender package', ic:'📁', render:pack, min:'owner', hidden:true}}});
   Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => { if (t.modules && !t.modules.includes('loanready')) t.modules.push('loanready'); });

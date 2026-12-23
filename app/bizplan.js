@@ -109,6 +109,9 @@
   // Get loan-ready's own home for the nine short answers and the loan (same object capital.js keeps).
   const LRM = () => { if (A.capital && A.capital.LR) return A.capital.LR(); const s = S(); s.loanready = s.loanready || {}; const m = s.loanready[site()] = s.loanready[site()] || {}; m.plan = m.plan || {}; m.over = m.over || {}; m.pfs = m.pfs || {}; return m; };
   const getF = x => x.lr ? LRM().plan[x.lr] : BP().f[x.id];
+  // Papers: one mark shared with Get loan-ready's "What to gather" (round 55), stored there; other lines keep their own tick.
+  const paperKey = t => (window.SSCapitalData && window.SSCapitalData.paperKey) ? window.SSCapitalData.paperKey(t) : null;
+  const paperOn = t => { const pk = paperKey(t); return pk && A.capital && A.capital.hasPaper ? A.capital.hasPaper(LRM(), pk) : !!BP().ticks[t]; };
   const setF = (x, v) => { if (x.lr) LRM().plan[x.lr] = v; else BP().f[x.id] = v; BP().updated = A.isoDay(new Date()); save(); };
   const fact = k => A.facts && A.facts.get ? A.facts.get(k) : undefined;
   const factHas = k => A.facts && A.facts.has ? A.facts.has(k) : false;
@@ -319,9 +322,10 @@
 
     function attachCard(){
       const box = h('div', {class:'bp-attach'});
-      const draw = () => { const items = D().attach.filter(a => a[1].includes(m.aud)), done = items.filter(a => m.ticks[a[0]]).length;
-        fill(box, h('p', {class:'small'}, done + ' of ' + items.length + ' ready'), h('ul', {class:'ticklist'}, ...items.map(([t]) => { const b = h('input', {type:'checkbox', checked:!!m.ticks[t]}); b.onchange = () => { m.ticks[t] = b.checked; save(); after(draw); };
-          return h('li', null, h('label', null, b, ' ' + t)); })),
+      const draw = () => { const items = D().attach.filter(a => a[1].includes(m.aud)), done = items.filter(a => paperOn(a[0])).length;
+        fill(box, h('p', {class:'small'}, done + ' of ' + items.length + ' ready'), h('ul', {class:'ticklist'}, ...items.map(([t]) => { const pk = paperKey(t), b = h('input', {type:'checkbox', checked:paperOn(t)});
+          b.onchange = () => { m.ticks[t] = b.checked; if (pk){ const lr = LRM(); lr.have = lr.have || {}; lr.have[pk] = b.checked; } save(); after(draw); };
+          return h('li', null, h('label', null, b, ' ' + t), pk ? h('span', {class:'small muted'}, ' · also on Get loan-ready\'s list') : null); })),
           h('p', {class:'small muted'}, 'Your lender\'s or lawyer\'s list wins. ', h('a', {href:'#/papers'}, 'Business papers'), ' · ', h('a', {href:'#/loanpack'}, 'Lender package (prints the debt schedule and statements)'))); };
       draw(); return box;
     }
@@ -379,7 +383,7 @@
         h('p', {class:'small'}, 'Prepared by the owner from the store\'s own books and records. Figures are not audited. ' + (m.aud === 'investor' ? 'This is not an offer to sell securities; any investment will be made only under written terms that meet securities law.' : ''))),
       h('section', null, h('h2', null, 'Contents'), h('ol', {class:'small'}, ...secs.map(s => h('li', null, s.t)), h('li', null, 'Attached papers'))),
       ...body,
-      h('section', null, h('h2', null, (secs.length + 1) + '. Attached papers'), h('ul', {class:'small'}, ...att.map(([t]) => h('li', null, (m.ticks[t] ? '☑ ' : '☐ ') + t)))),
+      h('section', null, h('h2', null, (secs.length + 1) + '. Attached papers'), h('ul', {class:'small'}, ...att.map(([t]) => h('li', null, (paperOn(t) ? '☑ ' : '☐ ') + t)))),
       h('p', {class:'small muted lr-foot'}, 'Made with Downtown Stube. ' + a.t + ' version.'));
   }
 
