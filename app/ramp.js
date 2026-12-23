@@ -225,7 +225,7 @@
   function card(){
     let x; try { x = nextUp(); } catch(e){ console.error(e); return null; }
     if (!x) return null;
-    const go = x.href && x.href !== '#/home' ? h('a',{class:'btn nextgo',href:x.href}, x.kind === 'clear' ? 'How this store runs' : 'Go') : null;
+    const go = x.href && x.href !== '#/home' ? h('a',{class:'btn nextgo',href:x.href}, x.kind === 'clear' ? 'How this store runs' : ['Go', h('span',{class:'sr'}, ': '+x.t)]) : null;
     const el = h('section',{class:'card nextup'+(x.kind === 'clear' ? ' calm' : ''),'aria-label':'Do this next'},
       h('span',{class:'nextkick'}, x.kicker), h('h2',{class:'nexttitle'}, x.t), x.why ? h('p',{class:'nextwhy'}, x.why) : null,
       h('div',{class:'row'}, go,
@@ -290,14 +290,16 @@
       const doneDay = !x.left.length, open = i === st.cur || (st.finished && false);
       const det = h('details',{class:'card rampday'+(doneDay ? ' done' : '')+(i === st.cur ? ' now' : ''),open:open || null},
         h('summary',null, h('span',{class:'rampnum','aria-hidden':'true'}, doneDay ? '✓' : String(i+1)),
-          h('span',null, h('b',null, st.tr.unit+' '+(i+1)+': '+x.d.t), h('span',{class:'small muted'}, ' · '+(x.ts.length - x.left.length)+' of '+x.ts.length+' done'))));
+          h('span',null, h('b',null, st.tr.unit+' '+(i+1)+': '+x.d.t), h('span',{class:'small muted'}, (p.track === 'week' && A.runWeek ? (A.runWeek.passed(p, i) ? ' · Day check passed ✓' : ' · Day check not passed yet') + ' · Jobs: ' : ' · ')+(x.ts.length - x.left.length)+' of '+x.ts.length+' done'))));
       if (x.d.intro) det.append(h('p',{class:'small muted'}, x.d.intro));
       // A task the app can check (a quiz, a practice room, a checklist) ticks only from the real thing (round 4: one tap
       // marked What-ifs done after 1 of 5 answers).
       det.append(h('ul',{class:'ramptasks'}, x.ts.map(t => { const d = isDone(p, t), auto = !p.done[t.id] && d, self = !!t.auto && !t.visit && !d;
         return h('li',{class:d ? 'done' : null},
           h('input',{type:'checkbox',checked:d,disabled:auto || self,'aria-label':(d ? 'Done: ' : self ? 'Ticks itself when done: ' : 'Mark done: ')+t.t,onchange:e => { tick(p, t.id, e.target.checked); A.route(); }}),
-          h('div',null, h('b',null, t.t), h('p',{class:'small muted'}, t.why, t.min ? ' About '+t.min+' min.' : '', auto ? ' Done in the app.' : self ? ' Ticks itself when you finish it.' : '')),
+          h('div',null, h('b',null, t.t), h('p',{class:'small muted'}, t.why, t.min ? ' About '+t.min+' min.' : '', auto ? ' Done in the app.' : self ? ' Ticks itself when you finish it.' : ''),
+            // council r99: what ticked it (or why not yet), said on the job itself
+            (() => { let w = ''; try { w = t.autoSay ? t.autoSay(ctx(p)) : ''; } catch(e){} return w ? h('p',{class:'small autosay'}, w) : ''; })()),
           t.href && t.href !== '#/home' && !d ? h('a',{class:'btn ghost sm',href:t.href}, 'Go') : null); })));
       v.append(det);
     });
@@ -316,7 +318,7 @@
   // where it is needed (not in a text wall before), nothing is locked or forced, and each day ends with a short recap.
   const TIPS = {
     '#/checklists':'Tap each step as you do it. If one can\'t be done, say why: it goes to the manager, not the void.',
-    '#/cashtrain':'Five short cards and a quick check. Pass it and the cash drawer opens for you.',
+    '#/cashtrain':'Nine short cards and six quick questions. Pass it and the cash drawer opens for you.',
     '#/orders':'Start from "what needs reordering" and the order fills itself. Nothing goes to the vendor until you press Send.',
     '#/receiving':'Open a shipment, tap each line that arrived. Short or damaged? Mark it here and the claim date is tracked.',
     '#/inventory':'Red rows sold faster than they were restocked. That\'s your reorder list.',
@@ -359,7 +361,7 @@
     bizinfo:'Your business numbers, saved once, filled into vendor forms when you click.', papers:'The papers vendors ask for (EIN letter, resale certificates, signature, storefront photos), each with why they ask. Upload once, attach anywhere.', records:'Leases, loans, insurance and tax papers, sorted.',
     importrec:'Drop a folder of papers; each file is sorted for you to check.', notes:'Write it your way; the app makes it professional.',
     taxlog:'Log mileage, receipts and write-offs as they happen.', vendorsetup:'Open a new vendor account, step by step.', catalogs:'Load vendor title lists so Title search covers them.',
-    schedule:'Tap a day to see or change who works.', kiosk:'Turn this device into the store tablet: people clock in with a PIN.',
+    schedule:'Your shifts and hours. Managers and the owner tap a day to change who works.', kiosk:'Turn this device into the store tablet: people clock in with a PIN.',
     week:'Last week\'s sales, costs and what was left over.', hr:'One file per person. Medical papers stay out of the app.',
     ask:'Ask anything about the store or the app. It answers from the store\'s own records.', alerts:'Get a notice on this device when something needs you.'
   });

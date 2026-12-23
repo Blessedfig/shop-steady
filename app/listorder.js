@@ -2371,7 +2371,7 @@
               h('a', { href: '#/buybudget' }, 'Buying budget'),
               ' suggests what to add from this vendor, paid from the free money.',
             )
-          : null,
+          : '',
       );
       const list = h('div', { class: 'list' });
       gr.items.forEach(it => {
@@ -2672,7 +2672,7 @@
     });
     box.append(
       h('label', { class: 'f' }, 'Margin target for customer orders (%)', tIn),
-      A.facts ? A.facts.usedLine('money.margin_target', 'listorder') : null,
+      A.facts ? A.facts.usedLine('money.margin_target', 'listorder') : '',
     );
     box.append(
       h(

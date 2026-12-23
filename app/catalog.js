@@ -940,7 +940,14 @@
           h(
             'div',
             { class: 'card' },
-            h('p', null, 'No vendor list has this yet.'),
+            h(
+              'p',
+              null,
+              'No vendor list has this yet. ',
+              A.VIEWS.cwant && A.viewOn('cwant')
+                ? h('a', { href: '#/cwant' }, 'Do we have it on our shelf? Look it up here')
+                : null,
+            ),
             isb
               ? h(
                   'button',
@@ -1330,7 +1337,7 @@
                   ),
                 ),
             )
-          : null,
+          : '',
         fresh.length
           ? h(
               'button',
@@ -1358,7 +1365,7 @@
               },
               'Load new files now',
             )
-          : null,
+          : '',
       );
     })();
     return card;
@@ -1515,10 +1522,10 @@
                 (Object.keys(r.columns).join(', ') || 'none') +
                 '. A list price plus a discount, or a wholesale cost, sets your cost.',
             )
-          : null,
+          : '',
         r.kind === 'stock'
           ? h('p', { class: 'small muted' }, 'Stock feeds update titles already loaded from this vendor’s title list.')
-          : null,
+          : '',
         h(
           'ul',
           null,
@@ -1954,8 +1961,14 @@
       h('div', { class: 'row' }, fi, go),
       out,
     );
+    // No AI (fact ai.help, Dec 18 2026): reading a document needs AI; vendors are added by hand on the vendor list.
+    if (A.ai && !A.ai.ready()) {
+      go.disabled = fi.disabled = true;
+      out.replaceChildren(h('p', { class: 'small muted' }, A.ai.offLine('Reading a vendor document')));
+    }
     f.addEventListener('submit', async e => {
       e.preventDefault();
+      if (A.ai && !A.ai.ready()) return;
       const file = fi.files[0];
       if (!file) return;
       go.disabled = true;

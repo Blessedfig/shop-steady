@@ -32,7 +32,7 @@ create policy "owner removes photos" on public.app_photos for delete to authenti
 -- This is the full list of manager-and-owner areas (the one in customers.sql plus these two); a later file that
 -- redefines private_doc must keep them.
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 -- Area names may have capitals now (guideDone, guideReports); the old check (lowercase only) turned them away.

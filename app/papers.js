@@ -267,7 +267,7 @@
                 { class: 'small muted' },
                 'The owner keeps these papers. If a vendor asks you for one, take their name and email and leave a Vendor note.',
               )
-            : null,
+            : '',
         list,
       );
     };

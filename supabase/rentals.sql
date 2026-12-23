@@ -7,5 +7,5 @@
 -- Every other file that lists the private areas (secure.sql, customers.sql...) lists 'stays' too, so running an older
 -- file again never makes it readable by staff.
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','stays') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;

@@ -190,7 +190,7 @@
         try { await rpc('set_order_status', {p_po:o.id, p_status:'sent', p_method:d.get('method'), p_ref:d.get('ref') || null, p_expected:d.get('eta') || null, p_notes:null});
           toReceiving(o, String(d.get('ref')||'').trim(), String(d.get('eta')||'')); toast('Marked sent. It is waiting in Receiving.'); A.route(); }
         catch(err){ toast(err.message); } });
-      send.append(tools, hint ? h('p',{class:'small muted'}, hint) : null, f);
+      send.append(tools, hint ? h('p',{class:'small muted'}, hint) : '', f);
       card.append(send);
     } else if (!draft && isMgr() && ['sent','confirmed'].includes(o.status)){
       const row = h('div',{class:'row'});
@@ -293,7 +293,7 @@
         const want = Math.max(1, Math.min(it.sold30, 5)), G = window.SSKeep ? SSKeep.guard({code:it.item_key, title:it.title, want, shelf:it.available, po:0}) : null;
         const n = G ? G.suggest : want, label = n > 0 ? 'Add ' + n : 'Already on order';
         const add = g.vendor_id ? h('button',{class:'btn ' + (n > 0 ? 'quiet' : 'ghost') + ' sm', type:'button', onclick:async e => { if (await addToOrder(g.vendor_id, it.item_key, Math.max(1, n), 'Reorder', null, it.title)) { e.target.textContent = 'Added ✓'; e.target.disabled = true; } }}, label) : null;
-        card.append(h('div',{class:'row small'}, h('span',null, it.title + ' · ' + it.available + ' left · sold ' + it.sold30 + ' in 30 days'), window.SSTrends ? SSTrends.hotChip(it.title) : null, window.SSMix && SSMix.chip ? SSMix.chip(it.title, /^97[89]/.test(it.item_key) ? it.item_key : '', n) : null, add), G ? SSKeep.guardBox(G) : null);
+        card.append(h('div',{class:'row small'}, h('span',null, it.title + ' · ' + it.available + ' left · sold ' + it.sold30 + ' in 30 days'), window.SSTrends ? SSTrends.hotChip(it.title) : null, window.SSMix && SSMix.chip ? SSMix.chip(it.title, /^97[89]/.test(it.item_key) ? it.item_key : '', n) : null, add), G ? SSKeep.guardBox(G) : '');
       });
       if (!g.vendor_id) card.append(h('p',{class:'small muted'},'Link this Shopify vendor to the vendor you order from under Catalog imports, and these can be added to an order.'));
     });

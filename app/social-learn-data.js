@@ -210,6 +210,6 @@
     ]}
   });
 
-  Object.assign(B.learnAt, {post:['postright','socialmistakes'], social:['socialmistakes','sellsocial','whichplatforms','reviews']});
+  Object.assign(B.learnAt, {post:['postright','socialmistakes'], social:['socialmistakes','sellsocial','whichplatforms','reviews'], socialhub:['whichplatforms','socialmistakes','reviews'], website:['whichplatforms','sellsocial']});
   if (B.tipAt){ delete B.tipAt.post; delete B.tipAt.social; }
 })();

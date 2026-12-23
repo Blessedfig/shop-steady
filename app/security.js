@@ -63,7 +63,7 @@
           h('div',null, h('b',null, usd(cost)), h('span',{class:'small muted'}, ' what you paid for it: straight out of profit')),
           need ? h('div',null, h('b',{class:'sec-big'}, usd(need)), h('span',{class:'small muted'}, ' of extra sales to earn that back at a ' + (net * 100).toFixed(0) + '% profit margin')) : null),
         w ? h('p',{class:'small'}, '📈 A camera with a public screen and nobody out of view could be worth ', h('b',null, usd(w.lo) + ' to ' + usd(w.hi)), ' a year on your sales. ',
-          h('details',{class:'sec-why'}, h('summary',{class:'small muted'}, 'How that\'s worked out'), h('p',{class:'small muted'}, w.m.why))) : null,
+          h('details',{class:'sec-why'}, h('summary',{class:'small muted'}, 'How that\'s worked out'), h('p',{class:'small muted'}, w.m.why))) : '',
         h('p',{class:'small muted'}, 'Shrink at big chains averaged 1.6% of sales (2022); two in three small and midsize retailers said theirs was above 1.5%. Your own count is the number to trust: ', h('a',{href:'#/count'}, 'count a section'), '.'));
     }
     const x = expert();

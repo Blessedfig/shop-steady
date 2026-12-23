@@ -8,7 +8,7 @@ const ROOT = path.join(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
 // Screens that are themselves lessons or menus, and setup pages with no lesson to point to.
 const NO_LEARN = ['home', 'basics', 'checkup', 'learnnotes', 'stories', 'why', 'backing', 'designwhy', 'guides', 'vendorbasics', 'ramp', 'alerts',
-  'modules', 'whatittakes', 'productfix', 'ownerexit', 'teach', 'ideas'];
+  'modules', 'whatittakes', 'productfix', 'ownerexit', 'teach', 'ideas', 'stuckmap'];
 let fails = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 

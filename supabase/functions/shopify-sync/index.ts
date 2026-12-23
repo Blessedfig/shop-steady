@@ -104,7 +104,9 @@ Deno.serve(async req => {
     if (!u?.user?.email) return json({ error: "signin" }, 401);
     const { data: r } = await asUser.rpc("my_role");
     role = String(r ?? "");
-    if (role !== "owner" && role !== "manager") return json({ error: "manager-only" }, 403);
+    // "order-check" (Guide me in POS, "Done right?") is read-only and returns no customer details, so anyone on the team may run it
+    if (role !== "owner" && role !== "manager" && !(action === "order-check" && ["lead", "staff"].includes(role)))
+      return json({ error: "manager-only" }, 403);
     who = u.user.email.toLowerCase();
   }
   if (!conn?.access_token || !conn.shop) return json({ error: "not-connected" }, 409);
@@ -131,6 +133,82 @@ Deno.serve(async req => {
       throw new Error(JSON.stringify(j.errors).slice(0, 300));
     }
     return j.data;
+  }
+
+  // ---------- read one order back after a return or exchange (app/posguide.js "Done right?"), anyone on the team ----------
+  // body: { action:"order-check", name:"#1042" }. Read-only: the order's payments, refunds (lines, restock, how the money
+  // went back) and return reasons. No customer name, email or address leaves Shopify. Return reasons need the read_returns
+  // scope; a store that connected before it was added gets returns:null and the app says to connect again once.
+  if (action === "order-check") {
+    const name = String(body.name ?? "")
+      .replace(/[^0-9A-Za-z#-]/g, "")
+      .slice(0, 30);
+    const digits = name.replace(/^#/, "");
+    if (!digits) return json({ error: "no-order" }, 400);
+    const money = "amountSet { shopMoney { amount } }";
+    const ORDER = `query($q: String!) { orders(first: 1, query: $q, sortKey: CREATED_AT, reverse: true) { nodes { id name createdAt
+      transactions { kind status gateway ${money} }
+      refunds { createdAt note transactions(first: 20) { nodes { kind status gateway ${money} } }
+        refundLineItems(first: 50) { nodes { quantity restockType lineItem { title } subtotalSet { shopMoney { amount } } } } } } } }`;
+    // deno-lint-ignore no-explicit-any
+    let o: any;
+    try {
+      o = (await gql(ORDER, { q: `name:${digits}` })).orders.nodes[0];
+    } catch (e) {
+      return json({ error: (e as Error).message }, 502);
+    }
+    if (!o) return json({ order: null });
+    const amt = (x: { amountSet?: { shopMoney?: { amount?: string } } }) =>
+      Number(x?.amountSet?.shopMoney?.amount ?? 0);
+    // deno-lint-ignore no-explicit-any
+    let returns: any = null;
+    try {
+      const r = await gql(
+        `query($id: ID!) { order(id: $id) { returns(first: 10) { nodes { status returnLineItems(first: 50) { nodes { ... on ReturnLineItem { quantity returnReason } } } } } } }`,
+        { id: o.id },
+      );
+      // deno-lint-ignore no-explicit-any
+      returns = (r.order?.returns?.nodes ?? []).map((x: any) => ({
+        status: x.status,
+        lines: (x.returnLineItems?.nodes ?? []).map((l: any) => ({ qty: l.quantity, reason: l.returnReason ?? "" })),
+      }));
+    } catch (_) {
+      returns = null;
+    }
+    await log("order-check", true, `${o.name} checked by ${who}`);
+    return json({
+      order: {
+        name: o.name,
+        createdAt: o.createdAt,
+        // deno-lint-ignore no-explicit-any
+        transactions: (o.transactions ?? []).map((t: any) => ({
+          kind: t.kind,
+          status: t.status,
+          gateway: t.gateway,
+          amount: amt(t),
+        })),
+        // deno-lint-ignore no-explicit-any
+        refunds: (o.refunds ?? []).map((r: any) => ({
+          createdAt: r.createdAt,
+          note: String(r.note ?? "").slice(0, 200),
+          // deno-lint-ignore no-explicit-any
+          transactions: (r.transactions?.nodes ?? []).map((t: any) => ({
+            kind: t.kind,
+            status: t.status,
+            gateway: t.gateway,
+            amount: amt(t),
+          })),
+          // deno-lint-ignore no-explicit-any
+          lines: (r.refundLineItems?.nodes ?? []).map((l: any) => ({
+            qty: l.quantity,
+            restock: l.restockType,
+            title: String(l.lineItem?.title ?? "").slice(0, 120),
+            amount: Number(l.subtotalSet?.shopMoney?.amount ?? 0),
+          })),
+        })),
+        returns,
+      },
+    });
   }
 
   // ---------- add a checked-in box to Shopify's counts (manager or owner, one press per box) ----------
@@ -840,6 +918,218 @@ Deno.serve(async req => {
       `${made} made, ${had} already there, by ${who}` + (errs.length ? " · " + errs[0] : ""),
     );
     return json({ made, had, failed: errs.length, error: errs.length && !made ? errs[0] : undefined });
+  }
+
+  // ---------- one-off items from "Add a one-off item" (app/oneoff.js), manager or owner ----------
+  // body: { action:"oneoff-add", lines:[{code:"Q2612170423", title, price, qty, cost, cat, details, online, weight_lb, photo:"data:image/jpeg;base64,..."}] }
+  // weight_lb (optional, the item's own weight, often the photo reader's guess checked by a person) goes on the inventory
+  // item, so Shopify can work out shipping rates for the item later.
+  // One Shopify product per item: SKU and barcode = the tag code, vendor "One-off items", product type = the kind, count set
+  // at the store's location, Point of Sale (and the Online Store when asked). The photo goes up through Shopify's staged
+  // upload. A code already in Shopify that this app didn't make comes back as taken, and the app makes a new one.
+  // Logged per code in stock_adds, so a second press never makes a second product.
+  if (action === "oneoff-add") {
+    if (who === "timer") return json({ error: "manager-only" }, 403);
+    // deno-lint-ignore no-explicit-any
+    const lines = (Array.isArray(body.lines) ? body.lines : [])
+      .slice(0, 10)
+      .map((l: any) => ({
+        code: String(l.code ?? "").toUpperCase(),
+        title: String(l.title ?? "")
+          .trim()
+          .slice(0, 120),
+        price: Number(l.price),
+        qty: Math.round(Number(l.qty)),
+        cost: l.cost == null || l.cost === "" ? null : Number(l.cost),
+        cat: String(l.cat ?? "")
+          .trim()
+          .slice(0, 40),
+        details: String(l.details ?? "")
+          .trim()
+          .slice(0, 1000),
+        online: l.online === true,
+        weight:
+          Number(l.weight_lb) > 0 && Number(l.weight_lb) < 500 ? Math.round(Number(l.weight_lb) * 100) / 100 : null,
+        photo:
+          typeof l.photo === "string" &&
+          /^data:image\/(jpeg|png|webp);base64,/.test(l.photo) &&
+          l.photo.length < 3_000_000
+            ? l.photo
+            : "",
+      }))
+      .filter(
+        (l: { code: string; price: number; qty: number; title: string }) =>
+          /^Q\d{10}$/.test(l.code) && l.title && l.price > 0 && l.price < 100000 && l.qty > 0 && l.qty < 1000,
+      );
+    if (!lines.length) return json({ error: "nothing-to-add" }, 400);
+    const locs = await gql(`{ locations(first: 10, includeInactive: false) { nodes { id name } } }`);
+    const loc = locs.locations.nodes?.[0];
+    if (!loc) return json({ error: "No Shopify location found." }, 409);
+    let pubs: { id: string; name: string }[] = [];
+    try {
+      pubs = (await gql(`{ publications(first: 20) { nodes { id name } } }`)).publications.nodes;
+    } catch (_) {
+      /* reconnect for channels */
+    }
+    const esc = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    // a photo from the device -> Shopify's staged upload -> a URL productSet can attach
+    async function stage(dataUrl: string, name: string): Promise<string | null> {
+      const m = /^data:(image\/[a-z]+);base64,(.*)$/.exec(dataUrl);
+      if (!m) return null;
+      const bytes = Uint8Array.from(atob(m[2]), c => c.charCodeAt(0));
+      const ext = m[1].split("/")[1].replace("jpeg", "jpg");
+      const s = await gql(
+        `mutation($input: [StagedUploadInput!]!) { stagedUploadsCreate(input: $input) { stagedTargets { url resourceUrl parameters { name value } } userErrors { message } } }`,
+        {
+          input: [
+            {
+              resource: "IMAGE",
+              filename: `${name}.${ext}`,
+              mimeType: m[1],
+              httpMethod: "POST",
+              fileSize: String(bytes.length),
+            },
+          ],
+        },
+      );
+      const t = s.stagedUploadsCreate.stagedTargets?.[0];
+      if (!t || (s.stagedUploadsCreate.userErrors ?? []).length) return null;
+      const form = new FormData();
+      for (const p of t.parameters) form.append(p.name, p.value);
+      form.append("file", new Blob([bytes], { type: m[1] }), `${name}.${ext}`);
+      const up = await fetch(t.url, { method: "POST", body: form });
+      return up.ok ? t.resourceUrl : null;
+    }
+    const out: { code: string; ok: boolean; taken?: boolean; note: string; admin_url?: string }[] = [];
+    for (const l of lines) {
+      const key = ("oneoff:" + l.code).slice(0, 200);
+      const { data: done } = await admin.from("stock_adds").select("ok,variant_id").eq("key", key).maybeSingle();
+      if (done?.ok) {
+        out.push({ code: l.code, ok: true, note: "already in Shopify" });
+        continue;
+      }
+      const { data: dup } = await admin
+        .from("shopify_variants")
+        .select("product_id")
+        .or(`sku.eq.${l.code},barcode.eq.${l.code}`)
+        .limit(1);
+      if (dup?.length) {
+        out.push({ code: l.code, ok: false, taken: true, note: "code already used in Shopify" });
+        continue;
+      }
+      let ok = false,
+        note = "",
+        variantId: number | null = null,
+        adminUrl = "";
+      try {
+        let photoNote = "";
+        let source: string | null = null;
+        if (l.photo) {
+          try {
+            source = await stage(l.photo, l.code.toLowerCase());
+          } catch (_) {
+            source = null;
+          }
+          if (!source) photoNote = ", photo not attached";
+        }
+        const input: Record<string, unknown> = {
+          title: l.title,
+          vendor: "One-off items",
+          productType: l.cat || "Other",
+          status: "ACTIVE",
+          descriptionHtml: l.details ? `<p>${esc(l.details).replace(/\n+/g, "</p><p>")}</p>` : "",
+          tags: ["one-off", ...(l.cat ? ["kind:" + l.cat.toLowerCase()] : [])],
+          productOptions: [{ name: "Title", values: [{ name: "Default Title" }] }],
+          variants: [
+            {
+              optionValues: [{ optionName: "Title", name: "Default Title" }],
+              price: l.price.toFixed(2),
+              sku: l.code,
+              barcode: l.code,
+              inventoryPolicy: "DENY",
+              inventoryItem: {
+                tracked: true,
+                requiresShipping: true,
+                ...(l.cost != null && l.cost >= 0 && l.cost < 100000 ? { cost: l.cost.toFixed(2) } : {}),
+                ...(l.weight ? { measurement: { weight: { unit: "POUNDS", value: l.weight } } } : {}),
+              },
+              inventoryQuantities: [{ locationId: loc.id, name: "available", quantity: l.qty }],
+            },
+          ],
+        };
+        if (source) input.files = [{ originalSource: source, contentType: "IMAGE", alt: l.title.slice(0, 200) }];
+        const d = await gql(
+          `mutation($input: ProductSetInput!) { productSet(synchronous: true, input: $input) {
+          product { id title variants(first: 1) { nodes { id inventoryItem { id } } } } userErrors { message } } }`,
+          { input },
+        );
+        const errs = (d.productSet.userErrors ?? []).map((e: { message: string }) => e.message).join("; ");
+        if (errs || !d.productSet.product) throw new Error(errs || "Shopify did not create the product.");
+        const p = d.productSet.product,
+          pv = p.variants.nodes[0];
+        variantId = num(pv.id);
+        await admin.from("shopify_variants").upsert({
+          variant_id: variantId,
+          product_id: num(p.id),
+          inventory_item_id: num(pv.inventoryItem.id),
+          product_title: p.title,
+          variant_title: "Default Title",
+          sku: l.code,
+          barcode: l.code,
+          vendor: "One-off items",
+          product_type: l.cat || "Other",
+          status: "ACTIVE",
+          price: l.price,
+          tracked: true,
+          available: l.qty,
+          on_hand: l.qty,
+          updated_at: new Date().toISOString(),
+        });
+        if (l.cost != null)
+          await admin.from("shopify_costs").upsert({
+            inventory_item_id: num(pv.inventoryItem.id),
+            cost: l.cost,
+            updated_at: new Date().toISOString(),
+          });
+        const want = pubs.filter(x => /point of sale/i.test(x.name) || (l.online && /online store/i.test(x.name)));
+        let chan = "";
+        if (want.length) {
+          try {
+            const r = await gql(
+              `mutation($id: ID!, $input: [PublicationInput!]!) { publishablePublish(id: $id, input: $input) { userErrors { message } } }`,
+              { id: p.id, input: want.map(x => ({ publicationId: x.id })) },
+            );
+            if ((r.publishablePublish.userErrors ?? []).length)
+              chan = ", not on Point of Sale yet (add it there by hand)";
+          } catch (_) {
+            chan = ", not on Point of Sale yet (connect Shopify again to allow it)";
+          }
+        } else chan = ", not on Point of Sale yet (connect Shopify again to allow it)";
+        adminUrl = `https://${conn.shop}/admin/products/${num(p.id)}`;
+        ok = true;
+        note = `${l.qty} at ${loc.name}` + photoNote + chan;
+      } catch (e) {
+        note = (e as Error).message;
+      }
+      await admin.from("stock_adds").upsert({
+        key,
+        item_key: l.code,
+        qty: l.qty,
+        ref: "One-off items",
+        variant_id: variantId,
+        before_qty: 0,
+        ok,
+        note: (ok ? "" : note).slice(0, 300),
+        by_email: who,
+      });
+      out.push({ code: l.code, ok, note, ...(adminUrl ? { admin_url: adminUrl } : {}) });
+    }
+    await log(
+      "oneoff-add",
+      out.every(x => x.ok),
+      `${out.filter(x => x.ok).length} of ${out.length} one-off items into ${loc.name}, by ${who}`,
+    );
+    return json({ location: loc.name, lines: out });
   }
 
   // ---------- an old or rare book from Book Intake (app/intake.js), OWNER ONLY, always as a DRAFT ----------

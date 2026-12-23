@@ -36,6 +36,24 @@
     const f = x => String(x || '').split(' ')[0].toLowerCase(), t = (S().till && S().till.sites && S().till.sites[S().site]) || {};
     return (t.sessions || []).some(x => x.closeAt && f(x.who) === f(c.plan.who));
   };
+  // Round 25 (zv133, council r44): "Take an order" ticked when the screen was opened, with the order still unfinished.
+  // Now it ticks once this person saved a customer order (from the order form or the Today box, with a date or deposit).
+  const okc = c => /@/.test(c || '') || String(c || '').replace(/\D/g, '').length >= 7;
+  const orderSaved = c => ((S().wants || {}).list || []).some(x => x.site === S().site && first(x.by) === first(c.who) && x.status !== 'declined' && x.status !== 'removed' && !x.hold && (x.via === 'order request' || +x.paid > 0 || !!x.needBy || (x.text && x.name && okc(x.contact))));
+  // Round 41 (6 bots, council r86): a counter request with the title, name and a real phone or email is taking an order too.
+  // Round 47 (zv222, zv219; council r99): the tick said nothing about what ticked it, so a quick request read as a full
+  // order, and a tick that went away gave no reason. The job now says which request ticked it, how many full orders
+  // (needed-by date and deposit) count toward the Day 4 check, and why it is not ticked.
+  const mineW = c => ((S().wants || {}).list || []).filter(x => x.site === S().site && first(x.by) === first(c.who) && x.status !== 'declined' && x.status !== 'removed' && !x.hold);
+  const isOrd = x => x.via === 'order request' || +x.paid > 0 || !!x.needBy || (x.text && x.name && okc(x.contact));
+  // Round 51 (zv235, zv238; council r107): the line named the first request that ticked (not the full one) and always said
+  // the date and deposit were missing. It now names a full order first, says what the named request has, and only what's missing.
+  const orderSay = c => { const L = mineW(c), hit = L.find(x => x.needBy && +x.paid > 0) || L.find(isOrd), full = L.filter(x => x.needBy && +x.paid > 0).length, nm = x => String(x.text || '').slice(0, 40) + (x.name ? ' · ' + x.name : '');
+    const fullLine = ' Full orders for the Day 4 check (needed-by date and deposit): ' + Math.min(full, 3) + ' of 3.';
+    if (hit) { const has = [hit.needBy && 'needed by ' + (A.fmtDate ? A.fmtDate(hit.needBy) : hit.needBy), +hit.paid > 0 && 'the $' + (+hit.paid).toFixed(2) + ' deposit'].filter(Boolean), miss = [!hit.needBy && 'a needed-by date (No rush does not count)', !(+hit.paid > 0) && 'a deposit'].filter(Boolean);
+      return 'Ticked by your saved request: ' + nm(hit) + '.' + (has.length ? ' It has ' + has.join(' and ') + '.' : '') + (miss.length ? ' For the Day 4 check, add ' + miss.join(' and ') + ': "Fix name, phone or title" on Customer pickup, or Fix on Saved by you today.' : '') + fullLine; }
+    const near = L.find(x => x.text);
+    return near ? 'Not ticked yet: your request ' + nm(near) + ' has no ' + (!near.name && !okc(near.contact) ? 'customer name or phone' : !near.name ? 'customer name' : 'phone') + ' now. Add it on Customer pickup.' : ''; };
   const roomDone = id => c => { const r = ((c.plan.wk || {}).rooms || {})[id]; return !!(r && r.at); };
   const T = (id, t, why, href, min, o) => Object.assign({ id, t, why, href, min }, o || {});
 
@@ -45,14 +63,14 @@
   // say: one mentor line that sets up the day's job (purpose rule: it points at the task, nothing else).
   const DAYS = [
     { t: 'Counter and cash', say: ['june', 'Every sale is a few taps. Do five with me beside you, then five on your own. Count the drawer the same way every time and it can never be blamed on you.'],
-      pass: 'Rang 5 sales with no help, and counted a drawer out within the store\'s limit (shown on Cash drawer).', count: 'Sales rung alone', skills: ['drawer'],
+      pass: 'Rang 5 sales with no help, and counted a drawer out within the store\'s limit, or (up to 4 times the limit) wrote down honestly why it was off (shown on Cash drawer).', count: 'Sales rung alone', skills: ['drawer'],
       tasks: [
         T('wfd', 'Front desk basics', 'The everyday counter jobs, in 5 minutes.', '#/course/frontdesk', 5, { auto: trained('frontdesk') }),
         T('wpos', 'The register', 'Ringing up cash and card sales on the register.', '#/course/pos', 3, { auto: trained('pos') }),
         T('wcash', 'Cash training', 'Pass it and the cash drawer opens for you.', '#/cashtrain', 5, { auto: cashOk }),
         T('wroom0', 'Practice room: First sale', 'Ring up, make change and count it back, on made-up numbers.', '#/room/sale', 10, { auto: roomDone('sale') }),
         T('wtill', 'Count a drawer in and out', 'With someone watching the first time.', '#/till', 10, { auto: drawerDone }),
-        T('wsell', 'Ring 5 sales with someone beside you', 'Then 5 alone. Ask out loud when you\'re not sure; that\'s how it sticks.', '', 30),
+        T('wsell', 'Ring 5 sales with someone beside you', 'Then 5 alone. Not sure? Ask the person beside you: say it, or type or write it. That\'s how it sticks.', '', 30),
       ] },
     { t: 'Opening and closing', say: ['roscoe', 'Close in this order: money, doors, alarm. Do it backwards once and you\'ll find out why the hard way. Don\'t.'],
       pass: 'Opened and closed with the checklist, in order: money, then doors, then alarm.', skills: ['opening', 'closing'],
@@ -74,16 +92,17 @@
       tasks: [
         T('wsvc', 'Customer service', 'How we greet, help and say no kindly.', '#/course/service', 4, { auto: trained('service') }),
         T('wso', 'Special orders and pickups', 'Ordering something in for someone, and handing it over.', '#/course/specialorders', 4, { auto: trained('specialorders') }),
-        T('wwant', 'Take an order for a customer', 'Needed-by date first, then the fast way and the good-deal way.', '#/wantbook', 10, { visit: true }),
+        T('wwant', 'Take an order for a customer', 'Needed-by date first, then the fast way and the good-deal way. This ticks when you save the order.', '#/wantbook', 10, { auto: orderSaved, autoSay: orderSay }),
         T('whelp', 'Help 10 customers find something', 'Tap "Helped a customer" each time on the challenge page.', '', 0, { auto: c => helpedTotal(c.plan) >= 10 }),
       ] },
     { t: 'Money and reorders', say: ['margot', 'One sentence: what came in, what went out, and whether today beat last week. That\'s the whole daily money job. The rest is detail.'],
-      pass: 'Said the day\'s numbers in one sentence, and built a reorder that keeps the store\'s margin.', skills: ['ordering'],
+      pass: 'Shared today\'s numbers in one sentence (said, signed or written): cash sales, plus last week\'s same day if a manager can tell you. And built a reorder that keeps the store\'s margin.', skills: ['ordering'],
       tasks: [
         T('wpol', 'Store policies', 'Returns, holds and discounts, the way this store does them.', '#/course/policies', 3, { auto: trained('policies') }),
         T('wexp', 'Log a receipt', 'Snap it; the app fills the form and you check it.', '#/expenses', 5, { visit: true }),
         T('wre', 'Build a reorder', 'What sold, what\'s low, and what it costs against what it sells for.', '#/reorder', 15, { visit: true }),
-        T('wnum', 'Read today against last week', 'On Today. Say it out loud to whoever is working with you.', '#/home', 5),
+        // Round 16 (zv96, zv97 BLOCKER, council r14): staff don't see sales on Today; cash sales are on the drawer count-out.
+        T('wnum', 'Read today\'s numbers', 'Today\'s cash sales are on Cash drawer: count out first (it fills them in from the register). Last week\'s same day: ask a manager (they see it on Today). No manager around? Leave that box empty. Then tap "Pass on today\'s numbers" under the count-out: the owner and the next shift see them on Today, and this job ticks itself.', '#/till', 5),
       ] },
     { t: 'When things go wrong', say: ['roscoe', 'Things go wrong. Most of the answers were decided before you walked in. Your job is knowing where they are, not making them up.'],
       pass: 'Got 4 of 5 right in the What-ifs room, and knows where "Need a decision?" is.', auto: p => ((p.wk.rooms || {}).whatifs || {}).best >= 4,
@@ -123,8 +142,17 @@
   const passed = (p, i) => { const d = DAYS[i], w = wk(p); if (d.solo) return !!(w.solo && w.solo.ok); if (d.auto && d.auto(p)) return true; return !!(w.pass[i] && w.pass[i].ok); };
   const shownName = p => (wk(p).share.name ? p.who : wk(p).guest ? 'Our guest challenger' : 'A new hire');
 
+  // Round 11 (4 of 6 bots): only the challenge button counted. Now every route to the owner lands here (the button,
+  // Ask, Need a decision? > Something else, I need the owner), once per question a day: same words, same day, one ask.
+  const askKey = t => String(t || '').replace(/^(TODAY: |Call back .*? about: )/, '').trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  // Round 32 (zv159, council r67): money and safety questions are always right to ask, so days 6 and 7 never count them.
+  const MONEYSAFE = /\b(refund\w*|money|cash|drawer|\$\d|price|discount|charge\w*|card|deposit|gift card|check|hurt|injur\w*|sick|bleed\w*|911|fire|smoke|unsafe|threat\w*|stol\w*|steal\w*|theft|police|lost child|alarm|lock\w*)\b/i;
   function ask(p, why, gap) {
-    wk(p).asks.push(Object.assign({ at: new Date().toISOString(), day: dayOf(p), why: String(why || '').slice(0, 200) }, gap ? { gap: true } : {}));
+    const w = wk(p), day = dayOf(p), k = askKey(why), same = k && w.asks.find(a => a.day === day && askKey(a.why) === k);
+    if (same) { if (gap && !same.gap) { same.gap = true; A.save(); } return; }
+    // Round 29 (zv148, council r60): a pay fix ("TIME FIX: I forgot to clock in…") is logged on its own line, not as needing the owner.
+    const wy = String(why || '').replace(/^TODAY: /, '');
+    w.asks.push(Object.assign({ at: new Date().toISOString(), day, why: wy.slice(0, 1000) }, gap ? { gap: true } : {}, /^TIME FIX:/.test(wy) ? { timefix: true } : {}, MONEYSAFE.test(wy) ? { must: true } : {}));
     A.save();
   }
   function helped(p) { const w = wk(p), d = isoDay(new Date()); w.helped[d] = (+w.helped[d] || 0) + 1; A.save(); }
@@ -135,7 +163,11 @@
     const t = S().till; if (!t || !t.sites) return null;
     const st = t.sites[S().site] || {}, allow = st.allow == null ? 5 : st.allow;
     const mine = (st.sessions || []).filter(x => x.closeAt && first(x.who) === first(p.who) && x.closeAt.slice(0, 10) >= p.start);
-    return { n: mine.length, ok: mine.filter(x => Math.abs(x.diff || 0) <= allow).length, worst: mine.reduce((m, x) => Math.max(m, Math.abs(x.diff || 0)), 0), allow };
+    // Round 35 (zv174, council r75): an honest over or short count with a note written is a pass (the training says to
+    // record it honestly; scoring it a fail teaches people to fudge).
+    // Council r75: a real reason (15+ characters), and only up to 4x the limit; shown apart from "within", never merged.
+    const told = x => Math.abs(x.diff || 0) > allow && Math.abs(x.diff || 0) <= allow * 4 && String(x.note || x.outNote || x.staffNote || '').trim().length >= 15; // round 49 (zv230, council r104): the drawer saves outNote / staffNote
+    return { n: mine.length, told: mine.filter(told).length, ok: mine.filter(x => Math.abs(x.diff || 0) <= allow).length, worst: mine.reduce((m, x) => Math.max(m, Math.abs(x.diff || 0)), 0), allow };
   }
   const COURSES = ['frontdesk', 'pos', 'service', 'specialorders', 'openclose', 'safety', 'policies'];
   function score(p) {
@@ -147,18 +179,18 @@
     const dr = drawerStats(p);
     rows.push(dr == null ? { k: 'drawer', t: 'Drawer counts', v: 'Your manager sees this', pct: null }
       : !dr.n ? { k: 'drawer', t: 'Drawer counts', v: 'None counted out yet', pct: null }
-        : { k: 'drawer', t: 'Drawer counts', v: dr.ok + ' of ' + dr.n + ' within ' + money(dr.allow) + (dr.worst ? ' (most off: ' + money(dr.worst) + ')' : ''), pct: dr.ok / dr.n });
+        : { k: 'drawer', t: 'Drawer counts', v: dr.ok + ' of ' + dr.n + ' within ' + money(dr.allow) + (dr.told ? ' · ' + dr.told + ' off but explained honestly (counts as done)' : '') + (dr.worst ? ' (most off: ' + money(dr.worst) + ')' : ''), pct: (dr.ok + dr.told) / dr.n });
     const o = w.pass[3] || {};
     rows.push(o.tried ? { k: 'orders', t: 'Customer orders right', v: (o.right || 0) + ' of ' + o.tried, pct: Math.min(1, (o.right || 0) / o.tried) } : { k: 'orders', t: 'Customer orders right', v: 'Not checked yet', pct: null });
     // Round 8: a question the app had no answer for is the app's gap, not the person's, so it isn't scored.
-    const calls = w.asks.length, gaps = w.asks.filter(a => a.gap).length, late = w.asks.filter(a => a.day >= DAYS.length - 2 && !a.gap).length;
-    rows.push({ k: 'calls', t: 'Times the owner was needed', v: calls + ' in all · ' + late + ' on days 6 and 7' + (gaps ? ' · ' + gaps + ' the app had no answer for (not counted)' : ''), pct: late || st.cur >= DAYS.length - 2 || st.finished ? Math.max(0, 1 - Math.max(0, late - w.lim.calls) * 0.2) : null,
+    const fixes = w.asks.filter(a => a.timefix).length, asks = w.asks.filter(a => !a.timefix), calls = asks.length, gaps = asks.filter(a => a.gap).length, late = asks.filter(a => a.day >= DAYS.length - 2 && !a.gap && !a.must).length, must = asks.filter(a => a.day >= DAYS.length - 2 && a.must).length;
+    rows.push({ k: 'calls', t: 'Questions you asked', v: calls + ' in all (asking on days 1 to 5 is how you learn) · ' + late + ' judgment calls on days 6 and 7' + (must ? ' · ' + must + ' about money or safety (always right to ask, not counted)' : '') + (gaps ? ' · ' + gaps + ' the app had no answer for (not counted)' : '') + (fixes ? ' · ' + fixes + ' time fix' + (fixes === 1 ? '' : 'es') + ' sent (not counted)' : ''), pct: late || st.cur >= DAYS.length - 2 || st.finished ? Math.max(0, 1 - Math.max(0, late - w.lim.calls) * 0.2) : null,
       note: 'Ask as much as you like on days 1 to 5: that is how anyone learns, and every question shows the owner what to write down. Only days 6 and 7 are scored, to show how much less the owner is needed by the end.' });
     const lessons = COURSES.filter(c => trained(c)(ctx)).length + (cashOk(ctx) ? 1 : 0);
     rows.push({ k: 'lessons', t: 'Lesson checks passed', v: lessons + ' of ' + (COURSES.length + 1), pct: lessons / (COURSES.length + 1) });
     const rc = w.rooms.closing || {}, rw = w.rooms.whatifs || {};
     const rp = [rc.best != null ? rc.best / 5 : null, rw.best != null ? rw.best / 5 : null].filter(x => x != null);
-    rows.push({ k: 'rooms', t: 'Practice rooms', v: (rc.best != null ? 'Closing Time ' + rc.best + '★' : 'Closing Time not tried') + ' · ' + (rw.best != null ? 'What-ifs ' + rw.best + ' of 5' : 'What-ifs not tried'), pct: rp.length ? rp.reduce((a, b) => a + b, 0) / rp.length : null });
+    rows.push({ k: 'rooms', t: 'Practice rooms', v: (rc.best != null ? 'Closing Time ' + rc.best + '★' : 'Closing Time not tried') + ' · ' + (rw.best != null ? 'What-ifs best ' + rw.best + ' of 5' : 'What-ifs not tried'), pct: rp.length ? rp.reduce((a, b) => a + b, 0) / rp.length : null });
     rows.push({ k: 'helped', t: 'Customers helped', v: String(helpedTotal(p)), pct: null });
     const graded = rows.filter(r => r.pct != null), avg = graded.length ? graded.reduce((n, r) => n + r.pct, 0) / graded.length : 0;
     const grade = avg >= 0.9 ? 'A' : avg >= 0.8 ? 'B' : avg >= 0.7 ? 'C' : 'Still learning';
@@ -175,6 +207,7 @@
     const list = weekPlans(), pick = A.param() && list.find(p => p.id === A.param());
     const p = pick || myWeek();
     v.append(head('Training', 'Run the store in a week', 'One part of the store a day, a check to pass each day, and on day 7 you run it alone. Pass it and anyone you hand the store to can do the same.'));
+    if (p) v.append(leftCard(p));
     v.append(h('div', { class: 'card rw-test' }, h('b', null, 'The test: '), 'if someone coming in with no experience can run the store with this app, the store no longer depends on one person.'));
     if (p) planCard(v, p);
     else if (!isMgr()) v.append(h('div', { class: 'card' }, h('p', null, 'Nobody has started a week here yet. Ask a manager to start one for you, or try a practice room now: nothing real changes.'), rooms(null)));
@@ -235,7 +268,7 @@
   }
   function askBox(v, p, near) {
     const old = v.querySelector('.rw-askbox'); if (old) old.remove();
-    const why = h('input', { maxlength: '200', placeholder: 'What did you need to ask? (it becomes a gap to fix)', 'aria-label': 'What did you need to ask?' });
+    const why = h('input', { maxlength: '1000', 'data-count': '', placeholder: 'What did you need to ask? (it becomes a gap to fix)', 'aria-label': 'What did you need to ask?' });
     const box = h('div', { class: 'card rw-askbox', role: 'group', 'aria-label': 'I had to ask the owner' }, h('h2', null, 'What did you ask?'),
       h('p', { class: 'small muted' }, 'Every question here shows what the app or the handbook is missing. Asking is fine; it\'s how the store gets written down.'),
       h('div', { class: 'row' }, why, h('button', { class: 'btn sm', type: 'button', onclick: () => {
@@ -245,14 +278,30 @@
     if (row && row.parentNode) row.after(box); else v.prepend(box);
     box.scrollIntoView({ block: 'center' }); why.focus();
   }
+  // Round 15 (council r13): what's left before the solo day, first on the page, one line per day (zv92-94 found it only
+  // in the scorecard at the bottom of a long page).
+  function leftCard(p) {
+    const jobs = i => ((R.status(p).days[i] || { left: [] }).left || []).map(t => t.t);
+    const left = DAYS.map((d, i) => ({ d, i, jobs: jobs(i), ok: passed(p, i) })).filter(x => !x.ok || x.jobs.length);
+    const need = left.filter(x => !x.ok);
+    const go = i => e => { e.preventDefault(); const el = document.getElementById('rw-day-' + (i + 1)); if (el) { el.scrollIntoView({ block: 'start' }); el.focus({ preventScroll: true }); } };
+    return h('section', { class: 'card rw-left', 'aria-labelledby': 'rw-left-h' }, h('h2', { id: 'rw-left-h' }, 'Before you run the store alone'),
+      h('p', { class: 'small' }, 'Each day has a day check (what passes it) and jobs (the way there). The solo day needs every day check passed; do the jobs too.'),
+      left.length ? h('ol', null, left.map(x => h('li', null, h('a', { href: '#rw-day-' + (x.i + 1), onclick: go(x.i) }, 'Day ' + (x.i + 1) + ': ' + x.d.t),
+        h('span', { class: 'small' }, x.ok ? ' · Day check passed ✓ · Jobs left: ' + x.jobs.join(', ') : ' · Day check not passed yet' + (x.d.auto ? ': get 4 of 5 in What-ifs' : '') + (x.jobs.length ? ' · Jobs left: ' + x.jobs.length : '')))))
+        : null,
+      !need.length ? h('p', null, h('b', null, '✓ All day checks passed. '), left.length ? 'Finish the jobs left above, then you can run the store alone.' : 'You can run the store alone.') : null);
+  }
   function daysCard(p) {
     const w = wk(p);
-    return h('div', { class: 'card' }, h('h2', null, 'Daily checks'), h('ol', { class: 'rw-days' }, DAYS.map((d, i) => {
+    return h('div', { class: 'card', id: 'rw-checks' }, h('h2', null, 'Daily checks'),
+      h('p', { class: 'small' }, 'How a day passes: a manager watches you do it once. Working alone? Tap "I did Day N alone" under that day. The owner checks the record and signs it off.'),
+      h('ol', { class: 'rw-days' }, DAYS.map((d, i) => {
       const ok = passed(p, i), rec = w.pass[i] || {};
-      const left = ok ? [] : (R.status(p).days[i] || { left: [] }).left;
-      const li = h('li', { class: ok ? 'done' : null }, h('b', null, (ok ? '✓ ' : '') + 'Day ' + (i + 1) + ': ' + d.t), h('p', { class: 'small muted' }, d.pass),
-        ok ? null : h('p', { class: 'small' }, h('b', null, 'Still to do: '), left.length ? left.map(t => t.t).join(' · ') + '. ' : '',
-          d.solo ? 'The owner grades the solo day at close.' : d.auto ? 'Get 4 of 5 right in What-ifs.' : (left.length ? 'Then ' : '') + 'a manager watches once and marks it passed, or, working alone, tap "I did it alone" and the owner signs it off later from the record.'),
+      const left = (R.status(p).days[i] || { left: [] }).left || [];
+      const li = h('li', { class: ok ? 'done' : null, id: 'rw-day-' + (i + 1), tabindex: '-1' }, h('b', null, (ok ? '✓ ' : '') + 'Day ' + (i + 1) + ': ' + d.t), h('p', { class: 'small muted' }, d.pass),
+        ok ? (left.length ? h('p', { class: 'small' }, h('b', null, 'Day check passed ✓ · Jobs left: '), left.map(t => t.t).join(' · ')) : null) : h('p', { class: 'small' }, h('b', null, 'Still to do: '), left.length ? left.map(t => t.t).join(' · ') + '. ' : '',
+          d.solo ? 'The owner grades the solo day at close.' : d.auto ? 'Get 4 of 5 right in What-ifs.' : (left.length ? 'Then ' : '') + 'a manager watches, or tap "I did Day ' + (i + 1) + ' alone".'),
         rec.note ? h('p', { class: 'small' }, '“' + rec.note + '” · ' + (rec.by || '')) : null,
         ok && d.skills && isMgr() ? h('p', { class: 'small' }, 'Sign off ', h('a', { href: '#/skills' }, d.skills.map(k => (A.skills && (A.skills.TASKS.find(t => t[0] === k) || [])[1]) || k).join(', ')), ' at "I can do it".') : null);
       if (isMgr() && !d.solo && !d.auto) li.append(passForm(p, i));
@@ -262,11 +311,11 @@
   // Round 4 bots (5 of 8) worked alone: every daily check needed a manager watching, so nobody could finish a day.
   // Now the person says what they did; the owner checks it against the record (drawer, checklist ticks) and signs off.
   function selfForm(p, i) {
-    const w = wk(p), note = h('input', { maxlength: '200', placeholder: 'What you did, in a few words', 'aria-label': 'What you did alone' });
+    const w = wk(p), note = h('input', { maxlength: '200', placeholder: 'What you did, in a few words', 'aria-label': 'What you did alone on Day ' + (i + 1) });
     return h('div', { class: 'rw-pass' }, h('div', { class: 'row' }, note, h('button', { class: 'btn quiet sm', type: 'button', onclick: () => {
       if (!note.value.trim()) return toast('Write a few words about what you did.');
       w.pass[i] = { ok: false, self: true, note: note.value.trim(), by: String(p.who || '').split(' ')[0], at: new Date().toISOString() };
-      A.save(); toast('Sent for sign-off. The owner checks it against the record.'); A.route(); } }, 'I did it alone')));
+      A.save(); toast('Sent for sign-off. The owner checks it against the record.'); A.route(); } }, 'I did Day ' + (i + 1) + ' alone')));
   }
   function passForm(p, i) {
     const w = wk(p), rec = w.pass[i] || {}, d = DAYS[i];
@@ -305,7 +354,7 @@
       h('p', { class: 'rw-head' }, sc.solo ? '✅ Ran the store alone' : '⏳ Solo day not passed yet'),
       h('table', { class: 'rw-score' }, h('tbody', null, sc.rows.map(r => h('tr', null, h('th', { scope: 'row' }, r.t), h('td', null, r.v),
         h('td', null, r.pct == null ? '' : h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.round(100 * r.pct) + '%' }))))))),
-      h('p', { class: 'small muted' }, 'The grade averages the scored rows. There is no ranking against other people: the only race is against needing the owner. ',
+      h('p', { class: 'small muted' }, 'The grade averages the scored rows. There is no ranking against other people. Questions never lower the grade on days 1 to 5, and questions about money or safety never do. ',
         sc.rows.find(r => r.k === 'calls').note));
   }
   function rooms(p) {
@@ -327,11 +376,11 @@
           n: 24.78, hint: ['june', 'Add the two prices ($23.49), then add 5.5% of that. Round to the nearest cent.'],
           learn: '$23.49 plus $1.29 tax is $24.78. When the register shows something far off, stop and check before you take the money.' },
         { t: 'Make change', q: 'They hand you a $20 and a $20. The total is $24.78. How much change do they get?',
-          n: 15.22, hint: ['june', 'What they gave you, minus the total. The register shows it too; say it out loud.'],
+          n: 15.22, hint: ['june', 'What they gave you, minus the total. The register shows it too: say it, or point to it on the screen.'],
           learn: '$15.22. Leave their two twenties on top of the drawer until the change is in their hand, so there is never an argument about what they gave you.' },
-        { t: 'Count it back', q: 'Tap the steps of a cash sale in order.', order: ['Say the total out loud', 'Say what they gave you, and keep it on top of the drawer', 'Count the change into their hand', 'Put their bills in the drawer and close it'],
+        { t: 'Count it back', q: 'Tap the steps of a cash sale in order.', order: ['Say or show the total', 'Say or show what they gave you, and keep it on top of the drawer', 'Count the change into their hand', 'Put their bills in the drawer and close it'],
           hint: ['june', 'Their money stays out where you both can see it until the change is counted back.'],
-          learn: 'Saying it out loud and keeping their bills on top is how a careful cashier never comes up short.' },
+          learn: 'Saying or showing the amounts and keeping their bills on top is how a careful cashier never comes up short.' },
         { t: 'The change trick', q: 'Someone buys a $2 bookmark with a $100 bill, then asks for some of it in different bills, then changes their mind again while your drawer is open.',
           a: ['Finish one thing at a time: give the change, close the drawer, then start any swap fresh', 'Keep swapping bills to be helpful', 'Hand them the drawer tray to pick what they need', 'Give back their $100 and let them keep the bookmark'],
           hint: ['roscoe', 'Confusion is the trick. One transaction, drawer closed, then the next.'],
@@ -359,36 +408,95 @@
           hint: ['roscoe', 'Money, then doors, then alarm. Lock the money up before anyone could walk in on it.'],
           learn: 'Money first so it\'s never out with the door unlocked; the alarm last so you don\'t set it off yourself.' },
       ] },
+    // Round 11: the right answer was always the longest, and "Not quite" showed the right answer's reason, not why
+    // the pick fell short. Now each choice has its own reason (why, same order as a), choices are about the same
+    // length, and the right one (first in data) is shuffled on screen.
     whatifs: { t: 'What-ifs', ic: '⚡', story: 'Five things go wrong on a normal Tuesday. The store already decided most of the answers. Pick what you\'d do.',
       locks: [
-        { t: 'The short drawer', q: 'You count out and you\'re $7 short.', a: ['Count again slowly (with someone if anyone is there), then log it with a note', 'Put in $7 of your own money so the drawer matches and nobody has to worry', 'Check the register\'s cash sales total first, then just write the $7 short in the count and leave the note box empty', 'Take $7 out of tomorrow\'s float so tonight balances, and tell the owner in the morning'],
+        { t: 'The short drawer', q: 'You count out and you\'re $7 short.',
+          a: ['Count again slowly, then log the $7 short with a note', 'Put in $7 of your own money so the drawer matches tonight', 'Take $7 from tomorrow\'s float so tonight\'s count balances', 'Leave it, since $7 is small and drawers even out by Friday'],
+          why: ['A recount catches most mistakes, and an honest note lets the owner spot a pattern. Being short is fixable; hiding it is the problem.',
+            'This hides the mistake, so nobody learns where the $7 went. You never pay for the store\'s drawer.',
+            'This moves the hole to tomorrow and makes two counts wrong instead of one.',
+            'Drawers don\'t fix themselves. Even a small short gets logged, so a pattern can be found.'],
           learn: 'Mistakes happen and get fixed; hiding them is the problem. A note today saves an argument next month.' },
-        { t: 'The order that isn\'t there', q: 'A customer says their order should be in. You can\'t find it.', a: ['Look them up on Customer pickup, then promise a call by a set time and tell the owner', 'Tell them it\'s probably arriving tomorrow, since most orders take about a week', 'Offer to reorder it right now so it\'s definitely coming', 'Tell them it must have been lost in the mail and reorder it'],
+        { t: 'The order that isn\'t there', q: 'A customer says their order should be in. You can\'t find it.',
+          a: ['Look them up on Customer pickup, then promise a call by a set time', 'Say it\'s probably coming tomorrow, since most orders take a week', 'Reorder it right away so it\'s coming, and tell them it\'s sorted', 'Tell them it was likely lost in the mail and to come back next week'],
+          why: ['The record shows if it came in. Most "lost" orders are on the receiving table, and a set time to call keeps their trust while you look. Tell the owner if it is really missing.',
+            'That\'s a guess. If it\'s wrong, they come back for nothing and trust the store less.',
+            'It may be sitting on the receiving table already. Look first, or the store pays for two.',
+            'That blames the mail without checking. Look it up first; it\'s often already here.'],
           learn: 'Most "lost" orders are on the receiving table. A set time to call back keeps their trust while you look.' },
-        { t: 'The pocket', q: 'You think someone just put something in their pocket.', a: ['Stay friendly, offer help near them, note what you saw, tell the owner', 'Ask them politely to empty their pockets before they leave', 'Quietly stand by the door so they know you saw', 'Follow them outside to get the store\'s description of the car'],
+        { t: 'The pocket', q: 'You think someone just put something in their pocket.',
+          a: ['Stay friendly, offer help near them, note what you saw, tell the owner', 'Ask them politely to empty their pockets before they leave the store', 'Stand in front of the door so they can\'t leave without paying', 'Follow them out to their car and write down the license plate'],
+          why: ['Friendly attention stops most theft, and a note gives the owner what they need to decide what\'s next.',
+            'You might be wrong, and staff can\'t search anyone. Accusing a customer can turn ugly fast.',
+            'Blocking the door can start a fight and is a legal risk. Let them go and write it down.',
+            'Chasing puts you at risk and leaves the store alone. Nothing on the shelf is worth you getting hurt.'],
           learn: 'Friendly attention stops most theft. Never block, accuse or chase: nothing on the shelf is worth you getting hurt.' },
-        { t: 'Lights out', q: 'The power goes out in the middle of the afternoon.', a: ['Keep everyone calm and safe, take cash sales on paper, message the owner', 'Ask everyone to leave, lock up and go home: nobody can buy anything', 'Take card numbers on paper and run them when the power is back', 'Keep selling on the card reader: it has a battery and will catch up'],
+        { t: 'Lights out', q: 'The power goes out in the middle of the afternoon.',
+          a: ['Keep everyone calm and safe, take cash sales on paper, message the owner', 'Ask everyone to leave, lock up and go home, since nobody can buy anything', 'Write down card numbers on paper and run them when the power is back', 'Keep taking cards on the reader: it has a battery and will catch up later'],
+          why: ['Safety first, then a paper record so no sale is lost, then the owner. If it gets dark or unsafe, close and say so.',
+            'Not first: if it\'s light and safe, the store can stay open for cash. Close only if it isn\'t safe, and tell the owner.',
+            'Never write card numbers down. It breaks the card rules and puts the customer\'s money at risk.',
+            'Without internet the card can\'t be checked. If it\'s declined later, the store loses the sale. Cash on paper is safe.'],
           learn: 'Safety, then a paper record so no sale is lost, then the owner. The emergency page says who else to call.' },
-        { t: 'Over your limit', q: 'An upset customer wants a refund that\'s over the amount you\'re allowed to give.', a: ['Listen, say what you can do now, and use "Need a decision?" for the rest', 'Give the full refund: one upset customer costs more than the money', 'Explain kindly that the store policy doesn\'t allow it, and offer store credit for the full amount', 'Tell them the owner will call, and give nothing until then'],
+        { t: 'Over your limit', q: 'An upset customer wants a refund that\'s over the amount you\'re allowed to give.',
+          a: ['Listen first, then send it to the owner on "Need a decision?" with their number', 'Give the full refund anyway: one upset customer costs more than the money', 'Say kindly the policy won\'t allow it, and offer store credit for all of it', 'Tell them nothing can be done today and they should come back another time'],
+          why: ['The customer feels heard, the owner makes the call that is theirs, and with a number to call they hear back.',
+            'Your limit is the owner\'s answer, already given. Going past it makes a call that is theirs to make.',
+            'Store credit for the full amount is still over your limit, and saying no decides for the owner.',
+            'That sends them away upset with no plan. Take their number and get the owner\'s answer.'],
           learn: 'Listening first takes the heat out. Your limit is the owner\'s answer, already given; the rest goes to them, with the customer\'s number.' },
       ] },
   };
   // Shuffle that is the same for a given room + lock (so the right answer isn't always first, and tests stay stable).
   const mix = (arr, seed) => arr.map((x, i) => [x, Math.sin(seed * 97 + i * 31) * 1e4 % 1]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+  // Rooms in progress survive a reload or a closed tab for a few hours (round 18, zv106: a reload sent What-ifs back to
+  // 1 of 5). Council r22: kept per person (a shared tablet doesn't resume someone else's run), 4-hour limit, dropped if
+  // the questions change, and a resumed room says so with a "Start fresh" button. Answers already seen stay locked.
+  const RUNKEY = 'ss-rooms-run', RUNMS = 4 * 36e5, who = () => { try { return String(A.me() || ''); } catch (e) { return ''; } };
+  const ver = id => ROOMS[id] ? ROOMS[id].locks.length + ':' + ROOMS[id].locks.map(l => l.t).join('|') : '';
   const run = {};
+  let runWho = null;
+  const readAll = () => { try { const o = JSON.parse(localStorage.getItem(RUNKEY) || '{}'); return o && typeof o === 'object' && !o.who ? o : {}; } catch (e) { return {}; } };
+  const loadRun = () => { const me = who(); if (runWho === me) return; runWho = me; for (const k in run) delete run[k];
+    const mine = readAll()[me] || {}, now = Date.now();
+    for (const k in mine) { const g = mine[k];
+      if (g && typeof g.i === 'number' && g.answered && g.start && now - g.start < RUNMS && g.ver === ver(k)) { g.resumed = g.i > 0 || Object.keys(g.answered).length > 0; run[k] = g; } } };
+  const saveRun = () => { const all = readAll(), now = Date.now(); all[runWho] = run;
+    for (const n in all) if (!Object.values(all[n] || {}).some(g => g && now - g.start < RUNMS)) delete all[n];
+    try { localStorage.setItem(RUNKEY, JSON.stringify(all)); } catch (e) { /* private mode: keep it in memory */ } };
   function roomView(v) {
     const id = A.param() || 'closing', room = ROOMS[id]; if (!room) return A.go('runweek');
     // A finished game stays on its results for a few minutes: any redraw used to start it over at 1 of 5 ("0 of 0").
-    const g = run[id] = run[id] && (!run[id].won || Date.now() - run[id].wonAt < 5 * 60000) ? run[id] : { i: 0, stars: 5, right: 0, start: Date.now(), hints: {}, picked: [], answered: {} };
+    loadRun();
+    const g = run[id] = run[id] && (!run[id].won || Date.now() - run[id].wonAt < 5 * 60000) ? run[id] : { i: 0, stars: 5, right: 0, start: Date.now(), hints: {}, picked: [], answered: {}, ver: ver(id) };
+    saveRun();
     const p = myWeek();
     v.append(head('Practice room', room.ic + ' ' + room.t, room.story));
-    v.append(h('p', { class: 'small muted' }, 'Made-up numbers, nothing real changes. ' + (id !== 'whatifs' ? 'Stars: ' + '★'.repeat(g.stars) + '☆'.repeat(5 - g.stars) + ' · a hint costs one.' : 'Right so far: ' + g.right + ' of ' + Object.keys(g.answered).length + '.')));
+    v.append(h('p', { class: 'small muted' }, 'Made-up numbers, nothing real changes. ' + (id !== 'whatifs' ? 'Stars: ' + '★'.repeat(g.stars) + '☆'.repeat(5 - g.stars) + ' · a hint costs one.' : 'Right so far: ' + g.right + ' of ' + Object.keys(g.answered).length + '.')), ...(g.won && p ? [h('p', null, h('span', { class: 'chip calm rw-saved' }, '✓ Score saved to your week'))] : []));
+    if (g.resumed && !g.won) v.append(h('p', { class: 'small rw-resumed' }, 'Picked up where you left off. ',
+      h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { delete run[id]; A.route(); } }, 'Start fresh')));
     if (g.i >= room.locks.length) return finish(v, id, room, g, p);
-    const L = room.locks[g.i], card = h('div', { class: 'card rw-lock' }, h('span', { class: 'eyebrow' }, (id === 'closing' ? 'Lock ' : id === 'sale' ? 'Step ' : 'What-if ') + (g.i + 1) + ' of ' + room.locks.length), h('h2', null, L.t), h('p', null, L.q));
+    const L = room.locks[g.i], card = h('div', { class: 'card rw-lock', role: 'group', 'aria-live': 'polite' }, h('span', { class: 'eyebrow' }, (id === 'closing' ? 'Lock ' : id === 'sale' ? 'Step ' : 'What-if ') + (g.i + 1) + ' of ' + room.locks.length), h('h2', { tabindex: '-1', class: 'rw-q' }, L.t), h('p', null, L.q));
     const done = g.answered[g.i];
-    const next = () => { g.i++; A.route(); };
-    const reveal = good => { g.answered[g.i] = good ? 'right' : 'wrong'; if (good) g.right++; A.route(); };
-    if (done) {
+    // Round 16 (zv92, zv95 on 320px, council r15): the next question opened off-screen; bring it to the top, once.
+    const next = () => { g.i++; A.route(); setTimeout(() => { const q = document.querySelector('main .rw-lock .rw-q, main .rw-win h2'); if (!q) return;
+      q.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); q.focus({ preventScroll: true }); }, 30); };
+    const reveal = good => { g.answered[g.i] = good ? 'right' : 'wrong'; if (good) g.right++; if (g.i + 1 >= room.locks.length && (good || id === 'whatifs')) keep(id, g, p); A.route(); };
+    const picks = g.pick = g.pick || {};
+    if (done && L.why) {
+      // Round 11 (zv62): the choices stay on screen after a pick, marked, each with its own reason.
+      const mine = picks[g.i], best = L.a[0];
+      card.append(h('ul', { class: 'rw-choices rw-marked' }, mix(L.a, g.i + 7).map(x => h('li', { class: x === best ? 'rw-best' : x === mine ? 'rw-mine' : null },
+        x === mine || x === best ? h('div', { class: 'rw-tags' }, x === mine ? h('span', { class: 'chip' + (x === best ? ' calm' : ' amber') }, 'Your pick') : null,
+          x === best ? h('span', { class: 'chip calm' }, 'Best answer') : null) : null, h('span', null, x)))),
+        h('div', { class: 'msg' + (done === 'right' ? '' : ' err') }, done === 'right' ? h('p', null, '✓ Right. ' + L.why[0])
+          : [h('p', null, h('b', null, 'Not quite. '), mine && L.a.includes(mine) ? L.why[L.a.indexOf(mine)] : ''), h('p', null, h('b', null, 'Best answer: '), L.why[0])]),
+        h('p', { class: 'small muted' }, L.learn),
+        h('button', { class: 'btn', type: 'button', onclick: next }, g.i + 1 < room.locks.length ? 'Next' : 'Finish'));
+    } else if (done) {
       card.append(h('div', { class: 'msg' + (done === 'right' ? '' : ' err') }, done === 'right' ? '✓ ' + (id === 'closing' ? 'Unlocked. ' : 'Right. ') : 'Not quite. ', L.learn),
         h('button', { class: 'btn', type: 'button', onclick: next }, g.i + 1 < room.locks.length ? 'Next' : 'Finish'));
     } else if (L.n != null) {
@@ -404,13 +512,15 @@
           else { picked.length = 0; toast('Not that one yet. Start over from the first step.'); A.route(); } } }, x))));
     } else {
       card.append(h('div', { class: 'rw-choices' }, mix(L.a, g.i + (id === 'closing' ? 1 : 7)).map(x => h('button', { class: 'btn ghost', type: 'button', onclick: () => {
-        if (x === L.a[0]) reveal(true); else if (id !== 'whatifs') toast('Not quite. Try again, or take a hint.'); else reveal(false); } }, x))));
+        picks[g.i] = x; if (x === L.a[0]) reveal(true); else if (id !== 'whatifs') toast('Not quite. Try again, or take a hint.'); else reveal(false); } }, x))));
     }
     if (!done && L.hint) card.append(g.hints[g.i] ? mentor(L.hint[0], L.hint[1])
       : h('button', { class: 'btn quiet sm', type: 'button', onclick: () => { g.hints[g.i] = true; g.stars = Math.max(1, g.stars - 1); A.route(); } }, '💡 Hint from ' + WHO[L.hint[0]] + ' (costs a star)'));
     v.append(card);
   }
-  function finish(v, id, room, g, p) {
+  // Record a finished room in the week. Called when the last answer is in, not only on Finish (round 14, zv90: "5 of 5"
+  // on screen, but the scorecard said "What-ifs not tried" because Finish was never tapped).
+  function keep(id, g, p) {
     const secs = Math.round((Date.now() - g.start) / 1000), best = id !== 'whatifs' ? g.stars : g.right;
     const fresh = !g.won;
     if (fresh) { g.won = true; g.wonAt = Date.now(); g.secs = secs; }
@@ -420,6 +530,9 @@
       if (fresh || !(r.best >= best) || !r.at || Date.parse(r.at) < g.wonAt - 1000) {
         if (fresh || !r.at || Date.parse(r.at) < g.wonAt - 1000) { r.at = new Date(g.wonAt).toISOString(); r.tries = (r.tries || 0) + 1; }
         r.best = Math.max(r.best || 0, best); r.secs = r.secs ? Math.min(r.secs, g.secs) : g.secs; A.save(); } }
+  }
+  function finish(v, id, room, g, p) {
+    keep(id, g, p);
     const mins = Math.floor(g.secs / 60) + ':' + String(g.secs % 60).padStart(2, '0');
     v.append(h('div', { class: 'card rw-win' + (id === 'closing' ? ' rw-dark' : '') }, h('h2', null, id === 'closing' ? '🌙 Lights out.' : id === 'sale' ? '🧾 First sale, done right.' : (g.right >= 4 ? '⚡ Handled.' : '⚡ Good practice.')),
       h('p', null, id === 'sale' ? 'Right total, right change, counted back so nobody can argue, a scam stopped and a return handled kindly. The real register\'s buttons are on the store\'s register guide; the thinking is the same.' : id === 'closing' ? 'The drawer\'s right, Lori gets her call, the reorder makes money, everyone\'s safe and the alarm is set. The store is ready for tomorrow.'
@@ -485,5 +598,9 @@
   // Home's "Do this next" card offers it too (round 3: four of four bots only found it on the challenge page).
   const askHere = near => { const p = myWeek(); if (p) askBox(near.closest('main') || document.body, p, near); };
   const logAsk = (why, gap) => { const p = myWeek(); if (p) ask(p, why, gap); }; // I need the owner (frontdesk.js) counts here too
-  A.runWeek = { DAYS, ROOMS, score, passed, wk, myWeek, askHere, logAsk };
+  // Everything that puts a question on the owner's list (Ask, Something else, I need the owner) counts once too.
+  if (A.knowAsk && !A.knowAsk.week) { const kAsk = A.knowAsk; A.knowAsk = (q, ...r) => { const out = kAsk(q, ...r); logAsk(q); return out; }; A.knowAsk.week = true; }
+  // Day 5 "Read today's numbers" ticks itself when the numbers are passed on from the count-out (round 20, zv113, zv108).
+  const tickJob = id => { const p = myWeek(); if (p) { p.done = p.done || {}; if (!p.done[id]) { p.done[id] = new Date().toISOString(); A.save(); } } };
+  A.runWeek = { DAYS, ROOMS, score, passed, wk, myWeek, askHere, logAsk, tickJob, drawerStats };
 })();

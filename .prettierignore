@@ -133,3 +133,6 @@ mobile/ios/
 !tools/emote-prompt.js
 !tools/guide-sources.js
 !tools/make-art.mjs
+
+# Shopify app (built by its own toolchain)
+shopify-app/package.json

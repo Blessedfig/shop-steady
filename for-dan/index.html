@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Downtown Stube, for Dan</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Downtown Stube: an app that teaches anyone to run a small shop, and how it is built with Claude.">
+<link rel="icon" type="image/png" href="../app/icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101a15);--ink:light-dark(#18221d,#eef1ec);--soft:light-dark(#4b5a52,#b6c2bb);--pine:#1d3b2e;--pine2:#264d3c;--mustard:#f2c14e;--brandy:#b8501f;--hot:light-dark(#b8501f,#f2c14e);--line:light-dark(#dfe5e0,#2c3a33);--tint:light-dark(#f3f6f3,#16231c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:"Zilla Slab",Georgia,serif;line-height:1.08;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:10px}
+h3{font-size:20px;margin-bottom:6px}
+p{margin:0 0 10px}
+a{color:inherit}
+img{max-width:100%;display:block}
+ul,ol{margin:0;padding-left:20px}
+li{margin-bottom:6px}
+.band{padding:clamp(36px,5vw,64px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.lede{font-size:19px;color:var(--soft);max-width:64ch}
+.tint{background:var(--tint)}
+.src{font-size:14px;color:var(--soft)}
+nav{background:var(--pine);border-bottom:1px solid #2f5a47}
+nav .wrap{display:flex;gap:2px;overflow-x:auto;padding:0 max(5vw,16px)}
+nav a{flex:none;color:#e8eee8;text-decoration:none;font-weight:600;font-size:15px;padding:14px 10px}
+nav a:hover,nav a:focus-visible{color:var(--mustard)}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:5}}
+.hero{background:var(--pine);color:#f5f1e6;padding-top:clamp(28px,4vw,48px)}
+.hero .top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(34px,4.6vw,52px);color:#fff}
+.hero .lede{color:#d9e2d8;margin-top:14px}
+.note{background:#f7ecd0;color:#2a2516;border-radius:12px;padding:16px 18px;margin-bottom:22px;font-size:17px;max-width:58ch;transform:rotate(-.6deg);box-shadow:0 3px 0 #0d1f17}
+.note p{margin:0}
+.note .sig{font-family:"Zilla Slab",Georgia,serif;font-weight:700;margin-top:8px;color:var(--brandy)}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;max-width:480px;justify-self:center;width:100%}
+.pair .dev:last-child{margin-top:44px}
+.dev{background:#0f1712;border-radius:30px;padding:8px;box-shadow:0 18px 40px #0008}
+.dev img{border-radius:23px;width:100%}
+.cap{font-size:14px;color:#c9d5cc;margin-top:12px;grid-column:1/-1}
+.pillars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:34px}
+.pillar{background:var(--pine2);border-radius:12px;padding:18px 18px 12px}
+.pillar h3{color:var(--mustard)}
+.pillar ul{color:#e3eae3;font-size:16px}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:22px}
+.card{display:grid;grid-template-rows:auto 1fr;gap:12px;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--bg)}
+.shot{border-radius:12px;border:4px solid #15211b;background:#15211b;aspect-ratio:5/6;overflow:hidden}
+.shot img{width:100%;height:100%;object-fit:cover;object-position:top}
+.card h3{font-size:18px;margin:0 0 4px}
+.card p{font-size:15.5px;color:var(--soft);margin:0}
+.castrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(20px,3vw,40px);align-items:center;margin-top:30px}
+.castrow img{border-radius:14px;width:100%}
+.ai{background:var(--pine);color:#eef1ec}
+.ai .lede{color:#c9d5cc}
+.how{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:24px}
+.h{background:var(--pine2);border-radius:12px;padding:18px;color:#dfe7df;font-size:16px}
+.h h3{color:var(--mustard)}
+.h b{color:#fff}
+.x{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;align-items:end;height:120px;margin:14px 0 6px}
+.grade div{background:#1a3327;border-radius:4px 4px 0 0;position:relative}
+.grade div s{position:absolute;inset:auto 0 0 0;background:var(--mustard);border-radius:4px 4px 0 0;text-decoration:none}
+.glab{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;font-size:13px;color:#c9d5cc;text-align:center}
+.status{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:22px}
+.st{border-top:4px solid var(--line);padding-top:12px}
+.st.on{border-color:var(--pine2)}
+.st.soon{border-color:var(--mustard)}
+.st.not{border-color:var(--brandy)}
+.st h3{font-size:19px}
+.st ul{font-size:16px;color:var(--soft)}
+.ask{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);margin-top:22px;align-items:start}
+.demo{background:var(--pine);color:#eef1ec;border-radius:14px;padding:22px}
+.demo h3{color:var(--mustard);font-size:24px}
+.demo a{color:#fff;font-weight:700;word-break:break-all}
+.demo ol{color:#dfe7df;margin-top:10px}
+.asks h3{color:var(--hot)}
+.asks li{margin-bottom:12px}
+footer{padding:28px max(5vw,16px);background:var(--pine);color:#c9d5cc;font-size:15px}
+@media(max-width:900px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.status{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:780px){.hero .top,.castrow,.ask,.how{grid-template-columns:minmax(0,1fr)}.pillars{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.cards{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}.card{flex:0 0 78%;scroll-snap-align:start}}
+</style>
+</head>
+<body>
+<nav aria-label="Sections"><div class="wrap">
+<a href="#what">What it is</a><a href="#screens">Screens</a><a href="#built">How it's built</a><a href="#status">Where it stands</a><a href="#try">Try it</a><a href="Downtown-Stube-for-Dan.pdf">PDF</a>
+</div></nav>
+
+<header class="hero band">
+<div class="wrap top">
+  <div>
+    <div class="note"><p>Dan, you've seen me behind the counter tapping away on this for a few weeks. Here's what it actually is, and how I'm building it with Claude. You're the person I most wanted to show the AI side to.</p><p class="sig">Christian, The Blessed Fig Tree</p></div>
+    <h1>A shop you could hand to anyone.</h1>
+    <p class="lede">Downtown Stube is an app for small shops that teaches whoever is holding it how to run the place: the counter, the ordering, the money, the hiring. I'm building it inside my own bookstore, on my real store, one problem at a time.</p>
+  </div>
+  <div class="pair">
+    <div class="dev"><img src="img/hero-today.jpg" alt="The Today screen: yesterday's sales, the next thing to set up, and what needs the owner"></div>
+    <div class="dev"><img src="img/hero-ripple.jpg" alt="The hiring calculator: wage and hours sliders with the full monthly cost"></div>
+    <p class="cap">Screens from the app's next update: the morning view, and "can I afford to hire?" The live demo is a slightly older version.</p>
+  </div>
+</div>
+<div class="wrap pillars" id="what">
+  <div class="pillar"><h3>It teaches as you go</h3><ul><li>Short lessons right where the work is, only what you need that minute</li><li>New mode holds your hand; Expert mode gets out of the way but keeps a "?" on every screen</li><li>A small sitcom cast acts out the mistakes so you don't have to make them</li></ul></div>
+  <div class="pillar"><h3>It runs the back room</h3><ul><li>Connects to Shopify POS: sales, stock, customers</li><li>Reorders, special orders, a buying budget, a time clock tied to each person</li><li>Every money decision has sliders that show the hidden costs: taxes, write-offs, break-even</li></ul></div>
+  <div class="pillar"><h3>It keeps what the owner knows</h3><ul><li>The know-how that lives in one person's head gets written down, screen by screen</li><li>A "could it run without you?" checkup</li><li>A hand-over plan for a new manager, a family member, or a buyer, with records tidy enough to show a lender</li></ul></div>
+</div>
+</header>
+
+<section class="band" id="screens">
+<div class="wrap">
+  <h2>Why I'm making it</h2>
+  <p class="lede">Big stores have trained managers and experts on call. A small shop has the owner, who learned it the hard way, and a new hire who learns by guessing. Most owners can't afford a consultant, an accountant on retainer, and a manager. I want the app to carry that knowledge so a newcomer can do the job well in days, and so the owner can take a day off. The headline I keep coming back to: <b>keep the manager's job, lose the manager's paperwork.</b></p>
+  <div class="cards">
+    <div class="card"><div class="shot"><img src="img/ramp.jpg" alt="First days plan for a new hire" loading="lazy"></div><div><h3>A new hire's first days</h3><p>A few short jobs a day, each with the reason it matters to them.</p></div></div>
+    <div class="card"><div class="shot"><img src="img/clock.jpg" alt="Clock in screen" loading="lazy"></div><div><h3>Clock in</h3><p>A PIN on the store tablet or one tap on their phone. Hours land in the owner's timesheet.</p></div></div>
+    <div class="card"><div class="shot"><img src="img/wantbook.jpg" alt="Order a book for a customer" loading="lazy"></div><div><h3>"Can you get me this book?"</h3><p>Ask when they need it, compare suppliers, quote a price that keeps the margin.</p></div></div>
+    <div class="card"><div class="shot"><img src="img/handoff.jpg" alt="Note for the next shift" loading="lazy"></div><div><h3>Leave a note for the next shift</h3><p>What's unfinished and what was promised to whom, so nobody gets called on their day off.</p></div></div>
+  </div>
+  <div class="castrow">
+    <img src="img/cast.jpg" alt="The cast: Walt the owner, Sam the new hire, June the tech-minded entrepreneur, and three mentors" loading="lazy">
+    <div><h3>The cast that teaches it</h3><p>Walt is a small-town owner whose store lives in his head. Sam is a big-hearted new hire who fumbles and grows. June gets people to actually use the thing. Three mentors pass down what they know: an MBA who goes by the book, an old entrepreneur with stories, and a lawyer who knows exactly where the lines are and why the long game wins. Each one's flaw is something the app is meant to fix.</p><p class="src">Art is made with ChatGPT from locked style and character sheets, and every picture is checked by hand before it's used.</p></div>
+  </div>
+  <p class="src" style="margin-top:22px">Pricing plan: one flat fee per store, never per person. The price isn't set yet.</p>
+</div>
+</section>
+
+<section class="band ai" id="built">
+<div class="wrap">
+  <h2>How it's built: mostly Claude</h2>
+  <p class="lede">You already use Claude, so here's the setup. I describe what the store needs; Claude Code writes the code and opens pull requests; I check what each change does and merge. Every pull request runs automatic checks first: syntax, accessibility (axe), a phone-and-desktop click-through of every screen, and feature tests. Since November 27 that's over 140 pull requests. The stack is plain: a JavaScript web app on GitHub Pages, with Supabase (Postgres, sign-in, edge functions) behind it. The parts I'd most like your take on:</p>
+  <div class="how">
+    <div class="h"><h3>Bots that play new employees</h3><p><i>Think of it as dropping a fresh recruit into the dungeon on floor one with no tutorial. Do they survive the shift?</i></p><p>Instead of guessing whether it's easy, I run rounds of Claude agents, each playing a made-up new hire with no training: a 16-year-old on a first job, a retiree, someone bilingual in Hmong or Spanish, someone color-blind, someone in a holiday rush. Each one drives the real app in a browser against its own throwaway test database, and a surprise gets thrown in, like a $100 bill for a $4 sale. Every round uses new people.</p>
+      <p><b>How it's scored:</b> each agent rates five things from 1 to 10 (easy to figure out, teaches by doing, feels good, never a dead end, trust with my data) and says whether it could run the store alone. A fixed rubric turns that into a letter grade, from F to A+.</p><p><b>Latest round (8 agents): D+.</b> Average 6.8 out of 10; 2 of 8 said they could run the store alone. The round before was a D-. I fix what stopped them and send in new people.</p>
+      <p class="src" style="color:#c9d5cc">These are AI ratings, and agents aren't people, so this is a filter for confusing screens, not proof. A real new hire is the next test.</p>
+    </div>
+    <div class="h"><h3>A council of AIs, as a Claude skill</h3><p>For bigger calls the same neutral question goes to Claude, ChatGPT and Gemini. Each one then critiques the others' answers, and a referee round writes up where they agree and differ. It's good for catching one model's blind spots; it isn't a correctness check. It's packaged as a Claude skill, so I can send you a copy.</p></div>
+    <div class="h"><h3>Plug in your own Claude</h3><p>The app runs a remote MCP server. The owner signs in with OAuth, so the assistant's token carries that person's role and sees only what they could see. Read tools return store data. Write tools only create drafts (a note, an order line, an expense) that wait for the owner to tap Accept, and every tool call is logged. Built, not switched on yet.</p></div>
+    <div class="h"><h3>Security and data rules</h3><ul><li>Role limits are enforced by row-level security policies in Postgres, not just hidden on screen; two-step sign-in is available and the owner can require it</li><li>Outside services connect through their official APIs; no passwords for other sites are stored, and nothing is scraped</li><li>Nothing changes the live Shopify store without the owner approving it</li><li>Each screen's "?" explains why it exists and cites its source where there is one; my own experience is labeled as one owner's experience</li></ul></div>
+  </div>
+</div>
+</section>
+
+
+<section class="band" id="status">
+<div class="wrap">
+  <h2>Where it stands, honestly</h2>
+  <div class="status">
+    <div class="st on"><h3>Working today</h3><ul><li>The demo store, no sign-up</li><li>Lessons, checklists, time clock, ordering, money sliders</li><li>Built around my own store's real work</li></ul></div>
+    <div class="st soon"><h3>Next update</h3><ul><li>A big batch of fixes from the bot playtests</li><li>Connect-your-own-AI</li><li>The newer screens pictured on this page</li></ul></div>
+    <div class="st not"><h3>Not proven yet</h3><ul><li>No real new hire has run my store with only the app</li><li>No time-saved number: I haven't measured it, so I won't claim one</li><li>Only tried in a bookstore so far</li></ul></div>
+  </div>
+</div>
+</section>
+
+<section class="band tint" id="try">
+<div class="wrap">
+  <h2>What I'd love from you</h2>
+  <div class="ask">
+    <div class="demo"><h3>Ten minutes in the demo store</h3><p><a href="https://blessedfig.github.io/shop-steady/app/?demo">blessedfig.github.io/shop-steady/app/?demo</a></p><p>Try one or two of these:</p><ol><li>Find out what a 20-hour-a-week hire would really cost each month.</li><li>A customer wants a book that isn't on the shelf by Friday. Quote a price.</li><li>Run the "could it run without you?" checkup.</li><li>Take the insurance lesson and pass its quick check.</li></ol></div>
+    <div class="asks"><h3>Then tell me</h3><ul><li><b>Where you got stuck or confused.</b> That's the most useful thing anyone can give me.</li><li><b>What you'd do differently on the Claude side.</b> I'd like to compare notes on agent tests and MCP, and I can send you the council skill to try. Once the MCP server is switched on, you'd be the first person I'd ask to connect your Claude to the demo store.</li><li><b>Who you know</b> who runs, wants to open, or wants to buy a small shop and might try it.</li></ul><p style="margin-top:14px"><b>Totally optional:</b> if you ever want a printer project, the store could use a few 3D-printed shelf-sign holders. I'd happily trade books for them.</p><p>Or just tell me next time you're in.</p></div>
+  </div>
+</div>
+</section>
+
+<footer><div class="wrap">Downtown Stube is being built at The Blessed Fig Tree, Antigo, Wisconsin. Figures on this page come from the project's own repo and test logs as of December 11, 2026. <a href="Downtown-Stube-for-Dan.pdf">Printable PDF</a> · <a href="../">Downtown Stube site</a></div></footer>
+</body>
+</html>

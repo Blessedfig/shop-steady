@@ -14,6 +14,15 @@
 
   function render(v){
     v.append(head('Your login', 'Sign-in safety', 'Keep the store\'s money, pay and people records safe, even if a password gets out.'));
+    // Round 30 (zv154, council r63): "Turn it off under Sign-in safety" pointed here and there was no switch. First on the
+    // page, signed in or not, whenever this device was marked as a shared tablet (not store mode, which has its own way out).
+    { let marked = false; try { marked = localStorage.getItem('shop-steady-shared') === '1' && !localStorage.getItem('shop-steady-kiosk'); } catch(e){}
+      if (marked){ const c = h('div',{class:'card sharedcard'}, h('h2',null,'This device asks for a PIN'),
+        h('p',null,'It was marked as a shared tablet, so clocking in or out needs a PIN.'),
+        h('p',{class:'small muted'},'Turning it off takes a manager\'s or the owner\'s PIN, so nobody can quietly clock in as someone else.'),
+        // round 31 (council r66): the page redraws so the Stay signed in card agrees; round 32 (council r69): manager or owner PIN
+        h('button',{class:'btn ghost sm sharedoff',type:'button',onclick:() => A.pinOff ? A.pinOff() : null}, 'Stop asking for a PIN on this device'));
+        v.append(c); } }
     if (A.demo || !A.sb){
       v.append(h('div',{class:'card'}, h('h2',null,'Two-step sign-in'),
         h('p',null,'Once you sign in for real, you can add a second step to your login: after your password, a 6-digit code from an app on your phone. Someone who learns your password still can\'t get in without your phone.'),
@@ -100,7 +109,7 @@
             ? 'This is a shared device (store mode, or marked shared), so it signs out after 12 hours without use and the time clock asks for a PIN.'
             : on ? 'On: your own phone or computer stays signed in, even after you close the app. Turn it off on a device other people use.'
                  : 'Off: this device signs out after 12 hours without use.'),
-          helpNew() ? h('p',{class:'small muted'},'On iPhone, the app on your home screen keeps its own sign-in, separate from Safari: sign in once inside it. Two-step sign-in still asks for a code when you sign in fresh.') : null);
+          helpNew() ? h('p',{class:'small muted'},'On iPhone, the app on your home screen keeps its own sign-in, separate from Safari: sign in once inside it. Two-step sign-in still asks for a code when you sign in fresh.') : '');
       };
       drawStay(); v.append(box);
     }

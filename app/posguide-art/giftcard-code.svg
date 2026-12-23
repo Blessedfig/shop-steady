@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 816" width="1024" height="816" font-family="Helvetica, Arial, sans-serif">
+<defs><mask id="m"><rect width="1024" height="768" fill="#fff"/><ellipse cx="264" cy="388" rx="254" ry="42" fill="#000"/></mask></defs>
+<rect width="1024" height="816" fill="#fbf9f3"/><rect x="4" y="4" width="1016" height="760" rx="20" fill="#fdfcf8" stroke="#8a8270" stroke-width="4"/>
+<rect x="24" y="24" width="984" height="52" rx="10" fill="none" stroke="none" stroke-width="2"/><text x="40" y="57" font-size="22" fill="#2b2b2b"  font-weight="400">Add gift card</text>
+<rect x="24" y="120" width="480" height="100" rx="10" fill="#ffffff" stroke="#b9b2a0" stroke-width="2"/><text x="40" y="177" font-size="22" fill="#2b2b2b"  font-weight="400">Physical gift card</text>
+<rect x="528" y="120" width="480" height="100" rx="10" fill="#ffffff" stroke="#b9b2a0" stroke-width="2"/><text x="544" y="177" font-size="22" fill="#2b2b2b"  font-weight="400">Digital gift card</text>
+<rect x="24" y="260" width="984" height="64" rx="10" fill="#ffffff" stroke="#b9b2a0" stroke-width="2"/><text x="40" y="299" font-size="22" fill="#2b2b2b"  font-weight="400">$10   $25   $50   Custom</text>
+<rect x="24" y="360" width="480" height="56" rx="10" fill="#ffffff" stroke="#b9b2a0" stroke-width="2"/><text x="40" y="395" font-size="22" fill="#2b2b2b"  font-weight="400">Enter code</text>
+<rect x="24" y="632" width="984" height="60" rx="10" fill="#1f4d3a" stroke="#b9b2a0" stroke-width="2"/><text x="40" y="669" font-size="22" fill="#ffffff"  font-weight="700">Next</text>
+<rect width="1024" height="768" fill="#1f1f1f" fill-opacity="0.45" mask="url(#m)"/>
+<ellipse cx="264" cy="388" rx="254" ry="42" fill="none" stroke="#d9a21b" stroke-width="8"/>
+<rect x="154" y="294" width="220" height="44" rx="22" fill="#d9a21b" stroke="#1f1f1f" stroke-width="2"/><text x="264" y="324" font-size="24" font-weight="700" text-anchor="middle" fill="#1f1f1f">Tap here</text>
+<text x="16" y="800" font-size="18" fill="#6b6455">Simplified picture of Shopify POS. Your screen may look a little different.</text></svg>

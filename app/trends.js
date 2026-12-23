@@ -292,7 +292,7 @@
         next ? h('div',{class:'msg'}, h('p',{class:'small'}, why + ' Suggested: outside weight ' + cur + ' → ' + next + '.'),
           h('button',{class:'btn sm', type:'button', onclick:() => { if (S().tier !== 'owner') return toast('The owner decides this one.'); t.outsideScale = next; t.scaleLog = (t.scaleLog || []).concat([{at:today(), from:cur, to:next, why}]); A.save(); toast('Outside weight now ' + next); A.route(); }}, 'Use ' + next + ' (owner)'))
           : h('p',{class:'small muted'}, g.n < 8 ? 'Too few calls to suggest a change yet.' : 'No change suggested: both kinds of signal are doing about as well as each other.'),
-        cur !== 1 && S().tier === 'owner' ? h('button',{class:'linkbtn small', type:'button', onclick:() => { t.outsideScale = 1; A.save(); A.route(); }}, 'Back to 1 (as built)') : null);
+        cur !== 1 && S().tier === 'owner' ? h('button',{class:'linkbtn small', type:'button', onclick:() => { t.outsideScale = 1; A.save(); A.route(); }}, 'Back to 1 (as built)') : '');
     };
     box.addEventListener('toggle', () => { if (box.open && !box.dataset.drawn){ box.dataset.drawn = '1'; draw(); } });
     return box;

@@ -74,5 +74,13 @@ begin
   select data into d from public.read_docs(array['shifts']);
   if jsonb_array_length(d -> 'punches' -> 'main') <> 3 then raise exception 'owner should see all punches'; end if;
 end $$;
+-- Round 54 (Dec 20): Business plan, Your building and Get loan-ready are owner-only shared areas; compare and checkup
+-- stay manager-and-owner (rentals.sql used to drop them from the list).
+do $$
+begin
+  if not (public.owner_doc('bizplan') and public.owner_doc('building') and public.owner_doc('loanready') and public.owner_doc('household')) then raise exception 'plan areas must be owner only'; end if;
+  if not (public.private_doc('bizplan') and public.private_doc('building') and public.private_doc('loanready')) then raise exception 'plan areas must be private'; end if;
+  if not (public.private_doc('compare') and public.private_doc('checkup') and public.private_doc('stays')) then raise exception 'compare, checkup and stays must stay private'; end if;
+end $$;
 rollback;
 \echo 'Privacy check passed: Front desk sees no costs, expenses or other people''s hours, and its saves keep them.'

@@ -269,7 +269,7 @@
     if (!isOwner())
       c.append(
         h('p', { class: 'small muted' }, 'The owner approves fixes. You can dismiss ones that are wrong.'),
-        A.myRole === 'owner' || A.demo ? A.needLevel('owner', 'Approving fixes', { inline: true }) : null,
+        A.myRole === 'owner' || A.demo ? A.needLevel('owner', 'Approving fixes', { inline: true }) : '',
       );
     return c;
   }
@@ -658,7 +658,7 @@
         ),
         A.myRole === 'owner' || (A.demo && !isOwner())
           ? A.needLevel('owner', 'Turning rules on or off', { inline: true })
-          : null,
+          : '',
       );
       return c;
     }

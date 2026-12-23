@@ -146,7 +146,7 @@
         v.own && r.best === 'real' ? step('🔁','When you sell the house', $$(r.dep)+'/yr', 'Depreciation you took (or could have) is taxed back at up to 25% when you sell. The simple way has none.', 'bad', 2) : null
       ], visuals:[cmp('Write-off each way', [{l:'Simple ($5/sq ft)', v:r.capS, t:'t-mustard'}, {l:'Real costs', v:r.capR, t:'t-pine'}])],
       learn:['Used ONLY for the business, and regularly. A guest bed or the kids\' homework in the room breaks it.',
-        'It must be your main place of business, or where you regularly do the paperwork, ordering and books when there is no other fixed place to do them. A store owner who does the books at the store usually can\'t also claim a home office.',
+        'It must be your main place of business, or where you regularly do the paperwork, ordering and books without doing a substantial part of that work at another fixed place. Having an office at the store doesn\'t rule it out; doing much of the books there does.',
         'Storing stock at home can count without the "only" rule, if the home is your only fixed business location.',
         'You can switch methods year to year. The simple way can\'t create a carry-forward; the real-cost way can.',
         'Mortgage interest and property tax not used here stay deductible on Schedule A if you itemize.']};
@@ -184,7 +184,7 @@
         step('📓','What the log is worth', $c(r.perMile)+'/mile', 'No log, no write-off: miles rebuilt from memory in April usually don\'t survive an audit.', 'good', 2)
       ], visuals:[cmp('Write-off each way', [{l:'Mileage rate', v:r.std, t:'t-mustard'}, {l:'Real costs', v:r.actual, t:'t-pine'}])],
       learn:['Home to the store is commuting: never business, even with books in the trunk. Store to the bank, post office, supplier or a customer is.',
-        'Use the mileage rate the first year you use a car for business and you can switch to real costs later. Start with real costs and fast depreciation and you are stuck with it for that car.',
+        'Use the mileage rate the first year you use a car for business and you can switch to real costs later. Use real costs the first year and you can\'t switch that car to the per-mile rate later.',
         'Real costs need every receipt and the business share; the mileage rate needs only the log.',
         'A car used 50% or less for business gets only slow depreciation, and big first-year write-offs come back as income if business use later drops to 50% or less.',
         'Bought a NEW U.S.-assembled car for personal use with a loan? Up to '+$$(FAM.carLoanCap)+' a year of its interest is a personal deduction from 2025 to 2028 (income limits apply). That is separate from the business miles.']};

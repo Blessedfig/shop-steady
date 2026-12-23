@@ -220,6 +220,8 @@ h1{font-family:var(--script);font-weight:400;letter-spacing:0}
 .hero-visual .device{margin:-22% 0 0 12%;position:relative;max-width:440px}
 @media (max-width:900px){.hero-visual .device{margin:-18% 0 0 6%;max-width:none}}
 .art.wide{aspect-ratio:3/2}
+.teachfig{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(1.25rem,3vw,2.5rem);align-items:center;margin-top:clamp(2rem,4vw,3rem)}
+@media(max-width:780px){.teachfig{grid-template-columns:minmax(0,1fr)}}
 .steps .art{aspect-ratio:1/1;border-radius:14px;max-width:180px}
 /* Benefits strip */
 .benefits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}

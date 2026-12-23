@@ -612,7 +612,7 @@
           x.choice,
           h('span', { class: 'small muted' }, ' · ' + A.fmtDate(x.decidedAt) + ' by ' + x.decidedBy),
         ),
-        x.reviewAt ? h('p', { class: 'small muted' }, 'Look back on ' + A.fmtDate(x.reviewAt)) : null,
+        x.reviewAt ? h('p', { class: 'small muted' }, 'Look back on ' + A.fmtDate(x.reviewAt)) : '',
       );
       const oc = h(
         'textarea',

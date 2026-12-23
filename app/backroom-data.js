@@ -649,7 +649,7 @@
   // allin.js, keepstock.js and shelf.js add theirs before ramp.js has loaded, so those lines were lost; they're repeated here.
   const HELP = {
     ringup:'Pick cash or card, then follow the steps with the register (Shopify POS) in front of you. Stuck? The last section covers the usual snags.',
-    needowner:'Write the question, tick Needed today if a customer is waiting. It lands on the owner\'s list and the answer comes back in How we do it here.',
+    needowner:'Write the question, tick Needed today if a customer is waiting. It lands on the owner\'s list and the answer comes back under My questions on this page.',
     allin:'Paste vendor emails (ship notices, confirmations, cancellations). The top line tells you if everything is in; below it, only what needs you, with claim dates.',
     expenses:'Take the receipt photo first: the app reads it and fills the form. Check the yellow fields, then Add expense.',
     keepstock:'Set how many of each series to keep. Reorders use these numbers.',
@@ -681,6 +681,9 @@
     ownerpay:'Pay yourself on a schedule and set aside the tax first.',
     payrollsetup:'Set up payroll once: the provider, pay schedule and each person\'s pay.',
     yearend:'What to do before Dec 31 to lower this year\'s taxes, in order.',
+    household:'Your own bare minimum, what you really bring home after tax, a partner\'s side, and how marriage or a child changes it.',
+    socialhub:'Every social account and the website in one spot: what to post, comments to answer, and who on the team may post or answer.',
+    website:'Your store page for customers: hours, address and links from Store facts. No website yet? Start a simple one here.',
     safety:'Turn on two-step sign-in, and require it for everyone.',
     handoff:'Write what the next shift needs to know. They see it when they start.',
     skills:'What you can do alone. Ask a lead to sign off the next one.',
@@ -698,6 +701,7 @@
     vendorbasics:'How wholesale accounts, terms and minimums work, before you fill in a vendor form.',
     govpath:'Pick your kind of business. Do the forms top to bottom; each says what it costs and where to file.',
     ownerexit:'Who owns what on paper. Fix the red lines now, while everyone is still friendly.',
+    okay:'Claude drafted these overnight. Check each one, change a number if it\'s off, then tap OK or No. Nothing happens until you do.',
     connectai:'Connect your own Claude or ChatGPT. It reads at your level, and anything it wants to change waits for you.',
     post:'Take your own photo, write one sentence and one next step. The owner says OK before it goes out.',
     downstairs:'Tap before you go down and say how long. Tap again when you are back up.',
@@ -719,7 +723,7 @@
   };
   B.learnAt = Object.assign(B.learnAt || {}, {rules:['oneboss'], calls:['oneboss','upset'], handbook:['checklist'], knowhow:['checklist','aichats'],
     turnover:['sweep','restroom','sickclean'], units:['chemicals','leaks'], stays:['cash','writeoffs'], lines:['cash','compare'], duties:['records','salestax'],
-    usedin:['buyused','rarebooks'], intake:['rarebooks','buyused'], stack:['buyused'], talk:['wantbook','takeorder'], changeline:['pivot'],
+    usedin:['buyused','rarebooks'], oneoff:['buyused'], intake:['rarebooks','buyused'], stack:['buyused'], talk:['wantbook','takeorder'], changeline:['pivot'],
     pricecheck:['salestax','shrink'], timeback:['checklist'], oldway:['checklist']});
   // After every script has run (a setTimeout here can fire before ramp.js has loaded).
   const addHelp = () => { if (A && A.addScreenTips) A.addScreenTips(HELP); };

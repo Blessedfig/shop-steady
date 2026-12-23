@@ -86,6 +86,8 @@
   async function aiRead(file, vendor) {
     if (A.demo || !A.sb)
       throw new Error('Reading invoices needs you signed in (not the demo). CSV files and scanning work here.');
+    if (A.ai && !A.ai.ready())
+      throw new Error(A.ai.offLine('Reading an invoice') + ' CSV files and scanning work here.'); // fact ai.help
     let body;
     if (/^image\//.test(file.type)) {
       const image = await shrink(file);
@@ -1666,10 +1668,10 @@
               { class: 'small muted' },
               'No credit coming: log the copies under Tax records as damaged stock so the loss is a write-off, or sell them marked down as "hurt books".',
             )
-          : null,
+          : '',
         c.outcome.k === 'replaced'
           ? h('p', { class: 'small muted' }, 'Check the new copies in like any delivery, so your counts go up.')
-          : null,
+          : '',
       );
     return box;
   }

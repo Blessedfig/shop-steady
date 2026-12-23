@@ -1,0 +1,23 @@
+# Downtown Stube as a Shopify app: buttons inside Shopify POS (extensions/) and a page inside Shopify admin (the app URL).
+# Christian, Dec 19 2026: day-to-day work happens in Shopify POS; management lives in our app, opened inside Shopify admin.
+# Fill client_id from the Dev Dashboard app "Downtown Stube" (Settings > Client ID), then: npm install && npx shopify app deploy
+# (see README.md). The backend is the Supabase Edge Function pos-api; nothing here holds a secret.
+client_id = "4e84bbde21553714b495dc1e67cae4a0"
+name = "Downtown Stube"
+application_url = "https://blessedfig.github.io/shop-steady/app/shopify-admin.html"
+embedded = true
+
+[access_scopes]
+# Same as supabase/functions/shopify-auth (that function does the install and keeps the token).
+scopes = "read_products,write_products,read_inventory,write_inventory,read_orders,read_returns,read_locations,read_shopify_payments_accounts,read_shopify_payments_payouts,read_publications,write_publications,read_customers,write_customers,read_discounts,write_discounts"
+
+[webhooks]
+api_version = "2026-10"
+
+[auth]
+redirect_urls = [ "https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/shopify-auth" ]
+
+[pos]
+embedded = true
+
+[build]

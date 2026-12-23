@@ -194,7 +194,7 @@
     const out = h('div',{class:'grid','aria-live':'polite'});
     const ask = () => { const t = q.value.trim(); if (!t) return; const hits = search(t);
       out.replaceChildren(...(hits.length ? hits.map(x => h('a',{class:'item knowhit',href:'#/know/'+x.id}, h('b',null,x.t), h('span',{class:'small muted'}, cut((x.steps || []).join(' '), 120)), placeName(x.where) ? h('span',{class:'small'},'📍 '+placeName(x.where)) : null))
-        : [h('div',{class:'msg'}, 'That one isn\'t written down yet. ', h('button',{class:'btn sm',type:'button',onclick:() => { A.knowAsk(t); out.replaceChildren(h('p',{class:'msg'},'Sent. The owner sees it on Teach your store, and the answer lands here.')); }},'Ask the owner to add it'))])); };
+        : [h('div',{class:'msg'}, 'That one isn\'t written down yet. ', h('button',{class:'btn sm',type:'button',onclick:() => { A.knowAsk(t); out.replaceChildren(h('p',{class:'msg'},'Sent. The owner sees it on Teach your store, and the answer lands here.')); }},'Ask the owner to add it')), (A.readyAnswers && A.readyAnswers(t)) || ''])); }; // round 31 (zv157): readyAnswers gives null when nothing fits
     v.append(h('form',{class:'card grid',onsubmit:e => { e.preventDefault(); ask(); }}, h('label',{class:'f'},'Ask how we do something', h('div',{class:'row'}, q, h('button',{class:'btn',type:'submit'},'Ask'), mic(q))), out));
     // Nothing yet (Christian, Dec 9 2026): one clear way in for the owner, talking first; plain words for everyone else.
     if (!r.length){
@@ -460,7 +460,11 @@
   // For June: every ready item, as one searchable entry (title, steps, where, why).
   A.knowCorpus = () => ready().filter(visibleTo).map(x => ({t:x.t, body:(x.steps || []).join(' ')+(placeName(x.where) ? '\nWhere: '+placeName(x.where) : '')+(x.why ? '\nWhy: '+x.why : ''), href:'#/know/'+x.id, label:'How we do it here'}));
   A.knowMine = () => KH().asks.filter(a => a.site === site() && a.by === me()); // I need the owner: my questions
-  A.knowAsk = q => { KH().asks.unshift({id:'q'+uid(), site:site(), q:String(q).slice(0, 200), by:me(), at:now()}); KH().asks.splice(50); A.save(); };
+  // Round 40 (zv192, zv191, zv181; council r83): the Ask box and I need the owner both land here, so the same question
+  // still waiting from the same person isn't added twice ("TODAY: " counts as the same words).
+  const sameQ = x => String(x || '').replace(/^TODAY: /, '').replace(/[?.!\s]+$/, '').trim().toLowerCase();
+  A.knowAsk = q => { if (KH().asks.some(a => a.site === site() && a.by === me() && !a.done && sameQ(a.q) === sameQ(q) && !/^TODAY: /.test(q))) return false;
+    KH().asks.unshift({id:'q'+uid(), site:site(), q:String(q).slice(0, 1200), by:me(), at:now()}); KH().asks.splice(50); A.save(); };
   // For Today's checklist: the how-to behind a step with the same title.
   A.knowFor = t => { const k = String(t || '').trim().toLowerCase(); const x = k && ready().find(y => y.t.toLowerCase() === k); return x ? '#/know/'+x.id : null; };
   // For "How this store runs": everything taught, by part of the day.
