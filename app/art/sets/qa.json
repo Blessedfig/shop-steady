@@ -2010,5 +2010,233 @@
    "gaze"
   ],
   "note": "Phone stays on the right of the desk as the set plate has it; the long coiled cord crosses the desk (written into the call)."
+ },
+ "sitcom-naming-1": {
+  "date": "2026-12-20",
+  "by": "Claude triple-check (redraw Dec 20: new outside set from 3D model / no clipping)",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-giveaway-1": {
+  "date": "2026-12-20",
+  "by": "Claude triple-check (redraw Dec 20: new outside set from 3D model / no clipping)",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-reviewaunts-1": {
+  "date": "2026-12-20",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-hours-1": {
+  "date": "2026-12-20",
+  "by": "Claude triple-check (redraw Dec 20: new outside set from 3D model / no clipping)",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-salesign-1": {
+  "date": "2026-12-20",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-emaillist-1": {
+  "date": "2026-12-20",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-photos-1": {
+  "date": "2026-12-20",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-hireads-1": {
+  "date": "2026-12-20",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-scamcall-1": {
+  "date": "2026-12-20",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-freetote-1": {
+  "date": "2026-12-20",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-drawer-2": {
+  "date": "2026-12-20",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
+ },
+ "sitcom-aisle-1": {
+  "date": "2026-12-20",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ]
  }
 }
