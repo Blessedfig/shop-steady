@@ -5937,6 +5937,167 @@
      "pose": "sit"
     }
    ]
+  },
+  {
+   "id": "sitcom-whomoney-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Who has the money: on hold",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      552,
+      128
+     ],
+     "face": 180,
+     "does": "behind the counter, slumped forward with one elbow on the counter, the store phone to his ear in one hand, his chin propped on his other hand, his cream mug set down on the counter beside him",
+     "feel": "worn out: eyelids half closed, mouth a flat line",
+     "screen": [
+      0.42,
+      0.74,
+      0.42
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      552,
+      175
+     ],
+     "face": 200,
+     "does": "standing beside him behind the counter, turned toward Walt, one arm raised high with an open palm and all five fingers together, sweeping over and above his head toward the big front window on the left (the shops across the street), not pointing a finger, her other hand on her hip",
+     "feel": "amused: one eyebrow up, closed-mouth smile, no pencil in her hair",
+     "screen": [
+      0.63,
+      0.74,
+      0.36
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-grantreal-1",
+   "set": "den",
+   "cam": "A",
+   "title": "Free money: the letter",
+   "when": "evening, fire lit",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      185,
+      225
+     ],
+     "face": 340,
+     "does": "in wingback L, sitting on the front edge and leaning toward Augustus, holding up one plain blank letter in one hand, his other hand on the chair arm",
+     "feel": "overjoyed: huge open smile, eyebrows high",
+     "screen": [
+      0.36,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "augustus",
+     "at": [
+      455,
+      220
+     ],
+     "face": 200,
+     "does": "sitting back in wingback R by the globe, holding a short glass in one hand, his other hand resting on the chair arm",
+     "feel": "deadpan: flat closed mouth, one eyebrow up, looking at Walt",
+     "screen": [
+      0.72,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-grantapp-1",
+   "set": "margot",
+   "cam": "A",
+   "title": "The application: it just does",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      120,
+      65
+     ],
+     "face": 90,
+     "does": "sitting in her chair behind the walnut desk, holding up one nearly blank sheet of paper in one hand, her other hand flat on the desk",
+     "feel": "patient but firm: closed mouth, one eyebrow up, glasses on, looking at Walt",
+     "screen": [
+      0.36,
+      0.5,
+      0.32
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "walt",
+     "at": [
+      275,
+      235
+     ],
+     "face": 200,
+     "does": "sitting up straight in the front visitor chair, both hands folded on his lap",
+     "feel": "proud of himself: chin up, wide closed-mouth smile",
+     "screen": [
+      0.8,
+      0.86,
+      0.42
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-grantscam-1",
+   "set": "roscoe",
+   "cam": "A",
+   "title": "Fake grant: congratulations",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "roscoe",
+     "at": [
+      170,
+      62
+     ],
+     "face": 160,
+     "does": "sitting behind the glossy desk, one hand over his eyes, his other hand flat on the desk",
+     "feel": "pained: mouth pulled to one side, shoulders dropped",
+     "screen": [
+      0.42,
+      0.6,
+      0.42
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "sam",
+     "at": [
+      250,
+      225
+     ],
+     "face": 20,
+     "does": "standing in front of the desk beside the client chair, holding his phone out toward Roscoe in one hand (we see the back of the phone), his other fist raised in a small cheer",
+     "feel": "thrilled: big open smile, eyebrows high",
+     "screen": [
+      0.7,
+      0.88,
+      0.6
+     ]
+    }
+   ]
   }
  ]
 }

@@ -26,3 +26,13 @@ trustworthy three ways:
 8. Run `node tests/guides-test.js` (needs the app served; see the top of the file) if present, then open one pull
    request titled "Guides re-check (Month YYYY)": a short table of guide, what changed, and what could not be
    confirmed. Nothing is merged without the owner's OK.
+
+## Grants, loans and the people who hand them out (same monthly pass)
+
+1. `app/find-money-data.js`: open each `src` page and confirm the name, phone and email of every person. People change
+   jobs often. Fix what moved, then set `CHECKED`. If a page can't be read, leave the row's facts alone and say so in the
+   pull request. Never fill in a name from a search result or a guess.
+2. `app/opps-data.js`: open each `link`, confirm the amount, who can apply and the deadline, then set `OPPS_CHECKED`.
+   Entries with `est: true` hold last year's dates: swap in this year's and drop `est` once they are posted.
+3. The screens warn owners by themselves when the date is more than 60 days old.
+4. Run `node tests/find-money-test.js`.

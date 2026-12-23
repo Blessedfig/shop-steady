@@ -215,7 +215,7 @@
   // Money that can help with a building.
   const BUILDING_HELP = [
     ['Removing access barriers', 'Tax credit of up to $5,000 a year for small businesses, plus a deduction up to $15,000.', 'ada44'],
-    ['Facade, Main Street and historic programs', 'Many towns and states have facade grants or historic tax credits; check Grants and programs.', null, '#/opps'],
+    ['Facade, Main Street and historic programs', 'Many towns and states have facade grants or historic tax credits; Money near you shows who to call.', null, '#/findmoney'],
     ['Repairs vs improvements on your taxes', 'Repairs are written off now; improvements are depreciated. Log each with its receipt.', null, '#/taxlog']
   ];
 

@@ -2457,5 +2457,85 @@
    "gaze"
   ],
   "note": "Walt by staff picks scowls, aiming the pistol scanner at a book, mug on table; June beside him, tablet under arm, palm up toward the swing door; hands 5 fingers, no pencil, set B matches."
+ },
+ "sitcom-whomoney-1": {
+  "date": "2026-12-22",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Second drawing (the first had June's finger at Walt's head). Walt chin on one hand, phone in the other, cord to the phone; June open palm over his head toward the window, other hand on hip, no pencil; set C matches."
+ },
+ "sitcom-grantreal-1": {
+  "date": "2026-12-22",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Walt on the edge of wingback L, blank letter in one hand, other on the chair arm, huge open smile; Augustus in wingback R by the globe, short glass in one hand, ring hand on the arm, deadpan; set den-A matches."
+ },
+ "sitcom-grantscam-1": {
+  "date": "2026-12-22",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Roscoe behind the desk, one hand over his eyes, the other flat on the desk; Sam beside the client chair holding the phone out, back of the phone to us, other fist up, thrilled; both client chairs; Roscoe's briefcase on the floor; diplomas have blank bars only; set matches."
+ },
+ "sitcom-grantapp-1": {
+  "date": "2026-12-22",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Second drawing (the first left out the rear visitor chair). Margot behind the desk, near-blank sheet in one hand, other flat on the desk, watch under her cuff; Walt in the front chair, hands folded, chin up; both visitor chairs and pillow; set margot-A matches."
  }
 }

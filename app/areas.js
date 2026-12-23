@@ -32,17 +32,17 @@
   const GROUPS = {
     home:   {'Start here':['okay','glance','duties','ramp','handbook','rules','handover'], 'Run the shift':['away','handoff','checklists','kiosk','till','pickup','checkin','out'], 'Coming up':['calendar'], 'Write it down':['notes','ask'], 'This device':['alerts']},
     money:  {'How it\'s going':['week','compare','heading','cashflow','bills','yearend','household'], 'Books and taxes':['books','taxsum','taxlog','expenses','mileage','equipment','records','importrec'],
-             'Loans and owner pay':['bizplan','loanready','loans','ownerpay'], 'Cash':['safe']},
+             'Find money for the store':['findmoney','moneypath','opps','moneyapp'], 'Loans and owner pay':['bizplan','loanready','loans','ownerpay'], 'Cash':['safe']},
     people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payroll','payrollpaid','payrollsetup'],
              'Hiring':['hire'], 'Training and files':['training','skills','independence','hr'], 'Fair and clear':['calls'], 'Quests and bonuses':['quests'], 'Hear from the team':['teamvoice','voicesum']},
     stock:  {'Shelves':['inventory','stack','usedin','oneoff','intake','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['titles','orders','catalogs','pricing','receiving','allin','talk','wantbook','listorder','tobuy','testbuys','orderlog','keepstock','trends','bookmix','buybudget','reinvest','mailwatch'],
              'Vendors':['vendors','vendorsetup'], 'Theft and cameras':['security']},
-    grow:   {'Customers and community':['whois','customers','phone','custvoice','events','impact'], 'Get the word out':['socialhub','website','social','post'], 'Plans':['decide','ripple','opps'], 'Your space':['space','building'], 'More':[]},
+    grow:   {'Customers and community':['whois','customers','phone','custvoice','events','impact'], 'Get the word out':['socialhub','website','social','post'], 'Plans':['decide','ripple'], 'Your space':['space','building'], 'More':[]},
     learn:  {'Lessons':['basics','checkup','stories'], 'Why it works':['why','backing']},
     settings: {'This store':['golive','start','setup','storeway','facts','bizinfo','papers','govpath','modules','logins','access','ownerexit','connectai','safety','scanner'], 'About this app':['credits']}
   };
   // Screens reached by link only, so the right area lights up and the back link goes there.
-  const HIDDEN_AREA = {lesson:'learn', story:'learn', shipment:'stock', decision:'grow', hrfile:'people', hirecand:'people', purchases:'money', course:'people', courseedit:'people', cashtrain:'home', opp:'grow', regular:'grow'};
+  const HIDDEN_AREA = {lesson:'learn', story:'learn', shipment:'stock', decision:'grow', hrfile:'people', hirecand:'people', purchases:'money', course:'people', courseedit:'people', cashtrain:'home', opp:'money', moneyprint:'money', regular:'grow'};
   // Home cards whose module lives elsewhere but belong on Today ("this week's money in one line", who's working, the drawer).
   const MOD_AREA = {weekly:'home', shifts:'home', till:'home', frontdesk:'home'};
   // Screens their module reaches by link only, worth a tile of their own in an area.

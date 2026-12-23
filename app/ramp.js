@@ -110,7 +110,7 @@
       {t:'Money to start', intro:'How much you need, where it comes from, and how to not run out in month three.', tasks:[
         L('cash','Cash flow and a safety cushion','Profitable stores still close when the cash runs out. Here is how to see it coming.',5),
         L('loans','How small-business loans work','What a bank looks for, and the cheaper local money most people never hear about.',5),
-        T('opps','Look for grants and loans','Small towns often set money aside for new downtown stores.','#/opps',15,{visit:true}),
+        T('opps','Look for grants and loans','Small towns often set money aside for new downtown stores.','#/moneypath',15,{visit:true}),
         T('bank','Open a business bank account','Keep the store\'s money apart from yours: it protects you and makes taxes simple.','',30)]},
       {t:'Make it legal', intro:'The paperwork that lets you buy wholesale and collect sales tax. Each guide says exactly where to click.', tasks:[
         L('structure','Pick your business structure','LLC, sole owner or something else: it decides your taxes and what is at risk.',5),
@@ -354,7 +354,7 @@
     till:'Count the drawer at the start and end of your shift. The app does the math.', payroll:'Pay runs come from the time clock. Gusto or QuickBooks Payroll does the taxes.',
     books:'The tax year in one place, tied to Shopify sales.', social:'Draft a post with a photo; the owner says OK; it goes out.',
     rewards:'Points on every sale, rewards customers use at the register.', events:'Log events and partners; the impact report builds itself.',
-    opps:'Grants, loans and credits that fit this store, with deadlines.', ripple:'Move a slider and see every effect a money decision has.',
+    findmoney:'Type your town to see who hands out grants and loans there.', moneypath:'Seven small steps from an idea to the money.', moneyapp:'The questions most grants and loans ask, answered once.', opps:'Grants, loans and credits that fit this store, with deadlines.', ripple:'Move a slider and see every effect a money decision has.',
     quests:'Small jobs worth points and sometimes a bonus.', storeway:'Three answers about how your store talks; every screen follows them.', cwant:'Pick the closest kind of ask and the right screen opens.', calendar:'Everything coming up, on Today and in one list.',
     team:'Add each person, link their login so they clock in with one tap on their phone, and give them a PIN for the store tablet.', clock:'Tap Clock in when you start working. Your pay comes from these times.', timesheets:'Fix missed punches, then export for payroll.',
     logins:'Who can sign in, and at what level.', access:'Every account, key and code, who can get in, and where each one is kept. Never the password itself. Someone leaving? Make their checklist here.', setup:'The store\'s name, type and role names, and a download of all your data.',

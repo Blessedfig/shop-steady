@@ -413,7 +413,7 @@
     pricing:['listorder'], vendors:['contracts','papers'], catalogs:['keepmin'], hr:['hiring','records'], safety:['disaster'], logins:['disaster'],
     phone:['takeorder'], notes:['takeorder','findout'], inventory:['shrink','keepmin'], checkout:['drawer','shrink'], voicesum:['trends','outlist'],
     shipment:['checkin','damage'], hirecand:['hiring'], hrfile:['hiring','records'], purchases:['orderonce','writeoffs'], payrollpaid:['ownerpay','hiring'],
-    kiosk:['clockin'], decision:['cash'], opp:['help']})
+    kiosk:['clockin'], decision:['cash']})
     .forEach(([view, ids]) => { if (!B.learnAt[view]) B.learnAt[view] = ids; if (B.tipAt) delete B.tipAt[view]; });
 
 
@@ -422,7 +422,7 @@
   const ONSCREEN = {loans:['loans','cash'], expenses:['writeoffs','records'], books:['writeoffs','records'], equipment:['writeoffs'],
     taxlog:['theft','writeoffs'], yearend:['incometax','writeoffs'], ownerpay:['ownerpay','incometax'], household:['ownerpay','incometax'], payroll:['hiring'],
     payrollsetup:['hiring'], team:['hiring'], hire:['hiring'], count:['shrink'], week:['cash'], cashflow:['cash','bills'], safe:['cash','drawer'],
-    bizinfo:['structure','licenses'], records:['records'], importrec:['records'], vendorsetup:['contracts'], opps:['help'], decide:['cash'],
+    bizinfo:['structure','licenses'], records:['records'], importrec:['records'], vendorsetup:['contracts'], decide:['cash'],
     taxsum:['salestax','incometax']};
   Object.entries(ONSCREEN).forEach(([view, ids]) => { if (!B.learnAt[view]) B.learnAt[view] = ids; if (B.tipAt) delete B.tipAt[view]; });
 })();
