@@ -95,8 +95,8 @@
         ['Your project', '$10,000'],
         ['You pay first', '$10,000'],
         ['A half-and-half grant sends back', '$5,000'],
-        ['Tax on it, at 29%', 'About $1,450'],
-        ['What it really leaves you', 'About $3,550'],
+        ['Tax on it, at 28%', 'About $1,400'],
+        ['What it really leaves you', 'About $3,600'],
       ],
       roles: {
         owner: 'If you can’t cover the bill while you wait, ask about a short loan first, or do a smaller project.',
@@ -137,7 +137,9 @@
         ['Compare loans', '#/loanready'],
       ],
       sources: [MATCH, FACADE],
-      unsure: ['Tax depends on your store. The 29% here is an example, so ask your accountant.'],
+      unsure: [
+        'Tax depends on your store. The 28% here is an example (12% federal, 4.4% Wisconsin, plus self-employment tax), so ask your accountant.',
+      ],
     },
 
     grantapp: {
@@ -393,7 +395,7 @@
               rows: [
                 ['bad', 'You pay first', 10000],
                 ['good', 'They send back', 5000],
-                ['plain', 'Left after tax, at 29%', 3550],
+                ['plain', 'Left after tax, at 28%', 3600],
               ],
               note: 'Example. Tax depends on your store.',
             },
