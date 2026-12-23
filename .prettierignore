@@ -58,6 +58,7 @@ mobile/ios/
 !app/papers-data.js
 !app/papers.js
 !app/payroll.js
+!app/restock.js
 !app/trace.js
 !app/phone.js
 !app/receiptread.js
@@ -123,6 +124,7 @@ mobile/ios/
 !tests/receipt-test.js
 !tests/reorder-test.js
 !tests/shelf-test.js
+!tests/restock-test.js
 !tests/trace-test.js
 !tests/trends-test.js
 !tests/wantbook-test.js
