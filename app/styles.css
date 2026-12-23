@@ -1361,3 +1361,9 @@ input.bigtime{font-size:1.3rem;min-height:48px;min-width:10rem}
 @media print{.bp-doc h3{font-size:11pt;margin:.4rem 0 .1rem}}
 .bp-sec label.f > span.small{font-weight:400;display:block}
 #bd-basics label.f > span.small{font-weight:400;display:block}
+
+/* Where is it? (trace.js) */
+.trace > *{margin:0}
+.tracenow{font-size:1.05rem}
+.tracesteps{list-style:none;margin:.4rem 0 0;padding:0;display:grid;gap:.15rem;color:var(--muted)}
+.tracesteps .done{color:inherit;font-weight:600}

@@ -1,0 +1,961 @@
+// Where is it? (#/trace): one search for any order, answered in one sentence.
+// Christian, Dec 2026: what he keeps asking an assistant ("did it come?", "who is this for?", "did we order it?")
+// should be a screen that answers better than asking. Those answers used to take a search of order logs, email and
+// Shopify, and one customer was told a book was coming after the vendor had stopped the order.
+// So this screen joins what the app already has: special orders (people.js), customer wants (jot.js, wantbook.js),
+// vendor emails (allin.js) and check-ins (receive.js). It only reads. Each answer says what the store knows, what it
+// does not know, and what is safe to tell the customer. No AI, and it works offline; the shelf count and register
+// sales are added when there is a connection.
+// The first part has no page code, so tests/trace-test.js can run it on its own.
+(function () {
+  const W = window;
+  const DAY = 864e5;
+
+  // ---------- words ----------
+  const norm = t =>
+    String(t || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f'’]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  const ASKING = new Set(
+    'where wheres is my the a an of and for it its did do does we i order ordered orders come came coming in on has have had any what whats happened to with who whos this that was yet here get got book books movie movies dvd copy copies paid about from customer please find status'.split(
+      ' ',
+    ),
+  );
+  const EDITION = new Set(
+    'the a an of and by used new hc pb tp hardcover paperback dvd blu ray book novel volume vol manga edition copy copies hold'.split(
+      ' ',
+    ),
+  );
+  // The words that matter in a question: "where is Kiki's for Sue?" is kikis + sue. If nothing is left ("It"), keep all.
+  function terms(q) {
+    const all = norm(q).split(' ').filter(Boolean),
+      left = all.filter(w => !ASKING.has(w));
+    return left.length ? left : all;
+  }
+  function distance(a, b) {
+    let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const next = [i];
+      for (let j = 1; j <= b.length; j++)
+        next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      row = next;
+    }
+    return row[b.length];
+  }
+  // 3 = the word, 2 = the start of it, 1 = a letter or two off, 0 = no. Numbers must be exact (vol 1 is not vol 11).
+  function near(t, w) {
+    if (t === w) return 3;
+    if (/^\d+$/.test(t) || /^\d+$/.test(w)) return 0;
+    if (t.length >= 3 && w.startsWith(t)) return 2;
+    const off = t.length >= 7 ? 2 : t.length >= 4 ? 1 : 0;
+    return off && Math.abs(t.length - w.length) <= off && distance(t, w) <= off ? 1 : 0;
+  }
+  const plainCode = x =>
+    String(x || '')
+      .replace(/[^0-9a-z]/gi, '')
+      .toLowerCase();
+  const titleWords = t =>
+    norm(t)
+      .split(' ')
+      .filter(w => w && !EDITION.has(w));
+  const isNum = w => /^\d{1,3}$/.test(w);
+  // Same book? Every word of the shorter title is in the longer one, and volume numbers do not disagree.
+  function sameTitle(a, b) {
+    const x = titleWords(a),
+      y = titleWords(b),
+      nx = x.filter(isNum),
+      ny = y.filter(isNum);
+    if (nx.length && ny.length && !nx.some(n => ny.includes(n))) return false;
+    const tx = x.filter(w => !isNum(w)),
+      ty = y.filter(w => !isNum(w)),
+      [s, l] = tx.length <= ty.length ? [tx, ty] : [ty, tx];
+    if (!s.length || (s.length === 1 && l.length > 1 && s[0].length < 5)) return false;
+    return s.every(w => l.includes(w));
+  }
+
+  // ---------- what the vendors said: one row per title per order ----------
+  // state: ordered, shipped, delivered, stopped (needs payment or it cancels), cancelled
+  function boxLines(groups, receiving, today) {
+    const out = [];
+    (groups || []).forEach(g => {
+      const rows = {};
+      const row = l =>
+        (rows[l.code] = rows[l.code] || { code: l.code, t: '', ordered: 0, shipped: 0, off: 0, ships: [] });
+      const add = (list, field) =>
+        list.forEach(n =>
+          (n.lines || []).forEach(l => {
+            const r = row(l);
+            r[field] += +l.qty || 0;
+            r.t = r.t || l.t;
+            if (field === 'shipped') r.ships.push(n);
+          }),
+        );
+      const full = g.orders.filter(o => o.full).slice(-1);
+      add(full.length ? full : g.orders, 'ordered');
+      add(g.ships, 'shipped');
+      add(g.cancels, 'off');
+      const whole = g.ships.filter(s => s.whole && !(s.lines || []).length);
+      const pay = g.pays.filter(p => !p.done);
+      pay.forEach(p => (p.lines || []).forEach(l => (row(l).t = row(l).t || l.t)));
+      Object.values(rows).forEach(r => {
+        if (/^t:faire order /i.test(r.code)) return;
+        const ships = r.ships.concat(whole),
+          checkIn = s => (receiving || []).find(x => x.fromArrival === s.id && x.status !== 'ordered'),
+          here = ships.filter(s => s.deliveredOn || checkIn(s)),
+          last = here[0] || ships[ships.length - 1],
+          owed = pay.find(p => !(p.lines || []).length || p.lines.some(l => l.code === r.code)),
+          done = last && checkIn(last);
+        const allOff = g.cancels.some(c => !(c.lines || []).length) || (r.off > 0 && r.off >= r.ordered);
+        const state = here.length
+          ? 'delivered'
+          : ships.length
+            ? 'shipped'
+            : allOff
+              ? 'cancelled'
+              : owed
+                ? 'stopped'
+                : 'ordered';
+        out.push({
+          t: r.t || r.code,
+          code: /^t:/.test(r.code) ? '' : r.code,
+          qty: (state === 'delivered' || state === 'shipped' ? r.shipped : 0) || r.ordered || 1,
+          ven: g.ven,
+          order: g.order || g.po || '',
+          date: g.date || '',
+          state,
+          shippedOn: last ? last.date || '' : '',
+          arrivedOn: here.length
+            ? here[0].deliveredOn || String((done && (done.arrivedAt || done.doneAt)) || '').slice(0, 10)
+            : '',
+          checkedIn: !!(done && done.status === 'done'),
+          eta:
+            (last && last.eta) ||
+            g.orders
+              .map(o => o.eta)
+              .filter(Boolean)
+              .pop() ||
+            '',
+          tracking: (last && last.tracking) || '',
+          carrier: (last && last.carrier) || '',
+          cancelOn: (owed && owed.cancelOn) || '',
+          past: !!(owed && owed.cancelOn && owed.cancelOn < today),
+        });
+      });
+    });
+    return out;
+  }
+
+  // ---------- what each customer is waiting for ----------
+  const day = x => String(x || '').slice(0, 10);
+  function fromPeople(customers) {
+    return (customers || []).flatMap(c =>
+      (c.orders || []).map(o => {
+        const st = o.status === 'Arrived, customer told' ? 'Customer told' : o.status,
+          w = o.when || {};
+        return {
+          kind: 'special',
+          id: o.id,
+          who: c.n || '',
+          contact: [c.phone, c.email].filter(Boolean).join(' '),
+          what: String(o.item || ''),
+          stage:
+            { 'To order': 'asked', Ordered: 'ordered', Arrived: 'here', 'Customer told': 'told', 'Picked up': 'done' }[
+              st
+            ] || 'closed',
+          ven: o.ven || '',
+          ref: o.orderRef || '',
+          paid: +o.paid || 0,
+          asked: day(o.at),
+          orderedOn: day(w.Ordered),
+          hereOn: day(w.Arrived),
+          toldOn: day(w['Customer told'] || o.toldAt),
+          doneOn: day(w['Picked up'] || o.pickedAt),
+          needBy: o.needBy || '',
+          due: o.expected || '',
+        };
+      }),
+    );
+  }
+  function wantStage(x) {
+    if (x.pickedAt) return 'done';
+    if (x.cancelledAt || x.status === 'declined' || x.status === 'skip') return 'closed';
+    if (x.toldAt) return 'told';
+    if (x.arrivedAt || (x.hold && x.status === 'new')) return 'here';
+    if (x.orderedAt || x.status === 'special') return 'ordered';
+    return ['new', 'request', 'buying'].includes(x.status) ? 'asked' : 'closed';
+  }
+  function fromWants(wants) {
+    return (wants || []).map(x => ({
+      kind: 'want',
+      id: x.id,
+      who: x.name || '',
+      contact: x.contact || '',
+      what: String(x.title || x.text || '').replace(/^hold:?\s+(?=\S)/i, ''),
+      isbn: x.isbn || '',
+      stage: wantStage(x),
+      hold: !!x.hold,
+      ven: (x.pick && x.pick.t) || '',
+      ref: x.ref || '',
+      paid: +x.paid || 0,
+      asked: day(x.at),
+      orderedOn: day(x.orderedAt),
+      hereOn: day(x.arrivedAt),
+      toldOn: day(x.toldAt),
+      doneOn: day(x.pickedAt),
+      needBy: x.needBy || '',
+      due: day(x.pick && x.pick.at),
+    }));
+  }
+
+  // Ties a customer's order to a vendor's row. The order number is proof; the title alone is a good guess and says so.
+  function link(it, rows) {
+    const mine = it.ref ? rows.filter(r => r.order && plainCode(r.order) === plainCode(it.ref)) : [];
+    const code = plainCode(it.isbn || (/97[89][\d -]{10,14}/.exec(it.what) || [])[0]);
+    const alike = r => (code && r.code === code) || sameTitle(it.what, r.t);
+    if (mine.length) return { row: mine.find(alike) || (mine.length === 1 ? mine[0] : null), sure: true };
+    if (it.ref) return { row: null, sure: false }; // a different order number is a different copy
+    // not one that came before they asked, and the best news first
+    const rank = { delivered: 0, shipped: 1, ordered: 2, stopped: 3, cancelled: 4 };
+    const row = rows
+      .filter(
+        r =>
+          alike(r) &&
+          !(r.arrivedOn && it.asked && r.arrivedOn < it.asked) &&
+          !(it.asked && r.state === 'cancelled' && r.date < it.asked),
+      )
+      .sort((a, b) => rank[a.state] - rank[b.state] || String(b.date).localeCompare(String(a.date)))[0];
+    return { row: row || null, sure: false };
+  }
+
+  // Everything, joined. data: {customers, wants, groups, receiving, today}
+  function gather(data) {
+    const today = data.today || new Date().toISOString().slice(0, 10);
+    const rows = boxLines(data.groups, data.receiving, today);
+    const special = fromPeople(data.customers);
+    // a want that became a special order is one order, not two
+    const wants = fromWants(data.wants).filter(
+      w =>
+        !(
+          w.who &&
+          special.some(
+            s =>
+              s.stage !== 'closed' &&
+              norm(s.who) === norm(w.who) &&
+              sameTitle(s.what, w.what) &&
+              Math.abs(Date.parse(s.asked) - Date.parse(w.asked)) < 14 * DAY,
+          )
+        ),
+    );
+    const items = special.concat(wants).filter(x => x.what);
+    items.forEach(it => {
+      const l = link(it, rows);
+      it.row = l.row;
+      it.sure = l.sure;
+    });
+    rows.forEach(r => {
+      r.people = items.filter(it => it.row === r && !['done', 'closed'].includes(it.stage));
+    });
+    items.forEach(it => (it.verdict = verdict(it, today)));
+    return { items, rows, today };
+  }
+
+  // ---------- the answer ----------
+  const MON = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+  const nice = d => (/^\d{4}-\d\d-\d\d$/.test(d) ? MON[+d.slice(5, 7) - 1] + ' ' + +d.slice(8) : String(d || ''));
+  const CHECKING =
+    'I want to be sure before I promise you anything, so I am checking on it now. Can I call you back today?';
+  // {level: red | amber | good | grey, now: the one sentence, say: safe to tell the customer, todo: next step}
+  function verdict(it, today) {
+    const r = it.row,
+      from = r ? r.ven + (r.order ? ' order ' + r.order : '') : it.ven,
+      on = d => (d ? ' on ' + nice(d) : ''),
+      gap = d => (d ? Math.round((Date.parse(today) - Date.parse(d)) / DAY) : 0),
+      ago = d => (gap(d) > 0 ? ', ' + gap(d) + ' day' + (gap(d) === 1 ? '' : 's') + ' ago' : ''),
+      paid = it.paid > 0,
+      v = (level, now, say, todo) => ({ level, now, say: say || '', todo: todo || '' });
+    if (it.stage === 'done') return v('grey', 'Picked up' + on(it.doneOn) + '.');
+    if (it.stage === 'closed') return v('grey', 'Closed. Nobody is waiting for it.');
+    if (it.stage === 'told')
+      return v(
+        'good',
+        'Here on hold. They were told' + on(it.toldOn) + '.',
+        'It is here at the counter, ready when you are.',
+      );
+    if (it.stage === 'here')
+      return v(
+        'amber',
+        it.hold
+          ? 'Here, on hold for them.'
+          : 'It is here' + (it.hereOn ? ' since ' + nice(it.hereOn) : '') + ', and nobody has told them yet.',
+        'It is here at the counter, ready when you are.',
+        it.hold ? '' : 'Tell them it is in.',
+      );
+    if (r) {
+      const many = r.people.length > r.qty ? ' ' + r.people.length + ' people are waiting for ' + r.qty + '.' : '';
+      const maybe = it.sure ? '' : ' It matches by title only, so check that this copy is theirs.' + many;
+      if (r.state === 'delivered') {
+        return v(
+          'amber',
+          (r.qty > 1 ? r.qty + ' copies' : 'A copy') +
+            ' came from ' +
+            from +
+            on(r.arrivedOn) +
+            ', but their order is still open.' +
+            maybe,
+          it.sure ? 'It looks like it came in. Let me find it and call you back today.' : CHECKING,
+          'Find the book, put their name on it, then tell them.',
+        );
+      }
+      if (r.state === 'shipped') {
+        const late = /^\d{4}-/.test(r.eta) && r.eta < today;
+        return v(
+          late ? 'amber' : 'good',
+          'On the way from ' +
+            from +
+            (r.shippedOn ? ', shipped ' + nice(r.shippedOn) : '') +
+            '. ' +
+            (r.eta ? (late ? 'It was due ' : 'Due ') + nice(r.eta) + '.' : 'No arrival date given.') +
+            maybe,
+          !it.sure
+            ? CHECKING
+            : late
+              ? 'It shipped, but it is running late. I will check the tracking and call you.'
+              : 'It shipped' + (r.eta ? ' and is due ' + nice(r.eta) : '') + '. We will tell you the day it is in.',
+          late ? 'Check the tracking.' : '',
+        );
+      }
+      if (r.state === 'cancelled')
+        return v(
+          'red',
+          r.ven +
+            ' cancelled it' +
+            (r.order ? ' (order ' + r.order + ')' : '') +
+            '. It is not coming from them.' +
+            maybe,
+          CHECKING,
+          'Order it somewhere else, then tell them the new date.',
+        );
+      if (r.state === 'stopped')
+        return v(
+          'red',
+          (r.past
+            ? r.ven +
+              ' said order ' +
+              r.order +
+              ' would cancel on ' +
+              nice(r.cancelOn) +
+              ' unless it was paid. Nothing here shows it was paid or shipped.'
+            : r.ven +
+              ' stopped order ' +
+              r.order +
+              ' until it is paid' +
+              (r.cancelOn ? '. It cancels on ' + nice(r.cancelOn) : '') +
+              '.') + maybe,
+          CHECKING,
+          r.past
+            ? 'Call the vendor, or order it somewhere else.'
+            : 'The owner needs to pay the vendor or order it somewhere else.',
+        );
+      return v(
+        'good',
+        'Ordered from ' +
+          from +
+          on(r.date) +
+          '. No shipping email yet.' +
+          (r.eta ? ' Due ' + nice(r.eta) + '.' : '') +
+          maybe,
+        it.sure ? 'It is ordered. We will tell you the day it is in.' : CHECKING,
+      );
+    }
+    if (it.stage === 'ordered') {
+      const late = it.due && it.due < today,
+        quiet = !it.due && gap(it.orderedOn || it.asked) > 14;
+      return v(
+        late || quiet ? 'amber' : 'good',
+        'Marked as ordered' +
+          (it.ven ? ' from ' + it.ven : '') +
+          on(it.orderedOn) +
+          '. No vendor email about it here.' +
+          (it.due ? (late ? ' It was due ' : ' Due ') + nice(it.due) + '.' : ''),
+        late || quiet ? CHECKING : 'It is ordered. We will tell you the day it is in.',
+        late || quiet
+          ? 'Look it up with the vendor' + (it.ref ? ' (order ' + it.ref + ')' : '') + '.'
+          : it.ref
+            ? ''
+            : "Add the vendor's order number so this can follow it.",
+      );
+    }
+    if (paid)
+      return v(
+        'red',
+        'They paid' + ago(it.asked) + ', and nothing shows it was ordered.',
+        CHECKING,
+        'Order it today, or find the order and mark it.',
+      );
+    return v(
+      'amber',
+      'Asked for' + on(it.asked) + '. Not ordered yet.',
+      'It is on our list. I will find out when it can be ordered and call you.',
+      'Order it, or tell them no.',
+    );
+  }
+  // Asked, paid, ordered, shipped, arrived, told, picked up: done or not, with the day when it is known
+  function steps(it) {
+    const r = it.row && it.sure ? it.row : null,
+      at = ['asked', 'ordered', 'here', 'told', 'done'].indexOf(it.stage),
+      moving = r && (r.state === 'shipped' || r.state === 'delivered');
+    return [
+      ['Asked', true, it.asked],
+      ['Paid', it.paid > 0, ''],
+      ['Ordered', !it.hold && (at >= 1 || !!r), it.orderedOn || (r && r.date) || ''],
+      ['Shipped', !it.hold && (at >= 2 || !!moving), (moving && r.shippedOn) || ''],
+      ['Arrived', at >= 2 || !!(r && r.state === 'delivered'), it.hereOn || (r && r.arrivedOn) || ''],
+      ['Told', at >= 3, it.toldOn],
+      ['Picked up', at >= 4, it.doneOn],
+    ].filter(s => !(it.hold && (s[0] === 'Ordered' || s[0] === 'Shipped')));
+  }
+  function boxSays(r) {
+    const n = r.qty > 1 ? r.qty + ' copies' : '1 copy',
+      from = r.ven + (r.order ? ' (order ' + r.order + ')' : ''),
+      whose = r.people.length
+        ? ' Waiting for it: ' + r.people.map(p => p.who || 'someone with no name written down').join(', ') + '.'
+        : " No customer's name is on it.";
+    return (
+      {
+        delivered: n + ' came from ' + from + (r.arrivedOn ? ' on ' + nice(r.arrivedOn) : '') + '.',
+        shipped: n + ' on the way from ' + from + (r.eta ? ', due ' + nice(r.eta) : '') + '.',
+        cancelled: from + ' cancelled it.',
+        stopped:
+          from +
+          (r.past
+            ? ' was going to cancel on ' + nice(r.cancelOn) + ' unless paid. No sign it was paid or shipped.'
+            : ' is stopped until it is paid' + (r.cancelOn ? ', and cancels on ' + nice(r.cancelOn) : '') + '.'),
+        ordered: n + ' ordered from ' + from + (r.date ? ' on ' + nice(r.date) : '') + '. No shipping email yet.',
+      }[r.state] + whose
+    );
+  }
+
+  // ---------- search ----------
+  // {items, rows, maybe}: customer orders, vendor rows, and when nothing fits, the closest titles ("Did you mean")
+  function search(q, all) {
+    const ts = terms(q),
+      none = { items: [], rows: [], maybe: [] };
+    if (!ts.length || (ts.length === 1 && ts[0].length < 2)) return none;
+    // a phone, ISBN or order number, not words: looked for inside the numbers
+    const typed = ts.join(' ');
+    const digits =
+      /^[\d ]+x?$/.test(typed) || (ts.length === 1 && typed.length >= 6 && /\d/.test(typed)) ? plainCode(typed) : '';
+    const score = (texts, codes) => {
+      if (digits.length >= 4 && codes.some(c => plainCode(c).includes(digits))) return { n: 99, part: 1 };
+      const ws = norm(texts.join(' ')).split(' ').filter(Boolean),
+        hits = ts.map(t => Math.max(0, ...ws.map(w => near(t, w))));
+      const found = hits.filter(Boolean).length;
+      return { n: found === ts.length ? hits.reduce((a, b) => a + b, 0) / ts.length : 0, part: found / ts.length };
+    };
+    const rate = { good: 1, amber: 2, red: 3, grey: 0 };
+    const people = all.items.map(it => ({
+      it,
+      s: score([it.what, it.who], [it.ref, it.isbn, it.what, it.contact, it.row && it.sure ? it.row.order : '']),
+    }));
+    const boxes = all.rows.map(r => ({ r, s: score([r.t], [r.order, r.code, r.tracking]) }));
+    const items = people
+      .filter(x => x.s.n)
+      .sort(
+        (a, b) =>
+          rate[b.it.verdict.level] - rate[a.it.verdict.level] ||
+          b.s.n - a.s.n ||
+          String(b.it.asked).localeCompare(String(a.it.asked)),
+      )
+      .map(x => x.it);
+    const rows = boxes
+      .filter(x => x.s.n && !items.includes(x.r.people[0]))
+      .sort((a, b) => b.s.n - a.s.n || String(b.r.date).localeCompare(String(a.r.date)))
+      .map(x => x.r);
+    if (items.length || rows.length) return { items, rows, maybe: [] };
+    // nothing fits: part of what was typed, else a title or name that starts the same way (Kirby, Kiki)
+    const seen = new Set(),
+      maybe = [];
+    const start = text =>
+      Math.max(
+        0,
+        ...norm(text)
+          .split(' ')
+          .filter(w => !ASKING.has(w))
+          .map(w =>
+            Math.max(
+              ...ts.map(t => {
+                let n = 0;
+                while (n < t.length && t[n] === w[n]) n++;
+                return n >= 2 ? n / t.length : 0;
+              }),
+            ),
+          ),
+      );
+    people
+      .filter(x => x.it.stage !== 'closed')
+      .map(x => ({ t: x.it.what, n: x.s.part * 2 + start(x.it.what + ' ' + x.it.who) }))
+      .concat(boxes.map(x => ({ t: x.r.t, n: x.s.part * 2 + start(x.r.t) })))
+      .filter(x => x.n > 0)
+      .sort((a, b) => b.n - a.n)
+      .forEach(x => {
+        const k = titleWords(x.t).join(' ');
+        if (seen.has(k) || maybe.length >= 5) return;
+        seen.add(k);
+        maybe.push(x.t);
+      });
+    return { items, rows, maybe };
+  }
+
+  const isOpen = it => !['done', 'closed'].includes(it.stage) && !!(it.who || it.contact || it.paid);
+  const ORDER = { red: 0, amber: 1, good: 2, grey: 3 };
+  const waiting = all =>
+    all.items
+      .filter(isOpen)
+      .sort(
+        (a, b) => ORDER[a.verdict.level] - ORDER[b.verdict.level] || String(a.asked).localeCompare(String(b.asked)),
+      );
+
+  // A book is here and nobody knows whose it is. Sales typed in by hand (no product) before it came, near its price,
+  // are the best lead. sales: [{at, net, title, name, customer}]. A guess, and the screen says so.
+  function whose(row, price, sales) {
+    const end = row.arrivedOn || row.eta || '9999';
+    return (sales || [])
+      .filter(s => day(s.at) <= end && Math.abs(s.net - price) <= Math.max(0.05, price * 0.03))
+      .sort((a, b) => String(b.at).localeCompare(String(a.at)))
+      .slice(0, 5);
+  }
+
+  W.SSTrace = { terms, near, sameTitle, boxLines, gather, search, steps, boxSays, waiting, whose };
+
+  // ==================== the screen ====================
+  const A = W.SSApp;
+  if (!A) return;
+  const { h, head, money, isoDay } = A;
+  const S = () => A.state();
+  const isMgr = () => ['manager', 'owner'].includes(S().tier);
+  const all = () =>
+    gather({
+      customers: ((S().people || {}).customers || {})[S().site],
+      wants: ((S().wants || {}).list || []).filter(x => x.site === S().site),
+      groups: W.SSAllIn ? SSAllIn.check().groups : [],
+      receiving: (S().receiving || []).filter(x => x.site === S().site),
+      today: isoDay(new Date()),
+    });
+  const CHIP = {
+    red: ['red', 'Needs help now'],
+    amber: ['amber', 'Do this next'],
+    good: ['calm', 'On track'],
+    grey: ['grey', 'Finished'],
+  };
+  const trackLink = r => {
+    const u = r && r.tracking && W.SSAllIn && SSAllIn.trackUrl(r.tracking);
+    return u ? h('a', { class: 'btn ghost sm', href: u, target: '_blank', rel: 'noopener' }, 'Track it') : null;
+  };
+  function itemCard(it, plain) {
+    const v = it.verdict,
+      [cls, word] = CHIP[v.level];
+    return h(
+      'div',
+      { class: 'item trace' },
+      h(
+        'div',
+        { class: 'row' },
+        plain ? null : h('span', { class: 'chip ' + cls }, word),
+        it.paid > 0 ? h('span', { class: 'chip grey' }, 'Paid ' + money(it.paid)) : null,
+        it.needBy ? h('span', { class: 'chip grey' }, 'Needed by ' + A.fmtDate(it.needBy)) : null,
+      ),
+      h('b', null, it.what),
+      h('div', { class: 'small' }, it.who ? 'For ' + it.who : 'No name written down'),
+      h('p', { class: 'tracenow' }, v.now),
+      v.todo ? h('p', null, h('b', null, 'Next: '), v.todo) : null,
+      v.say && it.stage !== 'done' ? h('p', { class: 'small' }, h('b', null, 'Tell them: '), '“' + v.say + '”') : null,
+      h(
+        'details',
+        { class: 'small' },
+        h('summary', null, 'Every step'),
+        h(
+          'ul',
+          { class: 'tracesteps' },
+          steps(it).map(([t, done, d]) =>
+            h(
+              'li',
+              { class: done ? 'done' : '' },
+              (done ? '✓ ' : '○ ') + t + (done && d ? ', ' + nice(d) : '') + (done ? '' : ': not yet'),
+            ),
+          ),
+        ),
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        it.stage === 'done' || it.stage === 'closed'
+          ? null
+          : h(
+              'button',
+              {
+                class: 'btn sm',
+                type: 'button',
+                onclick: () => {
+                  A.pickupFind = it.who || it.what;
+                  A.go('pickup');
+                },
+              },
+              'Open their order',
+            ),
+        it.stage === 'asked' && A.viewOn && A.viewOn('wantbook')
+          ? h('a', { class: 'btn ghost sm', href: '#/wantbook' }, 'Order it')
+          : null,
+        trackLink(it.row),
+      ),
+    );
+  }
+  function rowCard(r) {
+    const cls = { delivered: 'amber', shipped: 'calm', ordered: 'grey', stopped: 'red', cancelled: 'red' }[r.state],
+      word = {
+        delivered: 'Came in',
+        shipped: 'On the way',
+        ordered: 'Ordered',
+        stopped: 'Stopped',
+        cancelled: 'Cancelled',
+      }[r.state],
+      out = h('div', { class: 'list', 'aria-live': 'polite' });
+    const canAsk = isMgr() && A.sb && !A.demo && !r.people.length && r.state === 'delivered';
+    return h(
+      'div',
+      { class: 'item trace' },
+      h('div', { class: 'row' }, h('span', { class: 'chip ' + cls }, word)),
+      h('b', null, r.t),
+      h('p', { class: 'tracenow' }, boxSays(r)),
+      h(
+        'div',
+        { class: 'row' },
+        trackLink(r),
+        r.state === 'delivered' && !r.checkedIn && A.viewOn && A.viewOn('checkin')
+          ? h('a', { class: 'btn ghost sm', href: '#/checkin' }, 'Check in the box')
+          : null,
+        canAsk
+          ? h(
+              'button',
+              { class: 'btn ghost sm', type: 'button', onclick: e => askWhose(r, out, e.target) },
+              'Who might it be for?',
+            )
+          : null,
+      ),
+      out,
+    );
+  }
+  // Hand-typed register sales in the 45 days before the book came, at the shelf price. Managers only (so is the sales table).
+  async function askWhose(r, out, btn) {
+    btn.disabled = true;
+    const say = t => out.replaceChildren(h('p', { class: 'small' }, t));
+    try {
+      const shelf = A.haveLive ? await A.haveLive(r.code || r.t) : null,
+        price = ((shelf || []).find(x => x.price > 0) || {}).price;
+      if (!price)
+        return say(
+          'Shopify has no price for this book yet, so there is nothing to match a sale to. Check the hold slips and ask who took the order.',
+        );
+      const end = r.arrivedOn || isoDay(new Date());
+      const l = await A.sb
+        .from('shopify_order_lines')
+        .select('order_id,order_name,title,net,at')
+        .is('variant_id', null)
+        .eq('cancelled', false)
+        .gt('qty', 0)
+        .gte('day', A.addDays(end, -45))
+        .lte('day', end)
+        .order('at', { ascending: false })
+        .limit(500);
+      if (l.error) throw l.error;
+      const hits = whose(
+        r,
+        price,
+        (l.data || []).map(x => ({ at: x.at, net: +x.net || 0, title: x.title, name: x.order_name, id: x.order_id })),
+      );
+      if (!hits.length)
+        return say(
+          'No hand-typed sale near ' +
+            money(price) +
+            ' in the 45 days before it came. Check the hold slips and ask who took the order.',
+        );
+      const o = await A.sb
+        .from('shopify_orders')
+        .select('order_id,customer')
+        .in(
+          'order_id',
+          hits.map(x => x.id),
+        );
+      const by = {};
+      ((o && o.data) || []).forEach(x => (by[x.order_id] = x.customer));
+      out.replaceChildren(
+        h(
+          'p',
+          { class: 'small' },
+          h('b', null, 'A guess, not proof. '),
+          'These sales were typed in by hand near ' + money(price) + ' before it came:',
+        ),
+        h(
+          'ul',
+          { class: 'small' },
+          hits.map(x =>
+            h(
+              'li',
+              null,
+              new Date(x.at).toLocaleString([], {
+                weekday: 'short',
+                month: 'short',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit',
+              }) +
+                ' · ' +
+                money(x.net) +
+                ' · order ' +
+                x.name +
+                ' · ' +
+                (by[x.id] || 'no name on the sale'),
+            ),
+          ),
+        ),
+      );
+    } catch (e) {
+      console.error(e);
+      say('Could not read the register sales just now. Try again when you are online.');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  function talkButton(inp, go) {
+    const Rec = W.SpeechRecognition || W.webkitSpeechRecognition;
+    if (!Rec) return null;
+    const b = h('button', { class: 'btn ghost', type: 'button', 'aria-label': 'Say what you are looking for' }, '🎤');
+    b.addEventListener('click', () => {
+      const r = new Rec();
+      r.lang = navigator.language || 'en-US';
+      b.disabled = true;
+      r.onresult = e => {
+        inp.value = e.results[0][0].transcript;
+        go();
+      };
+      r.onend = r.onerror = () => {
+        b.disabled = false;
+      };
+      try {
+        r.start();
+      } catch (e) {
+        r.onend();
+      }
+    });
+    return b;
+  }
+  let last = ''; // what was typed, kept when they open an order and come back
+  function view(v) {
+    v.append(
+      head(
+        'Ordering',
+        'Where is it?',
+        'Type any scrap: a title, a name, a phone or order number. A misspelling is fine.',
+      ),
+    );
+    const data = all(),
+      open = waiting(data),
+      out = h('div', { class: 'grid', 'aria-live': 'polite' }),
+      shelf = h('div', { role: 'status' });
+    const inp = h('input', {
+      type: 'search',
+      autocomplete: 'off',
+      maxlength: '80',
+      'aria-label': 'What are you looking for?',
+      placeholder: 'Title or name',
+      style: 'font-size:1.2rem;flex:1;min-width:0',
+    });
+    let timer = 0;
+    const list = (t, xs, card) =>
+      xs.length ? h('div', { class: 'grid' }, h('h2', null, t), h('div', { class: 'list' }, xs.map(card))) : null;
+    function resting() {
+      const now = open.filter(x => x.verdict.level === 'red'),
+        next = open.filter(x => x.verdict.level === 'amber'),
+        fine = open.filter(x => x.verdict.level === 'good');
+      out.replaceChildren(
+        ...[
+          open.length
+            ? null
+            : h(
+                'div',
+                { class: 'card soft' },
+                h(
+                  'p',
+                  null,
+                  'No customer is waiting for anything right now. Orders show up here once they are saved with a name or a payment.',
+                ),
+              ),
+          list('Needs help now', now, it => itemCard(it, true)),
+          list('Do these next', next, it => itemCard(it, true)),
+          fine.length
+            ? h(
+                'details',
+                null,
+                h('summary', null, 'On track (' + fine.length + ')'),
+                h(
+                  'div',
+                  { class: 'list' },
+                  fine.map(it => itemCard(it, true)),
+                ),
+              )
+            : null,
+        ].filter(Boolean),
+      );
+    }
+    function showShelf(q) {
+      shelf.replaceChildren();
+      const ask = terms(q).join(' ');
+      const show = (xs, note) => {
+        if (inp.value.trim() !== q || !xs || !xs.length) return;
+        shelf.replaceChildren(
+          h(
+            'div',
+            { class: 'card soft' },
+            h('b', null, 'On our shelf' + note),
+            h(
+              'ul',
+              { class: 'small' },
+              xs
+                .slice(0, 4)
+                .map(x => h('li', null, x.t + ': ' + ((+x.have || 0) > 0 ? +x.have + ' in stock' : 'none in stock'))),
+            ),
+          ),
+        );
+      };
+      const local = () => A.haveIt && show(A.haveIt(ask), " (this device's list, so check the shelf)");
+      if (!A.haveLive) return local();
+      A.haveLive(ask)
+        .then(xs => (xs ? show(xs, A.haveAsOf ? A.haveAsOf(xs) : '') : local()))
+        .catch(local);
+    }
+    function draw() {
+      const q = (last = inp.value.trim());
+      clearTimeout(timer);
+      if (!q) {
+        shelf.replaceChildren();
+        return resting();
+      }
+      const r = search(q, data);
+      timer = setTimeout(() => showShelf(q), 300);
+      if (r.items.length || r.rows.length)
+        return out.replaceChildren(
+          ...[
+            list(
+              r.items.length === 1 ? 'One order fits' : r.items.length + ' orders fit',
+              r.items.slice(0, 12),
+              it => itemCard(it),
+            ),
+            list('From the vendors', r.rows.slice(0, 8), rowCard),
+          ].filter(Boolean),
+        );
+      out.replaceChildren(
+        h(
+          'div',
+          { class: 'card soft' },
+          h('p', null, h('b', null, 'No order here fits “' + q + '”.')),
+          r.maybe.length
+            ? h(
+                'div',
+                null,
+                h('p', null, 'Did they mean one of these?'),
+                h(
+                  'div',
+                  { class: 'row' },
+                  r.maybe.map(t =>
+                    h(
+                      'button',
+                      {
+                        class: 'btn ghost sm',
+                        type: 'button',
+                        onclick: () => {
+                          inp.value = t;
+                          draw();
+                        },
+                      },
+                      t,
+                    ),
+                  ),
+                ),
+              )
+            : null,
+          h(
+            'p',
+            { class: 'small' },
+            "If they say they ordered it, don't tell them it is coming. Take their name and number, and say you will call today.",
+          ),
+        ),
+        ...(open.length
+          ? [
+              h(
+                'details',
+                null,
+                h('summary', null, 'Everyone still waiting (' + open.length + ')'),
+                h(
+                  'div',
+                  { class: 'list' },
+                  open.map(it => itemCard(it)),
+                ),
+              ),
+            ]
+          : []),
+      );
+    }
+    inp.addEventListener('input', draw);
+    v.append(
+      h('div', { class: 'card' }, h('div', { class: 'row', style: 'flex-wrap:nowrap' }, inp, talkButton(inp, draw))),
+      out,
+      shelf,
+    );
+    inp.value = last;
+    draw();
+    if (isMgr())
+      v.append(
+        h(
+          'p',
+          { class: 'small muted' },
+          'Orders are followed from the vendor emails in ',
+          h('a', { href: '#/allin' }, 'Orders all in?'),
+          '. If one is missing here, paste its email there.',
+        ),
+      );
+  }
+
+  A.register({
+    id: 'trace',
+    name: 'Where is it?',
+    what: 'One search for any customer order: who it is for, whether it was paid, ordered, shipped, in, and told, and what is safe to tell the customer.',
+    tiers: ['staff', 'lead', 'manager', 'owner'],
+    views: { trace: { t: 'Where is it?', ic: '🔎', render: view, area: 'stock', group: 'Ordering' } },
+  });
+  if (A.addScreenTips)
+    A.addScreenTips({
+      trace:
+        'Type a title, a name or a number. Read the one sentence, do the Next line, and tell the customer only what is in quotes.',
+    });
+  // Customer wants already warns about its own paid orders, so this adds what nothing else ties to a person.
+  if (W.SSAreas && SSAreas.needs)
+    SSAreas.needs.push(() => {
+      if (!isMgr()) return [];
+      const n = waiting(all()).filter(x => x.verdict.level === 'red' && (x.kind === 'special' || x.row)).length;
+      return n
+        ? [
+            {
+              t:
+                n +
+                ' customer order' +
+                (n === 1 ? '' : 's') +
+                ' in trouble: paid and not ordered, or stopped by the vendor',
+              href: '#/trace',
+              area: 'stock',
+            },
+          ]
+        : [];
+    });
+})();

@@ -154,6 +154,7 @@
     'reorder.js',
     'reinvest.js',
     'buybudget.js',
+    'trace.js',
     'independence.js',
     'changeline-data.js',
     'changeline.js',
