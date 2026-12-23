@@ -239,6 +239,8 @@
   const usd = n => (n == null || !isFinite(n)) ? '—' : (n < 0 ? '-$' : '$') + Math.round(Math.abs(n)).toLocaleString('en-US');
   // Coverage in words: a ratio below 0 means the cash flow itself is negative, so say that.
   const covTxt = x => x == null ? '—' : x < 0 ? 'below 0' : x.toFixed(2);
+  // Coverage in dollars first (round 55: "coverage 30.33" and "DSCR" meant nothing to new owners): $1.34 for each $1 of loan payments.
+  const covD = x => x == null ? '—' : x < 0 ? 'less than $0' : '$' + x.toFixed(2);
   const isOwner = () => S().tier === 'owner' && (A.demo || !A.sb || A.myRole === 'owner');
   const expert = () => A.helpLevel && A.helpLevel() === 'expert';
   const rec = id => W.SSEvidence && W.SSEvidence.findings[id];
@@ -347,16 +349,17 @@
         const c2 = C(), cv = c2.cov, n = m.years * 12, tot = c2.pay * n - m.amount, best = cv.store != null ? Math.min(cv.store, cv.global != null ? cv.global : 9e9) : null;
         const mostNow = c2.most(), tx = rate(); let y1 = 0; { let bal = m.amount; const i = m.rate / 1200; for (let k = 0; k < Math.min(12, n); k++){ const it = bal * i; y1 += it; bal -= c2.pay - it; } }
         const loss = c2.profit != null && c2.profit <= 0, yrs = m.years === 1 ? '1 year' : m.years + ' years';
-        fill(top, h('b', null, usd(c2.pay) + ' a month'), ' · coverage ' + (best == null ? 'needs your profit' : covTxt(best)) + (mostNow != null ? ' · most at 1.25: about ' + usd(mostNow) : ''));
+        fill(top, h('b', null, usd(c2.pay) + ' a month'), ' · ' + (best == null ? 'add your profit to see if the store can carry it' : covD(best) + ' a year for each $1 of loan payments') + (mostNow != null ? ' · most you could borrow: about ' + usd(mostNow) : ''));
         const pts = [];
         pts.push(h('li', null, h('b', null, 'Payment: '), usd(c2.pay) + ' a month, ' + usd(c2.pay * 12) + ' a year. Total interest over ' + yrs + ': ' + usd(tot) + '.'));
         if (c2.payoff.length) pts.push(h('li', null, h('b', null, 'Before and after: '), 'the debts this pays off take about ' + usd(c2.payoffYr) + ' a year; this loan takes ' + usd(c2.pay * 12) + '. That is ' + (c2.payoffYr > c2.pay * 12 ? usd(c2.payoffYr - c2.pay * 12) + ' a year less going out.' : usd(c2.pay * 12 - c2.payoffYr) + ' a year more: stretch the years so it saves money.')));
-        pts.push(h('li', null, h('b', null, 'Coverage: '), cv.store == null ? 'add your profit under Your numbers (or a first-year projection if you aren\'t open yet) to see it.' :
+        pts.push(h('li', null, h('b', null, 'Can the store carry it? '), cv.store == null ? 'add your profit under Your numbers (or a first-year projection if you aren\'t open yet) to see it.' :
           (cv.cf <= 0 ? 'the store\'s cash flow was ' + usd(cv.cf) + ' last year, so no payment is covered yet. A lender will ask why and what changed.' :
-            'store ' + covTxt(cv.store) + (cv.global != null ? ', household ' + covTxt(cv.global) : '') + ' (each $1 of payments has $' + covTxt(best) + ' to pay it). ' +
-            (best >= 1.25 ? 'At or above the 1.25 most lenders look for.' : best >= 1.1 ? 'Meets SBA\'s 1.10 floor for small loans; under the 1.25 most banks want.' : best >= 1 ? 'Covers it, with nothing to spare.' : 'Doesn\'t cover the payments yet.')),
+            'Each year, the store has ' + covD(cv.store) + ' of spare cash for every $1 of loan payments, this new loan included' + (cv.global != null ? '; counting your household, ' + covD(cv.global) : '') + '. ' +
+            'Lenders call this coverage (DSCR); many want at least $1.25. ' +
+            (best >= 1.25 ? 'You\'re at or above that.' : best >= 1.1 ? 'You meet SBA\'s $1.10 floor for small loans, under the $1.25 most banks want.' : best >= 1 ? 'It covers the payments, with nothing to spare.' : 'Under $1: not enough to cover the payments.')),
           cv.store != null && cv.global == null ? h('div', {class:'small muted'}, 'Store only so far. Lenders also count what your household lives on: ', h('a', {href:'#household'}, 'fill the bare minimum in Household money'), ' or ', h('a', {href:'#lr-pfs'}, 'type it in Your personal statement'), '.') : null, cv.global != null ? livingNote(c2.L, m.pfs) : null, chips(['sbasmall2026'])));
-        if (mostNow != null) pts.push(h('li', null, h('b', null, 'Most you could borrow at 1.25 coverage: '), cv.cf <= 0 ? 'nothing yet: grow profit first. No amount or term fixes a negative cash flow.' : mostNow < 1 ? (cv.global != null && cv.global < cv.store ? 'nothing yet: after what your household lives on, nothing is left for a new payment. Grow profit, trim the bare minimum, or pay off a debt first.' : 'nothing yet: the payments you already make use up the cash flow. Pay one off or grow profit first.') : usd(mostNow) + ' at ' + m.rate + '% over ' + yrs + (mostNow < m.amount ? '. Borrow less, stretch the years, or grow profit first.' : '.')));
+        if (mostNow != null) pts.push(h('li', null, h('b', null, 'Most you could borrow and keep $1.25 for each $1 of payments: '), cv.cf <= 0 ? 'nothing yet: grow profit first. No amount or term fixes a negative cash flow.' : mostNow < 1 ? (cv.global != null && cv.global < cv.store ? 'nothing yet: after what your household lives on, nothing is left for a new payment. Grow profit, trim the bare minimum, or pay off a debt first.' : 'nothing yet: the payments you already make use up the cash flow. Pay one off or grow profit first.') : usd(mostNow) + ' at ' + m.rate + '% over ' + yrs + (mostNow < m.amount ? '. Borrow less, stretch the years, or grow profit first.' : '.')));
         // Tax: plain, short, and honest in a loss year.
         pts.push(h('li', null, h('b', null, 'Taxes: '), loss ? 'no tax saving this year: the store had no taxable profit. Unused losses may carry forward; ask your tax preparer.' :
           'interest on money spent on the business is usually deductible. In year one that is about ' + usd(y1) + ', worth about ' + usd(y1 * tx.r) + ' in tax at ' + Math.round(tx.r * 100) + '%' + (tx.guess ? ' (a guess: set your rate in Tax year)' : '') + '. Paying back the loan itself is not deductible. Check with your tax preparer.'));
@@ -364,7 +367,7 @@
           m.purpose === 2 ? 'by costing less each year than the debts it replaces.' : m.purpose === 4 ? 'a building payment replaces rent. Compare ' + usd(c2.pay) + ' a month with the rent you pay now; lenders count the rent you stop paying.' :
           'what it buys has to bring about ' + usd(c2.pay / c2.margin) + ' a month in extra sales at ' + (c2.service ? 'a 45% margin (a guess for a service business)' : 'your ' + Math.round(c2.margin * 100) + '% margin') + '.'));
         const s15 = cv.cf > 0 ? c2.stressAt(c2.pay * 12, 0.15) : null, s20 = cv.cf > 0 ? c2.stressAt(c2.pay * 12, 0.2) : null;
-        if (s15 != null) pts.push(h('li', null, h('b', null, 'If sales drop: '), 'with sales 15% lower, coverage would be ' + covTxt(s15) + '; 20% lower, ' + covTxt(s20) + '. ' +
+        if (s15 != null) pts.push(h('li', null, h('b', null, 'If sales drop: '), 'with sales 15% lower, ' + covD(s15) + ' for each $1 of payments; 20% lower, ' + covD(s20) + '. ' +
           (s20 >= 1.25 ? 'Still covered with room to spare.' : s20 >= 1 ? 'Still covered in a bad year, but tight.' : s15 >= 1 ? 'Covered if sales fall 15%, not if they fall 20%.' : 'A bad year would leave the payment uncovered: borrow less or wait.')));
         if (c2.slow != null && isFinite(c2.slow) && c2.slow > 0) pts.push(h('li', null, h('b', null, 'Slow months: '), 'your slowest month had ' + usd(c2.slow) + ' in sales; this payment is ' + Math.round(c2.pay / c2.slow * 100) + '% of that month.'));
         fill(out, pts);
@@ -398,7 +401,7 @@
         if (id === 'collat') return h('a', {href:'#lr-collat', class:'small'}, usd(collat) + ' after the usual discount · edit the list');
         if (id === 'cushion') return h('span', {class:'small muted'}, c.cushion == null ? h('a', {href:'#/cashflow'}, 'Type today\'s bank balance') : Math.round(c.cushion) + ' days of costs in the bank');
         if (id === 'debt') return h('span', {class:'small muted'}, (c.capital ? c.capital + ' revenue-based advance' + (c.capital > 1 ? 's' : '') + ' open' : c.debtYr ? usd(c.debtYr) + ' a year in payments' : 'No open debts in Loans and capital') + (c.debts.some(d => d.est) ? ' (some payments estimated: type the real ones under Your numbers)' : '') + (c.payoff.length ? '; ' + c.payoff.length + ' paid off by this loan' : ''));
-        if (id === 'dscr') return h('span', {class:'small muted'}, vals.dscr == null ? 'Needs your profit' : covTxt(vals.dscr) + ' with this loan' + (c.cov.global != null ? ', counting your household' : ', store only') + (vals.stress != null ? '. With sales 15% lower: ' + covTxt(vals.stress) : ''));
+        if (id === 'dscr') return h('span', {class:'small muted'}, vals.dscr == null ? 'Needs your profit' : covD(vals.dscr) + ' for each $1 of payments with this loan' + (c.cov.global != null ? ', counting your household' : ', store only') + (vals.stress != null ? '. With sales 15% lower: ' + covD(vals.stress) : ''));
         return null;
       };
       const words = r.incomplete ? r.band.t + ' (' + r.answered + '% of the picture filled in)' : r.band.t + ': ' + r.score + ' out of 100';

@@ -30,7 +30,7 @@ The pricing rules come from the same code the app uses (`app/listorder.js`, `app
 
 ## One-time setup (owner)
 
-1. **Server**: merge the PR. The `deploy-functions` workflow deploys `pos-api` once the GitHub secrets
+1. **Server**: merge the PR. The `Go live` workflow (`.github/workflows/go-live.yml`) deploys `pos-api` once the GitHub secrets
    `SUPABASE_ACCESS_TOKEN` and `SUPABASE_PROJECT_REF` exist. If `supabase/server-access.sql` was never run, paste it
    in the Supabase SQL editor once.
 2. **Client ID** (done Dec 19 2026): the Dev Dashboard "Downtown Stube" Client ID is in

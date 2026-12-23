@@ -84,7 +84,7 @@
   // Each factor scores 0..1, times its weight (weights add to 100). Bands, never a percent chance: no public model
   // predicts one lender's yes. Thresholds: SBA rules where they exist (src), otherwise marked as a rule of thumb.
   const FACTORS = [
-    {id:'dscr', c:'capacity', t:'Cash flow covers the payments (DSCR)', w:28, src:['sbasmall2026','sop81sum','fdicsbls2022','ncuaeg'],
+    {id:'dscr', c:'capacity', t:'Cash covers loan payments (lenders say DSCR)', w:28, src:['sbasmall2026','sop81sum','fdicsbls2022','ncuaeg'],
       steps:[[1.25,1,'1.25 or more: common lender policy (SBA\'s small-loan floor is 1.10)'],[1.15,0.75,'1.15 to 1.25: tight for a bank (SBA asks 1.15 for some expansions)'],[1.10,0.5,'1.10 to 1.15: just meets SBA\'s small-loan floor'],[1.0,0.2,'1.00 to 1.10: pays, with nothing to spare'],[0,0,'Under 1.00: the store can\'t cover the payments yet']]},
     {id:'credit', c:'character', t:'Owner\'s personal credit score', w:18, thumb:true, src:['cowan2006','bcf2009','fdicsbls2022','sbcs2023risk'],
       steps:[[740,1,'740 or more'],[680,0.8,'680 to 739'],[640,0.5,'640 to 679: some lenders, more questions'],[580,0.25,'580 to 639: mission lenders (CDFI, WWBIC) mostly'],[0,0,'Under 580']]},
