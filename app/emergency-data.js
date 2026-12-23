@@ -50,7 +50,7 @@
 
   const L = {
   caught: {ch:'safe', ic:'🫳', t:'When someone pockets something', min:3, who:'staff',
-    now:'Most shoplifting, and nearly all of it by kids, is an impulse or a dare. A friendly way out ends most of it in ten seconds, and nobody gets hurt or embarrassed.',
+    now:'Most shoplifting, and nearly all of it by kids, is an impulse or a dare. A friendly way out often ends it in seconds, and nobody gets hurt or embarrassed. You never have to walk over: if it feels wrong, let it go and tell the person in charge.',
     tip:'See someone slip something into a pocket? Walk over friendly: "Want me to ring that up for you, or should I put it back?" Never block, grab or chase.',
     short:['You don\'t have to catch anyone. You have to give them an easy way to undo it. Walk over, be helpful, and offer two choices that both end with the item paid for or back on the shelf. Nobody says the word "steal".',
       'Kids in a group are acting for their friends. A loud accusation gives them an audience to play to; a quiet, friendly offer takes the audience away. If they hand it over, that\'s the win. If they run, let them go: the item is replaceable, and what you write down afterward is what gets it back.'],
@@ -83,7 +83,7 @@
       'You know the family? Call the parent yourself, calmly: what you saw, that you don\'t want charges, and what would make it right (item back or paid for, maybe an apology).',
       'You don\'t know them? Call the police non-emergency line, give them the clip, and say you want a report and the parents told, not charges.',
       {t:'Comes back and steals again, or is rude? Give a trespass notice: written, dated, for a set time. For a minor, give a copy to the parent too. Log it.', href:'#/incidents'},
-      'Not paid back? You can send a civil demand to an adult, or to a child\'s parents, for the value plus a capped penalty. No conviction is needed.',
+      'Not paid back? Ask for the item back first, as soon as you know who has it. Then you can send a civil demand to an adult, or to a child\'s parents, for the value plus a capped penalty. No conviction is needed.',
       'Already posted a photo? Take it down, and let police handle it from here.'],
     numbers:[['Civil demand, adult','Retail value (if not returned unharmed) plus up to 3x; penalty and lawyer fees capped at $500 (943.51)'],
       ['Civil demand, minor or parent','Penalty up to 2x the value; penalty and fees capped at $300 (943.51)'],
@@ -101,8 +101,8 @@
         ['4. Civil demand','A letter asking for the value plus a capped penalty; small claims court if unpaid. No conviction needed (943.51).','Adults, or parents who won\'t make it right.'],
         ['5. Referral for charges','Police send it to the district attorney or, for kids, juvenile intake, which often uses a deferred prosecution agreement (paying back, community service, counseling).','Repeat thefts, threats, or a big loss.']]},
       {t:'How a no-charges report works', p:['Say what you want: a record, the parents told, the item back. Police and the district attorney make the final call on charges, but they listen to what the store wants, and for a small first theft by a child, a talk and a record is common. Ask the officer what they usually do here.']},
-      {t:'Working it off', p:['Some owners let a kid make it right with an apology and an hour of shelving. Do it only with a parent\'s OK, with the parent there or the door open (never alone with a child out of sight), and never in place of pay for real work. A juvenile agreement can set up the same thing officially.']},
-      {t:'About posting photos', p:['No Wisconsin law stops a store from posting its own video. The risks are practical: a wrong guess names an innocent person (and a defamation claim needs only that the post was false and hurt them), a child gets piled on in the comments, and a family that might have paid you back gets defensive instead. If you post at all, post to ask police to call, show no face of a child, and take it down once you know who it was.']}],
+      {t:'Working it off', p:['Skip having a kid work it off at the store. Work by anyone under 18 has its own permit, hours and pay rules, and it puts you alone with someone else\'s child. An apology, giving the item back or paying for it does the same job. If work is the right answer, a juvenile agreement sets it up officially, somewhere else.']},
+      {t:'About posting photos', p:['No Wisconsin law stops a store from posting its own video. The risks are practical: a wrong guess names an innocent person (who could sue you for it), a child gets piled on in the comments, and a family that might have paid you back gets defensive instead. If you post at all, post to ask police to call, show no face of a child, and take it down once you know who it was.']}],
     ev:[['A store can sue for the retail value plus a penalty up to 3x (2x for a minor); penalty and fees together are capped at $500 ($300 for a minor). No conviction needed.', 'Wis. Stat. 943.51', U.s94351, 'official'],
       ['Parents with custody are jointly liable with their child for retail theft damages.', 'Wis. Stat. 895.035', U.s895035, 'official'],
       ['A juvenile deferred prosecution agreement can include paying back or working for the victim; under 14, at most $250 or 40 hours.', 'Wis. Stat. 938.245', U.s938245, 'official'],
@@ -120,7 +120,7 @@
       'When they do happen, most are over within minutes, often before police arrive: in an FBI study of 160, more than 60% ended first. So the first minute is yours. The plan is three words, in order: run, hide, fight. Police trainers say the same thing as avoid, deny, defend.'],
     steps:['Run (avoid): get out by the nearest safe way, away from the sound, even if others hesitate. Leave your things. Bring customers with you if you can. Keep your hands visible.',
       'Can\'t get out? Hide (deny): get into a room that locks, lock it, block the door with heavy things, lights off, phone on silent, stay quiet and out of line with the door.',
-      'In the basement or a back room when it starts? Stay there, get out of sight of the stairs or door, and block it if you can.',
+      'In the basement or a back room when it starts? If a safe way out leads away from the sound, take it. If not, stay there, get out of sight of the stairs or door, and block it if you can.',
       'Fight (defend), only if your life is in danger and you can\'t get away: with others if you can, with whatever is at hand, all in.',
       'Call 911 when it\'s safe: the store address, where the shooter is, how many, what they look like, what weapons, how many are hurt. Can\'t talk? Leave the line open.',
       'When police arrive: drop anything in your hands, show empty open hands, do exactly what they say, don\'t run toward them. They go past the hurt to stop the shooter first; help comes right behind them.'],
@@ -193,7 +193,7 @@
       simple:[{t:'Save the clip and the note.'},{t:'Know the family? Call the parent.'},{t:'Don\'t know them? Call police non-emergency: report, no charges.'},{t:'Happens again? Trespass notice.'}]},
     'lesson:shooter': {exec:['Run if you can.','Hide if you can\'t: lock, block, lights off, silent.','Fight only as a last resort.','Call 911 when safe: address, where, how many.','Police: empty hands up.'],
       simple:[{t:'Get out the nearest safe way.'},{t:'Can\'t? Lock yourself in. Block the door.'},{t:'Lights off. Phone silent.'},{t:'Call 911 when safe.'},{t:'Police come: show empty hands.'}]},
-    'lesson:emergplan': {exec:['Two ways out from every room.','One hide room that locks inside.','Basement = hide, not exit.','Plan to warn people upstairs.','Free walk-throughs: police, CISA, ALERRT.'],
+    'lesson:emergplan': {exec:['Two ways out from every room.','One hide room that locks inside.','Basement with no safe way out = hide.','Plan to warn people upstairs.','Free walk-throughs: police, CISA, ALERRT.'],
       simple:[{t:'Walk each room. Find two ways out.'},{t:'Pick a room that locks.'},{t:'Pick a meet spot outside.'},{t:'Fill in the safety plan.'},{t:'Print the one page.'}]}
   };
 

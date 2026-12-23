@@ -37,6 +37,7 @@
         'Count the change back into their hand, up from the total: "$14.50, fifteen, and five makes twenty."',
         'Big bills ($50 and $100): feel the paper, tilt it to see the number change color, hold it to the light for the face and the thread. Then it goes under the tray.',
         "Someone wants change for a bill, swaps what they're buying mid-count, or reaches toward the drawer? Close the drawer. Finish one thing at a time, or get a lead.",
+        'Someone grabs cash or demands it? Step back and let them have it. Then lock the door, call 911 and tell the owner. No drawer is worth getting hurt.',
       ],
       body: [
         'Square up to the customer and keep both hands above the counter where they can see them. It reads as honest and calm.',
@@ -75,7 +76,7 @@
         {
           t: 'If you think a bill is fake',
           list: [
-            "Stay polite and keep the bill. Don't accuse anyone; the person may not know.",
+            "Stay polite and keep the bill. Don't accuse anyone; the person may not know. If they get upset or you feel unsafe, hand it back and let them go: a bad bill is never worth a fight.",
             'Ask for another way to pay, and get a lead or the owner.',
             'Write down what you remember about the person. Your store\'s rule, and the uscurrency.gov "Report a Counterfeit" page, say who to call.',
           ],

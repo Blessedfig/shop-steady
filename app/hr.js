@@ -33,7 +33,7 @@
   const PAPER = [
     ['w4', 'Federal W-4 (tax withholding)'],
     ['wt4', 'State withholding form (Wisconsin WT-4)'],
-    ['i9', 'I-9 checked within 3 days of starting (kept in its own folder, apart from HR files)'],
+    ['i9', 'I-9 checked within 3 business days of starting (kept in its own folder, apart from HR files)'],
     ['newhire', 'Reported as a new hire to the state (Wisconsin: within 20 days)'],
     ['deposit', 'Direct deposit or paycheck set up'],
     ['handbook', 'Handbook or store rules read and signed'],

@@ -396,7 +396,7 @@
         'Make it right first: "What would make this right?" Offer what you\'re allowed to (order it, hold it, refund, a call when it lands). If you can\'t, say who can and when.',
         'Explain what happened in one or two plain sentences, without blaming a coworker or the customer.',
         'Write it down in the app (what happened, what you promised) and do what you promised.',
-        "If they shout, threaten or won't stop: stay behind the counter, say \"I want to help, and I can't while we're shouting,\" and call the owner or lead. Your safety comes before the sale.",
+        "If they shout or won't stop: stay behind the counter, say \"I want to help, and I can't while we're shouting,\" and call the owner or lead. If they threaten you or you feel unsafe: get away from them, get behind a locked door if you can, and call 911 first, then the owner.",
         'Afterward, take two minutes before the next customer. Your memory and accuracy are worse right after a bad one.',
       ],
       numbers: [
@@ -717,7 +717,7 @@
       steps: [
         'Pick the reason: one or two things to solve or decide. Updates go in the shift note.',
         'Send the agenda a day ahead, as questions: "How do we stop special orders sitting on the shelf?"',
-        'Keep it to 15 minutes, standing, before open or after close.',
+        'Keep it to 15 minutes, before open or after close. Everyone is clocked in: a meeting is paid time. Chairs for anyone who wants one.',
         "Ask the newest or quietest person first, so the boss's view doesn't set the answer.",
         'If it turns into complaining, steer it: "OK, what\'s one thing we could try?"',
         'End by reading back each decision with a name and a date. Save it in the app.',
@@ -732,7 +732,7 @@
         {
           t: 'Why "speak last"',
           p: [
-            "When the boss speaks first, others tend to agree. Asking the quietest person first gets the ideas you'd otherwise miss; it fits the staff-voice research in round 15 (psychological safety).",
+            "When the boss speaks first, others tend to agree. Asking the quietest person first gets the ideas you'd otherwise miss; it fits the research on teams where people feel safe to speak up.",
           ],
         },
         {
@@ -863,7 +863,8 @@
         'Write what a great, OK and poor answer sounds like for each.',
         'Ask every candidate the same questions in the same order.',
         'Score each answer 1 to 5 right after, before talking it over.',
-        'Then check references and, if you can, a paid trial shift.',
+        'Never ask about age, children or pregnancy, marriage, religion, where they or their family are from, health or disability, or arrests. Ask what the job needs: "Can you work Saturdays?" "Can you lift a 40-pound box?"',
+        'Then check references and, if you can, a paid trial shift. Someone on a paid trial is your employee that day: do the hiring papers first.',
       ],
       numbers: [
         ['Structured interview', 'r .42 with job performance, the top of the list (Sackett et al., 2022)'],
@@ -1393,7 +1394,8 @@
         { t: 'Ask: "What would make this right?"' },
         { t: 'Do what you are allowed to, or say who can and when.' },
         { t: 'Write down what you promised in the app.' },
-        { t: 'If they shout or threaten, stay back and call the owner or lead.' },
+        { t: 'If they shout, stay back and call the owner or lead.' },
+        { t: 'If they threaten you, get away and call 911 first.' },
         { t: 'Take two minutes before the next customer.' },
       ],
     },

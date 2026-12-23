@@ -67,14 +67,14 @@
       'If the on-screen keyboard vanished, that\'s the scanner counting as a keyboard: turn the scanner off to type by hand.',
       'Now scan on any screen with the 🔫 or 📷 button.'],
     numbers:[['Apps or drivers to install','0'],['Barcodes per scan','1'],['Time to set up','About 2 minutes']],
-    roles:{staff:'Pair, test in a text box, scan.', manager:'Label each scanner with the tablet it\'s paired to.', owner:'Keep a spare charged; a scanner costs less than an hour of hand-typing.'},
+    roles:{staff:'Pair, test in a text box, scan.', manager:'Label each scanner with the tablet it\'s paired to.', owner:'Keep a spare charged; a spare scanner costs less than the hours of hand-typing it saves.'},
     deep:[{t:'What "HID" means', p:['HID scanners emulate a keyboard: the scanner types the barcode into whatever has the cursor, so no special software is needed. They read one barcode at a time, which is fine for a counter or a shelf count.']}],
     ev:[['Shopify: HID scanners "emulate a keyboard"; pair them in the device\'s system settings, test by scanning into a text field, and the on-screen keyboard is hidden while one is connected; they scan one barcode at a time.', 'Shopify Help Center, HID barcode scanners', SH_HID, 'official']],
     links:[['Scanners and cameras','#/scanner']], sources:[SH_HID],
     unsure:['Scanner brands differ a little; a few ship in a different mode and need one setup barcode from their own manual. Checked ' + CHECKED + '.']}
   };
   const S = {official:'official guidance'};
-  const VOICE = {govorder:['roscoe','I\'ve seen the letters. Gold seal, scary font, $85 for a form the state gives you free. Go to the real site. Every time.'],
+  const VOICE = {govorder:['roscoe','I\'ve seen the letters. Gold seal, scary font, $85 to file a form the state takes for $25. Go to the real site. Every time.'],
     shopifyconnect:['margot','One person, one login. Then the record tells you who did what, and nobody has to guess.'],
     scanner:['june','It\'s a keyboard that only knows numbers. Pair it, test it in a text box, done.']};
   Object.keys(L).forEach(k => { const l = L[k]; l.id = k; l.checked = CHECKED;

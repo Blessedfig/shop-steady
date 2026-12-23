@@ -367,7 +367,7 @@
     {id:'i9', stage:'hire', lv:'federal', who:'USCIS and IRS', ic:'🪪', t:'For each new hire: I-9, W-4, WT-4 and the new-hire report', kind:'do', show:hires,
       why:'These four forms are what every employer owes on day one. Doing them the first day, every time, means an audit or a missing-paycheck question is a five-minute look in the file.',
       cost:'Free.', time:'15 minutes per hire. Report to Wisconsin within 20 days.',
-      simple:['Day one: the new hire fills in Form I-9 (you check their documents within 3 days), W-4 (federal) and WT-4 (Wisconsin).','Within 20 days: report the hire on DWD\'s new-hire site (your payroll service may do this).','Keep the I-9 apart from the personnel file.'],
+      simple:['Day one: the new hire fills in Form I-9 (you check their documents within 3 business days), W-4 (federal) and WT-4 (Wisconsin).','Within 20 days: report the hire on DWD\'s new-hire site (your payroll service may do this).','Keep the I-9 apart from the personnel file.'],
       guided:[['I-9: proves they may work in the U.S.; you look at the original documents.','Keep it separate from the HR file, like medical papers.'],
         ['W-4 and WT-4 tell payroll how much tax to withhold.','Without them, payroll withholds at the highest rate.'],
         ['New-hire report within 20 days of the start date.','It is how the state matches child support orders and unemployment claims.']],

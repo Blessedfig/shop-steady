@@ -38,7 +38,7 @@
     ['wis96831', 'security', 'Wisconsin is a one-party-consent state: recording a conversation you are not part of, with no party\'s consent, is a felony, and the person recorded can sue for at least $1,000 or $100 a day. A store camera that records customers\' sound is that risk.', 'Wis. Stat. 968.31 (via the Reporters Committee recording guide)', 'https://reporterscommittee.org/reporters-recording-guide/wisconsin', null, 'State statute', 'n/a', 'Felony; civil damages', 'official', 'direct', 'guide summary', 'lesson:cameras security:law'],
     ['wis94208', 'security', 'Wisconsin: a camera in a private place where people are nude or partly nude (restrooms, changing rooms) is a crime; video of areas open to the public is not.', 'Wis. Stat. 942.08 (via the Reporters Committee recording guide)', 'https://reporterscommittee.org/reporters-recording-guide/wisconsin#942', null, 'State statute', 'n/a', 'Misdemeanor to felony', 'official', 'direct', 'guide summary', 'lesson:cameras security:law'],
     ['wis94350', 'security', 'Wisconsin lets a merchant or adult employee with reasonable cause hold a suspected shoplifter in a reasonable way for a reasonable time to hand them to police (or a parent), without questioning or searching them against their will.', 'Wis. Stat. 943.50(3)', 'https://docs.legis.wisconsin.gov/document/statutes/943.50(3)', null, 'State statute', 'n/a', 'Detention allowed, with limits', 'official', 'direct', 'statute', 'lesson:watch security:law'],
-    ['wis94351', 'security', 'Wisconsin lets a store sue a shoplifter for the retail value (if not returned unharmed) plus up to 3 times that as damages, but damages and lawyer fees together are capped at $500 per theft ($300 for a minor). No conviction is needed.', 'Wis. Stat. 943.51', 'https://docs.legis.wisconsin.gov/document/statutes/943.51', null, 'State statute', 'n/a', 'Capped at $500 ($300 minor)', 'official', 'direct', 'statute', 'lesson:footage security:law']
+    ['wis94351', 'security', 'Wisconsin lets a store sue a shoplifter for the retail value (if not returned unharmed) plus up to 3 times that as damages (2 times for a minor), but damages and lawyer fees together are capped at $500 per theft ($300 for a minor). No conviction is needed.', 'Wis. Stat. 943.51', 'https://docs.legis.wisconsin.gov/document/statutes/943.51', null, 'State statute', 'n/a', 'Capped at $500 ($300 minor)', 'official', 'direct', 'statute', 'lesson:footage security:law']
   ];
   const R = {}; ROWS.forEach(r => { R[r[0]] = r; });
   // Lesson "ev" rows point at records by address so the strength box matches them (records in evidence-data.js too).
@@ -207,7 +207,7 @@
       now:'A missing $20 book costs you the $10 you paid for it, and you need many more sales to earn that $10 back.',
       tip:'Put your count\'s shrink into the calculator: it shows how many extra sales it takes to earn the loss back.',
       short:['Shrink is what your records say you have minus what\'s really there. Big chains averaged about 1.6% of sales in 2022, roughly two-thirds of it theft; two out of three small and midsize retailers said theirs was above 1.5%.',
-        'The hidden cost: a loss comes straight out of profit. At a 5% profit margin, losing $1,000 of stock at cost takes $20,000 of extra sales to earn back.'],
+        'The hidden cost: a loss comes straight out of profit. At a 5% profit margin, losing $1,000 of stock at cost wipes out the profit on $20,000 of sales.'],
       steps:[{t:'Count one section and compare with what the system says.', href:'#/count'},
         {t:'Type your shrink into the calculator on Cameras and security.', href:'#/security'},
         'Pick one fix for the section that loses most: a camera, moving it into the counter\'s view, or a lock.',
@@ -225,39 +225,39 @@
   Object.keys(L).forEach(k => { L[k].id = k; L[k].checked = CHECKED; B.lessons[k] = L[k]; });
   B.learnAt = Object.assign(B.learnAt || {}, {security:['watch','cameras','footage','shrinkcost']});
 
-  // Sitcom cold opens. Each reuses a still that is already drawn and QA-checked (like the space lesson does), with new
-  // balloons that fit what the picture shows, so no new art is needed. If Christian wants fresh stills, prompt them later.
+  // Sitcom cold opens. Each has its own still (sitcom-watch-1, -cameras-1, -footage-1, -shrinkcost-1), drawn and
+  // QA-checked; balloon positions match where each person stands in it.
   const SC = window.SSSitcomData;
   if (SC) Object.assign(SC.SCENES, {
     'lesson:watch': {ep:'The Mayor of Main Street', trope:'The over-eager new hire', scenes:[
-      {at:'now', title:'Cold open', art:'sitcom-shrink-2',
-        say:[['sam','Hi! Welcome in! Let me know if I can help!', 22], ['walt','He greets everybody like they\'re the mayor.', 80], ['june','Good. Nobody pockets a book from the mayor\'s friend.', 52]],
-        numbers:{head:'Shoplifters say they get caught about once in 49 thefts. A hello stops more than watching ever catches.',
+      {at:'now', title:'Cold open', art:'sitcom-watch-1',
+        say:[['sam','Hi! Welcome in! Let me know if I can help!', 30], ['customer','He greets everybody like he\'s running for mayor.', 55], ['june','Good. Nobody pockets a book from the mayor\'s friend.', 78]],
+        numbers:{head:'Shoplifters say they get caught about once in 49 thefts. A hello stops more than watching ever catches.', unit:'out of 49',
           rows:[['bad','Thefts that get caught (of 49)',1],['plain','Thefts that get away (of 49)',48]],
           note:'Offenders\' own estimate, from an advocacy group that publishes no method. The direction matches the research: prevention beats catching.',
           src:[['National Association for Shoplifting Prevention','https://www.shopliftingprevention.org/the-shoplifting-problem/']]},
         learn:'Greet everyone in the first few seconds, teens too. Being noticed is what puts people off.', step:1}]},
     'lesson:cameras': {ep:'The Case of the Blind Corner', trope:'The amateur detective', scenes:[
-      {at:'now', title:'Cold open', art:'sitcom-theft-1',
-        say:[['sam','No witnesses. The culprit picked the one corner we can\'t see.', 22], ['june','Then that corner gets the camera. Not the front window.', 45], ['walt','I bought the camera for the front window.', 78]],
+      {at:'now', title:'Cold open', art:'sitcom-cameras-1',
+        say:[['sam','No witnesses. The culprit picked the one corner we can\'t see.', 18], ['june','Then that corner gets the camera. Not the front window.', 42], ['walt','I bought the camera for the front window.', 68]],
         numbers:{head:'Cameras cut crime most where nobody else is watching.', unit:'%',
           rows:[['good','Drop in crime with cameras in parking lots',51],['plain','Drop with cameras across all public areas',16]],
           note:'Average across controlled studies of public-area cameras (Welsh & Farrington 2009). Inside a store, the same idea: point them at the corners the counter can\'t see.',
           src:[['Welsh & Farrington, Justice Quarterly, 2009','https://ojp.gov/ncjrs/virtual-library/abstracts/public-area-cctv-and-crime-prevention-update-systematic-review-and']]},
         learn:'Walk the floor from the counter. The corners you can\'t see, the door and the register are the camera list.', step:1}]},
     'lesson:footage': {ep:'The Shoebox', trope:'The paper trail', scenes:[
-      {at:'now', title:'Cold open', art:'sitcom-records-1',
-        say:[['walt','Found it! Every receipt since 2019!', 28], ['margot','Lovely. Now show me last month\'s theft on the camera.', 72], ['walt','The camera keeps three weeks?', 28]],
+      {at:'now', title:'Cold open', art:'sitcom-footage-1',
+        say:[['walt','Found it! Every receipt since 2019!', 66], ['margot','Lovely. Now show me last month\'s theft on the camera.', 30], ['walt','The camera keeps three weeks?', 66]],
         numbers:{head:'With a saved clip and a name, Wisconsin lets a store sue for what was taken plus damages.',
-          rows:[['good','A $40 book, at retail',40],['good','Damages, up to 3 times its value',120]],
+          rows:[['good','A $40 book, at retail',40],['good','Damages, up to 3 times its value (2 for a minor)',120]],
           note:'Wis. Stat. 943.51: damages and lawyer fees together are capped at $500 a theft ($300 for a minor); no conviction needed. Without the clip, it\'s your word.',
           src:[['Wis. Stat. 943.51','https://docs.legis.wisconsin.gov/document/statutes/943.51']]},
         learn:'Recorders erase the oldest days by themselves. Save the clip the same day and name it with the date.', step:2}]},
     'lesson:shrinkcost': {ep:'Just Twelve Books', trope:'The small number that isn\'t', scenes:[
-      {at:'now', title:'Cold open', art:'sitcom-shelfphoto-1',
-        say:[['walt','Twelve manga sets short. It\'s only twelve.', 78], ['june','At 5% profit, that\'s $7,200 of sales to earn back.', 37]],
+      {at:'now', title:'Cold open', art:'sitcom-shrinkcost-1',
+        say:[['walt','Twelve manga sets short. It\'s only twelve.', 35], ['june','At 5% profit, that wipes out the profit on $7,200 of sales.', 72]],
         numbers:{head:'Twelve missing boxed sets come straight out of profit.',
-          rows:[['bad','Missing at shelf price (12 x $60)',720],['bad','What we paid for them',360],['bad','Extra sales to earn that back at 5% profit',7200]],
+          rows:[['bad','Missing at shelf price (12 x $60)',720],['bad','What we paid for them',360],['bad','Sales whose whole profit is wiped out, at 5% profit',7200]],
           note:'Example numbers: a $60 boxed set bought at half price, and a store keeping 5 cents of profit on each dollar of sales.'},
         learn:'Count by section, put the shrink in the calculator, fix the section that loses most.', step:2}]}
   });

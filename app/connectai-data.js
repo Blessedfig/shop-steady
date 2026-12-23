@@ -77,18 +77,17 @@
   window.SSBackroomLearn = Object.assign(window.SSBackroomLearn || {}, {'lesson:connectai': {
     exec:['Owner turns it on once and picks the highest level an AI may use.','Each person adds the store to their own Claude or ChatGPT and taps Allow.','The AI reads at your level; it never changes records by itself.','Its suggestions wait here: Accept or Dismiss.'],
     simple:[{t:'Open Connect your AI.'},{t:'Pick Claude or ChatGPT.'},{t:'Copy the address. Paste it in your AI app.'},{t:'Sign in with your store email. Tap Allow.'},{t:'Ask: What\'s on today?'},{t:'Come back here. Accept or Dismiss what it suggested.'}]}});
-  // Cold open. Reuses the drawn, QA-checked still sitcom-guide-helper (Sam ready to run, June at the screen): same two
-  // characters in the same places, so the balloons sit where the picture puts them.
+  // Cold open: Sam wants fifty of everything; June covers the tablet, because a person taps Accept.
   const SC = window.SSSitcomData;
   if (SC) SC.SCENES['lesson:connectai'] = {ep:'Fifty Copies', trope:'The eager assistant', scenes:[
-    {at:'now', title:'Cold open', art:'sitcom-guide-helper',
+    {at:'now', title:'Cold open', art:'sitcom-connectai-1',
       say:[['sam', 'I\'ll tell the AI to order fifty copies of everything!', 30], ['june', 'It can only suggest. A person taps Accept.', 70], ['sam', '...so I\'m the person?', 30]],
       numbers:{head:'One tap between a suggestion and an order: $16 of books instead of $400.',
         rows:[['bad','Fifty copies, ordered by an AI on its own',400],['good','Two copies, after a person checked what really sold',16]],
         note:'Example: one paperback that costs the store $8, which sold 2 copies last month. The Accept tap is where a person checks the number.'},
       learn:'Your AI reads the store as you. Anything it wants to change waits for a person\'s Accept.', step:5}]};
   if (SC) SC.SCENES['guide:aiconnect'] = {ep:'Connect your AI', trope:'The eager assistant', scenes:[
-    {at:'now', title:'Two minutes', art:'sitcom-guide-helper',
+    {at:'now', title:'Two minutes', art:'sitcom-guide-aiconnect',
       say:[['sam', 'Can the AI just look it up for me?', 30], ['june', 'Once the owner turns it on. Two minutes.', 70]],
       learn:'Owner: set up the store\'s AI connection once; then each person adds it to their own Claude or ChatGPT.'}]};
 

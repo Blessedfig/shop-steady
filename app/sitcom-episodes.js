@@ -78,7 +78,7 @@
               50
             ]
           ],
-          "learn": "Know what you are (it's on your state filing), and file the LLC's annual report every year. Missing it can end the LLC.",
+          "learn": "Know what you are (it's on your state filing), and file the LLC's annual report every year. Keep missing it and the state can close the LLC.",
           "step": 3
         }
       ],
@@ -372,8 +372,8 @@
               ],
               [
                 "bad",
-                "Interest to borrow $8,000 for 3 months at 60% a year",
-                1200
+                "Cost of an $8,000 cash advance paid back in 3 months at 1.2 times",
+                1600
               ]
             ],
             "note": "Example. Fixed costs are rent, utilities, insurance and loan payments: what you owe even in a month with no sales."
@@ -418,12 +418,12 @@
             ],
             [
               "margot",
-              "Walt, that \"little\" might cost you 60% a year.",
+              "Walt, that \"little\" might cost you over 100% a year.",
               70
             ],
             [
               "walt",
-              "Sixty? How do I tell?",
+              "A hundred? How do I tell?",
               30
             ]
           ],
@@ -584,7 +584,7 @@
             ]
           ],
           "numbers": {
-            "head": "Paying a $15,000 tax bill all in April instead of four times a year can add a penalty of about $450.",
+            "head": "Paying a $15,000 tax bill all in April instead of four times a year can add a penalty of about $700.",
             "rows": [
               [
                 "plain",
@@ -594,7 +594,7 @@
               [
                 "bad",
                 "Underpayment penalty if it is all paid in April",
-                450
+                700
               ]
             ],
             "note": "Example. The IRS charges interest-style penalties on late estimated tax, about 7% a year in recent years.",
@@ -785,7 +785,7 @@
             ],
             [
               "walt",
-              "Or the box never came. Most missing stock isn't stolen.",
+              "Or the box never came. Check the paperwork before you blame a thief.",
               52
             ],
             [

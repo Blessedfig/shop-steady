@@ -234,12 +234,12 @@
     links:[['Your space','#/space'],['Try a change','#/trial'],['How you compare','#/compare']],
     sources:['https://booknetcanada.ca/blog/2025/05/05/canadian-book-buyers-in-2024/','https://flora.insead.edu/fichiersti_wp/inseadwp2008/2008-51.pdf','https://www.access-board.gov/ada/chapter/ch04/'],
     unsure:['Almost all the hard numbers come from supermarkets and libraries; no one has measured layout changes in a small bookstore. Read effect sizes as direction, not a promise.']};
-  // Sitcom cold open (reuses the drawn, QA-checked still sitcom-findout-1: Margot as a customer, Sam guessing, June coaching).
+  // Sitcom cold open (still sitcom-space-1: a customer asks twice, Sam is lost at the shelves, June has a blank shelf sign).
   const SC = window.SSSitcomData;
   if (SC) SC.SCENES['lesson:space'] = {ep:'Volume Three', trope:'The customer who asks twice', scenes:[
-    {at:'now', title:'Cold open', art:'sitcom-findout-1',
-      feel:{margot:'customer, patient and amused: purse on her arm, gesturing a book shape with her hands', sam:'guessing too fast: already pulling a thick book off the shelf', june:'coaching from behind the counter: open palm toward Margot, eyebrow raise'},
-      say:[['margot','Where\'s volume three? I\'ve asked twice now.', 25], ['sam','Somewhere between two and four!', 55], ['june','A sign could have told her that before she asked.', 80]],
+    {at:'now', title:'Cold open', art:'sitcom-space-1',
+      feel:{customer:'patient but on her second ask: eyebrows raised, small tired smile, a book held to her chest', sam:'lost: one hand on the shelf, scratching the back of his head', june:'idea at the ready: holding a blank wooden shelf sign, one eyebrow raised'},
+      say:[['customer','Where\'s volume three? I\'ve asked twice now.', 45], ['sam','Somewhere between two and four!', 78], ['june','A sign could have told her that before she asked.', 18]],
       numbers:{head:'About a third of book sales are decided inside the store. That is the part your layout moves.',
         rows:[['good','Sales a layout can move (about 1 in 3)',50000],['bad','Sales planned before they walked in',101000]],
         note:'Example: $151,000 of sales a year. Share decided in store from BookNet Canada\'s 2024 buyer study (18% impulse + 16% no title in mind).',
