@@ -498,22 +498,22 @@
    {
     "at": "now",
     "title": "No robots",
-    "art": "sitcom-guide-amazon",
+    "art": "sitcom-guide-amazonorder",
     "say": [
      [
       "walt",
       "Can't a robot just log in and buy it all for me?",
-      70
+      26
      ],
      [
       "june",
       "Amazon bans robots. Get caught and we lose the account.",
-      30
+      58
      ],
      [
       "june",
       "This button fills your cart. You check the prices and press Buy.",
-      30
+      58
      ]
     ],
     "learn": "Use the cart link now and Amazon's own approved ordering later. Never a robot or a saved password."

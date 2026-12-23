@@ -2497,5 +2497,185 @@
    "gaze"
   ],
   "note": "Sam behind the front table, tablet screen toward him, finger stopped above it; June at the right end, open palm to the small stack, other hand on hip; set A matches."
+ },
+ "sitcom-guide-aiconnect": {
+  "date": "2026-12-23",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Sam forearms on the counter, June index finger on the tablet; set C matches; wall clock hands repaired."
+ },
+ "sitcom-footage-1": {
+  "date": "2026-12-23",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Margot left with the tablet, Walt right with the receipt shoebox; set C matches; wall clock hands repaired."
+ },
+ "sitcom-shrinkcost-1": {
+  "date": "2026-12-23",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Walt left, June right; the empty gap is on the shelves behind the counter; set C matches."
+ },
+ "sitcom-watch-1": {
+  "date": "2026-12-23",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Sam waves (thumb side right) with the other hand on the table; customer waves a gloved hand; June leans on the counter; set A matches; stray pencil removed from June."
+ },
+ "sitcom-guide-oklist": {
+  "date": "2026-12-23",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Sam hands on knees beside the green armchair, June seated with mug and tablet; set B matches."
+ },
+ "sitcom-compare-1": {
+  "date": "2026-12-23",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "June holds the tablet in both hands toward Walt, Walt lifts his glasses, other hand flat on the counter; set C matches after one spot fix (pencil out, phone and clock hands back)."
+ },
+ "sitcom-cameras-1": {
+  "date": "2026-12-23",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Sam with magnifying glass, June open palm toward the blind corner, other hand on hip, Walt holds the camera in both hands; set A matches."
+ },
+ "sitcom-space-1": {
+  "date": "2026-12-23",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Customer, Sam and June each trace hand to shoulder; blank sign, no writing; set B matches."
+ },
+ "sitcom-guide-amazonorder": {
+  "date": "2026-12-23",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Walt and June at the receiving table, tablet between them; set D matches."
  }
 }

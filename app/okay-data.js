@@ -49,7 +49,7 @@
         note:'Example: a paperback that costs the store $8 and sold 2 last month. Fix the number on the card, then OK.'},
       learn:'Claude does the legwork; nothing reaches an order, an expense or Shopify until a person taps OK.', step:5}]};
   if (SC) SC.SCENES['guide:oklist'] = {ep:'Waiting for your OK', trope:'The eager assistant', scenes:[
-    {at:'now', title:'Two minutes', art:'sitcom-guide-helper',
+    {at:'now', title:'Two minutes', art:'sitcom-guide-oklist',
       say:[['sam', 'Who checks Claude\'s drafts?', 30], ['june', 'Whoever opens. Two minutes with coffee.', 70]],
       learn:'Owner: run the setup once; then a lead or up opens the list each morning and taps OK or No.'}]};
 

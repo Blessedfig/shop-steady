@@ -178,11 +178,11 @@ window.SSCompareData = (function(){
     links:[['How you compare','#/compare'],['Tax year','#/books'],['Try a change','#/trial']],
     sources:['https://bookweb.org/node/574653','https://www.bookweb.org/sites/default/files/diy/ABA-2025AnnualReport-Final.pdf','https://www.irs.gov/pub/irs-soi/soi-a-insp-id2502.pdf'],
     unsure:['There is no free public benchmark for bookstore sales per square foot, inventory turns or average sale; ABA members get those in their ABACUS report and can add them on the screen. The IRS group mixes book shops with sporting goods, hobby and music stores.']};
-  // Sitcom cold open (reuses the drawn, QA-checked still sitcom-records-2: June shows Walt her tablet, shoebox under his arm).
+  // Sitcom cold open (still sitcom-compare-1: June turns her tablet so Walt can read it over the counter).
   const SC = window.SSSitcomData;
   if (SC) SC.SCENES['lesson:compare'] = {ep:'Is a Lot Good?', trope:'The report card', scenes:[
-    {at:'now', title:'Cold open', art:'sitcom-records-2',
-      feel:{june:'pleased: showing Walt her tablet, screen facing them, smiling sideways, mouth closed', walt:'dawning relief: empty shoebox under one arm, leaning in to read'},
+    {at:'now', title:'Cold open', art:'sitcom-compare-1',
+      feel:{june:'pleased: showing Walt her tablet, screen facing them, smiling sideways, mouth closed', walt:'dawning relief: leaning over the counter to read, pushing his glasses up'},
       say:[['walt','Shopify says what I sold. Not if that\'s any good.', 72], ['june','Here\'s you next to stores like yours. Margin is the gap.', 28], ['walt','So that\'s where the money\'s been hiding!', 72]],
       numbers:{head:'Each point of gross margin on $150,000 of sales is about $1,500 a year.',
         rows:[['good','Gross profit at the typical 46.6% margin',69900],['bad','Gross profit at a 41.5% margin',62250]],

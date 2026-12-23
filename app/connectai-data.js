@@ -87,7 +87,7 @@
         note:'Example: one paperback that costs the store $8, which sold 2 copies last month. The Accept tap is where a person checks the number.'},
       learn:'Your AI reads the store as you. Anything it wants to change waits for a person\'s Accept.', step:5}]};
   if (SC) SC.SCENES['guide:aiconnect'] = {ep:'Connect your AI', trope:'The eager assistant', scenes:[
-    {at:'now', title:'Two minutes', art:'sitcom-guide-helper',
+    {at:'now', title:'Two minutes', art:'sitcom-guide-aiconnect',
       say:[['sam', 'Can the AI just look it up for me?', 30], ['june', 'Once the owner turns it on. Two minutes.', 70]],
       learn:'Owner: set up the store\'s AI connection once; then each person adds it to their own Claude or ChatGPT.'}]};
 
