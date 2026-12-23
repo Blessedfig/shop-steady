@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['supabase/functions/**']
+    paths: ['supabase/functions/**', '.github/workflows/deploy-functions.yml']
 
 permissions:
   contents: read
@@ -37,8 +37,13 @@ jobs:
         if: steps.ready.outputs.ok == 'yes'
         run: |
           NOVERIFY=" pos-api mailbox phone-line product-fix shopify-sync shopify-auth rewards stripe-webhook "
+          # --yes: the CLI now asks to confirm and can't ask in a workflow (Dec 22 2026 run #6 stopped there).
+          # --remote=REF replaces --project-ref (deprecated, gone in CLI v4); it needs the "=", or the ref is read as a function name. One bad function no longer stops the rest.
+          failed=""
           for d in supabase/functions/*/; do
             f=$(basename "$d"); [ -f "$d/index.ts" ] || continue
             flag=""; case "$NOVERIFY" in *" $f "*) flag="--no-verify-jwt";; esac
-            echo "Deploying $f $flag"; supabase functions deploy "$f" --project-ref "$REF" $flag
+            echo "Deploying $f $flag"
+            supabase functions deploy "$f" --remote="$REF" --yes $flag || failed="$failed $f"
           done
+          if [ -n "$failed" ]; then echo "::error::These functions didn't deploy:$failed"; exit 1; fi

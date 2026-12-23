@@ -21,19 +21,30 @@
 
   // ---------- yearly tax figures (IRS IR-2025-103, IR-2025-111, Rev. Proc. 2025-19; Wisconsin 2026 Form 1-ES) ----------
   const TAX = {2026:{
-    std:{single:16100, mfj:32200},
+    // hoh (head of household) and mfs (married, filing separately): IRS Rev. Proc. 2025-32 / Tax Foundation 2026 tables.
+    std:{single:16100, mfj:32200, hoh:24150, mfs:16100},
     fed:{single:[[12400,.10],[50400,.12],[105700,.22],[201775,.24],[256225,.32],[640600,.35],[Infinity,.37]],
-         mfj:[[24800,.10],[100800,.12],[211400,.22],[403550,.24],[512450,.32],[768700,.35],[Infinity,.37]]},
-    ssBase:184500, qbiLimit:{single:201750, mfj:403500},
-    wi:{single:[[15110,.035],[51950,.044],[332720,.053],[Infinity,.0765]], mfj:[[20150,.035],[69260,.044],[443630,.053],[Infinity,.0765]]},
-    wiStd:{single:[13930,19070,.12], mfj:[25890,27580,.19778]}, wiExempt:700,
+         mfj:[[24800,.10],[100800,.12],[211400,.22],[403550,.24],[512450,.32],[768700,.35],[Infinity,.37]],
+         hoh:[[17700,.10],[67450,.12],[105700,.22],[201750,.24],[256200,.32],[640600,.35],[Infinity,.37]],
+         mfs:[[12400,.10],[50400,.12],[105700,.22],[201775,.24],[256225,.32],[384350,.35],[Infinity,.37]]},
+    ssBase:184500, qbiLimit:{single:201750, mfj:403500, hoh:201750, mfs:201750},
+    // Wisconsin: head of household uses the single rates; married separate uses half the joint brackets.
+    wi:{single:[[15110,.035],[51950,.044],[332720,.053],[Infinity,.0765]], mfj:[[20150,.035],[69260,.044],[443630,.053],[Infinity,.0765]],
+        hoh:[[15110,.035],[51950,.044],[332720,.053],[Infinity,.0765]], mfs:[[10075,.035],[34630,.044],[221815,.053],[Infinity,.0765]]},
+    // [most, falls above, by this share]. hoh and mfs are the 2015 statute amounts (71.05(22)) grown by inflation, so close
+    // but not exact: check the Wisconsin Form 1 standard deduction table each January.
+    wiStd:{single:[13930,19070,.12], mfj:[25890,27580,.19778], hoh:[18000,19070,.22515], mfs:[12300,13810,.19778]}, wiExempt:700,
+    ctc:2200, ctcRefund:1700, ctcPhase:{single:200000, mfj:400000, hoh:200000, mfs:200000},
     k401:24500, k401catch:8000, dc:72000, hsa:{self:4400, family:8750}, hsaCatch:1000}};
   const T = y => TAX[y] || TAX[Math.max(...Object.keys(TAX).map(Number).filter(k => k <= y))] || TAX[2026];
+  const FS = f => ['mfj','hoh','mfs'].includes(f) ? f : 'single';
   const brackets = (inc, list) => { let tax = 0, lo = 0; for (const [top, r] of list){ if (inc <= lo) break; tax += (Math.min(inc, top) - lo) * r; lo = top; } return tax; };
 
-  // The whole year's tax for a profit. x: {retire, hsa, health, kids, other, withheld}
+  const wiStdOne = (w, agi) => Math.max(0, w[0] - Math.max(0, agi - w[1]) * w[2]);
+  const wiStdFor = (t, fs, agi) => fs === 'hoh' ? Math.max(wiStdOne(t.wiStd.hoh, agi), wiStdOne(t.wiStd.single, agi)) : wiStdOne(t.wiStd[fs], agi);
+  // The whole year's tax for a profit. f: single | mfj | hoh | mfs. x: {retire, hsa, health, kids, other, deps}
   function taxFor(y, profit, f, x){
-    const t = T(y), fs = f === 'mfj' ? 'mfj' : 'single';
+    const t = T(y), fs = FS(f);
     const p = Math.max(0, profit - (x.kids || 0)), base = p * 0.9235;
     const se = base < 400 ? 0 : Math.min(base, t.ssBase) * 0.124 + base * 0.029;
     const agi = Math.max(0, p - se / 2 - (x.retire || 0) - (x.hsa || 0) - Math.min(x.health || 0, Math.max(0, p - se / 2 - (x.retire || 0))) + (x.other || 0));
@@ -41,18 +52,18 @@
     const beforeQbi = Math.max(0, agi - t.std[fs]);
     const qbi = 0.2 * Math.min(qbiBase, beforeQbi);
     const fed = brackets(Math.max(0, beforeQbi - qbi), t.fed[fs]);
-    const [mx, from, cut] = t.wiStd[fs], wiStd = Math.max(0, mx - Math.max(0, agi - from) * cut);
-    const wi = brackets(Math.max(0, agi - wiStd - t.wiExempt * (fs === 'mfj' ? 2 : 1)), t.wi[fs]);
+    const wiStd = wiStdFor(t, fs, agi);
+    const wi = brackets(Math.max(0, agi - wiStd - t.wiExempt * ((fs === 'mfj' ? 2 : 1) + (x.deps || 0))), t.wi[fs]);
     return {se, fed, wi, qbi, agi, total:se + fed + wi, overQbi:beforeQbi > t.qbiLimit[fs]}; }
 
   // Same profit, taxed as an S-corp paying the owner a salary (payroll tax on the salary only, plus yearly cost).
   function taxScorp(y, profit, f, salary, cost, other){
-    const t = T(y), fs = f === 'mfj' ? 'mfj' : 'single';
+    const t = T(y), fs = FS(f);
     salary = Math.max(0, Math.min(salary, profit)); const fica = Math.min(salary, t.ssBase) * 0.124 + salary * 0.029, er = fica / 2;
     const dist = Math.max(0, profit - salary - er - cost), agi = salary + dist + (other || 0);
     const beforeQbi = Math.max(0, agi - t.std[fs]), qbi = 0.2 * Math.min(dist, beforeQbi);
     const fed = brackets(Math.max(0, beforeQbi - qbi), t.fed[fs]);
-    const [mx, from, cut] = t.wiStd[fs], wiStd = Math.max(0, mx - Math.max(0, agi - from) * cut);
+    const wiStd = wiStdFor(t, fs, agi);
     const wi = brackets(Math.max(0, agi - wiStd - t.wiExempt * (fs === 'mfj' ? 2 : 1)), t.wi[fs]);
     return {fica, fed, wi, total:fica + fed + wi + cost}; }
 
@@ -133,7 +144,7 @@
     function settings(){
       const f = h('form',{class:'card',onsubmit:e => e.preventDefault()}, h('h2',null,'About you'),
         h('div',{class:'row'},
-          h('label',{class:'f'},'Filing', h('select',{name:'filing'}, h('option',{value:'single',selected:P.filing!=='mfj'},'Single'), h('option',{value:'mfj',selected:P.filing==='mfj'},'Married, filing jointly'))),
+          h('label',{class:'f'},'Filing', h('select',{name:'filing'}, [['single','Single'],['hoh','Head of household'],['mfj','Married, filing jointly'],['mfs','Married, filing separately']].map(([k, l]) => h('option',{value:k,selected:FS(P.filing)===k}, l)))),
           h('label',{class:'f'},'Profit to plan with', h('select',{name:'mode'}, h('option',{value:'pace',selected:P.mode==='pace'},'At this pace to Dec 31'), h('option',{value:'sofar',selected:P.mode==='sofar'},'So far only'), h('option',{value:'typed',selected:P.mode==='typed'},'My own number'))),
           h('label',{class:'f'},'My own Dec 31 profit', h('input',{type:'number',name:'profitTyped',step:'100',value:String(P.profitTyped ?? ''),placeholder:usd(pace),style:'width:8rem'}))),
         h('div',{class:'row'},
@@ -175,12 +186,12 @@
           stat(cents(marg), 'Tax saved per $1 written off')),
         tbl(['Part','About'], [
           h('tr',null, h('td',null,'Self-employment tax (Social Security and Medicare, 15.3%)'), h('td',null, usd(now.se))),
-          h('tr',null, h('td',null,'Federal income tax, after the ' + usd(t.std[P.filing === 'mfj' ? 'mfj' : 'single']) + ' standard deduction and ' + usd(now.qbi) + ' QBI deduction'), h('td',null, usd(now.fed))),
+          h('tr',null, h('td',null,'Federal income tax, after the ' + usd(t.std[FS(P.filing)]) + ' standard deduction and ' + usd(now.qbi) + ' QBI deduction'), h('td',null, usd(now.fed))),
           h('tr',null, h('td',null,'Wisconsin income tax'), h('td',null, usd(now.wi)))]),
         owe > 0 ? h('p',null, h('b',null,'Savings goal: '), usd(owe / monthsTo(apr)) + ' a month (' + usd(owe / weeksTo(apr)) + ' a week) into a separate tax savings account gets you to ' + usd(owe) + ' by Apr 15, ' + (y + 1) + '. ',
           today < jan ? 'To avoid an underpayment penalty, pay about ' + usd(Math.max(0, now.total * 0.9 - paid)) + ' by Jan 15 (the last estimated payment for ' + y + ').' : '') : h('p',null,'What is paid already covers the estimate.'),
         safe != null ? h('p',{class:'small'}, 'Penalty safe harbor: paying ' + usd(safe) + ' in total for ' + y + ' (last year\'s tax' + (safe > +P.lastTax ? ' × 110%' : '') + ') avoids the penalty even if you owe more in April. ' + (paid >= safe ? 'You are there.' : usd(safe - paid) + ' to go.')) : null,
-        now.overQbi ? h('p',{class:'small'},'⚠ Income is above the QBI limit (' + usd(t.qbiLimit[P.filing === 'mfj' ? 'mfj' : 'single']) + '): the 20% deduction may be smaller. Ask your accountant.') : null,
+        now.overQbi ? h('p',{class:'small'},'⚠ Income is above the QBI limit (' + usd(t.qbiLimit[FS(P.filing)]) + '): the 20% deduction may be smaller. Ask your accountant.') : null,
         P.mode === 'pace' && thisYear ? h('p',{class:'small muted'},'"At this pace" stretches the months with sales to 12. December is often a bookstore\'s biggest month, so the real number may be higher. Type your own if you know better.') : null,
         c.monthsMissing.length ? h('p',{class:'small'},'⚠ No sales yet for ' + c.monthsMissing.map(m => m.n).join(', ') + ' (Tax year screen), so profit looks lower than it is.') : null));
 
@@ -338,5 +349,5 @@
 
   A.register({id:'yearend', name:'Year-end tax plan', what:'Owner only. What you will owe at this pace, a savings goal for the IRS, and which moves before Dec 31 (retirement, equipment, advertising and more) really pay off.', tiers:['owner'],
     views:{yearend:{t:'Year-end plan', ic:'🎯', render:v => { view(v); }, min:'owner', hidden:true}}});
-  A.yearend = {taxFor, TAX};
+  A.yearend = {taxFor, TAX, T, FS};
 })();
