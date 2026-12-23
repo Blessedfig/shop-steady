@@ -85,7 +85,9 @@ ok(Object.keys(D.links).length === 9, 'nine lessons are linked to their evidence
   await page.waitForSelector('text=How likely is a yes?', { timeout: 10000 });
   const txt = () => page.innerText('main');
   let t = await txt();
-  ok(/Your loan/.test(t) && /Payment:/.test(t) && /Coverage: /.test(t) && /Most you could borrow at 1\.25/.test(t), 'the owner sees the loan card: payment, coverage, the most you could borrow');
+  ok(/Your loan/.test(t) && /Payment:/.test(t) && /Can the store carry it\? /.test(t) && /Most you could borrow and keep \$1\.25 for each \$1 of payments/.test(t), 'the owner sees the loan card: payment, coverage, the most you could borrow');
+  // Round 55 (Dec 22): dollars first, the lender's word second, explained once.
+  ok(/of spare cash for every \$1 of loan payments, this new loan included/.test(t) && /Lenders call this coverage \(DSCR\); many want at least \$1\.25/.test(t) && !/coverage \d/.test(t), 'coverage reads in dollars for each $1 of loan payments, the word DSCR explained after it');
   ok(/Taxes: /.test(t) && /usually deductible/.test(t) && /tax preparer/.test(t) && /extra sales/.test(t), 'taxes in plain words (year-one interest) and the extra sales it takes');
   ok(/If sales drop/.test(t) && /15% lower/.test(t), 'the loan card stress-tests a 15% and 20% sales drop');
   await page.locator('.lr-path summary').click(); await page.waitForTimeout(200); t = await txt();
