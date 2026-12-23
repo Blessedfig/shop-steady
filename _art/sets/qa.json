@@ -116,7 +116,7 @@
   ]
  },
  "sitcom-structure-2": {
-  "date": "2026-12-06",
+  "date": "2026-12-23",
   "by": "Claude triple-check",
   "passed": [
    "hands",
@@ -133,10 +133,10 @@
    "no_text",
    "gaze"
   ],
-  "note": "Redrawn Dec 6 (still audit): Walt holds the state filing paper (blank bars, seal), June bets the five-dollar bill."
+  "note": "Redrawn Dec 6 (still audit): Walt holds the state filing paper (blank bars, seal), June bets the five-dollar bill. Dec 23 fix: June's left hand redrawn: thumb toward us, index finger at Walt; nothing else changed."
  },
  "sitcom-licenses-1": {
-  "date": "2026-12-04",
+  "date": "2026-12-23",
   "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
   "passed": [
    "hands",
@@ -153,7 +153,8 @@
    "no_text",
    "gaze"
   ],
-  "fixed": "Roscoe's face changed from delighted to worried and knowing"
+  "fixed": "Roscoe's face changed from delighted to worried and knowing",
+  "note": "Dec 23 fix: Walt and the ladder redrawn: one stepladder that opens front to back, both boots on one step, two hands on the sign; stray third hand gone; nothing else changed."
  },
  "sitcom-licenses-2": {
   "date": "2026-12-04",
@@ -393,7 +394,7 @@
   ]
  },
  "sitcom-salestax-2": {
-  "date": "2026-12-04",
+  "date": "2026-12-23",
   "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
   "passed": [
    "hands",
@@ -409,7 +410,8 @@
    "continuity",
    "no_text",
    "gaze"
-  ]
+  ],
+  "note": "Dec 23 fix: Margot's left hand redrawn: thumb toward us, green sleeve down to the cuff, index finger at the tablet; nothing else changed."
  },
  "sitcom-property-1": {
   "date": "2026-12-04",
@@ -431,7 +433,7 @@
   ]
  },
  "sitcom-cash-2": {
-  "date": "2026-12-04",
+  "date": "2026-12-23",
   "by": "Claude (comic-world thread), redrawn from storyboard, shown to Christian, approved Dec 4",
   "passed": [
    "hands",
@@ -447,7 +449,8 @@
    "continuity",
    "no_text",
    "gaze"
-  ]
+  ],
+  "note": "Dec 23 fix: Margot's feet moved behind the table, level with its back legs, where she stands; nothing else changed."
  },
  "sitcom-writeoffs-1": {
   "date": "2026-12-04",
@@ -889,7 +892,7 @@
   ]
  },
  "sitcom-guide-lunar": {
-  "date": "2026-12-04",
+  "date": "2026-12-23",
   "by": "Redrawn on the locked sets from the batch-4 storyboards, Dec 5; Christian approved all 8",
   "passed": [
    "hands",
@@ -905,7 +908,8 @@
    "continuity",
    "no_text",
    "gaze"
-  ]
+  ],
+  "note": "Dec 23 fix: June's right hand redrawn: thumb toward us, index finger at the box; nothing else changed."
  },
  "sitcom-guide-amazon": {
   "date": "2026-12-04",
@@ -1004,7 +1008,7 @@
   "note": "Redrawn Dec 6 (still audit): Augustus is the customer with a slip, Sam shrugs, June steps in with the order pad."
  },
  "sitcom-guide-facebook": {
-  "date": "2026-12-05",
+  "date": "2026-12-23",
   "by": "Claude triple-check",
   "passed": [
    "hands",
@@ -1020,7 +1024,8 @@
    "continuity",
    "no_text",
    "gaze"
-  ]
+  ],
+  "note": "Dec 23 fix: Walt's stray shoes between the two tables removed; he kneels behind the far one; nothing else changed."
  },
  "sitcom-guide-instagram": {
   "date": "2026-12-05",
@@ -1460,7 +1465,7 @@
   ]
  },
  "sitcom-drawer-1": {
-  "date": "2026-12-09",
+  "date": "2026-12-23",
   "by": "Claude triple-check",
   "passed": [
    "hands",
@@ -1477,7 +1482,7 @@
    "no_text",
    "gaze"
   ],
-  "note": "Redrawn Dec 9 after Christian spotted Roscoe's two hands coming out of one sleeve. Roscoe now fans the bills with his near hand and points at the drawer (a thing, not a person) with his far hand, each from its own sleeve; Sam two bills; June hand on drawer + tablet; every hand 5 fingers; set C matches."
+  "note": "Redrawn Dec 9 after Christian spotted Roscoe's two hands coming out of one sleeve. Roscoe now fans the bills with his near hand and points at the drawer (a thing, not a person) with his far hand, each from its own sleeve; Sam two bills; June hand on drawer + tablet; every hand 5 fingers; set C matches. Dec 23 fix: Roscoe's left hand redrawn: thumb toward us, index finger on the counter; nothing else changed."
  },
  "sitcom-checklist-1": {
   "date": "2026-12-05",
@@ -2496,7 +2501,7 @@
    "no_text",
    "gaze"
   ],
-  "note": "Sam behind the front table, tablet screen toward him, finger stopped above it; June at the right end, open palm to the small stack, other hand on hip; set A matches."
+  "note": "Sam behind the front table, tablet screen toward him, finger stopped above it; June at the right end, open palm to the small stack, other hand on hip; set A matches. Dec 23 fix: Sam's feet moved behind the table, level with its back legs, where he stands; nothing else changed."
  },
  "sitcom-guide-aiconnect": {
   "date": "2026-12-23",
@@ -2576,7 +2581,7 @@
    "no_text",
    "gaze"
   ],
-  "note": "Sam waves (thumb side right) with the other hand on the table; customer waves a gloved hand; June leans on the counter; set A matches; stray pencil removed from June."
+  "note": "Sam waves (thumb side right) with the other hand on the table; customer waves a gloved hand; June leans on the counter; set A matches; stray pencil removed from June. Dec 23 fix: Sam's feet moved behind the table, level with its back legs, where he stands; nothing else changed."
  },
  "sitcom-guide-oklist": {
   "date": "2026-12-23",
@@ -2676,6 +2681,6 @@
    "no_text",
    "gaze"
   ],
-  "note": "Walt and June at the receiving table, tablet between them; set D matches."
+  "note": "Walt and June at the receiving table, tablet between them; set D matches. Dec 23 fix: Walt's left hand redrawn: thumb toward us, index finger at the tablet; nothing else changed."
  }
 }
