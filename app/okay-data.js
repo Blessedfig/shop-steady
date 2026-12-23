@@ -28,7 +28,7 @@
     // source, so it stays out of the evidence list.)
     links:[['Waiting for your OK','#/okay'],['Product fixer','#/productfix'],['Connect your AI','#/connectai']],
     sources:['https://genai.owasp.org/llmrisk/llm062025-excessive-agency/','https://genai.owasp.org/llmrisk/llm01-prompt-injection/','https://platform.claude.com/docs/en/about-claude/pricing'],
-    unsure:['The council is eight AIs agreeing, not a study of stores. Prices are Anthropic\'s list prices on the date above; the app counts each call\'s real cost, so the screen shows what it actually spent.']};
+    unsure:['This is our own reasoning, not a study of stores. Prices are Anthropic\'s list prices on the date above; the app counts each call\'s real cost, so the screen shows what it actually spent.']};
   const L = B.lessons.okay, ST = {official:'Official guidance', strong:'Strong evidence', some:'Some evidence', thin:'Thin evidence'};
   L.mentor = {lead:'margot', say:'Let it fetch the file. You sign the check.', add:null};
   L.deep.push({t:'The research behind it', list:L.ev.map(([f, who, , st]) => f + ' (' + who + '; ' + (ST[st] || st).toLowerCase() + ')')});

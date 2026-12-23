@@ -6,7 +6,7 @@ for (const f of ['app/lib/ripple.js', 'app/lib/ripple-owner.js']) vm.runInContex
 const R = win.Ripple, O = R.owner, K = R.KINDS;
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, (msg || '') + ': got ' + a + ', expected ' + b + ' ± ' + tol);
 let n = 0; const t = (name, f) => { f(); n++; console.log('ok', name); };
-const S = Object.assign({}, R.DEFAULTS, {cardFee: 2.7}); // 12% federal, 5.3% Wisconsin, SE on, QBI on
+const S = Object.assign({}, R.DEFAULTS, {cardFee: 2.7}); // 12% federal, 4.4% Wisconsin (the bracket that goes with it), SE on, QBI on
 
 t('poverty line 2026', () => { assert.strictEqual(O.fpl(1), 15960); assert.strictEqual(O.fpl(3), 27320); });
 t('help share 2027 bands', () => {
@@ -34,11 +34,11 @@ t('cover: married vs not both computed', () => {
 t('sehi: saves income tax only, never SE tax', () => {
   const v = {prem: 8000, profit: 60000, retire: 0, emp: 0, biz: 1500, n: 1, other: 0, bench: 0};
   const r = K.sehi.calc(v, S), tr = R.taxRate(S);
-  near(r.ded, 8000, 0.01); near(r.real, 8000 * (0.12 * 0.8 + 0.053), 0.01, 'real saving');
+  near(r.ded, 8000, 0.01); near(r.real, 8000 * (0.12 * 0.8 + 0.044), 0.01, 'real saving');
   assert.ok(r.real < r.asBiz); near(r.biz, 1500 * tr.all, 0.01);
-  // $6k-$11k deduction at 12% + ~5% saves roughly $900-$1,900, not the full amount
+  // $6k-$11k deduction at 12% + 4.4% saves roughly $840-$1,540, not the full amount
   const lo = K.sehi.calc(Object.assign({}, v, {prem: 6000}), S).real, hi = K.sehi.calc(Object.assign({}, v, {prem: 11000}), S).real;
-  assert.ok(lo > 850 && lo < 1100 && hi > 1600 && hi < 1950, lo + ' ' + hi);
+  assert.ok(lo > 800 && lo < 900 && hi > 1450 && hi < 1600, lo + ' ' + hi);
 });
 t('sehi: employer-plan months and the profit cap shrink it', () => {
   const r = K.sehi.calc({prem: 12000, profit: 60000, retire: 0, emp: 6, biz: 0, n: 1, other: 0, bench: 0}, S); near(r.ded, 6000, 0.01);

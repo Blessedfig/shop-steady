@@ -42,14 +42,14 @@
     ],
     wi: [
       [3.5, '3.5%: lowest bracket'],
-      [4.4, '4.4%: second bracket'],
-      [5.3, '5.3%: most middle incomes'],
+      [4.4, '4.4%: $15,110 to $51,950 (single)'],
+      [5.3, '5.3%: $51,950 to $332,720 (single)'],
       [7.65, '7.65%: top bracket'],
     ],
   };
   const DEFAULTS = {
     fed: 12,
-    wi: 5.3,
+    wi: 4.4,
     se: true,
     qbi: true,
     margin: 42,
@@ -2519,7 +2519,7 @@
       h(
         'p',
         { class: 'rp-fine' },
-        'Keep records at least 3 years after you file (7 for losses, payroll records 4). A photo in the app counts.',
+        'Keep records at least 4 years (7 for losses): the IRS asks for 3, Wisconsin sales tax and federal payroll records 4. A photo in the app counts.',
       ),
     );
   }
