@@ -12,6 +12,10 @@
 //   {action:"quote", text, isbn?, list?, typed?, usedOk?, needBy?}  -> what was asked, the editions found, the shelf
 //        count, every way to get it (cost with shipping, margin, arrival, in time?), the recommended one, the price to
 //        charge, the deposit, and the read-back words. Read-only.
+//   {action:"fast", text, fix?, live?, needBy?, usedOk?, find?}  -> a whole spoken order at once: every book as shelf or order,
+//        our cost, where from, arrival, one total and the words to say (app/fastorder.js). Without find it reads only the
+//        store's own data; with find it also looks up books the store never carried. Read-only.
+//   {action:"saveall", lines, text, name, contact, needBy, agreedBy, said}  -> the books to order from a "fast" answer, one request each.
 //   {action:"stock", q}  -> up to 8 matching items: title, price, how many here. Read-only.
 //   {action:"save", req:{...quote fields, name, contact, pick, price, deposit, said, declined?, why?}}  -> the request goes on the
 //        store's "Order a book" list in the app for the owner's OK (the same list the app's own screen uses).
@@ -24,12 +28,12 @@
 //   {action:"desk-ask", kind, text, ref?, device?}  -> sends a question from the counter to the desk station (shared area
 //        'posdesk'; phone numbers and emails are taken out; first name only). Returns {id}.
 //   {action:"desk-check", ids:[...]}  -> the desk's answers to those asks (only those). Read-only.
-//   {action:"move", id, to:"paid"|"ordered"|"here"|"told"|"picked"|"cancel", ref?, why?}  -> moves one order along.
+//   {action:"move", id (or ids), to:"paid"|"ordered"|"here"|"told"|"picked"|"cancel", ref?, why?}  -> moves one order along.
 // Billing: Shopify bills App Store plans (Managed Pricing, plan names "Special orders" / "Pro"). POS_BILLING=on makes
 // the server read the store's active subscription; off (our own store, the default) means everything is unlocked.
 // Rules: supabase/functions/_shared/orderrules.js, generated from app/listorder.js + app/wantbook.js.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { LO, WB } from "../_shared/orderrules.js";
+import { FO, LO, WB } from "../_shared/orderrules.js";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -55,6 +59,19 @@ async function verify(token: string, secret: string, clientId: string): Promise<
   } catch (_) { return null; }
 }
 
+// Outside book lists, remembered per server instance: the same title is often asked twice in a day.
+const BOOKS = new Map<string, unknown>();
+async function bookList(url: string): Promise<unknown> {
+  if (BOOKS.has(url)) return BOOKS.get(url);
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (BOOKS.size > 500) BOOKS.clear();
+    BOOKS.set(url, j);
+    return j;
+  } catch (_) { return null; }
+}
 const PLAN_CACHE = new Map<string, { plan: string; until: number }>();
 
 Deno.serve(async (req) => {
@@ -102,7 +119,7 @@ Deno.serve(async (req) => {
       return WB.planOf(subs, "free");
     } catch (_) { return "free"; }
   }
-  const NEEDS: Record<string, string> = { "desk-ask": "stock", "desk-check": "stock", "guide-ev": "stock", order: "quote", opened: "stock", quote: "quote", save: "quote", track: "track", move: "track", stock: "stock", summary: "stock", plan: "stock" };
+  const NEEDS: Record<string, string> = { "desk-ask": "stock", "desk-check": "stock", "guide-ev": "stock", order: "quote", opened: "stock", fast: "quote", saveall: "quote", quote: "quote", save: "quote", track: "track", move: "track", stock: "stock", summary: "stock", plan: "stock" };
   const myPlan = await plan();
   if (NEEDS[action] && !WB.allows(myPlan, NEEDS[action])) return json({ error: "plan", plan: myPlan, needs: NEEDS[action] === "quote" ? "pro" : "orders" }, 402);
   if (action === "plan") return json({ plan: myPlan, t: WB.PLANS[myPlan].t, has: WB.PLANS[myPlan].has, plans: WB.PLANS });
@@ -126,7 +143,7 @@ Deno.serve(async (req) => {
     return { error: "busy" };
   }
   // deno-lint-ignore no-explicit-any
-  const card = (r: any) => ({ id: r.x.id, stage: r.stage, stageT: WB.STAGES[r.stage], title: r.x.title || r.x.text, name: r.x.name || "", contact: r.x.contact || "", price: r.x.price || 0,
+  const card = (r: any) => ({ id: r.x.id, stage: r.stage, stageT: WB.STAGES[r.stage], title: (r.x.title || r.x.text) + (r.x.qty > 1 ? " (" + r.x.qty + " copies)" : ""), name: r.x.name || "", contact: r.x.contact || "", price: r.x.price || 0,
     deposit: r.x.deposit || 0, paid: !!r.x.paid, needBy: r.x.needBy || "", due: r.x.pick?.at || "", from: r.x.pick?.t || "", ref: r.x.ref || "", at: r.x.at, alarms: r.alarms });
   const clip = (x: unknown, n: number) => String(x ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 
@@ -148,6 +165,41 @@ Deno.serve(async (req) => {
       rows = (await r.order("available", { ascending: false }).limit(8)).data ?? [];
     }
     return json({ items: rows.map((x) => ({ title: x.product_title + (x.variant_title && x.variant_title !== "Default Title" ? " · " + x.variant_title : ""), price: Number(x.price), here: Number(x.available ?? 0), code: x.barcode || x.sku || "" })) });
+  }
+
+  if (action === "fast") {
+    const t0 = Date.now(), text = String(body.text ?? "").replace(/[^\S\n]+/g, " ").slice(0, 1500);
+    if (!text.trim()) return json({ error: "no-title" }, 400);
+    const { set } = await settings();
+    // only the fields a person can change on a line, by the line's own key
+    const fix: Record<string, unknown> = {};
+    for (const [k, f] of Object.entries((body.fix ?? {}) as Record<string, Record<string, unknown>>).slice(0, 80)) {
+      if (!f || typeof f !== "object") continue;
+      const typed = Object.fromEntries(Object.entries((f.typed ?? {}) as Record<string, unknown>).filter(([c, v]) => /^\w{1,24}$/.test(c) && Number(v) > 0).slice(0, 20).map(([c, v]) => [c, Number(v)]));
+      fix[k.slice(0, 200)] = { off: !!f.off, orderAll: !!f.orderAll, cover: !!f.cover, qty: Number(f.qty) || 0, list: Number(f.list) || 0, pick: clip(f.pick, 30), isbn: clip(f.isbn, 20), typed };
+    }
+    const live = Object.fromEntries(Object.entries((body.live ?? {}) as Record<string, unknown>).filter(([k, v]) => /^\d{1,20}$/.test(k) && typeof v === "number").slice(0, 80));
+    const ans = await FO.answer(text, FO.dbReader(admin), { today, set, fix, live, needBy: body.needBy != null ? clip(body.needBy, 10) : null, usedOk: body.usedOk != null ? !!body.usedOk : null,
+      find: body.find ? bookList : null, key: Deno.env.get("GOOGLE_BOOKS_KEY") ?? "" });
+    const target = LO.marginOf({}, set).target;
+    return json({ ...ans, target, statement: Object.assign({}, WB.STATEMENT, set.statement ?? {}), ms: Date.now() - t0 });
+  }
+
+  if (action === "saveall") {
+    const { site, set } = await settings(), share = set.deposit != null ? Number(set.deposit) : 0.5;
+    // deno-lint-ignore no-explicit-any
+    const lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, FO.MAX_BOOKS).map((l: any) => ({ said: clip(l?.said, 300), ask: clip(l?.ask, 200), title: clip(l?.title, 200), author: clip(l?.author, 120), isbn: LO.isbn13(clip(l?.isbn, 20)) || "", pub: clip(l?.pub, 80),
+      list: Number(l?.list) || 0, price: Number(l?.price) || 0, order: Math.min(99, Math.max(0, Math.round(Number(l?.order) || 0))),
+      pick: l?.pick ? { id: clip(l.pick.id, 30), t: clip(l.pick.t, 80), cost: Number(l.pick.cost) || null, margin: Number(l.pick.margin) || null, at: clip(l.pick.at, 10), used: !!l.pick.used } : null })).filter((l: { title: string; ask: string }) => l.title || l.ask);
+    const when = new Date().toISOString(), declined = !!body.declined, why = String(body.why);
+    const base = { site, at: when, by: "POS staff " + clip(who.sub, 30), via: "Shopify POS", said: clip(body.said, 2000), agreed: !declined, agreedBy: clip(body.agreedBy, 40), agreedAt: declined ? "" : when, group: "g" + crypto.randomUUID().slice(0, 12) };
+    const list = FO.wants({ lines, needBy: clip(body.needBy, 10) }, { name: clip(body.name, 80), contact: clip(body.contact, 120) }, base, () => "p" + crypto.randomUUID().slice(0, 12))
+      // deno-lint-ignore no-explicit-any
+      .map((x: any) => ({ ...x, deposit: declined ? 0 : FO.depositOf(x.price, share) * x.qty, ...(declined ? { status: "declined", why: ["slow", "price", "used", "elsewhere", "browsing", "other"].includes(why) ? why : "other" } : {}) }));
+    if (!list.length) return json({ error: "no-title" }, 400);
+    const out = await editWants((doc) => { doc.list.unshift(...list); return { ok: true, ids: list.map((x: { id: string }) => x.id) }; });
+    // deno-lint-ignore no-explicit-any
+    return (out as any).error ? json(out, 409) : json(out);
   }
 
   if (action === "quote") {
@@ -320,15 +372,25 @@ Deno.serve(async (req) => {
   }
 
   if (action === "move") {
-    const id = clip(body.id, 40), to = clip(body.to, 10), when = new Date().toISOString();
+    const ids = (Array.isArray(body.ids) ? body.ids.slice(0, 80) : [body.id]).map((i: unknown) => clip(i, 40)), to = clip(body.to, 10), when = new Date().toISOString();
     const out = await editWants((doc) => {
-      const x = doc.list.find((w) => w && w.id === id);
-      if (!x) return { error: "not-found" };
-      const ch = WB.move(x, to, when, { ref: clip(body.ref, 60), why: clip(body.why, 20) });
-      if (ch && to === "paid" && body.full) Object.assign(ch, { paidFull: true });
-      if (!ch) return { error: "bad-move" };
-      Object.assign(x, ch, { log: [...(Array.isArray(x.log) ? x.log : []), { to, at: when, by: "POS staff " + clip(who.sub, 30) }].slice(-20) });
-      return { ok: true, stage: WB.stageOf(x) };
+      // all of them, or none: every move is checked before any is made
+      // deno-lint-ignore no-explicit-any
+      const moves: any[][] = [];
+      for (const id of ids) {
+        const x = doc.list.find((w) => w && w.id === id);
+        if (!x) return { error: "not-found" };
+        const ch = WB.move(x, to, when, { ref: clip(body.ref, 60), why: clip(body.why, 20) });
+        if (!ch) return { error: "bad-move" };
+        if (to === "paid" && body.full) Object.assign(ch, { paidFull: true });
+        moves.push([x, ch]);
+      }
+      let stage = "";
+      for (const [x, ch] of moves) {
+        Object.assign(x, ch, { log: [...(Array.isArray(x.log) ? x.log : []), { to, at: when, by: "POS staff " + clip(who.sub, 30) }].slice(-20) });
+        stage = WB.stageOf(x);
+      }
+      return { ok: true, stage };
     });
     // deno-lint-ignore no-explicit-any
     const o = out as any;

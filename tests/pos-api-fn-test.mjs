@@ -18,10 +18,12 @@ function q(table) {
   let rows = (DB[table] || []).slice(); const st = { table, write: null };
   const api = {
     select() { return api; }, eq(k, v) { rows = rows.filter(r => r[k] === v); st.eq = st.eq || []; st.eq.push([k, v]); return api; },
-    or(expr) { const alts = expr.split(',').map(x => x.split('.eq.')); rows = rows.filter(r => alts.some(([k, v]) => String(r[k]) === v)); return api; },
-    ilike(k, pat) { const w = pat.replace(/%/g, '').toLowerCase(); rows = rows.filter(r => String(r[k]).toLowerCase().includes(w)); return api; },
+    or(expr) { if (/\.in\.\(/.test(expr)) { const sets = [...expr.matchAll(/(\w+)\.in\.\(([^)]*)\)/g)]; rows = rows.filter(r => sets.some(m => m[2].split(',').includes(String(r[m[1]])))); return api; }
+      const alts = expr.split(',').map(x => x.split('.eq.')); rows = rows.filter(r => alts.some(([k, v]) => String(r[k]) === v)); return api; },
+    ilike(k, pat) { const re = new RegExp(pat.replace(/%/g, '').replace(/_/g, '.'), 'i'); rows = rows.filter(r => re.test(String(r[k]))); return api; },
     order() { return api; }, limit(n) { rows = rows.slice(0, n); return api; },
-    single() { return Promise.resolve({ data: rows[0] || null }); }, maybeSingle() { return Promise.resolve({ data: rows[0] || null }); },
+    single() { return Promise.resolve({ data: rows[0] || null }); }, in(k, vs) { rows = rows.filter(r => vs.includes(r[k])); return api; }, like(k, p) { const w = p.replace(/%/g, ''); rows = rows.filter(r => String(r[k]).startsWith(w)); return api; },
+    maybeSingle() { return Promise.resolve({ data: rows[0] || null }); },
     then(res) { return Promise.resolve({ data: rows }).then(res); },
     update(v) { const f = []; const u = { eq(k, val) { f.push([k, val]); return u; }, select() { const r = DB[table].find(x => f.every(([k, val]) => x[k] === val)); if (r) Object.assign(r, v); return Promise.resolve({ data: r ? [r] : [], error: null }); } }; return u; },
     insert(v) { DB[table].push(v); return Promise.resolve({ error: null }); },
@@ -41,7 +43,7 @@ globalThis.fetch = async url => {
     order: { name: '#1050', createdAt: '2026-12-01T10:00:00Z', displayFinancialStatus: 'PAID', returns: { nodes: [] },
       lineItems: { nodes: [{ title: 'Dune', variantTitle: 'Default Title', quantity: 2, refundableQuantity: 1, originalUnitPriceSet: { shopMoney: { amount: '10.00' } } }] },
       transactions: [{ kind: 'SALE', status: 'SUCCESS', gateway: 'cash', amountSet: { shopMoney: { amount: '21.10' } } }, { kind: 'SALE', status: 'FAILURE', gateway: 'shopify_payments', amountSet: { shopMoney: { amount: '21.10' } } }] } } }) };
-  if (String(url).includes('openlibrary.org')) return { json: async () => ({ docs: [
+  if (String(url).includes('openlibrary.org')) return { ok: true, json: async () => ({ docs: [
     { title: 'The Wandering Inn', author_name: ['pirateaba'], isbn: ['9781982143695', '1982143692'], publisher: ['Simon & Schuster'], first_publish_year: 2022 },
     { title: 'Wandering Inn fan guide', author_name: ['Someone'], isbn: [], publisher: [] }] }) };
   return realFetch(url);
@@ -135,6 +137,7 @@ r = await call({ action: 'quote', text: 'red rising' });
 ok(r.status === 402 && r.j.needs === 'pro', 'Special orders plan: Customer order needs Pro (402)');
 SUBS = [];
 ok((await call({ action: 'stock', q: 'red' })).status === 200 && (await call({ action: 'track' })).status === 402, 'no plan: Stock check free, tracker locked');
+ok((await call({ action: 'fast', text: 'dune' })).status === 402 && (await call({ action: 'saveall', lines: [] })).status === 402, 'no plan: the fast order needs Pro too');
 SUBS = [{ name: 'Pro', status: 'ACTIVE' }];
 ok((await call({ action: 'quote', text: 'red rising', isbn: '9780345539786' })).status === 200, 'Pro: Customer order works');
 // plan is remembered for a while so lookups don't wait on Shopify every time
@@ -163,5 +166,34 @@ asked.status = 'answered'; asked.answer = 'Yes, go ahead'; asked.by = 'Christian
 rc = await call({ action: 'desk-check', ids: [r.j.id] });
 ok(rc.j.replies[0].answer === 'Yes, go ahead', 'desk-check returns the desk answer');
 ok((await call({ action: 'desk-check', ids: [] })).j.replies.length === 0, 'desk-check with no ids returns nothing');
+
+// ---------- fast order: a whole spoken order at once ----------
+const vol = (n, have) => ({ variant_id: 9000 + n, product_id: 800, inventory_item_id: 700 + n, product_title: 'Star Kitchen, Vol. ' + n, variant_title: 'Default Title', price: 10.99, available: have, barcode: LOx('9781421500' + String(n).padStart(2, '0')), sku: '', vendor: 'VIZ', product_type: 'Manga', status: 'ACTIVE' });
+function LOx(c12) { let s = 0; [...c12].forEach((d, i) => { s += +d * (i % 2 ? 3 : 1); }); return c12 + (10 - s % 10) % 10; }
+DB.shopify_variants.push(vol(1, 2), vol(2, 0), vol(3, 0)); DB.shopify_costs = [1, 2, 3].map(n => ({ inventory_item_id: 700 + n, cost: 5.4 }));
+Object.assign(DB.shopify_variants[0], { variant_id: 9100, inventory_item_id: 710 });
+r = await call({ action: 'fast', text: 'star kitchen one through three and red rising by christmas for Pat' });
+const F = r.j;
+ok(r.status === 200 && F.lines.length === 4 && F.name === 'Pat' && /^\d{4}-12-2[2-5]$/.test(F.needBy), 'fast: one sentence -> four books, the name and the date');
+ok(F.lines[0].shelf === 1 && F.lines[0].variantId === 9001 && F.lines[1].order === 1 && F.lines[1].pick && F.lines[1].pick.cost > 0 && F.lines[3].shelf === 1, 'fast: shelf books and ones to order are told apart, with where from and our cost');
+ok(F.totals.pull === 2 && F.totals.get === 2 && F.totals.today === +(10.99 + 18.99 + F.totals.deposit).toFixed(2) && /right here/.test(F.say) && /special order/i.test(F.statement.all), 'fast: one total, deposit and shelf books due today, the words to say and the statement');
+r = await call({ action: 'fast', text: 'star kitchen 1', live: { 9001: 0 } });
+ok(r.j.lines[0].shelf === 0 && r.j.lines[0].order === 1, 'fast: Shopify\'s count on the iPad beats ours');
+r = await call({ action: 'fast', text: 'star kitchen 2', fix: { [F.lines[1].key]: { qty: 3 } } });
+ok(r.j.lines[0].qty === 3 && r.j.lines[0].order === 3, 'fast: a change on one line sticks');
+r = await call({ action: 'fast', text: 'the wandering inn' });
+ok(r.j.looking && r.j.lines[0].look && !r.j.lines[0].isbn, 'fast: never carried -> answers at once and says it is still looking');
+r = await call({ action: 'fast', text: 'the wandering inn', find: true });
+ok(!r.j.looking && r.j.lines[0].isbn === '9781982143695' && r.j.lines[0].state === 'price', 'fast: the outside look fills in the ISBN and asks for the cover price');
+ok((await call({ action: 'fast', text: ' ' })).status === 400, 'fast: nothing said: 400');
+const before = DB.app_docs.find(d => d.key === 'wants').data.list.length;
+r = await call({ action: 'saveall', lines: F.lines, name: 'Pat', contact: '715-555-0199', needBy: F.needBy, agreedBy: 'customer tapped I agree', said: F.say });
+{ const L = DB.app_docs.find(d => d.key === 'wants').data.list, mine = L.filter(x => r.j.ids.includes(x.id));
+  ok(r.j.ids.length === 2 && L.length === before + 2 && mine.every(x => x.status === 'request' && x.agreed && x.deposit === 6 && x.pick.cost > 0 && x.isbn && x.group === mine[0].group), 'saveall: only the books to order are saved, together, each with its deposit');
+  const m = await call({ action: 'move', ids: r.j.ids, to: 'paid', full: true });
+  ok(m.j.ok && mine.every(x => x.paid && x.paidFull), 'move: the whole order marked paid at once');
+  ok((await call({ action: 'move', ids: [r.j.ids[0], 'nope'], to: 'ordered' })).status === 400 && !mine[0].orderedAt && mine[0].status === 'request', 'move: one unknown order stops all of it'); }
+r = await call({ action: 'saveall', lines: F.lines, name: 'Pat', declined: true, why: 'slow' });
+ok(DB.app_docs.find(d => d.key === 'wants').data.list.filter(x => r.j.ids.includes(x.id)).every(x => x.status === 'declined' && x.why === 'slow' && !x.agreed && x.deposit === 0), 'saveall: No thanks keeps the reason');
 
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

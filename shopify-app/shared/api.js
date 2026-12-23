@@ -23,7 +23,7 @@ export const WORDS = {
   signin: 'Shopify\'s sign-in for this button didn\'t check out. Close it and open it again.',
   'wrong-store': 'This button is connected to a different store. Tell the owner.',
   busy: 'Someone saved at the same moment. Tap Save again.',
-  'no-title': 'Type what they want first.',
+  'no-title': 'Say or type what they want first.',
   plan: 'Your Downtown Stube plan doesn\'t include this button. The owner can change the plan in Shopify admin > Apps > Downtown Stube.',
   'not-found': 'That order isn\'t on the list any more. Close this and open it again.',
   'bad-move': 'That step doesn\'t fit where this order is. Close this and open it again.',
@@ -45,22 +45,61 @@ export function optionLine(o) {
   return bits.join(' · ');
 }
 
-// The quote screen, worked out from the backend's answer: what to show first and what to say.
-export function quoteView(q, chosenId) {
-  if (!q) return null;
-  const opts = q.options || [];
-  const chosen = opts.find(o => o.id === (chosenId || q.pick)) || null;
-  const charge = chosen ? chosen.charge : q.price;
-  const shelf = q.shelf && q.shelf.here > 0 ? q.shelf.here + ' on the shelf now. Walk them to it before ordering.' : '';
-  const warn = q.noneInTime && q.needBy ? 'Nothing gets here by ' + day(q.needBy) + '. Tell them the soonest date, or offer something on the shelf.'
-    : q.noneOk ? 'Nothing keeps a 50% margin at the cover price. The price shown is raised to keep it; the owner can OK less.' : '';
-  const tags = [q.needBy ? 'Needs it by ' + day(q.needBy) : 'No rush', q.usedOk ? 'Used is OK' : 'New only'];
-  const say = chosen ? 'It\'s ' + money(charge) + (chosen.used ? ' for a used copy' : ' new') + ', and it should be here about ' + day(chosen.at) + '.' : '';
-  return { chosen, charge, shelf, warn, tags, say, others: opts.filter(o => o !== chosen), raised: chosen && q.list && charge > q.list + 0.001 };
-}
-
 // Deposit: the store's share of the price, rounded to whole dollars (easy to ring), never more than the price.
 export const depositFor = (price, share) => Math.min(+price || 0, Math.ceil((+price || 0) * (share == null ? 0.5 : share)));
+
+// ---------- Fast order: a whole spoken order on one screen (Christian, Dec 22 2026) ----------
+// "A talk to order in thing, and then I could click to checkout. But it populates from that." The server (pos-api "fast",
+// rules in app/fastorder.js) sends every book back worked out; these turn it into what the screen shows and what goes in
+// the cart.
+const many = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+// One book: [heading, detail]. Staff side only (it shows what the book costs us).
+export function lineView(l) {
+  const name = (l.title || l.ask) + (l.qty > 1 ? ' × ' + l.qty : ''), bits = [];
+  if (l.shelf) bits.push(l.order ? l.shelf + ' on the shelf' : 'On the shelf (' + l.have + ' here)');
+  if (l.order) {
+    const p = l.pick;
+    if (l.state === 'price') bits.push('Needs the cover price: tap to add it');
+    else if (l.state === 'cost') bits.push('Needs our cost: tap to add it');
+    else bits.push((l.shelf ? 'order ' + l.order : 'Order') + ' from ' + p.t + ' · costs us ' + money(p.cost) + ' (' + pct(p.margin) + ' at cover price) · here about ' + day(p.at) + (p.fit === 'late' ? ' · TOO LATE' : ''));
+  } else if (l.lastCost) bits.push('cost us ' + money(l.lastCost));
+  if (l.raised) bits.push(money(l.raised) + ' over the cover price to keep the margin');
+  return { name, price: l.state === 'ok' ? money(l.price) : '?', detail: bits.concat(l.notes || []).join(' · '), alert: l.state !== 'ok' || !!(l.pick && l.order && l.pick.fit === 'late') };
+}
+// What goes in the cart. Shelf books go in as the real product (so Shopify takes them off the count); each ordered book
+// is a custom sale with its full title and ISBN, so a paid order can always be matched to a book later.
+export function cartPlan(ans, full) {
+  const out = [];
+  ans.lines.filter(l => l.state === 'ok').forEach(l => {
+    const t = l.title || l.ask;
+    if (l.shelf) out.push(l.variantId ? { variantId: l.variantId, qty: l.shelf, title: t } : { title: t, price: l.price, qty: l.shelf, taxable: true });
+    if (l.order) out.push({ title: (full ? 'Special order (paid in full): ' : 'Special order deposit: ') + t + (l.isbn ? ' (' + l.isbn + ')' : '') + ', about ' + day(l.pick.at), price: full ? l.price : l.deposit, qty: l.order, taxable: !!full });
+  });
+  return out.filter(x => x.variantId || x.price > 0);
+}
+// Puts the plan in the cart. All or nothing: if one item won't go in, the ones before it come back out.
+export async function fillCart(cart, plan) {
+  const added = [];
+  for (const x of plan) {
+    let uuid = '';
+    try { uuid = x.variantId ? await cart.addLineItem(x.variantId, x.qty) : await cart.addCustomSale({ title: x.title, price: (+x.price).toFixed(2), quantity: x.qty, taxable: x.taxable }); } catch (e) { uuid = ''; }
+    if (uuid) { added.push(uuid); continue; }
+    let left = 0;
+    for (const id of added) { try { await cart.removeLineItem(id); } catch (e) { left++; } }
+    return { ok: false, failed: x.title, left };
+  }
+  return { ok: true, added: added.length };
+}
+// Shopify's own counts, read on the iPad this second. Returns {variantId: n} only for counts that differ from the answer's.
+export function liveCounts(variants, lines) {
+  const out = {};
+  (variants || []).forEach(v => {
+    const l = (lines || []).find(x => +x.variantId === +v.id), n = v.inventoryIsTracked === false ? null : v.inventoryAtLocation;
+    if (l && n != null && Math.max(0, n) !== l.have) out[l.variantId] = n;
+  });
+  return out;
+}
+export const bookCount = t => many(t.pull + t.get, 'book');
 
 // ---------- Special orders board ----------
 // The next step for an order at each stage: [move, button words]. Money never moves here: the deposit is rung in POS.

@@ -2,11 +2,12 @@
 
 Five buttons, an order-screen guide that sit on the Shopify POS home screen, plus a page inside the Shopify admin.
 
-- **Customer order**: staff type or dictate what the customer wants ("the third Wings of Fire, by Christmas, used is fine").
-  It looks up the book, checks your shelf, prices each place to order it **including shipping**, keeps your margin
-  (never under list price), and shows the arrival date. Then it reads the order back with the store's statement
-  (special order, dates can slip, lost in the mail = reorder or full refund, used condition), saves it to the
-  app's customer wants list, and can add the deposit to the cart.
+- **Customer order**: talk or type the whole order in one go ("after god one through five, two of dune, by Christmas, used is
+  fine, for Pat"), or scan. Every book fills in: on the shelf (Shopify's live count) or where to order it, our cost, the price and
+  the day it gets here, with one total and the words to say. All on the shelf: one tap puts them in the sale. Something to order:
+  their name, then the customer taps yes on their own screen (deposit or paid in full). Shelf books go in the cart as real
+  products and each ordered book as a custom sale with its title and ISBN; the orders are saved to the store's list. The next
+  tap is Checkout. Rules: `app/fastorder.js` (pos-api `fast`, `saveall`). No AI. Deploy pos-api before this extension.
 - **Special orders**: every customer order from ask to pickup. The tile shows how many need someone now. Red alarm when
   a customer **paid a deposit and nobody ordered it**, or the date they needed it passed; amber when the seller is late,
   it's here but nobody told them, or it wasn't picked up. One tap: I ordered it (with order number), It came in, I told

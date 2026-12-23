@@ -1009,3 +1009,7 @@ li.right{font-weight:600;color:var(--pine)}
 .rrtip{margin:0}
 /* a hidden grid stays hidden (Expenses' meal questions showed for every category: .grid's display beat [hidden]) */
 .grid[hidden]{display:none}
+/* Fast order: the words to say are read aloud across a counter */
+.fastout{display:grid;gap:1rem}
+.fastsay{font-size:1.2rem}
+.fastout summary{cursor:pointer;min-height:44px}

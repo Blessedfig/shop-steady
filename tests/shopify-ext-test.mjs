@@ -2,20 +2,37 @@
 // The plain-words helpers the Shopify POS buttons use (shopify-app/shared/api.js): talking to the backend, the quote
 // screen's choices and words, the deposit. The buttons themselves are checked by bundling them (tools in CI) and on a
 // real iPad (shopify app dev).
-import { call, optionLine, quoteView, depositFor, day, money, NEXT, orderLine, tileLine, returnPlan, openSummary, stockRows, hereWords, deskAdd, deskMerge, deskWaiting, deskAnswered, deskDrop, deskNext, DESK_MAX_PENDING, coverUrl, customerChoices } from '../shopify-app/shared/api.js';
+import { call, optionLine, depositFor, day, money, NEXT, orderLine, tileLine, returnPlan, openSummary, stockRows, hereWords, deskAdd, deskMerge, deskWaiting, deskAnswered, deskDrop, deskNext, DESK_MAX_PENDING, coverUrl, customerChoices, lineView, cartPlan, fillCart, liveCounts, bookCount } from '../shopify-app/shared/api.js';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 
 ok(day('2026-12-24') === 'Thu Dec 24' && money(13.5) === '$13.50' && money(null) === '?', 'dates and money read plainly');
 ok(optionLine({t:'Faire', cost:13.49, ship:0, margin:0.46, at:'2027-01-02', fit:'late'}) === 'Faire · costs $13.49 with shipping · 46% margin (under 50%) · here about Sat Jan 2 · TOO LATE', 'one option in one line, flags under 50% and too late');
 ok(/type the price with shipping/.test(optionLine({t:'eBay (used)', cost:null})), 'an option without a price says to type it');
-const q = {ask:'The Wandering Inn', list:24.99, needBy:'2026-12-22', usedOk:true, pick:'prh', noneOk:false, noneInTime:false, shelf:{here:0},
-  options:[{id:'prh', t:'PRH', cost:12.5, ship:0, margin:0.5, at:'2026-12-21', fit:'ok', charge:24.99}, {id:'amazonFast', t:'Amazon fast', cost:16, ship:0, margin:0.36, at:'2026-12-20', fit:'ok', charge:31.99}]};
-let v = quoteView(q);
-ok(v.chosen.id === 'prh' && v.charge === 24.99 && /\$24\.99 new/.test(v.say) && v.others.length === 1 && !v.raised && v.tags.join() === 'Needs it by Tue Dec 22,Used is OK', 'recommended first, the words to say, the others below');
-v = quoteView(q, 'amazonFast');
-ok(v.chosen.id === 'amazonFast' && v.charge === 31.99 && v.raised, 'picking the fast one raises the price to keep the margin, and says so');
-ok(/2 on the shelf/.test(quoteView(Object.assign({}, q, {shelf:{here:2}})).shelf), 'on the shelf: walk them to it first');
-ok(/Nothing gets here by/.test(quoteView(Object.assign({}, q, {noneInTime:true})).warn), 'nothing in time: says so');
+// ---------- fast order: the talked-in list on the screen and in the cart ----------
+const pick = { id: 'direct', t: 'Penguin Random House', cost: 5.5, margin: 0.5, at: '2026-12-28', fit: 'ok' };
+const FA = { lines: [
+  { key: 'a', title: 'After God, Vol. 1', isbn: '9781974700001', qty: 2, shelf: 1, order: 1, have: 1, variantId: 11, price: 10.99, list: 10.99, deposit: 6, state: 'ok', lastCost: 5.5, notes: [], pick },
+  { key: 'b', title: 'Dune', isbn: '9780441013593', qty: 1, shelf: 1, order: 0, have: 3, variantId: 22, price: 18, list: 18, deposit: 0, state: 'ok', notes: [] },
+  { key: 'c', ask: 'mystery book', qty: 1, shelf: 0, order: 1, price: 0, state: 'price', notes: [], pick: null }], totals: { pull: 2, get: 1 } };
+let lv = lineView(FA.lines[0]);
+ok(lv.name === 'After God, Vol. 1 × 2' && lv.price === '$10.99' && /^1 on the shelf · order 1 from Penguin Random House · costs us \$5\.50 \(50% at cover price\) · here about Mon Dec 28$/.test(lv.detail) && !lv.alert, 'fast order: shelf copies, where to order the rest, our cost, arrival, in one line');
+lv = lineView(FA.lines[2]);
+ok(lv.price === '?' && lv.alert && /tap to add/.test(lv.detail), 'fast order: a book with no price says what to tap');
+ok(lineView(Object.assign({}, FA.lines[0], { shelf: 0, order: 2, pick: Object.assign({}, pick, { fit: 'late' }) })).alert, 'fast order: too late stands out');
+let cp = cartPlan(FA, false);
+ok(cp.length === 3 && cp[0].variantId === 11 && cp[0].qty === 1 && cp[1].title === 'Special order deposit: After God, Vol. 1 (9781974700001), about Mon Dec 28' && cp[1].price === 6 && cp[1].taxable === false && cp[2].variantId === 22, 'cart: shelf books as real products, the ordered one as an untaxed deposit with its full title and ISBN, the unpriced one left out');
+cp = cartPlan(FA, true);
+ok(/paid in full/.test(cp[1].title) && cp[1].price === 10.99 && cp[1].taxable === true, 'cart: paying in full charges the price, taxed');
+const fakeCart = bad => { const c = { in: [], n: 0, async addLineItem(v) { if (v === bad) return ''; c.in.push('L' + v); return 'L' + v; }, async addCustomSale(x) { if (bad === 'throw') throw new Error('no'); const id = 'S' + (++c.n); c.in.push(id); c.last = x; return id; }, async removeLineItem(id) { c.in = c.in.filter(x => x !== id); } }; return c; };
+let fc = fakeCart(); let fr = await fillCart(fc, cp);
+ok(fr.ok && fc.in.length === 3 && fc.last.price === '10.99', 'cart: everything goes in, prices as Shopify wants them');
+fc = fakeCart(22); fr = await fillCart(fc, cp);
+ok(!fr.ok && fr.failed === 'Dune' && fr.left === 0 && fc.in.length === 0, 'cart: one that won\'t go in takes the others back out, and is named');
+fc = fakeCart('throw'); fr = await fillCart(fc, cp);
+ok(!fr.ok && fc.in.length === 0, 'cart: an error is handled the same way');
+const lc = liveCounts([{ id: 11, inventoryIsTracked: true, inventoryAtLocation: 0 }, { id: 22, inventoryIsTracked: true, inventoryAtLocation: 3 }, { id: 33, inventoryAtLocation: 9 }], FA.lines);
+ok(JSON.stringify(lc) === '{"11":0}', 'live count: only the one that changed since the last sync');
+ok(Object.keys(liveCounts([{ id: 11, inventoryIsTracked: false, inventoryAtLocation: 0 }, { id: 22, inventoryIsTracked: true, inventoryAtLocation: 3 }], FA.lines)).length === 0 && bookCount({ pull: 1, get: 0 }) === '1 book', 'live count: untracked items are left alone');
 ok(depositFor(24.99, 0.5) === 13 && depositFor(5, 2) === 5 && depositFor(31.99) === 16, 'deposit: whole dollars, never more than the price');
 
 // the backend call

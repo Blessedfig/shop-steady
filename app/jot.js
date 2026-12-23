@@ -50,7 +50,7 @@
   };
   function jot(v){
     v.append(head('Quick note · '+A.site().name, 'A customer wants…', 'Type or talk. Title, author, anything you caught. The rest can wait.'));
-    if (A.viewOn('wantbook') && !kiosk()) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/wantbook'},'⚡ Customer still here? Price it and get it ordered')));
+    if (A.viewOn('wantbook') && !kiosk()) v.append(h('p',null, h('a',{class:'btn ghost sm',href:A.viewOn('fast') ? '#/fast' : '#/wantbook'},'⚡ Customer still here? Price it and get it ordered')));
     const what = h('textarea',{rows:'3',maxlength:'400',autocomplete:'off','aria-label':'What do they want','placeholder':'e.g. Abby wants I Have No Mouth and I Must Scream, Harlan Ellison',style:'font-size:1.25rem'});
     const name = h('input',{type:'text',maxlength:'80',autocomplete:'off',placeholder:'Their name (optional)','aria-label':'Customer name (optional)'});
     const contact = h('input',{type:'text',maxlength:'120',autocomplete:'off',inputmode:'tel',placeholder:'Phone or email (optional)','aria-label':'Phone or email (optional)'});

@@ -188,6 +188,7 @@
   // Never under list. Rounded up to the next .99 so it looks like a price.
   function chargeFor(o, list, target){
     const l = +list || 0; if (!o || o.cost == null) return l;
+    if (o.ok && l) return l; // a cent of rounding ($6.00 on $11.99) is on target: don't add a dollar for it
     const need = LO.priceFor(o.cost, target || 0.5);
     if (need <= l) return l;
     return Math.ceil(need) - 0.01 >= need ? Math.ceil(need) - 0.01 : Math.ceil(need) + 0.99;
@@ -592,7 +593,7 @@
     const box = h('div',{class:'card'}, h('h2',null,'Waiting for an OK (' + open.length + ')'));
     open.forEach(x => {
       const p = x.pick || {};
-      const row = h('div',{class:'item'}, h('b',null, x.title || x.text), h('span',{class:'small'}, [x.name ? 'for ' + x.name : '', x.needBy ? 'needed by ' + A.fmtDate(x.needBy) : 'no rush',
+      const row = h('div',{class:'item'}, h('b',null, (x.title || x.text) + (x.qty > 1 ? ' × ' + x.qty : '')), h('span',{class:'small'}, [x.name ? 'for ' + x.name : '', x.needBy ? 'needed by ' + A.fmtDate(x.needBy) : 'no rush',
         p.t ? 'from ' + p.t : '', p.cost != null ? 'cost ' + money(p.cost) : '', 'price ' + money(x.price), p.margin != null ? 'margin ' + pct(p.margin) : '', p.at ? 'arrives about ' + A.fmtDate(p.at) : '', 'asked by ' + (x.by || '?')].filter(Boolean).join(' · ')));
       if (isMgr()) row.append(h('div',{class:'row'},
         h('button',{class:'btn sm',type:'button',onclick:() => approve(x)},'Approve and order'),
@@ -613,7 +614,7 @@
   function approve(x, self){
     const s = S(); s.listorders = s.listorders || {}; const m = s.listorders[s.site] = s.listorders[s.site] || {lists:[], set:{target:0.5, channels:{}}}; m.lists = m.lists || [];
     const p = x.pick || {}, ch = p.id === 'amazonFast' ? 'amazon' : p.id === 'direct' ? 'direct' : String(p.id || '').replace(/^u_/, '');
-    const line = {id:uid(), do:'order', raw:x.text, ask:x.text, title:x.title, isbn:x.isbn, author:x.author, pub:x.pub, qty:1, list:x.list, price:x.price || null, forWho:x.name || '',
+    const line = {id:uid(), do:'order', raw:x.text, ask:x.text, title:x.title, isbn:x.isbn, author:x.author, pub:x.pub, qty:+x.qty || 1, list:x.list, price:x.price || null, forWho:x.name || '',
       ch:LO.CHANNELS[ch] ? ch : 'amazon', chPicked:true, costTyped:p.cost != null ? p.cost : null, usedOk:!!p.used, cond:p.used ? (p.cond || 'used') : '', note:p.t ? 'Picked at the counter: ' + p.t : ''};
     const list = {id:uid(), at:today(), by:A.me(), cust:x.name || 'Counter customer', needBy:x.needBy || '', lines:[line], fromWant:x.id};
     m.lists.push(list); x.status = self ? 'buying' : 'special'; x.list = list.id; x.doneBy = A.me(); x.doneAt = today(); A.save();
