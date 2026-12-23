@@ -5937,6 +5937,84 @@
      "pose": "sit"
     }
    ]
+  },
+  {
+   "id": "sitcom-connectai-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Ask your own AI: fifty copies",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      440,
+      105
+     ],
+     "face": 10,
+     "does": "customer side of the counter, both arms spread wide apart showing the size of a huge pile, hands empty and open; his scanner is not in this picture",
+     "feel": "over-eager: huge open grin, eyebrows high, leaning in toward June",
+     "screen": [
+      0.33,
+      0.9,
+      0.66
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      552,
+      140
+     ],
+     "face": 190,
+     "does": "behind the counter, a tablet lying flat on the countertop in front of her, one hand resting flat across the tablet to cover it, the other hand raised in a gentle open palm that says wait",
+     "feel": "calm and amused: closed-mouth smile, one eyebrow raised, head tilted, looking at Sam",
+     "screen": [
+      0.62,
+      0.74,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-okay-1",
+   "set": "shop",
+   "cam": "A",
+   "title": "Waiting for your OK: overnight",
+   "when": "early winter morning, pale light in the windows",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      205,
+      238
+     ],
+     "face": 20,
+     "does": "behind the left end of the front display table, holding a tablet in one hand with its screen facing him, the index finger of his other hand stopped in the air just above the screen",
+     "feel": "caught mid-tap: eyebrows up, sheepish lopsided grin, eyes on June",
+     "screen": [
+      0.32,
+      0.86,
+      0.6
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      318,
+      255
+     ],
+     "face": 190,
+     "does": "at the right end of the front display table, no tablet, one hand an open palm turned toward the small stack of books on the table to show how many are left, the other hand on her hip",
+     "feel": "kindly firm: closed-mouth smile, one eyebrow raised, looking at Sam",
+     "screen": [
+      0.66,
+      0.9,
+      0.5
+     ]
+    }
+   ]
   }
  ]
 }
