@@ -6015,6 +6015,402 @@
      ]
     }
    ]
+  },
+  {
+   "id": "sitcom-guide-aiconnect",
+   "set": "shop",
+   "cam": "C",
+   "title": "Connect your AI guide: two minutes",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      480,
+      116
+     ],
+     "face": 0,
+     "does": "customer side of the counter, both forearms resting on the counter top, leaning in to watch June's tablet",
+     "feel": "curious and impatient: eyebrows up, hopeful grin, eyes on the tablet",
+     "screen": [
+      0.34,
+      0.88,
+      0.56
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      552,
+      140
+     ],
+     "face": 180,
+     "does": "behind the counter, one hand holding her tablet upright on the counter turned halfway so both of them can see it, the index finger of her other hand touching its screen",
+     "feel": "breezy and sure: closed-mouth smile, one eyebrow raised, looking at Sam",
+     "screen": [
+      0.6,
+      0.74,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-guide-oklist",
+   "set": "shop",
+   "cam": "B",
+   "title": "Waiting for your OK guide: coffee and the list",
+   "when": "early winter morning, pale light in the windows",
+   "who": [
+    {
+     "name": "june",
+     "at": [
+      200,
+      430
+     ],
+     "face": 0,
+     "does": "sitting back in the armchair in the reading nook, cream coffee mug in one hand, tablet propped on her lap in her other hand with its screen facing her",
+     "feel": "relaxed and unhurried: closed-mouth smile, looking up at Sam",
+     "screen": [
+      0.62,
+      0.8,
+      0.42
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      290,
+      400
+     ],
+     "face": 170,
+     "does": "standing beside the armchair, hands on his knees, bending down to look at the tablet screen",
+     "feel": "curious: eyebrows up, mouth a little open",
+     "screen": [
+      0.38,
+      0.86,
+      0.54
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-guide-amazonorder",
+   "set": "shop",
+   "cam": "D",
+   "title": "Amazon ordering guide: no robots",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "june",
+     "at": [
+      290,
+      716
+     ],
+     "face": 300,
+     "does": "on the far side of the receiving table, holding out her tablet flat in both hands toward Walt, its screen facing up and toward him",
+     "feel": "kindly firm: closed-mouth smile, one eyebrow raised",
+     "screen": [
+      0.56,
+      0.68,
+      0.44
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      398,
+      690
+     ],
+     "face": 180,
+     "does": "at the near end of the receiving table, wearing his reading glasses down on his nose, one finger stopped just above the tablet screen as he checks it, his other hand on his belly; his cream mug with the green rim on the table",
+     "feel": "careful: brow furrowed, leaning in to read",
+     "screen": [
+      0.26,
+      0.9,
+      0.52
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-watch-1",
+   "set": "shop",
+   "cam": "A",
+   "title": "Watch what people do: the mayor",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      240,
+      140
+     ],
+     "face": 270,
+     "does": "near the green front door, turned toward the customer, one arm raised in a big friendly wave, his other hand resting on the window display table",
+     "feel": "delighted: huge open grin, eyebrows high, eyes on the customer",
+     "screen": [
+      0.4,
+      0.72,
+      0.42
+     ]
+    },
+    {
+     "name": "customer",
+     "at": [
+      310,
+      60
+     ],
+     "face": 90,
+     "does": "just inside the green front door, a woman about 40 in a blue winter coat and red knit scarf, one gloved hand raised in a small wave back, her other hand on her shoulder-bag strap",
+     "feel": "pleasantly surprised: warm smile, eyes on Sam",
+     "screen": [
+      0.56,
+      0.66,
+      0.36
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      390,
+      225
+     ],
+     "face": 200,
+     "does": "at the near end of the counter, one hand resting on the counter top, her other hand on her hip, watching Sam with approval",
+     "feel": "amused and proud: closed-mouth smile, head tilted",
+     "screen": [
+      0.8,
+      0.86,
+      0.48
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-cameras-1",
+   "set": "shop",
+   "cam": "A",
+   "title": "Cameras that help: the blind corner",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "sam",
+     "at": [
+      55,
+      190
+     ],
+     "face": 180,
+     "does": "at the far end of the tall fiction shelves on the left wall, bending forward and peering around the end of the bookcase with one hand on the shelf edge, holding up a big round magnifying glass in his other hand",
+     "feel": "dramatic detective: one eye squinting, brow furrowed",
+     "screen": [
+      0.14,
+      0.82,
+      0.58
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      150,
+      235
+     ],
+     "face": 180,
+     "does": "behind Sam, one open palm turned up toward the high corner above those shelves to show where a camera should go, her other hand on her hip",
+     "feel": "sure of it: closed-mouth smile, looking at Walt",
+     "screen": [
+      0.36,
+      0.86,
+      0.48
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      290,
+      240
+     ],
+     "face": 190,
+     "does": "in front of the display table, holding a small white dome security camera in both hands at his belly; his cream mug with the green rim on the display table behind him",
+     "feel": "sheepish: eyebrows up, crooked little smile, looking at June",
+     "screen": [
+      0.62,
+      0.88,
+      0.46
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-footage-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Save the clip: the shoebox",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      552,
+      140
+     ],
+     "face": 180,
+     "does": "behind the counter, proudly holding up an open shoebox stuffed with crumpled receipts in both hands; his cream mug with the green rim on the counter",
+     "feel": "triumphant fading to worry: big smile, eyebrows starting to pinch",
+     "screen": [
+      0.6,
+      0.74,
+      0.42
+     ]
+    },
+    {
+     "name": "margot",
+     "at": [
+      480,
+      120
+     ],
+     "face": 0,
+     "does": "customer side of the counter, one hand resting on the counter, her other hand an open palm turned toward the register tablet on the counter",
+     "feel": "patient: one eyebrow raised, small knowing smile, looking at Walt",
+     "screen": [
+      0.36,
+      0.88,
+      0.62
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-shrinkcost-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "What theft really costs: just twelve books",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      500,
+      200
+     ],
+     "face": 0,
+     "does": "in front of the manga shelves on the right wall, one open palm toward a wide empty gap on the shelf, a clipboard held against his belly in his other hand; his cream mug with the green rim on the end of the counter",
+     "feel": "shrugging it off: eyebrows up, small uneasy smile",
+     "screen": [
+      0.5,
+      0.86,
+      0.48
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      525,
+      240
+     ],
+     "face": 190,
+     "does": "to the right of the empty shelf gap, hugging her tablet to her chest with both arms, looking at Walt",
+     "feel": "serious but kind: brow lowered, lips pressed together",
+     "screen": [
+      0.76,
+      0.86,
+      0.46
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-compare-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "How you compare: is a lot good?",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "june",
+     "at": [
+      480,
+      120
+     ],
+     "face": 0,
+     "does": "customer side of the counter, holding her tablet up in both hands, turned sideways so its screen faces Walt",
+     "feel": "pleased: closed-mouth sideways smile, eyes on Walt",
+     "screen": [
+      0.38,
+      0.88,
+      0.5
+     ]
+    },
+    {
+     "name": "walt",
+     "at": [
+      552,
+      140
+     ],
+     "face": 180,
+     "does": "behind the counter, leaning forward to read the tablet, one hand flat on the counter, his other hand pushing his reading glasses up his nose; his cream mug with the green rim on the counter",
+     "feel": "dawning relief: eyebrows rising, mouth a little open",
+     "screen": [
+      0.6,
+      0.74,
+      0.42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-space-1",
+   "set": "shop",
+   "cam": "B",
+   "title": "Your space: volume three",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "customer",
+     "at": [
+      250,
+      300
+     ],
+     "face": 180,
+     "does": "in the aisle, a woman about 50 with short gray hair, blue winter coat and a tote bag on her shoulder, one hand holding a book against her chest, her other hand an open palm turned up toward the bookcase",
+     "feel": "patient but on her second ask: eyebrows raised, small tired smile, looking at Sam",
+     "screen": [
+      0.4,
+      0.82,
+      0.48
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      90,
+      265
+     ],
+     "face": 180,
+     "does": "at the tall bookcases on the right wall, one hand on the edge of a shelf, his other hand scratching the back of his head, looking up at row after row of books with no signs on them",
+     "feel": "lost: eyebrows up, sheepish lopsided grin",
+     "screen": [
+      0.7,
+      0.78,
+      0.5
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      330,
+      350
+     ],
+     "face": 170,
+     "does": "near the reading nook, holding a small blank wooden shelf sign with no writing in both hands at her chest",
+     "feel": "idea at the ready: one eyebrow raised, closed-mouth smile, looking at Sam",
+     "screen": [
+      0.16,
+      0.88,
+      0.48
+     ]
+    }
+   ]
   }
  ]
 }
