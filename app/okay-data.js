@@ -38,12 +38,11 @@
     simple:[{t:'Open Waiting for your OK.'},{t:'Read the Why line.'},{t:'Fix a number if it\'s wrong.'},{t:'Tap OK or No.'},{t:'Changed your mind? Undo.'}]}});
 
   // the owner's one-time setup, with the other connection guides
-  // Cold open. Reuses the drawn, QA-checked still sitcom-guide-helper (Sam ready to run, June at the screen), as
-  // Connect your AI does: same two characters in the same places, so the balloons sit where the picture puts them.
+  // Cold open: Sam is about to tap OK; June shows him the real pile first.
   // It teaches the one rule of this screen: Claude drafts, a person checks the number and taps OK.
   const SC = window.SSSitcomData;
   if (SC) SC.SCENES['lesson:okay'] = {ep:'Overnight', trope:'The eager assistant', scenes:[
-    {at:'now', title:'Cold open', art:'sitcom-guide-helper',
+    {at:'now', title:'Cold open', art:'sitcom-okay-1',
       say:[['sam', 'Claude made a reorder list overnight! I\'ll send it!', 30], ['june', 'It\'s a draft. Check the counts, then tap OK.', 70], ['sam', 'Six of a book we sold twice? Fixing it.', 30]],
       numbers:{head:'One look before OK: $16 of books instead of $48.',
         rows:[['bad','Six copies, sent as drafted',48],['good','Two copies, after a person fixed the count',16]],

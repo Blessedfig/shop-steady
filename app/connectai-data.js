@@ -77,11 +77,10 @@
   window.SSBackroomLearn = Object.assign(window.SSBackroomLearn || {}, {'lesson:connectai': {
     exec:['Owner turns it on once and picks the highest level an AI may use.','Each person adds the store to their own Claude or ChatGPT and taps Allow.','The AI reads at your level; it never changes records by itself.','Its suggestions wait here: Accept or Dismiss.'],
     simple:[{t:'Open Connect your AI.'},{t:'Pick Claude or ChatGPT.'},{t:'Copy the address. Paste it in your AI app.'},{t:'Sign in with your store email. Tap Allow.'},{t:'Ask: What\'s on today?'},{t:'Come back here. Accept or Dismiss what it suggested.'}]}});
-  // Cold open. Reuses the drawn, QA-checked still sitcom-guide-helper (Sam ready to run, June at the screen): same two
-  // characters in the same places, so the balloons sit where the picture puts them.
+  // Cold open: Sam wants fifty of everything; June covers the tablet, because a person taps Accept.
   const SC = window.SSSitcomData;
   if (SC) SC.SCENES['lesson:connectai'] = {ep:'Fifty Copies', trope:'The eager assistant', scenes:[
-    {at:'now', title:'Cold open', art:'sitcom-guide-helper',
+    {at:'now', title:'Cold open', art:'sitcom-connectai-1',
       say:[['sam', 'I\'ll tell the AI to order fifty copies of everything!', 30], ['june', 'It can only suggest. A person taps Accept.', 70], ['sam', '...so I\'m the person?', 30]],
       numbers:{head:'One tap between a suggestion and an order: $16 of books instead of $400.',
         rows:[['bad','Fifty copies, ordered by an AI on its own',400],['good','Two copies, after a person checked what really sold',16]],

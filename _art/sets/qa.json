@@ -2457,5 +2457,45 @@
    "gaze"
   ],
   "note": "Walt by staff picks scowls, aiming the pistol scanner at a book, mug on table; June beside him, tablet under arm, palm up toward the swing door; hands 5 fingers, no pencil, set B matches."
+ },
+ "sitcom-connectai-1": {
+  "date": "2026-12-23",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Sam on the customer side, arms spread wide, both palms open with 5 fingers each; June behind the counter, right palm up, left hand flat over the tablet; set C matches."
+ },
+ "sitcom-okay-1": {
+  "date": "2026-12-23",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Sam behind the front table, tablet screen toward him, finger stopped above it; June at the right end, open palm to the small stack, other hand on hip; set A matches."
  }
 }
