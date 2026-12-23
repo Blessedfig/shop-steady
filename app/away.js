@@ -211,7 +211,7 @@
       uncomfortable:'creepy harass number stalking flirt',
       cod:'cod c.o.d. cash on delivery driver pay the driver invoice freight', group:'group bulk book club class school many copies wholesale',
       job:'job apply application applying hiring hire work here resume', rude:'rude complain complaint coworker co-worker staff mean attitude',
-      favor:'charge charger charging phone battery outlet plug bag backpack leave behind counter favour', online:'facebook message messenger website online instagram dm in stock have it', theft:'steal stealing shoplift', lostchild:'lost kid missing child', registerdown:'frozen tablet down crashed', paidorder:'paid deposit took money order custom sale promised'};
+      favor:'charge charger charging phone battery outlet plug bag backpack leave behind counter favour', online:'facebook message messenger website online instagram dm in stock have it', theft:'steal stealing shoplift', lostchild:'lost kid missing child', registerdown:'frozen tablet down crashed', paidorder:'paid deposit took money order custom sale promised', orderin:'came in arrived delivered special order who is it for hold shelf pickup'};
     const SAFETY = /\b(sick|ill|faint|dizz|hurt|bleed|blood|breath|chest|seizure|unconscious|passed out|collaps|fire|smoke|threat|weapon|gun|knife|fight|overdose|allerg)/;
     const MONEY = /\b(price|cost|pay|paid|money|cash|card|coupon|discount|refund|charge|\$)/;
     const none = h('p',{class:'msg', role:'status', hidden:true});

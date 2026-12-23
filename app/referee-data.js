@@ -122,7 +122,10 @@
       'Honouring the tag keeps trust; fixing it stops the next mix-up.',
       'Not a discipline rule.'],
     // Dec 18 2026 (real counter mistake, no names): money taken for a book under a short name, never ordered, and a date promised.
-    ['paidorder', 'Money', 'Taking money for a book we\'ll order: 1. Ring it up with the full title and ISBN, never a nickname or "custom sale" alone. If they say "two more" or "a book for dad", get the titles before they leave. 2. Before they leave, save it in the app (Order a book, with the amount in Deposit taken) so it shows as paid. 3. Don\'t promise a day until it\'s ordered. Say: "I\'ll text you the day it ships." 4. It gets ordered the same day, used copies above all: a used copy left in a basket or saved for later can sell to someone else overnight. 5. Check out one customer\'s books at a time, and clear the basket of anything else first, so nobody\'s order gets mixed in or left behind. A paid order that isn\'t ordered turns red on Are my orders all in?',
+    ['paidorder', 'Money', 'Taking money for a book we\'ll order: 1. Ring it up with the full title and ISBN, never a nickname or "custom sale" alone, and put their name and phone on the sale. If they say "two more" or "a book for dad", get the titles before they leave. 2. Before they leave, save it in the app (Order a book, with the amount in Deposit taken) so it shows as paid. 3. Don\'t promise a day until it\'s ordered. Say: "I\'ll text you the day it ships." 4. It gets ordered the same day, used copies above all: a used copy left in a basket or saved for later can sell to someone else overnight. 5. Check out one customer\'s books at a time, and clear the basket of anything else first, so nobody\'s order gets mixed in or left behind. A paid order that isn\'t ordered turns red on Are my orders all in?',
+    // Dec 22 2026 counter lesson: an ordered book arrived and nobody knew who it was for (rung up under a nickname), and
+    // another customer's delivered book couldn't be found in the store, so it had to be ordered again.
+    ['orderin', 'Money', 'A customer\'s ordered book came in: 1. Find who it\'s for: search the title in Are my orders all in? or Who\'s this?, never guess from the register. 2. Put it on the hold shelf behind the counter by last name, with a slip: name, phone, paid or still owes, today\'s date. 3. Mark it Arrived in the app and text them. 4. Can\'t tell who it\'s for? Hold shelf with a "Who is this for?" slip, and tell the owner today. A book that isn\'t on the hold shelf with a slip gets lost or sold.'],
       'You never have to remember it: the app does, and it nags until it\'s ordered.',
       'A paid order that never gets placed costs a customer\'s trust, often right before a holiday.',
       'Not a discipline rule.'],
@@ -269,6 +272,7 @@
     ['pricetag', '🏷️', 'The tag price and the register don\'t match', 'rule', 'pricetag', ''],
     ['giftcard', '🎫', 'Gift card balance', 'rule', 'giftcard', ''],
     ['paidorder', '💵', 'I took money for a book we need to order', 'rule', 'paidorder', ''],
+    ['orderin', '📦', 'A customer\'s ordered book came in', 'rule', 'orderin', ''],
     ['coupon', '✂️', 'A coupon from another store, or price match', 'rule', 'coupon', ''],
     ['cod', '💵', 'A delivery driver wants cash (COD)', 'rule', 'cod', ''],
     ['group', '📚', 'Book club copies, or a group wants a bulk discount', 'rule', 'group', ''],
