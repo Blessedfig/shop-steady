@@ -10,6 +10,7 @@ import crypto from 'crypto';
 import { fileURLToPath, pathToFileURL } from 'url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const persona = pathToFileURL(path.join(here, '../supabase/functions/phone-line/persona.js')).href;
+const aimeter = pathToFileURL(path.join(here, '../supabase/functions/_shared/aimeter.mjs')).href;
 const src = fs
   .readFileSync(path.join(here, '../supabase/functions/phone-line/index.ts'), 'utf8')
   .replace(
@@ -21,6 +22,7 @@ const src = fs
     'const createClient = (globalThis as any).__createClient;',
   )
   .replace(/from ["']\.\/persona\.js["']/, `from "${persona}"`)
+  .replace(/from ["']\.\.\/_shared\/aimeter\.mjs["']/, `from "${aimeter}"`)
   .replace(/await import\(["']npm:stripe@17["']\)/, '(globalThis as any).__stripeMod');
 // Every outside import must have been swapped for a stand-in above; if the function's imports change, say so here
 // instead of failing later with a confusing network or module error.

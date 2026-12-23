@@ -20,7 +20,88 @@
 
   // How-to questions the app already answers step by step (zero-experience test, Dec 10: "which button for cash?" got a
   // vague answer). These are answered right here, from the same steps the screen shows, without using a question.
+  // The store's own rule for a Need a decision? situation, else the starter rule
+  A.SAFE_SAY =
+    '"Good question. Let me check with the owner and get back to you as soon as I can. Can I get your name and number?"';
+  const ruleSay = id => {
+    const sit = ((window.SSReferee || {}).SITUATIONS || []).find(x => x[0] === id),
+      key = (sit && sit[4]) || id,
+      mine = A.storeRules && A.storeRules().find(x => x.sid === key),
+      start = ((window.SSReferee || {}).RULES || []).find(x => x[0] === key);
+    return (
+      (mine && mine.rule) || (start && start[2]) || "The store's rule for this is on Need a decision?. Open it below."
+    );
+  };
   const HOWTO = [
+    // Round 7 (Dec 11): these went to the wrong answer or nowhere. Each opens the store's rule on Need a decision?.
+    ...[
+      [
+        /\b(owner'?s|boss'?s|manager'?s)\b.*\b(cell|personal|mobile|home|private|own)?\s?(phone|number|cell|line|address)\b|\b(his|her) (cell|personal|private|home) (phone|number|address)\b/i,
+        'ownerphone',
+      ],
+      [
+        /\b(uncomfortable|creepy|creep|harass\w*|hitting on|following me|won'?t leave me alone)\b|\b(asks?|asking|wants?)\b.*\b(my|personal) (phone )?(number|address|instagram|snap)\b/i,
+        'uncomfortable',
+      ],
+      [/\b(dogs?|pupp(y|ies)|pets?|cats?|service (dog|animal)|emotional support)\b/i, 'pets'],
+      [
+        /\b(spill\w*|spilt|leak\w*|puddle)\b|\b(coffee|cocoa|tea|drink|soda|water)\b.*\b(on|over)\b.*\b(books?|floor|shelf|table)\b/i,
+        'spill',
+      ],
+      [/\bdeclined?\b|\bcard (didn'?t|doesn'?t|won'?t) (go through|work)\b/i, 'declined'],
+      [
+        /\b(package|parcel|box|delivery|sign|signature)\b.*\b(guest|neighbou?r|tenant|upstairs|rental|not (for )?(us|the store))\b|\b(guest|neighbou?r|tenant|upstairs|rental)\b.*\b(package|parcel|box|delivery|sign|signature)\b/i,
+        'notours',
+      ],
+      [/\b(hold|holds|layaway|lay away|put (it|them|these|books?) (aside|back))\b(?!.*\b(phone|line)\b)/i, 'holds'],
+      [/\btax[- ]?exempt\w*|\bexemption\b|\bs-?211\b|\bno (sales )?tax\b/i, 'taxexempt'],
+      [/\bgift[- ]?(wrap\w*|receipt)|\bwrap (it|this|them|a gift)\b/i, 'giftwrap'],
+      [/\b(film|filming|video|tiktok|youtube|vlog|photo ?shoot|take (photos|pictures))\b/i, 'filming'],
+      [/\b(raffle|sponsor\w*|fundraiser|silent auction)\b|\bdonat\w*\b(?!.*\bbooks?\b)/i, 'donation'],
+    ].map(([re, id]) => ({ re, href: '#/away/' + id, t: 'Need a decision?', say: () => ruleSay(id) })),
+    ...[
+      [
+        /\b(lost|missing|can'?t find)\b.*\b(child|kid|son|daughter|boy|girl|toddler)\b|\b(child|kid)\b.*\b(lost|missing)\b/i,
+        'lostchild',
+      ],
+      [/\b(steal|stealing|stole|shoplift\w*|theft|pocket(ed)?|took .* without paying|backpack)\b/i, 'theft'],
+      [
+        /\b(register|tablet|ipad|pos|screen|power)\b.*\b(dead|frozen|won'?t (turn on|work|start)|not working|down|out|flicker\w*)\b|\bpower (out|outage|flicker)/i,
+        'registerdown',
+      ],
+      [
+        /\b(personal )?(check|cheque)s?\b(?!\s+(out|in|on|it|if|the|that|what|whether|for|again))[^.?]*\b(pay|take|accept)|\b(pay|paying|take|accept)\b.*\b(by|with|a) (personal )?(check|cheque)\b|\b(take|accept|cash) (personal )?(checks|cheques)\b/i,
+        'check',
+      ],
+      [
+        /\b(pick(ing)? up|collect\w*)\b.*\b(friend|someone else|for (her|his|their|my|a) \w+)\b|\b(friend|someone else)'?s? order\b/i,
+        'pickupother',
+      ],
+      [
+        /\b(sell|selling|buy|donate|donating|trade)\b.*\b(used books?|box of books|old books|books to (sell|you))\b|\bhow much (will|do) (you|we) pay\b/i,
+        'buyused',
+      ],
+      [
+        /\b(website|online|web) (order|purchase)\b.*\b(return|refund)|\b(return|refund)\b.*\b(online|website|web)\b/i,
+        'webreturn',
+      ],
+    ].map(([re, id]) => ({
+      re,
+      href: '#/away/' + id,
+      t: 'Need a decision?',
+      say: () => ruleSay(id),
+    })),
+    // Round 13 (Dec 19): "how do I ring up the deposit" got general cash steps.
+    {
+      re: /\b(ring|take|taking|charge|collect|register|pay|rest|balance)\b.*\bdeposit\b|\bdeposit\b.*\b(register|ring|pick ?up|balance|rest|left)\b/i,
+      href: '#/ringup/deposit',
+      t: 'Take a deposit',
+      say: () =>
+        (A.ringSteps
+          ? A.ringSteps.deposit.map((x, i) => i + 1 + '. ' + x).join(' ')
+          : 'Use Split payment, then Mark as partially paid.') +
+        ' At pickup: Orders, the order marked Partially paid, Collect payment.',
+    },
     {
       re: /\b(ring(ing)? (it |them |this |a sale )?up|cash (sale|button)|pay(ing|s)? (with |in |by )?(cash|card)|which button|register|checkout|check out a customer|take (a )?payment|pos)\b/i,
       href: '#/ringup',
@@ -52,18 +133,48 @@
     },
     // Round 3 (Dec 10): a dead card reader and a $100 bill mid-rush.
     {
-      re: /\b(card reader|reader|card machine|tap to pay|chip)\b.*\b(down|broken|not working|won'?t|stopped|dead|offline)\b|\b(can'?t|cannot) take cards?\b/i,
+      re: /\b(card reader|reader|card machine|tap to pay|chip)\b.*\b(down|broken|not working|won'?t|stopped|dead|offline|restart\w*|reboot\w*|froze|frozen|turned off|shut off|went off)\b|\b(power|lights?)\b.*\b(flicker\w*|out|went off|cut)\b.*\b(sale|card|reader|register)\b|\b(can'?t|cannot) take cards?\b/i,
       href: '#/ringup',
       t: 'Ring up a sale',
-      say: () =>
-        "1. Tell the customer it's the reader, not their card. 2. Offer cash. 3. No cash? Write the sale on paper (title, price, their name and number) and hold the item, then text the owner. Never type card numbers by hand. More under Stuck? on Ring up a sale.",
+      say: () => A.READER.full + ' More under Stuck? on Ring up a sale.',
     },
     {
       re: /\$?\b(50|100|hundred|fifty)\b.*\b(bill|note)\b|\b(big|large|fake|counterfeit) (bill|bills|money|note)\b/i,
       href: '#/ringup',
       t: 'Ring up a sale',
       say: () =>
-        "Feel it, tilt it, check the strip (Cash training shows how). Leave the bill on top of the drawer until you've counted their change back, then put it under the tray. If it doesn't feel right, politely say you can't take it and ask for a smaller bill or a card.",
+        "Early in the day the drawer is short on change, so first ask nicely: \"Do you have anything smaller, or a card?\" No? Try to make it work. Check a $50 or $100: feel it, tilt it, check the strip, or use the counterfeit pen if the store has one (Cash training shows how). Leave the bill on top of the drawer until you've counted their change back, then put it under the tray. Can't make change, or it doesn't feel right? Politely say so and offer card instead.",
+    },
+    // Round 32 (zv162, council r69): "what is my PIN" found Pinterest pins.
+    {
+      re: /\b(pin|pin number|pin code|passcode)\b(?!.*\b(board|post|pinterest)\b)/i,
+      href: '#/clock',
+      t: 'Clock in or out',
+      say: () =>
+        'Your PIN is for clocking in on a shared tablet. The owner or a manager sets it on the Team screen, under your name: ask them now. Forgot it? They can set a new one. Until then, ask them to clock you in, or tell them the time you started. Your own phone, linked to your name, needs no PIN.',
+    },
+    // Round 32 (zv162): selling a gift card (not using one or checking a balance: that is the Gift card balance rule).
+    {
+      re: /^(?!.*\b(balance|left on|redeem|use|using|pay with|paying with|spend)\b).*(\b(sell|selling|sold|buy|buying|ring|purchase|get|wants?|make)\b.*\bgift ?(card|certificate)s?\b|\bgift ?(card|certificate)s?\b.*\b(for \$|\$\d|sell|buy|ring)\b)/i,
+      href: '#/ringup/giftcard',
+      t: 'Ring up a sale',
+      say: () =>
+        'Register has an Add gift card button? Use it. If not: ring it as a Custom sale named "Gift card" with the amount, and turn Charge taxes off for it. Take the payment as usual, fill in one of the store\'s gift cards (amount, date, your initials), and write it down where the owner keeps the gift card list. Not sure where? Tell the owner. Steps under Sell a gift card on Ring up a sale.',
+    },
+    // Round 14 (Dec 19): two people each paying with their own card.
+    {
+      re: /\b(two|2|separate|both|different) (cards|credit cards|debit cards)\b|\beach (pay|pays|paying|wants? to pay) (half|their part|a part)\b|\bsplit\b.*\b(between|across) (two|2|them)\b|\bhalf on (one|each|my|her|his|their) card\b/i,
+      href: '#/ringup/twocards',
+      t: 'Ring up a sale',
+      say: () =>
+        "Tap Checkout, then Split payment. Tap Card, type the first person's part, tap Accept, and they pay. The register shows what is left: tap Card again and leave that amount as is for the second person. A decline? Try once more or take that part another way. No Split payment button? Ring two separate sales and tell the owner.",
+    },
+    {
+      re: /\b(half|part|split|some)\b.*\b(cash|card)\b.*\b(card|cash)\b|\b(two|both) (ways|payments)\b/i,
+      href: '#/ringup',
+      t: 'Ring up a sale',
+      say: () =>
+        'Ring it up, tap Checkout, then Cash and type only the cash part. The register shows what is left: tap Card for that. Only the cash part goes in the drawer.',
     },
     // Bot playtest round 2 (Dec 10): returns and a short drawer were answered nowhere a new person looked.
     {
@@ -82,10 +193,10 @@
     },
     {
       re: /\b(alarm|door code|keys?|lock(ed)? out|can'?t get in)\b/i,
-      href: '#/teamvoice',
-      t: 'Tell the owner or a manager',
+      href: '#/needowner',
+      t: 'I need the owner',
       say: () =>
-        "The alarm code and keys come from the owner or a shift lead, never from the app. If you don't have them yet, tell the owner or a manager before your first opening shift.",
+        "Open Today's checklist (Opening): the Opening alone box says where the key is, where the alarm panel is, how you get the code and who to text. The code itself is never in the app. Nothing written there yet? Don't open alone: text the owner and tap I need the owner.",
     },
   ];
   // Store words, in plain English (same test: float, paid-out, drop limit, margin, shrink were never explained).
@@ -109,93 +220,235 @@
     const k = Object.keys(WORDS).find(w => new RegExp('\\b' + w.replace('-', '[- ]?') + 's?\\b', 'i').test(q));
     return k ? { say: () => WORDS[k] } : null;
   };
-  const howto = q => word(q) || HOWTO.find(x => x.re.test(q));
+  // Round 30 (zv154 flyers -> "Tap Checkout", round 29 zv147 used comics -> refunds; council r61): a "can they / do we"
+  // question about something the store has no rule for was answered from one word in it ("register", "store credit").
+  // Those come back marked maybe: the screens say "no rule for this yet, sent to the owner" first, and the how-to only
+  // as "maybe related". Payment questions ("can they pay with two cards") are not in this list and answer as before.
+  const POLICY =
+    /\b(?:can|may|could|is it ok(?:ay)?|are (?:we|they) allowed to|should (?:we|i))\b[^?.!]{0,50}?\b(?:leave|put up|post|hang|bring|eat|drink|smoke|vape|film|record|park|borrow|lend|advertise|sell (?:their|his|her|my)|trade|donate|plug|sleep|nurse|sit)(?:s|ing)?\b|\bdo (?:we|you|they) (?:buy|trade|sell|carry|allow|let|do consign|consign|take donations)\b|\b(?:are|is) (?:customers?|people|kids|they|someone|anyone) allowed to\b|\b(?:what'?s|what is) (?:our|the|the store'?s) (?:policy|rule)\b|\bpolicy (?:on|about|for)\b/i;
+  const howto = q => {
+    const l = word(q) || HOWTO.find(x => x.re.test(q));
+    // a store-rule answer (pets, filming, holds…) is the answer to a policy question; only how-tos become maybe
+    return l && POLICY.test(q) && !/^#\/away\//.test(l.href || '') ? Object.assign({}, l, { maybe: true }) : l;
+  };
+  A.askPolicy = q => POLICY.test(String(q || ''));
   A.askLocal = howto; // away.js "Something else" answers from the same list
 
+  // The app's own answers, sent along so the assistant says the same thing the screens do.
+  const appHelp = () =>
+    [
+      ...HOWTO.map(x => x.t + ' (' + x.href + '): ' + x.say()),
+      ...Object.entries(WORDS).map(([k, v]) => k + ': ' + v),
+      ...((A.ringSteps && A.ringSteps.stuck) || []).map(x => (Array.isArray(x) ? x.join(': ') : String(x))),
+    ]
+      .join('\n')
+      .slice(0, 8000);
+  A.askHelp = appHelp;
   // What the assistant sees: real turns only (no failed tries, and no links).
   const sendable = () =>
     chat
       .filter((m, i) => !m.fail && !(chat[i + 1] && chat[i + 1].fail))
       .map(m => ({ role: m.role, content: m.content }));
-  async function send(q, box, input, btn) {
-    q = q.trim();
-    if (!q) return;
+  // Round 11 (zv61): a tap on Ask sometimes showed nothing at all (assistant off, offline, or a sync re-render that
+  // swapped the screen while the answer was on its way). Now the chat state lives here, not in one screen's elements:
+  // "Looking…" shows at once, one question at a time, and after ASK_WAIT with no answer the hold line shows instead.
+  const ASK_WAIT = 8000;
+  let busy = false,
+    live = null; // the chat box on screen now (a re-render makes a new one)
+  const NO_ANSWER = "I couldn't answer this. It's on the owner's list.";
+  async function send(q) {
+    q = String(q || '').trim();
+    if (!q || busy) return;
     chat.push({ role: 'user', content: q });
-    input.value = '';
+    if (live && live.input) live.input.value = '';
     const local = howto(q);
-    if (local) {
+    if (local && !local.maybe) {
       chat.push({
         role: 'assistant',
         content: local.say(),
         link: local.href ? { href: local.href, t: local.t } : null,
       });
-      draw(box);
+      draw();
       return;
     }
-    draw(box);
-    const wait = h(
-      'div',
-      { class: 'item askmsg bot' },
-      h('span', { class: 'small muted ask-who' }, A.emote('june', 'thinking', 32), 'Ask'),
-      h('p', { class: 'muted' }, 'Thinking…'),
-    );
-    box.append(wait);
-    wait.scrollIntoView({ block: 'end' });
-    btn.disabled = true;
+    busy = true;
+    draw();
+    const fail = why => {
+      // Every way it can go wrong ends here: the question goes on the owner's list, with a line for a waiting customer.
+      // council r83: already waiting from you? Say so instead of a second copy
+      const added = A.knowAsk ? A.knowAsk(q) !== false : true;
+      chat.push({
+        role: 'assistant',
+        content:
+          (added
+            ? ''
+            : "You already asked the owner this; it's still waiting under I need the owner > My questions. ") +
+          why +
+          ' ' +
+          NO_ANSWER +
+          "\nMoney or customer calls (refunds, returns, checks, a lost child, a short drawer) are in Need a decision?, with the owner's own answers. Can't wait? Use I need the owner.",
+        link: { href: '#/away', t: 'Need a decision?' },
+        fail: true,
+        say: q,
+      });
+    };
+    let timer;
     try {
       if (A.demo || !A.sb) {
         chat.push({
           role: 'assistant',
           content: "Ask answers from your store's real data once you sign in. In the demo it can't look anything up.",
+          say: q,
         });
         return;
       }
+      // No AI, offline, or this month's AI budget used up: answer from the store's own guides, lessons, courses and
+      // know-how (the same search June uses), never an AI. The question still reaches the owner when nothing fits.
+      const fromGuides = why => {
+        const hits = A.helpSearch ? A.helpSearch(q) : [];
+        if (!hits.length) return fail(why + ', so Ask answers from your guides and rules, and none of them fit.');
+        const top = hits[0],
+          body = String(top.body || '')
+            .split('\n')[0]
+            .slice(0, 400);
+        chat.push({
+          role: 'assistant',
+          content:
+            'From your guides and rules: ' +
+            top.t +
+            (body ? '. ' + body : '') +
+            (hits.length > 1
+              ? '\nAlso close: ' +
+                hits
+                  .slice(1)
+                  .map(x => x.t)
+                  .join('; ') +
+                '.'
+              : ''),
+          link: top.href ? { href: top.href, t: top.label || 'Open it' } : null,
+        });
+      };
+      if (A.ai && !A.ai.ready()) return fromGuides(A.ai.why());
       const now = new Date();
-      const { data, error } = await A.sb.functions.invoke('ask', {
-        body: {
-          messages: sendable(),
-          site: S().site,
-          today: now.toDateString() + ' ' + now.toTimeString().slice(0, 5),
-        },
-      });
-      if (error) {
+      const late = new Promise(res => (timer = setTimeout(() => res({ late: true }), ASK_WAIT)));
+      const r = await Promise.race([
+        A.sb.functions.invoke('ask', {
+          body: {
+            messages: sendable(),
+            site: S().site,
+            today: now.toDateString() + ' ' + now.toTimeString().slice(0, 5),
+            appHelp: appHelp(),
+          },
+        }),
+        late,
+      ]);
+      if (r.late && navigator.onLine === false && A.helpSearch) return fromGuides("You're offline");
+      if (r.late)
+        return fail(
+          navigator.onLine === false ? "You look offline, so I can't look that up." : 'No answer came back in time.',
+        );
+      const { data, error } = r;
+      if (error || !data || data.answer == null) {
         let j = {};
         try {
           j = await error.context.json();
         } catch (e) {}
+        if (j.error === 'ai-cap' && A.ai) {
+          A.ai.noteCap();
+          return fromGuides(A.ai.why());
+        }
+        if (j.error === 'ai-off') return fromGuides('This store runs without AI');
+        if (navigator.onLine === false && A.helpSearch) return fromGuides("You're offline");
         if (j.error === 'limit')
           return chat.push({
             role: 'assistant',
             content:
               "You've used today's " + j.limit + ' questions. It resets tomorrow; the owner can raise the limit.',
             fail: true,
+            say: q,
           });
-        // Never a silent dead end (bot playtest round 2): keep the question on screen and say where to go now.
-        const r = j.error === 'busy' ? {} : await A.fnErr('ask', error, j);
-        if (r.fix && S().tier === 'owner') A.fixToast(r);
-        chat.push({
-          role: 'assistant',
-          content:
-            (j.error === 'busy'
-              ? 'The assistant is busy right now. Try again in a minute. '
-              : navigator.onLine === false
-                ? "You look offline, so I can't look that up. "
-                : "I can't answer questions like that right now (the owner hasn't switched the assistant on yet). ") +
-            "Money or customer calls (refunds, discounts, deposits, a short drawer) are in Need a decision?, with the owner's own answers. For anything else, tell the owner or a manager.",
-          link: { href: '#/away', t: 'Need a decision?' },
-          fail: true,
-        });
-        return;
+        try {
+          const e2 = j.error === 'busy' || !error ? {} : await A.fnErr('ask', error, j);
+          if (e2.fix && S().tier === 'owner') A.fixToast(e2);
+        } catch (e) {}
+        // Round 7 (Dec 11): "Ask" was a dead end until the owner switches it on. The question still reaches the owner.
+        return fail(
+          j.error === 'busy'
+            ? 'The assistant is busy right now. Try again in a minute.'
+            : navigator.onLine === false
+              ? "You look offline, so I can't look that up."
+              : "The owner hasn't switched the assistant on yet.",
+        );
       }
       chat.push({ role: 'assistant', content: data.answer });
+      // The assistant says GAP when the store has no written rule for this. The owner gets it on Teach your store.
+      if (data.gap && A.knowAsk) {
+        A.knowAsk(q);
+        chat.push({
+          role: 'assistant',
+          content: "This one isn't written down for your store yet, so I added it to the owner's list.",
+          link: { href: '#/away', t: 'Need a decision?' },
+          fail: true,
+          say: q,
+        });
+      }
       A.timing && A.timing.unit(1);
-      left = data.limit - data.used;
+      if (data.limit != null) left = data.limit - data.used;
+    } catch (e) {
+      fail(navigator.onLine === false ? "You look offline, so I can't look that up." : 'Something went wrong.');
     } finally {
-      btn.disabled = false;
-      draw(box);
+      clearTimeout(timer);
+      busy = false;
+      draw();
     }
   }
-  function draw(box) {
+  // No answer yet, but a customer may be standing there (round 8: "the customer is standing there; a 'what to tell
+  // them meanwhile' line would help"). Council check Dec 12 (ai-council/run-2026-12-12-loop): build it, promise
+  // "as soon as I can" not "today", label it for when a customer is waiting, and keep the name and number optional.
+  function holdLine(m) {
+    const who = h('input', {
+      type: 'text',
+      maxlength: '80',
+      'aria-label': 'Their name and number',
+      placeholder: 'Name and number (optional)',
+    });
+    const save = h(
+      'button',
+      {
+        class: 'btn sm ghost',
+        type: 'button',
+        onclick: () => {
+          const c = who.value.trim();
+          if (!c) {
+            A.toast('Type their name and number first, or skip it.');
+            return;
+          }
+          if (A.knowAsk) A.knowAsk('Call back ' + c + ' about: ' + m.say);
+          m.saved = c;
+          save.disabled = true;
+          save.textContent = 'Saved for the owner ✓';
+          who.disabled = true;
+        },
+      },
+      'Save for a call back',
+    );
+    if (m.saved) {
+      who.value = m.saved;
+      who.disabled = true;
+      save.disabled = true;
+      save.textContent = 'Saved for the owner ✓';
+    }
+    return h(
+      'div',
+      { class: 'msg' },
+      h('b', null, 'If a customer is waiting, say: '),
+      A.SAFE_SAY,
+      h('div', { class: 'row' }, who, save),
+    );
+  }
+  function draw() {
+    if (!live) return;
+    const { box, btn, status } = live;
     box.replaceChildren(
       ...(chat.length
         ? chat.map(m =>
@@ -206,6 +459,7 @@
                 ? h('span', { class: 'small muted' }, 'You')
                 : h('span', { class: 'small muted ask-who' }, A.emote('june', 'happy', 32), 'Ask'),
               h('p', { style: 'white-space:pre-wrap' }, m.content),
+              m.say ? holdLine(m) : null,
               m.link ? h('a', { class: 'btn sm', href: m.link.href }, 'Open ' + m.link.t + ' ›') : null,
             ),
           )
@@ -217,6 +471,10 @@
             ),
           ]),
     );
+    // Shown under the chat and read out by screen readers: this element stays put, only its words change.
+    status.replaceChildren(...(busy ? [A.emote('june', 'thinking', 32), 'Looking…'] : []));
+    btn.disabled = busy;
+    btn.setAttribute('aria-busy', String(busy));
     if (box.lastChild) box.lastChild.scrollIntoView({ block: 'end' });
   }
   function view(v) {
@@ -227,6 +485,15 @@
         "Answers come from the store's own data, only what you're allowed to see. It can't change anything.",
       ),
     );
+    if (A.ai && !A.ai.ready())
+      v.append(
+        h(
+          'p',
+          { class: 'small muted' },
+          A.ai.why() + ": answers come from your guides, lessons and the store's own know-how. ",
+          h('a', { href: A.ai.settingHref }, 'AI help setting'),
+        ),
+      );
     const box = h('div', { class: 'list asklist' }),
       input = h('textarea', {
         rows: '2',
@@ -234,33 +501,51 @@
         'aria-label': 'Your question',
         placeholder: 'Type your question',
       });
-    const btn = h('button', { class: 'btn', type: 'submit' }, 'Ask');
+    // handed over by another screen (Guide me in Shopify POS: "Ask about this step")
+    if (A.askDraft) {
+      input.value = A.askDraft;
+      A.askDraft = '';
+      setTimeout(() => input.focus(), 50);
+    }
+    // Round 11: the first tap on Ask didn't send. Tapping moved focus off the box, a waiting sync re-drew the screen,
+    // and the click landed on a button that was gone. Keeping focus in the box on press stops that re-draw.
+    const btn = h(
+      'button',
+      { class: 'btn', type: 'submit', onmousedown: e => document.activeElement === input && e.preventDefault() },
+      'Ask',
+    );
+    const status = h('p', {
+      class: 'muted',
+      role: 'status',
+      'aria-live': 'polite',
+      style: 'display:flex;align-items:center;gap:.45rem',
+    });
     const f = h('form', { class: 'row', style: 'align-items:flex-end' }, input, btn);
     f.addEventListener('submit', e => {
       e.preventDefault();
-      send(input.value, box, input, btn);
+      send(input.value);
     });
     input.addEventListener('keydown', e => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
-        send(input.value, box, input, btn);
+        send(input.value);
       }
     });
-    draw(box);
+    live = { box, input, btn, status };
+    draw();
     v.append(
       h(
         'div',
         { class: 'card' },
         box,
+        status,
         f,
         chat.length
           ? null
           : h(
               'div',
               { class: 'row' },
-              EXAMPLES.map(x =>
-                h('button', { class: 'btn quiet sm', type: 'button', onclick: () => send(x, box, input, btn) }, x),
-              ),
+              EXAMPLES.map(x => h('button', { class: 'btn quiet sm', type: 'button', onclick: () => send(x) }, x)),
             ),
         h(
           'div',

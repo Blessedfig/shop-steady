@@ -363,7 +363,8 @@
         }),
       ),
     );
-    v.append(
+    A.add(
+      v,
       list,
       hot.length
         ? h(

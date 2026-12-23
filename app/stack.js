@@ -130,6 +130,7 @@
   async function readPhoto(){
     const img = A.scanner && await A.scanner.photo({max:1800, quality:0.82}); if (!img) return;
     if (!live()){ toast('Reading a photo needs the live app. Scan or type the books for now.', {mood:'thinking'}); return; }
+    if (A.ai && !A.ai.ready()){ toast(A.ai.offLine('Reading a stack photo'), {mood:'thinking'}); return; } // fact ai.help, Dec 18 2026
     busy = 'Reading the stack…'; A.route();
     try {
       const {data, error} = await A.sb.functions.invoke('doc-import', {body:{mode:'stack', image:img}});

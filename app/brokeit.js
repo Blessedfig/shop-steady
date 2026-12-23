@@ -40,9 +40,9 @@
     shortcut:{t:'A risky shortcut', d:'A habit everybody drifts into. Coach the habit, and ask why the shortcut was easier than the right way.'},
     choice:{t:'A careless choice, or it was hidden', d:'Knew the risk and did it anyway, or hid it or blamed someone. Consequences by the store rules, after the "Performance or personal?" check.'}};
 
-  // The owner's tax picture, the same default as Ripple effects: federal 12% after QBI, Wisconsin 5.3%, self-employment.
-  const RATES = [[0, 'No profit this year (saves nothing now)'], [20, 'About 20% (low income)'], [29, 'About 29% (typical owner)'], [40, 'About 40% (high income)']];
-  const defaultRate = () => { try { if (window.Ripple) return Math.round(100 * Ripple.taxRate(Object.assign({}, Ripple.DEFAULTS)).all); } catch(e){} return 29; };
+  // The owner's tax picture, the same default as Ripple effects: federal 12% after QBI, Wisconsin 4.4%, self-employment (about 28%).
+  const RATES = [[0, 'No profit this year (saves nothing now)'], [20, 'About 20% (low income)'], [28, 'About 28% (typical owner)'], [40, 'About 40% (high income)']];
+  const defaultRate = () => { try { if (window.Ripple) return Math.round(100 * Ripple.taxRate(Object.assign({}, Ripple.DEFAULTS)).all); } catch(e){} return 28; };
   const rate = () => { const r = M().rate; return r == null ? defaultRate() : +r; };
   // the money math, plain: what insurance doesn't pay, what the write-off gives back, what the store is still out
   function moneyOf(cost, ins, r){

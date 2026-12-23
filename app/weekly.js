@@ -111,7 +111,7 @@
         box.replaceChildren(h('h2',null,'Nothing to add up for this week yet'),
           h('p',null, noShop ? 'Sales, item costs and margin come from Shopify, which isn\'t connected yet. Labor comes from the time clock and other costs from Expenses. As soon as any of them is in, this fills itself.'
             : 'No sales, hours or expenses landed in the week of '+A.fmtDate(wk)+'. Pick another week above, or check that the store was open.'),
-          noShop ? h('div',{class:'row'}, h('a',{class:'btn', href:'#/shopify'},'Connect Shopify'), h('a',{class:'btn ghost', href:'#/expenses'},'Add an expense')) : null);
+          noShop ? h('div',{class:'row'}, h('a',{class:'btn', href:'#/shopify'},'Connect Shopify'), h('a',{class:'btn ghost', href:'#/expenses'},'Add an expense')) : '');
         const ex = example(); if (ex) v.append(ex); return; }
       box.replaceChildren(table(a, b, noShop), notes(a));
       if (noShop){ const ex = example(); if (ex) v.append(ex); }

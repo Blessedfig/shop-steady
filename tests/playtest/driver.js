@@ -19,12 +19,15 @@ const PORT = Number(process.env.PT_PORT || P.port);
 let br, ctx, page, n = 0, errs = [], shots = 0;
 const log = o => fs.appendFileSync(path.join(OUT, 'steps.jsonl'), JSON.stringify(Object.assign({t:new Date().toISOString(), n}, o)) + '\n');
 
+const T0 = Date.now(); // when this driver started: the persona's clock runs from P.clock since then
 async function open(fresh){
   if (ctx) await ctx.close().catch(() => {});
   ctx = await B.newDevice(br, ROOT, P.device.mobile ? {viewport:P.device.viewport, hasTouch:true, isMobile:true, deviceScaleFactor:1} : {viewport:P.device.viewport});
   page = await ctx.newPage();
   // A persona can start at a time of day (P.clock = 'HH:MM', today): the app's clock starts there and runs on.
-  if (P.clock){ const d = new Date(); const [hh, mm] = P.clock.split(':').map(Number); d.setHours(hh, mm, 0, 0); await page.clock.install({time:d}); }
+  // The clock keeps running across reopen/newdevice (it used to jump back to P.clock, so a punch made "before" now
+  // looked like the future: "Clock times have to be for right now", and newer saves looked older).
+  if (P.clock){ const d = new Date(); const [hh, mm] = P.clock.split(':').map(Number); d.setHours(hh, mm, 0, 0); await page.clock.install({time:new Date(+d + (Date.now() - T0))}); }
   page.on('dialog', async d => { errs.push('[browser pop-up ' + d.type() + '] ' + d.message()); log({dialog:d.message()}); d.type() === 'prompt' ? await d.accept(P.promptAnswer || '') : await d.accept(); });
   page.on('pageerror', e => { errs.push('[page error] ' + e.message); });
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errs.push('[console] ' + m.text().slice(0, 200)); });
@@ -50,6 +53,9 @@ async function look(full){
     for (const el of ctrls){
       if (seen.has(el)) continue; seen.add(el);
       if (!full && !onScreen(el)) continue;
+      // inside a closed <details> it isn't shown (round 8 bots read those as wordless buttons)
+      { const dt = el.closest('details:not([open])'); if (dt && !el.closest('summary')) continue; }
+      if (!el.getClientRects().length) continue;
       const tag = el.tagName.toLowerCase(); k++; el.setAttribute('data-pt', k);
       let d;
       if (tag === 'input' || tag === 'textarea'){
@@ -126,13 +132,18 @@ async function run(cmd, args){
 (async () => {
   br = await chromium.launch();
   await open(true);
+  let queue = Promise.resolve();
   http.createServer((req, res) => {
     let body = ''; req.on('data', c => body += c); req.on('end', async () => {
-      let out, a; try { a = JSON.parse(body); n++; out = await run(a.cmd, a.args || []); }
-      catch(e){ out = 'Could not do that: ' + e.message.split('\n')[0]; }
-      if (errs.length) out += '\n(Behind the scenes: ' + errs.slice(0, 5).join(' | ') + ')';
-      log({cmd:a && a.cmd, args:a && a.args, hash:await page.evaluate(() => location.hash).catch(() => '?'), errs});
-      res.end(out);
+      // Round 42 (zv202): a bot sent 4 "type" commands at once; each one's look() renumbered the screen under the
+      // others, so counts went into the wrong boxes or vanished, which read as an app redraw. One command at a time.
+      queue = queue.then(async () => {
+        let out, a; try { a = JSON.parse(body); n++; out = await run(a.cmd, a.args || []); }
+        catch(e){ out = 'Could not do that: ' + e.message.split('\n')[0]; }
+        if (errs.length) out += '\n(Behind the scenes: ' + errs.slice(0, 5).join(' | ') + ')';
+        log({cmd:a && a.cmd, args:a && a.args, hash:await page.evaluate(() => location.hash).catch(() => '?'), errs});
+        res.end(out);
+      }).catch(() => {});
     });
   }).listen(PORT, '127.0.0.1', () => { console.log('playtest driver for ' + id + ' on ' + PORT); fs.writeFileSync(path.join(OUT, 'ready'), String(PORT)); });
 })().catch(e => { console.error(e); process.exit(1); });

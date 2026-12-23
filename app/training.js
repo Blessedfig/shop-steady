@@ -174,7 +174,7 @@
         h('b',{style:'font-size:1.1rem'}, (c.ic || '🎓')+' '+c.t), ' ',
         p ? h('span',{class:'chip calm'},'Done') : h('span',{class:'chip grey'},'About '+(c.min || 3)+' min'),
         c.for !== 'staff' ? h('span',{class:'small muted'},' · '+A.tierName(c.for)+' and up') : null,
-        c.ownerFirst && !c.edited ? h('div',{class:'small muted'},'Only you see this until you fill it in.') : null); })));
+        c.ownerFirst && !c.edited ? h('div',{class:'small muted'},'Only you see this until you fill it in.'+(Object.keys((TR().fallback || {})[c.id] || {}).length ? ' Read the store rules instead for now: '+Object.keys(TR().fallback[c.id]).join(', ')+'.' : '')) : null); })));
     if (isMgr()) v.append(progress(all));
     if (isOwner()) v.append(ownerTools());
   }
@@ -190,16 +190,29 @@
   function course(v){
     const c = courses().find(x => x.id === A.param());
     v.append(h('a',{class:'small',href:'#/training'},'← All training'));
+    // Round 22 (zv120 dead end, council r34): the store's own course the owner hasn't written yet. The week asks for it,
+    // so staff read the store rules (returns, holds, discounts) instead and tick it here; the owner is told it's unwritten.
+    if (c && c.ownerFirst && !c.edited && RANK[S().tier] >= RANK[c.for || 'staff']){ const me = actor(), p = passed(c, me.n);
+      v.append(head('Training', c.t, 'The owner hasn\'t written this one for the store yet.'));
+      v.append(h('div',{class:'card'}, h('p',null,'Until they do, read the store rules instead: returns, holds and discounts are there, with what you can do on your own.'),
+        h('ol',{class:'small'}, h('li',null,'Open Store rules and read Returns, Holds and Discounts.'), h('li',null,'Come back and tap "I read the store rules". That counts for this job.')),
+        p ? h('div',{class:'msg'},'✓ '+me.n+' read the store rules on '+A.fmtDate(String(p).slice(0,10))+'.') : null,
+        h('div',{class:'row'}, h('a',{class:'btn ghost',href:'#/rules'},'Store rules'),
+          p ? null : h('button',{class:'btn',type:'button',onclick:() => { TR().done[c.id] = TR().done[c.id] || {}; TR().done[c.id][me.n] = new Date().toISOString();
+            const fb = TR().fallback = TR().fallback || {}; (fb[c.id] = fb[c.id] || {})[me.n] = true;
+            A.save(); toast('Counted for this job, until the owner writes the store\'s own version.'); A.route(); }},'I read the store rules'))));
+      return; }
     if (!c || !visible(c)){ v.append(h('div',{class:'card'},'That course was not found.')); return; }
     if (c.link){ location.hash = c.link; return; }
     const me = actor(), p = passed(c, me.n);
     v.append(head('Training', c.t, (c.quiz||[]).length ? 'Read it through, then answer '+c.quiz.length+' question'+(c.quiz.length > 1 ? 's' : '')+'.' : 'Read it through, then tap I\'ve read it.'));
     if (p) v.append(h('div',{class:'msg'}, '✓ '+me.n+' finished this on '+A.fmtDate(String(p).slice(0,10))+'. You can read it again any time.'));
     v.append(h('div',{class:'card'}, h('ol',{class:'grid'}, (c.lessons||[]).map(([t,b,why,store]) => h('li',null, h('b',null,t), h('p',{class:'small'},b), whyBox(c, t, why, store))))));
-    // Closed until tapped for the counter (bot playtest round 2: a 5-minute course read as a wall of studies on a phone).
-    if (A.researchBox) v.append(A.researchBox('course:'+c.id, ['owner','manager'].includes(A.state().tier)));
-    const th = A.whyDeep && A.whyDeep(COURSE_WHY[c.id], '🔬 The research behind this course'); if (th) v.append(th);
-    const st = A.storyCard && A.storyCard({course:c.id}); if (st) v.append(st);
+    // The research and owners' stories come AFTER the quick check (rounds 4-6: every bot scrolled past German banks
+    // and Bain figures to reach the quiz). Still one tap away for anyone who wants the why.
+    const later = () => { if (A.researchBox) v.append(A.researchBox('course:'+c.id, ['owner','manager'].includes(A.state().tier)));
+      const th = A.whyDeep && A.whyDeep(COURSE_WHY[c.id], '🔬 The research behind this course'); if (th) v.append(th);
+      const st = A.storyCard && A.storyCard({course:c.id}); if (st) v.append(st); };
     const pass = () => { TR().done[c.id] = TR().done[c.id] || {}; TR().done[c.id][me.n] = new Date().toISOString(); A.save(); toast('Done. Nice work!'); A.go('training'); };
     if (!(c.quiz||[]).length){ v.append(h('button',{class:'btn',type:'button',onclick:pass},'I\'ve read it')); }
     else {
@@ -207,9 +220,11 @@
         opts.map((o, j) => h('label',{class:'checkrow'}, h('input',{type:'radio',name:'q'+i,value:String(j),required:true,onchange:touch}), o)))),
         h('button',{class:'btn',type:'submit'},'Check my answers'));
       f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), wrong = c.quiz.map(([,,a], i) => +d.get('q'+i) === a ? null : i+1).filter(Boolean);
-        if (wrong.length) return toast('Not yet: look again at question'+(wrong.length > 1 ? 's ' : ' ')+wrong.join(', ')+'.'); pass(); });
+        if (wrong.length){ const fs = f.querySelectorAll('fieldset')[wrong[0] - 1]; if (fs) fs.scrollIntoView({block:'center'}); // your right answers stay
+          return toast('Not yet: look again at question'+(wrong.length > 1 ? 's ' : ' ')+wrong.join(', ')+'. Your other answers are kept.'); } pass(); });
       v.append(f);
     }
+    later();
     if (isOwner()) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/courseedit/'+c.id},'Edit this course')));
   }
 
@@ -249,7 +264,9 @@
       const out = {t:String(d.get('t')).trim(), for:String(d.get('for')), lessons:parseLessons(String(d.get('lessons')||'')), quiz};
       out.min = Math.max(2, Math.round((out.lessons.length + out.quiz.length) * 0.7));
       if (custom){ const x = t.custom.find(y => y.id === c.id); if (x) Object.assign(x, out); else t.custom.push({id:c.id, ic:'🎓', ...out}); }
-      else t.edits[c.id] = out;
+      else { t.edits[c.id] = out;
+        // Council r34: "read the store rules" stood in until the owner wrote this course. Now it's written, those people take the real one.
+        const fb = (t.fallback || {})[c.id]; if (fb){ Object.keys(fb).forEach(n => { if (t.done[c.id]) delete t.done[c.id][n]; }); delete t.fallback[c.id]; } }
       A.save(); toast('Saved'); location.hash = '#/course/'+c.id; });
     v.append(f);
   }

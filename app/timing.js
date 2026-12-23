@@ -130,7 +130,7 @@
     current = v;
     const task = SCREENS[v];
     if (!task || task === 'overhead' || A.demo || !enabled()) return;
-    view.append(h('p',{class:'small muted timingnote'}, '⏱ This screen times the task for the store, not you. No names are kept. ', h('a',{href:'#/timingwhy'},'Why?')));
+    view.append(h('p',{class:'small muted timingnote'}, '⏱ This screen also times how long the task takes, to find slow steps. The timing has no names on it (your name only shows where you did the work, like any record). ', h('a',{href:'#/timingwhy'},'Why?')));
   }
 
   // ---------- "Time the old way" ----------

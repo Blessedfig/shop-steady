@@ -28,7 +28,7 @@
     ['openchecks', 'open', 'The opening walk-around', 'What do you check on the floor before you open the door?', 'Walk every aisle, pick up anything on the floor, turn on the window lamp, check the bathroom has paper.', 1],
     ['greet', 'counter', 'Greeting people', 'How do you want people greeted when they walk in?', 'Look up and say hi within a few seconds, even if busy. Regulars by name.', 1],
     ['ringup', 'counter', 'Ringing up a sale', 'How do you ring up a sale here? Anything special about our register?', 'Scan the barcode. Used books: type the price on the sticker. Ask if they want a bag.', 1],
-    ['returns', 'counter', 'Returns and exchanges', 'What is our rule for returns? What do you say when someone wants one?', 'Receipt and 30 days: store credit. No receipt: look them up by name. Special orders can\'t come back.', 2],
+    ['returns', 'counter', 'Returns and exchanges', 'What is our rule for returns? What do you say when someone wants one?', 'Like new or unopened within 30 days: full refund. Longer, or it looks read: store credit. No receipt: look them up by name.', 2],
     ['discounts', 'counter', 'Discounts and rewards', 'Which discounts or rewards can staff give, and when?', 'Teachers get 10% with a school ID. Rewards card: scan it before the total.', 2],
     ['phone', 'counter', 'Answering the phone', 'How should the phone be answered, and what do people usually call about?', '"Thanks for calling (store name), this is ___." Most calls are hours, "do you have X", and order pickups.', 2],
     ['find', 'customers', 'Helping someone find a book', 'When someone asks for something, how do you help them find it?', 'Walk them to the section. If we don\'t have it, offer to order it and write it in Customer wants a book.', 1],

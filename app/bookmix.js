@@ -294,7 +294,7 @@
       h('p',{class:'small muted'}, 'Nothing is ordered here. The aim never changes a quantity, a price or the 50% margin rule on customer orders, and the already-ordered guard still runs on every reorder.')));
     const shelfBox = h('div'); v.append(shelfBox);
     const paint = shelf => { shelfBox.replaceChildren(...AXES.map(ax => axisTable(ax, m, shelf)),
-      shelf ? h('p',{class:'small muted'}, shelf.src === 'shopify' ? 'On the shelf: Shopify\'s on-hand count today.' : 'On the shelf: this app\'s inventory list' + (isMgr() && !A.demo ? ' (Shopify\'s own counts appear once supabase/bookmix.sql has run).' : '.')) : null); };
+      shelf ? h('p',{class:'small muted'}, shelf.src === 'shopify' ? 'On the shelf: Shopify\'s on-hand count today.' : 'On the shelf: this app\'s inventory list' + (isMgr() && !A.demo ? ' (Shopify\'s own counts appear once supabase/bookmix.sql has run).' : '.')) : ''); };
     paint(null);
     loadShelf().then(sh => { const sm = mix(sh.rows, tags(), set.targets, nowYear(), cats()); sm.src = sh.from; paint(sm); }).catch(() => {});
 

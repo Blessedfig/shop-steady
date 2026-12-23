@@ -198,6 +198,30 @@
       expectations: [],
     };
   }
+  // Amazon's add-to-cart link (the old Associates add-to-cart form; checked live Dec 20 2026: it sends a signed-out
+  // shopper to sign in, then to /associates/addtocart). Amazon asks the shopper to confirm before anything goes in the
+  // cart, and nothing is bought until they check out themselves. Long lists split into several links.
+  function amazonCartLinks(lines, per) {
+    per = per || 25;
+    const ok = (lines || [])
+      .map(l => ({
+        asin: String(l.asin || '')
+          .toUpperCase()
+          .replace(/[^0-9A-Z]/g, ''),
+        qty: Math.max(1, Math.min(99, Math.round(+l.qty || 1))),
+      }))
+      .filter(l => /^[0-9A-Z]{10}$/.test(l.asin));
+    const out = [];
+    for (let i = 0; i < ok.length; i += per)
+      out.push(
+        'https://www.amazon.com/gp/aws/cart/add.html?' +
+          ok
+            .slice(i, i + per)
+            .map((l, n) => 'ASIN.' + (n + 1) + '=' + l.asin + '&Quantity.' + (n + 1) + '=' + l.qty)
+            .join('&'),
+      );
+    return out;
+  }
   // A plain purchase order for email: what to send a vendor that takes orders by email.
   function poText(o) {
     return (
@@ -214,7 +238,17 @@
       '. New copies only, no remainders.\nThank you!'
     );
   }
-  const api = { refillNeeds, scoreTest, budgetLeft, amazonOrderBody, poText, seriesOf, volOf, isManga };
+  const api = {
+    refillNeeds,
+    scoreTest,
+    budgetLeft,
+    amazonOrderBody,
+    amazonCartLinks,
+    poText,
+    seriesOf,
+    volOf,
+    isManga,
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window === 'undefined') return;
   window.SSReorder = api;
@@ -410,6 +444,27 @@
       );
     }
     if (gr.ch === 'amazon') {
+      // Works today, no approval: the link fills the owner's own Amazon cart; they check out and pay on Amazon themselves.
+      const links = amazonCartLinks(
+        items.map(i => ({ asin: window.SSListOrder.isbn10(i.isbn) || i.isbn, qty: i.qty })),
+      );
+      links.forEach((url, n) =>
+        row.append(
+          h(
+            'a',
+            { class: 'btn sm', href: url, target: '_blank', rel: 'noopener' },
+            '🛒 Fill my Amazon cart' + (links.length > 1 ? ' (part ' + (n + 1) + ' of ' + links.length + ')' : ''),
+          ),
+        ),
+      );
+      if (links.length)
+        row.append(
+          h(
+            'span',
+            { class: 'small muted' },
+            'Opens Amazon with these books in your cart. Check prices, then place the order there and type its order number below.',
+          ),
+        );
       const go = h(
         'button',
         {
@@ -418,7 +473,7 @@
           disabled: blockers.length || !items.length ? true : null,
           onclick: () => amazonSend(gr, items, go, false),
         },
-        '🛒 Place on Amazon Business',
+        '⚡ One-tap order (once Amazon approves)',
       );
       const trial = h(
         'button',
@@ -477,14 +532,20 @@
       'details',
       { class: 'card soft' },
       h('summary', null, 'Hands-free ordering setup (Amazon Business, PRH, direct accounts)'),
-      h('h3', null, 'Amazon Business: one tap'),
+      h('h3', null, 'Amazon now: fill your cart'),
+      h(
+        'p',
+        { class: 'small' },
+        'Each Amazon batch on the list has a "Fill my Amazon cart" button. It opens Amazon (signed in as you) with those books in your cart. You check prices, place the order on Amazon yourself, then type the order number here and tap "I placed this order". No password is stored and no robot touches your account.',
+      ),
+      h('h3', null, 'Amazon Business later: one tap'),
       h(
         'ol',
         { class: 'small' },
         h(
           'li',
           null,
-          "Apply as a developer in Amazon Business's Solution Provider Portal and ask for the AmazonBusinessOrderPlacement role. Amazon says this takes about 4 to 6 weeks.",
+          "Apply as a developer in Amazon Business's Solution Provider Portal and ask for the AmazonBusinessOrderPlacement role. Amazon reviews each request and doesn't publish how long it takes.",
         ),
         h(
           'li',

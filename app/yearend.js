@@ -28,7 +28,8 @@
   // ---------- yearly tax figures (IRS IR-2025-103, IR-2025-111, Rev. Proc. 2025-19; Wisconsin 2026 Form 1-ES) ----------
   const TAX = {
     2026: {
-      std: { single: 16100, mfj: 32200 },
+      // hoh (head of household) and mfs (married, filing separately): IRS Rev. Proc. 2025-32 / Tax Foundation 2026 tables.
+      std: { single: 16100, mfj: 32200, hoh: 24150, mfs: 16100 },
       fed: {
         single: [
           [12400, 0.1],
@@ -48,9 +49,28 @@
           [768700, 0.35],
           [Infinity, 0.37],
         ],
+        hoh: [
+          [17700, 0.1],
+          [67450, 0.12],
+          [105700, 0.22],
+          [201750, 0.24],
+          [256200, 0.32],
+          [640600, 0.35],
+          [Infinity, 0.37],
+        ],
+        mfs: [
+          [12400, 0.1],
+          [50400, 0.12],
+          [105700, 0.22],
+          [201775, 0.24],
+          [256225, 0.32],
+          [384350, 0.35],
+          [Infinity, 0.37],
+        ],
       },
       ssBase: 184500,
-      qbiLimit: { single: 201750, mfj: 403500 },
+      qbiLimit: { single: 201750, mfj: 403500, hoh: 201750, mfs: 201750 },
+      // Wisconsin: head of household uses the single rates; married separate uses half the joint brackets.
       wi: {
         single: [
           [15110, 0.035],
@@ -64,9 +84,31 @@
           [443630, 0.053],
           [Infinity, 0.0765],
         ],
+        hoh: [
+          [15110, 0.035],
+          [51950, 0.044],
+          [332720, 0.053],
+          [Infinity, 0.0765],
+        ],
+        mfs: [
+          [10075, 0.035],
+          [34630, 0.044],
+          [221815, 0.053],
+          [Infinity, 0.0765],
+        ],
       },
-      wiStd: { single: [13930, 19070, 0.12], mfj: [25890, 27580, 0.19778] },
+      // [most, falls above, by this share]. hoh and mfs are the 2015 statute amounts (71.05(22)) grown by inflation, so close
+      // but not exact: check the Wisconsin Form 1 standard deduction table each January.
+      wiStd: {
+        single: [13930, 19070, 0.12],
+        mfj: [25890, 27580, 0.19778],
+        hoh: [18000, 19070, 0.22515],
+        mfs: [12300, 13810, 0.19778],
+      },
       wiExempt: 700,
+      ctc: 2200,
+      ctcRefund: 1700,
+      ctcPhase: { single: 200000, mfj: 400000, hoh: 200000, mfs: 200000 },
       k401: 24500,
       k401catch: 8000,
       dc: 72000,
@@ -95,10 +137,14 @@
     return tax;
   };
 
-  // The whole year's tax for a profit. x: {retire, hsa, health, kids, other, withheld}
+  const FS = f => (['mfj', 'hoh', 'mfs'].includes(f) ? f : 'single');
+  const wiStdOne = (w, agi) => Math.max(0, w[0] - Math.max(0, agi - w[1]) * w[2]);
+  const wiStdFor = (t, fs, agi) =>
+    fs === 'hoh' ? Math.max(wiStdOne(t.wiStd.hoh, agi), wiStdOne(t.wiStd.single, agi)) : wiStdOne(t.wiStd[fs], agi);
+  // The whole year's tax for a profit. f: single | mfj | hoh | mfs. x: {retire, hsa, health, kids, other, deps}
   function taxFor(y, profit, f, x) {
     const t = T(y),
-      fs = f === 'mfj' ? 'mfj' : 'single';
+      fs = FS(f);
     const p = Math.max(0, profit - (x.kids || 0)),
       base = p * 0.9235;
     const se = base < 400 ? 0 : Math.min(base, t.ssBase) * 0.124 + base * 0.029;
@@ -115,16 +161,15 @@
     const beforeQbi = Math.max(0, agi - t.std[fs]);
     const qbi = 0.2 * Math.min(qbiBase, beforeQbi);
     const fed = brackets(Math.max(0, beforeQbi - qbi), t.fed[fs]);
-    const [mx, from, cut] = t.wiStd[fs],
-      wiStd = Math.max(0, mx - Math.max(0, agi - from) * cut);
-    const wi = brackets(Math.max(0, agi - wiStd - t.wiExempt * (fs === 'mfj' ? 2 : 1)), t.wi[fs]);
+    const wiStd = wiStdFor(t, fs, agi);
+    const wi = brackets(Math.max(0, agi - wiStd - t.wiExempt * ((fs === 'mfj' ? 2 : 1) + (x.deps || 0))), t.wi[fs]);
     return { se, fed, wi, qbi, agi, total: se + fed + wi, overQbi: beforeQbi > t.qbiLimit[fs] };
   }
 
   // Same profit, taxed as an S-corp paying the owner a salary (payroll tax on the salary only, plus yearly cost).
   function taxScorp(y, profit, f, salary, cost, other) {
     const t = T(y),
-      fs = f === 'mfj' ? 'mfj' : 'single';
+      fs = FS(f);
     salary = Math.max(0, Math.min(salary, profit));
     const fica = Math.min(salary, t.ssBase) * 0.124 + salary * 0.029,
       er = fica / 2;
@@ -133,8 +178,7 @@
     const beforeQbi = Math.max(0, agi - t.std[fs]),
       qbi = 0.2 * Math.min(dist, beforeQbi);
     const fed = brackets(Math.max(0, beforeQbi - qbi), t.fed[fs]);
-    const [mx, from, cut] = t.wiStd[fs],
-      wiStd = Math.max(0, mx - Math.max(0, agi - from) * cut);
+    const wiStd = wiStdFor(t, fs, agi);
     const wi = brackets(Math.max(0, agi - wiStd - t.wiExempt * (fs === 'mfj' ? 2 : 1)), t.wi[fs]);
     return { fica, fed, wi, total: fica + fed + wi + cost };
   }
@@ -382,8 +426,12 @@
             h(
               'select',
               { name: 'filing' },
-              h('option', { value: 'single', selected: P.filing !== 'mfj' }, 'Single'),
-              h('option', { value: 'mfj', selected: P.filing === 'mfj' }, 'Married, filing jointly'),
+              [
+                ['single', 'Single'],
+                ['hoh', 'Head of household'],
+                ['mfj', 'Married, filing jointly'],
+                ['mfs', 'Married, filing separately'],
+              ].map(([k, l]) => h('option', { value: k, selected: FS(P.filing) === k }, l)),
             ),
           ),
           h(
@@ -565,7 +613,7 @@
                   'td',
                   null,
                   'Federal income tax, after the ' +
-                    usd(t.std[P.filing === 'mfj' ? 'mfj' : 'single']) +
+                    usd(t.std[FS(P.filing)]) +
                     ' standard deduction and ' +
                     usd(now.qbi) +
                     ' QBI deduction',
@@ -616,7 +664,7 @@
                 'p',
                 { class: 'small' },
                 '⚠ Income is above the QBI limit (' +
-                  usd(t.qbiLimit[P.filing === 'mfj' ? 'mfj' : 'single']) +
+                  usd(t.qbiLimit[FS(P.filing)]) +
                   '): the 20% deduction may be smaller. Ask your accountant.',
               )
             : null,
@@ -1338,5 +1386,5 @@
       },
     },
   });
-  A.yearend = { taxFor, TAX };
+  A.yearend = { taxFor, TAX, T, FS };
 })();

@@ -1,0 +1,16 @@
+api_version = "2026-10"
+uid = "43eebe30-02b0-dd1c-ad87-e13c9c321a117c295061"
+
+[[extensions]]
+type = "ui_extension"
+name = "Help me"
+handle = "help-me"
+description = "Say what you need (gift card, return, check out, look up, order a book): step-by-step help with a picture of where to tap."
+
+[[extensions.targeting]]
+target = "pos.home.tile.render"
+module = "./src/Tile.jsx"
+
+[[extensions.targeting]]
+target = "pos.home.modal.render"
+module = "./src/Modal.jsx"

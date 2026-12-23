@@ -821,7 +821,7 @@
     const t = S().tax || {},
       trips = (S().trips || []).filter(x => x.date && x.date.startsWith(ys) && x.status === 'ok' && inSite(x)),
       miles = trips.reduce((a, x) => a + +x.mi, 0);
-    const mile = miles * yr(y).mile,
+    const mile = miles * A.mileRate(y),
       sq = +((t.office || {}).sqft || 0),
       office = Math.min(sq, 300) * 5;
     // Schedule C lines
@@ -964,6 +964,7 @@
         h('a', { href: '#/equipment' }, 'Equipment'),
         h('a', { href: '#/loans' }, 'Loans and capital'),
         h('a', { href: '#/yearend' }, 'Year-end plan'),
+        h('a', { href: '#/household' }, 'Household money'),
         h('a', { href: '#/taxsum' }, 'Tax records'),
       ),
     );
@@ -1019,9 +1020,48 @@
     const y = c.y,
       set = Math.max(0, c.profit) * c.rate;
     const noSales = !c.months.some(m => m.sales != null);
+    // Dec 17 owner round (council r4): with no shelf value, every dollar of stock bought counts as a cost, so the
+    // headline profit is too low. Say so next to the numbers and lead to the box that fixes it. The math is unchanged.
+    const noShelf = c.cogsSrc === 'purchases' && c.purchases > 0;
+    const needJan = noShelf && c.end && !c.beg,
+      box1 = needJan ? 'beg' : 'end';
+    const shelfNote = noShelf
+      ? h(
+          'p',
+          { class: 'msg err noshelf' },
+          h(
+            'b',
+            null,
+            needJan
+              ? 'Now type the Jan 1 shelf value (0 if you opened this year) '
+              : 'Type a rough Dec 31 shelf value (what the stock left cost you) ',
+          ),
+          h(
+            'a',
+            {
+              href: '#/books',
+              onclick: e => {
+                e.preventDefault();
+                const el = document.querySelector('input[name="' + box1 + '"]');
+                if (el) {
+                  el.scrollIntoView({ block: 'center' });
+                  el.focus();
+                }
+              },
+            },
+            'Type it here ›',
+          ),
+          h(
+            'span',
+            { class: 'small' },
+            ' Until then every dollar of stock you bought this year counts as a cost, even what is still on the shelf, so profit and the tax to set aside show low.',
+          ),
+        )
+      : null;
     box.append(
       card(
         y + ' at a glance',
+        shelfNote,
         noSales
           ? h(
               'p',
@@ -1030,7 +1070,7 @@
                 y +
                 ' yet, so "profit" below is only your costs, shown as a loss. Connect Shopify (or import Sales over time below) and it becomes real.',
             )
-          : c.profit < 0
+          : c.profit < 0 && !noShelf
             ? h(
                 'p',
                 { class: 'small muted' },
@@ -1041,11 +1081,18 @@
           'div',
           { class: 'grid g3' },
           stat(money(c.salesTotal), 'Sales (before sales tax)'),
-          stat(money(c.cogs), 'Cost of goods sold'),
+          stat(money(c.cogs), noShelf ? 'Stock bought (no shelf count yet)' : 'Cost of goods sold'),
           stat(money(c.deductions), 'Other write-offs'),
-          stat(money(c.profit), 'Estimated profit', c.profit >= 0 ? 'good' : 'warnc'),
+          stat(
+            money(c.profit),
+            noShelf ? 'Estimated profit (low until you add shelf value)' : 'Estimated profit',
+            noShelf ? '' : c.profit >= 0 ? 'good' : 'warnc',
+          ),
           stat(money(c.deductions * c.rate), 'Tax the write-offs save (about)'),
-          stat(money(set), 'Set aside for tax (about)'),
+          stat(
+            money(set),
+            noShelf ? 'Set aside for tax (likely low until you add shelf value)' : 'Set aside for tax (about)',
+          ),
         ),
         h(
           'p',
@@ -2884,6 +2931,18 @@
         );
       });
   });
+  // One mileage rate per year for every screen and export (owner round, Dec 17: Tax year said 72.5 cents, the mileage log
+  // 70 cents, for the same miles). The IRS table above, unless the owner typed their own rate for that year on the log.
+  A.mileRate = y => {
+    const t = S().tax || {};
+    return +t.rateYear === +y && +t.rate > 0 ? +t.rate : yr(+y).mile;
+  };
+  A.mileRateSays = y => {
+    const t = S().tax || {};
+    return +t.rateYear === +y && +t.rate > 0 && +t.rate !== yr(+y).mile
+      ? 'your rate for ' + y
+      : 'the IRS rate for ' + y;
+  };
   A.books = {
     loanMath,
     payCsv,

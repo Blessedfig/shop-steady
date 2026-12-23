@@ -13,6 +13,11 @@ for id in "${PERSONAS[@]}"; do
     "${P[@]}" -d postgres -c "drop database if exists $db" -c "create database $db template postgres" >/dev/null
     "${P[@]}" -d $db -c "update desk_members set name='Kayla Berg' where email='staff@test.local'; update desk_members set name='Max Ruiz' where email='mgr@test.local'" >/dev/null
     PGDATABASE=$db node "$HERE/seed.js" "$seed"
+    # personas live at a made-up time of day (P.clock), often hours ahead of this machine's clock: widen the punch
+    # time window in this test database only, so clock-ins aren't refused as "not right now" (the app's own refusal
+    # path is tested in tests/beginner-fixes-test.js)
+    sed -n '/^create or replace function public.punch_guard/,/^end \$\$;/p' "$REPO/supabase/secure.sql" \
+      | sed "s/interval '5 minutes'/interval '30 hours'/; s/interval '16 hours'/interval '40 hours'/" | "${P[@]}" -d $db >/dev/null
   fi
   rm -rf "$HERE/out/$id"; mkdir -p "$HERE/out/$id"
   PGDATABASE=$db nohup node "$HERE/driver.js" "$id" > "$HERE/out/$id/driver.log" 2>&1 &

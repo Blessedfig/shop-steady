@@ -180,5 +180,5 @@
   A.register({id:'reinvest', name:'Reorder and reinvest', what:'Where the next money for stock should go: refills, manga vol 1 and 2, new volumes in series you carry and categories to grow, filled to a budget.', tiers:['manager','owner'],
     views:{reinvest:{t:'Reorder and reinvest', ic:'💸', render:view}}});
   if (A.addScreenTips) A.addScreenTips({reinvest:'Type what you can spend; the list fills top down: manga vol 1 and 2, refills, new volumes in series you carry, then categories to grow. Tick and put them on the running order list.'});
-  W.SSReinvest = Object.assign({}, PURE, {carried, refillLines, growLines});
+  W.SSReinvest = Object.assign({}, PURE, {carried, refillLines, growLines, releases, guard, queuedFor, mixDir, settings:R});
 })();

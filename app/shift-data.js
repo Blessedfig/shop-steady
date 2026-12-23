@@ -420,7 +420,7 @@
   // The "How business works" lessons on the screens where that job happens (Dec 5 coverage audit: these screens only
   // had a one-time tip). The folded Learn this card replaces the tip there, so the same lesson never shows twice.
   const ONSCREEN = {loans:['loans','cash'], expenses:['writeoffs','records'], books:['writeoffs','records'], equipment:['writeoffs'],
-    taxlog:['theft','writeoffs'], yearend:['incometax','writeoffs'], ownerpay:['ownerpay','incometax'], payroll:['hiring'],
+    taxlog:['theft','writeoffs'], yearend:['incometax','writeoffs'], ownerpay:['ownerpay','incometax'], household:['ownerpay','incometax'], payroll:['hiring'],
     payrollsetup:['hiring'], team:['hiring'], hire:['hiring'], count:['shrink'], week:['cash'], cashflow:['cash','bills'], safe:['cash','drawer'],
     bizinfo:['structure','licenses'], records:['records'], importrec:['records'], vendorsetup:['contracts'], opps:['help'], decide:['cash'],
     taxsum:['salestax','incometax']};

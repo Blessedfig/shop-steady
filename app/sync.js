@@ -10,14 +10,15 @@
 (function(){
   const A = window.SSApp; if (!A) return;
   const {h, head, toast} = A;
-  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow','guideDone','guideReports','trends','compare','checkup','duties','upkeep','stays','aimport','bookmix','usedin','intake','timing','staysafe','changeline','broke']; // 'catalog' is shared separately by count.js
+  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow','guideDone','guideReports','trends','compare','checkup','duties','upkeep','stays','aimport','bookmix','usedin','oneoff','intake','timing','staysafe','changeline','posguide','household','bizplan','building','loanready','broke']; // 'catalog' is shared separately by count.js
   // Dec 8: guideDone/guideReports (ticks and "this step changed" reports on the how-to guides), trends (what you
   // told What will sell) and the owner's compare/checkup answers used to stay on the device they were typed on.
   // Only a store manager or the owner can read or save these (supabase/private-areas.sql): staff phones never get them.
-  const PRIVATE = ['writeoffs','trips','pay','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays'];
+  const PRIVATE = ['writeoffs','trips','pay','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready'];
   // Only the owner can read or save these (supabase/payroll.sql). Shared only once the database says so.
   // 'duties' (Owner duties and the owner's own to-dos) waits for supabase/duties.sql, which makes it owner only.
-  const OWNER_ONLY = ['payroll','duties'];
+  const PLANS = ['bizplan','building','loanready'];
+  const OWNER_ONLY = ['payroll','duties','household','bizplan','building','loanready']; // 'household' (the owner's own money) waits for supabase/household.sql
   let dutiesOk = false;
   let ownerGateOk = false;
   // Newer private areas are shared only after the database confirms it keeps them private (supabase/hr.sql has run);
@@ -26,8 +27,8 @@
   // The areas shared since Dec 8 wait for supabase/photos.sql (it makes compare/checkup manager-and-owner only and
   // lets the database take the new names); until it has run they stay on this device, as before.
   const LATE = ['guideDone','guideReports','trends','compare','checkup']; let lateOk = false;
-  let gateOk = false, oppsOk = false, hmOk = false, cmOk = false, stOk = false; // 'opps' waits for supabase/opportunities.sql, 'handmoney' for supabase/handover.sql, 'custmem' (customer memory) for supabase/secure.sql of Dec 4
-  const shareable = k => k === 'duties' ? dutiesOk : LATE.includes(k) ? lateOk : k === 'opps' ? oppsOk : k === 'handmoney' ? hmOk : k === 'custmem' ? cmOk : k === 'stays' ? stOk : ((!GATED.includes(k) || gateOk) && (!OWNER_ONLY.includes(k) || ownerGateOk));
+  let gateOk = false, oppsOk = false, hmOk = false, cmOk = false, stOk = false, hhOk = false, planOk = false; // Business plan, Your building, Get loan-ready wait for household.sql of Dec 20 // 'opps' waits for supabase/opportunities.sql, 'handmoney' for supabase/handover.sql, 'custmem' (customer memory) for supabase/secure.sql of Dec 4
+  const shareable = k => k === 'household' ? hhOk && ownerGateOk : PLANS.includes(k) ? planOk && ownerGateOk : k === 'duties' ? dutiesOk : LATE.includes(k) ? lateOk : k === 'opps' ? oppsOk : k === 'handmoney' ? hmOk : k === 'custmem' ? cmOk : k === 'stays' ? stOk : ((!GATED.includes(k) || gateOk) && (!OWNER_ONLY.includes(k) || ownerGateOk));
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const REFUSED = /\b(big-removal|punch-changed|punch-removed|punch-time)\b/; // saves the database turns down for staff (secure.sql)
   const VKEY = 'shop-steady-sync';
@@ -94,10 +95,17 @@
     if (OWNER_ONLY.includes(k) && A.myRole !== 'owner') return false;
     return shareable(k); }
   const waiting = () => sb ? SHARED.filter(mine).length : 0;
-  const typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button'; };
-  let rerender = false;
-  function refresh(){ if (typing()){ rerender = true; return; } rerender = false; A.keepTyped = true; A.fillSwitchers(); A.route(); } // keepTyped: shell.js puts back what was typed
-  document.addEventListener('focusout', () => setTimeout(() => { if (rerender && !typing()) refresh(); }, 300));
+  // Council r56: an open "A hold?"-style box (data-keepopen) also waits, so a background sync never redraws under it.
+  // Round 44 (zv210, council r91): a waiting redraw fired 300 ms after a box lost focus, which is right after a tap on
+  // the form's button, and wiped the warning that tap had just shown. It now also waits 1.5 s after the last tap or key.
+  let lastAct = 0; const acted = () => { lastAct = Date.now(); };
+  document.addEventListener('pointerdown', acted, true); document.addEventListener('keydown', acted, true);
+  const actedLately = () => Date.now() - lastAct < 1500;
+  const typing = () => { const a = document.activeElement; return actedLately() || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button') || [...document.querySelectorAll('main [data-keepopen]')].some(b => !b.hidden); };
+  let rerender = false, retry = null;
+  const later = () => { if (retry) return; retry = setTimeout(() => { retry = null; if (rerender) refresh(); }, 1600); };
+  function refresh(){ if (typing()){ rerender = true; if (actedLately()) later(); return; } rerender = false; A.keepTyped = true; A.fillSwitchers(); A.route(); } // keepTyped: shell.js puts back what was typed
+  document.addEventListener('focusout', () => setTimeout(() => { if (rerender && !typing()) refresh(); else if (rerender && actedLately()) later(); }, 300));
 
   // Reads go through read_docs() (supabase/secure.sql part 6): a Front desk login gets its areas without item costs or
   // other people's finished clock hours. Before that file has run, the plain table read is used.
@@ -137,7 +145,7 @@
     clearTimeout(timer); clearTimeout(retryT);
     try {
       await whenReady();
-      const S = A.state();
+      const S = A.state(), punchFixed = {};
       for (const k of SHARED){
         if (!mine(k)) continue;
         for (let tries = 0; tries < 4; tries++){
@@ -149,6 +157,17 @@
             // doesn't keep trying, and say why in plain words
             const {data:row, error:e3} = await readOne(k);
             if (e3) throw error;
+            // Only the clock times were turned down (a phone whose clock is off, playtest Dec 11: every checklist tick
+            // made since the last save was wiped with them): keep the shared copy's clock times, keep this device's
+            // other changes, and send again once.
+            const pun = /\bpunch-/.test(error.message || '') && S[k] && typeof S[k] === 'object' && row.data && !punchFixed[k];
+            if (pun){
+              punchFixed[k] = true;
+              const mineNow = clone(S[k]); mineNow.punches = clone(row.data.punches || {});
+              S[k] = merge(base[k], mineNow, row.data); S[k].punches = clone(row.data.punches || {});
+              base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
+              toast(/punch-time/.test(error.message) ? 'punch-time-device' : error.message); A.save(true); refresh(); continue;
+            }
             S[k] = clone(row.data); base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
             toast(error.message); sentAny = true; break;
           }
@@ -197,7 +216,7 @@
   const WHO = 'shop-steady-who';
   async function forget(){
     const S = A.state();
-    [...SHARED, 'catalog'].forEach(k => { delete S[k]; });
+    [...SHARED, 'catalog', 'loanready'].forEach(k => { delete S[k]; });
     Object.assign(S, {inv:{}, exp:[], setup:{}, mods:{}}); // the empty shape a brand-new device starts with (shell.js fresh())
     ver = {}; base = {}; saveVer();
     try { localStorage.removeItem('shop-steady-facts'); } catch(e){}
@@ -242,7 +261,9 @@
     hmOk = await yes('private_doc', 'handmoney');
     cmOk = await yes('private_doc', 'custmem');
     lateOk = await yes('private_doc', 'compare');
-    A.custmemShared = cmOk;
+    hhOk = (await yes('owner_doc', 'household')) && (await yes('private_doc', 'household'));
+    planOk = (await yes('owner_doc', 'loanready')) && (await yes('private_doc', 'loanready'));
+    A.custmemShared = cmOk; A.plansShared = planOk && ownerGateOk;
     stOk = await yes('private_doc', 'stays'); // rental money waits for supabase/rentals.sql
     A.staysShared = stOk;
     applyRole(); ready = true;

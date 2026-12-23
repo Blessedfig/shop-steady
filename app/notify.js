@@ -77,7 +77,7 @@
   }
 
   // ---------- alerts with the app closed (Web Push) ----------
-  const PUSH_KINDS = [['pickup','A special order is on the hold shelf',LEAD],['reports','A checklist step reported not done',MGR],['team','A new team post',MGR]];
+  const PUSH_KINDS = [['pickup','A special order is on the hold shelf',LEAD],['reports','A checklist step reported not done',MGR],['team','A new team post',MGR],['ownerq','Someone needs the owner',MGR]];
   const pushOk = () => !A.demo && A.sb && 'serviceWorker' in navigator && 'PushManager' in window;
   // Called where the thing happens. Fire and forget: an alert that can't go out never blocks the work.
   A.pushOut = (kind, title, body, href) => { if (!A.demo && A.sb) A.sb.functions.invoke('push-send', {body:{action:'send', kind, title, body, href}}).catch(() => {}); };

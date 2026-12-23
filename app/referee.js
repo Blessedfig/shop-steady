@@ -164,7 +164,7 @@
     v.append(head('How this store runs', 'Store rules, with the why', 'The rules everyone works by, each with the reason. When a rule has to be enforced, show the rule, not your mood.'));
     const mine = rules(), mgr = isMgr();
     if (editing){ const r = mine.find(x => x.id === editing); v.append(ruleForm(r)); return; }
-    if (!mine.length) v.append(h('div',{class:'card'}, h('p',null, mgr ? 'No rules written yet. Start from the suggestions below: keep, change or skip each one.' : 'The owner hasn\'t written the store rules down yet. Ask them, or use "Message the owner".')));
+    if (!mine.length) v.append(h('div',{class:'card'}, h('p',null, mgr ? 'No rules written yet. Start from the suggestions below: keep, change or skip each one.' : 'The owner hasn\'t written the store rules down yet. Ask them, or use "Message the owner".'), mgr ? null : h('p',null,'Until then, ', h('a',{href:'#/away'},'Need a decision?'),' has a ready answer for common things (a spill, a refund, a package, a declined card), with search.')));
     const byArea = {}; mine.forEach(r => (byArea[r.area || 'Other'] = byArea[r.area || 'Other'] || []).push(r));
     for (const a in byArea){ v.append(h('h2',{class:'sect'}, a)); byArea[a].forEach(r => v.append(ruleCard(r, mgr))); }
     v.append(stepsCard());
@@ -226,7 +226,7 @@
       h('label',{class:'f'},'What you decided', h('textarea',{name:'what',rows:'2',maxlength:'600',required:true})),
       h('label',{class:'f'},'Why, in plain words they\'ll read', h('textarea',{name:'reason',rows:'3',maxlength:'1200',placeholder:'January sales are about a third lower every year, and payroll has to follow sales.'})),
       h('label',{class:'f'},'Numbers you\'re OK sharing with them', h('textarea',{name:'nums',rows:'2',maxlength:'600',placeholder:'Last January: $6,100 in sales. Payroll target: under 25% of sales.'})),
-      rules().length ? h('label',{class:'f'},'The store rule it follows (if any)', h('select',{name:'rid'}, h('option',{value:''},'(none)'), rules().map(r => h('option',{value:r.id}, r.rule.slice(0,80))))) : null,
+      rules().length ? h('label',{class:'f'},'The store rule it follows (if any)', h('select',{name:'rid'}, h('option',{value:''},'(none)'), rules().map(r => h('option',{value:r.id}, r.rule.slice(0,80))))) : '',
       h('label',{class:'f'},'What would change it', h('textarea',{name:'change',rows:'2',maxlength:'600',placeholder:'If February sales are back over $8,000, the hours come back.'})),
       h('label',{class:'f'},'Look at it again by', h('input',{type:'date',name:'revisit',value:addDays(today(), 60)})),
       h('label',{class:'f'},'Would you decide the same for anyone else in their spot?', h('select',{name:'same',required:true}, ['','Yes','Not sure','No'].map(x => h('option',{value:x}, x || '(pick one)')))),

@@ -76,10 +76,16 @@ export async function handle(req: Request): Promise<Response> {
 
   // the store's switch and this person's level (after the owner's cap), once per request
   const { data: chk } = await db.rpc("ai_check");
-  const gate = (chk ?? { ok: false, why: "not-member" }) as { ok: boolean; why?: string; rank?: number; listed_role?: string; name?: string };
+  let gate = (chk ?? { ok: false, why: "not-member" }) as { ok: boolean; why?: string; rank?: number; listed_role?: string; name?: string };
+  // The store-wide AI help switch (Dec 18 2026, supabase/facts.sql ai_help_mode): "No AI" closes outside AI connections
+  // too. "Built-in AI" and "Only my own AI" both leave this connection to the owner's switch above.
+  {
+    const { data: aiMode, error: aiErr } = await db.rpc("ai_help_mode", { p_site: "main" });
+    if (gate.ok && !aiErr && aiMode === "off") gate = { ok: false, why: "off" };
+  }
   const RANK: Record<string, number> = { staff: 1, lead: 2, manager: 3, owner: 4 };
   const ctx = { db, lvl: gate.ok ? Number(gate.rank ?? 1) : 0, listed: RANK[String(gate.listed_role)] ?? 0, name: String(gate.name ?? ""), today: today() };
-  const closed = gate.why === "off" ? "The owner hasn't turned on AI connections yet. In the app: Settings > Connect your AI > Turn on."
+  const closed = gate.why === "off" ? "The owner hasn't turned on AI connections, or the store is set to No AI. In the app: Settings > Connect your AI."
     : "This sign-in isn't on the store's team. Ask the owner to add you under Settings > Team logins.";
 
   const out: unknown[] = [];

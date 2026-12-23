@@ -475,7 +475,7 @@
                 { class: 'cfbig' },
                 'The minimum barely covers the interest, so it never pays the card off. ' + whole(p) + ' a month does.',
               )
-            : null,
+            : '',
         low
           ? h(
               'p',

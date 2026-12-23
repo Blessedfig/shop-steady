@@ -31,7 +31,7 @@
       'A calm opening means the first customer gets your full attention instead of a scramble.',
       'Doors open on time with the drawer, lights and floor ready, every day, whoever opens.',
       [
-        "The register or card reader won't start: restart it once, then take cash and write sales down, and tell a manager.",
+        "The register or card reader won't start: " + A.READER.full,
         "The person you open with doesn't show: open anyway, message the owner, and do the must-dos first (drawer, lights, sign).",
         'Something is broken or wet when you arrive: take a photo, keep customers away from it, and message the owner before you open.',
       ],

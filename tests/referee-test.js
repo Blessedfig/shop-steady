@@ -139,7 +139,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.locator('.sit-grid button:has-text("refund")').click(); await page.waitForTimeout(200);
     await page.fill('.card.away input[type="number"]', '18');
     await page.locator('.card.away button:has-text("Check")').click(); await page.waitForTimeout(200);
-    ok(/Yes, go ahead/.test(await txt()), tag + ': a $18 refund inside the $30 limit is a yes');
+    ok(/Yes, up to the limit/.test(await txt()), tag + ': a $18 refund inside the $30 limit is a yes');
     await page.fill('.card.away input[type="number"]', '60');
     await page.locator('.card.away button:has-text("Check")').click(); await page.waitForTimeout(200);
     t = await txt();

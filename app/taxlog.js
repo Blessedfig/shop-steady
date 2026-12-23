@@ -46,6 +46,10 @@
     other: 'Something else for the books',
   };
 
+  // The rate for a year comes from one place (books.js A.mileRate: the IRS table, or the owner's own rate for that year).
+  const rateOf = y => (A.mileRate ? A.mileRate(y) : T().rate);
+  // 72.5 cents shows as "72.5¢", not a rounded "$0.73" (an accountant checks the rate against the IRS notice).
+  const rateTxt = r => +(r * 100).toFixed(1) + '¢';
   function T() {
     const s = S();
     s.tax = s.tax || {
@@ -844,7 +848,17 @@
         'div',
         { class: 'card' },
         h('h2', null, y + ': ' + miles.toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' business miles'),
-        h('p', null, 'At ' + money(t.rate) + ' a mile that is about ' + money(miles * t.rate) + '.'),
+        h(
+          'p',
+          null,
+          'At ' +
+            rateTxt(rateOf(y)) +
+            ' a mile (' +
+            (A.mileRateSays ? A.mileRateSays(y) : 'your rate') +
+            ') that is about ' +
+            money(miles * rateOf(y)) +
+            '.',
+        ),
         h(
           'p',
           { class: 'small muted' },
@@ -872,7 +886,7 @@
                 'label',
                 { class: 'f' },
                 'Rate per mile ($)',
-                h('input', { type: 'number', name: 'rate', step: '0.005', min: '0', value: String(t.rate) }),
+                h('input', { type: 'number', name: 'rate', step: '0.005', min: '0', value: String(rateOf(y)) }),
               ),
               h(
                 'label',
@@ -1047,10 +1061,10 @@
           null,
           miles.toLocaleString(undefined, { maximumFractionDigits: 1 }) +
             ' business miles · about ' +
-            money(miles * t.rate) +
+            money(miles * rateOf(y)) +
             ' at ' +
-            money(t.rate) +
-            '/mile',
+            rateTxt(rateOf(y)) +
+            ' a mile',
         ),
         h('a', { href: '#/mileage' }, 'Open the mileage log'),
       ),
@@ -1233,7 +1247,14 @@
             (x.note || '') + (x.receipt ? ' (receipt photo)' : ''),
             x.by || '',
           ]),
-          ...trips.map(x => ['Mileage', x.date, x.to, (x.mi * t.rate).toFixed(2), x.mi + ' mi · ' + x.why, x.by]),
+          ...trips.map(x => [
+            'Mileage',
+            x.date,
+            x.to,
+            (x.mi * rateOf(x.date.slice(0, 4))).toFixed(2),
+            x.mi + ' mi · ' + x.why,
+            x.by,
+          ]),
           ...wo.map(x => [
             'Write-off: ' + GROUPS[(REASONS[x.why] || { g: 'loss' }).g],
             x.date,

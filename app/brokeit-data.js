@@ -6,7 +6,7 @@
 //               choice / hiding it), ask what would stop it next time, make the fix and show it, log the money.
 //               The write-off softens the blow but it is still a loss: it saves only your tax rate.
 // The screen is brokeit.js (#/broke). RULES: plain words, no invented numbers; the $1,000 example uses the same
-// default tax picture as Ripple effects (lib/ripple.js DEFAULTS). Wage law and IRS rules checked Dec 10 2026;
+// default tax picture as Ripple effects (lib/ripple.js DEFAULTS: federal 12% after QBI, Wisconsin 4.4%, self-employment tax = about 28%). Wage law and IRS rules checked Dec 10 2026;
 // re-check each January.
 (function(){
   const B = window.SSBasicsData; if (!B) return;
@@ -57,14 +57,14 @@
     now:'How you react the first time someone tells you about a break decides whether you hear about the next one.',
     tip:'First words: "Thanks for telling me. Are you OK?" Later, not in the moment: "What would stop this next time?"',
     short:['Say thanks first, then sort it before you react. Most breaks are honest mistakes: console and fix the setup. Some are a risky shortcut that became a habit: coach the habit, and ask why the shortcut was easier. Only a careless choice made knowingly, or hiding it, gets consequences. A break reported right away is never punished, or you\'ll stop hearing about them.',
-      'Then the money, plainly. A repair or replacement of business property is usually a write-off, and that does soften the blow. But a write-off only saves your tax rate on the cost. For a typical owner (about 29% between federal, Wisconsin and self-employment tax) a $1,000 break still costs about $710. It\'s still a loss: the write-off is a discount on a loss, not a refund. And don\'t take it out of their pay: the law mostly forbids it, and it buys silence next time.'],
+      'Then the money, plainly. A repair or replacement of business property is usually a write-off, and that does soften the blow. But a write-off only saves your tax rate on the cost. For a typical owner (about 28% between federal, Wisconsin and self-employment tax) a $1,000 break still costs about $720. It\'s still a loss: the write-off is a discount on a loss, not a refund. And don\'t take it out of their pay: the law mostly forbids it, and it buys silence next time.'],
     steps:[{t:'Say thanks first, before anything else: "Thanks for telling me. Are you OK?" Out loud or on the screen.', href:'#/broke'},
       'Make sure everyone is OK and the spot is safe.',
       'Sort it: honest mistake, risky shortcut, or a careless choice or hiding it. If you\'re angry, sort it tomorrow.',
       'Ask "what would stop this next time?" Write the fix down, make it, and mark it done so the whole team sees it.',
       {t:'Log the money the same day: the repair receipt under Repairs, a damaged book as a write-off at cost, a shipment that came broken as a claim to the vendor.', href:'#/taxlog'},
       'Break something yourself? Log it on the same screen. When the owner does it, everyone learns it\'s normal to tell.'],
-    numbers:[['A $1,000 repair, typical owner tax rate (about 29%)','Tax saved about $290; the store is still out about $710'],
+    numbers:[['A $1,000 repair, typical owner tax rate (about 28%)','Tax saved about $280; the store is still out about $720'],
       ['In a year with no profit','The write-off saves nothing now (it can carry forward); the store is out the whole $1,000'],
       ['Insurance pays $600 of it','You write off only the $400 insurance didn\'t pay'],
       ['Up to $2,500 per item or invoice','Usually written off in the year you pay (IRS de minimis safe harbor; your accountant makes the choice on the return)'],
@@ -77,7 +77,7 @@
         ['Slipped, dropped, didn\'t know','An honest mistake','Console. Fix the setup. Nothing in the file.'],
         ['A shortcut everybody takes (stacking boxes high, carrying too much)','A risky habit','Coach the habit, and ask why the shortcut was easier than the right way. Fix that.'],
         ['Knew it was risky and did it anyway, or hid it, or blamed someone','A choice','Consequences, by the store rules. Run the "Performance or personal?" check first.']]},
-      {t:'Why the write-off isn\'t free money', p:['A deduction lowers the profit you pay tax on. It doesn\'t pay the bill. If your tax rate is 29%, every $1 of repair saves 29¢ in tax and still costs 71¢. In a year with no profit it saves nothing until a later year. So a break is still a loss, which is why the fix matters more than the write-off.']},
+      {t:'Why the write-off isn\'t free money', p:['A deduction lowers the profit you pay tax on. It doesn\'t pay the bill. If your tax rate is 28%, every $1 of repair saves 28¢ in tax and still costs 72¢. In a year with no profit it saves nothing until a later year. So a break is still a loss, which is why the fix matters more than the write-off.']},
       {t:'Repair, replace, or improve?', p:['Putting it back the way it was is a repair, written off the year you pay. Replacing something up to $2,500 per item or invoice is usually written off at once too. A bigger item, or a fix that makes it better than before (a stronger window, a new kind of shelf), can be an improvement spread over years. Ask your accountant when it\'s over $2,500 or part of the building.']},
       {t:'Insurance', p:['Most store policies have a deductible, so small breaks are cheaper to pay yourself. For a big one, call your agent before you fix it and keep the photo, the pieces and the estimate. You write off only what insurance doesn\'t pay.']},
       {t:'Your own breaks', p:['Log them on the same screen. Staff believe what you do more than what you write. An owner who says "I knocked the sign over this morning, here\'s the fix" makes the promise real.']}],
@@ -129,11 +129,11 @@
         learn:'Take the photo before you clean up and send one sentence, because the photo is the proof the store needs and telling is what keeps you safe.', step:2}]},
     'lesson:brokereply': {ep:'It\'s a Write-Off, Right?', trope:'The boss who thinks taxes make it free', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-brokereply-1',
-        feel:{walt:'relieved, pointing at a cracked display case, saying it like good news', margot:'warm but firm: holding up a calculator showing 710'},
-        say:[['walt','A thousand bucks, but hey, it\'s a write-off!', 28], ['margot','It saves you about two-ninety. You\'re still out seven-ten.', 72]],
-        numbers:{head:'A $1,000 break, written off at a typical owner\'s 29% tax rate', unit:'$',
-          rows:[['bad','Repair bill',1000],['good','Tax saved by the write-off',290],['bad','Still out of pocket',710]],
-          note:'Federal 12% (after the 20% QBI deduction), Wisconsin 5.3%, self-employment tax: the Ripple effects default. Your rate may differ.',
+        feel:{walt:'relieved, pointing at a cracked display case, saying it like good news', margot:'warm but firm: holding up a calculator showing 720'},
+        say:[['walt','A thousand bucks, but hey, it\'s a write-off!', 28], ['margot','It saves you about two-eighty. You\'re still out seven-twenty.', 72]],
+        numbers:{head:'A $1,000 break, written off at a typical owner\'s 28% tax rate', unit:'$',
+          rows:[['bad','Repair bill',1000],['good','Tax saved by the write-off',280],['bad','Still out of pocket',720]],
+          note:'Federal 12% (after the 20% QBI deduction), Wisconsin 4.4% (both for a single filer earning up to about $50,000), self-employment tax: the Ripple effects default. Your rate may differ.',
           src:[['IRS, tangible property rules','https://www.irs.gov/businesses/small-businesses-self-employed/tangible-property-final-regulations']]},
         learn:'Margot\'s rule: a write-off is a discount on a loss, not a refund, so thank them and fix what caused it.', step:1}]}
   };

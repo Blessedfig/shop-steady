@@ -61,3 +61,12 @@ He keeps finding bugs on his phone himself. Until he says otherwise, every run s
 
 Update (Dec 10, afternoon): backlog 2.4 (beginner blockers: real-register cash sale, surprise delivery, deposit prompt) goes before 2.5.
 
+
+## Evidence + council rule (Christian, Dec 12)
+"They need to find 1 way to improve the game with evidence on how it should improve, and give those suggestions to our council of AIs." The "game" is the app itself (it plays like running a store). Each pass:
+1. From the latest bot round, pick ONE improvement.
+2. Back it with evidence: the evidence base (evidence-data.js and the project's evidence notes) first, outside research if needed.
+3. Send the proposal and its evidence to the AI council (the council skill: neutral ask, critique round, referee) for a verdict: build, change, or drop.
+4. Log the proposal, evidence and verdict in LOG.md (and the run folder in project files).
+5. Build only what the council backs, into PR 103. Anything that changes the product's direction waits for Christian's pick.
+One item per pass.

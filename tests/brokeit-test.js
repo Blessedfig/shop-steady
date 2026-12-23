@@ -26,10 +26,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const txt = () => page.locator('main').innerText();
   const shot = n => page.screenshot({ path: path.join(OUT, n + '.png'), fullPage: true });
 
-  // the math: $1,000 at the Ripple default tax picture still costs about $710
-  const m = await page.evaluate(() => { const r = SSBroke.defaultRate(); return { r, a: SSBroke.moneyOf(1000, 0, r), b: SSBroke.moneyOf(1000, 600, r), c: SSBroke.moneyOf(1000, 0, 0) }; });
-  ok(m.r === 29 && m.a.saved === 290 && m.a.real === 710, '$1,000 break: write-off gives back $290, still out $710 (' + JSON.stringify(m.a) + ')');
-  ok(m.b.out === 400 && Math.abs(m.b.real - 284) < 0.01, 'insurance pays $600: only $400 is written off, still out $284');
+  // the math: $1,000 at the Ripple default tax picture (28% once Wisconsin starts at 4.4%, PR 186) still costs about $720
+  const m = await page.evaluate(() => { const r = SSBroke.defaultRate(), rip = Math.round(100 * Ripple.taxRate(Object.assign({}, Ripple.DEFAULTS)).all); return { r, rip, a: SSBroke.moneyOf(1000, 0, r), b: SSBroke.moneyOf(1000, 600, r), c: SSBroke.moneyOf(1000, 0, 0) }; });
+  ok(m.r === m.rip && [28, 29].includes(m.r) && m.a.saved === m.r * 10 && m.a.real === 1000 - m.r * 10, '$1,000 break at the Ripple default (' + m.r + '%): write-off gives back $' + m.r * 10 + ', still out $' + (1000 - m.r * 10) + ' ' + JSON.stringify(m.a));
+  ok(m.b.out === 400 && Math.abs(m.b.real - (400 - 4 * m.r)) < 0.01, 'insurance pays $600: only $400 is written off, still out $' + (400 - 4 * m.r));
   ok(m.c.real === 1000, 'no profit this year: the store is out the whole $1,000');
 
   // lessons
@@ -40,7 +40,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await view('staff', '#/lesson/brokeit'); let t = await txt();
   ok(/never punished/.test(t) && /photo/i.test(t) && /103\.455|written|in writing/.test(t), 'staff lesson: no-blame promise, photo first, pay rule');
   await view('owner', '#/lesson/brokereply'); t = await txt();
-  ok(/\$710/.test(t) && /still a loss|not a refund/i.test(t) && /Thanks for telling me/.test(t), 'owner lesson: thanks first, $710, still a loss');
+  ok(/\$720/.test(t) && /28%/.test(t) && /still a loss|not a refund/i.test(t) && /Thanks for telling me/.test(t), 'owner lesson: thanks first, 28%, $720, still a loss');
   ok(await page.evaluate(() => (SSBasicsData.learnAt.broke || []).length === 2 && !!SSWhy.screens.broke), 'the screen has its why line and both lessons in Learn this');
 
   // staff report
@@ -70,7 +70,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const cost = page.locator('main details input[type=number]').first();
   await cost.fill('1000'); await page.waitForTimeout(200);
   t = await txt();
-  ok(/Still a loss/.test(t) && /\$710/.test(t) && /\$290/.test(t) && /71¢/.test(t), 'money card: write-off gives back $290, still a loss of $710');
+  ok(/Still a loss/.test(t) && t.includes('$' + (1000 - m.r * 10)) && t.includes('$' + m.r * 10) && t.includes((100 - m.r) + '¢'), 'money card: write-off gives back $' + m.r * 10 + ', still a loss of $' + (1000 - m.r * 10));
   ok(/Proof to keep/.test(t) && /103\.455/.test(t), 'money card lists the proof and the pay-deduction rule');
   await shot('broke-owner-money-phone');
   await page.getByRole('button', { name: /Log the receipt/ }).click(); await page.waitForTimeout(500);
@@ -92,7 +92,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // the reporter sees the loop close
   await view('staff', '#/broke'); t = await txt();
   ok(/Thanks for telling me right away/.test(t) && /Fixed: Moved the display case/.test(t), 'the reporter sees the thanks and the fix');
-  ok(!/Still a loss|Honest mistake:|\$710/.test(t), 'staff never see the money or how it was sorted');
+  ok(!/Still a loss|Honest mistake:|\$7[12]0/.test(t), 'staff never see the money or how it was sorted');
 
   // the owner logs their own break: no thanks to wait for
   await view('owner', '#/broke');

@@ -1,0 +1,16 @@
+api_version = "2026-10"
+uid = "32a768fa-2ab2-fd9f-d08d-1335b6bb8d0c2229e688"
+
+[[extensions]]
+type = "ui_extension"
+name = "Stock check"
+handle = "stock-check"
+description = "Scan or type a book: price and how many are here, without touching the cart. Not here? Order it for them."
+
+[[extensions.targeting]]
+target = "pos.home.tile.render"
+module = "./src/Tile.jsx"
+
+[[extensions.targeting]]
+target = "pos.home.modal.render"
+module = "./src/Modal.jsx"

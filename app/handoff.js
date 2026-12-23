@@ -23,6 +23,7 @@
     ],
     ['coming', 'Coming in', 'Two boxes from the distributor tomorrow morning'],
     ['odd', 'Anything odd', 'The card reader dropped twice; the back door sticks'],
+    ['numbers', "Today's numbers", 'Cash sales $212.40 (14 sales); drawer balanced'],
   ];
   const why = 'Why it helps you: the next person starts knowing what you know, and nobody calls you on your day off.';
 
@@ -137,6 +138,18 @@
       );
   }
   A.handoffCard = card;
+  // Round 20 (council r31): Cash drawer's count-out passes the day's numbers on in one tap.
+  A.handoffAdd = fields => {
+    const n = { id: A.uid(), site: S().site, at: new Date().toISOString(), by: who(), seen: {} };
+    FIELDS.forEach(([k]) => {
+      if (fields[k]) n[k] = String(fields[k]).slice(0, 400);
+    });
+    n.seen[who()] = n.at;
+    L().unshift(n);
+    L().splice(60);
+    A.save();
+    return n;
+  };
   A.register({
     id: 'handoff',
     name: 'Note for the next shift',
