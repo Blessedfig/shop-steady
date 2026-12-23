@@ -78,7 +78,7 @@
               50
             ]
           ],
-          "learn": "Know what you are (it's on your state filing), and file the LLC's annual report every year. Missing it can end the LLC.",
+          "learn": "Know what you are (it's on your state filing), and file the LLC's annual report every year. Keep missing it and the state can close the LLC.",
           "step": 3
         }
       ],

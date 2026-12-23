@@ -1043,7 +1043,7 @@
           'Hire your first employee',
           [
             'Get the Wisconsin withholding number and unemployment account (My Tax Account and DWD UI registration).',
-            'New employee fills out Form I-9 (check their ID within 3 days), W-4 and Wisconsin WT-4.',
+            'New employee fills out Form I-9 (check their ID within 3 business days), W-4 and Wisconsin WT-4.',
             'Report the new hire to Wisconsin within 20 days (DWD new hire reporting).',
             "Get workers' compensation insurance before they start if you will pay $500+ in a quarter.",
             "Pay through a payroll service or the app's payroll; file Forms 941 quarterly, WT-6 deposits, and W-2s by Jan 31.",

@@ -72,7 +72,7 @@
       'On your own phone it\'s one tap. On the store tablet you tap your PIN. Breaks are timed too: in Wisconsin a break under 30 minutes is paid. A longer meal break is unpaid only if you have no duties and are free to leave the store. Under 18? You must get a 30-minute meal break for every six hours in a row.'],
     steps:['Open Clock in (or tap your PIN on the store tablet) the moment you arrive.',
       'Start work after you see "Clocked in".',
-      'Taking a meal break of 30 minutes or more? Start the break, and end it when you\'re back.',
+      'Taking a meal break of 30 minutes or more? Start the break only if you have no duties and are free to leave, and end it when you\'re back. Eating while you watch the register is work: stay clocked in.',
       'Clock out when you stop working, not when you leave the parking lot.',
       'Forgot? Tell a manager the same day. Only they can fix a punch.'],
     numbers:[['Hours the store must record','each day and each workweek'],

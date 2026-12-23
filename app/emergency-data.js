@@ -50,7 +50,7 @@
 
   const L = {
   caught: {ch:'safe', ic:'🫳', t:'When someone pockets something', min:3, who:'staff',
-    now:'Most shoplifting, and nearly all of it by kids, is an impulse or a dare. A friendly way out ends most of it in ten seconds, and nobody gets hurt or embarrassed.',
+    now:'Most shoplifting, and nearly all of it by kids, is an impulse or a dare. A friendly way out often ends it in seconds, and nobody gets hurt or embarrassed. You never have to walk over: if it feels wrong, let it go and tell the person in charge.',
     tip:'See someone slip something into a pocket? Walk over friendly: "Want me to ring that up for you, or should I put it back?" Never block, grab or chase.',
     short:['You don\'t have to catch anyone. You have to give them an easy way to undo it. Walk over, be helpful, and offer two choices that both end with the item paid for or back on the shelf. Nobody says the word "steal".',
       'Kids in a group are acting for their friends. A loud accusation gives them an audience to play to; a quiet, friendly offer takes the audience away. If they hand it over, that\'s the win. If they run, let them go: the item is replaceable, and what you write down afterward is what gets it back.'],
@@ -120,7 +120,7 @@
       'When they do happen, most are over within minutes, often before police arrive: in an FBI study of 160, more than 60% ended first. So the first minute is yours. The plan is three words, in order: run, hide, fight. Police trainers say the same thing as avoid, deny, defend.'],
     steps:['Run (avoid): get out by the nearest safe way, away from the sound, even if others hesitate. Leave your things. Bring customers with you if you can. Keep your hands visible.',
       'Can\'t get out? Hide (deny): get into a room that locks, lock it, block the door with heavy things, lights off, phone on silent, stay quiet and out of line with the door.',
-      'In the basement or a back room when it starts? Stay there, get out of sight of the stairs or door, and block it if you can.',
+      'In the basement or a back room when it starts? If a safe way out leads away from the sound, take it. If not, stay there, get out of sight of the stairs or door, and block it if you can.',
       'Fight (defend), only if your life is in danger and you can\'t get away: with others if you can, with whatever is at hand, all in.',
       'Call 911 when it\'s safe: the store address, where the shooter is, how many, what they look like, what weapons, how many are hurt. Can\'t talk? Leave the line open.',
       'When police arrive: drop anything in your hands, show empty open hands, do exactly what they say, don\'t run toward them. They go past the hurt to stop the shooter first; help comes right behind them.'],
@@ -193,7 +193,7 @@
       simple:[{t:'Save the clip and the note.'},{t:'Know the family? Call the parent.'},{t:'Don\'t know them? Call police non-emergency: report, no charges.'},{t:'Happens again? Trespass notice.'}]},
     'lesson:shooter': {exec:['Run if you can.','Hide if you can\'t: lock, block, lights off, silent.','Fight only as a last resort.','Call 911 when safe: address, where, how many.','Police: empty hands up.'],
       simple:[{t:'Get out the nearest safe way.'},{t:'Can\'t? Lock yourself in. Block the door.'},{t:'Lights off. Phone silent.'},{t:'Call 911 when safe.'},{t:'Police come: show empty hands.'}]},
-    'lesson:emergplan': {exec:['Two ways out from every room.','One hide room that locks inside.','Basement = hide, not exit.','Plan to warn people upstairs.','Free walk-throughs: police, CISA, ALERRT.'],
+    'lesson:emergplan': {exec:['Two ways out from every room.','One hide room that locks inside.','Basement with no safe way out = hide.','Plan to warn people upstairs.','Free walk-throughs: police, CISA, ALERRT.'],
       simple:[{t:'Walk each room. Find two ways out.'},{t:'Pick a room that locks.'},{t:'Pick a meet spot outside.'},{t:'Fill in the safety plan.'},{t:'Print the one page.'}]}
   };
 

@@ -243,7 +243,7 @@
       'Open the card. Use their name, and mention what they\'re waiting for.',
       'Add a note while it\'s fresh: what they like, who they shop for.',
       'Notify-me: "Tell me when the next Black Butler comes in." The app watches the shelf and incoming boxes.',
-      'Never write health, family troubles, money, religion or other private details. The app refuses them.'],
+      'Never write health, family troubles, money, religion or other private details. The app stops many of them, but it can miss some, so the rule is yours to keep.'],
     numbers:[['Customers who came by a friend\'s referral (German bank)','16% to 25% more valuable over time (Schmitt, Skiera & Van den Bulte, 2011)'],
       ['One regular, one $18 book a month','$216 a year']],
     roles:{manager:'Add a note after each special order and each real conversation.',
