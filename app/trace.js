@@ -847,10 +847,8 @@
       if (r.items.length || r.rows.length)
         return out.replaceChildren(
           ...[
-            list(
-              r.items.length === 1 ? 'One order fits' : r.items.length + ' orders fit',
-              r.items.slice(0, 12),
-              it => itemCard(it),
+            list(r.items.length === 1 ? 'One order fits' : r.items.length + ' orders fit', r.items.slice(0, 12), it =>
+              itemCard(it),
             ),
             list('From the vendors', r.rows.slice(0, 8), rowCard),
           ].filter(Boolean),
