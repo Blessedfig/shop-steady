@@ -77,12 +77,12 @@
   // Where each fact is used: screen ids (A.VIEWS). Checked against the code by tests/facts-test.js.
   const USED = {
     'business.name':['handover','handbook','compare','website'],
-    'business.state':['okay','easysetup','compare','heading','opps','bizinfo','govpath','aichats','bizplan','website'],
+    'business.state':['okay','easysetup','compare','heading','opps','bizinfo','govpath','aichats','bizplan','website','start'],
     'business.county':['compare','heading','opps'],
     'business.city':['okay','opps','bizinfo','govpath','aichats','bizplan','website'],
     'business.downtown':['opps','bizplan'],
     'business.street':['okay','bizinfo','govpath','website'], 'business.zip':['okay','bizinfo','govpath','website'], 'business.phone':['bizinfo','website'], 'business.website':['bizinfo'],
-    'business.store_type':['bizinfo','aichats','bizplan','website'], 'business.year_started':['bizinfo','bizplan'],
+    'business.store_type':['bizinfo','aichats','bizplan','website'], 'business.year_started':['bizinfo','bizplan','books'],
     'building.ownership':['opps','building'],
     'building.historic':['opps'],
     'building.sales_floor_sqft':['compare','bizinfo'],

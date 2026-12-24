@@ -571,7 +571,11 @@
                     '): ' +
                     money(st.total) +
                     (st.amt > 0
-                      ? ', ' + money(st.amt) + ' of it for ' + st.name + (st.dayKnown ? ' due ' + A.fmtDate(st.due) : '')
+                      ? ', ' +
+                        money(st.amt) +
+                        ' of it for ' +
+                        st.name +
+                        (st.dayKnown ? ' due ' + A.fmtDate(st.due) : '')
                       : st.chosen && st.dayKnown
                         ? '. Next return for ' + st.name + ' due ' + A.fmtDate(st.due)
                         : '') +

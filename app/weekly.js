@@ -55,11 +55,11 @@
     if (A.payroll) cost += A.payroll.ownerWeekly() * PAYROLL; // an owner on salary (Payroll > Owner pay), owner's device only
     let est = 0, estMin = 0; const estWho = [], noPay = [], P = sh.plan;
     lo = lo || wk; hi = hi || addDays(wk, 6);
-    if (P) P.active().filter(p => p.tier !== 'owner' && !byWho[p.n] && +P.rateOf(p) > 0).forEach(p => {
+    if (P) P.active().filter(p => p.tier !== 'owner' && !byWho[sh.keyOf(p)] && +P.rateOf(p) > 0).forEach(p => {
       const m = P.sched().filter(s => s.who === p.n && s.date >= lo && s.date <= hi).reduce((a, s) => a + shiftMin(s), 0);
       if (!m){ noPay.push(p.n); return; }
       est += sh.payFor(+P.rateOf(p), m).pay * PAYROLL; estMin += m; estWho.push(p.n); });
-    return {cost:cost + est, hours:(min + estMin)/60, unknown, clock:cost, clockHours:min/60, clockWho:Object.keys(byWho), est, estHours:estMin/60, estWho, noPay};
+    return {cost:cost + est, hours:(min + estMin)/60, unknown, clock:cost, clockHours:min/60, clockWho:Object.keys(byWho).map(n => (team.find(x => sh.keyOf(x) === n) || {n}).n), est, estHours:estMin/60, estWho, noPay};
   }
   function other(wk){
     const end = addDays(wk, 7);
