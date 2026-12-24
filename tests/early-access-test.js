@@ -35,7 +35,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok((await note()) === 0, 'sample store: no note');
   await as('owner', null);
   await open('#/payroll');
-  ok((await note()) === 1 && /Early access/.test(await page.locator('main .early').innerText()), 'owner, no backup yet: Payroll says keep your own copy');
+  { const t = await page.locator('main .early').innerText();
+    ok((await note()) === 1 && /Keep your own copy/.test(t) && !/aren't running/.test(t), 'owner, no backup yet: Payroll has one line, keep your own copy (wave 9)'); }
   if (OUT) await page.screenshot({ path: path.join(OUT, 'early-access-payroll-phone.png'), fullPage: false });
   await open('#/payrollpaid');
   ok((await note()) === 1, 'Paid pay runs shows it too');

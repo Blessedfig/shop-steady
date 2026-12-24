@@ -17,7 +17,7 @@
         ['dba', 'Store name (doing business as)'],
         ['entity_type', 'Business type', 'For example: LLC (single member)'],
         ['store_type', 'Kind of store', 'For example: Independent bookstore'],
-        ['year_started', 'Year started', null, { inputmode: 'numeric', maxlength: '4' }],
+        ['year_started', 'Year started', 'For example: 2025, or March 2025', { maxlength: '20' }],
         ['square_feet', 'Selling space (square feet)', null, { inputmode: 'numeric' }],
         ['website', 'Website', null, { type: 'url' }],
       ],
@@ -303,6 +303,40 @@
         ),
       );
     };
+    // Wave 9 (zv328 #6): the opening day sits right under Year started (the same day Tax year asks for).
+    const yearIn = f.querySelector('input[name=year_started]');
+    if (yearIn) {
+      const st = A.state(); // st.tax is made only when a day is saved: other screens read a missing one as "not set up"
+      const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+      const day = h('input', {
+        type: 'date',
+        max: A.isoDay(new Date()),
+        value: (st.tax || {}).opened || '',
+        'aria-label': 'Day the store opened',
+      });
+      const said = h('span', { class: 'small muted', 'aria-live': 'polite' });
+      const keep = guess => {
+        const d = day.value;
+        if (d && d > A.isoDay(new Date())) return toast('That day has not happened yet.');
+        if (!d && !st.tax) return;
+        st.tax = st.tax || {};
+        st.tax.opened = d || undefined;
+        A.save();
+        said.textContent = !d
+          ? ''
+          : '✓ Saved: opened ' + A.fmtDate(d) + '.' + (guess ? ' Change the day if you know it.' : '');
+      };
+      day.addEventListener('change', () => keep(false));
+      day.addEventListener('input', e => e.stopPropagation()); // saves by itself, so the form's Save isn't asked for
+      yearIn.addEventListener('input', () => {
+        const m = /([a-z]{3})[a-z]*\.?\s+(\d{4})/i.exec(yearIn.value),
+          i = m ? MON.indexOf(m[1].toLowerCase()) : -1;
+        if (i < 0 || day.value) return;
+        day.value = m[2] + '-' + String(i + 1).padStart(2, '0') + '-01';
+        keep(true);
+      });
+      yearIn.closest('label').after(h('label', { class: 'f' }, 'Day the store opened (if you know it)', day, said));
+    }
     if (kindIn) {
       kindIn.parentNode.append(offer);
       kindIn.addEventListener('input', kindCheck);
@@ -317,7 +351,12 @@
       out.ship_same = !!d.get('ship_same');
       if (out.ein && !/^\d{2}-?\d{7}$/.test(out.ein)) return toast('EIN: 9 digits, like 12-3456789');
       if (out.san && !/^[0-9-]{7,12}$/.test(out.san)) return toast('SAN: digits only, like 123-4567');
-      if (out.year_started && !/^\d{4}$/.test(out.year_started)) return toast('Year started: 4 digits');
+      // Wave 9 (zv328 #6): "March 2025" was cut to "Marc". Keep the year; the month goes in the opening day box.
+      if (out.year_started) {
+        const y = /\b(1[89]\d\d|20\d\d)\b/.exec(out.year_started);
+        if (!y) return toast('Year started: type the year, like 2025');
+        out.year_started = y[1];
+      }
       status.textContent = 'Saving…';
       const done = msg => {
         dirty = false;
@@ -444,7 +483,14 @@
         h(
           'p',
           null,
-          'Downtown Stube Helper sits beside vendor sites (Faire, Amazon, PRH Self-Service, Macmillan, Lunar, S&S, Scholastic, Bookazine and more) in Chrome, Edge or Firefox. It shows your shelf count, sales, cost and margin, open orders and who is waiting next to each book, adds items to your open orders, reads order confirmations into the app with AI after you check them, and fills these details into vendor forms when you click.',
+          'Downtown Stube Helper sits beside vendor sites (' +
+            // wave 9 (zv328 #5): book vendors only for a bookstore
+            (A.words().isBook
+              ? 'Faire, Amazon, PRH Self-Service, Macmillan, Lunar, S&S, Scholastic, Bookazine and more'
+              : 'Faire, Amazon and more') +
+            ') in Chrome, Edge or Firefox. It shows your shelf count, sales, cost and margin, open orders and who is waiting next to each ' +
+            A.words().thing +
+            ', adds items to your open orders, reads order confirmations into the app with AI after you check them, and fills these details into vendor forms when you click.',
         ),
         h(
           'p',

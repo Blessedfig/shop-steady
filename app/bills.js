@@ -140,6 +140,18 @@
     other: { name: '', who: '', kind: 'other', every: 'month', match: null, login: '', phone: '', how: [], note: '' },
   };
   const preset = id => PRESETS[id] || PRESETS.other;
+  // Wave 9 (zv330 #7): the named presets are the home store's own banks and city utility. Any other store (another
+  // kind, another state, or a store we set up) gets plain choices instead: a card, a loan, a supplier, a utility.
+  const homeStore = () =>
+    !(window.STUBE && window.STUBE.other) &&
+    !!(A.words && A.words().isBook) &&
+    !(A.taxState && A.taxState().wi === false);
+  const GENERIC = [
+    ['card', 'Credit card', 'e.g. Business credit card'],
+    ['loan', 'Loan', 'e.g. Equipment loan'],
+    ['vendor', 'Supplier on terms', 'e.g. Main supplier, net 30'],
+    ['utility', 'Utility', 'e.g. Gas and electric'],
+  ];
   // a link is only offered if it is a real web page (no javascript:, no data:)
   const safeUrl = u => (/^https:\/\/[^\s"'<>]+$/i.test(String(u || '')) ? String(u) : '');
 
@@ -962,7 +974,7 @@
         preset: 'other',
         name,
         who: '',
-        kind: 'other',
+        kind: f.dataset.kind || 'other',
         every: 'month',
         login: '',
         phone: '',
@@ -1131,7 +1143,10 @@
         h(
           'p',
           { class: 'small muted' },
-          'Reads U.S. Bank, Amazon, Faire, CoVantage and utility emails, and most card statements: balance, minimum, due date, past due, declined orders. Nothing leaves this device to read it.',
+          (homeStore()
+            ? 'Reads U.S. Bank, Amazon, Faire, CoVantage and utility emails, and most card statements'
+            : 'Reads most card, loan, supplier and utility emails') +
+            ': balance, minimum, due date, past due, declined orders. Nothing leaves this device to read it.',
         ),
         ta,
         h('div', { class: 'row' }, h('button', { class: 'btn ghost sm', type: 'button', onclick: readIt }, 'Read it')),
@@ -1150,13 +1165,33 @@
         h(
           'p',
           { class: 'small muted' },
-          'Pick one to start with its official sign-in page and phone number, or add any other.',
+          homeStore()
+            ? 'Pick one to start with its official sign-in page and phone number, or add any other.'
+            : 'Pick what kind it is, then type its name.',
         ),
         h(
           'div',
           { class: 'row wrap' },
+          homeStore()
+            ? null
+            : GENERIC.map(([kind, t, eg]) =>
+                h(
+                  'button',
+                  {
+                    class: 'btn ghost sm',
+                    type: 'button',
+                    onclick: () => {
+                      otherForm.dataset.kind = kind;
+                      otherForm.hidden = false;
+                      otherForm.elements.name.placeholder = eg;
+                      otherForm.elements.name.focus();
+                    },
+                  },
+                  '+ ' + t,
+                ),
+              ),
           Object.entries(PRESETS)
-            .filter(([k]) => k !== 'other' && !have.has(k))
+            .filter(([k]) => k !== 'other' && !have.has(k) && homeStore())
             .map(([k, p]) =>
               h(
                 'button',
@@ -1182,6 +1217,7 @@
               onclick: e => {
                 // zv263: ask the name first; nothing is saved until it has one
                 e.currentTarget.setAttribute('aria-expanded', 'true');
+                delete otherForm.dataset.kind;
                 otherForm.hidden = false;
                 otherForm.elements.name.focus();
               },
@@ -1197,8 +1233,13 @@
     v.append(
       h(
         'details',
-        { class: 'card' },
-        h('summary', null, h('b', null, 'Live balances from the bank (option, not set up)')),
+        { class: 'card techfold' },
+        h(
+          'summary',
+          null,
+          h('b', null, 'For your tech helper'),
+          h('span', { class: 'small muted' }, ' · live balances from the bank (option, not set up)'),
+        ),
         h(
           'p',
           { class: 'small' },

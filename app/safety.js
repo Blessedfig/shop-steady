@@ -299,14 +299,21 @@
     }, () => null);
     bk = {at:Date.now(), p}; return p;
   };
+  // Wave 9 (zv325 #1; council r126 G): the warning lives in one owner line on Today, with "Download a copy now",
+  // until backups run. Pay screens keep only a one-line link, so Timesheets and Payroll don't read as broken.
   A.backupNote = (v, what) => {
     if (A.demo || !A.sb || A.myRole !== 'owner') return;
     const slot = h('div'); v.append(slot);
     backupsOk().then(ok => { if (ok !== false) return;
-      slot.replaceWith(h('div',{class:'card soft early',role:'note'},
-        h('p',null, h('b',null,'Early access: '), 'nightly backups aren\'t running yet, so keep your own copy of '+(what || 'this')+'.'),
-        h('p',{class:'small'}, 'Download the file each time you finish, and keep it with your records. A copy of everything: Settings > Setup > Download everything. Once backups run, this note goes away. ',
-          h('a',{href:'#/safety'},'Set up backups ›')))); });
+      slot.replaceWith(h('p',{class:'small muted early'}, 'Keep your own copy of '+(what || 'this')+'. ', h('a',{href:'#/safety'},'Backups ›'))); });
+  };
+  A.backupLine = v => {
+    if (A.demo || !A.sb || A.myRole !== 'owner') return;
+    const slot = h('div'); v.append(slot);
+    backupsOk().then(ok => { if (ok !== false) return;
+      slot.replaceWith(h('div',{class:'card soft early backupline',role:'status'},
+        h('p',null, h('b',null,'Nightly backups aren\'t running yet. '), 'Download a copy of your records now and keep it with your papers.'),
+        h('div',{class:'row'}, dlBtn(), h('a',{class:'btn ghost sm',href:'#/safety'},'Backups')))); });
   };
   A.backupNoteReset = () => { bk = null; };
 
