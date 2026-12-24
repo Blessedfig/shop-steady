@@ -282,7 +282,10 @@
   }
   function closeSheet(){ if (sheet) sheet.hidden = true; placeFab(); if (fab && !fab.hidden) fab.focus(); }
   function placeFab(){
-    if (!fab){ fab = h('button',{class:'btn fab junefab',type:'button','aria-label':'Ask a question',title:'Ask a question',onclick:openSheet}, h('span',{'aria-hidden':'true'},'?')); document.body.append(fab); }
+    if (!fab){ fab = h('button',{class:'btn fab junefab',type:'button','aria-label':'Ask a question',title:'Ask a question',onclick:openSheet}, h('span',{'aria-hidden':'true'},'?')); }
+    // In the top bar, so it never sits on the page (council r123 #9); the store tablet has no top bar, so the corner there.
+    const dock = (!document.body.classList.contains('kiosk') && document.getElementById('topDock')) || document.body;
+    if (fab.parentNode !== dock) dock.append(fab);
     const app = document.getElementById('app');
     fab.hidden = !app || app.hidden || !!(sheet && !sheet.hidden) || !!document.querySelector('main form.askline'); // Today has its own ask line
   }

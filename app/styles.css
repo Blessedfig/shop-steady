@@ -359,8 +359,10 @@ body.simple .top.open .topmore{display:flex;flex-wrap:wrap;align-items:flex-end;
 /* offline banner */
 .netbar{position:sticky;top:0;z-index:30;background:var(--amber-soft);border-bottom:2px solid var(--amber);color:var(--ink);font-weight:600;padding:.65rem max(16px,env(safe-area-inset-left));text-align:center}
 /* checklist: one part at a time, progress, whole row to tap */
-.cl-progress{display:flex;align-items:center;gap:.75rem;margin:.2rem 0 .6rem}
-.cl-progress .bar{flex:1;height:10px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.cl-progress{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem .75rem;margin:.2rem 0 .6rem}
+.cl-progress b{white-space:nowrap}
+.cl-progress .btn{order:2;white-space:nowrap} /* zv292: on a phone it gets its own line instead of being squeezed */
+.cl-progress .bar{flex:1 1 8rem;height:10px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
 .cl-progress .bar i{display:block;height:100%;background:var(--pine)}
 .cl-steps{display:grid;gap:.4rem;margin:.4rem 0 .8rem}
 .cl-steps .checkrow{padding:.55rem .75rem;border-radius:12px;background:var(--bg);align-items:center}
@@ -1381,3 +1383,25 @@ main{padding-bottom:max(7rem,calc(max(16px,env(safe-area-inset-bottom)) + 56px +
   body:not(.simple):not(.kiosk) main{padding-bottom:calc(76px + env(safe-area-inset-bottom) + 56px + 40px)}
   body.simple main,body.kiosk main{padding-bottom:calc(max(16px,env(safe-area-inset-bottom)) + 56px + 40px)}
 }
+/* Council r123 #9 (zv292): the 🧠 Note and ? buttons sit in the top bar, not over the page. The store tablet has no
+   top bar, so there they stay in the corner. */
+.topdock{display:flex;align-items:center;gap:.4rem}
+.topdock:empty{display:none}
+.top .topdock .fab,.top .topdock .notefab{position:static;transform:none;opacity:1;pointer-events:auto;box-shadow:none;width:44px;height:44px!important;min-height:44px!important;padding:0!important;border-radius:50%;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font-size:1.15rem}
+.top .topdock .fab[hidden]{display:none}
+.top .topdock .fab:hover,.top .topdock .notefab:hover{background:rgba(255,255,255,.12)}
+@media (max-width:640px){.brand .brand-store{white-space:normal;overflow:visible}}
+/* zv292 #3: Password, Sign-in safety and Sign out are real buttons with room between them; Sign out stands apart. */
+.top .who{gap:.5rem .6rem}
+.top .who .topbtn{display:inline-flex;align-items:center;min-height:44px;padding:.4rem 1rem;border-radius:99px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font:700 .9rem/1 var(--body);text-decoration:none;cursor:pointer}
+.top .who .topbtn:hover{background:rgba(255,255,255,.12)}
+.top .who .signout{margin-left:1.5rem}
+@media (max-width:640px){
+  .top .who{flex-basis:100%;padding-bottom:.4rem}
+  .top .who #whoEmail{flex-basis:100%}
+  .top .who .signout{margin:1rem 0 0;flex-basis:100%;justify-content:center}
+}
+/* zv288 #4: This month / Last month on Money home; with no sales in, a plain line instead of "Short" */
+.thismonth .seg{margin-bottom:.4rem}
+.thismonth .nosales{margin:0;align-self:center;font-weight:600}
+.up-howsteps p{margin:.2rem 0}

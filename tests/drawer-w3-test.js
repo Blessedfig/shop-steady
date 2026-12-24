@@ -137,7 +137,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await box.locator('summary').click(); await page.waitForTimeout(150);
   const N = await box.locator('li').count();
   const labels = await box.locator('button').evaluateAll(bs => bs.map(x => x.getAttribute('aria-label') || ''));
-  ok(N > 1 && labels.length && labels.every(l => /^(Done|Left for the owner): \S/.test(l)), 'each button names its job: ' + labels.slice(0, 2).join(' | '));
+  ok(N > 1 && labels.length && labels.every(l => /^(Done|Left for the owner|How to do it): \S/.test(l)), 'each button names its job: ' + labels.slice(0, 2).join(' | '));
   const firstDone = box.locator('li button:text-is("Done")').first();
   const doneName = (await firstDone.getAttribute('aria-label')).replace(/^Done: /, '');
   await firstDone.click(); await page.waitForTimeout(250);
