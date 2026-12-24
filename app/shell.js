@@ -341,7 +341,7 @@
   function simpleHome(v){
     const owner = window.SSApp.myRole === 'owner' || (window.SSApp.demo && RANK[S.tier] >= RANK.owner);
     let line = badges._today ? (() => { try { return badges._today(); } catch(e){ return ''; } })() : '';
-    if (owner && /^No shift/.test(line)) line = ''; // owners aren't on the schedule; "No shift for you today" read as wrong (Dec 9)
+    if (owner && /^(No shift|Not on the schedule)/.test(line)) line = ''; // owners aren't on the schedule; "No shift for you today" read as wrong (Dec 9)
     v.append(h('div',{class:'simplehead'}, h('h1',{class:'simplehi'}, hello()),
       h('p',{class:'muted'}, new Date().toLocaleDateString(undefined, WEEKDAY) + (line ? ' · '+line : '')), nameAsk()));
     // "What do I do right now?" one answer, by moment (Christian, Dec 9: the most intuitive first thing):
