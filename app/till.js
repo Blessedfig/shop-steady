@@ -1027,9 +1027,10 @@
                 ...(inNote.value.trim() ? { inNote: inNote.value.trim().slice(0, 200) } : {}),
               });
               inOffState = null;
+              // Wave 2 (zv267): a closing count (nobody counted in that day) is not an opening step done.
+              if (A.autoTick && !closingIn) A.autoTick('open', /drawer in|count .*\bin\b/i, me.n);
               closingIn = false;
               dropDraft(inDraft);
-              if (A.autoTick) A.autoTick('open', /drawer in|count .*\bin\b/i, me.n);
               A.save();
               toast(
                 late > 0 && Math.abs(tot - want - late) < 0.005
@@ -2128,6 +2129,22 @@
     const o = openSession(),
       st = T();
     if (o) return null;
+    // Wave 2 (zv267): after this person counted out today, the card says the drawer is done, with no second count-in.
+    const done = st.sessions
+      .filter(x => x.closeAt && x.closeAt >= dayStart() && (x.who === who || x.closedBy === who))
+      .slice(-1)[0];
+    if (done)
+      return h(
+        'p',
+        { class: 'tillnext' },
+        h(
+          'a',
+          { href: '#/till' },
+          h('b', null, 'Drawer done: '),
+          done.toSafe > 0 ? money(done.toSafe) + ' deposit' : money(done.left || 0) + ' left in the drawer',
+          ' ›',
+        ),
+      );
     const href = trained(who) || trained(A.me()) || MGR.includes(tier) ? '#/till' : '#/cashtrain'; // team name or login name
     return h(
       'p',
@@ -2423,6 +2440,58 @@
       drawerlog: { t: 'Drawer counts', ic: '🧾', render: drawerLog, hidden: true, min: 'manager' },
     },
   });
+  // Wave 2 (zv265, zv269; council r120 item 18): a day someone worked the store but nobody counted the drawer.
+  // Only the last 7 days before today, only staff clock-ins (the owner's own count is optional), and never sample
+  // punches. Quiet when every worked day has a count.
+  function missedCounts() {
+    if (!MGR.includes(S().tier) || !A.viewOn('till')) return [];
+    const st = T(),
+      today = A.isoDay(new Date()),
+      from = A.addDays(today, -7),
+      day = t => A.isoDay(new Date(t)),
+      counted = new Set(),
+      worked = {};
+    st.sessions.forEach(x => [x.inAt, x.closeAt].forEach(t => t && counted.add(day(t))));
+    const team = teamHere();
+    (((S().shifts || {}).punches || {})[S().site] || []).forEach(p => {
+      const d = p.in && day(p.in),
+        per = team.find(x => x.id === p.pid) || team.find(x => x.n === p.who);
+      if (!d || d < from || d >= today || p.via === 'sample' || counted.has(d)) return;
+      if (per && per.tier === 'owner') return;
+      (worked[d] = worked[d] || new Set()).add(p.who);
+    });
+    return Object.keys(worked)
+      .sort()
+      .reverse()
+      .map(d => ({ d, who: [...worked[d]] }));
+  }
+  A.tillMissedCounts = missedCounts;
+  if (window.SSAreas)
+    SSAreas.needs.push(() => {
+      const list = missedCounts();
+      if (!list.length) return [];
+      const x = list[0],
+        when = new Date(x.d + 'T12:00:00').toLocaleDateString(undefined, {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+        }),
+        names = x.who.length > 2 ? x.who.slice(0, 2).join(', ') + ' and others' : x.who.join(' and ');
+      const more = list.length - 1;
+      return [
+        {
+          t:
+            when.replace(',', '') +
+            ': ' +
+            names +
+            ' worked, no drawer count' +
+            (more ? ' (and ' + more + ' more day' + (more > 1 ? 's' : '') + ')' : ''),
+          href: '#/drawerlog',
+          hiddenOk: true,
+          area: 'home',
+        },
+      ];
+    });
   A.ownerHooks.push(v => {
     const st = T(),
       o = openSession(),

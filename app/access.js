@@ -342,15 +342,28 @@
     if (!isMgr()) return;
     let changed = false;
     (((S().shifts || {}).team || {})[S().site] || [])
-      .filter(p => p.left && !p.accessList)
+      .filter(p => (p.left || p.leaving) && !p.accessList)
       .forEach(p => {
         const n = String(p.n || '').replace(/ \(sample\)$/, '');
         if (!X().leaving.some(L => L.who === n))
-          X().leaving.unshift({ id: uid(), who: n, why: LEFT, started: p.left, done: {}, steps: stepsFor(n) });
+          X().leaving.unshift({
+            id: uid(),
+            who: n,
+            why: LEFT,
+            started: p.left || today(),
+            done: {},
+            steps: stepsFor(n),
+          });
         p.accessList = today();
         changed = true;
       });
     if (changed) A.save();
+  }
+  // Wave 2 (zv264): Undo on Team ("did not leave") takes back the checklist it made.
+  function leftUndo(n) {
+    if (!isMgr()) return;
+    X().leaving = X().leaving.filter(L => !(L.who === n && L.why === LEFT));
+    A.save();
   }
   function stepsFor(person) {
     const out = [];
@@ -914,5 +927,5 @@
       return out;
     });
 
-  window.SSAccess = { looksSecret, stepsFor, USUAL, leftSweep };
+  window.SSAccess = { looksSecret, stepsFor, USUAL, leftSweep, leftUndo };
 })();

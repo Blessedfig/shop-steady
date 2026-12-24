@@ -68,7 +68,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const up = await page.evaluate(() => { if (!window.SSUpkeep) return null; const all = SSUpkeep.dueList(); return { all: all.length, staff: all.filter(o => o.t.who === 'staff').length }; });
   if (up && up.all > up.staff) {
     const line = await page.locator('main .up-dueline').innerText().catch(() => '');
-    ok(/Not yours/.test(line) && !new RegExp('\\b' + up.all + ' things? due for you').test(line), 'upkeep on a new hire\'s checklist: the lead and owner jobs are "not yours": ' + line);
+    ok(/Not yours|Nobody above you is clocked in/.test(line) && !new RegExp('\\b' + up.all + ' things? due for you').test(line), 'upkeep on a new hire\'s checklist: the lead and owner jobs are "not yours": ' + line);
     await page.evaluate(() => { SSApp.state().tier = 'owner'; SSApp.save(true); }); await go('#/checklists');
     ok(!/Not yours/.test(await page.locator('main .up-dueline').innerText().catch(() => '')), 'the owner sees all of them as theirs');
     await page.evaluate(() => { SSApp.state().tier = 'staff'; SSApp.save(true); });

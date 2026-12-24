@@ -204,7 +204,8 @@
       svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     svg.setAttribute('class', 'cfchart');
-    svg.setAttribute('role', 'img');
+    // a group, not one image: each bar below has its own name for a screen reader (zv263)
+    svg.setAttribute('role', 'group');
     svg.setAttribute(
       'aria-label',
       'Cash at the end of each of the next 13 weeks, from ' +
@@ -216,6 +217,7 @@
     const el = (tag, at, txt) => {
       const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
       for (const k in at) e.setAttribute(k, at[k]);
+      if (tag === 'text') e.setAttribute('aria-hidden', 'true'); // axis words; each bar says its own
       if (txt != null) e.textContent = txt;
       svg.append(e);
       return e;
@@ -236,13 +238,16 @@
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       g.setAttribute('class', 'cfbar ' + cls);
       g.setAttribute('tabindex', '0');
+      g.setAttribute('role', 'img');
       const t = document.createElementNS('http://www.w3.org/2000/svg', 'title');
       t.textContent =
         'Week ending ' +
         A.fmtDate(w.d) +
         ': ' +
         whole(w.bal) +
+        ' left' +
         (cls === 'short' ? ' (short)' : cls === 'thin' ? ' (below your cushion)' : '');
+      g.setAttribute('aria-label', t.textContent);
       g.append(t);
       const hit = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
       Object.entries({ x: x - 2, y: padT, width: bw, height: H - padT - padB, class: 'cfhit' }).forEach(([k, v]) =>
@@ -329,13 +334,14 @@
             { class: 'small muted' },
             'Last updated ' + A.fmtDate(c.bankAt) + '. Update it once a week for the best forecast.',
           )
-        : h('p', { class: 'small muted' }, 'Look at your bank app. Leave out your personal account.'),
+        : h(
+            'p',
+            { class: 'small muted' },
+            'Look at your bank app. Leave out your personal account. Type the number in this box and tap Use this: the forecast shows up below.',
+          ),
     );
     v.append(start);
-    if (c.bank == null) {
-      v.append(h('p', { class: 'muted' }, 'Type it in above and the forecast appears.'));
-      return;
-    }
+    if (c.bank == null) return;
 
     // what-if state (not saved)
     const st = (view.st = view.st || { salesAdj: 0, buy: 0, buyOn: addDays(today(), 7) });
