@@ -1455,7 +1455,8 @@
         h(
           'p',
           { class: 'small muted' },
-          'Books and other stock you resell are not written off when you buy them. They count when they sell. The tax return figures it as: inventory at the start of the year, plus what you bought, minus what is left at the end.',
+          (A.words && !A.words().isBook ? 'Products' : 'Books') +
+            ' and other stock you resell are not written off when you buy them. They count when they sell. The tax return figures it as: inventory at the start of the year, plus what you bought, minus what is left at the end.',
         ),
         tbl(
           ['', y, 'Where it comes from'],

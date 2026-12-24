@@ -77,6 +77,8 @@
       tip:'The books built as you go, so tax time is a download instead of a shoebox.',
       short:['Every purchase you log lands on its tax line the day you log it, with the receipt beside it. Sales come in from Shopify. By January the accountant\'s file is mostly done.',
         'It also tells you during the year what a purchase really costs after the write-off, so you decide with the true number.'],
+      shortOther:['Every purchase you log lands on its tax line the day you log it, with the receipt beside it. Sales are the days you type or ring up. By January the accountant\'s file is mostly done.',
+        'It also tells you during the year what a purchase really costs after the write-off, so you decide with the true number.'],
       good:[['Receipts attached', 'Every purchase over a few dollars'], ['Months filled in', 'All twelve, from Shopify or the import']],
       deep:['A write-off you can\'t prove is a write-off you may lose. A record made the same day, with the receipt, is the strongest proof you can have.'],
       theme:'records'},
