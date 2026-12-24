@@ -243,7 +243,7 @@
 
   // Which screens offer which lessons: counter.js draws the optional "Learn this" strip from this (first = main lesson).
   B.learnAt = Object.assign(B.learnAt || {}, {checkin:['checkin','damage'], receiving:['checkin','allin'], out:['outlist','keepmin'],
-    clock:['clockin'], timesheets:['clockin','schedule'], schedule:['schedule','handoff'], handoff:['handoff','checklist']});
+    clock:['clockin'], timesheets:['clockin','schedule'], payperiod:['clockin','hiring'], schedule:['schedule','handoff'], handoff:['handoff','checklist']});
   B.learnAt.receiving = ['checkin', 'shrink', 'allin'];
   // ---------- "Growing the store": rewards, team voice, events, skills (same fields) ----------
   B.chapters.push(['store', 'Growing the store', 'Regulars, your team\'s ideas, events and new skills: what keeps a small store alive for years.']);

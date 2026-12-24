@@ -58,6 +58,7 @@ mobile/ios/
 !app/opps-data.js
 !app/papers-data.js
 !app/papers.js
+!app/payperiod.js
 !app/payroll.js
 !app/phone.js
 !app/receiptread.js
