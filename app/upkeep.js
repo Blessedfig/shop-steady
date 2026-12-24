@@ -157,8 +157,16 @@
   A.knowFor = task => (own && own(task)) || A.upkeepFor(task);
 
   // Today's checklist: one line when upkeep is due (shifts.js shows it under the steps)
-  A.upkeepDueLine = () => { if (!A.viewOn || !A.viewOn('upkeep')) return null; const n = dueList().length; if (!n) return null;
-    return h('p', {class:'small up-dueline'}, h('a', {href:'#/upkeep'}, '🧹 Cleaning and upkeep: ' + n + ' thing' + (n > 1 ? 's' : '') + ' due →')); };
+  // Round 56 (zv261, council r119 #13): a first-week closer read smoke alarms and extinguishers (shift lead and owner
+  // jobs) as theirs to do before going home. The checklist line counts only the jobs this person's level does, and says
+  // plainly that the rest are not theirs.
+  const mineTo = t => t.who !== 'pro' && (RANK[t.who] || 1) <= rank();
+  A.upkeepDueLine = () => { if (!A.viewOn || !A.viewOn('upkeep')) return null; const all = dueList(); if (!all.length) return null;
+    const n = isMgr() ? all.length : all.filter(o => mineTo(o.t)).length, rest = all.length - n;
+    const s = k => k + ' thing' + (k > 1 ? 's' : '');
+    return h('p', {class:'small up-dueline'}, n ? h('a', {href:'#/upkeep'}, '🧹 Cleaning and upkeep: ' + s(n) + ' due' + (rest ? ' for you' : '') + ' →')
+      : '🧹 Cleaning and upkeep: ' + s(rest) + ' due for the shift lead or owner.',
+      rest ? h('span', {class:'muted up-notyours'}, (n ? ' · ' + rest + ' more for the shift lead or owner.' : '') + ' Not yours: nothing to do before you leave.') : null); };
 
   if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr() || !A.viewOn || !A.viewOn('upkeep')) return [];
     const safety = dueList().filter(o => o.t.area === 'safety' && o.s.late > 7);

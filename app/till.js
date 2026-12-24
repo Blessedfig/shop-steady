@@ -607,7 +607,8 @@
       h('p', { class: 'small' }, 'Ringing up a sale? ', h('a', { href: '#/ringup' }, 'Step by step on the register ›')),
       words(),
     );
-    if (!trained(me.n) && !(o && o.who === me.n)) {
+    // Round 56 (zv259, council r119 #12): managers and owners are not asked to take the cash training.
+    if (!trained(me.n) && !(o && o.who === me.n) && !isMgr()) {
       v.append(
         h(
           'div',
@@ -615,6 +616,63 @@
           h('h2', null, 'Cash training first'),
           h('p', null, 'Before you run the register, take the short cash training (about 5 minutes).'),
           h('a', { class: 'btn', href: '#/cashtrain' }, 'Start cash training'),
+          // Round 56 (zv262, council r119 #12): opening alone with no time for the training had no way forward. This
+          // only leads to the rest of the opening list and to the owner, never to handling cash untrained.
+          h(
+            'details',
+            { class: 'tillopen', open: new Date().getHours() < 14 || null },
+            h('summary', null, 'Opening up right now, with no time for the training?'),
+            h(
+              'ol',
+              { class: 'small' },
+              h(
+                'li',
+                null,
+                "Leave the cash drawer closed. Don't count it and don't take cash until you've done the training.",
+              ),
+              h(
+                'li',
+                null,
+                'Do the rest of the opening steps: ',
+                h('a', { href: '#/checklists' }, 'Opening checklist ›'),
+              ),
+              h(
+                'li',
+                null,
+                "Text the owner that you're open and haven't done the cash training yet. They tell you what to do about cash today: ",
+                A.viewOn && A.viewOn('needowner')
+                  ? h(
+                      'a',
+                      {
+                        href: '#/needowner',
+                        class: 'tillopen-ask',
+                        onclick: () => {
+                          try {
+                            localStorage.setItem(
+                              'ss-needowner-draft:' + A.me(),
+                              JSON.stringify({
+                                q: "I'm opening and haven't done the cash training yet, so I'm leaving the cash drawer closed. What should I do about cash today?",
+                                urg: true,
+                                at: Date.now(),
+                                app: true,
+                              }),
+                            );
+                          } catch (e) {}
+                        },
+                      },
+                      'I need the owner ›',
+                    )
+                  : 'call or text them',
+              ),
+              h(
+                'li',
+                null,
+                'Have 5 minutes later? ',
+                h('a', { href: '#/cashtrain' }, 'Take the cash training ›'),
+                ', then count the drawer in.',
+              ),
+            ),
+          ),
           // Round 25 (zv132, zv134, council r45): the lock landed at closing time with nothing else to do, and an
           // upset customer about change had no way in from here.
           h(
@@ -2047,6 +2105,26 @@
   A.tillLateSteps = () => {
     const ss = (T().sessions || []).filter(x => x.closeAt);
     return lateText(ss[ss.length - 1]);
+  };
+  // Round 56 (zv261, council r119 #12): the money steps came at closing. Right after clock-in the clock card says the next
+  // one: count the drawer in, with the cash training first when it isn't done (managers and owners skip the training).
+  A.tillNext = (who, tier) => {
+    const o = openSession(),
+      st = T();
+    if (o) return null;
+    const href = trained(who) || trained(A.me()) || MGR.includes(tier) ? '#/till' : '#/cashtrain'; // team name or login name
+    return h(
+      'p',
+      { class: 'tillnext' },
+      h('b', null, 'Next: '),
+      h(
+        'a',
+        { href },
+        href === '#/till'
+          ? 'count your drawer in (' + money(st.float) + ') ›'
+          : 'take the cash training (about 5 minutes), then count your drawer in (' + money(st.float) + ') ›',
+      ),
+    );
   };
   A.tillCard = who => {
     const o = openSession(),
