@@ -178,7 +178,7 @@
           rows:[['good','more sales for each extra Yelp star, at independent restaurants',9]],
           note:'Chains saw no change: people already know what they\'ll get. Luca 2016, Seattle restaurants.',
           src:[['HBS Working Knowledge: The Yelp factor','https://www.library.hbs.edu/working-knowledge/the-yelp-factor-are-consumer-reviews-good-for-business']]},
-        learn:'June\'s rule: answer every review calmly and ask happy customers for one, because stars count most for independents.', step:4}]},
+        learn:'June\'s rule: answer every review calmly and ask customers for an honest one, because stars count most for independents.', step:4}]},
     'lesson:pivot': {ep:'The Puzzle Wall', trope:'Throwing good money after bad', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-pivot-1',
         feel:{sam:'stubborn: arms wrapped around a tall stack of puzzle boxes', augustus:'deadpan: leaning on his cane, eyebrows raised'},
@@ -306,7 +306,7 @@
     now:'People in town search "bookstore near me" before they ever walk in. Your Google listing and its reviews are the front window most of them see first.',
     tip:'When a customer thanks you, ask for a Google review right then. Answer every review, good or bad, within a week.',
     short:['Google ranks local results by how well you match the search, how close you are, and how well known you are, which includes how many reviews you have and your rating. A verified, complete listing with current hours and photos shows up more often. You can\'t pay for a better spot.',
-      'Asking is allowed; buying is not. Ask every happy customer for an honest review. Never offer a discount or gift only for a good review, never write your own, and staff who review the store must say they work here. That is federal law since 2024.'],
+      'Asking is allowed; buying is not. Ask every customer the same way for an honest review, happy or not. Never offer a discount or gift only for a good review, never write your own, and staff who review the store must say they work here. That is federal law since 2024.'],
     steps:['Claim and verify your Google Business Profile (business.google.com).',
       'Fill in everything: category, regular and holiday hours, and photos of the store and shelves.',
       'When a customer says thanks, ask: "Would you mind putting that in a Google review?"',
@@ -358,7 +358,7 @@
     'lesson:skills': {exec:['One skill at a time.','Do it once with a lead.','Ask for the sign-off.'],
       simple:[{t:'Open What I can do.'},{t:'Look at your next skill.'},{t:'Do it with a lead watching.'},{t:'Ask the lead to sign it off.'}]}
 ,
-    'lesson:reviews': {exec:['Verified, complete Google listing.','Ask happy customers for a review.','Answer every review within a week.','Never pay or reward for good reviews.'],
+    'lesson:reviews': {exec:['Verified, complete Google listing.','Ask every customer for an honest review.','Answer every review within a week.','Never pay or reward for good reviews.'],
       simple:[{t:'Open your Google Business Profile.'},{t:'Check hours, holiday hours and photos.'},{t:'When someone thanks you, ask for a review.'},{t:'Answer each new review.'}]},
     'lesson:pivot': {exec:['Look at the numbers.','Pick the one part that isn\'t working.','Test a change with a deadline.','Decide on the date, and write down why.'],
       simple:[{t:'Open How you compare.'},{t:'Write the one part that isn\'t working.'},{t:'Write what you will try, and for how long.'},{t:'Put the check date on the calendar.'},{t:'On that date, keep it, fix it or drop it.'}]}

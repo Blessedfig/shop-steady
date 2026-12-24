@@ -37,6 +37,7 @@ mobile/ios/
 !app/compare.js
 !app/count.js
 !app/counter-data.js
+!app/counter-rules-data.js
 !app/cues-data.js
 !app/decide.js
 !app/events.js

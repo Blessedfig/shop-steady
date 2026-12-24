@@ -147,14 +147,16 @@
   // the lesson as plain text, for the "Ask about this" assistant
   function lessonText(l){
     const st = o => typeof o === 'string' ? o : o.t;
-    return [l.now, ...(l.short || []), 'Steps:', ...(l.steps || []).map((o, i) => (i+1)+'. '+st(o)), ...(l.counter || []).map(([w, i]) => 'When to break this rule: '+w+' Instead: '+i), ...(l.numbers || []).map(([k, v]) => k+': '+v),
+    return [l.now, ...(l.short || []), 'Steps:', ...(l.steps || []).map((o, i) => (i+1)+'. '+st(o)), l.firm ? 'Never break this part: '+l.firm : '', ...(l.counter || []).map(([w, i]) => 'When to break this rule: '+w+' Instead: '+i), ...(l.numbers || []).map(([k, v]) => k+': '+v),
       l.pro ? 'When to get a professional: '+l.pro : '', ...(l.unsure || []).map(x => 'Not confirmed: '+x),
       ...(l.deep || []).map(d => d.t+': '+(d.p || []).join(' ')+(d.list ? ' '+d.list.join('; ') : ''))].filter(Boolean).join('\n'); }
   // The gem: a lesson's own one-liner if it has one, else the first sentence of its 30-second version.
   function gemOf(l){ if (l.gem) return l.gem; const t = (l.short || [])[0] || l.now || ''; const m = t.match(/^.*?[.!?](\s|$)/); return (m ? m[0] : t).trim(); }
-  // The counter-rule (choose-data.js): when this lesson's rule is wrong, and what to do instead. Always open.
+  // The counter-rule (counter-rules-data.js): when this lesson's rule is wrong, and what to do instead. Always open.
+  // The firm part (law, safety, honesty) comes first, so nobody reads the card as leave to break that.
   function counterCard(l){
-    return h('div',{class:'card bas-counter'}, h('h2',null,'When to break this rule'),
+    return h('div',{class:'card bas-counter'}, h('h2',null, l.firm ? 'When to do it differently' : 'When to break this rule'),
+      l.firm && h('p',{class:'bas-firm'}, h('b',null,'This part never bends: '), l.firm),
       h('dl',null, l.counter.map(([when, instead]) => [h('dt',null, when), h('dd',null, h('b',null,'Instead: '), instead)]).flat())); }
   function lessonBody(l){
     const out = h('div',{class:'bas-lesson grid'});
@@ -162,7 +164,7 @@
     const key = 'lesson:'+l.id, sw = A.learnSwitch && A.learnSwitch(key, () => A.route());
     if (sw) out.append(sw);
     if (A.learnSimpleOn && A.learnSimpleOn(key) && myRank() >= (RANK[l.who] || 3)){
-      out.append(A.learnSimple(key, l.t, k => { doneOf(l.id)[k] = true; A.save(true); }), A.learnEnd(key, l.t, () => lessonText(l)));
+      out.append(A.learnSimple(key, l.t, k => { doneOf(l.id)[k] = true; A.save(true); }), l.counter ? counterCard(l) : '', A.learnEnd(key, l.t, () => lessonText(l)));
       return out; }
     // Gem first (Christian, Dec 6): the point in one line, the steps, one comic strip. Everything else, every bit of
     // the depth, sits one tap below under "Tell me more"; nothing is cut.

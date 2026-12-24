@@ -84,6 +84,7 @@
     'setup-learn-data.js',
     'stock-data.js',
     'choose-data.js',
+    'counter-rules-data.js',
     'basics.js',
     'learn-data.js',
     'learnkit.js',

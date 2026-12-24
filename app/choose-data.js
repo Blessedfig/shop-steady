@@ -2,8 +2,8 @@
 // "for every rule, I would almost do a counter rule when it's not okay, when it's time to not do that one plan. Like an
 // alternative"). Same lesson fields as shift-data.js, plus:
 //   counter  [[when the rule is wrong, what to do instead], ...]   basics.js shows it open, right under the steps, so
-//            nobody learns the rule without its limits. Any lesson can carry one; COUNTERS below adds them to lessons
-//            written elsewhere.
+//            nobody learns the rule without its limits. Any lesson can carry one; counter-rules-data.js adds them to
+//            the lessons written elsewhere.
 // Loads after the other lesson files, because it adds to their lessons and screens.
 (function(){
   const B = window.SSBasicsData; if (!B) return;
@@ -63,13 +63,6 @@
   const S = {strong:'Strong evidence', some:'Some evidence'};
   Object.entries(L).forEach(([k, l]) => { l.id = k; l.checked = CHECKED; l.sources = l.ev.map(e => e[2]);
     l.deep.push({t:'The research behind it', list:l.ev.map(([f, who, , st]) => f+' ('+who+'; '+S[st].toLowerCase()+')')}); B.lessons[k] = l; });
-
-  // Counter-rules for lessons written in other files.
-  const COUNTERS = {
-    pivot:[['One bad week, or one angry customer.', 'Wait for the check date. One week is noise.'],
-      ['The bills can\'t wait for the test to finish.', 'Skip the test. Call the lender, the landlord and the free SBDC advisor this week.']]
-  };
-  Object.entries(COUNTERS).forEach(([k, c]) => { if (B.lessons[k]) B.lessons[k].counter = c; });
 
   // Quick tips and simple steps (learnkit.js; learn-data.js merges these in).
   Object.assign(window.SSShiftLearn = window.SSShiftLearn || {}, {

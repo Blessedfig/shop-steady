@@ -1042,6 +1042,7 @@ li.right{font-weight:600;color:var(--pine)}
 .grid[hidden]{display:none}
 /* lesson gem (Dec 6): the point in one line, the steps, then "Tell me more" */
 .bas-counter{border-left:5px solid var(--mustard)}
+.bas-counter .bas-firm{background:var(--amber-soft);border-radius:10px;padding:.6rem .75rem;margin:.6rem 0 0}
 .bas-counter dl{margin:0}
 .bas-counter dt{font-weight:600;margin-top:.7rem}
 .bas-counter dd{margin:.15rem 0 0}

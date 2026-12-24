@@ -41,6 +41,22 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id + ': fits a phone');
     await page.screenshot({ path: path.join(OUT, 'choose-' + id + '.png'), fullPage: true });
   }
+
+  // counter-rules-data.js gives every other lesson one
+  const c = await page.evaluate(() => { const words = s => s.trim().split(/\s+/).length, all = Object.values(window.SSBasicsData.lessons);
+    return { total: all.length, none: all.filter(l => !(l.counter && l.counter.length)).map(l => l.id),
+      bad: all.filter(l => (l.counter || []).some(p => p.length !== 2 || !p[0] || !p[1] || words(p[0]) > 18 || words(p[1]) > 32 || /\u2014/.test(p.join(''))) || (l.firm && /\u2014/.test(l.firm))).map(l => l.id),
+      safety: ['chemicals', 'adult18', 'salestax', 'emergplan', 'shooter', 'caught'].filter(i => !window.SSBasicsData.lessons[i].firm) }; });
+  ok(!c.none.length, 'all ' + c.total + ' lessons carry a counter-rule ' + c.none.join(' '));
+  ok(!c.bad.length, 'every counter-rule is short and has something to do instead ' + c.bad.join(' '));
+  ok(!c.safety.length, 'law and safety lessons name the part that never bends ' + c.safety.join(' '));
+  for (const id of ['chemicals', 'disclose', 'cash']) {
+    await view('owner', '#/lesson/' + id);
+    ok(await page.locator('.bas-counter .bas-firm').isVisible(), id + ': the firm part shows on the card');
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id + ': fits a phone');
+    await page.locator('.bas-counter').screenshot({ path: path.join(OUT, 'counter-' + id + '.png') });
+  }
+  await page.evaluate(() => { const l = window.SSBasicsData.lessons.structure; l.counter = l.firm = undefined; });
   await view('owner', '#/lesson/structure');
   ok(await page.locator('.bas-counter').count() === 0, 'a lesson without one shows no empty card');
 
