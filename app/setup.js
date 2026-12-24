@@ -249,7 +249,7 @@
       ),
     );
 
-    // Your data is yours: one file with everything this device holds for every location (a backup you control,
+    // Your data is yours: one file with everything the store has saved (takeout.js) (a backup you control,
     // and the way to leave at any time). Settings for this device only (which role you're viewing as) are left out.
     const LOCAL_ONLY = [
       'tier',
@@ -263,6 +263,7 @@
       'cover',
       'lastExport',
     ];
+    const says = h('p', { class: 'small', role: 'status' });
     v.append(
       h(
         'div',
@@ -271,12 +272,12 @@
         h(
           'p',
           { class: 'small muted' },
-          'One file with your schedules, time clock, checklists, customers, special orders, vendors, receiving, cash logs, expenses, events and notes. Keep it with your backups. It is yours if you ever stop using Downtown Stube.',
+          'One file with every record the store has saved, plus photos, receipts, business papers and other uploads. Passwords, PINs and the keys to other services are left out. Do it on a computer if you can: it may be large. It is yours if you ever stop using Downtown Stube.',
         ),
         h(
           'p',
           { class: 'small muted' },
-          "It holds staff and customer details, so store it somewhere private, like an encrypted drive or your password manager's file vault.",
+          "It holds staff and customer details and your business papers, so store it somewhere private, like an encrypted drive or your password manager's file vault.",
         ),
         h(
           'div',
@@ -286,28 +287,54 @@
             {
               class: 'btn ghost',
               type: 'button',
-              onclick: () => {
-                const out = {};
+              onclick: async e => {
+                const btn = e.currentTarget,
+                  out = {};
                 Object.keys(S())
                   .filter(k => !LOCAL_ONLY.includes(k))
                   .forEach(k => (out[k] = S()[k]));
-                A.download(
-                  'downtown-stube-data-' + A.isoDay(new Date()) + '.json',
-                  'application/json',
-                  JSON.stringify(
-                    { app: 'Downtown Stube', exported: new Date().toISOString(), by: A.me(), data: out },
-                    null,
-                    1,
-                  ),
-                );
-                S().lastExport = new Date().toISOString();
-                A.save(true);
-                A.route();
+                btn.disabled = true;
+                try {
+                  const r = await window.SSTakeout.build({
+                    sb: A.demo ? null : A.sb,
+                    state: out,
+                    by: A.me(),
+                    say: t => (says.textContent = t),
+                  });
+                  const a = h('a', {
+                    href: URL.createObjectURL(r.blob),
+                    download: 'downtown-stube-data-' + A.isoDay(new Date()) + '.zip',
+                  });
+                  document.body.append(a);
+                  a.click();
+                  setTimeout(() => {
+                    URL.revokeObjectURL(a.href);
+                    a.remove();
+                  }, 60000);
+                  if (r.missing.length) {
+                    says.textContent =
+                      'Downloaded, but not complete: ' +
+                      r.missing.length +
+                      (r.missing.length > 1 ? ' parts' : ' part') +
+                      ' would not download. READ-ME.txt in the file names them. Try again on a good connection.';
+                    return;
+                  }
+                  S().lastExport = new Date().toISOString();
+                  A.save(true);
+                  toast('Downloaded everything');
+                  A.route();
+                } catch (err) {
+                  says.textContent =
+                    'That did not work: ' + ((err && err.message) || err) + '. Nothing was downloaded.';
+                } finally {
+                  btn.disabled = false;
+                }
               },
             },
-            'Download all data (.json)',
+            'Download everything (.zip)',
           ),
         ),
+        says,
         S().lastExport
           ? h('p', { class: 'small' }, 'Last downloaded on this device: ' + A.fmtTime(S().lastExport))
           : h('p', { class: 'small' }, 'Not downloaded on this device yet. Once a month is a good habit.'),

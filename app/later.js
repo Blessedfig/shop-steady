@@ -6,6 +6,7 @@
     'scan.js',
     'inventory.js',
     'receiptread.js',
+    'takeout.js',
     'setup.js',
     'start.js',
     'biztypes.js',

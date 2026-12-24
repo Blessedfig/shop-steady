@@ -263,7 +263,7 @@
     backupsOk().then(ok => { if (ok !== false) return;
       slot.replaceWith(h('div',{class:'card soft early',role:'note'},
         h('p',null, h('b',null,'Early access: '), 'nightly backups aren\'t running yet, so keep your own copy of '+(what || 'this')+'.'),
-        h('p',{class:'small'}, 'Download the file each time you finish, and keep it with your records. A copy of everything: Settings > Setup > Download all data. Once backups run, this note goes away. ',
+        h('p',{class:'small'}, 'Download the file each time you finish, and keep it with your records. A copy of everything: Settings > Setup > Download everything. Once backups run, this note goes away. ',
           h('a',{href:'#/safety'},'Set up backups ›')))); });
   };
   A.backupNoteReset = () => { bk = null; };

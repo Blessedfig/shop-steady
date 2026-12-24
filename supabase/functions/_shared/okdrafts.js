@@ -21,6 +21,28 @@ const DR = (() => { const window = undefined; const module = {exports:{}}; const
   const SCAM =
     /(bank|payment|remittance|ach|routing|account) (details?|information|info|instructions?|number)\b.{0,40}\b(changed|updated|new|different)|\b(new|updated|changed) (bank|payment|ach|remittance|routing) (?!terms|options|methods|plan)|gift cards?\b.{0,60}\b(code|buy|purchase|send)|\bwire (transfer|the)|verify your (account|identity|password)|\b(your|the) password\b|account (will be|has been) (suspended|closed|locked)/i;
 
+  // The everyday wordings the line above missed ("Our bank has changed, please use the account below"): any words about
+  // where money goes next to any word for a change, in one sentence and either order; or being told to pay a new place.
+  // Too careful is fine: the answer is only ever "call them first". Payment terms and bank holidays are not a change of bank.
+  const MOVED = (() => {
+    const place =
+        '(?:banks?\\b(?!\\s+holiday)|banking|remit(?:tance)?(?:[- ]to)?|routing|iban|swift code|beneficiary|direct deposit|(?:wire|ach|payment|billing) (?:details?|info(?:rmation)?|instructions?|address)|where (?:you |to )(?:pay|send))',
+      change =
+        '(?:chang(?:e|ed|es|ing)|updat(?:e|ed|es|ing)|new|different|switch(?:ed|ing)?|mov(?:ed|ing)|replac(?:e|ed|es|ing)|no longer|closed|frozen)',
+      gap = '[^.?!]{0,60}?';
+    return new RegExp(
+      [
+        '\\b' + place + gap + '\\b' + change + '\\b',
+        '\\b' + change + '\\b' + gap + '\\b' + place,
+        // "pay into this account instead", "send payment to the following account", "use the account below"
+        '\\b(?:pay|payments?|remit|send|transfer|deposit|use|wire)\\b' +
+          gap +
+          '\\b(?:the|this|our|a|that) (?:(?:new|following|other|different|attached|updated) (?:bank )?account|(?:bank )?account (?:below|attached|listed|above|instead|here))',
+      ].join('|'),
+      'i',
+    );
+  })();
+
   // [key, what it matches, what to call it, the answer, what to do before sending]
   const ASKS = [
     [
@@ -98,7 +120,7 @@ const DR = (() => { const window = undefined; const module = {exports:{}}; const
 
   function asks(m) {
     const text = flat((m.subject || '') + '. ' + (m.body || ''));
-    if (SCAM.test(text)) return { scam: true, kinds: [], wants: true };
+    if (SCAM.test(text) || MOVED.test(text)) return { scam: true, kinds: [], wants: true };
     if (ROBOT.test(m.sender || '')) return { scam: false, kinds: [], wants: false };
     const wants = WANTS.test(text);
     const kinds = ASKS.filter(a => a[1].test(text)).map(a => a[0]);

@@ -82,6 +82,7 @@ mobile/ios/
 !app/ripple.js
 !app/scan.js
 !app/setup.js
+!app/takeout.js
 !app/shelf.js
 !app/skills.js
 !app/space.js
@@ -153,6 +154,7 @@ mobile/ios/
 !supabase/functions/claude-nightly/reply.mjs
 !tests/claude-nightly-fn-test.mjs
 !tests/okdrafts-test.mjs
+!tests/takeout-test.js
 !tests/phone-line-fn-test.mjs
 !tests/phone-line-test.mjs
 !tests/product-fix-fn-test.mjs

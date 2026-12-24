@@ -36,10 +36,32 @@ for (const s of [
   'Please verify your account password here',
   'Can you buy gift cards and send me the codes?',
   'Please use the updated remittance information attached for invoice 12',
+  'Our bank has changed, please use the account below.',
+  'We have updated our bank details',
+  'Please note our new banking information for all future payments',
+  "We've switched banks. Kindly remit to the account attached.",
+  'Kindly send payment to the following account going forward',
+  'Our old account is under audit, so please pay into this account instead',
+  'We no longer take checks. Please pay by ACH to the account listed below',
+  'Please update my direct deposit before Friday',
+  'Our remit-to address has changed',
+  'The beneficiary on our invoices is different this month',
 ]) {
   const x = DR.reply(mail(s), store);
   assert.ok(x.scam && x.text === '' && !x.known, s);
 }
+for (const s of [
+  'What payment terms would you like?',
+  'Our payment terms are net 30. Would you like to set that up?',
+  'We are closed Monday for the bank holiday. Our new catalog is out Tuesday.',
+  'We take ACH, credit card or check. Which do you prefer?',
+  'Your new account is open! Can you send your resale certificate?',
+  'We have updated our shipping details. Can you confirm your address?',
+  'Your order is on backorder. A new date is below.',
+  'Can you use the attached form to place a new order?',
+])
+  assert.equal(DR.asks(mail(s)).scam, false, s);
+ok('ordinary supplier mail is not called a scam');
 ok('changed bank details, sign-ins and gift cards are never answered');
 
 const p = DR.parsePaste(
