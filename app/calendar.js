@@ -1,6 +1,7 @@
 // Store calendar: what is coming up at this store (events, visits, deliveries and rep visits, closed days, meetings,
 // deadlines), on the owner's Today and in one list for everyone.
-//   #/calendar  everyone sees it; shift leads and up add, change and remove. Import a .ics file from Google, Apple or
+//   #/calendar       the master calendar (plancal.js), which reads this list along with everything else
+//   #/calendar/list  everyone sees it; shift leads and up add, change and remove. Import a .ics file from Google, Apple or
 //               Outlook calendar. Each item goes to a phone calendar (.ics or Google link).
 // Ties in: past events turn into a logged event (Grow > Events, the community impact report) in one tap, and an item
 // marked "ask the team to post about it" shows as a quest for staff (quests.js) the week before.
@@ -380,6 +381,8 @@
     return wrap;
   }
   function view(v) {
+    if (A.masterCalendar && A.param() !== 'list') return A.masterCalendar(v); // the master calendar (plancal.js)
+    if (A.masterCalendar) v.append(h('a', { class: 'small', href: '#/calendar' }, '‹ Master calendar'));
     v.append(
       head(
         'Today · ' + A.site().name,
