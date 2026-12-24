@@ -67,6 +67,13 @@
     const p = d.id && team().find(x => x.id === d.id && !over(x));
     return p ? {p} : {msg:'That PIN did not match.'+(d.left && d.left < 3 ? ' '+d.left+' tries left before a short lockout.' : ' Try again.')};
   }
+  // Who has a PIN: ids, or null when it can't be checked (offline).
+  async function pinIds(){
+    if (!onServer()) return team().filter(p => p.pinHash && !p.left).map(p => p.id);
+    try { const r = await A.sb.rpc('pins_set', {p_site:S().site}); return r.error ? null : r.data || []; } catch(e){ return null; }
+  }
+  // The signed-in login is a manager or the owner (not just a "View as" level).
+  const realMgr = () => onServer() && MGR.includes(A.myRole) && isMgr();
   function seedShifts(site, team){
     const out = [], w0 = weekStart(isoDay(new Date()));
     const people = team.filter(p => p.tier !== 'owner');
@@ -195,6 +202,9 @@
   let clockTapAt = 0; const tapOnce = () => { if (Date.now() - clockTapAt < 2500) return false; clockTapAt = Date.now(); return true; };
   const helpNew = () => !(A.helpLevel && A.helpLevel() === 'expert');
   const WHY_CLOCK = 'The clock is your pay. Every minute you tap in is a minute you get paid for, with nobody\'s memory involved.';
+  const fixBtn = () => h('button',{class:'linkbtn timefixlink',type:'button',onclick:() => { try { localStorage.setItem('ss-needowner-draft:'+A.me(), JSON.stringify({q:A.startFixText ? A.startFixText('') : 'I forgot to clock in today.', urg:false, at:Date.now(), app:true})); } catch(e){} location.hash = '#/needowner'; }}, 'Forgot to clock in, or clocked in late? Ask the owner or a manager to fix my time');
+  // Wave 2 (zv270): on a device that asks for PINs, Home kept no way to the time fix. One line under the clock button.
+  A.sharedClockLine = () => sharedDevice() && A.VIEWS.clock && A.viewOn('kiosk') ? h('p',{class:'small sharedfix'}, fixBtn()) : null;
   // The card: where you stand and one big button. big = the Clock screen; otherwise the compact card on Today.
   function myClockCard(big){
     if (!myClockOn()) return null;
@@ -221,16 +231,41 @@
     const doneFix = (A.knowMine ? A.knowMine() : []).filter(a => /^TIME FIX:/.test(a.q || '') && a.done && String(a.at || a.doneAt || '').slice(0, 10) === today());
     if (waitFix.length) card.append(h('p',{class:'timefixwait',role:'status'}, h('span',{class:'chip amber'},'Waiting for the owner'), ' Time fix sent: ', waitFix[0].q.replace(/^TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), ' Your hours here stay as they are until the owner fixes the time.'));
     else if (doneFix.length) card.append(h('p',{class:'timefixwait',role:'status'}, h('span',{class:'chip'},'Owner answered'), ' Your time fix was answered. ', h('a',{href:'#/knowhow'},'See the answer ›')));
-    if (!waitFix.length) card.append(h('p',{class:'small'}, h('button',{class:'linkbtn timefixlink',type:'button',onclick:() => { try { localStorage.setItem('ss-needowner-draft:'+A.me(), JSON.stringify({q:A.startFixText ? A.startFixText('') : 'I forgot to clock in today.', urg:false, at:Date.now(), app:true})); } catch(e){} location.hash = '#/needowner'; }}, 'Forgot to clock in, or clocked in late? Ask the owner or a manager to fix my time')));
+    if (!waitFix.length) card.append(h('p',{class:'small'}, fixBtn()));
     if (helpNew()) card.append(h('p',{class:'small muted'}, WHY_CLOCK+' Tap when you start working, not when you walk in.'));
     else card.append(h('details',{class:'small'}, h('summary',null,'Why this matters'), h('p',{class:'muted'}, WHY_CLOCK)));
-    card.append(h('button',{class:'linkbtn small',type:'button',onclick:()=>{
-      if (!confirm('Is this a shared tablet or someone else\'s phone? It will ask for a PIN from now on, on this device only. It also signs out after 12 hours without use.')) return;
+    // Wave 2 (zv270, council r120 #16): a clerk turned PINs on with nobody holding one, and then no one could clock in or
+    // turn it off. Only a manager or the owner turns it on, and only once someone has a PIN.
+    if (!isMgr()){ card.append(h('p',{class:'small muted'},'Shared tablet? A manager or the owner can turn on PINs for it.')); return card; }
+    card.append(h('button',{class:'linkbtn small sharedon',type:'button',onclick:async ()=>{
+      const ids = await pinIds(), all = team().filter(p => !p.left);
+      if (!ids) return toast('Could not check who has a PIN. Try again when the device is online.');
+      const n = all.filter(p => ids.includes(p.id)).length;
+      if (!n) return A.undoToast('Nobody has a PIN yet, so nobody could clock in here. First set PINs on the Team screen: tap a name, then type a PIN for them.', () => { location.hash = '#/team'; }, 15000, 'Open Team');
+      if (!confirm(n+' of '+all.length+' people have a PIN. Is this a shared tablet or someone else\'s phone? It will ask for a PIN from now on, on this device only. It also signs out after 12 hours without use.')) return;
       setShared(true); A.route();
       // Round 30 (zv154): one tap with no way back took Clock out away from a volunteer. Undo right here, and a real off switch on Sign-in safety.
-      A.undoToast('This device now asks for a PIN to clock in or out, and signs out after 12 hours without use. Your own phone or computer? Undo now (15 seconds, on this page). Later, turning it off takes a manager\'s or the owner\'s PIN.', () => { setShared(false); A.route(); }, 15000, 'Undo'); }}, 'Shared tablet? Turn on PINs for this device'));
+      A.undoToast('This device now asks for a PIN to clock in or out, and signs out after 12 hours without use. Your own phone or computer? Undo now (15 seconds, on this page). Later, a manager or the owner turns it off (Sign-in safety).', () => { setShared(false); A.route(); }, 15000, 'Undo'); }}, 'Shared tablet? Turn on PINs for this device'));
     return card;
   }
+  // Wave 2 (zv270, council r120 #16): with PINs on, My schedule and pay, My questions and Saved by you today opened with
+  // no PIN and showed the signed-in person's pay. They now wait for that person's PIN (or a manager's), for 2 minutes.
+  let mineUntil = 0;
+  A.pinGate = what => {
+    if (!sharedDevice() || Date.now() < mineUntil) return null;
+    const box = h('div',{class:'card soft pingate'}, h('h2',null,'🔒 '+what),
+      h('p',null,'This device is a shared tablet, so this opens with your PIN. That keeps your pay and notes away from the next person.'));
+    const go = h('button',{class:'btn',type:'button',onclick:() => {
+      go.replaceWith(pinPad(async pin => {
+        await ensure(); const {p, msg} = await findByPin(pin);
+        if (!p) return toast(msg);
+        const me = mePerson();
+        if (!MGR.includes(p.tier) && (!me || p.id !== me.id)) return toast('That PIN is someone else\'s. This shows the things of the person signed in here.');
+        mineUntil = Date.now() + 120000; A.route();
+      }, 'Enter your PIN')); }}, 'Show it (PIN)');
+    box.append(go, h('p',{class:'small muted'},'No PIN? Ask a manager to set one on the Team screen, or open this on your own phone.'));
+    return box;
+  };
   // Quick start (start.js): add a person in one step, PIN and own-phone link included. Returns 'ok' or what to fix.
   A.teamAdd = async ({n, tier, pin, email, rate, login}) => {
     await ensure();
@@ -256,10 +291,17 @@
   // Round 32 (zv162, zv160; council r69): anyone could turn a shared tablet's PINs off in one tap, and the switch said
   // "my own phone", which a store laptop isn't. Now it takes a manager's or the owner's PIN every time (a signed-in
   // session may be left open on a shared device); no PIN at hand goes to the owner, already written.
+  // Wave 2 (zv270, council r120 #16): a way out is always there. A signed-in manager or owner turns it off with one
+  // confirm, and so does anyone while no manager or owner has a PIN (the same as Leave store mode).
   A.pinOff = async after => {
+    await ensure();
+    const ids = await pinIds(), noMgrPin = !!ids && !team().some(p => MGR.includes(p.tier) && ids.includes(p.id));
+    if (realMgr() || noMgrPin){
+      if (!confirm(noMgrPin && !realMgr() ? 'No manager or owner has a PIN yet. Stop asking for a PIN on this device?' : 'Stop asking for a PIN on this device?')) return;
+      setShared(false); toast('This device stops asking for a PIN. Clock in and out with one tap again.'); if (after) after(); else A.route(); return;
+    }
     const pin = prompt('To stop asking for a PIN on this device, a manager or the owner types their PIN:');
     if (pin == null) return;
-    await ensure();
     const {p, msg} = pin.trim() ? await findByPin(pin.trim()) : {msg:'No PIN typed.'};
     if (!p || !/^(manager|owner)$/.test(p.tier || '')){
       toast(p ? 'That PIN isn\'t a manager\'s or the owner\'s. Ask the owner (I need the owner) to turn it off.' : msg+' Ask the owner (I need the owner) to turn it off.');
@@ -381,6 +423,7 @@
 
   function schedule(v){
     v.append(head('Shifts · '+A.site().name, 'Schedule', isMgr() ? 'Plan the week. Staff see their own shifts on their phones.' : 'Your upcoming shifts.'));
+    const gate = A.pinGate('Your schedule and pay'); if (gate){ v.append(gate); return; }
     ensure().then(() => {
       const cover = A.param && A.param() === 'cover', wk = (cover ? null : schedWk) || weekStart(isoDay(new Date()));
       if (cover) schedWk = null;
@@ -856,8 +899,12 @@
           S().kioskWho = {n:p.n, id:p.id, at:Date.now()}; A.save(); A.route();
         }, 'Enter your PIN')));
         // Bot playtest round 2 (Dec 10): "a PIN nobody gave me". Say where it comes from, every time.
-        v.append(h('p',{class:'small'}, h('b',null,'No PIN yet? '), 'Ask the owner or a manager to set one for you now (on the Team screen, under your name). Until then, ask them to clock you in, or tell them the time you started.',
-          h('br'), h('button',{class:'linkbtn nopinstop',type:'button',onclick:() => { try { localStorage.setItem('ss-needowner-draft:'+A.me(), JSON.stringify({q:A.stopFixText ? A.stopFixText() : 'I have no PIN and could not clock out.', urg:false, at:Date.now(), app:true})); } catch(e){} location.hash = '#/needowner'; }}, 'Done for today and no PIN? Send my stop time to the owner')));
+        // Wave 2 (zv270): "No PIN yet?" was plain text. Now a button that opens what to do, with the time fix in it.
+        const help = h('div',{class:'small nopinhelp',id:'nopinhelp',hidden:true},
+          h('p',null,'Ask the owner or a manager to set one for you now (on the Team screen, under your name). Until then, ask them to clock you in, or tell them the time you started.'),
+          h('p',null, fixBtn()));
+        const ask = h('button',{class:'btn ghost sm nopinbtn',type:'button','aria-expanded':'false','aria-controls':'nopinhelp',onclick:() => { help.hidden = !help.hidden; ask.setAttribute('aria-expanded', String(!help.hidden)); }}, 'No PIN yet? What to do');
+        v.append(h('div',{class:'small'}, ask, help, h('p',null, h('button',{class:'linkbtn nopinstop',type:'button',onclick:() => { try { localStorage.setItem('ss-needowner-draft:'+A.me(), JSON.stringify({q:A.stopFixText ? A.stopFixText() : 'I have no PIN and could not clock out.', urg:false, at:Date.now(), app:true})); } catch(e){} location.hash = '#/needowner'; }}, 'Done for today and no PIN? Send my stop time to the owner'))));
         if (once){ if (A.demo) v.append(h('p',{class:'small muted'},'Sample PINs: 1111 or 2222 staff, 3333 manager, 9999 owner.'));
           if (markedShared() && !kioskOn()) v.append(h('p',{class:'small muted pinson'},h('b',null,'PINs are on for this device'),' (it was marked as a shared tablet). ',
             h('button',{class:'linkbtn small',type:'button',onclick:()=>A.pinOff()},'Stop asking for a PIN on this device')));
