@@ -1925,7 +1925,7 @@
     }
     const list = (P.customers[S().site] = P.customers[S().site] || []);
     const nm = (x.name || 'Walk-in (no name)').trim();
-    let c = list.find(y => y.n.toLowerCase() === nm.toLowerCase());
+    let c = A.custMatch(list, nm, x.contact);
     if (!c) {
       c = {
         id: uid(),
@@ -1935,7 +1935,7 @@
         bday: '',
         likes: '',
         consent: false,
-        notes: 'Added from a quick note',
+        notes: ['Added from a quick note', A.custTwinNote(list, nm)].filter(Boolean).join('. '),
         orders: [],
         since: isoDay(new Date()),
       };

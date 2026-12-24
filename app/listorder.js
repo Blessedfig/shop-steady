@@ -2129,7 +2129,7 @@
   }
   function custFor(x) {
     const list = customers();
-    let c = list.find(y => norm(y.n) === norm(x.cust));
+    let c = A.custMatch(list, x.cust, x.contact);
     if (!c && A.peopleData) {
       c = {
         id: uid(),
@@ -2139,7 +2139,7 @@
         bday: '',
         likes: '',
         consent: false,
-        notes: '',
+        notes: A.custTwinNote(list, x.cust),
         orders: [],
         since: today(),
       };

@@ -499,7 +499,7 @@
   const ownFixLine = () => { if (S().tier === 'owner' || !ownFixes().length) return null;
     // Wave 6 (zv302 #5): "It went to the owner and Max" when Max sent it. A login name and a team name can differ
     // ("Max", "Max Ruiz"), so the first name is compared too.
-    const first = x => String(x || '').replace(/ \(sample\)$/, '').split(' ')[0].toLowerCase(), mine = p => p.n === me() || first(p.n) === first(me()) || (A.myPay && p.id && p.id === A.myPay.id);
+    const first = x => String(x || '').replace(/ \(sample\)$/, '').split(' ')[0].toLowerCase(), mine = p => A.samePerson(p.n, me()) || (A.myPay && p.id && p.id === A.myPay.id);
     const others = (A.teamNow ? A.teamNow() : []).filter(p => p.tier === 'manager' && !mine(p)).map(p => p.n.replace(/ \(sample\)$/, ''));
     return h('p',{class:'small ownfixline'}, h('span',{class:'chip amber'},'Your time fix'), ' It went to the owner'+(others.length ? ' and '+others.join(', ') : '')+'. A manager can\'t OK their own time fix, so it isn\'t in your list.'); };
   const urgentQ = a => /^TODAY: /.test(a.q);

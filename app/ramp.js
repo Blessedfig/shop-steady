@@ -14,7 +14,7 @@
 
   // ---------- what the app can see ----------
   // Training and the till save the full name ("Kayla Berg"); a plan may say "Kayla" (bot playtest Dec 10). Match the first name too.
-  const byName = (o, who) => !!o && (!!o[who] || Object.keys(o).some(k => o[k] && first(k) === first(who)));
+  const byName = (o, who) => !!o && (!!o[who] || Object.keys(o).some(k => o[k] && A.samePerson(k, who)));
   const trained = id => c => byName(((S().training || {}).done || {})[id], c.who);
   const cashOk = c => byName((S().till || {}).trained, c.who);
   // Done when a whole opening (or closing) list was ticked on one day, not one step (round 3: counting the drawer in
@@ -157,7 +157,7 @@
   const first = s => String(s || '').toLowerCase().split(/[ @]/)[0];
   // The plan for the person using the app: their name, or (demo, or a shared tablet with no name) the level being viewed.
   function myPlan(){ const list = plans().filter(p => !p.closed); if (!list.length) return null;
-    const me = first(A.me()); const byName = list.find(p => first(p.who) === me); if (byName) return byName;
+    const byName = list.find(p => A.samePerson(p.who, A.me())); if (byName) return byName;
     if (!A.myRole || A.demo) return list.find(p => p.tier === S().tier) || null;
     return null; }
   // A view this person can open (unlisted screens like #/course/x count when the module is on).
@@ -235,7 +235,7 @@
     try { if (localStorage.getItem(FW())) return null; } catch(e){}
     const p = myPlan(); if (p && !status(p).finished) return null;
     const me = A.me(), c = {who:me}, cash = cashOk(c), fd = trained('frontdesk')(c), site = S().site;
-    const ins = (((S().shifts || {}).punches || {})[site] || []).filter(x => window.SSShifts && first(SSShifts.whoOf(site, x)) === first(me)).map(x => x.in).sort();
+    const ins = (((S().shifts || {}).punches || {})[site] || []).filter(x => window.SSShifts && A.samePerson(SSShifts.whoOf(site, x), me)).map(x => x.in).sort();
     const recent = ins.length && Date.now() - new Date(ins[0]) < 7 * 864e5;
     if (cash && fd && !recent) return null;
     const team = (((S().shifts || {}).team || {})[site] || []).filter(x => !x.left), nm = x => String(x.n || '').replace(' (sample)','').split(' ')[0];
