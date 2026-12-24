@@ -66,6 +66,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const card = page.locator('details.billacct', { hasText: 'Gas and electric' });
   if (!(await card.evaluate(d => d.open))) await card.locator('summary').first().click();
   await card.locator('input[aria-label="Amount you paid"]').fill('612.40');
+  await card.locator('input[name=exp]').uncheck(); // wave 4: logged at once when ticked; unticked, the card offers it later
   await card.locator('button:has-text("I paid this")').click(); await page.waitForTimeout(600);
   const card2 = page.locator('details.billacct', { hasText: 'Gas and electric' });
   ok(/Paid Dec 24(, 2026)? \$612\.40/.test(await card2.locator('summary').first().innerText()), 'the card shows "Paid Dec 24 $612.40" even when closed');

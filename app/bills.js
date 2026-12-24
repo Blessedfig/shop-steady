@@ -542,6 +542,17 @@
           'Sign in and pay on ' + (a.who || 'their site') + ' ↗',
         )
       : null;
+    // Wave 4 (zv280): "I paid this" also logs the expense, ticked unless one that looks the same is already there
+    // (same amount within $1, within 3 days). Card, loan and bank payments are not new expenses (wave 2).
+    const noExp = a.kind === 'card' || a.kind === 'loan' || a.kind === 'bank';
+    const expCat =
+      { utility: 'Utilities', credit: 'Inventory purchases', vendor: 'Inventory purchases' }[a.kind] || 'Other';
+    const sameExp = (x, d) =>
+      (S().exp || []).find(
+        e => e.site === S().site && Math.abs(+e.amt - x) <= 1 && e.date && Math.abs(days(e.date, d)) <= 3,
+      );
+    const alsoExp = noExp ? null : h('input', { type: 'checkbox', name: 'exp', checked: true });
+    const expNote = h('span', { class: 'small muted' });
     const paid = h(
       'form',
       // zv278: the first tap with no amount did nothing and said nothing. No browser bubble: the app says what to do.
@@ -556,8 +567,23 @@
         'aria-label': 'Amount you paid',
       }),
       h('input', { name: 'd', type: 'date', value: today(), 'aria-label': 'Date paid' }),
+      alsoExp ? h('label', { class: 'small' }, alsoExp, ' Also log it as an expense (' + expCat + ')') : null,
+      alsoExp ? expNote : null,
       h('button', { class: 'btn ghost sm', type: 'submit' }, 'I paid this'),
     );
+    const checkSame = () => {
+      if (!alsoExp) return;
+      const f = new FormData(paid),
+        x = +f.get('amt') || 0,
+        m = x > 0 ? sameExp(x, f.get('d') || today()) : null;
+      alsoExp.checked = !m;
+      expNote.textContent = m
+        ? 'Already in Expenses: ' + whole(m.amt) + ' on ' + A.fmtDate(m.date) + ', so it is not logged again.'
+        : '';
+    };
+    paid.addEventListener('input', e => {
+      if (e.target !== alsoExp) checkSame();
+    });
     paid.addEventListener('submit', e => {
       e.preventDefault();
       const f = new FormData(paid),
@@ -568,7 +594,26 @@
         return;
       }
       a.history = a.history || [];
-      a.history.unshift({ d: f.get('d') || today(), amt: x, by: A.me() });
+      const pd = f.get('d') || today(),
+        rec = { d: pd, amt: x, by: A.me() },
+        same = noExp ? null : sameExp(x, pd);
+      let logged = false;
+      if (alsoExp && alsoExp.checked) {
+        const ex = {
+          id: uid(),
+          site: S().site,
+          date: pd,
+          cat: expCat,
+          amt: x,
+          payee: a.who || a.name,
+          note: 'Paid ' + a.name,
+          bill: a.id,
+        };
+        (S().exp = S().exp || []).push(ex);
+        rec.exp = ex.id;
+        logged = true;
+      } else if (same) rec.exp = same.id; // the matching expense is this payment: never offered twice
+      a.history.unshift(rec);
       if (a.balance != null) a.balance = Math.max(0, +a.balance - x);
       if (a.pastDue && x >= +a.pastDue) {
         a.pastDue = 0;
@@ -585,7 +630,10 @@
       syncForecast();
       acctOpen.add(a.id);
       A.save();
-      toast('Logged. The app never pays for you; this just keeps your numbers true.');
+      toast(
+        (logged ? 'Logged, and also logged as an expense ✓.' : 'Logged.') +
+          ' The app never pays for you; this just keeps your numbers true.',
+      );
       A.route();
     });
     const field = (k, label, type, extra) => {
@@ -640,10 +688,8 @@
       : null;
     // zv263: "I paid this" left no mark on the card. Show the last payment, and offer to log it as an expense once.
     const last = (a.history || [])[0];
-    const noExp = a.kind === 'card' || a.kind === 'loan' || a.kind === 'bank';
     const logExp = () => {
-      const cat =
-        { utility: 'Utilities', credit: 'Inventory purchases', vendor: 'Inventory purchases' }[a.kind] || 'Other';
+      const cat = expCat;
       try {
         sessionStorage.setItem(
           'ss-exp-prefill',

@@ -162,8 +162,10 @@
   markDrafts();
   window.addEventListener('hashchange', e => {
     if (/#\/till/.test(e.oldURL || '') && !/#\/till/.test(location.hash)) markDrafts();
+    if (location.hash !== '#/till/out') outJumped = false;
   });
   let closingIn = false; // round 25 (council r45): a count-in made at closing because nobody counted in
+  let outJumped = false; // #/till/out jumps to the count-out once per visit
   let justFinished = null; // the shift just counted out: its result gets the focus once (round 23, zv124)
   const DENOMS = [
     ['b100', 100, '$100 bills'],
@@ -172,10 +174,11 @@
     ['b10', 10, '$10 bills'],
     ['b5', 5, '$5 bills'],
     ['b1', 1, '$1 bills'],
-    ['c25', 0.25, 'Quarters'],
-    ['c10', 0.1, 'Dimes'],
-    ['c5', 0.05, 'Nickels'],
-    ['c1', 0.01, 'Pennies'],
+    // Wave 4 (zv282): "2" typed in Quarters meant $2. Coin boxes say they take a count, and each row shows its dollars.
+    ['c25', 0.25, 'Quarters (how many)'],
+    ['c10', 0.1, 'Dimes (how many)'],
+    ['c5', 0.05, 'Nickels (how many)'],
+    ['c1', 0.01, 'Pennies (how many)'],
     ['roll', 1, 'Rolled coins ($ total)'],
   ];
   const r2 = n => Math.round(n * 100) / 100;
@@ -271,6 +274,12 @@
       'div',
       { class: 'sharenums' },
       h('p', null, h('b', null, "Today's numbers: "), line),
+      // Wave 4 (zv282): "Pass on" and "Last week" meant nothing to a new clerk. One line explains both.
+      h(
+        'p',
+        { class: 'small muted' },
+        'Optional. "Pass on" puts these numbers in the Note for the next shift, so the owner and the next person see them. Fill in last week only if a manager told you the number.',
+      ),
       h('label', { class: 'f' }, "Last week's same day (optional)", extra),
       h(
         'button',
@@ -295,6 +304,44 @@
           },
         },
         "Pass on today's numbers",
+      ),
+    );
+  }
+  // Wave 4 (zv282, council r122 #21): Count out now on Clock out comes here (#/till/out). Once the count is saved, one
+  // big button clocks out (own phone) or goes back to the clock (PIN tablet).
+  const tillBack = () => {
+    try {
+      const b = JSON.parse(sessionStorage.getItem('ss-till-back') || 'null');
+      return b && Date.now() - b.at < 2 * 36e5 ? b.h : null;
+    } catch (e) {
+      return null;
+    }
+  };
+  function clockOutNow() {
+    const back = tillBack(),
+      SH = window.SSShifts;
+    if (!back || !(SH && SH.clockedIn && SH.clockedIn(actor().n))) return null;
+    return h(
+      'p',
+      null,
+      h(
+        'button',
+        {
+          class: 'btn big clockoutnow',
+          type: 'button',
+          onclick: () => {
+            try {
+              sessionStorage.removeItem('ss-till-back');
+            } catch (e) {}
+            const r = A.clockOutNow ? A.clockOutNow() : 'PIN';
+            if (!r) {
+              toast('Clocked out. Thanks!');
+              location.hash = '#/home';
+            } else if (/PIN/.test(r)) location.hash = back;
+            else toast(r);
+          },
+        },
+        'Clock out now',
       ),
     );
   }
@@ -527,7 +574,12 @@
     const calc = () => {
       const d = new FormData(f);
       let t = 0;
-      DENOMS.forEach(([k, v]) => (t += (+d.get(k) || 0) * v));
+      DENOMS.forEach(([k, v]) => {
+        const n = +d.get(k) || 0,
+          o = f.querySelector('.rowsum[data-k="' + k + '"]');
+        t += n * v;
+        if (o) o.textContent = n ? '= ' + money(r2(n * v)) : '';
+      });
       total.textContent = money(r2(t));
       return r2(t);
     };
@@ -540,7 +592,7 @@
           h(
             'label',
             { class: 'f' },
-            l,
+            h('span', null, l, ' ', k === 'roll' ? '' : h('span', { class: 'small muted rowsum', 'data-k': k })),
             h('input', {
               type: 'number',
               name: k,
@@ -806,6 +858,7 @@
               : null,
             underF(prev) ? h('p', { class: 'underfloat' }, underF(prev)) : '',
             Math.abs(prev.diff) >= 0.005 ? offNote(prev) : null,
+            clockOutNow(),
             recountOut(prev),
             claimNote(prev),
             shareNums(prev),
@@ -1315,6 +1368,14 @@
       // Shopify connected: fill the cash sales from the POS orders since this drawer was counted in (one total,
       // through till_cash() in supabase/till-cash.sql, so staff never read the orders themselves). The person checks
       // it against Shopify POS before finishing. Christian, Dec 9 2026: "Is it synced with Shopify?"
+      if (A.param && A.param() === 'out' && !outJumped) {
+        outJumped = true;
+        setTimeout(() => {
+          outCard.setAttribute('tabindex', '-1');
+          outCard.scrollIntoView({ block: 'start' });
+          outCard.focus({ preventScroll: true });
+        }, 80);
+      }
       const fromPos = h('p', { class: 'small muted', 'aria-live': 'polite' }, '');
       outCard.insertBefore(fromPos, sales.closest('label'));
       // a closing count (nobody counted in) takes the whole day's register cash, from midnight
@@ -1350,13 +1411,25 @@
             posCash = r2(+x.cash || 0);
             // Round 25 (zv134, council r43): the register answer can come late. Never write over what the person typed
             // (a "$86.50" a number box can't read counts as typed too); the register figure is shown beside it instead.
-            if (!typed.has(sales) && sales.value.trim() === '') sales.value = String(posCash);
+            // Wave 4 (zv284): a late "$0.00" still landed in an emptied box. A cash sales figure kept in this count's
+            // draft, or a box the person is in, counts as typed: put the typed number back, never the register's.
+            const kept = (loadDraft('ss-till-out-' + o.id) || {})['x:sales'];
+            if (!typed.has(sales) && sales.value.trim() === '' && kept) {
+              sales.value = kept;
+              typed.add(sales);
+            }
+            if (!typed.has(sales) && sales.value.trim() === '' && document.activeElement !== sales)
+              sales.value = String(posCash);
             if (!typed.has(refunds) && (refunds.value.trim() === '' || amt(refunds) === 0)) refunds.value = '0';
             const mine = !isNaN(amt(sales)) && Math.abs(amt(sales) - posCash) > 0.009;
             fromPos.textContent =
-              (mine
-                ? 'You typed ' + money(amt(sales)) + '; the register (Shopify POS) says '
-                : 'Filled from Shopify POS: ') +
+              (sales.value.trim() === ''
+                ? 'The register (Shopify POS) says '
+                : mine
+                  ? 'You typed ' + money(amt(sales)) + '; the register (Shopify POS) says '
+                  : typed.has(sales)
+                    ? 'The register (Shopify POS) agrees: '
+                    : 'Filled from Shopify POS: ') +
               money(+x.cash || 0) +
               ' cash on ' +
               (x.orders || 0) +
@@ -2396,6 +2469,55 @@
       ),
     );
   }
+  // The cash a late-counted day should have held: the float plus that day's cash sales, if someone typed them on
+  // Today's sales. Not known without them: say so instead of guessing.
+  function lateWant(d, amt) {
+    const x = A.daySales && A.daySales.typed(d, A.addDays(d, 1), S().site).find(e => e.cash != null);
+    if (!x) return {};
+    const want = r2((T().float || 0) + +x.cash);
+    return { want, cash: +x.cash, diff: r2(amt - want) };
+  }
+  function lateItem(f, allow) {
+    return h(
+      'div',
+      { class: 'item lateitem' },
+      h(
+        'b',
+        null,
+        String(f.by).replace(/ \(sample\)$/, '') + ' · ',
+        h('span', { class: 'chip' }, 'late'),
+        ' ',
+        f.diff != null ? offChip(f, allow) : null,
+      ),
+      h(
+        'span',
+        { class: 'small' },
+        'Late count ' +
+          money(f.amt) +
+          ' (' +
+          f.why +
+          ') · added ' +
+          A.fmtTime(f.at) +
+          (f.want != null
+            ? ' · should be ' +
+              money(f.want) +
+              ' (float ' +
+              money(T().float || 0) +
+              ' + cash sales ' +
+              money(f.cash) +
+              ')'
+            : ''),
+      ),
+      f.want != null
+        ? null
+        : h(
+            'p',
+            { class: 'small muted' },
+            'Over or short: not known. No cash sales were typed for that day. ',
+            A.viewOn('sales') ? h('a', { href: '#/sales' }, "Type them on Today's sales") : null,
+          ),
+    );
+  }
   function drawerLog(v) {
     v.append(
       head(
@@ -2411,9 +2533,33 @@
     seedDemo();
     const st = T(),
       all = st.sessions.filter(x => x.closeAt).reverse(),
-      people = [...new Set(all.map(x => x.who))].sort(),
+      // Wave 4 (zv281, zv283): late counts for a day with no count show here too, with the expected cash if known.
+      lates = Object.keys(st.missFix || {})
+        .sort()
+        .reverse()
+        .flatMap(d =>
+          fixesFor(d)
+            .filter(f => f.kind === 'late')
+            .map(f => Object.assign({ d }, f, lateWant(d, f.amt))),
+        ),
+      // The picker lists everyone who counted and the team here, so "Pick a person" has people to pick.
+      people = [
+        ...new Set(
+          all
+            .map(x => x.who)
+            .concat(lates.map(f => f.by))
+            .concat(
+              teamHere()
+                .filter(p => !p.left)
+                .map(p => p.n),
+            ),
+        ),
+      ]
+        .filter(Boolean)
+        .sort(),
       who = A.param() && people.includes(A.param()) ? A.param() : '',
-      list = all.filter(x => !who || x.who === who).slice(0, 60);
+      list = all.filter(x => !who || x.who === who).slice(0, 60),
+      lateList = lates.filter(f => !who || f.by === who);
     const pick = h(
       'select',
       {
@@ -2424,34 +2570,56 @@
       h('option', { value: '' }, 'Everyone'),
       people.map(n => h('option', { value: n, selected: n === who || null }, n)),
     );
-    const tot = list.reduce((a, x) => a + (x.diff || 0), 0),
-      offN = list.filter(x => Math.abs(x.diff || 0) > st.allow).length;
+    const known = lateList.filter(f => f.diff != null),
+      tot = list.reduce((a, x) => a + (x.diff || 0), 0) + known.reduce((a, f) => a + f.diff, 0),
+      offN = list.concat(known).filter(x => Math.abs(x.diff || 0) > st.allow).length,
+      n = list.length + lateList.length;
     v.append(
       h(
         'div',
         { class: 'card' },
         h('label', { class: 'f' }, 'Show', pick),
-        list.length
+        n
           ? h(
               'p',
               { class: 'small drawersum' },
-              list.length + ' shift' + (list.length > 1 ? 's' : '') + ' · net ',
+              list.length || !lateList.length ? list.length + ' shift' + (list.length === 1 ? '' : 's') + ' · ' : '',
+              lateList.length ? lateList.length + ' late count' + (lateList.length > 1 ? 's' : '') + ' · ' : '',
+              'net ',
               h('b', null, Math.abs(tot) < 0.005 ? 'even' : money(Math.abs(tot)) + (tot > 0 ? ' over' : ' short')),
               offN ? ' · ' + offN + ' past the ' + money(st.allow) + ' limit' : '',
             )
-          : h('p', { class: 'muted' }, 'No drawer counted out yet. Each count-out on Cash drawer shows here.'),
+          : h(
+              'p',
+              { class: 'muted' },
+              who
+                ? 'No drawer counts by ' + who + ' yet.'
+                : 'No drawer counted out yet. Each count-out on Cash drawer shows here.',
+            ),
       ),
     );
     const miss = missedCard();
     if (miss) v.append(miss);
     let day = '';
     const box = h('div', { class: 'card drawerlog' });
-    list.forEach(x => {
-      const d = x.closeAt.slice(0, 10);
+    const dayHead = d => {
       if (d !== day) {
         day = d;
         box.append(h('h3', null, A.fmtDate(d)));
       }
+    };
+    const lateQ = lateList.slice();
+    const lateUpTo = d => {
+      while (lateQ.length && lateQ[0].d >= d) {
+        const f = lateQ.shift();
+        dayHead(f.d);
+        box.append(lateItem(f, st.allow));
+      }
+    };
+    list.forEach(x => {
+      const d = x.closeAt.slice(0, 10);
+      lateUpTo(d);
+      dayHead(d);
       const fx = fixesOf(x);
       box.append(
         h(
@@ -2516,7 +2684,8 @@
         ),
       );
     });
-    if (list.length) v.append(box);
+    lateUpTo('');
+    if (n) v.append(box);
     v.append(
       h(
         'p',
@@ -2609,7 +2778,9 @@
   function missedCard() {
     const list = missedCounts(),
       st = T(),
+      // late counts sit in the list below with the shifts (wave 4); here only the reasons
       done = Object.keys(st.missFix || {})
+        .filter(d => fixesFor(d).some(f => f.kind !== 'late'))
         .sort()
         .reverse()
         .slice(0, 14);
@@ -2617,7 +2788,7 @@
     return h(
       'div',
       { class: 'card missedcounts' },
-      h('h2', null, list.length ? 'Days with no drawer count' : 'Late counts and reasons'),
+      h('h2', null, list.length ? 'Days with no drawer count' : 'Reasons for days with no count'),
       list.length
         ? h('p', { class: 'small' }, 'Someone worked, but nobody counted the drawer. Fix each day one of two ways:')
         : null,
@@ -2636,21 +2807,21 @@
             'ul',
             { class: 'small muted missdone' },
             done.map(d =>
-              fixesFor(d).map(f =>
-                h(
-                  'li',
-                  null,
-                  dayName(d) +
-                    ': ' +
-                    (f.kind === 'late' ? 'late count ' + money(f.amt) + ' (' + f.why + ')' : 'reason: ' + f.why) +
-                    ' · by ' +
-                    String(f.by).replace(/ \(sample\)$/, '') +
-                    ', ' +
-                    A.fmtDate(f.at.slice(0, 10)) +
-                    ' ' +
-                    A.fmtTime(f.at),
+              fixesFor(d)
+                .filter(f => f.kind !== 'late')
+                .map(f =>
+                  h(
+                    'li',
+                    null,
+                    dayName(d) +
+                      ': ' +
+                      (f.kind === 'late' ? 'late count ' + money(f.amt) + ' (' + f.why + ')' : 'reason: ' + f.why) +
+                      ' · by ' +
+                      String(f.by).replace(/ \(sample\)$/, '') +
+                      ', ' +
+                      A.fmtTime(f.at),
+                  ),
                 ),
-              ),
             ),
           )
         : null,

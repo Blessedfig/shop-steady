@@ -376,6 +376,9 @@
     X().leaving = X().leaving.filter(L => !(L.who === n && L.why === LEFT));
     A.save();
   }
+  // Wave 4 (zv286): "Final pay and their file" opens a final pay card for that person on Pay period, where it is on.
+  const stepHref = (s, L) =>
+    s.id === 'pay' && A.viewOn && A.viewOn('payperiod') ? '#/payperiod/final:' + encodeURIComponent(L.who) : s.href;
   function stepsFor(person) {
     const out = [];
     X()
@@ -625,7 +628,7 @@
             s.id === 'app' && done.app === 'auto'
               ? [' ', h('span', { class: 'chip calm' }, 'Done: login is off')]
               : null,
-            s.href ? [' ', h('a', { href: s.href, class: 'small' }, 'Open')] : null,
+            s.href ? [' ', h('a', { href: stepHref(s, L), class: 'small' }, 'Open')] : null,
           ),
         ),
       ),
@@ -1054,6 +1057,7 @@
                 ' to do',
               href: '#/access/leave-' + slug(L.who),
               area: 'settings',
+              first: true, // wave 4 (zv286): a leaver's access steps lead Needs you until done
             });
         });
       if (isOwner()) {

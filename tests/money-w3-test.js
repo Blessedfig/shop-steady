@@ -112,10 +112,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     S.exp.push({ id: 'w3a', site: S.site, date: '2026-12-10', cat: 'Utilities', amt: 100, status: 'ok' }, { id: 'w3b', site: other, date: '2026-12-11', cat: 'Supplies', amt: 185.5, status: 'ok' }); SSApp.save(true); });
   await go('#/money'); await page.waitForTimeout(600);
   t = await txt();
-  const head = num((t.match(/\$([\d,]+)\s*spent this month/) || [])[1]);
+  // wave 4: the headline is expenses + staff pay; its "expenses" part is this list
+  const head = num((t.match(/\$([\d,.]+) expenses \+/) || t.match(/\$([\d,]+)\s*spent this month/) || [])[1]);
   const tot = num((t.match(/Total: \$([\d,.]+)/) || [])[1]);
   ok(/This month’s spending, /.test(t) && !/spending, all stores/.test(t), 'the list is labelled with this store');
-  ok(head && Math.round(tot) === head, 'its total matches the headline (' + head + ' / ' + tot + ')');
+  ok(head && Math.abs(tot - head) < 1, 'its total matches the headline (' + head + ' / ' + tot + ')');
   ok(/All stores together: \$/.test(t), 'all stores shown as its own labelled line');
 
   // ---------- I paid this with no amount ----------

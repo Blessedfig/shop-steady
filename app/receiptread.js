@@ -17,7 +17,7 @@
   const r2 = n => Math.round((+n || 0) * 100) / 100;
   const usd = n => (A.money ? A.money(n) : '$' + r2(n).toFixed(2));
   const PAY = { card: 'Card', cash: 'Cash', check: 'Check', gift_card: 'Gift card', other: 'Other' };
-  const RATE = 0.28; // rough combined rate (self-employment + federal + Wisconsin) when the owner hasn't set one on Tax year
+  const RATE = 0.29; // rough combined rate (self-employment + federal + Wisconsin) when the owner hasn't set one on Tax year
 
   // ---------- pure checks (no browser) ----------
   // What the reader sent, cleaned and checked. today: 'YYYY-MM-DD'. cats: the store's category list.
@@ -153,7 +153,7 @@
   function effect(x, rules, rate, meals) {
     const amt = +x.amt || 0;
     if (!amt || !x.cat) return null;
-    rate = rate == null ? RATE : rate;
+    rate = rate == null ? (A.books && A.books.defaultRate ? A.books.defaultRate() : RATE) : rate;
     const r = (rules || {})[x.cat] || { how: 'check', line: '27a', why: '' };
     let how = r.how,
       share = how === 'full' || how === 'check' ? 1 : how === 'half' ? 0.5 : 0,

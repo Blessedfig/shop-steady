@@ -526,7 +526,7 @@
   // ---------- the screen ----------
   function view(v){
     if (A.param() === 'rooms') return roomsView(v);
-    v.append(head('This store · ' + siteName(), 'Your store, once', 'Tell the app each thing about your store one time. Every screen that needs it reads it from here, so nothing is typed twice and nothing drifts.'));
+    v.append(head('This store · ' + (siteName() || A.site().name), 'Your store, once', 'Tell the app each thing about your store one time. Every screen that needs it reads it from here, so nothing is typed twice and nothing drifts.'));
     if (!ready()) v.append(notReady());
     const mine = rankNow(), open = {};
     const draw = () => A.route();
@@ -545,11 +545,14 @@
       keys.forEach(k => { const f = F[k], x = info(k), slot = h('div');
         const value = f.secret ? h('span',{class:'muted'}, 'Kept private') : h('b',null, show(k, x.val));
         const link = k === 'building.spaces' && A.VIEWS.space && A.viewOn('space') ? '#/space' : f.linked;
-        const act = f.linked ? (A.viewOn((f.linked.match(/^#\/([a-z]+)/) || [])[1] || '') || f.linked.startsWith('#/facts') ? h('a',{class:'linkbtn small', href:link}, 'Open') : null)
+        // Wave 4 (zv280): a fact kept on another screen names that screen and links to it ("Kept on its own screen" said neither)
+        const lid = (f.linked && (f.linked.match(/^#\/([a-z]+)/) || [])[1]) || '', lon = f.linked && (A.viewOn(lid) || f.linked.startsWith('#/facts'));
+        const where = lon && A.VIEWS[lid] && lid !== 'facts' ? A.VIEWS[lid].t : null;
+        const act = f.linked ? (lon ? h('a',{class:'linkbtn small', href:link, 'aria-label':(where ? 'Change it on ' + where : 'Open')}, where && x.src === 'linked' && LINKED[k] ? 'Change' : 'Open') : null)
           : (canWrite(k) && !(x.src === 'rooms') ? h('button',{class:'linkbtn small', type:'button', 'aria-expanded':'false', onclick:e => { const on = !open[k]; open[k] = on; e.target.setAttribute('aria-expanded', String(on)); slot.replaceChildren(on ? editor(k, draw) : ''); }}, x.val == null ? 'Add' : 'Change') : null);
         const u = usedBy(k).filter(y => y.id !== 'facts');
         card.append(h('div',{class:'factrow'}, h('div',{class:'factline'}, h('span',{class:'factlbl'}, f.t), value, act),
-          h('p',{class:'small muted factmeta'}, SRCTXT[x.src] || '', x.at && x.src !== 'linked' ? ' · ' + A.fmtDate(String(x.at).slice(0, 10)) : '',
+          h('p',{class:'small muted factmeta'}, where && x.src === 'linked' ? ['🔗 Changed on ', h('a',{href:link}, (A.VIEWS[lid].area === 'settings' || lid === 'setup' ? 'Settings › ' : '') + where)] : SRCTXT[x.src] || '', x.at && x.src !== 'linked' ? ' · ' + A.fmtDate(String(x.at).slice(0, 10)) : '',
             u.length ? [' · 🔗 Used by ', u.map((y, i) => [i ? ', ' : '', A.viewOn(y.id) ? h('a',{href:'#/' + y.id}, y.t) : y.t])] : null),
           f.help && helpNew() && !f.linked ? h('p',{class:'small factmeta'}, f.help) : null, slot)); });
       v.append(card);

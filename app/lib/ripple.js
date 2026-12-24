@@ -90,11 +90,17 @@
   const num = n => Math.round(n).toLocaleString('en-US');
   const cap = (amt, base) => Math.min(Math.max(amt, 0), base);
   // what $1 of business expense saves in tax for an owner of a sole-member LLC (Schedule C)
+  // s.combined: the owner's own rate typed on Tax year (books.js); it wins, split in the same shares.
   function taxRate(s) {
     const fed = (s.fed / 100) * (s.qbi ? 1 - RATES.qbi : 1),
       wi = s.wi / 100,
-      se = s.se ? RATES.se : 0;
-    return { all: fed + wi + se, fed, wi, se };
+      se = s.se ? RATES.se : 0,
+      all = fed + wi + se;
+    if (s.combined != null && all > 0) {
+      const k = +s.combined / all;
+      return { all: +s.combined, fed: fed * k, wi: wi * k, se: se * k, typed: true };
+    }
+    return { all, fed, wi, se };
   }
   const PER = { week: 52, month: 12, year: 1 };
   const PER_T = { week: 'a week', month: 'a month', year: 'a year' };
@@ -2849,7 +2855,8 @@
           ', Wisconsin ' +
           pct(t.wi, 1) +
           (s.se ? ', self-employment ' + pct(t.se, 1) : '') +
-          '.';
+          '.' +
+          (t.typed ? ' This is the rate you typed on Tax year: change it there.' : '');
       };
       const changed = key => {
         touched.add(key);

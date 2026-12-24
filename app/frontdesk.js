@@ -474,7 +474,7 @@
   const POS_SRC = [['Shopify Help: cash payments','https://help.shopify.com/en/manual/sell-in-person/shopify-pos/payment-management/cash-payments'], ['Shopify Help: discounts (checked Dec 19)','https://help.shopify.com/en/manual/sell-in-person/shopify-pos/discount-management/applying-discounts'],
     ['Shopify Help: card payments','https://help.shopify.com/en/manual/sell-in-person/shopify-pos/payment-management/card-payments']];
   const DISC_CHECKED = '2026-12-19';
-  A.discountSteps = () => RING.discount.slice(1);
+  A.discountSteps = () => ring().discount.slice(1);
   A.discountChecked = () => DISC_CHECKED;
   const RING = {
     start:['On the register (the Shopify POS app), scan each item\'s barcode, or search the title and tap it. Each one goes in the cart.',
@@ -548,6 +548,56 @@
       'A big bill ($50 or $100) for a small sale? In the morning the drawer is short on change, so ask nicely if they have something smaller or a card. No? Try to make it work: feel it, tilt it, check the strip, or use the counterfeit pen if there is one (Cash training shows how). Leave it on top of the drawer until you have counted their change back, then put it under the tray. Can\'t make change or it doesn\'t feel right? Politely say so and offer card.',
       'Asked to break a big bill or give change in a special mix? Fine if the drawer can spare it. If it would use up the small bills the day needs, kindly say: "Sorry, I need to keep my small bills for change today."',
       'A return or a refund? Open Need a decision? and tap the refund one: it says what you can do yourself and up to how much.']};
+  // Wave 4 (zv279, zv286; council r122 #18): a store on Square or another register got Shopify POS button names.
+  // Plain steps that fit any register: total, take the payment, receipt, count the change back. Shopify keeps RING.
+  const RING_ANY = {
+    start:['On the register, scan each item\'s barcode, or find it and add it. Each one goes on the sale.',
+      'Check the sale with the customer: the right items, the right number of each.',
+      'Read the total out loud, and ask how they want to pay.'],
+    cash:['Pick cash on the register.',
+      'Type what they handed you. The register shows the change to give back.',
+      'Leave their bills on top of the drawer, not inside, until the change is in their hand.',
+      'Count the change into their hand, starting from the total: say it ("That\'s $17.50... $18, $19, $20.") or show each bill and coin as you hand it over.',
+      'Ask "Would you like a receipt?" and give them one if they do.',
+      'Now put their bills in the drawer and close it.'],
+    card:['Pick card on the register.',
+      'The customer taps their card or phone on the reader, or puts the chip card in and follows the screen. Swipe only if the chip fails.',
+      'Wait for Approved. If it fails, try once more, or they pay another way.',
+      'Ask "Would you like a receipt?" and give them one if they do.'],
+    discount:['Check it\'s within your limit first (Need a decision? → A customer wants a discount).',
+      'Put the discount on the item, or on the whole sale, with the register\'s discount button.',
+      'Check the new total with the customer before they pay.',
+      'Can\'t find the discount button, or your login can\'t use it? Don\'t give it yet: tell the owner on I need the owner.'],
+    giftsell:['Register has a gift card button? Use it, and skip the rest.',
+      'No button: add a line named "Gift card" with the amount, and turn tax off for that line. (A gift card is taxed when it is spent, not when it is sold.)',
+      'Take the payment as usual (cash or card).',
+      'On a store gift card, write the amount, the date and your initials. Hand it over.',
+      'Write it on the owner\'s gift card list (amount, date, who bought it). Can\'t find the list? Tell the owner: "Sold a $__ gift card today."'],
+    split:['Ring up the items as usual.','Take the cash part first (say $20): pick cash and type only that amount.','The register shows what is left. Pick card for that part, and the customer taps or inserts.','Only the cash part goes in the drawer.'],
+    twocards:['Ring up all the items as usual.',
+      'Use the register\'s split payment, if it has one. Take the first person\'s part on their card.',
+      'The register shows what is left. Take the rest on the second card.',
+      'Half of an odd total? One of them pays the extra cent.',
+      'Second card declined? Try it once more, or they pay that part another way. The first part is already paid: don\'t ring it again.',
+      'No split payment? Ring two separate sales, with some items on each. Tell the owner which you did.'],
+    deposit:['Ring up a line named "Deposit: " and what it is for, with just the deposit amount. Turn tax off for it.',
+      'Take the payment as usual.',
+      'Write the deposit in this app (Deposit taken box on the order).',
+      'Cash deposit? It goes in the drawer like any sale, so the drawer still balances.'],
+    depositPickup:['Ring the item as usual.',
+      'Take the deposit off with a discount for that exact amount. The app shows what to collect.',
+      'Take the payment for the rest.',
+      'Mark it Picked up on Customer pickup in this app.'],
+    depositSetup:'Owner: check these steps fit your register, and change them in Store rules if not.',
+    stuck:['Wrong item on the sale? Take it off before they pay.',
+      'Card declined twice? Keep it quiet and kind. They can pay cash or another card, or you hold the items until they have the money (Need a decision? > Hold for a customer). Never write a card number down.',
+      A.READER.short,
+      'The register won\'t open, or the internet is down? Write the sale on paper (item, price, cash or card) and tell a shift lead.',
+      RING.stuck[4], RING.stuck[5],
+      'A return or a refund? Open Need a decision? and tap the refund one: it says what you can do yourself and up to how much.']};
+  // Shopify POS (or not picked yet) keeps the Shopify steps exactly as they are
+  const shopifyReg = () => !A.registerKind || A.registerKind() === 'shopify';
+  const ring = () => shopifyReg() ? RING : RING_ANY;
   // Make change (round 8, Dec 11: "numbers are hard", and $20 plus a quarter on a $15.25 total had no help). Type the
   // total and what they handed you: it shows the change, which bills and coins, and the words to count it back.
   // Christian, Dec 11: odd change is sometimes doable, but not if it uses up the small bills the whole day needs.
@@ -585,7 +635,8 @@
       h('p',{class:'small muted'}, SMALLBILLS));
   }
   function ringup(v){
-    v.append(head('Front desk', 'Ring up a sale', 'On the store\'s register, step by step. This app doesn\'t take the payment; the register does.'));
+    const RING = ring(), shop = shopifyReg(), regName = A.registerKind && A.registerKind() === 'square' ? 'Square' : 'your register';
+    v.append(head('Front desk', 'Ring up a sale', shop ? 'On the store\'s register, step by step. This app doesn\'t take the payment; the register does.' : 'On '+regName+', step by step. This app doesn\'t take the payment; the register does.'));
     // A store with no register rings up in this app (register.js); links to these steps still land somewhere useful.
     if (A.registerKind && A.registerKind() === 'none' && A.viewOn('sell')) v.append(h('p',{class:'msg'}, h('b',null,'This store rings up sales in this app. '), h('a',{href:'#/sell'},'Ring up a sale here ›')));
     // Round 34 (zv169, zv165, zv164; council r74): returns, gift cards and deposits were far down or behind "Stuck?".
@@ -613,17 +664,18 @@
         h('p',{class:'small starter-mark'}, h('b',null,'Follow these steps. '), A.STARTER_SAY, A.state().tier === 'owner' ? ' Owner: confirm or change them in Store rules.' : ''),
         list(RING.giftsell), h('p',{class:'small'}, 'Someone wants to use one or check what\'s left? ', h('a',{href:'#/away/giftcard'},'Gift card balance ›'))),
       h('details',{class:'card ringdiscount',id:'discount',open:A.param() === 'discount' || null}, h('summary',null, h('b',null,'🏷️ Take money off (a discount)')),
-        list(RING.discount), h('p',{class:'small'}, h('a',{href:'#/away/discount'},'Check your discount limit ›')), h('p',{class:'small muted'}, 'Steps checked against Shopify Help (applying discounts) on '+A.fmtDate(DISC_CHECKED)+'.')),
+        list(RING.discount), h('p',{class:'small'}, h('a',{href:'#/away/discount'},'Check your discount limit ›')), shop ? h('p',{class:'small muted'}, 'Steps checked against Shopify Help (applying discounts) on '+A.fmtDate(DISC_CHECKED)+'.') : null),
       h('details',{class:'card'}, h('summary',null, h('b',null,'Stuck?')), list(RING.stuck)),
-      h('p',{class:'small muted'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. Steps checked against Shopify\'s help pages on '+A.fmtDate(POS_CHECKED)+': ',
-        POS_SRC.map(([t, u], i) => [i ? ', ' : '', h('a',{href:u,target:'_blank',rel:'noopener'}, t)])));
+      shop ? h('p',{class:'small muted'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. Steps checked against Shopify\'s help pages on '+A.fmtDate(POS_CHECKED)+': ',
+        POS_SRC.map(([t, u], i) => [i ? ', ' : '', h('a',{href:u,target:'_blank',rel:'noopener'}, t)]))
+        : h('p',{class:'small muted ringany'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. These steps fit most registers. Button names differ, so the owner can add yours in Store rules.'));
     pick(A.param() === 'twocards' ? 'twocards' : 'cash');
     if (A.param() === 'discount') setTimeout(() => { const d = document.getElementById('discount'); if (d) d.scrollIntoView({block:'start'}); }, 50);
     if (A.param() === 'deposit') setTimeout(() => { const d = document.getElementById('deposit'); if (d) d.scrollIntoView({block:'start'}); }, 50);
     if (A.param() === 'giftcard') setTimeout(() => { const d = document.getElementById('giftcard'); if (d) d.scrollIntoView({block:'start'}); }, 50);
     if (A.param() === 'change') setTimeout(() => { const d = document.getElementById('change'); if (d) d.scrollIntoView({block:'start'}); }, 50);
   }
-  A.ringSteps = RING; // Ask and the tests read the same steps
+  Object.defineProperty(A, 'ringSteps', {get:ring, configurable:true}); // Ask and the tests read the same steps (this store's register)
 
 
   // ---------- "I need the owner": one place for every question only the owner can answer ----------
