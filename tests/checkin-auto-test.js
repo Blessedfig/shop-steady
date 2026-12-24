@@ -6,7 +6,7 @@
 //   C. pasting the Faire order page fills in every product; opening a box starts its check-in with the list
 //   D. scanning an item from an unopened box finds the box it belongs to
 // "Report a damaged shipment", in the demo served from disk, using the store's real Dec 4 2026 case
-// (2 dirty Screwtape Letters from HarperCollins via Faire, order R8TBBUURDN, UPS ref K4Q9ZJDCA3):
+// (2 dirty Screwtape Letters from HarperCollins via Faire, order TESTORD456, UPS ref TESTREF123):
 const { chromium } = require('playwright');
 const fs = require('fs'),
   path = require('path');
@@ -76,7 +76,7 @@ const ok = (c, m) => {
     X.addNotices(X.readNotices(asn), 'test');
     X.addNotices([{kind:'order', ven:'Faire', order:'TESTORD123', ref:'Sample Book Clearance', whole:true, autoCounted:true, size:9,
       lines:[{code:'t:book of bears', t:'Book of Bears', qty:3}], date:d}], 'test');
-    X.addNotices([{kind:'ship', ven:'Faire', order:'TESTORD123', ref:'Sample Book Clearance', whole:true, autoCounted:true, lines:[], tracking:'1Z2GF3460337144418', merge:true, date:d}], 'test');
+    X.addNotices([{kind:'ship', ven:'Faire', order:'TESTORD123', ref:'Sample Book Clearance', whole:true, autoCounted:true, lines:[], tracking:'1Z0000000000000003', merge:true, date:d}], 'test');
     A.save(); window._fpage = fpage;
   }, [FX('prh-asn-dolly.html'), FX('faire-order-page.txt')]);
 

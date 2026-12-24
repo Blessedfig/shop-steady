@@ -10,7 +10,7 @@ const done = () => { console.log(fails ? fails + ' failed' : 'all passed'); proc
 // A. rules
 const T = Date.parse('2026-12-20T16:00:00Z');
 const d = {list:[{id:'old', kind:'other', text:'from September', at:'2026-09-01T10:00:00Z', status:'open'}]};
-const a = WB.deskAsk(d, {kind:'return', text:'No receipt, says she bought it last week. Call 715.610.4558 or a@b.co', staff:'77'}, T, 'x1');
+const a = WB.deskAsk(d, {kind:'return', text:'No receipt, says she bought it last week. Call 715.555.0142 or a@b.co', staff:'77'}, T, 'x1');
 ok(!d.list.some(x => x.id === 'old'), 'desk: questions older than ' + WB.DESK_KEEP_DAYS + ' days are deleted');
 ok(/\[phone\]/.test(a.text) && /\[email\]/.test(a.text) && !/4558|a@b/.test(a.text), 'desk: phone numbers and emails are taken out');
 ok(WB.deskAsk(d, {kind:'nonsense'}, T, 'x2').kind === 'other' && WB.deskAsk(d, {kind:'nonsense'}, T, 'x3').text === 'Question', 'desk: unknown kind becomes "Question"');
