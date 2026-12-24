@@ -59,19 +59,35 @@
     try { const {data, error} = await A.sb.rpc('set_pin', {p_site:S().site, p_person:p.id, p_pin:pin}); if (error) return error.message; return data === 'bad' ? 'Use 4 to 6 digits' : data; }
     catch(e){ return 'You need to be online to set a PIN'; }
   }
-  async function findByPin(pin){ // {p} or {msg}
+  // The database's own idea of this person's level, so a changed Team list can't open more on the tablet (shell.js
+  // levelOf). undefined = an older database that can't say; null = it doesn't know this person's level.
+  async function serverLevel(id){
+    for (let i = 0; i < 2; i++){
+      let r; try { r = await A.sb.rpc('check_pin_level', {p_site:S().site, p_person:id}); } catch(e){ r = {error:e}; }
+      if (!r.error) return r.data || null;
+      if (/could not find the function|schema cache|does not exist/i.test(r.error.message || '') || r.error.code === 'PGRST202') return undefined;
+    }
+    return null;
+  }
+  const tapIn = (p, lvl) => { S().kioskWho = {n:p.n, id:p.id, at:Date.now(), since:Date.now()}; if (lvl !== undefined) S().kioskWho.lvl = lvl; };
+  async function findByPin(pin){ // {p, lvl} or {msg}
     if (!onServer()){ const hsh = await hashPin(S().site, pin), p = team().find(x => x.pinHash === hsh && !over(x)); return p ? {p} : {msg:'That PIN did not match. Try again.'}; }
     let r; try { r = await A.sb.rpc('check_pin', {p_site:S().site, p_pin:pin}); } catch(e){ r = {error:e}; }
     if (r.error) return {msg:'Could not check the PIN. The store tablet needs internet.'};
     const d = r.data || {};
     if (d.locked) return {msg:'Too many wrong PINs. Try again in '+Math.ceil(d.locked/60)+' min, or a manager can unlock it on the Team screen.'};
     const p = d.id && team().find(x => x.id === d.id && !over(x));
-    return p ? {p} : {msg:'That PIN did not match.'+(d.left && d.left < 3 ? ' '+d.left+' tries left before a short lockout.' : ' Try again.')};
+    return p ? {p, lvl:await serverLevel(p.id)} : {msg:'That PIN did not match.'+(d.left && d.left < 3 ? ' '+d.left+' tries left before a short lockout.' : ' Try again.')};
   }
   // Who has a PIN: ids, or null when it can't be checked (offline).
   async function pinIds(){
     if (!onServer()) return team().filter(p => p.pinHash && !p.left).map(p => p.id);
-    try { const r = await A.sb.rpc('pins_set', {p_site:S().site}); return r.error ? null : r.data || []; } catch(e){ return null; }
+    // pins_who answers every team member. The older pins_set answers managers only, and tells a Front desk login
+    // "nobody", which is not true: that reads as "can't tell" here, never as "PINs are not set up".
+    try { const r = await A.sb.rpc('pins_who', {p_site:S().site});
+      if (!r.error && r.data && typeof r.data === 'object') return Array.isArray(r.data) ? r.data : Object.keys(r.data).filter(k => r.data[k]);
+      const q = await A.sb.rpc('pins_set', {p_site:S().site}), ids = q.error ? null : q.data || [];
+      return ids && !ids.length && !MGR.includes(A.loginRole) ? null : ids; } catch(e){ return null; }
   }
   // The signed-in login is a manager or the owner (not just a "View as" level).
   const realMgr = () => onServer() && MGR.includes(A.myRole) && isMgr();
@@ -301,9 +317,9 @@
       h('p',null,'This device is a shared tablet, so this opens with your PIN. That keeps your pay and notes away from the next person.'));
     const go = h('button',{class:'btn',type:'button',onclick:() => {
       go.replaceWith(pinPad(async pin => {
-        await ensure(); const {p, msg} = await findByPin(pin);
+        await ensure(); const {p, msg, lvl} = await findByPin(pin);
         if (!p) return toast(msg);
-        S().kioskWho = {n:p.n, id:p.id, at:Date.now(), since:Date.now()}; A.save(true); A.route();
+        tapIn(p, lvl); A.save(true); A.route();
       }, 'Enter your PIN')); }}, 'Show it (PIN)');
     box.append(go, h('p',{class:'small muted'},'No PIN? Ask a manager to set one on the Team screen, or open this on your own phone.'));
     return box;
@@ -321,7 +337,7 @@
   };
   A.teamNow = () => ((S().shifts && S().shifts.team && S().shifts.team[S().site]) || []).filter(p => !over(p));
   A.myClock = () => myClockCard(false);
-  if (A.homeHooks) A.homeHooks.push(() => { leavingSweep(); }); // someone's last day has passed: end their access
+  if (A.homeHooks) A.homeHooks.push(() => { leavingSweep(); endLogins().catch(() => {}); }); // someone's last day has passed: end their access
   // Where this person is in their day, for Today's "what do I do right now" (shell.js): on their own phone's clock,
   // clocked in or not, and whether they have a shift today.
   A.clockState = () => { if (!myClockOn()) return null; const per = mePerson();
@@ -346,8 +362,8 @@
     }
     const pin = prompt('To stop asking for a PIN on this device, a manager or the owner types their PIN:');
     if (pin == null) return;
-    const {p, msg} = pin.trim() ? await findByPin(pin.trim()) : {msg:'No PIN typed.'};
-    if (!p || !/^(manager|owner)$/.test(p.tier || '')){
+    const {p, msg, lvl} = pin.trim() ? await findByPin(pin.trim()) : {msg:'No PIN typed.'};
+    if (!p || !MGR.includes(A.levelOf({id:p.id, n:p.n, lvl}))){
       toast(p ? 'That PIN isn\'t a manager\'s or the owner\'s. Ask the owner (I need the owner) to turn it off.' : msg+' Ask the owner (I need the owner) to turn it off.');
       try { localStorage.setItem('ss-needowner-draft:'+A.me(), JSON.stringify({q:'Please turn off PINs on the device I use for the clock (it was marked as a shared tablet).', urg:false, at:Date.now(), app:true})); } catch(e){}
       return;
@@ -733,13 +749,34 @@
     const maybe = !em && (logins || []).find(m => !linkedTo(m.email) && m.role !== 'owner' && first(m.name || m.email) === first(p.n));
     if (!onServer() || (logins && !login && !maybe)) p.loginOff = d; // no real login to end
     else if (maybe) still = ' A login that may be theirs ('+maybe.email+') is still on: check Team logins.';
-    else if (em && A.myRole === 'owner'){ const r = await A.sb.rpc('remove_member', {p_email:em}); if (r.error) still = ' Their login could not be ended ('+r.error.message+'): remove it under Team logins.'; else p.loginOff = d; }
-    else if (em) still = ' Only the owner can end their login: ask them to remove it under Team logins.';
-    if (em){ setPay(p, 'wasEmail', em); setPay(p, 'email', null); } // their phone no longer clocks in as them
+    else if (em && A.myRole === 'owner'){ const bad = await endLogin(em); if (bad) still = ' Their login is NOT off yet ('+A.plain(bad)+'). The app keeps trying from your device, and Team shows when it is done.'; else p.loginOff = d; }
+    else if (em) still = ' Only the owner can end their login. The app does it the next time the owner opens it; tell them now if it can\'t wait.';
+    if (em){ setPay(p, 'wasEmail', em); setPay(p, 'email', null); if (!p.loginOff) setPay(p, 'endLogin', d); } // their phone no longer clocks in as them
     if (onServer()){ for (let i = 0; i < 3; i++){ const pin = String(100000 + Math.floor(Math.random() * 900000)); if (await setPin(p, pin) === 'ok') break; } } // a PIN nobody knows
     else { if (p.pinHash) p.pinWas = p.pinHash; delete p.pinHash; } // the demo keeps it for Undo
     return still;
   }
+  async function endLogin(em){ try { const r = await A.sb.rpc('remove_member', {p_email:em}); return r.error ? r.error.message || 'no answer' : ''; } catch(e){ return String(e && e.message || e); } }
+  // Someone who left and whose login could not be ended yet (no internet, or a manager did it): the owner's device keeps
+  // trying until the server says it is done. Never for an email that belongs to someone working here again.
+  const loginsToEnd = () => { const out = []; if (!(S().shifts && S().shifts.team)) return out;
+    Object.values(S().shifts.team).forEach(L => (L || []).forEach(p => { const e = payOf(p); if (p.left && !p.loginOff && e.endLogin && e.wasEmail) out.push(p); })); return out; };
+  const worksHere = em => Object.values(S().shifts.team).some(L => (L || []).some(p => !p.left && String(payOf(p).email || '').toLowerCase() === em));
+  let ending = false;
+  async function endLogins(){
+    if (ending || !onServer() || A.loginRole !== 'owner' || navigator.onLine === false) return; const list = loginsToEnd(); if (!list.length) return;
+    ending = true; let n = 0;
+    try { for (const p of list){ const em = String(payOf(p).wasEmail).toLowerCase();
+        if (worksHere(em)){ setPay(p, 'endLogin', null); n++; continue; }
+        if (await endLogin(em)) continue;
+        p.loginOff = today(); setPay(p, 'endLogin', null); n++; toast('Done: '+p.n.replace(' (sample)','')+'\'s login is off now.'); }
+      if (n){ A.save(); if (/^#\/(team|home)/.test(location.hash)) A.route(); }
+    } finally { ending = false; }
+  }
+  setInterval(() => { endLogins().catch(() => {}); }, 60000);
+  window.addEventListener('online', () => setTimeout(() => endLogins().catch(() => {}), 3000));
+  A.endLogins = endLogins;
+  if (window.SSAreas) SSAreas.needs.push(() => S().tier !== 'owner' ? [] : loginsToEnd().map(p => ({t:p.n.replace(' (sample)','')+' left, but their login is still on. The app keeps trying to end it', href:'#/team', area:'people'})));
   async function personLeft(p, logins, last){
     const no = cantLeave(p, logins); if (no) return toast(no);
     const d = today(), nm = p.n.replace(' (sample)',''), now = last === 'now' || last < d, end = last === 'now' ? d : last;
@@ -790,7 +827,7 @@
       else note += ' Give them a new PIN.';
     }
     sched().filter(s => !s.who && s.gone === p.n && s.date >= today()).forEach(s => { s.who = p.n; delete s.gone; });
-    ['left','leftBy','leaving','leavingBy','loginOff','pinWas','accessList'].forEach(k => delete p[k]);
+    ['left','leftBy','leaving','leavingBy','loginOff','pinWas','accessList'].forEach(k => delete p[k]); if (payOf(p).endLogin) setPay(p, 'endLogin', null);
     if (window.SSAccess && SSAccess.leftUndo) SSAccess.leftUndo(nm);
     A.save(); A.route(); toast(nm+' is back on the team.'+note);
   }
@@ -894,7 +931,7 @@
         gone.length ? h('details',{class:'goneppl'}, h('summary',null,'People who left ('+gone.length+')'), h('div',{class:'list'}, gone.map(p => h('div',{class:'item gone'},
           h('b',null,p.n), h('span',{class:'chip grey'},'Left '+A.fmtDate(p.left)),
           h('span',{class:'small muted'}, p.loginOff ? 'Login, phone clock-in and PIN are off. Past hours and pay are kept.' : 'Phone clock-in and PIN are off. Past hours and pay are kept.'),
-          !p.loginOff && payOf(p).wasEmail ? h('p',{class:'small'}, h('span',{class:'chip amber'},'Login still on'), ' ', h('a',{href:'#/logins'},'Remove '+payOf(p).wasEmail+' under Team logins')) : null,
+          !p.loginOff && payOf(p).wasEmail ? h('p',{class:'small loginstillon'}, h('span',{class:'chip amber'},'Login still on'), payOf(p).endLogin ? (A.loginRole === 'owner' ? ' Not done yet: the app tries again every minute while it is open. ' : ' Not done yet: it ends the next time the owner opens the app. ') : ' ', h('a',{href:'#/logins'},'Remove '+payOf(p).wasEmail+' under Team logins')) : null,
           h('div',{class:'row'}, h('a',{class:'btn ghost sm',href:'#/access/leave-'+leaveSlug(p.n)},'Leaving checklist'), h('button',{class:'btn quiet sm undoleft',type:'button',onclick:() => undoLeft(p)},'Undo: '+p.n.replace(' (sample)','')+' did not leave')))))) : null));
       const f = h('form',{class:'card grid'}, h('h2',null,'Add someone'),
         h('label',{class:'f'},'Name', h('input',{type:'text',name:'n',maxlength:'40',required:true})),
@@ -1132,10 +1169,41 @@
     if (A.sync.onServer('shifts', pu.id)) return say('Clocked in ✓ Saved.');
     say('Clocked in at '+when+' on this tablet, but it has not reached the shared copy yet (no internet?). It sends by itself. No need to tap again.', true);
   }
+  // The store tablet should have its own Front desk login: one signed in as the owner holds pay, HR and customer records,
+  // and anyone who gets past the lock screen has them (security review, Dec 24). Said before store mode goes on, with the
+  // safe way as the main button, and once to the owner on a tablet that is already set up the other way.
+  const ownLogin = () => onServer() && MGR.includes(A.loginRole);
+  const OWNLOGIN_HOW = () => h('ol',{class:'small'},
+    h('li',null, A.loginRole === 'owner' ? 'Add a login under Team logins: a name like "Store tablet", level '+A.tierName('staff')+', and an email you can open that nobody else signs in with. (With Gmail, you can put +tablet before the @ in your own address.)'
+      : 'Ask the owner to add a login under Team logins: a name like "Store tablet", level '+A.tierName('staff')+', and an email you can open.'),
+    h('li',null,'On this tablet, sign out, then sign in with that email and the code it gets.'),
+    h('li',null,'Open Store mode again. Everyone taps in with their PIN, the same as now.'));
+  function ownLoginStep(v){
+    const lvl = A.tierName(A.loginRole), useMine = h('button',{class:'linkbtn useownlogin',type:'button',onclick:async e => { const at = e.currentTarget, go = () => { setKiosk(true); A.route(); };
+      if (await mgrPinStep(at.closest('.row'), go)) go(); }},'Use my login on this tablet anyway');
+    const mk = A.loginRole === 'owner' ? h('button',{class:'btn deskloginbtn',type:'button',onclick:() => { A.loginDraft = {name:'Store tablet', role:'staff'}; location.hash = '#/logins'; }},'Make a '+A.tierName('staff')+' login for it') : null;
+    const out = h('button',{class:mk ? 'btn ghost' : 'btn',type:'button',onclick:() => document.getElementById('signOut').click()},'It has one: sign me out here');
+    v.append(head('Store mode · '+A.site().name, 'Make this the store tablet?', 'First: which login should it use?'),
+      h('div',{class:'card ownlogin'}, h('h2',null,'This tablet has your full access right now'),
+        h('p',null,'You\'re signed in here as '+lvl+(A.myEmail ? ' ('+A.myEmail+')' : '')+'. So this tablet keeps a copy of everything you can see, like pay, people files and customers. PINs lock the screens, but if the tablet is lost or someone knows their way around it, that\'s a lot to leave on a counter.'),
+        h('p',null, h('b',null,'Better: give it its own '+A.tierName('staff')+' login. '), 'Clocking in, checklists, orders and the drawer all work the same, and nothing private is on it.'), OWNLOGIN_HOW(),
+        h('div',{class:'row'}, mk, out), h('div',{class:'row'}, useMine, h('a',{class:'linkbtn',href:'#/home'},'Not this device'))));
+  }
+  // One time, for one tap-in: the owner has seen it, and the device remembers.
+  const OWNSAID = 'ss-tablet-login';
+  function ownLoginNote(tapped){
+    if (!ownLogin()) return null; const now = String(tapped.since || 1);
+    try { const was = localStorage.getItem(OWNSAID); if (was && was !== now) return null; localStorage.setItem(OWNSAID, now); } catch(e){ return null; }
+    const card = h('div',{class:'card soft ownloginnote',role:'note'}, h('h2',null,'One thing about this tablet'),
+      h('p',null,'It is signed in as '+(A.myEmail || A.tierName(A.loginRole))+', so it holds everything that login can see. When you have five minutes, give it its own '+A.tierName('staff')+' login. Nothing changes for the team.'), OWNLOGIN_HOW(),
+      h('button',{class:'btn ghost sm',type:'button',onclick:() => { try { localStorage.setItem(OWNSAID, 'done'); } catch(e){} card.remove(); }},'Got it'));
+    return card;
+  }
   // once: the Front desk "Clock in or out" tile on a tablet. Same PIN pad, but the device does not stay in store mode.
   function kiosk(v, once){
     // Dec 10 check run: opening Store mode used to turn this device into the store tablet at once, so an owner who
     // only looked found money and team screens locked on their own phone. Now it asks first, and says what changes.
+    if (!once && !sharedDevice() && ownLogin()) return ownLoginStep(v);
     if (!once && !sharedDevice()){
       v.append(head('Store mode · '+A.site().name, 'Make this the store tablet?', 'Store mode is for the one shared device at the counter.'),
         h('div',{class:'card'},
@@ -1165,10 +1233,11 @@
         // schedule first), then Someone else. Tap your name, then your PIN; the pad below takes any PIN too.
         let pick = null;
         const pad = pinPad(async pin => {
-          const {p, msg} = await findByPin(pin);
+          const {p, msg, lvl} = await findByPin(pin);
           if (!p) return toast(msg);
           if (pick && p.id !== pick.id) return toast('That PIN is not '+pick.n.replace(' (sample)','').split(' ')[0]+'\'s. Try again.');
-          S().kioskWho = {n:p.n, id:p.id, at:Date.now(), since:Date.now()}; A.save(); A.route();
+          tapIn(p, lvl); A.save(); A.route();
+          if (lvl === null && MGR.includes(p.tier)) toast('The store\'s database could not confirm your level, so manager screens stay locked here. Ask the owner to check your login under Team logins.');
         }, 'Enter your PIN');
         const tiles = once ? null : h('div',{class:'whotiles',role:'group','aria-label':'Who\'s working?'});
         const choose = (bt, p) => { pick = p; tiles.querySelectorAll('.whotile').forEach(x => x.setAttribute('aria-pressed', String(x === bt)));
@@ -1180,7 +1249,7 @@
           const ppl = active().filter(p => !ids || ids.includes(p.id)).sort((a, b) => rank(a) - rank(b) || a.n.localeCompare(b.n));
           // No PIN for anyone yet: say so, and send the owner or a manager to set them (no quiet fallback to one login).
           if (!ppl.length){ tiles.replaceWith(h('div',{class:'msg warn nopins',role:'alert'}, h('b',null,'PINs are not set up yet.'),
-            ' Nobody can tap in here until each person has a PIN. Owner or manager: set them on the Team screen. ', h('a',{class:'btn sm',href:'#/team'},'Set PINs on Team'))); return; }
+            ' Nobody can tap in here until each person has a PIN. Owner or manager: set them on the Team screen, on your own phone or right here. ', h('a',{class:'btn sm',href:'#/team'},'Set PINs on Team'))); return; }
           tiles.append(...ppl.map(p => { const bt = h('button',{class:'whotile',type:'button','aria-pressed':'false',onclick:() => choose(bt, p)},
             h('b',null, p.n.replace(' (sample)','')), h('span',{class:'small'}, A.tierName(p.tier)+(on(p) ? ' · on the clock' : shift(p) ? ' · works today' : ''))); return bt; }),
             (() => { const bt = h('button',{class:'whotile else',type:'button','aria-pressed':'false',onclick:() => choose(bt, null)}, h('b',null,'Someone else'), h('span',{class:'small'},'Type your PIN')); return bt; })());
@@ -1208,10 +1277,9 @@
         const exits = h('div',{class:'row',style:'justify-content:center;margin-top:1rem'});
         v.append(exits);
         if (A.sb && !A.demo) exits.append(h('button',{class:'linkbtn small',type:'button',onclick:async ()=>{
-          if (!confirm('Sign this device out and leave store mode? Getting back in needs the email sign-in.')) return;
-          setKiosk(false); try { await A.sb.auth.signOut(); } catch(e){} leave(); }},'Sign out and leave store mode'));
-        if (onServer()) A.sb.rpc('pins_set', {p_site:S().site}).then(r => {
-          const ids = r.error ? null : r.data || [];
+          if (!confirm('Sign this device out and leave store mode? The store\'s records come off this device. Getting back in needs the email sign-in.')) return;
+          if (await A.signOutHere()) leave(); }},'Sign out and leave store mode'));
+        if (onServer()) pinIds().then(ids => { // null: can't tell, so no way out without a PIN
           if (ids && !team().some(p => MGR.includes(p.tier) && ids.includes(p.id)))
             exits.prepend(h('button',{class:'btn ghost',type:'button',onclick:leave},'Leave store mode (no manager PIN set yet)'));
         }).catch(() => {});
@@ -1250,7 +1318,9 @@
       // Wave 6: the auto-lock time is the owner's (or a manager's) setting, here on the tablet.
       const lockSel = h('select',{'aria-label':'Lock after',onchange:e => { opts().lockMin = +e.target.value; A.save(); toast('Saved. It goes back to Who\'s working after '+e.target.value+' minutes without a tap.'); }},
         [2, 5, 10, 15].map(m => h('option',{value:m,selected:(+opts().lockMin || 5) === m || null}, m+' minutes')));
-      if (p && MGR.includes(p.tier) && !once) v.append(h('div',{class:'card soft'}, h('b',null,'Manager options'),
+      const lvl = A.levelOf(tapped), mgrHere = MGR.includes(lvl);
+      if (lvl === 'owner' && !once && kioskOn()) { const r = ownLoginNote(tapped); if (r) v.append(r); }
+      if (p && mgrHere && !once) v.append(h('div',{class:'card soft'}, h('b',null,'Manager options'),
         h('label',{class:'f'},'With no tap for this long, go back to Who\'s working', lockSel),
         kioskOn() ? h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ setKiosk(false); S().kioskWho = null; A.save(); A.go('home'); }},'Leave store mode on this device')) : null));
     });
