@@ -153,7 +153,10 @@
   function clockIn(per, via){
     if (openPunch(per)) return 'You are already clocked in.';
     punches().push(Object.assign({id:uid(), pid:per.id, who:per.n, in:new Date().toISOString(), out:null, brk:0}, stamp(via)));
-    autoTick('open', /\bclock in\b/i, per.n); A.save(); return '';
+    // Wave 2 (zv267): clocking in at 8:46 PM ticked the Opening list. Clock-in credits it only in the opening part of the
+    // day (before 2 PM, as the checklist shows it) or when the store has no closing list. (A closing count: till.js.)
+    if (partNow() === 'open' || !(lists().close || []).length) autoTick('open', /\bclock in\b/i, per.n);
+    A.save(); return '';
   }
   function clockOut(per, via){
     const open = openPunch(per); if (!open) return 'You are not clocked in.';
@@ -640,6 +643,8 @@
     STEP_GO.forEach(([re, opts]) => { if (!re.test(task)) return; const v = opts.find(k => A.VIEWS[k] && A.viewOn(k)); if (v && !vs.includes(v)) vs.push(v); });
     return vs.map(v => h('a',{class:'small cl-go',href:'#/'+v,onclick:e => e.stopPropagation()},' '+A.VIEWS[v].t+' ›')); };
   const clockAsked = {}; // one clock-in reminder per checklist day on this device
+  const onClockAs = who => { const f = x => String(x || '').replace(' (sample)','').split(' ')[0].toLowerCase();
+    return punches().some(p => !p.out && (whoOf(S().site, p) === who || f(whoOf(S().site, p)) === f(who))); };
   function checkCount(part){ const done = (X().checks[S().site+':'+today()]) || {}, L = lists()[part] || [];
     return {done:L.filter((_,i) => done[part+i]).length, total:L.length}; }
   // "Opening alone": where the key is, the alarm panel, who to text. Round 4 bots (5 of 8) got stuck at the very first
@@ -698,7 +703,10 @@
         // A clock step does the real thing (round 3: ticking "Clock out" left a person on the clock, and their pay with it).
         const ck = /\bclock in\b/i.test(task) ? 'in' : /\bclock out\b/i.test(task) ? 'out' : null;
         if (ck){ const per = myClockOn() ? mePerson() : null, isIn = per ? !!openPunch(per) : false;
-          if (!per) toast(ck === 'in' ? 'Ticked. This tick doesn\'t clock you in: use your PIN on the Time clock.' : 'Ticked. This tick doesn\'t clock you out: use your PIN on the Time clock.');
+          // Wave 2 (zv270, council r120 #11): only a step really done counts. With no phone clock here, the tick counts only
+          // when the clock already agrees (clocked in with a PIN, or already clocked out); otherwise it stays empty.
+          if (!per){ const on = onClockAs(who);
+            if (ck === 'in' ? !on : on){ e.target.checked = false; paint(); return toast(ck === 'in' ? 'Not ticked: you are not clocked in yet. Clock in with your PIN on the Time clock, and this step ticks itself.' : 'Not ticked: you are still clocked in. Clock out with your PIN on the Time clock, and this step ticks itself.'); } }
           else if (ck === 'in' && !isIn){ const err = clockIn(per, 'phone'); if (err){ e.target.checked = false; return toast(err); } toast('Clocked in at '+clockT(new Date().toISOString())); }
           else if (ck === 'out' && isIn){ const err = clockOut(per, 'phone'); if (err){ e.target.checked = false; return toast(err); } toast('Clocked out. Thanks, '+per.n.split(' ')[0]+'!'); } }
         // The drawer steps tick themselves from a real count (round 4 bots ticked "count out" without counting).
@@ -724,7 +732,7 @@
       row.append(tick, h('span',null, h('span',null,task), lastCust, ...stepLinks(task), A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, why ? h('span',{class:'small muted cl-why'},' · '+why) : null, meta));
       list.append(row); });
     card.append(list);
-    const upk = A.upkeepDueLine && A.upkeepDueLine(); if (upk) card.append(upk); // upkeep.js: cleaning and building upkeep that's due
+    const upk = A.upkeepDueLine && A.upkeepDueLine(part); if (upk) card.append(upk); // upkeep.js: cleaning and building upkeep that's due
     // one way to say something is wrong, instead of a link under every step
     const box = h('div',{class:'wrongbox',hidden:true});
     const pick = h('select',{'aria-label':'Which step'}, steps.map(t => h('option',{value:t},t)), h('option',{value:'Something else'},'Something else'));
@@ -929,7 +937,8 @@
   A.checklistAdd = (part, t) => { if (A.checklistHas(part, t)) return; const next = curList(part).concat(String(t).trim());
     if (A.facts && A.facts.setChecklist) return A.facts.setChecklist(part, next);
     const L = lists(); X().lists[S().site] = {open:(L.open || []).slice(), close:(L.close || []).slice()}; X().lists[S().site][part] = next; A.save(); };
-  window.SSShifts = {openNote:() => Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}), openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; const f = x => String(x || '').split(' ')[0].toLowerCase(); return punches().some(p => !p.out && (whoOf(S().site, p) === name || f(whoOf(S().site, p)) === f(name))); }, weekHours, payFor, hashPin, minutesOf, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow())};
+  window.SSShifts = {openNote:() => Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}), openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; const f = x => String(x || '').split(' ')[0].toLowerCase(); return punches().some(p => !p.out && (whoOf(S().site, p) === name || f(whoOf(S().site, p)) === f(name))); }, weekHours, payFor, hashPin, minutesOf, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow()),
+    onClock:() => punches().filter(p => !p.out).map(p => team().find(t => t.id === p.pid) || person(p.who)).filter(Boolean)}; // who is on the clock now (upkeep.js)
 
   // Front desk tiles: checklist progress, the next shift, who is on the clock (shell.js badges).
   const ready2 = () => S().shifts && S().shifts.v === 1;

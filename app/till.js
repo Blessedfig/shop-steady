@@ -1027,9 +1027,10 @@
                 ...(inNote.value.trim() ? { inNote: inNote.value.trim().slice(0, 200) } : {}),
               });
               inOffState = null;
+              // Wave 2 (zv267): a closing count (nobody counted in that day) is not an opening step done.
+              if (A.autoTick && !closingIn) A.autoTick('open', /drawer in|count .*\bin\b/i, me.n);
               closingIn = false;
               dropDraft(inDraft);
-              if (A.autoTick) A.autoTick('open', /drawer in|count .*\bin\b/i, me.n);
               A.save();
               toast(
                 late > 0 && Math.abs(tot - want - late) < 0.005
@@ -2112,6 +2113,22 @@
     const o = openSession(),
       st = T();
     if (o) return null;
+    // Wave 2 (zv267): after this person counted out today, the card says the drawer is done, with no second count-in.
+    const done = st.sessions
+      .filter(x => x.closeAt && x.closeAt >= dayStart() && (x.who === who || x.closedBy === who))
+      .slice(-1)[0];
+    if (done)
+      return h(
+        'p',
+        { class: 'tillnext' },
+        h(
+          'a',
+          { href: '#/till' },
+          h('b', null, 'Drawer done: '),
+          done.toSafe > 0 ? money(done.toSafe) + ' deposit' : money(done.left || 0) + ' left in the drawer',
+          ' ›',
+        ),
+      );
     const href = trained(who) || trained(A.me()) || MGR.includes(tier) ? '#/till' : '#/cashtrain'; // team name or login name
     return h(
       'p',
