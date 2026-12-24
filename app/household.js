@@ -214,7 +214,7 @@
     // Get loan-ready reads this month's tax set-aside for the household coverage (owner-only, synced with the rest of this screen).
     const tm = Math.round(T.steady); if (d.taxMonth !== tm){ d.taxMonth = tm; save(); }
     box.replaceChildren(...[].concat(({basics, income, together, taxes, life, whatif})[tab](T, c) || []).filter(Boolean));
-    box.append(h('p',{class:'small muted'},'General information from public IRS and Wisconsin figures, to help you plan and to bring to a tax preparer. Not tax, legal or benefits advice. Only you (the owner) can see this screen.'));
+    box.append(h('p',{class:'small muted'},'General information from public IRS' + (A.taxState().wi ? ' and Wisconsin' : '') + ' figures, to help you plan and to bring to a tax preparer. Not tax, legal or benefits advice. Only you (the owner) can see this screen.'));
   }
 
   function basics(T){
@@ -300,7 +300,7 @@
   const cardCost = (amt, apr, months) => amt * (Math.pow(1 + apr / 1200, months) - 1); // carried whole, paid at the end
 
   function capitalCard(T, now, paid){
-    const d = T.d, K = d.capital = d.capital || {}, fedShare = now.total > 0 ? Math.max(0, now.total - now.wi) / now.total : 0.85;
+    const wi1 = A.taxState().wi, d = T.d, K = d.capital = d.capital || {}, fedShare = now.total > 0 ? Math.max(0, now.total - now.wi) / now.total : 0.85;
     const cards = debts().filter(x => x.apr > 0), cardApr = cards.length ? Math.max(...cards.map(x => x.apr)) : 24;
     const owed = Math.max(0, Math.round((now.total - paid) / 100) * 100);
     const amt0 = K.amt != null ? +K.amt : owed || 5000, box = h('div');
@@ -316,7 +316,7 @@
       const due = new Date(T.y + 1, 3, 15), payBy = new Date(due); payBy.setMonth(payBy.getMonth() + mo);
       const fmt = x => x.toLocaleDateString(undefined, {month:'long', day:'numeric', year:'numeric'});
       const gain = amt * earn / 100 * mo / 12;
-      const opts = [['Owe the IRS and Wisconsin', o.total, 'IRS ' + usd(o.irs) + ' + Wisconsin ' + usd(o.wi)], ['A loan for the same amount', l, apr + '% a year, interest only, paid back at the end'], ['Put it on a card', cc, capr + '% a year, paid at the end']].sort((a, b) => a[1] - b[1]);
+      const opts = [[wi1 ? 'Owe the IRS and Wisconsin' : 'Owe the IRS and your state', o.total, 'IRS ' + usd(o.irs) + (wi1 ? ' + Wisconsin ' : ' + state ') + usd(o.wi)], ['A loan for the same amount', l, apr + '% a year, interest only, paid back at the end'], ['Put it on a card', cc, capr + '% a year, paid at the end']].sort((a, b) => a[1] - b[1]);
       box.replaceChildren(
         h('div',{class:'grid g3'}, stat(usd(T.setAside), 'Freed up each month if you skip the set-aside'), stat(usd(amt), 'Tax you hold onto'), stat(fmt(payBy), 'Pay it all by')),
         h('div',{class:'tablewrap'}, h('table',{class:'t'}, h('thead',null, h('tr',null, h('th',null,'Way to get ' + usd(amt) + ' for ' + mo + ' month' + (mo > 1 ? 's' : '')), h('th',null,'What it costs'), h('th',null,'A year, as a rate'))),
@@ -329,7 +329,7 @@
             h('tr',null, h('td',null,'A card costs'), [1,3,6,12,24].map(m => h('td',null, usd(cardCost(amt, capr, m)))))))); }
     draw();
     return h('div',{class:'card'}, h('h2',null,'"What if I don\'t set the tax aside?"'),
-      h('p',null,'The monthly set-aside is your own savings habit, not a bill. Skip it and you have more cash to work with now, but the tax is still due on April 15. Whatever isn\'t paid then becomes a loan from the IRS and Wisconsin, with interest and penalties. Here is what that costs next to a bank loan or a card.'),
+      h('p',null,'The monthly set-aside is your own savings habit, not a bill. Skip it and you have more cash to work with now, but the tax is still due on April 15. Whatever isn\'t paid then becomes a loan from the IRS and ' + (wi1 ? 'Wisconsin' : 'your state') + ', with interest and penalties. Here is what that costs next to a bank loan or a card.'),
       h('div',{class:'row'}, inp('amt', amt0, {min:'0', step:'100'}, 'Amount ($)'), h('label',{class:'f',style:'flex:1'}, h('span',null,'Months you keep it after Apr 15: ', rv), r), inp('loanApr', 10, {min:'0', step:'0.5'}, 'Loan rate (% a year)'),
         inp('cardApr', cardApr, {min:'0', step:'0.5'}, 'Card rate (% a year)'), inp('earn', '', {min:'0', step:'1', placeholder:'0'}, 'What it would earn (% a year)')),
       h('label',{class:'small'}, plan, ' I\'d set up an IRS payment plan (cuts the late-payment penalty in half)'),
@@ -337,10 +337,11 @@
       h('ul',{class:'small'},
         h('li',null, h('b',null,'File on time, always, '),'even if you can\'t pay. Filing late costs 5% a month, ten times more than paying late. An extension (to Oct 15) gives more time to file, not to pay.'),
         h('li',null,'IRS: interest ' + Math.round(OWE.irsRate * 100) + '% a year (set every quarter) plus 0.5% a month late-payment penalty, up to 25%. A short-term payment plan (up to 180 days) has no setup fee; longer plans have a small one and can run years.'),
-        h('li',null,'Wisconsin: 12% a year on late tax. Once it turns delinquent (unpaid after their notice), 18% a year plus a collection fee of 6.5% (at least $35). Their payment plan costs $20. Pay Wisconsin first: it is the dearer loan.'),
+        wi1 ? h('li',null,'Wisconsin: 12% a year on late tax. Once it turns delinquent (unpaid after their notice), 18% a year plus a collection fee of 6.5% (at least $35). Their payment plan costs $20. Pay Wisconsin first: it is the dearer loan.')
+          : h('li',null,'Your state: the state part above is a rough guess. ' + A.taxState().check),
         h('li',null,'No penalty for not paying during the year if what you paid covers last year\'s total tax (110% if your income was over $150,000), or 90% of this year\'s. With $0 tax last year you\'re covered. Without that, the penalty is roughly interest on each quarter you were short.'),
         h('li',null,'The IRS can take refunds and file liens on old balances, and a card or loan doesn\'t do that. A loan is cleaner if you\'ll need years; owing the tax is cheaper for a few months.')),
-      h('p',{class:'small muted'},'Rates checked ' + OWE.checked + ' (IRS Q1 2027 rate; Wisconsin DOR). The IRS resets its rate every quarter. General information, not tax advice.')); }
+      h('p',{class:'small muted'},'Rates checked ' + OWE.checked + ' (IRS Q1 2027 rate' + (wi1 ? '; Wisconsin DOR' : '') + '). The IRS resets its rate every quarter. General information, not tax advice.')); }
 
   function taxes(T, c){
     const y = T.y, fs = T.fs, kids = kidsFor(T.d, y).filter(k => k.mine).length, other = (T.rentals + T.otherMine) * 12;
@@ -363,7 +364,8 @@
           h('tr',null, h('td',null,'Self-employment tax (Social Security and Medicare)'), h('td',null, usd(now.se))),
           h('tr',null, h('td',null,'Federal income tax, as ' + FSNAME[fs]), h('td',null, usd(now.fed))),
           now.ctc ? h('tr',null, h('td',null,'Child tax credit'), h('td',null, '-' + usd(now.ctc))) : null,
-          h('tr',null, h('td',null,'Wisconsin income tax'), h('td',null, usd(now.wi))))) : null,
+          h('tr',null, h('td',null, A.taxState().wi ? 'Wisconsin income tax' : 'State income tax (a rough guess)'), h('td',null, usd(now.wi))))) : null,
+        A.taxState().wi ? null : h('p',{class:'small'}, A.taxState().check),
         h('p',{class:'small muted'},'Sales come live from Shopify through the Tax year screen, minus cost of goods and every logged write-off. Filing status comes from the Life events tab. Payments made so far come from the Year-end plan.'),
         h('p',{class:'small'}, h('a',{href:'#/yearend'},'Year-end plan: slide each move'),' · ', h('a',{href:'#/books'},'Tax year and write-offs'),' · ', h('a',{href:'#/expenses'},'Add a missing expense'))),
       h('div',{class:'card'}, h('h2',null,'Ways to lower it'),

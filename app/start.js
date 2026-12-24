@@ -31,7 +31,7 @@
 
     if (i === 0){
       let type = here.type;
-      const name = h('input',{type:'text',maxlength:'60',value:/Blessed Fig|Upstairs stays/.test(here.name) && !A.demo ? '' : here.name,placeholder:'Main Street Books','aria-label':'Business name'});
+      const name = h('input',{type:'text',maxlength:'60',value:!here.named || (/Blessed Fig|Upstairs stays/.test(here.name) && !A.demo) ? '' : here.name,placeholder:'Main Street Books','aria-label':'Business name'});
       // What do you run? Grouped by family (biztypes-data.js), with an honest tag on kinds still in their starter version.
       const fams = (D.BIZ && D.BIZ.FAMILIES) || [['', '']];
       const pick = h('div',{class:'bizpick',role:'radiogroup','aria-label':'What do you run?'});

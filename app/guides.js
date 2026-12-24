@@ -169,8 +169,17 @@
     if (!opts.page) out.append(h('p',{class:'small'}, h('a',{href:'#/guide/'+g.id},'Open this guide on its own page'), ' · ', h('a',{href:'#/vendorbasics'},'How vendor accounts work')));
     return out;
   }
+  // Developer setup (API consoles, tokens, Supabase secrets, GitHub, Developer mode) is for whoever set up the app:
+  // owners only, folded under its own heading (zv258, zv259 met Zoho and Supabase steps as owner and manager on Orders).
+  const DEV = /Supabase|Verify JWT|Developer mode|GitHub|API Console|refresh token|_SECRET/i;
+  const isDev = g => !!g && (g.dev || DEV.test(guideText(g)));
+  const ownerNow = () => S().tier === 'owner';
+  const devFold = (kids, what) => h('details',{class:'card devfold'}, h('summary',null, h('b',null,'For whoever set up the app'), h('span',{class:'small muted'},' · '+(what || 'technical steps, owner only'))), kids);
+  A.devFold = devFold; A.isDevGuide = id => isDev(G[id]);
   A.guide = (id, label) => { const g = G[id]; if (!g) return null; viewRole = null;
-    return h('details',{class:'card gbox'}, h('summary',null, h('b',null, label || 'Where to find this info'), h('span',{class:'small muted'}, ' · '+g.name)), body(g)); };
+    const box = h('details',{class:'card gbox'}, h('summary',null, h('b',null, label || 'Where to find this info'), h('span',{class:'small muted'}, ' · '+g.name)), body(g));
+    if (!isDev(g)) return box;
+    return ownerNow() ? devFold(box, (label || 'Where to find this info')+' (technical steps, owner only)') : null; };
   A.guideFor = name => { const n = String(name || '').toLowerCase(); if (!n) return null;
     const g = Object.values(G).find(x => x.match && new RegExp(x.match, 'i').test(n)); return g ? A.guide(g.id, 'How to open this account') : null; };
   A.guideData = D;
@@ -195,7 +204,7 @@
     const isBook = A.site && A.site().type === 'bookstore';
     const draw = () => { const t = q.value.trim().toLowerCase(); box.replaceChildren();
       GROUPS.forEach(([k, title]) => {
-        const list = Object.values(G).filter(g => g.group === k && (!g.types || !A.site || g.types.includes(A.site().type) || isBook)
+        const list = Object.values(G).filter(g => g.group === k && (ownerNow() || !isDev(g)) && (!g.types || !A.site || g.types.includes(A.site().type) || isBook)
           && (!t || (g.name+' '+(g.what||'')+' '+(g.tags||'')).toLowerCase().includes(t)));
         if (!list.length) return;
         box.append(h('div',{class:'card'}, artImg('group-'+k), h('h2',null, title), h('div',{class:'list'}, list.map(g => h('a',{class:'item', href:'#/guide/'+g.id, style:'display:block;text-decoration:none;color:inherit'},
@@ -211,6 +220,7 @@
     v.append(h('a',{class:'small', href:'#/guides'},'← All how-to guides'));
     if (!g){ v.append(h('div',{class:'card'},'That guide was not found.')); return; }
     v.append(head('How-to', (g.ic || '📄')+' '+g.name, ''));
+    if (isDev(g) && !ownerNow()){ v.append(h('div',{class:'card'}, h('p',null,'The owner, or whoever set up the app, does this one. Nothing to do here for your job.'))); return; }
     // Show the version for another job: handy for training someone, or reading what a customer is told.
     if (viewFor !== g.id){ viewRole = null; viewFor = g.id; } // a new guide opens in my own version
     const roles = ROLES.filter(([r]) => r === 'owner' || r === 'customer' ? (r === 'owner' || partFor(g, r)) : partFor(g, r) || r === S().tier);
