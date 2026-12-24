@@ -678,8 +678,13 @@
   const SUPA = {sql:() => supaDash()+'/sql/new', secrets:() => supaDash()+'/functions/secrets', functions:() => supaDash()+'/functions', users:() => supaDash()+'/auth/users'};
   const who = min => min === 'owner' ? 'the '+tierName('owner') : 'a '+tierName(min)+(min === 'manager' ? ' or the '+tierName('owner') : ' and up');
   const ext = (href, text, cls) => h('a',{class:cls || 'btn ghost sm',href,target:'_blank',rel:'noopener'}, text);
+  // A store we set up (stores.js): the database, server and AI accounts are ours, so its owner is never sent to them.
+  const OURS = 'This part is ours to switch on, not yours. Everything else keeps working.';
+  const oursOnly = () => !!(window.STUBE && window.STUBE.other);
+  const ourSite = href => /^https:\/\/([a-z.]*supabase\.com|github\.com|console\.anthropic\.com|platform\.claude\.com)\b/.test(String(href || ''));
   // The fix for "I'm the owner but the app says I'm not": one line for Supabase's SQL Editor, for this login only.
   function ownerFix(){
+    if (oursOnly()) return h('p',{class:'small'},'Is this your store? Then your login was set up at the wrong level. Tell whoever set the store up for you; it is their fix, not yours.');
     const email = String((window.SSApp && window.SSApp.myEmail) || 'you@example.com').replace(/'/g, "''");
     const sql = "update public.desk_members set role = 'owner' where email = '"+email+"';";
     const b = h('button',{class:'btn sm',type:'button',onclick:()=>copy(sql, b)},'Copy the fix');
@@ -707,6 +712,7 @@
   // "Run supabase/x.sql": Finish setup (automatic updates), or the SQL Editor and the file itself, one tap each (the owner's job; others are told to ask).
   const REPO = 'https://github.com/blessedfig/shop-steady/blob/main/supabase/';
   function sqlLinks(file){
+    if (oursOnly()) return h('span',{class:'small'},' ' + OURS);
     if (window.SSApp.myRole && window.SSApp.myRole !== 'owner') return h('span',{class:'small'},' Ask the owner to do this.');
     // Since Dec 6 GitHub applies every database file by itself (Finish setup turns that on), so lead with that;
     // the SQL Editor stays as the by-hand fallback.
@@ -716,6 +722,7 @@
   // whyCard('The AI key is not set', 'Add ANTHROPIC_API_KEY ...', [['Open Supabase secrets', SUPA.secrets()]])
   function whyCard(title, text, links, o){
     o = o || {};
+    if (oursOnly() && (links || []).some(l => ourSite(l[1]))){ text = OURS; links = links.filter(l => !ourSite(l[1])); o = Object.assign({}, o, {staff:OURS}); }
     const owner = !window.SSApp.myRole || window.SSApp.myRole === 'owner';
     const box = h('div',{class:o.inline ? 'why small' : 'card warn why', role:'note'}, o.inline ? null : h('h2',null,title),
       h('p',null, o.inline ? title+'. ' : '', owner ? text : (o.staff || 'Ask the owner to set this up.')));
@@ -746,6 +753,8 @@
     else if (code === 'owner-only') msg = 'Only the '+tierName('owner')+' can do this. Your login is set as '+tierName(A.myRole || S.tier)+'.';
     else if (code === 'manager-only') msg = 'Only a '+tierName('manager')+' or the '+tierName('owner')+' can do this. Your login is set as '+tierName(A.myRole || S.tier)+'.';
     else if (status === 404 || (error && /FunctionsFetchError|Failed to send a request/i.test(error.name+' '+error.message))) { msg = feat+' isn\'t switched on for this store yet.'+soon+(owner ? '' : ask); fix = SUPA.functions(); }
+    // In a store we set up, a missing key or an update behind is our job: say so, and give no link to our accounts.
+    if (oursOnly() && fix && (ourSite(fix) || code === 'not-set-up')){ msg = feat+' isn\'t switched on yet. That is ours to fix, not yours.'+soon; fix = null; }
     // The owner (who sets the app up) gets the exact key name on the link, not in the message.
     const fixText = owner && fix && /secrets$/.test(fix) && SECRET[name] ? 'Set it up: Supabase secret '+SECRET[name] : null;
     return {code, msg, fix: owner ? fix : null, fixText};

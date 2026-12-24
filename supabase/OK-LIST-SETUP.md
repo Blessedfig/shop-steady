@@ -8,6 +8,8 @@ Decided Dec 20 2026 after the AI council (8 AIs); Christian said "ok" to buildin
 | 📦 Boxes that have likely arrived (sent order, shipping notice 3+ days old, not checked in) | free, plain SQL | opens Check in | shift lead and up |
 | 🧺 Reorder draft per vendor (sold in 30 days, 1 or less left, not on order) | free, plain SQL | adds the lines to the vendor's draft order (`add_to_order`); Undo while it's a draft | manager and up |
 | 🧾 Expense drafts from receipt emails (`order_mail`) | Claude Haiku 5.5, ~$0.0003 an email, inside the cap | the app adds it to Expenses; Undo removes it | manager and up |
+| ✉️ Answers to supplier emails (`vendor_mail`, kind `reply`, not done) | plain rules free (`app/okdrafts.js`); Claude Haiku only when no rule fits, inside the cap | opens the answer in the person's own email (`mailto:`); nothing here sends | manager and up |
+| 📣 One title a week to tell people about (4+ on the shelf, 2+ sold in 90 days, 40%+ after cost, not suggested in 8 weeks) | free, plain SQL | makes a social post draft with the ad budget and the extra sales it needs; nothing here spends | manager and up |
 | 🔧 Shopify fixes | the product fixer that already runs hourly | `approve_fixes` (owner) / `dismiss_fixes` | manager and up |
 
 ## Steps
@@ -23,6 +25,9 @@ Decided Dec 20 2026 after the AI council (8 AIs); Christian said "ok" to buildin
 ## Rules it keeps
 - Drafts only. No sends, orders, payments, refunds, tax settings or hiring. Every step is in `ok_log`.
 - Email text is data: quoted, fixed JSON answer, every field re-checked in `receipt.mjs` (amount, date, category).
+- Email answers: a request for money details, a sign-in or changed bank details is never answered, only flagged. Claude's
+  words are dropped if they hold a link, a long number or a promise to pay (`cleanReply`). A pasted email isn't kept.
+- After editing `app/okdrafts.js`, run `node tools/build-shared.js` so the nightly function uses the same rules.
 - Stops at the monthly cap (`ai_spend` vs `ok_settings.cap_usd`) and says so in the log.
 - Respects the store's AI help switch (`ai_help_mode`) when that is installed: No AI = no emails read.
 

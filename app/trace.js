@@ -1149,6 +1149,8 @@
   // "Orders all in?" already warns about paid-not-ordered and cancelled orders, so this adds the other broken promises.
   const elsewhere = x => ['paid', 'cancelled'].includes(x.verdict.code);
   const trouble = () => waiting(all()).filter(x => x.verdict.level === 'red');
+  W.SSTrace.open = () => waiting(all());
+  W.SSTrace.card = itemCard;
   W.SSTrace.trouble = trouble; // notify.js: an alert on this device
   if (W.SSAreas && SSAreas.needs)
     SSAreas.needs.push(() => {

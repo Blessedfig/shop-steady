@@ -58,6 +58,7 @@
     'access.js',
     'ownerexit.js',
     'connectai.js',
+    'okdrafts.js',
     'okay.js',
     'sitcom-data.js',
     'sitcom-episodes.js',
@@ -169,6 +170,7 @@
     'timing.js',
     'runweek.js',
     'storesim.js',
+    'easysetup.js',
   ];
   window.SSLater = LATER;
   let left = LATER.length;

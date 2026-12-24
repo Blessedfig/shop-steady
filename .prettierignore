@@ -61,6 +61,8 @@ mobile/ios/
 !app/payperiod.js
 !app/payroll.js
 !app/restock.js
+!app/easysetup.js
+!tests/easysetup-test.js
 !app/customer-order.js
 !app/sale-ask.js
 !app/trace.js
@@ -134,6 +136,10 @@ mobile/ios/
 !tests/trace-test.js
 !tests/trends-test.js
 !tests/wantbook-test.js
+!app/okdrafts.js
+!supabase/functions/claude-nightly/reply.mjs
+!tests/claude-nightly-fn-test.mjs
+!tests/okdrafts-test.mjs
 !tests/phone-line-fn-test.mjs
 !tests/phone-line-test.mjs
 !tests/product-fix-fn-test.mjs

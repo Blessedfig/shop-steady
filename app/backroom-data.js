@@ -700,6 +700,7 @@
     // Newest screens (improvement pass, Dec 9): the "?" one-liner each was missing.
     modules:'Turn on only the parts this store uses. Off parts disappear from the menus; nothing is deleted.',
     whatittakes:'Pick a kind of business to see a normal day, the money and what trips new owners up.',
+    easysetup:'Answer the two questions, untick what you don\'t want, then tap Set it all up. Undo is on the same screen.',
     golive:'Ticks show what is already done. Do the top unticked step; each one says where to click.',
     rules:'Each store rule with its reason. Read the reason before you ask for an exception.',
     calls:'Pick the decision, write the reason and the numbers behind it, then share it the same way with everyone.',
@@ -708,7 +709,7 @@
     vendorbasics:'How wholesale accounts, terms and minimums work, before you fill in a vendor form.',
     govpath:'Pick your kind of business. Do the forms top to bottom; each says what it costs and where to file.',
     ownerexit:'Who owns what on paper. Fix the red lines now, while everyone is still friendly.',
-    okay:'Claude drafted these overnight. Check each one, change a number if it\'s off, then tap OK or No. Nothing happens until you do.',
+    okay:'These were drafted overnight. Check each one, change what\'s off, then tap OK or No. An email answer opens in your own email, and you press Send there. An ad idea becomes a free post; only you can pay for an ad.',
     connectai:'Connect your own Claude or ChatGPT. It reads at your level, and anything it wants to change waits for you.',
     post:'Take your own photo, write one sentence and one next step. The owner says OK before it goes out.',
     downstairs:'Tap before you go down and say how long. Tap again when you are back up.',

@@ -167,7 +167,7 @@
       restockPct: c.restockPct != null ? +c.restockPct : 55,
       payroll: typedPay ? +c.payroll : sched || (clock ? clock.amt : 0),
       payEvery: c.payEvery || '2weeks',
-      taxPct: c.taxPct != null ? +c.taxPct : 5.5,
+      taxPct: c.taxPct != null ? +c.taxPct : (A.salesTax && A.salesTax()) || 0,
       cushion: c.cushion != null ? +c.cushion : 1000,
     };
   };
