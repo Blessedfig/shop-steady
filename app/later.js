@@ -11,6 +11,7 @@
     'biztypes.js',
     'golive.js',
     'shifts.js',
+    'payperiod.js',
     'voice.js',
     'count.js',
     'people.js',
