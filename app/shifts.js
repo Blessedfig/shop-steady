@@ -1161,7 +1161,7 @@
   // A store that doesn't count a drawer never sees those steps. Ticks are kept by a step's place in the list, so a step is
   // passed over, not taken out: turning the drawer back on brings it back, and today's other ticks stay put.
   const DRAWER_STEP = /\b(count|balance)\b.*\b(drawer|till)\b/i;
-  const stepOff = t => !A.drawerOn() && DRAWER_STEP.test(t);
+  const stepOff = t => !(A.drawerOn ? A.drawerOn() : true) && DRAWER_STEP.test(t);
   // Each tick keeps the words of its step (t). It used to be found by its place in the list alone, so adding a step in the
   // morning moved everyone's ticks down one, under their names (stress test, Dec 24). '' = not ticked.
   function tickId(done, part, i){ const L = lists()[part] || [], at = done[part+i];
