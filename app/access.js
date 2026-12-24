@@ -149,7 +149,7 @@
           ? h(
               'span',
               { class: 'small', style: 'color:var(--brandy, #b5522b)' },
-              ' · change it: ' + it.leftBy.join(', ') + ' left',
+              ' · change it: ' + it.leftBy.map(n => n + (leavingOn(n) ? ' leaving' : ' left')).join(', '),
             )
           : null,
       ),
@@ -337,6 +337,17 @@
   const teamPerson = n =>
     (((S().shifts || {}).team || {})[S().site] || []).find(p => String(p.n || '').replace(/ \(sample\)$/, '') === n);
   const loginGone = n => !!(teamPerson(n) || {}).loginOff;
+  // Wave 3 (zv276): someone whose last day is still ahead is "Leaving <date>", and their login ends on its own after it.
+  const leavingOn = n => {
+    const p = teamPerson(n);
+    return p && p.leaving && !p.left && p.leaving >= today() ? p.leaving : '';
+  };
+  const fmtDay = d => (A.fmtDate ? A.fmtDate(d).replace(/, \d{4}$/, '') : d);
+  const slug = n =>
+    String(n)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-');
+  const autoApp = n => loginGone(n) || !!leavingOn(n);
   // "This person left" on Team starts their checklist here, once.
   function leftSweep() {
     if (!isMgr()) return;
@@ -427,18 +438,138 @@
       },
     ];
   }
+  // Wave 3 (zv276, zv272; council r121 item 23): "What does X have?" Yes/No for a key, the door code, a register
+  // login and anything else. A Yes puts them on the keys list and adds the step for it; a No takes it back (if not done).
+  // Only yes or no is kept, never a code. A manager or lead, or someone already on the keys list, is asked first.
+  const HAS = [
+    ['key', 'A store key', 'key', 'Front door and back door keys'],
+    ['code', 'The door code', 'code', 'Store door code'],
+    ['pos', 'A register login', 'online', 'Shopify POS staff PINs'],
+    ['other', 'Something else (a fob, a mailbox key, a card)', '', ''],
+  ];
+  function hasItem(kind, name) {
+    let it = X().items.find(x => x.name === name) || X().items.find(x => x.kind === kind && kind !== 'online');
+    if (!it) {
+      const u = USUAL.find(r => r[1] === name) || [kind, name, kind === 'online' ? 'own' : '', '', ''];
+      it = { id: uid(), kind: u[0], name: u[1], mode: u[2], url: u[3], how: u[4], holders: [] };
+      X().items.push(it);
+    }
+    return it;
+  }
+  function stepFor(it) {
+    if (it.kind === 'key')
+      return {
+        id: 'k-' + it.id,
+        item: it.id,
+        t: 'Get their ' + it.name.toLowerCase() + ' back, or rekey if a key is missing or was ever copied',
+      };
+    if (it.kind === 'code')
+      return {
+        id: 'c-' + it.id,
+        item: it.id,
+        t: 'Change the ' + it.name.toLowerCase() + ' (never write the new code in the app)',
+      };
+    return { id: 'o-' + it.id, item: it.id, t: 'Take them off ' + it.name + ' (turn off their own login)' };
+  }
+  function setHas(L, k, yes) {
+    const row = HAS.find(r => r[0] === k),
+      has = (L.has = L.has || {}),
+      done = L.done || {};
+    has[k] = yes ? 'yes' : 'no';
+    let step;
+    if (k === 'other')
+      step = { id: 'x-other', t: 'Get back or turn off anything else they have (a fob, a card, a mailbox key)' };
+    else {
+      const it = hasItem(row[2], row[3]);
+      step = stepFor(it);
+      if (yes) {
+        it.holders = [...new Set((it.holders || []).concat(L.who))];
+        if (it.kind === 'code') it.leftBy = [...new Set((it.leftBy || []).concat(L.who))];
+      } else {
+        it.holders = (it.holders || []).filter(n => n !== L.who);
+        it.leftBy = (it.leftBy || []).filter(n => n !== L.who);
+      }
+    }
+    const at = L.steps.findIndex(s => s.id === step.id);
+    if (yes && at < 0) {
+      const dev = L.steps.findIndex(s => s.id === 'dev');
+      L.steps.splice(dev < 0 ? 0 : dev, 0, step);
+    } else if (!yes && at >= 0 && !done[step.id]) L.steps.splice(at, 1);
+    // the plain question about codes is answered now
+    if (!done.code) L.steps = L.steps.filter(s => s.id !== 'code');
+    A.save(true);
+  }
+  const openHas = new Set(); // a box you opened stays open while you answer
+  function hasBox(L, redraw) {
+    const p = teamPerson(L.who),
+      has = L.has || {},
+      lead = p && ['lead', 'manager', 'owner'].includes(p.tier),
+      holds = X().items.some(it => (it.kind === 'key' || it.kind === 'code') && (it.holders || []).includes(L.who)),
+      asked = HAS.some(r => has[r[0]]);
+    const box = h(
+      'details',
+      { class: 'hasbox' },
+      h('summary', null, 'What does ' + L.who + ' have?'),
+      lead && !asked
+        ? h(
+            'p',
+            { class: 'small' },
+            L.who +
+              ' is a ' +
+              A.tierName(p.tier).toLowerCase() +
+              ', so they may have a key or the door code. Tap Yes or No for each.',
+          )
+        : h('p', { class: 'small muted' }, 'Tap Yes or No. Each Yes adds a step below. Never write a code here.'),
+      ...HAS.map(([k, t]) =>
+        h(
+          'div',
+          { class: 'row hasrow' },
+          h('span', { class: 'small', style: 'flex:1' }, t),
+          ['yes', 'no'].map(v =>
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'btn sm ' + (has[k] === v ? '' : 'quiet'),
+                'aria-pressed': String(has[k] === v),
+                'aria-label': t + ': ' + v,
+                onclick: () => {
+                  setHas(L, k, v === 'yes');
+                  redraw('leave-' + slug(L.who));
+                },
+              },
+              v === 'yes' ? 'Yes' : 'No',
+            ),
+          ),
+        ),
+      ),
+    );
+    box.open = openHas.has(L.id) || ((lead || holds) && !asked);
+    box.addEventListener('toggle', () => (box.open ? openHas.add(L.id) : openHas.delete(L.id)));
+    return box;
+  }
   function leavingCard(L, redraw) {
     const steps = (L.steps = L.steps || stepsFor(L.who)),
       done = (L.done = L.done || {}); // fixed when made, so ticking can't hide a step
+    const until = leavingOn(L.who);
     if (!done.app && steps.some(s => s.id === 'app') && loginGone(L.who)) {
       done.app = 'auto'; // their login is already gone (This person left, or Team logins > Remove)
       A.save();
     }
-    const left = steps.filter(s => !done[s.id]).length;
+    const left = steps.filter(s => !done[s.id] && !(s.id === 'app' && until)).length;
     const d = h(
       'div',
-      { class: 'card grid' },
-      h('h3', null, '🚪 ' + L.who + ' · ' + (L.why === LEFT ? 'Left' : WHY[L.why] || '') + ' · started ' + L.started),
+      { class: 'card grid', id: 'acc-leave-' + slug(L.who) },
+      h(
+        'h3',
+        null,
+        '🚪 ' +
+          L.who +
+          ' · ' +
+          (until ? 'Leaving ' + fmtDay(until) : L.why === LEFT ? 'Left' : WHY[L.why] || '') +
+          ' · started ' +
+          L.started,
+      ),
       L.why === 'fired'
         ? h(
             'p',
@@ -461,6 +592,7 @@
           : '🎉 All done. Their access is closed and every shared password they knew has changed.',
       ),
     );
+    if (L.why === LEFT || teamPerson(L.who)) d.append(hasBox(L, redraw));
     steps.forEach(s =>
       d.append(
         h(
@@ -486,7 +618,10 @@
           h(
             'span',
             null,
-            s.t,
+            s.id === 'app' && until
+              ? 'Their login in this app turns off on its own after their last day (' + fmtDay(until) + ')'
+              : s.t,
+            s.id === 'app' && until && !done.app ? [' ', h('span', { class: 'chip calm' }, 'Nothing to do')] : null,
             s.id === 'app' && done.app === 'auto'
               ? [' ', h('span', { class: 'chip calm' }, 'Done: login is off')]
               : null,
@@ -904,12 +1039,20 @@
       if (x)
         (x.leaving || []).forEach(L => {
           const n = (L.steps || stepsFor(L.who)).filter(
-            s => !(L.done || {})[s.id] && !(s.id === 'app' && loginGone(L.who)),
+            s => !(L.done || {})[s.id] && !(s.id === 'app' && autoApp(L.who)),
           ).length;
+          const until = leavingOn(L.who);
           if (n)
             out.push({
-              t: L.who + ' left: ' + n + ' access step' + (n > 1 ? 's' : '') + ' to do',
-              href: '#/access',
+              t:
+                L.who +
+                (until ? ' leaves ' + fmtDay(until) : ' left') +
+                ': ' +
+                n +
+                ' access step' +
+                (n > 1 ? 's' : '') +
+                ' to do',
+              href: '#/access/leave-' + slug(L.who),
               area: 'settings',
             });
         });
