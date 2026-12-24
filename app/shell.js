@@ -692,9 +692,13 @@
     v.append(head('Can\'t open this here', x.t, null));
     if (x.min && (RANK[S.tier]||1) < RANK[x.min]) v.append(needLevel(x.min, x.t));
     else if (st && !st.on){
-      if (S.tier === 'owner') v.append(whyCard(modName+' is switched off for this store', 'Turn it on under Modules and this screen opens.', [['Open Modules', '#/modules']]));
-      else v.append(h('div',{class:'card warn why'}, h('h2',null, modName+' is switched off for this store'), h('p',null,'The owner turns modules on under Modules.'),
-        myRank() >= 4 ? needLevel('owner', 'Changing modules', {inline:true}) : null));
+      // Say what it does and switch it on right here (owner only), not a trip to the long Modules page (zv268)
+      const m = D.MODULES[x.mod] || {}, card = h('div',{class:'card warn why',id:'modoff'}, h('h2',null, modName+' is switched off for this store'),
+        m.what ? h('p',null, h('b',null,'What it does: '), m.what) : null, D.PAUSED && D.PAUSED[x.mod] ? h('p',{class:'small muted'}, D.PAUSED[x.mod]) : null);
+      if (S.tier === 'owner') card.append(h('p',{class:'small'},'You can turn it off again any time.'), h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:()=>{
+        S.mods[S.site] = S.mods[S.site] || {}; S.mods[S.site][x.mod] = Object.assign({}, st, {on:true}); save(); renderNav(current); toast(modName+' is on'); route(); }},'Turn on '+modName)));
+      else card.append(h('p',null,'Ask the owner to turn this on.'));
+      v.append(card);
     } else if (st){
       const ok = D.TIERS.map(t => t.id).filter(t => st.tiers.includes(t)), reach = ok.filter(t => RANK[t] <= myRank()).sort((a,b) => RANK[b] - RANK[a])[0];
       const card = h('div',{class:'card warn why'}, h('h2',null, modName+' is on for '+(ok.map(tierName).join(', ') || 'nobody')+' only'));
