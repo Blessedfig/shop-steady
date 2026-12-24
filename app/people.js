@@ -51,9 +51,7 @@
     return {m, price:+nice.toFixed(2), profit:+(nice - base).toFixed(2)};
   }
 
-  // The store's sales tax in percent, one answer for every screen. The home store's 5.5 is only the home store's:
-  // any other store has none until the owner types it (null), so nobody charges the wrong state's tax.
-  A.salesTax = () => { const t = P().margin.taxPct; return t != null ? +t : ((window.STUBE && window.STUBE.other) || (A.taxState && !A.taxState().wi) ? null : 5.5); };
+  // The store's sales tax in percent, one answer for every screen: A.salesTax (facts.js, wave 9).
   A.specialQuote = quote; A.peopleData = P; // used by quick notes (jot.js)
   A.custOrderItem = (c, o) => orderItem(c, o); // the customer memory card (custmem.js) shows the same order rows
 
@@ -272,7 +270,7 @@
       h('p',{class:'small muted'},'Staff see this on every order form: "Take a $X deposit now". Books the vendor won\'t take back are always paid in full.'),
       h('button',{class:'btn',type:'submit'},'Save pricing'));
     f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); T.forEach((t,i) => t[1] = Math.min(0.8, Math.max(0, (+d.get('m'+i)||0)/100)));
-      P().margin.depUnder = Math.max(0, +d.get('depUnder') || 0); P().margin.taxPct = Math.min(20, Math.max(0, +d.get('taxPct') || 0)); P().margin.depPct = Math.min(1, Math.max(0, (+d.get('depPct') || 0) / 100)); A.save(); toast('Saved'); A.route(); });
+      P().margin.depUnder = Math.max(0, +d.get('depUnder') || 0); if (A.setStoreTax) A.setStoreTax(d.get('taxPct') === '' ? null : Math.min(20, Math.max(0, +d.get('taxPct') || 0))); else P().margin.taxPct = Math.min(20, Math.max(0, +d.get('taxPct') || 0)); P().margin.depPct = Math.min(1, Math.max(0, (+d.get('depPct') || 0) / 100)); A.save(); toast('Saved'); A.route(); });
     v.append(f);
   }
 

@@ -177,10 +177,21 @@
     // The store's name is one fact: the one typed in Quick start or Setup (zv255: it never reached this screen)
     p = Object.assign({}, p, { dba: here.named !== false ? here.name : '' });
     const ts = A.taxState();
+    // Wave 9 (zv323 #5): the State box shows the state picked in Quick start, and the kind example fits the store.
+    if (!p.state && ts.picked) p = Object.assign({}, p, { state: ts.wi ? 'WI' : ts.code });
+    const kind = (A.D.BUSINESS_TYPES || {})[here.type] || {},
+      kindEx =
+        here.type === 'bookstore'
+          ? 'Independent bookstore'
+          : !kind.name || /^Another kind/.test(kind.name)
+            ? 'Fabric and quilting shop'
+            : kind.name;
     const helpOf = (k, help) =>
       k === 'seller_permit' && !ts.wi
         ? "The number on the seller's permit or sales tax license your state gave you. Vendors ask for it with your state's resale certificate."
-        : help;
+        : k === 'store_type'
+          ? 'For example: ' + kindEx
+          : help;
     const f = h('form', { id: 'bizinfo', class: 'card grid', autocomplete: 'off' });
     GROUPS.forEach(([g, fields]) => {
       f.append(h('h2', null, g));

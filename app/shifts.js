@@ -736,7 +736,7 @@
         Object.keys(planned).length || openMin ? h('ul',null, Object.entries(planned).map(([n,m]) => h('li',null, n+': '+hrs(m)+' h'+(isOwn(n) ? ownTag(n) : ''), m > OT_WEEK*60 && !isOwn(n) ? h('span',{class:'chip amber'},'over 40 h: overtime') : null)),
           openMin ? h('li',{class:'openhrs'}, 'Unassigned (open shifts): '+hrs(openMin)+' h') : null) : h('p',{class:'muted'},'Nothing planned yet.'),
         gaps.length ? h('div',{class:'msg err'}, h('b',null,'Short rest between shifts. '), gaps.join(' ')) : null,
-        short ? h('p',{class:'small muted'},'Good practice is to post the schedule two weeks ahead, so people can plan their lives. Wisconsin doesn\'t require it, but it keeps people around.') : null,
+        short ? h('p',{class:'small muted'},'Good practice is to post the schedule two weeks ahead, so people can plan their lives. ' + (A.taxState().wi ? 'Wisconsin doesn\'t require it' : 'Federal law doesn\'t require it (check your state\'s rule)') + ', but it keeps people around.') : null,
         h('div',{class:'row'},
           h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ // copy last week's shifts into this week
             const prev = sched().filter(s => s.date >= addDays(wk,-7) && s.date < wk);
@@ -1765,7 +1765,7 @@
         recent.length ? h('div',{class:'list'}, recent.map(p => h('div',{class:'item','data-pu':p.id}, h('b',null,whoOf(S().site, p)), flagOf(p) ? h('span',{class:'chip amber'}, flagOf(p)) : null, p.added ? h('span',{class:'chip'},'Added') : null, h('span',{class:'small muted'}, A.fmtTime(p.in)+' to '+(p.out ? A.fmtTime(p.out) : 'still clocked in')+brkText(p)+viaText(p)),
           ...fixText(p).map(t => h('span',{class:'small fixline'}, 'Fixed: '+t)), fixForm(p)))) : h('p',{class:'muted'},(thisWk ? 'No one has clocked in yet this week.' : 'No one clocked in that week.')+' People clock in on Today on their own phone once their login is linked on Team, or with their PIN in Store mode.'),
         h('details',{class:'small'}, h('summary',null,'About these records'),
-          h('p',{class:'small muted'},'Keep these for at least 3 years (federal and Wisconsin rules). Some states want longer: New York is 6 years. Fixes keep the original times and the reason. Each time shows how it was recorded: on the person\'s own phone (their login) or with their PIN on the store tablet.'))));
+          h('p',{class:'small muted'},'Keep these for at least 3 years (' + (A.taxState().wi ? 'federal and Wisconsin rules' : 'the federal rule; check your state\'s rule') + '). Some states want longer: New York is 6 years. Fixes keep the original times and the reason. Each time shows how it was recorded: on the person\'s own phone (their login) or with their PIN on the store tablet.'))));
       // Wave 7 (zv311 #7): after adding or fixing a clock-in the page jumped to the bottom. It stays on that record.
       if (tsFocus){ const sel = tsFocus; tsFocus = null; setTimeout(() => { const el = v.querySelector(sel); if (el && el.scrollIntoView) el.scrollIntoView({block:'center'}); }, 60); }
     });

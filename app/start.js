@@ -47,14 +47,21 @@
           h('span',{class:'ic','aria-hidden':'true'}, t.ic || TYPE_ICON[id] || '🏪'), t.name, t.depth === 'starter' ? h('span',{class:'small muted'},'Starter version') : null); return b; };
       fams.forEach(([f, label]) => { const ids = Object.keys(D.BUSINESS_TYPES).filter(id => (D.BUSINESS_TYPES[id].fam || '') === f); if (!ids.length) return;
         pick.append(h('h3',{class:'bizfam'}, label), h('div',{class:'qstypes'}, ids.map(id => typeBtn(id, D.BUSINESS_TYPES[id])))); });
-      // Wave 8 (zv315 #5, zv318 #2; council r125 B): which state, for tax. Wisconsin stays the default. Another state
+      // Wave 8 (zv315 #5, zv318 #2; council r125 B): which state, for tax. Another state
       // asks its sales tax rate here (optional); with none, tax screens say "can't tell yet", never Wisconsin's rate.
+      // Wave 9 (zv323, council r126 A): a new store picks its state (no Wisconsin default); a store with one keeps it.
       const ts = A.taxState ? A.taxState() : {wi:true, code:''}, US = A.US_STATES || {WI:'Wisconsin'};
-      const stPick = h('select',{'aria-label':'State the store is in'}, Object.keys(US).map(k => h('option',{value:k, selected:(ts.wi ? 'WI' : ts.code) === k ? '' : null}, US[k])));
-      const cf = (S().cashflow || {})[here.id] || {};
-      const rate = h('input',{type:'number',min:'0',max:'20',step:'0.01',inputmode:'decimal',placeholder:'like 6.25','aria-label':'Sales tax rate (%), optional',value:cf.taxPct != null ? String(cf.taxPct) : ''});
-      const rateBox = h('label',{class:'f',style:stPick.value === 'WI' ? 'display:none' : null},'Sales tax rate, state and local together (%)', rate, h('span',{class:'small muted'},'Optional. Leave it empty if you don\'t know yet.'));
-      stPick.addEventListener('change', () => { rateBox.style.display = stPick.value === 'WI' ? 'none' : ''; });
+      const mine = ts.wi ? 'WI' : ts.code;
+      const stPick = h('select',{'aria-label':'State the store is in'}, mine ? null : h('option',{value:'', selected:''}, 'Pick your state'),
+        Object.keys(US).map(k => h('option',{value:k, selected:mine === k ? '' : null}, US[k])));
+      const saved = A.storeTax ? A.storeTax(here.id) : null;
+      const rate = h('input',{type:'number',min:'0',max:'20',step:'0.01',inputmode:'decimal',placeholder:'like 6.25','aria-label':'Sales tax rate (%), optional',value:saved != null ? String(saved) : ''});
+      const hint = h('div');
+      const suggest = () => hint.replaceChildren((rate.value === '' && stPick.value && A.taxSuggest && A.taxSuggest(n => { rate.value = String(n); suggest(); }, stPick.value)) || '');
+      const rateBox = h('label',{class:'f',style:['WI', ''].includes(stPick.value) ? 'display:none' : null},'Sales tax rate, state and local together (%)', rate,
+        h('span',{class:'small muted'},'Optional. Leave it empty if you don\'t know yet.'), hint);
+      rate.addEventListener('input', suggest); suggest();
+      stPick.addEventListener('change', () => { rateBox.style.display = ['WI', ''].includes(stPick.value) ? 'none' : ''; suggest(); });
       card.append(h('h2',null,'What\'s your business called?'), name, h('h2',null,'What do you run?'),
         h('p',{class:'small'}, 'Not open yet? ', h('a',{href:'#/whatittakes'},'See what it takes to run one'), ' before you set anything up.'), pick,
         h('p',{class:'small muted'},'This picks the words the app uses, today\'s checklist and which tools start switched on. You can change it later under Setup.'),
@@ -65,8 +72,9 @@
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => {
           const st = S().setup[here.id] = S().setup[here.id] || {};
           const code = stPick.value, r = rate.value.trim();
-          if (code !== 'WI' && r !== '' && +r >= 0 && +r <= 20){ S().cashflow = S().cashflow || {}; (S().cashflow[here.id] = S().cashflow[here.id] || {}).taxPct = +r; A.save(); }
-          if (A.facts && (A.demo || A.facts.ready()) && (code !== (ts.wi ? 'WI' : ts.code) || !ts.picked)) A.facts.set('business.state', code, {site:here.id}).catch(e => toast(e.message || String(e)));
+          if (!code){ stPick.focus(); return toast('Pick your state first. It sets your sales tax and tax dates.'); }
+          if (code !== 'WI' && r !== '' && +r >= 0 && +r <= 20 && A.setStoreTax) A.setStoreTax(+r, here.id);
+          if (A.facts && (A.demo || A.facts.ready()) && (code !== mine || !ts.picked)) A.facts.set('business.state', code, {site:here.id}).catch(e => toast(e.message || String(e)));
           if (name.value.trim()) st.name = name.value.trim();
           if (type !== st.type && S().mods[here.id]) delete S().mods[here.id];
           st.type = type; A.fillSwitchers();

@@ -167,7 +167,7 @@
       restockPct: c.restockPct != null ? +c.restockPct : 55,
       payroll: typedPay ? +c.payroll : sched || (clock ? clock.amt : 0),
       payEvery: c.payEvery || '2weeks',
-      taxPct: c.taxPct != null ? +c.taxPct : (A.salesTax && A.salesTax()) || 0,
+      taxPct: (A.salesTax && A.salesTax(S().site)) || 0, // wave 9: the store's one rate (facts.js)
       cushion: c.cushion != null ? +c.cushion : 1000,
     };
   };
@@ -577,7 +577,8 @@
     const num = (k, label, val, help, step) => {
       const i = h('input', { type: 'number', step: step || '1', value: val, 'aria-label': label });
       i.addEventListener('change', () => {
-        c[k] = i.value === '' ? null : +i.value;
+        if (k === 'taxPct') A.setStoreTax(i.value === '' ? null : Math.min(20, Math.max(0, +i.value)));
+        else c[k] = i.value === '' ? null : +i.value;
         A.save();
         A.route();
       });
@@ -655,10 +656,18 @@
         num(
           'taxPct',
           'Sales tax rate (%)',
-          o.taxPct,
-          'Langlade County is 5.5%. Paid at the end of the next month.',
-          '0.1',
+          A.storeTax(S().site) ?? (A.salesTax(S().site) == null ? '' : o.taxPct),
+          A.taxState().wi && !(window.STUBE && window.STUBE.other)
+            ? 'Langlade County is 5.5%. Paid at the end of the next month.'
+            : 'State and local together. Your state sets when it is paid.',
+          '0.01',
         ),
+        A.storeTax(S().site) == null && A.salesTax(S().site) == null
+          ? A.taxSuggest(n => {
+              A.setStoreTax(n);
+              A.route();
+            })
+          : null,
         num(
           'cushion',
           'Your cushion ($)',

@@ -477,6 +477,29 @@
       unknown,
     };
   }
+  // Wave 9 (zv323 #3; council r126 A): no due day yet. Name who sets it (a link to the state's own site when known,
+  // no guessed rule) and open Owner duties' Your answers, where the day is picked.
+  function dueHelp(ts) {
+    const x = A.stateTaxHelp ? A.stateTaxHelp(ts.wi ? 'WI' : ts.code) : {};
+    return h(
+      'span',
+      null,
+      ' Due date: ',
+      x.site
+        ? [
+            h(
+              'a',
+              { href: x.site, target: '_blank', rel: 'noopener' },
+              (x.label || 'your state') + "'s tax department",
+            ),
+            ' sets it.',
+          ]
+        : "your state's tax department sets it.",
+      ' ',
+      h('a', { href: '#/duties/answers' }, 'Pick the day on Owner duties'),
+      '.',
+    );
+  }
   // The rate question, where a sales tax figure can't be worked out (wave 8, council r125 B).
   function rateAsk() {
     const inp = h('input', {
@@ -489,13 +512,17 @@
       placeholder: '6.25',
       style: 'width:6rem',
     });
-    return h(
-      'span',
-      { class: 'raterow' },
-      h('label', null, 'Your rate, state and local together (%) ', inp),
-      ' ',
-      h('button', { class: 'btn sm', type: 'button', onclick: () => saveRate(S().site, inp.value) }, 'Save'),
-    );
+    return [
+      h(
+        'span',
+        { class: 'raterow' },
+        h('label', null, 'Your rate, state and local together (%) ', inp),
+        ' ',
+        h('button', { class: 'btn sm', type: 'button', onclick: () => saveRate(S().site, inp.value) }, 'Save'),
+      ),
+      // wave 9: the state base rate to start from, saved only on a tap
+      (A.taxSuggest && A.taxSuggest(n => saveRate(S().site, String(n)))) || null,
+    ];
   }
   // Wave 8 (zv319 #1): "Add stock bought" opens Expenses with Inventory purchases picked, the one home for stock
   // bought (Money, the Weekly summary and Tax year all count it from there).
@@ -578,12 +605,12 @@
                         (st.dayKnown ? ' due ' + A.fmtDate(st.due) : '')
                       : st.chosen && st.dayKnown
                         ? '. Next return for ' + st.name + ' due ' + A.fmtDate(st.due)
-                        : '') +
-                    (st.dayKnown
-                      ? ''
-                      : '. Your state sets the due date (some, like Texas, want it by the 20th): pick yours on Owner duties, under Your answers') +
+                        : st.chosen
+                          ? '. Next return is for ' + st.name
+                          : '') +
                     '.' +
                     (st.est ? " Days and months typed with no sales tax use your store's rate (estimate)." : ''),
+                  st.dayKnown ? null : dueHelp(ts),
                 ),
             h(
               'li',
@@ -626,6 +653,8 @@
               '. ',
             h('a', { href: '#/bizinfo' }, 'Change the state'),
           ),
+          // wave 9: a state base rate to start from, saved only when the owner taps it
+          rate == null && !st.unknown && A.taxSuggest ? A.taxSuggest(n => saveRate(S().site, String(n))) : null,
         );
       })
       .catch(() => tx.remove());
@@ -1086,13 +1115,8 @@
   // The store's sales tax rate: the one set for Ring up a sale, else the one on "Can I pay my bills?" (also typed in
   // Quick start and on Money), else the one for special orders, else Wisconsin's 5.5% for a Wisconsin store.
   // Wave 8 (council r125 B): outside Wisconsin with no rate typed, null ("can't tell yet"), never Wisconsin's.
-  function storeTaxPct(site) {
-    const r = ((((S().register || {}).sites || {})[site] || {}).set || {}).tax,
-      c = ((S().cashflow || {})[site] || {}).taxPct,
-      o = A.peopleData ? ((A.peopleData() || {}).margin || {}).taxPct : null,
-      num = x => x != null && x !== '' && isFinite(+x);
-    return num(r) ? +r : num(c) ? +c : num(o) ? +o : !A.taxState || A.taxState().wi ? 5.5 : null;
-  }
+  // Wave 9 (zv324): the one saved rate (A.storeTax, facts.js), the same one customer orders use.
+  const storeTaxPct = site => A.salesTax(site);
   // A day's sales tax at the store's rate, when the box was left empty (null: no rate to work it out).
   const taxGuess = (x, pct) => (pct == null ? null : r2((((x.total || 0) - (x.refunds || 0)) * pct) / (100 + pct)));
   // Wave 8 (zv319 #2): days saved with no sales tax and no rate get it worked out once a rate is typed.
@@ -1107,7 +1131,7 @@
   function saveRate(site, v) {
     const n = +v;
     if (v === '' || !(n >= 0 && n <= 20)) return toast('Type the rate as a percent, like 6.25');
-    box(site).taxPct = n;
+    A.setStoreTax(n, site);
     fillAsked(site, n);
     A.save();
     toast('Saved. Sales tax ' + n + '%.');

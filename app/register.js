@@ -183,7 +183,7 @@
   const store = () => A.site().name;
   const who = () => { const k = A.whoNow(); return k ? k.n : A.me(); };
   const today = () => dayOf(new Date());
-  const rate = () => { const r = Number(R().set.tax); return isFinite(r) && r >= 0 ? r : null; };
+  const rate = () => { const r = A.storeTax ? A.storeTax() : Number(R().set.tax); return r != null && isFinite(r) && r >= 0 ? r : null; }; // wave 9: the store's one saved rate
   function remember(day){ const st = R(); st.days[day] = (({orders, items, sales, tax, discounts, refunded, refundTax, taken, pay}) => ({orders, items, sales, tax, discounts, refunded, refundTax, taken, pay}))(dayTotals(st.sales, day)); }
   // Each day rung up here, for the money screens (daysales.js): {site: {day: {total, refunds, tax, ...}}}.
   A.registerDays = site => { const st = ((S().register || {}).sites || {})[site], out = {};
@@ -227,14 +227,15 @@
     v.append(h('div',{class:'card'}, h('h2',null,'Where do sales ring up?'), pick,
       hint('Card payments always stay with a card company (Shopify, Square, Helcim, Stripe, Clover...). This app never sees card numbers, so you skip the card-security audits that come with handling them.')));
 
-    const tax = h('input',{type:'number', min:'0', max:'20', step:'0.001', inputmode:'decimal', value:st.set.tax == null ? '' : st.set.tax, style:'max-width:8em', 'aria-label':'Sales tax percent'});
-    tax.addEventListener('change', () => { const n = num(tax.value); if (tax.value === '' ){ delete st.set.tax; A.save(); return; } if (!(n >= 0 && n <= 20)) return toast('Type the rate as a percent, like 5.5');
-      st.set.tax = r2(n * 1000) / 1000; A.save(); toast('Sales tax ' + st.set.tax + '%'); });
+    const tax = h('input',{type:'number', min:'0', max:'20', step:'0.001', inputmode:'decimal', value:rate() == null ? '' : rate(), style:'max-width:8em', 'aria-label':'Sales tax percent'});
+    tax.addEventListener('change', () => { const n = num(tax.value); if (tax.value === '' ){ A.setStoreTax(null); return; } if (!(n >= 0 && n <= 20)) return toast('Type the rate as a percent, like 5.5');
+      A.setStoreTax(n); toast('Sales tax ' + rate() + '%'); });
     const reader = h('input',{type:'text', value:st.set.reader || '', maxlength:'40', placeholder:'Square Reader, Helcim, Stripe, Clover…', style:'max-width:20em', 'aria-label':'Card reader'});
     reader.addEventListener('change', () => { st.set.reader = reader.value.trim().slice(0, 40); A.save(); });
     v.append(h('div',{class:'card grid'}, h('h2',null,'Ringing up in this app'),
       h('label',{class:'f'}, 'Sales tax (%)', tax),
-      hint('Your state and county rate together. Wisconsin is 5% plus 0.5% in most counties (5.5%); check yours on the Department of Revenue site. Ring up a sale won\'t charge tax until this is filled in.'),
+      hint('Your state and county rate together. ' + (A.taxState().wi ? 'Wisconsin is 5% plus 0.5% in most counties (5.5%); check yours on the Department of Revenue site. ' : 'Your state\'s tax department has it. ') + 'Ring up a sale won\'t charge tax until this is filled in.'),
+      rate() == null && A.taxSuggest ? A.taxSuggest(n => { A.setStoreTax(n); A.route(); }) : null,
       h('label',{class:'f'}, 'Card reader', reader),
       hint('Staff see this name on the Card button ("Charge it on the Square Reader"). Any reader works; pick on fees. The Money area\'s card-fee lesson compares them.')));
     if (cur === 'none') v.append(h('div',{class:'card soft'}, h('div',{class:'row'}, h('a',{class:'btn', href:'#/sell'}, '🧾 Ring up a sale'), h('a',{class:'btn quiet', href:'#/receipts'}, 'Sales and returns'))));
@@ -298,7 +299,7 @@
       c.append(h('details',{style:'margin-top:.5rem'}, h('summary',null,'Discount or tax exempt'),
         h('div',{class:'row'}, h('label',{class:'small'}, 'Discount ', dv, ' ', dk)),
         h('label',{class:'small', style:'display:block'}, ex, ' Tax exempt (a school, church or reseller) ', cart.exempt ? exw : null),
-        cart.exempt ? hint('Keep their exemption certificate (in Wisconsin, form S-211) with your records.') : null));
+        cart.exempt ? hint('Keep their exemption certificate' + (A.taxState().wi ? ' (in Wisconsin, form S-211)' : '') + ' with your records.') : null));
       c.append(h('table',{class:'tbl', style:'margin-top:.5rem'}, h('tbody',null,
         h('tr',null, h('td',null,'Subtotal'), h('td',{style:'text-align:right'}, money(t.sub))),
         t.disc ? h('tr',null, h('td',null,'Discount'), h('td',{style:'text-align:right'}, '-' + money(t.disc))) : null,
