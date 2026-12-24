@@ -335,9 +335,10 @@
     return box;
   };
   // Quick start (start.js): add a person in one step, PIN and own-phone link included. Returns 'ok' or what to fix.
-  A.teamAdd = async ({n, tier, pin, email, rate, login}) => {
+  A.teamAdd = async ({n, tier, pin, email, rate, login, under16}) => {
     await ensure();
     const np = {id:uid(), n:String(n || '').trim().slice(0, 40), tier:tier || 'staff'}, em = String(email || '').trim().toLowerCase();
+    if (under16 && np.tier !== 'owner') np.under16 = true; // wave 8 (zv322 #5)
     if (!np.n) return 'Type a name';
     if (em && !EMAIL.test(em)) return 'That email does not look right';
     if (em && linkedTo(em)) return em+' is already on the team';
@@ -345,6 +346,22 @@
     np.added = {by:(A.me && A.me()) || S().tier, at:new Date().toISOString()};
     team().push(np); setPay(np, 'rate', +rate || 0); if (em) setPay(np, 'email', em); A.save();
     A.teamAdd.last = login && em ? await loginFor(np, em, null) : null; return 'ok';
+  };
+  // Wave 8 (zv317 #4, zv322 #4, council r125 G): Store mode sat under the closed "More on Today". With a helper on the
+  // team and no store tablet yet, the owner's Today shows this card until it is set up (or "Not now").
+  const TABLETHIDE = 'ss-tabletcard-hidden';
+  A.tabletDone = () => !!opts().tabletSet || punches().some(pu => pu.via === 'tablet');
+  A.tabletCard = () => {
+    if (S().tier !== 'owner' || sharedDevice() || !A.viewOn('kiosk') || A.tabletDone()) return null;
+    if (!team().some(p => p.tier !== 'owner' && !p.left && !/\(sample\)/.test(p.n))) return null;
+    try { if (localStorage.getItem(TABLETHIDE) === S().site) return null; } catch(e){ return null; }
+    const card = h('div',{class:'card soft tabletcard'}, h('h2',null,'📱 Set up the store tablet'),
+      h('p',null,'Your team clocks in there with their PIN. Money and pay stay locked on it.'),
+      h('ol',{class:'small'}, h('li',null,'On the tablet, open the app (send yourself the link) and sign in.'), h('li',null,'There, tap "Store mode on this device" on this same card.')),
+      h('div',{class:'row'}, h('a',{class:'btn',href:'#/kiosk'},'Store mode on this device'),
+        h('button',{class:'btn ghost',type:'button',onclick:e => A.copy(A.storeLink(), e.currentTarget)},'Copy the link'),
+        h('button',{class:'linkbtn',type:'button',onclick:() => { try { localStorage.setItem(TABLETHIDE, S().site); } catch(e){} card.remove(); }},'Not now')));
+    return card;
   };
   A.teamNow = () => ((S().shifts && S().shifts.team && S().shifts.team[S().site]) || []).filter(p => !over(p));
   A.myClock = () => myClockCard(false);
@@ -890,6 +907,7 @@
       setPay(p, 'rate', n); A.save(); toast('Pay saved for '+p.n.replace(' (sample)','')+': '+money(n)+'/h.'); A.route(); });
     return f;
   }
+  const addDraft = {}; // Add someone, typed and not yet added (wave 8)
   function teamView(v){
     v.append(head('People · '+A.site().name, 'Team, pay and PINs', 'Link each person to their login so they clock in with one tap on their own phone, and give them a 4 to 6 digit PIN for the store tablet. Only managers and owners see pay; each person sees their own. Photo proof stays off unless someone is not doing their checklist: then their ticks need a photo.'));
     if (!isMgr()){ v.append(A.needLevel('manager','Changing the team')); return; }
@@ -901,7 +919,9 @@
       v.append(clockSetup(logins));
       const gone = team().filter(p => p.left), me = activeP() || mePerson();
       v.append(h('div',{class:'card'}, h('h2',null,'Team'), h('div',{class:'list'}, active().map(p => h('div',{class:'item'},
-        h('b',null,p.n), p.leaving ? h('span',{class:'chip amber'},'Leaving '+fmtDay(p.leaving)) : null, h('span',{class:'small muted'}, A.tierName(p.tier)+(rateOf(p) ? ' · '+money(rateOf(p))+'/h' : '')),
+        h('b',null,p.n), p.leaving ? h('span',{class:'chip amber'},'Leaving '+fmtDay(p.leaving)) : null, h('span',{class:'small muted'}, A.tierName(p.tier)+(rateOf(p) && !sharedDevice() ? ' · '+money(rateOf(p))+'/h' : '')),
+        // Wave 8 (zv322 #6): on the shared tablet each rate waits for a tap, like "Show my pay".
+        rateOf(p) && sharedDevice() ? h('details',{class:'teampay small'}, h('summary',null,'Show pay'), money(rateOf(p))+'/h') : null,
         p.leaving ? h('p',{class:'small'}, 'Works through '+fmtDay(p.leaving)+'. Their login, phone clock-in and PIN end after that day. ', h('button',{class:'linkbtn',type:'button',onclick:() => undoLeft(p)},'Not leaving after all'),
           ' · ', h('a',{href:'#/access/leave-'+leaveSlug(p.n)},'Keys and access')) : null,
         p.leaving ? goneShifts(p) : null,
@@ -938,13 +958,20 @@
       const waits = teamAsks().filter(o => o.kind === 'add' && !o.done);
       if (waits.length && S().tier !== 'owner') v.append(h('div',{class:'card soft teamwait'}, h('b',null,'Waiting for the owner\'s OK'),
         h('ul',{class:'list'}, waits.map(o => h('li',null, o.t)))));
-      const f = h('form',{class:'card grid'}, h('h2',null,'Add someone'),
-        h('label',{class:'f'},'Name', h('input',{type:'text',name:'n',maxlength:'40',required:true})),
+      // Wave 8 (zv319 #5, zv315 #8): a redraw (a row's PIN or Under 16, or the slow invite after Add) emptied what was
+      // typed here, all but the box in use. It stays until that person is added (the PIN is never kept).
+      const kept = el => { const k = el.name, cb = el.type === 'checkbox';
+        if (addDraft[k] != null){ if (cb) el.checked = addDraft[k]; else el.value = addDraft[k]; }
+        const put = () => { addDraft[k] = cb ? el.checked : el.value; }; el.addEventListener('input', put); el.addEventListener('change', put); return el; };
+      const f = h('form',{class:'card grid addperson'}, h('h2',null,'Add someone'),
+        h('label',{class:'f'},'Name', kept(h('input',{type:'text',name:'n',maxlength:'40',required:true}))),
         // Wave 6 (zv296): nobody adds someone above their own level.
-        h('label',{class:'f'},'Role', h('select',{name:'tier'}, A.D.TIERS.filter(t => (A.RANK[t.id] || 1) <= (A.RANK[S().tier] || 1)).map(t => h('option',{value:t.id},A.tierName(t.id))))),
-        h('label',{class:'f'},'Hourly pay ($)', h('input',{type:'number',name:'rate',step:'0.25',min:'0'})),
-        h('label',{class:'f'},'First day (optional)', h('input',{type:'date',name:'start'})),
-        h('label',{class:'f'},'Their email (the app makes their login and emails them an invite, so they clock in with one tap on their own phone and see their own hours and pay)', h('input',{type:'email',name:'em',maxlength:'120',autocomplete:'off',list:'teamLogins'})),
+        h('label',{class:'f'},'Role', kept(h('select',{name:'tier'}, A.D.TIERS.filter(t => (A.RANK[t.id] || 1) <= (A.RANK[S().tier] || 1)).map(t => h('option',{value:t.id},A.tierName(t.id)))))),
+        // Wave 8 (zv322 #5): "Under 16" was only on the row after adding.
+        h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'u16'})), 'Under 16 (the schedule keeps to the hour limits for young workers)'),
+        h('label',{class:'f'},'Hourly pay ($)', kept(h('input',{type:'number',name:'rate',step:'0.25',min:'0'}))),
+        h('label',{class:'f'},'First day (optional)', kept(h('input',{type:'date',name:'start'}))),
+        h('label',{class:'f'},'Their email (the app makes their login and emails them an invite, so they clock in with one tap on their own phone and see their own hours and pay)', kept(h('input',{type:'email',name:'em',maxlength:'120',autocomplete:'off',list:'teamLogins'}))),
         logins && logins.length ? h('datalist',{id:'teamLogins'}, logins.filter(m => !linkedTo(m.email)).map(m => h('option',{value:m.email}, m.name || ''))) : null,
         h('label',{class:'f'},'PIN (4 to 6 digits)', h('input',{type:'password',name:'pin',inputmode:'numeric',pattern:'\\d{4,6}',autocomplete:'off',required:true})),
         ferr, h('button',{class:'btn',type:'submit'},'Add to team'));
@@ -953,8 +980,11 @@
       let said = false;
       f.addEventListener('invalid', e => { if (said) return; said = true; setTimeout(() => { said = false; });
         const n = e.target.name; bad(n === 'em' ? 'That email does not look right. Fix it, or leave it empty.' : n === 'pin' ? 'The PIN needs 4 to 6 digits.' : n === 'n' ? 'Type their name.' : 'Check the '+(n === 'rate' ? 'pay' : 'first day')+' box.'); }, true);
-      f.addEventListener('submit', async e => { e.preventDefault(); ferr.hidden = true; const d = new FormData(f);
+      f.addEventListener('submit', async e => { e.preventDefault(); ferr.hidden = true; const d = new FormData(f), sent = Object.assign({}, addDraft);
+        // what was typed after Add was tapped stays for the next person
+        const done = () => Object.keys(sent).forEach(k => { if (addDraft[k] === sent[k]) delete addDraft[k]; });
         const np = {id:uid(), n:String(d.get('n')).trim(), tier:d.get('tier')};
+        if (d.get('u16') && np.tier !== 'owner') np.under16 = true;
         if (/^\d{4}-\d\d-\d\d$/.test(String(d.get('start') || ''))) np.start = String(d.get('start'));
         const em = String(d.get('em')||'').trim().toLowerCase();
         if (em && !EMAIL.test(em)) return bad('That email does not look right. Fix it, or leave it empty.');
@@ -966,12 +996,12 @@
         const rate = +d.get('rate') || 0, nm = np.n.replace(' (sample)',''), what = nm+' as '+A.tierName(np.tier)+(rate ? ' at '+money(rate)+'/h' : '');
         if (S().tier !== 'owner' && (MGR.includes(np.tier) || rate > topRate())){
           teamNote('Add '+what+'? Asked by '+(A.me ? A.me() : 'a manager').replace(' (sample)','')+'.', {kind:'add', np, rate, em});
-          A.save(); A.route(); return toast('Sent to the owner. '+nm+' joins the team once the owner OKs it (a manager, or pay above the top staff rate).'); }
+          A.save(); done(); A.route(); return toast('Sent to the owner. '+nm+' joins the team once the owner OKs it (a manager, or pay above the top staff rate).'); }
         team().push(np);
         setPay(np, 'rate', rate); if (em) setPay(np, 'email', em);
         if (S().tier !== 'owner') teamNote(what+' was added to the team.');
         A.save();
-        const L = await loginFor(np, em, logins); A.route(); toast('Added.'+L.msg);
+        const L = await loginFor(np, em, logins); done(); A.route(); toast('Added.'+L.msg);
         if (L.trouble && A.showInviteTrouble) A.showInviteTrouble(L.trouble.email, L.trouble.name); });
       v.append(f);
       if (onServer()) v.append(h('div',{class:'card'}, h('h2',null,'Store tablet locked?'),
@@ -981,7 +1011,7 @@
   }
 
   // ---------- store mode: shared tablet, PIN pad, clock in and out, checklist ----------
-  function setKiosk(on){ try { on ? localStorage.setItem('shop-steady-kiosk', S().site) : localStorage.removeItem('shop-steady-kiosk'); } catch(e){} document.body.classList.toggle('kiosk', !!on); }
+  function setKiosk(on){ if (on && !opts().tabletSet){ opts().tabletSet = A.isoDay(new Date()); A.save(); } try { on ? localStorage.setItem('shop-steady-kiosk', S().site) : localStorage.removeItem('shop-steady-kiosk'); } catch(e){} document.body.classList.toggle('kiosk', !!on); }
   const kioskOn = () => { try { return !!localStorage.getItem('shop-steady-kiosk'); } catch(e){ return false; } };
   function pinPad(onDone, label){
     let val = '';
@@ -1291,6 +1321,8 @@
           h('button',{class:'btn quiet',type:'button',onclick:()=>{ S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); }},'Done')),
         // Wave 5 (zv293 #1): a PIN typed by the wrong person, or a name left tapped in. The way out: back to the PIN pad.
         // Under the buttons, so Clock in and Done don't move when it goes away (wave 4).
+        // Wave 8 (zv317 #5, council r125): the owner stayed tapped in on the tablet and did not know how it locks.
+        MGR.includes(p.tier) && !once && sharedDevice() ? h('p',{class:'small lockhow'}, '🔓 Money, pay and team screens are open for you now. They lock again when you tap Done or Switch, after '+(+opts().lockMin || 5)+' minutes with no tap, or when the app is closed.') : null,
         open || !justTapped(tapped) ? null : notYou(p, h('button',{class:'linkbtn notyou',type:'button',onclick:() => { S().kioskWho = null; clockNote = null; A.save(); A.route(); }},'Enter my own PIN')),
         // the "Clocked in" message goes under the buttons, so it doesn't push them down under a finger (wave 4)
         note ? h('p',{class:'msg big clocknote'+(note.bad ? ' err' : ''),role:note.bad ? 'alert' : 'status'}, note.t) : null,

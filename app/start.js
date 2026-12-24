@@ -80,22 +80,25 @@
     }
     else if (i === 2){
       // Wave 5 (zv294): a redraw emptied the typed name. What is typed here stays until it is added (the PIN is never kept).
-      const keep = el => { el.addEventListener('input', () => { helper[el.dataset.k] = el.value; }); el.addEventListener('change', () => { helper[el.dataset.k] = el.value; }); return el; };
+      const keep = el => { const v = () => el.type === 'checkbox' ? el.checked : el.value; el.addEventListener('input', () => { helper[el.dataset.k] = v(); }); el.addEventListener('change', () => { helper[el.dataset.k] = v(); }); return el; };
       const n = keep(h('input',{type:'text',maxlength:'40',placeholder:'Their first name','aria-label':'Their name','data-k':'n',value:helper.n || ''}));
       const lvl = keep(h('select',{'aria-label':'Their level','data-k':'lvl'}, ['staff','lead','manager'].map(t => h('option',{value:t,selected:t === helper.lvl}, A.tierName(t)))));
       const pin = h('input',{type:'password',inputmode:'numeric',pattern:'\\d{4,6}',maxlength:'6',autocomplete:'off','aria-label':'Their PIN, 4 to 6 digits'});
+      const u16 = keep(h('input',{type:'checkbox','data-k':'u16',checked:!!helper.u16})); // wave 8 (zv322 #5)
       const em = keep(h('input',{type:'email',maxlength:'120',autocomplete:'off',placeholder:'name@example.com (optional)','aria-label':'Their email, optional','data-k':'em',value:helper.em || ''}));
       const pay = keep(h('input',{type:'number',min:'0',step:'0.25',inputmode:'decimal',placeholder:'15.00','aria-label':'Their hourly pay in dollars, optional','data-k':'pay',value:helper.pay || ''}));
       const others = A.teamNow().filter(p => p.tier !== 'owner' && real(p));
       A.add(card, h('h2',null,'Add the first person who helps you'),
         others.length ? h('p',{class:'small'},'Already on the team: '+others.map(p => p.n).join(', ')+'.') : null,
-        h('label',{class:'f'},'Name', n), h('label',{class:'f'},'Level', lvl), h('label',{class:'f'},'Their PIN (they can change it later)', pin),
+        h('label',{class:'f'},'Name', n), h('label',{class:'f'},'Level', lvl),
+        h('label',{class:'checkrow'}, u16, 'Under 16 (the schedule keeps to the hour limits for young workers)'),
+        h('label',{class:'f'},'Their PIN (they can change it later)', pin),
         h('label',{class:'f'},'Their email, if they\'ll use their own phone', em),
         h('label',{class:'f'},'Hourly pay in $ (optional)', pay),
         h('p',{class:'small muted'},'Only you and managers see pay. More people and sign-ins are under People › Team whenever you\'re ready.'),
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:async e => { e.target.disabled = true;
           const rate = pay.value.trim() === '' ? 0 : +pay.value; if (!(rate >= 0)){ e.target.disabled = false; return toast('Type the pay as a number, like 15.50, or leave it empty.'); }
-          const r = await A.teamAdd({n:n.value, tier:lvl.value, pin:pin.value, email:em.value, rate, login:true}); e.target.disabled = false;
+          const r = await A.teamAdd({n:n.value, tier:lvl.value, pin:pin.value, email:em.value, rate, login:true, under16:u16.checked}); e.target.disabled = false;
           if (r !== 'ok') return toast(r); Object.keys(helper).forEach(k => delete helper[k]); const L = A.teamAdd.last; toast('Added.'+(L ? L.msg : ''));
           if (L && L.trouble && A.inviteTrouble) return card.append(A.inviteTrouble(L.trouble.email, L.trouble.name, null, () => go(3))); go(3); }},'Add and go on'), skip(2, others.length ? 'Next' : 'Just me for now')));
     }
@@ -118,8 +121,11 @@
         A.easySetupLeft && A.easySetupLeft() ? h('p',null, h('b',null,'One tap more: '), 'store rules with the reasons, your hours, sales tax and what your team can decide alone. ', h('a',{class:'btn sm',href:'#/easysetup'},'Set it up for me')) : '',
         h('ol',{class:'qsnext'},
           h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for '+(/^[aeiou]/i.test(A.btype().name || 's') ? 'an ' : 'a ')+(A.btype().name || 'shop').toLowerCase()+'. Change any checklist step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),
-          h('li',null, h('b',null,'Set up the store tablet. '), 'Open this link on it, sign in, and tap Store mode. Everyone clocks in there with their PIN. ',
-            h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy(url, e.target)},'Copy the link')),
+          // Wave 8 (zv317 #4): "tap Store mode" named a button hidden under "More on Today". Today now shows a
+          // "Set up the store tablet" card with it, and here is the same button.
+          h('li',null, h('b',null,'Set up the store tablet. '), 'Open this link on it and sign in. Then tap Store mode there (this button, or the "Set up the store tablet" card on Today). Everyone clocks in there with their PIN. ',
+            h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy(url, e.target)},'Copy the link'), ' ',
+            h('a',{class:'btn ghost sm',href:'#/kiosk'},'Store mode')),
           h('li',null, h('b',null,'Tell your team about the link at the bottom of every screen. '), '"Something here confusing?" sends you a note, so you find out what to explain or fix.')),
         h('div',{class:'row'}, h('a',{class:'btn',href:'#/home'},'Go to Today')), reopen());
     }
