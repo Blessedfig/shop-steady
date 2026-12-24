@@ -181,7 +181,7 @@
   A.usesShopify = () => kind() === 'shopify';
   const inv = () => { const s = S(); s.inv = s.inv || {}; return (s.inv[s.site] = s.inv[s.site] || []); };
   const store = () => A.site().name;
-  const who = () => { const k = S().kioskWho; return k && Date.now() - k.at < 120000 ? k.n : A.me(); };
+  const who = () => { const k = A.whoNow(); return k ? k.n : A.me(); };
   const today = () => dayOf(new Date());
   const rate = () => { const r = Number(R().set.tax); return isFinite(r) && r >= 0 ? r : null; };
   function remember(day){ const st = R(); st.days[day] = (({orders, items, sales, tax, discounts, refunded, refundTax, taken, pay}) => ({orders, items, sales, tax, discounts, refunded, refundTax, taken, pay}))(dayTotals(st.sales, day)); }

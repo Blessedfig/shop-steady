@@ -54,7 +54,7 @@
   const ALL = () => KD().STARTERS.concat(A.D.TYPE_JOBS || []);
   const starters = () => ALL().filter(s => !s[7] || s[7].includes(btypeId())).filter(s => !(KH().skip[site()] || {})[s[0]]);
   const starter = id => ALL().find(s => s[0] === id);
-  const me = () => { const k = S().kioskWho; return k && Date.now() - k.at < 120000 ? k.n : A.me(); };
+  const me = () => { const k = A.whoNow(); return k ? k.n : A.me(); };
   const now = () => new Date().toISOString();
 
   // ---------- places ----------

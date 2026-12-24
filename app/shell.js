@@ -422,12 +422,18 @@
     S.mods._basic2 = true; save();
   }
   const kioskDev = () => { try { return !!localStorage.getItem('shop-steady-kiosk'); } catch(e){ return false; } };
-  // Store mode: the manager or owner who tapped in with their PIN, while it is still open (2 minutes since the last tap).
-  function storeOpenFor(){ const kw = S.kioskWho; if (!kw || Date.now() - kw.at >= 120000) return null;
+  // Wave 6 (zv293, Christian picked "Build it next"): on a shared device (store mode, or marked shared) the person who
+  // tapped their name and PIN on "Who's working?" is the one using the app until Switch or the auto-lock. The lock
+  // time is the owner's setting (minutes, default 5). Elsewhere a PIN tap still lasts 2 minutes.
+  const lockMs = () => { const o = (S.shifts && S.shifts.opts && S.shifts.opts[S.site]) || {}; return Math.max(1, +o.lockMin || 5) * 60000; };
+  const whoMs = () => sharedTablet() ? lockMs() : 120000;
+  const whoNow = () => { const kw = S.kioskWho; return kw && kw.n && Date.now() - kw.at < whoMs() ? kw : null; };
+  // Store mode: the manager or owner who tapped in with their PIN, while it is still open (no lock since the last tap).
+  function storeOpenFor(){ const kw = whoNow(); if (!kw) return null;
     const p = ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
     return p && (p.tier === 'manager' || p.tier === 'owner') ? p : null; }
   function storeLocked(v){
-    if (!kioskDev() || !VIEWS[v] || v === 'kiosk' || v === 'clock') return false;
+    if (!sharedTablet() || !VIEWS[v] || v === 'kiosk' || v === 'clock') return false;
     if (storeOpenFor()) return false;
     // Wave 4 (zv279, zv283): Today and the area pages carry the owner's cards (tax due, money left, labor, missed drawer
     // counts) when the tablet is signed in above Front desk. They wait for a manager's or the owner's PIN too.
@@ -436,13 +442,29 @@
     // Wave 3 (zv271): the Money page showed "spent this month" and totals by category to anyone at the counter.
     return !(ok && v !== 'money');
   }
-  // Wave 4 (zv283): an unlock stayed open until someone found Done. Each tap keeps it open; 2 minutes with no tap, a new
-  // PIN, Done or "Lock now" closes it, and the screen redraws locked.
+  // Wave 4 (zv283): an unlock stayed open until someone found Done. Each tap keeps it open; the lock time with no tap,
+  // a new PIN, Done or Switch closes it, and the screen goes back to "Who's working?".
   let wasOpen = null, bumped = 0;
-  const bump = () => { const kw = S.kioskWho; if (!kioskDev() || !kw || Date.now() - kw.at >= 120000 || Date.now() - bumped < 5000) return;
+  const bump = () => { const kw = whoNow(); if (!sharedTablet() || !kw || Date.now() - bumped < 5000) return;
     bumped = Date.now(); kw.at = bumped; save(true); };
   ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, bump, true));
-  setInterval(() => { if (!rendered || !kioskDev() || wasOpen === null) return; const open = !!storeOpenFor(); if (open !== wasOpen) route(); }, 5000);
+  // Wave 6: typed text on the screen is kept as a draft for the same person before the auto-lock, and put back when
+  // they come back to that screen (8 hours at most).
+  const LOCKDRAFT = 'ss-lockdraft';
+  function lockCheck(){
+    if (!rendered || !sharedTablet() || !S.kioskWho || whoNow()) return;
+    const kw = S.kioskWho, main = $('main');
+    const typed = main && [...main.querySelectorAll(TYPED)].some(el => el.value.trim() && el.value !== dflt(el));
+    try { if (typed) localStorage.setItem(LOCKDRAFT, JSON.stringify({id:kw.id, hash:location.hash, vals:typedNow(main), at:Date.now()})); } catch(e){}
+    S.kioskWho = null; save(true); location.hash = '#/kiosk'; route();
+  }
+  function lockDraft(main){ let d = null; try { d = JSON.parse(localStorage.getItem(LOCKDRAFT) || 'null'); } catch(e){}
+    const kw = whoNow(); if (!d || !kw) return;
+    if (Date.now() - d.at > 8 * 3600e3){ try { localStorage.removeItem(LOCKDRAFT); } catch(e){} return; }
+    if (d.id !== kw.id || d.hash !== location.hash) return;
+    try { localStorage.removeItem(LOCKDRAFT); } catch(e){}
+    putTyped(main, d.vals || {}); toast('The app locked while you typed. Your text is back.'); }
+  setInterval(() => { if (!rendered) return; lockCheck(); if (!sharedTablet() || wasOpen === null) return; const open = !!storeOpenFor(); if (open !== wasOpen) route(); }, 5000);
   function lockNow(){ S.kioskWho = null; save(true); location.hash = '#/kiosk'; route(); }
   let routeLater = 0, inCarry = false, changedEl = null, clearing = false; // keep-typing redraws (council r110, below)
   let lastHash = null; // re-drawing the same screen (a tick, an add) keeps your place; a new screen starts at the top
@@ -515,12 +537,14 @@
         h('button',{class:'linkbtn',type:'button',onclick:()=>{ S.tier = pf; try { sessionStorage.removeItem(PREVKEY); } catch(e){} save(true); A.fillSwitchers(); route(); }},'Back to '+tierName(pf)+' view')));
     // Store mode (the shared counter tablet): screens above Front desk wait for a manager's PIN (playtest Dec 9: one tap
     // on a menu opened Money and pay on the counter tablet).
-    wasOpen = kioskDev() ? !!storeOpenFor() : null;
-    // Store mode, Today while nobody with a manager's PIN is tapped in: the PIN pad instead.
-    if (!blocked && current === 'home' && storeLocked('home') && VIEWS.kiosk){ location.replace('#/kiosk'); return; }
-    const so = kioskDev() && storeOpenFor();
-    if (so) view.append(h('div',{class:'viewbar storeopen',role:'status'}, h('span',null,'Unlocked for '+String(so.n).replace(' (sample)','').split(' ')[0]+'.'),
-      h('button',{class:'linkbtn',type:'button',onclick:lockNow},'Lock now')));
+    wasOpen = sharedTablet() ? !!storeOpenFor() : null;
+    // Store mode, Today while nobody is tapped in (or the owner's Today for someone without a manager's PIN):
+    // "Who's working?" instead (wave 6).
+    const wn = sharedTablet() && whoNow();
+    if (!blocked && current === 'home' && (storeLocked('home') || (sharedTablet() && !wn && viewOn('kiosk'))) && VIEWS.kiosk){ location.replace('#/kiosk'); return; }
+    // Wave 6: who is using the app, on every screen, with Switch (back to "Who's working?").
+    if (wn) view.append(h('div',{class:'viewbar storeopen whobar',role:'status'}, h('b',null, String(wn.n).replace(' (sample)','')), h('span',{'aria-hidden':'true'},' · '),
+      h('button',{class:'linkbtn whoswitch',type:'button','aria-label':'Switch person',onclick:lockNow},'Switch')));
     if (!blocked && storeLocked(current)){ view.append(h('div',{class:'card soft',role:'note'}, h('h2',null,'🔒 A manager opens this one'),
         h('p',null,'This tablet is the store tablet, so money, pay and team screens open only after a manager or the owner taps in with their PIN.'),
         h('a',{class:'btn',href:'#/kiosk'},'Tap in with a PIN'))); main.append(view); lastHash = location.hash; window.scrollTo(0,0); return; }
@@ -544,6 +568,7 @@
       openBoxes.forEach(k => { const b = main.querySelector('[data-keepopen="'+k+'"]'); if (b && b.hidden){ if (b.reopen) b.reopen(); else b.hidden = false; } });
       if (focusWas) putFocus(main, focusWas);
       if (carry) putTyping(main, carry, view);
+      if (wn) lockDraft(main);
       window.scrollTo(0, same ? y : 0); };
     // Round 55 (zv251, zv253, zv254, council r112): Get loan-ready and Household money draw after reading their numbers
     // first, so open sections, typed text and focus were put back before there was anything to put them into (sections
@@ -824,10 +849,10 @@
   // A page without later.js (all scripts listed in the HTML) is complete once it has loaded.
   window.addEventListener('load', () => { if (!window.SSLater) laterDone(); });
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
-  const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
+  const me = () => (whoNow() || {}).n || (window.SSApp && window.SSApp.myName) || tier().name;
   window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
-    storeLink, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
+    storeLink, whoNow, whoMs, lockNow:() => lockNow(), sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------
   function gate(msg, err){ $('app').hidden = true; $('gate').hidden = false; const m = $('gateMsg'); m.textContent = msg||''; m.hidden = !msg; m.className = 'msg'+(err?' err':''); }

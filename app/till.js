@@ -207,8 +207,7 @@
 
   // who is acting: the person tapped in on the store tablet, or the signed-in person's level
   const tapped = () => {
-    const k = S().kioskWho;
-    return k && Date.now() - k.at < 120000 ? k : null;
+    return A.whoNow();
   };
   const teamHere = () => (S().shifts && S().shifts.team && S().shifts.team[S().site]) || [];
   const actor = () => {

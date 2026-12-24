@@ -27,7 +27,8 @@
   const unpaidMin = p => ((p.brk||0) >= 30 ? p.brk : 0) + (p.breaks||[]).filter(b => b.e).reduce((a,b) => a + (brkMin(b,p) >= 30 ? brkMin(b,p) : 0), 0);
   const onBreak = p => (p.breaks||[]).find(b => !b.e);
   const MGR = ['manager','owner'];
-  const isMgr = () => MGR.includes(S().tier);
+  // Wave 6: on a shared device the person tapped in on "Who's working?" counts, not the login's level.
+  const isMgr = () => { const a = activeP(); return MGR.includes(a ? a.tier : S().tier); };
 
   // ---------- sample team and checklists, by business type ----------
   const CHECKLISTS = {
@@ -143,7 +144,9 @@
     const t = active().find(p => p.tier === S().tier) || active()[0]; return t ? t.n : '';
   };
   // The signed-in person's own name on the team list (linked on the Team screen), else the sample person for this level.
-  const meName = () => { const me = A.myRole && A.myPay && team().find(p => p.id === A.myPay.id); return me ? me.n : whoAmI(); };
+  // Wave 6 (zv293): on a shared device, the person tapped in on "Who's working?" (their name and PIN).
+  const activeP = () => { if (!sharedDevice()) return null; const k = A.whoNow(); return k ? team().find(x => x.id === k.id) || person(k.n) || null : null; };
+  const meName = () => { const a = activeP(); if (a) return a.n; const me = A.myRole && A.myPay && team().find(p => p.id === A.myPay.id); return me ? me.n : whoAmI(); };
   // Wave 4 (zv286): previewing a lower level ("View as") shows a sample person's shift: say it's an example, not yours.
   const exampleShift = () => !!(A.previewFrom && A.previewFrom() && !(A.myRole && A.myPay && team().some(p => p.id === A.myPay.id)));
   const shiftLabel = () => exampleShift() ? 'Example: a '+String(A.tierName(S().tier)).toLowerCase()+' person\'s shift: ' : null;
@@ -181,7 +184,6 @@
     const now = new Date().toISOString(), b = onBreak(open); if (b) b.e = now;
     open.out = now; open.outVia = via; if (!A.demo && A.myEmail) open.outBy = A.myEmail; autoTick('close', /\bclock out\b/i, per.n); A.save();
     // Wave 4 (zv284): on a shared device, My schedule and pay stayed open for the next person after a clock out.
-    if (sharedDevice()) mineUntil = 0;
     return '';
   }
   const DRAWER = 'DRAWER';
@@ -288,20 +290,17 @@
     return card;
   }
   // Wave 2 (zv270, council r120 #16): with PINs on, My schedule and pay, My questions and Saved by you today opened with
-  // no PIN and showed the signed-in person's pay. They now wait for that person's PIN (or a manager's), for 2 minutes.
-  let mineUntil = 0;
+  // no PIN and showed the signed-in person's pay. Wave 6: they show the person tapped in with their PIN; with nobody
+  // tapped in, a PIN here taps that person in (until Switch or the auto-lock).
   A.pinGate = what => {
-    if (!sharedDevice() || Date.now() < mineUntil) return null;
+    if (!sharedDevice() || activeP()) return null;
     const box = h('div',{class:'card soft pingate'}, h('h2',null,'🔒 '+what),
       h('p',null,'This device is a shared tablet, so this opens with your PIN. That keeps your pay and notes away from the next person.'));
     const go = h('button',{class:'btn',type:'button',onclick:() => {
       go.replaceWith(pinPad(async pin => {
         await ensure(); const {p, msg} = await findByPin(pin);
         if (!p) return toast(msg);
-        const me = mePerson();
-        if (S().kioskWho && S().kioskWho.id !== p.id){ S().kioskWho = null; A.save(true); } // a new PIN ends the last unlock (wave 4)
-        if (!MGR.includes(p.tier) && (!me || p.id !== me.id)) return toast('That PIN is someone else\'s. This shows the things of the person signed in here.');
-        mineUntil = Date.now() + 120000; A.route();
+        S().kioskWho = {n:p.n, id:p.id, at:Date.now()}; A.save(true); A.route();
       }, 'Enter your PIN')); }}, 'Show it (PIN)');
     box.append(go, h('p',{class:'small muted'},'No PIN? Ask a manager to set one on the Team screen, or open this on your own phone.'));
     return box;
@@ -403,7 +402,7 @@
 
   // A person's own week: hours from the time clock and, when their sign-in is linked, their pay estimate.
   function myWeek(wk){
-    const signedIn = !!A.myRole, me = signedIn ? (A.myPay && team().find(p => p.id === A.myPay.id)) : person(whoAmI());
+    const act = activeP(), signedIn = !!A.myRole && !act, me = act || (signedIn ? (A.myPay && team().find(p => p.id === A.myPay.id)) : person(whoAmI()));
     if (!me) return h('div',{class:'card soft'}, h('h2',null,'Your hours and pay'), h('p',{class:'small muted'},'Ask a manager to link your sign-in to your name on the team list. Then your hours and pay show here.'));
     const m = weekHours(S().site, wk)[me.n] || 0, rate = signedIn ? +(A.myPay.rate || 0) : rateOf(me), x = payFor(rate, m), fx = fixesWaiting(me);
     const body = [
@@ -912,7 +911,9 @@
     const press = k => { if (k === 'clear') val = ''; else if (k === 'ok'){ const x = val; val = ''; show(); return onDone(x); } else if (val.length < 6) val += k; show(); };
     show();
     const keys = ['1','2','3','4','5','6','7','8','9','clear','0','ok'];
-    return h('div',{class:'pinpad'}, out, h('div',{class:'pinkeys'}, keys.map(k => h('button',{class:'btn '+(k==='ok'?'':'ghost'),type:'button','aria-label':k==='clear'?'Clear':k==='ok'?'Enter':k,onclick:()=>press(k)}, k==='clear'?'Clear':k==='ok'?'Enter':k))));
+    const pad = h('div',{class:'pinpad'}, out, h('div',{class:'pinkeys'}, keys.map(k => h('button',{class:'btn '+(k==='ok'?'':'ghost'),type:'button','aria-label':k==='clear'?'Clear':k==='ok'?'Enter':k,onclick:()=>press(k)}, k==='clear'?'Clear':k==='ok'?'Enter':k))));
+    pad.setLabel = t => { label = t; val = ''; show(); }; // Who's working: the name tapped (wave 6)
+    return pad;
   }
   function today(){ return isoDay(new Date()); }
   // Photos: taken with the device camera, shrunk to about 100 KB, kept with the checklist record as evidence.
@@ -1108,7 +1109,7 @@
   function kiosk(v, once){
     // Dec 10 check run: opening Store mode used to turn this device into the store tablet at once, so an owner who
     // only looked found money and team screens locked on their own phone. Now it asks first, and says what changes.
-    if (!once && !kioskOn()){
+    if (!once && !sharedDevice()){
       v.append(head('Store mode · '+A.site().name, 'Make this the store tablet?', 'Store mode is for the one shared device at the counter.'),
         h('div',{class:'card'},
           h('p',null,'On this device, everyone taps in with their PIN to clock in, see the checklist and jot down what a customer wants.'),
@@ -1119,9 +1120,9 @@
             h('a',{class:'btn ghost',href:'#/home'},'Not this device'))));
       return;
     }
-    if (!once) setKiosk(true);
+    if (!once && !markedShared()) setKiosk(true);
     v.append(once ? head('Time clock · '+A.site().name, 'Clock in or out', myClockOn() ? 'Your login is linked to your name, so one tap is enough. No PIN needed.' : 'Tap your PIN. You come back to Home after.')
-      : head('Store mode · '+A.site().name, 'Tap in with your PIN', 'Clock in or out and see today\'s checklist. This screen stays open, and reopens here after a restart.'));
+      : head('Store mode · '+A.site().name, 'Who\'s working?', 'Tap your name, then your PIN. Then everything you do is saved under your name.'));
     ensure().then(() => {
       // Your own phone, linked to your name: no PIN, straight to your clock (the Clock in or out screen only).
       if (once && myClockOn()){
@@ -1129,15 +1130,35 @@
         v.append(myClockCard(true)); if (A.tillCard) v.append(A.tillCard(me.n, true)); v.append(checklistCard(me.n));
         return;
       }
-      const tapped = S().kioskWho && Date.now() - S().kioskWho.at < 120000 ? S().kioskWho : null; // a tapped-in person stays for 2 minutes
+      const tapped = A.whoNow(); // stays until Switch, Done or the auto-lock (2 minutes on a device that isn't shared)
       const tp = tapped && (tapped.id ? team().find(x => x.id === tapped.id) : person(tapped.n));
       const who = tp ? tp.n : null;
       if (!who){
-        v.append(h('div',{class:'card kioskcard'}, pinPad(async pin => {
+        // Wave 6 (zv293, Christian: "Build it next"): "Who's working?" A big tile per person (on the clock or on today's
+        // schedule first), then Someone else. Tap your name, then your PIN; the pad below takes any PIN too.
+        let pick = null;
+        const pad = pinPad(async pin => {
           const {p, msg} = await findByPin(pin);
           if (!p) return toast(msg);
+          if (pick && p.id !== pick.id) return toast('That PIN is not '+pick.n.replace(' (sample)','').split(' ')[0]+'\'s. Try again.');
           S().kioskWho = {n:p.n, id:p.id, at:Date.now()}; A.save(); A.route();
-        }, 'Enter your PIN')));
+        }, 'Enter your PIN');
+        const tiles = once ? null : h('div',{class:'whotiles',role:'group','aria-label':'Who\'s working?'});
+        const choose = (bt, p) => { pick = p; tiles.querySelectorAll('.whotile').forEach(x => x.setAttribute('aria-pressed', String(x === bt)));
+          pad.setLabel(p ? p.n.replace(' (sample)','').split(' ')[0]+': your PIN' : 'Enter your PIN');
+          if (pad.scrollIntoView) pad.scrollIntoView({block:'nearest'}); };
+        if (tiles) pinIds().then(ids => {
+          const on = p => !!openPunch(p), shift = p => sched().some(s => s.date === today() && s.who === p.n);
+          const rank = p => on(p) ? 0 : shift(p) ? 1 : 2;
+          const ppl = active().filter(p => !ids || ids.includes(p.id)).sort((a, b) => rank(a) - rank(b) || a.n.localeCompare(b.n));
+          // No PIN for anyone yet: say so, and send the owner or a manager to set them (no quiet fallback to one login).
+          if (!ppl.length){ tiles.replaceWith(h('div',{class:'msg warn nopins',role:'alert'}, h('b',null,'PINs are not set up yet.'),
+            ' Nobody can tap in here until each person has a PIN. Owner or manager: set them on the Team screen. ', h('a',{class:'btn sm',href:'#/team'},'Set PINs on Team'))); return; }
+          tiles.append(...ppl.map(p => { const bt = h('button',{class:'whotile',type:'button','aria-pressed':'false',onclick:() => choose(bt, p)},
+            h('b',null, p.n.replace(' (sample)','')), h('span',{class:'small'}, A.tierName(p.tier)+(on(p) ? ' · on the clock' : shift(p) ? ' · works today' : ''))); return bt; }),
+            (() => { const bt = h('button',{class:'whotile else',type:'button','aria-pressed':'false',onclick:() => choose(bt, null)}, h('b',null,'Someone else'), h('span',{class:'small'},'Type your PIN')); return bt; })());
+        });
+        v.append(h('div',{class:'card kioskcard'}, tiles, pad));
         // Bot playtest round 2 (Dec 10): "a PIN nobody gave me". Say where it comes from, every time.
         // Wave 2 (zv270): "No PIN yet?" was plain text. Now a button that opens what to do, with the time fix in it.
         const help = h('div',{class:'small nopinhelp',id:'nopinhelp',hidden:true},
@@ -1155,6 +1176,7 @@
         if (A.demo) v.append(h('p',{class:'small muted'},'Sample PINs: 1111 or 2222 staff, 3333 manager, 9999 owner.'));
         // Ways out: a manager taps in with their PIN. If no manager or owner has a PIN yet, leave right here.
         // Anyone can sign the device out, which also ends store mode (getting back in needs the email sign-in).
+        if (!kioskOn()) return; // marked shared, not store mode: PINs go off on Sign-in safety
         const leave = () => { setKiosk(false); S().kioskWho = null; A.save(); location.hash = '#/home'; location.reload(); };
         const exits = h('div',{class:'row',style:'justify-content:center;margin-top:1rem'});
         v.append(exits);
@@ -1169,7 +1191,7 @@
         else if (!team().some(p => MGR.includes(p.tier) && p.pinHash)) exits.prepend(h('button',{class:'btn ghost',type:'button',onclick:leave},'Leave store mode (no manager PIN set yet)'));
         return;
       }
-      setTimeout(() => { if (/^#\/(kiosk|clock)/.test(location.hash)) A.route(); }, 121000); // back to the PIN pad
+      if (!sharedDevice()) setTimeout(() => { if (/^#\/(kiosk|clock)/.test(location.hash)) A.route(); }, 121000); // back to the PIN pad (shell.js locks a shared device)
       const p = tp, open = openPunch(tp);
       const sch = sched().filter(s => s.date === today() && s.who === who);
       const note = clockNote && clockNote.id === p.id && Date.now() - clockNote.at < 120000 ? clockNote : null;
@@ -1198,8 +1220,12 @@
           toast(breakToggle(p)); A.route(); }}, onBreak(open) ? 'End break' : 'Start meal break')) : null);
       v.append(card); if (A.tillCard) v.append(A.tillCard(who)); v.append(checklistCard(who));
       if (A.quickLog) v.append(A.quickLog());
+      // Wave 6: the auto-lock time is the owner's (or a manager's) setting, here on the tablet.
+      const lockSel = h('select',{'aria-label':'Lock after',onchange:e => { opts().lockMin = +e.target.value; A.save(); toast('Saved. It goes back to Who\'s working after '+e.target.value+' minutes without a tap.'); }},
+        [2, 5, 10, 15].map(m => h('option',{value:m,selected:(+opts().lockMin || 5) === m || null}, m+' minutes')));
       if (p && MGR.includes(p.tier) && !once) v.append(h('div',{class:'card soft'}, h('b',null,'Manager options'),
-        h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ setKiosk(false); S().kioskWho = null; A.save(); A.go('home'); }},'Leave store mode on this device'))));
+        h('label',{class:'f'},'With no tap for this long, go back to Who\'s working', lockSel),
+        kioskOn() ? h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ setKiosk(false); S().kioskWho = null; A.save(); A.go('home'); }},'Leave store mode on this device')) : null));
     });
   }
 

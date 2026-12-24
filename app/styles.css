@@ -234,6 +234,13 @@ body.kiosk .top, body.kiosk nav.side{display:none}
 body.kiosk .shell{grid-template-columns:1fr}
 .kioskcard{max-width:420px}
 .kioskmain{min-width:9.5rem}
+.kioskcard:has(.whotiles){max-width:640px}
+.whotiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.6rem;margin-bottom:1rem}
+.whotile{display:flex;flex-direction:column;align-items:flex-start;gap:.15rem;min-height:72px;padding:.7rem .85rem;border:2px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font-size:1.1rem;text-align:left;cursor:pointer}
+.whotile[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
+.whotile.else{border-style:dashed}
+.whobar{font-size:1rem}
+.whobar .whoswitch{min-height:44px;min-width:44px;font-weight:700}
 .pinpad{display:grid;gap:1rem;justify-items:center}
 .pinout{font:800 1.6rem/1.2 var(--display);letter-spacing:.3em;min-height:2.2rem;color:var(--ink)}
 .pinkeys{display:grid;grid-template-columns:repeat(3,72px);gap:.75rem}
