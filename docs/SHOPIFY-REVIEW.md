@@ -6,10 +6,14 @@ Each Shopify fact below is marked. **[code]** = read in Shopify's own published 
 `shopify-app-remix`, `polaris-types`, CLI) on Dec 24. **[title]** = only the title of a shopify.dev page was seen.
 **[open]** = from memory or our Dec 19-22 notes; read the page before relying on it.
 
+## Private link first
+We sign a store up, make its database, then send it the install link. The listing stays out of App Store search ("unlisted"), and
+our understanding is that Shopify reviews it all the same [open]. This was Claude's call on Dec 24, not Christian's own pick, and it can change.
+An open listing needs automatic store setup first: a stranger who installs has no Downtown Stube store to get a connect code from.
+
 ## What stops us
 | | Why | Who |
 |---|---|---|
-| A new shop can't start by itself | Someone who finds us in the App Store has no Downtown Stube store to get a connect code from. Each store is a Supabase project we make by hand. Either the app makes one at install, or the listing says "for Downtown Stube customers" and stays unlisted. | Christian picks |
 | A paid web host | GitHub Pages can't set page headers and bars selling software from it. See *Page header*. | Christian: costs money |
 | The hub's Supabase project | About $10 a month. | Christian: costs money |
 | A Partner account and the public app | About $19 to register [open]. The home store's private app can't be turned public. | Christian: his sign-in |
