@@ -158,6 +158,7 @@
       re: /^(?!.*\b(balance|left on|redeem|use|using|pay with|paying with|spend)\b).*(\b(sell|selling|sold|buy|buying|ring|purchase|get|wants?|make)\b.*\bgift ?(card|certificate)s?\b|\bgift ?(card|certificate)s?\b.*\b(for \$|\$\d|sell|buy|ring)\b)/i,
       href: '#/ringup/giftcard',
       t: 'Ring up a sale',
+      guide: 'giftcard',
       say: () =>
         'Register has an Add gift card button? Use it. If not: ring it as a Custom sale named "Gift card" with the amount, and turn Charge taxes off for it. Take the payment as usual, fill in one of the store\'s gift cards (amount, date, your initials), and write it down where the owner keeps the gift card list. Not sure where? Tell the owner. Steps under Sell a gift card on Ring up a sale.',
     },
@@ -178,11 +179,23 @@
     },
     // Bot playtest round 2 (Dec 10): returns and a short drawer were answered nowhere a new person looked.
     {
-      re: /\b(return|refund|exchange|no receipt|store credit|money back)\b/i,
-      href: '#/away',
+      // "do we buy used comics for store credit?" is about buying from people, not about returns
+      re: /^(?!.*\b(we|you|the store|store) (buy|trade)\b).*\b(return|refund|exchange|no receipt|store credit|money back)\b/i,
+      href: '#/away/refund',
       t: 'Need a decision?',
+      guide: q => (/\b(exchange|swap)\b/i.test(q) ? 'exchange' : 'return'),
+      rule: "Full refund or store credit? That's the owner's rule: the second button opens it, with what you can do on your own.",
       say: () =>
-        "Returns and refunds follow the owner's rule. Open Need a decision? and tap the refund or return one: it says what you can do on your own (and up to how much), and logs it for the owner.",
+        "Returns and refunds follow the owner's rule. The button below opens the refund answer on Need a decision?: it says what you can do on your own (and up to how much), and logs it for the owner.",
+    },
+    // Wave 4 (zv282): "how do I give a discount" is a register job first, the limit second.
+    {
+      re: /\bhow (do|can|should) (i|we|you)\b.*\bdiscount\b/i,
+      href: '#/away/discount',
+      t: 'Need a decision?',
+      guide: 'discount',
+      rule: "How much you can give on your own is the owner's limit: the second button shows it.",
+      say: () => "Discounts follow the owner's limit. The button below shows how much you can give on your own.",
     },
     {
       re: /\b(drawer|till|cash)\b.*\b(short|over|off|missing|doesn'?t match|wrong)\b|\b(short|over) (in|on) the (drawer|till)\b/i,
@@ -231,6 +244,15 @@
     // a store-rule answer (pets, filming, holds…) is the answer to a policy question; only how-tos become maybe
     return l && POLICY.test(q) && !/^#\/away\//.test(l.href || '') ? Object.assign({}, l, { maybe: true }) : l;
   };
+  // Wave 4 (zv282, council r122): "how do I do a return" got the rule (can I?) before the steps (how do I?). A "how"
+  // question about a register job links Guide me in Shopify POS first and the owner's rule second.
+  const HOWQ = /^\s*how\b|\bhow (do|can|should|to)\b|\bsteps?\b|\bwalk me\b/i;
+  const guideFor = (q, l) => {
+    if (!l.guide || !HOWQ.test(q) || !A.VIEWS.posguide || !A.viewOn('posguide') || !window.SSPosGuide) return null;
+    const id = typeof l.guide === 'function' ? l.guide(q) : l.guide,
+      g = SSPosGuide.guideById && SSPosGuide.guideById(id);
+    return g ? { id, t: g.t } : null;
+  };
   A.askPolicy = q => POLICY.test(String(q || ''));
   A.askLocal = howto; // away.js "Something else" answers from the same list
 
@@ -254,20 +276,38 @@
   // "Looking…" shows at once, one question at a time, and after ASK_WAIT with no answer the hold line shows instead.
   const ASK_WAIT = 8000;
   let busy = false,
-    live = null; // the chat box on screen now (a re-render makes a new one)
+    live = null, // the chat box on screen now (a re-render makes a new one)
+    draft = ''; // wave 3 (zv275): what is typed but not sent survives any re-draw of the screen
   const NO_ANSWER = "I couldn't answer this. It's on the owner's list.";
   async function send(q) {
     q = String(q || '').trim();
-    if (!q || busy) return;
+    if (!q) return;
+    // Wave 3 (zv275): a typed question must never vanish. While one is on its way, the new one stays in the box.
+    if (busy) return toast('One question at a time. Yours stays in the box: tap Ask again when this answer is in.');
     chat.push({ role: 'user', content: q });
+    draft = '';
     if (live && live.input) live.input.value = '';
     const local = howto(q);
     if (local && !local.maybe) {
-      chat.push({
-        role: 'assistant',
-        content: local.say(),
-        link: local.href ? { href: local.href, t: local.t } : null,
-      });
+      const g = guideFor(q, local);
+      chat.push(
+        g
+          ? {
+              role: 'assistant',
+              content:
+                'Guide me in Shopify POS walks you through it on the register, one step at a time: ' +
+                g.t +
+                '. ' +
+                (local.rule || ''),
+              link: { href: '#/posguide/' + g.id, t: 'Guide me: ' + g.t },
+              link2: local.href ? { href: local.href, t: local.t } : null,
+            }
+          : {
+              role: 'assistant',
+              content: local.say(),
+              link: local.href ? { href: local.href, t: local.t } : null,
+            },
+      );
       draw();
       return;
     }
@@ -304,9 +344,38 @@
       }
       // No AI, offline, or this month's AI budget used up: answer from the store's own guides, lessons, courses and
       // know-how (the same search June uses), never an AI. The question still reaches the owner when nothing fits.
+      // Wave 3 (zv275): Need a decision? answers count too, and when nothing fits the person is offered
+      // "Send it to the owner" instead of a dead end (the customer line folds away: they may be asking for themselves).
       const fromGuides = why => {
-        const hits = A.helpSearch ? A.helpSearch(q) : [];
-        if (!hits.length) return fail(why + ', so Ask answers from your guides and rules, and none of them fit.');
+        const sits = A.findSituations
+          ? A.findSituations(q, 2)
+              .filter(x => x.strong >= 1)
+              .slice(0, 1)
+              .map(x => ({ t: x.t, body: ruleSay(x.id), href: '#/away/' + x.id, label: 'Need a decision?' }))
+          : [];
+        // the Cash handling course answers every drawer how-to (its cards live on the Cash drawer screens)
+        const cash =
+          /\b(drawer|cash|float|count(ing)? (in|out))\b/i.test(q) && A.VIEWS.cashtrain && A.viewOn('cashtrain')
+            ? [
+                {
+                  t: 'The Cash handling course',
+                  body: 'How to count the drawer in and out, step by step. About 5 minutes.',
+                  href: '#/cashtrain',
+                  label: 'Cash handling',
+                },
+              ]
+            : [];
+        const guides = A.helpSearch ? A.helpSearch(q) : [],
+          hits = (/^\s*how\b/i.test(q) ? cash.concat(guides, sits) : sits.concat(cash, guides)).slice(0, 3);
+        if (!hits.length)
+          return chat.push({
+            role: 'assistant',
+            content:
+              why +
+              '. I looked in Training, How we do it here and Need a decision?, and nothing fits this yet. The owner can answer it.',
+            send: q,
+            fail: true,
+          });
         const top = hits[0],
           body = String(top.body || '')
             .split('\n')[0]
@@ -372,12 +441,12 @@
           if (e2.fix && S().tier === 'owner') A.fixToast(e2);
         } catch (e) {}
         // Round 7 (Dec 11): "Ask" was a dead end until the owner switches it on. The question still reaches the owner.
+        // Wave 3 (zv275): not on (or not working)? Answer from Training, How we do it here and Need a decision?.
+        if (j.error !== 'busy' && navigator.onLine !== false) return fromGuides("The assistant isn't on");
         return fail(
           j.error === 'busy'
             ? 'The assistant is busy right now. Try again in a minute.'
-            : navigator.onLine === false
-              ? "You look offline, so I can't look that up."
-              : "The owner hasn't switched the assistant on yet.",
+            : "You look offline, so I can't look that up.",
         );
       }
       chat.push({ role: 'assistant', content: data.answer });
@@ -446,6 +515,41 @@
       h('div', { class: 'row' }, who, save),
     );
   }
+  // Wave 3 (zv275): nothing in the app answers it, so the person decides to send it on (one tap, never lost).
+  function sendLine(m) {
+    if (m.sent)
+      return h(
+        'p',
+        { class: 'small' },
+        'Sent to the owner ✓. The answer shows up under ',
+        h('a', { href: '#/needowner' }, 'I need the owner › My questions'),
+        '.',
+      );
+    return h(
+      'div',
+      { class: 'row asksend' },
+      h(
+        'button',
+        {
+          class: 'btn sm',
+          type: 'button',
+          onclick: () => {
+            const ok = A.ownerAsk ? A.ownerAsk(m.send, false, true) : A.knowAsk ? A.knowAsk(m.send) !== false : false;
+            if (!ok) return toast("Couldn't send it. Try I need the owner.");
+            m.sent = true;
+            draw();
+          },
+        },
+        'Send it to the owner',
+      ),
+      h(
+        'details',
+        { class: 'small' },
+        h('summary', null, 'A customer is waiting?'),
+        holdLine((m.hold = m.hold || { say: m.send })),
+      ),
+    );
+  }
   function draw() {
     if (!live) return;
     const { box, btn, status } = live;
@@ -458,9 +562,12 @@
               m.role === 'user'
                 ? h('span', { class: 'small muted' }, 'You')
                 : h('span', { class: 'small muted ask-who' }, A.emote('june', 'happy', 32), 'Ask'),
-              h('p', { style: 'white-space:pre-wrap' }, m.content),
+              // wave 4 (zv282): two joined sentences never show "owner.."
+              h('p', { style: 'white-space:pre-wrap' }, String(m.content || '').replace(/([^.])\.\.(?!\.)/g, '$1.')),
               m.say ? holdLine(m) : null,
+              m.send ? sendLine(m) : null,
               m.link ? h('a', { class: 'btn sm', href: m.link.href }, 'Open ' + m.link.t + ' ›') : null,
+              m.link2 ? h('a', { class: 'btn ghost sm', href: m.link2.href }, 'Then: ' + m.link2.t + ' ›') : null,
             ),
           )
         : [
@@ -503,10 +610,12 @@
       });
     // handed over by another screen (Guide me in Shopify POS: "Ask about this step")
     if (A.askDraft) {
-      input.value = A.askDraft;
+      draft = A.askDraft;
       A.askDraft = '';
       setTimeout(() => input.focus(), 50);
     }
+    input.value = draft;
+    input.addEventListener('input', () => (draft = input.value));
     // Round 11: the first tap on Ask didn't send. Tapping moved focus off the box, a waiting sync re-drew the screen,
     // and the click landed on a button that was gone. Keeping focus in the box on press stops that re-draw.
     const btn = h(

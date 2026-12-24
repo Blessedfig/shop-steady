@@ -66,11 +66,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   t = await txt();
   ok(/isn't set up in the database yet/.test(t) && /Open Finish setup/.test(t) && /SQL Editor/.test(t), 'Shopify with no tables points to Finish setup, with the by-hand SQL link');
 
-  // 5. Module switched off: says so, with Modules link for the owner.
+  // 5. Module switched off: says so and what it does; the owner turns it on right there (wave 2, zv268).
   await page.evaluate(() => { const A = window.SSApp, S = A.state(); S.mods[S.site] = S.mods[S.site] || {}; S.mods[S.site].weekly = { on: false, tiers: ['manager', 'owner'] }; A.save(true); });
   await set({ A: { demo: true, myRole: null }, sb: 'none', tier: 'owner', hash: '#/week' });
   t = await txt();
-  ok(/switched off for this store/.test(t) && await page.locator('a[href="#/modules"]', { hasText: 'Open Modules' }).count() === 1, 'module off: explains, links to Modules');
+  ok(/switched off for this store/.test(t) && /What it does/.test(t) && await page.locator('main button', { hasText: /^Turn on / }).count() === 1, 'module off: explains, with a Turn on button for the owner');
   await page.evaluate(() => { const A = window.SSApp, S = A.state(); delete S.mods[S.site].weekly; A.save(true); });
 
   // 6. A function error that means a missing key turns into words + a Supabase link.

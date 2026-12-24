@@ -31,9 +31,9 @@
   // Group order inside each area. Screens listed here that are not built yet (open pull requests) are simply skipped.
   const GROUPS = {
     home:   {'Start here':['okay','glance','duties','ramp','handbook','rules','handover'], 'Run the shift':['away','handoff','checklists','kiosk','till','pickup','checkin','out'], 'Coming up':['calendar'], 'Write it down':['notes','ask'], 'This device':['alerts']},
-    money:  {'How it\'s going':['week','compare','heading','cashflow','bills','yearend','household'], 'Books and taxes':['books','taxsum','taxlog','expenses','mileage','equipment','records','importrec'],
+    money:  {'How it\'s going':['sales','week','compare','heading','cashflow','bills','yearend','household'], 'Books and taxes':['books','taxsum','taxlog','expenses','mileage','equipment','records','importrec'],
              'Loans and owner pay':['bizplan','loanready','loans','ownerpay'], 'Cash':['safe']},
-    people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payroll','payrollpaid','payrollsetup'],
+    people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payperiod','payroll','payrollpaid','payrollsetup'],
              'Hiring':['hire'], 'Training and files':['training','skills','independence','hr'], 'Fair and clear':['calls'], 'Quests and bonuses':['quests'], 'Hear from the team':['teamvoice','voicesum']},
     stock:  {'Shelves':['inventory','stack','usedin','oneoff','intake','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['titles','orders','catalogs','pricing','receiving','allin','talk','wantbook','listorder','tobuy','testbuys','orderlog','keepstock','trends','bookmix','buybudget','reinvest','mailwatch'],
              'Vendors':['vendors','vendorsetup'], 'Theft and cameras':['security']},
@@ -63,6 +63,7 @@
     const order = k => { const g = GROUPS[area] && GROUPS[area][groupOf(k)]; const i = g ? g.indexOf(k) : -1; return i < 0 ? 99 : i; };
     Object.keys(VIEWS).filter(k => k !== 'home' && !AREAS.some(a => a.id === k) && (A.listed(k) || (PROMOTE.includes(k) && A.viewOn(k))) && areaOf(k) === area)
       .filter(k => k !== 'modules' || isOwner())
+      .filter(k => k !== 'posguide' || !A.tileGate || !A.tileGate.posguide || A.tileGate.posguide()) // wave 4: not for a Square store
       .sort((a,b) => order(a) - order(b)).forEach(k => (out[groupOf(k)] = out[groupOf(k)] || []).push(k));
     for (const g in out) if (!out[g].length) delete out[g];
     return out;
@@ -78,7 +79,8 @@
   function needsList(){
     const out = [];
     SSAreas.needs.forEach(f => { try { (f() || []).forEach(x => out.push(x)); } catch(e){ console.error(e); } });
-    return out.filter(x => !x.href || A.listed((x.href.match(/^#\/([a-z]+)/) || [])[1]));
+    // Wave 4 (zv286, council r122 #19): marked first (a leaver's keys and logins) goes to the top, above tax and the rest.
+    return out.filter(x => x.first).concat(out.filter(x => !x.first)).filter(x => { const k = x.href && (x.href.match(/^#\/([a-z]+)/) || [])[1]; return !x.href || A.listed(k) || (x.hiddenOk && A.viewOn(k)); }); // hiddenOk: a screen with no tile (e.g. Drawer counts)
   }
   // Today opens warm (Christian, Dec 6: "good news line, then next step"): a greeting and what went right lately,
   // never a count of problems. weekly.js swaps in yesterday's Shopify sales once they sync. The waiting list sits lower.
@@ -96,7 +98,7 @@
     return {n:'', label:greeting()+'.', sub: w.length ? w.join(', ')+'. Nice work.' : isOwner() && A.quickStartLeft && A.quickStartLeft() ? 'One step to get your store going. Everything else can wait.' : isOwner() ? 'Here\'s what needs you today. Yesterday\'s sales show here once Shopify sales come in.' : 'Here\'s the one next step. Everything else can wait a minute.'}; };
   // Money: weekly.js replaces this with "left over so far this month" once Shopify sales come in.
   HEAD.money = () => { const list = (S().exp || []).filter(x => x.site === site() && String(x.date).startsWith(thisMonth())), ex = list.reduce((t,x) => t + (+x.amt || 0), 0);
-    return {n:'$'+Math.round(ex).toLocaleString(), label:'spent this month', sub:list.length ? 'From the expenses logged for this store.' : 'Nothing logged this month yet.',
+    return {n:'$'+Math.round(ex).toLocaleString(), label:'spent this month', sub:list.length ? 'From the expenses logged for '+A.site().name+' (this store).' : 'Nothing logged this month yet.',
       act:list.length ? null : {t:'Log an expense', href:'#/expenses'}}; };
   HEAD.people = () => { const x = S().shifts || {}, on = ((x.punches && x.punches[site()]) || []).filter(p => !p.out).length;
     let hrs = 0; try { const d = new Date(); const wk = addDays(isoDay(d), -d.getDay()); const by = window.SSShifts ? window.SSShifts.weekHours(site(), wk) : {}; hrs = Object.values(by).reduce((t,v) => t + (+v || 0), 0) / 60; } catch(e){} // weekHours gives minutes
@@ -180,6 +182,7 @@
     // Wave 1 (zv259, zv260; council r119 items 1, 2, 11): the last shift's note, then what the team asked of you, lead Today
     const tops = () => { if (A.handoffCard) add(A.handoffCard()); if (A.askedCard) add(A.askedCard()); };
     tops();
+    if (isOwner() && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): a location with no name or kind yet
     // (the one-time technical setup clicks stay under it while any are left: Shopify can't connect without them)
     if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ add(card()); add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); if (A.goliveCard) A.goliveCard(v); if (A.ownerStart) A.ownerStart(v); add(A.pwLine && A.pwLine()); later(); return; }
     const cs = A.clockState ? A.clockState() : null, starting = !!(cs && !cs.in && cs.shiftToday);
@@ -191,7 +194,7 @@
     if (!starting && A.myClock){ const mc = A.myClock(); if (mc) v.append(mc); } // shift leads and managers: clock in from their own phone
     let list = needsList();
     if (nx && nx.kind === 'need' && big) list = list.slice(1); // already the big card above
-    if (nx && ['list','rhythm','gap'].includes(nx.kind) && !big) list.unshift({t:nx.t, href:nx.href || '#/checklists', area:'home'});
+    if (nx && ['list','rhythm','gap'].includes(nx.kind) && !big) list.splice(list.filter(x => x.first).length, 0, {t:nx.t, href:nx.href || '#/checklists', area:'home'});
     // On someone's first days (guided), the plan leads: the rest of the list and the setup list fold away, one tap to open.
     const focusing = !!(window.SSRamp && SSRamp.focusing && SSRamp.focusing());
     // Calm opening (Christian, Dec 9: "a lot for opening the app"): the top three, the rest one tap away.
@@ -283,6 +286,8 @@
       if (A.simple()) return A.go('home');
       const a = AREAS.find(x => x.id === id);
       v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'}, a.t), headline(id) || h('h1',null,a.t)));
+      if (id === 'money' && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): before any money is read as a rental's
+      if (A.areaTop && A.areaTop[id]) try { A.areaTop[id](v); } catch(e){ console.error(e); } // Money: "This month" (daysales.js)
       v.append(tiles(id));
       cards(v, id);
     };

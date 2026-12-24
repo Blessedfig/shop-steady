@@ -174,7 +174,7 @@
   const out = {};
   ORDER.forEach(id => { const k = K[id], b = base[k.base] || base.retail;
     out[id] = Object.assign({}, b, k, {id, name:k.name || (base[id] && base[id].name) || id, tiers:k.tiers || b.tiers,
-      items:(k.words && k.words.things) || b.items, usesIsbn:id === 'bookstore', modules:b.modules, hide:k.hide || [], hideViews:id === 'bookstore' ? [] : BOOK_VIEWS, titles:k.titles || {}}); });
+      items:(k.words && k.words.things) || b.items, usesIsbn:id === 'bookstore', modules:b.modules, hide:k.hide || [], hideViews:id === 'bookstore' ? [] : BOOK_VIEWS, titles:Object.assign(id === 'bookstore' ? {} : {jot:'Customer wants something'}, k.titles)}); });
   Object.keys(BT).forEach(id => delete BT[id]);
   ORDER.forEach(id => { BT[id] = out[id]; });
 

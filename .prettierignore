@@ -38,6 +38,7 @@ mobile/ios/
 !app/count.js
 !app/counter-data.js
 !app/cues-data.js
+!app/daysales.js
 !app/decide.js
 !app/events.js
 !app/fix.js
@@ -57,6 +58,7 @@ mobile/ios/
 !app/opps-data.js
 !app/papers-data.js
 !app/papers.js
+!app/payperiod.js
 !app/payroll.js
 !app/phone.js
 !app/receiptread.js

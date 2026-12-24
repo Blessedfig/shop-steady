@@ -19,8 +19,8 @@
   const today = () => isoDay(new Date());
   const kind = () => (A.btype && A.btype().usesIsbn) ? 'books' : 'other';
   const X = () => { const s = S(); s.upkeep = s.upkeep || {}; const x = s.upkeep[s.site] = s.upkeep[s.site] || {};
-    x.done = x.done || {}; x.hist = x.hist || {}; x.every = x.every || {}; x.off = x.off || {}; return x; };
-  const peek = () => ((S().upkeep || {})[S().site]) || {done:{}, hist:{}, every:{}, off:{}};
+    x.done = x.done || {}; x.hist = x.hist || {}; x.every = x.every || {}; x.off = x.off || {}; x.left = x.left || {}; return x; };
+  const peek = () => ((S().upkeep || {})[S().site]) || {done:{}, hist:{}, every:{}, off:{}, left:{}};
   const WHO = {staff:'Anyone', lead:'Shift lead', manager:'Manager', owner:'Owner', pro:'Book a pro'};
   const tasks = () => U.TASKS.filter(t => U.fits(t, kind()));
   const guides = () => U.GUIDES.filter(g => U.fits(g, kind()));
@@ -30,8 +30,8 @@
   function dueList(x){ x = x || peek();
     return tasks().filter(t => !(x.off || {})[t.id]).map(t => ({t, s:stat(t, x)})).filter(o => o.s.state === 'due').sort((a, b) => b.s.late - a.s.late); }
 
-  function markDone(t){ const x = X(), e = {d:today(), by:A.me()};
-    x.done[t.id] = e; (x.hist[t.id] = x.hist[t.id] || []).unshift(e); if (x.hist[t.id].length > 6) x.hist[t.id].length = 6;
+  function markDone(t){ const x = X(), e = {d:today(), by:A.me(), at:new Date().toISOString()};
+    x.done[t.id] = e; delete x.left[t.id]; (x.hist[t.id] = x.hist[t.id] || []).unshift(e); if (x.hist[t.id].length > 6) x.hist[t.id].length = 6;
     A.save(true); toast('✓ ' + t.t); }
 
   // ---------- diagrams: the path, nothing decorative (PURPOSE RULE) ----------
@@ -68,13 +68,20 @@
   }
   A.upkeepDiagram = diagram;
 
+  // Wave 2 (zv267, council r120 B14): a closer with nobody above them on the clock marks a lead or owner job "left for
+  // the owner"; the job stays due, and its row says who left it and when.
+  const who = n => String(n || '').replace(/ \(sample\)$/, '');
+  const leftText = (x, t) => { const l = ((x || {}).left || {})[t.id];
+    return l && l.d === today() ? 'left for the owner by ' + who(l.by) + ' at ' + A.fmtTime(l.at) : ''; };
+  function markLeft(t){ X().left[t.id] = {d:today(), by:A.me(), at:new Date().toISOString()}; A.save(true); toast('Left for the owner: ' + t.t); }
+
   // ---------- the screen ----------
   function taskRow(t, x, redraw, pre){
     const s = stat(t, x), last = (x.done || {})[t.id], own = (x.every || {})[t.id];
     const n = U.everyOf(t, today(), own);
     const sub = [U.everyLabel(n) + (t.season ? ' (' + U.seasonLabel(t.season) + ')' : ''), WHO[t.who] || '',
       last ? 'last ' + fmt(last.d) + ' by ' + String(last.by || '').replace(/ \(sample\)$/, '') : 'not logged yet',
-      s.state === 'due' && s.late > 0 ? s.late + ' days late' : s.next && s.state !== 'due' ? 'next ' + fmt(s.next) : ''].filter(Boolean).join(' · ');
+      s.state === 'due' && s.late > 0 ? s.late + ' days late' : s.next && s.state !== 'due' ? 'next ' + fmt(s.next) : '', leftText(x, t)].filter(Boolean).join(' · ');
     const chip = s.state === 'due' ? h('span', {class:'chip amber'}, 'Due') : s.state === 'new' ? h('span', {class:'chip grey'}, 'Not started') : s.state === 'soon' ? h('span', {class:'chip grey'}, 'Soon') : s.state === 'off' ? h('span', {class:'chip grey'}, 'Not in season') : h('span', {class:'chip calm'}, '✓');
     const d = h('details', {class:'card up-task', id:(pre || 'up-') + t.id, 'data-task':t.id},
       h('summary', null, h('b', null, t.t), ' ', chip, h('div', {class:'small muted'}, sub)));
@@ -115,10 +122,13 @@
     v.append(head('Today · everyone', 'Cleaning and upkeep', 'How to clean each thing properly, and what the building needs and when.'));
     const body = h('div', {class:'grid'}); v.append(body);
     const redraw = id => { body.replaceChildren(...draw());
-      const el = id && (document.getElementById('up-' + id) || document.getElementById('upn-' + id) || document.getElementById('ups-' + id));
+      const el = id && (document.getElementById('upy-' + id) || document.getElementById('up-' + id) || document.getElementById('upn-' + id) || document.getElementById('ups-' + id));
       if (el){ for (let a = el; a; a = a.parentElement) if (a.tagName === 'DETAILS') a.open = true; el.scrollIntoView({block:'nearest'}); } };
+    // Wave 2 (zv266, zv267): "1 thing due for you" on the checklist opens #/upkeep/mine: that job first, the rest folded.
+    const mineMode = (A.param ? A.param() : '') === 'mine' && !isMgr();
     const draw = () => {
-      const x = peek(), out = [], due = dueList(x), MAX = 5;
+      const x = peek(), out = [], MAX = 5, yours = mineMode ? dueList(x).filter(o => mineTo(o.t)) : [];
+      const due = dueList(x).filter(o => !yours.includes(o));
       out.push(h('h2', null, 'Due now'));
       out.push(due.length ? h('div', {class:'grid'}, due.slice(0, MAX).map(o => taskRow(o.t, x, redraw)))
         : h('p', {class:'msg small'}, '✓ Nothing due. The building\'s in good shape.'));
@@ -140,9 +150,12 @@
       const off = tasks().filter(t => (x.off || {})[t.id]);
       if (off.length && isMgr()) out.push(h('details', {class:'card'}, h('summary', null, h('span', {class:'small'}, 'Taken off this store\'s list (' + off.length + ')')),
         ...off.map(t => h('div', {class:'row'}, h('span', {class:'small'}, t.t), h('button', {type:'button', class:'btn quiet sm', onclick:() => { delete X().off[t.id]; A.save(true); redraw(t.id); }}, 'Put it back')))));
-      return out;
+      if (!mineMode) return out;
+      const top = [h('h2', null, 'Yours today'), yours.length ? h('div', {class:'grid'}, yours.map(o => { const r = taskRow(o.t, x, redraw, 'upy-'); r.open = true; return r; }))
+        : h('p', {class:'msg small'}, '✓ Nothing due for you. Thank you!')];
+      return top.concat(h('details', {class:'card up-rest'}, h('summary', null, h('b', null, 'Everything else'), h('span', {class:'small muted'}, ' · other people\'s jobs, how to clean, the schedule')), ...out));
     };
-    redraw(A.param ? A.param() : '');
+    redraw(mineMode ? '' : A.param ? A.param() : '');
   }
 
   A.register({id:'upkeep', name:'Cleaning and upkeep', what:'How to clean each thing properly (sweep, mop, dust, glass, restroom, kids\' area, mats, winter salt, books), and the building\'s upkeep schedule: smoke alarms, extinguishers, filters, leaks, lights, gutters, with who did it last.', tiers:['staff','lead','manager','owner'],
@@ -161,12 +174,47 @@
   // jobs) as theirs to do before going home. The checklist line counts only the jobs this person's level does, and says
   // plainly that the rest are not theirs.
   const mineTo = t => t.who !== 'pro' && (RANK[t.who] || 1) <= rank();
-  A.upkeepDueLine = () => { if (!A.viewOn || !A.viewOn('upkeep')) return null; const all = dueList(); if (!all.length) return null;
-    const n = isMgr() ? all.length : all.filter(o => mineTo(o.t)).length, rest = all.length - n;
-    const s = k => k + ' thing' + (k > 1 ? 's' : '');
-    return h('p', {class:'small up-dueline'}, n ? h('a', {href:'#/upkeep'}, '🧹 Cleaning and upkeep: ' + s(n) + ' due' + (rest ? ' for you' : '') + ' →')
-      : '🧹 Cleaning and upkeep: ' + s(rest) + ' due for the shift lead or owner.',
-      rest ? h('span', {class:'muted up-notyours'}, (n ? ' · ' + rest + ' more for the shift lead or owner.' : '') + ' Not yours: nothing to do before you leave.') : null); };
+  // Wave 2 (zv267, council r120 B14): the "more for the shift lead or owner" part opens to list those jobs. Closing with
+  // nobody of a higher level on the clock, the closer marks each "Done" or "Left for the owner" (name and time kept).
+  let othersOpen = false; // the list stays open while the closer works down it (this device only)
+  const higherOn = () => { try { return (window.SSShifts && SSShifts.onClock ? SSShifts.onClock() : []).some(p => (RANK[p.tier] || 1) > rank()); } catch(e){ return false; } };
+  // Wave 3 (zv277): each button names its job, a marked row folds to one line, a job marked Done tonight stays on the
+  // list (so the count holds), and the end reads "All N marked ✓". Done redraws the list in place (no page redraw).
+  const doneText = (x, t) => { const d = ((x || {}).done || {})[t.id];
+    return d && d.d === today() ? 'done by ' + who(d.by) + (d.at ? ' at ' + A.fmtTime(d.at) : '') : ''; };
+  A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep')) return null; const all = dueList();
+    const n = isMgr() ? all.length : all.filter(o => mineTo(o.t)).length;
+    const doneOthers = part === 'close' && !isMgr() ? tasks().filter(t => !mineTo(t) && doneText(peek(), t) && !all.some(o => o.t.id === t.id)).map(t => ({t})) : [];
+    // Wave 4 (zv284, council r122 #16): a 9 pm closer saw yearly and book-a-pro jobs every night. Pro jobs go to the
+    // owner, never the closing list; a job done every 3 months or less often shows only on the night it falls due.
+    // Rows keep the schedule's order, so a row marked Done stays where it was.
+    const tonight = o => o.t.who !== 'pro' && (U.everyOf(o.t, today(), (peek().every || {})[o.t.id]) < 90 || (((peek().done || {})[o.t.id] || {}).d && o.s.late === 0));
+    const order = tasks().map(t => t.id), others = all.filter(o => !isMgr() && !mineTo(o.t) && (part !== 'close' || tonight(o))).concat(doneOthers)
+      .sort((a, b) => order.indexOf(a.t.id) - order.indexOf(b.t.id)), rest = others.length;
+    if (!n && !rest) return null;
+    const s = k => k + ' thing' + (k > 1 ? 's' : ''), above = rank() >= RANK.lead ? 'the owner' : 'the shift lead or owner';
+    const line = h('div', {class:'small up-dueline'}, n ? h('a', {href:rest ? '#/upkeep/mine' : '#/upkeep'}, '🧹 Cleaning and upkeep: ' + s(n) + ' due' + (rest ? ' for you' : '') + ' →')
+      : '🧹 Cleaning and upkeep: ' + s(rest) + ' for ' + above + '.');
+    if (!rest) return line;
+    const act = part === 'close' && !higherOn();
+    const marked = o => doneText(peek(), o.t) || leftText(peek(), o.t);
+    // Wave 4 (zv284): "Nothing more before you leave" while the drawer, doors and clock out were still open. It counts the
+    // closing steps left first.
+    const stepsLeft = () => { const c = window.SSShifts && SSShifts.checkCount ? SSShifts.checkCount('close') : {done:0, total:0}; return Math.max(0, c.total - c.done); };
+    const sum = () => act && others.every(marked) ? (stepsLeft() ? 'Lead jobs all marked; ' + stepsLeft() + ' closing step' + (stepsLeft() > 1 ? 's' : '') + ' left.' : 'All ' + rest + ' marked ✓. Nothing more before you leave.')
+      : (n ? rest + ' more for ' + above + '. ' : 'See them. ') + (!act ? 'Not yours: nothing to do before you leave.' : 'Nobody above you is clocked in: tap to mark each one.');
+    const head = h('summary', {class:'muted'}, sum()), box = h('details', {class:'up-notyours', open:othersOpen || null}, head);
+    box.addEventListener('toggle', () => { othersOpen = box.open; });
+    const draw = () => { head.textContent = sum(); box.replaceChildren(head,
+      act ? h('p', {class:'small'}, 'You are closing and nobody above you is on the clock. For each one, tap Done if you did it, or Left for the owner. Your name and the time are kept.')
+        : h('p', {class:'small muted'}, 'The shift lead or owner does these. Ask the owner if you are not sure they are yours.'),
+      h('ul', {class:'up-others'}, others.map(o => { const mk = marked(o);
+        if (mk) return h('li', {class:'up-marked'}, '✓ ', h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + mk));
+        return h('li', null, h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + (WHO[o.t.who] || '')),
+          act ? h('div', {class:'row'}, o.t.who !== 'pro' ? h('button', {type:'button', class:'btn sm', 'aria-label':'Done: ' + o.t.t, onclick:() => { markDone(o.t); draw(); }}, 'Done') : null,
+            h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Left for the owner: ' + o.t.t, onclick:() => { markLeft(o.t); draw(); }}, 'Left for the owner')) : null); }))); };
+    box.refresh = () => { head.textContent = sum(); }; // shifts.js calls it when a closing step is ticked
+    draw(); line.append(box); return line; };
 
   if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr() || !A.viewOn || !A.viewOn('upkeep')) return [];
     const safety = dueList().filter(o => o.t.area === 'safety' && o.s.late > 7);

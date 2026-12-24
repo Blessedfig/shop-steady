@@ -50,7 +50,8 @@ As the home store's owner, **Settings > Plan and billing** lists every store. Th
 - **Price:** run the setup tool with the new `--price`. New stores pay it; stores already paying keep their old price.
 - **A discount** (founding stores, for example): make a coupon and promotion code in Stripe. The payment page accepts codes.
 - **A refund:** give it in Stripe. To close the store too, cancel its plan there "immediately".
-- **Stores that come through Shopify's app store** must be billed by Shopify. In the home store, press **Shopify bills it** next to the store under Plan and billing, so it isn't charged twice. The Shopify charge itself isn't built here.
+- **Stores that use the public Shopify app** (listed or by install link) must pay through Shopify, not Stripe, when Shopify brought them to us. Shopify staff [say so](https://community.shopify.dev/t/unlisted-public-app-is-shopify-billing-api-mandatory-or-can-we-use-stripe/32021), and say customers we already bill directly can stay (read Dec 24, 2026). Not clear: a store we sign up ourselves that then connects the app. Ask Shopify before charging one by Stripe. Stores that don't connect the public app aren't affected.
+- **A store Shopify bills:** in the home store, press **Shopify bills it** next to it under Plan and billing, so it isn't charged twice. The Shopify charge itself isn't built here.
 - **Paid extras** (like records import) aren't built. They'd be a second price in Stripe.
 
 ## Tests

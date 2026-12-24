@@ -98,7 +98,11 @@
     let c = host.nextElementSibling; if (!c || !c.classList.contains('charleft')){ c = h('p',{class:'small muted charleft'}); host.after(c); }
     c.hidden = left > 100; c.textContent = left+' character'+(left === 1 ? '' : 's')+' left'; });
   // "Done · Undo" for a few seconds after something is removed or changed by one tap (playtest Dec 9: a slip had no way back).
-  function undoToast(text, fn, ms, label){
+  // Wave 2 (zv270, zv266; council r120): two saves showed two messages in one stack, each with an Undo, and a tap on
+  // the top Undo took back the older save. One message with an Undo at a time: a new one closes the older messages
+  // (o.keep: a second note about the same item, such as "check that phone", stays beside it).
+  function undoToast(text, fn, ms, label, o){
+    if (!(o && o.keep)) document.querySelectorAll('#toasttray .toast').forEach(x => x.remove());
     const t = h('div',{class:'toast long',role:'status'}, text+' ', h('button',{class:'linkbtn',type:'button',onclick:() => { t.remove(); try { fn(); } catch(e){ console.error(e); } }}, label || 'Undo'));
     // Round 33 (zv163, zv164; council r70): an Undo followed people to other pages, where a stray tap could undo a real
     // hold or a safety switch. It closes when the page changes (not in the first moment, so a save that opens its page keeps it).
@@ -106,14 +110,13 @@
     t.dataset.undo = '1'; tray(t); setTimeout(() => t.remove(), ms || 10000); return t;
   }
   // Round 34 (zv167, zv168; council r73): every message was drawn at the same spot, so two or three sat on top of each
-  // other. They stack in one column above the bottom bar, newest last; past two, the oldest plain message closes
-  // (a message with an Undo is never closed to make room).
+  // other. They stack in one column above the bottom bar, newest last. Wave 2 (zv266): old messages stuck to new ones,
+  // so a new plain message closes the older plain ones (a message with an Undo is never closed by a plain one).
   function tray(t){
     let c = document.getElementById('toasttray');
     if (!c){ c = h('div',{id:'toasttray'}); document.body.append(c); }
     c.append(t);
-    const all = [...c.children];
-    for (const x of all){ if (c.children.length <= 2) break; if (!x.dataset.undo && x !== t) x.remove(); }
+    if (!t.dataset.undo) [...c.children].forEach(x => { if (!x.dataset.undo && x !== t) x.remove(); });
   }
   const pageOf = () => (location.hash.split('/')[1] || 'home').split('?')[0];
   window.addEventListener('hashchange', () => { const pg = pageOf();
@@ -173,10 +176,12 @@
   // A real store the owner hasn't named yet gets a plain placeholder, never the demo's store names (zv255, zv257:
   // a brand-new store opened as "The Blessed Fig Tree"). named:false until the owner types a name.
   const unnamed = id => D.SITES[0].id === id ? 'Your store' : 'Second location';
-  const setupOf = id => { const base = D.SITES.find(x => x.id === id) || D.SITES[0]; const o = S.setup[base.id] || {}, named = !!o.name || demo;
-    return {id:base.id, name:o.name || (demo ? base.name : unnamed(base.id)), named, type:(D.BUSINESS_TYPES[o.type] ? o.type : base.type) || 'retail', tiers:o.tiers || {}}; };
+  // (The demo can mark a location as never named with name:'' to show the "not set up yet" banner, wave 4.)
+  const setupOf = id => { const base = D.SITES.find(x => x.id === id) || D.SITES[0]; const o = S.setup[base.id] || {}, named = !!o.name || (demo && o.name !== '');
+    // A saved kind the app no longer knows reads as a plain shop, never as a bookstore (Store-type words, Dec 24).
+    return {id:base.id, name:o.name || (named ? base.name : unnamed(base.id)), named, type:(D.BUSINESS_TYPES[o.type] ? o.type : o.type ? 'retail' : base.type) || 'retail', tiers:o.tiers || {}}; };
   const site = () => setupOf(S.site);
-  const btype = () => D.BUSINESS_TYPES[site().type] || Object.values(D.BUSINESS_TYPES)[0];
+  const btype = () => D.BUSINESS_TYPES[site().type] || D.BUSINESS_TYPES.retail || Object.values(D.BUSINESS_TYPES)[0];
   const tierName = id => (site().tiers[id] || (btype().tiers||{})[id] || (D.TIERS.find(t => t.id === id)||{}).name || id);
   const tier = () => { const t = D.TIERS.find(t => t.id === S.tier) || D.TIERS[0]; return {id:t.id, name:tierName(t.id)}; };
 
@@ -201,6 +206,29 @@
   // The kind's words: word('things') is "books" in a bookstore and "cleanings" for a cleaning business.
   const WORDS = {thing:'item', things:'items', place:'store', ready:'your order is ready', job:'order'};
   const word = k => (btype().words || {})[k] || WORDS[k] || k;
+  // Store-type words (Christian's pick, Dec 24; zv255-257 and the Dec 17 owners saw book words in a hardware store,
+  // a cafe and a salon). words() is the counter's vocabulary for this store: what a customer asks for, what it's
+  // called, how to order one in. A bookstore reads exactly as before; any other kind, or one we don't know, gets plain
+  // shop words, never book words. kind: bookstore | retail | food | services (from the type's base).
+  const KW = {
+    bookstore:{thing:'book', things:'books', name:'title', find:'Title, author or ISBN', quick:'Title, author, their name and phone', caught:'Title, author, anything you caught.',
+      example:'e.g. Abby wants I Have No Mouth and I Must Scream, Harlan Ellison', orderFor:'special order a book', order:'Order a book', dontHave:'A book we don\'t have', so:'special order', sos:'special orders'},
+    retail:{find:'Item name, brand or barcode', quick:'What they want, their name and phone', caught:'What they want, anything you caught.',
+      example:'e.g. Abby wants the blue rain jacket in a medium', orderFor:'order something for a customer', order:'Order for a customer', so:'customer order', sos:'customer orders'},
+    food:{find:'Item name or barcode', quick:'What they want, their name and phone', caught:'What they want, how many, when they need it.',
+      example:'e.g. Abby wants two dozen scones for Friday at 9', orderFor:'take an order for a customer', order:'Take a customer order', so:'customer order', sos:'customer orders'},
+    services:{find:'Product name, brand or barcode', quick:'What they want, their name and phone', caught:'What they want, anything you caught.',
+      example:'e.g. Abby wants a bottle of the shampoo we use', orderFor:'order something for a customer', order:'Order for a customer', so:'customer order', sos:'customer orders'}
+  };
+  function words(){
+    const t = btype(), b0 = t.base || (t.usesIsbn ? 'bookstore' : ''), b = b0 === 'cafe' ? 'food' : KW[b0] ? b0 : 'retail', k = KW[b], tw = t.words || {};
+    // retail and food say the kind's own thing (game, dish); services sell products at the counter, so "item"
+    const thing = b === 'bookstore' ? 'book' : b !== 'services' && tw.thing ? tw.thing : 'item', things = b === 'bookstore' ? 'books' : b !== 'services' && tw.things ? tw.things : 'items';
+    return Object.assign({name:'item name', dontHave:'Something we don\'t have'}, k, {kind:b, isBook:b === 'bookstore', thing, things, a:(/^[aeiou]/.test(thing) ? 'an ' : 'a ')+thing, type:t.name || ''});
+  }
+  // Book words in a shared lesson line, swapped for this store's words (a bookstore gets the line untouched).
+  const ownWords = s => { const w = words(); if (w.isBook || typeof s !== 'string') return s;
+    return s.replace(/\ba book\b/g, w.a).replace(/\bbooks\b/g, w.things).replace(/\bbook\b/g, w.thing).replace(/\btitles\b/g, w.name+'s').replace(/\btitle\b/g, w.name); };
   // Screen names in the kind's words (titles in biztypes-data.js); the screen's own name comes back for other kinds.
   const retitle = () => { const t = btype().titles || {}; for (const v in VIEWS){ const x = VIEWS[v]; if (x.t0 == null) x.t0 = x.t; x.t = t[v] || x.t0; } };
   // Painted icons (critique Dec 6) in the comic style, art/icons/<id>.webp, keyed by view or area id
@@ -214,7 +242,7 @@
   // Signed in, "View as" offers only your own level and below (the database says which level you have).
   const myRank = () => window.SSApp && window.SSApp.myRole ? (RANK[window.SSApp.myRole] || 1) : 4;
   const clampTier = () => { if ((RANK[S.tier] || 1) > myRank()){ S.tier = window.SSApp.myRole; save(true); } };
-  const viewOn = v => { const m = VIEWS[v] && VIEWS[v].mod; if (!m) return true; if ((btype().hideViews || []).includes(v)) return false; if (VIEWS[v].min && (RANK[S.tier]||1) < RANK[VIEWS[v].min]) return false;
+  const viewOn = v => { const m = VIEWS[v] && VIEWS[v].mod; if (!m) return true; if ((btype().hideViews || []).includes(v) && !((S.mods[S.site] || {})['view:'+v] || {}).on) return false; if (VIEWS[v].min && (RANK[S.tier]||1) < RANK[VIEWS[v].min]) return false;
     const st = modState(m); return st.on && st.tiers.includes(S.tier); };
   const listed = v => viewOn(v) && !VIEWS[v].hidden;
 
@@ -284,6 +312,8 @@
     const add = el => { if (el) v.append(el); };
     // Wave 1 (zv260, council r119): the last shift's note leads Today, above the clock and the next step (handoff.js)
     add(A.handoffCard ? A.handoffCard() : null);
+    // Wave 3 (zv275, council r121): a new clerk's three first steps, short and dismissible, at the top (ramp.js)
+    add(window.SSRamp && SSRamp.firstWeek ? SSRamp.firstWeek() : null);
     let mc = null;
     const starting = !!(cs && !cs.in && cs.shiftToday);
     if (starting){ mc = cs.card(true); add(mc); if (nx && nx.kind !== 'clear') add(nextCard()); }
@@ -311,6 +341,8 @@
     const clock = VIEWS.clock && viewOn('kiosk');
     if (clock && (tablet || (window.SSApp.clockShared && window.SSApp.clockShared())) && !mc) tiles.unshift(tile('clock', '⏱️', 'Clock in or out', '#/clock'));
     v.append(h('div',{class:'bigtiles'}, tiles));
+    if (A.brokeCard) v.append(A.brokeCard()); // wave 3 (zv274): something broke goes to the owner as a repair (shifts.js)
+    const sl = !mc && A.sharedClockLine ? A.sharedClockLine() : null; if (sl) v.append(sl); // PINs on: the time fix stays one tap from Home
     if (more.length) v.append(h('details',{class:'card later'}, h('summary',null, 'More: notes, training and your store\'s how-tos'), h('div',{class:'bigtiles'}, more)));
     if (waiting.length) v.append(h('details',{class:'card later'}, h('summary',null, waiting.length+' more buttons open up as your first days go'),
       h('div',{class:'bigtiles'}, waiting), h('button',{class:'linkbtn small',type:'button',onclick:()=>window.SSRamp.showAll()},'Show them all now')));
@@ -359,7 +391,18 @@
     D.TIERS.forEach(t => ts.append(h('option',{value:t.id,selected:t.id===S.tier,hidden:RANK[t.id] > myRank(),disabled:RANK[t.id] > myRank()},tierName(t.id))));
     D.SITES.forEach(s => ss.append(h('option',{value:s.id,selected:s.id===S.site},setupOf(s.id).name)));
   }
-  $('tierSel').addEventListener('change', e => { S.tier = e.target.value; clampTier(); save(true); fillSwitchers(); go('home'); });
+  // Wave 4 (zv286; council r122 #20): picking a lower level in "View as" is a preview. Signed in, your login says so;
+  // in the demo this device remembers the level you came from (this tab only), so "Back to Owner" knows the way.
+  const PREVKEY = 'ss-preview-from';
+  const previewFrom = () => { const A = window.SSApp;
+    if (A.myRole) return (RANK[A.myRole] || 1) > (RANK[S.tier] || 1) ? A.myRole : null;
+    let f = null; try { f = sessionStorage.getItem(PREVKEY); } catch(e){}
+    return f && (RANK[f] || 0) > (RANK[S.tier] || 1) ? f : null; };
+  const sharedTablet = () => { try { return !!localStorage.getItem('shop-steady-kiosk') || localStorage.getItem('shop-steady-shared') === '1'; } catch(e){ return false; } };
+  $('tierSel').addEventListener('change', e => { const was = S.tier; S.tier = e.target.value; clampTier();
+    try { if ((RANK[S.tier] || 1) < (RANK[was] || 1)){ if (!sessionStorage.getItem(PREVKEY) || (RANK[sessionStorage.getItem(PREVKEY)] || 0) < (RANK[was] || 1)) sessionStorage.setItem(PREVKEY, was); }
+      else if ((RANK[S.tier] || 1) >= (RANK[sessionStorage.getItem(PREVKEY)] || 0)) sessionStorage.removeItem(PREVKEY); } catch(err){}
+    save(true); fillSwitchers(); go('home'); });
   $('siteSel').addEventListener('change', e => { S.site = e.target.value; save(); fillSwitchers(); route(); });
   let current = 'home', param = '';
   function go(v){ if (location.hash === '#/'+v) route(); else location.hash = '#/'+v; }
@@ -372,16 +415,29 @@
     for (const site in S.mods) if (site !== '_basic2' && S.mods[site]) BASIC_OFF.forEach(m => { const st = S.mods[site][m]; if (st && st.tiers) st.tiers = st.tiers.filter(t => t !== 'staff'); });
     S.mods._basic2 = true; save();
   }
+  const kioskDev = () => { try { return !!localStorage.getItem('shop-steady-kiosk'); } catch(e){ return false; } };
+  // Store mode: the manager or owner who tapped in with their PIN, while it is still open (2 minutes since the last tap).
+  function storeOpenFor(){ const kw = S.kioskWho; if (!kw || Date.now() - kw.at >= 120000) return null;
+    const p = ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
+    return p && (p.tier === 'manager' || p.tier === 'owner') ? p : null; }
   function storeLocked(v){
-    let on = false; try { on = !!localStorage.getItem('shop-steady-kiosk'); } catch(e){}
-    if (!on || !VIEWS[v] || v === 'kiosk' || v === 'clock') return false;
+    if (!kioskDev() || !VIEWS[v] || v === 'kiosk' || v === 'clock') return false;
+    if (storeOpenFor()) return false;
+    // Wave 4 (zv279, zv283): Today and the area pages carry the owner's cards (tax due, money left, labor, missed drawer
+    // counts) when the tablet is signed in above Front desk. They wait for a manager's or the owner's PIN too.
+    if ((v === 'home' || (window.SSAreas && SSAreas.AREAS.some(a => a.id === v))) && S.tier !== 'staff') return true;
     const t = S.tier; let ok; S.tier = 'staff'; try { ok = viewOn(v); } finally { S.tier = t; }
-    if (ok) return false;
-    const kw = S.kioskWho; if (kw && Date.now() - kw.at < 120000){
-      const p = ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
-      if (p && (p.tier === 'manager' || p.tier === 'owner')) return false; }
-    return true;
+    // Wave 3 (zv271): the Money page showed "spent this month" and totals by category to anyone at the counter.
+    return !(ok && v !== 'money');
   }
+  // Wave 4 (zv283): an unlock stayed open until someone found Done. Each tap keeps it open; 2 minutes with no tap, a new
+  // PIN, Done or "Lock now" closes it, and the screen redraws locked.
+  let wasOpen = null, bumped = 0;
+  const bump = () => { const kw = S.kioskWho; if (!kioskDev() || !kw || Date.now() - kw.at >= 120000 || Date.now() - bumped < 5000) return;
+    bumped = Date.now(); kw.at = bumped; save(true); };
+  ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, bump, true));
+  setInterval(() => { if (!rendered || !kioskDev() || wasOpen === null) return; const open = !!storeOpenFor(); if (open !== wasOpen) route(); }, 5000);
+  function lockNow(){ S.kioskWho = null; save(true); location.hash = '#/kiosk'; route(); }
   let routeLater = 0, inCarry = false, changedEl = null, clearing = false; // keep-typing redraws (council r110, below)
   let lastHash = null; // re-drawing the same screen (a tick, an add) keeps your place; a new screen starts at the top
   // Coming back to the app after the phone closed it (switching apps can do that): the first draw puts back the
@@ -445,12 +501,20 @@
     else if (window.SSAreas) window.SSAreas.crumb(view, current);
     // Viewing below your own level ("View as")? Say so on every screen, with the way back.
     const A = window.SSApp;
-    // (Not on the Front desk screens: a shared store tablet may be signed in as the owner on purpose.)
-    if (A.myRole && !simple() && (RANK[A.myRole]||1) > (RANK[S.tier]||1))
-      view.append(h('div',{class:'viewbar',role:'note'}, h('span',null,'You are viewing as '+tier().name+'. Some '+tierName(A.myRole)+' tools are hidden.'),
-        h('button',{class:'linkbtn',type:'button',onclick:()=>{ S.tier = A.myRole; save(true); A.fillSwitchers(); route(); }},'Back to '+tierName(A.myRole)+' view')));
+    // (Not on a shared store tablet: it may be signed in as the owner on purpose.)
+    // Wave 4 (zv286): the Front desk screens say "Previewing" too, so another person's shift never reads as yours.
+    const pf = previewFrom();
+    if (pf && !(simple() && sharedTablet()))
+      view.append(h('div',{class:'viewbar'+(simple() ? ' previewbar' : ''),role:'note'}, h('span',null, simple() ? '👀 Previewing as '+tier().name+' (example). This is what they see.' : 'You are viewing as '+tier().name+'. Some '+tierName(pf)+' tools are hidden.'),
+        h('button',{class:'linkbtn',type:'button',onclick:()=>{ S.tier = pf; try { sessionStorage.removeItem(PREVKEY); } catch(e){} save(true); A.fillSwitchers(); route(); }},'Back to '+tierName(pf)+' view')));
     // Store mode (the shared counter tablet): screens above Front desk wait for a manager's PIN (playtest Dec 9: one tap
     // on a menu opened Money and pay on the counter tablet).
+    wasOpen = kioskDev() ? !!storeOpenFor() : null;
+    // Store mode, Today while nobody with a manager's PIN is tapped in: the PIN pad instead.
+    if (!blocked && current === 'home' && storeLocked('home') && VIEWS.kiosk){ location.replace('#/kiosk'); return; }
+    const so = kioskDev() && storeOpenFor();
+    if (so) view.append(h('div',{class:'viewbar storeopen',role:'status'}, h('span',null,'Unlocked for '+String(so.n).replace(' (sample)','').split(' ')[0]+'.'),
+      h('button',{class:'linkbtn',type:'button',onclick:lockNow},'Lock now')));
     if (!blocked && storeLocked(current)){ view.append(h('div',{class:'card soft',role:'note'}, h('h2',null,'🔒 A manager opens this one'),
         h('p',null,'This tablet is the store tablet, so money, pay and team screens open only after a manager or the owner taps in with their PIN.'),
         h('a',{class:'btn',href:'#/kiosk'},'Tap in with a PIN'))); main.append(view); lastHash = location.hash; window.scrollTo(0,0); return; }
@@ -496,6 +560,8 @@
     if (!el){ if ((n || 0) < 20 && view && view.isConnected) setTimeout(() => putTyping(main, c, view, (n || 0) + 1), 50); return; }
     if (el.tagName === 'SELECT') return;
     if (document.activeElement && document.activeElement !== document.body && document.activeElement !== el && main.contains(document.activeElement)) return; // they moved on
+    // The box showed up late and they are already typing in it: the older text must not go over the new.
+    if (n && document.activeElement === el && el.value && el.value !== el.defaultValue) return;
     // Text typed into the box after the last save (not the box that just saved) goes back in and still saves on leaving.
     if (c.mine && el.value !== c.v){ el.value = c.v; el.dataset.typing = '1'; el.dispatchEvent(new Event('input', {bubbles:true})); }
     try { el.focus({preventScroll:true}); if (c.a != null) el.setSelectionRange(c.a, c.b);
@@ -703,11 +769,26 @@
   function cantOpen(v, id){
     const x = VIEWS[id], st = x.mod ? modState(x.mod) : null, modName = x.mod && D.MODULES[x.mod] ? D.MODULES[x.mod].name : x.t;
     v.append(head('Can\'t open this here', x.t, null));
+    // Store-type words (Dec 24): a book tool that starts off for this kind says so, and the owner can still turn it on.
+    const bookOff = (btype().hideViews || []).includes(id) && !((S.mods[S.site] || {})['view:'+id] || {}).on;
+    const forBooks = bookOff || (st && !st.on && ((D.BIZ && D.BIZ.BOOKISH) || []).includes(x.mod) && (btype().hide || []).includes(x.mod) && !words().isBook);
+    const why = forBooks ? h('p',null, h('b',null,'Why it\'s off: '), 'it\'s made for bookstores (titles, ISBNs, publishers). This store is set up as '+(/^[aeiou]/i.test(btype().name || '') ? 'an ' : 'a ')+(btype().name || 'shop').toLowerCase()+', so it starts off.') : null;
     if (x.min && (RANK[S.tier]||1) < RANK[x.min]) v.append(needLevel(x.min, x.t));
+    else if (bookOff){
+      const card = h('div',{class:'card warn why',id:'modoff'}, h('h2',null, x.t+' is switched off for this store'), why);
+      if (S.tier === 'owner') card.append(h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:()=>{
+        S.mods[S.site] = S.mods[S.site] || {}; S.mods[S.site]['view:'+id] = {on:true}; save(); renderNav(current); toast(x.t+' is on'); route(); }},'Turn on '+x.t)));
+      else card.append(h('p',null,'Ask the owner to turn this on.'));
+      v.append(card);
+    }
     else if (st && !st.on){
-      if (S.tier === 'owner') v.append(whyCard(modName+' is switched off for this store', 'Turn it on under Modules and this screen opens.', [['Open Modules', '#/modules']]));
-      else v.append(h('div',{class:'card warn why'}, h('h2',null, modName+' is switched off for this store'), h('p',null,'The owner turns modules on under Modules.'),
-        myRank() >= 4 ? needLevel('owner', 'Changing modules', {inline:true}) : null));
+      // Say what it does and switch it on right here (owner only), not a trip to the long Modules page (zv268)
+      const m = D.MODULES[x.mod] || {}, card = h('div',{class:'card warn why',id:'modoff'}, h('h2',null, modName+' is switched off for this store'),
+        m.what ? h('p',null, h('b',null,'What it does: '), m.what) : null, why, D.PAUSED && D.PAUSED[x.mod] ? h('p',{class:'small muted'}, D.PAUSED[x.mod]) : null);
+      if (S.tier === 'owner') card.append(h('p',{class:'small'},'You can turn it off again any time.'), h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:()=>{
+        S.mods[S.site] = S.mods[S.site] || {}; S.mods[S.site][x.mod] = Object.assign({}, st, {on:true}); save(); renderNav(current); toast(modName+' is on'); route(); }},'Turn on '+modName)));
+      else card.append(h('p',null,'Ask the owner to turn this on.'));
+      v.append(card);
     } else if (st){
       const ok = D.TIERS.map(t => t.id).filter(t => st.tiers.includes(t)), reach = ok.filter(t => RANK[t] <= myRank()).sort((a,b) => RANK[b] - RANK[a])[0];
       const card = h('div',{class:'card warn why'}, h('h2',null, modName+' is on for '+(ok.map(tierName).join(', ') || 'nobody')+' only'));
@@ -731,15 +812,17 @@
     if (!rendered || $('app').hidden) return;
     try { window.SSApp.fillSwitchers(); } catch(e){ console.error(e); }
     // Don't wipe what someone is typing: then only the menu refreshes.
-    const f = document.activeElement, typing = f && $('main').contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && f.value;
-    if (typing) renderNav(current); else route();
+    // Wave 4 (zv284): someone in an empty second box lost the first box they had typed. In a box at all: only the menu.
+    // Otherwise the redraw keeps what was typed and not yet saved, like a sync redraw.
+    const f = document.activeElement, typing = f && $('main').contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName);
+    if (typing) renderNav(current); else { window.SSApp.keepTyped = true; route(); }
   }
   // A page without later.js (all scripts listed in the HTML) is complete once it has loaded.
   window.addEventListener('load', () => { if (!window.SSLater) laterDone(); });
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
-  window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
-    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
+  window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
     storeLink, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------

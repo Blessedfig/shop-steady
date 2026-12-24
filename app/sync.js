@@ -360,9 +360,9 @@
       h('ol',{class:'small'}, h('li',null,'Tap Try again.'), h('li',null,'Still stuck? Tap "Copy a message to send them" and text or email it yourself.')),
       h('div',{class:'row'},
         h('button',{class:'btn sm',type:'button',onclick:async e => { e.target.disabled = true; const r = await (retry ? retry() : sendInvite(email)); e.target.disabled = false;
-          if (r && r.ok){ card.remove(); toast(r.existed ? 'They already have a login and can sign in now.' : 'Invite sent to '+email); } else toast('It still did not go out. Copy the message below and send it yourself.'); }},'Try again'),
+          if (r && r.ok){ card.remove(); if (kept && kept.el === card) kept = null; toast(r.existed ? 'They already have a login and can sign in now.' : 'Invite sent to '+email); } else toast('It still did not go out. Copy the message below and send it yourself.'); }},'Try again'),
         h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy(inviteText(email, name), e.target)},'Copy a message to send them'),
-        h('button',{class:'btn quiet sm',type:'button',onclick:() => { card.remove(); if (onDone) onDone(); }}, onDone ? 'Go on' : 'Close')),
+        h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (kept && kept.el === card) kept = null; card.remove(); if (onDone) onDone(); }}, onDone ? 'Go on' : 'Close')),
       h('details',{class:'small muted'}, h('summary',null,'For whoever set up the app'),
         h('p',null,'The invite-member function did not answer. Check it is deployed, or invite the address under Authentication > Users. ', A.SUPA ? h('a',{href:A.SUPA.users(),target:'_blank',rel:'noopener'},'Open Users') : null)));
     return card;
@@ -372,17 +372,30 @@
     catch(e){ return {error:String(e)}; }
   }
   // After the screen redraws: put the card at the top of the page, where it stays until closed.
+  // Wave 4 (zv264, zv286): the next redraw (a save, a sync) wiped it before anyone could tap Copy. The same card goes
+  // back in after each redraw of that screen, until Close, a good Try again, or going to another screen.
+  let kept = null;
+  const putKept = () => { if (!kept || kept.el.isConnected) return;
+    if (location.hash !== kept.hash){ kept = null; return; }
+    const at = document.querySelector('main .view .head') || document.querySelector('main .view h1');
+    if (at) at.after(kept.el); };
   function showInviteTrouble(email, name){
     document.querySelectorAll('.invitetrouble').forEach(x => x.remove());
     const at = document.querySelector('.view .head') || document.querySelector('.view h1');
     const c = inviteTrouble(email, name); if (at) at.after(c); else document.body.append(c);
+    kept = {el:c, hash:location.hash};
+    const main = document.querySelector('main');
+    if (main && !main.dataset.keepinvite){ main.dataset.keepinvite = '1'; new MutationObserver(putKept).observe(main, {childList:true}); }
     c.scrollIntoView({block:'nearest'}); return c;
   }
   // A removed login: mark the person it was linked to on Team, so their leaving checklist ticks "Turn off their login".
   function loginOff(email){ try { const st = A.state(), pay = (st.pay && st.pay.people) || {}, em = String(email).toLowerCase(), d = A.isoDay(new Date());
     Object.values((st.shifts && st.shifts.team) || {}).forEach(L => (L || []).forEach(p => { const e = pay[p.id] || {};
-      if (String(e.email || e.wasEmail || '').toLowerCase() === em) p.loginOff = d; })); A.save(); } catch(e){} }
+      if (String(e.email || e.wasEmail || '').toLowerCase() === em){ p.loginOff = d;
+        // Wave 3 (zv272): Team still said "Clocks in on own phone" after the login was removed here.
+        if (String(e.email || '').toLowerCase() === em){ e.wasEmail = e.email; delete e.email; } } })); A.save(); } catch(e){} }
   A.makeLogin = makeLogin; A.inviteTrouble = inviteTrouble; A.showInviteTrouble = showInviteTrouble; A.inviteText = inviteText;
+  A.sendInvite = email => sb ? sendInvite(email) : Promise.resolve({error:'offline'});
   function logins(v){
     v.append(head('Access · all locations', 'Team logins', 'Who can sign in, and at what level. Each person sees their own level and below. PINs for store mode are set under Team.'));
     if (A.demo || !sb){ v.append(h('div',{class:'card'}, h('p',null,'In the demo there are no real logins. Once you sign in, the owner adds people here and the app emails them an invite.'))); return; }
@@ -408,8 +421,14 @@
       list.replaceChildren(...(data || []).map(m => h('div',{class:'item'}, h('b',null, m.name || m.email), m.name ? h('span',{class:'small muted'}, m.email) : null,
         h('div',{class:'row'}, h('select',{'aria-label':'Level for '+m.email,onchange:async e=>{ const {error} = await sb.rpc('set_member', {p_email:m.email, p_role:e.target.value, p_name:m.name}); toast(error ? error.message : 'Level changed'); A.route(); }},
             Object.entries(NAMES()).map(([k,t]) => h('option',{value:k,selected:k===m.role},t))),
-          h('button',{class:'btn quiet sm',type:'button',onclick:async()=>{ if (m.role === 'owner' && data.filter(x => x.role === 'owner').length <= 1) return toast('The store always needs an owner. Make someone else the owner first.');
-            if (!confirm('Remove '+m.email+'? They will not be able to sign in.')) return; const {error} = await sb.rpc('remove_member', {p_email:m.email}); if (!error) loginOff(m.email); toast(error ? error.message : 'Removed'); A.route(); }},'Remove')))));
+          h('button',{class:'btn quiet sm',type:'button','aria-label':'Remove '+(m.name ? m.name+' ('+m.email+')' : m.email),onclick:async e=>{ if (m.role === 'owner' && data.filter(x => x.role === 'owner').length <= 1) return toast('The store always needs an owner. Make someone else the owner first.');
+            if (!confirm('Remove '+m.email+'? They will not be able to sign in.')) return;
+            // Wave 3 (zv272): the removal is saved on the server before "Removed" shows; until then the button says so.
+            const b = e.currentTarget; b.disabled = true; b.textContent = 'Removing…';
+            let error; try { ({error} = await sb.rpc('remove_member', {p_email:m.email})); } catch(x){ error = {message:'Could not reach the server. Check the internet and try again.'}; }
+            if (error){ b.disabled = false; b.textContent = 'Remove'; return toast('Not removed: '+error.message); }
+            loginOff(m.email); A.route();
+            A.undoToast('Removed: '+m.email+' can no longer sign in. Did they leave the store? Mark it on Team (This person left) to end their PIN too.', () => { location.hash = '#/team'; }, 12000, 'Open Team'); }},'Remove')))));
     });
   }
   A.register({id:'logins', name:'Team logins', what:'Who can sign in and at what level; invite people by email.', tiers:['owner'], views:{logins:{t:'Team logins', ic:'🔑', render:logins}}});

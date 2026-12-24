@@ -86,6 +86,43 @@
       });
     return Math.round(sum * 1.11);
   }
+  // No schedule for next week: a week of pay from the time clock (last full week's hours x pay rates, overtime at 1.5,
+  // plus about 11% employer taxes). noRate: people clocked in but have no pay rate, so pay can't be figured.
+  function clockPayroll() {
+    const x = S().shifts,
+      sh = window.SSShifts;
+    if (!x || !sh || !sh.weekHours) return { amt: 0, hrs: 0, noRate: [] };
+    const team = (x.team && x.team[S().site]) || [],
+      pay = (S().pay && S().pay.people) || {},
+      t0 = today(),
+      wk = addDays(t0, -new Date(t0 + 'T12:00:00').getDay() - 7);
+    let sum = 0,
+      mins = 0;
+    const noRate = [];
+    Object.entries(sh.weekHours(S().site, wk)).forEach(([n, m]) => {
+      const p = team.find(q => q.n === n);
+      if (!m || (p && p.tier === 'owner')) return;
+      const rate = (p && pay[p.id] && +pay[p.id].rate) || (p && +p.rate) || 0;
+      mins += m;
+      if (!rate) return noRate.push(n);
+      sum += sh.payFor ? sh.payFor(rate, m).pay : (rate * m) / 60;
+    });
+    return { amt: Math.round(sum * 1.11), hrs: Math.round(mins / 6) / 10, noRate };
+  }
+  // The next estimated income tax payment (owner only; the same figure as Tax year and Owner pay), loaded once a day.
+  let taxNext = null;
+  function loadTax() {
+    const t = today();
+    if (S().tier !== 'owner' || !A.books || !A.books.taxDue || (taxNext && taxNext.day === t)) return;
+    taxNext = { day: t };
+    A.books
+      .taxDue()
+      .then(d => {
+        taxNext.d = d;
+        if (d.amount > 0 && /cashflow/.test(location.hash)) A.route();
+      })
+      .catch(() => {});
+  }
   function suggestBills() {
     // monthly-looking costs from the last 60 days of Expenses
     const since = addDays(today(), -60),
@@ -106,13 +143,29 @@
       });
   }
   const settings = () => {
-    const c = C();
+    const c = C(),
+      typedWk = !shopSales && A.daySales ? A.daySales.weekly() : 0, // a usual week from the days typed on Today's sales
+      typedPay = c.payroll != null && c.payroll !== '',
+      sched = typedPay ? 0 : scheduledPayroll(),
+      clock = typedPay || sched ? null : clockPayroll();
     return {
+      payFrom: typedPay ? 'you' : sched ? 'schedule' : clock && clock.amt ? 'clock' : 'none',
+      clock,
+      tax: taxNext && taxNext.d && taxNext.d.amount > 0 ? taxNext.d : null,
       bank: +c.bank || 0,
-      sales: c.sales != null && c.sales !== '' ? +c.sales : shopSales || (A.demo ? 3200 : 0),
-      salesFrom: c.sales != null && c.sales !== '' ? 'you' : shopSales ? 'shopify' : A.demo ? 'sample' : 'none',
+      sales: c.sales != null && c.sales !== '' ? +c.sales : shopSales || typedWk || (A.demo ? 3200 : 0),
+      salesFrom:
+        c.sales != null && c.sales !== ''
+          ? 'you'
+          : shopSales
+            ? 'shopify'
+            : typedWk
+              ? 'typed'
+              : A.demo
+                ? 'sample'
+                : 'none',
       restockPct: c.restockPct != null ? +c.restockPct : 55,
-      payroll: c.payroll != null && c.payroll !== '' ? +c.payroll : scheduledPayroll(),
+      payroll: typedPay ? +c.payroll : sched || (clock ? clock.amt : 0),
       payEvery: c.payEvery || '2weeks',
       taxPct: c.taxPct != null ? +c.taxPct : 5.5,
       cushion: c.cushion != null ? +c.cushion : 1000,
@@ -176,6 +229,10 @@
           events.push({ d, t: 'Sales tax', amt: owed });
         }
       }
+      if (o.tax && d === o.tax.date) {
+        bal -= o.tax.amount;
+        events.push({ d, t: 'Estimated income tax (estimate)', amt: o.tax.amount });
+      }
       if (o.buy && d === o.buyOn) {
         bal -= o.buy;
         events.push({ d, t: "The purchase you're thinking about", amt: o.buy });
@@ -204,7 +261,8 @@
       svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     svg.setAttribute('class', 'cfchart');
-    svg.setAttribute('role', 'img');
+    // a group, not one image: each bar below has its own name for a screen reader (zv263)
+    svg.setAttribute('role', 'group');
     svg.setAttribute(
       'aria-label',
       'Cash at the end of each of the next 13 weeks, from ' +
@@ -216,6 +274,7 @@
     const el = (tag, at, txt) => {
       const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
       for (const k in at) e.setAttribute(k, at[k]);
+      if (tag === 'text') e.setAttribute('aria-hidden', 'true'); // axis words; each bar says its own
       if (txt != null) e.textContent = txt;
       svg.append(e);
       return e;
@@ -236,13 +295,16 @@
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       g.setAttribute('class', 'cfbar ' + cls);
       g.setAttribute('tabindex', '0');
+      g.setAttribute('role', 'img');
       const t = document.createElementNS('http://www.w3.org/2000/svg', 'title');
       t.textContent =
         'Week ending ' +
         A.fmtDate(w.d) +
         ': ' +
         whole(w.bal) +
+        ' left' +
         (cls === 'short' ? ' (short)' : cls === 'thin' ? ' (below your cushion)' : '');
+      g.setAttribute('aria-label', t.textContent);
       g.append(t);
       const hit = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
       Object.entries({ x: x - 2, y: padT, width: bw, height: H - padT - padB, class: 'cfhit' }).forEach(([k, v]) =>
@@ -289,6 +351,9 @@
       return;
     }
     loadShopSales();
+    loadTax();
+    // accounts on Bills and accounts with a due date are bills here too (made fresh, in case they changed elsewhere)
+    if (window.SSBills && SSBills.syncForecast) SSBills.syncForecast();
     const c = C(),
       o = settings();
     // the one number to start from
@@ -329,13 +394,14 @@
             { class: 'small muted' },
             'Last updated ' + A.fmtDate(c.bankAt) + '. Update it once a week for the best forecast.',
           )
-        : h('p', { class: 'small muted' }, 'Look at your bank app. Leave out your personal account.'),
+        : h(
+            'p',
+            { class: 'small muted' },
+            'Look at your bank app. Leave out your personal account. Type the number in this box and tap Use this: the forecast shows up below.',
+          ),
     );
     v.append(start);
-    if (c.bank == null) {
-      v.append(h('p', { class: 'muted' }, 'Type it in above and the forecast appears.'));
-      return;
-    }
+    if (c.bank == null) return;
 
     // what-if state (not saved)
     const st = (view.st = view.st || { salesAdj: 0, buy: 0, buyOn: addDays(today(), 7) });
@@ -372,6 +438,14 @@
               ? ' Below your ' + whole(o.cushion) + ' cushion.'
               : '',
         ),
+        o.tax && o.tax.date <= addDays(today(), 90)
+          ? h(
+              'p',
+              { class: 'small' },
+              'Counts the estimated income tax: ' + o.tax.text + '. ',
+              h('a', { href: '#/ownerpay' }, 'Owner pay'),
+            )
+          : null,
       );
       const tiles = h(
         'div',
@@ -500,8 +574,13 @@
       shopify: 'From Shopify, the last 4 weeks.',
       sample: 'Sample number for the demo.',
       you: 'Your number.',
+      typed: "From the days typed on Today's sales, the last 4 weeks.",
       none: 'Connect Shopify, or type your usual week.',
     }[o.salesFrom];
+    const typeIt =
+      o.salesFrom === 'none' || o.salesFrom === 'sample'
+        ? [' ', h('a', { href: '#/sales' }, 'Type your sales instead')]
+        : null;
     const inputs = h(
       'details',
       { class: 'card' },
@@ -514,7 +593,10 @@
       h(
         'div',
         { class: 'grid' },
-        num('sales', 'Sales in a usual week, before tax ($)', o.sales, from + ' Clear the box to go back to it.'),
+        num('sales', 'Sales in a usual week, before tax ($)', o.sales, [
+          from + ' Clear the box to go back to it.',
+          typeIt,
+        ]),
         num(
           'restockPct',
           'Restocking, as a share of sales (%)',
@@ -525,7 +607,17 @@
           'payroll',
           'Payroll for a week, with employer taxes ($)',
           o.payroll,
-          c.payroll != null && c.payroll !== '' ? 'Your number.' : "From next week's schedule and pay rates.",
+          {
+            you: 'Your number.',
+            schedule: "From next week's schedule and pay rates.",
+            clock: 'From last week on the time clock (' + (o.clock && o.clock.hrs) + ' hours) and pay rates.',
+            none: 'Nothing on the schedule or the time clock yet. Type a usual week.',
+          }[o.payFrom] +
+            (o.clock && o.clock.noRate.length
+              ? ' ⚠ ' +
+                o.clock.noRate.join(', ') +
+                ' clocked in but has no pay rate, so their pay is left out. Add it on Team.'
+              : ''),
         ),
         h(
           'label',

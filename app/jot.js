@@ -224,6 +224,7 @@
             },
             20000,
             'Fix it',
+            { keep: true },
           ),
         60,
       );
@@ -297,7 +298,9 @@
               (A.reqTitle ? A.reqTitle(t) : t.text) +
               (t.hold && t.holdUntil && A.fmtDate ? ' (hold until ' + A.fmtDate(t.holdUntil) + ')' : '') +
               (tw.length > 1 ? ' +' + (tw.length - 1) + ' more' : '') +
-              '. Same book? Tap Undo.'
+              '. Same ' +
+              (A.words ? A.words().thing : 'book') +
+              '? Tap Undo.'
             );
           })()
         : A.alsoForCustomer && A.alsoForCustomer(W()[0]).length
@@ -489,24 +492,53 @@
   }
 
   function sayUndo(id, msg) {
+    // Wave 2 (zv270, council r120): the Undo names its request, and taking it back says what was removed, with a
+    // "Put it back" (it said "nothing was saved" after removing a real request with the customer's phone).
+    const x0 = W().find(x => x.id === id),
+      what = x =>
+        (x.hold ? 'hold on ' : 'request for ') +
+        String(x.text || '')
+          .replace(/^hold\s+(?=\S)/i, '')
+          .slice(0, 30) +
+        (x.name ? ' (for ' + x.name + ')' : '');
     const undo = () => {
       const L = W(),
         i = L.findIndex(x => x.id === id && x.status === 'new');
       if (i < 0) return toast('Already picked up by someone: find it under Customer pickup.');
-      const [gone] = L.splice(i, 1);
+      const gone = L[i],
+        out = [];
       // council r84: a hold and the order typed with it go back together
       for (let j = L.length - 1; j >= 0; j--)
-        if (L[j].status === 'new' && (L[j].pair === id || (gone.pair && L[j].id === gone.pair))) L.splice(j, 1);
+        if (j === i || (L[j].status === 'new' && (L[j].pair === id || (gone.pair && L[j].id === gone.pair))))
+          out.unshift([j, L.splice(j, 1)[0]]);
       A.save();
-      toast('Taken back: nothing was saved.');
       A.route();
+      const back = () => {
+        out.forEach(([j, x]) => W().splice(Math.min(j, W().length), 0, x));
+        A.save();
+        A.route();
+        toast('Put back: ' + out.map(([, x]) => what(x)).join(' and ') + '.');
+      };
+      if (A.undoToast)
+        A.undoToast(
+          'Taken back. Removed the ' + out.map(([, x]) => what(x)).join(' and ') + '.',
+          back,
+          20000,
+          'Put it back',
+        );
+      else toast('Taken back. Removed the ' + what(gone) + '.');
     };
     // Round 33 (zv163, council r72): one save showed two messages, each with its own Undo, and after one Undo the other
     // still said "Saved". One message per saved item: a newer one replaces the older. "More room page" named a page
     // nobody could find: the real place is said instead.
     document.querySelectorAll('.toast[data-saveid="' + id + '"]').forEach(t => t.remove());
     if (A.undoToast) {
-      const t = A.undoToast(msg + ' Wrong? Undo it, or find it later under', undo, 20000, 'Undo');
+      const t = A.undoToast(
+        msg + ' Wrong? Undo it, or find it later under',
+        undo,
+        20000,
+        x0 ? 'Undo: ' + what(x0).replace(/ \(for .*\)$/, '') : 'Undo',
+      );
       // Round 38 (zv179, zv185, zv186; council r80): "Saved by you today" was named but not a link, and hard to find.
       if (t && t.dataset) {
         t.dataset.saveid = id;
@@ -944,7 +976,7 @@
       type: 'text',
       maxlength: '400',
       autocomplete: 'off',
-      placeholder: 'Title, author, their name and phone',
+      placeholder: A.words().quick,
       'aria-label': 'A customer wants',
     });
     // Round 46 (zv215, council r96): the Home box lost what was typed when someone was pulled away; More room kept it
@@ -1328,7 +1360,7 @@
         holdMode ? 'Hold something we have' : 'A customer wants…',
         holdMode
           ? 'What it is, their name and phone, and when they will pick it up. It goes behind the counter with a slip.'
-          : 'Type or talk. Title, author, anything you caught. The rest can wait.',
+          : 'Type or talk. ' + A.words().caught + ' The rest can wait.',
       ),
     );
     if (A.viewOn('wantbook') && !kiosk() && !holdMode)
@@ -1344,7 +1376,7 @@
       maxlength: '400',
       autocomplete: 'off',
       'aria-label': 'What do they want',
-      placeholder: 'e.g. Abby wants I Have No Mouth and I Must Scream, Harlan Ellison',
+      placeholder: A.words().example,
       style: 'font-size:1.25rem',
     });
     const name = h('input', {
@@ -1605,7 +1637,7 @@
             'Save',
           ),
           mic,
-          A.scanner.camButton(scanned, camBox, { once: true, camText: '📷 Scan the book' }),
+          A.scanner.camButton(scanned, camBox, { once: true, camText: '📷 Scan the ' + A.words().thing }),
         ),
         ask,
         askHold,
@@ -1628,7 +1660,11 @@
     const isReq = x => +x.paid > 0 || x.hold || !!x.needBy;
     // Council r54 (zv140): what I saved today, each with Remove, so a wrong save can be taken back after the toast is gone
     const mineToday = mineNow().slice(0, 10);
-    if (mineToday.length && !kiosk())
+    // Wave 2 (zv270): on a device that asks for PINs, this list opens with your PIN (shifts.js)
+    const mineGate =
+      !kiosk() && A.pinGate && (mineToday.length || A.param() === 'mine') ? A.pinGate('Saved by you today') : null;
+    if (mineGate) v.append(mineGate);
+    if (mineToday.length && !kiosk() && !mineGate)
       v.append(
         h(
           'div',
@@ -1711,7 +1747,7 @@
         ),
       );
     // council r80: the link from Today and from the save message lands here
-    if (A.param() === 'mine') {
+    if (A.param() === 'mine' && !mineGate) {
       const o = otherToday();
       if (!mineToday.length)
         v.append(
@@ -1792,9 +1828,12 @@
         }
       }, 80);
     }
+    // Wave 3 (zv275): a note already under "Saved by you today" isn't listed again here (it read as saved twice)
+    const shownMine = new Set(mineToday.length && !kiosk() && !mineGate ? mineToday : []);
     const allNew = here().filter(x => x.status === 'new'),
       reqs = allNew.filter(isReq),
-      mine = allNew.filter(x => !isReq(x)).slice(0, 8);
+      others = allNew.filter(x => !isReq(x) && !shownMine.has(x)),
+      mine = others.slice(0, 8);
     if (reqs.length && !kiosk())
       v.append(
         h(
@@ -1811,7 +1850,8 @@
         h(
           'div',
           { class: 'card' },
-          h('h2', null, 'Notes waiting to be sorted (' + allNew.filter(x => !isReq(x)).length + ')'),
+          h('h2', null, 'Notes waiting to be sorted (' + others.length + ')'),
+          shownMine.size ? h('p', { class: 'small muted' }, 'Yours from today are in the list above.') : null,
           h(
             'ul',
             null,
@@ -1929,7 +1969,11 @@
       head(
         'Customers · ' + A.site().name,
         'Customer wants',
-        'Quick notes from the counter. Match each one to a title, then make it a special order or put it on the reorder list.',
+        'Quick notes from the counter. Match each one to ' +
+          (A.words().isBook ? 'a title' : 'an item') +
+          ', then make it a ' +
+          A.words().so +
+          ' or put it on the reorder list.',
       ),
     );
     v.append(h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/jot' }, '+ New quick note')));
@@ -1954,7 +1998,7 @@
         type: 'text',
         maxlength: '160',
         value: x.title || x.text,
-        'aria-label': 'Title or ISBN',
+        'aria-label': A.words().isBook ? 'Title or ISBN' : 'Item name or barcode',
       });
       const cost = h('input', {
         type: 'number',
@@ -1991,7 +2035,9 @@
           Math.round(q.m * 100) +
           '% · you make ' +
           money(q.profit) +
-          '. Your target is 40 to 50% on single books.';
+          '. Your target is 40 to 50% on single ' +
+          A.words().things +
+          '.';
       });
       title.addEventListener('input', look);
       look();
@@ -2107,7 +2153,12 @@
                   .join(' · '),
               )
             : null,
-          h('label', { class: 'f' }, 'Title or ISBN (fix it up)', title),
+          h(
+            'label',
+            { class: 'f' },
+            A.words().isBook ? 'Title or ISBN (fix it up)' : 'Item name or barcode (fix it up)',
+            title,
+          ),
           stockMsg,
           h(
             'div',
@@ -2128,19 +2179,21 @@
           h(
             'details',
             null,
-            h('summary', null, 'Special order details (cost and vendor)'),
+            h('summary', null, (A.words().isBook ? 'Special' : 'Customer') + ' order details (cost and vendor)'),
             h('div', { class: 'grid g2' }, cost, ven),
             price,
           ),
           h(
             'div',
             { class: 'row' },
-            act('Make it a special order', () => {
+            act('Make it a ' + A.words().so, () => {
               const t = title.value.trim();
-              if (!t) return toast('Add the title first');
+              if (!t) return toast('Add the ' + (A.words().isBook ? 'title' : A.words().name) + ' first');
               if (makeSpecial(x, t, +cost.value, ven.value)) {
                 A.save();
-                toast('Special order saved' + (x.name ? ' for ' + x.name : ''));
+                toast(
+                  (A.words().isBook ? 'Special order' : 'Customer order') + ' saved' + (x.name ? ' for ' + x.name : ''),
+                );
                 A.route();
               }
             }),
@@ -2148,7 +2201,7 @@
               'Add to reorder list',
               () => {
                 const t = title.value.trim();
-                if (!t) return toast('Add the title first');
+                if (!t) return toast('Add the ' + (A.words().isBook ? 'title' : A.words().name) + ' first');
                 const s = S();
                 if (!Array.isArray(s.requests)) s.requests = [];
                 s.requests.unshift({

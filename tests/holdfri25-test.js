@@ -58,7 +58,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const w = await page.evaluate(() => SSApp.state().wants.list[0]);
   ok(w.hold && w.text === 'Dune', 'saved hold title is just the book: ' + w.text);
   // the jot page: saved orders/holds named once, notes listed to sort
-  await page.evaluate(() => { const s = SSApp.state(); s.wants.list.unshift({ id: 'n1', site: s.site, by: SSApp.me(), status: 'new', text: 'likes cozy mysteries', at: new Date().toISOString() }); SSApp.save(true); location.hash = '#/jot'; SSApp.route(); });
+  await page.evaluate(() => { const s = SSApp.state(); s.wants.list.unshift({ id: 'n1', site: s.site, by: 'Sam', status: 'new', text: 'likes cozy mysteries', at: new Date().toISOString() }); SSApp.save(true); location.hash = '#/jot'; SSApp.route(); });
   await page.waitForTimeout(500);
   const t = await page.locator('main').innerText();
   ok(/orders? (and holds )?saved|order or hold saved/.test(t) && /Customer pickup › Saved requests/.test(t), 'saved orders and holds are named once, with where they wait');

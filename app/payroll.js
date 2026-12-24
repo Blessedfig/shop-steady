@@ -10,8 +10,8 @@
 //   Paid      : the owner types what the service actually charged and the run is locked; wages and employer taxes go
 //               into Expenses (Payroll, Payroll taxes) so the Tax year screen and QuickBooks see them.
 //   Setup     : the one-time accounts and the paperwork for each new hire, with what the law requires and when.
-// Data lives in the 'payroll' area, which only the owner can read or save (supabase/payroll.sql). Hourly rates stay
-// in 'pay' (Team screen) so managers can still see timesheets.
+// Data lives in the 'payroll' area, which only the owner can read or save (supabase/payroll.sql). Hourly rates and
+// the pay schedule stay in 'pay' (Team screen, payperiod.js) so managers can still see timesheets and pay periods.
 (function () {
   const A = window.SSApp;
   if (!A) return;
@@ -47,7 +47,7 @@
     const s = S();
     s.payroll = s.payroll || {};
     const p = s.payroll;
-    p.settings = p.settings || { provider: 'gusto', freq: 'biweekly', anchor: '', lag: 5, sui: RATES.suiNew };
+    p.settings = p.settings || { provider: 'gusto', sui: RATES.suiNew };
     if (!p.settings.ownerMode) p.settings.ownerMode = 'draws'; // 'draws' (sole owner, partner) or 'salary' (S-corp or C-corp owner on payroll)
     p.runs = p.runs || [];
     p.bonuses = p.bonuses || [];
@@ -75,46 +75,15 @@
     const d = new Date(iso + 'T12:00:00');
     return addDays(iso, -d.getDay());
   };
-  const lastDay = (y, m) => isoDay(new Date(y, m, 0, 12)); // m is 1-12
 
   // ---------- pay periods ----------
-  // Weekly and every-two-weeks periods start on a Sunday so each workweek sits wholly inside one period.
-  // For twice-a-month and monthly, a workweek is paid in the period where it ends (its Saturday), with its overtime.
-  function periodOf(iso) {
-    const st = P().settings,
-      f = st.freq;
-    if (f === 'weekly' || f === 'biweekly') {
-      const len = f === 'weekly' ? 7 : 14,
-        anchor = sunday(st.anchor || '2026-01-04');
-      const diff = Math.round((new Date(iso + 'T12:00:00') - new Date(anchor + 'T12:00:00')) / 864e5),
-        k = Math.floor(diff / len);
-      const start = addDays(anchor, k * len);
-      return { start, end: addDays(start, len - 1) };
-    }
-    const y = +iso.slice(0, 4),
-      m = +iso.slice(5, 7),
-      d = +iso.slice(8, 10),
-      ym = iso.slice(0, 7);
-    if (f === 'monthly') return { start: ym + '-01', end: lastDay(y, m) };
-    return d <= 15 ? { start: ym + '-01', end: ym + '-15' } : { start: ym + '-16', end: lastDay(y, m) };
-  }
-  const payday = per => addDays(per.end, +P().settings.lag || 0);
-  function workweeks(per) {
-    // Sundays of the workweeks paid in this period
-    const out = [];
-    let wk = sunday(per.start);
-    if (addDays(wk, 6) < per.start) wk = addDays(wk, 7);
-    for (; addDays(wk, 6) <= per.end; wk = addDays(wk, 7)) out.push(wk);
-    if (!['weekly', 'biweekly'].includes(P().settings.freq)) {
-      // twice a month or monthly: by the workweek's Saturday
-      out.length = 0;
-      for (let w = sunday(addDays(per.start, -6)); w <= per.end; w = addDays(w, 7)) {
-        const sat = addDays(w, 6);
-        if (sat >= per.start && sat <= per.end) out.push(w);
-      }
-    }
-    return out;
-  }
+  // The pay schedule (how often, first day, payday) has one copy in the 'pay' area, so managers' Timesheets and
+  // Pay period screens use the same periods (payperiod.js, wave 3 zv273). Its rules: weekly and every-two-weeks
+  // periods start on a Sunday; twice a month and monthly pay a workweek in the period where it ends (its Saturday).
+  const PS = () => A.payPeriods.sched();
+  const periodOf = iso => A.payPeriods.periodOf(iso);
+  const payday = per => A.payPeriods.payday(per);
+  const workweeks = per => A.payPeriods.workweeks(per);
 
   // minutes worked by person in the workweek starting wk; open punches are left out and reported.
   // The time clock's own rules (shifts.js): the store's local day, each timed meal break of 30+ minutes unpaid,
@@ -332,7 +301,7 @@
     if (A.backupNote) A.backupNote(v, 'each pay run (the payroll file and the hours)');
     ready().then(() => {
       const st = P().settings;
-      if (!st.anchor) return setupFirst(v);
+      if (!PS().anchor) return setupFirst(v);
       const per = S().payPer && S().payPer.start ? S().payPer : periodOf(addDays(periodOf(today()).start, -1)); // default: the last finished period
       const pd = payday(per),
         done = P().runs.find(r => r.site === site() && r.start === per.start && r.end === per.end);
@@ -758,6 +727,7 @@
 
   function setupFirst(v) {
     const st = P().settings,
+      ps = PS(),
       sug = sunday(today());
     const f = h(
       'form',
@@ -780,20 +750,20 @@
         h(
           'select',
           { name: 'freq' },
-          Object.entries(FREQ).map(([k, t]) => h('option', { value: k, selected: st.freq === k }, t)),
+          Object.entries(FREQ).map(([k, t]) => h('option', { value: k, selected: ps.freq === k }, t)),
         ),
       ),
       h(
         'label',
         { class: 'f' },
         'First day of a pay period (weekly or every two weeks: a Sunday)',
-        h('input', { type: 'date', name: 'anchor', value: st.anchor || sug, required: true }),
+        h('input', { type: 'date', name: 'anchor', value: ps.anchor || sug, required: true }),
       ),
       h(
         'label',
         { class: 'f' },
         'Payday: days after the period ends',
-        h('input', { type: 'number', name: 'lag', min: '0', max: '31', value: String(st.lag == null ? 5 : st.lag) }),
+        h('input', { type: 'number', name: 'lag', min: '0', max: '31', value: String(ps.lag == null ? 5 : ps.lag) }),
       ),
       h(
         'p',
@@ -804,16 +774,9 @@
     );
     f.addEventListener('submit', e => {
       e.preventDefault();
-      const d = new FormData(f),
-        lag = Math.max(0, Math.min(31, +d.get('lag') || 0));
-      Object.assign(st, {
-        provider: String(d.get('provider')),
-        freq: String(d.get('freq')),
-        anchor: sunday(String(d.get('anchor'))),
-        lag,
-      });
-      delete S().payPer;
-      A.save();
+      const d = new FormData(f);
+      st.provider = String(d.get('provider'));
+      A.payPeriods.setSched({ freq: String(d.get('freq')), anchor: String(d.get('anchor')), lag: d.get('lag') });
       toast('Saved');
       A.route();
     });
@@ -1377,7 +1340,7 @@
                 'p',
                 { class: 'small muted' },
                 'The IRS expects a reasonable salary for the work you do before any distributions. Each pay run adds you with this amount. ' +
-                  (st.anchor ? '' : 'Set up pay periods on the Pay run tab first.'),
+                  (PS().anchor ? '' : 'Set up pay periods on the Pay run tab first.'),
               ),
             )
           : null,
@@ -1488,7 +1451,7 @@
         // No sales typed or synced yet: the set-aside would read $0, which looks like "you owe nothing" (zv256)
         noSales = !c || !(c.salesTotal > 0);
       const profit = c ? Math.max(0, c.profit) : 0,
-        rate = c ? c.rate : 0.28,
+        rate = c ? c.rate : A.books && A.books.defaultRate ? A.books.defaultRate() : 0.29,
         setAside = r2(profit * rate);
       const se = sal ? 0 : r2(Math.min(profit * 0.9235, RATES.ssBase) * 0.124 + profit * 0.9235 * 0.029);
       const salYtd = r2(
@@ -1496,9 +1459,11 @@
           .filter(r => r.status === 'paid' && r.site === site() && r.payday.slice(0, 4) === ys)
           .reduce((a, r) => a + r.rows.filter(x => x.salaried).reduce((b, x) => b + x.gross, 0), 0),
       );
+      // still to cover: the same "paid" as the tax headline (recorded here or typed on Year-end plan, plus withheld)
       const tot = r2(paid('fed') + paid('wi')),
-        owe = r2(Math.max(0, setAside - tot));
+        owe = r2(Math.max(0, setAside - (c && A.books.taxPaid ? A.books.taxPaid(c) : tot)));
       box.append(
+        ...(A.books && A.books.taxHeadFor ? [A.books.taxHeadFor(c, 'ownerpay')] : []),
         noSales
           ? h(
               'p',
@@ -1698,8 +1663,7 @@
             ),
           ),
         );
-      const st = P().settings;
-      if (!st.anchor) return; // payroll for staff only once the owner sets up pay periods
+      if (!PS().anchor) return; // payroll for staff only once the owner sets up pay periods
       const last = periodOf(addDays(periodOf(today()).start, -1)),
         run = P().runs.find(r => r.site === site() && r.start === last.start);
       const due = payday(last),
@@ -1715,7 +1679,7 @@
   const ownerWeekly = () => {
     if (!S().payroll || !salaryMode()) return 0;
     const st = P().settings,
-      days = { weekly: 7, biweekly: 14, semimonthly: 365 / 24, monthly: 365 / 12 }[st.freq] || 14;
+      days = { weekly: 7, biweekly: 14, semimonthly: 365 / 24, monthly: 365 / 12 }[PS().freq] || 14;
     return r2((((+st.ownerSalary || 0) * 7) / days) * owners().length);
   };
   A.payroll = {

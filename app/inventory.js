@@ -135,7 +135,12 @@
       h('button',{class:'btn',type:'submit'},'Add expense'));
     // Take the photo first and the app fills the form from it (receiptread.js); you check and press Add expense.
     let shot = null;
-    const pre = A.expPrefill ? A.expPrefill(form, cat) : null; // turnover supplies being bought (turnover.js)
+    let pre = A.expPrefill ? A.expPrefill(form, cat) : null; // turnover supplies being bought (turnover.js)
+    // A bill marked paid (bills.js, "Log it as an expense"): fill the form from it; you check and press Add expense.
+    let fromBill = null; try { fromBill = JSON.parse(sessionStorage.getItem('ss-exp-prefill') || 'null'); sessionStorage.removeItem('ss-exp-prefill'); } catch(e){}
+    if (fromBill && !pre){ form.date.value = fromBill.date || form.date.value; amt.value = fromBill.amt || ''; form.payee.value = fromBill.payee || ''; form.note.value = fromBill.note || '';
+      if (D.EXP_CATS.includes(fromBill.cat)) cat.value = fromBill.cat;
+      pre = h('p',{class:'msg small'}, '🧾 From the bill you marked paid. Check the category and amount, add the receipt if you have one, then press Add expense.'); } else fromBill = null;
     const rr = A.receiptReader ? A.receiptReader.attach({form, date:form.date, payee:form.payee, amt, cat, note:form.note, meal, list:() => ex, hasPhoto:() => !!shot}) : null;
     if (rr){ form.insertBefore(photo.parentNode, form.firstChild); photo.parentNode.firstChild.textContent = '📷 Receipt photo (the app reads it and fills in the rest)';
       form.insertBefore(h('p',{class:'small rrtip'}, h('b',null,'Quickest: '), 'take the receipt photo first. Check what it fills in, then press Add expense. The photo is kept as your proof for the IRS.'), form.firstChild);
@@ -154,6 +159,7 @@
       if (f.get('unit')) x.unit = String(f.get('unit'));
       if (rr){ rr.extras(x); rr.record(x); }
       if (A.expSaved) A.expSaved(x);
+      if (fromBill && fromBill.bill && A.billExpSaved) A.billExpSaved(fromBill, x);
       ex.push(x); A.timing && A.timing.unit(1); A.save();
       if (shot || photo.files[0]) await addReceipt(x, shot || photo.files[0]);
       const need = missing(x); toast(need.length ? 'Saved. Still needed: ' + need.join(', ') : 'Saved with everything the IRS asks for');
@@ -181,11 +187,15 @@
   A.register({id:'expenses', name:'Expenses', what:'Receipt log by category with CSV export for your bookkeeper.', tiers:['manager','owner'],
     views:{expenses:{t:'Expenses', ic:'🧾', render:expenses}}});
   // Owner money card on Home (Steady Shift's "owner money view" pattern, much smaller)
+  // zv278/zv272: the Money headline counts this store, so this list does too (it said "all stores" and added up to more).
   A.ownerHooks.push(v => {
-    const ym = isoDay(new Date()).slice(0,7), ex = S().exp.filter(x => x.date.startsWith(ym));
-    const byCat = {}; ex.forEach(x => byCat[x.cat] = (byCat[x.cat]||0) + x.amt);
-    v.append(h('div',{class:'card'}, h('h2',null,'This month’s spending, all stores'),
-      Object.keys(byCat).length ? h('ul',null, Object.entries(byCat).sort((a,b)=>b[1]-a[1]).map(([c,a]) => h('li',null,c+': '+money(a)))) : h('p',{class:'muted'},'No expenses logged this month yet.')));
+    const ym = isoDay(new Date()).slice(0,7), all = S().exp.filter(x => String(x.date).startsWith(ym)), ex = all.filter(x => x.site === S().site);
+    const byCat = {}; ex.forEach(x => byCat[x.cat] = (byCat[x.cat]||0) + (+x.amt || 0));
+    const tot = ex.reduce((t, x) => t + (+x.amt || 0), 0), totAll = all.reduce((t, x) => t + (+x.amt || 0), 0);
+    v.append(h('div',{class:'card'}, h('h2',null,'This month’s spending, '+A.site().name),
+      Object.keys(byCat).length ? h('ul',null, Object.entries(byCat).sort((a,b)=>b[1]-a[1]).map(([c,a]) => h('li',null,c+': '+money(a)))) : h('p',{class:'muted'},'No expenses logged for this store this month yet.'),
+      Object.keys(byCat).length ? h('p',null, h('b',null,'Total: '+money(tot))) : null,
+      Math.round(totAll * 100) !== Math.round(tot * 100) ? h('p',{class:'small muted'},'All stores together: '+money(totAll)+'.') : null));
   });
   window.SSInventory = {isbnOk, reorder, owed};
 })();
