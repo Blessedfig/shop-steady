@@ -966,6 +966,7 @@
     }
     // council r93: half-typed customer requests (names, phones) don't stay on a shared device after sign-out
     try { Object.keys(localStorage).filter(k => k.startsWith('ss-jot-page-')).forEach(k => localStorage.removeItem(k)); } catch(e){}
+    try { sessionStorage.setItem('ss-signed-out', '1'); } catch(e){} // wave 7 (zv314 #7): say so on the sign-in screen
     sb.auth.signOut();
   });
   $('pwChange').addEventListener('click', () => { if (window.SSPw && user) SSPw.change(sb, user); });
@@ -974,7 +975,8 @@
       // signed out some other way (timed out, or 'sign out other devices' from another phone): wipe the copy if nothing is waiting to send
       const sy = window.SSApp.sync;
       if (user && sy && sy.waiting && !sy.waiting()) try { await sy.forget(); sy.clearWho(); } catch(e){}
-      user = null; mfaStep(false); gate(''); return; }
+      let bye = false; try { bye = sessionStorage.getItem('ss-signed-out') === '1'; sessionStorage.removeItem('ss-signed-out'); } catch(e){}
+      user = null; mfaStep(false); gate(bye ? 'You\'re signed out. Sign in again below when you need to.' : ''); return; }
     if (user && user.id === session.user.id) return;
     const r = await sb.rpc('is_desk_member');
     // No connection (a reload on bad wifi): the same person who used this device last opens their copy and works

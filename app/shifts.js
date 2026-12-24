@@ -66,8 +66,10 @@
     return r;
   }
   async function savePin(p, pin){
-    if (!onServer()){ const hsh = await hashPin(S().site, pin); if (team().some(x => x !== p && x.pinHash === hsh)) return 'taken'; p.pinHash = hsh; return 'ok'; }
-    try { const {data, error} = await A.sb.rpc('set_pin', {p_site:S().site, p_person:p.id, p_pin:pin}); if (error) return error.message; return data === 'bad' ? 'Use 4 to 6 digits' : data; }
+    // Wave 7 (zv306 #1): who set a PIN and when (never the PIN), for the owner's Changes list (changes.js)
+    const said = () => { p.pinSet = {by:(A.me && A.me()) || S().tier, at:new Date().toISOString()}; return 'ok'; };
+    if (!onServer()){ const hsh = await hashPin(S().site, pin); if (team().some(x => x !== p && x.pinHash === hsh)) return 'taken'; p.pinHash = hsh; return said(); }
+    try { const {data, error} = await A.sb.rpc('set_pin', {p_site:S().site, p_person:p.id, p_pin:pin}); if (error) return error.message; return data === 'bad' ? 'Use 4 to 6 digits' : data === 'ok' ? said() : data; }
     catch(e){ return 'You need to be online to set a PIN'; }
   }
   async function findByPin(pin){ // {p} or {msg}
@@ -136,7 +138,10 @@
   }
   const payOf = p => (p && PAY().people[p.id]) || {};
   const rateOf = p => { const e = payOf(p); return e.rate != null ? e.rate : (p && p.rate) || 0; };
-  const setPay = (p, k, val) => { const e = PAY().people[p.id] = PAY().people[p.id] || {}; e[k] = val; };
+  // Wave 7 (zv306 #1): a pay rate change keeps who, when and the old rate (pay stays manager and owner only).
+  const setPay = (p, k, val) => { const e = PAY().people[p.id] = PAY().people[p.id] || {};
+    if (k === 'rate' && e.rate != null && +e.rate !== +val) (e.log = e.log || []).unshift({at:new Date().toISOString(), by:(A.me && A.me()) || S().tier, was:e.rate, now:val}), e.log.splice(20);
+    e[k] = val; };
   const team = () => (X().team[S().site] = X().team[S().site] || []);
   const sched = () => (X().sched[S().site] = X().sched[S().site] || []);
   const punches = () => (X().punches[S().site] = X().punches[S().site] || []);
@@ -337,6 +342,7 @@
     if (em && !EMAIL.test(em)) return 'That email does not look right';
     if (em && linkedTo(em)) return em+' is already on the team';
     const r = await setPin(np, String(pin || '')); if (r !== 'ok') return r === 'taken' ? 'Someone already has that PIN' : r;
+    np.added = {by:(A.me && A.me()) || S().tier, at:new Date().toISOString()};
     team().push(np); setPay(np, 'rate', +rate || 0); if (em) setPay(np, 'email', em); A.save();
     A.teamAdd.last = login && em ? await loginFor(np, em, null) : null; return 'ok';
   };
@@ -954,6 +960,7 @@
         if (em && !EMAIL.test(em)) return bad('That email does not look right. Fix it, or leave it empty.');
         if (em && linkedTo(em)) return bad(em+' is already linked to '+linkedTo(em).n);
         const r = await setPin(np, String(d.get('pin'))); if (r !== 'ok') return bad(r === 'taken' ? 'That PIN is in use. Pick another one.' : r);
+        np.added = {by:(A.me && A.me()) || S().tier, at:new Date().toISOString()}; // wave 7: for the Changes list
         // Wave 7 (zv305 #2): a manager added a copy of themselves at $40/h. A new manager, or pay above the top staff
         // rate, waits for the owner's OK; the owner hears about anyone a manager adds.
         const rate = +d.get('rate') || 0, nm = np.n.replace(' (sample)',''), what = nm+' as '+A.tierName(np.tier)+(rate ? ' at '+money(rate)+'/h' : '');

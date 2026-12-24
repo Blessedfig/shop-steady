@@ -145,7 +145,12 @@
     live() && navigator.onLine === false
       ? "You're offline, so it isn't sent. Keep this open and try again when you're back online."
       : ERR.test(e.message || '')
-        ? 'Team voice needs one database update from the owner first. Until then, please say it in person.'
+        ? // Wave 7 (zv314 #2): the owner gets what it does and who turns it on, not a dead end
+          isOwner()
+          ? 'Team voice is not on yet. It lets your team send you ideas and worries, by name or without a name. You turn it on with one setup step: Settings > Finish setup.'
+          : A.RANK[A.tierHere()] >= A.RANK.manager
+            ? 'Team voice is not on yet. The owner turns it on with one setup step. Until then, staff can say it in person.'
+            : 'Team voice is not on yet. The owner turns it on. Until then, please say it in person.'
         : A.plain(e.message || 'It did not go through. Try again.');
   async function call(fn, args) {
     const { data, error } = await A.sb.rpc(fn, args);
@@ -919,6 +924,9 @@
             { class: 'muted' },
             off ? "You're offline. Posts and answers show when you're back online." : plainErr(e),
           ),
+          !off && isOwner() && ERR.test(e.message || '') && A.viewOn('golive')
+            ? h('a', { class: 'btn sm voiceon', href: '#/golive' }, 'Turn it on: Finish setup ›')
+            : null,
         );
       });
   }
