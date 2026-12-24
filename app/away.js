@@ -102,9 +102,11 @@
     const start = ((R.RULES.find(x => x[0] === 'returns') || [])[2] || '').replace(/ Not sure\? Use Need a decision\? or ask the owner\./, ' Not sure? Ask the owner.');
     if (!retKeep || Date.now() - retKeep.at > 2 * 36e5) retKeep = {q:{here:null, cond:null, when:null, rec:null, paid:null}, at:Date.now()};
     const q = retKeep.q, out = h('div',{role:'status',tabindex:'-1',class:'retout'}), pin = h('p',{class:'msg retpin',hidden:true});
+    // Wave 7 (zv313 #1): the days come from the owner's rule ("within 14 days"), 30 until it has a number
+    const fit = A.returnFit ? A.returnFit(r ? r.rule : start) : {days:null, off:[], except:false}, days = fit.days || 30;
     const Q = [['here','Did they buy it here?',[['yes','Yes'],['unsure','Not sure'],['else','Somewhere else (Amazon, another store)']]],
       ['cond','How is it?',[['new','Like new or unopened'],['used','Looks read or used']]],
-      ['when','When did they buy it?',[['in','In the last 30 days'],['old','Longer ago, or not sure']]],
+      ['when','When did they buy it?',[['in','In the last '+days+' days'],['old','Longer ago, or not sure']]],
       ['rec','Proof they bought it here?',[['yes','Receipt, or I found it under their name'],['gift','Gift receipt (it was a present)'],['no','No receipt']]],
       // Wave 5 (zv289): how they paid, so a cash refund reaches the drawer count-out
       ['paid','How did they pay?',[['cash','Cash'],['card','Card'],['gift','Gift card or store credit']]]];
@@ -126,11 +128,15 @@
       const upto = st.lim ? ' if it\'s '+fmtLim('refund', st.lim)+' or less' : '';
       out.replaceChildren(st.lim ? h('p',{class:'msg warn refundlim'}, h('b',null,'Over '+fmtLim('refund', st.lim)+'? '), 'Don\'t give it yet: type the amount below and send it to the owner. ', st.amt ? h('button',{class:'linkbtn',type:'button',onclick:() => { st.amt.scrollIntoView({block:'center'}); st.amt.focus(); }},'Type the amount now ›') : '') : '',
         h('div',{class:'msg'}, h('b',null, full ? 'Full refund, '+({cash:'in cash', card:'back to their card', gift:'back to the gift card or store credit'}[q.paid] || 'the way they paid')+upto+'. ' : gift ? 'Store credit'+upto+', or swap it for another book. ' : 'Store credit'+upto+'. '),
-        full ? 'Then check the amount below against your limit.' : gift ? 'The money goes to the person who has the gift, not back to the buyer\'s card.' : q.rec === 'no' ? 'No receipt: first try their name on Customer pickup. Not found? Store credit at today\'s price, said kindly: "I can do store credit for it today."'
+        full ? (fit.except ? 'First check the store rule above: some things get no refund. ' : '')+'Then check the amount below against your limit.' : gift ? 'The money goes to the person who has the gift, not back to the buyer\'s card.' : q.rec === 'no' ? 'No receipt: first try their name on Customer pickup. Not found? Store credit at today\'s price, said kindly: "I can do store credit for it today."'
           : 'Say it kindly: "I can give you store credit for it today." If they push back, take their name and number and the owner gets back to them.'), how,
         h('p',{class:'small'}, 'They don\'t want store credit? Stay kind: "I understand. Let me get the owner to look at it." Then tap ', h('a',{href:'#/needowner'},'I need the owner'), '.'));
     };
-    const card = h('div',{class:'card soft'}, h('p',{class:'small'}, h('b',null, r ? 'Store rule: ' : 'Starter rule (the owner can change it in Store rules): '), r ? r.rule : start),
+    // Wave 7 (zv312 #1): a closer logged a cash refund as a Paid out, so the sale stayed on the books. Register first.
+    const order = h('ol',{class:'small retorder'}, h('li',null,'Answer the questions below: they say refund or store credit.'),
+      h('li',null,'Do the return on the register first. That takes the sale off and puts the item back in stock.'),
+      h('li',null,'Then type the amount and tap Check and tell the owner. A cash refund is counted at the drawer count-out by itself: don\'t also log it as a Paid out.'));
+    const card = h('div',{class:'card soft'}, h('p',{class:'small'}, h('b',null, r ? 'Store rule: ' : 'Starter rule (the owner can change it in Store rules): '), r ? r.rule : start), order,
       ...Q.map(([k, t, opts]) => h('div',{class:'seg',role:'group','aria-label':t}, h('span',{class:'small'}, t+' '),
         opts.map(([v, lab]) => h('button',{type:'button','aria-pressed':String(q[k] === v),class:q[k] === v ? 'on' : null,onclick:e => { const was = !pin.hidden; q[k] = v; retKeep.at = Date.now();
           e.currentTarget.parentNode.querySelectorAll('button').forEach(b => { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); say();
