@@ -31,6 +31,8 @@ mobile/ios/
 !app/bizinfo.js
 !app/books.js
 !app/calendar.js
+!app/plancal.js
+!app/plancost.js
 !app/cashflow.js
 !app/catalog.js
 !app/checkout.js

@@ -106,6 +106,8 @@
     'bizplan.js',
     'events.js',
     'calendar.js',
+    'plancost.js',
+    'plancal.js',
     'quests.js',
     'social.js',
     'socialhub.js',
