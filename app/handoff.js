@@ -134,13 +134,33 @@
       ),
     );
     const f = h('form', { class: 'card grid' }, h('p', { class: 'small muted' }, why));
+    // Wave 4 (zv284): the first box typed came back empty after a redraw. What is typed is kept on this device until
+    // Pass it on, and put back when the page draws again.
+    const dk = 'ss-handoff-draft:' + S().site;
+    let draft = {};
+    try {
+      draft = JSON.parse(localStorage.getItem(dk) || '{}') || {};
+    } catch (e) {}
+    if (!(Date.now() - (draft._at || 0) < 12 * 36e5)) draft = {}; // a half note from an earlier day is not put back
+    const keep = () => {
+      const d = {};
+      f.querySelectorAll('textarea').forEach(t => t.value.trim() && (d[t.name] = t.value));
+      try {
+        if (Object.keys(d).length) localStorage.setItem(dk, JSON.stringify(Object.assign(d, { _at: Date.now() })));
+        else localStorage.removeItem(dk);
+      } catch (e) {}
+    };
     FIELDS.forEach(([k, t, ex]) =>
       f.append(
         h(
           'label',
           { class: 'f' },
           t,
-          h('textarea', { name: k, rows: '2', maxlength: '400', placeholder: 'e.g. ' + ex }),
+          h(
+            'textarea',
+            { name: k, rows: '2', maxlength: '400', placeholder: 'e.g. ' + ex, oninput: keep },
+            draft[k] || '',
+          ),
         ),
       ),
     );
@@ -158,6 +178,9 @@
       L().unshift(n);
       L().splice(60);
       A.save();
+      try {
+        localStorage.removeItem(dk);
+      } catch (e) {}
       toast(
         'Passed on. It shows at the top of Today for the next person until they tap Got it. Your Today shows when it is seen.',
       );

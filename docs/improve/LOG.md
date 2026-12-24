@@ -709,3 +709,14 @@ Merged the combined branch claude/project-thread-q2y29c first (import preview nu
 - Tablet: Money locked in Store mode; manager/owner set their own PIN before Store mode; PIN box replaces prompt(); "Clocking in…" with saved check; Remove login waits for the server and updates Team; backup claims made true.
 - Pay: #/payperiod (weekly / two weeks / twice a month / monthly, one schedule shared with Payroll), period totals + one CSV, payday on Today; fixes shown "Out 8:00 PM → 7:30 PM, by X".
 Not built (direction): "Taking over" mode, reorder list for non-book stores, logins matching no team member.
+
+## Dec 24: Big wave 4 (zv279-286, sw v319, council r122)
+Re-test of waves 1-3 + sales/words: coffee shop on Square, hardware with no POS, manager two-week payroll, new clerk with ADHD, low-vision owner, lead closing on the shared tablet, two locations, clerk quit today. Avg 6.0, floor 5.0 (up from 4.6). Reports /mnt/project-files/playtest-dec24-wave4/.
+Merged combined branch 1c78953 + PR 187's 4-at-a-time CI first. Six fixer branches:
+- Tablet: Store mode sends a non-unlocked viewer from the owner's Today to the PIN pad, area pages locked, "Unlocked for X · Lock now" bar, relock on 2 min idle / another PIN / Done; typed cash sales and next-shift note survive redraws; stable clock-card buttons; duplicate PIN message; schedule-and-pay closes after clock-out on shared devices.
+- Money: Square "Net Sales"/"Total Collected" never minus refunds twice, one import preview; one spent figure with expenses + staff pay, labels before numbers, real shortfall; one loan coverage figure; no Shopify wording on Tax year without Shopify, typed sales tax shown; one default tax rate (29%); "I paid this" pre-ticks "Also log it as an expense" (unticked on a match).
+- Pay: sick days in Pay period + CSV; role-correct wording; empty-period note; late drawer counts listed with expected/over-short; leavers kept until paid; final-pay card (Wisconsin rule marked starter).
+- Setup: type pick saves at once; Quick start steps reopen; Business details per location with sticky Save; "This location isn't set up yet" banner; plain register steps for Square/other registers; View as preview banner.
+- People: invite trouble card survives redraws; Copy invite / Send invite again on Team; leaving-checklist button + leaver steps first on Today; bottom room under the floating buttons; mark a day closed; Day picker starts today.
+- Counter: refund picks survive redraws, answer line + focus; "how do I" links the register guide first; lead jobs header counts closing steps left, no row jumps, only due-tonight jobs; coin boxes "how many" with = $; Count out from Clock out jumps to the count and ends with "Clock out now".
+Direction for Christian (council r122 C): "Who's working?" PIN screen on the shared tablet (3 waves asking), All locations totals, Square item import.

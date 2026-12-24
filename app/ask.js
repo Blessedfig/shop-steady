@@ -158,6 +158,7 @@
       re: /^(?!.*\b(balance|left on|redeem|use|using|pay with|paying with|spend)\b).*(\b(sell|selling|sold|buy|buying|ring|purchase|get|wants?|make)\b.*\bgift ?(card|certificate)s?\b|\bgift ?(card|certificate)s?\b.*\b(for \$|\$\d|sell|buy|ring)\b)/i,
       href: '#/ringup/giftcard',
       t: 'Ring up a sale',
+      guide: 'giftcard',
       say: () =>
         'Register has an Add gift card button? Use it. If not: ring it as a Custom sale named "Gift card" with the amount, and turn Charge taxes off for it. Take the payment as usual, fill in one of the store\'s gift cards (amount, date, your initials), and write it down where the owner keeps the gift card list. Not sure where? Tell the owner. Steps under Sell a gift card on Ring up a sale.',
     },
@@ -179,10 +180,21 @@
     // Bot playtest round 2 (Dec 10): returns and a short drawer were answered nowhere a new person looked.
     {
       re: /\b(return|refund|exchange|no receipt|store credit|money back)\b/i,
-      href: '#/away',
+      href: '#/away/refund',
       t: 'Need a decision?',
+      guide: q => (/\b(exchange|swap)\b/i.test(q) ? 'exchange' : 'return'),
+      rule: "Full refund or store credit? That's the owner's rule: the second button opens it, with what you can do on your own.",
       say: () =>
-        "Returns and refunds follow the owner's rule. Open Need a decision? and tap the refund or return one: it says what you can do on your own (and up to how much), and logs it for the owner.",
+        "Returns and refunds follow the owner's rule. The button below opens the refund answer on Need a decision?: it says what you can do on your own (and up to how much), and logs it for the owner.",
+    },
+    // Wave 4 (zv282): "how do I give a discount" is a register job first, the limit second.
+    {
+      re: /\bhow (do|can|should) (i|we|you)\b.*\bdiscount\b/i,
+      href: '#/away/discount',
+      t: 'Need a decision?',
+      guide: 'discount',
+      rule: "How much you can give on your own is the owner's limit: the second button shows it.",
+      say: () => "Discounts follow the owner's limit. The button below shows how much you can give on your own.",
     },
     {
       re: /\b(drawer|till|cash)\b.*\b(short|over|off|missing|doesn'?t match|wrong)\b|\b(short|over) (in|on) the (drawer|till)\b/i,
@@ -231,6 +243,15 @@
     // a store-rule answer (pets, filming, holds…) is the answer to a policy question; only how-tos become maybe
     return l && POLICY.test(q) && !/^#\/away\//.test(l.href || '') ? Object.assign({}, l, { maybe: true }) : l;
   };
+  // Wave 4 (zv282, council r122): "how do I do a return" got the rule (can I?) before the steps (how do I?). A "how"
+  // question about a register job links Guide me in Shopify POS first and the owner's rule second.
+  const HOWQ = /^\s*how\b|\bhow (do|can|should|to)\b|\bsteps?\b|\bwalk me\b/i;
+  const guideFor = (q, l) => {
+    if (!l.guide || !HOWQ.test(q) || !A.VIEWS.posguide || !A.viewOn('posguide') || !window.SSPosGuide) return null;
+    const id = typeof l.guide === 'function' ? l.guide(q) : l.guide,
+      g = SSPosGuide.guideById && SSPosGuide.guideById(id);
+    return g ? { id, t: g.t } : null;
+  };
   A.askPolicy = q => POLICY.test(String(q || ''));
   A.askLocal = howto; // away.js "Something else" answers from the same list
 
@@ -267,11 +288,25 @@
     if (live && live.input) live.input.value = '';
     const local = howto(q);
     if (local && !local.maybe) {
-      chat.push({
-        role: 'assistant',
-        content: local.say(),
-        link: local.href ? { href: local.href, t: local.t } : null,
-      });
+      const g = guideFor(q, local);
+      chat.push(
+        g
+          ? {
+              role: 'assistant',
+              content:
+                'Guide me in Shopify POS walks you through it on the register, one step at a time: ' +
+                g.t +
+                '. ' +
+                (local.rule || ''),
+              link: { href: '#/posguide/' + g.id, t: 'Guide me: ' + g.t },
+              link2: local.href ? { href: local.href, t: local.t } : null,
+            }
+          : {
+              role: 'assistant',
+              content: local.say(),
+              link: local.href ? { href: local.href, t: local.t } : null,
+            },
+      );
       draw();
       return;
     }
@@ -526,10 +561,12 @@
               m.role === 'user'
                 ? h('span', { class: 'small muted' }, 'You')
                 : h('span', { class: 'small muted ask-who' }, A.emote('june', 'happy', 32), 'Ask'),
-              h('p', { style: 'white-space:pre-wrap' }, m.content),
+              // wave 4 (zv282): two joined sentences never show "owner.."
+              h('p', { style: 'white-space:pre-wrap' }, String(m.content || '').replace(/([^.])\.\.(?!\.)/g, '$1.')),
               m.say ? holdLine(m) : null,
               m.send ? sendLine(m) : null,
               m.link ? h('a', { class: 'btn sm', href: m.link.href }, 'Open ' + m.link.t + ' ›') : null,
+              m.link2 ? h('a', { class: 'btn ghost sm', href: m.link2.href }, 'Then: ' + m.link2.t + ' ›') : null,
             ),
           )
         : [

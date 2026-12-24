@@ -360,9 +360,9 @@
       h('ol',{class:'small'}, h('li',null,'Tap Try again.'), h('li',null,'Still stuck? Tap "Copy a message to send them" and text or email it yourself.')),
       h('div',{class:'row'},
         h('button',{class:'btn sm',type:'button',onclick:async e => { e.target.disabled = true; const r = await (retry ? retry() : sendInvite(email)); e.target.disabled = false;
-          if (r && r.ok){ card.remove(); toast(r.existed ? 'They already have a login and can sign in now.' : 'Invite sent to '+email); } else toast('It still did not go out. Copy the message below and send it yourself.'); }},'Try again'),
+          if (r && r.ok){ card.remove(); if (kept && kept.el === card) kept = null; toast(r.existed ? 'They already have a login and can sign in now.' : 'Invite sent to '+email); } else toast('It still did not go out. Copy the message below and send it yourself.'); }},'Try again'),
         h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy(inviteText(email, name), e.target)},'Copy a message to send them'),
-        h('button',{class:'btn quiet sm',type:'button',onclick:() => { card.remove(); if (onDone) onDone(); }}, onDone ? 'Go on' : 'Close')),
+        h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (kept && kept.el === card) kept = null; card.remove(); if (onDone) onDone(); }}, onDone ? 'Go on' : 'Close')),
       h('details',{class:'small muted'}, h('summary',null,'For whoever set up the app'),
         h('p',null,'The invite-member function did not answer. Check it is deployed, or invite the address under Authentication > Users. ', A.SUPA ? h('a',{href:A.SUPA.users(),target:'_blank',rel:'noopener'},'Open Users') : null)));
     return card;
@@ -372,10 +372,20 @@
     catch(e){ return {error:String(e)}; }
   }
   // After the screen redraws: put the card at the top of the page, where it stays until closed.
+  // Wave 4 (zv264, zv286): the next redraw (a save, a sync) wiped it before anyone could tap Copy. The same card goes
+  // back in after each redraw of that screen, until Close, a good Try again, or going to another screen.
+  let kept = null;
+  const putKept = () => { if (!kept || kept.el.isConnected) return;
+    if (location.hash !== kept.hash){ kept = null; return; }
+    const at = document.querySelector('main .view .head') || document.querySelector('main .view h1');
+    if (at) at.after(kept.el); };
   function showInviteTrouble(email, name){
     document.querySelectorAll('.invitetrouble').forEach(x => x.remove());
     const at = document.querySelector('.view .head') || document.querySelector('.view h1');
     const c = inviteTrouble(email, name); if (at) at.after(c); else document.body.append(c);
+    kept = {el:c, hash:location.hash};
+    const main = document.querySelector('main');
+    if (main && !main.dataset.keepinvite){ main.dataset.keepinvite = '1'; new MutationObserver(putKept).observe(main, {childList:true}); }
     c.scrollIntoView({block:'nearest'}); return c;
   }
   // A removed login: mark the person it was linked to on Team, so their leaving checklist ticks "Turn off their login".
@@ -385,6 +395,7 @@
         // Wave 3 (zv272): Team still said "Clocks in on own phone" after the login was removed here.
         if (String(e.email || '').toLowerCase() === em){ e.wasEmail = e.email; delete e.email; } } })); A.save(); } catch(e){} }
   A.makeLogin = makeLogin; A.inviteTrouble = inviteTrouble; A.showInviteTrouble = showInviteTrouble; A.inviteText = inviteText;
+  A.sendInvite = email => sb ? sendInvite(email) : Promise.resolve({error:'offline'});
   function logins(v){
     v.append(head('Access · all locations', 'Team logins', 'Who can sign in, and at what level. Each person sees their own level and below. PINs for store mode are set under Team.'));
     if (A.demo || !sb){ v.append(h('div',{class:'card'}, h('p',null,'In the demo there are no real logins. Once you sign in, the owner adds people here and the app emails them an invite.'))); return; }

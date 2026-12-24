@@ -77,7 +77,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await box.count() === 1, 'the "more for the shift lead or owner" part is a list that opens');
   ok(/Nobody above you is clocked in/.test(await box.locator('summary').innerText()), 'closing alone: it says nobody above you is clocked in: ' + await box.locator('summary').innerText());
   await box.locator('summary').click(); await page.waitForTimeout(150);
-  ok(await box.locator('li').count() === up.other.length, 'opened, it lists each of the ' + up.other.length + ' jobs');
+  // wave 4 (zv284): yearly and book-a-pro jobs are left off the closing list unless due tonight
+  const shown = await box.locator('li').count();
+  ok(shown >= 1 && shown <= up.other.length, 'opened, it lists the jobs due tonight (' + shown + ' of ' + up.other.length + ' due)');
+  up.other = await box.locator('li b').evaluateAll(bs => bs.map(b => (SSUpkeepData.TASKS.find(t => t.t === b.textContent) || {}).id));
   await clearToasts(); await shot('close-w2-lead-jobs');
   await box.locator('li').first().locator('button:has-text("Left for the owner")').click(); await page.waitForTimeout(200);
   const left = await page.evaluate(id => { const S = SSApp.state(); return S.upkeep[S.site].left[id]; }, up.other[0]);
@@ -90,7 +93,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(d && d.by && d.at, 'Done on a lead job logs the name and time: ' + JSON.stringify(d));
   } else ok(true, 'last job is for a pro: no Done button (skipped)');
   for (let i = 0; i < 20; i++) { const bt = page.locator('main .up-notyours button:has-text("Left for the owner")').first(); if (!await bt.count()) break; await bt.click(); await page.waitForTimeout(80); }
-  ok(/All \d+ marked ✓\. Nothing more before you leave/.test(await page.locator('main .up-notyours summary').innerText()), 'all marked: "All N marked ✓. Nothing more before you leave"');
+  ok(/All \d+ marked ✓\. Nothing more before you leave|Lead jobs all marked; \d+ closing steps? left/.test(await page.locator('main .up-notyours summary').innerText()), 'all marked: "All N marked ✓" or "Lead jobs all marked; N closing steps left"');
   // a lead on the clock: read only, "Not yours"
   await page.evaluate(() => { const S = SSApp.state(), lead = S.shifts.team[S.site].find(p => p.tier === 'manager' || p.tier === 'owner' || p.tier === 'lead');
     S.shifts.punches[S.site].push({ id: 'lead', pid: lead.id, who: lead.n, in: new Date().toISOString(), out: null, brk: 0 }); SSApp.save(true); });
