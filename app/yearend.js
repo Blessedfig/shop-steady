@@ -49,7 +49,7 @@
     [/with the Wisconsin DWD/, "with your state's workforce agency"],
     [/Wisconsin My Tax Account/, "your state's tax website"],
     [
-      /Required in Wisconsin once you have 3 or more employees, or pay \$500 or more in wages in a calendar quarter\./,
+      /Required in Wisconsin once you have 3 or more employees, or pay \$500 or more in wages in a calendar quarter\.( In Wisconsin, LLC owners are not covered unless they ask the insurer to add them\. Other states differ: ask your agent\.)?/,
       "Many states require it from your first employee: check your state's rules.",
     ],
     [/Wisconsin child-labor/, "Your state's child-labor"],
@@ -102,7 +102,7 @@
         ],
       },
       ssBase: 184500,
-      qbiLimit: { single: 201750, mfj: 403500, hoh: 201750, mfs: 201750 },
+      qbiLimit: { single: 201750, mfj: 403500, hoh: 201750, mfs: 201775 },
       // Wisconsin: head of household uses the single rates; married separate uses half the joint brackets.
       wi: {
         single: [
@@ -124,19 +124,19 @@
           [Infinity, 0.0765],
         ],
         mfs: [
-          [10075, 0.035],
+          [10080, 0.035],
           [34630, 0.044],
-          [221815, 0.053],
+          [221820, 0.053],
           [Infinity, 0.0765],
         ],
       },
       // [most, falls above, by this share]. hoh and mfs are the 2015 statute amounts (71.05(22)) grown by inflation, so close
       // but not exact: check the Wisconsin Form 1 standard deduction table each January.
       wiStd: {
-        single: [13930, 19070, 0.12],
-        mfj: [25890, 27580, 0.19778],
-        hoh: [18000, 19070, 0.22515],
-        mfs: [12300, 13810, 0.19778],
+        single: [13960, 20119, 0.12],
+        mfj: [25840, 29039, 0.19778],
+        hoh: [18030, 20119, 0.22515],
+        mfs: [12280, 13779, 0.19778],
       },
       wiExempt: 700,
       ctc: 2200,
@@ -296,7 +296,7 @@
       kind: 'keep',
       t: 'Health savings account (HSA)',
       max: c => c.hsaMax,
-      why: 'Only if you have a high-deductible health plan. It cuts income tax now, and the money is tax-free later for medical bills.',
+      why: 'Only if you have a high-deductible health plan. Since 2026, bronze and catastrophic Marketplace plans count too. It cuts federal income tax now (a few states, such as California, do not allow it), and the money is free of federal tax later for medical bills.',
       ret: 'Yours to keep and invest. Tax-free going in, growing and coming out for medical costs.',
       when: 'Fund it by the April filing date.',
       proof: 'Your plan must qualify as an HDHP. Keep the HSA statement.',
@@ -435,7 +435,7 @@
     ],
     [
       'Giving stock to charity',
-      'For your LLC the deduction is only what the stock cost you, and it moves from cost of goods sold to your personal itemized deductions. If you take the standard deduction, it may save nothing extra. Giving it as a promotion (a giveaway, a prize) keeps it a business expense.',
+      'If you had the stock on January 1, the deduction is what it cost you (or its value, if lower), and it moves from cost of goods sold to your personal itemized deductions. If you bought it this year, there is no charity deduction: its cost stays in cost of goods sold. If you take the standard deduction, it may save nothing extra. Giving it as a promotion (a giveaway, a prize) keeps it a business expense.',
       'Letter from the charity for $250 or more, plus your cost.',
       'low',
     ],
@@ -447,7 +447,7 @@
     ],
     [
       'Estimated tax payments',
-      "Not a write-off, but it avoids the IRS underpayment penalty. You are safe if you pay at least your last year's total tax (110% if your income was over $150,000) in four payments, or 90% of this year's.",
+      "Not a write-off, but it avoids the IRS underpayment penalty. You are safe if you pay at least your last year's total tax (110% if last year's adjusted gross income was over $150,000, or over $75,000 if you are married filing separately this year) in four payments, or 90% of this year's.",
       'IRS Direct Pay and Wisconsin My Tax Account; due Apr 15, Jun 15, Sep 15 and Jan 15.',
       'low',
     ],
@@ -968,7 +968,7 @@
         [
           "Workers' compensation",
           'Staff injured at work.',
-          'Required in Wisconsin once you have 3 or more employees, or pay $500 or more in wages in a calendar quarter. Owners of an LLC can choose to leave themselves off.',
+          'Required in Wisconsin once you have 3 or more employees, or pay $500 or more in wages in a calendar quarter. In Wisconsin, LLC owners are not covered unless they ask the insurer to add them. Other states differ: ask your agent.',
         ],
         [
           'Commercial auto',

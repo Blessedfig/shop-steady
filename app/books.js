@@ -1809,7 +1809,7 @@
                 'li',
                 null,
                 money(c.charity) +
-                  " of stock donated to charities is counted in cost of goods sold, not as a separate charity gift. For a one-owner LLC that usually saves the most: it lowers self-employment tax too (about 14% more than a personal deduction), and a personal charity deduction only helps if you itemize. You can't count it both ways. Keep the charity's letter for gifts of $250 or more. Your accountant should confirm.",
+                  " of stock went to charities. Stock you bought this year and gave away stays in cost of goods sold, with no separate charity gift. Stock you already had on Jan 1 is different: take it out of your starting inventory. It may count only as a personal charity gift, at its cost or its value, whichever is less. You can't count it both ways. Keep the charity's letter for gifts of $250 or more. Tell your accountant which is which.",
               )
             : null,
           h(
@@ -2063,12 +2063,25 @@
             ),
             row(
               '1099-NEC to people you paid (not by card)',
-              'Federal: ' + usd(L.nec) + ' or more · Wisconsin: $600 or more',
-              (fed.length ? fed.length + ' need a federal and Wisconsin 1099' : '') +
-                (wi.length ? (fed.length ? '; ' : '') + wi.length + ' need a Wisconsin one only' : '') ||
-                'None found in Expenses',
+              'Federal: ' +
+                usd(L.nec) +
+                (A.taxState().wi
+                  ? ' or more · Wisconsin: $600 or more'
+                  : " or more. Your state may want one for less: check your state's tax site."),
+              (fed.length
+                ? fed.length + (A.taxState().wi ? ' need a federal and Wisconsin 1099' : ' need a federal 1099')
+                : '') +
+                (wi.length && A.taxState().wi
+                  ? (fed.length ? '; ' : '') + wi.length + ' need a Wisconsin one only'
+                  : '') || 'None found in Expenses',
             ),
-            row('W-2s for employees', 'Due Jan 31, ' + (y + 1), ''),
+            row(
+              'W-2s for employees',
+              new Date(y + 1, 0, 31).getDay() % 6
+                ? 'Due Jan 31, ' + (y + 1)
+                : 'Due Feb ' + (new Date(y + 1, 0, 31).getDay() ? 2 : 1) + ', ' + (y + 1) + ' (Jan 31 is on a weekend)',
+              '',
+            ),
           ],
         ),
         fed.length || wi.length

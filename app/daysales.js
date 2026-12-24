@@ -398,7 +398,15 @@
     const pt = prev.due >= t ? tax(prev) : 0,
       ct = tax(cur),
       nx = pt > 0 ? prev : cur;
-    return { f, dayKnown: !!stDay(), chosen: !!stFreq(), total: r2(pt + ct), amt: pt > 0 ? pt : ct, due: nx.due, name: nx.name };
+    return {
+      f,
+      dayKnown: !!stDay(),
+      chosen: !!stFreq(),
+      total: r2(pt + ct),
+      amt: pt > 0 ? pt : ct,
+      due: nx.due,
+      name: nx.name,
+    };
   }
   function setAsideInto(tx) {
     tx.replaceChildren(h('p', { class: 'small muted' }, 'Adding up the tax to set aside…'));
@@ -433,10 +441,12 @@
                 state +
                 '): ' +
                 money(st.total) +
-                (st.amt > 0 ? ', ' + money(st.amt) + ' of it for ' + st.name + (st.dayKnown ? ' due ' + A.fmtDate(st.due) : '') : '') +
+                (st.amt > 0
+                  ? ', ' + money(st.amt) + ' of it for ' + st.name + (st.dayKnown ? ' due ' + A.fmtDate(st.due) : '')
+                  : '') +
                 (st.dayKnown
                   ? ''
-                  : ". Your state sets the due date (some, like Texas, want it by the 20th): pick yours on Owner duties, under Your answers") +
+                  : '. Your state sets the due date (some, like Texas, want it by the 20th): pick yours on Owner duties, under Your answers') +
                 '.',
             ),
             h(
@@ -802,11 +812,18 @@
     out.askTax = !!ds.length && !ds.some(x => x.tax) && c.netc < 0 && !(c.total < 0 && c.gross >= 0);
     return out;
   }
-  // The store's sales tax rate: the one set for Ring up a sale, else the one on "Can I pay my bills?", else 5.5%.
+  // The store's sales tax rate: the one set for Ring up a sale, else the one on "Can I pay my bills?", else 5.5%
+  // in Wisconsin; anywhere else nothing comes out until the owner types their rate.
   function storeTaxPct(site) {
     const r = ((((S().register || {}).sites || {})[site] || {}).set || {}).tax,
       c = ((S().cashflow || {})[site] || {}).taxPct;
-    return r != null && r !== '' && isFinite(+r) ? +r : c != null && isFinite(+c) ? +c : 5.5;
+    return r != null && r !== '' && isFinite(+r)
+      ? +r
+      : c != null && isFinite(+c)
+        ? +c
+        : !A.taxState || A.taxState().wi
+          ? 5.5
+          : 0;
   }
   // Takes the sales tax out of each day's total at the store's rate (the answer is kept per store: box(site).importTax).
   function taxOut(p, pct) {
@@ -884,7 +901,7 @@
         step: '0.1',
         min: '0',
         max: '20',
-        value: String(pct),
+        value: pct ? String(pct) : '',
         'aria-label': 'Sales tax rate (%)',
         style: 'width:5rem',
         onchange: e => {
@@ -919,6 +936,7 @@
                   'p',
                   { class: 'small' },
                   h('label', null, 'Rate (%) ', rateBox),
+                  pct ? '' : " Type your sales tax rate, state plus local. It is in your register's tax settings.",
                   ' ' +
                     money(paid) +
                     ' ÷ ' +

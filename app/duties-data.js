@@ -37,7 +37,7 @@
     dfi:{t:'WI DFI: LLC annual report, due by the end of the quarter you formed in', u:'https://dfi.wi.gov/apps/corpar'},
     permit:{t:'WI DOR: seller\'s permit renews every 2 years', u:'https://www.revenue.wi.gov/Pages/FAQS/pcs-sales.aspx'},
     trh:{t:'DATCP: tourist rooming house licenses run to June 30', u:'https://datcp.wi.gov/Pages/Programs_Services/TouristRoomingHouses.aspx'},
-    atcp72:{t:'ATCP 72.16: guest register, real name and address, kept for inspection', u:'https://docs.legis.wisconsin.gov/code/admin_code/atcp/055/72'},
+    atcp72:{t:'ATCP 72.24: guest register with the guest\'s full name, phone, mailing address or email, stay dates and number of guests, kept 3 years', u:'https://docs.legis.wisconsin.gov/code/admin_code/atcp/055/72'},
     food:{t:'DATCP: retail food licenses run July 1 to June 30', u:'https://datcp.wi.gov/Pages/Programs_Services/RestaurantsCatering.aspx'},
     nec:{t:'IRS: Form 1099-NEC to the person and the IRS by January 31', u:'https://www.irs.gov/forms-pubs/about-form-1099-nec'},
     w2:{t:'IRS: W-2 to employees and SSA by January 31', u:'https://www.irs.gov/forms-pubs/about-form-w-2'},
@@ -144,16 +144,20 @@
     {id:'f941', area:'people', every:'quarter', dates:Q_AFTER, t:'Payroll: Form 941 and your state\'s unemployment report', level:'half', show:c => c.staff,
       why:'Late payroll filings carry the steepest penalties there are; a payroll service files these for you.',
       auto:'Payroll adds up wages and employer taxes by quarter.', next:'Gusto or QuickBooks Payroll files 941 and the state report by themselves; the app sends them the hours.',
-      steps:['Open Payroll: the quarter\'s totals.','File Form 941 (or confirm your payroll service did).','File your state\'s unemployment report (in Wisconsin, UCT-101 with DWD).'], href:'#/payroll', src:['f941','wiUI']},
+      steps:['Open Payroll: the quarter\'s totals.','File Form 941 (or confirm your payroll service did). If the IRS wrote to say you file Form 944, file that once a year instead.','File your state\'s unemployment report (in Wisconsin, UCT-101 with DWD).'], href:'#/payroll', src:['f941','wiUI']},
 
     // ---------- every year ----------
     {id:'necs', area:'taxes', every:'year', dates:y => [y+'-01-31'], t:'1099-NEC forms to people you paid', level:'half', show:() => true,
       why:'Anyone not on payroll you paid enough by cash, check or bank transfer ($2,000 for 2026 payments, $2,100 for 2027, federal; Wisconsin $600; other states set their own) must get one. The IRS penalty for a late or missing form due in 2027 is $60 to $340 each.',
       auto:'Tax year lists who you paid and how much.', next:'IRS IRIS (free) e-files 1099s; the app can make the file. Not built yet.',
-      steps:['Tax year > people you paid.','Ask for a W-9 from each one over the limit.','Get your IRS IRIS access code (a TCC) well before January, then file there and send each person their copy.'], href:'#/books', src:['nec']},
+      steps:['Tax year > people you paid.','Ask for a W-9 from each one over the limit.','Get your IRS IRIS access code (a TCC) well before January, then file there and send each person their copy.','Paid $2,000 or more in rent ($2,100 from 2027) straight to a landlord who isn\'t a corporation? That goes on Form 1099-MISC, not 1099-NEC. (Wisconsin\'s limit is $600.) Paid through a property manager? You usually don\'t file one.'], href:'#/books', src:['nec']},
     {id:'w2', area:'people', every:'year', dates:y => [y+'-01-31'], t:'W-2s to employees', level:'half', show:c => c.staff,
       why:'Employees need them to file; the payroll service usually does it.', auto:'Payroll has the year\'s wages.', next:'A payroll service files W-2s by itself.',
-      steps:['Confirm your payroll service sent W-2s.','Or file on SSA Business Services Online, and send your state its copy if it wants one.'], href:'#/payroll', src:['w2']},
+      steps:['Confirm your payroll service sent W-2s.','Or file on SSA Business Services Online, and send your state its copy if it wants one. In Wisconsin, send W-2s to the Department of Revenue by the same date; you can enter them with the yearly WT-7 form in My Tax Account.'], href:'#/payroll', src:['w2']},
+    {id:'f940', area:'people', every:'year', dates:y => [y+'-01-31'], t:'Federal unemployment tax return (Form 940)', level:'half', show:c => c.staff,
+      why:'Once a year the IRS wants the federal unemployment tax on the first $7,000 of each person\'s pay. A payroll service usually files it.',
+      auto:'Payroll has the year\'s wages.', next:'A payroll service files Form 940 by itself.',
+      steps:['Confirm your payroll service filed Form 940.','Or file it yourself and pay what is left by January 31.','Save the confirmation.'], href:'#/payroll', url:'https://www.irs.gov/forms-pubs/about-form-940', urlT:'IRS: Form 940'},
     {id:'count', area:'store', every:'year', dates:y => [y+'-12-31'], t:'Year-end stock count', level:'auto', show:c => c.sells,
       why:'Ending stock is how cost of goods sold is figured; a wrong count is wrong profit and wrong tax.',
       auto:'With Shopify connected, the app records stock value at cost every month end, December 31 included.', next:'A shelf count fixes Shopify\'s counts first if they\'re off.',
@@ -170,10 +174,14 @@
       why:'The S-corp files its own return a month before yours; you get a K-1 for your own return, due April 15.',
       auto:'Tax year makes the files for your accountant.', next:'Filing stays with you or your accountant.',
       steps:['Tax year > download the accountant files.','File Form 1120-S; keep your K-1.','Check your state\'s S-corp return.'], href:'#/books', src:['dates2027']},
-    {id:'proptax', area:'property', every:'year', dates:y => [y+'-01-31', y+'-07-31'], t:'Property tax installment', level:'hand', show:c => c.building,
-      why:'A missed installment makes the whole bill due with interest. Your city may set different dates: check your bill.',
+    {id:'proptax', area:'property', every:'year', dates:y => [y+'-01-31', y+'-07-31'], t:'Property tax installment', level:'hand', show:c => c.building && c.wi !== false,
+      why:'A missed installment makes the whole bill due with interest. These are Wisconsin\'s usual dates. Your city may set different ones: check your bill.',
       auto:'A reminder; the bill is on paper.', next:'Add it on Bills with its due date and it joins the cash forecast.',
       steps:['Find the tax bill (mailed in December).','Pay the city or county treasurer by the date on it.','Log it as a building expense.'], href:'#/bills', src:['propTax']},
+    {id:'proptaxother', area:'property', every:'year', ownDate:true, t:'Property tax bill', level:'hand', show:c => c.building && c.wi === false,
+      why:'Your state and city set the dates, and a late payment adds interest.',
+      auto:'A reminder, once you type the date.', next:'Add it on Bills with its due date and it joins the cash forecast.',
+      steps:['Find the date on your tax bill and type it here.','Pay the office named on the bill by that date.','Log it as a building expense.'], href:'#/bills'},
     {id:'llc', area:'taxes', every:'year', dates:(y, c) => c.llcQ ? [y+'-'+['03-31','06-30','09-30','12-31'][c.llcQ - 1]] : [], t:'LLC annual report', level:'hand', show:c => c.llc && c.wi !== false,
       why:'Skip it and the state can dissolve your LLC, and with it the protection for your house and savings. $25 and five minutes.',
       auto:'A reminder, once you say which month the LLC was formed.', next:'DFI emails a reminder; there is no filing API.',
@@ -210,7 +218,7 @@
     // ---------- every few years ----------
     {id:'permit', area:'taxes', every:'years', n:2, t:'Renew the seller\'s permit', level:'hand', show:c => c.sells && c.wi !== false, ownDate:true,
       why:'Selling without a current permit is against the law, and vendors ask for it.', auto:'A reminder, once you type the expiry date.', next:'The state mails a notice the month before; renewal is in My Tax Account.',
-      steps:['Log in to My Tax Account.','Renew the permit ($10).','Send the new copy to vendors that ask.'], url:'https://tap.revenue.wi.gov/mta/', urlT:'WI DOR: My Tax Account', src:['permit']}
+      steps:['Log in to My Tax Account.','Renew the permit ($10).','Keep the new BTR Certificate that comes in the mail: it shows your permit\'s new end date and counts once the $10 is paid. Send a copy to vendors that ask.'], url:'https://tap.revenue.wi.gov/mta/', urlT:'WI DOR: My Tax Account', src:['permit']}
   ];
 
   // Answers that decide which duties apply. [key, question, options, default]

@@ -495,14 +495,22 @@
         null,
         h('li', null, 'Gross pay: ' + money(gross)),
         h('li', null, 'Your share of Social Security and Medicare (7.65%): ' + money(c.fica)),
-        h('li', null, 'Federal unemployment (FUTA, 0.6% of the first $7,000 a year each): ' + money(c.futa)),
         h(
           'li',
           null,
-          'Wisconsin unemployment (' +
+          'Federal unemployment (FUTA, usually 0.6% of the first $7,000 a year each; 2.1% in California for 2026): ' +
+            money(c.futa),
+        ),
+        h(
+          'li',
+          null,
+          (A.taxState().wi
+            ? 'Wisconsin unemployment ('
+            : "State unemployment, using Wisconsin's rate until you set yours (") +
             (+P().settings.sui || RATES.suiNew) +
             '% of the first $14,000 a year each): ' +
-            money(c.suta),
+            money(c.suta) +
+            (A.taxState().wi ? '' : ". Your state's rate notice has the real rate and wage limit."),
         ),
       ),
       h(
@@ -1030,7 +1038,7 @@
     [
       'nh',
       'Wisconsin new-hire report',
-      'Within 20 days of the start date. Gusto and QuickBooks Payroll file it for you; confirm it is on.',
+      'Within 20 days of the start date (Iowa and some other states want it sooner: check yours). Gusto and QuickBooks Payroll file it for you; confirm it is on.',
     ],
     [
       'dd',
@@ -1099,7 +1107,7 @@
             { class: 'small muted' },
             'New Wisconsin employers pay ' +
               RATES.suiNew +
-              '% for their first years (2.90% to 3.25% by payroll size and industry). It changes each January; use the number on your DWD rate notice.',
+              '% for their first years (it depends on payroll size and industry). It can change each January; use the number on your DWD rate notice.',
           ),
           uf,
         ),
@@ -1174,7 +1182,7 @@
               'li',
               null,
               h('b', null, 'Every payday: '),
-              'pay at least monthly; pay stubs (the service makes them); tax deposits (federal on the IRS monthly or semiweekly schedule, Wisconsin on the schedule the DOR gave you).',
+              'pay on time (Wisconsin: at least once a month; some states, like California, want it at least twice a month, so check yours); pay stubs (the service makes them); tax deposits (federal on the IRS monthly or semiweekly schedule, Wisconsin on the schedule the DOR gave you).',
             ),
             h(
               'li',
@@ -1186,9 +1194,14 @@
               'li',
               null,
               h('b', null, 'By January 31: '),
-              'W-2s to each person and to the government; Wisconsin WT-7 reconciliation; IRS Form 940 (federal unemployment).',
+              '(when a federal date lands on a weekend or holiday it moves to the next business day: February 1 in 2027) W-2s to each person and to the government; Wisconsin WT-7 reconciliation; IRS Form 940 (federal unemployment).',
             ),
-            h('li', null, h('b', null, 'When someone leaves: '), "in Wisconsin, final pay by the next regular payday. Some states want it sooner, even the same day (California, when you let someone go). Check your state's rule before their last day."),
+            h(
+              'li',
+              null,
+              h('b', null, 'When someone leaves: '),
+              "in Wisconsin, final pay by the next regular payday. Some states want it sooner, even the same day (California, when you let someone go). Check your state's rule before their last day.",
+            ),
             h('li', null, h('b', null, 'Keep: '), 'time and pay records at least 4 years (IRS); Wisconsin requires 3.'),
           ),
         ),
@@ -1232,11 +1245,27 @@
     ['Q3', y + '-09-15', 'Jun to Aug'],
     ['Q4', y + 1 + '-01-15', 'Sep to Dec'],
   ];
+  // Federal holidays that can touch these dates: a due date on one moves to the next business day, like a weekend.
+  const nth = (y, m, n, wd) => 1 + ((wd - new Date(y, m, 1).getDay() + 7) % 7) + (n - 1) * 7;
+  const fedHoliday = iso => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return (
+      (m === 1 && d === nth(y, 0, 3, 1)) || // Martin Luther King Jr. Day
+      (m === 6 && d === 19) ||
+      (m === 9 && d === nth(y, 8, 1, 1)) ||
+      (m === 4 && emancipation(y) === d)
+    );
+  };
+  // Emancipation Day (Washington, DC, April 16; Friday if Saturday, Monday if Sunday) also moves the April date.
+  const emancipation = y => {
+    const w = new Date(y, 3, 16).getDay();
+    return w === 6 ? 15 : w === 0 ? 17 : 16;
+  };
   const nextBizDay = iso => {
     let d = iso;
     for (;;) {
       const w = new Date(d + 'T12:00:00').getDay();
-      if (w !== 0 && w !== 6) return d;
+      if (w !== 0 && w !== 6 && !fedHoliday(d)) return d;
       d = addDays(d, 1);
     }
   };

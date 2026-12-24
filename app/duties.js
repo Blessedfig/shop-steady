@@ -142,7 +142,7 @@
     const d = ST(), c = ctx(), out = [];
     duties().forEach(x => { if ((x.ownDate || x.every === 'years') && !d.dates[x.id]) out.push({x, t:x.t, need:'date'}); });
     if (c.llc && c.wi !== false && !c.llcQ && !d.off.llc) out.push({t:'Which month was the LLC formed? (for the annual report date)', need:'answer', q:'llcMonth'});
-    if (c.sells && c.salesTax === 'unsure' && !d.off.salestax) out.push({t:'How often do you file sales tax? Until you say, the list uses quarterly dates.', need:'answer', q:'salesTax',
+    if (c.sells && c.salesTax === 'unsure' && !d.off.salestax) out.push({t:'How often do you file sales tax? Until you say, the list uses quarterly dates, which is a guess. You may owe a return every month, so check your state sales tax account.', need:'answer', q:'salesTax',
       help:c.wi ? 'It\'s on your My Tax Account home page, or the letter that came with your seller\'s permit.' : 'It\'s in your state sales tax account, or the letter that came with your permit.'});
     if (c.sells && !c.salesDay && !d.off.salestaxother) out.push({t:'What day is your sales tax due? Your state sets it. Some, like Texas, want it by the 20th.', need:'answer', q:'salesDay',
       help:'Look it up in your state sales tax account.'});

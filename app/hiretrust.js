@@ -338,7 +338,7 @@
         h(
           'p',
           { class: 'small muted' },
-          'The printed notice must stay on its own page with nothing else added: federal law says so. It is a template for learning, so check it against your screening company\'s form or with a lawyer first. Using a screening company? Many give you their own notice and letters; use theirs if they do. The state check through WORCS is not run by a screening company, but the Wisconsin rules below still apply.',
+          "The printed notice must stay on its own page with nothing else added: federal law says so. It is a template for learning, so check it against your screening company's form or with a lawyer first. Using a screening company? Many give you their own notice and letters; use theirs if they do. The state check through WORCS is not run by a screening company, but the Wisconsin rules below still apply.",
         ),
         h('h3', null, 'The Wisconsin test, if something comes up'),
         h(
@@ -1028,7 +1028,14 @@
           }),
           hint ? h('span', { class: 'small muted' }, hint) : null,
         );
-    const waitOk = ck.pre ? Math.floor((Date.now() - new Date(ck.pre + 'T12:00:00')) / 864e5) : null;
+    // Full business days since the letter went out (weekends don't count).
+    const bizDays = iso => {
+      let n = 0;
+      const today = new Date().setHours(12, 0, 0, 0);
+      for (const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + 1) < today;) if (d.getDay() % 6) n++;
+      return n;
+    };
+    const waitOk = ck.pre ? bizDays(ck.pre) : null;
     v.append(
       h(
         'div',
@@ -1079,10 +1086,12 @@
               waitOk < 5
                 ? 'Sent ' +
                     waitOk +
-                    ' day' +
+                    ' business day' +
                     (waitOk === 1 ? '' : 's') +
-                    ' ago. Give them a fair chance to respond before deciding (the law sets no exact number; many employers wait at least 5 business days).'
-                : "They've had " + waitOk + ' days to respond.',
+                    ' ago. Give them a fair chance to respond: wait at least 5 business days after they receive it (skip holidays too), longer if you mailed it. Federal law sets no exact number, but California and Illinois require at least 5 business days for criminal records. Check your state.'
+                : "They've had " +
+                    waitOk +
+                    ' business days since you sent it. If you mailed it, allow extra time for it to arrive.',
             )
           : null,
         ck.type === 'cra' && ck.pre ? date('final', '3. Final notice sent (if you decided no)') : null,

@@ -34,11 +34,17 @@
     ['w4', 'Federal W-4 (tax withholding)'],
     ['wt4', 'State withholding form (Wisconsin WT-4)'],
     ['i9', 'I-9 checked within 3 days of starting (kept in its own folder, apart from HR files)'],
-    ['newhire', 'Reported as a new hire to the state (Wisconsin: within 20 days)'],
+    [
+      'newhire',
+      'Reported as a new hire to the state (Wisconsin: within 20 days; some states are shorter, such as Iowa: 15 days)',
+    ],
     ['deposit', 'Direct deposit or paycheck set up'],
     ['handbook', 'Handbook or store rules read and signed'],
     ['emergency', 'Emergency contact on file'],
-    ['permit', 'Work permit, if under 16'],
+    [
+      'permit',
+      'Work permit, if a minor (Wisconsin: under 16; some states go higher, such as New York: under 18. Check yours)',
+    ],
     ['cash', 'Cash training passed'],
     ['keys', 'Keys or alarm code given (note which)'],
   ];
