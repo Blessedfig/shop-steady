@@ -84,7 +84,7 @@
   // Each factor scores 0..1, times its weight (weights add to 100). Bands, never a percent chance: no public model
   // predicts one lender's yes. Thresholds: SBA rules where they exist (src), otherwise marked as a rule of thumb.
   const FACTORS = [
-    {id:'dscr', c:'capacity', t:'Cash flow covers the payments (DSCR)', w:28, src:['sbasmall2026','sop81sum','fdicsbls2022','ncuaeg'],
+    {id:'dscr', c:'capacity', t:'Cash covers loan payments (lenders say DSCR)', w:28, src:['sbasmall2026','sop81sum','fdicsbls2022','ncuaeg'],
       steps:[[1.25,1,'1.25 or more: common lender policy (SBA\'s small-loan floor is 1.10)'],[1.15,0.75,'1.15 to 1.25: tight for a bank (SBA asks 1.15 for some expansions)'],[1.10,0.5,'1.10 to 1.15: just meets SBA\'s small-loan floor'],[1.0,0.2,'1.00 to 1.10: pays, with nothing to spare'],[0,0,'Under 1.00: the store can\'t cover the payments yet']]},
     {id:'credit', c:'character', t:'Owner\'s personal credit score', w:18, thumb:true, src:['cowan2006','bcf2009','fdicsbls2022','sbcs2023risk'],
       steps:[[740,1,'740 or more'],[680,0.8,'680 to 739'],[640,0.5,'640 to 679: some lenders, more questions'],[580,0.25,'580 to 639: mission lenders (CDFI, WWBIC) mostly'],[0,0,'Under 580']]},
@@ -165,7 +165,7 @@
 
   // ---------- Checklists (what to gather), per loan type. Each line: [text, optional source id] ----------
   const COMMON = [
-    ['Business tax returns, last 2 to 3 years'], ['Personal tax returns, last 2 to 3 years (each owner)'],
+    ['Business tax returns, last 3 years (or since you opened)'], ['Personal tax returns, last 3 years, for every 20% owner'],
     ['This year\'s profit and loss and balance sheet (this screen makes them)'], ['Debt schedule: every loan, card and advance (this screen)'],
     ['Personal financial statement for each owner (this screen; SBA Form 413 for SBA loans)', 'sop81sum'],
     ['What the money is for, with quotes or invoices'], ['Articles of organization, operating agreement, EIN letter, licenses'],
@@ -177,6 +177,14 @@
     micro:{t:'SBA microloan or WWBIC', lines:COMMON.concat([['Business plan with a 12-month cash flow (the builder below)'], ['A short note explaining any credit problems', 'wwbic2026'], ['Sign up for their free training or coaching', 'wwbic2026']])},
     sba504:{t:'SBA 504 (building or equipment)', lines:COMMON.concat([['Purchase agreement or contractor bids'], ['About 10% of the project from you', 'sba504'], ['Appraisal and environmental check (the lender orders them)']])}
   };
+
+  // One "have it" mark per paper (round 55: Get loan-ready said 6 of 12, the Business plan's list 0 of 11 for the same papers).
+  // Only lines that mean the same paper share a key; the rest keep their own tick.
+  const PAPER_KEYS = [[/^Business tax returns, last 3 years/, 'biztax', 'Business tax returns'], [/^Personal tax returns, last 3 years/, 'perstax', 'Personal tax returns'],
+    [/profit and loss and balance sheet/i, 'pl', 'Profit and loss and balance sheet'], [/^(Last 3 to 12 months of business bank statements|Business bank statements, last 3 to 12 months)/, 'bank', 'Bank statements'],
+    [/^Debt schedule/, 'debts', 'Debt schedule'], [/^Personal financial statement/, 'pfs', 'Personal financial statement'], [/^(What the money is for, with quotes|Quotes for what the money buys)/, 'quotes', 'Quotes'],
+    [/^Lease or deed for the store|^Lease, or deed and mortgage/, 'lease', 'Lease or deed'], [/^Articles of organization/, 'articles', 'Articles and licenses'], [/^(A short resume for each owner|Résumé of each owner)/, 'resume', 'Resumes']];
+  const paperKey = t => { const k = PAPER_KEYS.find(([re]) => re.test(t)); return k ? k[1] : null; };
 
   // ---------- Business plan builder: fixed fields, each with a prompt and an example ----------
   const PLAN = [
@@ -212,7 +220,7 @@
     {id:'persguar', t:'What a guarantee puts at risk', do:'List your collateral and fill in your personal statement. Talk it over at home.', go:'#lr-collat'},
     {id:'loanmeeting', t:'Get ready for the meeting', do:'Tick what to gather, write the short plan, then print the lender package and add your tax returns.', go:'#lr-gather'},
     {id:'buscredit', t:'After the meeting: build business credit', do:'Pay vendors on time in the business\'s name. Come back to this screen in 90 days and compare.', go:null}];
-  window.SSCapitalData = {checked:CHECKED, prime:PRIME, rows:ROWS, links:LINKS, factors:FACTORS, bands:BANDS, advance:ADVANCE, options:OPTIONS, checks:CHECKS, plan:PLAN, pfs:PFS, path:PATH,
+  window.SSCapitalData = {checked:CHECKED, prime:PRIME, rows:ROWS, links:LINKS, factors:FACTORS, bands:BANDS, advance:ADVANCE, options:OPTIONS, checks:CHECKS, paperKey, plan:PLAN, pfs:PFS, path:PATH,
     topic:{capital:{n:46, t:'Capital, credit and borrowing', report:'evidence/26-capital.md', checked:CHECKED}}};
 })();
 

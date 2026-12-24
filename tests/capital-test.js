@@ -85,7 +85,9 @@ ok(Object.keys(D.links).length === 9, 'nine lessons are linked to their evidence
   await page.waitForSelector('text=How likely is a yes?', { timeout: 10000 });
   const txt = () => page.innerText('main');
   let t = await txt();
-  ok(/Your loan/.test(t) && /Payment:/.test(t) && /Coverage: /.test(t) && /Most you could borrow at 1\.25/.test(t), 'the owner sees the loan card: payment, coverage, the most you could borrow');
+  ok(/Your loan/.test(t) && /Payment:/.test(t) && /Can the store carry it\? /.test(t) && /Most you could borrow and keep \$1\.25 for each \$1 of payments/.test(t), 'the owner sees the loan card: payment, coverage, the most you could borrow');
+  // Round 55 (Dec 22): dollars first, the lender's word second, explained once.
+  ok(/of spare cash for every \$1 of loan payments, this new loan included/.test(t) && /Lenders call this coverage \(DSCR\); many want at least \$1\.25/.test(t) && !/coverage \d/.test(t), 'coverage reads in dollars for each $1 of loan payments, the word DSCR explained after it');
   ok(/Taxes: /.test(t) && /usually deductible/.test(t) && /tax preparer/.test(t) && /extra sales/.test(t), 'taxes in plain words (year-one interest) and the extra sales it takes');
   ok(/If sales drop/.test(t) && /15% lower/.test(t), 'the loan card stress-tests a 15% and 20% sales drop');
   await page.locator('.lr-path summary').click(); await page.waitForTimeout(200); t = await txt();
@@ -107,6 +109,18 @@ ok(Object.keys(D.links).length === 9, 'nine lessons are linked to their evidence
   await page.locator('input[aria-label="Your score"]').fill('900'); await page.locator('input[aria-label="Your score"]').dispatchEvent('change'); await page.waitForTimeout(300);
   ok(await page.locator('input[aria-label="Your score"]').inputValue() === '850', 'a credit score over 850 is kept to 850');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'loanready-phone.png'), fullPage: true });
+  // Round 55 (Dec 23): one mark per paper, shared by Get loan-ready's "What to gather" and the Business plan's "What to attach".
+  await page.evaluate(() => { const s = SSApp.state(), m = s.loanready[s.site]; m.have = {}; m.ticks.c_cu = {}; (s.bizplan || {})[s.site] && ((s.bizplan[s.site].ticks = {})); SSApp.save(true); location.hash = '#/home'; location.hash = '#/loanready'; });
+  await page.waitForSelector('#lr-gather', { timeout: 8000 }); await page.evaluate(() => { document.querySelector('#lr-gather').open = true; }); await page.waitForTimeout(200);
+  await page.locator('#lr-gather label', { hasText: 'Business tax returns' }).locator('input').check(); await page.waitForTimeout(300);
+  t = await page.locator('#lr-gather').innerText();
+  if (OUT){ await page.locator('#lr-gather').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(OUT, 'loanready-papers-shared.png') }); }
+  ok(/1 of \d+ ready/.test(t) && /also on the Business plan list/.test(t), 'ticking a paper on Get loan-ready counts it and says it is shared');
+  await page.evaluate(() => { location.hash = '#/bizplanprint'; }); await page.waitForTimeout(800);
+  t = await txt(); ok(/☑ Business tax returns/.test(t) && /☐ Profit and loss/.test(t), 'the Business plan\'s list shows the same paper ticked, and only that one');
+  await page.evaluate(() => { const s = SSApp.state(); s.loanready[s.site].have.biztax = false; s.bizplan[s.site].ticks['Business tax returns, last 3 years (or since you opened)'] = true; SSApp.save(true); location.hash = '#/home'; location.hash = '#/bizplanprint'; }); await page.waitForTimeout(800);
+  ok(/☐ Business tax returns/.test(await txt()), 'an untick on the shared mark isn\'t revived by an old tick on the other list');
+  await page.evaluate(() => { location.hash = '#/loanready'; }); await page.waitForSelector('text=How likely is a yes', { timeout: 8000 });
   // Round 55 (Dec 21): the household bare minimum typed on Household money feeds the household coverage (typed once).
   await page.evaluate(() => { const s = SSApp.state(); s.household = {costs:[{id:'a', t:'Food and gas', amt:910, per:'month', who:'me', side:'home'}, {id:'b', t:'Rent (home)', amt:600, per:'month', who:'me', side:'home'},
     {id:'c', t:'Store software', amt:120, per:'month', who:'me', side:'biz'}, {id:'d', t:'Something', amt:50, per:'month', who:'me'}, {id:'e', t:'Partner car', amt:400, per:'month', who:'partner', side:'home'}], incomes:[], taxMonth:300};
