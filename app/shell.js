@@ -224,10 +224,15 @@
     const t = btype(), b0 = t.base || (t.usesIsbn ? 'bookstore' : ''), b = b0 === 'cafe' ? 'food' : KW[b0] ? b0 : 'retail', k = KW[b], tw = t.words || {};
     // retail and food say the kind's own thing (game, dish); services sell products at the counter, so "item"
     const thing = b === 'bookstore' ? 'book' : b !== 'services' && tw.thing ? tw.thing : 'item', things = b === 'bookstore' ? 'books' : b !== 'services' && tw.things ? tw.things : 'items';
-    return Object.assign({name:'item name', dontHave:'Something we don\'t have'}, k, {kind:b, isBook:b === 'bookstore', thing, things, a:(/^[aeiou]/.test(thing) ? 'an ' : 'a ')+thing, type:t.name || ''});
+    // Wave 5 (zv287): a salon says clients and services. who/whos and service/services default to customer and item.
+    const who = tw.who || 'customer', out = {};
+    Object.entries(k).forEach(([x, v]) => { out[x] = who === 'customer' ? v : v.replace(/\bcustomer/g, who); });
+    return Object.assign({name:'item name', dontHave:'Something we don\'t have'}, out, {kind:b, isBook:b === 'bookstore', thing, things, a:(/^[aeiou]/.test(thing) ? 'an ' : 'a ')+thing, type:t.name || '',
+      who, whos:tw.whos || who + 's', Who:who.charAt(0).toUpperCase() + who.slice(1), service:tw.service || thing, services:tw.services || things});
   }
   // Book words in a shared lesson line, swapped for this store's words (a bookstore gets the line untouched).
   const ownWords = s => { const w = words(); if (w.isBook || typeof s !== 'string') return s;
+    if (w.who !== 'customer') s = s.replace(/\bcustomers\b/g, w.whos).replace(/\bcustomer\b/g, w.who).replace(/\bCustomers\b/g, w.Who + 's').replace(/\bCustomer\b/g, w.Who);
     return s.replace(/\ba book\b/g, w.a).replace(/\bbooks\b/g, w.things).replace(/\bbook\b/g, w.thing).replace(/\btitles\b/g, w.name+'s').replace(/\btitle\b/g, w.name); };
   // Screen names in the kind's words (titles in biztypes-data.js); the screen's own name comes back for other kinds.
   const retitle = () => { const t = btype().titles || {}; for (const v in VIEWS){ const x = VIEWS[v]; if (x.t0 == null) x.t0 = x.t; x.t = t[v] || x.t0; } };

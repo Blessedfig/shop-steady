@@ -803,7 +803,9 @@
           'div',
           { class: 'row' },
           h('a', { class: 'btn sm', href: '#/sales' }, 'Type your sales instead'),
-          h('a', { class: 'btn sm ghost', href: '#/shopify' }, 'Connect Shopify'),
+          A.usesShopify && !A.usesShopify()
+            ? null
+            : h('a', { class: 'btn sm ghost', href: '#/shopify' }, 'Connect Shopify'),
         ),
       );
     });

@@ -55,6 +55,7 @@
   // A module's area is where its first placed screen sits.
   function modArea(m){ if (!m) return null; for (const k in VIEWS) if (VIEWS[k].mod === m && (VIEWS[k].area || AREA_OF[k])) return VIEWS[k].area || AREA_OF[k]; return null; }
   const isOwner = () => S().tier === 'owner';
+  const shopReg = () => !A.usesShopify || A.usesShopify();
   const isMgr = () => A.RANK[S().tier] >= A.RANK.manager;
 
   // Screens in an area this person can open, grouped in order.
@@ -95,7 +96,7 @@
     return out;
   }
   HEAD.home = () => { const w = wins();
-    return {n:'', label:greeting()+'.', sub: w.length ? w.join(', ')+'. Nice work.' : isOwner() && A.quickStartLeft && A.quickStartLeft() ? 'One step to get your store going. Everything else can wait.' : isOwner() ? 'Here\'s what needs you today. Yesterday\'s sales show here once Shopify sales come in.' : 'Here\'s the one next step. Everything else can wait a minute.'}; };
+    return {n:'', label:greeting()+'.', sub: w.length ? w.join(', ')+'. Nice work.' : isOwner() && A.quickStartLeft && A.quickStartLeft() ? 'One step to get your store going. Everything else can wait.' : isOwner() ? 'Here\'s what needs you today. Yesterday\'s sales show here once '+(shopReg() ? 'Shopify sales come in.' : 'you type or ring them up.') : 'Here\'s the one next step. Everything else can wait a minute.'}; };
   // Money: weekly.js replaces this with "left over so far this month" once Shopify sales come in.
   HEAD.money = () => { const list = (S().exp || []).filter(x => x.site === site() && String(x.date).startsWith(thisMonth())), ex = list.reduce((t,x) => t + (+x.amt || 0), 0);
     return {n:'$'+Math.round(ex).toLocaleString(), label:'spent this month', sub:list.length ? 'From the expenses logged for '+A.site().name+' (this store).' : 'Nothing logged this month yet.',
@@ -106,7 +107,8 @@
     if (!people) return {n:'0', label:'people on the team yet', sub:'Add each person with a PIN for the store tablet, and their schedule and pay follow.', act:{t:'Add your team', href:'#/team'}};
     return {n:String(on), label: on === 1 ? 'person on the clock' : 'people on the clock', sub: Math.round(hrs*10)/10+' hours worked this week so far.'}; };
   HEAD.stock = () => { const low = inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length, val = inv().reduce((t,i) => t + (i.have||0) * (i.cost||0), 0);
-    if (!inv().length) return {n:'0', label:'items in the app yet', sub:'Bring your products and stock in from Shopify, or count the shelves.', act:{t:'Connect Shopify', href:'#/shopify'}};
+    if (!inv().length) return shopReg() ? {n:'0', label:'items in the app yet', sub:'Bring your products and stock in from Shopify, or count the shelves.', act:{t:'Connect Shopify', href:'#/shopify'}}
+      : {n:'0', label:'items in the app yet', sub:'Add the products you sell, or count the shelves.', act:A.viewOn('count') ? {t:'Count a shelf', href:'#/count'} : {t:'Open Inventory', href:'#/inventory'}};
     return {n:String(low), label: low === 1 ? 'item to reorder' : 'items to reorder', sub:'Stock on hand is worth '+money(val)+' at cost.'}; };
   HEAD.grow = () => { const ds = (S().decisions || []).filter(x => x.site === site()), open = ds.filter(x => x.status !== 'decided' && x.status !== 'done').length;
     const asked = ((S().voice && S().voice.cust) || []).filter(x => x.site === site() && x.kind === 'asked' && x.at >= addDays(isoDay(new Date()), -30)).length;
@@ -247,13 +249,13 @@
       {t:'Quick start: store, you, a helper, your register', href:'#/start', done:!!(st && st.quick && st.quick.done)},
       {t:'Hand the store over, or plan a new one', href:'#/handover', done:!!hb.who},
       {t:'Name your store and pick its type', href:'#/setup', done:!!(st && (st.name || st.type))},
-      {t:'Connect Shopify for sales and stock', href:'#/shopify', done:!!(remote && remote.shopify)},
+      shopReg() ? {t:'Connect Shopify for sales and stock', href:'#/shopify', done:!!(remote && remote.shopify)} : null,
       {t:'Add your team, each with a PIN', href:'#/team', done:team.length > 0},
       {t:'Give your team their sign-ins', href:'#/logins', done:!!(remote && remote.logins)},
       {t:'Make the opening and closing checklist yours', href:'#/checklists', done:!!(x.lists && x.lists[site()])},
       {t:'Set up the store tablet: open the app there and tap Store mode', done:!!((x.punches && x.punches[site()]) || []).length},
       {t:'Download your first backup', href:'#/setup', done:!!S().lastExport}
-    ];
+    ].filter(Boolean);
   }
   function setupCard(v){
     if (hidden()) return;

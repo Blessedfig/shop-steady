@@ -825,6 +825,16 @@
       A.save(); toast(said+p.n.replace(' (sample)','')+'.'); done(); });
     return f;
   }
+  function payBox(p){
+    const inp = h('input',{type:'number',name:'rate',min:'0',step:'0.25',inputmode:'decimal',value:rateOf(p) || '',required:true});
+    const err = h('p',{class:'msg err small',role:'alert',hidden:true});
+    const f = h('form',{class:'card soft paybox'}, h('label',{class:'f'},'Hourly pay for '+p.n.replace(' (sample)','')+' ($)', inp), err,
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'},'Save pay'), h('button',{class:'btn quiet sm',type:'button',onclick:() => f.remove()},'Cancel')));
+    f.addEventListener('submit', e => { e.preventDefault(); const n = parseFloat(inp.value);
+      if (!(n >= 0)){ err.textContent = 'Type the pay as a number, like 15.50.'; err.hidden = false; return inp.focus(); }
+      setPay(p, 'rate', n); A.save(); toast('Pay saved for '+p.n.replace(' (sample)','')+': '+money(n)+'/h.'); A.route(); });
+    return f;
+  }
   function teamView(v){
     v.append(head('People · '+A.site().name, 'Team, pay and PINs', 'Link each person to their login so they clock in with one tap on their own phone, and give them a 4 to 6 digit PIN for the store tablet. Only managers and owners see pay; each person sees their own. Photo proof stays off unless someone is not doing their checklist: then their ticks need a photo.'));
     if (!isMgr()){ v.append(A.needLevel('manager','Changing the team')); return; }
@@ -853,7 +863,11 @@
             row.append(b); b.querySelector('input').focus(); }}, hasPin(p, pins) === false ? 'Set a PIN' : 'Change PIN'),
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.under16),onclick:()=>{ p.under16 = !p.under16; A.save(); toast(p.under16 ? p.n+' is marked under 16: the schedule keeps to the hour limits' : 'Under-16 limits off for '+p.n); A.route(); }}, p.under16 ? 'Under 16: yes' : 'Under 16: no') : null,
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.photoProof),onclick:()=>{ p.photoProof = !p.photoProof; A.save(); toast(p.photoProof ? 'Photo proof is on for '+p.n : 'Photo proof is off'); A.route(); }}, p.photoProof ? 'Photo proof: on' : 'Photo proof: off') : null,
-          p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ const r = prompt('Hourly pay for '+p.n, String(rateOf(p)||'')); if (r == null) return; const n = parseFloat(r); if (!(n >= 0)) return toast('Type a number'); setPay(p, 'rate', n); A.save(); A.route(); }},'Change pay') : null,
+          // Wave 5 (zv294): pay was a browser pop-up and the card never said who has none. An inline box, like the PIN.
+          p.tier !== 'owner' && !rateOf(p) ? h('span',{class:'chip amber nopay'},'No pay yet') : null,
+          p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-label':(rateOf(p) ? 'Change pay for ' : 'Set pay for ')+p.n,onclick:e => {
+            const row = e.currentTarget.closest('.item'), was = row.querySelector('.paybox'); if (was) return was.querySelector('input').focus();
+            const b = payBox(p); row.append(b); b.querySelector('input').focus(); }}, rateOf(p) ? 'Change pay' : 'Set pay') : null,
           // not on your own row, the last owner's, or someone already leaving (wave 2, zv264)
           p.leaving || (me && me.id === p.id) || cantLeave(p, logins) ? null : h('button',{class:'btn quiet sm leftbtn',type:'button',onclick:e => leaveForm(p, logins, e.target.closest('.item'))},'This person left'))))),
         gone.length ? h('details',{class:'goneppl'}, h('summary',null,'People who left ('+gone.length+')'), h('div',{class:'list'}, gone.map(p => h('div',{class:'item gone'},

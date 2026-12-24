@@ -784,7 +784,8 @@ body.fabsaway .fab,body.fabsaway .notefab{transform:translateY(140%);opacity:0;p
 .qstypes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem;margin:.5rem 0}
 .qstype{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;text-align:left;padding:.85rem 1rem;min-height:64px;border:2px solid #E4DCCD;border-radius:14px;background:#fff;font:inherit;font-weight:600;color:inherit;cursor:pointer}
 .qstype .ic{font-size:1.5rem}.qstype .small{font-weight:400}
-.qstype[aria-checked="true"]{border-color:#1B4332;background:#E3EFE7}
+.qstype[aria-checked="true"]{border-color:#1B4332;background:#E3EFE7;position:relative}
+.qstype[aria-checked="true"]::after{content:"✓";position:absolute;top:.35rem;right:.5rem;width:1.4rem;height:1.4rem;border-radius:50%;background:#1B4332;color:#fff;font-size:.85rem;line-height:1.4rem;text-align:center}
 .qstype:focus-visible{outline:3px solid #D9A43A;outline-offset:2px}
 .qsnext li{margin:.6rem 0}
 .qsstart{border:2px solid #D9A43A;background:#FFF9EC}

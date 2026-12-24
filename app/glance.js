@@ -184,7 +184,8 @@
     const accts = (((S().cashflow || {})[S().site] || {}).accounts || []).filter(a => a.due).length;
     return [
       ['Vendor emails: ship notices, cancellations, declined cards', ...mail],
-      ['Room bookings from Airbnb emails', mail[0] === 'On' ? 'On' : mail[0], mail[0] === 'On' ? 'Same inbox reader as vendor emails' : mail[1], mail[2]],
+      // Wave 5 (zv294, council 11): only a store with rentals (Rental money on) reads Airbnb emails
+      A.VIEWS.stays && A.viewOn('stays') ? ['Room bookings from Airbnb emails', mail[0] === 'On' ? 'On' : mail[0], mail[0] === 'On' ? 'Same inbox reader as vendor emails' : mail[1], mail[2]] : null,
       ['Bill due dates and reminders', accts ? 'On' : 'Nothing to watch yet', accts ? accts+' account'+(accts > 1 ? 's' : '')+' with a due date' : 'Add a card or vendor on Bills', '#/bills'],
       ['Which box is whose', A.viewOn('allin') ? 'On' : 'Off', 'Matches each box to waiting special orders', '#/allin'],
       ['Shopify counts', 'Your tap', 'Changes only when you press "Add to Shopify" on a counted box', '#/allin']
@@ -231,7 +232,7 @@
 
     // runs by itself
     v.append(h('section',{class:'card glsec','aria-label':'Runs by itself'}, h('h2',null,'Runs by itself'),
-      h('ul',{class:'glauto'}, automations().map(([what, state, note, href]) => h('li',null,
+      h('ul',{class:'glauto'}, automations().filter(Boolean).map(([what, state, note, href]) => h('li',null,
         h('span',{class:'chip '+(state === 'On' ? 'calm' : /Waiting|Stopped/.test(state) ? 'amber' : 'grey')}, state),
         h('span',null, h('b',null, what), h('span',{class:'small muted'}, ' '+note), href ? [' ', h('a',{class:'small',href},'Open')] : null)))),
       h('p',{class:'small muted'}, 'The app reads and reminds. It never pays, orders, texts or changes Shopify without your tap.')));

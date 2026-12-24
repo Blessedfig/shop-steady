@@ -177,6 +177,8 @@
   // Stores that already ring sales in Shopify keep doing that until the owner picks something else.
   const kind = () => { const k = R().set.kind; return KINDS[k] ? k : 'shopify'; };
   A.registerKind = kind;
+  // Wave 5 (zv287): screens offer "Connect Shopify" only to a store that rings up in Shopify POS.
+  A.usesShopify = () => kind() === 'shopify';
   const inv = () => { const s = S(); s.inv = s.inv || {}; return (s.inv[s.site] = s.inv[s.site] || []); };
   const store = () => A.site().name;
   const who = () => { const k = S().kioskWho; return k && Date.now() - k.at < 120000 ? k.n : A.me(); };
