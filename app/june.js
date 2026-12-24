@@ -103,10 +103,11 @@
       const title = q.replace(/^\s*(do|does|did|would) (we|you|the store|y'?all) (still )?(have|carry|stock|sell|got)( any( copies of)?)?\s*/i, '').replace(/\b(is|are)\b|\b(in stock|on the shelf|any copies)\b|[?.!]+/gi, ' ').trim();
       const live = A.haveLive ? await A.haveLive(title) : null;
       const hits = live && live.length ? live : A.haveIt ? A.haveIt(title) : [], any = (live && live.length) || ((S().inv || {})[S().site] || []).length || live;
-      const acts = [...(on2('cwant') ? [['🔎 Do we have it?','#/cwant']] : []), ['A book we don\'t have','#/wantbook'], ...(on2('away') ? [['A refund or return instead?','#/away/refund']] : [])];
+      const acts = [...(on2('cwant') ? [['🔎 Do we have it?','#/cwant']] : []), ...(on2('wantbook') || A.words().isBook ? [[A.words().dontHave,'#/wantbook']] : []), ...(on2('away') ? [['A refund or return instead?','#/away/refund']] : [])];
       if (hits.length) return {t:(hits[0].live ? 'Shopify\'s stock count'+(A.haveAsOf ? A.haveAsOf(hits) : '')+' says:\n' : 'Our stock list says:\n')+hits.slice(0, 3).map(it => '• '+A.haveLine(it)).join('\n')+'\nThe list is not a live count and can be a few copies off: walk to the section and check the shelf.', acts};
-      return {t:(any && title ? 'Not in our stock list ("'+title+'").\n1. Check the shelf where it would go, once.\n2. Not there? Tap "A book we don\'t have" to see how fast it can come and take their name.'
-        : 'To see if we have a book:\n1. '+(A.REG_LOOKUP || 'Look it up on the register (search the title, check the count).')+'\n2. Check the shelf where it should be.\n3. Not here? Tap "A book we don\'t have" to see how fast it can come and take their name.'), acts}; }
+      const W = A.words(), notHere = on2('wantbook') || W.isBook ? 'Tap "'+W.dontHave+'" to see how fast it can come and take their name.' : 'Take their name and number for the owner.';
+      return {t:(any && title ? 'Not in our stock list ("'+title+'").\n1. Check the shelf where it would go, once.\n2. Not there? '+notHere
+        : 'To see if we have '+W.a+':\n1. '+(A.REG_LOOKUP || 'Look it up on the register (search the title, check the count).')+'\n2. Check the shelf where it should be.\n3. Not here? '+notHere), acts}; }
     if (/\b(this screen|what is this|what'?s this|where am i)\b/.test(s)) return screenReply(here);
     if (/\b(hours|open today|close today|when (do|are) we (open|close))\b/.test(s)) return hoursReply();
     // Round 18 (council r21): fixed intents first, then a Need a decision? answer only on a clear match; otherwise "not
@@ -169,7 +170,7 @@
     return {t:lines.join('\n'), list:hits, acts:[['I need the owner','#/needowner']]};
   }
   function customerReply(){
-    const acts = [['They want a book we don\'t have','#/jot'], ['They\'re picking up an order','#/pickup'], ['They asked for something we don\'t carry','#/custvoice']];
+    const acts = [['They want '+A.words().a+' we don\'t have','#/jot'], ['They\'re picking up an order','#/pickup'], ['They asked for something we don\'t carry','#/custvoice']];
     return {t:'Happy to help. What are they asking for?', acts:acts.filter(([, href]) => A.viewOn(href.slice(2)))};
   }
   async function askAI(q){

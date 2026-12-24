@@ -298,7 +298,9 @@
               (A.reqTitle ? A.reqTitle(t) : t.text) +
               (t.hold && t.holdUntil && A.fmtDate ? ' (hold until ' + A.fmtDate(t.holdUntil) + ')' : '') +
               (tw.length > 1 ? ' +' + (tw.length - 1) + ' more' : '') +
-              '. Same book? Tap Undo.'
+              '. Same ' +
+              (A.words ? A.words().thing : 'book') +
+              '? Tap Undo.'
             );
           })()
         : A.alsoForCustomer && A.alsoForCustomer(W()[0]).length
@@ -974,7 +976,7 @@
       type: 'text',
       maxlength: '400',
       autocomplete: 'off',
-      placeholder: 'Title, author, their name and phone',
+      placeholder: A.words().quick,
       'aria-label': 'A customer wants',
     });
     // Round 46 (zv215, council r96): the Home box lost what was typed when someone was pulled away; More room kept it
@@ -1358,7 +1360,7 @@
         holdMode ? 'Hold something we have' : 'A customer wants…',
         holdMode
           ? 'What it is, their name and phone, and when they will pick it up. It goes behind the counter with a slip.'
-          : 'Type or talk. Title, author, anything you caught. The rest can wait.',
+          : 'Type or talk. ' + A.words().caught + ' The rest can wait.',
       ),
     );
     if (A.viewOn('wantbook') && !kiosk() && !holdMode)
@@ -1374,7 +1376,7 @@
       maxlength: '400',
       autocomplete: 'off',
       'aria-label': 'What do they want',
-      placeholder: 'e.g. Abby wants I Have No Mouth and I Must Scream, Harlan Ellison',
+      placeholder: A.words().example,
       style: 'font-size:1.25rem',
     });
     const name = h('input', {
@@ -1635,7 +1637,7 @@
             'Save',
           ),
           mic,
-          A.scanner.camButton(scanned, camBox, { once: true, camText: '📷 Scan the book' }),
+          A.scanner.camButton(scanned, camBox, { once: true, camText: '📷 Scan the ' + A.words().thing }),
         ),
         ask,
         askHold,
@@ -1963,7 +1965,11 @@
       head(
         'Customers · ' + A.site().name,
         'Customer wants',
-        'Quick notes from the counter. Match each one to a title, then make it a special order or put it on the reorder list.',
+        'Quick notes from the counter. Match each one to ' +
+          (A.words().isBook ? 'a title' : 'an item') +
+          ', then make it a ' +
+          A.words().so +
+          ' or put it on the reorder list.',
       ),
     );
     v.append(h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/jot' }, '+ New quick note')));
@@ -1988,7 +1994,7 @@
         type: 'text',
         maxlength: '160',
         value: x.title || x.text,
-        'aria-label': 'Title or ISBN',
+        'aria-label': A.words().isBook ? 'Title or ISBN' : 'Item name or barcode',
       });
       const cost = h('input', {
         type: 'number',
@@ -2025,7 +2031,9 @@
           Math.round(q.m * 100) +
           '% · you make ' +
           money(q.profit) +
-          '. Your target is 40 to 50% on single books.';
+          '. Your target is 40 to 50% on single ' +
+          A.words().things +
+          '.';
       });
       title.addEventListener('input', look);
       look();
@@ -2141,7 +2149,12 @@
                   .join(' · '),
               )
             : null,
-          h('label', { class: 'f' }, 'Title or ISBN (fix it up)', title),
+          h(
+            'label',
+            { class: 'f' },
+            A.words().isBook ? 'Title or ISBN (fix it up)' : 'Item name or barcode (fix it up)',
+            title,
+          ),
           stockMsg,
           h(
             'div',
@@ -2162,19 +2175,21 @@
           h(
             'details',
             null,
-            h('summary', null, 'Special order details (cost and vendor)'),
+            h('summary', null, (A.words().isBook ? 'Special' : 'Customer') + ' order details (cost and vendor)'),
             h('div', { class: 'grid g2' }, cost, ven),
             price,
           ),
           h(
             'div',
             { class: 'row' },
-            act('Make it a special order', () => {
+            act('Make it a ' + A.words().so, () => {
               const t = title.value.trim();
-              if (!t) return toast('Add the title first');
+              if (!t) return toast('Add the ' + (A.words().isBook ? 'title' : A.words().name) + ' first');
               if (makeSpecial(x, t, +cost.value, ven.value)) {
                 A.save();
-                toast('Special order saved' + (x.name ? ' for ' + x.name : ''));
+                toast(
+                  (A.words().isBook ? 'Special order' : 'Customer order') + ' saved' + (x.name ? ' for ' + x.name : ''),
+                );
                 A.route();
               }
             }),
@@ -2182,7 +2197,7 @@
               'Add to reorder list',
               () => {
                 const t = title.value.trim();
-                if (!t) return toast('Add the title first');
+                if (!t) return toast('Add the ' + (A.words().isBook ? 'title' : A.words().name) + ' first');
                 const s = S();
                 if (!Array.isArray(s.requests)) s.requests = [];
                 s.requests.unshift({

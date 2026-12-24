@@ -106,11 +106,21 @@
       });
   }
   const settings = () => {
-    const c = C();
+    const c = C(),
+      typedWk = !shopSales && A.daySales ? A.daySales.weekly() : 0; // a usual week from the days typed on Today's sales
     return {
       bank: +c.bank || 0,
-      sales: c.sales != null && c.sales !== '' ? +c.sales : shopSales || (A.demo ? 3200 : 0),
-      salesFrom: c.sales != null && c.sales !== '' ? 'you' : shopSales ? 'shopify' : A.demo ? 'sample' : 'none',
+      sales: c.sales != null && c.sales !== '' ? +c.sales : shopSales || typedWk || (A.demo ? 3200 : 0),
+      salesFrom:
+        c.sales != null && c.sales !== ''
+          ? 'you'
+          : shopSales
+            ? 'shopify'
+            : typedWk
+              ? 'typed'
+              : A.demo
+                ? 'sample'
+                : 'none',
       restockPct: c.restockPct != null ? +c.restockPct : 55,
       payroll: c.payroll != null && c.payroll !== '' ? +c.payroll : scheduledPayroll(),
       payEvery: c.payEvery || '2weeks',
@@ -506,8 +516,13 @@
       shopify: 'From Shopify, the last 4 weeks.',
       sample: 'Sample number for the demo.',
       you: 'Your number.',
+      typed: "From the days typed on Today's sales, the last 4 weeks.",
       none: 'Connect Shopify, or type your usual week.',
     }[o.salesFrom];
+    const typeIt =
+      o.salesFrom === 'none' || o.salesFrom === 'sample'
+        ? [' ', h('a', { href: '#/sales' }, 'Type your sales instead')]
+        : null;
     const inputs = h(
       'details',
       { class: 'card' },
@@ -520,7 +535,10 @@
       h(
         'div',
         { class: 'grid' },
-        num('sales', 'Sales in a usual week, before tax ($)', o.sales, from + ' Clear the box to go back to it.'),
+        num('sales', 'Sales in a usual week, before tax ($)', o.sales, [
+          from + ' Clear the box to go back to it.',
+          typeIt,
+        ]),
         num(
           'restockPct',
           'Restocking, as a share of sales (%)',

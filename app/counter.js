@@ -16,21 +16,23 @@
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const forMe = l => (RANK[A.state().tier] || 1) >= (RANK[l.who] || 3) || !!(l.roles && l.roles[A.state().tier]);
   const learn = id => (window.SSLearnData || {})['lesson:'+id] || {};
+  // Store-type words (Dec 24): lines about books in general read in this store's words; a bookstore's stay as written
+  const ow = t => A.ownWords ? A.ownWords(t) : t;
   const STR = {strong:'Strong evidence', some:'Some evidence', thin:'Thin evidence'};
 
   function full(view, id, ls, l){
     const x = learn(l.id), course = B.learnCourse && B.learnCourse[id], c = course && A.viewOn && A.viewOn('training') ? course : null;
     const box = h('details',{class:'card learnthis', 'data-lesson':l.id},
       h('summary',null, h('span',{class:'lt-ic','aria-hidden':'true'},'🎓'),
-        h('span',{class:'lt-head'}, h('b',null,'Learn this'), h('span',{class:'small muted'}, ' · optional · '+l.min+' min'), h('span',{class:'lt-tip small'}, l.tip))));
+        h('span',{class:'lt-head'}, h('b',null,'Learn this'), h('span',{class:'small muted'}, ' · optional · '+l.min+' min'), h('span',{class:'lt-tip small'}, ow(l.tip)))));
     let drawn = false;
     // the inside is drawn on first open, so the screen stays light until someone asks
     box.addEventListener('toggle', () => { if (!box.open || drawn) return; drawn = true;
       const still = A.sitcomAt && A.sitcomAt('lesson:'+l.id, 'now'); if (still) box.append(still);
-      if (x.exec && x.exec.length) box.append(h('div',{class:'lt-part'}, h('h3',null,'Quick tips'), h('ul',{class:'small'}, x.exec.map(t => h('li',null,t)))));
+      if (x.exec && x.exec.length) box.append(h('div',{class:'lt-part'}, h('h3',null,'Quick tips'), h('ul',{class:'small'}, x.exec.map(t => h('li',null,ow(t))))));
       if (l.get && l.get.length) box.append(h('div',{class:'lt-part lt-get'}, h('h3',null,'What to get for an order'),
-        h('ol',{class:'small'}, l.get.map(([w, y]) => h('li',null, h('b',null,w), ' ', h('span',{class:'muted'}, y))))));
-      if (l.body && l.body.length) box.append(h('div',{class:'lt-part'}, h('h3',null,'Body language'), h('ul',{class:'small'}, l.body.map(t => h('li',null,t)))));
+        h('ol',{class:'small'}, l.get.map(([w, y]) => h('li',null, h('b',null,ow(w)), ' ', h('span',{class:'muted'}, ow(y)))))));
+      if (l.body && l.body.length) box.append(h('div',{class:'lt-part'}, h('h3',null,'Body language'), h('ul',{class:'small'}, l.body.map(t => h('li',null,ow(t))))));
       const ev = (l.ev || [])[0];
       if (A.researchLine) box.append(A.researchLine('lesson:'+l.id));
       else if (ev) box.append(h('p',{class:'small muted lt-ev'}, h('span',{class:'chip '+(ev[3] === 'strong' ? 'calm' : 'grey')}, STR[ev[3]] || ''), ' ', ev[0], ' ', h('a',{href:ev[2], target:'_blank', rel:'noopener'}, ev[1])));
@@ -44,7 +46,7 @@
     return box;
   }
   function mini(id, l){
-    return h('p',{class:'small muted lt-mini'}, '🎓 Learn this: ', h('a',{href:'#/lesson/'+l.id}, l.t),
+    return h('p',{class:'small muted lt-mini'}, '🎓 Learn this: ', h('a',{href:'#/lesson/'+l.id}, ow(l.t)),
       hidden()[id] ? [' · ', h('button',{class:'linkbtn small', type:'button', onclick:() => { setHidden(id, false); A.route(); }}, 'Show here')] : null);
   }
   A.learnThis = (view, id) => {

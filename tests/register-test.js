@@ -114,8 +114,21 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('staff', '#/till');
     ok(await page.locator('input[name="sales"]').inputValue() === '40.09', tag + ': drawer count-out has the cash sales already');
 
-    // manager returns all of it
+    // the sale feeds the money screens by itself: before tax, once, and a typed total for the day replaces it
+    const today = () => page.evaluate(() => { const A = SSApp, d = A.isoDay(new Date()), x = A.daySales.typed(d, A.addDays(d, 1)); return { n: x.length, net: x.length ? x[0].net : null, tax: x.length ? x[0].tax : null }; });
+    let dd = await today();
+    ok(dd.n === 1 && dd.net === 38 && dd.tax === 2.09, tag + ': the $40.09 sale counts as $38 for the books');
+    ok((await page.evaluate(() => SSApp.daySales.thisMonth())).sales === 38, tag + ': This month on Money has the $38, with no Shopify sales mixed in');
+    await go('manager', '#/money');
+    ok(/Sales rung up in this app: 1 day\./.test(await txt()), tag + ': Money says where the sales came from');
     await go('manager', '#/sales');
+    ok(/This app rang up \$40\.09/.test(await txt()), tag + ': Today\'s sales says the day is already counted');
+    await page.evaluate(() => { const S = SSApp.state(), d = SSApp.isoDay(new Date()); S.cashflow = S.cashflow || {}; const c = S.cashflow.main = S.cashflow.main || {}; c.days = { [d]: { total: 100 } }; });
+    dd = await today(); ok(dd.n === 1 && dd.net === 100, tag + ': a total typed for the same day replaces it, never adds');
+    await page.evaluate(() => { SSApp.state().cashflow.main.days = {}; SSApp.save(); });
+
+    // manager returns all of it
+    await go('manager', '#/receipts');
     let t2 = await txt();
     ok(/Money taken/.test(t2) && /\$40\.09/.test(t2) && /Receipts \(1\)/.test(t2), tag + ': Sales and returns shows the day');
     await page.locator('main details summary', { hasText: /R\d{6}-\d{4}/ }).first().click();
@@ -124,6 +137,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.getByRole('button', { name: 'Record the return' }).click(); await page.waitForTimeout(200);
     ok(await have() === before, tag + ': returned novels are back on the shelf count');
     t2 = await txt(); ok(/Refunds\s*\$40\.09/.test(t2), tag + ': the day shows the refund');
+    dd = await today(); ok(dd.n === 1 && dd.net === 0 && dd.tax === 0, tag + ': a sale fully returned leaves $0 sales and $0 tax');
     if (OUT && tag === 'desktop') await page.screenshot({ path: path.join(OUT, 'register-3-sales-desktop.png'), fullPage: true });
 
     // back to Shopify

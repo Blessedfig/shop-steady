@@ -31,11 +31,14 @@
 
     if (i === 0){
       let type = here.type;
-      const name = h('input',{type:'text',maxlength:'60',value:!here.named || (/Blessed Fig|Upstairs stays/.test(here.name) && !A.demo) ? '' : here.name,placeholder:'Main Street Books','aria-label':'Business name'});
+      // Store-type words (Dec 24): the example name fits the kind picked ("Main Street Books" only for a bookstore)
+      const phFor = id => { const t = D.BUSINESS_TYPES[id] || {}, p = (t.words || {}).place || 'shop';
+        return t.base === 'bookstore' || id === 'bookstore' ? 'Main Street Books' : 'Main Street ' + p.charAt(0).toUpperCase() + p.slice(1); };
+      const name = h('input',{type:'text',maxlength:'60',value:!here.named || (/Blessed Fig|Upstairs stays/.test(here.name) && !A.demo) ? '' : here.name,placeholder:phFor(type),'aria-label':'Business name'});
       // What do you run? Grouped by family (biztypes-data.js), with an honest tag on kinds still in their starter version.
       const fams = (D.BIZ && D.BIZ.FAMILIES) || [['', '']];
       const pick = h('div',{class:'bizpick',role:'radiogroup','aria-label':'What do you run?'});
-      const typeBtn = (id, t) => { const b = h('button',{type:'button',class:'qstype',role:'radio','aria-checked':String(id === type),onclick:() => { type = id; pick.querySelectorAll('.qstype').forEach(x => x.setAttribute('aria-checked', String(x === b))); }},
+      const typeBtn = (id, t) => { const b = h('button',{type:'button',class:'qstype',role:'radio','aria-checked':String(id === type),onclick:() => { type = id; name.placeholder = phFor(id); pick.querySelectorAll('.qstype').forEach(x => x.setAttribute('aria-checked', String(x === b))); }},
           h('span',{class:'ic','aria-hidden':'true'}, t.ic || TYPE_ICON[id] || '🏪'), t.name, t.depth === 'starter' ? h('span',{class:'small muted'},'Starter version') : null); return b; };
       fams.forEach(([f, label]) => { const ids = Object.keys(D.BUSINESS_TYPES).filter(id => (D.BUSINESS_TYPES[id].fam || '') === f); if (!ids.length) return;
         pick.append(h('h3',{class:'bizfam'}, label), h('div',{class:'qstypes'}, ids.map(id => typeBtn(id, D.BUSINESS_TYPES[id])))); });
