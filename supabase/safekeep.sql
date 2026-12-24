@@ -10,7 +10,8 @@
 --      core tables can't be emptied (TRUNCATE), not even with the server key or from the SQL Editor by accident.
 --      On purpose, in the SQL Editor:  select set_config('stube.allow_delete', 'on', false);  then do it.
 --   3. Longer undo: the newest 15 copies of each area as before, plus the last copy of each day for 14 days, plus any
---      copy that a big removal replaced (kept 60 days), so a wipe found days later can still be undone.
+--      copy that a big removal replaced (kept 60 days), so a wipe found days later can still be undone. Also for 60 days
+--      the first copy replaced each day and each person's last copy, so many junk saves can't push out the last good one.
 --   4. backup_runs: the nightly backup job records each run here, so the app can say when the last good backup was.
 --   5. safekeep_status(): what of the above is on, and the last backup (owner only, shown on Sign-in safety).
 
@@ -169,15 +170,24 @@ begin
     big := length(old.data::text) > 4000 and length(new.data::text) < length(old.data::text) / 2;
     insert into public.app_docs_history (key, version, data, saved_at, saved_by, replaced_by, pinned)
     values (old.key, old.version, old.data, old.updated_at, old.updated_by, public.actor(), big);
-    -- keep: the newest 15; the last copy of each of the past 14 days; big-removal copies for 60 days
     perform set_config('stube.allow_delete', 'on', true);
-    delete from public.app_docs_history h
-     where h.key = old.key
-       and h.id not in (select id from public.app_docs_history where key = old.key order by id desc limit 15)
-       and not (h.pinned and h.replaced_at > now() - interval '60 days')
-       and not (h.replaced_at > now() - interval '14 days'
-                and h.id = (select max(x.id) from public.app_docs_history x
-                             where x.key = h.key and x.replaced_at::date = h.replaced_at::date));
+    -- keep: the newest 15; for 14 days the first and the last copy replaced each day; big-removal copies for 60 days.
+    -- And so nobody can push the good copies out by saving junk over and over (Dec 24 2026): for 60 days the first copy
+    -- replaced each day and the last copy each person made. Those older than 14 days go, oldest first, once an area's
+    -- copies take more than 25 MB; the last copy made by someone other than whoever is saving now always stays.
+    with h as (select id, saved_by, replaced_at, pinned, pg_column_size(data)::bigint sz,
+                      row_number() over (order by id desc) nth,
+                      row_number() over (partition by replaced_at::date order by id) first_day,
+                      row_number() over (partition by replaced_at::date order by id desc) last_day,
+                      row_number() over (partition by coalesce(saved_by, '') order by id desc) by_person
+                 from public.app_docs_history where key = old.key),
+         k as (select h.*, nth <= 15 or (pinned and replaced_at > now() - interval '60 days')
+                      or (replaced_at > now() - interval '14 days' and (first_day = 1 or last_day = 1 or by_person = 1))
+                      or id = (select max(x.id) from h x where x.saved_by is distinct from new.updated_by and x.replaced_at > now() - interval '60 days') must,
+                      replaced_at > now() - interval '60 days' and (first_day = 1 or by_person = 1) nice from h),
+         z as (select id, must, nice, sum(sz) over (order by must desc, id desc) total from k where must or nice)
+    delete from public.app_docs_history d
+     where d.key = old.key and not exists (select 1 from z where z.id = d.id and (z.must or z.total <= 25000000));
     perform set_config('stube.allow_delete', was, true);
   end if;
   return new;
