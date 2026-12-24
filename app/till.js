@@ -2396,6 +2396,55 @@
       ),
     );
   }
+  // The cash a late-counted day should have held: the float plus that day's cash sales, if someone typed them on
+  // Today's sales. Not known without them: say so instead of guessing.
+  function lateWant(d, amt) {
+    const x = A.daySales && A.daySales.typed(d, A.addDays(d, 1), S().site).find(e => e.cash != null);
+    if (!x) return {};
+    const want = r2((T().float || 0) + +x.cash);
+    return { want, cash: +x.cash, diff: r2(amt - want) };
+  }
+  function lateItem(f, allow) {
+    return h(
+      'div',
+      { class: 'item lateitem' },
+      h(
+        'b',
+        null,
+        String(f.by).replace(/ \(sample\)$/, '') + ' · ',
+        h('span', { class: 'chip' }, 'late'),
+        ' ',
+        f.diff != null ? offChip(f, allow) : null,
+      ),
+      h(
+        'span',
+        { class: 'small' },
+        'Late count ' +
+          money(f.amt) +
+          ' (' +
+          f.why +
+          ') · added ' +
+          A.fmtTime(f.at) +
+          (f.want != null
+            ? ' · should be ' +
+              money(f.want) +
+              ' (float ' +
+              money(T().float || 0) +
+              ' + cash sales ' +
+              money(f.cash) +
+              ')'
+            : ''),
+      ),
+      f.want != null
+        ? null
+        : h(
+            'p',
+            { class: 'small muted' },
+            'Over or short: not known. No cash sales were typed for that day. ',
+            A.viewOn('sales') ? h('a', { href: '#/sales' }, "Type them on Today's sales") : null,
+          ),
+    );
+  }
   function drawerLog(v) {
     v.append(
       head(
@@ -2411,9 +2460,33 @@
     seedDemo();
     const st = T(),
       all = st.sessions.filter(x => x.closeAt).reverse(),
-      people = [...new Set(all.map(x => x.who))].sort(),
+      // Wave 4 (zv281, zv283): late counts for a day with no count show here too, with the expected cash if known.
+      lates = Object.keys(st.missFix || {})
+        .sort()
+        .reverse()
+        .flatMap(d =>
+          fixesFor(d)
+            .filter(f => f.kind === 'late')
+            .map(f => Object.assign({ d }, f, lateWant(d, f.amt))),
+        ),
+      // The picker lists everyone who counted and the team here, so "Pick a person" has people to pick.
+      people = [
+        ...new Set(
+          all
+            .map(x => x.who)
+            .concat(lates.map(f => f.by))
+            .concat(
+              teamHere()
+                .filter(p => !p.left)
+                .map(p => p.n),
+            ),
+        ),
+      ]
+        .filter(Boolean)
+        .sort(),
       who = A.param() && people.includes(A.param()) ? A.param() : '',
-      list = all.filter(x => !who || x.who === who).slice(0, 60);
+      list = all.filter(x => !who || x.who === who).slice(0, 60),
+      lateList = lates.filter(f => !who || f.by === who);
     const pick = h(
       'select',
       {
@@ -2424,34 +2497,56 @@
       h('option', { value: '' }, 'Everyone'),
       people.map(n => h('option', { value: n, selected: n === who || null }, n)),
     );
-    const tot = list.reduce((a, x) => a + (x.diff || 0), 0),
-      offN = list.filter(x => Math.abs(x.diff || 0) > st.allow).length;
+    const known = lateList.filter(f => f.diff != null),
+      tot = list.reduce((a, x) => a + (x.diff || 0), 0) + known.reduce((a, f) => a + f.diff, 0),
+      offN = list.concat(known).filter(x => Math.abs(x.diff || 0) > st.allow).length,
+      n = list.length + lateList.length;
     v.append(
       h(
         'div',
         { class: 'card' },
         h('label', { class: 'f' }, 'Show', pick),
-        list.length
+        n
           ? h(
               'p',
               { class: 'small drawersum' },
-              list.length + ' shift' + (list.length > 1 ? 's' : '') + ' · net ',
+              list.length || !lateList.length ? list.length + ' shift' + (list.length === 1 ? '' : 's') + ' · ' : '',
+              lateList.length ? lateList.length + ' late count' + (lateList.length > 1 ? 's' : '') + ' · ' : '',
+              'net ',
               h('b', null, Math.abs(tot) < 0.005 ? 'even' : money(Math.abs(tot)) + (tot > 0 ? ' over' : ' short')),
               offN ? ' · ' + offN + ' past the ' + money(st.allow) + ' limit' : '',
             )
-          : h('p', { class: 'muted' }, 'No drawer counted out yet. Each count-out on Cash drawer shows here.'),
+          : h(
+              'p',
+              { class: 'muted' },
+              who
+                ? 'No drawer counts by ' + who + ' yet.'
+                : 'No drawer counted out yet. Each count-out on Cash drawer shows here.',
+            ),
       ),
     );
     const miss = missedCard();
     if (miss) v.append(miss);
     let day = '';
     const box = h('div', { class: 'card drawerlog' });
-    list.forEach(x => {
-      const d = x.closeAt.slice(0, 10);
+    const dayHead = d => {
       if (d !== day) {
         day = d;
         box.append(h('h3', null, A.fmtDate(d)));
       }
+    };
+    const lateQ = lateList.slice();
+    const lateUpTo = d => {
+      while (lateQ.length && lateQ[0].d >= d) {
+        const f = lateQ.shift();
+        dayHead(f.d);
+        box.append(lateItem(f, st.allow));
+      }
+    };
+    list.forEach(x => {
+      const d = x.closeAt.slice(0, 10);
+      lateUpTo(d);
+      dayHead(d);
       const fx = fixesOf(x);
       box.append(
         h(
@@ -2516,7 +2611,8 @@
         ),
       );
     });
-    if (list.length) v.append(box);
+    lateUpTo('');
+    if (n) v.append(box);
     v.append(
       h(
         'p',
@@ -2609,7 +2705,9 @@
   function missedCard() {
     const list = missedCounts(),
       st = T(),
+      // late counts sit in the list below with the shifts (wave 4); here only the reasons
       done = Object.keys(st.missFix || {})
+        .filter(d => fixesFor(d).some(f => f.kind !== 'late'))
         .sort()
         .reverse()
         .slice(0, 14);
@@ -2617,7 +2715,7 @@
     return h(
       'div',
       { class: 'card missedcounts' },
-      h('h2', null, list.length ? 'Days with no drawer count' : 'Late counts and reasons'),
+      h('h2', null, list.length ? 'Days with no drawer count' : 'Reasons for days with no count'),
       list.length
         ? h('p', { class: 'small' }, 'Someone worked, but nobody counted the drawer. Fix each day one of two ways:')
         : null,
@@ -2636,21 +2734,21 @@
             'ul',
             { class: 'small muted missdone' },
             done.map(d =>
-              fixesFor(d).map(f =>
-                h(
-                  'li',
-                  null,
-                  dayName(d) +
-                    ': ' +
-                    (f.kind === 'late' ? 'late count ' + money(f.amt) + ' (' + f.why + ')' : 'reason: ' + f.why) +
-                    ' · by ' +
-                    String(f.by).replace(/ \(sample\)$/, '') +
-                    ', ' +
-                    A.fmtDate(f.at.slice(0, 10)) +
-                    ' ' +
-                    A.fmtTime(f.at),
+              fixesFor(d)
+                .filter(f => f.kind !== 'late')
+                .map(f =>
+                  h(
+                    'li',
+                    null,
+                    dayName(d) +
+                      ': ' +
+                      (f.kind === 'late' ? 'late count ' + money(f.amt) + ' (' + f.why + ')' : 'reason: ' + f.why) +
+                      ' · by ' +
+                      String(f.by).replace(/ \(sample\)$/, '') +
+                      ', ' +
+                      A.fmtTime(f.at),
+                  ),
                 ),
-              ),
             ),
           )
         : null,

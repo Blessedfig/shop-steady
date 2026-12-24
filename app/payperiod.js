@@ -52,6 +52,8 @@
       freq: f,
       anchor: ['weekly', 'biweekly'].includes(f) ? sunday(x.anchor) : x.anchor,
       lag: Math.max(0, Math.min(31, +x.lag || 0)),
+      by: A.me ? A.me() : '',
+      at: today(),
     };
     delete s.payPer;
     A.save();
@@ -108,7 +110,10 @@
     const byWeek = weeks.map(wk => T.weekHours(site(), wk));
     const inRange = d => d >= from && d <= to;
     const punches = ((X().punches || {})[site()] || []).filter(p => inRange(T.dayOf(p.in)));
-    const outs = ((X().sched || {})[site()] || []).filter(s => s.out && s.out.who && inRange(s.date));
+    // Wave 4 (zv281): out sick and time off from both places (Timesheets' list and shifts marked out), once each,
+    // and paid sick or time off hours added to pay the way Timesheets does.
+    const outs = T.awayIn ? [].concat(...weeks.map(wk => T.awayIn(wk))) : [];
+    const lastOf = p => (typeof p.left === 'string' && p.left) || p.leaving || '';
     const rows = team()
       .filter(p => p.tier !== 'owner')
       .map(p => {
@@ -123,26 +128,42 @@
           pay += x.pay;
         });
         const mine = punches.filter(pu => T.whoOf(site(), pu) === p.n);
+        const out = outs.filter(o => o.who === p.n),
+          off = out.reduce((t, o) => t + (+o.hours || 0), 0);
+        pay += off * rate;
         return {
           p,
           rate,
           reg,
           ot,
+          off,
+          last: lastOf(p),
           pay: Math.round(pay * 100) / 100,
           fixed: mine.filter(pu => pu.edits && pu.edits.length).sort((a, b) => a.in.localeCompare(b.in)),
           open: mine.filter(pu => !pu.out),
-          out: outs.filter(s => s.out.who === p.n).sort((a, b) => a.date.localeCompare(b.date)),
+          out,
         };
       })
-      .filter(r => r.reg || r.ot || r.out.length || r.fixed.length || !(r.p.left || r.p.leaving));
+      // Someone who left stays through the period with their last day, so their last hours get paid (wave 4, zv286).
+      .filter(
+        r =>
+          r.reg ||
+          r.ot ||
+          r.out.length ||
+          r.fixed.length ||
+          !(r.p.left || r.p.leaving) ||
+          (r.last && r.last >= per.start),
+      );
     return { rows, from, to, total: Math.round(rows.reduce((t, r) => t + r.pay, 0) * 100) / 100 };
   }
-  const outText = s =>
-    (s.out.why === 'sick' ? 'Out sick' : 'Off') +
+  const WHY = { sick: 'Out sick', off: 'Time off', other: 'Out' };
+  const outText = o =>
+    (WHY[o.why] || 'Out') +
     ' ' +
-    short(s.date) +
-    (s.start && s.end ? ' (shift ' + tShort(s.start) + ' to ' + tShort(s.end) + ')' : '') +
-    (s.out.why && s.out.why !== 'sick' ? ': ' + s.out.why : '');
+    short(o.date) +
+    (o.start && o.end ? ' (shift ' + tShort(o.start) + ' to ' + tShort(o.end) + ')' : '') +
+    (o.hours ? ', ' + hrs(o.hours * 60) + ' paid h' : '') +
+    (o.why && !WHY[o.why] ? ': ' + o.why : '');
   const fixLines = pu => (window.SSShifts.fixText ? window.SSShifts.fixText(pu) : []);
 
   // ---------- the pay schedule form ----------
@@ -202,6 +223,90 @@
     );
   };
 
+  // Wave 4 (zv281): a manager who set the schedule is told so, and who changes it now.
+  const setByLine = st => {
+    const by = String(st.by || '').replace(/ \(sample\)$/, ''),
+      me = A.me ? String(A.me()).replace(/ \(sample\)$/, '') : '',
+      on = st.at ? ' on ' + A.fmtDate(st.at) : '';
+    return (by ? 'Set by ' + (by === me ? 'you' : by) + on + '. ' : '') + 'To change it, ask the owner.';
+  };
+
+  // ---------- final pay for someone who left (wave 4, zv286; council r122 item 19) ----------
+  // The leaving checklist's "Final pay and their file" opens this: last day, hours not paid yet, pay before taxes.
+  function finalCard(name) {
+    const p = team().find(x => x.n === name || x.n.replace(/ \(sample\)$/, '') === name);
+    if (!p) return h('div', { class: 'card' }, h('p', null, 'Nobody called ' + name + ' on the team here.'));
+    const last = (typeof p.left === 'string' && p.left) || p.leaving || today();
+    // every period up to their last day whose payday is today or later: those hours are not paid yet
+    const pers = [];
+    for (let per = periodOf(last), i = 0; i < 4; per = periodOf(addDays(per.start, -1)), i++) {
+      if (payday(per) < today()) break;
+      if (per.start <= last) pers.unshift(per);
+    }
+    const lines = pers.map(per => {
+      const r = figure(per).rows.find(x => x.p === p) || { reg: 0, ot: 0, off: 0, pay: 0 };
+      return { per, r };
+    });
+    const tot = Math.round(lines.reduce((t, x) => t + x.r.pay, 0) * 100) / 100,
+      hTot = lines.reduce((t, x) => t + x.r.reg + x.r.ot, 0);
+    return h(
+      'div',
+      { class: 'card finalpay' },
+      h('h2', null, 'Final pay: ' + p.n.replace(/ \(sample\)$/, '')),
+      h('p', null, h('b', null, 'Last day: '), p.left || p.leaving ? A.fmtDate(last) : 'not set yet (mark it on Team)'),
+      lines.length
+        ? h(
+            'ul',
+            null,
+            lines.map(({ per, r }) =>
+              h(
+                'li',
+                null,
+                short(per.start) +
+                  ' to ' +
+                  short(per.end) +
+                  ' (payday ' +
+                  short(payday(per)) +
+                  '): ' +
+                  hrs(r.reg + r.ot) +
+                  ' h' +
+                  (r.ot ? ' (' + hrs(r.ot) + ' h overtime)' : '') +
+                  (r.off ? ' + ' + hrs(r.off * 60) + ' paid sick or off h' : '') +
+                  ', ' +
+                  money(r.pay),
+              ),
+            ),
+          )
+        : h('p', { class: 'small' }, 'Their last pay period has been paid already.'),
+      h(
+        'p',
+        null,
+        h('b', null, 'Not paid yet: ' + hrs(hTot) + ' h, about ' + money(tot)),
+        h('span', { class: 'small muted' }, ' before taxes.'),
+      ),
+      h(
+        'ol',
+        { class: 'small' },
+        h('li', null, 'Check their hours above. Fix any wrong time on Timesheets first.'),
+        h('li', null, 'Pay them with the next regular payroll, or sooner if the rule says so.'),
+        h('li', null, 'Keep their file: hire papers, pay records and time sheets. Keep pay records at least 3 years.'),
+      ),
+      h(
+        'p',
+        { class: 'small' },
+        h('span', { class: 'chip amber' }, 'Starter: owner to confirm'),
+        ' When final pay is due depends on the state. Wisconsin: by the next regular payday. Check your state’s rule before payday.',
+      ),
+      isOwner()
+        ? h('p', { class: 'small' }, 'Then send it from ', h('a', { href: '#/payroll' }, 'Payroll'), '.')
+        : h(
+            'p',
+            { class: 'small muted' },
+            'Payroll is the owner’s screen. Give this to the owner, or to whoever runs payroll.',
+          ),
+    );
+  }
+
   // ---------- the screen ----------
   let shown = null; // the period you browse to, kept only while you stay (like Timesheets)
   window.addEventListener('hashchange', () => {
@@ -239,7 +344,11 @@
           { class: 'card' },
           h('h2', null, 'First, the pay schedule'),
           h('p', null, 'How often does the store pay? Pick it once. Timesheets and Payroll use the same one.'),
-          h('p', { class: 'small muted' }, 'Not sure? Ask the owner. They can change it later.'),
+          h(
+            'p',
+            { class: 'small muted' },
+            isOwner() ? 'You can change it later, at the bottom of this screen.' : 'Not sure? Ask the owner first.',
+          ),
           schedForm(),
         ),
       );
@@ -247,6 +356,8 @@
     }
     const ready = window.SSShifts ? window.SSShifts.ensure() : Promise.resolve();
     ready.then(() => {
+      const fin = /^final:/.test((A.param && A.param()) || '') ? A.param().slice(6) : '';
+      if (fin) box.append(finalCard(fin));
       const per = shown || duePeriod(),
         pd = payday(per),
         due = duePeriod(),
@@ -291,7 +402,7 @@
         ),
       );
       const any = f.rows.some(r => r.reg || r.ot);
-      if (!any && per.end < today())
+      if (!any && per.start <= today())
         box.append(
           h(
             'div',
@@ -299,8 +410,8 @@
             h(
               'p',
               null,
-              h('b', null, 'No hours on the time clock for ' + short(per.start) + ' to ' + short(per.end) + '. '),
-              'Did someone forget to clock in? Add the missing times on ',
+              h('b', null, 'No clock-ins in ' + short(per.start) + ' to ' + short(per.end) + '. '),
+              'Was the time clock in use then? If someone forgot to clock in, add the missing times on ',
               h('a', { href: '#/timesheets' }, 'Timesheets'),
               ', or ask them to send a time fix.',
             ),
@@ -328,7 +439,27 @@
           h(
             'tr',
             null,
-            h('td', null, r.p.n),
+            h(
+              'td',
+              null,
+              r.p.n,
+              r.out.length
+                ? h(
+                    'div',
+                    { class: 'small muted' },
+                    r.out.map(o => (WHY[o.why] || 'Out') + ' ' + short(o.date)).join(', ') +
+                      (r.off ? ' · ' + hrs(r.off * 60) + ' paid h' : ''),
+                  )
+                : null,
+              r.last
+                ? h(
+                    'div',
+                    { class: 'small muted' },
+                    'Last day ' + short(r.last) + ' · ',
+                    h('a', { href: '#/payperiod/final:' + encodeURIComponent(r.p.n) }, 'Final pay'),
+                  )
+                : null,
+            ),
             h('td', null, hrs(r.reg) + ' h'),
             h('td', null, r.ot ? h('span', { class: 'chip amber' }, hrs(r.ot) + ' h') : '0'),
             h('td', null, money(r.rate)),
@@ -348,6 +479,7 @@
               'Name',
               'Regular hours',
               'Overtime hours',
+              'Paid sick or time off hours',
               'Rate',
               'Gross pay',
               'Out sick or off',
@@ -360,6 +492,7 @@
               r.p.n,
               hrs(r.reg),
               hrs(r.ot),
+              hrs(r.off * 60),
               r.rate.toFixed(2),
               r.pay.toFixed(2),
               r.out.map(outText).join('; '),
@@ -449,7 +582,7 @@
               'Pay is before taxes; the payroll service takes out taxes.',
           ),
           h('p', { class: 'small' }, h('b', null, 'Pay schedule: '), schedLine()),
-          isOwner() ? schedForm() : h('p', { class: 'small muted' }, 'Only the owner can change the pay schedule.'),
+          isOwner() ? schedForm() : h('p', { class: 'small muted' }, setByLine(sc)),
         ),
       );
     });

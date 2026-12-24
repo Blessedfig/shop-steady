@@ -125,7 +125,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(mf['2026-12-21'][0].kind === 'reason' && mf['2026-12-21'][0].by && mf['2026-12-21'][0].at, 'reason kept with who and when');
   ok((await missed()).length === 0, 'both days are off the alert');
   await page.reload(); await ready(); await go('#/drawerlog');
-  ok(await page.locator('main .missdone li').count() === 2 && !(await page.locator('main .missday').count()), 'after a reload: both shown as fixed, none missing');
+  ok(await page.locator('main .missdone li').count() === 1 && await page.locator('main .drawerlog .lateitem').count() === 1 && !(await page.locator('main .missday').count()), 'after a reload: both shown as fixed (the late count in the list, wave 4), none missing');
   await go('#/home');
   ok(!/no drawer count/.test(await page.locator('main').innerText()), 'Today alert is gone');
 
