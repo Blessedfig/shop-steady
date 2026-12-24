@@ -2100,6 +2100,10 @@
     );
   }
   function save(d, o, opts, status) {
+    // Dec 23 2026 counter lesson: a book was OK'd to order with no name on it, and an earlier one arrived rung up under a
+    // nickname, so nobody knew who it was for. An order needs a name; a decline doesn't.
+    if (status !== 'declined' && !String(d.name || '').trim())
+      return toast("Add their name first (back on step 1), so we know who it's for when it comes in.");
     const price = +d.price || +d.list || 0;
     const x = {
       id: uid(),
