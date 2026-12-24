@@ -585,7 +585,23 @@
       out.days[d] = x;
       if (at(r, c.netc) != null) (out.netSales = out.netSales || {})[d] = at(r, c.netc);
     });
+    // zv288 #2: a total with no sales tax anywhere may still have tax in it (a "Sales" or "Net Sales" column does not)
+    const ds = Object.values(out.days);
+    out.askTax = !!ds.length && !ds.some(x => x.tax) && c.netc < 0 && !(c.total < 0 && c.gross >= 0);
     return out;
+  }
+  // The store's sales tax rate: the one set for Ring up a sale, else the one on "Can I pay my bills?", else 5.5%.
+  function storeTaxPct(site) {
+    const r = ((((S().register || {}).sites || {})[site] || {}).set || {}).tax,
+      c = ((S().cashflow || {})[site] || {}).taxPct;
+    return r != null && r !== '' && isFinite(+r) ? +r : c != null && isFinite(+c) ? +c : 5.5;
+  }
+  // Takes the sales tax out of each day's total at the store's rate (the answer is kept per store: box(site).importTax).
+  function taxOut(p, pct) {
+    Object.values(p.days).forEach(x => {
+      if (!x.tax) x.tax = r2((((x.total || 0) - (x.refunds || 0)) * pct) / (100 + pct));
+    });
+    return p;
   }
   function importCard(open) {
     const ta = h('textarea', {
@@ -612,7 +628,10 @@
       ready = null;
       pv.replaceChildren();
       const p = parse(ta.value),
-        ds = Object.keys(p.days).sort();
+        ds = Object.keys(p.days).sort(),
+        site = S().site,
+        ask = (box(site).importTax = box(site).importTax || {}),
+        pct = ask.pct != null ? +ask.pct : storeTaxPct(site);
       if (!ta.value.trim()) return;
       if (!ds.length)
         return pv.replaceChildren(
@@ -625,10 +644,73 @@
       const sh = await shopDays(ds[0], addDays(ds[ds.length - 1], 1)),
         have = daysOf(S().site);
       if (me !== turn) return;
+      const paid = r2(ds.filter(d => !sh.days.has(d)).reduce((a, d) => a + net(p.days[d]), 0));
+      if (p.askTax && ask.inc) taxOut(p, pct);
       const keep = ds.filter(d => !sh.days.has(d)),
         again = keep.filter(d => have[d]),
         skipped = ds.length - keep.length,
         total = r2(keep.reduce((a, d) => a + net(p.days[d]), 0));
+      // Asked once per store, then remembered (and can be changed here): do these totals have sales tax in them?
+      const pick = inc => () => {
+        ask.inc = inc;
+        A.save();
+        show();
+      };
+      const rateBox = h('input', {
+        type: 'number',
+        step: '0.1',
+        min: '0',
+        max: '20',
+        value: String(pct),
+        'aria-label': 'Sales tax rate (%)',
+        style: 'width:5rem',
+        onchange: e => {
+          const n = +e.target.value;
+          if (!(n >= 0 && n <= 20)) return toast('Type the rate as a percent, like 5.5');
+          ask.pct = n;
+          A.save();
+          show();
+        },
+      });
+      const taxAsk = p.askTax
+        ? h(
+            'div',
+            { class: 'taxask' },
+            h('p', { class: 'small' }, h('b', null, 'Do these totals include sales tax?'), ' There is no tax column.'),
+            h(
+              'div',
+              { class: 'row' },
+              h(
+                'button',
+                { type: 'button', class: 'btn sm' + (ask.inc === true ? '' : ' ghost'), onclick: pick(true) },
+                'Yes, take it out',
+              ),
+              h(
+                'button',
+                { type: 'button', class: 'btn sm' + (ask.inc === false ? '' : ' ghost'), onclick: pick(false) },
+                'No, sales only',
+              ),
+            ),
+            ask.inc
+              ? h(
+                  'p',
+                  { class: 'small' },
+                  h('label', null, 'Rate (%) ', rateBox),
+                  ' ' +
+                    money(paid) +
+                    ' ÷ ' +
+                    String(Math.round((1 + pct / 100) * 10000) / 10000) +
+                    ' = ' +
+                    money(total) +
+                    ' for the books, and ' +
+                    money(r2(paid - total)) +
+                    " sales tax (the state's money).",
+                )
+              : ask.inc === false
+                ? h('p', { class: 'small muted' }, 'The totals count as sales, with no tax taken out.')
+                : null,
+          )
+        : null;
       const clean = !again.length && !skipped && !p.twice;
       const sq =
         p.netSales && keep.every(d => p.netSales[d] != null) ? r2(keep.reduce((a, d) => a + p.netSales[d], 0)) : null;
@@ -650,6 +732,7 @@
             ' ' + A.fmtDate(ds[0]) + (ds.length > 1 ? ' to ' + A.fmtDate(ds[ds.length - 1]) : '') + '.',
           ),
           p.used ? h('p', { class: 'small muted' }, p.used) : null,
+          taxAsk,
           sq != null && keep.length
             ? h(
                 'p',
@@ -677,7 +760,7 @@
           p.bad
             ? h('p', { class: 'small muted' }, plural(p.bad, 'line') + ' had no date or total and are skipped.')
             : null,
-          keep.length
+          keep.length && !(p.askTax && ask.inc == null)
             ? h('button', { class: 'btn', type: 'button', onclick: save }, 'Save ' + plural(keep.length, 'day'))
             : null,
         ].filter(Boolean),

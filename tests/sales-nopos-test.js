@@ -166,7 +166,10 @@ const done = () => {
   t = await txt();
   ok(/1 day already in\. Saving asks before it replaces them/.test(t) && /came twice in the paste/.test(t) && !/nothing doubled/.test(t), 'a day already in and a doubled date are named, not hidden');
   const before = dialogs;
-  await page.click('main .importpv button');
+  // wave 5 (zv288): no tax column, so it asks first whether the totals have sales tax in them
+  await page.click('main .importpv button:has-text("No, sales only")');
+  await page.waitForTimeout(300);
+  await page.click('main .importpv button:has-text("Save")');
   await page.waitForTimeout(500);
   d = await days();
   ok(dialogs === before + 1 && d['2026-12-24'].total === 610 && d['2026-12-21'].total === 1000, 'saving asked once, then replaced the day');
