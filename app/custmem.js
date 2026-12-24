@@ -316,7 +316,7 @@
       const nm = (r.name || [r.first_name, r.last_name].filter(Boolean).join(' ') || '').trim(); if (!nm && !r.email) return;
       let c = list.find(x => peek(x.id).shopId === r.id)
         || (r.email && list.find(x => x.email && norm(x.email) === norm(r.email)))
-        || (last10(r.phone).length === 10 && list.find(x => last10(x.phone) === last10(r.phone)))
+        || (last10(r.phone).length === 10 && list.find(x => last10(x.phone) === last10(r.phone) && !(peek(x.id).shopId && peek(x.id).shopId !== r.id) && (!nm || !x.n || norm(x.n).split(' ')[0] === norm(nm).split(' ')[0]))) // a family can share a phone
         || (nm && nameCount[norm(nm)] === 1 && list.find(x => norm(x.n) === norm(nm) && !peek(x.id).shopId)) || null;
       if (!c){ if (!(+r.orders > 0) && !(r.tags||[]).length) return; // skip empty sign-ups; they come in once they buy
         c = {id:uid(), n:nm || r.email, email:r.email || '', phone:r.phone || '', bday:'', likes:'', consent:false, notes:'', orders:[], since:String(r.created_at||'').slice(0, 10) || today(), from:'shopify'}; list.push(c); added++; }

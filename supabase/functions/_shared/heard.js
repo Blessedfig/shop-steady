@@ -147,7 +147,7 @@ const H = (() => { const window = undefined; const module = {exports:{}}; const 
     },
     theft: {
       t: 'Stealing, or being told to do something wrong',
-      re: /\b(steal(s|ing)?|stole|embezzl\w*|skimming|fraud\w*|told me to lie|asked me to lie|fake (the )?(numbers|receipts?|records?))\b/i,
+      re: /\b((takes?|took|taking|pocket(s|ed|ing)?|put(s|ting)?) (\w+ )?(money|cash|twenties|a twenty|bills?|books|merchandise|stuff|product) (from|out of|in|home|without)|pocket(s|ed|ing) (the )?(cash|money|sales?)|(not|without|isn'?t|doesn'?t|never) (ringing|ring|rings) up (her|his|their) \w+|(not|without|isn'?t|never) (ringing|ring|rings) (it|them|things|sales|stuff|people|customers|friends)( up)?|(changes?|changed|changing) (the )?(numbers|counts?|books|records|receipts?)|(told|asked|made) (me|us) (to )?(lie|sign|void|not (tell|say|report)|cover|fake|delete)|(fake|phony) (refunds?|returns?|voids?|discounts?)|refund(s|ed|ing)? (to )?(his|her|their) own card|steal(s|ing)?|stole|embezzl\w*|skimming|fraud\w*|told me to lie|asked me to lie|fake (the )?(numbers|receipts?|records?))\b/i,
     },
     self: {
       t: 'You, right now',

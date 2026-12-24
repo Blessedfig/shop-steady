@@ -30,6 +30,9 @@ begin
   if public.my_role() is distinct from 'owner' then raise exception 'Only the owner can change who has access'; end if;
   if lower(trim(p_email)) = lower(coalesce(auth.jwt() ->> 'email','')) then raise exception 'You cannot remove yourself'; end if;
   delete from public.desk_members where email = lower(trim(p_email));
+  -- sign their devices out for good, and stop their alerts, so adding the same email again doesn't let a lost device back in
+  begin delete from auth.sessions s using auth.users u where u.id = s.user_id and lower(u.email) = lower(trim(p_email)); exception when others then null; end;
+  begin delete from public.push_subs where email = lower(trim(p_email)); exception when others then null; end;
 end $$;
 revoke all on function public.set_member(text,text,text), public.remove_member(text) from public, anon;
 grant execute on function public.set_member(text,text,text), public.remove_member(text) to authenticated;

@@ -69,7 +69,7 @@
   const inPay = rec => !!(S().payroll && (S().payroll.bonuses || []).some(b => b.src === 'quest:'+rec.id));
   const toPay = () => isOwner() ? done().filter(x => x.status === 'ok' && x.bonus > 0 && !x.bonusSkip && !inPay(x)) : [];
   const first = s => String(s || '').toLowerCase().split(/[ @(]/)[0];
-  const matchPerson = who => team().find(p => p.n === who) || team().find(p => first(p.n) && first(p.n) === first(who));
+  const matchPerson = who => team().find(p => p.n === who) || team().find(p => A.samePerson(p.n, who));
   const bonusMonth = (pid, m) => PAY().filter(b => b.site === site() && b.pid === pid && monthOf(b.date) === m).reduce((t,b) => t + b.amt, 0);
   function payBox(rec, after){
     const q = byId(rec.qid) || {t:'Quest'}, p0 = matchPerson(rec.by), cap = +st().cap || 0;

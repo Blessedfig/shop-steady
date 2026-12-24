@@ -13,7 +13,7 @@
   const isOwner = () => S().tier === 'owner' && (A.demo || A.myRole === 'owner');
   const MSG = {connected:'Shopify is connected. The first sync starts now; products can take a few minutes.',
     'bad-signature':'Shopify\'s answer could not be verified. Try Connect again.', expired:'That approval took too long or was started twice. Tap Connect again.',
-    'token-failed':'Shopify did not hand over access. Check the app\'s settings and try again.', 'not-configured':'The app\'s Shopify keys are not saved in Supabase yet (secrets SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET, from the Shopify app\'s settings).'};
+    'different-shop':'This store is already connected to another Shopify shop. To change it, tap Connect here first.', 'token-failed':'Shopify did not hand over access. Check the app\'s settings and try again.', 'not-configured':'The app\'s Shopify keys are not saved in Supabase yet (secrets SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET, from the Shopify app\'s settings).'};
 
   async function call(fn, body){
     const {data, error} = await A.sb.functions.invoke(fn, {body});

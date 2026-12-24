@@ -331,10 +331,10 @@ begin
   if not public.is_desk_member() then raise exception 'not-member'; end if;
   lim := case p_kind when 'note-polish' then 60 when 'doc-import' then 40 when 'order-listen' then 100 when 'shelf' then 250 else 20 end; -- shelf: one photo per shelf, a whole store is a few hundred
   if public.my_role() = 'owner' then lim := lim * 2; end if;
-  select n into used from public.ai_usage where email = me and day = d and kind = p_kind;
-  if coalesce(used, 0) >= lim then return jsonb_build_object('ok', false, 'limit', lim, 'used', coalesce(used, 0)); end if;
+  -- counted first and only while under the limit, so calls sent at the same moment can't slip past it
   insert into public.ai_usage as u (email, day, kind, n) values (me, d, left(p_kind, 30), 1)
-  on conflict (email, day, kind) do update set n = u.n + 1 returning n into used;
+  on conflict (email, day, kind) do update set n = u.n + 1 where u.n < lim returning n into used;
+  if used is null then return jsonb_build_object('ok', false, 'limit', lim, 'used', lim); end if;
   delete from public.ai_usage where day < d - 90;
   return jsonb_build_object('ok', true, 'limit', lim, 'used', used);
 end $$;

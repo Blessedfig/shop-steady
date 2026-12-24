@@ -2134,7 +2134,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
   }
   function custFor(x) {
     const list = customers();
-    let c = list.find(y => norm(y.n) === norm(x.cust));
+    let c = A.custMatch(list, x.cust, x.contact);
     if (!c && A.peopleData) {
       c = {
         id: uid(),
@@ -2144,7 +2144,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
         bday: '',
         likes: '',
         consent: false,
-        notes: '',
+        notes: A.custTwinNote(list, x.cust),
         orders: [],
         since: today(),
       };
@@ -2695,7 +2695,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
       if (!rows.length) return toast('No books found in that sheet');
       const have = new Set(
         Q()
-          .filter(x => !x.gone)
+          .filter(x => !x.gone && !x.placed) // already ordered is not "already here": a new sheet may want it again
           .map(x => (x.isbn || x.title) + '|' + (x.forWho || '') + '|' + (x.src || '')),
       );
       let n = 0;
@@ -6021,7 +6021,21 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
             .join(' · '),
         ),
       );
-      if (x.pay && x.pay.url)
+      if (x.payCheck)
+        row.append(
+          h(
+            'p',
+            { class: 'msg warn small paycheck', role: 'alert' },
+            h('b', null, 'Check the amount. '),
+            'Their pay link shows paid in Shopify' +
+              (x.payOrder ? ' (order ' + x.payOrder + ')' : '') +
+              (x.payCheck.amt != null
+                ? ', but only ' + money(x.payCheck.amt) + ' of ' + money(x.price || 0) + '.'
+                : ", but not how much was paid. Look at the order in Shopify.") +
+              ' It was not ordered by itself.',
+          ),
+        );
+      if (x.pay && x.pay.url && !x.payCheck)
         row.append(
           h(
             'div',
@@ -6052,7 +6066,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
                 class: 'btn ghost sm',
                 type: 'button',
                 onclick: () => {
-                  x.status = 'declined';
+                  A.closeWant(x, 'declined', 'they changed their mind');
+                  if (x.owe) toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
                   x.why = x.why || 'other';
                   x.doneBy = A.me();
                   x.doneAt = today();
@@ -6068,7 +6083,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
                 class: 'btn ghost sm',
                 type: 'button',
                 onclick: () => {
-                  x.status = 'skip';
+                  A.closeWant(x, 'skip', 'we did not order it');
+                  if (x.owe) toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
                   x.doneBy = A.me();
                   x.doneAt = today();
                   A.save();
@@ -6102,6 +6118,17 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     const m = (S().listorders || {})[S().site];
     return !(m && m.set && m.set.autoPaid === false);
   };
+  // What a paid link pays for. A link can be made for any amount (one cent, even), so "paid" alone never orders a book:
+  // 'full' = covers the price, 'deposit' = covers the deposit the store asks for, 'short' = less than that,
+  // 'check' = the amount or the price isn't known.
+  const payCovers = (x, amt) => {
+    const price = +x.price || 0;
+    if (amt == null || amt === '' || !isFinite(+amt) || !(price > 0)) return 'check';
+    if (+amt >= price - 0.005) return 'full';
+    const dep = A.depositFor ? A.depositFor(price).amount : 0;
+    return dep > 0 && +amt >= dep - 0.005 ? 'deposit' : 'short';
+  };
+  A.payCovers = payCovers;
   let lastCheck = 0;
   async function checkPaid(now) {
     if (!A.state || !S()) return;
@@ -6115,7 +6142,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     let paid = {};
     if (A.demo || open.every(x => x.pay.demo)) {
       if (!now) return; // the demo pretends they paid only when someone taps Check now
-      open.forEach(x => (paid[x.pay.id || x.id] = { order: '#1001', at: new Date().toISOString() }));
+      open.forEach(x => (paid[x.pay.id || x.id] = { order: '#1001', at: new Date().toISOString(), paid: +x.price || 0 }));
     } else if (A.sb) {
       try {
         const { data } = await A.sb.functions.invoke('shopify-sync', {
@@ -6127,26 +6154,44 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
         return;
       }
     }
-    let n = 0;
+    let n = 0,
+      part = 0,
+      odd = 0;
+    const got = [];
     open.forEach(x => {
       const hit = paid[x.pay.id || x.id];
       if (!hit) return;
-      n++;
-      x.paidAt = hit.at;
+      const what = payCovers(x, hit.paid);
       x.payOrder = hit.order;
-      x.paid = +x.price || x.paid || 0;
+      if (what === 'check' || what === 'short') {
+        // Paid, but not enough, or Shopify didn't say how much: a person looks before any money is spent on the book.
+        const was = JSON.stringify(x.payCheck || null);
+        x.payCheck = { why: what, at: hit.at, amt: hit.paid == null ? null : +hit.paid };
+        if (JSON.stringify(x.payCheck) !== was) odd++;
+        return;
+      }
+      n++;
+      got.push(x);
+      if (what === 'deposit') part++;
+      delete x.payCheck;
+      x.paidAt = hit.at;
+      x.paid = what === 'full' ? +x.price : +hit.paid;
       if (autoOn()) {
         approve(x, false, true);
         const p = x.pick || {};
         x.waitMin = p.min ? 'Waits for the next ' + (p.t || 'vendor') + ' order ($' + p.min + ' minimum)' : '';
       }
     });
-    if (n) {
+    if (odd && !n) {
+      A.save();
+      toast('A pay link was paid, but the amount needs a look before the book is ordered. See the request.');
+      if (location.hash.indexOf('wantbook') >= 0) A.route();
+    } else if (n) {
       A.save();
       toast(
         n === 1
-          ? 'Paid' +
-              (open[0].name ? ' by ' + open[0].name : '') +
+          ? (part ? 'Deposit paid' : 'Paid') +
+              (got[0].name ? ' by ' + got[0].name : '') +
               (autoOn() ? ': on the order list now.' : '. Approve it to order.')
           : n + ' pay links paid' + (autoOn() ? ': on the order list now.' : '.'),
         { mood: 'celebrating' },
@@ -6170,7 +6215,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
           [
             x.name ? ' for ' + x.name : '',
             x.payOrder ? ' · Shopify order ' + x.payOrder : '',
-            ' · ' + money(x.price || 0) + ' paid',
+            ' · ' + money(x.paid != null ? x.paid : x.price || 0) + ' paid' + (x.price && +x.paid < +x.price ? ' (deposit)' : ''),
             x.waitMin ? ' · ' + x.waitMin : x.status === 'special' ? ' · on the order list' : '',
           ].join(''),
         ),
