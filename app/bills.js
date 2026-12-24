@@ -352,7 +352,8 @@
     const c = C(),
       keep = new Set();
     accounts().forEach(a => {
-      const amt0 = +a.plan || +a.min || 0;
+      // a utility bill's balance is what is due on the due date, even with no minimum typed
+      const amt0 = +a.plan || +a.min || (a.kind === 'utility' ? +a.balance || 0 : 0);
       if (!a.due || !amt0) return;
       const id = 'acct-' + a.id;
       keep.add(id);
@@ -543,13 +544,14 @@
       : null;
     const paid = h(
       'form',
-      { class: 'row billpaid' },
+      // zv278: the first tap with no amount did nothing and said nothing. No browser bubble: the app says what to do.
+      { class: 'row billpaid', novalidate: true },
       h('input', {
         name: 'amt',
         type: 'number',
+        inputmode: 'decimal',
         min: '0',
         step: '0.01',
-        required: true,
         placeholder: 'Amount',
         'aria-label': 'Amount you paid',
       }),
@@ -560,7 +562,11 @@
       e.preventDefault();
       const f = new FormData(paid),
         x = +f.get('amt') || 0;
-      if (!x) return;
+      if (!(x > 0)) {
+        toast('Type the amount you paid first (numbers only, like 312.40), then tap I paid this.');
+        paid.querySelector('input[name=amt]').focus();
+        return;
+      }
       a.history = a.history || [];
       a.history.unshift({ d: f.get('d') || today(), amt: x, by: A.me() });
       if (a.balance != null) a.balance = Math.max(0, +a.balance - x);

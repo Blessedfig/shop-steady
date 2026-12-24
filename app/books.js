@@ -706,6 +706,37 @@
     return { how, line: how === 'half' ? '24b' : line, ded, note, rule: r };
   }
 
+  // Typed monthly sales belong to one location (Y.salesTypedBy[site][month]); "All locations" adds them up, so a
+  // month typed once is never counted in every store. Older years kept one list with no location (Y.salesTyped): it
+  // counts as the first location's. skip: locations left out (they typed days that month on Today's sales).
+  const firstSite = () => (A.D.SITES[0] || {}).id || 'main';
+  function typedBy(Y) {
+    const by = {};
+    Object.entries(Y.salesTypedBy || {}).forEach(([s, o]) => (by[s] = Object.assign({}, o)));
+    if (Y.salesTyped) by[firstSite()] = Object.assign({}, Y.salesTyped, by[firstSite()] || {});
+    return by;
+  }
+  function typedFor(Y, k, site, skip) {
+    const by = typedBy(Y);
+    let t = null;
+    (site === 'all' ? Object.keys(by) : [site]).forEach(s => {
+      const v = (by[s] || {})[k];
+      if (v != null && !(skip && skip.has(s))) t = (t || 0) + +v;
+    });
+    return t;
+  }
+  // Saves typed months (k -> amount, '' clears) for one location, moving an old list without a location along.
+  function setTyped(Y, site, got) {
+    const by = typedBy(Y);
+    by[site] = by[site] || {};
+    Object.entries(got).forEach(([k, v]) => {
+      if (v === '' || v == null) delete by[site][k];
+      else by[site][k] = +v;
+    });
+    Y.salesTypedBy = by;
+    delete Y.salesTyped;
+  }
+
   async function compute(y, site) {
     site = site || siteSel();
     const inSite = x => site === 'all' || x.site === site;
@@ -743,7 +774,7 @@
     const months = MONTHS.map((n, i) => {
       const k = ys + '-' + String(i + 1).padStart(2, '0'),
         s = byM[k],
-        typed = (Y.salesTyped || {})[k];
+        typed = typedFor(Y, k, site);
       // typed days count only before Shopify's first synced day, so no day is counted twice
       const cut = s ? (s.first_day > k + '-01' ? s.first_day : k + '-01') : null,
         days = A.daySales ? A.daySales.typed(k + '-01', k + '-32', site).filter(x => !cut || x.d < cut) : [],
@@ -763,7 +794,14 @@
         partial: s && k === firstM && s.first_day > k + '-01' ? s.first_day : null,
         typed: typed != null ? +typed : null,
         days: days.length ? { n: days.length, net: dayNet } : null,
-        sales: days.length ? (s ? +s.net : 0) + dayNet : typed != null ? +typed : s ? +s.net : null,
+        // with days typed in one store, another store's typed month still adds in (All locations)
+        sales: days.length
+          ? (s ? +s.net : 0) + dayNet + (typedFor(Y, k, site, new Set(days.map(x => x.site))) || 0)
+          : typed != null
+            ? +typed
+            : s
+              ? +s.net
+              : null,
         cost: s ? +s.cost : 0,
         netWithCost: s ? +s.net_with_cost : 0,
         noCost: s ? s.lines_no_cost : 0,
@@ -854,6 +892,7 @@
     const vehicleBoth = miles > 0 && rows.some(r => r.x.cat === 'Vehicle (actual costs)' && r.ded > 0);
     return {
       y,
+      site,
       Y,
       rate,
       exp,
@@ -1070,6 +1109,7 @@
       card(
         y + ' at a glance',
         shelfNote,
+        taxHeadFor(c),
         noSales
           ? h(
               'p',
@@ -1171,25 +1211,28 @@
     );
   }
   function monthly(box, c) {
+    // Typed sales are for one store. With more than one and "All locations" picked, the table shows their sum and asks
+    // which store first, so one month is never counted in every store.
+    const all = siteSel() === 'all',
+      ask = all && A.D.SITES.length > 1,
+      typeSite = all ? firstSite() : siteSel();
     const ys = String(c.y),
       rows = c.months.map(m => {
-        const inp = h('input', {
-          type: 'number',
-          step: '0.01',
-          min: '0',
-          'aria-label': 'Sales typed for ' + m.n,
-          value: m.typed != null ? String(m.typed) : '',
-          placeholder: m.synced != null ? m.synced.toFixed(2) : '',
-          style: 'width:6.5rem;min-width:6.5rem',
-          onchange: async e => {
-            const v = e.target.value;
-            await saveY(c, Y => {
-              Y.salesTyped = Y.salesTyped || {};
-              if (v === '') delete Y.salesTyped[m.k];
-              else Y.salesTyped[m.k] = +v;
+        const inp = ask
+          ? h('span', null, m.typed != null ? money(m.typed) : '—')
+          : h('input', {
+              type: 'number',
+              step: '0.01',
+              min: '0',
+              'aria-label': 'Sales typed for ' + m.n,
+              value: m.typed != null ? String(m.typed) : '',
+              placeholder: m.synced != null ? m.synced.toFixed(2) : '',
+              style: 'width:6.5rem;min-width:6.5rem',
+              onchange: async e => {
+                const v = e.target.value;
+                await saveY(c, Y => setTyped(Y, typeSite, { [m.k]: v }));
+              },
             });
-          },
-        });
         const net = m.sales == null ? null : m.sales - m.invBuy - m.other - m.loanPaid;
         return h(
           'tr',
@@ -1234,7 +1277,7 @@
         if (!n) throw new Error('No ' + ys + ' months with a Net sales column found in that file.');
         if (
           await saveY(c, Y => {
-            Y.salesTyped = Object.assign(Y.salesTyped || {}, got);
+            setTyped(Y, typeSite, got);
           })
         )
           toast(n + ' months imported');
@@ -1250,8 +1293,31 @@
           { class: 'small muted' },
           'Synced: Shopify sales after discounts, before sales tax, since the sync started. Typed: your own number for a month, which wins. Days typed on Today\'s sales add up here by themselves (they count only for days Shopify does not have). For months before the sync, or to match Shopify exactly with returns, use Shopify Analytics > Reports > "Sales over time" by month, export it, and import it here.',
         ),
+        ask
+          ? h(
+              'label',
+              { class: 'f' },
+              'Which store are you typing sales for?',
+              h(
+                'select',
+                {
+                  onchange: e => {
+                    if (!e.target.value) return;
+                    S().booksSite = e.target.value;
+                    A.save(true);
+                    A.route();
+                  },
+                },
+                h('option', { value: '' }, 'Pick a store'),
+                A.D.SITES.map(x => h('option', { value: x.id }, A.setupOf(x.id).name)),
+              ),
+            )
+          : null,
+        ask ? h('p', { class: 'small muted' }, 'All locations: the typed column adds up every store.') : null,
         tbl(['Month', 'Synced', 'Typed (wins)', 'Stock bought', 'Other costs', 'Loan payments', 'Cash left'], rows),
-        h('div', { class: 'row' }, h('label', { class: 'f' }, 'Import Shopify "Sales over time" (.csv)', fi)),
+        ask
+          ? null
+          : h('div', { class: 'row' }, h('label', { class: 'f' }, 'Import Shopify "Sales over time" (.csv)', fi)),
         h(
           'p',
           { class: 'small muted' },
@@ -2974,7 +3040,139 @@
       ? 'your rate for ' + y
       : 'the IRS rate for ' + y;
   };
+  // ---------- the next estimated tax payment: one figure for every screen ----------
+  // Tax year, Year-end plan, Tax summary, Owner pay and Today all say the same "Pay about $X by <date> (estimate)".
+  // The year's set-aside is profit x the Tax year rate (profit as the Year-end plan uses it); the payment is the share
+  // due by that date (a quarter per payment), less estimated tax already paid and tax withheld from wages.
+  function planProfit(c) {
+    const P = Object.assign({ mode: 'pace', profitTyped: '' }, c.Y.plan || {}),
+      withSales = c.months.filter(m => m.sales != null).length;
+    // Stretch to 12 months only when every month so far has sales and it is before October (zv263).
+    const canStretch =
+      c.y === new Date().getFullYear() &&
+      withSales &&
+      withSales < 12 &&
+      !c.monthsMissing.length &&
+      new Date().getMonth() < 9;
+    const pace = canStretch ? (c.profit * 12) / withSales : c.profit;
+    return {
+      withSales,
+      canStretch,
+      pace,
+      profit: P.mode === 'sofar' ? c.profit : P.mode === 'typed' && P.profitTyped !== '' ? +P.profitTyped : pace,
+    };
+  }
+  // Paid so far for year y: payments recorded on Owner pay (or the total typed on Year-end plan), plus wages withheld.
+  function taxPaid(c) {
+    const P = c.Y.plan || {},
+      rec = ((S().payroll || {}).est || []).filter(x => x.y === c.y).reduce((a, x) => a + (+x.amt || 0), 0);
+    return Math.round((Math.max(rec, +P.paid || 0) + (+P.withheld || 0)) * 100) / 100;
+  }
+  function nextTaxDate(t) {
+    const y = +t.slice(0, 4),
+      bump = d => {
+        while ([0, 6].includes(new Date(d + 'T12:00:00').getDay())) d = A.addDays(d, 1);
+        return d;
+      };
+    return [
+      [y - 1, 4, y + '-01-15'],
+      [y, 1, y + '-04-15'],
+      [y, 2, y + '-06-15'],
+      [y, 3, y + '-09-15'],
+      [y, 4, y + 1 + '-01-15'],
+    ]
+      .map(([ty, q, d]) => ({ y: ty, q, date: bump(d) }))
+      .find(x => x.date >= t);
+  }
+  function taxDueFor(c, n) {
+    n = n || nextTaxDate(isoDay(new Date()));
+    const set = Math.max(0, planProfit(c).profit) * c.rate,
+      paid = taxPaid(c),
+      noSales = !(c.salesTotal > 0);
+    const amount = noSales ? null : Math.max(0, Math.round((set * n.q) / 4 - paid)),
+      when = A.fmtDate(n.date);
+    return Object.assign({}, n, {
+      set,
+      paid,
+      amount,
+      text:
+        amount == null
+          ? 'Next estimated tax is due ' + when + '. Add your sales to see how much.'
+          : amount > 0
+            ? 'Pay about ' + usd(amount) + ' by ' + when + ' (estimate)'
+            : 'Next estimated tax is due ' + when + '. What is paid covers it so far (estimate).',
+    });
+  }
+  // The next payment, worked out from all stores (tax is the owner's, not one store's).
+  async function taxDue() {
+    const n = nextTaxDate(isoDay(new Date()));
+    return taxDueFor(await compute(n.y, 'all'), n);
+  }
+  // The headline line: bold amount and date, and how it is figured, with a link to Owner pay to record a payment.
+  function taxHead(d, here) {
+    return h(
+      'p',
+      { class: 'taxdue' },
+      h('b', null, d.text),
+      h(
+        'span',
+        { class: 'small muted' },
+        ' · ' +
+          (d.q === 4 ? 'the last payment for ' : 'payment ' + d.q + ' of 4 for ') +
+          d.y +
+          ', all stores. From Tax year profit x your tax rate, less what is paid. ',
+        here === 'ownerpay' ? null : h('a', { href: '#/ownerpay' }, 'Record a payment'),
+      ),
+    );
+  }
+
+  // The headline for a screen that already has a year's numbers (c, may be null): the same figure, all stores.
+  function taxHeadFor(c, here) {
+    const n = nextTaxDate(isoDay(new Date()));
+    if (c && c.y === n.y && c.site === 'all') return taxHead(taxDueFor(c, n), here);
+    const box = h('div', { class: 'taxdue-box' });
+    taxDue()
+      .then(d => box.replaceChildren(taxHead(d, here)))
+      .catch(() => box.remove());
+    return box;
+  }
+
+  // Today, owner only: the next estimated tax payment in the 3 weeks or so before it is due (zv278: Dec 24 said nothing
+  // about Jan 15). The amount is worked out once a day; until then the line shows the date alone.
+  let dueMemo = null;
+  if (window.SSAreas && SSAreas.needs)
+    SSAreas.needs.unshift(() => {
+      if (!isOwner()) return [];
+      const t = isoDay(new Date()),
+        n = nextTaxDate(t);
+      if (n.date > A.addDays(t, 24)) return [];
+      if (!dueMemo || dueMemo.day !== t) {
+        dueMemo = { day: t };
+        taxDue()
+          .then(d => {
+            dueMemo.d = d;
+            const el = document.querySelector('.needlist a[href="#/ownerpay"] span');
+            if (el) el.textContent = d.text;
+          })
+          .catch(() => {});
+      }
+      return [
+        {
+          t: dueMemo.d ? dueMemo.d.text : 'Estimated tax is due ' + A.fmtDate(n.date),
+          href: '#/ownerpay',
+          area: 'money',
+        },
+      ];
+    });
+
   A.books = {
+    taxHeadFor,
+    planProfit,
+    taxPaid,
+    nextTaxDate,
+    taxDueFor,
+    taxDue,
+    taxHead,
     loanMath,
     payCsv,
     depFor,

@@ -655,7 +655,8 @@
   function view(v) {
     v.append(
       head(
-        'Store manager and owner',
+        // with more than one store, say which one these sales are for (they count for this store only)
+        'Store manager and owner' + (A.D.SITES.length > 1 ? ' · ' + A.site().name : ''),
         "Today's sales",
         'What the register took in, one line a day. Money, Tax year and the weekly summary add it up.',
       ),

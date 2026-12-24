@@ -1496,9 +1496,11 @@
           .filter(r => r.status === 'paid' && r.site === site() && r.payday.slice(0, 4) === ys)
           .reduce((a, r) => a + r.rows.filter(x => x.salaried).reduce((b, x) => b + x.gross, 0), 0),
       );
+      // still to cover: the same "paid" as the tax headline (recorded here or typed on Year-end plan, plus withheld)
       const tot = r2(paid('fed') + paid('wi')),
-        owe = r2(Math.max(0, setAside - tot));
+        owe = r2(Math.max(0, setAside - (c && A.books.taxPaid ? A.books.taxPaid(c) : tot)));
       box.append(
+        ...(A.books && A.books.taxHeadFor ? [A.books.taxHeadFor(c, 'ownerpay')] : []),
         noSales
           ? h(
               'p',
