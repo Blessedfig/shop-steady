@@ -147,7 +147,8 @@
     const ex = (S().exp || []).filter(x => x.site === site && x.date >= from && x.date < to),
       spent = r2(ex.reduce((a, x) => a + (+x.amt || 0), 0));
     const payExp = ex.some(x => x.cat === 'Payroll'),
-      pay = payExp || !A.laborBetween ? 0 : r2(A.laborBetween(from, end));
+      ld = payExp || !A.laborDetail ? null : A.laborDetail(from, end),
+      pay = ld ? r2(ld.cost) : 0;
     let sales = r2(sh.net + tn),
       src = sh.days.size && ty.length ? 'both' : sh.days.size ? 'shopify' : ty.length ? 'typed' : null;
     // zv297 #1, zv301 #3 (council r124 A4): with no days typed, a whole month typed on Tax year > Sales by month counts
@@ -173,6 +174,10 @@
       nExp: ex.length,
       pay,
       payExp,
+      // wave 8 (zv322 #2): pay from the schedule for people with no clock-ins, and paid people with no hours at all
+      payEst: ld ? r2(ld.est) : 0,
+      estWho: ld ? ld.estWho : [],
+      noPay: ld ? ld.noPay : [],
       left: r2(sales - spent - pay),
     };
   }
@@ -196,7 +201,22 @@
     money(m.spent) +
     ' in Expenses (bills you logged as expenses count here)' +
     (m.pay ? ', plus about ' + money(m.pay) + ' pay from the time clock' : m.payExp ? '; pay is in Expenses' : '') +
-    '.';
+    '.' +
+    (payNote(m) ? ' ' + payNote(m) : '');
+  // wave 8 (zv322 #2, zv315 #2): the same note as the weekly summary when pay is a schedule estimate or missing
+  const names = l => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const payNote = m =>
+    (m.payEst
+      ? money(m.payEst) +
+        ' of the pay is an estimate from the schedule (' +
+        names(m.estWho) +
+        ': no clock-ins yet, hourly pay only, no commission). '
+      : '') +
+    (m.noPay && m.noPay.length
+      ? names(m.noPay) +
+        (m.noPay.length > 1 ? ' have' : ' has') +
+        ' hourly pay but no clock-ins or shifts, so that pay is not in yet.'
+      : '');
   // One "spent" figure everywhere: expenses plus pay from the time clock, with the split said in words.
   const spentSplit = m => money(m.spent) + ' expenses + ' + money(m.pay) + ' staff pay';
   let monthBack = false; // "This month" or "Last month" on Money home (this device, until the page reloads)
@@ -333,7 +353,7 @@
       ? {
           n: whole(m.left),
           label: (m.left >= 0 ? 'left ' : 'short ') + when,
-          sub: 'Sales ' + whole(m.sales) + ' minus spending ' + whole(m.spent + m.pay) + '.',
+          sub: ('Sales ' + whole(m.sales) + ' minus spending ' + whole(m.spent + m.pay) + '. ' + payNote(m)).trim(),
         }
       : m.spent || m.pay
         ? {
