@@ -59,6 +59,7 @@ async function open(db, o){
       case 'pins_set': return j(k >= 3 ? Object.values(db.pins || {}) : []);
       case 'check_pin': return j({id:(db.pins || {})[a.p_pin] || null, left:4});
       case 'check_pin_level': return j((db.levels || {})[a.p_person] || null);
+      case 'security_status': return j({no_rls:[]});
       case 'list_members': return j(k >= 3 ? Object.entries(db.roles).map(([email, r]) => ({email, role:r, name:''})) : []);
       case 'remove_member': if (role !== 'owner') return j({code:'P0001', message:'Only the owner can change who has access'}, 400); delete db.roles[a.p_email]; return j(null);
       default: return j(null);
