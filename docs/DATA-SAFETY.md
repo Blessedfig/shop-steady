@@ -33,7 +33,7 @@ quietly cost you the records.
 5. **Device copy wiped** on sign-out (after sending what was waiting) and before a different person signs in on the same device.
 
 ## Risks, ranked for a one-store business
-1. **No backups yet** (likely + total loss). Fixed by 3 GitHub secrets (checklist).
+1. **No backups yet** (likely + total loss). Fixed by 3 secrets in a private backup repository (docs/BACKUPS.md).
 2. **Someone gets into the owner's email, GitHub or Supabase account** (moderately likely, very bad). Email sign-in codes mean your email *is* your app login; GitHub controls the code every device runs; Supabase controls everything. Two-step sign-in on all three, and in the app.
 3. **A lost phone or a shared tablet** (likely, moderate). Smaller now: use "Sign out other devices" (a tablet: remove its login). The copy comes off the next time the app opens there with internet; until then the device's own lock protects it. Give the store tablet its own Front desk login.
 4. **A mistake or an angry employee wiping records** (occasional, moderate). Staff are blocked; managers are logged; owner can undo.

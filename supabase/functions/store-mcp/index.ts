@@ -44,6 +44,15 @@ type Rpc = { jsonrpc: "2.0"; id?: string | number | null; method: string; params
 const ok = (id: Rpc["id"], result: unknown) => ({ jsonrpc: "2.0", id, result });
 const fail = (id: Rpc["id"], code: number, message: string) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
 
+let kept = { at: 0, pass: "" }; // looked up again every 5 minutes, so a changed pass is picked up
+async function storePass(): Promise<string> {
+  if (kept.pass && Date.now() - kept.at < 300000) return kept.pass;
+  const admin = createClient(SB_URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data } = await admin.from("ai_pass").select("pass").eq("id", 1).maybeSingle();
+  if (data?.pass) kept = { at: Date.now(), pass: data.pass };
+  return data?.pass ?? "";
+}
+
 function today() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
@@ -64,9 +73,14 @@ export async function handle(req: Request): Promise<Response> {
   const auth = req.headers.get("Authorization") ?? "";
   const token = /^Bearer\s+(\S+)$/i.exec(auth)?.[1];
   if (!token) return challenge();
-  const db = createClient(SB_URL, ANON, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: u, error: ue } = await db.auth.getUser(token);
+  const quiet = { persistSession: false, autoRefreshToken: false };
+  const { data: u, error: ue } = await createClient(SB_URL, ANON, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: quiet }).auth.getUser(token);
   if (ue || !u?.user) return challenge("invalid_token");
+  // An AI app's sign-in opens nothing in the database by itself. This pass, which never leaves the server, says the call
+  // comes through here, with only the tools in tools.ts (supabase/secure.sql, ai_app_ok()).
+  const pass = await storePass();
+  if (!pass) return json(fail(null, -32000, "The store isn't ready for AI connections yet. Try again in a minute."), 503);
+  const db = createClient(SB_URL, ANON, { global: { headers: { Authorization: `Bearer ${token}`, "x-store-pass": pass } }, auth: quiet });
 
   let body: unknown;
   try { body = await req.json(); } catch { return json(fail(null, -32700, "Parse error"), 400); }

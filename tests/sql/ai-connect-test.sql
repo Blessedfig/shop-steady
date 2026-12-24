@@ -8,6 +8,32 @@ insert into public.desk_members (email, role) values ('owner@test.local','owner'
 update public.ai_connect_settings set on_ = false, cap = 'owner', suggest = true where id = 1;
 set local role authenticated;
 
+-- an AI app's sign-in used directly, not through store-mcp: nobody, even the owner's and even with the switch on
+reset role; update public.ai_connect_settings set on_ = true where id = 1;
+insert into public.app_docs (key, data) values ('exp', '[]') on conflict (key) do nothing;
+insert into storage.objects (bucket_id, name) values ('business-papers', 'papers/ai-test.pdf');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002","client_id":"claude-test"}', true);
+do $$ declare hd text; begin
+  foreach hd in array array['', '{}', 'junk', '{"x-store-pass":""}', '{"x-store-pass":null}', '{"x-store-pass":"guess"}'] loop
+    perform set_config('request.headers', hd, true);
+    if public.my_role() is not null or public.is_desk_member() or public.is_manager() or public.is_owner() then raise exception 'an AI app was let in with headers %', hd; end if;
+    if exists (select 1 from public.read_docs(array['exp','shifts','pay'])) or exists (select 1 from public.app_docs) then raise exception 'an AI app read records directly'; end if;
+    if exists (select 1 from storage.objects) then raise exception 'an AI app saw files directly'; end if;
+    if (public.ai_check() ->> 'ok')::boolean then raise exception 'an AI app passed the check directly'; end if;
+    begin perform public.save_doc('exp', '[]', 1); raise exception 'saved'; exception when others then if sqlerrm = 'saved' then raise exception 'an AI app saved records directly'; end if; end;
+    begin perform public.set_member('x@test.local', 'owner'); raise exception 'added'; exception when others then if sqlerrm = 'added' then raise exception 'an AI app added an owner'; end if; end;
+  end loop;
+  begin perform 1 from public.ai_pass; raise exception 'read the pass'; exception when insufficient_privilege then null; end;
+end $$;
+-- the same person in the app, whatever headers a browser sends: everything as usual
+select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002"}', true);
+do $$ begin if public.my_role() is distinct from 'owner' or not public.is_desk_member() then raise exception 'the owner was locked out of the app'; end if; end $$;
+-- from here on the calls come through store-mcp, which adds the pass
+reset role; update public.ai_connect_settings set on_ = false where id = 1;
+select set_config('request.headers', jsonb_build_object('x-store-pass', pass)::text, true) is not null from public.ai_pass;
+set local role authenticated;
+
 -- off by default: an AI connection is refused, and the tables can't be touched directly
 select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002","client_id":"claude-test"}', true);
 do $$ begin
@@ -22,11 +48,15 @@ select set_config('request.jwt.claims', '{"email":"mgr@test.local","sub":"000000
 do $$ begin
   begin perform public.ai_connect_set('{"on":true}'); raise exception 'a manager turned it on'; exception when others then if sqlerrm !~ 'owner-only' then raise; end if; end;
 end $$;
-select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002","client_id":"claude-test"}', true);
+select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002"}', true);
 select public.ai_connect_set('{"on":true}');
+do $$ begin
+  begin perform public.ai_connect_set('{"cap":"boss"}'); raise exception 'took a made-up level'; exception when others then if sqlerrm !~ 'bad-cap' then raise; end if; end;
+end $$;
+select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002","client_id":"claude-test"}', true);
 do $$ declare c jsonb := public.ai_check(); begin
   if not (c ->> 'ok')::boolean or c ->> 'role' <> 'owner' then raise exception 'owner should act as owner: %', c; end if;
-  begin perform public.ai_connect_set('{"cap":"boss"}'); raise exception 'took a made-up level'; exception when others then if sqlerrm !~ 'bad-cap' then raise; end if; end;
+  begin perform public.ai_connect_set('{"cap":"owner"}'); raise exception 'an AI changed its own switch'; exception when others then if sqlerrm !~ 'owner-only' then raise; end if; end;
 end $$;
 
 -- the three kinds of suggestion, with their checks
@@ -54,7 +84,7 @@ do $$ begin
   begin perform public.ai_draft_add('order_line', '{"item":"x"}'); raise exception 'front desk suggested an order'; exception when others then if sqlerrm !~ 'lead-only' then raise; end if; end;
   begin perform public.ai_draft_add('expense', '{"amount":3,"category":"Other"}'); raise exception 'front desk suggested an expense'; exception when others then if sqlerrm !~ 'manager-only' then raise; end if; end;
   if jsonb_array_length(public.ai_drafts_list('main')) <> 0 then raise exception 'front desk should not see the waiting list'; end if;
-  begin perform public.ai_draft_decide(1, true); raise exception 'front desk accepted'; exception when others then if sqlerrm !~ 'lead-only' then raise; end if; end;
+  begin perform public.ai_draft_decide(1, true); raise exception 'front desk accepted'; exception when others then if sqlerrm !~ 'people-only' then raise; end if; end;
 end $$;
 
 -- a shift lead sees notes and order lines, not expenses, and can't accept an expense
@@ -67,25 +97,34 @@ do $$ declare l jsonb := public.ai_drafts_list('main'); begin
 end $$;
 
 -- the owner caps AI at Shift lead: the owner's own AI can no longer suggest expenses; the app (person) still can decide
-select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002","client_id":"claude-test"}', true);
+select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002"}', true);
 select public.ai_connect_set('{"cap":"lead"}');
+select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002","client_id":"claude-test"}', true);
 do $$ declare c jsonb := public.ai_check(); begin
   if c ->> 'role' <> 'lead' or c ->> 'listed_role' <> 'owner' then raise exception 'cap not applied: %', c; end if;
   begin perform public.ai_draft_add('expense', '{"amount":3,"category":"Other"}'); raise exception 'capped AI suggested an expense'; exception when others then if sqlerrm !~ 'manager-only' then raise; end if; end;
+end $$;
+select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002"}', true);
+do $$ begin
   if (public.ai_draft_decide((select (x ->> 'id')::bigint from jsonb_array_elements(public.ai_drafts_list(null, true)) x where x ->> 'kind' = 'expense'), false) ->> 'status') <> 'dismissed' then raise exception 'owner could not dismiss'; end if;
 end $$;
 select public.fact_set('main', 'money.margin_target', '0.5');
 select public.fact_set('main', 'business.city', '"Antigo"');
+select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002","client_id":"claude-test"}', true);
 do $$ declare f jsonb := public.ai_facts(); begin
   if not exists (select 1 from jsonb_array_elements(f -> 'facts') x where x ->> 'key' = 'money.margin_target') then raise exception 'lead-capped AI should see the margin target'; end if;
 end $$;
+select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002"}', true);
 select public.ai_connect_set('{"cap":"staff"}');
+select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002","client_id":"claude-test"}', true);
 do $$ declare f jsonb := public.ai_facts(); begin
   if exists (select 1 from jsonb_array_elements(f -> 'facts') x where x ->> 'key' = 'money.margin_target') then raise exception 'staff-capped AI read the margin target'; end if;
   if not exists (select 1 from jsonb_array_elements(f -> 'facts') x where x ->> 'key' = 'business.city') then raise exception 'AI should read the city'; end if;
 end $$;
 -- suggestions switched off
+select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002"}', true);
 select public.ai_connect_set('{"suggest":false}');
+select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002","client_id":"claude-test"}', true);
 do $$ begin
   begin perform public.ai_draft_add('note', '{"text":"x"}'); raise exception 'suggested with suggestions off'; exception when others then if sqlerrm !~ 'suggest-off' then raise; end if; end;
 end $$;

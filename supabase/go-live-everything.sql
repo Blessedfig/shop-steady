@@ -4576,8 +4576,8 @@ select public.private_doc('handmoney') as handmoney_private;
 -- ######################################################################
 -- Security pass, Dec 3 2026, for Downtown Stube (Supabase project "shop-steady").
 -- Run LAST, after go-live.sql and every other file: Supabase > SQL Editor > New query > paste > Run.
--- All or nothing, and running it again is safe. If sync.sql is ever run again, run this file again after it
--- (both define my_role()).
+-- All or nothing, and running it again is safe. If setup.sql or sync.sql is ever run again, run this file again
+-- after it (they define older versions of is_desk_member() and my_role()).
 --
 -- What it adds:
 --   1. Two-step sign-in (a 6-digit code from an authenticator app) for the owner and store managers.
@@ -4613,9 +4613,35 @@ insert into public.security_settings (id) values (1) on conflict (id) do nothing
 alter table public.security_settings enable row level security;
 revoke all on public.security_settings from anon, authenticated;
 
+-- Connected AI apps (Claude, ChatGPT; supabase/ai-connect.sql). What such an app holds is the person's own sign-in, marked
+-- with a client_id. By itself it now counts as nobody here: no records, files or functions. Only store-mcp, our own server
+-- function with its short list of tools, adds the pass below, which the AI app never sees. So an AI app can't go around
+-- store-mcp, the owner's switch or the level cap. To change the pass: delete the row, then run this file again.
+create table if not exists public.ai_pass (
+  id   int primary key default 1 check (id = 1),
+  pass text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '') check (length(pass) >= 40)
+);
+insert into public.ai_pass (id) values (1) on conflict (id) do nothing;
+alter table public.ai_pass enable row level security;
+revoke all on public.ai_pass from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then grant select on public.ai_pass to service_role; end if;
+end $$;
+create or replace function public.ai_app() returns boolean language sql stable as $$ select auth.jwt() ? 'client_id' $$;
+create or replace function public.ai_app_ok() returns boolean language plpgsql stable security definer set search_path = public as $$
+begin
+  if not coalesce(public.ai_app(), false) then return true; end if; -- a person in the app
+  return coalesce((select p.pass = nullif(current_setting('request.headers', true), '')::jsonb ->> 'x-store-pass' from public.ai_pass p where p.id = 1), false);
+exception when others then return false;
+end $$;
+revoke all on function public.ai_app(), public.ai_app_ok() from public, anon;
+grant execute on function public.ai_app() to authenticated;
+
 -- the role on the access list, whatever the sign-in strength
 create or replace function public.listed_role() returns text language sql stable security definer set search_path = public as $$
-  select role from public.desk_members where email = lower(coalesce(auth.jwt() ->> 'email', '')) $$;
+  select role from public.desk_members where email = lower(coalesce(auth.jwt() ->> 'email', '')) and public.ai_app_ok() $$;
+create or replace function public.is_desk_member() returns boolean language sql stable security definer set search_path = public as $$
+  select public.listed_role() is not null $$;
 revoke all on function public.listed_role() from public, anon;
 
 create or replace function public.mfa_done() returns boolean language sql stable as $$
@@ -6033,7 +6059,7 @@ language sql stable security definer set search_path = public as $$
 create or replace function public.ai_connect_set(p jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
 begin
-  if public.my_role() is distinct from 'owner' then raise exception 'owner-only'; end if;
+  if public.my_role() is distinct from 'owner' or public.ai_app() then raise exception 'owner-only'; end if; -- a person, never an AI app
   if p ? 'cap' and coalesce(p ->> 'cap', '') not in ('staff','lead','manager','owner') then raise exception 'bad-cap'; end if;
   update public.ai_connect_settings set
     on_ = coalesce((p ->> 'on')::boolean, on_),
@@ -6104,6 +6130,7 @@ create or replace function public.ai_draft_decide(p_id bigint, p_accept boolean)
 language plpgsql security definer set search_path = public as $$
 declare d public.ai_drafts; r int := public.role_rank(public.my_role());
 begin
+  if public.ai_app() then raise exception 'people-only'; end if; -- an AI app may suggest, never accept
   if not public.is_desk_member() or r < 2 then raise exception 'lead-only'; end if;
   select * into d from public.ai_drafts where id = p_id for update;
   if d.id is null then raise exception 'not-found'; end if;
@@ -7615,7 +7642,7 @@ create or replace function public.takeout_tables() returns jsonb language sql im
     "vendor_aliases":[], "vendor_discounts":[], "vendor_docs":[], "vendor_mail":[], "vendor_offers":[], "vendors":[]
   }'::jsonb $$;
 create or replace function public.takeout_left_out() returns text[] language sql immutable as $$
-  select array['shopify_conn','social_accounts','site_settings','push_keys','push_subs','desk_pins','desk_pin_fails','desk_pin_sets',
+  select array['shopify_conn','social_accounts','site_settings','push_keys','push_subs','ai_pass','desk_pins','desk_pin_fails','desk_pin_sets',
     'project_home','security_settings','setup_applied','backup_runs','app_docs_history','book_lookup_cache','product_lookups',
     'store_fact_keys','shopify_stock_seen','shopify_sync_log','ai_spend','ai_usage','ask_usage','page_assist_cap',
     'page_assist_uses','ok_seen','records_ai','rewards_join_log'] $$;

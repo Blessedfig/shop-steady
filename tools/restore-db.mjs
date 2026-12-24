@@ -17,7 +17,7 @@ const args = process.argv.slice(2);
 const DIR = args.find(a => !a.startsWith('--')), APPLY = args.includes('--apply'), FILES = args.includes('--files');
 const ti = args.indexOf('--tables'); const ONLY = ti >= 0 ? String(args[ti + 1] || '').split(',').filter(Boolean) : ['app_docs'];
 const URL_ = (process.env.SUPABASE_URL || '').replace(/\/$/, ''), KEY = process.env.SUPABASE_SERVICE_KEY || '';
-const NEVER = new Set(['audit_log','app_docs_history','backup_runs','shopify_conn','social_accounts','phone_settings','desk_pin_fails','ai_usage','ask_usage']);
+const NEVER = new Set(['audit_log','app_docs_history','backup_runs','ai_pass','shopify_conn','social_accounts','phone_settings','desk_pin_fails','ai_usage','ask_usage']);
 if (!DIR || !fs.existsSync(path.join(DIR, '_summary.json'))){ console.error('Give the opened backup folder (the one with _summary.json).'); process.exit(1); }
 if (!URL_ || !KEY){ console.error('Set SUPABASE_URL and SUPABASE_SERVICE_KEY first.'); process.exit(1); }
 const H = {apikey:KEY, Authorization:'Bearer '+KEY};

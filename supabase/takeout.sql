@@ -22,7 +22,7 @@ create or replace function public.takeout_tables() returns jsonb language sql im
     "vendor_aliases":[], "vendor_discounts":[], "vendor_docs":[], "vendor_mail":[], "vendor_offers":[], "vendors":[]
   }'::jsonb $$;
 create or replace function public.takeout_left_out() returns text[] language sql immutable as $$
-  select array['shopify_conn','social_accounts','site_settings','push_keys','push_subs','desk_pins','desk_pin_fails','desk_pin_sets',
+  select array['shopify_conn','social_accounts','site_settings','push_keys','push_subs','ai_pass','desk_pins','desk_pin_fails','desk_pin_sets',
     'project_home','security_settings','setup_applied','backup_runs','app_docs_history','book_lookup_cache','product_lookups',
     'store_fact_keys','shopify_stock_seen','shopify_sync_log','ai_spend','ai_usage','ask_usage','page_assist_cap',
     'page_assist_uses','ok_seen','records_ai','rewards_join_log'] $$;

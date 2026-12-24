@@ -38,7 +38,11 @@ Pieces:
 
 ## How it keeps the store safe
 
-- **Same rules as the app.** The token Claude or ChatGPT gets is the person's own Supabase sign-in, so every read goes
+- **The AI app can't go around this server.** The token Claude or ChatGPT gets is the person's own Supabase sign-in, marked
+  with the app's `client_id`. The database treats a marked token as nobody (`ai_app_ok()` in `supabase/secure.sql`) unless
+  the call carries a pass that only `store-mcp` can read. Before switching the OAuth server on, check with a real token
+  that it can't change the person's own login either (`PUT /auth/v1/user`): that part belongs to Supabase, not this database.
+- **Same rules as the app.** Through this server, every read goes
   through the same database rules (RLS, `read_docs` masking) as the app. Front desk never gets costs, expenses or
   other people's hours.
 - **Owner's switch and cap** (`ai_check()`): off = no tools at all. The cap lowers the level for every AI connection;
