@@ -131,10 +131,13 @@
   const recent = n => typed(addDays(today(), -n), addDays(today(), 1), S().site).length;
 
   // ---------- this month: one set of numbers for the Money card and its headline ----------
-  async function thisMonth() {
+  // back = true: last month instead (zv288 #4: Money home can show last month too).
+  async function thisMonth(back) {
     const t = today(),
-      from = t.slice(0, 8) + '01',
-      to = addDays(t, 1),
+      first = t.slice(0, 8) + '01',
+      from = back ? addDays(first, -1).slice(0, 8) + '01' : first,
+      to = back ? first : addDays(t, 1),
+      end = back ? addDays(first, -1) : t,
       site = S().site;
     const sh = await shopDays(from, to),
       ty = typed(from, to, site, sh.days),
@@ -142,7 +145,7 @@
     const ex = (S().exp || []).filter(x => x.site === site && x.date >= from && x.date < to),
       spent = r2(ex.reduce((a, x) => a + (+x.amt || 0), 0));
     const payExp = ex.some(x => x.cat === 'Payroll'),
-      pay = payExp || !A.laborBetween ? 0 : r2(A.laborBetween(from, t));
+      pay = payExp || !A.laborBetween ? 0 : r2(A.laborBetween(from, end));
     const sales = r2(sh.net + tn),
       src = sh.days.size && ty.length ? 'both' : sh.days.size ? 'shopify' : ty.length ? 'typed' : null;
     return {
@@ -180,32 +183,70 @@
     '.';
   // One "spent" figure everywhere: expenses plus pay from the time clock, with the split said in words.
   const spentSplit = m => money(m.spent) + ' expenses + ' + money(m.pay) + ' staff pay';
+  let monthBack = false; // "This month" or "Last month" on Money home (this device, until the page reloads)
   function monthCard(v) {
     if (!isMgr()) return;
-    const c = h(
+    const c = h('div', { class: 'card thismonth' });
+    v.append(c);
+    fillMonth(c);
+  }
+  function fillMonth(c) {
+    const first = today().slice(0, 8) + '01',
+      name = new Date((monthBack ? addDays(first, -1) : first) + 'T12:00:00').toLocaleString('en-US', {
+        month: 'long',
+      });
+    const pick = h(
       'div',
-      { class: 'card thismonth' },
-      h('h2', null, 'This month'),
+      { class: 'seg', role: 'group', 'aria-label': 'Which month' },
+      [
+        [false, 'This month'],
+        [true, 'Last month'],
+      ].map(([b, t]) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            'aria-pressed': String(b === monthBack),
+            class: b === monthBack ? 'on' : null,
+            onclick: () => {
+              if (monthBack === b) return;
+              monthBack = b;
+              fillMonth(c);
+            },
+          },
+          t,
+        ),
+      ),
+    );
+    c.replaceChildren(
+      h('h2', null, monthBack ? name : name + ' so far'),
+      pick,
       h('p', { class: 'small muted' }, 'Adding it up…'),
     );
-    v.append(c);
     // Label first, in the page and on screen, so a screen reader says "Sales in: $0", not a number then a word.
     const stat = (val, label, cls) =>
       h('div', { class: 'stat' + (cls ? ' ' + cls : '') }, h('span', null, label + ':'), h('b', null, val));
-    thisMonth()
+    const back = monthBack;
+    thisMonth(back)
       .then(async m => {
+        if (back !== monthBack) return; // switched again while adding up
         c.lastChild.remove();
         const out = m.sales - m.spent - m.pay;
+        // zv291 #7, zv292 #7, zv288 #4: with no sales in, "Short $1,043" in orange read like missing money.
+        // Say no sales are in yet, and keep the spending.
+        const none = back ? 'No sales typed in for ' + name + '.' : 'No sales typed in yet this month.';
         c.append(
           h(
             'div',
             { class: 'grid g3' },
             stat(money(m.sales), 'Sales in'),
             stat(money(m.spent + m.pay), 'Spent'),
-            stat(money(Math.abs(out)), out >= 0 ? 'Left' : 'Short', out >= 0 ? 'good' : 'warnc'),
+            m.src
+              ? stat(money(Math.abs(out)), out >= 0 ? 'Left' : 'Short', out >= 0 ? 'good' : 'warnc')
+              : h('p', { class: 'nosales' }, none, ' Type them in, and this shows what is left.'),
           ),
           m.pay ? h('p', { class: 'small' }, spentSplit(m) + '.') : '',
-          h('p', { class: 'small' }, srcLine(m), ' ', spentLine(m)),
+          h('p', { class: 'small' }, m.src ? srcLine(m) + ' ' : '', spentLine(m)),
         );
         if (isOwner() && A.books && A.books.compute) {
           const tx = h('p', { class: 'small' });
@@ -266,7 +307,7 @@
             ? {
                 n: whole(m.spent + m.pay),
                 label: 'spent this month',
-                sub: (m.pay ? spentSplit(m) + '. ' : '') + 'No sales in yet this month.',
+                sub: (m.pay ? spentSplit(m) + '. ' : '') + 'No sales typed in yet this month.',
               }
             : null,
       );
@@ -585,7 +626,23 @@
       out.days[d] = x;
       if (at(r, c.netc) != null) (out.netSales = out.netSales || {})[d] = at(r, c.netc);
     });
+    // zv288 #2: a total with no sales tax anywhere may still have tax in it (a "Sales" or "Net Sales" column does not)
+    const ds = Object.values(out.days);
+    out.askTax = !!ds.length && !ds.some(x => x.tax) && c.netc < 0 && !(c.total < 0 && c.gross >= 0);
     return out;
+  }
+  // The store's sales tax rate: the one set for Ring up a sale, else the one on "Can I pay my bills?", else 5.5%.
+  function storeTaxPct(site) {
+    const r = ((((S().register || {}).sites || {})[site] || {}).set || {}).tax,
+      c = ((S().cashflow || {})[site] || {}).taxPct;
+    return r != null && r !== '' && isFinite(+r) ? +r : c != null && isFinite(+c) ? +c : 5.5;
+  }
+  // Takes the sales tax out of each day's total at the store's rate (the answer is kept per store: box(site).importTax).
+  function taxOut(p, pct) {
+    Object.values(p.days).forEach(x => {
+      if (!x.tax) x.tax = r2((((x.total || 0) - (x.refunds || 0)) * pct) / (100 + pct));
+    });
+    return p;
   }
   function importCard(open) {
     const ta = h('textarea', {
@@ -612,7 +669,10 @@
       ready = null;
       pv.replaceChildren();
       const p = parse(ta.value),
-        ds = Object.keys(p.days).sort();
+        ds = Object.keys(p.days).sort(),
+        site = S().site,
+        ask = (box(site).importTax = box(site).importTax || {}),
+        pct = ask.pct != null ? +ask.pct : storeTaxPct(site);
       if (!ta.value.trim()) return;
       if (!ds.length)
         return pv.replaceChildren(
@@ -625,10 +685,73 @@
       const sh = await shopDays(ds[0], addDays(ds[ds.length - 1], 1)),
         have = daysOf(S().site);
       if (me !== turn) return;
+      const paid = r2(ds.filter(d => !sh.days.has(d)).reduce((a, d) => a + net(p.days[d]), 0));
+      if (p.askTax && ask.inc) taxOut(p, pct);
       const keep = ds.filter(d => !sh.days.has(d)),
         again = keep.filter(d => have[d]),
         skipped = ds.length - keep.length,
         total = r2(keep.reduce((a, d) => a + net(p.days[d]), 0));
+      // Asked once per store, then remembered (and can be changed here): do these totals have sales tax in them?
+      const pick = inc => () => {
+        ask.inc = inc;
+        A.save();
+        show();
+      };
+      const rateBox = h('input', {
+        type: 'number',
+        step: '0.1',
+        min: '0',
+        max: '20',
+        value: String(pct),
+        'aria-label': 'Sales tax rate (%)',
+        style: 'width:5rem',
+        onchange: e => {
+          const n = +e.target.value;
+          if (!(n >= 0 && n <= 20)) return toast('Type the rate as a percent, like 5.5');
+          ask.pct = n;
+          A.save();
+          show();
+        },
+      });
+      const taxAsk = p.askTax
+        ? h(
+            'div',
+            { class: 'taxask' },
+            h('p', { class: 'small' }, h('b', null, 'Do these totals include sales tax?'), ' There is no tax column.'),
+            h(
+              'div',
+              { class: 'row' },
+              h(
+                'button',
+                { type: 'button', class: 'btn sm' + (ask.inc === true ? '' : ' ghost'), onclick: pick(true) },
+                'Yes, take it out',
+              ),
+              h(
+                'button',
+                { type: 'button', class: 'btn sm' + (ask.inc === false ? '' : ' ghost'), onclick: pick(false) },
+                'No, sales only',
+              ),
+            ),
+            ask.inc
+              ? h(
+                  'p',
+                  { class: 'small' },
+                  h('label', null, 'Rate (%) ', rateBox),
+                  ' ' +
+                    money(paid) +
+                    ' ÷ ' +
+                    String(Math.round((1 + pct / 100) * 10000) / 10000) +
+                    ' = ' +
+                    money(total) +
+                    ' for the books, and ' +
+                    money(r2(paid - total)) +
+                    " sales tax (the state's money).",
+                )
+              : ask.inc === false
+                ? h('p', { class: 'small muted' }, 'The totals count as sales, with no tax taken out.')
+                : null,
+          )
+        : null;
       const clean = !again.length && !skipped && !p.twice;
       const sq =
         p.netSales && keep.every(d => p.netSales[d] != null) ? r2(keep.reduce((a, d) => a + p.netSales[d], 0)) : null;
@@ -650,6 +773,7 @@
             ' ' + A.fmtDate(ds[0]) + (ds.length > 1 ? ' to ' + A.fmtDate(ds[ds.length - 1]) : '') + '.',
           ),
           p.used ? h('p', { class: 'small muted' }, p.used) : null,
+          taxAsk,
           sq != null && keep.length
             ? h(
                 'p',
@@ -677,7 +801,7 @@
           p.bad
             ? h('p', { class: 'small muted' }, plural(p.bad, 'line') + ' had no date or total and are skipped.')
             : null,
-          keep.length
+          keep.length && !(p.askTax && ask.inc == null)
             ? h('button', { class: 'btn', type: 'button', onclick: save }, 'Save ' + plural(keep.length, 'day'))
             : null,
         ].filter(Boolean),
@@ -803,7 +927,9 @@
           'div',
           { class: 'row' },
           h('a', { class: 'btn sm', href: '#/sales' }, 'Type your sales instead'),
-          h('a', { class: 'btn sm ghost', href: '#/shopify' }, 'Connect Shopify'),
+          A.usesShopify && !A.usesShopify()
+            ? null
+            : h('a', { class: 'btn sm ghost', href: '#/shopify' }, 'Connect Shopify'),
         ),
       );
     });

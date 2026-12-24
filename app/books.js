@@ -1151,10 +1151,13 @@
             noShelf ? 'Estimated profit (low until you add shelf value)' : 'Estimated profit',
             noShelf ? '' : c.profit >= 0 ? 'good' : 'warnc',
           ),
-          stat(money(c.deductions * c.rate), 'Tax the write-offs save (about)'),
+          // zv287: no tax to save on a loss (the Year-end plan says 0¢ per $1 then too)
+          stat(money(c.profit < 0 ? 0 : c.deductions * c.rate), 'Tax the write-offs save (about)'),
           stat(
             money(set),
-            noShelf ? 'Set aside for tax (likely low until you add shelf value)' : 'Set aside for tax (about)',
+            (noShelf ? 'Set aside for tax (likely low until you add shelf value)' : 'Set aside for tax (about)') +
+              // the payment line above is for all stores; say so when this is one store's share
+              (c.site !== 'all' && A.D.SITES.length > 1 ? ', this store only' : ''),
           ),
         ),
         h(
@@ -1225,6 +1228,55 @@
       ),
     );
   }
+  // zv287 F3: a typed month was lost. Each box saves on its own, one after another, onto a fresh copy of the year, so a
+  // quick second edit never writes over the first. The box says "Saved" or "Not saved, try again". The page redraws
+  // once all saves are done, and not while you are typing in a box.
+  let monthQ = Promise.resolve(),
+    monthBusy = 0;
+  const monthSaid = {};
+  window.addEventListener('beforeunload', e => {
+    if (monthBusy) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+  function saveMonth(c, site, k, v, note) {
+    const id = c.y + site + k,
+      say = (t, cls) => {
+        monthSaid[id] = { t, at: Date.now() };
+        if (note) {
+          note.textContent = t;
+          note.style.color = cls;
+        }
+      };
+    monthBusy++;
+    say('Saving…', 'var(--muted)');
+    const run = monthQ.then(async () => {
+      const Y = await DB.year(c.y);
+      setTyped(Y, site, { [k]: v });
+      delete Y.linked;
+      await DB.saveYear(c.y, Y);
+      setTyped(c.Y, site, { [k]: v });
+    });
+    monthQ = run.catch(() => {});
+    run
+      .then(
+        () => say('Saved', 'var(--pine)'),
+        () => say('Not saved, try again', 'var(--red)'),
+      )
+      .then(() => {
+        if (--monthBusy) return;
+        // wait a moment, so a Tab to the next box has landed before we look where you are typing
+        const redraw = () => {
+          if (monthBusy || !location.hash.startsWith('#/books')) return;
+          const a = document.activeElement;
+          if (a && a.matches && a.matches('input[aria-label^="Sales typed for"]'))
+            a.addEventListener('blur', () => setTimeout(redraw, 300), { once: true });
+          else A.route();
+        };
+        setTimeout(redraw, 300);
+      });
+  }
   function monthly(box, c) {
     // Typed sales are for one store. With more than one and "All locations" picked, the table shows their sum and asks
     // which store first, so one month is never counted in every store.
@@ -1243,11 +1295,15 @@
               value: m.typed != null ? String(m.typed) : '',
               placeholder: m.synced != null ? m.synced.toFixed(2) : '',
               style: 'width:6.5rem;min-width:6.5rem',
-              onchange: async e => {
-                const v = e.target.value;
-                await saveY(c, Y => setTyped(Y, typeSite, { [m.k]: v }));
-              },
+              onchange: e => saveMonth(c, typeSite, m.k, e.target.value, e.target.nextElementSibling),
             });
+        const said = monthSaid[c.y + typeSite + m.k],
+          note = h(
+            'span',
+            { class: 'small monthsave', 'aria-live': 'polite', style: 'display:block' },
+            said && Date.now() - said.at < 120000 ? said.t : '',
+          );
+        if (said) note.style.color = said.t === 'Saved' ? 'var(--pine)' : 'var(--red)';
         const net = m.sales == null ? null : m.sales - m.invBuy - m.other - m.loanPaid;
         return h(
           'tr',
@@ -1274,7 +1330,9 @@
                       (m.synced != null ? ', added to synced' : ''),
                   ),
                 ]
-              : inp,
+              : ask
+                ? inp
+                : [inp, note],
           ),
           h('td', null, money(m.invBuy)),
           h('td', null, money(m.other)),
@@ -1455,7 +1513,8 @@
         h(
           'p',
           { class: 'small muted' },
-          'Books and other stock you resell are not written off when you buy them. They count when they sell. The tax return figures it as: inventory at the start of the year, plus what you bought, minus what is left at the end.',
+          (A.words && !A.words().isBook ? 'Products' : 'Books') +
+            ' and other stock you resell are not written off when you buy them. They count when they sell. The tax return figures it as: inventory at the start of the year, plus what you bought, minus what is left at the end.',
         ),
         tbl(
           ['', y, 'Where it comes from'],
@@ -3110,20 +3169,24 @@
       rec = ((S().payroll || {}).est || []).filter(x => x.y === c.y).reduce((a, x) => a + (+x.amt || 0), 0);
     return Math.round((Math.max(rec, +P.paid || 0) + (+P.withheld || 0)) * 100) / 100;
   }
-  function nextTaxDate(t) {
-    const y = +t.slice(0, 4),
-      bump = d => {
-        while ([0, 6].includes(new Date(d + 'T12:00:00').getDay())) d = A.addDays(d, 1);
-        return d;
-      };
+  // The four estimated tax payments for tax year y (a weekend date moves to Monday).
+  function taxDates(y) {
+    const bump = d => {
+      while ([0, 6].includes(new Date(d + 'T12:00:00').getDay())) d = A.addDays(d, 1);
+      return d;
+    };
     return [
-      [y - 1, 4, y + '-01-15'],
-      [y, 1, y + '-04-15'],
-      [y, 2, y + '-06-15'],
-      [y, 3, y + '-09-15'],
-      [y, 4, y + 1 + '-01-15'],
-    ]
-      .map(([ty, q, d]) => ({ y: ty, q, date: bump(d) }))
+      [1, y + '-04-15'],
+      [2, y + '-06-15'],
+      [3, y + '-09-15'],
+      [4, y + 1 + '-01-15'],
+    ].map(([q, d]) => ({ y, q, date: bump(d) }));
+  }
+  function nextTaxDate(t) {
+    const y = +t.slice(0, 4);
+    return taxDates(y - 1)
+      .slice(3)
+      .concat(taxDates(y))
       .find(x => x.date >= t);
   }
   function taxDueFor(c, n) {
@@ -3133,10 +3196,14 @@
       noSales = !(c.salesTotal > 0);
     const amount = noSales ? null : Math.max(0, Math.round((set * n.q) / 4 - paid)),
       when = A.fmtDate(n.date);
+    // zv287: earlier payments this year that went by with nothing recorded paid
+    const t = isoDay(new Date()),
+      missed = amount > 0 && !paid ? taxDates(n.y).filter(x => x.date < t) : [];
     return Object.assign({}, n, {
       set,
       paid,
       amount,
+      missed,
       text:
         amount == null
           ? 'Next estimated tax is due ' + when + '. Add your sales to see how much.'
@@ -3165,6 +3232,18 @@
           ', all stores. From Tax year profit x your tax rate, less what is paid. ',
         here === 'ownerpay' ? null : h('a', { href: '#/ownerpay' }, 'Record a payment'),
       ),
+      d.missed && d.missed.length
+        ? h(
+            'span',
+            { class: 'small taxmissed', style: 'display:block' },
+            'No payment is recorded for ' +
+              d.missed
+                .map(x => A.fmtDate(x.date).replace(/, \d{4}$/, ''))
+                .join(', ')
+                .replace(/, ([^,]+)$/, ' or $1') +
+              '. If you missed them, pay now to keep the IRS late charge small.',
+          )
+        : null,
     );
   }
 
@@ -3173,38 +3252,46 @@
     const n = nextTaxDate(isoDay(new Date()));
     if (c && c.y === n.y && c.site === 'all') return taxHead(taxDueFor(c, n), here);
     const box = h('div', { class: 'taxdue-box' });
+    // On a failure, still show the date (zv287: the line went away).
     taxDue()
       .then(d => box.replaceChildren(taxHead(d, here)))
-      .catch(() => box.remove());
+      .catch(() =>
+        box.replaceChildren(
+          h('p', { class: 'taxdue' }, h('b', null, 'Next estimated tax is due ' + A.fmtDate(n.date))),
+        ),
+      );
     return box;
   }
 
-  // Today, owner only: the next estimated tax payment in the 3 weeks or so before it is due (zv278: Dec 24 said nothing
-  // about Jan 15). The amount is worked out once a day; until then the line shows the date alone.
-  let dueMemo = null;
+  // Today, owner only: the next estimated tax payment. Shown whenever money is still owed, and in the 3 weeks or so
+  // before it is due (zv278: Dec 24 said nothing about Jan 15). zv287: the amount was worked out once a day, so after
+  // months were typed Today still said "covers it". Now it is worked out again each time Today opens.
+  const dueMemo = { d: null, busy: false };
+  const onToday = () => /^#\/(home)?$/.test(location.hash || '#/');
+  const owes = (d, n) => !!(d && d.date === n.date && d.amount > 0);
+  function dueRefresh(n) {
+    if (dueMemo.busy || (dueMemo.d && !onToday())) return;
+    dueMemo.busy = true;
+    taxDue()
+      .then(d => {
+        const had = owes(dueMemo.d, n);
+        dueMemo.d = d;
+        const el = document.querySelector('.needlist a[href="#/ownerpay"] span');
+        if (el) el.textContent = d.text;
+        else if (!had && owes(d, n) && onToday()) A.route();
+      })
+      .catch(() => {})
+      .finally(() => (dueMemo.busy = false));
+  }
   if (window.SSAreas && SSAreas.needs)
     SSAreas.needs.unshift(() => {
       if (!isOwner()) return [];
       const t = isoDay(new Date()),
-        n = nextTaxDate(t);
-      if (n.date > A.addDays(t, 24)) return [];
-      if (!dueMemo || dueMemo.day !== t) {
-        dueMemo = { day: t };
-        taxDue()
-          .then(d => {
-            dueMemo.d = d;
-            const el = document.querySelector('.needlist a[href="#/ownerpay"] span');
-            if (el) el.textContent = d.text;
-          })
-          .catch(() => {});
-      }
-      return [
-        {
-          t: dueMemo.d ? dueMemo.d.text : 'Estimated tax is due ' + A.fmtDate(n.date),
-          href: '#/ownerpay',
-          area: 'money',
-        },
-      ];
+        n = nextTaxDate(t),
+        d = dueMemo.d && dueMemo.d.date === n.date ? dueMemo.d : null;
+      dueRefresh(n);
+      if (!owes(d, n) && n.date > A.addDays(t, 24)) return [];
+      return [{ t: d ? d.text : 'Estimated tax is due ' + A.fmtDate(n.date), href: '#/ownerpay', area: 'money' }];
     });
 
   A.books = {
@@ -3212,6 +3299,7 @@
     taxHeadFor,
     planProfit,
     taxPaid,
+    taxDates,
     nextTaxDate,
     taxDueFor,
     taxDue,

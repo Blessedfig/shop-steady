@@ -367,10 +367,11 @@
     const save = async () => {
       let v = inp.value.trim();
       v = v === '' ? null : f.kind === 'percent' ? +v / 100 : ['number','sqft','money'].includes(f.kind) ? +v : v;
-      try { await set(k, v); toast('Saved. Everything that uses it now has it.'); done && done(); } catch(e){ toast(e.message); }
+      try { await set(k, v); toast('Saved. Everything that uses it now has it.'); done && done(); } catch(e){ said(msg, e); }
     };
+    const msg = h('p',{class:'small savestate', role:'status'});
     inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); save(); } });
-    wrap.append(inp, f.kind === 'percent' ? h('span',{class:'small'},'%') : f.kind === 'sqft' ? h('span',{class:'small'},'sq ft') : '', h('button',{class:'btn sm', type:'button', onclick:save}, 'Save'));
+    wrap.append(inp, f.kind === 'percent' ? h('span',{class:'small'},'%') : f.kind === 'sqft' ? h('span',{class:'small'},'sq ft') : '', h('button',{class:'btn sm', type:'button', onclick:save}, 'Save'), msg);
     return wrap;
   }
   function hoursEditor(k, done){
@@ -382,9 +383,12 @@
       const sync = () => { w[d] = cb.checked ? [o.value || '10:00', c.value || '18:00'] : null; o.disabled = c.disabled = !cb.checked; };
       cb.onchange = o.onchange = c.onchange = sync;
       grid.append(h('label',{class:'checkrow'}, cb, name), o, c); });
-    return h('div',{class:'grid'}, grid, h('div',{class:'row'}, h('button',{class:'btn sm', type:'button', onclick:async () => {
-      try { await set(k, w); toast('Hours saved. Checklists, the handbook and Ask a question use them now.'); done && done(); } catch(e){ toast(e.message); } }}, 'Save hours')));
+    const msg = h('p',{class:'small savestate', role:'status'});
+    return h('div',{class:'grid'}, grid, h('div',{class:'row'}, h('button',{class:'btn sm', type:'button', onclick:async () => { msg.textContent = 'Saving…';
+      try { await set(k, w); msg.textContent = '✓ Saved'; toast('Hours saved. Checklists, the handbook and Ask a question use them now.'); done && done(); } catch(e){ said(msg, e); } }}, 'Save hours'), msg));
   }
+  // Wave 5 (zv294): every Save says how it went. A failure stays next to the button, not only in a passing toast.
+  const said = (el, e) => { el.textContent = 'Not saved: ' + e.message; toast('Not saved: ' + e.message); };
 
   // ---------- "Say it": typed or spoken sentences into fields, with plain rules (no AI) ----------
   const DAYIX = {mon:0, tue:1, wed:2, thu:3, fri:4, sat:5, sun:6};
@@ -396,7 +400,8 @@
   const DAYRE = '(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)[a-z]*';
   const TRE = '(\\d{1,2})(?::(\\d{2}))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?';
   function parse(text, base){
-    const t = ' ' + String(text || '').replace(/\s+/g, ' ') + ' ', low = t.toLowerCase(), out = [];
+    // Wave 5 (zv294): "Sunday noon to 5pm" was read as closed on Sunday. Noon is 12 PM.
+    const t = ' ' + String(text || '').replace(/\s+/g, ' ').replace(/\b(?:12\s*)?(?:noon|midday)\b/gi, '12pm') + ' ', low = t.toLowerCase(), out = [];
     const add = (key, val, said) => { if (F[key] && !problem(key, val) && !out.some(x => x.key === key)) out.push({key, val, said:said.trim()}); };
     const numOf = s => +String(s).replace(/,/g, '');
     // square feet
@@ -452,7 +457,8 @@
         h('button',{class:'btn', type:'button', onclick:async () => { let n = 0;
           for (const {x, cb} of ticks){ if (!cb.checked || cb.disabled) continue;
             try { if (x.key) await set(x.key, x.val, {source:'voice'}); else await saveSpace(Object.assign({site:site0(), source:'voice'}, x.space)); n++; } catch(e){ toast(e.message); } }
-          if (n){ toast('Saved ' + n + '. Every screen that uses them has them now.'); ta.value = ''; done && done(); } }}, 'Save these'));
+          if (n){ toast('Saved ' + n + '. Every screen that uses them has them now.'); ta.value = ''; done && done(); }
+          else if (!ticks.some(t => t.cb.checked && !t.cb.disabled)) toast('Nothing saved: tick a line first.'); }}, 'Save these'));
     }
     ta.addEventListener('input', () => { clearTimeout(ta._t); ta._t = setTimeout(read, 500); });
     return h('div',{class:'card grid factsay'}, h('h2',null,'Tell the app in your own words'),
@@ -528,8 +534,9 @@
     if (A.param() === 'rooms') return roomsView(v);
     v.append(head('This store · ' + (siteName() || A.site().name), 'Your store, once', 'Tell the app each thing about your store one time. Every screen that needs it reads it from here, so nothing is typed twice and nothing drifts.'));
     if (!ready()) v.append(notReady());
-    const mine = rankNow(), open = {};
-    const draw = () => A.route();
+    const mine = rankNow(), open = openFacts;
+    // Wave 5 (zv294): "Add" opened the editor, and the next redraw closed it, so Add seemed to do nothing. Saving closes it.
+    const draw = () => { Object.keys(open).forEach(k => delete open[k]); A.route(); };
     // how much the app knows: warm, never a scold
     const told = Object.keys(F).filter(k => !F[k].linked && !F[k].secret && !(F[k].calc && F[k].kind === 'map') && canSee(k));
     const have = told.filter(k => has(k)).length;
@@ -549,7 +556,9 @@
         const lid = (f.linked && (f.linked.match(/^#\/([a-z]+)/) || [])[1]) || '', lon = f.linked && (A.viewOn(lid) || f.linked.startsWith('#/facts'));
         const where = lon && A.VIEWS[lid] && lid !== 'facts' ? A.VIEWS[lid].t : null;
         const act = f.linked ? (lon ? h('a',{class:'linkbtn small', href:link, 'aria-label':(where ? 'Change it on ' + where : 'Open')}, where && x.src === 'linked' && LINKED[k] ? 'Change' : 'Open') : null)
-          : (canWrite(k) && !(x.src === 'rooms') ? h('button',{class:'linkbtn small', type:'button', 'aria-expanded':'false', onclick:e => { const on = !open[k]; open[k] = on; e.target.setAttribute('aria-expanded', String(on)); slot.replaceChildren(on ? editor(k, draw) : ''); }}, x.val == null ? 'Add' : 'Change') : null);
+          : (canWrite(k) && !(x.src === 'rooms') ? h('button',{class:'linkbtn small', type:'button', 'aria-expanded':String(!!open[k]), onclick:e => { const on = !open[k]; open[k] = on; e.target.setAttribute('aria-expanded', String(on));
+            e.target.textContent = on ? 'Close' : x.val == null ? 'Add' : 'Change'; slot.replaceChildren(on ? editor(k, draw) : ''); const f = on && slot.querySelector('input,select'); if (f) f.focus(); }}, open[k] ? 'Close' : x.val == null ? 'Add' : 'Change') : null);
+        if (act && open[k] && !f.linked) slot.append(editor(k, draw));
         const u = usedBy(k).filter(y => y.id !== 'facts');
         card.append(h('div',{class:'factrow'}, h('div',{class:'factline'}, h('span',{class:'factlbl'}, f.t), value, act),
           h('p',{class:'small muted factmeta'}, where && x.src === 'linked' ? ['🔗 Changed on ', h('a',{href:link}, (A.VIEWS[lid].area === 'settings' || lid === 'setup' ? 'Settings › ' : '') + where)] : SRCTXT[x.src] || '', x.at && x.src !== 'linked' ? ' · ' + A.fmtDate(String(x.at).slice(0, 10)) : '',
@@ -559,6 +568,7 @@
     });
     v.append(h('p',{class:'small muted'}, '🔒 Each fact shows only to the levels that need it: open hours and rooms to everyone, the margin target to shift leads and up, your own hours and whether you own the building to you only. Passwords, bank and card numbers never go here.'));
   }
+  const openFacts = {}; // editors open on Store facts, kept across a redraw
   const helpNew = () => !(A.helpLevel && A.helpLevel() === 'expert');
 
   // ---------- AI help: one store setting every AI feature checks (fact ai.help; the Edge Functions check it too) ----------

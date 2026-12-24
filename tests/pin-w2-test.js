@@ -55,10 +55,12 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok((await nb.getAttribute('aria-expanded')) === 'true' && /Ask the owner or a manager to set one/.test(await main()) && await page.locator('main .nopinhelp .timefixlink').isVisible(), 'it opens the steps and the Forgot to clock in button');
   await shot('pin-w2-nopin');
 
-  // 4. Home keeps Forgot to clock in
+  // 4. Home keeps Forgot to clock in (wave 6: Home on a shared device is "Who's working?", with "No PIN yet?")
   await go('staff', '#/home', 1200);
-  const hf = page.locator('main .sharedfix .timefixlink');
-  ok(await hf.count() === 1, 'Home in PIN mode: Forgot to clock in is there');
+  ok(/#\/kiosk/.test(page.url()) && await page.locator('main .whotile').count() > 1, 'Home in PIN mode: Who\'s working?');
+  await page.locator('main .nopinbtn').click(); await page.waitForTimeout(200);
+  const hf = page.locator('main .nopinhelp .timefixlink');
+  ok(await hf.count() === 1, 'and Forgot to clock in is there');
   await hf.click(); await page.waitForTimeout(600);
   ok((await page.evaluate(() => location.hash)) === '#/needowner', 'and opens I need the owner with the time fix');
 
@@ -69,12 +71,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const me = await page.evaluate(() => (SSApp.state().shifts.team[SSApp.state().site].find(p => p.tier === 'staff') || {}).n);
   await page.locator('main .pingate button', { hasText: 'Show it (PIN)' }).click(); await page.waitForTimeout(200);
   const pad = async pin => { for (const k of pin) await page.locator('main .pinkeys button[aria-label="' + k + '"]').click(); await page.locator('main .pinkeys button[aria-label="Enter"]').click(); await page.waitForTimeout(700); };
+  // Wave 6: a PIN taps that person in, so it shows their own schedule and pay, never the login's (signed in as me)
   await pad('2222');
-  ok(await page.locator('main .pingate').count() === 1, 'someone else\'s staff PIN does not open it (signed in as ' + me + ')');
-  await pad('1111');
-  ok(await page.locator('main .pingate').count() === 0, 'their own PIN opens it');
-  await page.evaluate(() => SSApp.ownerAsk('Where is the tape?', false));
-  await page.evaluate(() => { localStorage.setItem('shop-steady-shared', '1'); }); // unlock lasts 2 minutes: check the gate on a fresh page
+  ok(await page.locator('main .pingate').count() === 0 && (await page.evaluate(() => SSApp.me())) === 'Sam (sample)' && !/Alex/.test(await main()), 'a PIN opens that person\'s own (Sam), not the login\'s (' + me + ')');
+  await page.evaluate(() => { localStorage.setItem('shop-steady-shared', '1'); SSApp.state().kioskWho = null; SSApp.save(true); }); // unlock lasts 2 minutes: check the gate on a fresh page
+  await page.evaluate(() => SSApp.ownerAsk('Where is the tape?', false)); // asked under the login, nobody tapped in
   await page.reload(); await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
   await go('staff', '#/needowner', 1200);
   ok(await page.locator('main .pingate').count() === 1 && !/Where is the tape/.test(await main()) && await page.locator('main textarea').count() > 0, 'I need the owner opens, My questions waits for the PIN');

@@ -631,7 +631,13 @@
     if (v.firstElementChild) v.firstElementChild.classList.add('noprint');
     const m = LR(), wait = h('p', {class:'small muted noprint'}, 'Putting the package together…'); v.append(wait);
     m.amount = m.amount != null ? m.amount : 25000; m.rate = m.rate != null ? m.rate : r2(D().prime.rate + 2); m.years = m.years != null ? m.years : 5; m.purpose = m.purpose != null ? m.purpose : 3;
-    const N = await storeNumbers(); wait.remove();
+    const N = await storeNumbers(), bz = A.bizDetails ? await A.bizDetails().catch(() => null) : null; wait.remove();
+    // zv288: the Borrower lines come from Business details when they are saved there; blank lines stay for the rest
+    const z = bz || {}, line = '______________________', yr0 = +z.year_started, own = z.contact_name || [z.contact_first, z.contact_last].filter(Boolean).join(' ');
+    const yearsOpen = m.yearsIn != null && m.yearsIn !== '' ? String(m.yearsIn) : yr0 > 1800 ? String(new Date().getFullYear() - yr0) + ' (since ' + yr0 + ')' : '______';
+    const owners = own ? own + (/sole|single/i.test(z.entity_type || '') ? ', 100%' : '') : line;
+    const form = [z.entity_type, z.ein ? 'EIN ' + z.ein : ''].filter(Boolean).join(' · ') || line;
+    const addr = [[z.street, z.street2, z.city, [z.state, z.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '), z.phone].filter(Boolean).join(' · ') || line;
     const val = (k, def) => m.over[k] != null && m.over[k] !== '' ? +m.over[k] : def;
     const site = A.site() || {}, name = site.name || 'The store', today = A.isoDay(new Date());
     const incl = h('input', {type:'checkbox', checked:!!m.packPfs}); incl.onchange = () => { m.packPfs = incl.checked; A.save(); draw(); };
@@ -663,7 +669,7 @@
       fill(doc, 
         h('header', {class:'lr-cover'}, h('h1', null, name), h('p', null, 'Loan request package · ' + A.fmtDate(today)),
           h('p', {class:'small'}, 'Prepared by the owner' + (typed || m.projected ? '' : ' from the store\'s own books') + '. Not audited or reviewed by an accountant. Tax returns and bank statements attached separately.')),
-        h('section', null, h('h2', null, '1. Borrower'), T([['Business', name], ['Years open', m.yearsIn != null && m.yearsIn !== '' ? String(m.yearsIn) : '______'], ['Owner(s) and share', '______________________'], ['Legal form and EIN', '______________________'], ['Address and phone', '______________________']])),
+        h('section', null, h('h2', null, '1. Borrower'), T([['Business', z.legal_name && z.legal_name !== name ? name + ' (' + z.legal_name + ')' : name], ['Years open', yearsOpen], ['Owner(s) and share', owners], ['Legal form and EIN', form], ['Address and phone', addr]])),
         h('section', null, h('h2', null, '2. The request and use of funds'), T([['Amount', usd(m.amount)], ['For', purpose], ['Term asked', (m.years || 5) + ' years'], ['Payment at ' + m.rate + '%', usd(pay) + ' a month'],
             payoff.length ? ['Debts it pays off', usd(payoff.reduce((a, d) => a + d.x.owed, 0)) + ' (payments of ' + usd(payoffYr) + ' a year stop)'] : null]),
           (m.plan.ask || '').trim() ? h('p', null, m.plan.ask) : todo('How the money will be spent, line by line, and how it pays back: add it in the business plan on Get loan-ready (quotes attached).')),

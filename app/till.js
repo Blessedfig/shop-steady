@@ -207,8 +207,7 @@
 
   // who is acting: the person tapped in on the store tablet, or the signed-in person's level
   const tapped = () => {
-    const k = S().kioskWho;
-    return k && Date.now() - k.at < 120000 ? k : null;
+    return A.whoNow();
   };
   const teamHere = () => (S().shifts && S().shifts.team && S().shifts.team[S().site]) || [];
   const actor = () => {
@@ -1328,6 +1327,7 @@
       const typed = new Set();
       [sales, refunds].forEach(i => ['input', 'keydown'].forEach(ev => i.addEventListener(ev, () => typed.add(i))));
       let posCash = null,
+        crFilled = false, // refunds box filled from Need a decision? (wave 5)
         warned = false,
         offWarned = -1; // the register's own cash figure, when Shopify is connected
       const outCard = h(
@@ -1420,7 +1420,10 @@
             }
             if (!typed.has(sales) && sales.value.trim() === '' && document.activeElement !== sales)
               sales.value = String(posCash);
-            if (!typed.has(refunds) && (refunds.value.trim() === '' || amt(refunds) === 0)) refunds.value = '0';
+            if (!typed.has(refunds) && (refunds.value.trim() === '' || amt(refunds) === 0 || crFilled)) {
+              refunds.value = '0';
+              outCard.querySelectorAll('.crfill').forEach(p => p.remove());
+            }
             const mine = !isNaN(amt(sales)) && Math.abs(amt(sales) - posCash) > 0.009;
             fromPos.textContent =
               (sales.value.trim() === ''
@@ -1577,6 +1580,34 @@
           [sales, refunds, outNote],
         ),
       );
+      // Wave 5 (zv289): a cash refund logged on Need a decision? had to be remembered at count-out. Cash refunds
+      // logged since this drawer was counted in fill the box (still editable). Not with the app's own register (it
+      // fills both boxes), and a Shopify reading, already after cash refunds, puts it back to 0.
+      const cr = own
+        ? []
+        : (((S().handbook || {})[S().site] || {}).awayLog || []).filter(
+            x => x.sit === 'refund' && x.paid === 'cash' && x.how === 'full' && x.ok && !x.undone && x.at >= cashFrom,
+          );
+      if (cr.length && !typed.has(refunds) && amt(refunds) === 0) {
+        const n = r2(cr.reduce((a, x) => a + (+x.amt || 0), 0));
+        refunds.value = n.toFixed(2);
+        crFilled = true;
+        refunds
+          .closest('label')
+          .after(
+            h(
+              'p',
+              { class: 'small muted crfill' },
+              'Filled from ' +
+                cr.length +
+                ' cash refund' +
+                (cr.length > 1 ? 's' : '') +
+                ' logged in Need a decision? (' +
+                cr.map(x => money(x.amt) + ' at ' + A.fmtTime(x.at)).join(', ') +
+                '). Change it if the register says different.',
+            ),
+          );
+      }
       v.append(outCard);
     }
     // Round 26 (council r48): paper counts made at closing by someone without cash training, for the owner to count out
@@ -2421,6 +2452,55 @@
       { class: 'chip ' + (Math.abs(x.diff) < 0.005 ? 'calm' : Math.abs(x.diff) > allow ? 'red' : 'amber') },
       Math.abs(x.diff) < 0.005 ? 'Balanced' : money(Math.abs(x.diff)) + (x.diff > 0 ? ' over' : ' short'),
     );
+  // Wave 5 (zv292, council r123): a typed $21,250.00 for $212.50 went in with no question. A typed count more than 10
+  // times what was expected asks once, in the form: "Did you mean $212.50?" Returns true when it asked.
+  function askOdd(form, amt, v, want, go) {
+    const base = Math.max(+want || 0, T().float || 0, 1),
+      old = form.querySelector('.oddask');
+    if (old) old.remove();
+    if (!(v > base * 10) || form.dataset.oddOk === String(v)) return false;
+    const guess = r2(v / 100),
+      box = h(
+        'div',
+        { class: 'msg warn oddask', role: 'alert' },
+        h('p', null, h('b', null, money(v) + ' is far more than the ' + money(base) + ' expected. ')),
+        guess >= 0.01 && guess <= base * 10 ? h('p', null, 'Did you mean ' + money(guess) + '?') : null,
+        h(
+          'div',
+          { class: 'row' },
+          guess >= 0.01 && guess <= base * 10
+            ? h(
+                'button',
+                {
+                  class: 'btn sm',
+                  type: 'button',
+                  onclick: () => {
+                    amt.value = guess.toFixed(2);
+                    box.remove();
+                    go(guess);
+                  },
+                },
+                'Yes, ' + money(guess),
+              )
+            : null,
+          h(
+            'button',
+            {
+              class: 'btn ghost sm',
+              type: 'button',
+              onclick: () => {
+                form.dataset.oddOk = String(v);
+                box.remove();
+                go(v);
+              },
+            },
+            'No, ' + money(v) + ' is right',
+          ),
+        ),
+      );
+    form.append(box);
+    return true;
+  }
   function fixForm(x) {
     const field = h(
         'select',
@@ -2444,7 +2524,7 @@
     return h(
       'details',
       { class: 'drawerfix' },
-      h('summary', { class: 'small' }, 'Correct a count'),
+      h('summary', { class: 'small' }, 'Correct this count'),
       h(
         'form',
         {
@@ -2457,9 +2537,12 @@
               why.focus();
               return toast('Say why in a few words. The first number stays on record.');
             }
-            addFix(x, field.value, v, why.value.trim().slice(0, 140));
-            toast('Correction added. The first number stays on record, with your name.');
-            A.route();
+            const go = n => {
+              addFix(x, field.value, n, why.value.trim().slice(0, 140));
+              toast('Correction added. The first number stays on record, with your name.');
+              A.route();
+            };
+            if (!askOdd(e.target, amt, v, field.value === 'in' ? T().float : x.expected, go)) go(v);
           },
         },
         h('label', { class: 'f' }, 'Which count', field),
@@ -2516,8 +2599,121 @@
             'Over or short: not known. No cash sales were typed for that day. ',
             A.viewOn('sales') ? h('a', { href: '#/sales' }, "Type them on Today's sales") : null,
           ),
+      fixesOf(f.src).length
+        ? h(
+            'ul',
+            { class: 'small muted drawerfixes' },
+            fixesOf(f.src).map(x =>
+              h(
+                'li',
+                null,
+                'Corrected ' +
+                  A.fmtTime(x.at) +
+                  ' by ' +
+                  x.by +
+                  ': ' +
+                  money(x.was) +
+                  ' → ' +
+                  money(x.now) +
+                  ' (' +
+                  x.why +
+                  ')',
+              ),
+            ),
+          )
+        : null,
+      f.src.reviewed
+        ? h('p', { class: 'small muted' }, 'Reviewed by ' + f.src.reviewed.by + ': ' + f.src.reviewed.why)
+        : null,
+      f.diff != null && Math.abs(f.diff) > allow && !f.src.reviewed
+        ? reviewForm(t => {
+            f.src.reviewed = { by: actor().n, at: new Date().toISOString(), why: t };
+            A.save();
+            A.route();
+          })
+        : null,
+      lateFixForm(f),
     );
   }
+  // Wave 5 (zv292, council r123): a late count could not be corrected. Like a shift's count, a correction is added and
+  // the first number, who and why stay (f.fixes); only the amount in use changes.
+  function lateFixForm(f) {
+    const amt = h('input', {
+        type: 'number',
+        step: '0.01',
+        min: '0',
+        inputmode: 'decimal',
+        'aria-label': 'The right amount ($)',
+      }),
+      why = h('input', {
+        type: 'text',
+        maxlength: '140',
+        'aria-label': 'Why it changed',
+        placeholder: 'Why (e.g. typo, missed the dot)',
+      });
+    return h(
+      'details',
+      { class: 'drawerfix' },
+      h('summary', { class: 'small' }, 'Correct this count'),
+      h(
+        'form',
+        {
+          class: 'grid',
+          onsubmit: e => {
+            e.preventDefault();
+            const v = r2(+amt.value);
+            if (amt.value.trim() === '' || !(v >= 0)) return amt.focus();
+            if (!why.value.trim()) {
+              why.focus();
+              return toast('Say why in a few words. The first number stays on record.');
+            }
+            const go = n => {
+              const x = f.src;
+              x.fixes = fixesOf(x).concat([
+                {
+                  at: new Date().toISOString(),
+                  by: actor().n,
+                  was: x.amt,
+                  now: n,
+                  why: why.value.trim().slice(0, 140),
+                },
+              ]);
+              x.amt = n;
+              A.save();
+              toast('Correction added. The first number stays on record, with your name.');
+              A.route();
+            };
+            if (!askOdd(e.target, amt, v, f.want, go)) go(v);
+          },
+        },
+        h('label', { class: 'f' }, 'The right amount ($)', amt),
+        h('label', { class: 'f' }, 'Why', why),
+        h('button', { class: 'btn sm', type: 'submit' }, 'Add the correction'),
+      ),
+    );
+  }
+  // A count past the limit, looked at: a few words, kept with the name (clears it from Today's Needs you).
+  const reviewForm = save =>
+    h(
+      'form',
+      {
+        class: 'row',
+        onsubmit: e => {
+          e.preventDefault();
+          const t = String(new FormData(e.target).get('n') || '').trim();
+          if (t) save(t);
+        },
+      },
+      h('input', {
+        type: 'text',
+        name: 'n',
+        maxlength: '140',
+        required: true,
+        'aria-label': 'What happened',
+        placeholder: 'What happened (talked it through, recount...)',
+      }),
+      h('button', { class: 'btn sm', type: 'submit' }, 'Mark reviewed'),
+    );
   function drawerLog(v) {
     v.append(
       head(
@@ -2540,7 +2736,7 @@
         .flatMap(d =>
           fixesFor(d)
             .filter(f => f.kind === 'late')
-            .map(f => Object.assign({ d }, f, lateWant(d, f.amt))),
+            .map(f => Object.assign({ d, src: f }, f, lateWant(d, f.amt))),
         ),
       // The picker lists everyone who counted and the team here, so "Pick a person" has people to pick.
       people = [
@@ -2586,7 +2782,25 @@
               list.length || !lateList.length ? list.length + ' shift' + (list.length === 1 ? '' : 's') + ' · ' : '',
               lateList.length ? lateList.length + ' late count' + (lateList.length > 1 ? 's' : '') + ' · ' : '',
               'net ',
-              h('b', null, Math.abs(tot) < 0.005 ? 'even' : money(Math.abs(tot)) + (tot > 0 ? ' over' : ' short')),
+              // Wave 5 (zv292): with nothing to compare (a late count, no sales typed) it is not known, not "even"
+              h(
+                'b',
+                null,
+                !list.length && !known.length
+                  ? 'unknown'
+                  : Math.abs(tot) < 0.005
+                    ? 'even'
+                    : money(Math.abs(tot)) + (tot > 0 ? ' over' : ' short'),
+              ),
+              !list.length && !known.length
+                ? ' (no cash sales typed to compare)'
+                : known.length < lateList.length
+                  ? ' (' +
+                    (lateList.length - known.length) +
+                    ' late count' +
+                    (lateList.length - known.length > 1 ? 's' : '') +
+                    ' not known)'
+                  : '',
               offN ? ' · ' + offN + ' past the ' + money(st.allow) + ' limit' : '',
             )
           : h(
@@ -2594,12 +2808,17 @@
               { class: 'muted' },
               who
                 ? 'No drawer counts by ' + who + ' yet.'
-                : 'No drawer counted out yet. Each count-out on Cash drawer shows here.',
+                : // Wave 5 (zv291): "No drawer counted out yet" read as nothing ever counted; say what there is
+                  (openSession()
+                    ? 'No count-outs to list. ' + openSession().who + ' has the drawer counted in now. '
+                    : 'No count-outs to list. ') +
+                    'Each count-out on Cash drawer shows here. The last 7 days are below.',
             ),
       ),
     );
     const miss = missedCard();
     if (miss) v.append(miss);
+    if (!who) v.append(weekCard());
     let day = '';
     const box = h('div', { class: 'card drawerlog' });
     const dayHead = d => {
@@ -2756,9 +2975,15 @@
               why.focus();
               return toast(kind === 'late' ? 'Say in a few words what you counted.' : 'Say why in a few words.');
             }
-            addMissFix(d, kind === 'late' ? { kind, amt: v, why: why.value.trim() } : { kind, why: why.value.trim() });
-            toast('Added for ' + dayName(d) + ', with your name and the time. It is off the Today list now.');
-            A.route();
+            const go = n => {
+              addMissFix(
+                d,
+                kind === 'late' ? { kind, amt: n, why: why.value.trim() } : { kind, why: why.value.trim() },
+              );
+              toast('Added for ' + dayName(d) + ', with your name and the time. It is off the Today list now.');
+              A.route();
+            };
+            if (kind !== 'late' || !askOdd(e.target, amt, v, (lateWant(d, v) || {}).want, go)) go(v);
           },
         },
         kind === 'late'
@@ -2850,6 +3075,54 @@
       .map(d => ({ d, who: [...worked[d]] }));
   }
   A.tillMissedCounts = missedCounts;
+  // Wave 5 (zv291): yesterday was listed nowhere when nobody worked. One line for each of the last 7 days: counted,
+  // missing, a reason or late count, or nobody clocked in.
+  function weekCard() {
+    const st = T(),
+      today = A.isoDay(new Date()),
+      day = t => A.isoDay(new Date(t)),
+      miss = new Set(missedCounts().map(x => x.d)),
+      pun = ((S().shifts || {}).punches || {})[S().site] || [],
+      rows = [];
+    for (let i = 1; i <= 7; i++) {
+      const d = A.addDays(today, -i),
+        outs = st.sessions.filter(x => x.closeAt && day(x.closeAt) === d),
+        fx = fixesFor(d),
+        late = fx.filter(f => f.kind === 'late'),
+        why = fx.filter(f => f.kind !== 'late'),
+        who = [
+          ...new Set(pun.filter(p => p.in && day(p.in) === d).map(p => String(p.who).replace(/ \(sample\)$/, ''))),
+        ];
+      let k, c, t;
+      if (outs.length || late.length) {
+        [k, c] = ['Counted', 'calm'];
+        t = [
+          outs.length && outs.length + ' shift' + (outs.length > 1 ? 's' : ''),
+          late.length && 'late count ' + late.map(f => money(f.amt)).join(', '),
+        ]
+          .filter(Boolean)
+          .join(', ');
+      } else if (why.length) {
+        [k, c, t] = ['Reason given', 'calm', why[why.length - 1].why];
+      } else if (miss.has(d)) {
+        [k, c, t] = ['Missing', 'amber', who.join(', ') + ' worked, nobody counted. Fix it above.'];
+      } else if (who.length) {
+        [k, c, t] = ['No count', '', who.join(', ') + ' worked.'];
+      } else {
+        [k, c, t] = ['Nobody worked', '', 'Nobody clocked in, so no drawer was needed.'];
+      }
+      rows.push(
+        h(
+          'li',
+          { class: 'weekday', 'data-day': d },
+          h('b', null, dayName(d) + ' '),
+          h('span', { class: 'chip ' + c }, k),
+          h('span', { class: 'small' }, ' ' + t),
+        ),
+      );
+    }
+    return h('div', { class: 'card drawerweek' }, h('h2', null, 'Last 7 days'), h('ul', { class: 'list small' }, rows));
+  }
   // Wave 3 (zv274): someone clocked out with the drawer still counted in (or it was counted in on an earlier day).
   // First on Today, for everyone, until someone counts it out.
   if (window.SSAreas)
@@ -2895,6 +3168,29 @@
           area: 'home',
         },
       ];
+    });
+  // Wave 5 (zv292): a late count past the over/short limit never reached Today. Shift counts are already there
+  // (areas.js); late counts join them until a manager marks them reviewed or corrects them.
+  if (window.SSAreas)
+    SSAreas.needs.push(() => {
+      if (!MGR.includes(S().tier) || !A.viewOn('till')) return [];
+      const st = T(),
+        n = Object.keys(st.missFix || {}).filter(d =>
+          fixesFor(d).some(f => {
+            const w = f.kind === 'late' && !f.reviewed && lateWant(d, f.amt);
+            return w && w.diff != null && Math.abs(w.diff) > st.allow;
+          }),
+        ).length;
+      return n
+        ? [
+            {
+              t: n + ' late drawer count' + (n > 1 ? 's' : '') + ' over or short',
+              href: '#/drawerlog',
+              hiddenOk: true,
+              area: 'home',
+            },
+          ]
+        : [];
     });
   A.ownerHooks.push(v => {
     const st = T(),

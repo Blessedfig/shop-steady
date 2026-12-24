@@ -37,6 +37,8 @@
   // Shelf tools a business without a shop floor doesn't need on day one.
   const NO_SHELF = ['count', 'keepstock', 'receiving'];
   const NO_COUNTER = ['till', 'register', 'shopify'];
+  // Tools that only work with Shopify POS (live sync, the Shopify POS guide).
+  const SHOPIFY_ONLY = ['shopify', 'posguide'];
   const TOAST = 'https://pos.toasttab.com/blog/on-the-line/how-much-do-coffee-shops-make';
   const DATCP_FM = 'https://datcp.wi.gov/Pages/Programs_Services/foodmanager.aspx';
   const FDA_CODE = 'https://www.fda.gov/food/fda-food-code/food-code-2022';
@@ -145,7 +147,8 @@
     plan:{line:'Baking before dawn, a case that has to sell out, and custom orders.', hard:['Early hours every day.', 'What doesn\'t sell by close.'], vendors:[['A flour and baking supply distributor', 'flour, sugar, butter by the case']]}},
   diner: {ic:'🍳', name:'Restaurant or diner', fam:'food', base:'cafe', depth:'starter', gov:'cafe', tiers:{staff:'Server', lead:'Shift lead', manager:'Manager', owner:'Owner'}, words:{thing:'dish', things:'dishes', place:'restaurant', ready:'your order is ready', job:'order'}, hide:BOOKISH, titles:{jot:'A customer order or request'},
     plan:{line:'A full kitchen, servers and the regulars who come at the same time every day.', hard:['Food and labor costs that creep up.', 'Kitchen staff turnover.'], vendors:[['A foodservice distributor', 'most of the kitchen, delivered weekly']]}},
-  salon: {ic:'💇', name:'Salon or barbershop', fam:'here', base:'services', depth:'starter', gov:null, tiers:{staff:'Stylist', lead:'Lead stylist', manager:'Manager', owner:'Owner'}, words:{thing:'appointment', things:'appointments', place:'salon', ready:'see you at your appointment', job:'appointment'}, hide:BOOKISH.concat(NO_SHELF),
+  // Wave 5 (zv287, council r123 B16): one service kind with salon words. Book, shelf, Shopify-only and rental tools start off.
+  salon: {ic:'💇', name:'Salon, barber, spa or other service', fam:'here', base:'services', depth:'starter', gov:null, tiers:{staff:'Stylist', lead:'Lead stylist', manager:'Manager', owner:'Owner'}, words:{thing:'appointment', things:'appointments', place:'salon', ready:'see you at your appointment', job:'appointment', who:'client', whos:'clients', service:'service', services:'services'}, hide:BOOKISH.concat(NO_SHELF, SHOPIFY_ONLY, ['staymoney']),
     plan:{line:'Appointments, chairs and the license every stylist needs.', hard:['No-shows and gaps in the book.', 'Chair rental vs employees.'], vendors:[['A beauty supply distributor', 'color, products to use and to sell']]}},
   fitness: {ic:'🏋️', name:'Fitness or yoga studio', fam:'here', base:'services', depth:'starter', gov:null, tiers:{staff:'Front desk', lead:'Instructor', manager:'Manager', owner:'Owner'}, words:{thing:'class', things:'classes', place:'studio', ready:'see you in class', job:'class'}, hide:BOOKISH.concat(NO_SHELF),
     plan:{line:'Classes on a schedule, memberships and the instructors who keep people coming.', hard:['Members who stop coming in month three.', 'Instructors as contractors vs employees.'], vendors:[]}},

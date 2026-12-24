@@ -54,7 +54,7 @@
   const ALL = () => KD().STARTERS.concat(A.D.TYPE_JOBS || []);
   const starters = () => ALL().filter(s => !s[7] || s[7].includes(btypeId())).filter(s => !(KH().skip[site()] || {})[s[0]]);
   const starter = id => ALL().find(s => s[0] === id);
-  const me = () => { const k = S().kioskWho; return k && Date.now() - k.at < 120000 ? k.n : A.me(); };
+  const me = () => { const k = A.whoNow(); return k ? k.n : A.me(); };
   const now = () => new Date().toISOString();
 
   // ---------- places ----------
@@ -485,6 +485,16 @@
   const openAsks = () => KH().asks.filter(a => a.site === site() && !a.done && (a.by !== me() || a.test));
   const testChip = a => a.test ? h('span',{class:'chip amber'},'Test from View as '+A.tierName(a.test)) : null;
   A.askedOpen = () => (isMgr() ? openAsks() : []);
+  // Wave 5 (zv291 #1): once a person's time is fixed or added on Timesheets, their waiting time fix is answered, so
+  // "Waiting for the owner" goes away and the owner doesn't fix it twice. name: the person on the team list.
+  A.timeFixDone = (name, note) => { const nm = String(name || ''), bare = nm.replace(/ \(sample\)$/, '');
+    KH().asks.filter(a => a.site === site() && !a.done && /^TIME FIX:/.test(a.q || '') && a.by !== me() && (a.by === nm || a.by === bare))
+      .forEach(a => Object.assign(a, {reply:note, repliedBy:me(), repliedAt:now(), done:'reply'})); };
+  // A manager's own time fix: it waits for the owner or another manager (never their own OK). Said on their Asked of you.
+  const ownFixes = () => KH().asks.filter(a => a.site === site() && !a.done && !a.test && a.by === me() && /^TIME FIX:/.test(a.q || ''));
+  const ownFixLine = () => { if (S().tier === 'owner' || !ownFixes().length) return null;
+    const others = (A.teamNow ? A.teamNow() : []).filter(p => p.tier === 'manager' && p.n !== me() && p.n.replace(/ \(sample\)$/, '') !== me()).map(p => p.n.replace(/ \(sample\)$/, ''));
+    return h('p',{class:'small ownfixline'}, h('span',{class:'chip amber'},'Your time fix'), ' It went to the owner'+(others.length ? ' and '+others.join(', ') : '')+'. A manager can\'t OK their own time fix, so it isn\'t in your list.'); };
   const urgentQ = a => /^TODAY: /.test(a.q);
   function askRow(a){
     const box = h('textarea',{rows:'2',maxlength:'600','aria-label':'Your reply to '+(a.by || 'them'),placeholder:'e.g. Yes, up to 20% off a bent cover. Write it on the receipt.'});
@@ -494,6 +504,7 @@
     return h('li',{class:'askrow'+(urgentQ(a) ? ' hot' : '')},
       h('span',{class:'small muted'}, (urgentQ(a) ? '⚠ Needed today · ' : '')+(a.by || 'Someone').replace(' (sample)','')+' · '+A.fmtTime(a.at)), testChip(a),
       h('p',null, '“'+a.q.replace(/^TODAY: /,'')+'”'),
+      /^TIME FIX:/.test(a.q) && A.viewOn('timesheets') ? h('p',{class:'small'}, h('a',{href:'#/timesheets'},'Fix or add the time on Timesheets ›'), ' Then tap Done here.') : null,
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { form.hidden = false; box.focus(); }},'Reply'),
         h('button',{class:'btn ghost sm',type:'button',onclick:() => { a.done = 'closed'; a.repliedBy = me(); a.repliedAt = now(); A.save(); A.route();
           A.undoToast('Marked done.', () => { delete a.done; delete a.repliedBy; delete a.repliedAt; A.save(); A.route(); }, 15000, 'Undo'); }},'Done'),
@@ -507,13 +518,13 @@
     return h('section',{class:'card askedcard','aria-label':'Asked of you'},
       h('h2',null, '✋ Asked of you ('+l.length+')'),
       l.length ? h('p',{class:'small muted'}, 'Staff questions and time fixes, sent with I need the owner. The owner and managers all see them. Reply and it goes back to them; Done when it\'s handled.') : h('p',{class:'small'}, 'Nothing waiting. New questions show here and at the top of Today.'),
-      h('ul',{class:'asklist'}, shown.map(askRow)),
+      h('ul',{class:'asklist'}, shown.map(askRow)), ownFixLine(),
       !all && l.length > shown.length ? h('a',{class:'small',href:'#/asked'}, 'See all '+l.length+' ›') : null);
   }
   A.askedCard = () => (isMgr() ? askedCard(false) : null);
   // Wave 2 (zv265): with nothing waiting the card is gone, and a manager could not find where staff questions land.
   A.homeHooks.push(box => { if (!isMgr() || openAsks().length) return;
-    box.append(h('div',{class:'card soft askedempty'}, h('b',null,'✋ Asked of you: nothing waiting'),
+    box.append(h('div',{class:'card soft askedempty'}, h('b',null,'✋ Asked of you: nothing waiting'), ownFixLine(),
       h('p',{class:'small muted'},'Staff questions and time fixes land at the top of Today, for the owner and managers, with a Reply box.'),
       h('a',{class:'small',href:'#/asked'},'Open Asked of you ›'))); });
   function askedView(v){

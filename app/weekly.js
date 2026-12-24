@@ -10,6 +10,7 @@
   const A = window.SSApp; if (!A) return;
   const {h, head, money, isoDay, addDays} = A;
   const S = () => A.state();
+  const shopReg = () => !A.usesShopify || A.usesShopify(); // Wave 5 (zv287): Shopify links only for a Shopify POS store
   const MGR = ['manager','owner'];
   const isMgr = () => MGR.includes(S().tier) && (A.demo || MGR.includes(A.myRole));
   const PAYROLL = 1.11, SKIP_EXP = ['Inventory purchases','Payroll','Payroll taxes'];
@@ -67,7 +68,7 @@
   function table(a, b, noShop){
     const row = (t, x, y, strong) => h('tr',null, h('td',null, strong ? h('b',null,t) : t), h('td',null, strong ? h('b',null,x) : x), h('td',{class:'muted'}, y));
     const m = v => v == null ? '—' : money(v);
-    const ns = noShop ? h('span',{class:'small'}, h('a',{href:'#/shopify'},'Connect Shopify'), ' or ', h('a',{href:'#/sales'},'type your sales')) : null, sh = (x, y) => noShop ? [ns.cloneNode(true), h('span',{class:'small muted'},'—')] : [x, y];
+    const ns = noShop ? h('span',{class:'small'}, shopReg() ? [h('a',{href:'#/shopify'},'Connect Shopify'), ' or ', h('a',{href:'#/sales'},'type your sales')] : h('a',{href:'#/sales'},'Type your sales')) : null, sh = (x, y) => noShop ? [ns.cloneNode(true), h('span',{class:'small muted'},'—')] : [x, y];
     const r = (t, pair, strong) => row(t, pair[0], pair[1], strong);
     return h('table',{class:'tbl'}, h('thead',null, h('tr',null, h('th',null,''), h('th',null,'Week of '+A.fmtDate(a.wk)), h('th',null,'Week before'))),
       h('tbody',null,
@@ -119,9 +120,9 @@
       const empty = (!a.s || !a.s.lines) && !a.l.cost && !a.o && (!b.s || !b.s.lines) && !b.l.cost && !b.o;
       if (empty && !A.demo){ // nothing in at all: say what fills it instead of a table of $0.00
         box.replaceChildren(h('h2',null,'Nothing to add up for this week yet'),
-          h('p',null, noShop ? 'Sales come from Shopify, which isn\'t connected yet, or from the days you type on Today\'s sales. Labor comes from the time clock and other costs from Expenses. As soon as any of them is in, this fills itself.'
+          h('p',null, noShop ? (shopReg() ? 'Sales come from Shopify, which isn\'t connected yet, or from the days you type on Today\'s sales.' : 'Sales come from the days you type on Today\'s sales.') + ' Labor comes from the time clock and other costs from Expenses. As soon as any of them is in, this fills itself.'
             : 'No sales, hours or expenses landed in the week of '+A.fmtDate(wk)+'. Pick another week above, or check that the store was open.'),
-          noShop ? h('div',{class:'row'}, h('a',{class:'btn', href:'#/shopify'},'Connect Shopify'), h('a',{class:'btn ghost', href:'#/sales'},'Type your sales instead'), h('a',{class:'btn ghost', href:'#/expenses'},'Add an expense')) : '');
+          noShop ? h('div',{class:'row'}, shopReg() ? h('a',{class:'btn', href:'#/shopify'},'Connect Shopify') : null, h('a',{class:shopReg() ? 'btn ghost' : 'btn', href:'#/sales'}, shopReg() ? 'Type your sales instead' : 'Type your sales'), h('a',{class:'btn ghost', href:'#/expenses'},'Add an expense')) : '');
         const ex = example(); if (ex) v.append(ex); return; }
       box.replaceChildren(table(a, b, noShop), notes(a));
       if (noShop){ const ex = example(); if (ex) v.append(ex); }
