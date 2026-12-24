@@ -42,7 +42,8 @@
   function setSiteType(id, type, name) {
     const st = (S().setup[id] = S().setup[id] || {});
     if (!D.BUSINESS_TYPES[type]) return;
-    if (st.type !== type && S().mods[id]) delete S().mods[id]; // modules follow the new type's defaults
+    // Parts nobody touched follow the new kind's defaults. What the owner switched on or off stays: picking a kind used to
+    // wipe every switch (stress test, Dec 24).
     st.type = type;
     if (name) st.name = String(name).trim().slice(0, 60);
     A.save();

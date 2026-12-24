@@ -25,6 +25,9 @@
   const brkMin = (b, p) => { const e = Math.min(+new Date(b.e), p && p.out ? +new Date(p.out) : Infinity), st = Math.max(+new Date(b.s), p ? +new Date(p.in) : -Infinity);
     return Math.max(0, Math.round((e - st)/60000)); }; // only the part of a break inside the clocked-in time counts
   const unpaidMin = p => ((p.brk||0) >= 30 ? p.brk : 0) + (p.breaks||[]).filter(b => b.e).reduce((a,b) => a + (brkMin(b,p) >= 30 ? brkMin(b,p) : 0), 0);
+  // A break that ends the very moment they clocked out: End break was never tapped, so its length isn't known (stress
+  // test, Dec 24: 8 hours became 3). Pay waits until a manager types the real minutes or says it was that long.
+  const brkOdd = p => !!p.out && !p.brkOk && (p.breaks||[]).some(b => b.e === p.out && brkMin(b, p) >= 30);
   const onBreak = p => (p.breaks||[]).find(b => !b.e);
   const MGR = ['manager','owner'];
   // Wave 6: on a shared device the person tapped in on "Who's working?" counts, not the login's level.
@@ -179,7 +182,7 @@
   function autoTick(part, re, who){
     try { const key = S().site+':'+today(), steps = lists()[part] || [], i = steps.findIndex(t => re.test(t));
       if (i < 0) return; const done = X().checks[key] = X().checks[key] || {};
-      if (!done[part+i]) done[part+i] = {by:who, at:new Date().toISOString(), photo:null, auto:true}; } catch(e){ console.error(e); }
+      if (!tickId(done, part, i)) done[freeId(done, part, i)] = {t:steps[i], by:who, at:new Date().toISOString(), photo:null, auto:true}; } catch(e){ console.error(e); }
   }
   A.autoTick = autoTick;
   function clockIn(per, via){
@@ -340,6 +343,7 @@
     const np = {id:uid(), n:String(n || '').trim().slice(0, 40), tier:tier || 'staff'}, em = String(email || '').trim().toLowerCase();
     if (under16 && np.tier !== 'owner') np.under16 = true; // wave 8 (zv322 #5)
     if (!np.n) return 'Type a name';
+    if (nameTaken(np.n)) return 'There is already a '+np.n+' on the team. Add a last initial, like "'+np.n+' B"';
     if (em && !EMAIL.test(em)) return 'That email does not look right';
     if (em && linkedTo(em)) return em+' is already on the team';
     const r = await setPin(np, String(pin || '')); if (r !== 'ok') return r === 'taken' ? 'Someone already has that PIN' : r;
@@ -433,7 +437,7 @@
     const end = addDays(wk, 7), byWho = {};
     (X().punches[site]||[]).forEach(p => {
       const d = dayOf(p.in); if (d < wk || d >= end) return;
-      const n = whoOf(site, p); byWho[n] = (byWho[n]||0) + minutesOf(p);
+      const n = whoKey(site, p); if (n) byWho[n] = (byWho[n]||0) + minutesOf(p);
     });
     return byWho;
   }
@@ -442,6 +446,49 @@
   // Every punch belongs to one person by their team id (pid), so a renamed person or two people with the same
   // first name never mix up hours. Punches from before ids were kept fall back to the name.
   function whoOf(site, p){ if (p.pid){ const t = ((X().team || {})[site] || []).find(x => x.id === p.pid); if (t) return t.n; } return p.who; }
+  // Two people with the very same name (stress test, Dec 24: each was paid for both people's hours). Hours for a shared
+  // name are counted by the person's id. A record kept with only that name belongs to nobody until someone says whose it
+  // is (samename.js). x.split keeps the names that were shared once, so old records under them are still asked about.
+  const teamOf = site => ((X().team || {})[site] || []);
+  const shared = (site, n) => teamOf(site).filter(p => p.n === n).length > 1 || ((X().split || {})[site] || []).some(s => s.n === n);
+  const keyOf = (p, site) => shared(site || S().site, p.n) ? p.id : p.n;
+  function whoKey(site, p){ const t = p.pid && teamOf(site).find(x => x.id === p.pid); return t ? keyOf(t, site) : shared(site, p.who) ? null : p.who; }
+  const hoursOf = (by, p) => by[keyOf(p)] || 0;
+  const awayFor = (r, p) => r.pid ? r.pid === p.id : r.who === p.n && !shared(S().site, r.who);
+  const sharedNames = () => [...new Set(team().map(p => p.n))].map(n => ({n:n.replace(' (sample)',''), people:team().filter(p => p.n === n)})).filter(g => g.people.length > 1);
+  function tellApart(p){ const last = punches().filter(pu => pu.pid === p.id).map(pu => pu.in).sort().slice(-1)[0];
+    return [p.n.replace(' (sample)','')+', '+A.tierName(p.tier).toLowerCase(), payOf(p).email || null, p.left ? 'left '+A.fmtDate(p.left) : null, last ? 'last clocked in '+A.fmtTime(last) : 'no clock-ins yet'].filter(Boolean).join(' · '); }
+  function unclear(from, to){
+    const site = S().site, twins = n => { const now = team().filter(p => p.n === n); if (now.length > 1) return {named:false, people:now};
+      const s = ((X().split || {})[site] || []).find(x => x.n === n); return s ? {named:true, people:s.ids.map(id => team().find(p => p.id === id)).filter(Boolean)} : null; };
+    const known = r => r.pid && team().some(p => p.id === r.pid), within = d => (!from || d >= from) && (!to || d <= to), out = [];
+    const add = (kind, r, date, say) => { const t = !known(r) && within(date) && twins(r.who); if (t) out.push(Object.assign({kind, id:r.id, date, say}, t)); };
+    punches().forEach(p => add('punch', p, dayOf(p.in), 'Clocked in '+A.fmtTime(p.in)+' to '+(p.out ? A.fmtTime(p.out) : 'now')+' as '+p.who));
+    away().forEach(r => add('away', r, r.date, (AWAY[r.why] || 'Out')+' '+A.fmtDate(r.date)+(r.hours ? ', '+r.hours+' paid hours' : '')+', saved for '+r.who));
+    // coming shifts are kept by name, so they are sorted out once each person has their own name
+    sched().forEach(s => { if (!s.who || s.date < today()) return; const t = within(s.date) && twins(s.who); if (t && t.named) out.push(Object.assign({kind:'shift', id:s.id, date:s.date, say:'Shift '+shiftText(s)+' for '+s.who}, t)); });
+    return out.sort((a,b) => b.date.localeCompare(a.date));
+  }
+  function giveTo(x, pid){ // returns its undo
+    const r = ({punch:punches, away, shift:sched})[x.kind]().find(y => y.id === x.id), p = team().find(y => y.id === pid); if (!r || !p) return () => {};
+    const was = {pid:r.pid, who:r.who};
+    if (x.kind === 'shift') r.who = p.n; else { r.pid = pid; r.sorted = {by:A.me(), at:new Date().toISOString()}; }
+    A.save(); return () => { if (was.pid) r.pid = was.pid; else delete r.pid; r.who = was.who; delete r.sorted; A.save(); };
+  }
+  // Gives each person who shares a name their own. '' or what to fix.
+  function splitName(n, names){
+    const site = S().site, low = s => String(s || '').replace(' (sample)','').trim().toLowerCase(), old = team().find(p => low(p.n) === low(n)), ids = names.map(x => x[0]);
+    const next = names.map(x => String(x[1] || '').replace(/\s+/g, ' ').trim().slice(0, 40));
+    if (next.some(x => !x)) return 'Type a name for each person.';
+    if (next.some(x => low(x) === low(n))) return 'Give each of them a new name, not '+n+' alone, so old records are never mixed up.';
+    if (new Set(next.map(low)).size < next.length) return 'Those names are the same. Make each one different.';
+    const bad = next.find(nameTaken); if (bad) return bad+' is already used on the team.';
+    const x = X(); x.split = x.split || {}; (x.split[site] = x.split[site] || []).push({id:uid(), n:old.n, ids, at:new Date().toISOString(), by:A.me()});
+    ids.forEach((id, i) => { const p = team().find(y => y.id === id); if (!p) return; p.n = next[i];
+      away().filter(r => r.pid === id).forEach(r => { r.who = p.n; }); });
+    A.save(); return '';
+  }
+  const nameTaken = n => { const low = s => String(s || '').replace(' (sample)','').trim().toLowerCase(); return team().some(p => !/ \(sample\)$/.test(p.n) && low(p.n) === low(n)) || ((X().split || {})[S().site] || []).some(s => low(s.n) === low(n)); };
   function payFor(rate, minutes){
     const reg = Math.min(minutes, OT_WEEK*60), ot = Math.max(0, minutes - OT_WEEK*60);
     return {reg, ot, pay:+(rate*reg/60 + rate*1.5*ot/60).toFixed(2)};
@@ -455,7 +502,7 @@
     const cur = wk === weekStart(today()), wkName = 'Your hours and pay: '+(cur ? 'this week' : 'week of '+A.fmtDate(wk).replace(/, \d{4}$/,''));
     const act = activeP(), signedIn = !!A.myRole && !act, me = act || (signedIn ? (A.myPay && team().find(p => p.id === A.myPay.id)) : person(whoAmI()));
     if (!me) return h('div',{class:'card soft'}, h('h2',null,'Your hours and pay'), h('p',{class:'small muted'},'Ask a manager to link your sign-in to your name on the team list. Then your hours and pay show here.'));
-    const m = weekHours(S().site, wk)[me.n] || 0, rate = signedIn ? +(A.myPay.rate || 0) : rateOf(me), x = payFor(rate, m), fx = fixesWaiting(me);
+    const m = hoursOf(weekHours(S().site, wk), me), rate = signedIn ? +(A.myPay.rate || 0) : rateOf(me), x = payFor(rate, m), fx = fixesWaiting(me);
     const body = [
       // council r63: with a time fix waiting, the number is "so far, not final", never a bare $0.00
       h('p',null, hm(m)+' worked '+(cur ? 'this week' : 'that week')+(x.ot ? ' ('+hrs(x.ot)+' h overtime)' : '')+(rate ? ' · about '+money(x.pay)+' before taxes at '+money(rate)+'/h' : '')+(fx.length ? ' (so far, not final: a time fix is waiting)' : '')),
@@ -1002,7 +1049,7 @@
         const np = {id:uid(), n:String(d.get('n')).trim(), tier:d.get('tier')};
         // Shifts and hours are kept under the name: a second "Sam" got the first Sam's hours and pay (stress test, Dec 24).
         if (!np.n) return toast('Type their name');
-        if (team().some(p => String(p.n).replace(' (sample)','').trim().toLowerCase() === np.n.toLowerCase())) return toast('There is already a '+np.n+' on the team. Add a last initial, like "'+np.n+' B", so their hours and pay stay apart.');
+        if (nameTaken(np.n)) return toast('There is already a '+np.n+' on the team. Add a last initial, like "'+np.n+' B", so their hours and pay stay apart.');
         if (d.get('u16') && np.tier !== 'owner') np.under16 = true;
         if (/^\d{4}-\d\d-\d\d$/.test(String(d.get('start') || ''))) np.start = String(d.get('start'));
         const em = String(d.get('em')||'').trim().toLowerCase();
@@ -1110,10 +1157,19 @@
     STEP_GO.forEach(([re, opts]) => { if (!re.test(task)) return; const v = opts.find(k => A.VIEWS[k] && A.viewOn(k)); if (v && !vs.includes(v)) vs.push(v); });
     return vs.map(v => h('a',{class:'small cl-go',href:'#/'+v,onclick:e => e.stopPropagation()},' '+A.VIEWS[v].t+' ›')); };
   const clockAsked = {}; // one clock-in reminder per checklist day on this device
-  const onClockAs = who => { const f = x => String(x || '').replace(' (sample)','').split(' ')[0].toLowerCase();
-    return punches().some(p => !p.out && (whoOf(S().site, p) === who || f(whoOf(S().site, p)) === f(who))); };
+  const onClockAs = who => punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), who));
+  // A store that doesn't count a drawer never sees those steps. Ticks are kept by a step's place in the list, so a step is
+  // passed over, not taken out: turning the drawer back on brings it back, and today's other ticks stay put.
+  const DRAWER_STEP = /\b(count|balance)\b.*\b(drawer|till)\b/i;
+  const stepOff = t => !A.drawerOn() && DRAWER_STEP.test(t);
+  // Each tick keeps the words of its step (t). It used to be found by its place in the list alone, so adding a step in the
+  // morning moved everyone's ticks down one, under their names (stress test, Dec 24). '' = not ticked.
+  function tickId(done, part, i){ const L = lists()[part] || [], at = done[part+i];
+    if (at && (!at.t || at.t === L[i])) return part+i;
+    return Object.keys(done).find(k => k !== part+i && k.startsWith(part) && done[k] && done[k].t === L[i] && !(L[+k.slice(part.length)] === L[i])) || ''; }
+  const freeId = (done, part, i) => { let n = i; while (done[part+n]) n += 1000; return part+n; }; // its place, or a free one when an older step's tick sits there
   function checkCount(part){ const done = (X().checks[S().site+':'+today()]) || {}, L = lists()[part] || [];
-    return {done:L.filter((_,i) => done[part+i]).length, total:L.length}; }
+    return {done:L.filter((t,i) => !stepOff(t) && tickId(done, part, i)).length, total:L.filter(t => !stepOff(t)).length}; }
   // "Opening alone": where the key is, the alarm panel, who to text. Round 4 bots (5 of 8) got stuck at the very first
   // step because "a shift lead gives you the code" assumes a shift lead. The code itself is never kept in the app.
   // Not every store has an alarm (Christian, Dec 11: "it's just a door code downstairs"), so the fields say "if any".
@@ -1155,7 +1211,7 @@
       if (b) b.textContent = doneText(k); if (bar) bar.style.width = (k.total ? Math.round(100*k.done/k.total) : 0)+'%';
       card.querySelectorAll('.seg button[data-part]').forEach(bt => { const n = checkCount(bt.dataset.part); bt.textContent = PARTS[bt.dataset.part]+' '+n.done+'/'+n.total; });
       card.querySelectorAll('.up-notyours').forEach(bx => bx.refresh && bx.refresh()); };
-    steps.forEach((task,i) => { const id = part+i, x = done[id];
+    steps.forEach((task,i) => { if (stepOff(task)) return; const idNow = () => { const now = X().checks[key] || {}; return tickId(now, part, i) || freeId(now, part, i); }; const x = done[tickId(done, part, i)]; let id = idNow();
       // Round 56 (zv262, council r119 #3): a tap on the next step right after a tick was lost, because the tick redrew the
       // whole screen between finger-down and finger-up. A tick now changes only its own row and the counts, and ticks
       // tapped fast run one after another, in order. A save this device can't keep says so on the row.
@@ -1164,12 +1220,12 @@
         if (!okSave){ const now = X().checks[key] || {}; delete now[id]; tick.checked = false;
           row.querySelector('span').append(h('span',{class:'small cl-fail',role:'alert'},' ⚠️ Not saved: this device could not keep it. Tap the step again to try once more.')); }
         paint(); return okSave; };
-      const paint = () => { const now = (X().checks[key] || {})[id]; row.classList.toggle('done', !!now); meta.textContent = now ? metaText(now) : ''; tick.checked = !!now; counts(); };
+      const paint = () => { const now = (X().checks[key] || {})[id = idNow()]; row.classList.toggle('done', !!now); meta.textContent = now ? metaText(now) : ''; tick.checked = !!now; counts(); };
       const tick = h('input',{type:'checkbox',checked:!!x,onchange:e => { const want = e.target.checked;
         tickQ = tickQ.then(() => doTick(e, want)).catch(err => { console.error(err); tick.checked = false; toast('That tick did not save. Tap it again.'); }); }});
       const doTick = async (e, want) => {
         // Read today's ticks fresh: the shared copy may have changed since this screen was drawn (someone else ticked it).
-        const now = X().checks[key] = X().checks[key] || {};
+        const now = X().checks[key] = X().checks[key] || {}; id = idNow();
         if (!want){ delete now[id]; return saved(); }
         if (now[id]){ e.target.checked = true; paint(); return toast('Already ticked by '+String(now[id].by || 'someone').replace(' (sample)','')); } // the first person keeps the credit
         // A clock step does the real thing (round 3: ticking "Clock out" left a person on the clock, and their pay with it).
@@ -1188,7 +1244,7 @@
         if (/count the (cash )?drawer (in|out)/i.test(task) && A.VIEWS.till && !isMgr()){ e.target.checked = false; toast('This one ticks itself when you count the drawer. Opening Cash drawer…'); location.hash = '#/till'; return; }
         let photo = null;
         if (needPhoto){ photo = await takePhoto(); if (!photo){ e.target.checked = false; return toast('Add a photo to tick this off'); } }
-        now[id] = {by:who, at:new Date().toISOString(), photo}; if (!saved()) return; if (ck) A.route();
+        now[id] = {t:task, by:who, at:new Date().toISOString(), photo}; if (!saved()) return; if (ck) A.route();
         // Round 27 (zv141, council r52): a whole closing done while clocked out was an unpaid, unrecorded shift. Ask once.
         if (!ck){ const per = myClockOn() ? mePerson() : null; if (per && !openPunch(per) && A.undoToast && !clockAsked[key]){ clockAsked[key] = true;
           // Round 37 (zv182, council r78): right after clocking out (closing steps may come after), say it calmly; clocking in is the second choice.
@@ -1369,17 +1425,18 @@
   const away = () => { const x = X(); x.away = x.away || {}; return (x.away[S().site] = x.away[S().site] || []); };
   const AWAY = {sick:'Sick', off:'Time off', other:'Other'};
   function awayIn(wk){ // this week's records, from the list and from shifts marked out, one per person and day
-    const end = addDays(wk, 7), out = away().filter(r => r.date >= wk && r.date < end).map(r => Object.assign({src:'list'}, r));
+    const end = addDays(wk, 7), out = away().filter(r => r.date >= wk && r.date < end).map(r => { const p = r.pid && team().find(y => y.id === r.pid); return Object.assign({src:'list'}, r, p ? {who:p.n} : {}); });
     sched().filter(s => s.out && s.date >= wk && s.date < end && !out.some(r => r.who === s.out.who && r.date === s.date))
       .forEach(s => out.push({who:s.out.who, date:s.date, why:s.out.why || 'sick', src:'shift', start:s.start, end:s.end}));
     return out.sort((a,b) => a.date.localeCompare(b.date));
   }
-  const paidAway = (wk, n) => awayIn(wk).filter(r => r.who === n).reduce((t,r) => t + (+r.hours || 0), 0);
+  const paidAway = (wk, p) => awayIn(wk).filter(r => awayFor(r, p)).reduce((t,r) => t + (+r.hours || 0), 0);
   function awayCard(wk){
     const recs = awayIn(wk), byWho = {};
     recs.forEach(r => (byWho[r.who] = byWho[r.who] || []).push(r));
     const ppl = team().filter(p => p.tier !== 'owner' && !p.left);
-    const who = h('select',{name:'who','aria-label':'Who'}, ppl.map(p => h('option',{value:p.n}, p.n)));
+    const who = h('select',{name:'who','aria-label':'Who'}, ppl.map(p => h('option',{value:p.id}, shared(S().site, p.n) ? tellApart(p) : p.n)));
+    const perOf = () => team().find(p => p.id === who.value);
     const day = h('input',{type:'date',name:'date',required:true,max:today(),value:addDays(today(),-1),'aria-label':'Day'});
     const why = h('select',{name:'why','aria-label':'Reason'}, Object.entries(AWAY).map(([k,t]) => h('option',{value:k}, t)));
     const paid = h('input',{type:'number',name:'hours',min:'0',max:'24',step:'0.25',placeholder:'Leave blank if not paid','aria-label':'Paid hours'});
@@ -1390,12 +1447,12 @@
     f.addEventListener('submit', e => { e.preventDefault();
       if (!who.value || !/^\d{4}-\d\d-\d\d$/.test(day.value)) return toast('Pick who and the day');
       if (day.value > today()) return toast('For a coming day, mark the shift on Schedule.');
-      if (away().some(r => r.who === who.value && r.date === day.value)) return toast(who.value.replace(' (sample)','')+' already has a record for that day.');
-      const per = person(who.value), r = {id:uid(), who:who.value, pid:per && per.id, date:day.value, why:why.value, at:new Date().toISOString(), by:A.me && A.me()};
+      if (away().some(r => (perOf() ? awayFor(r, perOf()) : r.who === who.value) && r.date === day.value)) return toast(perOf().n.replace(' (sample)','')+' already has a record for that day.');
+      const per = perOf(), r = {id:uid(), who:per.n, pid:per && per.id, date:day.value, why:why.value, at:new Date().toISOString(), by:A.me && A.me()};
       if (+paid.value > 0) r.hours = Math.min(24, +paid.value);
       away().push(r);
       // their shift that day, never clocked in, shows as open with why (and leaves "never clocked in")
-      sched().filter(s => s.who === r.who && s.date === r.date && !punches().some(p => dayOf(p.in) === s.date && whoOf(S().site, p) === s.who))
+      if (!shared(S().site, r.who)) sched().filter(s => s.who === r.who && s.date === r.date && !punches().some(p => dayOf(p.in) === s.date && whoOf(S().site, p) === s.who))
         .forEach(s => { s.out = {who:s.who, why:r.why, at:r.at}; s.who = null; });
       if (r.date < wk || r.date >= addDays(wk,7)) tsWk = weekStart(r.date);
       A.save(); toast('Saved: '+r.who.replace(' (sample)','')+', '+AWAY[r.why].toLowerCase()+', '+dayName(r.date)+'.'); A.route(); });
@@ -1493,7 +1550,7 @@
     const ppl = team().filter(p => p.tier !== 'owner' && !over(p));
     if (!ppl.length) return null;
     // Wave 6 (zv296): Who starts empty, so nobody adds hours to the wrong person (or themselves) by default.
-    const who = h('select',{name:'who','aria-label':'Who',required:true}, h('option',{value:'',selected:!pickId},'Pick who'), ppl.map(p => h('option',{value:p.id,selected:p.id === pickId || null}, p.n)));
+    const who = h('select',{name:'who','aria-label':'Who',required:true}, h('option',{value:'',selected:!pickId},'Pick who'), ppl.map(p => h('option',{value:p.id,selected:p.id === pickId || null}, shared(S().site, p.n) ? tellApart(p) : p.n)));
     const day = h('input',{type:'date',name:'date',required:true,max:today(),value:pickDay || today(),'aria-label':'Day'});
     const tin = h('input',{type:'time',name:'in',required:true,'aria-label':'Started'}), tout = h('input',{type:'time',name:'out',required:true,'aria-label':'Stopped'});
     const why = h('input',{type:'text',name:'why',required:true,maxlength:'160',placeholder:'Forgot to clock in; worked 9 to 1','aria-label':'Why'});
@@ -1547,16 +1604,17 @@
       const wk = tsWk || weekStart(today()), byWho = weekHours(S().site, wk), thisWk = wk === weekStart(today());
       // Round 56 (zv259): the hours come first, right under the title; the how-and-why sits below them.
       const top = h('div',{class:'ts-top'}), hd = v.querySelector('.head'); hd ? hd.after(top) : v.append(top);
+      A.add(top, A.sameNameCard && A.sameNameCard(A.route));
       top.append(h('div',{class:'row'},
         h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ tsWk = addDays(wk,-7); A.route(); }},'‹ Last week'),
         h('b',null,(thisWk ? 'This week, ' : 'Week of ')+A.fmtDate(wk)),
         h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ tsWk = addDays(wk,7); A.route(); }},'Next week ›'),
         thisWk ? null : h('button',{class:'linkbtn',type:'button',onclick:()=>{ tsWk = null; A.route(); }},'Back to this week')), payPeriodLink() || '', noClockLine(wk, byWho) || '');
-      const rows = team().filter(p => p.tier !== 'owner').map(p => { const m = byWho[p.n]||0, x = payFor(rateOf(p), m), off = paidAway(wk, p.n);
+      const rows = team().filter(p => p.tier !== 'owner').map(p => { const m = hoursOf(byWho, p), x = payFor(rateOf(p), m), off = paidAway(wk, p);
         return {p, m, off, x:Object.assign({}, x, {pay:x.pay + Math.round(off*rateOf(p)*100)/100})}; });
       const outs = awayIn(wk);
       const tb = h('tbody');
-      rows.forEach(r => tb.append(h('tr',null, h('td',null,r.p.n, outs.some(o => o.who === r.p.n) ? h('div',{class:'small muted'}, outs.filter(o => o.who === r.p.n).map(o => (AWAY[o.why] || 'Out')+' '+DOW[new Date(o.date+'T12:00:00').getDay()]).join(', ')+(r.off ? ' · '+hrs(r.off*60)+' paid h' : '')) : null), h('td',null,hrs(r.x.reg)+' h'),
+      rows.forEach(r => tb.append(h('tr',null, h('td',null,r.p.n, outs.some(o => awayFor(o, r.p)) ? h('div',{class:'small muted'}, outs.filter(o => awayFor(o, r.p)).map(o => (AWAY[o.why] || 'Out')+' '+DOW[new Date(o.date+'T12:00:00').getDay()]).join(', ')+(r.off ? ' · '+hrs(r.off*60)+' paid h' : '')) : null), h('td',null,hrs(r.x.reg)+' h'),
         h('td',null, r.x.ot ? h('span',{class:'chip amber'}, hrs(r.x.ot)+' h') : '0'), h('td',null,money(rateOf(r.p))), h('td',null,money(r.x.pay)))));
       const total = rows.reduce((t,r) => t + r.x.pay, 0);
       top.append(h('div',{class:'card'},
@@ -1569,6 +1627,7 @@
       const recent = punches().filter(p => dayOf(p.in) >= wk && dayOf(p.in) < addDays(wk,7)).sort((a,b) => b.in.localeCompare(a.in));
       // Punches that look wrong (zv259): no clock-out, much longer than the scheduled shift, or a past shift never clocked in.
       const flagOf = p => { const n = whoOf(S().site, p), d = dayOf(p.in), m = minutesOf(p);
+        if (brkOdd(p)) return 'Break never ended';
         if (!p.out && (d < today() || Date.now() - new Date(p.in) > 14*3600000)) return 'No clock-out';
         const plan = sched().filter(s => s.date === d && s.who === n).reduce((t,s) => t + shiftMin(s), 0);
         if (plan && m > plan + 120) return 'Long: '+hrs(m)+' h, scheduled '+hrs(plan)+' h';
@@ -1578,7 +1637,7 @@
         && !punches().some(p => dayOf(p.in) === s.date && whoOf(S().site, p) === s.who)).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start));
       const flags = recent.map(p => ({p, f:flagOf(p)})).filter(x => x.f);
       if (flags.length || missed.length) top.append(h('div',{class:'card tsflags'}, h('h2',null,'Check these before payroll'),
-        h('ul',null, flags.map(x => h('li',null, h('b',null, whoOf(S().site, x.p)+': '), x.f+' ('+A.fmtTime(x.p.in)+'). '+(x.p.out ? '' : 'Those hours keep counting until it\'s fixed. ')+'Fix it under Clock-ins below.')),
+        h('ul',null, flags.map(x => h('li',null, h('b',null, whoOf(S().site, x.p)+': '), x.f+' ('+A.fmtTime(x.p.in)+'). '+(x.p.out ? (brkOdd(x.p) ? 'The break runs to the clock-out, so they may be short hours. ' : '') : 'Those hours keep counting until it\'s fixed. ')+'Fix it under Clock-ins below.')),
           missed.map(s => h('li',null, h('b',null, s.who+': '), 'Scheduled '+dayName(s.date)+' '+tShort(s.start)+' to '+tShort(s.end)+', never clocked in. If they did work, add it under Add a missed clock-in below. If not, nothing to do.')))));
       // Fixing a punch keeps the original times, who changed it, when and why (federal and Wisconsin time records).
       const local = iso => { if (!iso) return ''; const d = new Date(iso); return isoDay(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes()); };
@@ -1589,12 +1648,24 @@
           h('button',{class:'btn sm',type:'submit'},'Save the fix'));
         f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), ni = new Date(String(d.get('in'))), no = d.get('out') ? new Date(String(d.get('out'))) : null;
           if (isNaN(ni) || (no && (isNaN(no) || no <= ni))) return toast('The clock-out has to be after the clock-in.');
+          if (ni > new Date() || (no && no > new Date())) return toast('That time hasn\'t happened yet.');
+          if (((no || new Date()) - ni) > 24*36e5) return toast('That is more than 24 hours. Check the dates.');
+          const own = team().find(t => mine(p, t)), hit = own && punches().find(pu => pu !== p && mine(pu, own) && new Date(pu.in) < (no || new Date()) && (pu.out ? new Date(pu.out) : new Date()) > ni);
+          if (hit) return toast('That overlaps another clock-in of theirs ('+A.fmtTime(hit.in)+'). Those hours would count twice.');
           tsFocus = '[data-pu="'+p.id+'"]';
           if (selfPunch(p)){ okList().push({id:uid(), kind:'fix', pu:p.id, pid:(meNow() || {}).id, who:whoOf(S().site, p), in:ni.toISOString(), out:no ? no.toISOString() : null, why:String(d.get('why')).trim(), by:(A.me && A.me()) || S().tier, at:new Date().toISOString()});
             A.save(); toast('Sent to the owner. Your hours stay as they are until the owner OKs it.'); A.route(); return; }
           (p.edits = p.edits || []).push({at:new Date().toISOString(), by:(A.me && A.me()) || S().tier, was:{in:p.in, out:p.out}, why:String(d.get('why')).trim()});
-          p.in = ni.toISOString(); p.out = no ? no.toISOString() : null; const b = onBreak(p); if (b && p.out) b.e = p.out; if (A.timeFixDone) A.timeFixDone(whoOf(S().site, p), 'Fixed on Timesheets.'); A.save(); toast('Saved. The original times are kept with the fix.'); A.route(); });
+          p.in = ni.toISOString(); const oldOut = p.out; p.out = no ? no.toISOString() : null; const b = onBreak(p) || (oldOut && (p.breaks||[]).find(x => x.e === oldOut && !p.brkOk)); if (b && p.out) b.e = p.out; if (A.timeFixDone) A.timeFixDone(whoOf(S().site, p), 'Fixed on Timesheets.'); A.save(); toast('Saved. The original times are kept with the fix.'); A.route(); });
         // Wave 6 (council r124 A2): a manager's fix to their own time waits for the owner's OK (it was refused in wave 5).
+        if (brkOdd(p) && !selfPunch(p)){ const mins = h('input',{type:'number',min:'0',max:'600',step:'1',required:true,'aria-label':'Break minutes'});
+          const bf = h('form',{class:'row brkfix'}, h('label',{class:'f'},'End break was never tapped. How many minutes was the break?', mins), h('button',{class:'btn sm',type:'submit'},'Save the break'),
+            h('button',{class:'btn ghost sm',type:'button',onclick:() => { p.brkOk = {by:A.me(), at:new Date().toISOString()}; A.save(); A.route(); }},'It really was '+hrs((p.breaks||[]).filter(b => b.e === p.out).reduce((a,b) => a + brkMin(b, p), 0))+' h'));
+          bf.addEventListener('submit', e => { e.preventDefault(); const b = (p.breaks||[]).find(x => x.e === p.out), n = +mins.value; if (!b || mins.value === '' || !(n >= 0)) return toast('Type the minutes');
+            const end = new Date(Date.parse(b.s) + n * 6e4); if (end > new Date(p.out)) return toast('That is longer than the time left before they clocked out.');
+            (p.edits = p.edits || []).push({at:new Date().toISOString(), by:(A.me && A.me()) || S().tier, was:{in:p.in, out:p.out, brk:b.e}, why:'End break was never tapped; break was '+n+' minutes'});
+            b.e = end.toISOString(); p.brkOk = {by:A.me(), at:new Date().toISOString()}; A.save(); toast('Saved. The hours are right now.'); A.route(); });
+          return h('div',null, bf, h('details',null, h('summary',null,'Fix times'), f)); }
         const wait = okFor(p); if (wait) return h('p',{class:'small ownfix'}, h('span',{class:'chip amber'},'Waiting for the owner\'s OK'), ' '+okText(wait)+'. Pay uses the times above until then.');
         if (selfPunch(p)) f.prepend(h('p',{class:'small muted'},'Your own time: the owner OKs it before it counts in pay.'));
         return h('details',null, h('summary',null,'Fix times'), f); };
@@ -1627,6 +1698,8 @@
         h('label',{class:'f'},'Closing steps', h('textarea',{name:'close',rows:'6'}, L.close.join('\n'))),
         h('button',{class:'btn',type:'submit'},'Save checklists'));
       f.addEventListener('submit', e => { e.preventDefault(); A.timing && A.timing.unit(1); const d = new FormData(f), split = s => String(s).split('\n').map(x => x.trim()).filter(Boolean);
+        // today's ticks from before steps kept their words: write the words down before the list changes
+        const td = X().checks[S().site+':'+today()] || {}; Object.keys(td).forEach(k => { const m = /^(open|close)(\d+)$/.exec(k); if (m && td[k] && !td[k].t && (L[m[1]] || [])[+m[2]]) td[k].t = L[m[1]][+m[2]]; });
         if (A.facts) A.facts.setChecklist('open', split(d.get('open'))).then(() => A.facts.setChecklist('close', split(d.get('close')))).then(() => { toast('Saved. The handbook, Ask a question and training use the same steps.'); A.route(); }, e => toast(e.message));
         else { X().lists[S().site] = {open:split(d.get('open')), close:split(d.get('close'))}; A.save(); toast('Saved'); A.route(); } });
       const long = ['open','close'].filter(k => (L[k]||[]).length > 9);
@@ -1664,9 +1737,10 @@
   A.checklistAdd = (part, t) => { if (A.checklistHas(part, t)) return; const next = curList(part).concat(String(t).trim());
     if (A.facts && A.facts.setChecklist) return A.facts.setChecklist(part, next);
     const L = lists(); X().lists[S().site] = {open:(L.open || []).slice(), close:(L.close || []).slice()}; X().lists[S().site][part] = next; A.save(); };
-  window.SSShifts = {meName:() => meName(), openNote:() => Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}), openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; const f = x => String(x || '').split(' ')[0].toLowerCase(); return punches().some(p => !p.out && (whoOf(S().site, p) === name || f(whoOf(S().site, p)) === f(name))); }, weekHours, payFor, hashPin, minutesOf, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow()),
+  window.SSShifts = {meName:() => meName(), openNote:() => Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}), openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, weekHours, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow()),
     onClock:() => punches().filter(p => !p.out).map(p => team().find(t => t.id === p.pid) || person(p.who)).filter(Boolean)}; // who is on the clock now (upkeep.js)
   window.SSShifts.fixText = fixText; // each fix on a punch, before and after (payperiod.js)
+  window.SSShifts.brkOdd = brkOdd;
   window.SSShifts.awayIn = awayIn; // out sick and time off for a week, both sources, one per person and day (payperiod.js)
 
   // What the master calendar (plancal.js) plans with: the saved schedule, the team, and the same rules as above.

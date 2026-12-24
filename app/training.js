@@ -106,7 +106,10 @@
     return [CASH, ...(A.guideData ? [VENDORS] : []), ...(hasCues() ? [CUES] : []), ...(hasKnow() ? [KNOW] : []), ...BUILT.map(c => t.edits[c.id] ? {...c, ...t.edits[c.id], edited:true} : c), ...t.custom]
       .filter(c => !c.types || !type || c.types.includes(type)); };
   const visible = c => !TR().hidden[c.id] && RANK[S().tier] >= RANK[c.for || 'staff'] && !(c.ownerFirst && !c.edited && !isOwner());
-  const passed = (c, n) => c.id === 'knowhow' ? (d => d.total && d.passed === d.total)(A.knowDone(n)) : c.id === 'cash' ? (S().till && S().till.trained && S().till.trained[n]) : (TR().done[c.id] || {})[n];
+  // A pass is saved under the name used that day: the login ("Kayla Berg") on a phone, the team name ("Kayla") on the
+  // tablet. A pass on someone's own phone never showed for the manager (stress test, Dec 24), so both count as theirs.
+  const passIn = (o, n) => { if (!o) return null; if (o[n]) return o[n]; const k = Object.keys(o).find(x => o[x] && A.samePerson(x, n)); return k ? o[k] : null; };
+  const passed = (c, n) => c.id === 'knowhow' ? (d => d.total && d.passed === d.total)(A.knowDone(n)) : passIn(c.id === 'cash' ? S().till && S().till.trained : TR().done[c.id], n);
 
   // ---------- the why behind each step ----------
   // Each course's evidence theme in why-data.js (the deep layer: reasoning, research, sources).

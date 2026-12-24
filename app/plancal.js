@@ -881,7 +881,9 @@
       });
     });
     const now = {};
-    gather(addDays(today(), -60), addDays(today(), 200)).items.forEach(x => (now[x.key] = x));
+    // as far as the furthest move: more than 200 days ahead said Saved and moved nothing (stress test, Dec 24)
+    const reach = Object.entries(t.items).flatMap(([k, d]) => [d, before[k]]).filter(isDay).concat(addDays(today(), 200)).sort();
+    gather([addDays(today(), -60), reach[0]].sort()[0], reach[reach.length - 1]).items.forEach(x => (now[x.key] = x));
     Object.entries(t.items).forEach(([key, date]) => {
       const x = now[key];
       if (!x || !x.move) return;

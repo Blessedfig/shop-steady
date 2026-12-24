@@ -6884,6 +6884,8 @@ declare v public.team_voice;
 begin
   select * into v from public.team_voice where id = p_id for update;
   if v.id is null or not public.voice_can(v.to_who) then raise exception 'not-found'; end if;
+  -- the person it is about may be the manager, so only the owner closes these
+  if v.serious in ('threat','harass','unfair','wages','theft') and public.my_role() <> 'owner' then raise exception 'The owner answers this one'; end if;
   if coalesce(p ->> 'outcome', '') not in ('doing','trying','talk','notnow','no') then raise exception 'Pick an answer'; end if;
   if length(trim(coalesce(p ->> 'why', ''))) < 10 then raise exception 'Say why, in a sentence'; end if;
   update public.team_voice set

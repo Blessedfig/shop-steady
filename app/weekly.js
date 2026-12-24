@@ -50,8 +50,8 @@
     const sh = window.SSShifts; if (!sh || !S().shifts) return {cost:0, hours:0, unknown:[], clock:0, clockHours:0, est:0, estHours:0, estWho:[], noPay:[]};
     const byWho = sh.weekHours(S().site, wk), team = (S().shifts.team && S().shifts.team[S().site]) || [], pay = (S().pay && S().pay.people) || {};
     let cost = 0, min = 0; const unknown = [];
-    Object.entries(byWho).forEach(([n, m]) => { const p = team.find(x => x.n === n), rate = p && pay[p.id] ? +pay[p.id].rate || 0 : 0;
-      min += m; if (!rate && p && p.tier !== 'owner') unknown.push(n); cost += sh.payFor(rate, m).pay * PAYROLL; });
+    Object.entries(byWho).forEach(([n, m]) => { const p = team.find(x => sh.keyOf(x) === n), rate = p && pay[p.id] ? +pay[p.id].rate || 0 : 0;
+      min += m; if (!rate && p && p.tier !== 'owner') unknown.push(p.n); cost += sh.payFor(rate, m).pay * PAYROLL; });
     if (A.payroll) cost += A.payroll.ownerWeekly() * PAYROLL; // an owner on salary (Payroll > Owner pay), owner's device only
     let est = 0, estMin = 0; const estWho = [], noPay = [], P = sh.plan;
     lo = lo || wk; hi = hi || addDays(wk, 6);

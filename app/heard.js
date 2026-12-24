@@ -980,6 +980,8 @@
     return d;
   }
 
+  const OWNERS = ['harass', 'unfair', 'threat', 'theft', 'wages'];
+  const ownerOnly = x => OWNERS.includes(x.serious) && !isOwner();
   const open = x => x.status === 'open';
   const late = x => open(x) && x.day <= addDays(today(), -LATE_DAYS);
   // what belongs on the owner's list: serious, sent up, meant only for them, or left without an answer for a week
@@ -1153,7 +1155,11 @@
               ]),
             ),
           ),
-      fold(h('b', null, 'Answer'), answerForm(x, w)),
+      // A manager could close a complaint about themselves, and the owner never knew (stress test, Dec 24). These go to
+      // the owner to answer (the database checks it too: voice_answer in team-voice.sql).
+      ownerOnly(x)
+        ? h('p', { class: 'msg small' }, h('b', null, 'The owner answers this one. '), 'It is on their list already. Keep the person safe, change nothing about their hours, and add a note below if it helps.')
+        : fold(h('b', null, 'Answer'), answerForm(x, w)),
     );
     if (!isOwner() && !x.passed) {
       const note = h('input', {

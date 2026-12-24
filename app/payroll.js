@@ -94,7 +94,7 @@
       open = [],
       T = window.SSShifts || {};
     const dayOf = T.dayOf || (iso => iso.slice(0, 10)),
-      whoOf = T.whoOf || ((s, p) => p.who);
+      whoOf = T.whoKey || ((s, p) => p.who);
     const mins =
       T.minutesOf ||
       (p => Math.max(0, Math.round((new Date(p.out) - new Date(p.in)) / 60000) - ((p.brk || 0) >= 30 ? p.brk : 0)));
@@ -105,7 +105,9 @@
         open.push(p);
         return;
       }
+      if (T.brkOdd && T.brkOdd(p)) open.push(p);
       const n = whoOf(site(), p);
+      if (!n) return; // a shared name: whose it is isn't known yet, and the run waits (unclear, below)
       by[n] = (by[n] || 0) + mins(p);
     });
     return { by, open };
@@ -128,10 +130,10 @@
       const rate = rateOf(p),
         wks = weeks
           .map((wk, i) => {
-            const m = mins[i][p.n] || 0,
+            const m = mins[i][T.keyOf ? T.keyOf(p) : p.n] || 0,
               reg = Math.min(m, 2400),
               ot = Math.max(0, m - 2400),
-              off = offIn[i].filter(o => o.who === p.n).reduce((t, o) => t + (+o.hours || 0) * 60, 0);
+              off = offIn[i].filter(o => (T.awayFor ? T.awayFor(o, p) : o.who === p.n)).reduce((t, o) => t + (+o.hours || 0) * 60, 0);
             return { wk, reg, ot, off, gross: r2((rate * (reg + off)) / 60 + (rate * 1.5 * ot) / 60) };
           })
           .filter(w => w.reg || w.ot || w.off);
@@ -174,7 +176,8 @@
             salaried: true,
           });
       });
-    return { weeks, rows, open };
+    const unclear = T.unclear && weeks.length ? T.unclear(weeks[0], addDays(weeks[weeks.length - 1], 6)).filter(x => x.kind !== 'shift') : [];
+    return { weeks, rows, open, unclear };
   }
 
   // wages already paid this calendar year, by person (from paid runs), for the unemployment wage caps
@@ -352,6 +355,7 @@
         v.append(
           h('div', { class: 'card' }, h('p', null, 'This pay period is not over yet. These are the hours so far.')),
         );
+      if (f.unclear.length) A.add(v, A.sameNameCard && A.sameNameCard(A.route));
       if (f.open.length)
         v.append(
           h(
@@ -361,9 +365,9 @@
             h(
               'p',
               null,
-              'Still clocked in, so their hours are not counted: ' +
-                f.open.map(p => p.who + ' since ' + A.fmtTime(p.in)).join('; ') +
-                '. Fix the clock-out on the ',
+              'Still clocked in, or a break left running, so their hours are not right yet: ' +
+                f.open.map(p => p.who + (p.out ? ', a break that never ended on ' : ' since ') + A.fmtTime(p.in)).join('; ') +
+                '. Fix it on the ',
               h('a', { href: '#/timesheets' }, 'Timesheets'),
               ' screen.',
             ),
@@ -395,7 +399,7 @@
           {
             class: 'btn',
             type: 'button',
-            disabled: !!clash || !f.rows.length || !!f.open.length || per.end >= today(),
+            disabled: !!clash || !f.rows.length || !!f.open.length || !!f.unclear.length || per.end >= today(),
             onclick: () => {
               P().runs.push({
                 // the same period saved on two devices is one run, not two
