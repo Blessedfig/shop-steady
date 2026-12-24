@@ -203,6 +203,8 @@
       h('div',{class:'myclock-top'}, h('span',{class:'ic','aria-hidden':'true'}, open ? (br ? '☕' : '🟢') : '⏱️'),
         h('div',null, h('b',null, status), h('div',{class:'small muted'}, sub || per.n.replace(' (sample)','')+' · signed in as you'))),
       btns);
+    // Round 56 (zv261, council r119 #12): right after clock-in, the next money step (count in, training first if needed).
+    const nxt = open && !br && A.tillNext ? A.tillNext(per.n, per.tier) : null; if (nxt) card.append(nxt);
     // Round 29 (zv148): noticed at lunch she never clocked in at 9, and the clock card gave no way to get it fixed.
     // The fix goes to the owner (staff never edit punches); one waiting shows here so the hours don't look lost.
     const waitFix = (A.knowMine ? A.knowMine() : []).filter(a => /^TIME FIX:/.test(a.q || '') && !a.done);
@@ -537,6 +539,13 @@
   let partPick = null; // this screen only, never saved
   let lastShift = {}; // the shift just added, so adding a week of similar shifts is quick (this screen only)
   const PARTS = {open:'Opening', close:'Closing'};
+  let tickQ = Promise.resolve(); // ticks tapped fast run in order, one at a time
+  // Round 56 (zv261, council r119 #13): a step that names a screen opens it (first one this person can open).
+  const STEP_GO = [[/cash drawer|count the (cash )?drawer/i, ['till']], [/special.order|\bholds?\b|pickup/i, ['pickup']], [/\bmessages\b/i, ['handoff']],
+    [/online orders/i, ['orders','pickup']], [/reorder|sold out|low stock|low supplies|running low/i, ['out']]];
+  const stepLinks = task => { const vs = [];
+    STEP_GO.forEach(([re, opts]) => { if (!re.test(task)) return; const v = opts.find(k => A.VIEWS[k] && A.viewOn(k)); if (v && !vs.includes(v)) vs.push(v); });
+    return vs.map(v => h('a',{class:'small cl-go',href:'#/'+v,onclick:e => e.stopPropagation()},' '+A.VIEWS[v].t+' ›')); };
   const clockAsked = {}; // one clock-in reminder per checklist day on this device
   function checkCount(part){ const done = (X().checks[S().site+':'+today()]) || {}, L = lists()[part] || [];
     return {done:L.filter((_,i) => done[part+i]).length, total:L.length}; }
@@ -564,20 +573,35 @@
     const card = h('div',{class:'card'}, h('h2',null,'Today\'s checklist'));
     const needPhoto = !!(person(who) || {}).photoProof; // on only for someone with a documented performance issue
     card.append(h('div',{class:'seg',role:'group','aria-label':'Which checklist'}, Object.keys(PARTS).map(k => { const c = checkCount(k);
-      return h('button',{type:'button','aria-pressed':String(k === part),class:k === part ? 'on' : null,onclick:()=>{ partPick = k; A.route(); }}, PARTS[k]+' '+c.done+'/'+c.total); })));
-    const c = checkCount(part);
-    card.append(h('div',{class:'cl-progress'}, h('b',null, c.total && c.done === c.total ? 'All '+c.total+' done. Thank you!' : c.done+' of '+c.total+' done'),
+      return h('button',{type:'button','data-part':k,'aria-pressed':String(k === part),class:k === part ? 'on' : null,onclick:()=>{ partPick = k; A.route(); }}, PARTS[k]+' '+c.done+'/'+c.total); })));
+    const c = checkCount(part), doneText = c => c.total && c.done === c.total ? 'All '+c.total+' done. Thank you!' : c.done+' of '+c.total+' done';
+    card.append(h('div',{class:'cl-progress'}, h('b',null, doneText(c)),
       part === 'close' && A.VIEWS.handoff && A.viewOn('handoff') ? h('a',{class:'btn ghost sm',href:'#/handoff'},'🔁 Note for the next shift') : null,
       h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+(c.total ? Math.round(100*c.done/c.total) : 0)+'%'}))));
     if (part === 'open') card.append(openingAlone());
     if (needPhoto) card.append(h('p',{class:'small muted'},'A photo is needed when you tick a step off.'));
     const list = h('div',{class:'cl-steps'});
+    const metaText = x => ' · '+String(x.by || '').replace(' (sample)','')+' '+A.fmtTime(x.at)+(x.photo ? ' · photo' : '');
+    const counts = () => { const k = checkCount(part); const b = card.querySelector('.cl-progress b'), bar = card.querySelector('.cl-progress .bar i');
+      if (b) b.textContent = doneText(k); if (bar) bar.style.width = (k.total ? Math.round(100*k.done/k.total) : 0)+'%';
+      card.querySelectorAll('.seg button[data-part]').forEach(bt => { const n = checkCount(bt.dataset.part); bt.textContent = PARTS[bt.dataset.part]+' '+n.done+'/'+n.total; }); };
     steps.forEach((task,i) => { const id = part+i, x = done[id];
-      const tick = h('input',{type:'checkbox',checked:!!x,onchange:async e=>{
+      // Round 56 (zv262, council r119 #3): a tap on the next step right after a tick was lost, because the tick redrew the
+      // whole screen between finger-down and finger-up. A tick now changes only its own row and the counts, and ticks
+      // tapped fast run one after another, in order. A save this device can't keep says so on the row.
+      const row = h('label',{class:'checkrow'+(x ? ' done' : '')}), meta = h('span',{class:'small muted cl-by'}, x ? metaText(x) : '');
+      const saved = () => { const okSave = A.save() !== false; const was = row.querySelector('.cl-fail'); if (was) was.remove();
+        if (!okSave){ const now = X().checks[key] || {}; delete now[id]; tick.checked = false;
+          row.querySelector('span').append(h('span',{class:'small cl-fail',role:'alert'},' ⚠️ Not saved: this device could not keep it. Tap the step again to try once more.')); }
+        paint(); return okSave; };
+      const paint = () => { const now = (X().checks[key] || {})[id]; row.classList.toggle('done', !!now); meta.textContent = now ? metaText(now) : ''; tick.checked = !!now; counts(); };
+      const tick = h('input',{type:'checkbox',checked:!!x,onchange:e => { const want = e.target.checked;
+        tickQ = tickQ.then(() => doTick(e, want)).catch(err => { console.error(err); tick.checked = false; toast('That tick did not save. Tap it again.'); }); }});
+      const doTick = async (e, want) => {
         // Read today's ticks fresh: the shared copy may have changed since this screen was drawn (someone else ticked it).
         const now = X().checks[key] = X().checks[key] || {};
-        if (!e.target.checked){ delete now[id]; A.save(); return A.route(); }
-        if (now[id]){ toast('Already ticked by '+String(now[id].by || 'someone').replace(' (sample)','')); return A.route(); } // the first person keeps the credit
+        if (!want){ delete now[id]; return saved(); }
+        if (now[id]){ e.target.checked = true; paint(); return toast('Already ticked by '+String(now[id].by || 'someone').replace(' (sample)','')); } // the first person keeps the credit
         // A clock step does the real thing (round 3: ticking "Clock out" left a person on the clock, and their pay with it).
         const ck = /\bclock in\b/i.test(task) ? 'in' : /\bclock out\b/i.test(task) ? 'out' : null;
         if (ck){ const per = myClockOn() ? mePerson() : null, isIn = per ? !!openPunch(per) : false;
@@ -588,7 +612,7 @@
         if (/count the (cash )?drawer (in|out)/i.test(task) && A.VIEWS.till && !isMgr()){ e.target.checked = false; toast('This one ticks itself when you count the drawer. Opening Cash drawer…'); location.hash = '#/till'; return; }
         let photo = null;
         if (needPhoto){ photo = await takePhoto(); if (!photo){ e.target.checked = false; return toast('Add a photo to tick this off'); } }
-        now[id] = {by:who, at:new Date().toISOString(), photo}; A.save(); A.route();
+        now[id] = {by:who, at:new Date().toISOString(), photo}; if (!saved()) return; if (ck) A.route();
         // Round 27 (zv141, council r52): a whole closing done while clocked out was an unpaid, unrecorded shift. Ask once.
         if (!ck){ const per = myClockOn() ? mePerson() : null; if (per && !openPunch(per) && A.undoToast && !clockAsked[key]){ clockAsked[key] = true;
           // Round 37 (zv182, council r78): right after clocking out (closing steps may come after), say it calmly; clocking in is the second choice.
@@ -597,14 +621,15 @@
           else
           A.undoToast('You are clocked out, so this shift is not being paid or recorded.', () => { const err = clockIn(per, 'phone'); const at = clockT(new Date().toISOString()); A.route();
             // Round 28 (zv143): "Tell the owner the real start time" had no way to do it. One tap opens I need the owner with it written.
-            if (err) toast(err); else A.undoToast('Clocked in at '+at+'. Started earlier?', () => { try { localStorage.setItem('ss-needowner-draft:'+A.me(), JSON.stringify({q:A.startFixText(at), urg:false, at:Date.now(), app:true})); } catch(e){} location.hash = '#/needowner'; }, 60000, 'Tell the owner my real start time'); }, 12000, 'Clock in now'); } } }});
+            if (err) toast(err); else A.undoToast('Clocked in at '+at+'. Started earlier?', () => { try { localStorage.setItem('ss-needowner-draft:'+A.me(), JSON.stringify({q:A.startFixText(at), urg:false, at:Date.now(), app:true})); } catch(e){} location.hash = '#/needowner'; }, 60000, 'Tell the owner my real start time'); }, 12000, 'Clock in now'); } }
+      };
       const why = A.facts && A.facts.ready() ? (A.facts.routines({when:part}).find(r => r.title === task) || {}).why : ''; // the why from Teach your store
       // The last-customer step carries the closing time and the words to say (round 5: a nervous closer had neither).
       const lastCust = /^last customer/i.test(task) ? (() => { const hr = A.handbook && A.handbook.todayHours && A.handbook.todayHours();
         const at = hr && hr.close != null ? ' Closes at '+tShort(String(Math.floor(hr.close/60)).padStart(2,'0')+':'+String(hr.close%60).padStart(2,'0'))+'.' : '';
         return h('span',{class:'small cl-why'}, at+' Say: "Just so you know, we close in 10 minutes. Take your time; I can ring you up whenever you\'re ready." Still here at closing? "We\'re closing up now. I can hold that for you until tomorrow."'); })() : null;
-      list.append(h('label',{class:'checkrow'+(x ? ' done' : '')}, tick,
-        h('span',null, h('span',null,task), lastCust, A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, why ? h('span',{class:'small muted cl-why'},' · '+why) : null, x ? h('span',{class:'small muted'},' · '+x.by.replace(' (sample)','')+' '+A.fmtTime(x.at)+(x.photo ? ' · photo' : '')) : null))); });
+      row.append(tick, h('span',null, h('span',null,task), lastCust, ...stepLinks(task), A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, why ? h('span',{class:'small muted cl-why'},' · '+why) : null, meta));
+      list.append(row); });
     card.append(list);
     const upk = A.upkeepDueLine && A.upkeepDueLine(); if (upk) card.append(upk); // upkeep.js: cleaning and building upkeep that's due
     // one way to say something is wrong, instead of a link under every step
