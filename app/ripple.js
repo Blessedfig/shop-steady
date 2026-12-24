@@ -91,15 +91,23 @@
   async function setup() {
     const sh = await loadShop(),
       tp = teamPay();
+    // A rate the owner typed on Tax year is the one rate everywhere (wave 4, zv280: 29% here, 28% there).
+    let combined = null;
+    try {
+      const Y = A.books && A.books.DB ? await A.books.DB.year(new Date().getFullYear()) : null;
+      if (Y && Y.rate != null) combined = +Y.rate;
+    } catch (e) {}
+    const withRate = s => Object.assign({}, s || {}, { combined });
     Ripple.use({
       store: Object.assign({}, tp, sh),
-      settings: S().ripple || null,
+      settings: withRate(S().ripple),
       firstHire: !tp.people,
       onRecord: record,
       onSettings: s => {
-        S().ripple = s;
+        S().ripple = Object.assign({}, s);
+        delete S().ripple.combined;
         A.save(true);
-        Ripple.use({ settings: s });
+        Ripple.use({ settings: withRate(s) });
       },
     });
     return { sh, tp };

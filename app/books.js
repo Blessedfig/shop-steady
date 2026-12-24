@@ -737,6 +737,14 @@
     delete Y.salesTyped;
   }
 
+  // One tax rate for the whole app (wave 4, zv280: Hire someone said 29%, Tax year 28%). Not typed on Tax year: the
+  // rate the Ripple calculators work out from the owner's brackets (lib/ripple.js; about 29% at 12% federal, 5.3%
+  // Wisconsin, self-employment and QBI). A rate typed here is used by the calculators too (ripple.js).
+  function defaultRate() {
+    const R = window.Ripple;
+    if (!R || !R.taxRate) return 0.29;
+    return Math.round(R.taxRate(Object.assign({}, R.DEFAULTS, S().ripple || {}, { combined: null })).all * 100) / 100;
+  }
   async function compute(y, site) {
     site = site || siteSel();
     const inSite = x => site === 'all' || x.site === site;
@@ -759,7 +767,7 @@
       salesErr = e.message || String(e);
     }
     const ys = String(y),
-      rate = Y.rate != null ? +Y.rate : 0.28;
+      rate = Y.rate != null ? +Y.rate : defaultRate();
     const exp = (S().exp || []).filter(x => x.date && x.date.startsWith(ys) && counted(x) && inSite(x));
     Y.linked = {};
     assets.forEach(a => {
@@ -778,7 +786,8 @@
       // typed days count only before Shopify's first synced day, so no day is counted twice
       const cut = s ? (s.first_day > k + '-01' ? s.first_day : k + '-01') : null,
         days = A.daySales ? A.daySales.typed(k + '-01', k + '-32', site).filter(x => !cut || x.d < cut) : [],
-        dayNet = Math.round(days.reduce((a, x) => a + x.net, 0) * 100) / 100;
+        dayNet = Math.round(days.reduce((a, x) => a + x.net, 0) * 100) / 100,
+        dayTax = days.reduce((a, x) => a + (+x.tax || 0), 0);
       const spent = exp.filter(x => x.date.startsWith(k)),
         invBuy = spent.filter(x => rule(x.cat).how === 'cogs').reduce((a, x) => a + +x.amt, 0);
       const draws = spent.filter(x => x.cat === 'Owner draw or personal').reduce((a, x) => a + +x.amt, 0);
@@ -793,7 +802,7 @@
         synced: s ? +s.net : null,
         partial: s && k === firstM && s.first_day > k + '-01' ? s.first_day : null,
         typed: typed != null ? +typed : null,
-        days: days.length ? { n: days.length, net: dayNet } : null,
+        days: days.length ? { n: days.length, net: dayNet, tax: dayTax } : null,
         // with days typed in one store, another store's typed month still adds in (All locations)
         sales: days.length
           ? (s ? +s.net : 0) + dayNet + (typedFor(Y, k, site, new Set(days.map(x => x.site))) || 0)
@@ -810,6 +819,10 @@
         draws,
       };
     });
+    // Sales tax typed on Today's sales (wave 4, zv285: Tax year never showed it), and whether Shopify is there at all,
+    // so a store with no Shopify isn't told Shopify does things for it (zv280).
+    const salesTaxTyped = Math.round(months.reduce((a, m) => a + ((m.days && m.days.tax) || 0), 0) * 100) / 100,
+      shopOn = A.daySales ? await A.daySales.shopOn() : true;
     const salesTotal = months.reduce((a, m) => a + (m.sales || 0), 0),
       monthsMissing = months.filter(m => m.sales == null && m.k <= isoDay(new Date()).slice(0, 7));
     // inventory: Dec 31 of last year and this year (a count beats the automatic Shopify value)
@@ -899,6 +912,8 @@
       rows,
       months,
       salesTotal,
+      salesTaxTyped,
+      shopOn,
       monthsMissing,
       salesErr,
       shopSynced,
@@ -1291,7 +1306,9 @@
         h(
           'p',
           { class: 'small muted' },
-          'Synced: Shopify sales after discounts, before sales tax, since the sync started. Typed: your own number for a month, which wins. Days typed on Today\'s sales add up here by themselves (they count only for days Shopify does not have). For months before the sync, or to match Shopify exactly with returns, use Shopify Analytics > Reports > "Sales over time" by month, export it, and import it here.',
+          c.shopOn
+            ? 'Synced: Shopify sales after discounts, before sales tax, since the sync started. Typed: your own number for a month, which wins. Days typed on Today\'s sales add up here by themselves (they count only for days Shopify does not have). For months before the sync, or to match Shopify exactly with returns, use Shopify Analytics > Reports > "Sales over time" by month, export it, and import it here.'
+            : "Days typed on Today's sales add up here by themselves. Typed: a whole month's sales (before sales tax) from your register or pad, for months with no days typed. It wins.",
         ),
         ask
           ? h(
@@ -1315,15 +1332,28 @@
           : null,
         ask ? h('p', { class: 'small muted' }, 'All locations: the typed column adds up every store.') : null,
         tbl(['Month', 'Synced', 'Typed (wins)', 'Stock bought', 'Other costs', 'Loan payments', 'Cash left'], rows),
-        ask
+        ask || !c.shopOn
           ? null
           : h('div', { class: 'row' }, h('label', { class: 'f' }, 'Import Shopify "Sales over time" (.csv)', fi)),
+        c.salesTaxTyped
+          ? h(
+              'p',
+              null,
+              h('b', null, 'Sales tax collected ' + c.y + ': ' + money(c.salesTaxTyped)),
+              " (typed on Today's sales). It is the state's money: keep it aside and pay it when due.",
+            )
+          : null,
         h(
           'p',
           { class: 'small muted' },
-          'Sales tax you collect is not your income: Shopify keeps it out of these numbers, and you pay it to ' +
+          'Sales tax you collect is not your income: ' +
+            (c.shopOn
+              ? 'Shopify keeps it out of these numbers'
+              : "it is kept out of these numbers (Today's sales takes it off)") +
+            ', and you pay it to ' +
             (A.taxState().wi ? 'the Wisconsin Department of Revenue' : "your state's tax department") +
-            '. Shipping you charge customers is income; add it if it is not in your Net sales.',
+            '. Shipping you charge customers is income; add it if it is not in your ' +
+            (c.shopOn ? 'Net sales.' : 'sales.'),
         ),
       ),
     );
@@ -1407,8 +1437,8 @@
             toast('Saved');
         },
       },
-      inp('beg', c.Y.begInv, 'Inventory Jan 1 (blank = automatic)'),
-      inp('end', c.Y.endInv, 'Inventory Dec 31 (blank = automatic)'),
+      inp('beg', c.Y.begInv, 'Inventory Jan 1' + (c.shopOn ? ' (blank = automatic)' : ', at cost')),
+      inp('end', c.Y.endInv, 'Inventory Dec 31' + (c.shopOn ? ' (blank = automatic)' : ', at cost (your count)')),
       h('button', { class: 'btn sm', type: 'submit' }, 'Save'),
     );
     const row = (l, v, note) =>
@@ -1433,7 +1463,11 @@
             row(
               'Inventory Jan 1',
               c.beg && c.beg.v,
-              c.beg ? c.beg.src : "Not recorded yet. Type last Dec 31's value, or it fills itself from now on.",
+              c.beg
+                ? c.beg.src
+                : c.shopOn
+                  ? "Not recorded yet. Type last Dec 31's value, or it fills itself from now on."
+                  : "Not recorded yet. Type last Dec 31's stock count at cost.",
             ),
             row(
               '+ Inventory bought',
@@ -1448,7 +1482,11 @@
             row(
               '− Inventory Dec 31',
               c.end && c.end.v,
-              c.end ? c.end.src : 'Recorded automatically on Dec 31 from Shopify',
+              c.end
+                ? c.end.src
+                : c.shopOn
+                  ? 'Recorded automatically on Dec 31 from Shopify'
+                  : 'Not recorded yet. Count the stock around Dec 31 and type the total at cost below.',
             ),
             h(
               'tr',
@@ -1493,35 +1531,39 @@
         h(
           'div',
           { class: 'row' },
-          h(
-            'button',
-            {
-              class: 'btn ghost sm',
-              type: 'button',
-              onclick: async () => {
-                try {
-                  const r = await DB.snapshot();
-                  toast(
-                    'Recorded: ' +
-                      money(+r.value_cost) +
-                      ' at cost' +
-                      (r.no_cost ? ' (' + r.no_cost + ' items have no cost)' : ''),
-                  );
-                  A.route();
-                } catch (e) {
-                  toast(e.message || String(e));
-                }
-              },
-            },
-            'Record stock value now (from Shopify)',
-          ),
+          !c.shopOn
+            ? null
+            : h(
+                'button',
+                {
+                  class: 'btn ghost sm',
+                  type: 'button',
+                  onclick: async () => {
+                    try {
+                      const r = await DB.snapshot();
+                      toast(
+                        'Recorded: ' +
+                          money(+r.value_cost) +
+                          ' at cost' +
+                          (r.no_cost ? ' (' + r.no_cost + ' items have no cost)' : ''),
+                      );
+                      A.route();
+                    } catch (e) {
+                      toast(e.message || String(e));
+                    }
+                  },
+                },
+                'Record stock value now (from Shopify)',
+              ),
           h('a', { class: 'btn ghost sm', href: '#/count' }, 'Do a physical count'),
         ),
         h('details', null, h('summary', null, 'Type a counted value'), countForm()),
         h(
           'p',
           { class: 'small muted' },
-          'The app records the stock value from Shopify at the end of every month by itself. A physical count around Dec 31 is best: type its total at cost here and it is used instead.',
+          c.shopOn
+            ? 'The app records the stock value from Shopify at the end of every month by itself. A physical count around Dec 31 is best: type its total at cost here and it is used instead.'
+            : 'With no Shopify, nothing records the stock by itself. 1. Count the shelves around Dec 31. 2. Add up the cost of what you counted. 3. Type that total here.',
         ),
       ),
     );
@@ -3166,6 +3208,7 @@
     });
 
   A.books = {
+    defaultRate,
     taxHeadFor,
     planProfit,
     taxPaid,
