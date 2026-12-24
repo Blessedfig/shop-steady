@@ -943,6 +943,10 @@
   // Wave 6 (zv296): myRole is the login's level, or the tapped-in person's when that is lower. sync.js reads loginRole
   // for what this device may send, so a clerk's clock-in on the owner's tablet still goes out.
   Object.defineProperty(window.SSApp, 'myRole', {get:roleNow, set:v => { loginRole = v; }, enumerable:true, configurable:true});
+  // Wave 9 (zv324 #6, zv325 #4): one employer-tax share wherever labor includes it (Social Security, Medicare,
+  // unemployment: about 11% for a small shop), said in words: "$198.50 pay + about $21.84 employer taxes".
+  window.SSApp.PAYROLL_TAX = 0.11;
+  window.SSApp.payTax = cost => { const pay = Math.round(cost / (1 + window.SSApp.PAYROLL_TAX) * 100) / 100; return money(pay) + ' pay + about ' + money(Math.round((cost - pay) * 100) / 100) + ' employer taxes'; };
   Object.defineProperty(window.SSApp, 'loginRole', {get:() => loginRole, enumerable:true, configurable:true});
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------

@@ -1676,7 +1676,8 @@
     return h('div',{class:'msg warn noclock',role:'status'}, h('b',null,'No clock-ins '+(wk === weekStart(today()) ? 'this week' : 'that week')+': '),
       h('ul',null, none.map(x => h('li',null, x.p.n.replace(' (sample)','')+(x.sh.length ? ': scheduled '+x.sh.map(s => DOW[new Date(s.date+'T12:00:00').getDay()]).join(', ')+'. ' : ': 0 h. '),
         h('button',{class:'linkbtn',type:'button',onclick:() => { tsPick = x.p.id; tsPickDay = x.sh.length ? x.sh[0].date : null; tsFocus = '.addmissedcard'; A.route(); }},'Add a missed clock-in')))),
-      h('p',{class:'small muted'}, wkShifts.length ? 'Did not work after all? Nothing to do.' : 'No shifts on the schedule this week, so this is everyone at 0 h. Not working this week? Nothing to do.'));
+      // Wave 9 (zv325 #3): only the people at 0 h are named; it never says "everyone" when someone has hours
+      h('p',{class:'small muted'}, wkShifts.length ? 'Did not work after all? Nothing to do.' : 'No shifts on the schedule '+(wk === weekStart(today()) ? 'this week' : 'that week')+', so this lists the '+(none.length === 1 ? 'person' : 'people')+' with 0 h. Not working? Nothing to do.'));
   }
 
   // ---------- timesheets (managers): hours, overtime, pay estimate, payroll CSV ----------
@@ -1704,7 +1705,7 @@
       top.append(h('div',{class:'card'},
         h('div',{class:'tablewrap',tabindex:'0',role:'region','aria-label':'Timesheet'},
           h('table',{class:'t'}, h('thead',null,h('tr',null,h('th',null,'Person'),h('th',null,'Regular'),h('th',null,'Overtime'),h('th',null,'Rate'),h('th',null,'Pay before taxes'))), tb)),
-        h('p',null, h('b',null,'Total: '+money(total)), h('span',{class:'small muted'},' Employer payroll taxes add roughly 8 to 10% on top (Social Security, Medicare, unemployment). The hiring planner will break this down.')),
+        h('p',null, h('b',null,'Total: '+money(total)), h('span',{class:'small muted'},' Employer taxes add about '+Math.round(A.PAYROLL_TAX*100)+'% on top (Social Security, Medicare, unemployment). With them, this week costs about '+money(total*(1+A.PAYROLL_TAX))+': '+A.payTax(total*(1+A.PAYROLL_TAX))+'. Money and the weekly summary count labor that way.')),
         h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>download('payroll-'+wk+'.csv','text/csv',
           toCsv([['Week starting','Name','Regular hours','Overtime hours','Paid sick or time off hours','Rate','Gross pay'], ...rows.map(r => [wk, r.p.n, hrs(r.x.reg), hrs(r.x.ot), hrs(r.off*60), rateOf(r.p).toFixed(2), r.x.pay.toFixed(2)])]))},'Download this week (.csv)'))));
       top.append(awayCard(wk));

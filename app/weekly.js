@@ -13,7 +13,7 @@
   const shopReg = () => !A.usesShopify || A.usesShopify(); // Wave 5 (zv287): Shopify links only for a Shopify POS store
   const MGR = ['manager','owner'];
   const isMgr = () => MGR.includes(S().tier) && (A.demo || MGR.includes(A.myRole));
-  const PAYROLL = 1.11, SKIP_EXP = ['Inventory purchases','Payroll','Payroll taxes'];
+  const PAYROLL = 1 + A.PAYROLL_TAX, SKIP_EXP = ['Inventory purchases','Payroll','Payroll taxes'];
   const weekStart = iso => { const d = new Date(iso+'T12:00:00'); return addDays(iso, -d.getDay()); }; // Sunday, like the timesheets
   const pct = (a, b) => b ? Math.round(1000*a/b)/10+'%' : '—';
 
@@ -84,7 +84,9 @@
     const gp = x => x.gross == null ? dash('no sales in') : m(x.gross);
     const gm = x => !x.s ? dash('no sales in') : !x.s.covered ? dash(x.s.cogsFrom === 'exp' ? 'no item costs' : x.s.net ? 'no item costs in Shopify' : 'no sales') : pct(x.s.covered - x.s.cogs, x.s.covered);
     // Wave 8 (zv315 #2, zv322 #2): scheduled pay is marked as an estimate; missing pay is said next to Left over
-    const lab = x => x.l.est ? [m(x.l.cost), h('br'), h('span',{class:'small muted'}, x.l.clock ? 'part is an estimate from the schedule' : 'estimate from the schedule')] : m(x.l.cost);
+    // Wave 9 (zv325 #4, zv324 #6): labor has the employer taxes in it, so say the pay and the taxes apart
+    const split = x => x.l.cost ? [h('br'), h('span',{class:'small muted'}, A.payTax(x.l.cost))] : [];
+    const lab = x => x.l.est ? [m(x.l.cost), ...split(x), h('br'), h('span',{class:'small muted'}, x.l.clock ? 'part is an estimate from the schedule' : 'estimate from the schedule')] : [m(x.l.cost), ...split(x)];
     const warn = x => x.l.noPay.length ? '⚠ pay missing for '+x.l.noPay.length+(x.l.noPay.length > 1 ? ' people' : ' person') : x.l.est ? '⚠ uses scheduled pay' : '';
     const left = x => { const w = warn(x); return w ? [h('b',null,m(x.left)), h('br'), h('span',{class:'small warnc'}, w)] : h('b',null,m(x.left)); };
     const ns = noShop ? h('span',{class:'small'}, shopReg() ? [h('a',{href:'#/shopify'},'Connect Shopify'), ' or ', h('a',{href:'#/sales'},'type your sales')] : h('a',{href:'#/sales'},'Type your sales')) : null, sh = (x, y) => noShop ? [ns.cloneNode(true), h('span',{class:'small muted'},'—')] : [x, y];

@@ -146,7 +146,8 @@
       tn = sum(ty);
     const ex = (S().exp || []).filter(x => x.site === site && x.date >= from && x.date < to);
     let spent = r2(ex.reduce((a, x) => a + (+x.amt || 0), 0)),
-      grid = 0;
+      grid = 0,
+      costs = 0;
     const payExp = ex.some(x => x.cat === 'Payroll'),
       ld = payExp || !A.laborDetail ? null : A.laborDetail(from, end),
       pay = ld ? r2(ld.cost) : 0;
@@ -165,12 +166,24 @@
         // wave 8 (zv319 #1): stock bought typed for the month on Tax year counts here too, less the Inventory
         // purchases already in Expenses (the same rule as Tax year), so nothing counts twice or drops out
         grid = A.books.gridStock ? A.books.gridStock(Y, from.slice(0, 7), site) : 0;
-        spent = r2(spent + grid);
+        // wave 9 (zv328 #2): rent, payroll and other bills typed for the month, where nothing of that kind is logged
+        // (payroll: and no pay from the time clock or Schedule), so nothing counts twice
+        costs = A.books.gridCosts ? A.books.gridCosts(Y, from.slice(0, 7), site, payExp || pay > 0) : 0;
+        spent = r2(spent + grid + costs);
       } catch (e) {}
+    // wave 9 (zv325 #2, council r126 B): with no Shopify and most days of the month not typed, a "short" figure is a
+    // month of bills against a few days of sales. Count the days with no sales so far (today counts once it is typed).
+    const of = Math.round((new Date(end + 'T12:00:00') - new Date(from + 'T12:00:00')) / 864e5) + 1,
+      have = new Set(ty.map(x => x.d)).size + sh.days.size,
+      of2 = back || ty.some(x => x.d === t) ? of : of - 1,
+      gap = src === 'typed' && of2 > 1 && (of2 - have) * 2 > of2 ? { miss: of2 - have, of: of2 } : null;
     return {
       from,
       sales,
       src,
+      gap,
+      // wave 9 (zv330 #4): days saved with no sales tax and no rate: the sales still hold the sales tax
+      taxUnknown: ty.some(x => x.taxAsk),
       typedDays: ty.length,
       rungDays: ty.filter(x => x.rung).length,
       returns: r2(ty.reduce((a, x) => a + (+x.refunds || 0) + (+x.returned || 0), 0)),
@@ -178,6 +191,7 @@
       shopDays: sh.days.size,
       spent,
       grid,
+      costs,
       nExp: ex.length,
       pay,
       payExp,
@@ -206,9 +220,19 @@
   const spentLine = m =>
     'Spent: ' +
     money(m.spent) +
-    (m.grid ? ', with ' + money(m.grid) + ' stock bought typed on Tax year and the rest' : '') +
+    (m.grid || m.costs
+      ? ', with ' +
+        [m.grid && money(m.grid) + ' stock bought', m.costs && money(m.costs) + ' bills']
+          .filter(Boolean)
+          .join(' and ') +
+        ' typed on Tax year and the rest'
+      : '') +
     ' in Expenses (bills you logged as expenses count here)' +
-    (m.pay ? ', plus about ' + money(m.pay) + ' pay from the time clock' : m.payExp ? '; pay is in Expenses' : '') +
+    (m.pay
+      ? ', plus about ' + money(m.pay) + ' staff pay from the time clock (' + A.payTax(m.pay) + ')'
+      : m.payExp
+        ? '; pay is in Expenses'
+        : '') +
     '.' +
     (payNote(m) ? ' ' + payNote(m) : '');
   // wave 8 (zv322 #2, zv315 #2): the same note as the weekly summary when pay is a schedule estimate or missing
@@ -227,17 +251,59 @@
       : '');
   // One "spent" figure everywhere: expenses plus pay from the time clock, with the split said in words.
   const spentSplit = m =>
-    money(r2(m.spent - (m.grid || 0))) +
+    money(r2(m.spent - (m.grid || 0) - (m.costs || 0))) +
     ' expenses + ' +
     (m.grid ? money(m.grid) + ' stock bought typed on Tax year + ' : '') +
+    (m.costs ? money(m.costs) + ' bills typed on Tax year + ' : '') +
     money(m.pay) +
-    ' staff pay';
+    ' staff pay (' +
+    A.payTax(m.pay) +
+    ')';
   let monthBack = false; // "This month" or "Last month" on Money home (this device, until the page reloads)
   function monthCard(v) {
     if (!isMgr()) return;
     const c = h('div', { class: 'card thismonth' });
     v.append(c);
     fillMonth(c);
+    if (isOwner() && A.books && A.books.missedPast) {
+      const x = h('div');
+      c.after(x);
+      missedLine(x);
+    }
+  }
+  // wave 9 (zv328 #3, council r126 B): last year's estimated tax with no payment recorded was only on Tax year with
+  // that year picked. One line here, with "I paid it" and the way to Tax year.
+  function missedLine(x) {
+    A.books
+      .missedPast()
+      .then(d => {
+        if (!d || !x.isConnected) return x.remove();
+        x.replaceWith(
+          h(
+            'p',
+            { class: 'msg warn taxmissedpast' },
+            h('b', null, d.y + ' estimated tax: '),
+            'no payment recorded for ' +
+              names(d.days).replace(/ and ([^,]+)$/, ' or $1') +
+              (d.each > 0 ? ' (about ' + whole(d.each) + ' each)' : '') +
+              '. ',
+            A.books.iPaidIt(d.missed),
+            ' ',
+            h(
+              'a',
+              {
+                href: '#/books',
+                onclick: () => {
+                  S().booksYear = d.y;
+                  A.save(true);
+                },
+              },
+              'See ' + d.y + ' on Tax year',
+            ),
+          ),
+        );
+      })
+      .catch(() => x.remove());
   }
   function fillMonth(c) {
     const first = today().slice(0, 8) + '01',
@@ -290,16 +356,22 @@
             { class: 'grid g3' },
             stat(money(m.sales), 'Sales in'),
             stat(money(m.spent + m.pay), 'Spent'),
-            m.src
-              ? stat(money(Math.abs(out)), out >= 0 ? 'Left' : 'Short', out >= 0 ? 'good' : 'warnc')
-              : h(
-                  'p',
-                  { class: 'nosales' },
-                  none,
-                  ringsHere()
-                    ? ' Ring them up, and this shows what is left.'
-                    : ' Type them in, and this shows what is left.',
-                ),
+            m.src && m.gap
+              ? h('p', { class: 'nosales salesgap' }, gapTxt(m))
+              : m.src
+                ? stat(
+                    money(Math.abs(out)),
+                    (out >= 0 ? 'Left' : 'Short') + (m.taxUnknown ? ', before sales tax' : ''),
+                    out >= 0 ? 'good' : 'warnc',
+                  )
+                : h(
+                    'p',
+                    { class: 'nosales' },
+                    none,
+                    ringsHere()
+                      ? ' Ring them up, and this shows what is left.'
+                      : ' Type them in, and this shows what is left.',
+                  ),
           ),
           m.pay ? h('p', { class: 'small' }, spentSplit(m) + '.') : '',
           // zv313 #3, zv310 #2: returns and tips shown on their own, never taken off twice or counted as sales
@@ -360,13 +432,32 @@
   // for the month picked on the card.
   const noSalesTxt = (back, name) =>
     (ringsHere() ? 'No sales rung up ' : 'No sales typed in ') + (back ? 'for ' + name + '.' : 'yet this month.');
+  // wave 9 (zv325 #2, council r126 B): what is missing comes first, never a left or short figure built on it
+  const gapTxt = m =>
+    'Sales missing for ' +
+    m.gap.miss +
+    ' of ' +
+    m.gap.of +
+    ' days: ' +
+    (ringsHere() ? 'ring them up or type them.' : 'connect your register or type them.');
+  const beforeTax = m =>
+    m.taxUnknown ? ' This is before sales tax: some days have no sales tax typed and there is no rate yet.' : '';
   function headFor(m, back, name) {
     const when = back ? 'in ' + name : 'so far this month';
+    if (m.src && m.gap)
+      return {
+        n: String(m.gap.miss),
+        label: 'of ' + m.gap.of + ' days have no sales ' + (back ? 'in ' + name : 'so far'),
+        sub: gapTxt(m) + ' Spent: ' + whole(m.spent + m.pay) + '.',
+        act: { t: ringsHere() ? 'Type a day' : "Add a day's sales", href: '#/sales' },
+      };
     return m.src
       ? {
           n: whole(m.left),
-          label: (m.left >= 0 ? 'left ' : 'short ') + when,
-          sub: ('Sales ' + whole(m.sales) + ' minus spending ' + whole(m.spent + m.pay) + '. ' + payNote(m)).trim(),
+          label: (m.left >= 0 ? 'left ' : 'short ') + when + (m.taxUnknown ? ', before sales tax' : ''),
+          sub:
+            ('Sales ' + whole(m.sales) + ' minus spending ' + whole(m.spent + m.pay) + '. ' + payNote(m)).trim() +
+            beforeTax(m),
         }
       : m.spent || m.pay
         ? {
