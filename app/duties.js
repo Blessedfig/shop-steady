@@ -57,7 +57,7 @@
     const c = {sells:yes('sells', type === 'services' ? 'no' : 'yes'), cash:yes('cash', 'yes'), rentals:yes('rentals', rentalsGuess),
       staff:yes('staff', g.hire === 'yes' || pay.anchor ? 'yes' : 'no'), food:yes('food', g.food === 'made' || type === 'cafe' ? 'yes' : 'no'),
       llc:entity === 'llc', owner:entity !== 'corp', llcQ:month ? Math.ceil(month / 3) : 0,
-      salesTax:a.salesTax || 'unsure', shopifyFiles:a.shopifyFiles || 'unsure'};
+      salesTax:a.salesTax || 'unsure', shopifyFiles:a.shopifyFiles || 'unsure', wi:!A.taxState || A.taxState().wi};
     c.building = yes('building', c.rentals ? 'yes' : 'no') || c.rentals;
     return c;
   }

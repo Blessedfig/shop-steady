@@ -141,6 +141,9 @@
       else if (r.checkIn > t0 && days(t0, r.checkIn) <= 7) add({kind:'info', due:r.checkIn, from:'Bookings', href:A.VIEWS.units ? '#/units' : '#/glance', t:who+' arrives at '+where+' '+A.fmtDate(r.checkIn), sub:r.nights ? r.nights+' night'+(r.nights > 1 ? 's' : '') : ''});
       if (r.checkOut === t0) add({kind:'do', due:t0, from:'Bookings', href:A.VIEWS.turnover ? '#/turnover' : '#/glance', t:'Turnover today: '+where+(r.outAt ? ' after '+r.outAt+' check-out' : ''), acts:todo});
     });
+    // Wave 1 (zv259): questions from I need the owner said "All clear" here; each one waiting counts (knowhow.js)
+    if (A.askedOpen) A.askedOpen().forEach(a => add({kind:/^TODAY: /.test(a.q) ? 'problem' : 'do', due:/^TODAY: /.test(a.q) ? '' : t0, from:'Asked of you', href:'#/asked',
+      t:'“'+String(a.q).replace(/^TODAY: /, '').slice(0, 90)+'”', sub:(a.by || 'Someone').replace(' (sample)', '')+' asked '+A.fmtTime(a.at)+'. Reply or mark it done.'}));
     // the owner's duties and to-dos: missed, today and this week (duties.js)
     if (window.SSDuties) try { SSDuties.forGlance().forEach(add); } catch(e){ console.error(e); }
     // everything else on Today's "When you have a minute" list

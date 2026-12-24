@@ -125,6 +125,7 @@ button.chip[aria-pressed="true"]{background:var(--sky);color:#fff}
 .list{display:grid;gap:.6rem}
 .item{display:grid;gap:.35rem;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:.85rem 1rem}
 .item .meta{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;font-size:.8rem;color:var(--muted)}
+.item.gone{opacity:.62;background:var(--bg)} /* People > Team: someone who left (shifts.js) */
 button.item{text-align:left;cursor:pointer;width:100%}
 button.item:hover{border-color:var(--sky)}
 

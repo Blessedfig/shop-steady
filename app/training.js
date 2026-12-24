@@ -180,7 +180,7 @@
   }
 
   function progress(all){
-    const names = teamHere().filter(p => p.tier !== 'owner');
+    const names = teamHere().filter(p => p.tier !== 'owner' && !p.left);
     if (!names.length) return h('div',{class:'card'}, h('h2',null,'Who has finished'), h('p',{class:'small muted'},'Add your team on the Team screen and their progress shows here.'));
     return h('div',{class:'card'}, h('h2',null,'Who has finished'), h('div',{style:'overflow-x:auto'}, h('table',{class:'tbl'},
       h('thead',null, h('tr',null, h('th',null,''), all.map(c => h('th',{class:'small'}, c.t)))),

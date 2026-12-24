@@ -1,6 +1,6 @@
 // Note for the next shift (Dec 4 2026 review): what the closing person passes on, so the next person doesn't have to
 // text the owner. Four prompts, all optional: unfinished work, promises made to customers, deliveries coming, anything odd.
-// The next shift sees it at the top of Today (Front desk too) until they tap "Got it".
+// The next shift sees it at the top of Today (Front desk too) until they tap "Got it"; the writer sees it waiting or seen.
 // Shared area 'handoff' = [{id, site, at, by, left, promised, coming, odd, seen:{<name>:at}}], newest first, 60 kept.
 (function () {
   const A = window.SSApp;
@@ -40,9 +40,64 @@
       cut = Date.now() - 3 * 864e5;
     return here().find(n => n.by !== me && new Date(n.at) > cut && !(n.seen || {})[me]) || null;
   }
+  // Wave 1 (zv260, council r119 item 1): the writer never saw it on Today (it's for the next person), so it looked lost.
+  // The writer now sees their own newest note's state on Today: waiting, or who saw it and when, until they tap OK.
+  const seenBy = n => Object.keys(n.seen || {}).filter(x => x !== n.by);
+  function mine() {
+    const me = who(),
+      cut = Date.now() - 3 * 864e5;
+    const n = here().find(x => new Date(x.at) > cut);
+    return n && n.by === me && !n.wok ? n : null;
+  }
+  // "View as" a lower level on your own login shows your note the way the next person sees it (nothing is marked)
+  const preview = () => !!(A.myRole && A.RANK && (A.RANK[S().tier] || 0) < (A.RANK[A.myRole] || 0));
+  function seenLine(n) {
+    const by = seenBy(n);
+    return by.length
+      ? '✓ Seen by ' + by.map(x => x + ' (' + A.fmtTime(n.seen[x]) + ')').join(', ')
+      : 'Waiting: nobody has opened Today since. It stays at the top of their Today until they tap Got it.';
+  }
   function card() {
     const n = unseen();
-    if (!n) return null;
+    if (!n) {
+      const m = mine();
+      if (!m) return null;
+      if (preview())
+        return h(
+          'div',
+          { class: 'card handoff', role: 'note' },
+          h('h2', null, '🔁 From the last shift'),
+          h('p', { class: 'small muted' }, 'Preview: the next person sees your note like this, at the top of Today.'),
+          noteBody(m),
+        );
+      const seen = seenBy(m).length > 0;
+      return h(
+        'div',
+        { class: 'card soft handoffmine', role: 'status' },
+        h('b', null, '🔁 Your note for the next shift'),
+        h('p', { class: 'small' + (seen ? '' : ' muted') }, seenLine(m)),
+        h(
+          'div',
+          { class: 'row' },
+          seen
+            ? h(
+                'button',
+                {
+                  class: 'btn quiet sm',
+                  type: 'button',
+                  onclick: () => {
+                    m.wok = new Date().toISOString();
+                    A.save();
+                    A.route();
+                  },
+                },
+                'OK',
+              )
+            : null,
+          h('a', { class: 'btn ghost sm', href: '#/handoff' }, 'See or add to it'),
+        ),
+      );
+    }
     return h(
       'div',
       { class: 'card handoff', role: 'note' },
@@ -103,7 +158,9 @@
       L().unshift(n);
       L().splice(60);
       A.save();
-      toast('Passed on. The next shift sees it on Today.');
+      toast(
+        'Passed on. It shows at the top of Today for the next person until they tap Got it. Your Today shows when it is seen.',
+      );
       A.go('home');
     });
     v.append(f);
@@ -124,12 +181,8 @@
                 n.by +
                   ' · ' +
                   A.fmtTime(n.at) +
-                  (Object.keys(n.seen || {}).filter(x => x !== n.by).length
-                    ? ' · seen by ' +
-                      Object.keys(n.seen)
-                        .filter(x => x !== n.by)
-                        .join(', ')
-                    : ''),
+                  ' · ' +
+                  (seenBy(n).length ? 'seen by ' + seenBy(n).join(', ') : 'waiting for the next shift'),
               ),
               noteBody(n),
             ),
