@@ -56,7 +56,7 @@
       h('div',{class:'row', style:'flex-wrap:wrap;gap:8px'}, (WB.DESK_QUICK[a.kind] || WB.DESK_QUICK.other).map((t, i) =>
         h('button',{class:'btn' + (i ? ' ghost' : ''), type:'button', style:'min-height:44px', onclick:() => answer(a, t)}, t))),
       h('div',{class:'row', style:'flex-wrap:wrap;gap:8px;margin-top:8px'}, reply, h('button',{class:'btn ghost', type:'button', style:'min-height:44px', onclick:sendTyped}, 'Send')),
-      a.staff && !D().names[a.staff] ? naming : '');
+      ...(a.staff && !D().names[a.staff] ? [naming] : []));
     return box;
   }
 
