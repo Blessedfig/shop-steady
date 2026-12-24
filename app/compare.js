@@ -1337,7 +1337,10 @@
     const me = await gather(y);
     box.replaceChildren();
     const type = typeOf(),
-      gmB = (benchFor('gm', type, st, '')[0] || {}).v || null;
+      gmB = (benchFor('gm', type, st, '')[0] || {}).v || null,
+      // Store-type words (Dec 24, zv256): say whose figure it is; the bookstore numbers are named as bookstore numbers
+      isBook = type === 'bookstore',
+      peer = isBook ? 'bookstore' : typeName(type).toLowerCase();
     // owner hours (typed)
     const hrs = h('input', {
       type: 'number',
@@ -1386,7 +1389,7 @@
           (me.so.profit && me.so.profit.src === 'est' ? ', estimated' : '') +
           ').',
       );
-    if (gmB && me.gm >= gmB - 1.5) good.push("Your margin is at or near the typical bookstore's.");
+    if (gmB && me.gm >= gmB - 1.5) good.push('Your margin is at or near the typical ' + peer + "'s.");
     if (me.rent) good.push('The building earns rent too.');
     if (cashLow && cashLow.bal >= 0) good.push('The bank account covers every bill for the next 90 days.');
     // the call
@@ -1394,7 +1397,7 @@
     const gmGap = gmB ? gmB - me.gm : 0;
     if (gmGap > 3)
       issues.push({
-        t: 'Margin is ' + fmt('net', gmGap).replace('%', ' points') + ' under the typical bookstore',
+        t: 'Margin is ' + fmt('net', gmGap).replace('%', ' points') + ' under the typical ' + peer,
         worth: (me.sales * gmGap) / 100,
         fix: CD.TRY.gm,
         href: '#/compare',
@@ -1579,7 +1582,9 @@
             (me.rent ? ', rentals steady at ' + whole(P.rentNet) : '') +
             '. Middle path: your growth (' +
             (me.growth != null ? fmt('growth', me.growth) : 'unknown, so 0%') +
-            ") eases halfway to the typical bookstore's 5.8% each year.",
+            (isBook
+              ? ") eases halfway to the typical bookstore's 5.8% each year."
+              : ') eases halfway to 5.8% a year. That is the bookstore figure: there is no checked one for your kind of store yet.'),
         ),
         h(
           'label',
@@ -1659,7 +1664,8 @@
           h(
             'li',
             null,
-            'Typical independent bookstore: 46.6% gross margin (ABACUS-18, 2018 data) and 5.8% sales growth in 2024. ',
+            (isBook ? '' : 'Bookstore figures, not your kind of store (there are no checked ones for it yet): ') +
+              'Typical independent bookstore: 46.6% gross margin (ABACUS-18, 2018 data) and 5.8% sales growth in 2024. ',
             h('a', { href: '#/compare' }, 'How you compare'),
           ),
           h(

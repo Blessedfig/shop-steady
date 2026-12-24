@@ -634,7 +634,7 @@
     ringup: ['drawer'],
     register: ['drawer'],
     sell: ['drawer'],
-    sales: ['drawer', 'shrink'],
+    receipts: ['drawer', 'shrink'],
     posguide: ['drawer', 'findout'],
     needowner: ['findout'],
     checklists: ['checklist'],

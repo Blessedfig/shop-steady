@@ -12,7 +12,7 @@
 //               the change), card on your own card reader (this app never touches card numbers: you charge the reader,
 //               then tap Paid), or other (check, gift card, store credit). Ends on a receipt and a big Next customer.
 //               Scanning here adds to the sale; nowhere else does.
-//   #/sales     "Sales and returns" (store manager and owner): the day, how people paid, by hour, every receipt.
+//   #/receipts    "Sales and returns" (store manager and owner): the day, how people paid, by hour, every receipt.
 //               Returns pick items (or All, or by scan), say the refund before it's given, and put the items back
 //               on the shelf unless they're damaged. A sale can be voided the same day.
 // Money: card payments stay with the card reader's company (Square, Helcim, Stripe, Clover...). Handling card numbers
@@ -96,14 +96,20 @@
       method:PAY.includes(method) ? method : s.pay.method, why:String(why || '').trim().slice(0, 120)};
     s.refunds = s.refunds || []; s.refunds.push(r); return r;
   }
+  // How much of a refund was sales tax: the refund less the before-tax price of what came back.
+  function refundTax(s, r){
+    if (s.exempt || !s.tax) return 0;
+    const net = (r.lines || []).reduce((t, x) => { const l = s.lines[x.i]; return t + (l.qty * l.price - (l.off || 0)) * x.qty / l.qty; }, 0);
+    return Math.max(0, r2(r.amt - net));
+  }
   // The day, the way checkout.js adds up Shopify's: money taken, sales before tax, tax, discounts, refunds, by payment.
   function dayTotals(sales, day){
-    const t = {orders:0, items:0, sales:0, tax:0, discounts:0, refunded:0, taken:0, pay:{}, hours:{}};
+    const t = {orders:0, items:0, sales:0, tax:0, discounts:0, refunded:0, refundTax:0, taken:0, pay:{}, hours:{}};
     const add = (m, v) => { t.pay[m] = r2((t.pay[m] || 0) + v); t.taken = r2(t.taken + v); };
     (sales || []).forEach(s => {
       if (s.day === day && !s.voided){ t.orders++; t.items += s.items; t.sales = r2(t.sales + s.sub - s.disc); t.tax = r2(t.tax + s.tax); t.discounts = r2(t.discounts + s.disc);
         add(s.pay.method, s.total); const hr = new Date(s.at).getHours(); t.hours[hr] = r2((t.hours[hr] || 0) + s.sub - s.disc); }
-      (s.refunds || []).forEach(r => { if (dayOf(new Date(r.at)) === day){ t.refunded = r2(t.refunded + r.amt); add(r.method, -r.amt); } });
+      (s.refunds || []).forEach(r => { if (dayOf(new Date(r.at)) === day){ t.refunded = r2(t.refunded + r.amt); t.refundTax = r2(t.refundTax + refundTax(s, r)); add(r.method, -r.amt); } });
     });
     return t;
   }
@@ -176,7 +182,12 @@
   const who = () => { const k = S().kioskWho; return k && Date.now() - k.at < 120000 ? k.n : A.me(); };
   const today = () => dayOf(new Date());
   const rate = () => { const r = Number(R().set.tax); return isFinite(r) && r >= 0 ? r : null; };
-  function remember(day){ const st = R(); st.days[day] = (({orders, items, sales, tax, discounts, refunded, taken, pay}) => ({orders, items, sales, tax, discounts, refunded, taken, pay}))(dayTotals(st.sales, day)); }
+  function remember(day){ const st = R(); st.days[day] = (({orders, items, sales, tax, discounts, refunded, refundTax, taken, pay}) => ({orders, items, sales, tax, discounts, refunded, refundTax, taken, pay}))(dayTotals(st.sales, day)); }
+  // Each day rung up here, for the money screens (daysales.js): {site: {day: {total, refunds, tax, ...}}}.
+  A.registerDays = site => { const st = ((S().register || {}).sites || {})[site], out = {};
+    Object.entries((st && st.days) || {}).forEach(([d, t]) => { if (!t.orders && !t.refunded) return;
+      const p = t.pay || {}; out[d] = {total:r2(t.sales + t.tax), refunds:t.refunded, tax:r2(t.tax - (t.refundTax || 0)), cash:p.Cash || 0, card:p.Card || 0, rung:true}; });
+    return out; };
   A.registerCash = (from, to) => kind() === 'none' ? cashBetween(R().sales, from, to) : null;
 
   // Switching modules with the register: "none" turns Ring up and Sales on and Shopify's screens off; anything else undoes it.
@@ -223,7 +234,7 @@
       hint('Your state and county rate together. Wisconsin is 5% plus 0.5% in most counties (5.5%); check yours on the Department of Revenue site. Ring up a sale won\'t charge tax until this is filled in.'),
       h('label',{class:'f'}, 'Card reader', reader),
       hint('Staff see this name on the Card button ("Charge it on the Square Reader"). Any reader works; pick on fees. The Money area\'s card-fee lesson compares them.')));
-    if (cur === 'none') v.append(h('div',{class:'card soft'}, h('div',{class:'row'}, h('a',{class:'btn', href:'#/sell'}, '🧾 Ring up a sale'), h('a',{class:'btn quiet', href:'#/sales'}, 'Sales and returns'))));
+    if (cur === 'none') v.append(h('div',{class:'card soft'}, h('div',{class:'row'}, h('a',{class:'btn', href:'#/sell'}, '🧾 Ring up a sale'), h('a',{class:'btn quiet', href:'#/receipts'}, 'Sales and returns'))));
     if (cur === 'square') v.append(h('div',{class:'card warn'}, h('h2',null,'Square is next on the list'), h('p',null,'Until it\'s connected, ring sales in Square as usual. Type Square\'s cash total into the drawer count, and count stock in Inventory.')));
   }
 
@@ -338,11 +349,11 @@
   }
 
   // ---------- Sales and returns ----------
-  let salesDay = null, open = null;
+  let salesDay = null, open = null, asked = '';
   function salesView(v){
     v.append(head('Money · ' + store(), 'Sales and returns', 'Every sale rung up in this app: the day, how people paid, and returns.'));
     if (rank() < 3){ v.append(A.needLevel ? A.needLevel('manager', 'Sales and returns') : hint('Store managers and the owner see this.')); return; }
-    const st = R(); salesDay = salesDay || today();
+    const st = R(), want = (A.param && A.param()) || ''; if (/^\d{4}-\d\d-\d\d$/.test(want) && want !== asked) salesDay = want; asked = want; salesDay = salesDay || today();
     const picker = h('input',{type:'date', value:salesDay, max:today(), 'aria-label':'Day'}); picker.addEventListener('change', () => { if (picker.value){ salesDay = picker.value; A.route(); } });
     v.append(h('div',{class:'card row'}, picker, h('a',{class:'btn', href:'#/sell'}, '🧾 Ring up a sale')));
     const t = dayTotals(st.sales, salesDay), kept = !st.sales.some(s => s.day === salesDay) && st.days[salesDay];
@@ -350,7 +361,7 @@
     const stat = (l, val, sub) => h('div',{class:'stat'}, h('span',{class:'small muted'}, l), h('b',{style:'display:block;font-size:1.5rem'}, val), sub ? h('span',{class:'small muted'}, sub) : null);
     v.append(h('div',{class:'card'}, h('h2',null,'The day'), h('div',{class:'grid g3'},
       stat('Money taken', money(T.taken), 'after change and refunds'), stat('Sales', money(T.sales), 'after discounts, before tax'),
-      stat('Receipts', String(T.orders), T.items + ' items'), stat('Sales tax collected', money(T.tax), 'owed to the state'),
+      stat('Receipts', String(T.orders), T.items + ' items'), stat('Sales tax collected', money(r2(T.tax - (T.refundTax || 0))), 'after refunds; owed to the state'),
       stat('Discounts', money(T.discounts)), stat('Refunds', money(T.refunded)))));
     const pays = Object.keys(T.pay || {});
     if (pays.length) v.append(h('div',{class:'card'}, h('h2',null,'How people paid'), h('table',{class:'tbl'}, h('tbody',null, pays.map(k => h('tr',null, h('td',null,k), h('td',null, h('b',null, money(T.pay[k]))),
@@ -410,8 +421,8 @@
     views:{register:{t:'Your register', ic:'🧾', render:settings, min:'owner', area:'money', group:'Setup'}}});
   A.register({id:'sell', name:'Ring up sales in this app', what:'For stores with no register system: ring up sales, take cash or cards on any card reader, print receipts, and do returns. Stock and the cash drawer update by themselves.', tiers:['staff','lead','manager','owner'],
     views:{sell:{t:'Ring up a sale', ic:'🧾', render:sell, area:'money', group:'How it\'s going'},
-           sales:{t:'Sales and returns', ic:'📒', render:salesView, min:'manager', area:'money', group:'How it\'s going'}}});
-  if (A.addScreenTips) A.addScreenTips({register:'Pick where sales ring up. "No register" turns on Ring up a sale.', sell:'Scan, take the money, Next customer. Card? Charge the reader first, then tap Paid.', sales:'Open a receipt to return items or void a sale rung by mistake.'});
+           receipts:{t:'Sales and returns', ic:'📒', render:salesView, min:'manager', area:'money', group:'How it\'s going'}}});
+  if (A.addScreenTips) A.addScreenTips({register:'Pick where sales ring up. "No register" turns on Ring up a sale.', sell:'Scan, take the money, Next customer. Card? Charge the reader first, then tap Paid.', receipts:'Open a receipt to return items or void a sale rung by mistake.'});
   // One "Ring up a sale" button on Home: this screen for a store with no register, the register's own steps for the rest.
   if (A.tileGate) { A.tileGate.sell = () => kind() === 'none'; A.tileGate.ringup = () => kind() !== 'none'; }
   // Owner home: until a register is picked, one card asks (stores already on Shopify can just tap Shopify).

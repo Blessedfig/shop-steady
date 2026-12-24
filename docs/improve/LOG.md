@@ -692,3 +692,9 @@ Council backed all 13 bugs and 7 improvements; 6 fixer branches merged:
 - Shared tablet: only managers/owners turn on PINs, only once PINs exist; signed-in manager can turn off; "No PIN yet?" button; PIN before My schedule and pay, My questions, Saved by you today; screen-reader names on Remove and Store rules buttons.
 - Grow: plain words instead of developer terms; Edit/Delete on ready posts; switched-off module explains itself with an owner "Turn on" button; Today flags worked days with no drawer count.
 Not built (direction, Christian's pick): "This month" money card without Shopify, per-person shared tablet, slow-month plan, rewards calculator. Left: checklist ticks and drawer counts still record the signed-in login in PIN mode.
+
+## Dec 24: Christian's pick "Both at once" (sw v313)
+Card answer: build sales without Shopify and store-type words together.
+- Sales without Shopify (dir-sales): #/sales "Today's sales" (total, cash, card, refunds, tax; one line per day, in the synced cashflow area), paste/.csv import with a no-doubles preview, a "This month" card on Money home (in / spent incl. time-clock pay / left / owner's tax set-aside = Tax year), typed days feed Tax year, Weekly summary, Can I pay my bills? and Tax summary; Shopify days always win.
+- Store-type words (dir-words): SSApp.words()/ownWords(); counter screens, holds, pickup, Ring up, save messages, quick start and Learn this strips use the store's own item word; book tools say why they're off and can be turned on; bookstore benchmarks labelled as bookstore figures; unknown type reads as a plain shop. Bookstores unchanged. Left for later: full lesson pages, ? help text, Teach your store starters, guides (list in the builder's report).
+Also took the combined branch's fix (owner not on the clock can finish the opening checklist; undo-w2 waits for the save). Wave 3 bots (zv271-278) reports in /mnt/project-files/playtest-dec24-wave3/.

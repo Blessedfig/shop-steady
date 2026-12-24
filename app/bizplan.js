@@ -159,7 +159,7 @@
       add(yo != null ? 'Open ' + (yo === 0 ? 'less than a year' : yo + (yo === 1 ? ' year' : ' years')) + ' (since ' + fact('business.year_started') + ')' : 'Year you started: not filled in yet', '#/facts', 'Store facts');
     }
     if (key === 'margin' && n.sales && n.cogs != null){
-      add('Gross margin from your books: ' + pct(1 - n.cogs / n.sales) + '. A typical independent bookstore keeps about 46.6% (ABA, 2018 data).', '#/compare', 'How you compare');
+      add('Gross margin from your books: ' + pct(1 - n.cogs / n.sales) + (A.words().isBook ? '. A typical independent bookstore keeps about 46.6% (ABA, 2018 data).' : '. How you compare shows figures for your kind of store where there are checked ones.'), '#/compare', 'How you compare');
     }
     if (key === 'compare') add('How you compare sets your numbers next to stores like yours, with sources: use one line of it here.', '#/compare', 'How you compare');
     if (key === 'ops'){
