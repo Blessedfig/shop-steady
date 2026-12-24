@@ -742,6 +742,43 @@
       .reduce((a, x) => a + (+x.amt || 0), 0);
     return Math.max(0, Math.round((t - inv) * 100) / 100);
   }
+  // Wave 9 (zv328 #2): rent, payroll and other bills typed by the month on Tax year, for months before the app. Each
+  // kind counts only for a month with nothing of that kind logged in Expenses (and, for payroll, no pay from the time
+  // clock or Schedule where the caller knows it), so nothing counts twice. [key, label, Schedule C line, logged?]
+  const PAYCATS = ['Payroll', 'Payroll taxes'];
+  const COSTS = [
+    ['rentTypedBy', 'Rent', '20b', x => rule(x.cat).line === '20b'],
+    ['payTypedBy', 'Payroll', '26', x => PAYCATS.includes(x.cat)],
+    [
+      'billsTypedBy',
+      'Other bills',
+      '27a',
+      x =>
+        rule(x.cat).how !== 'cogs' &&
+        rule(x.cat).line !== '20b' &&
+        !PAYCATS.includes(x.cat) &&
+        x.cat !== 'Owner draw or personal',
+    ],
+  ];
+  // {rentTypedBy: {typed, logged, counts}, ...} for month k. spent: that month's counted expenses (all stores picked).
+  function monthCosts(Y, k, site, spent, payKnown) {
+    const out = {};
+    COSTS.forEach(([key, , , is]) => {
+      const typed = typedFor(Y, k, site, null, key),
+        logged = Math.round(spent.filter(is).reduce((a, x) => a + (+x.amt || 0), 0) * 100) / 100,
+        busy = logged > 0 || (key === 'payTypedBy' && payKnown);
+      out[key] = { typed, logged, counts: typed != null && !busy ? +typed : 0 };
+    });
+    return out;
+  }
+  // The typed costs that count for month k on Money (payKnown: pay already counted from the time clock or Schedule).
+  function gridCosts(Y, k, site, payKnown) {
+    const spent = (S().exp || []).filter(
+      x => x.date && x.date.startsWith(k) && counted(x) && (site === 'all' || x.site === site),
+    );
+    const c = monthCosts(Y, k, site, spent, payKnown);
+    return Math.round(COSTS.reduce((a, [key]) => a + c[key].counts, 0) * 100) / 100;
+  }
   // Days typed and a bigger month total typed too: the days count, and a single one could hide a whole month's sales without
   // a word (stress test, Dec 24). Tax year says so, and the owner can choose the month total instead.
   const monthWins = (Y, site, k) => !!(Y.monthWins || {})[site + '|' + k] && typedFor(Y, k, site) != null;
@@ -860,6 +897,9 @@
         daySites = new Set(daysCount.map(x => x.site));
       const draws = spent.filter(x => x.cat === 'Owner draw or personal').reduce((a, x) => a + +x.amt, 0);
       const other = spent.reduce((a, x) => a + +x.amt, 0) - invBuy - draws;
+      // wave 9 (zv328 #2): rent, payroll and other bills typed for the month (years before the app). Each counts only
+      // when nothing of its kind is logged that month, so a bill is never counted twice.
+      const costs = monthCosts(Y, k, site, spent);
       const loanPaid = LN.pays
         .filter(p => p.paid_on.startsWith(k) && (LN.loans.find(l => l.id === p.loan_id) || {}).kind !== 'owner')
         .reduce((a, p) => a + +p.amount, 0);
@@ -889,6 +929,7 @@
         noCost: s ? s.lines_no_cost : 0,
         invBuy,
         other,
+        costs,
         draws,
       };
     });
@@ -977,6 +1018,12 @@
     rows.forEach(r => {
       if (r.ded && r.line !== 'Personal' && r.line !== '—') add(r.line, r.ded);
     });
+    COSTS.forEach(([key, , line]) =>
+      add(
+        line,
+        months.reduce((a, m) => a + m.costs[key].counts, 0),
+      ),
+    );
     const loanInt = loans.filter(x => x.ded).reduce((a, x) => a + x.year(y).int, 0),
       loanPrin = loans.filter(x => x.ded).reduce((a, x) => a + x.year(y).prin, 0);
     const capitalIn = loans.filter(x => x.l.started.startsWith(ys)).reduce((a, x) => a + +x.l.amount, 0);
@@ -1567,7 +1614,26 @@
         const ownStock = (typedBy(c.Y, 'stockTypedBy')[typeSite] || {})[m.k],
           ownTax = (typedBy(c.Y, 'taxTypedBy')[typeSite] || {})[m.k],
           hasTyped = own != null && !m.days;
-        const net = m.sales == null ? null : m.sales - m.invBuy - m.stockExtra - m.other - m.loanPaid;
+        const typedCosts = COSTS.reduce((a, [key]) => a + m.costs[key].counts, 0),
+          net = m.sales == null ? null : m.sales - m.invBuy - m.stockExtra - m.other - typedCosts - m.loanPaid;
+        // wave 9 (zv328 #2): rent, payroll and other bills typed by the month; a blank one says "not entered"
+        const costBox = ([key, label]) => {
+          const x = m.costs[key],
+            mineC = (typedBy(c.Y, key)[typeSite] || {})[m.k];
+          return h(
+            'td',
+            null,
+            box2(key, label + ' for', mineC, x.logged ? '' : 'not entered'),
+            x.logged
+              ? h(
+                  'div',
+                  { class: 'small muted' },
+                  h('a', { href: '#/expenses' }, 'In Expenses: ' + money(x.logged)),
+                  x.typed != null ? ', so the box is not counted' : '',
+                )
+              : null,
+          );
+        };
         return h(
           'tr',
           null,
@@ -1624,8 +1690,8 @@
                 ? money(m.days.tax)
                 : '—',
           ),
-          // wave 8 (zv320 #7): nothing is typed in these two; they come from Expenses and Loans and capital
-          h('td', null, h('a', { href: '#/expenses', title: 'Add these in Expenses' }, money(m.other))),
+          ...COSTS.map(costBox),
+          // wave 8 (zv320 #7): loan payments are not typed here; they come from Loans and capital
           h('td', null, h('a', { href: '#/loans', title: 'Add these in Loans and capital' }, money(m.loanPaid))),
           h('td', null, net == null ? '—' : h('b', null, money(net))),
         );
@@ -1698,7 +1764,18 @@
           )
         : null,
       tbl(
-        ['Month', 'Synced', 'Typed (wins)', 'Stock bought', 'Sales tax', 'Other costs', 'Loan payments', 'Cash left'],
+        [
+          'Month',
+          'Synced',
+          'Typed (wins)',
+          'Stock bought',
+          'Sales tax',
+          'Rent',
+          'Payroll',
+          'Other bills',
+          'Loan payments',
+          'Cash left',
+        ],
         rows,
       ),
       h(
@@ -1709,9 +1786,9 @@
       h(
         'p',
         { class: 'small muted monthwhere' },
-        'Other costs and Loan payments are not typed here. Other costs: bills you add in ',
+        'Rent, Payroll and Other bills: type a month total for months before you used the app. A month with that kind of bill in ',
         h('a', { href: '#/expenses' }, 'Expenses'),
-        ' (rent, pay, power). Loan payments: payments you log in ',
+        ' (or, for payroll, pay from the time clock) counts those instead, so nothing counts twice. A blank box is "not entered", not $0. Loan payments are not typed here: log them in ',
         h('a', { href: '#/loans' }, 'Loans and capital'),
         '. Tap a number to go there.',
       ),
@@ -3614,7 +3691,8 @@
         }),
       ),
       due = quarters.filter(x => x.past && !x.before),
-      gone = amount > 0 && (recs.length || !paid) ? due.filter(x => !x.paid) : [],
+      // wave 9 (council r126 B): the owner may have paid outside the app ("I paid it" on the line)
+      gone = amount > 0 && (recs.length || !paid) ? due.filter(x => !x.paid && !saidPaid(x)) : [],
       // with no opening day, ask for it rather than say payments were missed
       missed = opened ? gone : [],
       askOpen = opened ? [] : gone,
@@ -3658,6 +3736,38 @@
             ' tax return settles it.'
           : 'For ' + c.y + ': what is paid covers it so far (estimate).';
     return d;
+  }
+  // Wave 9 (zv328 #3, council r126 B): a payment with nothing recorded may have been paid outside the app. "I paid it"
+  // keeps that answer per payment (S().tax.paidOut['2025-Q1']), so the line stops calling it missed; Record a payment
+  // (Owner pay) is still where the amount goes.
+  const saidPaid = x => !!((S().tax || {}).paidOut || {})[x.y + '-Q' + x.q];
+  function iPaidIt(list) {
+    return h(
+      'button',
+      {
+        class: 'btn sm ghost',
+        type: 'button',
+        onclick: () => {
+          const s = S();
+          s.tax = s.tax || {};
+          s.tax.paidOut = Object.assign({}, s.tax.paidOut);
+          list.forEach(x => (s.tax.paidOut[x.y + '-Q' + x.q] = true));
+          A.save();
+          toast('Noted as paid. Add the amounts on Owner pay so the tax figures use them.');
+          A.route();
+        },
+      },
+      'I paid it',
+    );
+  }
+  // The last year's (or the year picked on Tax year, when earlier) payments with no payment recorded: {y, missed,
+  // each, owed} or null. Money home shows it in one line; the lender package lists it as tax possibly owed.
+  async function missedPast(y) {
+    const now = new Date().getFullYear();
+    y = y || (S().booksYear && +S().booksYear < now ? +S().booksYear : now - 1);
+    const d = pastYearDue(await compute(y, 'all'));
+    if (!d.missed || !d.missed.length) return null;
+    return { y, missed: d.missed, each: d.missed[0].suggest, owed: d.amount, days: d.missed.map(dayOf) };
   }
   // The next payment, worked out from all stores (tax is the owner's, not one store's).
   async function taxDue() {
@@ -3735,7 +3845,8 @@
                 .filter(x => x.paid)
                 .map(x => 'Recorded for ' + dayOf(x) + ': ' + paidOf(x) + '. ')
                 .join('') +
-              'If you missed them, pay now to keep the IRS late charge small.',
+              'If you missed them, pay now to keep the IRS late charge small. Paid them already? ',
+            iPaidIt(d.missed),
           )
         : d.short && d.short.length
           ? h(
@@ -3827,6 +3938,9 @@
     taxDates,
     openedFor,
     gridStock,
+    gridCosts,
+    missedPast,
+    iPaidIt,
     nextTaxDate,
     taxDueFor,
     taxDue,

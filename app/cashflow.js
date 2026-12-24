@@ -84,7 +84,7 @@
         const rate = (pay[p.id] && +pay[p.id].rate) || +p.rate || 0;
         sum += (Math.max(0, b - a) / 60) * rate;
       });
-    return Math.round(sum * 1.11);
+    return Math.round(sum * (1 + A.PAYROLL_TAX));
   }
   // No schedule for next week: a week of pay from the time clock (last full week's hours x pay rates, overtime at 1.5,
   // plus about 11% employer taxes). noRate: people clocked in but have no pay rate, so pay can't be figured.
@@ -107,7 +107,7 @@
       if (!rate) return noRate.push(p ? p.n : n);
       sum += sh.payFor ? sh.payFor(rate, m).pay : (rate * m) / 60;
     });
-    return { amt: Math.round(sum * 1.11), hrs: Math.round(mins / 6) / 10, noRate };
+    return { amt: Math.round(sum * (1 + A.PAYROLL_TAX)), hrs: Math.round(mins / 6) / 10, noRate };
   }
   // The next estimated income tax payment (owner only; the same figure as Tax year and Owner pay), loaded once a day.
   let taxNext = null;
@@ -626,6 +626,8 @@
             clock: 'From last week on the time clock (' + (o.clock && o.clock.hrs) + ' hours) and pay rates.',
             none: 'Nothing on the schedule or the time clock yet. Type a usual week.',
           }[o.payFrom] +
+            // wave 9 (zv325 #4): the employer taxes in it, said in dollars
+            (o.payFrom === 'schedule' || o.payFrom === 'clock' ? ' ' + A.payTax(o.payroll) + '.' : '') +
             (o.clock && o.clock.noRate.length
               ? ' ⚠ ' +
                 o.clock.noRate.join(', ') +
