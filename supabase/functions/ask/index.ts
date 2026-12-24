@@ -237,6 +237,7 @@ Deno.serve(async req => {
       auth: { persistSession: false },
     }),
     "ask",
+    u.user.email,
   );
   try {
     const res = await client.messages.create({
@@ -285,7 +286,7 @@ Deno.serve(async req => {
       limit: take.limit,
     });
   } catch (e) {
-    if (e instanceof AiCapError) return json({ error: "ai-cap" }, 402);
+    if (e instanceof AiCapError) return json({ error: e.code }, e.status);
     if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
     if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
     if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);

@@ -65,7 +65,7 @@ Deno.serve(async req => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false },
   });
-  const client = metered(new Anthropic({ apiKey }), admin, "meeting-notes");
+  const client = metered(new Anthropic({ apiKey }), admin, "meeting-notes", user?.user?.email);
   try {
     // deno-lint-ignore no-explicit-any
     const params: any = {
@@ -91,7 +91,7 @@ Deno.serve(async req => {
     return json(checkNotes(JSON.parse((block as any).text), people));
   } catch (e) {
     if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
-    if (e instanceof AiCapError) return json({ error: "ai-cap" }, 402);
+    if (e instanceof AiCapError) return json({ error: e.code }, e.status);
     if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
     if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
     if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);
