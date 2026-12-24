@@ -110,6 +110,9 @@
       return {t:(any && title ? 'Not in our stock list ("'+title+'").\n1. Check the shelf where it would go, once.\n2. Not there? '+notHere
         : 'To see if we have '+W.a+':\n1. '+(A.REG_LOOKUP || 'Look it up on the register (search the title, check the count).')+'\n2. Check the shelf where it should be.\n3. Not here? '+notHere), acts}; }
     if (/\b(this screen|what is this|what'?s this|where am i)\b/.test(s)) return screenReply(here);
+    // Wave 7 (zv309 #1): "when i work this week how many hours" got the store's hours. "I / my" means your own schedule.
+    if (/\bmy (hours|shifts?|schedule)\b|\bwhen (do |am |will )?i (work|start|on)\b|\bhow many hours (do|did|have|will) i\b|\b(do|am) i work\b/.test(s) && A.myShiftsText){
+      const t = A.myShiftsText(); if (t) return {t, acts:[['My hours and pay','#/myhours']].concat(A.VIEWS.schedule ? [['My schedule','#/schedule']] : [])}; }
     if (/\b(hours|open today|close today|when (do|are) we (open|close))\b/.test(s)) return hoursReply();
     // Round 18 (council r21): fixed intents first, then a Need a decision? answer only on a clear match; otherwise "not
     // sure" with the closest few. (Round 17: "dog in a vest" got Dog Man books; round 18: "what's left" got gift cards.)

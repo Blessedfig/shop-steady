@@ -90,6 +90,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(await page.evaluate(() => (SSApp.askLocal('what is my pay this week') || {}).href) === '#/myhours', 'Ask "what is my pay this week" points to My hours and pay');
   // ---------- 5. My hours and pay ----------
   await go('#/myhours', 1200);
+  // Wave 7 (zv307 #1): on the shared tablet pay starts folded; it shows after "Show my pay".
+  ok(await page.locator('main details.mypay[open]').count() === 0, 'My hours and pay: pay starts folded on the shared tablet');
+  await page.locator('main details.mypay summary').first().tap(); await page.waitForTimeout(200);
   t = await main();
   ok(/This week: hours and pay/.test(t) && /h worked this week/.test(t) && !/Sam|Jordan/.test(t), 'My hours and pay: Alex\'s own hours and pay only');
   await shot('roles-w6-myhours');
