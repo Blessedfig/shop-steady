@@ -41,7 +41,7 @@ database who the person is. One store's owner can't pay for, cancel or see anoth
 As the home store's owner, **Settings > Plan and billing** lists every store. There you can add 14 free days or make a store free.
 
 ## Before real money
-- The price, and the refund, cancellation and legal papers, approved.
+- The refund, cancellation and legal papers, approved. The price is settled: $79 a month per store (Christian, Dec 24, 2026).
 - In Stripe: business and bank details, failed-payment emails on, retries set to 2 weeks, then cancel.
 - Sales tax: ask an accountant whether and where it is owed. Then set up Stripe Tax and save the secret `STRIPE_TAX=on`.
 - Run the setup tool with the live key and `--live`, and replace both secrets. Test customers are forgotten by themselves.
