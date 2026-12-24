@@ -253,11 +253,12 @@
     // Wave 2 (zv270, council r120 #16): a clerk turned PINs on with nobody holding one, and then no one could clock in or
     // turn it off. Only a manager or the owner turns it on, and only once someone has a PIN.
     if (!isMgr()){ card.append(h('p',{class:'small muted'},'Shared tablet? A manager or the owner can turn on PINs for it.')); return card; }
-    card.append(h('button',{class:'linkbtn small sharedon',type:'button',onclick:async ()=>{
-      const ids = await pinIds(), all = team().filter(p => !p.left);
+    card.append(h('button',{class:'linkbtn small sharedon',type:'button',onclick:async e => {
+      const at = e.currentTarget, ids = await pinIds(), all = team().filter(p => !p.left);
       if (!ids) return toast('Could not check who has a PIN. Try again when the device is online.');
       const n = all.filter(p => ids.includes(p.id)).length;
       if (!n) return A.undoToast('Nobody has a PIN yet, so nobody could clock in here. First set PINs on the Team screen: tap a name, then type a PIN for them.', () => { location.hash = '#/team'; }, 15000, 'Open Team');
+      if (!await mgrPinStep(at, () => at.click())) return;
       if (!confirm(n+' of '+all.length+' people have a PIN. Is this a shared tablet or someone else\'s phone? It will ask for a PIN from now on, on this device only. It also signs out after 12 hours without use.')) return;
       setShared(true); A.route();
       // Round 30 (zv154): one tap with no way back took Clock out away from a volunteer. Undo right here, and a real off switch on Sign-in safety.
@@ -564,7 +565,7 @@
     em = String(em || '').trim().toLowerCase();
     if (em && !EMAIL.test(em)) return toast('That does not look like an email');
     const other = em && linkedTo(em); if (other && other !== p) return toast(em+' is already linked to '+other.n);
-    setPay(p, 'email', em || null); A.save();
+    setPay(p, 'email', em || null); if (em && !p.left) delete p.loginOff; A.save();
     toast(em ? p.n.split(' ')[0]+' is linked. They clock in with one tap on their phone after they sign in.' : 'Login unlinked'); A.route();
   }
   // One line per person: linked or not, with the likely login one tap away when the names match.
@@ -572,6 +573,9 @@
     const em = payOf(p).email;
     if (em) return h('div',{class:'small loginline'}, h('span',{class:'chip calm'},'📱 Clocks in on own phone'), ' ', em, ' ',
       h('button',{class:'linkbtn small',type:'button',onclick:()=>pickLogin(p, logins)},'Change'));
+    // Wave 3 (zv272): the login was removed under Team logins but the person is still on the team.
+    if (p.loginOff && payOf(p).wasEmail) return h('div',{class:'small loginline'}, h('span',{class:'chip amber'},'Login removed'), ' '+payOf(p).wasEmail+' can no longer sign in, so no phone clock-in. Left the store? Tap This person left below. ',
+      h('button',{class:'linkbtn small',type:'button',onclick:()=>pickLogin(p, logins)},'Link a login'));
     const free = (logins || []).filter(m => !linkedTo(m.email) && m.role !== 'owner');
     const guess = free.filter(m => first(m.name || m.email) === first(p.n));
     return h('div',{class:'small loginline'}, h('span',{class:'chip amber'},'No login linked'), ' ',
@@ -718,6 +722,48 @@
     const list = sched().filter(s => !s.who && s.gone === p.n && s.date >= today()).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start));
     return list.length ? h('p',{class:'small goneshifts'}, h('b',null,'Open now: '), list.slice(0,4).map(shiftText).join(' · ')+(list.length > 4 ? ' and '+(list.length-4)+' more' : '')+'. ', h('a',{href:'#/schedule'},'Fill them on Schedule')) : null;
   }
+  // Wave 3 (zv271, council r121 #13): Store mode went on with no manager or owner holding a PIN, so nobody could open
+  // the locked screens. A manager or the owner turning it on sets their own PIN first. Resolves true when it can go on;
+  // otherwise it shows the PIN step after el, and then() runs once the PIN is saved.
+  async function mgrPinStep(el, then){
+    if (!isMgr()) return true; await ensure();
+    const ids = await pinIds();
+    if (!ids){ toast('Could not check who has a PIN. Try again when the device is online.'); return false; }
+    if (team().some(p => !p.left && MGR.includes(p.tier) && ids.includes(p.id))) return true;
+    document.querySelectorAll('.mgrpin').forEach(x => x.remove());
+    const mgrs = team().filter(p => !p.left && MGR.includes(p.tier)), me = mePerson();
+    const mine = (me && mgrs.includes(me) && me) || mgrs.find(p => p.tier === (A.myRole || S().tier)) || mgrs[0];
+    const pick = mgrs.length > 1 ? h('select',{name:'who'}, mgrs.map(p => h('option',{value:p.id,selected:p === mine}, p.n.replace(' (sample)','')+' ('+A.tierName(p.tier)+')'))) : null;
+    const nm = mgrs.length ? null : h('input',{type:'text',name:'n',maxlength:'40',required:true,value:A.myName || ''});
+    const inp = h('input',{type:'password',name:'pin',inputmode:'numeric',pattern:'\\d{4,6}',autocomplete:'off',required:true});
+    const f = h('form',{class:'card soft mgrpin'}, h('h2',null,'First, set your own PIN'),
+      h('p',null,'On the store tablet, Money, Team and Setup open only with a manager\'s or the owner\'s PIN. Nobody has one yet, so nobody could open them. Set yours now, then this goes on.'),
+      pick ? h('label',{class:'f'},'Which one is you?', pick) : nm ? h('label',{class:'f'},'Your name (you are added to Team as '+A.tierName(S().tier === 'manager' ? 'manager' : 'owner')+')', nm) : h('p',{class:'small'},'For '+mine.n.replace(' (sample)','')+' ('+A.tierName(mine.tier)+')'),
+      h('label',{class:'f'},'Your PIN (4 to 6 digits)', inp),
+      h('div',{class:'row'}, h('button',{class:'btn',type:'submit'},'Save my PIN and go on'), h('button',{class:'btn quiet',type:'button',onclick:() => f.remove()},'Cancel')));
+    f.addEventListener('submit', async e => { e.preventDefault(); const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+      let r;
+      if (nm) r = await A.teamAdd({n:nm.value, tier:S().tier === 'manager' ? 'manager' : 'owner', pin:inp.value.trim()});
+      else { const p = pick ? mgrs.find(x => x.id === pick.value) : mine; r = await setPin(p, inp.value.trim()); if (r === 'taken') r = 'That PIN is in use. Pick another one.'; if (r === 'ok') A.save(); }
+      btn.disabled = false;
+      if (r !== 'ok'){ inp.value = ''; inp.focus(); return toast(r); }
+      toast('Your PIN is set. Use it to open Money, Team and Setup on the store tablet.'); f.remove(); then(); });
+    el.after(f); (nm || inp).focus();
+    return false;
+  }
+  // true, false, or null when it can't be checked (offline).
+  const hasPin = (p, pins) => onServer() ? (pins ? pins.includes(p.id) : null) : !!p.pinHash;
+  // A PIN box under one person (Team), or for the person turning on Store mode. done() runs once it is saved.
+  function pinBox(p, said, done){
+    const inp = h('input',{type:'password',name:'pin',inputmode:'numeric',pattern:'\\d{4,6}',autocomplete:'off',required:true});
+    const f = h('form',{class:'card soft pinbox'}, h('label',{class:'f'},'PIN for '+p.n.replace(' (sample)','')+' (4 to 6 digits)', inp),
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'},'Save PIN'), h('button',{class:'btn quiet sm',type:'button',onclick:() => f.remove()},'Cancel')));
+    f.addEventListener('submit', async e => { e.preventDefault(); const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+      const r = await setPin(p, inp.value.trim()); btn.disabled = false;
+      if (r !== 'ok'){ inp.value = ''; inp.focus(); return toast(r === 'taken' ? 'That PIN is in use. Pick another one.' : r); }
+      A.save(); toast(said+p.n.replace(' (sample)','')+'.'); done(); });
+    return f;
+  }
   function teamView(v){
     v.append(head('People · '+A.site().name, 'Team, pay and PINs', 'Link each person to their login so they clock in with one tap on their own phone, and give them a 4 to 6 digit PIN for the store tablet. Only managers and owners see pay; each person sees their own. Photo proof stays off unless someone is not doing their checklist: then their ticks need a photo.'));
     if (!isMgr()){ v.append(A.needLevel('manager','Changing the team')); return; }
@@ -735,11 +781,12 @@
         p.leaving ? goneShifts(p) : null,
         p.start && p.start > today() ? h('span',{class:'chip calm'},'First day '+fmtDay(p.start)) : null,
         p.tier !== 'owner' ? loginLine(p, logins) : null,
+        // Wave 3 (zv271): Set a PIN used a browser pop-up, and the list never said who has one. Same PIN box as Add someone.
         h('div',{class:'row'},
-          h('button',{class:'btn quiet sm',type:'button',onclick:async ()=>{ const pin = prompt('New PIN for '+p.n+' (4 to 6 digits)'); if (!pin) return;
-            const r = await setPin(p, pin.trim()); if (r !== 'ok') return toast(r === 'taken' ? 'Someone already has that PIN' : r);
-            A.save(); toast('PIN changed'); A.route(); }}, onServer() && pins && !pins.includes(p.id) ? 'Set a PIN' : 'Change PIN'),
-          onServer() && pins && !pins.includes(p.id) ? h('span',{class:'chip amber'},'No PIN yet') : null,
+          hasPin(p, pins) === false ? h('span',{class:'chip amber'},'No PIN yet') : hasPin(p, pins) ? h('span',{class:'chip calm pinset'},'PIN set ✓') : null,
+          h('button',{class:'btn quiet sm',type:'button','aria-label':(hasPin(p, pins) === false ? 'Set a PIN for ' : 'Change PIN for ')+p.n,onclick:e => {
+            const row = e.currentTarget.closest('.item'); if (row.querySelector('.pinbox')) return row.querySelector('.pinbox input').focus();
+            const b = pinBox(p, hasPin(p, pins) === false ? 'PIN set for ' : 'PIN changed for ', () => A.route()); row.append(b); b.querySelector('input').focus(); }}, hasPin(p, pins) === false ? 'Set a PIN' : 'Change PIN'),
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.under16),onclick:()=>{ p.under16 = !p.under16; A.save(); toast(p.under16 ? p.n+' is marked under 16: the schedule keeps to the hour limits' : 'Under-16 limits off for '+p.n); A.route(); }}, p.under16 ? 'Under 16: yes' : 'Under 16: no') : null,
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.photoProof),onclick:()=>{ p.photoProof = !p.photoProof; A.save(); toast(p.photoProof ? 'Photo proof is on for '+p.n : 'Photo proof is off'); A.route(); }}, p.photoProof ? 'Photo proof: on' : 'Photo proof: off') : null,
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ const r = prompt('Hourly pay for '+p.n, String(rateOf(p)||'')); if (r == null) return; const n = parseFloat(r); if (!(n >= 0)) return toast('Type a number'); setPay(p, 'rate', n); A.save(); A.route(); }},'Change pay') : null,
@@ -961,6 +1008,19 @@
     card.append(wrong, box);
     return card;
   }
+  // Wave 3 (zv271): a clerk's first Clock in on the store tablet looked lost (no message, still clocked out after Done).
+  // The button says "Clocking in…" at once, the card says when it was saved, and a clock-in that did not save says so.
+  let clockNote = null;
+  async function savedCheck(p, pu){
+    const say = (t, bad) => { clockNote = {id:p.id, at:Date.now(), t, bad}; if (bad) toast(t);
+      if (/^#\/(kiosk|clock)/.test(location.hash) && S().kioskWho && S().kioskWho.id === p.id) A.route(); };
+    const when = A.fmtTime(pu.in);
+    if (A.demo || !A.sync || !A.sync.flush) return say('Clocked in ✓');
+    try { await A.sync.flush(); } catch(e){}
+    if (!punches().some(x => x.id === pu.id)) return say('Your clock-in at '+when+' did not save. Please tap Clock in again.', true);
+    if (A.sync.onServer('shifts', pu.id)) return say('Clocked in ✓ Saved.');
+    say('Clocked in at '+when+' on this tablet, but it has not reached the shared copy yet (no internet?). It sends by itself. No need to tap again.', true);
+  }
   // once: the Front desk "Clock in or out" tile on a tablet. Same PIN pad, but the device does not stay in store mode.
   function kiosk(v, once){
     // Dec 10 check run: opening Store mode used to turn this device into the store tablet at once, so an owner who
@@ -971,7 +1031,8 @@
           h('p',null,'On this device, everyone taps in with their PIN to clock in, see the checklist and jot down what a customer wants.'),
           h('p',null,'Money, pay and team screens lock behind a manager\'s PIN here, so it is safe to leave out on the counter. Your own phone doesn\'t need this: you clock in from Today.'),
           h('div',{class:'row'},
-            h('button',{class:'btn',type:'button',onclick:()=>{ setKiosk(true); A.route(); }},'Make this the store tablet'),
+            h('button',{class:'btn',type:'button',onclick:async e => { const at = e.currentTarget, go = () => { setKiosk(true); A.route(); };
+              if (await mgrPinStep(at.closest('.row'), go)) go(); }},'Make this the store tablet'),
             h('a',{class:'btn ghost',href:'#/home'},'Not this device'))));
       return;
     }
@@ -1028,14 +1089,19 @@
       setTimeout(() => { if (/^#\/(kiosk|clock)/.test(location.hash)) A.route(); }, 121000); // back to the PIN pad
       const p = tp, open = openPunch(tp);
       const sch = sched().filter(s => s.date === today() && s.who === who);
+      const note = clockNote && clockNote.id === p.id && Date.now() - clockNote.at < 120000 ? clockNote : null;
       const card = h('div',{class:'card kioskcard'}, h('h2',null,'Hi, '+who.replace(' (sample)','')),
+        note ? h('p',{class:'msg big clocknote'+(note.bad ? ' err' : ''),role:note.bad ? 'alert' : 'status'}, note.t) : null,
         h('p',null, open ? (onBreak(open) ? 'On break since '+A.fmtTime(onBreak(open).s)+'.' : 'Clocked in since '+A.fmtTime(open.in)+'.') : 'You are clocked out.'),
         h('p',{class:'small muted'},'This week so far: '+hrs(weekHours(S().site, weekStart(today()))[who] || 0)+' h'),
         sch.length ? h('p',{class:'small muted'},'Scheduled today: '+sch.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ')) : null,
         h('div',{class:'row'},
-          open ? h('button',{class:'btn',type:'button',onclick:e=>{ if (!tapOnce()) return; const row = e.currentTarget.parentNode, err = clockOut(p, 'tablet'), bye = () => { toast('Clocked out. Thanks!'); S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); };
+          open ? h('button',{class:'btn',type:'button',onclick:e=>{ if (!tapOnce()) return; const row = e.currentTarget.parentNode, err = clockOut(p, 'tablet'), bye = () => { toast('Clocked out. Thanks!'); clockNote = null; S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); };
             if (err === DRAWER) return drawerAsk(row, p, 'tablet', bye); if (err) return toast(err); bye(); }},'Clock out')
-               : h('button',{class:'btn',type:'button',onclick:()=>{ if (!tapOnce()) return; const err = clockIn(p, 'tablet'); if (err) return toast(err); toast('Clocked in'); A.route(); }},'Clock in'),
+               : h('button',{class:'btn kioskin',type:'button',onclick:e => { const b = e.currentTarget; if (b.disabled || !tapOnce()) return;
+                   b.disabled = true; b.textContent = 'Clocking in…'; const err = clockIn(p, 'tablet');
+                   if (err){ b.disabled = false; b.textContent = 'Clock in'; return toast(err); }
+                   const pu = openPunch(p); clockNote = {id:p.id, at:Date.now(), t:'Clocked in. Saving…'}; toast('Clocked in'); A.route(); savedCheck(p, pu); }},'Clock in'),
           open ? h('button',{class:'btn ghost',type:'button',onclick:()=>{ toast(breakToggle(p)); A.route(); }}, onBreak(open) ? 'End break' : 'Start meal break') : null,
           h('button',{class:'btn quiet',type:'button',onclick:()=>{ S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); }},'Done')));
       v.append(card); if (A.tillCard) v.append(A.tillCard(who)); v.append(checklistCard(who));

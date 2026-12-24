@@ -148,7 +148,9 @@
         h('div',{class:'row'}, h('a',{class:'btn sm',href:'https://github.com/Blessedfig/shop-steady/settings/secrets/actions',target:'_blank',rel:'noopener'},'Open GitHub secrets'),
           h('a',{class:'btn ghost sm',href:'https://github.com/Blessedfig/shop-steady/blob/main/docs/BACKUPS.md',target:'_blank',rel:'noopener'},'Read the steps'))));
       if (data.last_failed) card.append(h('p',{class:'msg err'},'The newest try failed '+when(data.last_failed.at)+(data.last_failed.note ? ': '+data.last_failed.note : '.')));
-      if (helpNew()) card.append(h('p',{class:'small muted'},'Each night a locked copy of every table and uploaded file is kept for 35 days. Putting one back: docs/BACKUPS.md.'));
+      // Wave 3 (zv272): this line read as if backups ran, right under "No backup has run yet".
+      if (helpNew()) card.append(h('p',{class:'small muted'}, hrs < 36 ? 'Each night a locked copy of every table and uploaded file is kept for 35 days. Putting one back: docs/BACKUPS.md.'
+        : 'Once it is set up, each night a locked copy of every table and uploaded file is kept for 35 days. Until then, download a copy under Settings > Setup.'));
     });
     return card;
   }
@@ -261,7 +263,7 @@
     backupsOk().then(ok => { if (ok !== false) return;
       slot.replaceWith(h('div',{class:'card soft early',role:'note'},
         h('p',null, h('b',null,'Early access: '), 'nightly backups aren\'t running yet, so keep your own copy of '+(what || 'this')+'.'),
-        h('p',{class:'small'}, 'Download the file each time you finish, and keep it with your records. Once backups run, this note goes away. ',
+        h('p',{class:'small'}, 'Download the file each time you finish, and keep it with your records. A copy of everything: Settings > Setup > Download all data. Once backups run, this note goes away. ',
           h('a',{href:'#/safety'},'Set up backups ›')))); });
   };
   A.backupNoteReset = () => { bk = null; };
