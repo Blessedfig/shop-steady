@@ -49,6 +49,12 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('#toasttray .toast button', { hasText: 'Put it back' }).click(); await page.waitForTimeout(400);
   list = await W();
   ok(list.some(t => /Moon Atlas/.test(t)) && list.some(t => /Night Garden/.test(t)), 'Put it back restores it');
+  // a box that shows up late (within a second of a redraw) keeps what is typed into it right away
+  await page.evaluate(() => { const old = box0(); if (!old) document.querySelector('main').prepend(SSApp.quickJot()); box0().focus(); SSApp.route(); document.querySelectorAll('main .jotcard').forEach(x => x.remove());
+    function box0() { return document.querySelector('input[aria-label="A customer wants"]'); } });
+  const late = await page.evaluate(async () => { document.querySelector('main').prepend(SSApp.quickJot()); const el = document.querySelector('input[aria-label="A customer wants"]'); el.focus(); el.value = 'River Songs'; el.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 300)); const v = el.value; el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); return v; });
+  ok(late === 'River Songs', 'text typed into a box that was drawn late is not wiped (' + late + ')');
   // plain messages don't pile up either
   await page.evaluate(() => { document.querySelectorAll('.toast').forEach(t => t.remove()); SSApp.toast('one'); SSApp.toast('two'); });
   ok((await page.locator('#toasttray .toast').count()) === 1, 'a new plain message replaces the old one');

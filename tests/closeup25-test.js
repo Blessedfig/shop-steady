@@ -43,11 +43,12 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.waitForTimeout(400);
   const d2 = page.locator('main details.tillclose', { hasText: 'nobody counted the drawer in today' }).first();
   ok(await d2.count() === 1, 'trained, no drawer open: "Closing, and nobody counted the drawer in today?"');
-  await d2.locator('summary').click(); await page.waitForTimeout(200);
+  if (!(await d2.evaluate(x => x.open))) await d2.locator('summary').click(); // open by itself after 2 PM
+  await page.waitForTimeout(200);
   t = await d2.innerText();
   ok(/Count it in now with the float/.test(t) && /Count out right away/.test(t) && /closing count/.test(t), 'it says count in with the float, then count out at once, marked as a closing count');
   // a closing count is marked as one on the record
-  await d2.locator('input.closingin').check();
+  await page.locator('main input.closingin').check(); // in the steps, or just above Start my drawer after 2 PM
   await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(500);
   ok(await page.evaluate(() => { const S = SSApp.state(); return S.till.sites[S.site].sessions.slice(-1)[0].closingIn === true; }), 'the count-in made at closing is marked as a closing count');
   // round 26 (council r48): a closing count asks the register for the whole day, from midnight
