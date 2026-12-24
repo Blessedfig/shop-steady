@@ -19,6 +19,20 @@ create table if not exists public.social_team (
 alter table public.social_team enable row level security;
 revoke all on public.social_team from public, anon, authenticated;
 
+-- Someone taken off the team comes off this list too, now and from here on. Otherwise they could still answer as the
+-- store and change the website after they left.
+create or replace function public.member_gone_cleanup() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.social_team where email = lower(old.email);
+  return old;
+end $$;
+revoke all on function public.member_gone_cleanup() from public, anon, authenticated;
+drop trigger if exists member_gone_cleanup on public.desk_members;
+create trigger member_gone_cleanup after delete on public.desk_members
+  for each row execute function public.member_gone_cleanup();
+delete from public.social_team s where not exists (select 1 from public.desk_members m where m.email = s.email);
+
 -- The list, for the owner and store managers.
 create or replace function public.social_team_list(p_site text) returns jsonb
 language sql stable security definer set search_path = public as $$

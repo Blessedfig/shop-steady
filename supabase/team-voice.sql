@@ -50,7 +50,7 @@ create or replace function public.voice_hash(p_key text) returns text language s
 -- may this login read this post as the store? owner: all; manager: not the owner-only ones
 create or replace function public.voice_can(p_to text) returns boolean
 language sql stable security definer set search_path = public as $$
-  select public.my_role() = 'owner' or (public.role_rank(public.my_role()) >= 3 and p_to = 'both') $$;
+  select coalesce(public.my_role() = 'owner' or (public.role_rank(public.my_role()) >= 3 and p_to = 'both'), false) $$; -- never null: "not null" lets people through
 revoke all on function public.voice_can(text) from public, anon, authenticated;
 
 create or replace function public.voice_send(p jsonb) returns uuid
