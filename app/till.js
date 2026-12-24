@@ -689,7 +689,15 @@
         'Cash drawer',
         'Count in at the start of your shift, count out at the end. One person per drawer per shift.',
       ),
-      h('p', { class: 'small' }, 'Ringing up a sale? ', h('a', { href: '#/ringup' }, 'Step by step on the register ›')),
+      h(
+        'p',
+        { class: 'small' },
+        'Ringing up a sale? ',
+        h('a', { href: '#/ringup' }, 'Step by step on the register ›'),
+        // Wave 7 (zv312 #1): a refund starts on the register, not as a Paid out
+        ' Customer wants a refund? ',
+        h('a', { href: '#/away/refund', class: 'tillrefund' }, 'Do it on the register first ›'),
+      ),
       words(),
     );
     // Round 56 (zv259, council r119 #12): managers and owners are not asked to take the cash training.
@@ -767,7 +775,8 @@
           // upset customer about change had no way in from here.
           h(
             'details',
-            { class: 'tillclose' },
+            // Wave 7 (zv312 #2): a closer at 5:45 PM only saw the opening steps open. After 2 PM this one is open.
+            { class: 'tillclose', open: new Date().getHours() >= 14 || null },
             h('summary', null, 'Closing up right now, with no time for the training?'),
             h(
               'ol',
@@ -815,6 +824,31 @@
                 },
               },
               'I did the paper count and told the owner',
+            ),
+            // Wave 7 (zv312 #2): no time even to count (a line, a ride waiting): the drawer goes in the safe uncounted
+            h(
+              'p',
+              { class: 'small tillsafe' },
+              h('b', null, 'No time to count at all? '),
+              "Don't count it. Put the whole drawer in the safe and lock it. Then tap this, so the owner counts it tomorrow:",
+            ),
+            h(
+              'button',
+              {
+                class: 'btn ghost sm safeuncounted',
+                type: 'button',
+                onclick: e => {
+                  T();
+                  const t = S().till;
+                  t.paperCloses = t.paperCloses || [];
+                  t.paperCloses.push({ at: new Date().toISOString(), who: me.n, site: S().site, uncounted: true });
+                  if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
+                  A.save();
+                  e.target.disabled = true;
+                  e.target.textContent = 'Done: the owner sees the drawer is in the safe, not counted';
+                },
+              },
+              'The drawer is in the safe, not counted',
             ),
           ),
           h(
@@ -1276,6 +1310,17 @@
         f.addEventListener('submit', e => {
           e.preventDefault();
           const d = new FormData(f);
+          // Wave 7 (zv312 #1): a paid-out for a refund leaves the sale on the books and the item out of stock
+          if (
+            k === 'payout' &&
+            /\b(refund\w*|return\w*|money back)\b/i.test(String(d.get('note') || '')) &&
+            !confirm(
+              'Is this a refund? Do it on the register instead (Return), so the sale comes off and the item goes back in stock. A cash refund done there is counted at count-out. Log it as a paid-out anyway?',
+            )
+          ) {
+            location.hash = '#/away/refund';
+            return;
+          }
           o.events.push({
             id: uid(),
             k,
@@ -1348,6 +1393,7 @@
       let posCash = null,
         crFilled = false, // refunds box filled from Need a decision? (wave 5)
         warned = false,
+        dupWarned = -1,
         offWarned = -1; // the register's own cash figure, when Shopify is connected
       const outCard = h(
         'div',
@@ -1478,6 +1524,19 @@
             if (sales.value.trim() === '') {
               sales.focus();
               return toast('Add the cash sales from the register first');
+            }
+            // Wave 7 (zv312 #1): the same refund in Paid out and in Cash refunds given counts twice
+            const rf = amt(refunds) || 0,
+              dup = rf > 0 && o.events.find(e => e.k === 'payout' && Math.abs(e.amt - rf) < 0.005);
+            if (dup && dupWarned !== rf) {
+              dupWarned = rf;
+              refunds.focus();
+              return toast(
+                money(rf) +
+                  ' is in Paid out' +
+                  (dup.note ? ' ("' + dup.note + '")' : '') +
+                  ' and in Cash refunds given. The same refund? Then it counts twice: clear Cash refunds given. Two different ones? Tap Finish my drawer again.',
+              );
             }
             // A typed figure that isn't the register's would make a short drawer look balanced.
             if (posCash != null && Math.abs(amt(sales) - posCash) > 0.009 && !warned) {
@@ -1648,7 +1707,12 @@
               h(
                 'li',
                 null,
-                x.who + ' · ' + A.fmtDate(x.at.slice(0, 10)) + ' ' + A.fmtTime(x.at) + ' ',
+                x.who +
+                  ' · ' +
+                  A.fmtDate(x.at.slice(0, 10)) +
+                  ' ' +
+                  A.fmtTime(x.at) +
+                  (x.uncounted ? ' · in the safe, not counted: count it out here ' : ' '),
                 // council r48: the owner clears each one once the paper is counted
                 h(
                   'button',

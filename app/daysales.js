@@ -116,6 +116,8 @@
       net: r2(b.net + tn),
       typedNet: tn,
       typedDays: t.length,
+      typedRet: r2(t.reduce((a, x) => a + (+x.refunds || 0) + (+x.returned || 0), 0)),
+      typedTips: r2(t.reduce((a, x) => a + (+x.tips || 0), 0)),
       shopLines: b.lines,
       lines: b.lines + t.length,
     });
@@ -164,6 +166,8 @@
       src,
       typedDays: ty.length,
       rungDays: ty.filter(x => x.rung).length,
+      returns: r2(ty.reduce((a, x) => a + (+x.refunds || 0) + (+x.returned || 0), 0)),
+      tips: r2(ty.reduce((a, x) => a + (+x.tips || 0), 0)),
       shopDays: sh.days.size,
       spent,
       nExp: ex.length,
@@ -265,6 +269,15 @@
                 ),
           ),
           m.pay ? h('p', { class: 'small' }, spentSplit(m) + '.') : '',
+          // zv313 #3, zv310 #2: returns and tips shown on their own, never taken off twice or counted as sales
+          m.returns || m.tips
+            ? h(
+                'p',
+                { class: 'small monthret' },
+                (m.returns ? 'Refunds and returns: ' + money(m.returns) + ', already taken out of Sales in. ' : '') +
+                  (m.tips ? 'Tips passed to staff: ' + money(m.tips) + ', not in Sales in and not taxed.' : ''),
+              )
+            : '',
           h('p', { class: 'small' }, m.src ? srcLine(m) + ' ' : '', spentLine(m)),
         );
         // zv301 #3, zv303 #10: the big number at the top follows the month picked
@@ -473,12 +486,17 @@
 
   // ---------- Today's sales ----------
   const FIELDS = [
-    ['total', 'Total taken in ($)', 'Everything customers paid that day, sales tax included.'],
+    ['total', 'Total taken in ($)', 'Everything customers paid that day, sales tax included. Leave tips out.'],
     ['cash', 'Of which cash ($)', ''],
     ['card', 'Of which card ($)', ''],
     ['refunds', 'Refunds ($)', 'Money given back that day.'],
     ['tax', 'Sales tax in the total ($)', 'Optional. Your register report shows it.'],
+    // Wave 7 (zv310 #2): tips go to staff. They are not sales: not for the books, no sales tax on them.
+    ['tips', 'Tips (passed to staff) ($)', 'Optional. Not sales: kept out of "for the books" and the tax.'],
   ];
+  // Kept when a day is saved again on the form: the other register's returns, and that its total has them out already.
+  const KEEP = ['returned', 'netIn'];
+  const isNetDay = e => !!e && (e.netIn || e.returned != null);
   function form(d) {
     const e = daysOf(S().site)[d],
       rung = rungOf(S().site)[d];
@@ -515,9 +533,24 @@
           if (x.total == null || !(x.total >= 0)) return toast('Type the total taken in.');
           x.at = new Date().toISOString();
           const was = daysOf(S().site)[day];
+          // zv313 #2: a day from Square's Net Sales already has its returns out. Typing them in Refunds takes them off twice.
+          if (
+            x.refunds &&
+            isNetDay(was) &&
+            !confirm(
+              'Refunds are already out of this day: it came from Net Sales' +
+                (was.returned ? ', with ' + money(was.returned) + ' in returns' : '') +
+                '. Take ' +
+                money(x.refunds) +
+                ' off again? Only if these are other refunds.',
+            )
+          )
+            return toast('Not saved. Clear Refunds, then Save.');
+          if (was) KEEP.forEach(k => was[k] != null && (x[k] = was[k]));
           box(S().site).days[day] = x;
           A.save();
-          const off = x.cash != null && x.card != null && Math.abs(x.cash + x.card - x.total) > 0.01;
+          // zv313 #4: card and cash from the register have tips in them; the total doesn't
+          const off = x.cash != null && x.card != null && Math.abs(x.cash + x.card - x.total - (x.tips || 0)) > 0.01;
           toast(
             (was ? 'Changed. ' : 'Saved. ') +
               money(net(x)) +
@@ -528,8 +561,8 @@
                 ? ' Cash and card add up to ' +
                   money(x.cash + x.card) +
                   ', not ' +
-                  money(x.total) +
-                  ': fix it if that was a typo.'
+                  money(r2(x.total + (x.tips || 0))) +
+                  '. Tips in them? Type the tips in Tips. Otherwise check the numbers.'
                 : ''),
           );
           location.hash = '#/sales';
@@ -563,10 +596,19 @@
         }),
       ),
       FIELDS.map(([k, l, hp]) => inp(k, l, hp)),
+      isNetDay(e)
+        ? h(
+            'p',
+            { class: 'msg warn netret' },
+            'This day came from Net Sales: ' +
+              (e.returned ? money(e.returned) + ' in returns are' : 'returns are') +
+              ' already out of the total. Leave Refunds empty unless there were other refunds.',
+          )
+        : null,
       h(
         'p',
         { class: 'small muted' },
-        'For the books = total - refunds - sales tax. One line per day: saving the same day again changes it.',
+        'For the books = total - refunds - sales tax. Tips are not in it. One line per day: saving the same day again changes it.',
       ),
       h(
         'div',
@@ -611,7 +653,10 @@
         h('h2', null, 'Days typed so far'),
         h('p', { class: 'muted' }, 'None yet. Type today above, or bring in earlier days below.'),
       );
-    const name = new Date(t + 'T12:00:00').toLocaleDateString('en-US', { month: 'long' });
+    const name = new Date(t + 'T12:00:00').toLocaleDateString('en-US', { month: 'long' }),
+      tipsOn = all.some(x => x.tips),
+      ret = r2(mo.reduce((a, x) => a + (+x.refunds || 0) + (+x.returned || 0), 0)),
+      tips = r2(mo.reduce((a, x) => a + (+x.tips || 0), 0));
     return h(
       'div',
       { class: 'card' },
@@ -622,6 +667,9 @@
         name + ' so far: ',
         h('b', null, money(sum(mo))),
         ' for the books, from ' + plural(mo.length, 'day') + '.',
+        // zv313 #3: returns are a number the owner watches, even when the other register already took them out
+        ret ? ' Refunds and returns: ' + money(ret) + ' (already taken off).' : '',
+        tips ? ' Tips passed to staff: ' + money(tips) + ' (not sales).' : '',
       ),
       h(
         'div',
@@ -635,7 +683,9 @@
             h(
               'tr',
               null,
-              ['Day', 'Total', 'Refunds', 'Sales tax', 'For the books'].map(x => h('th', null, x)),
+              ['Day', 'Total', 'Refunds', 'Sales tax']
+                .concat(tipsOn ? ['Tips'] : [], ['For the books'])
+                .map(x => h('th', null, x)),
             ),
           ),
           h(
@@ -655,8 +705,14 @@
                     x.rung ? h('span', { class: 'small muted' }, ' rung up here') : null,
                   ),
                   h('td', null, money(x.total)),
-                  h('td', null, x.refunds ? money(x.refunds) : '—'),
+                  h(
+                    'td',
+                    null,
+                    x.refunds || x.returned ? money(r2((+x.refunds || 0) + (+x.returned || 0))) : '—',
+                    x.returned ? h('span', { class: 'small muted' }, ' already out') : null,
+                  ),
                   h('td', null, x.tax ? money(x.tax) : '—'),
+                  tipsOn ? h('td', null, x.tips ? money(x.tips) : '—') : null,
                   h('td', null, h('b', null, money(x.net))),
                 ),
               ),
@@ -725,7 +781,7 @@
     if (!rows.length) return out;
     let c,
       body = rows;
-    if (dateOf(rows[0][0])) c = { d: 0, total: 1, cash: 2, card: 3, refunds: 4, tax: 5, gross: -1, netc: -1 };
+    if (dateOf(rows[0][0])) c = { d: 0, total: 1, cash: 2, card: 3, refunds: 4, tax: 5, gross: -1, netc: -1, tips: -1 };
     else {
       const hd = rows[0].map(x =>
           x
@@ -743,6 +799,7 @@
         card: f(/^(card|cards|card sales|card payments|credit card|credit cards|credit)$/),
         refunds: f(/^(refunds?|returns?)$/),
         tax: f(/^(sales tax|tax|taxes|tax collected|sales tax collected)$/),
+        tips: f(/^(tips?|tip amount|tips collected|gratuity|gratuities)$/),
       };
       if (c.d < 0) c.d = f(/date|day/);
       body = rows.slice(1);
@@ -775,6 +832,10 @@
         returned = at(r, c.refunds);
         refunds = null;
       }
+      // Wave 7 (zv313 #4, zv310 #2): tips are staff money, not sales. Square's Total Collected has them in it, so
+      // they come out of that total; they are kept as their own number (cash and card still have them in).
+      const tips = at(r, c.tips);
+      if (tips && c.isNet && total != null) total = r2(total - Math.abs(tips));
       if (!d || total == null || total < 0) {
         if (/\d/.test(r.join(''))) out.bad++;
         return;
@@ -785,6 +846,9 @@
       if (at(r, c.card) != null) x.card = at(r, c.card);
       if (refunds) x.refunds = Math.abs(refunds);
       if (returned) x.returned = Math.abs(returned);
+      // zv313 #2: refunds are already out of this total (Net Sales, Total Collected): typing them again is warned about
+      if (c.isNet || c.netc >= 0) x.netIn = true;
+      if (tips) x.tips = Math.abs(tips);
       if (tax) x.tax = tax;
       out.days[d] = x;
       if (at(r, c.netc) != null) (out.netSales = out.netSales || {})[d] = at(r, c.netc);
@@ -959,7 +1023,8 @@
             ? h(
                 'p',
                 { class: 'small' },
-                plural(again.length, 'day') + ' already in. Saving asks before it replaces them.',
+                plural(again.length, 'day') +
+                  ' already in. Saving asks before it replaces them. Cash, card or tips the file has no column for are kept.',
               )
             : null,
           skipped
@@ -993,7 +1058,15 @@
       if (!keep.length) return toast('Nothing saved.');
       const b = box(S().site),
         at = new Date().toISOString();
-      keep.forEach(d => (b.days[d] = Object.assign({}, p.days[d], { at, via: 'import' })));
+      // zv313 #5: a shorter file (no cash or card columns) keeps the split already typed for that day
+      keep.forEach(d => {
+        const old = b.days[d] || {},
+          was = {};
+        ['cash', 'card', 'tips'].forEach(k => p.days[d][k] == null && old[k] != null && (was[k] = old[k]));
+        // still from Net Sales, with no Returns column this time: the returns known from before stay shown
+        if (p.days[d].netIn && p.days[d].returned == null && old.returned != null) was.returned = old.returned;
+        b.days[d] = Object.assign(was, p.days[d], { at, via: 'import' });
+      });
       A.save();
       toast(plural(keep.length, 'day') + ' saved.');
       location.hash = '#/sales';
@@ -1086,6 +1159,7 @@
             ', refunds ' +
             money(r2(add('refunds') + add('returned'))) +
             (add('returned') ? ' (' + money(add('returned')) + ' already taken out by the other register)' : '') +
+            (add('tips') ? ', tips passed to staff ' + money(add('tips')) + ' (not sales)' : '') +
             '. ',
           h('a', { href: '#/sales' }, "Today's sales"),
         ),
