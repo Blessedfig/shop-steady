@@ -45,6 +45,7 @@
     wiUI:{t:'WI DWD: quarterly unemployment wage report (UCT-101)', u:'https://dwd.wisconsin.gov/uitax/'},
     schedC:{t:'IRS: Schedule C (sole owner or single-member LLC) goes with your Form 1040, due April 15', u:'https://www.irs.gov/forms-pubs/about-schedule-c-form-1040'},
     roomTax:{t:'WI DOR: short-term lodging and room tax', u:'https://www.revenue.wi.gov/Pages/TaxPro/2021/Homeowners-and-Individuals-Selling-Short-Term-Lodging.aspx'},
+    llcTax:{t:'IRS: how an LLC is taxed (two or more owners = partnership, Form 1065)', u:'https://www.irs.gov/businesses/small-businesses-self-employed/limited-liability-company-llc'},
     irsRecords:{t:'IRS: how long to keep records', u:'https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records'}
   };
 
@@ -62,9 +63,11 @@
   // quarterly dates for year y (the law date; duties.js moves weekends and holidays to the next business day)
   const Q_EST = y => [y+'-01-15', y+'-04-15', y+'-06-15', y+'-09-15'];          // Q4 of last year, then Q1-Q3
   const Q_AFTER = y => [y+'-01-31', y+'-04-30', y+'-07-31', y+'-10-31'];       // last day of the month after each quarter
-  const SALES = (y, c) => c.salesTax === 'year' ? [y+'-01-31']
-    : c.salesTax === 'month' ? Array.from({length:12}, (_, m) => { const d = new Date(y, m + 1, 0); return y+'-'+String(m+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); })
-    : Q_AFTER(y);
+  // Which day of the month after the period: 'last' (Wisconsin's usual rule) or a day number (Wisconsin early monthly filers
+  // and Texas: the 20th). Each state sets its own, so outside Wisconsin there are no dates until the owner picks the day.
+  const SALES = (y, c) => { const day = c.salesDay; if (!day) return [];
+    return (c.salesTax === 'year' ? [1] : c.salesTax === 'month' ? [1,2,3,4,5,6,7,8,9,10,11,12] : [1,4,7,10])
+      .map(m => y+'-'+String(m).padStart(2,'0')+'-'+String(day === 'last' ? new Date(y, m, 0).getDate() : +day).padStart(2,'0')); };
 
   const DUTIES = [
     // ---------- every day ----------
@@ -122,58 +125,77 @@
       steps:['Walk the building with the upkeep list.','Test smoke and CO alarms in each unit.','Note anything to fix.'], href:'#/upkeep'},
 
     // ---------- every quarter ----------
-    {id:'estfed', area:'taxes', every:'quarter', dates:Q_EST, t:'Federal estimated tax (1040-ES)', level:'half', detect:'estfed', show:c => c.owner,
-      why:'As a sole owner nobody withholds your tax. Paying a quarter at a time avoids the underpayment penalty and an April shock.',
-      auto:'Owner pay works out what to set aside from your profit; recording the payment there ticks this.', next:'Paying stays yours (IRS Direct Pay or EFTPS). EFTPS can schedule all four at once: that is real automation, set up once a year.',
-      steps:['Open Owner pay; note the amount.','Pay at irs.gov/payments (Direct Pay) or EFTPS, Form 1040-ES.','Record the payment on Owner pay.'], href:'#/ownerpay', url:'https://www.irs.gov/payments', urlT:'IRS: make a payment', src:['irsEst','dates2027']},
-    {id:'estwi', area:'taxes', every:'quarter', dates:Q_EST, t:'Wisconsin estimated tax (1-ES)', level:'half', detect:'estwi', show:c => c.owner && c.wi !== false,
+    {id:'estfed', area:'taxes', every:'quarter', dates:Q_EST, t:'Federal estimated tax (1040-ES)', level:'half', detect:'estfed', show:c => c.owner || c.scorp,
+      why:'Nobody withholds tax on your share of the profit (S-corp owners too: a paycheck covers only the paycheck). Paying a quarter at a time avoids the underpayment penalty and an April shock.',
+      auto:'Owner pay works out what to set aside from your profit; recording the payment there ticks this.', next:'Paying stays yours. Your IRS Online Account can schedule payments up to a year ahead, so you can set up all four at once. (EFTPS stopped taking personal payments on November 12, 2026.)',
+      steps:['Open Owner pay; note the amount.','Pay at irs.gov/payments with Direct Pay or your IRS Online Account. Choose estimated tax (1040-ES).','Record the payment on Owner pay.'], href:'#/ownerpay', url:'https://www.irs.gov/payments', urlT:'IRS: make a payment', src:['irsEst','dates2027']},
+    {id:'estwi', area:'taxes', every:'quarter', dates:Q_EST, t:'Wisconsin estimated tax (1-ES)', level:'half', detect:'estwi', show:c => (c.owner || c.scorp) && c.wi !== false,
       why:'Same as federal, for the state: Wisconsin wants estimates when you\'ll owe $500 or more.',
       auto:'Recording it on Owner pay ticks this.', next:'My Tax Account can schedule payments ahead: set all four once a year.',
       steps:['Log in to My Tax Account.','Pay Form 1-ES estimated tax.','Record it on Owner pay.'], href:'#/ownerpay', url:'https://tap.revenue.wi.gov/mta/', urlT:'WI DOR: My Tax Account', src:['wiEst']},
-    {id:'salestax', area:'taxes', every:'quarter', dates:SALES, t:'Sales tax return', level:'half', show:c => c.sells,
+    {id:'salestax', area:'taxes', every:'quarter', dates:SALES, t:'Sales tax return', level:'half', show:c => c.sells && c.wi !== false,
       why:'File on time even with nothing to report: a missing return gets an estimated bill and a penalty.',
-      auto:'Shopify\'s reports have the numbers. If Shopify Tax\'s Automated filing files your Wisconsin return, mark it under Your answers and this becomes "check it went in".', next:'Shopify Tax Automated filing (a Shopify paid feature) can file and pay for you; then the app only reminds you to check.',
+      auto:'Shopify\'s reports have the numbers. If Shopify already files your return, mark it under Your answers and this becomes "check it went in".', next:'Shopify no longer takes new stores for automated sales tax filing. Plan to file the return yourself or pay a filing service. If Shopify files for you now, check in Shopify which return is its last.',
       steps:['Shopify > Analytics > Taxes for the period.','Log in to My Tax Account; file the sales and use tax return.','Pay what you collected; save the confirmation.'], href:'#/books', url:'https://tap.revenue.wi.gov/mta/', urlT:'WI DOR: My Tax Account', src:['wiSales','wiAnnual','wiFreq']},
-    {id:'f941', area:'people', every:'quarter', dates:Q_AFTER, t:'Payroll: Form 941 and Wisconsin unemployment report', level:'half', show:c => c.staff,
+    {id:'salestaxother', area:'taxes', every:'quarter', dates:SALES, t:'Sales tax return', level:'half', show:c => c.sells && c.wi === false,
+      why:'Your state sets the due date. File on time even with nothing to report: many states want a return either way.',
+      auto:'Your store\'s sales reports have the numbers. The dates here follow the due day under Your answers.', next:'Look your due day up in your state sales tax account and pick it under Your answers. A filing service can file for you.',
+      steps:['Open your sales tax report for the period.','Log in to your state sales tax account and file the return.','Pay what you collected; save the confirmation.'], href:'#/books'},
+    {id:'f941', area:'people', every:'quarter', dates:Q_AFTER, t:'Payroll: Form 941 and your state\'s unemployment report', level:'half', show:c => c.staff,
       why:'Late payroll filings carry the steepest penalties there are; a payroll service files these for you.',
-      auto:'Payroll adds up wages and employer taxes by quarter.', next:'Gusto or QuickBooks Payroll files 941 and UCT-101 by themselves; the app sends them the hours.',
-      steps:['Open Payroll: the quarter\'s totals.','File Form 941 (or confirm your payroll service did).','File UCT-101 with DWD.'], href:'#/payroll', src:['f941','wiUI']},
+      auto:'Payroll adds up wages and employer taxes by quarter.', next:'Gusto or QuickBooks Payroll files 941 and the state report by themselves; the app sends them the hours.',
+      steps:['Open Payroll: the quarter\'s totals.','File Form 941 (or confirm your payroll service did).','File your state\'s unemployment report (in Wisconsin, UCT-101 with DWD).'], href:'#/payroll', src:['f941','wiUI']},
 
     // ---------- every year ----------
     {id:'necs', area:'taxes', every:'year', dates:y => [y+'-01-31'], t:'1099-NEC forms to people you paid', level:'half', show:() => true,
-      why:'Anyone not on payroll you paid enough (2026: $2,000 federal, $600 Wisconsin) must get one, or you can lose the write-off and pay a penalty.',
+      why:'Anyone not on payroll you paid enough by cash, check or bank transfer ($2,000 for 2026 payments, $2,100 for 2027, federal; Wisconsin $600; other states set their own) must get one. The IRS penalty for a late or missing form due in 2027 is $60 to $340 each.',
       auto:'Tax year lists who you paid and how much.', next:'IRS IRIS (free) e-files 1099s; the app can make the file. Not built yet.',
-      steps:['Tax year > people you paid.','Ask for a W-9 from each one over the limit.','File on IRS IRIS; send them their copy.'], href:'#/books', src:['nec']},
+      steps:['Tax year > people you paid.','Ask for a W-9 from each one over the limit.','Get your IRS IRIS access code (a TCC) well before January, then file there and send each person their copy.'], href:'#/books', src:['nec']},
     {id:'w2', area:'people', every:'year', dates:y => [y+'-01-31'], t:'W-2s to employees', level:'half', show:c => c.staff,
       why:'Employees need them to file; the payroll service usually does it.', auto:'Payroll has the year\'s wages.', next:'A payroll service files W-2s by itself.',
-      steps:['Confirm your payroll service sent W-2s.','Or file on SSA Business Services Online.'], href:'#/payroll', src:['w2']},
+      steps:['Confirm your payroll service sent W-2s.','Or file on SSA Business Services Online, and send your state its copy if it wants one.'], href:'#/payroll', src:['w2']},
     {id:'count', area:'store', every:'year', dates:y => [y+'-12-31'], t:'Year-end stock count', level:'auto', show:c => c.sells,
       why:'Ending stock is how cost of goods sold is figured; a wrong count is wrong profit and wrong tax.',
       auto:'With Shopify connected, the app records stock value at cost every month end, December 31 included.', next:'A shelf count fixes Shopify\'s counts first if they\'re off.',
       steps:['Count or spot-check the shelves (Shelf count helps).','Fix Shopify counts.','Check Tax year shows the Dec 31 value.'], href:'#/books'},
-    {id:'return', area:'taxes', every:'year', dates:y => [y+'-04-15'], t:'Income tax return (Schedule C with your 1040, and Wisconsin Form 1)', level:'half', show:c => c.owner,
+    {id:'return', area:'taxes', every:'year', dates:y => [y+'-04-15'], t:'Income tax return (Schedule C with your 1040, and your state return)', level:'half', show:c => c.owner && !c.multi,
       why:'Your business profit is on your personal return; a clean file from the app is cheaper accountant time.',
       auto:'Tax year makes the files for your accountant: sales, cost of goods, write-offs, depreciation.', next:'Filing stays with you or your accountant.',
       steps:['Tax year > download the accountant files.','Send them with the year\'s 1099s and bank statements.','Sign and file by the due date.'], href:'#/books', src:['schedC','dates2027']},
+    {id:'f1065', area:'taxes', every:'year', dates:y => [y+'-03-15'], t:'Partnership return (Form 1065) for an LLC with two or more owners', level:'half', show:c => c.multi,
+      why:'An LLC with more than one owner files its own return a month before yours, unless it chose to be taxed as a corporation. Each owner still files their own return by April 15.',
+      auto:'Tax year makes the files for your accountant.', next:'Filing stays with you or your accountant.',
+      steps:['Tax year > download the accountant files.','File Form 1065 and give each owner their K-1.','Check your state\'s partnership return.'], href:'#/books', url:'https://www.irs.gov/businesses/small-businesses-self-employed/limited-liability-company-llc', urlT:'IRS: LLCs', src:['llcTax','dates2027']},
+    {id:'f1120s', area:'taxes', every:'year', dates:y => [y+'-03-15'], t:'S-corp return (Form 1120-S)', level:'half', show:c => c.scorp,
+      why:'The S-corp files its own return a month before yours; you get a K-1 for your own return, due April 15.',
+      auto:'Tax year makes the files for your accountant.', next:'Filing stays with you or your accountant.',
+      steps:['Tax year > download the accountant files.','File Form 1120-S; keep your K-1.','Check your state\'s S-corp return.'], href:'#/books', src:['dates2027']},
     {id:'proptax', area:'property', every:'year', dates:y => [y+'-01-31', y+'-07-31'], t:'Property tax installment', level:'hand', show:c => c.building,
       why:'A missed installment makes the whole bill due with interest. Your city may set different dates: check your bill.',
       auto:'A reminder; the bill is on paper.', next:'Add it on Bills with its due date and it joins the cash forecast.',
       steps:['Find the tax bill (mailed in December).','Pay the city or county treasurer by the date on it.','Log it as a building expense.'], href:'#/bills', src:['propTax']},
-    {id:'llc', area:'taxes', every:'year', dates:(y, c) => c.llcQ ? [y+'-'+['03-31','06-30','09-30','12-31'][c.llcQ - 1]] : [], t:'LLC annual report', level:'hand', show:c => c.llc,
+    {id:'llc', area:'taxes', every:'year', dates:(y, c) => c.llcQ ? [y+'-'+['03-31','06-30','09-30','12-31'][c.llcQ - 1]] : [], t:'LLC annual report', level:'hand', show:c => c.llc && c.wi !== false,
       why:'Skip it and the state can dissolve your LLC, and with it the protection for your house and savings. $25 and five minutes.',
       auto:'A reminder, once you say which month the LLC was formed.', next:'DFI emails a reminder; there is no filing API.',
       steps:['Open DFI annual report filing.','Find your LLC; check address and agent.','Pay $25.'], url:'https://dfi.wi.gov/apps/corpar', urlT:'DFI: file an annual report', src:['dfi']},
-    {id:'trh', area:'property', every:'year', dates:y => [y+'-06-30'], lead:60, t:'Renew the tourist rooming house license (before July 1)', level:'hand', show:c => c.rentals,
+    {id:'llcother', area:'taxes', every:'year', ownDate:true, t:'LLC report to your state', level:'hand', show:c => c.llc && c.wi === false,
+      why:'Many states want a regular LLC report, with their own date and fee. Missing it can cost you the LLC.',
+      auto:'A reminder, once you type the date.', next:'Look yours up with the state office that registered your LLC, and type the date here.',
+      steps:['Look up the due date and fee with the state office that registered your LLC.','File the report and pay the fee.','Save the confirmation.'], href:'#/papers'},
+    {id:'trh', area:'property', every:'year', dates:y => [y+'-06-30'], lead:60, t:'Renew the tourist rooming house license (before July 1)', level:'hand', show:c => c.rentals && c.wi !== false,
       why:'Renting without a current license breaks state law, and a late renewal pays a late fee.',
       auto:'A reminder 60 days ahead.', next:'The licensing office mails the renewal; there is no online API.',
       steps:['Watch for the renewal notice (county health department or DATCP).','Pay by June 30.','Post the new license in each unit.'], url:'https://datcp.wi.gov/Pages/Programs_Services/TouristRoomingHouses.aspx', urlT:'DATCP: tourist rooming houses', src:['trh']},
     {id:'register', area:'property', every:'year', dates:y => [y+'-01-15'], t:'Guest register: keep it, clear out what\'s past the keep date', level:'hand', show:c => c.rentals,
       why:'The inspector can ask for it. Platform bookings count: download the year\'s reservations so the names and addresses are in your own files.',
       auto:'Stays from booking emails are kept in Rental money.', next:'A yearly reservations download from each platform, filed in Business papers.',
-      steps:['Airbnb and Vrbo: download last year\'s reservations.','Save them with your rental papers.','Keep at least the period the rule asks (see source; we keep 3 years to be safe).'], href:'#/stays', src:['atcp72']},
-    {id:'food', area:'store', every:'year', dates:y => [y+'-06-30'], lead:60, t:'Renew the food license (before July 1)', level:'hand', show:c => c.food,
+      steps:['Airbnb and Vrbo: download last year\'s reservations.','Save them with your rental papers.','Keep it at least 3 years: Wisconsin requires that. Other states set their own.'], href:'#/stays', src:['atcp72']},
+    {id:'food', area:'store', every:'year', dates:y => [y+'-06-30'], lead:60, t:'Renew the food license (before July 1)', level:'hand', show:c => c.food && c.wi !== false,
       why:'Serving without a current license can close you on the spot.', auto:'A reminder 60 days ahead.', next:'Renewal notice comes by mail.',
       steps:['Watch for the renewal notice.','Pay by June 30.','Post the new license.'], src:['food']},
+    {id:'licother', area:'store', every:'year', ownDate:true, t:'Renew your food or short-term rental license', level:'hand', show:c => c.wi === false && (c.food || c.rentals),
+      why:'Your state, county or city sets the renewal date. Working without a current license can stop you.', auto:'A reminder, once you type the date printed on the license.', next:'Renewal notices usually come by mail.',
+      steps:['Find the date printed on the license.','Renew before it.','Post the new license.'], href:'#/papers'},
     {id:'insurance', area:'money', every:'year', t:'Insurance renewal: compare before it renews', level:'hand', show:() => true, ownDate:true,
       why:'Policies auto-renew at a higher price; a call a month ahead is the only time you can shop it.',
       auto:'A reminder a month ahead, once you type the renewal date.', next:'Nothing to automate: it takes a phone call.',
@@ -195,9 +217,11 @@
   const QUESTIONS = [
     ['sells', 'Do you sell things (sales tax)?', [['yes','Yes'],['no','No']], 'yes'],
     ['salesTax', 'How often do you file sales tax?', [['quarter','Every quarter'],['month','Every month'],['year','Once a year'],['unsure','Not sure']], 'unsure'],
-    ['shopifyFiles', 'Does Shopify Tax file your Wisconsin return for you?', [['no','No, I file'],['yes','Yes, Automated filing'],['unsure','Not sure']], 'unsure'],
+    ['salesDay', 'What day of the next month is your sales tax due? (Wisconsin: the last day, or the 20th if the state calls you an early monthly filer. Texas: the 20th.)', [['last','The last day'],['15','The 15th'],['20','The 20th'],['25','The 25th'],['','Not sure']], ''],
+    ['shopifyFiles', 'Does Shopify file your sales tax return for you? (It takes no new stores.)', [['no','No, I file'],['yes','Yes, Automated filing'],['unsure','Not sure']], 'unsure'],
     ['cash', 'Do you take cash?', [['yes','Yes'],['no','No']], 'yes'],
-    ['entity', 'How is the business set up?', [['llc','LLC'],['sole','Just me, no LLC'],['corp','S-corp or corporation']], 'llc'],
+    ['entity', 'How is the business set up?', [['llc','LLC'],['sole','Just me, no LLC'],['corp','S-corp'],['ccorp','C-corp (regular corporation)']], 'llc'],
+    ['owners', 'Does the LLC have more than one owner?', [['one','One owner'],['more','Two or more']], 'one'],
     ['llcMonth', 'Which month was the LLC formed?', [['1','Jan'],['2','Feb'],['3','Mar'],['4','Apr'],['5','May'],['6','Jun'],['7','Jul'],['8','Aug'],['9','Sep'],['10','Oct'],['11','Nov'],['12','Dec'],['','Not sure']], ''],
     ['staff', 'Anyone on payroll?', [['no','Just me'],['yes','Yes']], 'no'],
     ['building', 'Do you own the building?', [['yes','Yes'],['no','No, I rent']], 'no'],

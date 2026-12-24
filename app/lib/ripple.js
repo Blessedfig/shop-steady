@@ -2173,7 +2173,7 @@
               $$(v.cost - v.disc * (1 - fee)) +
               ', but that loss lowers your tax. '
             : 'Still above cost, so each sale makes a little. ') +
-          'Cash comes back now and frees the shelf. Selling below cost is legal; it just counts as a lower profit.',
+          'Cash comes back now and frees the shelf. Wisconsin generally bans selling below cost, but clearance sales, damaged goods and matching a direct competitor\'s price are exceptions: run it as a real clearance sale and say so. Other states have their own rules. The loss just counts as a lower profit.',
       });
       const holdCash = ((v.units * v.chance) / 100) * v.price * (1 - fee),
         carry = C * 0.015 * v.months;

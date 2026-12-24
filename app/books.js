@@ -298,7 +298,10 @@
   const YEARLY = {
     2024: { mile: 0.67, s179: 1220000, s179out: 3050000, nec: 600 },
     2025: { mile: 0.7, s179: 2500000, s179out: 4000000, nec: 600 },
-    2026: { mile: 0.725, s179: 2560000, s179out: 4090000, nec: 2000 },
+    // The IRS raised the 2026 rate mid-year: 72.5 cents to June 30, 76 cents from July 1 (irs.gov standard mileage rates).
+    2026: { mile: 0.725, mileLater: ['07-01', 0.76], s179: 2560000, s179out: 4090000, nec: 2000 },
+    // Rev. Proc. 2026-35. The 2027 mileage rate was not out on Dec 24, 2026: the last known rate stands in, and says so.
+    2027: { mile: 0.76, mileWait: true, s179: 2640000, s179out: 4230000, nec: 2100 },
   };
   const yr = y =>
     YEARLY[y] ||
@@ -880,7 +883,7 @@
     const t = S().tax || {},
       trips = (S().trips || []).filter(x => x.date && x.date.startsWith(ys) && x.status === 'ok' && inSite(x)),
       miles = trips.reduce((a, x) => a + +x.mi, 0);
-    const mile = miles * A.mileRate(y),
+    const mile = A.mileValue(trips),
       sq = +((t.office || {}).sqft || 0),
       office = Math.min(sq, 300) * 5;
     // Schedule C lines
@@ -1785,9 +1788,9 @@
                 'Line 9 includes ' +
                   c.miles.toFixed(1) +
                   ' business miles at ' +
-                  (yr(c.y).mile * 100).toFixed(1) +
-                  '¢ (IRS rate for ' +
-                  c.y +
+                  A.mileRateText(c.y) +
+                  ' (' +
+                  A.mileRateSays(c.y) +
                   ').',
               )
             : null,
@@ -2055,7 +2058,7 @@
             ),
             row(
               'Mileage rate',
-              (L.mile * 100).toFixed(1) + '¢ a mile',
+              A.mileRateText(y) + ' a mile',
               c.miles ? c.miles.toFixed(1) + ' miles = ' + money(c.mile) : '',
             ),
             row(
@@ -3203,16 +3206,38 @@
   });
   // One mileage rate per year for every screen and export (owner round, Dec 17: Tax year said 72.5 cents, the mileage log
   // 70 cents, for the same miles). The IRS table above, unless the owner typed their own rate for that year on the log.
-  A.mileRate = y => {
-    const t = S().tax || {};
-    return +t.rateYear === +y && +t.rate > 0 ? +t.rate : yr(+y).mile;
+  // A year can have two IRS rates (2026 did), so a trip is priced by its own date: pass a date, or a year for its first rate.
+  // A saved rate equal to one of the IRS rates for that year is not "your own": it must not flatten the two halves.
+  const ownMile = y => {
+    const t = S().tax || {},
+      r = yr(+y),
+      own = +t.rateYear === +y && +t.rate > 0 ? +t.rate : 0;
+    return own && own !== r.mile && !(r.mileLater && own === r.mileLater[1]) ? own : 0;
   };
-  A.mileRateSays = y => {
-    const t = S().tax || {};
-    return +t.rateYear === +y && +t.rate > 0 && +t.rate !== yr(+y).mile
+  A.mileRate = when => {
+    const s = String(when),
+      y = +s.slice(0, 4),
+      r = yr(y);
+    return ownMile(y) || (r.mileLater && s.length > 4 && s.slice(5) >= r.mileLater[0] ? r.mileLater[1] : r.mile);
+  };
+  A.mileValue = trips => trips.reduce((a, x) => a + +x.mi * A.mileRate(x.date), 0);
+  const cents = r => +(r * 100).toFixed(1) + '¢';
+  A.mileRateText = y => {
+    const r = yr(+y),
+      own = ownMile(y);
+    return own
+      ? cents(own)
+      : r.mileLater
+        ? cents(r.mile) + ' (through June 30) and ' + cents(r.mileLater[1]) + ' (from July 1)'
+        : cents(r.mile);
+  };
+  A.mileOwn = y => ownMile(y);
+  A.mileRateSays = y =>
+    ownMile(y)
       ? 'your rate for ' + y
-      : 'the IRS rate for ' + y;
-  };
+      : yr(+y).mileWait || !YEARLY[+y]
+        ? 'the last IRS rate we have; check the ' + y + ' rate at irs.gov'
+        : 'the IRS rate for ' + y;
   // ---------- the next estimated tax payment: one figure for every screen ----------
   // Tax year, Year-end plan, Tax summary, Owner pay and Today all say the same "Pay about $X by <date> (estimate)".
   // The year's set-aside is profit x the Tax year rate (profit as the Year-end plan uses it); the payment is the share

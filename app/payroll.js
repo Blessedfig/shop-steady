@@ -23,9 +23,14 @@
   });
 
   // Rates that change by year. Checked Nov 2026; update each January (see the Setup tab for where).
+  const SS_BASE = { 2026: 184500, 2027: 192300 }; // SSA; add each year
+  const ssBaseFor = y => SS_BASE[y] || SS_BASE[Math.max(...Object.keys(SS_BASE).map(Number))];
   const RATES = {
     ss: 0.062,
-    ssBase: 184500, // Social Security, employee and employer each; 2026 wage base
+    // Social Security, employee and employer each: this year's wage base (a pay run uses the year of its payday)
+    get ssBase() {
+      return ssBaseFor(new Date().getFullYear());
+    },
     med: 0.0145, // Medicare, each (plus 0.9% employee-only over $200,000, the service handles it)
     futa: 0.006,
     futaBase: 7000, // federal unemployment after the 5.4% state credit, first $7,000 per person per year
@@ -202,8 +207,8 @@
       const before = done[x.id] || 0,
         g = x.gross;
       const inBase = base => Math.max(0, Math.min(before + g, base) - Math.min(before, base));
-      fica += inBase(RATES.ssBase) * RATES.ss + g * RATES.med;
-      held += inBase(RATES.ssBase) * RATES.ss + g * RATES.med;
+      fica += inBase(ssBaseFor(+year)) * RATES.ss + g * RATES.med;
+      held += inBase(ssBaseFor(+year)) * RATES.ss + g * RATES.med;
       futa += inBase(RATES.futaBase) * RATES.futa;
       suta += inBase(RATES.suiBase) * sui;
     });
@@ -355,9 +360,9 @@
               null,
               h('b', null, 'Below minimum wage: '),
               low.map(x => x.n + ' at ' + money(x.rate) + '/h').join(', ') +
-                '. Wisconsin and federal minimum is ' +
+                '. The federal and Wisconsin minimum is ' +
                 money(RATES.minWage) +
-                ' an hour. Change it on the Team screen.',
+                ' an hour. Many states and some cities set a higher one: check yours. Change pay on the Team screen.',
             ),
           ),
         );
@@ -473,7 +478,7 @@
       h(
         'p',
         { class: 'small muted' },
-        "Overtime is 1.5 times the rate after 40 hours in a Sunday to Saturday workweek. Breaks under 30 minutes are paid. Take-home pay is gross pay minus federal and Wisconsin income tax (from each person's W-4 and WT-4), 7.65% Social Security and Medicare, and any deductions. " +
+        "Overtime here is 1.5 times the rate after 40 hours in a Sunday to Saturday workweek, the federal and Wisconsin rule. Some states, such as California, also owe overtime by the day: if yours does, this pay run is too low, so have your payroll service work out overtime. Breaks under 30 minutes are paid. Take-home pay is gross pay minus federal and Wisconsin income tax (from each person's W-4 and WT-4), 7.65% Social Security and Medicare, and any deductions. " +
           providerName() +
           ' works that out.',
       ),
@@ -1183,7 +1188,7 @@
               h('b', null, 'By January 31: '),
               'W-2s to each person and to the government; Wisconsin WT-7 reconciliation; IRS Form 940 (federal unemployment).',
             ),
-            h('li', null, h('b', null, 'When someone leaves: '), 'final pay by the next regular payday.'),
+            h('li', null, h('b', null, 'When someone leaves: '), "in Wisconsin, final pay by the next regular payday. Some states want it sooner, even the same day (California, when you let someone go). Check your state's rule before their last day."),
             h('li', null, h('b', null, 'Keep: '), 'time and pay records at least 4 years (IRS); Wisconsin requires 3.'),
           ),
         ),
@@ -1453,7 +1458,7 @@
       const profit = c ? Math.max(0, c.profit) : 0,
         rate = c ? c.rate : A.books && A.books.defaultRate ? A.books.defaultRate() : 0.29,
         setAside = r2(profit * rate);
-      const se = sal ? 0 : r2(Math.min(profit * 0.9235, RATES.ssBase) * 0.124 + profit * 0.9235 * 0.029);
+      const se = sal ? 0 : r2(Math.min(profit * 0.9235, ssBaseFor(+ys)) * 0.124 + profit * 0.9235 * 0.029);
       const salYtd = r2(
         p.runs
           .filter(r => r.status === 'paid' && r.site === site() && r.payday.slice(0, 4) === ys)
@@ -1542,8 +1547,8 @@
           'p',
           { class: 'small muted' },
           ts.wi
-            ? "Pay federal at irs.gov/payments (Direct Pay or EFTPS, Form 1040-ES) and Wisconsin at revenue.wi.gov (My Tax Account, Form 1-ES). Federal estimates are needed when you expect to owe $1,000 or more for the year; Wisconsin when $500 or more. To avoid an underpayment penalty, pay at least 90% of this year's tax or 100% of last year's (110% if your income was over $150,000), in four equal parts. Your accountant can give you the four amounts."
-            : "Pay federal at irs.gov/payments (Direct Pay or EFTPS, Form 1040-ES). Federal estimates are needed when you expect to owe $1,000 or more for the year. To avoid an underpayment penalty, pay at least 90% of this year's tax or 100% of last year's (110% if your income was over $150,000), in four equal parts. Your accountant can give you the four amounts. " +
+            ? "Pay federal at irs.gov/payments (Direct Pay or your IRS Online Account, Form 1040-ES) and Wisconsin at revenue.wi.gov (My Tax Account, Form 1-ES). Federal estimates are needed when you expect to owe $1,000 or more for the year; Wisconsin when $500 or more. To avoid an underpayment penalty, pay at least 90% of this year's tax or 100% of last year's (110% if your income was over $150,000), in four equal parts. EFTPS no longer takes payments from individuals. Your accountant can give you the four amounts."
+            : "Pay federal at irs.gov/payments (Direct Pay or your IRS Online Account, Form 1040-ES). Federal estimates are needed when you expect to owe $1,000 or more for the year. To avoid an underpayment penalty, pay at least 90% of this year's tax or 100% of last year's (110% if your income was over $150,000), in four equal parts. EFTPS no longer takes payments from individuals. Your accountant can give you the four amounts. " +
                 ts.check,
         ),
       );

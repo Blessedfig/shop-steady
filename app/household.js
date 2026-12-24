@@ -25,8 +25,9 @@
 
   // ---------- yearly figures (check each January; the Year-end plan's TAX table holds the tax brackets) ----------
   // Federal poverty guidelines 2026 (HHS, used Feb 1 2026 to Jan 31 2027 by Wisconsin): $15,960 for 1, +$5,680 each.
-  const FPL = {2026:{base:15960, add:5680}};
+  const FPL = {2025:{base:15650, add:5500}, 2026:{base:15960, add:5680}};
   const fpl = (n, y) => { const f = FPL[y] || FPL[2026]; return f.base + f.add * Math.max(0, n - 1); };
+  const ctcOf = y => (A.yearend ? A.yearend.T(y).ctc : +y >= 2027 ? 2300 : 2200); // child tax credit, each child
   const BADGER = {adult:1.00, kids:3.06, kidPremium:2.01, market:4.00}; // share of the poverty line
 
   const H = () => { const s = S(); const d = s.household = s.household || {};
@@ -391,9 +392,9 @@
     const myMonthly = Math.max(0, T.st.m) + T.rentals + T.otherMine, pMonthly = pTaxable / 12, married = L.married !== 'no';
     const kidsHome = d.life.kids.filter(k => k.livesWith !== 'partner').length;
     const sizeMe = 1 + (married ? 1 : 0) + kidsHome + (L.expecting ? 1 : 0), incMe = myMonthly + (married ? pMonthly : 0);
-    const lim = (n, share) => fpl(n, y) * share / 12;
+    const lim = (n, share, yr) => fpl(n, yr || y) * share / 12;
     const bc = [['You (adult)', lim(sizeMe, BADGER.adult), incMe], ['Your children (and a pregnant partner)', lim(Math.max(2, sizeMe + (married ? 0 : 1)), BADGER.kids), married ? incMe : myMonthly + pMonthly],
-      ['Marketplace help (HealthCare.gov) ends above', lim(sizeMe, BADGER.market), incMe]];
+      ['Marketplace help (HealthCare.gov) ends above', lim(sizeMe, BADGER.market, y - 1), incMe]];
     return [
       h('div',{class:'card'}, h('h2',null,'Where things stand on Dec 31'),
         h('p',{class:'small muted'},'Your filing status for the whole year is set by where things stand on December 31. A divorce that is final by Dec 31 means you are unmarried for the whole year; one that is not final means you are still married for that year.'),
@@ -411,7 +412,7 @@
         L.married === 'no' && d.partner.on ? (() => { const mfj = L.partnerSE ? taxYear(y, profit + pTaxable, other, 'mfj', allN).total : taxYear(y, profit, other + pTaxable, 'mfj', allN).total, apart = best.t + partnerAlone(pTaxable);
           return h('p',null,'If you two were married: about ' + usd(mfj) + ' together on a joint return, against about ' + usd(apart) + ' now (yours plus theirs filed alone). ' + (mfj < apart ? 'Marriage would lower income tax by about ' + usd(apart - mfj) + '.' : 'Marriage would raise income tax by about ' + usd(mfj - apart) + '.') + ' Check the benefits below too: marriage combines your incomes for BadgerCare.'); })() : null),
       h('div',{class:'card'}, h('h2',null,'Children'),
-        h('p',{class:'small muted'},'A child born any time in the year counts for the whole year. The parent the child lives with more than half the nights claims them. If the nights are exactly even, the parent with the higher income claims them (unless the other parent signs Form 8332). Each child is worth up to $2,200 off the tax bill (' + y + '), and can make you head of household.'),
+        h('p',{class:'small muted'},'A child born any time in the year counts for the whole year. The parent the child lives with more than half the nights claims them. If the nights are exactly even, the parent with the higher income claims them (unless the other parent signs Form 8332). Each child is worth up to ' + usd(ctcOf(y)) + ' off the tax bill (' + y + '), and can make you head of household.'),
         d.life.kids.map(k => h('div',{class:'row',style:'align-items:end;gap:.4rem;margin:.25rem 0'},
           h('label',{class:'f'},'Name or nickname', h('input',{value:k.name || '',style:'width:9rem',onchange:e => { k.name = e.target.value; save(); }})),
           h('label',{class:'f'},'Born or due', h('input',{type:'date',value:k.born || '',onchange:e => { k.born = e.target.value; save(); A.route(); }})),
@@ -421,7 +422,7 @@
         h('button',{class:'btn ghost',type:'button',onclick:() => { d.life.kids.push({id:uid(), name:'', born:'', livesWith:'me'}); save(); A.route(); }},'+ Add a child (or one on the way)'),
         h('ul',{class:'small'}, [y, ny].map(yr => { const ks = kidsFor(d, yr), mk = ks.filter(k => k.mine), F3 = yr === y ? F : F2;
           return h('li',null, h('b',null, String(yr) + ': '), !ks.length ? 'no child counts yet (a child due later counts from the year they are born).' :
-            mk.length ? 'you claim ' + mk.length + ' child' + (mk.length > 1 ? 'ren' : '') + ' (up to ' + usd(mk.length * 2200) + ' off your tax)' + (F3.can.includes('hoh') ? ', and you can file as head of household.' : L.payHome ? '.' : '. Paying over half the cost of your home would also let you file as head of household.') :
+            mk.length ? 'you claim ' + mk.length + ' child' + (mk.length > 1 ? 'ren' : '') + ' (up to ' + usd(mk.length * ctcOf(yr)) + ' off your tax)' + (F3.can.includes('hoh') ? ', and you can file as head of household.' : L.payHome ? '.' : '. Paying over half the cost of your home would also let you file as head of household.') :
             'the other parent claims ' + (ks.length > 1 ? 'them' : 'the child') + ', not you.'); }))),
       h('div',{class:'card'}, h('h2',null,'Benefit cliffs (Wisconsin)'),
         h('label',{class:'small'}, h('input',{type:'checkbox',checked:!!L.expecting,onchange:e => set('expecting', e.target.checked)}),' Someone in the household is pregnant'),
@@ -432,8 +433,9 @@
           h('li',null,'Married: both incomes count together. Not married: each adult\'s own income counts for their own coverage, but a child who lives with both parents counts both parents\' income.'),
           h('li',null,'Self-employment income counts as tax profit (after write-offs and depreciation). Loan principal does not lower it; retirement contributions do.'),
           h('li',null,'Pregnancy coverage in Wisconsin continues 12 months after birth, whatever the income does.'),
+          h('li',null,'Starting in 2027, many adults 19 to 64 on BadgerCare with no child under 19 at home must show 80 hours a month of work, volunteering or a work program, school at least half-time, or at least $580 of household income in a month. Some people are exempt. It starts July 1, 2027 for new applicants, and at your first renewal after September 1, 2027 if you already have it.'),
           h('li',null,'Marrying someone on BadgerCare can end their coverage if your combined income is over the limit. Check before the wedding, not after.')),
-        h('p',{class:'small muted'},'Limits use the ' + y + ' federal poverty line ($15,960 for one person, plus $5,680 for each added person; Wisconsin uses it Feb 1, 2026 to Jan 31, 2027). Household size here: ' + sizeMe + '. Confirm with Wisconsin ACCESS or your county income maintenance agency.')),
+        h('p',{class:'small muted'},'BadgerCare limits use the 2026 federal poverty line ($15,960 for one person, plus $5,680 for each added person; Wisconsin uses it Feb 1, 2026 to Jan 31, 2027). Marketplace help uses the line from the year before: for 2026 coverage, one person\'s cutoff is $62,600 for the year (higher for bigger households, and in Alaska and Hawaii). If your year ends over the cutoff, you pay back all the help you got in advance. Household size here: ' + sizeMe + '. Confirm with Wisconsin ACCESS or your county income maintenance agency.')),
       h('div',{class:'card'}, h('h2',null,'When life changes: what to do'),
         [['Getting married', ['Decide joint or separate with the numbers above before Dec 31 comes.', 'Check BadgerCare and Marketplace help for both of you first.', 'Update your W-4 or quarterly estimates for the new combined tax.', 'Name changes: Social Security first, then IRS and the bank.', 'Update beneficiaries, insurance and your business papers.']],
          ['Divorce or separation', ['Until the divorce is final, you are married for tax (joint or separate, or head of household if you lived apart the last 6 months and a child lives with you).', 'Agree in writing who claims each child; the other parent signs Form 8332 if needed.', 'Take your ex off business accounts, the LLC and insurance.', 'Child support paid is not deductible, and received is not taxable.']],

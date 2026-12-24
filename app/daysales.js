@@ -365,16 +365,21 @@
     while ([0, 6].includes(new Date(iso + 'T12:00:00').getDay())) iso = addDays(iso, 1);
     return iso;
   };
-  // The filing period that holds day t: from, to (the day after), due (last day of the next month; a weekend moves on).
+  // The day of the next month it is due: the owner's answer on Owner duties, else Wisconsin's last day. null = another
+  // state, not answered yet: the money is held to the end of that month, and no due date is shown.
+  const stDay = () =>
+    (((S().duties || {})[S().site] || {}).a || {}).salesDay || (!A.taxState || A.taxState().wi ? 'last' : null);
+  // The filing period that holds day t: from, to (the day after), due (stDay of the next month; a weekend moves on).
   function stPeriod(t, f) {
-    const y = +t.slice(0, 4),
+    const day = stDay(),
+      y = +t.slice(0, 4),
       m = +t.slice(5, 7) - 1,
       len = f === 'month' ? 1 : f === 'year' ? 12 : 3,
       sm = f === 'month' ? m : f === 'year' ? 0 : Math.floor(m / 3) * 3;
     return {
       from: isoOf(new Date(y, sm, 1)),
       to: isoOf(new Date(y, sm + len, 1)),
-      due: weekday(isoOf(new Date(y, sm + len + 1, 0))),
+      due: weekday(isoOf(day && day !== 'last' ? new Date(y, sm + len, +day) : new Date(y, sm + len + 1, 0))),
       name:
         f === 'month'
           ? new Date(y, sm, 1).toLocaleString('en-US', { month: 'long' })
@@ -393,7 +398,7 @@
     const pt = prev.due >= t ? tax(prev) : 0,
       ct = tax(cur),
       nx = pt > 0 ? prev : cur;
-    return { f, chosen: !!stFreq(), total: r2(pt + ct), amt: pt > 0 ? pt : ct, due: nx.due, name: nx.name };
+    return { f, dayKnown: !!stDay(), chosen: !!stFreq(), total: r2(pt + ct), amt: pt > 0 ? pt : ct, due: nx.due, name: nx.name };
   }
   function setAsideInto(tx) {
     tx.replaceChildren(h('p', { class: 'small muted' }, 'Adding up the tax to set aside…'));
@@ -428,7 +433,10 @@
                 state +
                 '): ' +
                 money(st.total) +
-                (st.amt > 0 ? ', ' + money(st.amt) + ' of it for ' + st.name + ' due ' + A.fmtDate(st.due) : '') +
+                (st.amt > 0 ? ', ' + money(st.amt) + ' of it for ' + st.name + (st.dayKnown ? ' due ' + A.fmtDate(st.due) : '') : '') +
+                (st.dayKnown
+                  ? ''
+                  : ". Your state sets the due date (some, like Texas, want it by the 20th): pick yours on Owner duties, under Your answers") +
                 '.',
             ),
             h(
@@ -461,7 +469,7 @@
     SSAreas.needs.push(() => {
       if (!isOwner()) return [];
       const st = salesTaxHeld();
-      if (!(st.amt > 0) || st.due > addDays(today(), 10)) return [];
+      if (!(st.amt > 0) || !st.dayKnown || st.due > addDays(today(), 10)) return [];
       return [
         {
           t: 'Sales tax: send about ' + money(st.amt) + ' to the state by ' + A.fmtDate(st.due) + ' (not your money)',

@@ -299,7 +299,7 @@ window.OPPS_CATALOG = [
       'Form 3800 with your taxes',
     ],
     hidden: [
-      'The IRS page says it covers hires who started by Dec 31, 2025: check for a renewal before counting on it.',
+      'Expired: it does not cover anyone who started work after Dec 31, 2025, and Congress had not renewed it as of December 21, 2026. Check for a renewal before counting on it.',
       'Miss the 28 days and the credit is gone.',
     ],
     contact: 'IRS / Wisconsin DWD',
@@ -309,7 +309,7 @@ window.OPPS_CATALOG = [
     id: 'us-sba-micro',
     name: 'SBA microloan (through a local lender)',
     kind: 'loan',
-    who: 'Small for-profit business',
+    who: 'Small for-profit business owned entirely by U.S. citizens or U.S. nationals (SBA rule since April 1, 2026; a green card is no longer enough)',
     amount: 'Up to $50,000',
     max: 50000,
     rate: 10,

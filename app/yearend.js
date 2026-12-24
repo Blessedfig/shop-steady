@@ -50,7 +50,7 @@
     [/Wisconsin My Tax Account/, "your state's tax website"],
     [
       /Required in Wisconsin once you have 3 or more employees, or pay \$500 or more in wages in a calendar quarter\./,
-      "Required by most states once you have employees: check your state's rules.",
+      "Many states require it from your first employee: check your state's rules.",
     ],
     [/Wisconsin child-labor/, "Your state's child-labor"],
     [/[Ff]ederal and Wisconsin/g, m => (m[0] === 'F' ? 'F' : 'f') + 'ederal and state'],
@@ -148,7 +148,65 @@
       hsa: { self: 4400, family: 8750 },
       hsaCatch: 1000,
     },
+    // 2027: IRS Rev. Proc. 2026-35 and Notice 2026-66, SSA wage base. Wisconsin's 2027 tables were not checked: T() below
+    // carries the last Wisconsin figures forward and marks them (wiYear).
+    2027: {
+      std: { single: 16600, mfj: 33200, hoh: 24925, mfs: 16600 },
+      fed: {
+        single: [
+          [12800, 0.1],
+          [52025, 0.12],
+          [109125, 0.22],
+          [208325, 0.24],
+          [264550, 0.32],
+          [661375, 0.35],
+          [Infinity, 0.37],
+        ],
+        mfj: [
+          [25600, 0.1],
+          [104050, 0.12],
+          [218250, 0.22],
+          [416650, 0.24],
+          [529100, 0.32],
+          [793650, 0.35],
+          [Infinity, 0.37],
+        ],
+        hoh: [
+          [18250, 0.1],
+          [69650, 0.12],
+          [109100, 0.22],
+          [208300, 0.24],
+          [264550, 0.32],
+          [661350, 0.35],
+          [Infinity, 0.37],
+        ],
+        mfs: [
+          [12800, 0.1],
+          [52025, 0.12],
+          [109125, 0.22],
+          [208325, 0.24],
+          [264550, 0.32],
+          [396825, 0.35],
+          [Infinity, 0.37],
+        ],
+      },
+      ssBase: 192300,
+      qbiLimit: { single: 208300, mfj: 416600, hoh: 208300, mfs: 208325 },
+      ctc: 2300,
+      ctcRefund: 1800,
+      k401: 25500,
+      k401catch: 8500,
+      dc: 75000,
+      hsa: { self: 4500, family: 9000 },
+    },
   };
+  // Anything a newer year does not list (Wisconsin tables, unchanged limits) comes from the year before.
+  Object.keys(TAX)
+    .sort()
+    .forEach((y, i, all) => {
+      TAX[y].wiYear = TAX[y].wi ? +y : TAX[all[i - 1]].wiYear;
+      if (i) TAX[y] = Object.assign({}, TAX[all[i - 1]], TAX[y]);
+    });
   const T = y =>
     TAX[y] ||
     TAX[
@@ -306,25 +364,13 @@
       k: 'kids',
       kind: 'family',
       t: 'Pay your children for real work',
-      max: () => 16100,
-      why: "Your LLC is taxed like a sole proprietorship, so wages to your own child under 18 have no Social Security or Medicare tax, and up to $16,100 (2026) is covered by the child's own standard deduction.",
+      max: c => T(c.y).std.single,
+      why: "Your LLC is taxed like a sole proprietorship, so wages to your own child under 18 have no Social Security or Medicare tax, and up to $16,100 for 2026 ($16,600 for 2027) is covered by the child's own standard deduction.",
       ret: "The money stays in the family (it can fund the child's Roth IRA). Pay only for real work at a normal rate.",
       when: 'Work done and paid in the year, through payroll, with a W-2.',
       proof:
         "Timesheets, job description, pay by check or deposit to the child's account. Wisconsin child-labor limits apply.",
       risk: 'medium',
-    },
-    {
-      k: 'augusta',
-      kind: 'family',
-      t: 'Rent your home for business meetings (Augusta rule)',
-      max: () => 14 * 600,
-      why: 'Your home can be rented to the business for up to 14 days a year. The business deducts the rent and you do not pay tax on it.',
-      ret: 'Only for real meetings (staff, planning, events) at a fair day rate for your area.',
-      when: 'Meetings held and rent paid in the year.',
-      proof:
-        'Written rental agreement, 2 or 3 local venue quotes for the rate, agendas, attendee lists, invoice and payment.',
-      risk: 'high',
     },
     {
       k: 'stock',
@@ -346,6 +392,12 @@
 
   const IDEAS = [
     [
+      'Renting your home to the business (Augusta rule)',
+      'You may see this online. It does not work for a one-owner LLC or sole proprietor taxed on Schedule C: you cannot deduct rent you pay yourself. If the business is taxed as an S-corp, a corporation or a partnership, ask your accountant.',
+      'Nothing to do on Schedule C.',
+      'high',
+    ],
+    [
       'QBI deduction (20%)',
       'Already counted above. Most small shops get 20% of profit off federal income tax. Retirement contributions and half your self-employment tax reduce it a little.',
       'Nothing to do; your accountant files Form 8995.',
@@ -359,8 +411,8 @@
     ],
     [
       'Work Opportunity Tax Credit',
-      'Up to $2,400 per new hire from certain groups (veterans, people on SNAP, long-term unemployed, and others). A credit, so it cuts tax dollar for dollar.',
-      'File Form 8850 with the Wisconsin DWD within 28 days of the hire date.',
+      'This credit ended for people who started work after December 31, 2025. Do not count on it for later hires unless Congress renews it. Hired someone from a target group (veterans, people on SNAP, long-term unemployed, and others) before then, and certified? You can still claim it, up to $2,400 each.',
+      'Ask your accountant whether to still file Form 8850 with the Wisconsin DWD within 28 days of a start date, in case it comes back.',
       'low',
     ],
     [
@@ -371,7 +423,7 @@
     ],
     [
       'Mileage',
-      'Each business mile counts at 72.5¢ (2026): bank runs, supply pickups, deliveries, events. Not home to the store.',
+      'Each business mile counts at 72.5¢ for January to June 2026 and 76¢ for July to December 2026: bank runs, supply pickups, deliveries, events. The drive from home to the store does not count, unless a home office is your main place of business.',
       'A trip log in Tax records with date, place and why.',
       'medium',
     ],
@@ -1117,7 +1169,7 @@
             'Get the Wisconsin withholding number and unemployment account (My Tax Account and DWD UI registration).',
             'New employee fills out Form I-9 (check their ID within 3 days), W-4 and Wisconsin WT-4.',
             'Report the new hire to Wisconsin within 20 days (DWD new hire reporting).',
-            "Get workers' compensation insurance before they start if you will pay $500+ in a quarter.",
+            "Get workers' compensation insurance before they start. Required in Wisconsin once you have 3 or more employees, or pay $500 or more in wages in a calendar quarter.",
             "Pay through a payroll service or the app's payroll; file Forms 941 quarterly, WT-6 deposits, and W-2s by Jan 31.",
             'Post the required federal and Wisconsin labor posters.',
           ],
@@ -1139,7 +1191,7 @@
             'Make the year-end moves you chose above by Dec 31.',
             'Count stock on Dec 31, or let the app record the Shopify value.',
             'Pay the Jan 15 estimated tax.',
-            'Send 1099-NEC forms by Jan 31 to people you paid $2,000 or more (2026 federal; Wisconsin still $600).',
+            'Send 1099-NEC forms by Jan 31 to people you paid $2,000 or more (2026 payments, federal; $2,100 for 2027 payments; Wisconsin still $600).',
             'Download the files on the Tax year screen for your accountant.',
           ],
         ],

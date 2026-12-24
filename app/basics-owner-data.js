@@ -18,7 +18,7 @@
       'The 400% line is a cliff: one dollar over it and all help stops at once, which can cost a family $10,000 or more a year. Retirement savings and the health insurance write-off lower the income that counts, legally.'],
     steps:['Write down who is in your tax household (you, a spouse if married, the kids you claim) and your expected profit this year.',
       'Open the sliders below and see which tier each person lands in, married and not married.',
-      'On HealthCare.gov, use "preview plans" with your ZIP code and ages to get the real prices (open enrollment runs Nov 1 to Jan 15).',
+      'On HealthCare.gov, use "preview plans" with your ZIP code and ages to get the real prices (open enrollment for 2027 on HealthCare.gov runs Nov 1 to Jan 31, 2027, extended this year; states with their own marketplace set their own dates).',
       'Compare plan levels with "Premium vs deductible" below before you pick: the cheapest monthly price is not always the cheapest year.',
       'Report big income changes to HealthCare.gov during the year, so April doesn\'t bring a payback.'],
     proof:['Form 1095-A from HealthCare.gov (every January)','Premium statements for every month you paid','Your profit and loss, to show the income your help was based on'],

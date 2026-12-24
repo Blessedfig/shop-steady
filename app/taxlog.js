@@ -48,6 +48,8 @@
 
   // The rate for a year comes from one place (books.js A.mileRate: the IRS table, or the owner's own rate for that year).
   const rateOf = y => (A.mileRate ? A.mileRate(y) : T().rate);
+  const rateSays = y => (A.mileRateText ? A.mileRateText(y) : rateTxt(rateOf(y)));
+  const worth = (trips, y) => (A.mileValue ? A.mileValue(trips) : trips.reduce((a, x) => a + x.mi, 0) * rateOf(y));
   // 72.5 cents shows as "72.5¢", not a rounded "$0.73" (an accountant checks the rate against the IRS notice).
   const rateTxt = r => +(r * 100).toFixed(1) + '¢';
   function T() {
@@ -837,19 +839,19 @@
           'p',
           null,
           'At ' +
-            rateTxt(rateOf(y)) +
+            rateSays(y) +
             ' a mile (' +
             (A.mileRateSays ? A.mileRateSays(y) : 'your rate') +
             ') that is about ' +
-            money(miles * rateOf(y)) +
+            money(worth(trips, y)) +
             '.',
         ),
         h(
           'p',
           { class: 'small muted' },
-          'The standard rate changes every January. Check the IRS rate for ' +
+          'The standard rate usually changes each January, and sometimes mid-year: in 2026 it is 72.5¢ through June 30 and 76¢ from July 1. Each trip here uses the rate for its date. Type a rate below only if you want your own for all of ' +
             y +
-            " and update it below. If you deduct mileage this way, you usually can't also deduct gas and repairs for that vehicle.",
+            ". If you deduct mileage this way, you usually can't also deduct gas and repairs for that vehicle.",
         ),
         isMgr()
           ? h(
@@ -859,9 +861,12 @@
                 onsubmit: e => {
                   e.preventDefault();
                   const d = new FormData(e.target);
-                  t.rate = +d.get('rate') || t.rate;
                   t.vehicle = String(d.get('veh') || '');
-                  t.rateYear = +y;
+                  // Left empty = the IRS rate for each trip's date
+                  if (+d.get('rate') > 0) {
+                    t.rate = +d.get('rate');
+                    t.rateYear = +y;
+                  } else if (+t.rateYear === +y) t.rateYear = 0;
                   A.save();
                   toast('Saved');
                   A.route();
@@ -870,8 +875,14 @@
               h(
                 'label',
                 { class: 'f' },
-                'Rate per mile ($)',
-                h('input', { type: 'number', name: 'rate', step: '0.005', min: '0', value: String(rateOf(y)) }),
+                'Your own rate per mile ($), or leave empty for the IRS rate',
+                h('input', {
+                  type: 'number',
+                  name: 'rate',
+                  step: '0.005',
+                  min: '0',
+                  value: A.mileOwn && A.mileOwn(y) ? String(A.mileOwn(y)) : '',
+                }),
               ),
               h(
                 'label',
@@ -1052,9 +1063,9 @@
           null,
           miles.toLocaleString(undefined, { maximumFractionDigits: 1 }) +
             ' business miles · about ' +
-            money(miles * rateOf(y)) +
+            money(worth(trips, y)) +
             ' at ' +
-            rateTxt(rateOf(y)) +
+            rateSays(y) +
             ' a mile',
         ),
         h('a', { href: '#/mileage' }, 'Open the mileage log'),
@@ -1242,7 +1253,7 @@
             'Mileage',
             x.date,
             x.to,
-            (x.mi * rateOf(x.date.slice(0, 4))).toFixed(2),
+            (x.mi * rateOf(x.date)).toFixed(2),
             x.mi + ' mi · ' + x.why,
             x.by,
           ]),

@@ -56,8 +56,9 @@
     const month = +(a.llcMonth || 0);
     const c = {sells:yes('sells', type === 'services' ? 'no' : 'yes'), cash:yes('cash', 'yes'), rentals:yes('rentals', rentalsGuess),
       staff:yes('staff', g.hire === 'yes' || pay.anchor ? 'yes' : 'no'), food:yes('food', g.food === 'made' || type === 'cafe' ? 'yes' : 'no'),
-      llc:entity === 'llc', owner:entity !== 'corp', llcQ:month ? Math.ceil(month / 3) : 0,
+      llc:entity === 'llc', owner:entity !== 'corp' && entity !== 'ccorp', scorp:entity === 'corp', multi:entity === 'llc' && a.owners === 'more', llcQ:month ? Math.ceil(month / 3) : 0,
       salesTax:a.salesTax || 'unsure', shopifyFiles:a.shopifyFiles || 'unsure', wi:!A.taxState || A.taxState().wi};
+    c.salesDay = a.salesDay || (c.wi ? 'last' : '');
     c.building = yes('building', c.rentals ? 'yes' : 'no') || c.rentals;
     return c;
   }
@@ -140,9 +141,11 @@
   function setupNeeded(){
     const d = ST(), c = ctx(), out = [];
     duties().forEach(x => { if ((x.ownDate || x.every === 'years') && !d.dates[x.id]) out.push({x, t:x.t, need:'date'}); });
-    if (c.llc && !c.llcQ && !d.off.llc) out.push({t:'Which month was the LLC formed? (for the annual report date)', need:'answer', q:'llcMonth'});
+    if (c.llc && c.wi !== false && !c.llcQ && !d.off.llc) out.push({t:'Which month was the LLC formed? (for the annual report date)', need:'answer', q:'llcMonth'});
     if (c.sells && c.salesTax === 'unsure' && !d.off.salestax) out.push({t:'How often do you file sales tax? Until you say, the list uses quarterly dates.', need:'answer', q:'salesTax',
-      help:'It\'s on your My Tax Account home page, or the letter that came with your seller\'s permit.'});
+      help:c.wi ? 'It\'s on your My Tax Account home page, or the letter that came with your seller\'s permit.' : 'It\'s in your state sales tax account, or the letter that came with your permit.'});
+    if (c.sells && !c.salesDay && !d.off.salestaxother) out.push({t:'What day is your sales tax due? Your state sets it. Some, like Texas, want it by the 20th.', need:'answer', q:'salesDay',
+      help:'Look it up in your state sales tax account.'});
     return out;
   }
 
@@ -298,8 +301,8 @@
     const a = ST().a, c = ctx();
     v.append(h('p',{class:'small muted'}, 'These decide which duties show and their dates. The app guesses from your other screens until you answer.'));
     DD.QUESTIONS.forEach(([k, q, opts]) => {
-      if (k === 'llcMonth' && !c.llc) return; if ((k === 'salesTax' || k === 'shopifyFiles') && !c.sells) return;
-      const cur = a[k] != null ? a[k] : k === 'sells' ? (c.sells ? 'yes' : 'no') : k === 'rentals' ? (c.rentals ? 'yes' : 'no') : k === 'staff' ? (c.staff ? 'yes' : 'no') : k === 'building' ? (c.building ? 'yes' : 'no') : k === 'food' ? (c.food ? 'yes' : 'no') : k === 'cash' ? (c.cash ? 'yes' : 'no') : k === 'entity' ? (c.llc ? 'llc' : c.owner ? 'sole' : 'corp') : k === 'salesTax' ? c.salesTax : k === 'shopifyFiles' ? c.shopifyFiles : '';
+      if (k === 'llcMonth' && (!c.llc || c.wi === false)) return; if (k === 'owners' && !c.llc) return; if ((k === 'salesTax' || k === 'salesDay' || k === 'shopifyFiles') && !c.sells) return;
+      const cur = a[k] != null ? a[k] : k === 'sells' ? (c.sells ? 'yes' : 'no') : k === 'rentals' ? (c.rentals ? 'yes' : 'no') : k === 'staff' ? (c.staff ? 'yes' : 'no') : k === 'building' ? (c.building ? 'yes' : 'no') : k === 'food' ? (c.food ? 'yes' : 'no') : k === 'cash' ? (c.cash ? 'yes' : 'no') : k === 'entity' ? (c.llc ? 'llc' : c.owner ? 'sole' : 'corp') : k === 'owners' ? 'one' : k === 'salesDay' ? c.salesDay : k === 'salesTax' ? c.salesTax : k === 'shopifyFiles' ? c.shopifyFiles : '';
       v.append(h('div',{class:'card dtq'}, h('b',null, q), h('div',{class:'seg',role:'group','aria-label':q}, opts.map(([val, l]) =>
         h('button',{type:'button','aria-pressed':String(String(cur) === String(val)),onclick:() => { a[k] = val; A.save(); A.route(); }}, l)))));
     });
