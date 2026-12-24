@@ -84,9 +84,9 @@
   A.noReceipt = () => { const mine = A.storeRules && A.storeRules().find(x => x.sid === 'returns'), lim = AW().lim.refund;
     return {rule:mine ? mine.rule : 'No receipt means store credit, not cash.', starter:!mine,
       steps:['Look for the sale under their name or the date (Customer pickup, or Orders on the register). Found it? Then it is a return with a receipt.',
-        'Not found: store credit at today\'s price'+(+lim ? ', up to '+fmtLim('refund', lim)+' on your own' : '')+'. Say kindly: "I can do store credit for it today."',
+        'Not found: store credit at today\'s price'+(+lim ? ', up to '+fmtLim('refund', lim)+' on your own (the limit the owner set)' : '')+'. Say kindly: "I can do store credit for it today."',
         (+lim ? 'Over '+fmtLim('refund', lim)+', or they want cash: ' : 'They want cash: ')+'don\'t give it yet. Tap I need the owner.'],
-      go:() => { retPre = {q:{here:null, cond:null, when:null, rec:'no', paid:null}, at:Date.now()}; lastParam = ''; location.hash = '#/away/refund'; A.route(); }}; };
+      go:Object.assign(() => { retPre = {q:{here:null, cond:null, when:null, rec:'no', paid:null}, at:Date.now()}; lastParam = ''; location.hash = '#/away/refund'; A.route(); }, {href:'#/away/refund'})}; };
 
   // A return asks about the real case first: condition, how long ago, receipt (round 4 bots: the refund answer only
   // checked the dollar limit and said "Yes" to a read paperback with no receipt). Uses the store's returns rule, or the
@@ -178,11 +178,16 @@
       { const e = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]); if (e && !e.undone && (Date.now() - Date.parse(e.at) < 2 * 36e5 || (e.ok === false && !e.sent && String(e.at).slice(0, 10) === new Date().toISOString().slice(0, 10)))) showRes(e); }
       box.append(h('p',null, L ? 'Up to '+fmtLim(key, L)+' is yours to decide. The owner set this so you don\'t have to wait.' : 'The owner hasn\'t set a limit for this, so it needs a yes from them or '+inCharge()+'.'),
         h('div',{class:'grid g2'}, h('label',{class:'f'}, key === 'discount' ? 'How much off (%)' : 'How much', amt), h('label',{class:'f'},'Note', note)),
-        h('button',{class:'btn',type:'button',onclick:e => { const v = +amt.value || 0; if (!v) return toast('Enter the amount');
+        h('button',{class:'btn',type:'button',onclick:e => { let v = +amt.value || 0;
+          // zv300 #5 empties the boxes after each log, so a second tap lands on an empty box: the case just written
+          // down (same person, 10 minutes) is the one it repeats, and the round 34 guard below still catches it
+          const last = !v && !note.value.trim() && lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id] && x.by === A.me() && !x.undone && x.amt && Date.now() - Date.parse(x.at) < 10 * 6e4);
+          if (last) v = last.amt;
+          if (!v) return toast('Enter the amount');
           // Round 34 (zv167, council r73): a second tap after the page grew recorded the same decision twice.
           // Round 36 (zv178, council r77): the guard lived in memory, so after a reload the same $20 went on the list twice.
           // It now reads the saved list: same situation, person and amount, same note (or, with no note, same answer), 10 minutes.
-          const nt = note.value.trim(), prev = HB().awayLog.find(x => x.sit === id && x.by === A.me() && !x.undone && x.amt === v && Date.now() - Date.parse(x.at) < 10 * 6e4 && (nt || x.note ? (x.note || '') === nt : (x.how || null) === (rh.v || null)));
+          const nt = last ? last.note || '' : note.value.trim(), prev = last || HB().awayLog.find(x => x.sit === id && x.by === A.me() && !x.undone && x.amt === v && Date.now() - Date.parse(x.at) < 10 * 6e4 && (nt || x.note ? (x.note || '') === nt : (x.how || null) === (rh.v || null)));
           const rec = again => { const entry = log(Object.assign({amt:v, note:nt, ok:v <= L, lim:L, how:rh.v || null, paid:rh.paid || null}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); if (entry.how !== 'elsewhere'){ amt.value = ''; note.value = ''; } }; // zv300 #5: the next case starts empty
           if (prev){ lastRes[id] = prev.id; showRes(prev);
             return A.undoToast('This '+fmtLim(key, v)+' was already recorded at '+hm(prev.at)+', so it wasn\'t added twice. A second one (another item)?', () => rec(true), 12000, 'Record it again'); }

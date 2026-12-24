@@ -267,7 +267,10 @@
     const row = h('div',{class:'junerow'}, m.as ? faceOf(m.as) : null, h('div',{class:'junebody'}, m.as ? h('span',{class:'junewho'}, nameOf(m.as)) : null, b));
     const body = row.lastChild;
     (m.list || []).forEach(x => body.append(h('div',{class:'junehit'}, h('b',null,x.t), x.body ? h('span',{class:'small'}, x.body) : null, x.href ? h('a',{class:'btn ghost sm',href:x.href}, x.label || 'Go') : null)));
-    if (m.acts && m.acts.length) body.append(h('div',{class:'row'}, m.acts.map(([label, act, cls], i) => typeof act === 'function'
+    if (m.acts && m.acts.length) body.append(h('div',{class:'row'}, m.acts.map(([label, act, cls], i) => typeof act === 'function' && act.href
+      // a link that also sets something up first (Wave 6 no-receipt: the return questions with "No receipt" picked)
+      ? h('a',{class:'btn sm'+(i ? ' ghost' : '')+(cls ? ' '+cls : ''),href:act.href,onclick:e => { e.preventDefault(); act(); }}, label)
+      : typeof act === 'function'
       ? h('button',{class:'btn sm'+(i ? ' quiet' : ''),type:'button',onclick:act}, label)
       : act && act.say ? h('button',{class:'btn ghost sm',type:'button',onclick:() => m.say && m.say(act.say)}, label)
       : h('a',{class:'btn sm'+(i ? ' ghost' : '')+(cls ? ' '+cls : ''),href:act}, label))));

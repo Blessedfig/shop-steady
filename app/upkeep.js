@@ -101,7 +101,8 @@
     const hist = (x.hist || {})[t.id] || [];
     if (hist.length > 1) d.append(h('p', {class:'small muted'}, 'Before: ' + hist.slice(1).map(e => fmt(e.d)).join(', ')));
     // Wave 6 (zv304, council B14): on the store tablet a Front desk tap-in can't change or drop a safety check
-    if (isMgr() && t.area === 'safety' && !tabMgr()) d.append(h('p', {class:'small muted up-locked'}, '🔒 How often and "We don\'t have this" on a safety check need a manager. ', h('a', {href:'#/kiosk'}, 'Tap in with a PIN')));
+    // a tap-in lowers S.tier to that person's level (shell.js tapSync); the tablet's own level is kept in S.ownTier
+    if ((isMgr() || (RANK[S().ownTier] || 1) >= 3) && t.area === 'safety' && !tabMgr()) d.append(h('p', {class:'small muted up-locked'}, '🔒 How often and "We don\'t have this" on a safety check need a manager. ', h('a', {href:'#/kiosk'}, 'Tap in with a PIN')));
     else if (isMgr()){
       const opts = [1, 3, 7, 14, 30, 90, 182, 365];
       const sel = h('select', {'aria-label':'How often: ' + t.t}, h('option', {value:''}, 'Suggested: ' + U.everyLabel(t.every)),
