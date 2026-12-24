@@ -80,7 +80,7 @@
   const PUSH_KINDS = [['pickup','A special order is on the hold shelf',LEAD],['reports','A checklist step reported not done',MGR],['team','A new team post',MGR],['ownerq','Someone needs the owner',MGR]];
   const pushOk = () => !A.demo && A.sb && 'serviceWorker' in navigator && 'PushManager' in window;
   // Called where the thing happens. Fire and forget: an alert that can't go out never blocks the work.
-  A.pushOut = (kind, title, body, href) => { if (!A.demo && A.sb) A.sb.functions.invoke('push-send', {body:{action:'send', kind, title, body, href}}).catch(() => {}); };
+  A.pushOut = (kind, title, body, href, to) => { if (!A.demo && A.sb) A.sb.functions.invoke('push-send', {body:{action:'send', kind, title, body, href, to}}).catch(() => {}); };
   const b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
   const enc = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   async function pushSub(){ const reg = await navigator.serviceWorker.ready; return reg.pushManager.getSubscription(); }

@@ -5,7 +5,8 @@
 //                     person whose level gets that kind and who turned it on gets it. Who gets what:
 //                       pickup  (a special order is on the hold shelf)  shift lead and up
 //                       reports (a checklist step reported not done)    manager and owner
-//                       team    (a new team post)                       manager and owner
+//                       team    (a new team post)                       manager and owner; with to:"owner", the
+//                                                                       owner alone (a post meant only for them)
 // Only signed-in people on the staff list can call it. Text is cut short and never includes customer details
 // beyond what the caller sends (the app sends a book title, not a customer's name).
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -59,7 +60,7 @@ Deno.serve(async (req) => {
     tag: kind,
   });
   const { data: people } = await admin.from("desk_members").select("email, role");
-  const ok = new Set((people ?? []).filter((p) => (RANK[p.role] ?? 1) >= MIN[kind] && p.email !== me).map((p) => p.email));
+  const ok = new Set((people ?? []).filter((p) => (RANK[p.role] ?? 1) >= (body.to === "owner" ? 4 : MIN[kind]) && p.email !== me).map((p) => p.email));
   const { data: subs } = await admin.from("push_subs").select("id, email, endpoint, p256dh, auth, kinds").contains("kinds", [kind]);
   webpush.setVapidDetails(Deno.env.get("PUSH_CONTACT") ?? "mailto:alerts@example.com", keys.public_key, keys.private_key);
   let sent = 0;

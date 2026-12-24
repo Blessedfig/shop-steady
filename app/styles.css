@@ -1381,3 +1381,11 @@ main{padding-bottom:max(7rem,calc(max(16px,env(safe-area-inset-bottom)) + 56px +
   body:not(.simple):not(.kiosk) main{padding-bottom:calc(76px + env(safe-area-inset-bottom) + 56px + 40px)}
   body.simple main,body.kiosk main{padding-bottom:calc(max(16px,env(safe-area-inset-bottom)) + 56px + 40px)}
 }
+
+/* Team voice: hearing people out (heard.js) */
+.heardsaid{margin:.4rem 0;padding:.6rem .9rem;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.heardrule,.heardweigh,.heardanswer{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:.6rem .85rem}
+.heardweigh p,.heardweigh ul,.heardanswer p,.heardrule p{margin:.2rem 0}
+.heardtext{white-space:pre-wrap;overflow-wrap:anywhere}
+.item.heardserious{border-color:var(--red)}
+.item>.chip{justify-self:start}
