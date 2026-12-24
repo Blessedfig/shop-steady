@@ -114,7 +114,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await clearToasts(); await shot('drawer-w3-missing-days');
   const d1 = page.locator('main .missday[data-day="2026-12-22"]');
   await d1.locator('summary:text-is("Add a late count")').click();
-  await d1.locator('input[type=number]').fill('362.50'); await d1.locator('input[type=text]').first().fill('counted the deposit envelope in the safe');
+  await d1.locator('input[aria-label="Cash counted ($)"]').fill('362.50'); await d1.locator('input[type=text]').first().fill('counted the deposit envelope in the safe');
   await d1.locator('button:text-is("Add the late count")').click(); await page.waitForTimeout(300);
   const d2 = page.locator('main .missday[data-day="2026-12-21"]');
   await d2.locator('summary:text-is("Give a reason")').click();

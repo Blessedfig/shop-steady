@@ -103,14 +103,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/drawerlog');
   const d1 = page.locator('main .missday[data-day="2026-12-22"]');
   await openD(d1, 'Add a late count');
-  await d1.locator('input[type=number]').fill('1755'); await d1.locator('input[type=text]').first().fill('counted the envelope');
+  await d1.locator('input[aria-label="Cash counted ($)"]').fill('1755'); await d1.locator('input[type=text]').first().fill('counted the envelope');
   await d1.locator('button:text-is("Add the late count")').click(); await page.waitForTimeout(300);
   const ask = d1.locator('.oddask');
   ok(await ask.locator('button', { hasText: 'Let me retype' }).count() === 1 && await ask.locator('button', { hasText: /^Yes, / }).count() <= 1, 'the far-off check offers "Let me retype" next to one guess');
   await clearToasts(); await shot('drawer-w6-retype');
   await ask.locator('button', { hasText: 'Let me retype' }).click(); await page.waitForTimeout(200);
   const after = await page.evaluate(() => { const S = SSApp.state(); return { saved: !!(S.till.sites[S.site].missFix || {})['2026-12-22'] }; });
-  ok(!after.saved && await d1.locator('.oddask').count() === 0 && await d1.locator('input[type=number]').inputValue() === '', 'retype: nothing saved, the box is empty to type again');
+  ok(!after.saved && await d1.locator('.oddask').count() === 0 && await d1.locator('input[aria-label="Cash counted ($)"]').inputValue() === '', 'retype: nothing saved, the box is empty to type again');
 
   // ---------- 5. closing list: tonight's safety check, and who may do it ----------
   await page.evaluate(() => { const S = SSApp.state(); S.upkeep = S.upkeep || {}; const x = S.upkeep[S.site] = S.upkeep[S.site] || {}; x.done = x.done || {}; x.off = {};

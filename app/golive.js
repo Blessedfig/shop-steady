@@ -61,7 +61,10 @@
       {id:'you', t:'Put yourself on the team with a PIN', done:ownerOnTeam(), body:youBody},
     ];
   }
-  const left = st => steps(st).filter(x => x.done !== true).length;
+  // Wave 9 (zv324 #3): GitHub, Supabase and key steps are for a tech helper. The app has no "tech helper" mark,
+  // so those steps sit in a "For your tech helper" fold, and Today counts only the steps an owner can do.
+  const tech = x => OUR_STEPS.includes(x.id);
+  const left = st => steps(st).filter(x => !tech(x) && x.done !== true).length;
 
   // ---------- the step bodies: only the clicks, in order ----------
   const ol = items => h('ol',{class:'small golist'}, items.map(x => h('li',null,x)));
@@ -113,24 +116,31 @@
     v.append(box);
     const draw = st => {
       box.replaceChildren();
-      const list = steps(st), n = list.filter(x => x.done !== true).length;
+      const list = steps(st).filter(x => !tech(x)), techList = steps(st).filter(tech), n = list.filter(x => x.done !== true).length;
+      const techLeft = techList.filter(x => x.done !== true).length;
       if (st.sample) box.append(h('p',{class:'small muted'},'Sample: in your store this screen checks the real database and keys.'));
       box.append(h('div',{class:'card'+(n ? '' : ' ok')},
-        h('h2',null, n ? n+' step'+(n > 1 ? 's' : '')+' left' : 'All set. Updates go live by themselves.'),
+        h('h2',null, n ? n+' step'+(n > 1 ? 's' : '')+' left for you' : 'All set for you.'),
+        !n && techLeft ? h('p',{class:'small'},'Your tech helper still has '+techLeft+' step'+(techLeft > 1 ? 's' : '')+' (below). The store works without them.') : null,
         ours() ? h('p',{class:'small'}, 'The database, updates and AI are already set up for you. You need no account for any of them.') : null,
         st.db && st.db.applied_at ? h('p',{class:'small muted'},'Database last updated '+A.fmtTime(st.db.applied_at)+'.') : null,
         h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true; e.target.textContent = 'Checking…'; draw(await load(true)); }},'Check again'))));
       let open = false;
-      list.forEach((x, i) => {
+      const stepCard = (x, i) => {
         const mark = x.done === true ? '✅' : x.done === null ? '⏳' : '⬜';
         const first = x.done === false && !open; if (first) open = true;
         const d = h('details',{class:'card gostep', open:first || null},
           h('summary',null, h('span',{'aria-hidden':'true'}, mark+' '), h('b',null,(i+1)+'. '+x.t),
             h('span',{class:'sr'}, x.done === true ? ' (done)' : x.done === null ? ' (can\'t check yet)' : ' (to do)')));
         if (x.done === true) d.append(h('p',{class:'small muted'},'Done.'));
-        else { if (x.done === null) d.append(h('p',{class:'small muted'},ours() ? 'We can\'t check this one right now.' : 'This one can be checked once step 1 is done.')); d.append(x.body()); }
-        box.append(d);
-      });
+        else { if (x.done === null) d.append(h('p',{class:'small muted'},ours() ? 'We can\'t check this one right now.' : 'This one can be checked once your tech helper\'s first step is done.')); d.append(x.body()); }
+        return d;
+      };
+      list.forEach((x, i) => box.append(stepCard(x, i)));
+      if (techList.length) { open = true; // never open a tech step by itself
+        box.append(h('details',{class:'card techfold'}, h('summary',null, h('b',null,'For your tech helper'),
+          h('span',{class:'small muted'},' · '+(techLeft ? techLeft+' of '+techList.length+' left' : 'all done')+'. GitHub, Supabase and keys. You can skip these.')),
+          ...techList.map(stepCard))); }
       const extras = st.fn && st.fn.keys || {};
       box.append(h('details',{class:'card'}, h('summary',null, h('b',null,'Optional, any time')),
         h('ul',{class:'small'},
@@ -147,7 +157,7 @@
     const slot = h('div'); v.append(slot);
     load().then(st => { const n = left(st); if (!n) return;
       slot.append(h('div',{class:'card qsstart'}, h('h2',null,'Finish setup: '+n+' step'+(n > 1 ? 's' : '')+' left'),
-        h('p',null,'A few one-time clicks, then updates go live by themselves.'),
+        h('p',null,'A few one-time steps only you can do.'),
         h('div',{class:'row'}, h('a',{class:'btn',href:'#/golive'},'Show me')))); }, () => {});
   };
   A.golive = {load, steps, DB_VERSION};

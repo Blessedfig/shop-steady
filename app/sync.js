@@ -487,15 +487,15 @@
     +'1. Open this link: '+appUrl()+'\n2. Type this email: '+email+'\n3. Tap "Email me a sign-in code" and type the code from your email.\nSave the link on your home screen.';
   function inviteTrouble(email, name, retry, onDone){
     const card = h('section',{class:'card soft invitetrouble',role:'alert','aria-label':'Invite did not go out'},
-      h('h2',null,'The invite email did not go out'),
-      h('p',null, email+' is added, but the app could not send them the email. Nothing is lost.'),
-      h('ol',{class:'small'}, h('li',null,'Tap Try again.'), h('li',null,'Still stuck? Tap "Copy a message to send them" and text or email it yourself.')),
+      // Wave 9 (zv325 #8, zv330 #3): one plain line and the copy button first; server words only in the tech helper fold.
+      h('h2',null,'The invite email didn\'t go out'),
+      h('p',null,'Copy the invite link and send it yourself. ', h('span',{class:'small muted'}, email+' is added. Nothing is lost.')),
       h('div',{class:'row'},
-        h('button',{class:'btn sm',type:'button',onclick:async e => { e.target.disabled = true; const r = await (retry ? retry() : sendInvite(email)); e.target.disabled = false;
-          if (r && r.ok){ card.remove(); if (kept && kept.el === card) kept = null; toast(r.existed ? 'They already have a login and can sign in now.' : 'Invite sent to '+email); } else toast('It still did not go out. Copy the message below and send it yourself.'); }},'Try again'),
-        h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy(inviteText(email, name), e.target)},'Copy a message to send them'),
+        h('button',{class:'btn sm',type:'button',onclick:e => A.copy(inviteText(email, name), e.target)},'Copy the invite link'),
+        h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true; const r = await (retry ? retry() : sendInvite(email)); e.target.disabled = false;
+          if (r && r.ok){ card.remove(); if (kept && kept.el === card) kept = null; toast(r.existed ? 'They already have a login and can sign in now.' : 'Invite sent to '+email); } else toast('It still didn\'t go out. Copy the invite link and send it yourself.'); }},'Try the email again'),
         h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (kept && kept.el === card) kept = null; card.remove(); if (onDone) onDone(); }}, onDone ? 'Go on' : 'Close')),
-      h('details',{class:'small muted'}, h('summary',null,'For whoever set up the app'),
+      h('details',{class:'small muted techfold'}, h('summary',null,'For your tech helper'),
         h('p',null,'The invite-member function did not answer. Check it is deployed, or invite the address under Authentication > Users. ', A.SUPA ? h('a',{href:A.SUPA.users(),target:'_blank',rel:'noopener'},'Open Users') : null)));
     return card;
   }

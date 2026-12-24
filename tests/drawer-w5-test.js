@@ -51,7 +51,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 1a. a late count far off asks first ----------
   const d1 = page.locator('main .missday[data-day="2026-12-22"]');
   await openD(d1, 'Add a late count');
-  await d1.locator('input[type=number]').fill('21250'); await d1.locator('input[type=text]').first().fill('counted the deposit envelope');
+  await d1.locator('input[aria-label="Cash counted ($)"]').fill('21250'); await d1.locator('input[type=text]').first().fill('counted the deposit envelope');
   await d1.locator('button:text-is("Add the late count")').click(); await page.waitForTimeout(300);
   const ask = d1.locator('.oddask');
   ok(await ask.count() === 1 && /Did you mean \$212\.50\?/.test(await ask.innerText()), 'asks "Did you mean $212.50?": ' + (await ask.innerText().catch(() => '')).replace(/\s+/g, ' '));
@@ -64,7 +64,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/drawerlog');
   const d2 = page.locator('main .missday[data-day="2026-12-21"]');
   await openD(d2, 'Add a late count');
-  await d2.locator('input[type=number]').fill('21250'); await d2.locator('input[type=text]').first().fill('envelope in the safe');
+  await d2.locator('input[aria-label="Cash counted ($)"]').fill('21250'); await d2.locator('input[type=text]').first().fill('envelope in the safe');
   await d2.locator('button:text-is("Add the late count")').click(); await page.waitForTimeout(300);
   await d2.locator('.oddask button', { hasText: 'is right' }).click(); await page.waitForTimeout(300);
   mf = await missFix();

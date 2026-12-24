@@ -66,6 +66,7 @@
     };
     const t = s.tax;
     ['trips', 'writeoffs', 'notes', 'places'].forEach(k => (t[k] = t[k] || []));
+    t.office = t.office || { sqft: 0, method: 'simplified' }; // wave 9: a saved opening day alone made tax {opened}
     s.writeoffs = s.writeoffs || [];
     if (t.writeoffs.length) {
       s.writeoffs.push(...t.writeoffs);
@@ -716,18 +717,21 @@
     box.append(bar, body);
     return box;
   }
-  // Store mode (shifts.js) shows this under the checklist.
+  // Store mode (shifts.js) shows this under the checklist. Wave 9 (zv327 #5): not for Front desk, where it read as
+  // money work a new clerk might break at close (null: nothing to show).
   A.quickLog = () =>
-    h(
-      'details',
-      { class: 'card' },
-      h(
-        'summary',
-        null,
-        h('b', null, canWriteOff() ? 'Log a trip, receipt or write-off' : 'Log a receipt or note for the books'),
-      ),
-      forms(() => A.route()),
-    );
+    !['lead', 'manager', 'owner'].includes(actorTier())
+      ? null
+      : h(
+          'details',
+          { class: 'card' },
+          h(
+            'summary',
+            null,
+            h('b', null, canWriteOff() ? 'Log a trip, receipt or write-off' : 'Log a receipt or note for the books'),
+          ),
+          forms(() => A.route()),
+        );
 
   // ---------- screens ----------
   function logView(v) {

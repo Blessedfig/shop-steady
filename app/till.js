@@ -1517,25 +1517,34 @@
             // Wave 6 (zv300, council A6): Shopify's figure only nets refunds on the orders in this window. A return is
             // almost always for an older sale, so a cash refund logged in Need a decision? stays in its own box.
             if (!typed.has(refunds) && !crFilled && refunds.value.trim() === '') refunds.value = '0';
-            const mine = !isNaN(amt(sales)) && Math.abs(amt(sales) - posCash) > 0.009;
-            fromPos.textContent =
-              (sales.value.trim() === ''
-                ? 'The register (Shopify POS) says '
-                : mine
-                  ? 'You typed ' + money(amt(sales)) + '; the register (Shopify POS) says '
-                  : typed.has(sales)
-                    ? 'The register (Shopify POS) agrees: '
-                    : 'Filled from Shopify POS: ') +
-              money(+x.cash || 0) +
-              ' cash on ' +
-              (x.orders || 0) +
-              ' order' +
-              (x.orders === 1 ? '' : 's') +
-              (o.closingIn ? ' today' : ' since ' + A.fmtTime(o.inAt)) +
-              ', after change. Refunds for older sales are not in it. Check it matches the register, then count.' +
-              (x.synced_to && Date.now() - new Date(x.synced_to) > 15 * 60000
-                ? ' (Last synced ' + A.fmtTime(x.synced_to) + ', so the newest sales may be missing.)'
-                : '');
+            // Wave 9 (zv327 #3, council r126): worked out again as the box changes, so it never says "agrees" when
+            // the typed cash differs; a difference shows in warning colour.
+            const say = () => {
+              const mine = !isNaN(amt(sales)) && Math.abs(amt(sales) - posCash) > 0.009;
+              fromPos.className = mine ? 'small msg warn' : 'small muted';
+              fromPos.textContent =
+                (sales.value.trim() === ''
+                  ? 'The register (Shopify POS) says '
+                  : mine
+                    ? 'You typed ' + money(amt(sales)) + '; the register (Shopify POS) says '
+                    : typed.has(sales) && !isNaN(amt(sales))
+                      ? 'The register (Shopify POS) agrees: '
+                      : typed.has(sales)
+                        ? 'The register (Shopify POS) says '
+                        : 'Filled from Shopify POS: ') +
+                money(+x.cash || 0) +
+                ' cash on ' +
+                (x.orders || 0) +
+                ' order' +
+                (x.orders === 1 ? '' : 's') +
+                (o.closingIn ? ' today' : ' since ' + A.fmtTime(o.inAt)) +
+                ', after change. Refunds for older sales are not in it. Check it matches the register, then count.' +
+                (x.synced_to && Date.now() - new Date(x.synced_to) > 15 * 60000
+                  ? ' (Last synced ' + A.fmtTime(x.synced_to) + ', so the newest sales may be missing.)'
+                  : '');
+            };
+            say();
+            sales.addEventListener('input', say);
           })
           .catch(() => {});
       outCard.append(
@@ -2456,6 +2465,19 @@
       ),
     );
   };
+  // Wave 9 (zv327 #2, council r126): an untrained closer met "Cash training first" at the drawer, mid-close. At clock-in
+  // for a closing shift (or after 3 PM) the clock card says it now, in one line with one link. Only while someone else
+  // has the drawer: with no drawer open, the "Running the register?" card (tillCard) and tillNext already say it.
+  A.tillTrainFirst = (who, tier) => {
+    const o = A.drawerOn() && openSession();
+    if (!o || isWho(o.who, who, true) || MGR.includes(tier) || trained(who)) return null;
+    return h(
+      'p',
+      { class: 'tillnext traincloser', role: 'status' },
+      h('b', null, 'You may count the drawer at close. '),
+      h('a', { href: '#/cashtrain' }, 'Take the cash training now (about 5 minutes) ›'),
+    );
+  };
   // Wave 3 (zv274): clocked out with the drawer still counted in: the clock card says so until it is counted out.
   A.tillStillOpen = who => {
     if (!A.drawerOn()) return null;
@@ -2717,11 +2739,17 @@
   }
   // The cash a late-counted day should have held: the float plus that day's cash sales, if someone typed them on
   // Today's sales. Not known without them: say so instead of guessing.
-  function lateWant(d, amt) {
+  // Wave 9 (zv325 #5): the late count form asks for them too (f.cash, f.start), and those win when typed.
+  const dayCash = d => {
     const x = A.daySales && A.daySales.typed(d, A.addDays(d, 1), S().site).find(e => e.cash != null);
-    if (!x) return {};
-    const want = r2((T().float || 0) + +x.cash);
-    return { want, cash: +x.cash, diff: r2(amt - want) };
+    return x ? +x.cash : null;
+  };
+  function lateWant(d, amt, f) {
+    const cash = f && f.cash != null ? +f.cash : dayCash(d);
+    if (cash == null) return {};
+    const start = f && f.start != null ? +f.start : T().float || 0,
+      want = r2(start + cash);
+    return { want, cash, start, diff: r2(amt - want) };
   }
   function lateItem(f, allow) {
     return h(
@@ -2747,13 +2775,7 @@
           ' · added ' +
           A.fmtTime(f.at) +
           (f.want != null
-            ? ' · should be ' +
-              money(f.want) +
-              ' (float ' +
-              money(T().float || 0) +
-              ' + cash sales ' +
-              money(f.cash) +
-              ')'
+            ? ' · should be ' + money(f.want) + ' (start ' + money(f.start) + ' + cash sales ' + money(f.cash) + ')'
             : ''),
       ),
       f.want != null
@@ -2904,7 +2926,7 @@
         .flatMap(d =>
           fixesFor(d)
             .filter(f => f.kind === 'late')
-            .map(f => Object.assign({ d, src: f }, f, lateWant(d, f.amt))),
+            .map(f => Object.assign({ d, src: f }, f, lateWant(d, f.amt, f))),
         ),
       // The picker lists everyone who counted and the team here, so "Pick a person" has people to pick.
       people = [
@@ -3239,6 +3261,19 @@
         inputmode: 'decimal',
         'aria-label': 'Cash counted ($)',
       }),
+      // Wave 9 (zv325 #5): that day's cash sales and starting cash, so over or short can be shown
+      num = (label, ph) =>
+        h('input', {
+          type: 'number',
+          step: '0.01',
+          min: '0',
+          inputmode: 'decimal',
+          'aria-label': label,
+          placeholder: ph == null ? '' : String(ph),
+        }),
+      known = dayCash(d),
+      cash = num("That day's cash sales ($)", known),
+      start = num('Cash in the drawer at the start ($)', T().float || 0),
       why = h('input', {
         type: 'text',
         maxlength: '140',
@@ -3264,15 +3299,22 @@
               why.focus();
               return toast(kind === 'late' ? 'Say in a few words what you counted.' : 'Say why in a few words.');
             }
+            const cs = cash.value.trim() === '' ? null : r2(+cash.value),
+              sv = start.value.trim() === '' ? null : r2(+start.value);
+            if (kind === 'late' && ((cs != null && !(cs >= 0)) || (sv != null && !(sv >= 0))))
+              return toast('Type just the number, like 86.50');
+            const more = Object.assign({}, cs != null ? { cash: cs } : {}, sv != null ? { start: sv } : {});
             const go = n => {
               addMissFix(
                 d,
-                kind === 'late' ? { kind, amt: n, why: why.value.trim() } : { kind, why: why.value.trim() },
+                kind === 'late'
+                  ? Object.assign({ kind, amt: n, why: why.value.trim() }, more)
+                  : { kind, why: why.value.trim() },
               );
               toast('Added for ' + dayName(d) + ', with your name and the time. It is off the Today list now.');
               A.route();
             };
-            if (kind !== 'late' || !askOdd(e.target, amt, v, (lateWant(d, v) || {}).want, go)) go(v);
+            if (kind !== 'late' || !askOdd(e.target, amt, v, (lateWant(d, v, more) || {}).want, go)) go(v);
           },
         },
         kind === 'late'
@@ -3280,8 +3322,29 @@
               h('ol', { class: 'small' }, [
                 h('li', null, 'Count the cash from that day (the drawer or its envelope).'),
                 h('li', null, 'Type the total and where you counted it.'),
+                h('li', null, "Type that day's cash sales from the register, so the app can show over or short."),
               ]),
               h('label', { class: 'f' }, 'Cash counted ($)', amt),
+              h(
+                'label',
+                { class: 'f' },
+                "That day's cash sales ($)",
+                cash,
+                h(
+                  'span',
+                  { class: 'small muted' },
+                  known != null
+                    ? 'Empty: uses ' + money(known) + " from Today's sales."
+                    : 'Optional. Without it, over or short is not known.',
+                ),
+              ),
+              h(
+                'label',
+                { class: 'f' },
+                'Cash in the drawer at the start ($)',
+                start,
+                h('span', { class: 'small muted' }, 'Empty: uses the float, ' + money(T().float || 0) + '.'),
+              ),
             ]
           : null,
         h('label', { class: 'f' }, kind === 'late' ? 'What you counted' : 'Why there was no count', why),
@@ -3537,7 +3600,7 @@
       const st = T(),
         n = Object.keys(st.missFix || {}).filter(d =>
           fixesFor(d).some(f => {
-            const w = f.kind === 'late' && !f.reviewed && lateWant(d, f.amt);
+            const w = f.kind === 'late' && !f.reviewed && lateWant(d, f.amt, f);
             return w && w.diff != null && Math.abs(w.diff) > st.allow;
           }),
         ).length;

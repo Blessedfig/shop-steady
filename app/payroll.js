@@ -416,7 +416,7 @@
               null,
               h('b', null, 'Below minimum wage: '),
               low.map(x => x.n + ' at ' + money(x.rate) + '/h').join(', ') +
-                '. The federal and Wisconsin minimum is ' +
+                (A.taxState().wi ? '. The federal and Wisconsin minimum is ' : '. The federal minimum is ') +
                 money(RATES.minWage) +
                 ' an hour. Many states and some cities set a higher one: check yours. Change pay on the Team screen.',
             ),
@@ -540,7 +540,13 @@
       h(
         'p',
         { class: 'small muted' },
-        "Overtime here is 1.5 times the rate after 40 hours in a Sunday to Saturday workweek, the federal and Wisconsin rule. Some states, such as California, also owe overtime by the day: if yours does, this pay run is too low, so have your payroll service work out overtime. Breaks under 30 minutes are paid. Take-home pay is gross pay minus federal and Wisconsin income tax (from each person's W-4 and WT-4), 7.65% Social Security and Medicare, and any deductions. " +
+        'Overtime here is 1.5 times the rate after 40 hours in a Sunday to Saturday workweek, the ' +
+          (A.taxState().wi ? 'federal and Wisconsin rule' : "federal rule (check your state's rule)") +
+          '. Some states, such as California, also owe overtime by the day: if yours does, this pay run is too low, so have your payroll service work out overtime. Breaks under 30 minutes are paid. Take-home pay is gross pay minus ' +
+          (A.taxState().wi
+            ? "federal and Wisconsin income tax (from each person's W-4 and WT-4)"
+            : "federal and state income tax (from each person's W-4 and your state's form)") +
+          ', 7.65% Social Security and Medicare, and any deductions. ' +
           providerName() +
           ' works that out.',
       ),
@@ -843,7 +849,10 @@
       h(
         'p',
         { class: 'small muted' },
-        'Wisconsin law: pay at least once a month, within 31 days of the work. Every two weeks with payday the following Friday (5 days) is the most common.',
+        (A.taxState().wi
+          ? 'Wisconsin law: pay at least once a month, within 31 days of the work. '
+          : "Your state sets how often you must pay (some want twice a month): check your state's rule. ") +
+          'Every two weeks with payday the following Friday (5 days) is the most common.',
       ),
       h('button', { class: 'btn', type: 'submit' }, 'Save'),
     );
@@ -1264,7 +1273,13 @@
               h('b', null, 'When someone leaves: '),
               "in Wisconsin, final pay by the next regular payday. Some states want it sooner, even the same day (California, when you let someone go). Check your state's rule before their last day.",
             ),
-            h('li', null, h('b', null, 'Keep: '), 'time and pay records at least 4 years (IRS); Wisconsin requires 3.'),
+            h(
+              'li',
+              null,
+              h('b', null, 'Keep: '),
+              'time and pay records at least 4 years (IRS); ' +
+                (A.taxState().wi ? 'Wisconsin requires 3.' : "check your state's rule."),
+            ),
           ),
         ),
       );

@@ -104,15 +104,13 @@
       id: 'tax',
       t: 'Sales tax',
       line: 'Customer orders and sales rung up in this app add the right tax.',
-      already: A.salesTax() != null && A.peopleData().margin.taxPct != null,
+      already: A.storeTax() != null, // wave 9: the one saved rate (also typed in Quick start or on Money)
       ready: () =>
         ask.tax !== '' && +ask.tax >= 0 && +ask.tax <= 20 ? '' : 'Type your sales tax rate, or 0 if you charge none.',
       run: async () => {
-        const reg = own(own(own(own(S(), 'register'), 'sites'), site()), 'set'),
-          setReg = reg.tax == null;
-        A.peopleData().margin.taxPct = +ask.tax;
-        if (setReg) reg.tax = +ask.tax;
-        return { k: 'tax', reg: setReg };
+        const prev = A.storeTax(site());
+        A.setStoreTax(+ask.tax, site());
+        return { k: 'tax', prev };
       },
     });
     if (R) {
@@ -186,7 +184,8 @@
       if (u.k === 'hours') {
         if (A.facts && (A.demo || A.facts.ready())) await A.facts.set('hours.week', null);
         delete HB().hours;
-      } else if (u.k === 'tax') {
+      } else if (u.k === 'tax' && 'prev' in u) A.setStoreTax(u.prev, site());
+      else if (u.k === 'tax') {
         delete A.peopleData().margin.taxPct;
         if (u.reg) delete own(own(own(own(S(), 'register'), 'sites'), site()), 'set').tax;
       } else if (u.k === 'rules') HB().rules = (HB().rules || []).filter(r => !u.ids.includes(r.id));
@@ -251,7 +250,12 @@
           state: fact('business.state') || (otherStore() ? '' : 'WI'),
         })
       : [];
-    const ask = { days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'], from: '10:00', to: '18:00', tax: '' };
+    const ask = {
+      days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'],
+      from: '10:00',
+      to: '18:00',
+      tax: String(A.storeTax() ?? ''),
+    };
     const off = new Set();
     const main = h('div', { class: 'grid' });
     const ours = h('div', { class: 'card' });
@@ -380,6 +384,14 @@
             { class: 'small muted' },
             'State plus county or city. It is on an old receipt or your seller’s permit papers.',
           ),
+          // wave 9 (zv323): a starting point the owner confirms; it fills the box, nothing is saved yet
+          // taxSuggest is null for a state with no sure rate; '' so append doesn't print "null"
+          (ask.tax === '' &&
+            A.taxSuggest(n => {
+              ask.tax = String(n);
+              t.value = String(n);
+            })) ||
+            '',
         );
       }
       return box;

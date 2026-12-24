@@ -138,8 +138,9 @@ const done = () => {
   const salesIn = await statFor('Sales in'),
     spent = await statFor('Spent'),
     left = (await statFor('Left')) || '-' + (await statFor('Short')); // wave 4: Short shows the amount short
-  ok(num(salesIn) === 475 && Math.abs(num(salesIn) - num(spent) - num(left)) < 0.02, 'card: sales in - spent = left (' + [salesIn, spent, left].join(' / ') + ')');
   t = await txt();
+  // wave 9 (zv325 #2): one typed day of 24 is not a month: no left or short figure, it says what is missing
+  ok(num(salesIn) === 475 && num(spent) > 0 && left === '-null' && /Sales missing for 23 of 24 days: connect your register or type them/.test(t), 'card: sales in and spent, and "Sales missing for 23 of 24 days" instead of left (' + [salesIn, spent, left].join(' / ') + ')');
   ok(/Sales you typed or brought in: 1 day/.test(t), 'the card says where sales come from');
   const cardTax = (t.match(/Income tax for 2026: about (\$[\d,.]+)/) || [])[1];
   if (OUT) await page.locator('main .thismonth').screenshot({ path: path.join(OUT, 'sales-thismonth.png') });

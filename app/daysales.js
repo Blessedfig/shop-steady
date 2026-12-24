@@ -146,7 +146,8 @@
       tn = sum(ty);
     const ex = (S().exp || []).filter(x => x.site === site && x.date >= from && x.date < to);
     let spent = r2(ex.reduce((a, x) => a + (+x.amt || 0), 0)),
-      grid = 0;
+      grid = 0,
+      costs = 0;
     const payExp = ex.some(x => x.cat === 'Payroll'),
       ld = payExp || !A.laborDetail ? null : A.laborDetail(from, end),
       pay = ld ? r2(ld.cost) : 0;
@@ -165,12 +166,24 @@
         // wave 8 (zv319 #1): stock bought typed for the month on Tax year counts here too, less the Inventory
         // purchases already in Expenses (the same rule as Tax year), so nothing counts twice or drops out
         grid = A.books.gridStock ? A.books.gridStock(Y, from.slice(0, 7), site) : 0;
-        spent = r2(spent + grid);
+        // wave 9 (zv328 #2): rent, payroll and other bills typed for the month, where nothing of that kind is logged
+        // (payroll: and no pay from the time clock or Schedule), so nothing counts twice
+        costs = A.books.gridCosts ? A.books.gridCosts(Y, from.slice(0, 7), site, payExp || pay > 0) : 0;
+        spent = r2(spent + grid + costs);
       } catch (e) {}
+    // wave 9 (zv325 #2, council r126 B): with no Shopify and most days of the month not typed, a "short" figure is a
+    // month of bills against a few days of sales. Count the days with no sales so far (today counts once it is typed).
+    const of = Math.round((new Date(end + 'T12:00:00') - new Date(from + 'T12:00:00')) / 864e5) + 1,
+      have = new Set(ty.map(x => x.d)).size + sh.days.size,
+      of2 = back || ty.some(x => x.d === t) ? of : of - 1,
+      gap = src === 'typed' && of2 > 1 && (of2 - have) * 2 > of2 ? { miss: of2 - have, of: of2 } : null;
     return {
       from,
       sales,
       src,
+      gap,
+      // wave 9 (zv330 #4): days saved with no sales tax and no rate: the sales still hold the sales tax
+      taxUnknown: ty.some(x => x.taxAsk),
       typedDays: ty.length,
       rungDays: ty.filter(x => x.rung).length,
       returns: r2(ty.reduce((a, x) => a + (+x.refunds || 0) + (+x.returned || 0), 0)),
@@ -178,6 +191,7 @@
       shopDays: sh.days.size,
       spent,
       grid,
+      costs,
       nExp: ex.length,
       pay,
       payExp,
@@ -206,9 +220,19 @@
   const spentLine = m =>
     'Spent: ' +
     money(m.spent) +
-    (m.grid ? ', with ' + money(m.grid) + ' stock bought typed on Tax year and the rest' : '') +
+    (m.grid || m.costs
+      ? ', with ' +
+        [m.grid && money(m.grid) + ' stock bought', m.costs && money(m.costs) + ' bills']
+          .filter(Boolean)
+          .join(' and ') +
+        ' typed on Tax year and the rest'
+      : '') +
     ' in Expenses (bills you logged as expenses count here)' +
-    (m.pay ? ', plus about ' + money(m.pay) + ' pay from the time clock' : m.payExp ? '; pay is in Expenses' : '') +
+    (m.pay
+      ? ', plus about ' + money(m.pay) + ' staff pay from the time clock (' + A.payTax(m.pay) + ')'
+      : m.payExp
+        ? '; pay is in Expenses'
+        : '') +
     '.' +
     (payNote(m) ? ' ' + payNote(m) : '');
   // wave 8 (zv322 #2, zv315 #2): the same note as the weekly summary when pay is a schedule estimate or missing
@@ -227,17 +251,59 @@
       : '');
   // One "spent" figure everywhere: expenses plus pay from the time clock, with the split said in words.
   const spentSplit = m =>
-    money(r2(m.spent - (m.grid || 0))) +
+    money(r2(m.spent - (m.grid || 0) - (m.costs || 0))) +
     ' expenses + ' +
     (m.grid ? money(m.grid) + ' stock bought typed on Tax year + ' : '') +
+    (m.costs ? money(m.costs) + ' bills typed on Tax year + ' : '') +
     money(m.pay) +
-    ' staff pay';
+    ' staff pay (' +
+    A.payTax(m.pay) +
+    ')';
   let monthBack = false; // "This month" or "Last month" on Money home (this device, until the page reloads)
   function monthCard(v) {
     if (!isMgr()) return;
     const c = h('div', { class: 'card thismonth' });
     v.append(c);
     fillMonth(c);
+    if (isOwner() && A.books && A.books.missedPast) {
+      const x = h('div');
+      c.after(x);
+      missedLine(x);
+    }
+  }
+  // wave 9 (zv328 #3, council r126 B): last year's estimated tax with no payment recorded was only on Tax year with
+  // that year picked. One line here, with "I paid it" and the way to Tax year.
+  function missedLine(x) {
+    A.books
+      .missedPast()
+      .then(d => {
+        if (!d || !x.isConnected) return x.remove();
+        x.replaceWith(
+          h(
+            'p',
+            { class: 'msg warn taxmissedpast' },
+            h('b', null, d.y + ' estimated tax: '),
+            'no payment recorded for ' +
+              names(d.days).replace(/ and ([^,]+)$/, ' or $1') +
+              (d.each > 0 ? ' (about ' + whole(d.each) + ' each)' : '') +
+              '. ',
+            A.books.iPaidIt(d.missed),
+            ' ',
+            h(
+              'a',
+              {
+                href: '#/books',
+                onclick: () => {
+                  S().booksYear = d.y;
+                  A.save(true);
+                },
+              },
+              'See ' + d.y + ' on Tax year',
+            ),
+          ),
+        );
+      })
+      .catch(() => x.remove());
   }
   function fillMonth(c) {
     const first = today().slice(0, 8) + '01',
@@ -290,16 +356,22 @@
             { class: 'grid g3' },
             stat(money(m.sales), 'Sales in'),
             stat(money(m.spent + m.pay), 'Spent'),
-            m.src
-              ? stat(money(Math.abs(out)), out >= 0 ? 'Left' : 'Short', out >= 0 ? 'good' : 'warnc')
-              : h(
-                  'p',
-                  { class: 'nosales' },
-                  none,
-                  ringsHere()
-                    ? ' Ring them up, and this shows what is left.'
-                    : ' Type them in, and this shows what is left.',
-                ),
+            m.src && m.gap
+              ? h('p', { class: 'nosales salesgap' }, gapTxt(m))
+              : m.src
+                ? stat(
+                    money(Math.abs(out)),
+                    (out >= 0 ? 'Left' : 'Short') + (m.taxUnknown ? ', before sales tax' : ''),
+                    out >= 0 ? 'good' : 'warnc',
+                  )
+                : h(
+                    'p',
+                    { class: 'nosales' },
+                    none,
+                    ringsHere()
+                      ? ' Ring them up, and this shows what is left.'
+                      : ' Type them in, and this shows what is left.',
+                  ),
           ),
           m.pay ? h('p', { class: 'small' }, spentSplit(m) + '.') : '',
           // zv313 #3, zv310 #2: returns and tips shown on their own, never taken off twice or counted as sales
@@ -308,7 +380,7 @@
                 'p',
                 { class: 'small monthret' },
                 (m.returns ? 'Refunds and returns: ' + money(m.returns) + ', already taken out of Sales in. ' : '') +
-                  (m.tips ? 'Tips passed to staff: ' + money(m.tips) + ', not in Sales in and not taxed.' : ''),
+                  (m.tips ? 'Tips passed to staff: ' + money(m.tips) + ', not in Sales in, no sales tax on them.' : ''),
               )
             : '',
           h('p', { class: 'small' }, m.src ? srcLine(m) + ' ' : '', spentLine(m)),
@@ -360,13 +432,32 @@
   // for the month picked on the card.
   const noSalesTxt = (back, name) =>
     (ringsHere() ? 'No sales rung up ' : 'No sales typed in ') + (back ? 'for ' + name + '.' : 'yet this month.');
+  // wave 9 (zv325 #2, council r126 B): what is missing comes first, never a left or short figure built on it
+  const gapTxt = m =>
+    'Sales missing for ' +
+    m.gap.miss +
+    ' of ' +
+    m.gap.of +
+    ' days: ' +
+    (ringsHere() ? 'ring them up or type them.' : 'connect your register or type them.');
+  const beforeTax = m =>
+    m.taxUnknown ? ' This is before sales tax: some days have no sales tax typed and there is no rate yet.' : '';
   function headFor(m, back, name) {
     const when = back ? 'in ' + name : 'so far this month';
+    if (m.src && m.gap)
+      return {
+        n: String(m.gap.miss),
+        label: 'of ' + m.gap.of + ' days have no sales ' + (back ? 'in ' + name : 'so far'),
+        sub: gapTxt(m) + ' Spent: ' + whole(m.spent + m.pay) + '.',
+        act: { t: ringsHere() ? 'Type a day' : "Add a day's sales", href: '#/sales' },
+      };
     return m.src
       ? {
           n: whole(m.left),
-          label: (m.left >= 0 ? 'left ' : 'short ') + when,
-          sub: ('Sales ' + whole(m.sales) + ' minus spending ' + whole(m.spent + m.pay) + '. ' + payNote(m)).trim(),
+          label: (m.left >= 0 ? 'left ' : 'short ') + when + (m.taxUnknown ? ', before sales tax' : ''),
+          sub:
+            ('Sales ' + whole(m.sales) + ' minus spending ' + whole(m.spent + m.pay) + '. ' + payNote(m)).trim() +
+            beforeTax(m),
         }
       : m.spent || m.pay
         ? {
@@ -477,6 +568,29 @@
       unknown,
     };
   }
+  // Wave 9 (zv323 #3; council r126 A): no due day yet. Name who sets it (a link to the state's own site when known,
+  // no guessed rule) and open Owner duties' Your answers, where the day is picked.
+  function dueHelp(ts) {
+    const x = A.stateTaxHelp ? A.stateTaxHelp(ts.wi ? 'WI' : ts.code) : {};
+    return h(
+      'span',
+      null,
+      ' Due date: ',
+      x.site
+        ? [
+            h(
+              'a',
+              { href: x.site, target: '_blank', rel: 'noopener' },
+              (x.label || 'your state') + "'s tax department",
+            ),
+            ' sets it.',
+          ]
+        : "your state's tax department sets it.",
+      ' ',
+      h('a', { href: '#/duties/answers' }, 'Pick the day on Owner duties'),
+      '.',
+    );
+  }
   // The rate question, where a sales tax figure can't be worked out (wave 8, council r125 B).
   function rateAsk() {
     const inp = h('input', {
@@ -489,13 +603,17 @@
       placeholder: '6.25',
       style: 'width:6rem',
     });
-    return h(
-      'span',
-      { class: 'raterow' },
-      h('label', null, 'Your rate, state and local together (%) ', inp),
-      ' ',
-      h('button', { class: 'btn sm', type: 'button', onclick: () => saveRate(S().site, inp.value) }, 'Save'),
-    );
+    return [
+      h(
+        'span',
+        { class: 'raterow' },
+        h('label', null, 'Your rate, state and local together (%) ', inp),
+        ' ',
+        h('button', { class: 'btn sm', type: 'button', onclick: () => saveRate(S().site, inp.value) }, 'Save'),
+      ),
+      // wave 9: the state base rate to start from, saved only on a tap
+      (A.taxSuggest && A.taxSuggest(n => saveRate(S().site, String(n)))) || null,
+    ];
   }
   // Wave 8 (zv319 #1): "Add stock bought" opens Expenses with Inventory purchases picked, the one home for stock
   // bought (Money, the Weekly summary and Tax year all count it from there).
@@ -578,12 +696,12 @@
                         (st.dayKnown ? ' due ' + A.fmtDate(st.due) : '')
                       : st.chosen && st.dayKnown
                         ? '. Next return for ' + st.name + ' due ' + A.fmtDate(st.due)
-                        : '') +
-                    (st.dayKnown
-                      ? ''
-                      : '. Your state sets the due date (some, like Texas, want it by the 20th): pick yours on Owner duties, under Your answers') +
+                        : st.chosen
+                          ? '. Next return is for ' + st.name
+                          : '') +
                     '.' +
                     (st.est ? " Days and months typed with no sales tax use your store's rate (estimate)." : ''),
+                  st.dayKnown ? null : dueHelp(ts),
                 ),
             h(
               'li',
@@ -626,6 +744,9 @@
               '. ',
             h('a', { href: '#/bizinfo' }, 'Change the state'),
           ),
+          // wave 9: a state base rate to start from, saved only when the owner taps it
+          // wave 9 follow-up: taxSuggest is null for a state with no sure rate; '' so append doesn't print "null"
+          (rate == null && !st.unknown && A.taxSuggest && A.taxSuggest(n => saveRate(S().site, String(n)))) || '',
         );
       })
       .catch(() => tx.remove());
@@ -647,21 +768,29 @@
 
   // ---------- Today's sales ----------
   const FIELDS = [
-    ['total', 'Total taken in ($)', 'Everything customers paid that day, sales tax included. Leave tips out.'],
-    // Wave 8 (zv315, zv321; council F): one rule, said in the labels: cash and card include tips.
-    ['cash', 'Cash taken in, tips included ($)', ''],
-    ['card', 'Card taken in, tips included ($)', ''],
+    // Wave 8 (zv315, zv321; council F): one rule, said in the labels: cash and card include tips. Wave 9 (zv323 #8,
+    // council r126 C): the total says "no tips" in its label the same way, and nothing else repeats it.
+    ['total', 'Total taken in, no tips ($)', 'Everything customers paid that day, sales tax included.'],
+    ['cash', 'Cash taken in, with tips ($)', ''],
+    ['card', 'Card taken in, with tips ($)', ''],
     ['refunds', 'Refunds ($)', 'Money given back that day.'],
+    // Wave 9 (zv324 #5, zv330 #5): labor or classes with no sales tax; the sales tax estimate leaves this part out.
+    ['untaxed', 'Part not taxed ($)', 'Optional. Like labor or classes your state does not tax.'],
     ['tax', 'Sales tax in the total ($)', 'Optional. Your register report shows it.'],
     // Wave 7 (zv310 #2): tips go to staff. They are not sales: not for the books, no sales tax on them.
-    ['tips', 'Tips (passed to staff) ($)', 'Optional. Not sales: kept out of "for the books" and the tax.'],
+    ['tips', 'Tips (passed to staff) ($)', 'Optional. Not sales: kept out of "for the books". No sales tax on them.'],
   ];
+  // Wave 9 (zv323 #2, council r126 C): numbers typed but not saved yet, kept per store and day (this device, until the
+  // page reloads). Changing Day never wipes them or moves them to the other day; going back brings them back.
+  const drafts = {};
   // Kept when a day is saved again on the form: the other register's returns, and that its total has them out already.
   const KEEP = ['returned', 'netIn'];
   const isNetDay = e => !!e && (e.netIn || e.returned != null);
   function form(d) {
     const e = daysOf(S().site)[d],
-      rung = rungOf(S().site)[d];
+      rung = rungOf(S().site)[d],
+      dk = S().site + '|' + d,
+      dr = drafts[dk];
     const inp = (k, label, help) =>
       h(
         'label',
@@ -674,7 +803,7 @@
           min: '0',
           inputmode: 'decimal',
           // an estimated sales tax is worked out again from the total, so it is shown as the suggestion, not typed
-          value: e && e[k] != null && !(k === 'tax' && e.taxEst) ? String(e[k]) : '',
+          value: dr ? dr[k] || '' : e && e[k] != null && !(k === 'tax' && e.taxEst) ? String(e[k]) : '',
         }),
         help ? h('span', { class: 'small muted' }, help) : null,
       );
@@ -682,18 +811,14 @@
     // and saved that way unless the owner types their own or ticks "No sales tax on these". With no rate known
     // (outside Wisconsin), it says "can't tell yet" and Money asks for the rate.
     const taxSay = h('p', { class: 'small taxest', 'aria-live': 'polite' }),
-      noTax = h('input', { type: 'checkbox', name: 'noTax', checked: e && e.noTax ? '' : null });
-    const taxBox = h(
-      'div',
-      null,
-      taxSay,
-      h('label', { class: 'small' }, noTax, ' No sales tax on these (like food or services your state does not tax)'),
-    );
+      noTax = h('input', { type: 'checkbox', name: 'noTax', checked: (dr ? dr.noTax : e && e.noTax) ? '' : null });
+    const taxBox = h('div', null, taxSay, h('label', { class: 'small' }, noTax, ' No sales tax on any of it'));
     const taxUpd = () => {
       const tb = f.querySelector('input[name=tax]'),
         x = {
           total: +f.querySelector('input[name=total]').value || 0,
           refunds: +f.querySelector('input[name=refunds]').value || 0,
+          untaxed: +f.querySelector('input[name=untaxed]').value || 0,
         },
         pct = storeTaxPct(S().site),
         g = taxGuess(x, pct),
@@ -710,6 +835,7 @@
               pct +
               '%, ' +
               (ts.wi || ts.picked ? ts.label : 'your state') +
+              (x.untaxed > 0 ? ', leaving out the ' + money(x.untaxed) + ' not taxed' : '') +
               '). Saved that way unless you type your own.'
             : "Sales tax: can't tell yet. Type it from your register report, or tick No sales tax. Money asks for your rate.";
     };
@@ -729,6 +855,8 @@
             if (v !== '') x[k] = r2(+v);
           }
           if (x.total == null || !(x.total >= 0)) return toast('Type the total taken in.');
+          if (x.untaxed > x.total) return toast('The part not taxed is more than the total. Check the numbers.');
+          if (!(x.untaxed > 0)) delete x.untaxed;
           if (fd.get('noTax')) {
             delete x.tax;
             x.noTax = true;
@@ -757,6 +885,7 @@
             return toast('Not saved. Clear Refunds, then Save.');
           if (was) KEEP.forEach(k => was[k] != null && (x[k] = was[k]));
           box(S().site).days[day] = x;
+          delete drafts[S().site + '|' + day];
           A.save();
           // zv313 #4: card and cash from the register have tips in them; the total doesn't. Wave 8 (zv321): cash and
           // card that add up to the total without tips are fine too: say back how it was read. The total never changes.
@@ -814,10 +943,31 @@
           value: d,
           max: today(),
           onchange: ev => {
+            if (drafts[dk])
+              toast('Not saved yet: your numbers stay with ' + A.fmtDate(d) + '. Go back to that day to save them.');
             location.hash = '#/sales/' + ev.target.value;
           },
         }),
       ),
+      dr
+        ? h(
+            'p',
+            { class: 'msg warn salesdraft' },
+            'Not saved yet: these are the numbers you typed for ' + A.fmtDate(d) + '. Tap Save to keep them. ',
+            h(
+              'button',
+              {
+                class: 'btn sm ghost',
+                type: 'button',
+                onclick: () => {
+                  delete drafts[dk];
+                  A.route();
+                },
+              },
+              'Clear them',
+            ),
+          )
+        : null,
       FIELDS.map(([k, l, hp]) => (k === 'tax' ? [inp(k, l, hp), taxBox] : inp(k, l, hp))),
       isNetDay(e)
         ? h(
@@ -831,7 +981,7 @@
       h(
         'p',
         { class: 'small muted' },
-        'For the books = total - refunds - sales tax. Tips are not in it. One line per day: saving the same day again changes it.',
+        'For the books = total - refunds - sales tax. One line per day: saving the same day again changes it.',
       ),
       h(
         'div',
@@ -847,6 +997,7 @@
                   const site = S().site,
                     old = daysOf(site)[d];
                   delete box(site).days[d];
+                  delete drafts[dk];
                   A.save();
                   location.hash = '#/sales';
                   A.route();
@@ -863,6 +1014,14 @@
       ),
     );
     f.addEventListener('input', taxUpd);
+    // keep what is typed with this day (not the Day box itself: changing it opens the other day)
+    f.addEventListener('input', ev => {
+      if (ev.target.name === 'd') return;
+      const o = {};
+      FIELDS.forEach(([k]) => (o[k] = f.querySelector('input[name=' + k + ']').value));
+      o.noTax = noTax.checked;
+      drafts[dk] = o;
+    });
     taxUpd();
     return f;
   }
@@ -1086,15 +1245,12 @@
   // The store's sales tax rate: the one set for Ring up a sale, else the one on "Can I pay my bills?" (also typed in
   // Quick start and on Money), else the one for special orders, else Wisconsin's 5.5% for a Wisconsin store.
   // Wave 8 (council r125 B): outside Wisconsin with no rate typed, null ("can't tell yet"), never Wisconsin's.
-  function storeTaxPct(site) {
-    const r = ((((S().register || {}).sites || {})[site] || {}).set || {}).tax,
-      c = ((S().cashflow || {})[site] || {}).taxPct,
-      o = A.peopleData ? ((A.peopleData() || {}).margin || {}).taxPct : null,
-      num = x => x != null && x !== '' && isFinite(+x);
-    return num(r) ? +r : num(c) ? +c : num(o) ? +o : !A.taxState || A.taxState().wi ? 5.5 : null;
-  }
+  // Wave 9 (zv324): the one saved rate (A.storeTax, facts.js), the same one customer orders use.
+  const storeTaxPct = site => A.salesTax(site);
   // A day's sales tax at the store's rate, when the box was left empty (null: no rate to work it out).
-  const taxGuess = (x, pct) => (pct == null ? null : r2((((x.total || 0) - (x.refunds || 0)) * pct) / (100 + pct)));
+  // Wave 9: the part not taxed (labor, classes) is left out.
+  const taxGuess = (x, pct) =>
+    pct == null ? null : r2((Math.max(0, (x.total || 0) - (x.refunds || 0) - (x.untaxed || 0)) * pct) / (100 + pct));
   // Wave 8 (zv319 #2): days saved with no sales tax and no rate get it worked out once a rate is typed.
   function fillAsked(site, pct) {
     Object.values(daysOf(site)).forEach(x => {
@@ -1107,7 +1263,7 @@
   function saveRate(site, v) {
     const n = +v;
     if (v === '' || !(n >= 0 && n <= 20)) return toast('Type the rate as a percent, like 6.25');
-    box(site).taxPct = n;
+    A.setStoreTax(n, site);
     fillAsked(site, n);
     A.save();
     toast('Saved. Sales tax ' + n + '%.');

@@ -341,7 +341,7 @@
   function simpleHome(v){
     const owner = window.SSApp.myRole === 'owner' || (window.SSApp.demo && RANK[S.tier] >= RANK.owner);
     let line = badges._today ? (() => { try { return badges._today(); } catch(e){ return ''; } })() : '';
-    if (owner && /^No shift/.test(line)) line = ''; // owners aren't on the schedule; "No shift for you today" read as wrong (Dec 9)
+    if (owner && /^(No shift|Not on the schedule)/.test(line)) line = ''; // owners aren't on the schedule; "No shift for you today" read as wrong (Dec 9)
     v.append(h('div',{class:'simplehead'}, h('h1',{class:'simplehi'}, hello()),
       h('p',{class:'muted'}, new Date().toLocaleDateString(undefined, WEEKDAY) + (line ? ' · '+line : '')), nameAsk()));
     // "What do I do right now?" one answer, by moment (Christian, Dec 9: the most intuitive first thing):
@@ -519,8 +519,10 @@
     const typed = main && [...main.querySelectorAll(TYPED)].some(el => el.value.trim() && el.value !== dflt(el));
     // Private words stay off the device's storage: those two screens look after their own drafts.
     try { if (typed && !/^#\/(teamvoice|meetings)/.test(location.hash)) localStorage.setItem(LOCKDRAFT, JSON.stringify({id:kw.id, hash:location.hash, vals:typedNow(main), at:Date.now()})); } catch(e){}
-    S.kioskWho = null; save(true); location.hash = '#/kiosk'; route();
+    S.kioskWho = null; save(true); dropUndo(); location.hash = '#/kiosk'; route();
   }
+  // Wave 9 (zv327 #8): an Undo belongs to the person who did it, so a lock takes it away.
+  const dropUndo = () => document.querySelectorAll('#toasttray .toast[data-undo]').forEach(x => x.remove());
   function lockDraft(main){ let d = null; try { d = JSON.parse(localStorage.getItem(LOCKDRAFT) || 'null'); } catch(e){}
     const kw = whoNow(); if (!d || !kw) return;
     if (Date.now() - d.at > 8 * 3600e3){ try { localStorage.removeItem(LOCKDRAFT); } catch(e){} return; }
@@ -528,7 +530,7 @@
     try { localStorage.removeItem(LOCKDRAFT); } catch(e){}
     putTyped(main, d.vals || {}); toast('The app locked while you typed. Your text is back.'); }
   setInterval(() => { if (!rendered) return; lockCheck(); if (!sharedTablet() || wasOpen === null) return; const open = !!storeOpenFor(); if (open !== wasOpen) route(); }, 5000);
-  function lockNow(){ S.kioskWho = null; save(true); location.hash = '#/kiosk'; route(); }
+  function lockNow(){ S.kioskWho = null; save(true); dropUndo(); location.hash = '#/kiosk'; route(); }
   let routeLater = 0, inCarry = false, changedEl = null, clearing = false; // keep-typing redraws (council r110, below)
   let lastHash = null; // re-drawing the same screen (a tick, an add) keeps your place; a new screen starts at the top
   // Coming back to the app after the phone closed it (switching apps can do that): the first draw puts back the
@@ -607,7 +609,8 @@
     if (!blocked && current === 'home' && (storeLocked('home') || (sharedTablet() && !wn && viewOn('kiosk'))) && VIEWS.kiosk){ location.replace('#/kiosk'); return; }
     // Wave 6: who is using the app, on every screen, with Switch (back to "Who's working?").
     if (wn) view.append(h('div',{class:'viewbar storeopen whobar',role:'status'}, h('b',null, String(wn.n).replace(' (sample)','')), h('span',{'aria-hidden':'true'},' · '),
-      h('button',{class:'linkbtn whoswitch',type:'button','aria-label':'Switch person',onclick:lockNow},'Switch')));
+      // Wave 9 (zv327 #7): "Switch" read as "switch people", and a teen leaving looked for Lock. Same button, clearer words.
+      h('button',{class:'linkbtn whoswitch',type:'button',onclick:lockNow},'Lock / switch person')));
     // Wave 6: a clerk tapped in gets the lock card (with the way to a manager's PIN), not "not on for your level".
     if (blocked ? (wn || highLogin()) && storeLocked(blocked) : storeLocked(current)){ const own = ownerOnly(blocked || current); // wave 7 (zv305 #4)
       view.append(h('div',{class:'card soft',role:'note'}, h('h2',null, own ? '🔒 Only the owner opens this one' : '🔒 A manager opens this one'),
@@ -943,6 +946,10 @@
   // Wave 6 (zv296): myRole is the login's level, or the tapped-in person's when that is lower. sync.js reads loginRole
   // for what this device may send, so a clerk's clock-in on the owner's tablet still goes out.
   Object.defineProperty(window.SSApp, 'myRole', {get:roleNow, set:v => { loginRole = v; }, enumerable:true, configurable:true});
+  // Wave 9 (zv324 #6, zv325 #4): one employer-tax share wherever labor includes it (Social Security, Medicare,
+  // unemployment: about 11% for a small shop), said in words: "$198.50 pay + about $21.84 employer taxes".
+  window.SSApp.PAYROLL_TAX = 0.11;
+  window.SSApp.payTax = cost => { const pay = Math.round(cost / (1 + window.SSApp.PAYROLL_TAX) * 100) / 100; return money(pay) + ' pay + about ' + money(Math.round((cost - pay) * 100) / 100) + ' employer taxes'; };
   Object.defineProperty(window.SSApp, 'loginRole', {get:() => loginRole, enumerable:true, configurable:true});
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------

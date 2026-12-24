@@ -241,12 +241,14 @@ const ok = (c, m) => {
   await page.click('main .awayform button:has-text("Save")');
   await page.waitForTimeout(500);
   const rec = await page.evaluate(() => SSApp.state().shifts.away[SSApp.state().site]);
-  ok(rec.length === 1 && rec[0].why === 'sick' && rec[0].date === yest && !('hours' in rec[0]), 'a past sick day is saved, with no paid hours unless given');
+  // Wave 9 (zv329 #1): "Time off" on the shift above is kept as its own record too, so look for the sick one
+  const sick = rec.filter(r => r.why === 'sick');
+  ok(sick.length === 1 && sick[0].date === yest && !('hours' in sick[0]), 'a past sick day is saved, with no paid hours unless given');
   t = await page.locator('main .awaycard').innerText();
   ok(/Alex \(sample\): .*Sick/.test(t), 'Timesheets lists it per person (' + t.replace(/\n/g, ' / ').slice(0, 120) + ')');
   // paid hours show when given
   await page.evaluate(() => {
-    SSApp.state().shifts.away[SSApp.state().site][0].hours = 5;
+    SSApp.state().shifts.away[SSApp.state().site].find(r => r.why === 'sick').hours = 5;
   });
   await go('#/timesheets');
   t = await page.locator('main .awaycard').innerText();

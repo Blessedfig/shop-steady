@@ -178,14 +178,60 @@
     PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',
     WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming'};
   A.US_STATES = US;
+  // Wave 9 (zv323, zv324): only the home store falls back to Wisconsin. Another store with no state saved is "your state".
   function taxState(){
     let s = ''; try { s = String(get('business.state') || '').trim(); } catch(e){}
-    const wi = !s || /^(wi|wis|wisc|wisconsin)$/i.test(s);
+    const wi = s ? /^(wi|wis|wisc|wisconsin)$/i.test(s) : !(window.STUBE && window.STUBE.other);
     return {code:s.toUpperCase(), wi, picked:!!s, label:wi ? 'Wisconsin' : US[s.toUpperCase()] || s,
       name:wi ? 'Wisconsin' : 'your state', fedAnd:wi ? 'federal and Wisconsin' : 'federal and your state',
       check:'Check your state\'s rules: your state\'s tax department sets its own forms, due dates and rates. Its website has them, or ask your accountant.'};
   }
   A.taxState = taxState;
+
+  // Wave 9 (zv323, zv324; council r126 A): one sales tax rate per store, read by every screen (customer orders, Ring
+  // up a sale, Money, Today's sales, Set it up for me). Saved in the three places older screens kept it, so they agree.
+  // storeTax: the saved rate or null. Nothing is guessed here.
+  A.storeTax = site => {
+    const s = A.state(); site = site || s.site;
+    const r = ((((s.register || {}).sites || {})[site] || {}).set || {}).tax,
+      c = ((s.cashflow || {})[site] || {}).taxPct, o = ((s.people || {}).margin || {}).taxPct;
+    return [r, c, o].map(num).find(x => x != null) ?? null;
+  };
+  // The rate to use: the saved one, else Wisconsin's 5.5% for the home store only (the first store's own rate).
+  // Any other store has none until the owner types or confirms it (null: "can't tell yet").
+  A.salesTax = site => { const t = A.storeTax(site);
+    return t != null ? t : !(window.STUBE && window.STUBE.other) && taxState().wi ? 5.5 : null; };
+  // n = null clears it everywhere.
+  A.setStoreTax = (n, site) => {
+    const s = A.state(); site = site || s.site;
+    const own = (o, k) => (o[k] = o[k] && typeof o[k] === 'object' ? o[k] : {});
+    const reg = own(own(own(own(s, 'register'), 'sites'), site), 'set'), cf = own(own(s, 'cashflow'), site), m = own(own(s, 'people'), 'margin');
+    if (n == null){ delete reg.tax; delete cf.taxPct; delete m.taxPct; }
+    else { n = Math.round(+n * 1000) / 1000; reg.tax = n; cf.taxPct = n; m.taxPct = n; }
+    A.save();
+  };
+  // A starting point for a store with no rate: the state's own base rate, for the owner to confirm (never used by
+  // itself). Only rates we are sure of; local tax often adds to it. 0 = no state sales tax.
+  const BASE = {AL:4, AK:0, AZ:5.6, AR:6.5, CA:7.25, CO:2.9, CT:6.35, DE:0, DC:6, FL:6, GA:4, ID:6, IL:6.25, IN:7, IA:6, KS:6.5,
+    KY:6, ME:5.5, MA:6.25, MI:6, MN:6.875, MS:7, MO:4.225, MT:0, NE:5.5, NV:6.85, NH:0, NJ:6.625, NY:4, NC:4.75, ND:5, OH:5.75,
+    OK:4.5, OR:0, PA:6, RI:7, SC:6, TN:7, TX:6.25, VT:6, WA:6.5, WV:6, WI:5, WY:4};
+  // Each state's tax department, for due dates and rates (only ones we know).
+  const DOR = {AZ:'https://azdor.gov', CA:'https://www.cdtfa.ca.gov', CO:'https://tax.colorado.gov', FL:'https://floridarevenue.com',
+    GA:'https://dor.georgia.gov', IL:'https://tax.illinois.gov', IN:'https://www.in.gov/dor/', IA:'https://tax.iowa.gov',
+    KY:'https://revenue.ky.gov', MI:'https://www.michigan.gov/taxes', MN:'https://www.revenue.state.mn.us', MO:'https://dor.mo.gov',
+    NY:'https://www.tax.ny.gov', NC:'https://www.ncdor.gov', OH:'https://tax.ohio.gov', PA:'https://www.revenue.pa.gov',
+    TN:'https://www.tn.gov/revenue', TX:'https://comptroller.texas.gov', VA:'https://www.tax.virginia.gov', WA:'https://dor.wa.gov',
+    WI:'https://www.revenue.wi.gov'};
+  A.stateTaxHelp = code => { code = String(code || '').toUpperCase();
+    return {base:BASE[code] != null ? BASE[code] : null, site:DOR[code] || null, label:US[code] || ''}; };
+  // The suggestion line, for a store with no saved rate. use(rate) runs only when the owner taps the button.
+  A.taxSuggest = (use, code) => {
+    const ts = taxState(), x = A.stateTaxHelp(code || (ts.wi ? 'WI' : ts.code));
+    if (x.base == null) return null;
+    return h('p',{class:'small taxsuggest'}, x.base ? x.label + '\'s state rate is ' + x.base + '%. Your city or county may add to it, so check your total rate. '
+        : x.label + ' has no state sales tax. A city may still have one. ',
+      h('button',{type:'button',class:'btn sm ghost',onclick:() => use(x.base)}, 'Use ' + x.base + '%'));
+  };
 
   // ---------- writing ----------
   const errText = e => A.plain(String((e && e.message) || e || '')).replace(/^fact-(type|range|unknown): /, '');

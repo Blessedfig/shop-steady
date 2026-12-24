@@ -280,7 +280,10 @@
       A.go('home');
     });
     v.append(f);
-    const mineUp = toOwner().slice(0, 10);
+    // Wave 9 (zv329 #4): the sender reads an "Owner only" note again under Recent notes, as "Sent to the owner".
+    // Nobody else sees it. The owner keeps the card below.
+    const mineUp = isOwner() ? toOwner().slice(0, 10) : [],
+      sent = isOwner() ? [] : toOwner();
     if (mineUp.length)
       v.append(
         h(
@@ -310,7 +313,10 @@
           ),
         ),
       );
-    const past = here().slice(0, 10);
+    const past = here()
+      .concat(sent)
+      .sort((a, b) => String(b.at).localeCompare(String(a.at)))
+      .slice(0, 10);
     // Wave 5 (zv290): with no notes the section was missing, so "no note" looked the same as "can't find it"
     if (!past.length)
       v.append(
@@ -328,20 +334,35 @@
           { class: 'card' },
           h('h2', null, 'Recent notes'),
           past.map(n =>
-            h(
-              'div',
-              { class: 'item' },
-              h(
-                'span',
-                { class: 'small muted' },
-                n.by +
-                  ' · ' +
-                  A.fmtTime(n.at) +
-                  ' · ' +
-                  (seenBy(n).length ? 'seen by ' + seenBy(n).join(', ') : 'waiting for the next shift'),
-              ),
-              noteBody(n),
-            ),
+            n.kind === 'owner'
+              ? h(
+                  'div',
+                  { class: 'item senttoowner' },
+                  h(
+                    'span',
+                    { class: 'small muted' },
+                    '🔒 Sent to the owner · ' +
+                      A.fmtTime(n.at) +
+                      ' · ' +
+                      (n.seen ? 'seen by the owner ' + A.fmtTime(n.seen.at) : 'the owner has not seen it yet') +
+                      '. Only you and the owner see it.',
+                  ),
+                  noteBody(n),
+                )
+              : h(
+                  'div',
+                  { class: 'item' },
+                  h(
+                    'span',
+                    { class: 'small muted' },
+                    n.by +
+                      ' · ' +
+                      A.fmtTime(n.at) +
+                      ' · ' +
+                      (seenBy(n).length ? 'seen by ' + seenBy(n).join(', ') : 'waiting for the next shift'),
+                  ),
+                  noteBody(n),
+                ),
           ),
         ),
       );
