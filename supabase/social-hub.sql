@@ -46,6 +46,9 @@ language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_desk_member() or public.my_role() is distinct from 'owner' then raise exception 'owner-only'; end if;
   if coalesce(p_site,'') !~ '^[a-z0-9_-]{1,30}$' then raise exception 'bad-site'; end if;
+  -- a login first: someone on this list with no login would be taken off by the next update
+  if coalesce(p_on, false) and not exists (select 1 from public.desk_members m where m.email = lower(trim(p_email))) then
+    raise exception 'Give them a login under Team logins first, then add them here.'; end if;
   if not coalesce(p_on, false) then
     delete from public.social_team where site = p_site and email = lower(trim(p_email));
   else

@@ -16,7 +16,8 @@
 --      kept for the owner under lockdown.sql).
 --   3. Time clock records are protected: a staff or shift-lead login can add a punch for right now and clock out or
 --      take a break on an open punch, but can't remove, backdate or change a finished punch. Managers still fix
---      punches in the app, and the fix keeps the original times.
+--      punches in the app, and the fix keeps the original times. A time that is too old or runs into another one (a phone
+--      that was offline) is not refused: it waits for a manager's OK, and the rest of the save goes through.
 --   4. Daily AI limits for "Polish this note" and "Read a document" (doc-import), per person, like Ask.
 --   5. security_status(): the owner's checklist in the app shows which protections are live in this database.
 --   6. Front desk logins no longer see other people's clock hours, item costs or expenses (read_docs()).
@@ -100,7 +101,10 @@ create or replace function public.punch_overlap(q jsonb, others jsonb, t jsonb) 
   select coalesce(sum(greatest(interval '0',
       least(coalesce(public.ts_of(q ->> 'out'), now()), coalesce(public.ts_of(x.value ->> 'out'), now()))
       - greatest(public.ts_of(q ->> 'in'), public.ts_of(x.value ->> 'in')))), interval '0')
-  from jsonb_array_elements(others) x where public.same_puncher(q, x.value, t) $$;
+  from jsonb_array_elements(others) x
+  -- punches that ended long before this one started are skipped by their date alone (reading a time costs more)
+  where (x.value ->> 'out' is null or x.value ->> 'out' !~ '^\d{4}-\d\d-\d\dT' or left(x.value ->> 'out', 10) >= (select to_char(public.ts_of(q ->> 'in') - interval '2 days', 'YYYY-MM-DD')))
+    and public.same_puncher(q, x.value, t) $$;
 
 -- What is left on each side once identical punches are paired up: {old: [punch], new: [{p: punch, i: place, from 1}]}.
 -- One sort, so a clock with years of punches on it still saves in well under a second.
@@ -111,62 +115,148 @@ create or replace function public.punch_diff(ol jsonb, nl jsonb) returns jsonb l
   select jsonb_build_object('old', coalesce(jsonb_agg(p order by i) filter (where side = 1), '[]'::jsonb),
     'new', coalesce(jsonb_agg(jsonb_build_object('p', p, 'i', i) order by i) filter (where side = 2), '[]'::jsonb)) from c where both_sides = 1 $$;
 
--- Checks a staff or shift-lead change to the time clock. Every punch that was there stays; a finished one exactly as it was.
--- o, n: the punches before and after ({location: [punch, ...]}); team: the team lists after.
--- Returns {why} (null when it is fine) and {punches} to save. Two old punches with the same id (it happened) are matched
--- one by one; when a phone's copy folded them into one, the missing one is put back instead of refusing the save.
-create or replace function public.punch_check(o jsonb, n jsonb, team jsonb) returns jsonb language plpgsql stable as $$
-declare s text; ol jsonb; nl jsonb; t jsonb; r record; q jsonb; qi int; hit int; tin timestamptz; tout timestamptz;
-        soon timestamptz := now() + interval '5 minutes'; out jsonb; lo jsonb; ln jsonb; rest jsonb;
-        free constant text[] := array['out','outVia','outBy','breaks'];
+-- A clock time the way the app writes it: whole, with its time zone ("...T15:04:05.000Z"). Without the zone the same text is
+-- a different hour here and on the screen, and a word like "now" stops a screen. Anything else is null.
+create or replace function public.clock_ts(t text) returns timestamptz language sql stable as $$
+  select case when t ~ '^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d+)?(Z|[+-]\d\d:\d\d)$' then public.ts_of(t) end $$;
+create or replace function public.clock_text(t timestamptz) returns text language sql immutable as $$
+  select to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') $$;
+
+-- the breaks on a punch after a save. A finished break already there stays as it was (30 minutes or more is unpaid), one
+-- still running can be ended but not dropped, and clocking out ends it, like the app does.
+create or replace function public.breaks_keep(ob jsonb, nb jsonb, tout text) returns jsonb language sql stable as $$
+  with o as (select value v, i from jsonb_array_elements(case when jsonb_typeof(ob) = 'array' then ob else '[]'::jsonb end) with ordinality x(value, i)),
+  n as (select value v, i from jsonb_array_elements(case when jsonb_typeof(nb) = 'array' then nb else '[]'::jsonb end) with ordinality x(value, i)),
+  a as (select n.v, n.i from n where exists (select 1 from o where o.v = n.v)
+          or (public.clock_ts(n.v ->> 's') is not null and (n.v ->> 'e' is null or public.clock_ts(n.v ->> 'e') >= public.clock_ts(n.v ->> 's'))
+              and not exists (select 1 from o where o.v ->> 's' = n.v ->> 's' and o.v ->> 'e' is not null))),
+  k as (select v, i from a union all select o.v, 100000 + o.i from o
+         where not exists (select 1 from a where a.v = o.v or (o.v ->> 'e' is null and a.v ->> 's' = o.v ->> 's')))
+  select case when nb is null and not exists (select 1 from k) then null else
+    coalesce(jsonb_agg(case when tout is not null and v ->> 'e' is null and jsonb_typeof(v) = 'object' then v || jsonb_build_object('e', tout) else v end order by i), '[]'::jsonb) end from k $$;
+
+-- are the times on this punch fit to store? p: the same punch before, whose own odd old times may stay
+create or replace function public.clock_ok(q jsonb, p jsonb) returns boolean language sql stable as $$
+  select (public.clock_ts(q ->> 'in') is not null or coalesce(q ->> 'in' = p ->> 'in', false))
+     and (q ->> 'out' is null or public.clock_ts(q ->> 'out') is not null or coalesce(q ->> 'out' = p ->> 'out', false))
+     and not exists (select 1 from jsonb_array_elements(case when jsonb_typeof(q -> 'breaks') = 'array' then q -> 'breaks' else '[]'::jsonb end) b
+        where (public.clock_ts(b.value ->> 's') is null or (b.value ->> 'e' is not null and public.clock_ts(b.value ->> 'e') is null)) and not coalesce(p -> 'breaks' @> jsonb_build_array(b.value), false)) $$;
+
+-- the same person's punches at the other locations. Two people with one name, each on their own location's list, stay two.
+create or replace function public.punch_elsewhere(q jsonb, a jsonb, s text, team jsonb) returns jsonb language sql stable as $$
+  select coalesce(jsonb_agg(x.value), '[]'::jsonb) from jsonb_each(a) e, jsonb_array_elements(case when jsonb_typeof(e.value) = 'array' then e.value else '[]'::jsonb end) x
+   where e.key <> s and (x.value ->> 'pid' = q ->> 'pid' or (lower(trim(x.value ->> 'who')) = lower(trim(q ->> 'who'))
+     and not (public.team_has(team -> s, q ->> 'pid') and public.team_has(team -> e.key, x.value ->> 'pid')))) $$;
+
+-- A clock time that can't go straight in, as an ask on the "waiting for an OK" list (app/shifts.js okList), or null when
+-- there is nothing to ask. kind: add (a new punch q) or fix (p changed to q). theirs: a manager's own, only the owner answers.
+create or replace function public.clock_ask(kind text, p jsonb, q jsonb, pid text, who text, theirs boolean, note text) returns jsonb language plpgsql volatile as $$
+declare i timestamptz := coalesce(public.clock_ts(q ->> 'in'), public.ts_of(q ->> 'in')); o timestamptz := coalesce(public.clock_ts(q ->> 'out'), public.ts_of(q ->> 'out'));
+        ti text; tou text; soon timestamptz := now() + interval '5 minutes'; why text := coalesce(q #>> '{edits,-1,why}', q #>> '{added,why}', '');
 begin
-  o := case when jsonb_typeof(o) = 'object' then o else '{}'::jsonb end;
-  out := case when jsonb_typeof(n) = 'object' then n else '{}'::jsonb end;
-  for s in select k from (select jsonb_object_keys(o) k union select jsonb_object_keys(out)) z loop
-    ol := case when jsonb_typeof(o -> s) = 'array' then o -> s else '[]'::jsonb end;
-    nl := case when jsonb_typeof(out -> s) = 'array' then out -> s else '[]'::jsonb end;
-    if ol = nl then continue; end if;
-    t := case when jsonb_typeof(team) = 'object' then team -> s else team end;
-    lo := public.punch_diff(ol, nl); ln := lo -> 'new'; lo := lo -> 'old';
-    for r in select value -> 'p' as p, (value ->> 'i')::int - 1 as i from jsonb_array_elements(ln) loop
-      q := r.p; qi := r.i;
-      if jsonb_typeof(q) is distinct from 'object' then return jsonb_build_object('why', 'punch-changed'); end if;
-      tin := public.ts_of(q ->> 'in'); tout := public.ts_of(q ->> 'out');
-      if tin is null or (q ->> 'out' is not null and tout is null) then return jsonb_build_object('why', 'punch-time'); end if;
-      -- someone clocking out or taking a break on an open punch
-      select e.i::int - 1 into hit from jsonb_array_elements(lo) with ordinality e(value, i)
-        where e.value ->> 'out' is null and (e.value - free) = (q - free) order by e.i limit 1;
-      if hit is not null then
-        if tout > soon or tout < tin then return jsonb_build_object('why', 'punch-time'); end if;
-        lo := lo - hit; continue;
-      end if;
-      -- anything else has to be a new punch: its own id, no fixes on it, starting now (or up to 16 hours ago, for a phone
-      -- that was offline), and not on top of this person's other time (5 minutes of clock difference between devices is fine)
-      if coalesce(q ->> 'id', '') = '' or q ? 'edits' or q ? 'added'
-         or exists (select 1 from jsonb_array_elements(ol) x where x.value ->> 'id' = q ->> 'id')
-         or (select count(*) from jsonb_array_elements(nl) x where x.value ->> 'id' = q ->> 'id') > 1 then return jsonb_build_object('why', 'punch-changed'); end if;
-      if tin > soon or tin < now() - interval '16 hours' or tout > soon or tout < tin then return jsonb_build_object('why', 'punch-time'); end if;
-      rest := nl - qi;
-      if tout is null and exists (select 1 from jsonb_array_elements(rest) x where x.value ->> 'out' is null and public.same_puncher(q, x.value, t)) then
-        return jsonb_build_object('why', 'punch-time'); end if;
-      if public.punch_overlap(q, rest, t) > interval '5 minutes' then return jsonb_build_object('why', 'punch-time'); end if;
-    end loop;
-    for q in select value from jsonb_array_elements(lo) loop
-      if (select count(*) from jsonb_array_elements(ol) x where x.value ->> 'id' is not distinct from q ->> 'id') < 2 then return jsonb_build_object('why', 'punch-removed'); end if;
-      nl := nl || jsonb_build_array(q);
-    end loop;
-    if lo <> '[]'::jsonb then out := out || jsonb_build_object(s, nl); end if;
-  end loop;
-  return jsonb_build_object('why', null, 'punches', out);
-exception when others then
-  return jsonb_build_object('why', 'punch-time');
+  if i is null or (q ->> 'out' is not null and o is null) then return null; end if;
+  if i in ('infinity', '-infinity') or o in ('infinity', '-infinity') then return null; end if;
+  ti := case when public.clock_ts(q ->> 'in') is null then public.clock_text(i) else q ->> 'in' end; tou := case when public.clock_ts(q ->> 'out') is null then public.clock_text(o) else q ->> 'out' end;
+  if i > soon and o is null then return null; end if; -- the device's clock is ahead: the app says so, and they clock in again
+  if o > soon then
+    if i > soon then i := now() - (o - i); ti := public.clock_text(i); end if;
+    tou := public.clock_text(now()); o := now(); note := 'The clock on that device was ahead. Check the times with them.'; end if;
+  if o <= i then return null; end if;
+  -- the same clock-out from two devices, a minute or two apart, is not worth asking about
+  if kind = 'fix' and not theirs and public.ts_of(p ->> 'in') is not null and abs(extract(epoch from i - public.ts_of(p ->> 'in'))) <= 300
+     and (o is null or abs(extract(epoch from o - public.ts_of(p ->> 'out'))) <= 300) then return null; end if;
+  if kind = 'fix' and theirs and q ->> 'in' is not distinct from p ->> 'in' and q ->> 'out' is not distinct from p ->> 'out' then return null; end if;
+  return jsonb_build_object('id', 'ask-' || gen_random_uuid(), 'kind', kind, 'pu', case kind when 'fix' then p ->> 'id' else nullif(q ->> 'id', '') end,
+    'pid', pid, 'who', case kind when 'fix' then p ->> 'who' else q ->> 'who' end, 'in', ti, 'out', tou,
+    'why', case when why = '' and not theirs then note else why end, 'by', who, 'at', public.clock_text(now())) || case when theirs then '{}'::jsonb else '{"late":true}'::jsonb end;
 end $$;
-drop function if exists public.punch_guard(jsonb, jsonb);
+
+-- The time clock after a save by someone below owner. o, n: every location's punches before and after; s: this location.
+--   staff, shift lead : clock in now (or up to 16 hours ago, for a device that was offline), take a break, clock out.
+--   store manager     : anyone's times, except their own finished ones and time added for themselves (mine: their team ids,
+--                       names: their names).
+-- Nothing is refused, because one odd punch would take the good ones in the same save with it. What can't go straight in (too
+-- old, on top of other time, no time zone, a finished punch changed) is taken out, the old one stays, and it becomes an ask.
+-- Returns {punches, asks}. One sort and a few passes, so years of punches still save in well under a second.
+create or replace function public.clock_keep(o jsonb, n jsonb, s text, team jsonb, r int, mine text[], names text[], who text) returns jsonb language plpgsql volatile as $$
+declare ol jsonb := case when jsonb_typeof(o -> s) = 'array' then o -> s else '[]'::jsonb end; nl jsonb := case when jsonb_typeof(n -> s) = 'array' then n -> s else '[]'::jsonb end;
+        t jsonb := team -> s; fix jsonb := '{}'::jsonb; asks jsonb := '[]'::jsonb; fresh jsonb := '[]'::jsonb; gone jsonb; rest jsonb; near jsonb; d jsonb; e record; q jsonb; p jsonb; b jsonb; hit int;
+        theirs boolean; soon timestamptz := now() + interval '5 minutes'; tin timestamptz; tout timestamptz; note text;
+        again constant text := 'Two devices have different times for this one, or it was sent late.';
+        free constant text[] := array['out','outVia','outBy','breaks']; -- fix: place in the list, and what goes there instead (null: nothing)
+begin
+  if ol = nl then return jsonb_build_object('punches', nl, 'asks', asks); end if;
+  d := public.punch_diff(ol, nl); gone := d -> 'old';
+  -- 1. punches that were there before
+  for e in select value -> 'p' as q, (value ->> 'i')::int as i from jsonb_array_elements(d -> 'new') loop
+    q := e.q; hit := null;
+    if jsonb_typeof(q) is distinct from 'object' then fix := fix || jsonb_build_object(e.i::text, null); continue; end if;
+    -- by id; an old open punch with no id by everything else on it
+    select x.i::int - 1, x.value into hit, p from jsonb_array_elements(gone) with ordinality x(value, i) where jsonb_typeof(x.value) = 'object'
+       and case when coalesce(q ->> 'id', '') <> '' then x.value ->> 'id' = q ->> 'id' else coalesce(x.value ->> 'id', '') = '' and x.value ->> 'out' is null and (x.value - free) = (q - free) end
+     order by (x.value ->> 'out' is null and (x.value - free) = (q - free)) desc, x.i limit 1;
+    if hit is null then fresh := fresh || jsonb_build_array(jsonb_build_object('p', q, 'i', e.i)); continue; end if;
+    gone := gone - hit; theirs := r = 3 and (public.punch_is(p, t, mine, names) or public.punch_is(q, t, mine, names));
+    if r = 3 and not theirs then
+      if public.clock_ok(q, p) then continue; end if;
+    elsif p ->> 'out' is null and (q - free) = (p - free) then
+      tin := public.ts_of(p ->> 'in'); tout := public.clock_ts(q ->> 'out');
+      if q ->> 'out' is null or (tout >= coalesce(tin, tout) and tout <= soon) then
+        b := public.breaks_keep(p -> 'breaks', q -> 'breaks', q ->> 'out');
+        if b is distinct from q -> 'breaks' then fix := fix || jsonb_build_object(e.i::text, q || jsonb_build_object('breaks', b)); end if;
+        continue;
+      end if;
+    end if;
+    fix := fix || jsonb_build_object(e.i::text, p);
+    -- a coworker's punch handed to themselves is just put back
+    if theirs and not public.punch_is(p, t, mine, names) then continue; end if;
+    b := public.clock_ask('fix', p, q, coalesce(p ->> 'pid', case when theirs then mine[1] end), who, theirs, again); if b is not null then asks := asks || jsonb_build_array(b); end if;
+  end loop;
+  -- what went missing goes back (a manager may take out somebody else's)
+  if r = 3 then select coalesce(jsonb_agg(value order by i), '[]'::jsonb) into gone from jsonb_array_elements(gone) with ordinality x(value, i) where public.punch_is(value, t, mine, names); end if;
+  -- 2. new ones, the earliest first
+  if fresh <> '[]'::jsonb then
+    select coalesce(jsonb_agg(coalesce(fix -> x.i::text, x.value)), '[]'::jsonb) || gone into rest from jsonb_array_elements(nl) with ordinality x(value, i)
+     where x.i not in (select (f.value ->> 'i')::bigint from jsonb_array_elements(fresh) f) and fix -> x.i::text is distinct from 'null'::jsonb;
+    for e in select value -> 'p' as q, (value ->> 'i')::int as i from jsonb_array_elements(fresh) order by value #>> '{p,in}', (value ->> 'i')::int loop
+      q := e.q; theirs := r = 3 and public.punch_is(q, t, mine, names); p := null;
+      if r = 3 and not theirs and public.clock_ok(q, null) then rest := rest || jsonb_build_array(q); continue; end if;
+      if coalesce(q ->> 'id', '') <> '' then select x.value into p from jsonb_array_elements(rest) x where x.value ->> 'id' = q ->> 'id' limit 1; end if;
+      if p is not null then -- that id is taken: the one already there stays
+        fix := fix || jsonb_build_object(e.i::text, null);
+        if theirs and not public.punch_is(p, t, mine, names) then continue; end if;
+        b := public.clock_ask('fix', p, q, coalesce(p ->> 'pid', case when theirs then mine[1] end), who, theirs, again); if b is not null then asks := asks || jsonb_build_array(b); end if;
+        continue;
+      end if;
+      tin := public.clock_ts(q ->> 'in'); tout := public.clock_ts(q ->> 'out'); note := null;
+      if coalesce(q ->> 'id', '') = '' or q ? 'edits' or q ? 'added' or tin is null or (q ->> 'out' is not null and tout is null) then note := 'This one came in without all its details. Check the times with them.';
+      elsif tin > soon or tout > soon or tout < tin then note := 'The times on that device look wrong. Check them with them.';
+      elsif tin < now() - interval '16 hours' then note := 'Sent late, from a device that was offline.';
+      else
+        near := rest || public.punch_elsewhere(q, n, s, team);
+        if (tout is null and exists (select 1 from jsonb_array_elements(near) x where x.value ->> 'out' is null and public.same_puncher(q, x.value, t)))
+           or public.punch_overlap(q, near, t) > interval '5 minutes' then note := 'It runs into another clock-in of theirs. An OK pays both.'; end if;
+      end if;
+      if note is null then
+        b := public.breaks_keep(null, q -> 'breaks', q ->> 'out');
+        if b is distinct from q -> 'breaks' then q := q || jsonb_build_object('breaks', b); fix := fix || jsonb_build_object(e.i::text, q); end if;
+        rest := rest || jsonb_build_array(q); continue;
+      end if;
+      fix := fix || jsonb_build_object(e.i::text, null);
+      b := public.clock_ask('add', null, q, coalesce(q ->> 'pid', case when theirs then mine[1] end), who, theirs, note); if b is not null then asks := asks || jsonb_build_array(b); end if;
+    end loop;
+  end if;
+  if fix <> '{}'::jsonb then
+    select coalesce(jsonb_agg(coalesce(fix -> x.i::text, x.value) order by x.i) filter (where fix -> x.i::text is distinct from 'null'::jsonb), '[]'::jsonb)
+      into nl from jsonb_array_elements(nl) with ordinality x(value, i); end if;
+  return jsonb_build_object('punches', nl || gone, 'asks', asks);
+end $$;
 
 -- The team list after a save by someone below owner. Levels on the shared tablet come from this list, so a clerk must not be
 -- able to make themselves the owner. Nothing is refused: what isn't theirs to change keeps its old value.
 --   staff, shift lead : people already on the list stay as they were (only the leaving-checklist mark may change). Someone new is staff.
---   store manager     : can't make anyone owner, or change or remove an owner; their own old "rate" stays.
+--   store manager     : can't make anyone owner, or change or remove an owner. Their own entry can't be taken off or renamed (a
+--                       login that isn't linked is known by that name), and its old "rate" stays.
 create or replace function public.team_keep(ol jsonb, nl jsonb, r int, mine text[]) returns jsonb language sql immutable as $$
   with o as (select e.value p, e.i, e.value ->> 'id' id, lower(trim(e.value ->> 'n')) nm from jsonb_array_elements(case when jsonb_typeof(ol) = 'array' then ol else '[]'::jsonb end) with ordinality e(value, i)),
   n as (select distinct on (coalesce(e.value ->> 'id', '#' || e.i)) e.value p, e.i, e.value ->> 'id' id, lower(trim(e.value ->> 'n')) nm
@@ -178,8 +268,10 @@ create or replace function public.team_keep(ol jsonb, nl jsonb, r int, mine text
       case when r < 3 or h.p ->> 'tier' = 'owner' then h.p || coalesce((select jsonb_build_object('accessList', h.np -> 'accessList') where h.np ? 'accessList'), '{}'::jsonb)
            else (case when h.np ->> 'tier' = 'owner' then (h.np - 'tier') || coalesce((select jsonb_build_object('tier', h.p -> 'tier') where h.p ? 'tier'), '{}'::jsonb) else h.np end)
                 - (case when h.id = any(mine) then 'rate' else '' end)
-                || case when h.id = any(mine) and h.p ? 'rate' then jsonb_build_object('rate', h.p -> 'rate') else '{}'::jsonb end end p
-    from held h where h.np is not null or r < 3 or h.p ->> 'tier' = 'owner'
+                || case when h.id = any(mine) and h.p ? 'rate' then jsonb_build_object('rate', h.p -> 'rate') else '{}'::jsonb end
+                || case when h.id = any(mine) and h.p ? 'n' then jsonb_build_object('n', h.p -> 'n') else '{}'::jsonb end end p
+    from (select h.p, h.i, h.id, h.nm, h.ni, case when h.np is null and r = 3 and h.id = any(mine) then h.p else h.np end np from held h) h
+   where h.np is not null or r < 3 or h.p ->> 'tier' = 'owner'
     union all
     -- new people; the same person sent back under a new id is not new
     select n.i, case when r < 3 then (n.p - 'rate') || '{"tier":"staff"}'::jsonb when n.p ->> 'tier' = 'owner' then n.p || '{"tier":"manager"}'::jsonb else n.p end
@@ -187,129 +279,111 @@ create or replace function public.team_keep(ol jsonb, nl jsonb, r int, mine text
       and not (r < 3 and exists (select 1 from held h where h.np is null and h.nm = n.nm)))
   select coalesce(jsonb_agg(p order by ord), '[]'::jsonb) from x $$;
 
--- A store manager's own time: a finished punch of theirs, or time added for themselves, needs the owner's OK. The app asks
--- on screen (it goes on the "waiting for the owner's OK" list); a save that skips the asking becomes the same kind of ask.
--- mine: their team ids, names: their names. Returns {punches, asks}.
-create or replace function public.own_time_keep(ol jsonb, nl jsonb, t jsonb, mine text[], names text[], who text) returns jsonb language plpgsql volatile as $$
-declare fix jsonb := '{}'::jsonb; asks jsonb := '[]'::jsonb; left_o jsonb; d jsonb; e record; q jsonb; p jsonb; hit int; tin timestamptz; tout timestamptz;
-        soon timestamptz := now() + interval '5 minutes'; free constant text[] := array['out','outVia','outBy','breaks']; -- fix: place in the list, and what goes there instead (null: nothing)
-begin
-  ol := case when jsonb_typeof(ol) = 'array' then ol else '[]'::jsonb end; nl := case when jsonb_typeof(nl) = 'array' then nl else '[]'::jsonb end;
-  if ol = nl then return jsonb_build_object('punches', nl, 'asks', asks); end if;
-  d := public.punch_diff(ol, nl);
-  select coalesce(jsonb_agg(value order by i), '[]'::jsonb) into left_o from jsonb_array_elements(d -> 'old') with ordinality x(value, i) where public.punch_is(value, t, mine, names);
-  for e in select value -> 'p' as q, (value ->> 'i')::int as i from jsonb_array_elements(d -> 'new') loop
-    q := e.q;
-    -- the same id as one of their own punches, changed
-    select x.i::int - 1, x.value into hit, p from jsonb_array_elements(left_o) with ordinality x(value, i) where x.value ->> 'id' = q ->> 'id' limit 1;
-    tin := public.ts_of(q ->> 'in'); tout := public.ts_of(q ->> 'out');
-    if hit is not null then
-      left_o := left_o - hit;
-      if p ->> 'out' is null and (q - free) = (p - free) and (q ->> 'out' is null or (tout >= tin and tout <= soon)) then continue; end if;
-      fix := fix || jsonb_build_object(e.i::text, p);
-      if tin is not null and tin <= soon and (q ->> 'out' is null or (tout > tin and tout <= soon)) and (q ->> 'in' is distinct from p ->> 'in' or q ->> 'out' is distinct from p ->> 'out') then
-        asks := asks || jsonb_build_array(jsonb_build_object('id', 'ask-' || gen_random_uuid(), 'kind', 'fix', 'pu', p ->> 'id', 'pid', coalesce(p ->> 'pid', mine[1]), 'who', p ->> 'who',
-          'in', q ->> 'in', 'out', q ->> 'out', 'why', coalesce(q #>> '{edits,-1,why}', ''), 'by', who, 'at', now())); end if;
-      continue;
-    end if;
-    if not public.punch_is(q, t, mine, names) then continue; end if;
-    -- someone else's punch handed to themselves: put back
-    select x.value into p from jsonb_array_elements(ol) x where x.value ->> 'id' = q ->> 'id' limit 1;
-    if found then fix := fix || jsonb_build_object(e.i::text, p); continue; end if;
-    if tin between now() - interval '16 hours' and soon and (q ->> 'out' is null or (tout >= tin and tout <= soon)) and not q ? 'added' and not q ? 'edits' and coalesce(q ->> 'id', '') <> ''
-       and public.punch_overlap(q, nl - (e.i - 1), t) <= interval '5 minutes' then continue; end if;
-    fix := fix || jsonb_build_object(e.i::text, null);
-    if tin <= soon and tout > tin and tout <= soon then
-      asks := asks || jsonb_build_array(jsonb_build_object('id', 'ask-' || gen_random_uuid(), 'kind', 'add', 'pid', coalesce(q ->> 'pid', mine[1]), 'who', q ->> 'who',
-        'in', q ->> 'in', 'out', q ->> 'out', 'why', coalesce(q #>> '{added,why}', ''), 'by', who, 'at', now())); end if;
-  end loop;
-  if fix <> '{}'::jsonb then
-    select coalesce(jsonb_agg(coalesce(nullif(fix -> x.i::text, 'null'::jsonb), x.value) order by x.i) filter (where fix -> x.i::text is distinct from 'null'::jsonb), '[]'::jsonb)
-      into nl from jsonb_array_elements(nl) with ordinality x(value, i); end if;
-  return jsonb_build_object('punches', nl || left_o, 'asks', asks); -- and any of theirs that went missing
-end $$;
-
 -- is this punch theirs? by team id, or by name when it has no id the team knows
 create or replace function public.punch_is(p jsonb, t jsonb, mine text[], names text[]) returns boolean language sql immutable as $$
   select coalesce(p ->> 'pid' = any(mine), false) or (lower(trim(p ->> 'who')) = any(names) and not public.team_has(t, p ->> 'pid')) $$;
 
--- the "waiting for the owner's OK" list: only the owner answers. Staff and leads don't touch it; a manager can add an ask.
-create or replace function public.asks_keep(ol jsonb, nl jsonb, r int) returns jsonb language sql immutable as $$
-  select coalesce(ol, '[]'::jsonb) || case when r < 3 or jsonb_typeof(nl) is distinct from 'array' then '[]'::jsonb else (
-    select coalesce(jsonb_agg(x.value - array['done','doneBy','doneAt'] order by i), '[]'::jsonb) from jsonb_array_elements(nl) with ordinality x(value, i)
-    where jsonb_typeof(x.value) = 'object' and not exists (select 1 from jsonb_array_elements(coalesce(ol, '[]'::jsonb)) y where y.value ->> 'id' = x.value ->> 'id')) end $$;
+-- The "waiting for an OK" list. Staff and leads don't touch it. A manager can add an ask, and answers the ones about other
+-- people's late clock times ("late"); their own only the owner answers. add: the asks this save itself made. The same one sent
+-- again is not asked twice, and a later time for the same punch replaces the ask that still waits.
+create or replace function public.asks_keep(ol jsonb, nl jsonb, r int, t jsonb, mine text[], names text[], who text, add jsonb) returns jsonb language plpgsql stable as $$
+declare out jsonb; a jsonb; hit int; was jsonb;
+begin
+  ol := case when jsonb_typeof(ol) = 'array' then ol else '[]'::jsonb end; nl := case when r = 3 and jsonb_typeof(nl) = 'array' then nl else '[]'::jsonb end;
+  select coalesce(jsonb_agg(case when y.value ->> 'late' = 'true' and y.value ->> 'done' is null and x.v ->> 'done' in ('ok','no') and not public.punch_is(y.value, t, mine, names)
+      then y.value || jsonb_build_object('done', x.v -> 'done', 'doneBy', who, 'doneAt', public.clock_text(now())) else y.value end order by y.i), '[]'::jsonb) into out
+    from jsonb_array_elements(ol) with ordinality y(value, i) left join lateral (select z.value v from jsonb_array_elements(nl) z where z.value ->> 'id' = y.value ->> 'id' limit 1) x on true;
+  select out || coalesce(jsonb_agg(x.value - array['done','doneBy','doneAt','late'] order by x.i), '[]'::jsonb) into out from jsonb_array_elements(nl) with ordinality x(value, i)
+   where jsonb_typeof(x.value) = 'object' and not exists (select 1 from jsonb_array_elements(ol) y where y.value ->> 'id' = x.value ->> 'id');
+  for a in select value from jsonb_array_elements(coalesce(add, '[]'::jsonb)) loop
+    if exists (select 1 from jsonb_array_elements(out) y where y.value ->> 'kind' = a ->> 'kind' and y.value ->> 'pu' is not distinct from a ->> 'pu' and y.value ->> 'who' is not distinct from a ->> 'who'
+        and y.value ->> 'in' = a ->> 'in' and y.value ->> 'out' is not distinct from a ->> 'out') then continue; end if;
+    select y.i::int - 1, y.value into hit, was from jsonb_array_elements(out) with ordinality y(value, i)
+     where y.value ->> 'done' is null and y.value ->> 'kind' = a ->> 'kind' and y.value ->> 'pu' = a ->> 'pu' and y.value ->> 'by' = a ->> 'by' limit 1;
+    if found then out := jsonb_set(out, array[hit::text], a || jsonb_build_object('id', was -> 'id')); else out := out || jsonb_build_array(a); end if;
+  end loop;
+  return out;
+end $$;
+
+-- the team list by location. An old flat list is the first location's.
+create or replace function public.team_map(t jsonb) returns jsonb language sql immutable as $$
+  select case jsonb_typeof(t) when 'object' then t when 'array' then jsonb_build_object('main', t) else '{}'::jsonb end $$;
 
 create or replace function public.app_docs_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare r int := public.role_rank(public.my_role()); why jsonb; o int; n int; s text; ot jsonb; nt jsonb; mine text[]; names text[]; own jsonb; pun jsonb; ask jsonb; k text;
+declare r int := public.role_rank(public.my_role()); was jsonb := '{}'::jsonb; o int; n int; s text; ot jsonb; nt jsonb; mine text[]; names text[]; own jsonb; pun jsonb; ask jsonb := '{}'::jsonb; me text; em text;
 begin
   -- signed-in staff, shift leads and (for their own pay, time and levels) store managers; the owner, the add-only note link
   -- and timers are not limited here
-  if r not in (1, 2, 3) or old.data is not distinct from new.data then return new; end if;
-  if r < 3 then
-    o := length(old.data::text); n := length(new.data::text);
-    if o > 4000 and n < o / 2 then raise exception 'big-removal' using hint = 'Ask a store manager to make big clean-ups.'; end if;
+  if r not in (1, 2, 3) then return new; end if;
+  -- the very first save of an area is checked against an empty one, so later saves don't protect something made up
+  if tg_op = 'UPDATE' then
+    if old.data is not distinct from new.data then return new; end if;
+    was := case when jsonb_typeof(old.data) = 'object' then old.data else '{}'::jsonb end;
+    if r < 3 then
+      o := length(old.data::text); n := length(new.data::text);
+      if o > 4000 and n < o / 2 then raise exception 'big-removal' using hint = 'Ask a store manager to make big clean-ups.'; end if;
+    end if;
   end if;
   if new.key = 'shifts' then
-    mine := public.my_own_ids(); names := public.my_names(false);
+    mine := public.my_own_ids(); names := public.my_names(false); me := coalesce(public.my_name(), '');
     -- levels
     if jsonb_typeof(new.data) is distinct from 'object' then new.data := '{}'::jsonb; end if;
-    ot := old.data -> 'team'; nt := new.data -> 'team';
-    if jsonb_typeof(ot) = 'array' then new.data := new.data || jsonb_build_object('team', case when jsonb_typeof(nt) = 'object' then nt else public.team_keep(ot, nt, r, mine) end);
-    elsif jsonb_typeof(ot) = 'object' or jsonb_typeof(nt) = 'object' then
-      ot := case when jsonb_typeof(ot) = 'object' then ot else '{}'::jsonb end; nt := case when jsonb_typeof(nt) = 'object' then nt else '{}'::jsonb end;
+    ot := public.team_map(was -> 'team'); nt := public.team_map(new.data -> 'team');
+    if was ? 'team' or new.data ? 'team' then
       select coalesce(jsonb_object_agg(z.k, public.team_keep(ot -> z.k, nt -> z.k, r, mine)), '{}'::jsonb) into nt
         from (select jsonb_object_keys(ot) k union select jsonb_object_keys(nt)) z;
       new.data := new.data || jsonb_build_object('team', nt);
     end if;
     -- clock settings (phone clock-in, tablet lock time) are a manager's
-    if r < 3 then new.data := (new.data - 'opts') || coalesce((select jsonb_build_object('opts', old.data -> 'opts') where old.data ? 'opts'), '{}'::jsonb); end if;
+    if r < 3 then new.data := (new.data - 'opts') || coalesce((select jsonb_build_object('opts', was -> 'opts') where was ? 'opts'), '{}'::jsonb); end if;
     -- the time clock
-    if r < 3 then
-      why := public.punch_check(old.data -> 'punches', new.data -> 'punches', new.data -> 'team');
-      if why ->> 'why' is not null then raise exception '%', why ->> 'why' using hint = 'A store manager fixes clock times on Timesheets.'; end if;
-      if new.data ? 'punches' or old.data ? 'punches' then new.data := new.data || jsonb_build_object('punches', why -> 'punches'); end if;
-      ask := '{}'::jsonb;
-    else
-      pun := case when jsonb_typeof(new.data -> 'punches') = 'object' then new.data -> 'punches' else '{}'::jsonb end; ask := '{}'::jsonb;
-      for s in select z.k from (select jsonb_object_keys(case when jsonb_typeof(old.data -> 'punches') = 'object' then old.data -> 'punches' else '{}'::jsonb end) k union select jsonb_object_keys(pun)) z loop
-        own := public.own_time_keep(old.data -> 'punches' -> s, pun -> s, new.data -> 'team' -> s, mine, names, coalesce(public.my_name(), ''));
-        pun := pun || jsonb_build_object(s, own -> 'punches');
-        if own -> 'asks' <> '[]'::jsonb then ask := ask || jsonb_build_object(s, own -> 'asks'); end if;
-      end loop;
-      if new.data ? 'punches' or pun <> '{}'::jsonb then new.data := new.data || jsonb_build_object('punches', pun); end if;
-    end if;
-    -- the asks for the owner's OK
-    if new.data ? 'pendOK' or old.data ? 'pendOK' or ask <> '{}'::jsonb then
-      ot := case when jsonb_typeof(old.data -> 'pendOK') = 'object' then old.data -> 'pendOK' else '{}'::jsonb end; nt := case when jsonb_typeof(new.data -> 'pendOK') = 'object' then new.data -> 'pendOK' else '{}'::jsonb end;
-      select coalesce(jsonb_object_agg(z.k, public.asks_keep(ot -> z.k, nt -> z.k, r) || coalesce(ask -> z.k, '[]'::jsonb)), '{}'::jsonb) into nt
-        from (select jsonb_object_keys(ot) k union select jsonb_object_keys(nt) union select jsonb_object_keys(ask)) z;
-      new.data := new.data || jsonb_build_object('pendOK', nt);
+    ot := case when jsonb_typeof(was -> 'punches') = 'object' then was -> 'punches' else '{}'::jsonb end; pun := case when jsonb_typeof(new.data -> 'punches') = 'object' then new.data -> 'punches' else '{}'::jsonb end;
+    for s in select z.k from (select jsonb_object_keys(ot) k union select jsonb_object_keys(pun)) z order by 1 loop
+      own := public.clock_keep(ot, pun, s, nt, r, mine, names, me);
+      pun := pun || jsonb_build_object(s, own -> 'punches');
+      if own -> 'asks' <> '[]'::jsonb then ask := ask || jsonb_build_object(s, own -> 'asks'); end if;
+    end loop;
+    if new.data ? 'punches' or pun <> '{}'::jsonb then new.data := new.data || jsonb_build_object('punches', pun); end if;
+    -- the asks for an OK
+    if new.data ? 'pendOK' or was ? 'pendOK' or ask <> '{}'::jsonb then
+      ot := case when jsonb_typeof(was -> 'pendOK') = 'object' then was -> 'pendOK' else '{}'::jsonb end; pun := case when jsonb_typeof(new.data -> 'pendOK') = 'object' then new.data -> 'pendOK' else '{}'::jsonb end;
+      select coalesce(jsonb_object_agg(z.k, public.asks_keep(ot -> z.k, pun -> z.k, r, nt -> z.k, mine, names, me, ask -> z.k)), '{}'::jsonb) into pun
+        from (select jsonb_object_keys(ot) k union select jsonb_object_keys(pun) union select jsonb_object_keys(ask)) z;
+      new.data := new.data || jsonb_build_object('pendOK', pun);
     end if;
   end if;
   -- a manager's own pay: only the owner sets it (Team hides the button too)
   if new.key = 'pay' and r = 3 then
     if jsonb_typeof(new.data) is distinct from 'object' then new.data := '{}'::jsonb; end if;
-    ot := case when jsonb_typeof(old.data -> 'people') = 'object' then old.data -> 'people' else '{}'::jsonb end;
+    ot := case when jsonb_typeof(was -> 'people') = 'object' then was -> 'people' else '{}'::jsonb end; em := lower(coalesce(auth.jwt() ->> 'email', ''));
     nt := case when jsonb_typeof(new.data -> 'people') = 'object' then new.data -> 'people' else '{}'::jsonb end;
     mine := public.my_people();
     if mine <> '{}' then
       foreach s in array mine loop nt := nt || jsonb_build_object(s, ot -> s); end loop;
       -- their login stays on their own entry: not moved onto someone else's
-      for s in select key from jsonb_each(nt) where not key = any(mine) and lower(value ->> 'email') = lower(coalesce(auth.jwt() ->> 'email', '')) loop
+      for s in select key from jsonb_each(nt) where not key = any(mine) and lower(trim(value ->> 'email')) = em loop
         nt := jsonb_set(nt, array[s, 'email'], coalesce(ot #> array[s, 'email'], 'null'::jsonb)); end loop;
-    else -- their login isn't linked on Team yet: known by name, so they can be linked, but the rate stays
-      foreach s in array public.my_own_ids() loop
+    else -- their login isn't linked on Team yet: known by name, so they can be linked (to that entry), but the rate stays
+      mine := public.my_own_ids();
+      for s in select key from jsonb_each(nt) where lower(trim(value ->> 'email')) = em loop
+        if mine = '{}' or s = any(mine) then mine := mine || s; else nt := jsonb_set(nt, array[s, 'email'], coalesce(ot #> array[s, 'email'], 'null'::jsonb)); end if; end loop;
+      foreach s in array mine loop
         if jsonb_typeof(nt -> s) is distinct from 'object' then nt := nt || coalesce((select jsonb_build_object(s, ot -> s) where ot ? s), '{}'::jsonb);
         else nt := nt || jsonb_build_object(s, ((nt -> s) - 'rate') || coalesce((select jsonb_build_object('rate', ot #> array[s, 'rate']) where ot -> s ? 'rate'), '{}'::jsonb)); end if;
       end loop;
     end if;
+    -- nobody else is linked to the owner's login: the server would take them for the owner
+    for s in select key from jsonb_each(nt) where lower(trim(value ->> 'email')) is distinct from lower(trim(ot -> key ->> 'email'))
+        and exists (select 1 from public.desk_members m where m.role = 'owner' and m.email = lower(trim(value ->> 'email'))) loop
+      nt := jsonb_set(nt, array[s, 'email'], coalesce(ot #> array[s, 'email'], 'null'::jsonb)); end loop;
     new.data := new.data || jsonb_build_object('people', nt);
   end if;
   return new;
 end $$;
 drop trigger if exists app_docs_guard on public.app_docs;
-create trigger app_docs_guard before update on public.app_docs for each row execute function public.app_docs_guard();
+create trigger app_docs_guard before insert or update on public.app_docs for each row execute function public.app_docs_guard();
+drop function if exists public.punch_check(jsonb, jsonb, jsonb); drop function if exists public.own_time_keep(jsonb, jsonb, jsonb, text[], text[], text); drop function if exists public.asks_keep(jsonb, jsonb, int);
 
 -- 4. Daily AI limits for note-polish and doc-import -------------------------------------------------------------------
 create table if not exists public.ai_usage (
@@ -427,14 +501,25 @@ begin
     foreach k in array ks loop if o ? k and not n ? k then out := out || jsonb_build_object(k, o -> k); end if; end loop;
     return out;
   elsif jsonb_typeof(n) = 'array' then
-    out := '[]'::jsonb;
-    for e in select value from jsonb_array_elements(n) loop
-      ov := null;
-      if public.rec_key(e.value) is not null then
-        select x.value into ov from jsonb_array_elements(o) x where public.rec_key(x.value) = public.rec_key(e.value) limit 1;
-      end if;
-      out := out || jsonb_build_array(public.restore_keys(ov, e.value, ks));
-    end loop;
+    -- which old row is this? The same one but for these keys (when an id or ISBN is on two rows, or there is none); else the
+    -- first, second... row with that id or ISBN; else, for a corrected ISBN, a left-over row with the same title.
+    with a as (select x.value v, x.i, public.rec_key(x.value) rk, coalesce(x.value ->> 't', x.value ->> 'title', x.value ->> 'n', x.value ->> 'name') ttl from jsonb_array_elements(o) with ordinality x(value, i) where jsonb_typeof(x.value) = 'object'),
+    b as (select x.value v, x.i, public.rec_key(x.value) rk, coalesce(x.value ->> 't', x.value ->> 'title', x.value ->> 'n', x.value ->> 'name') ttl from jsonb_array_elements(n) with ordinality x(value, i) where jsonb_typeof(x.value) = 'object'),
+    many as (select a.rk from a where a.rk is not null group by 1 having count(*) > 1),
+    a1 as (select v - ks c, i, row_number() over (partition by v - ks order by i) rn from a where rk is null or rk in (select many.rk from many)),
+    b1 as (select v - ks c, i, row_number() over (partition by v - ks order by i) rn from b where rk is null or rk in (select many.rk from many)),
+    m1 as (select a1.i ai, b1.i bi from a1 join b1 using (c, rn)),
+    a2 as (select rk, i, row_number() over (partition by rk order by i) rn from a where rk is not null and i not in (select ai from m1)),
+    b2 as (select rk, i, row_number() over (partition by rk order by i) rn from b where rk is not null and i not in (select bi from m1)),
+    m2 as (select * from m1 union all select a2.i, b2.i from a2 join b2 using (rk, rn)),
+    a3 as (select ttl, i from a where coalesce(trim(ttl), '') <> '' and i not in (select ai from m2)),
+    b3 as (select ttl, i from b where coalesce(trim(ttl), '') <> '' and i not in (select bi from m2)),
+    m3 as (select a3.i ai, b3.i bi from a3 join b3 using (ttl, i)),
+    a4 as (select ttl, i, row_number() over (partition by ttl order by i) rn from a3 where i not in (select ai from m3)),
+    b4 as (select ttl, i, row_number() over (partition by ttl order by i) rn from b3 where i not in (select bi from m3)),
+    m as (select * from m2 union all select * from m3 union all select a4.i, b4.i from a4 join b4 using (ttl, rn))
+    select coalesce(jsonb_agg(case when a.v is null then x.value else public.restore_keys(a.v, x.value, ks) end order by x.i), '[]'::jsonb) into out
+      from jsonb_array_elements(n) with ordinality x(value, i) left join m on m.bi = x.i left join a on a.i = m.ai;
     return out;
   end if;
   return n;
@@ -516,10 +601,18 @@ begin
     end loop;
     return out;
   end if;
-  -- shifts: keep my own punches and anyone still clocked in; drop other people's finished punches, and what managers asked the owner
+  -- shifts: keep my own punches and anyone still clocked in; drop other people's finished punches, and the asks waiting for
+  -- an OK except about my own time, or just sent from this login (so the device can say its late clock time waits)
   if k <> 'shifts' then return d; end if;
-  d := d - 'pendOK';
   ids := public.my_people();
+  if d ? 'pendOK' then
+    me := public.my_name(); out := '{}'::jsonb;
+    for s in select * from jsonb_each(case when jsonb_typeof(d -> 'pendOK') = 'object' then d -> 'pendOK' else '{}'::jsonb end) loop
+      out := out || jsonb_build_object(s.key, (select coalesce(jsonb_agg(x.value order by x.i), '[]'::jsonb) from jsonb_array_elements(case when jsonb_typeof(s.value) = 'array' then s.value else '[]'::jsonb end) with ordinality x(value, i)
+        where x.value ->> 'pid' = any(ids) or (x.value ->> 'late' = 'true' and x.value ->> 'done' is null and x.value ->> 'by' = me)));
+    end loop;
+    d := d || jsonb_build_object('pendOK', out);
+  end if;
   -- the team list is kept per location ({"main":[...]}); older copies had one flat list (Dec 8 fix: reading the
   -- per-location list as a flat one made every Front desk read fail, so staff devices could not sync at all)
   select coalesce(array_agg(t ->> 'n'), '{}') into names from (
@@ -582,6 +675,8 @@ begin
   if public.mask_keys(new.key, r) <> '{}' then new.data := public.restore_keys(old.data, new.data, public.mask_keys(new.key, r)); return new; end if;
   if jsonb_typeof(old.data) <> 'object' then return new; end if;
   if jsonb_typeof(new.data) is distinct from 'object' then new.data := '{}'::jsonb; end if;
+  -- the asks they couldn't see (before the size check in app_docs_guard, which would take them for a wipe)
+  if new.key = 'shifts' and old.data ? 'pendOK' then new.data := new.data || jsonb_build_object('pendOK', old.data -> 'pendOK'); end if;
   if new.key in ('voice','staysafe','till') then seen := public.mask_doc(new.key, old.data); end if;
   if new.key = 'voice' then
     foreach me in array array['staff','checkins'] loop
@@ -589,7 +684,14 @@ begin
     end loop;
   elsif new.key = 'staysafe' then
     for s in select * from jsonb_each(old.data) where jsonb_typeof(value) = 'object' and jsonb_typeof(value -> 'reports') = 'array' loop
-      keep := public.keep_rows(s.value -> 'reports', seen -> s.key -> 'reports', new.data -> s.key -> 'reports');
+      -- A report carries a mark of the login that sent it (lg, scrambled, so it doesn't name anyone). That login may add to it even
+      -- when it can't read it back (the store tablet), and what it said before stays with it (was).
+      keep := public.keep_rows(s.value -> 'reports', (seen -> s.key -> 'reports') || (select coalesce(jsonb_agg(x.value), '[]'::jsonb) from jsonb_array_elements(s.value -> 'reports') x where x.value ->> 'lg' = md5(me || ':' || (x.value ->> 'id'))), new.data -> s.key -> 'reports');
+      select coalesce(jsonb_agg(case when jsonb_typeof(x.value) <> 'object' then x.value when p.v is null then (x.value - array['lg','was']) || case when x.value ->> 'id' is null then '{}'::jsonb else jsonb_build_object('lg', md5(me || ':' || (x.value ->> 'id'))) end
+          else (x.value - array['lg','was']) || (select coalesce(jsonb_object_agg(f.key, f.value), '{}'::jsonb) from jsonb_each(p.v) f where f.key in ('lg','was'))
+            || case when x.value ->> 'what' is distinct from p.v ->> 'what' then jsonb_build_object('was', (case when jsonb_typeof(p.v -> 'was') = 'array' then p.v -> 'was' else '[]'::jsonb end) || jsonb_build_array(jsonb_build_object('what', p.v -> 'what', 'until', public.clock_text(now())))) else '{}'::jsonb end end order by x.i), '[]'::jsonb)
+        into keep from jsonb_array_elements(keep) with ordinality x(value, i)
+        left join (select distinct on (value ->> 'id') value ->> 'id' id, value v from jsonb_array_elements(s.value -> 'reports')) p on p.id = x.value ->> 'id';
       new.data := new.data || jsonb_build_object(s.key, (case when jsonb_typeof(new.data -> s.key) = 'object' then new.data -> s.key else s.value end) || jsonb_build_object('reports', keep));
     end loop;
   elsif new.key = 'till' then
@@ -617,7 +719,10 @@ begin
         || coalesce((select jsonb_agg(p order by i) from jsonb_array_elements(s.value) with ordinality z(p, i)
                      where p not in (select value from jsonb_array_elements(here))
                        and not (coalesce(p ->> 'id', '') in (select coalesce(value ->> 'id', '#') from jsonb_array_elements(here))
-                                and p in (select value from jsonb_array_elements(coalesce(seen -> s.key, '[]'::jsonb))))), '[]'::jsonb));
+                                and p in (select value from jsonb_array_elements(coalesce(seen -> s.key, '[]'::jsonb))))
+                       -- an open one with no id (old records), clocked out in this save
+                       and not (coalesce(p ->> 'id', '') = '' and p ->> 'out' is null and exists (select 1 from jsonb_array_elements(here) h
+                                where coalesce(h.value ->> 'id', '') = '' and h.value - array['out','outVia','outBy','breaks'] = p - array['out','outVia','outBy','breaks']))), '[]'::jsonb));
     end loop;
     new.data := jsonb_set(new.data, '{punches}', keep);
   end if;

@@ -2672,8 +2672,8 @@ language plpgsql security definer set search_path = public as $$
 begin
   if public.role_rank(public.my_role()) < 3 then raise exception 'Store manager and owner only'; end if;
   if jsonb_typeof(p->'tiers') <> 'array' or jsonb_typeof(p->'rewards') <> 'array' or jsonb_typeof(p->'deals') <> 'array' then raise exception 'Bad settings'; end if;
-  if exists (select 1 from jsonb_array_elements(p->'rewards') r where (r->>'points')::int < 1 or (r->>'value')::numeric <= 0
-             or r->>'kind' not in ('amount','percent') or (r->>'kind' = 'percent' and (r->>'value')::numeric > 50)) then
+  if exists (select 1 from jsonb_array_elements(p->'rewards') r where coalesce((r->>'points')::int, 0) < 1 or coalesce((r->>'value')::numeric, 0) <= 0
+             or coalesce(r->>'kind', '') not in ('amount','percent') or (r->>'kind' = 'percent' and (r->>'value')::numeric > 50)) then
     raise exception 'Each reward needs points, a value, and percent rewards stay at 50%% or less'; end if;
   -- dollars off: at most $50 for a manager, $500 for the owner. One already in the program can stay.
   if exists (select 1 from jsonb_array_elements(p->'rewards') r where r->>'kind' = 'amount' and (r->>'value')::numeric > case when public.my_role() = 'owner' then 500 else 50 end
