@@ -380,7 +380,7 @@
                 'p',
                 { class: 'small monthret' },
                 (m.returns ? 'Refunds and returns: ' + money(m.returns) + ', already taken out of Sales in. ' : '') +
-                  (m.tips ? 'Tips passed to staff: ' + money(m.tips) + ', not in Sales in and not taxed.' : ''),
+                  (m.tips ? 'Tips passed to staff: ' + money(m.tips) + ', not in Sales in, no sales tax on them.' : ''),
               )
             : '',
           h('p', { class: 'small' }, m.src ? srcLine(m) + ' ' : '', spentLine(m)),
@@ -767,21 +767,29 @@
 
   // ---------- Today's sales ----------
   const FIELDS = [
-    ['total', 'Total taken in ($)', 'Everything customers paid that day, sales tax included. Leave tips out.'],
-    // Wave 8 (zv315, zv321; council F): one rule, said in the labels: cash and card include tips.
-    ['cash', 'Cash taken in, tips included ($)', ''],
-    ['card', 'Card taken in, tips included ($)', ''],
+    // Wave 8 (zv315, zv321; council F): one rule, said in the labels: cash and card include tips. Wave 9 (zv323 #8,
+    // council r126 C): the total says "no tips" in its label the same way, and nothing else repeats it.
+    ['total', 'Total taken in, no tips ($)', 'Everything customers paid that day, sales tax included.'],
+    ['cash', 'Cash taken in, with tips ($)', ''],
+    ['card', 'Card taken in, with tips ($)', ''],
     ['refunds', 'Refunds ($)', 'Money given back that day.'],
+    // Wave 9 (zv324 #5, zv330 #5): labor or classes with no sales tax; the sales tax estimate leaves this part out.
+    ['untaxed', 'Part not taxed ($)', 'Optional. Like labor or classes your state does not tax.'],
     ['tax', 'Sales tax in the total ($)', 'Optional. Your register report shows it.'],
     // Wave 7 (zv310 #2): tips go to staff. They are not sales: not for the books, no sales tax on them.
-    ['tips', 'Tips (passed to staff) ($)', 'Optional. Not sales: kept out of "for the books" and the tax.'],
+    ['tips', 'Tips (passed to staff) ($)', 'Optional. Not sales: kept out of "for the books". No sales tax on them.'],
   ];
+  // Wave 9 (zv323 #2, council r126 C): numbers typed but not saved yet, kept per store and day (this device, until the
+  // page reloads). Changing Day never wipes them or moves them to the other day; going back brings them back.
+  const drafts = {};
   // Kept when a day is saved again on the form: the other register's returns, and that its total has them out already.
   const KEEP = ['returned', 'netIn'];
   const isNetDay = e => !!e && (e.netIn || e.returned != null);
   function form(d) {
     const e = daysOf(S().site)[d],
-      rung = rungOf(S().site)[d];
+      rung = rungOf(S().site)[d],
+      dk = S().site + '|' + d,
+      dr = drafts[dk];
     const inp = (k, label, help) =>
       h(
         'label',
@@ -794,7 +802,7 @@
           min: '0',
           inputmode: 'decimal',
           // an estimated sales tax is worked out again from the total, so it is shown as the suggestion, not typed
-          value: e && e[k] != null && !(k === 'tax' && e.taxEst) ? String(e[k]) : '',
+          value: dr ? dr[k] || '' : e && e[k] != null && !(k === 'tax' && e.taxEst) ? String(e[k]) : '',
         }),
         help ? h('span', { class: 'small muted' }, help) : null,
       );
@@ -802,18 +810,14 @@
     // and saved that way unless the owner types their own or ticks "No sales tax on these". With no rate known
     // (outside Wisconsin), it says "can't tell yet" and Money asks for the rate.
     const taxSay = h('p', { class: 'small taxest', 'aria-live': 'polite' }),
-      noTax = h('input', { type: 'checkbox', name: 'noTax', checked: e && e.noTax ? '' : null });
-    const taxBox = h(
-      'div',
-      null,
-      taxSay,
-      h('label', { class: 'small' }, noTax, ' No sales tax on these (like food or services your state does not tax)'),
-    );
+      noTax = h('input', { type: 'checkbox', name: 'noTax', checked: (dr ? dr.noTax : e && e.noTax) ? '' : null });
+    const taxBox = h('div', null, taxSay, h('label', { class: 'small' }, noTax, ' No sales tax on any of it'));
     const taxUpd = () => {
       const tb = f.querySelector('input[name=tax]'),
         x = {
           total: +f.querySelector('input[name=total]').value || 0,
           refunds: +f.querySelector('input[name=refunds]').value || 0,
+          untaxed: +f.querySelector('input[name=untaxed]').value || 0,
         },
         pct = storeTaxPct(S().site),
         g = taxGuess(x, pct),
@@ -830,6 +834,7 @@
               pct +
               '%, ' +
               (ts.wi || ts.picked ? ts.label : 'your state') +
+              (x.untaxed > 0 ? ', leaving out the ' + money(x.untaxed) + ' not taxed' : '') +
               '). Saved that way unless you type your own.'
             : "Sales tax: can't tell yet. Type it from your register report, or tick No sales tax. Money asks for your rate.";
     };
@@ -849,6 +854,8 @@
             if (v !== '') x[k] = r2(+v);
           }
           if (x.total == null || !(x.total >= 0)) return toast('Type the total taken in.');
+          if (x.untaxed > x.total) return toast('The part not taxed is more than the total. Check the numbers.');
+          if (!(x.untaxed > 0)) delete x.untaxed;
           if (fd.get('noTax')) {
             delete x.tax;
             x.noTax = true;
@@ -877,6 +884,7 @@
             return toast('Not saved. Clear Refunds, then Save.');
           if (was) KEEP.forEach(k => was[k] != null && (x[k] = was[k]));
           box(S().site).days[day] = x;
+          delete drafts[S().site + '|' + day];
           A.save();
           // zv313 #4: card and cash from the register have tips in them; the total doesn't. Wave 8 (zv321): cash and
           // card that add up to the total without tips are fine too: say back how it was read. The total never changes.
@@ -934,10 +942,31 @@
           value: d,
           max: today(),
           onchange: ev => {
+            if (drafts[dk])
+              toast('Not saved yet: your numbers stay with ' + A.fmtDate(d) + '. Go back to that day to save them.');
             location.hash = '#/sales/' + ev.target.value;
           },
         }),
       ),
+      dr
+        ? h(
+            'p',
+            { class: 'msg warn salesdraft' },
+            'Not saved yet: these are the numbers you typed for ' + A.fmtDate(d) + '. Tap Save to keep them. ',
+            h(
+              'button',
+              {
+                class: 'btn sm ghost',
+                type: 'button',
+                onclick: () => {
+                  delete drafts[dk];
+                  A.route();
+                },
+              },
+              'Clear them',
+            ),
+          )
+        : null,
       FIELDS.map(([k, l, hp]) => (k === 'tax' ? [inp(k, l, hp), taxBox] : inp(k, l, hp))),
       isNetDay(e)
         ? h(
@@ -951,7 +980,7 @@
       h(
         'p',
         { class: 'small muted' },
-        'For the books = total - refunds - sales tax. Tips are not in it. One line per day: saving the same day again changes it.',
+        'For the books = total - refunds - sales tax. One line per day: saving the same day again changes it.',
       ),
       h(
         'div',
@@ -967,6 +996,7 @@
                   const site = S().site,
                     old = daysOf(site)[d];
                   delete box(site).days[d];
+                  delete drafts[dk];
                   A.save();
                   location.hash = '#/sales';
                   A.route();
@@ -983,6 +1013,14 @@
       ),
     );
     f.addEventListener('input', taxUpd);
+    // keep what is typed with this day (not the Day box itself: changing it opens the other day)
+    f.addEventListener('input', ev => {
+      if (ev.target.name === 'd') return;
+      const o = {};
+      FIELDS.forEach(([k]) => (o[k] = f.querySelector('input[name=' + k + ']').value));
+      o.noTax = noTax.checked;
+      drafts[dk] = o;
+    });
     taxUpd();
     return f;
   }
@@ -1209,7 +1247,9 @@
   // Wave 9 (zv324): the one saved rate (A.storeTax, facts.js), the same one customer orders use.
   const storeTaxPct = site => A.salesTax(site);
   // A day's sales tax at the store's rate, when the box was left empty (null: no rate to work it out).
-  const taxGuess = (x, pct) => (pct == null ? null : r2((((x.total || 0) - (x.refunds || 0)) * pct) / (100 + pct)));
+  // Wave 9: the part not taxed (labor, classes) is left out.
+  const taxGuess = (x, pct) =>
+    pct == null ? null : r2((Math.max(0, (x.total || 0) - (x.refunds || 0) - (x.untaxed || 0)) * pct) / (100 + pct));
   // Wave 8 (zv319 #2): days saved with no sales tax and no rate get it worked out once a rate is typed.
   function fillAsked(site, pct) {
     Object.values(daysOf(site)).forEach(x => {
