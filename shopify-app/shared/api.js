@@ -168,12 +168,17 @@ export function onScan(scanner, fn) {
 }
 // The code on the back cover. Some scanners add the small 5-digit price code to the end of the ISBN.
 export function bookCode(t) {
-  const c = String(t || '').replace(/[\s-]/g, '');
+  let c = String(t || '').replace(/[\s-]/g, '');
+  if (!/^\d+$/.test(c)) c = (c.match(/97[89]\d{10}(?!\d)/) || [c])[0]; // a QR code or "ISBN 978..."
+  c = c.replace(/^(\d{12})\d{5}$/, '$1').replace(/^0(\d{12})$/, '$1');
   return isbn13(/^97[89]\d{15}$/.test(c) ? c.slice(0, 13) : c);
 }
-const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const NW = Object.keys(NUM).sort((a, b) => b.length - a.length).join('|');
+const VOL = new RegExp('\\b(?:volume|vol|book|number|no|part)\\b\\.?\\s*(\\d+|(?:' + NW + ')(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?)\\b', 'g');
 const bare = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase().replace(/&/g, ' and ')
-  .replace(/\b(?:volume|vol|book|number|no|part)\b\.?\s*(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/g, (_, n) => ' #' + (NUM[n] || +n) + ' ');
+  .replace(VOL, (_, n) => ' #' + (+n || (/^\d/.test(n) ? 0 : n.split(/[ -]/).reduce((t, w) => t + NUM[w], 0))) + ' ')
+  .replace(/\(c: [\d-]+\)|\ba (graphic )?novel\b|\b(gn|tp|hc|paperback|hardcover|mass market)\b/g, ' ');
 const words = t => bare(t).replace(/[^\p{L}\p{N}#]+/gu, ' ').split(' ').filter(w => w && !/^(the|a|an|and|of)$/.test(w));
 const near = (a, b) => { // one letter off, in a word long enough that it can't be another word
   if (a === b) return true;
@@ -181,6 +186,10 @@ const near = (a, b) => { // one letter off, in a word long enough that it can't 
   let i = 0; while (a[i] === b[i] && i < a.length) i++;
   return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
 };
+// near, and sure enough to say "same title": not River/Giver, not Outsider/Outsiders
+const sure = (a, b) => a === b || (near(a, b) && Math.min(a.length, b.length) > 6 && a + 's' !== b && b + 's' !== a);
+// "Fourth Wing (The Empyrean, 1)" without the brackets, unless they say it's another edition or a volume
+const noSeries = t => String(t).replace(/\((?![^)]*(?:in-\d|omnibus|illustrated|deluxe|box|graphic|includes))[^)]*\p{L}{4}[^)]*\)/giu, m => /^\((?:volume|vol\.?|book|part) *\w+\)$/i.test(m) ? m : ' ');
 // Same book by title? 2 = yes, 1 = could be, 0 = no. Different volume numbers are never the same book.
 export function sameTitle(a, b) {
   const split = t => { const w = words(t), num = w.filter(x => /^#?\d+$/.test(x)).map(x => x.replace('#', '')); return [w.filter(x => !/^#?\d+$/.test(x)), [...new Set(num)].sort()]; };
@@ -190,10 +199,16 @@ export function sameTitle(a, b) {
     const [ma, xa] = split(String(a).split(/[:(]/)[0]), [mb, xb] = split(String(b).split(/[:(]/)[0]);
     return xa.length && xa.join() === xb.join() && !ma.length && !mb.length ? 2 : 0;
   }
-  const same = na.join() === nb.join(), eq = (x, y) => x.length === y.length && x.every((w, i) => near(w, y[i]));
+  const same = na.join() === nb.join(), eq = (x, y) => x.length === y.length && x.every((w, i) => sure(w, y[i]));
   const main = t => split(String(t).split(/[:(]/)[0])[0];
-  if (same && (eq(wa, wb) || (main(a).length > 1 && eq(main(a), wb)) || (main(b).length > 1 && eq(main(b), wa)))) return 2;
+  const [sa, ma] = split(noSeries(a)), [sb, mb] = split(noSeries(b));
+  if (ma.join() === mb.join() && sa.length && eq(sa, sb)) return 2;
+  const inMain = t => split(String(t).split(/[:(]/)[0])[1].join() === na.join(); // "My Hero Academia: Vigilantes, Vol. 7" is another series
+  if (same && (eq(wa, wb) || (main(a).length > 1 && inMain(a) && eq(main(a), wb)) || (main(b).length > 1 && inMain(b) && eq(main(b), wa)))) return 2;
   const [s, l] = wa.length <= wb.length ? [wa, wb] : [wb, wa];
+  const j = s.join(''), k = l.join(''); // Dogman, Dog Man
+  if (j === k) return same ? 2 : 1;
+  if (Math.min(j.length, k.length) > 6 && (k.includes(j) || j.includes(k))) return 1;
   return s.every(w => l.some(x => near(w, x))) && (s.length > 1 || near(s[0], l[0])) ? 1 : 0;
 }
 // Whose book is this? open = the board, book = {isbn, title}. Each hit: {o, how}: isbn = that exact book; title = same
@@ -209,10 +224,12 @@ export function scanHits(open, book) {
     if (t === 2) hits.push({ o, how: oi && b.isbn ? 'edition' : 'title' });
     else if (t === 1 && !oi) hits.push({ o, how: 'maybe' });
   });
-  if (!hits.length) (open || []).forEach(o => { if (!o.isbn && WAITED.includes(o.stage)) hits.push({ o, how: 'check' }); });
+  if (!hits.length) (open || []).forEach(o => { if (o.isbn && WAITED.includes(o.stage) && b.title && sameTitle(o.title, b.title) === 1) hits.push({ o, how: 'maybe' }); });
+  const sureOnes = hits.some(h => !h.o.isbn || h.how !== 'maybe');
+  if (!sureOnes) (open || []).forEach(o => { if (!o.isbn && WAITED.includes(o.stage)) hits.push({ o, how: 'check' }); });
   // still waited for first, then the surest match, paid, needed soonest, asked first
   const key = h => [WAITED.includes(h.o.stage) ? 0 : 1, rank[h.how], h.o.paid ? 0 : 1, h.o.needBy || '9', h.o.at || ''];
-  return hits.sort((x, y) => { const a = key(x), c = key(y); for (let i = 0; i < a.length; i++) if (a[i] !== c[i]) return a[i] < c[i] ? -1 : 1; return 0; }).slice(0, 6);
+  return hits.sort((x, y) => { const a = key(x), c = key(y); for (let i = 0; i < a.length; i++) if (a[i] !== c[i]) return a[i] < c[i] ? -1 : 1; return 0; }).filter((h, i) => h.how !== 'check' || i < 6);
 }
 export const HOW = { title: 'Same title. This order has no ISBN, so check it\'s the right one.', edition: 'Same title, but a different edition than ordered. Check with them.', maybe: 'Could be this one. Check the title.', check: '' };
 // The rest of what this customer is waiting for: "Heidi has 2 more on the way, 1 already here"

@@ -14,7 +14,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 ok(bookCode('978044101359351799') === '9780441013593' && bookCode('0-441-01359-7') === '9780441013593' && bookCode('012345678905') === '012345678905', 'code: price add-on cut off, old ISBNs turned into 13 digits, other barcodes left alone');
 const T = [['Naruto, Vol. 3', 'naruto volume three', 2], ['Naruto, Vol. 3', 'Naruto, Vol. 13', 0], ['Naruto 3', 'Naruto, Vol. 3 (3)', 2], ['The Hobbit', 'Hobbit', 2], ['1984', '1984 (Signet Classics)', 2], ['1984', 'Dune', 0],
   ['Dune', 'Dune Messiah', 1], ['Emma', 'Dilemma', 0], ['Demon Slayer: Kimetsu no Yaiba, Vol. 1', 'Demon Slayer: Kimetsu no Yaiba, Vol. 2', 0], ['Wandring Inn', 'The Wandering Inn', 2],
-  ['Frieren: Beyond Journey’s End, Vol. 2', "Frieren Beyond Journey's End 2", 2], ['Pokémon Adventures', 'Pokemon Adventures', 2], ['', 'Dune', 0], ['Fahrenheit 451', 'Catch-22', 0], ['It', 'It Ends with Us', 1], ['The Women', 'Little Women', 0]];
+  ['Frieren: Beyond Journey’s End, Vol. 2', "Frieren Beyond Journey's End 2", 2], ['Pokémon Adventures', 'Pokemon Adventures', 2], ['', 'Dune', 0], ['Fahrenheit 451', 'Catch-22', 0], ['It', 'It Ends with Us', 1], ['The Women', 'Little Women', 0],
+  ['The Giver', 'The River', 1], ['Dogman Unleashed', 'Dog Man Unleashed: A Graphic Novel (Dog Man #2)', 1], ['My Hero Academia 7', 'My Hero Academia: Vigilantes, Vol. 7', 1], ['One Piece volume eleven', 'ONE PIECE GN VOL 11', 2], ['One Piece volume twelve', 'One Piece, Vol. 2', 0]];
 T.forEach(([a, b, n]) => ok(sameTitle(a, b) === n && sameTitle(b, a) === n, 'titles: "' + a + '" and "' + b + '" = ' + ['no', 'could be', 'yes'][n]));
 const O = (id, x) => ({ id, title: 'Dune', stage: 'ordered', isbn: '', at: '2026-12-0' + id, ...x });
 const D = '9780441013593', D2 = '9780441172719';
@@ -74,6 +75,17 @@ ok(r.stage === 'told' && !get('a').pickedAt && (await pos({ action: 'track' })).
 ok((await pos({ action: 'undo', id: 'a', m: 'ntold' })).stage === 'here' && (await pos({ action: 'undo', id: 'a', m: 'nhere' })).stage === 'ordered', 'then the ones before it, one at a time');
 await pos({ action: 'move', id: 'a', to: 'here', rid: 'k1' }); get('a').arrivedAt = '2026-12-01T00:00:00Z';
 ok((await pos({ action: 'undo', id: 'a', m: 'k1' })).error === 'moved-on' && (await pos({ action: 'undo', id: 'zz', m: 'k1' })).error === 'not-found', 'changed in the app since: left alone');
-reset(); await pos({ action: 'move', id: 'a', to: 'paid', rid: 'p1' }); get('a').sale = '#1001';
+const { default: WBm } = await import(path.join(TMP, 'rules.mjs')).then(m => ({ default: m.default?.WB || m.WB }));
+reset(); await pos({ action: 'move', id: 'a', to: 'paid', rid: 'p1' });
+ok(WBm.paidFromSales(DB.app_docs[0].data.list, [{ title: 'x', qty: 1, at, order: '#1001', status: 'PAID', tag: 'a' }]) === 1, 'a sale behind a hand-tapped deposit counts as a change, so it is saved');
 ok((await pos({ action: 'undo', id: 'a', m: 'p1' })).error === 'moved-on' && get('a').paid, 'a deposit with a finished sale behind it can\'t be undone');
+reset(); await pos({ action: 'move', id: 'a', to: 'here', rid: 'w1' }); await pos({ action: 'move', id: 'a', to: 'picked', rid: 'w2' });
+WBm.paidFromSales(DB.app_docs[0].data.list, [{ title: 'x', qty: 1, at, order: '#1002', status: 'PAID', tag: 'a' }]); await pos({ action: 'undo', id: 'a', m: 'w2' });
+ok(get('a').paid && get('a').sale === '#1002' && !get('a').pickedAt, 'a sale that lands while the order is wrongly marked picked up is kept through the undo');
+reset(); await pos({ action: 'move', id: 'a', to: 'here', rid: 'i1' }); await pos({ action: 'move', id: 'a', to: 'here', rid: 'i2' }); await pos({ action: 'undo', id: 'a', m: 'i1' }); await pos({ action: 'move', id: 'a', to: 'here', rid: 'i2' });
+ok(!get('a').arrivedAt, 'the other iPad\'s late repeat does not bring back an undone step');
+reset(); await pos({ action: 'move', id: 'b', to: 'here', scan: true, rid: 'z1' }); get('b').list = 'L9';
+ok((await pos({ action: 'undo', id: 'b', m: 'z1' })).error === 'moved-on', 'approved in the app since: undo leaves it alone');
+r = await pos({ action: 'move', id: 'c', to: 'here', rid: 'q1' });
+ok(r.ok && r.open.find(o => o.id === 'c').stage === 'here' && (await pos({ action: 'move', ids: [], to: 'here' })).error === 'not-found' && (await pos({ action: 'move', id: 'c', to: '__proto__' })).error === 'bad-move', 'a tap brings the new list back with it; nonsense is refused');
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

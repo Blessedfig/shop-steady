@@ -965,17 +965,27 @@
     const e = Object.assign({}, entry);
     if (e.m && UNDOABLE.includes(e.to))
       e.chg = Object.fromEntries(Object.keys(ch).map(k => [k, [x[k] === undefined ? null : x[k], ch[k]]]));
+    // approved or placed in the app after this tap: these change, and the tap can't be undone any more
+    if (e.chg && ch.status) ['doneAt', 'placedBy', 'list'].forEach(k => (e.chg[k] = [x[k] ?? null, x[k] ?? null]));
     Object.assign(x, ch);
     e.st = stageOf(x);
-    x.log = (Array.isArray(x.log) ? x.log : []).concat(e).slice(-20);
+    // undo is offered for a day: after that the old values are dropped, so the shared list stays small
+    x.log = (Array.isArray(x.log) ? x.log : [])
+      .map(l => {
+        if (!l || !l.chg || Date.parse(e.at) - Date.parse(l.at) < DAY) return l;
+        const { chg: _chg, ...rest } = l;
+        return rest;
+      })
+      .concat(e)
+      .slice(-20);
   }
   const canUndo = (x, e) =>
     !!(e && e.chg && !e.undone) &&
     (e.to === 'paid' ? !x.sale : stageOf(x) === e.st) &&
-    Object.entries(e.chg).every(([k, [, now]]) => x[k] === now);
+    Object.entries(e.chg).every(([k, [, now]]) => (x[k] ?? null) === now);
   // 'ok' (also when it was already undone), 'gone' = no such tap, 'moved-on' = something newer happened to the order
   function undoMove(x, m, whenIso, by) {
-    const e = ((x && x.log) || []).find(l => l && l.m === m && l.chg);
+    const e = (x && Array.isArray(x.log) ? x.log : []).find(l => l && l.m === m && l.chg);
     if (!e) return 'gone';
     if (e.undone) return 'ok';
     if (!canUndo(x, e)) return 'moved-on';
@@ -997,7 +1007,7 @@
           if (canUndo(x, e) && now - Date.parse(e.at) < DAY) out.push({ x, to: e.to, m: e.m, at: e.at });
         }),
       );
-    return out.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 5);
+    return out.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 12);
   }
   // Finished register sales -> the orders they paid for. lines = [{title, qty, at, order, cancelled, status, tag}]; tag is
   // the hidden order id the Customer order button put on the line ("id" or "id:full"). A line that lost its tag is matched by
@@ -1011,8 +1021,11 @@
       const open = (list || []).filter(x => x && !x.paid && !['done', 'closed'].includes(stageOf(x)));
       // someone already tapped Deposit paid: keep the sale's number, so that tap can no longer be undone
       const byHand = id && (list || []).find(o => o && o.id === id && o.paid && !o.sale);
-      if (byHand) byHand.sale = String(l.order || '').slice(0, 30);
-      let x = id ? open.find(o => o.id === id) : null;
+      if (byHand && l.order) {
+        byHand.sale = String(l.order).slice(0, 30);
+        n++; // so it is saved
+      }
+      let x = id ? (list || []).find(o => o && o.id === id && !o.paid && stageOf(o) !== 'closed') : null;
       if (!id && /^Special order/.test(title)) {
         const near = open.filter(o => {
           const gap = Date.parse(l.at) - Date.parse(o.cartAt);

@@ -371,7 +371,7 @@ async function handle(req: Request): Promise<Response> {
     const { data: row } = await must(admin.from("app_docs").select("data").eq("key", "wants").maybeSingle());
     // deno-lint-ignore no-explicit-any
     const list = (row?.data as any)?.list ?? [], board = WB.track(list, Date.now(), set, site);
-    return { open: board.open.slice(0, 200).map(card), count: board.count, red: board.red, amber: board.amber, stages: WB.STAGES,
+    return { open: board.open.slice(0, 1000).map(card), count: board.count, red: board.red, amber: board.amber, stages: WB.STAGES,
       // deno-lint-ignore no-explicit-any
       recent: WB.recentMoves(list, Date.now(), site).map((r: any) => ({ id: r.x.id, m: r.m, to: r.to, at: r.at, title: r.x.title || r.x.text || "", name: r.x.name || "" })) };
   }
@@ -400,7 +400,7 @@ async function handle(req: Request): Promise<Response> {
     });
     // deno-lint-ignore no-explicit-any
     const o = out as any;
-    return o.error ? json(o, o.error === "busy" ? 409 : 400) : json(o);
+    return o.error ? json(o, o.error === "busy" ? 409 : 400) : json({ ...(await boardNow().catch(() => ({}))), ...o });
   }
 
   // the alert for a new question: push-send does the sending, called with the same server key as the database's timers
@@ -443,23 +443,28 @@ async function handle(req: Request): Promise<Response> {
   if (action === "move") {
     const THERE: Record<string, string> = { ordered: "ordered", here: "here", told: "told", picked: "done" };
     const ids = (Array.isArray(body.ids) ? body.ids.slice(0, 80) : [body.id]).map((i: unknown) => clip(i, 40)), to = clip(body.to, 10), when = new Date().toISOString();
+    if (!ids.length) return json({ error: "not-found" }, 400);
+    if (!Object.hasOwn(WB.MOVES, to)) return json({ error: "bad-move" }, 400);
     const out = await editWants((doc) => {
       // all of them, or none: every move is checked before any is made
       // deno-lint-ignore no-explicit-any
-      const moves: any[][] = [];
+      const moves: any[][] = [], same: any[] = [];
       for (const [i, id] of ids.entries()) {
         const x = doc.list.find((w) => w && w.id === id);
         if (!x) return { error: "not-found" };
         // this very tap was already saved (and maybe undone since): never do it again
         if (rid && Array.isArray(x.log) && x.log.some((l: { m?: string }) => l && l.m === rid)) continue;
+        const seen = () => { if (rid) same.push(x); };
         // already there: a repeat after a lost answer, or the other iPad got to it first
-        if (to === "cart" && x.paid) continue;
-        if (to === "paid" ? x.paid && (!body.full || x.paidFull) : THERE[to] && WB.stageOf(x) === THERE[to]) continue;
+        if (to === "cart" && x.paid) { seen(); continue; }
+        if (to === "paid" ? x.paid && (!body.full || x.paidFull) : THERE[to] && WB.stageOf(x) === THERE[to]) { seen(); continue; }
         const ch = WB.move(x, to, when, { ref: clip(body.ref, 60), why: clip(body.why, 20), scan: !!body.scan, isbn: clip(body.isbn, 20), title: Array.isArray(body.titles) ? clip(body.titles[i], 300) : "" });
         if (!ch) return { error: "bad-move" };
         if (to === "paid" && body.full) Object.assign(ch, { paidFull: true });
         moves.push([x, ch]);
       }
+      // a tap that found it already done is remembered too, so its late repeat can't redo what was undone since
+      for (const x of same) WB.applyMove(x, {}, { to: "seen", at: when, m: rid });
       if (!moves.length) return { ok: true, stage: WB.stageOf(doc.list.find((w) => w && w.id === ids[0])) };
       let stage = "";
       for (const [x, ch] of moves) {
@@ -470,7 +475,7 @@ async function handle(req: Request): Promise<Response> {
     });
     // deno-lint-ignore no-explicit-any
     const o = out as any;
-    return o.error ? json(o, o.error === "busy" ? 409 : 400) : json(o);
+    return o.error ? json(o, o.error === "busy" ? 409 : 400) : json({ ...(to === "cart" ? {} : await boardNow().catch(() => ({}))), ...o });
   }
   return json({ error: "unknown-action" }, 400);
 }
