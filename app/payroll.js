@@ -1451,7 +1451,7 @@
         // No sales typed or synced yet: the set-aside would read $0, which looks like "you owe nothing" (zv256)
         noSales = !c || !(c.salesTotal > 0);
       const profit = c ? Math.max(0, c.profit) : 0,
-        rate = c ? c.rate : 0.28,
+        rate = c ? c.rate : A.books && A.books.defaultRate ? A.books.defaultRate() : 0.29,
         setAside = r2(profit * rate);
       const se = sal ? 0 : r2(Math.min(profit * 0.9235, RATES.ssBase) * 0.124 + profit * 0.9235 * 0.029);
       const salYtd = r2(

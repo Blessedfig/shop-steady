@@ -21,7 +21,7 @@
   const isOwner = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
   const today = () => isoDay(new Date());
   const r2 = n => Math.round(n * 100) / 100;
-  const whole = n => money(n).replace(/\.\d\d$/, '');
+  const whole = n => money(Math.round(n)).replace(/\.\d\d$/, '');
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 
   // ---------- the days ----------
@@ -178,6 +178,8 @@
     ' in Expenses (bills you logged as expenses count here)' +
     (m.pay ? ', plus about ' + money(m.pay) + ' pay from the time clock' : m.payExp ? '; pay is in Expenses' : '') +
     '.';
+  // One "spent" figure everywhere: expenses plus pay from the time clock, with the split said in words.
+  const spentSplit = m => money(m.spent) + ' expenses + ' + money(m.pay) + ' staff pay';
   function monthCard(v) {
     if (!isMgr()) return;
     const c = h(
@@ -187,8 +189,9 @@
       h('p', { class: 'small muted' }, 'Adding it up…'),
     );
     v.append(c);
+    // Label first, in the page and on screen, so a screen reader says "Sales in: $0", not a number then a word.
     const stat = (val, label, cls) =>
-      h('div', { class: 'stat' + (cls ? ' ' + cls : '') }, h('b', null, val), h('span', null, label));
+      h('div', { class: 'stat' + (cls ? ' ' + cls : '') }, h('span', null, label + ':'), h('b', null, val));
     thisMonth()
       .then(async m => {
         c.lastChild.remove();
@@ -197,10 +200,11 @@
           h(
             'div',
             { class: 'grid g3' },
-            stat(m.src ? money(m.sales) : '—', 'Sales in'),
+            stat(money(m.sales), 'Sales in'),
             stat(money(m.spent + m.pay), 'Spent'),
-            stat(m.src ? money(out) : '—', out >= 0 ? 'Left' : 'Short', m.src ? (out >= 0 ? 'good' : 'warnc') : ''),
+            stat(money(Math.abs(out)), out >= 0 ? 'Left' : 'Short', out >= 0 ? 'good' : 'warnc'),
           ),
+          m.pay ? h('p', { class: 'small' }, spentSplit(m) + '.') : null,
           h('p', { class: 'small' }, srcLine(m), ' ', spentLine(m)),
         );
         if (isOwner() && A.books && A.books.compute) {
@@ -258,7 +262,13 @@
               label: m.left >= 0 ? 'left so far this month' : 'short so far this month',
               sub: 'Sales ' + whole(m.sales) + ' minus spending ' + whole(m.spent + m.pay) + '.',
             }
-          : null,
+          : m.spent || m.pay
+            ? {
+                n: whole(m.spent + m.pay),
+                label: 'spent this month',
+                sub: (m.pay ? spentSplit(m) + '. ' : '') + 'No sales in yet this month.',
+              }
+            : null,
       );
     });
 
@@ -527,7 +537,7 @@
         f = re => hd.findIndex(x => re.test(x));
       c = {
         d: f(/^(date|day|business date|sales date|business day)$/),
-        total: f(/^(total|total collected|total sales|amount|amount collected|grand total|total taken in)$/),
+        total: f(/^(total|total collected|net total|total sales|amount|amount collected|grand total|total taken in)$/),
         gross: f(/^(gross sales|gross|sales)$/),
         netc: f(/^net sales$/),
         cash: f(/^cash( sales| payments)?$/),
@@ -537,14 +547,18 @@
       };
       if (c.d < 0) c.d = f(/date|day/);
       body = rows.slice(1);
+      // Square's "Total Collected" / "Net Total" already has refunds out: never take them off twice.
+      // A "Net Sales" column wins over any total: it is the number Square calls sales.
+      if (c.netc >= 0) c.total = c.gross = -1;
+      else if (c.total >= 0 && /^(total collected|net total|amount collected)$/.test(hd[c.total])) c.isNet = true;
       const nm = i => '"' + rows[0][i] + '"';
       out.used =
-        c.total >= 0
-          ? 'Total from ' + nm(c.total) + '.'
-          : c.gross >= 0
-            ? 'Sales from ' + nm(c.gross) + (c.tax >= 0 ? ' plus tax from ' + nm(c.tax) : '') + '.'
-            : c.netc >= 0
-              ? 'Sales from ' + nm(c.netc) + ' (refunds are already out of it).'
+        c.netc >= 0
+          ? 'Sales from ' + nm(c.netc) + ' (refunds are already out of it).'
+          : c.total >= 0
+            ? 'Total from ' + nm(c.total) + (c.isNet ? ' (refunds are already out of it).' : '.')
+            : c.gross >= 0
+              ? 'Sales from ' + nm(c.gross) + (c.tax >= 0 ? ' plus tax from ' + nm(c.tax) : '') + '.'
               : '';
     }
     const at = (r, i) => (i >= 0 && i < r.length ? amt(r[i]) : null);
@@ -552,7 +566,7 @@
       const d = c.d >= 0 ? dateOf(r[c.d]) : null,
         tax = at(r, c.tax);
       let total = at(r, c.total),
-        refunds = at(r, c.refunds);
+        refunds = c.isNet ? null : at(r, c.refunds);
       if (total == null && at(r, c.gross) != null) total = r2(at(r, c.gross) + (tax || 0));
       if (total == null && at(r, c.netc) != null) {
         total = r2(at(r, c.netc) + (tax || 0));
@@ -569,6 +583,7 @@
       if (refunds) x.refunds = Math.abs(refunds);
       if (tax) x.tax = tax;
       out.days[d] = x;
+      if (at(r, c.netc) != null) (out.netSales = out.netSales || {})[d] = at(r, c.netc);
     });
     return out;
   }
@@ -584,15 +599,23 @@
       'aria-label': 'Sales by day file (.csv)',
     });
     const pv = h('div', { class: 'importpv', role: 'status' });
-    let ready = null;
-    const check = async () => {
+    let ready = null,
+      turn = 0,
+      wait = null;
+    // One preview, however many input events a paste fires: wait a moment, and drop any older check still running.
+    const check = () => {
+      clearTimeout(wait);
+      wait = setTimeout(show, 150);
+    };
+    const show = async () => {
+      const me = ++turn;
       ready = null;
       pv.replaceChildren();
       const p = parse(ta.value),
         ds = Object.keys(p.days).sort();
       if (!ta.value.trim()) return;
       if (!ds.length)
-        return pv.append(
+        return pv.replaceChildren(
           h(
             'p',
             { class: 'msg err' },
@@ -601,13 +624,16 @@
         );
       const sh = await shopDays(ds[0], addDays(ds[ds.length - 1], 1)),
         have = daysOf(S().site);
+      if (me !== turn) return;
       const keep = ds.filter(d => !sh.days.has(d)),
         again = keep.filter(d => have[d]),
         skipped = ds.length - keep.length,
         total = r2(keep.reduce((a, d) => a + net(p.days[d]), 0));
       const clean = !again.length && !skipped && !p.twice;
+      const sq =
+        p.netSales && keep.every(d => p.netSales[d] != null) ? r2(keep.reduce((a, d) => a + p.netSales[d], 0)) : null;
       ready = { p, keep, again };
-      pv.append(
+      pv.replaceChildren(
         ...[
           h(
             'p',
@@ -624,6 +650,13 @@
             ' ' + A.fmtDate(ds[0]) + (ds.length > 1 ? ' to ' + A.fmtDate(ds[ds.length - 1]) : '') + '.',
           ),
           p.used ? h('p', { class: 'small muted' }, p.used) : null,
+          sq != null && keep.length
+            ? h(
+                'p',
+                { class: 'small' },
+                (sq === total ? '✓ Matches' : 'Compare with') + " Square's Net Sales: " + money(sq) + '.',
+              )
+            : null,
           again.length
             ? h(
                 'p',
@@ -673,7 +706,7 @@
       const f = fi.files[0];
       if (!f) return;
       ta.value = await f.text();
-      check();
+      show();
     });
     return h(
       'details',
