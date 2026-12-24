@@ -122,7 +122,8 @@ try {
     const secs = (Date.now() - t0) / 1000;
     const t = await page.locator('main').innerText();
     ok(/It's \$20\.00 new, and we can have it here by about [A-Z][a-z]{2}/.test(t), 'screen: price and date to say, with no typing of prices');
-    ok(/Faire \(HarperCollins shop\)/.test(t) && /margin 50%/.test(t), 'screen: the Faire HarperCollins route at 50%');
+    // Wave 9 (zv326 #5): front-desk staff no longer see "margin"; the owner and managers still do
+    ok(/Faire \(HarperCollins shop\)/.test(t) && !/margin/i.test(t), 'screen: the Faire HarperCollins route, no "margin" for staff');
     ok(secs < 5, 'screen: from Find it to the words to say in ' + secs.toFixed(1) + ' s (two taps: Find it, This one)');
     await page.getByRole('button', { name: /Make a pay link/ }).click();
     await page.getByRole('button', { name: 'Copy message' }).waitFor({ timeout: 5000 });

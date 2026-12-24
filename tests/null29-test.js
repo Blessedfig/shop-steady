@@ -45,6 +45,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
       const chk = (a, b) => { const t = s.slice(a, b).trim(); if (!t.startsWith('...') && /(?<![=!?])\?[\s\S]*:\s*null$/.test(t)) bad.push(f + ':' + s.slice(0, m.index).split('\n').length); };
       for (; i < s.length; i++) { const c = s[i];
         if (q) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === q) q = null; }
+        else if (c === '/' && s[i + 1] === '/') { const e = s.indexOf('\n', i); i = e < 0 ? s.length : e; } // a // comment (its "store's" opened a quote)
         else if ('\'"`'.includes(c)) q = c; else if ('([{'.includes(c)) d++;
         else if (')]}'.includes(c)) { if (!d) { chk(start, i); break; } d--; }
         else if (c === ',' && !d) { chk(start, i); start = i + 1; } }

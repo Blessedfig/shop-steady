@@ -745,7 +745,8 @@
             h('a', { href: '#/bizinfo' }, 'Change the state'),
           ),
           // wave 9: a state base rate to start from, saved only when the owner taps it
-          rate == null && !st.unknown && A.taxSuggest ? A.taxSuggest(n => saveRate(S().site, String(n))) : null,
+          // wave 9 follow-up: taxSuggest is null for a state with no sure rate; '' so append doesn't print "null"
+          (rate == null && !st.unknown && A.taxSuggest && A.taxSuggest(n => saveRate(S().site, String(n)))) || '',
         );
       })
       .catch(() => tx.remove());

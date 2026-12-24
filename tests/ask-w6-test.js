@@ -126,7 +126,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await go('manager', '#/notes', 'Jordan');
   ok(!/missed a count/.test(await main()), 'nor on Notes');
   await go('manager', '#/handoff', 'Max');
-  ok(/Notes to the owner[\s\S]*not seen it yet[\s\S]*missed a count/.test(await main()), 'the author sees it, waiting for the owner');
+  // Wave 9 (zv329 #4): the sender now reads it under Recent notes as "Sent to the owner"
+  ok(/Sent to the owner[\s\S]*not seen it yet[\s\S]*missed a count/.test(await main()), 'the author sees it, waiting for the owner');
   await go('owner', '#/home', 'Pat');
   ok(/Note to you from Max[\s\S]*missed a count/.test(await main()), 'owner Today: "Note to you from Max" at the top');
   await shot('ask-w6-owner-today');

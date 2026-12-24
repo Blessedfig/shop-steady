@@ -385,12 +385,13 @@
             'State plus county or city. It is on an old receipt or your seller’s permit papers.',
           ),
           // wave 9 (zv323): a starting point the owner confirms; it fills the box, nothing is saved yet
-          ask.tax === ''
-            ? A.taxSuggest(n => {
-                ask.tax = String(n);
-                t.value = String(n);
-              })
-            : null,
+          // taxSuggest is null for a state with no sure rate; '' so append doesn't print "null"
+          (ask.tax === '' &&
+            A.taxSuggest(n => {
+              ask.tax = String(n);
+              t.value = String(n);
+            })) ||
+            '',
         );
       }
       return box;
