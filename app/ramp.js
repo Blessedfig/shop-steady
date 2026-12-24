@@ -370,18 +370,22 @@
   // The key is the team id when the login is linked, else a short fingerprint of the email (never the email itself:
   // this area is shared with every staff phone).
   const fp = t => { let x = 5381; for (const c of t) x = (x * 33 + c.charCodeAt(0)) >>> 0; return 'e' + x.toString(36); };
-  const whoKey = () => { const tapped = A.whoNow();
-    if (tapped) return tapped.id ? 'p' + tapped.id : String(tapped.n || '').trim().toLowerCase();
-    if (!A.demo && A.myPay && A.myPay.id) return 'p' + A.myPay.id;
-    if (!A.demo && A.myEmail) return fp(String(A.myEmail).trim().toLowerCase());
-    return String(A.me() || '').trim().toLowerCase(); };
+  // Wave 8 (zv317, zv318): a sign-in has two keys (its email, and its team id once linked; the team id also loads a
+  // moment later). A choice saved under one was "not chosen yet" under the other, so a second device asked again.
+  // It is read under any of them and saved under all of them.
+  const whoKeys = () => { const tapped = A.whoNow();
+    if (tapped) return [tapped.id ? 'p' + tapped.id : String(tapped.n || '').trim().toLowerCase()];
+    const out = [];
+    if (!A.demo && A.myPay && A.myPay.id) out.push('p' + A.myPay.id);
+    if (!A.demo && A.myEmail) out.push(fp(String(A.myEmail).trim().toLowerCase()));
+    return out.length ? out : [String(A.me() || '').trim().toLowerCase()]; };
   const modes = () => { const s = S(); s.ramp = s.ramp || {}; return (s.ramp.modes = s.ramp.modes || {}); };
-  const myMode = () => { const k = whoKey(), m = k && ((S().ramp || {}).modes || {})[k]; return m && m.m || null; };
+  const myMode = () => { const all = (S().ramp || {}).modes || {}, k = whoKeys().find(x => x && all[x] && all[x].m); return k ? all[k].m : null; };
   const shared = () => !!(A.clockShared && A.clockShared()) || !!A.whoNow();
   const localMode = () => shared() ? null : devMode();
   const chosen = () => !!(myMode() || myPlan() || localMode());
   function mode(){ const p = myPlan(); return myMode() || (p && p.mode) || localMode() || (p ? 'new' : 'expert'); }
-  function setMode(m){ const p = myPlan(); if (p) p.mode = m; const k = whoKey(); if (k) modes()[k] = {m, at:new Date().toISOString()}; A.save();
+  function setMode(m){ const p = myPlan(); if (p) p.mode = m; const at = new Date().toISOString(); whoKeys().forEach(k => { if (k) modes()[k] = {m, at}; }); A.save();
     if (!shared()) try { localStorage.setItem(MODEKEY, m); } catch(e){} A.route(); }
   // One line per screen: what it is for and the first thing to do. "?" shows it; guided mode shows it once by itself.
   const HELP = Object.assign({}, ...Object.entries(TIPS).map(([k, v]) => ({[k.slice(2)]:v})), {

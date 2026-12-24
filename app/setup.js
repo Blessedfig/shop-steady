@@ -85,6 +85,11 @@
       return label ? h('optgroup', { label }, opts) : opts;
     });
   A.typeOptions = typeOptions;
+  // "a gift shop", "an auto repair shop", "another kind of shop" (wave 8, zv317: "an another kind of shop")
+  A.aKind = id => {
+    const n = ((D.BUSINESS_TYPES[id] || {}).name || 'shop').toLowerCase();
+    return (/^another\b/.test(n) ? '' : /^[aeiou]/.test(n) ? 'an ' : 'a ') + n;
+  };
 
   // A location nobody has named or given a kind yet (zv285: the second location started as "Second location", an
   // "Another kind of service" with rental tools). Owner only, on Today and Money, until it's answered.
@@ -96,14 +101,18 @@
   A.siteSetupBanner = v => {
     const here = A.site();
     if (S().tier !== 'owner' || !unset(here.id)) return;
+    // Wave 8 (zv321): what is typed and picked here stays until Save, even when Today redraws
+    const dr = draftOf(here.id);
     const name = h('input', {
       type: 'text',
       maxlength: '60',
-      value: here.named ? here.name : '',
+      value: dr.bname != null ? dr.bname : here.named ? here.name : '',
       placeholder: 'For example: Main Street Gifts',
       'aria-label': 'Name of this location',
     });
-    const kind = h('select', { 'aria-label': 'What kind of business it is' }, typeOptions(here.type));
+    name.addEventListener('input', () => (dr.bname = name.value));
+    const kind = h('select', { 'aria-label': 'What kind of business it is' }, typeOptions(dr.bkind || here.type));
+    kind.addEventListener('change', () => (dr.bkind = kind.value));
     const save = () => {
       const n = name.value.trim();
       if (!n) {
@@ -111,6 +120,8 @@
         return toast('Type its name first.');
       }
       setSiteType(here.id, kind.value, n);
+      delete dr.bname;
+      delete dr.bkind;
       toast('Saved. ' + n + ' is set up as: ' + D.BUSINESS_TYPES[kind.value].name + '.');
       A.route();
     };
@@ -183,13 +194,7 @@
         onchange: e => {
           const t = e.target.value;
           setSiteType(here.id, t);
-          toast(
-            'Saved: ' +
-              here.name +
-              ' is a ' +
-              D.BUSINESS_TYPES[t].name.toLowerCase() +
-              '. Role names and tools follow it.',
-          );
+          toast('Saved: ' + here.name + ' is ' + A.aKind(t) + '. Role names and tools follow it.');
           A.route();
         },
       },

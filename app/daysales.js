@@ -533,8 +533,9 @@
   // ---------- Today's sales ----------
   const FIELDS = [
     ['total', 'Total taken in ($)', 'Everything customers paid that day, sales tax included. Leave tips out.'],
-    ['cash', 'Of which cash ($)', ''],
-    ['card', 'Of which card ($)', ''],
+    // Wave 8 (zv315, zv321; council F): one rule, said in the labels: cash and card include tips.
+    ['cash', 'Cash taken in, tips included ($)', ''],
+    ['card', 'Card taken in, tips included ($)', ''],
     ['refunds', 'Refunds ($)', 'Money given back that day.'],
     ['tax', 'Sales tax in the total ($)', 'Optional. Your register report shows it.'],
     // Wave 7 (zv310 #2): tips go to staff. They are not sales: not for the books, no sales tax on them.
@@ -595,21 +596,31 @@
           if (was) KEEP.forEach(k => was[k] != null && (x[k] = was[k]));
           box(S().site).days[day] = x;
           A.save();
-          // zv313 #4: card and cash from the register have tips in them; the total doesn't
-          const off = x.cash != null && x.card != null && Math.abs(x.cash + x.card - x.total - (x.tips || 0)) > 0.01;
+          // zv313 #4: card and cash from the register have tips in them; the total doesn't. Wave 8 (zv321): cash and
+          // card that add up to the total without tips are fine too: say back how it was read. The total never changes.
+          const both = x.cash != null && x.card != null,
+            cc = both ? r2(x.cash + x.card) : 0,
+            apart = both && x.tips && Math.abs(cc - x.total) <= 0.01,
+            off = both && !apart && Math.abs(cc - x.total - (x.tips || 0)) > 0.01;
           toast(
             (was ? 'Changed. ' : 'Saved. ') +
               money(net(x)) +
               ' for the books on ' +
               A.fmtDate(day) +
               '.' +
-              (off
-                ? ' Cash and card add up to ' +
-                  money(x.cash + x.card) +
-                  ', not ' +
-                  money(r2(x.total + (x.tips || 0))) +
-                  '. Tips in them? Type the tips in Tips. Otherwise check the numbers.'
-                : ''),
+              (apart
+                ? ' Cash and card add up to the total, ' +
+                  money(cc) +
+                  ', so the ' +
+                  money(x.tips) +
+                  ' in tips is on top of them.'
+                : off
+                  ? ' Cash and card add up to ' +
+                    money(cc) +
+                    (x.tips ? '. With the tips in them they would be ' : ', not the total ') +
+                    money(r2(x.total + (x.tips || 0))) +
+                    '. Check the numbers.'
+                  : ''),
           );
           location.hash = '#/sales';
           A.route();

@@ -19,3 +19,8 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 - Cash drawer (owner only): a "Check the drawer counts" card and the drawer days now come first; counting the drawer yourself is further down the same page.
 - Sign-in safety > Backups (owner): the GitHub buttons moved inside a "For your tech helper" fold; a "Download a copy now" button takes their place.
 - Today (owner): new "From your team" line and, after 2+ days away, "Changes while you were away" at the top. "Close the store" goes to the end of Needs you on a day nobody clocked in.
+
+## Dec 24 (wave 8)
+- Fitness, auto repair, child care, lawn and contractor stores only: Today no longer shows Your units, Turnover between guests or Rental money until the store has a unit or a stay. Settings › Modules turns them back on.
+- Store rules (shops, cafés and services, not bookstores): book-only suggestions, and Wisconsin ones outside Wisconsin, sit in a closed "Rules written for bookstores or for Wisconsin" box under Suggested rules. Rules already kept don't move.
+- Day's sales: "Of which cash" and "Of which card" now read "Cash taken in, tips included" and "Card taken in, tips included".

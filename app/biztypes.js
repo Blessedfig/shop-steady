@@ -23,6 +23,8 @@
         return h('a',{class:'qstype',href:'#/whatittakes/' + id}, h('span',{class:'ic','aria-hidden':'true'}, t.ic || '🏪'), t.name,
           h('span',{class:'small muted'}, t.depth === 'full' ? ((t.plan || {}).line || '') : 'Starter version')); })));
     });
+    // Wave 8 (zv318): one line on what "Starter version" means
+    v.append(h('p',{class:'small muted'}, h('b',null,'Starter version: '), 'the words, checklists and tools fit this kind. Its money numbers and deeper guides are still being written.'));
   }
 
   function page(v, id){
