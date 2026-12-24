@@ -28,7 +28,7 @@ quietly cost you the records.
 ## What this change adds (supabase/safekeep.sql + app)
 1. **Change log**: who changed which area, login, level, store fact, paper, vendor, connection, and when. Never the contents. Owner reads it on Sign-in safety > Recent changes. Nobody can edit or remove it from the app.
 2. **Delete guards**: shared areas, undo copies and the log can't be deleted; core tables can't be emptied, even with the server key, unless done on purpose in the SQL Editor.
-3. **Longer undo**: last 15 copies + one a day for 14 days + anything a big removal replaced (60 days) + the first copy of each day and each person's last one for 60 days (up to 25 MB an area) + always the last copy someone else made. Owner puts an area back on Sign-in safety > Undo a wipe.
+3. **Longer undo**: last 15 copies + one a day for 14 days + anything a big removal replaced (60 days) + the first copy of each day and each person's last one for 60 days (up to 25 MB an area), and the last copy someone else made is never dropped for space. Owner puts an area back on Sign-in safety > Undo a wipe.
 4. **Backups that cover files and report in**: nightly job now copies uploaded files too, records each run, and the owner screen warns when backups stop. `tools/restore-db.mjs` puts a backup back (look-only by default).
 5. **Device copy wiped** on sign-out (after sending what was waiting) and before a different person signs in on the same device.
 
