@@ -408,7 +408,7 @@
     await B.guarded(
       v,
       'Year-end tax plan',
-      'What you will owe at this pace, a savings goal for it, and which moves before Dec 31 really pay off. Built from your Tax year numbers.',
+      'An estimate of what you will owe, a savings goal for it, and which moves before Dec 31 really pay off. Built from your Tax year numbers.',
       (box, c) => draw(box, c),
     );
   }
@@ -440,7 +440,10 @@
     };
     const thisYear = y === new Date().getFullYear();
     const withSales = c.months.filter(m => m.sales != null).length;
-    const pace = withSales && thisYear && withSales < 12 ? (c.profit * 12) / Math.max(withSales, 1) : c.profit;
+    // zv263: one typed month against a whole year of costs, times 12, made a 10x tax guess. Stretch to 12 months only
+    // when every month so far has sales and it is before October; otherwise use the months that have data.
+    const canStretch = thisYear && withSales && withSales < 12 && !c.monthsMissing.length && new Date().getMonth() < 9;
+    const pace = canStretch ? (c.profit * 12) / withSales : c.profit;
     const out = h('div', { class: 'grid' });
     box.append(settings(), out);
     if (!A.taxState().wi)
@@ -598,8 +601,10 @@
       const seNet = Math.max(0, profit * 0.9235 - now.se / 2);
       c.retireMax = Math.min(t.dc, t.k401 + (P.age50 ? t.k401catch : 0) + 0.2 * seNet, seNet);
       c.hsaMax = (P.hsaFamily ? t.hsa.family : t.hsa.self) + (P.age50 ? 0 : 0);
+      // The set-aside is the Tax year screen's own figure (profit x your tax rate there), so both screens agree.
+      const setAside = Math.max(0, profit) * c.rate;
       const paid = (+P.paid || 0) + (+P.withheld || 0),
-        owe = Math.max(0, now.total - paid);
+        owe = Math.max(0, setAside - paid);
       // savings goal: to the Jan 15 last estimate, and to the April filing date
       const jan = new Date(y + 1, 0, 15),
         apr = new Date(y + 1, 3, 15),
@@ -628,12 +633,14 @@
             stat(
               usd(profit),
               P.mode === 'pace'
-                ? 'Profit by Dec 31 at this pace'
+                ? canStretch
+                  ? 'Profit by Dec 31 at this pace (estimate)'
+                  : 'Profit used (months with sales only)'
                 : P.mode === 'typed'
                   ? 'Your Dec 31 profit'
                   : 'Profit used',
             ),
-            stat(usd(now.total), 'Tax on it, about', 'warnc'),
+            stat(usd(setAside), 'Set aside for tax (estimate)', 'warnc'),
             stat(usd(paid), 'Already paid or withheld'),
             stat(usd(owe), 'Still to pay, about', owe > 0 ? 'warnc' : 'good'),
             stat(cents(marg), 'Tax saved per $1 written off'),
@@ -662,6 +669,7 @@
                 h('td', null, usd(now.fed)),
               ),
               h('tr', null, h('td', null, stw('Wisconsin income tax')), h('td', null, usd(now.wi))),
+              h('tr', null, h('td', null, 'Total by the brackets'), h('td', null, usd(now.total))),
             ],
           ),
           owe > 0
@@ -679,7 +687,7 @@
                   '. ',
                 today < jan
                   ? 'To avoid an underpayment penalty, pay about ' +
-                      usd(Math.max(0, now.total * 0.9 - paid)) +
+                      usd(Math.max(0, setAside * 0.9 - paid)) +
                       ' by Jan 15 (the last estimated payment for ' +
                       y +
                       ').'
@@ -709,20 +717,25 @@
                   '): the 20% deduction may be smaller. Ask your accountant.',
               )
             : null,
-          P.mode === 'pace' && thisYear
-            ? h(
-                'p',
-                { class: 'small muted' },
-                '"At this pace" stretches the months with sales to 12. December is often a bookstore\'s biggest month, so the real number may be higher. Type your own if you know better.',
-              )
-            : null,
+          h(
+            'p',
+            { class: 'small muted' },
+            'An estimate. The set-aside is ' +
+              pct(c.rate) +
+              ' of profit, the same rate and number as the Tax year screen (change the rate there). The table above splits the tax by type using the IRS brackets, so its total can differ. ' +
+              (P.mode === 'pace' && canStretch
+                ? '"At this pace" stretches your months with sales to 12. Type your own if you know better.'
+                : P.mode === 'pace' && thisYear
+                  ? 'It counts only the months that have sales, with no guessing ahead.'
+                  : ''),
+          ),
           c.monthsMissing.length
             ? h(
                 'p',
                 { class: 'small' },
                 '⚠ No sales yet for ' +
                   c.monthsMissing.map(m => m.n).join(', ') +
-                  ' (Tax year screen), so profit looks lower than it is.',
+                  ' (Tax year screen), so profit looks lower than it is. Type those months there to get your real tax.',
               )
             : null,
         ),
