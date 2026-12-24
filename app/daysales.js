@@ -378,16 +378,21 @@
     while ([0, 6].includes(new Date(iso + 'T12:00:00').getDay())) iso = addDays(iso, 1);
     return iso;
   };
-  // The filing period that holds day t: from, to (the day after), due (last day of the next month; a weekend moves on).
+  // The day of the next month it is due: the owner's answer on Owner duties, else Wisconsin's last day. null = another
+  // state, not answered yet: the money is held to the end of that month, and no due date is shown.
+  const stDay = () =>
+    (((S().duties || {})[S().site] || {}).a || {}).salesDay || (!A.taxState || A.taxState().wi ? 'last' : null);
+  // The filing period that holds day t: from, to (the day after), due (stDay of the next month; a weekend moves on).
   function stPeriod(t, f) {
-    const y = +t.slice(0, 4),
+    const day = stDay(),
+      y = +t.slice(0, 4),
       m = +t.slice(5, 7) - 1,
       len = f === 'month' ? 1 : f === 'year' ? 12 : 3,
       sm = f === 'month' ? m : f === 'year' ? 0 : Math.floor(m / 3) * 3;
     return {
       from: isoOf(new Date(y, sm, 1)),
       to: isoOf(new Date(y, sm + len, 1)),
-      due: weekday(isoOf(new Date(y, sm + len + 1, 0))),
+      due: weekday(isoOf(day && day !== 'last' ? new Date(y, sm + len, +day) : new Date(y, sm + len + 1, 0))),
       name:
         f === 'month'
           ? new Date(y, sm, 1).toLocaleString('en-US', { month: 'long' })
@@ -415,11 +420,25 @@
       }
       return a;
     };
-    const tax = p => r2(typed(p.from, p.to, 'all').reduce((a, x) => a + (+x.tax || 0), 0) + monthTax(p));
+    const tax = p =>
+      r2(
+        typed(p.from, p.to, 'all')
+          .filter(x => !A.books?.monthCounts?.(x.site, x.d.slice(0, 7)))
+          .reduce((a, x) => a + (+x.tax || 0), 0) + monthTax(p),
+      );
     const pt = prev.due >= t ? tax(prev) : 0,
       ct = tax(cur),
       nx = pt > 0 ? prev : cur;
-    return { f, chosen: !!stFreq(), total: r2(pt + ct), amt: pt > 0 ? pt : ct, due: nx.due, name: nx.name, est };
+    return {
+      f,
+      dayKnown: !!stDay(),
+      chosen: !!stFreq(),
+      total: r2(pt + ct),
+      amt: pt > 0 ? pt : ct,
+      due: nx.due,
+      name: nx.name,
+      est,
+    };
   }
   // back, name: the month picked on the card. The set-aside is for every month still open, not just that one (zv313 #6).
   function setAsideInto(tx, back, name) {
@@ -473,10 +492,13 @@
                 '): ' +
                 money(st.total) +
                 (st.amt > 0
-                  ? ', ' + money(st.amt) + ' of it for ' + st.name + ' due ' + A.fmtDate(st.due)
-                  : st.chosen
+                  ? ', ' + money(st.amt) + ' of it for ' + st.name + (st.dayKnown ? ' due ' + A.fmtDate(st.due) : '')
+                  : st.chosen && st.dayKnown
                     ? '. Next return for ' + st.name + ' due ' + A.fmtDate(st.due)
                     : '') +
+                (st.dayKnown
+                  ? ''
+                  : '. Your state sets the due date (some, like Texas, want it by the 20th): pick yours on Owner duties, under Your answers') +
                 '.' +
                 (st.est ? " Months typed with no sales tax use your store's rate." : ''),
             ),
@@ -520,7 +542,7 @@
     SSAreas.needs.push(() => {
       if (!isOwner()) return [];
       const st = salesTaxHeld();
-      if (!(st.amt > 0) || st.due > addDays(today(), 10)) return [];
+      if (!(st.amt > 0) || !st.dayKnown || st.due > addDays(today(), 10)) return [];
       return [
         {
           t: 'Sales tax: send about ' + money(st.amt) + ' to the state by ' + A.fmtDate(st.due) + ' (not your money)',
@@ -904,11 +926,18 @@
     out.askTax = !!ds.length && !ds.some(x => x.tax) && c.netc < 0 && !(c.total < 0 && c.gross >= 0);
     return out;
   }
-  // The store's sales tax rate: the one set for Ring up a sale, else the one on "Can I pay my bills?", else 5.5%.
+  // The store's sales tax rate: the one set for Ring up a sale, else the one on "Can I pay my bills?", else 5.5%
+  // in Wisconsin; anywhere else nothing comes out until the owner types their rate.
   function storeTaxPct(site) {
     const r = ((((S().register || {}).sites || {})[site] || {}).set || {}).tax,
       c = ((S().cashflow || {})[site] || {}).taxPct;
-    return r != null && r !== '' && isFinite(+r) ? +r : c != null && isFinite(+c) ? +c : 5.5;
+    return r != null && r !== '' && isFinite(+r)
+      ? +r
+      : c != null && isFinite(+c)
+        ? +c
+        : !A.taxState || A.taxState().wi
+          ? 5.5
+          : 0;
   }
   // Takes the sales tax out of each day's total at the store's rate (the answer is kept per store: box(site).importTax).
   function taxOut(p, pct) {
@@ -986,7 +1015,7 @@
         step: '0.1',
         min: '0',
         max: '20',
-        value: String(pct),
+        value: pct ? String(pct) : '',
         'aria-label': 'Sales tax rate (%)',
         style: 'width:5rem',
         onchange: e => {
@@ -1021,6 +1050,7 @@
                   'p',
                   { class: 'small' },
                   h('label', null, 'Rate (%) ', rateBox),
+                  pct ? '' : " Type your sales tax rate, state plus local. It is in your register's tax settings.",
                   ' ' +
                     money(paid) +
                     ' ÷ ' +

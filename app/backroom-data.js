@@ -260,7 +260,7 @@
   bills: {ch:'backroom', ic:'🧾', t:'Bills: know who you owe, pay on their site, never late', min:3, who:'manager',
     now:'A late payment costs a fee now and a credit hit later, and it usually happens because nobody was sure who held the card. This screen answers that first.',
     tip:'Every account shows who really holds it and their own pay page. Turn on AutoPay for at least the minimum.',
-    short:['Store bills get confusing fast: a store card run by a bank, a vendor on terms, a credit line with a different due date. Late fees average about $31 on credit cards, and payment history is the biggest part of a credit score.',
+    short:['Store bills get confusing fast: a store card run by a bank, a vendor on terms, a credit line with a different due date. Late fees averaged about $32 at the big credit card companies in 2022 (CFPB), and payment history is the biggest part of a credit score.',
       'This screen lists every account with who holds it, when it\'s due and the lender\'s own sign-in page. You pay on their site; the app never stores a password or pays for you. "I paid" keeps the cash forecast true.'],
     steps:['Add each account: who it\'s with, and the issuer if it\'s a store-branded card.',
       'Paste a statement or due-date email; the balance, minimum and due date fill in.',
@@ -297,7 +297,7 @@
     deep:[
       {t:'Why the resale certificate matters to both sides', p:['In Wisconsin, every sale is taxable until proven otherwise. A complete, signed S-211 is the vendor\'s proof that you\'ll resell the books, which is why they won\'t sell to you tax-free without it.',
         'It\'s a promise on your side too: if you use something bought tax-free (say, a book you keep), you owe use tax on it.']},
-      {t:'Lost your EIN letter?', p:['The IRS won\'t send a new CP 575, but it will send a 147C letter that says the same thing. Call the IRS Business and Specialty Tax Line to ask for one.']}],
+      {t:'Lost your EIN letter?', p:['Check your IRS Business Tax Account online first: some owners can download a digital CP 575 there, and the IRS says it can stand in for the original. If you can\'t, call the IRS Business and Specialty Tax Line and ask for a 147C letter. Call the IRS Business and Specialty Tax Line to ask for one.']}],
     ev:[['Wisconsin S-211 instructions: a seller who gets a fully completed certificate no later than 90 days after the sale is relieved of responsibility for the tax on sales it covers; sales are taxable until the contrary is established; a buyer who uses an item bought for resale owes use tax.', 'Wisconsin Department of Revenue, S-211 instructions', 'https://www.revenue.wi.gov/DORForms/s-211-inst.pdf', 'strong']],
     links:[['Business papers','#/papers'],['Business details','#/bizinfo']],
     sources:['https://www.revenue.wi.gov/DORForms/s-211-inst.pdf'],

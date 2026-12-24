@@ -102,7 +102,7 @@ window.SSCompareData = (function(){
     pct:[[10,19889],[20,34476],[25,41401],[30,49448],[40,65056],[50,83592],[60,105411],[70,135020],[75,153000],[80,175696],[90,251036],[95,335575],[99,659060]],
     pctSrc:{src:'DQYDJ, household income percentiles (Census CPS ASEC 2025, 2024 incomes, via IPUMS)', url:'https://dqydj.com/2025-average-median-top-household-income-percentiles/', year:2024},
     medians:[
-      {region:'US', t:'United States', v:83730, year:2024, src:'U.S. Census Bureau, Income in the United States: 2024 (P60-286)', url:'https://www.census.gov/library/publications/2025/demo/p60-286.html'},
+      {region:'US', t:'United States', v:87460, year:2025, src:'U.S. Census Bureau, Income in the United States: 2025 (P60-289)', url:'https://www.census.gov/library/publications/2026/demo/p60-289.html'},
       {region:'WI', t:'Wisconsin', v:77485, year:'2020-2024', src:'U.S. Census Bureau QuickFacts, Wisconsin (American Community Survey)', url:'https://www.census.gov/quickfacts/WI'},
       {region:'WI/Langlade', t:'Langlade County, WI', v:55878, year:2024, src:'Data USA, Langlade County (American Community Survey, ±$3,624)', url:'https://datausa.io/profile/geo/langlade-county-wi'}
     ]

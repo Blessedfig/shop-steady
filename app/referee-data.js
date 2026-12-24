@@ -14,7 +14,7 @@
       'A heads-up means nobody is guessing, and a late day stays a small thing instead of a talk.',
       'One person short at opening means a locked door or a line. A text lets someone cover.',
       'First time: a reminder. It keeps happening: a coaching talk with the dates. After that, a written warning.'],
-    ['callin', 'Time', 'If you\'re sick, call or text the person in charge at least 2 hours before your shift. No need to give a medical reason.',
+    ['callin', 'Time', 'If you\'re sick, call or text the person in charge as early as you can, 2 hours before your shift if possible. No need to give a medical reason.',
       'You get to rest without worrying, and your private health stays private.',
       'Two hours is enough time to find cover or change the hours on the door.',
       'No call, no show: a talk the same week. Twice in a short time: a written warning.'],
@@ -37,7 +37,7 @@
     // Starter from a working bookstore owner (Dec 10 2026): condition first, then time.
     // Round 6 bot playtest (Dec 10): the odd moments a new person hits alone, with a safe starter answer each.
     // Starters only: the owner keeps, changes or drops each one in Store rules.
-    ['bathroom', 'Customers', 'The restroom is staff only. Say kindly: "I\'m sorry, our restroom is staff only." Point to the nearest public one if the store has written where. A small child who can\'t wait, or someone who is unwell: use your judgment, walk them there and back, and write it down.',
+    ['bathroom', 'Customers', 'The restroom is staff only. Say kindly: "I\'m sorry, our restroom is staff only." Point to the nearest public one if the store has written where. A small child who can\'t wait, or someone who is unwell: use your judgment, walk them there and back, and write it down. If someone shows a medical card or doctor\'s note saying they need a restroom, let them use it. In Wisconsin the law can require this when 3 or more of us are working and no public restroom is close by.',
       'You have a kind sentence ready, and room to be human when it matters.',
       'A staff-only restroom keeps the back room, stock and cash safe.',
       'Not a discipline rule.'],
@@ -100,7 +100,7 @@
       'You can say yes to a regular without checking first, and you know when to put things back.',
       'Forgotten holds tie up stock; a reminder and a set date keep it selling.',
       'Not a discipline rule.'],
-    ['taxexempt', 'Money', 'A school, church or other group says it is tax-exempt. Step by step: 1. Ask for a filled-in Wisconsin form S-211 (exemption certificate): their name and address, the reason they are exempt ticked, and a signature. A Wisconsin nonprofit must also write its CES number (Certificate of Exempt Status). A government office or public school may give a purchase order or its CES number instead. 2. Anything missing, or not sure? Ring it up with tax as usual. The owner can refund the tax once a complete form comes in (Wisconsin gives 90 days). 3. Form complete: take the tax off this sale on the register if you know how; if not, ring it with tax and tell the owner. 4. Put the form with the receipt and tap I need the owner (not urgent) so the owner files it. The store keeps these forms at least 4 years.',
+    ['taxexempt', 'Money', 'A school, church or other group says it is tax-exempt. Outside Wisconsin, ask for your state\'s sales tax exemption form, filled in and signed; not sure it\'s right, ring it up with tax and tell the owner. In Wisconsin, step by step: 1. Ask for a filled-in Wisconsin form S-211 (exemption certificate): their name and address, what kind of business or group they are, the reason they are exempt ticked, and a signature. A Wisconsin nonprofit must also write its CES number (Certificate of Exempt Status). A government office or public school may give a purchase order or its CES number instead. 2. Anything missing, or not sure? Ring it up with tax as usual. The owner can refund the tax once a complete form comes in (Wisconsin gives 90 days). 3. Form complete: take the tax off this sale on the register if you know how; if not, ring it with tax and tell the owner. 4. Put the form with the receipt and tap I need the owner (not urgent) so the owner files it. The store keeps these forms at least 4 years.',
       'You know exactly what paper to ask for, and ringing it with tax is always a safe fallback.',
       'Without a complete form on file, the store owes the tax itself (Wisconsin DOR, S-211 instructions).',
       'Not a discipline rule.'],
@@ -250,7 +250,7 @@
     ['Cool off before a write-up', 'A day changes nothing about facts, and a lot about feelings. Nothing in a write-up should be news written in anger.'],
     ['Steps, not surprises', 'A talk, then a written warning, then a final warning. Each says what\'s expected and by when.'],
     ['Medical stays out', 'Health papers never go in the HR file or this app. "Can\'t lift over 20 lb until 1/15" is enough for the schedule.'],
-    ['When in doubt, ask', 'Wisconsin is an at-will state, but firing for a protected reason is still illegal. The Wisconsin Department of Workforce Development and the EEOC both answer small employers\' questions.']];
+    ['When in doubt, ask', 'Wisconsin, like most states, is at-will (Montana is not, once probation ends), but firing for a protected reason is still illegal. Your state labor department (in Wisconsin, the Department of Workforce Development) and the EEOC both answer small employers\' questions.']];
 
   // What staff ask while the owner is away. kind: limit (owner sets a number), rule (a house rule answers it),
   // ask (goes to the person in charge), emergency (call order). lim: the limit key in away settings.

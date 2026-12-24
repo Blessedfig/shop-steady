@@ -25,8 +25,9 @@
 
   // ---------- yearly figures (check each January; the Year-end plan's TAX table holds the tax brackets) ----------
   // Federal poverty guidelines 2026 (HHS, used Feb 1 2026 to Jan 31 2027 by Wisconsin): $15,960 for 1, +$5,680 each.
-  const FPL = {2026:{base:15960, add:5680}};
+  const FPL = {2025:{base:15650, add:5500}, 2026:{base:15960, add:5680}};
   const fpl = (n, y) => { const f = FPL[y] || FPL[2026]; return f.base + f.add * Math.max(0, n - 1); };
+  const ctcOf = y => (A.yearend ? A.yearend.T(y).ctc : +y >= 2027 ? 2300 : 2200); // child tax credit, each child
   const BADGER = {adult:1.00, kids:3.06, kidPremium:2.01, market:4.00}; // share of the poverty line
 
   const H = () => { const s = S(); const d = s.household = s.household || {};
@@ -351,7 +352,7 @@
     const retireTry = Math.round(Math.min(profit * 0.15, 15000) / 500) * 500, hsa = A.yearend ? A.yearend.T(y).hsa.self : 4400;
     const keepSave = amt => { if (!A.yearend) return 0; const b = A.yearend.taxFor(y, profit, fs, {other}), a = A.yearend.taxFor(y, profit, fs, {other, retire:amt}); return Math.max(0, b.total - a.total); };
     const ways = [
-      ['Put money in a SEP-IRA or Solo 401(k)', retireTry, keepSave(retireTry), 'The money stays yours. Solo 401(k) must be opened by Dec 31; a SEP-IRA can be opened and funded up to the April filing date.'],
+      ['Put money in a SEP-IRA or Solo 401(k)', retireTry, keepSave(retireTry), 'The money stays yours. With no employees and a one-owner business taxed on Schedule C, a Solo 401(k) can be opened up to April 15 (an extension doesn\'t stretch that). A SEP-IRA can be opened and funded up to April 15, or October 15 if you file an extension. An S corporation has different dates: ask your preparer. Have staff? A SEP usually has to include anyone 21 or older who worked for you in 3 of the last 5 years and earned at least $800 from you in 2026, and you pay for their share too. Ask before you open one.'],
       ['Health savings account (with a high-deductible plan)', hsa, keepSave(hsa), 'Fund it by the April filing date. Tax-free for medical bills later.'],
       ['Buy equipment the store needs anyway, by Dec 31', 2500, save1(2500), 'Counts this year only if it is bought and in use by Dec 31. Only worth it if you needed it.'],
       ['Log every mile and the home office', 1000, save1(1000), 'Bank runs, supply pickups, deliveries. Easy to forget, real money.'],
@@ -385,15 +386,16 @@
     const rows = F.can.map(fs => { let mineT, theirs = 0;
       if (fs === 'mfj') mineT = L.partnerSE ? taxYear(y, profit + pTaxable, other, 'mfj', allN).total : taxYear(y, profit, other + pTaxable, 'mfj', allN).total;
       else { mineT = taxYear(y, profit, other, fs, mineN).total; theirs = fs === 'mfs' ? (L.partnerSE ? taxYear(y, pTaxable, 0, 'mfs', allN - mineN).total : taxYear(y, 0, pTaxable, 'mfs', allN - mineN).total) : 0; }
-      return {fs, t:mineT + theirs, note:fs === 'mfj' ? 'One return for both of you. Both of you are responsible for all of it, and it includes their income.' : fs === 'mfs' ? 'Each files alone. Usually more tax, and it cuts some credits (no earned income credit, smaller child and education credits).' : fs === 'hoh' ? 'Lower rates and a bigger standard deduction than single: you are unmarried (or lived apart the last 6 months), paid over half the cost of the home, and your child lived with you over half the year.' : 'Not married on Dec 31.'}; });
+      return {fs, t:mineT + theirs, note:fs === 'mfj' ? 'One return for both of you. Both of you are responsible for all of it, and it includes their income.' : fs === 'mfs' ? 'Each files alone. Usually more tax, and you lose some breaks: no education credits, no student loan interest write-off, and usually no earned income credit.' : fs === 'hoh' ? 'Lower rates and a bigger standard deduction than single: you are unmarried (or lived apart the last 6 months), paid over half the cost of the home, and your child lived with you over half the year.' : 'Not married on Dec 31.'}; });
     const best = rows.slice().sort((a, b) => a.t - b.t)[0];
     // BadgerCare (Wisconsin's Medicaid): adults up to 100% of the poverty line, kids and pregnant people up to 306%.
     const myMonthly = Math.max(0, T.st.m) + T.rentals + T.otherMine, pMonthly = pTaxable / 12, married = L.married !== 'no';
     const kidsHome = d.life.kids.filter(k => k.livesWith !== 'partner').length;
     const sizeMe = 1 + (married ? 1 : 0) + kidsHome + (L.expecting ? 1 : 0), incMe = myMonthly + (married ? pMonthly : 0);
-    const lim = (n, share) => fpl(n, y) * share / 12;
+    const lim = (n, share, yr) => fpl(n, yr || y) * share / 12;
+    const wi = !A.taxState || A.taxState().wi;
     const bc = [['You (adult)', lim(sizeMe, BADGER.adult), incMe], ['Your children (and a pregnant partner)', lim(Math.max(2, sizeMe + (married ? 0 : 1)), BADGER.kids), married ? incMe : myMonthly + pMonthly],
-      ['Marketplace help (HealthCare.gov) ends above', lim(sizeMe, BADGER.market), incMe]];
+      ['Marketplace help (HealthCare.gov) ends above', lim(sizeMe, BADGER.market, y - 1), incMe]].slice(wi ? 0 : 2); // BadgerCare is Wisconsin's; elsewhere only the Marketplace line
     return [
       h('div',{class:'card'}, h('h2',null,'Where things stand on Dec 31'),
         h('p',{class:'small muted'},'Your filing status for the whole year is set by where things stand on December 31. A divorce that is final by Dec 31 means you are unmarried for the whole year; one that is not final means you are still married for that year.'),
@@ -409,9 +411,9 @@
         L.married !== 'no' && d.partner.on ? h('p',{class:'small'},'Joint only helps if your partner agrees and their income is low. Their income here: ' + usd(pTaxable) + ' a year (child support you pay them is left out: it is not taxable to them).') : null,
         L.married !== 'no' && !d.partner.on ? h('p',{class:'small'},'Add your spouse\'s income on the Together tab to compare joint and separate.') : null,
         L.married === 'no' && d.partner.on ? (() => { const mfj = L.partnerSE ? taxYear(y, profit + pTaxable, other, 'mfj', allN).total : taxYear(y, profit, other + pTaxable, 'mfj', allN).total, apart = best.t + partnerAlone(pTaxable);
-          return h('p',null,'If you two were married: about ' + usd(mfj) + ' together on a joint return, against about ' + usd(apart) + ' now (yours plus theirs filed alone). ' + (mfj < apart ? 'Marriage would lower income tax by about ' + usd(apart - mfj) + '.' : 'Marriage would raise income tax by about ' + usd(mfj - apart) + '.') + ' Check the benefits below too: marriage combines your incomes for BadgerCare.'); })() : null),
+          return h('p',null,'If you two were married: about ' + usd(mfj) + ' together on a joint return, against about ' + usd(apart) + ' now (yours plus theirs filed alone). ' + (mfj < apart ? 'Marriage would lower income tax by about ' + usd(apart - mfj) + '.' : 'Marriage would raise income tax by about ' + usd(mfj - apart) + '.') + ' Check the benefits below too: marriage combines your incomes for Medicaid (BadgerCare in Wisconsin).'); })() : null),
       h('div',{class:'card'}, h('h2',null,'Children'),
-        h('p',{class:'small muted'},'A child born any time in the year counts for the whole year. The parent the child lives with more than half the nights claims them. If the nights are exactly even, the parent with the higher income claims them (unless the other parent signs Form 8332). Each child is worth up to $2,200 off the tax bill (' + y + '), and can make you head of household.'),
+        h('p',{class:'small muted'},'A child born any time in the year counts for the whole year. The parent the child lives with more than half the nights claims them. If the nights are exactly even, the parent with the higher income claims them (unless the other parent signs Form 8332). Each child is worth up to ' + usd(ctcOf(y)) + ' off the tax bill (' + y + '), and can make you head of household.'),
         d.life.kids.map(k => h('div',{class:'row',style:'align-items:end;gap:.4rem;margin:.25rem 0'},
           h('label',{class:'f'},'Name or nickname', h('input',{value:k.name || '',style:'width:9rem',onchange:e => { k.name = e.target.value; save(); }})),
           h('label',{class:'f'},'Born or due', h('input',{type:'date',value:k.born || '',onchange:e => { k.born = e.target.value; save(); A.route(); }})),
@@ -421,9 +423,10 @@
         h('button',{class:'btn ghost',type:'button',onclick:() => { d.life.kids.push({id:uid(), name:'', born:'', livesWith:'me'}); save(); A.route(); }},'+ Add a child (or one on the way)'),
         h('ul',{class:'small'}, [y, ny].map(yr => { const ks = kidsFor(d, yr), mk = ks.filter(k => k.mine), F3 = yr === y ? F : F2;
           return h('li',null, h('b',null, String(yr) + ': '), !ks.length ? 'no child counts yet (a child due later counts from the year they are born).' :
-            mk.length ? 'you claim ' + mk.length + ' child' + (mk.length > 1 ? 'ren' : '') + ' (up to ' + usd(mk.length * 2200) + ' off your tax)' + (F3.can.includes('hoh') ? ', and you can file as head of household.' : L.payHome ? '.' : '. Paying over half the cost of your home would also let you file as head of household.') :
+            mk.length ? 'you claim ' + mk.length + ' child' + (mk.length > 1 ? 'ren' : '') + ' (up to ' + usd(mk.length * ctcOf(yr)) + ' off your tax)' + (F3.can.includes('hoh') ? ', and you can file as head of household.' : L.payHome ? '.' : '. Paying over half the cost of your home would also let you file as head of household.') :
             'the other parent claims ' + (ks.length > 1 ? 'them' : 'the child') + ', not you.'); }))),
-      h('div',{class:'card'}, h('h2',null,'Benefit cliffs (Wisconsin)'),
+      h('div',{class:'card'}, h('h2',null, wi ? 'Benefit cliffs (Wisconsin)' : 'Benefit cliffs'),
+        wi ? null : h('p',{class:'small'},'Medicaid limits differ by state. Check yours at HealthCare.gov.'),
         h('label',{class:'small'}, h('input',{type:'checkbox',checked:!!L.expecting,onchange:e => set('expecting', e.target.checked)}),' Someone in the household is pregnant'),
         h('table',{class:'t'}, h('thead',null, h('tr',null, h('th',null,'Coverage'), h('th',null,'Limit a month'), h('th',null,'Your countable income'), h('th',null,''))),
           h('tbody',null, bc.map(([t, limit, inc]) => h('tr',null, h('td',null,t), h('td',null, usd(limit)), h('td',null, usd(inc)),
@@ -431,13 +434,14 @@
         h('ul',{class:'small'},
           h('li',null,'Married: both incomes count together. Not married: each adult\'s own income counts for their own coverage, but a child who lives with both parents counts both parents\' income.'),
           h('li',null,'Self-employment income counts as tax profit (after write-offs and depreciation). Loan principal does not lower it; retirement contributions do.'),
-          h('li',null,'Pregnancy coverage in Wisconsin continues 12 months after birth, whatever the income does.'),
-          h('li',null,'Marrying someone on BadgerCare can end their coverage if your combined income is over the limit. Check before the wedding, not after.')),
-        h('p',{class:'small muted'},'Limits use the ' + y + ' federal poverty line ($15,960 for one person, plus $5,680 for each added person; Wisconsin uses it Feb 1, 2026 to Jan 31, 2027). Household size here: ' + sizeMe + '. Confirm with Wisconsin ACCESS or your county income maintenance agency.')),
+          !wi ? null : h('li',null,'Pregnancy coverage in Wisconsin continues 12 months after birth, whatever the income does.'),
+          !wi ? null : h('li',null,'Starting in 2027, many adults 19 to 64 on BadgerCare with no child under 19 at home must show 80 hours a month of work, volunteering or a work program, school at least half-time, or at least $580 of household income in a month. Some people are exempt. It starts July 1, 2027 for new applicants, and at your first renewal after September 1, 2027 if you already have it.'),
+          h('li',null,'Marrying someone on Medicaid (BadgerCare in Wisconsin) can end their coverage if your combined income is over the limit. Check before the wedding, not after.')),
+        h('p',{class:'small muted'},(wi ? 'BadgerCare limits use the 2026 federal poverty line ($15,960 for one person, plus $5,680 for each added person; Wisconsin uses it Feb 1, 2026 to Jan 31, 2027). ' : '') + 'Marketplace help uses the line from the year before: for 2026 coverage, one person\'s cutoff is $62,600 for the year (higher for bigger households, and in Alaska and Hawaii). If your year ends over the cutoff, you pay back all the help you got in advance. Household size here: ' + sizeMe + (wi ? '. Confirm with Wisconsin ACCESS or your county income maintenance agency.' : '. Confirm at HealthCare.gov or with your state Medicaid office.'))),
       h('div',{class:'card'}, h('h2',null,'When life changes: what to do'),
-        [['Getting married', ['Decide joint or separate with the numbers above before Dec 31 comes.', 'Check BadgerCare and Marketplace help for both of you first.', 'Update your W-4 or quarterly estimates for the new combined tax.', 'Name changes: Social Security first, then IRS and the bank.', 'Update beneficiaries, insurance and your business papers.']],
+        [['Getting married', ['Decide joint or separate with the numbers above before Dec 31 comes.', 'Check Medicaid (BadgerCare in Wisconsin) and Marketplace help for both of you first.', 'Update your W-4 or quarterly estimates for the new combined tax.', 'Name changes: Social Security first, then IRS and the bank.', 'Update beneficiaries, insurance and your business papers.']],
          ['Divorce or separation', ['Until the divorce is final, you are married for tax (joint or separate, or head of household if you lived apart the last 6 months and a child lives with you).', 'Agree in writing who claims each child; the other parent signs Form 8332 if needed.', 'Take your ex off business accounts, the LLC and insurance.', 'Child support paid is not deductible, and received is not taxable.']],
-         ['A new baby', ['Get the Social Security number at the hospital: the child tax credit needs it by the filing date.', 'Decide where the baby lives most nights: that parent claims the child.', 'Add the baby to health coverage within 60 days (Marketplace) or report to BadgerCare.', 'Childcare: the dependent care credit or a dependent care account can cover part of it.', 'Write a will and name a guardian.']],
+         ['A new baby', ['Get the Social Security number at the hospital: the child tax credit needs it by the filing date.', 'Decide where the baby lives most nights: that parent claims the child.', 'Add the baby to health coverage within 60 days (Marketplace) or report to Medicaid (BadgerCare in Wisconsin).', 'Childcare: the dependent care credit or a dependent care account can cover part of it.', 'Write a will and name a guardian.']],
          ['Child support', ['Paying it: it is not a write-off. Count it once on the Together tab ("Goes to my partner" and "Comes from me").', 'Receiving it: not taxable income, but it can count for some benefits.']]].map(([t, steps]) =>
           h('details',null, h('summary',null, h('b',null,t)), h('ol',{class:'small'}, steps.map(x => h('li',null,x))))))]; }
 

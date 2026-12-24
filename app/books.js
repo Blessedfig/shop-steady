@@ -298,7 +298,10 @@
   const YEARLY = {
     2024: { mile: 0.67, s179: 1220000, s179out: 3050000, nec: 600 },
     2025: { mile: 0.7, s179: 2500000, s179out: 4000000, nec: 600 },
-    2026: { mile: 0.725, s179: 2560000, s179out: 4090000, nec: 2000 },
+    // The IRS raised the 2026 rate mid-year: 72.5 cents to June 30, 76 cents from July 1 (irs.gov standard mileage rates).
+    2026: { mile: 0.725, mileLater: ['07-01', 0.76], s179: 2560000, s179out: 4090000, nec: 2000 },
+    // Rev. Proc. 2026-35. The 2027 mileage rate was not out on Dec 24, 2026: the last known rate stands in, and says so.
+    2027: { mile: 0.76, mileWait: true, s179: 2640000, s179out: 4230000, nec: 2100 },
   };
   const yr = y =>
     YEARLY[y] ||
@@ -769,6 +772,9 @@
   // Typed months' sales tax for all stores, kept from the last time a year was added up (Money and Today read it).
   const taxMemo = {};
   const typedTax = k => (taxMemo[k.slice(0, 4)] || {})[k] || null;
+  // Days whose month the owner counts by its typed total: their own tax must not count a second time.
+  const winMemo = {};
+  const monthCounts = (site, k) => !!(winMemo[k.slice(0, 4)] || {})[site + '|' + k];
   // A shop that resells goods with stock bought under 10% of sales: the supplier costs are missing, so profit (and
   // the tax on it) is far too high. Not when the owner typed their own Dec 31 profit on Year-end plan.
   function cogsLow(c) {
@@ -913,6 +919,11 @@
     if (site === 'all') {
       taxMemo[ys] = {};
       months.forEach(m => m.tax && (taxMemo[ys][m.k] = m.tax));
+      winMemo[ys] = Object.fromEntries(
+        Object.keys(Y.monthWins || {})
+          .filter(x => monthWins(Y, ...x.split('|')))
+          .map(x => [x, true]),
+      );
     }
     const shopCogs = months.reduce((a, m) => a + m.cost, 0),
       shopCovered = months.reduce((a, m) => a + m.netWithCost, 0),
@@ -938,7 +949,7 @@
     const t = S().tax || {},
       trips = (S().trips || []).filter(x => x.date && x.date.startsWith(ys) && x.status === 'ok' && inSite(x)),
       miles = trips.reduce((a, x) => a + +x.mi, 0);
-    const mile = miles * A.mileRate(y),
+    const mile = A.mileValue(trips),
       sq = +((t.office || {}).sqft || 0),
       office = Math.min(sq, 300) * 5;
     // Schedule C lines
@@ -1978,9 +1989,9 @@
                 'Line 9 includes ' +
                   c.miles.toFixed(1) +
                   ' business miles at ' +
-                  (yr(c.y).mile * 100).toFixed(1) +
-                  '¢ (IRS rate for ' +
-                  c.y +
+                  A.mileRateText(c.y) +
+                  ' (' +
+                  A.mileRateSays(c.y) +
                   ').',
               )
             : null,
@@ -1999,7 +2010,7 @@
                 'li',
                 null,
                 money(c.charity) +
-                  " of stock donated to charities is counted in cost of goods sold, not as a separate charity gift. For a one-owner LLC that usually saves the most: it lowers self-employment tax too (about 14% more than a personal deduction), and a personal charity deduction only helps if you itemize. You can't count it both ways. Keep the charity's letter for gifts of $250 or more. Your accountant should confirm.",
+                  " of stock went to charities. Stock you bought this year and gave away stays in cost of goods sold, with no separate charity gift. Stock you already had on Jan 1 is different: take it out of your starting inventory. It may count only as a personal charity gift, at its cost or its value, whichever is less. You can't count it both ways. Keep the charity's letter for gifts of $250 or more. Tell your accountant which is which.",
               )
             : null,
           h(
@@ -2248,17 +2259,30 @@
             ),
             row(
               'Mileage rate',
-              (L.mile * 100).toFixed(1) + '¢ a mile',
+              A.mileRateText(y) + ' a mile',
               c.miles ? c.miles.toFixed(1) + ' miles = ' + money(c.mile) : '',
             ),
             row(
               '1099-NEC to people you paid (not by card)',
-              'Federal: ' + usd(L.nec) + ' or more · Wisconsin: $600 or more',
-              (fed.length ? fed.length + ' need a federal and Wisconsin 1099' : '') +
-                (wi.length ? (fed.length ? '; ' : '') + wi.length + ' need a Wisconsin one only' : '') ||
-                'None found in Expenses',
+              'Federal: ' +
+                usd(L.nec) +
+                (A.taxState().wi
+                  ? ' or more · Wisconsin: $600 or more'
+                  : " or more. Your state may want one for less: check your state's tax site."),
+              (fed.length
+                ? fed.length + (A.taxState().wi ? ' need a federal and Wisconsin 1099' : ' need a federal 1099')
+                : '') +
+                (wi.length && A.taxState().wi
+                  ? (fed.length ? '; ' : '') + wi.length + ' need a Wisconsin one only'
+                  : '') || 'None found in Expenses',
             ),
-            row('W-2s for employees', 'Due Jan 31, ' + (y + 1), ''),
+            row(
+              'W-2s for employees',
+              new Date(y + 1, 0, 31).getDay() % 6
+                ? 'Due Jan 31, ' + (y + 1)
+                : 'Due Feb ' + (new Date(y + 1, 0, 31).getDay() ? 2 : 1) + ', ' + (y + 1) + ' (Jan 31 is on a weekend)',
+              '',
+            ),
           ],
         ),
         fed.length || wi.length
@@ -3400,16 +3424,38 @@
   });
   // One mileage rate per year for every screen and export (owner round, Dec 17: Tax year said 72.5 cents, the mileage log
   // 70 cents, for the same miles). The IRS table above, unless the owner typed their own rate for that year on the log.
-  A.mileRate = y => {
-    const t = S().tax || {};
-    return +t.rateYear === +y && +t.rate > 0 ? +t.rate : yr(+y).mile;
+  // A year can have two IRS rates (2026 did), so a trip is priced by its own date: pass a date, or a year for its first rate.
+  // A saved rate equal to one of the IRS rates for that year is not "your own": it must not flatten the two halves.
+  const ownMile = y => {
+    const t = S().tax || {},
+      r = yr(+y),
+      own = +t.rateYear === +y && +t.rate > 0 ? +t.rate : 0;
+    return own && own !== r.mile && !(r.mileLater && own === r.mileLater[1]) ? own : 0;
   };
-  A.mileRateSays = y => {
-    const t = S().tax || {};
-    return +t.rateYear === +y && +t.rate > 0 && +t.rate !== yr(+y).mile
+  A.mileRate = when => {
+    const s = String(when),
+      y = +s.slice(0, 4),
+      r = yr(y);
+    return ownMile(y) || (r.mileLater && s.length > 4 && s.slice(5) >= r.mileLater[0] ? r.mileLater[1] : r.mile);
+  };
+  A.mileValue = trips => trips.reduce((a, x) => a + +x.mi * A.mileRate(x.date), 0);
+  const cents = r => +(r * 100).toFixed(1) + '¢';
+  A.mileRateText = y => {
+    const r = yr(+y),
+      own = ownMile(y);
+    return own
+      ? cents(own)
+      : r.mileLater
+        ? cents(r.mile) + ' (through June 30) and ' + cents(r.mileLater[1]) + ' (from July 1)'
+        : cents(r.mile);
+  };
+  A.mileOwn = y => ownMile(y);
+  A.mileRateSays = y =>
+    ownMile(y)
       ? 'your rate for ' + y
-      : 'the IRS rate for ' + y;
-  };
+      : yr(+y).mileWait || !YEARLY[+y]
+        ? 'the last IRS rate we have; check the ' + y + ' rate at irs.gov'
+        : 'the IRS rate for ' + y;
   // ---------- the next estimated tax payment: one figure for every screen ----------
   // Tax year, Year-end plan, Tax summary, Owner pay and Today all say the same "Pay about $X by <date> (estimate)".
   // The year's set-aside is profit x the Tax year rate (profit as the Year-end plan uses it); the payment is the share
@@ -3623,6 +3669,7 @@
     defaultRate,
     typedFor,
     typedTax,
+    monthCounts,
     cogsLow,
     toStock,
     SUPPLIERS,

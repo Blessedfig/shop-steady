@@ -23,9 +23,14 @@
   });
 
   // Rates that change by year. Checked Nov 2026; update each January (see the Setup tab for where).
+  const SS_BASE = { 2026: 184500, 2027: 192300 }; // SSA; add each year
+  const ssBaseFor = y => SS_BASE[y] || SS_BASE[Math.max(...Object.keys(SS_BASE).map(Number))];
   const RATES = {
     ss: 0.062,
-    ssBase: 184500, // Social Security, employee and employer each; 2026 wage base
+    // Social Security, employee and employer each: this year's wage base (a pay run uses the year of its payday)
+    get ssBase() {
+      return ssBaseFor(new Date().getFullYear());
+    },
     med: 0.0145, // Medicare, each (plus 0.9% employee-only over $200,000, the service handles it)
     futa: 0.006,
     futaBase: 7000, // federal unemployment after the 5.4% state credit, first $7,000 per person per year
@@ -210,8 +215,8 @@
       const before = done[x.id] || 0,
         g = x.gross;
       const inBase = base => Math.max(0, Math.min(before + g, base) - Math.min(before, base));
-      fica += inBase(RATES.ssBase) * RATES.ss + g * RATES.med;
-      held += inBase(RATES.ssBase) * RATES.ss + g * RATES.med;
+      fica += inBase(ssBaseFor(+year)) * RATES.ss + g * RATES.med;
+      held += inBase(ssBaseFor(+year)) * RATES.ss + g * RATES.med;
       futa += inBase(RATES.futaBase) * RATES.futa;
       suta += inBase(RATES.suiBase) * sui;
     });
@@ -384,9 +389,9 @@
               null,
               h('b', null, 'Below minimum wage: '),
               low.map(x => x.n + ' at ' + money(x.rate) + '/h').join(', ') +
-                '. Wisconsin and federal minimum is ' +
+                '. The federal and Wisconsin minimum is ' +
                 money(RATES.minWage) +
-                ' an hour. Change it on the Team screen.',
+                ' an hour. Many states and some cities set a higher one: check yours. Change pay on the Team screen.',
             ),
           ),
         );
@@ -503,7 +508,7 @@
       h(
         'p',
         { class: 'small muted' },
-        "Overtime is 1.5 times the rate after 40 hours in a Sunday to Saturday workweek. Breaks under 30 minutes are paid. Take-home pay is gross pay minus federal and Wisconsin income tax (from each person's W-4 and WT-4), 7.65% Social Security and Medicare, and any deductions. " +
+        "Overtime here is 1.5 times the rate after 40 hours in a Sunday to Saturday workweek, the federal and Wisconsin rule. Some states, such as California, also owe overtime by the day: if yours does, this pay run is too low, so have your payroll service work out overtime. Breaks under 30 minutes are paid. Take-home pay is gross pay minus federal and Wisconsin income tax (from each person's W-4 and WT-4), 7.65% Social Security and Medicare, and any deductions. " +
           providerName() +
           ' works that out.',
       ),
@@ -520,14 +525,22 @@
         null,
         h('li', null, 'Gross pay: ' + money(gross)),
         h('li', null, 'Your share of Social Security and Medicare (7.65%): ' + money(c.fica)),
-        h('li', null, 'Federal unemployment (FUTA, 0.6% of the first $7,000 a year each): ' + money(c.futa)),
         h(
           'li',
           null,
-          'Wisconsin unemployment (' +
+          'Federal unemployment (FUTA, usually 0.6% of the first $7,000 a year each; 2.1% in California for 2026): ' +
+            money(c.futa),
+        ),
+        h(
+          'li',
+          null,
+          (A.taxState().wi
+            ? 'Wisconsin unemployment ('
+            : "State unemployment, using Wisconsin's rate until you set yours (") +
             (+P().settings.sui || RATES.suiNew) +
             '% of the first $14,000 a year each): ' +
-            money(c.suta),
+            money(c.suta) +
+            (A.taxState().wi ? '' : ". Your state's rate notice has the real rate and wage limit."),
         ),
       ),
       h(
@@ -1055,7 +1068,7 @@
     [
       'nh',
       'Wisconsin new-hire report',
-      'Within 20 days of the start date. Gusto and QuickBooks Payroll file it for you; confirm it is on.',
+      'Within 20 days of the start date (Iowa and some other states want it sooner: check yours). Gusto and QuickBooks Payroll file it for you; confirm it is on.',
     ],
     [
       'dd',
@@ -1124,7 +1137,7 @@
             { class: 'small muted' },
             'New Wisconsin employers pay ' +
               RATES.suiNew +
-              '% for their first years (2.90% to 3.25% by payroll size and industry). It changes each January; use the number on your DWD rate notice.',
+              '% for their first years (it depends on payroll size and industry). It can change each January; use the number on your DWD rate notice.',
           ),
           uf,
         ),
@@ -1199,7 +1212,7 @@
               'li',
               null,
               h('b', null, 'Every payday: '),
-              'pay at least monthly; pay stubs (the service makes them); tax deposits (federal on the IRS monthly or semiweekly schedule, Wisconsin on the schedule the DOR gave you).',
+              'pay on time (Wisconsin: at least once a month; some states, like California, want it at least twice a month, so check yours); pay stubs (the service makes them); tax deposits (federal on the IRS monthly or semiweekly schedule, Wisconsin on the schedule the DOR gave you).',
             ),
             h(
               'li',
@@ -1211,9 +1224,14 @@
               'li',
               null,
               h('b', null, 'By January 31: '),
-              'W-2s to each person and to the government; Wisconsin WT-7 reconciliation; IRS Form 940 (federal unemployment).',
+              '(when a federal date lands on a weekend or holiday it moves to the next business day: February 1 in 2027) W-2s to each person and to the government; Wisconsin WT-7 reconciliation; IRS Form 940 (federal unemployment).',
             ),
-            h('li', null, h('b', null, 'When someone leaves: '), 'final pay by the next regular payday.'),
+            h(
+              'li',
+              null,
+              h('b', null, 'When someone leaves: '),
+              "in Wisconsin, final pay by the next regular payday. Some states want it sooner, even the same day (California, when you let someone go). Check your state's rule before their last day.",
+            ),
             h('li', null, h('b', null, 'Keep: '), 'time and pay records at least 4 years (IRS); Wisconsin requires 3.'),
           ),
         ),
@@ -1257,11 +1275,27 @@
     ['Q3', y + '-09-15', 'Jun to Aug'],
     ['Q4', y + 1 + '-01-15', 'Sep to Dec'],
   ];
+  // Federal holidays that can touch these dates: a due date on one moves to the next business day, like a weekend.
+  const nth = (y, m, n, wd) => 1 + ((wd - new Date(y, m, 1).getDay() + 7) % 7) + (n - 1) * 7;
+  const fedHoliday = iso => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return (
+      (m === 1 && d === nth(y, 0, 3, 1)) || // Martin Luther King Jr. Day
+      (m === 6 && d === 19) ||
+      (m === 9 && d === nth(y, 8, 1, 1)) ||
+      (m === 4 && emancipation(y) === d)
+    );
+  };
+  // Emancipation Day (Washington, DC, April 16; Friday if Saturday, Monday if Sunday) also moves the April date.
+  const emancipation = y => {
+    const w = new Date(y, 3, 16).getDay();
+    return w === 6 ? 15 : w === 0 ? 17 : 16;
+  };
   const nextBizDay = iso => {
     let d = iso;
     for (;;) {
       const w = new Date(d + 'T12:00:00').getDay();
-      if (w !== 0 && w !== 6) return d;
+      if (w !== 0 && w !== 6 && !fedHoliday(d)) return d;
       d = addDays(d, 1);
     }
   };
@@ -1485,7 +1519,7 @@
       const profit = c ? Math.max(0, c.profit) : 0,
         rate = c ? c.rate : A.books && A.books.defaultRate ? A.books.defaultRate() : 0.29,
         setAside = r2(profit * rate);
-      const se = sal ? 0 : r2(Math.min(profit * 0.9235, RATES.ssBase) * 0.124 + profit * 0.9235 * 0.029);
+      const se = sal ? 0 : r2(Math.min(profit * 0.9235, ssBaseFor(+ys)) * 0.124 + profit * 0.9235 * 0.029);
       const salYtd = r2(
         p.runs
           .filter(r => r.status === 'paid' && r.site === site() && r.payday.slice(0, 4) === ys)
@@ -1590,8 +1624,8 @@
           'p',
           { class: 'small muted' },
           ts.wi
-            ? "Pay federal at irs.gov/payments (Direct Pay or EFTPS, Form 1040-ES) and Wisconsin at revenue.wi.gov (My Tax Account, Form 1-ES). Federal estimates are needed when you expect to owe $1,000 or more for the year; Wisconsin when $500 or more. To avoid an underpayment penalty, pay at least 90% of this year's tax or 100% of last year's (110% if your income was over $150,000), in four equal parts. Your accountant can give you the four amounts."
-            : "Pay federal at irs.gov/payments (Direct Pay or EFTPS, Form 1040-ES). Federal estimates are needed when you expect to owe $1,000 or more for the year. To avoid an underpayment penalty, pay at least 90% of this year's tax or 100% of last year's (110% if your income was over $150,000), in four equal parts. Your accountant can give you the four amounts. " +
+            ? "Pay federal at irs.gov/payments (Direct Pay or your IRS Online Account, Form 1040-ES) and Wisconsin at revenue.wi.gov (My Tax Account, Form 1-ES). Federal estimates are needed when you expect to owe $1,000 or more for the year; Wisconsin when $500 or more. To avoid an underpayment penalty, pay at least 90% of this year's tax or 100% of last year's (110% if your income was over $150,000), in four equal parts. EFTPS no longer takes payments from individuals. Your accountant can give you the four amounts."
+            : "Pay federal at irs.gov/payments (Direct Pay or your IRS Online Account, Form 1040-ES). Federal estimates are needed when you expect to owe $1,000 or more for the year. To avoid an underpayment penalty, pay at least 90% of this year's tax or 100% of last year's (110% if your income was over $150,000), in four equal parts. EFTPS no longer takes payments from individuals. Your accountant can give you the four amounts. " +
                 ts.check,
         ),
       );

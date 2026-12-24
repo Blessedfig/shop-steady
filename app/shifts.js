@@ -229,7 +229,7 @@
     const b = onBreak(open);
     if (b){ b.e = new Date().toISOString(); A.save(); return brkMin(b) >= 30 ? 'Welcome back. '+brkMin(b)+'-minute unpaid break recorded.' : 'Welcome back. That break was under 30 minutes, so it stays paid.'; }
     (open.breaks = open.breaks || []).push({s:new Date().toISOString(), e:null}); A.save();
-    return 'Break started. Tap End break when you are back. 30 minutes or more is unpaid; shorter breaks stay paid.';
+    return 'Break started. Tap End break when you are back. 30 minutes or more is unpaid only if you do no work (in Wisconsin, you must also be free to leave the store); shorter breaks stay paid. Had to help a customer or stay put? Tell a manager, because that time may have to be paid.';
   }
 
   // ---------- your own phone: one tap, no PIN ----------
@@ -395,7 +395,7 @@
     return 'Clock in on the store tablet with your PIN. Want one tap on your own phone? Ask a manager to link your login on the Team screen.';
   };
 
-  // ---------- workers under 16 (federal child labor rules, which Wisconsin follows) ----------
+  // ---------- workers under 16 (federal child labor rules; Wisconsin also caps the week at 6 days, not checked here) ----------
   // Outside 7 AM to 7 PM (9 PM from June 1 to Labor Day); at most 3 hours on a school day and 18 in a school week;
   // at most 8 hours on other days and 40 in other weeks. School days are taken as Monday to Friday, September to May.
   // The schedule refuses shifts that break these; the person is marked "Under 16" on the Team screen.
@@ -968,7 +968,7 @@
             row.append(b); b.querySelector('input').focus(); }}, hasPin(p, pins) === false ? 'Set a PIN' : 'Change PIN'),
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.under16),onclick:()=>{ // wave 7 (zv305 #5): a mis-tap could turn it on unseen; turning it on asks first
             if (!p.under16 && !confirm('Mark '+p.n.replace(' (sample)','')+' as under 16? The schedule then keeps to the hour limits for young workers.')) return;
-            p.under16 = !p.under16; A.save(); toast(p.under16 ? p.n+' is marked under 16: the schedule keeps to the hour limits' : 'Under-16 limits off for '+p.n); A.route(); }}, p.under16 ? 'Under 16: yes' : 'Under 16: no') : null,
+            p.under16 = !p.under16; A.save(); toast(p.under16 ? p.n+' is marked under 16: the schedule keeps to the federal hour limits. We assume school runs September to May. If the local school is in session in June, July or August, keep to 3 hours on a school day and 18 that week. Some states also limit days a week, or hours at 16 and 17: check yours.' : 'Under-16 limits off for '+p.n); A.route(); }}, p.under16 ? 'Under 16: yes' : 'Under 16: no') : null,
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.photoProof),onclick:()=>{ p.photoProof = !p.photoProof; A.save(); toast(p.photoProof ? 'Photo proof is on for '+p.n : 'Photo proof is off'); A.route(); }}, p.photoProof ? 'Photo proof: on' : 'Photo proof: off') : null,
           // Wave 5 (zv294): pay was a browser pop-up and the card never said who has none. An inline box, like the PIN.
           p.tier !== 'owner' && !rateOf(p) ? h('span',{class:'chip amber nopay'},'No pay yet') : null,
@@ -1395,7 +1395,7 @@
     const paid = h('input',{type:'number',name:'hours',min:'0',max:'24',step:'0.25',placeholder:'Leave blank if not paid','aria-label':'Paid hours'});
     const f = h('form',{class:'grid g2 awayform'},
       h('label',{class:'f'},'Who', who), h('label',{class:'f'},'Day', day), h('label',{class:'f'},'Reason', why),
-      h('label',{class:'f'},'Paid hours (only if the store pays for this time)', paid),
+      h('label',{class:'f'},'Paid hours (if the store pays for this time, or your state requires it)', paid),
       h('button',{class:'btn sm',type:'submit'},'Save'));
     f.addEventListener('submit', e => { e.preventDefault();
       if (!who.value || !/^\d{4}-\d\d-\d\d$/.test(day.value)) return toast('Pick who and the day');
@@ -1552,7 +1552,7 @@
 
   // ---------- timesheets (managers): hours, overtime, pay estimate, payroll CSV ----------
   function timesheets(v){
-    v.append(head('Pay · '+A.site().name, 'Timesheets', 'Hours from the time clock, overtime after 40 hours a week, and a pay estimate before taxes.'));
+    v.append(head('Pay · '+A.site().name, 'Timesheets', 'Hours from the time clock, overtime after 40 hours a week (some states, like California, also owe overtime after 8 hours in a day: check yours before you pay), and a pay estimate before taxes.'));
     if (!isMgr()){ v.append(A.needLevel('manager','Timesheets')); return; }
     if (A.backupNote) A.backupNote(v, 'the hours (download the timesheet each pay period)');
     ensure().then(() => {
@@ -1636,7 +1636,7 @@
         recent.length ? h('div',{class:'list'}, recent.map(p => h('div',{class:'item','data-pu':p.id}, h('b',null,whoOf(S().site, p)), flagOf(p) ? h('span',{class:'chip amber'}, flagOf(p)) : null, p.added ? h('span',{class:'chip'},'Added') : null, h('span',{class:'small muted'}, A.fmtTime(p.in)+' to '+(p.out ? A.fmtTime(p.out) : 'still clocked in')+brkText(p)+viaText(p)),
           ...fixText(p).map(t => h('span',{class:'small fixline'}, 'Fixed: '+t)), fixForm(p)))) : h('p',{class:'muted'},(thisWk ? 'No one has clocked in yet this week.' : 'No one clocked in that week.')+' People clock in on Today on their own phone once their login is linked on Team, or with their PIN in Store mode.'),
         h('details',{class:'small'}, h('summary',null,'About these records'),
-          h('p',{class:'small muted'},'Keep these for at least 3 years (federal and Wisconsin rules). Fixes keep the original times and the reason. Each time shows how it was recorded: on the person\'s own phone (their login) or with their PIN on the store tablet.'))));
+          h('p',{class:'small muted'},'Keep these for at least 3 years (federal and Wisconsin rules). Some states want longer: New York is 6 years. Fixes keep the original times and the reason. Each time shows how it was recorded: on the person\'s own phone (their login) or with their PIN on the store tablet.'))));
       // Wave 7 (zv311 #7): after adding or fixing a clock-in the page jumped to the bottom. It stays on that record.
       if (tsFocus){ const sel = tsFocus; tsFocus = null; setTimeout(() => { const el = v.querySelector(sel); if (el && el.scrollIntoView) el.scrollIntoView({block:'center'}); }, 60); }
     });

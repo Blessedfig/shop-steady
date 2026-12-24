@@ -75,7 +75,7 @@ window.SSRegion = (function(){
 
       lessons:{
         insurance:{
-          now:'In an old downtown building, one frozen pipe in February or one fall on an icy front step can cost more than the shop clears in a year. A storefront policy runs about $160 a month, and it turns that day into a bad month instead.',
+          now:'In an old downtown building, one frozen pipe in February or one fall on an icy front step can cost more than the shop clears in a year. A business owner\'s policy for a retail store runs about $133 a month (Insureon customers\' median, read December 2026; yours depends on the building, stock and location, so get quotes), and it turns that day into a bad month instead.',
           tip:'You pay a little every month so one bad day doesn\'t take the whole store with it.',
           short:['Insurance moves a big, rare loss off your shoulders for a small, steady price. Most small shops start with a Business Owner\'s Policy (BOP): property (your stock, fixtures and computers, plus the building if you own it), general liability (a customer slips on the ice by your door, or something of theirs gets damaged) and business income (pays your bills while you are closed after a covered loss).',
             'Three words decide what you get back: the limit (the most they pay), the deductible (what you pay first) and replacement cost vs actual cash value (new-for-old, or old minus wear).'],

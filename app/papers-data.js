@@ -48,7 +48,7 @@
       kind: 'file',
       expires: true,
       why: 'It proves the state lets you sell and collect sales tax. Its number goes on every resale certificate, and marketplaces like Faire check it before they stop charging you tax.',
-      mine: 'With the number and a copy on file you can fill any "resale tax ID" box in seconds, and the app reminds you before the two-year renewal.',
+      mine: 'With the number and a copy on file you can fill any "resale tax ID" box in seconds, and the app reminds you before it runs out (Wisconsin renews every two years for $10; other states differ: check yours).',
       get: 'Wisconsin mails the permit after you register online (BTR). Lost it? Print the certificate from My Tax Account > View Mail, or call the Department of Revenue at (608) 266-2776.',
       links: [['Wisconsin Business Tax Registration', 'https://tap.revenue.wi.gov/BTR/']],
     },

@@ -310,7 +310,7 @@
         { class: 'small' },
         h('li', null, 'Check their hours above. Fix any wrong time on Timesheets first.'),
         h('li', null, 'Pay them with the next regular payroll, or sooner if the rule says so.'),
-        h('li', null, 'Keep their file: hire papers, pay records and time sheets. Keep pay records at least 3 years.'),
+        h('li', null, 'Keep their file: hire papers, pay records and time sheets. Keep pay records at least 4 years.'),
       ),
       h(
         'p',
