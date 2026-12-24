@@ -464,7 +464,11 @@
   // still waiting from the same person isn't added twice ("TODAY: " counts as the same words).
   const sameQ = x => String(x || '').replace(/^TODAY: /, '').replace(/[?.!\s]+$/, '').trim().toLowerCase();
   A.knowAsk = q => { if (KH().asks.some(a => a.site === site() && a.by === me() && !a.done && sameQ(a.q) === sameQ(q) && !/^TODAY: /.test(q))) return false;
-    KH().asks.unshift({id:'q'+uid(), site:site(), q:String(q).slice(0, 1200), by:me(), at:now()}); KH().asks.splice(50); A.save(); };
+    const a = {id:'q'+uid(), site:site(), q:String(q).slice(0, 1200), by:me(), at:now()};
+    if (A.askTest()) a.test = S().tier; // wave 2 (zv269): sent from "View as", under your own login: a test, and labelled so
+    KH().asks.unshift(a); KH().asks.splice(50); A.save(); };
+  // Signed in and viewing below your own level ("View as"): what you send goes out under your own login.
+  A.askTest = () => !!(A.myRole && RANK[A.myRole] > (RANK[S().tier] || 1));
   // For Today's checklist: the how-to behind a step with the same title.
   A.knowFor = t => { const k = String(t || '').trim().toLowerCase(); const x = k && ready().find(y => y.t.toLowerCase() === k); return x ? '#/know/'+x.id : null; };
   // For "How this store runs": everything taught, by part of the day.
@@ -477,7 +481,9 @@
   // your store, folded under More for the owner and nowhere for a manager. Now one card on Today for managers and the
   // owner lists every open question (not their own), with Reply (the words go back under My questions) and Done.
   // An ask: {id, site, q, by, at, done?, reply?, repliedBy?, repliedAt?}; done = 'reply' | 'closed' | 'dismissed' | a how-to id.
-  const openAsks = () => KH().asks.filter(a => a.site === site() && !a.done && a.by !== me());
+  // A test sent from "View as" (a.test) shows too, even though it is under your own name, marked as a test.
+  const openAsks = () => KH().asks.filter(a => a.site === site() && !a.done && (a.by !== me() || a.test));
+  const testChip = a => a.test ? h('span',{class:'chip amber'},'Test from View as '+A.tierName(a.test)) : null;
   A.askedOpen = () => (isMgr() ? openAsks() : []);
   const urgentQ = a => /^TODAY: /.test(a.q);
   function askRow(a){
@@ -486,7 +492,7 @@
       Object.assign(a, {reply:t.slice(0, 600), repliedBy:me(), repliedAt:now(), done:'reply'}); A.save(); toast('Sent. '+(a.by || 'They').replace(' (sample)','')+' sees your reply under My questions on I need the owner.'); A.route(); }},
       box, h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'},'Send reply'), h('button',{class:'btn quiet sm',type:'button',onclick:() => { form.hidden = true; }},'Cancel')));
     return h('li',{class:'askrow'+(urgentQ(a) ? ' hot' : '')},
-      h('span',{class:'small muted'}, (urgentQ(a) ? '⚠ Needed today · ' : '')+(a.by || 'Someone').replace(' (sample)','')+' · '+A.fmtTime(a.at)),
+      h('span',{class:'small muted'}, (urgentQ(a) ? '⚠ Needed today · ' : '')+(a.by || 'Someone').replace(' (sample)','')+' · '+A.fmtTime(a.at)), testChip(a),
       h('p',null, '“'+a.q.replace(/^TODAY: /,'')+'”'),
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { form.hidden = false; box.focus(); }},'Reply'),
         h('button',{class:'btn ghost sm',type:'button',onclick:() => { a.done = 'closed'; a.repliedBy = me(); a.repliedAt = now(); A.save(); A.route();
@@ -500,11 +506,16 @@
     const shown = all ? l : l.slice(0, 3);
     return h('section',{class:'card askedcard','aria-label':'Asked of you'},
       h('h2',null, '✋ Asked of you ('+l.length+')'),
-      l.length ? h('p',{class:'small muted'}, 'Sent with I need the owner. Reply and it goes back to them; Done when it\'s handled.') : h('p',{class:'small'}, 'Nothing waiting. New questions show here and at the top of Today.'),
+      l.length ? h('p',{class:'small muted'}, 'Staff questions and time fixes, sent with I need the owner. The owner and managers all see them. Reply and it goes back to them; Done when it\'s handled.') : h('p',{class:'small'}, 'Nothing waiting. New questions show here and at the top of Today.'),
       h('ul',{class:'asklist'}, shown.map(askRow)),
       !all && l.length > shown.length ? h('a',{class:'small',href:'#/asked'}, 'See all '+l.length+' ›') : null);
   }
   A.askedCard = () => (isMgr() ? askedCard(false) : null);
+  // Wave 2 (zv265): with nothing waiting the card is gone, and a manager could not find where staff questions land.
+  A.homeHooks.push(box => { if (!isMgr() || openAsks().length) return;
+    box.append(h('div',{class:'card soft askedempty'}, h('b',null,'✋ Asked of you: nothing waiting'),
+      h('p',{class:'small muted'},'Staff questions and time fixes land at the top of Today, for the owner and managers, with a Reply box.'),
+      h('a',{class:'small',href:'#/asked'},'Open Asked of you ›'))); });
   function askedView(v){
     v.append(head('Today', 'Asked of you', 'Questions the team sent with I need the owner. Reply, or mark them done.'));
     if (!isMgr()){ v.append(A.needLevel('manager', 'Asked of you')); return; }

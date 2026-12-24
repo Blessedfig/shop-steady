@@ -5,7 +5,7 @@
 //   B. People > Team "Add to team" with an email says the login is part of it (one place to add a person)
 //   C. "This person left": confirm first; greyed "Left <date>" card out of the active list; PIN and phone link off;
 //      coming shifts uncovered and flagged, past shifts and punches kept; out of the schedule's Who list
-//   D. the last owner can't be marked as left
+//   D. the last owner can't be marked as left (no button on their row)
 //   E. Keys and access: their leaving checklist is made, "Turn off their login" ticks itself, and with no keys or
 //      codes on the list it asks about door, alarm or lockbox codes; no page errors
 const fs = require('fs');
@@ -66,6 +66,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await go('#/team');
   const item = page.locator('main .item', { hasText: 'Alex (sample)' }).first();
   await item.locator('button:has-text("This person left")').click();
+  await page.waitForTimeout(200);
+  await item.locator('.leaveform button:has-text("Today, right now")').click(); // wave 2: the last-day form comes first
   await page.waitForTimeout(500);
   ok(dialogs.some(d => /Alex left the store\?/.test(d)), 'it asks to confirm first');
   const after = await page.evaluate(id => { const s = SSApp.state().shifts, site = SSApp.state().site, t = new Date().toISOString().slice(0, 10);
@@ -91,12 +93,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // D. the last owner stays
   await go('#/team');
-  dialogs.length = 0;
-  await page.locator('main .item', { hasText: 'Owner' }).last().locator('button:has-text("This person left")').click();
-  await page.waitForTimeout(300);
+  // wave 2 (zv264): the last owner's row (and your own) doesn't offer "This person left" at all
+  const ownerBtn = await page.locator('main .item:not(.gone)', { hasText: 'Owner' }).last().locator('button:has-text("This person left")').count();
   const ownerLeft = await page.evaluate(() => SSApp.teamNow().some(p => p.tier === 'owner'));
-  const toastD = await page.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' | '));
-  ok(ownerLeft && !dialogs.length && /always needs an owner/.test(toastD), 'the last owner can\'t be marked as left');
+  ok(ownerLeft && ownerBtn === 0, 'the last owner can\'t be marked as left');
 
   // E. Keys and access
   await go('#/access');
