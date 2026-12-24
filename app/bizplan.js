@@ -129,16 +129,19 @@
   // The store's numbers: the same ones Get loan-ready and the lender package use.
   async function numbers(){
     let N = {};
-    try { if (A.capital && A.capital.storeNumbers) N = await A.capital.storeNumbers(); } catch (e){ N = {}; }
-    const lr = LRM(), o = lr.over || {}, val = (k, d) => isNum(o[k]) ? +o[k] : d;
+    const lr = LRM();
+    try { if (A.capital && A.capital.storeNumbers) N = await A.capital.storeNumbers(lr.year); } catch (e){ N = {}; }
+    const o = lr.over || {}, val = (k, d) => isNum(o[k]) ? +o[k] : d;
     const sales = val('sales', N.sales), cogs = val('cogs', N.cogs), profit = val('profit', N.profit);
     let debtYear = isNum(o.debtYear) ? +o.debtYear : 0;
     if (!isNum(o.debtYear) && A.capital && A.capital.debtYear) (N.loans || []).forEach(x => { try { debtYear += A.capital.debtYear(x, lr, sales); } catch (e){} });
     debtYear += +o.otherDebtYear || 0;
-    const amount = isNum(lr.amount) ? +lr.amount : null, rate = isNum(lr.rate) ? +lr.rate : null, years = isNum(lr.years) ? +lr.years : null;
+    // only what the owner set on Get loan-ready, never the starting slider values (wave 8, zv320 #1)
+    const ak = A.capital && A.capital.asked ? A.capital.asked(lr) : lr;
+    const amount = isNum(ak.amount) ? +ak.amount : null, rate = isNum(ak.rate) ? +ak.rate : null, years = isNum(ak.years) ? +ak.years : null;
     const pay = amount && rate != null && years && A.capital && A.capital.pmt ? A.capital.pmt(amount, rate, years) : null;
     return {N, sales, cogs, profit, interest:val('interest', N.interest || 0), dep:val('dep', N.dep || 0), debtYear:r2(debtYear), amount, rate, years, pay,
-      purpose:((A.capital && A.capital.purposes) || []).find(p => p[0] === lr.purpose), typed:['sales','cogs','profit'].some(k => isNum(o[k])), src:N.src || null,
+      purpose:((A.capital && A.capital.purposes) || []).find(p => p[0] === ak.purpose), typed:['sales','cogs','profit'].some(k => isNum(o[k])), src:N.src || null,
       months:N.c ? N.c.months : null, now:N.now || null, loans:N.loans || []};
   }
   const yearsOpen = () => { const y = fact('business.year_started'); return isNum(y) ? Math.max(0, yearNow() - +y) : null; };
