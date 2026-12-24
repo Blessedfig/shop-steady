@@ -322,12 +322,24 @@
     ss: ['ssd', 'faire', 'amazon'],
     scholastic: ['scholastic', 'faire', 'amazon'],
     harper: ['faire', 'amazon', 'ebay'],
-    macmillan: ['amazon'],
+    macmillan: ['faire', 'amazon'], // Macmillan's Faire shop until the direct account is signed (Dec 6 2026)
     sourcebooks: ['amazon'],
     other: ['bookazine', 'amazon', 'ebay'],
   };
   // How Faire ships, per publisher (real Faire orders, Nov 2026): Harper and stalled S&S took about 2 weeks.
   const FAIRE_LEAD = { harper: 14, viz: 14, ss: 14, scholastic: 10, yen: 7, hachette: 7 };
+  // Each publisher's Faire shop: wholesale as a share off list, and the brand's order minimum (Faire search, Dec 11
+  // 2026: In the Devil Wind $10 of $20 MSRP, HarperCollins $200 min; S&S, Hachette, Scholastic $150; Macmillan $100).
+  // A one-book customer order rides along with the next order from that shop unless the owner fills it up now.
+  const FAIRE_SHOP = {
+    harper: { off: 0.5, min: 200, shop: 'HarperCollins' },
+    viz: { off: 0.5, min: 150, shop: 'Simon & Schuster' },
+    ss: { off: 0.5, min: 150, shop: 'Simon & Schuster' },
+    yen: { off: 0.5, min: 150, shop: 'Hachette Book Group' },
+    hachette: { off: 0.5, min: 150, shop: 'Hachette Book Group' },
+    scholastic: { off: 0.5, min: 150, shop: 'Scholastic' },
+    macmillan: { off: 0.5, min: 100, shop: 'Macmillan Publishers' },
+  };
   // Never: Ingram (store rule), and remainder/overstock sellers (customer orders are new copies only).
   const BLOCK = [
     [/ingram/i, "The store doesn't buy from Ingram."],
@@ -793,6 +805,7 @@
     GROUPS,
     CHANNELS,
     ROUTES,
+    FAIRE_SHOP,
     addDays,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
