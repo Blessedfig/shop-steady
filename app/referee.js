@@ -124,7 +124,7 @@
 
   // ---------- store rules ----------
   function ruleCard(r, edit){
-    const c = h('div',{class:'card rulecard'}, h('div',{class:'row'}, h('span',{class:'chip grey'}, r.area || 'Rule'), h('h2',{style:'margin:0'}, r.rule)),
+    const c = h('div',{class:'card rulecard','data-rid':r.id}, h('div',{class:'row'}, h('span',{class:'chip grey'}, r.area || 'Rule'), h('h2',{style:'margin:0'}, r.rule)),
       r.you ? h('p',null, h('b',null,'Why it helps you: '), r.you) : null,
       r.store && isMgr() ? h('p',{class:'small'}, h('b',null,'Why it helps the store: '), r.store) : r.store ? h('p',{class:'small'}, h('b',null,'Why the store needs it: '), r.store) : null,
       r.reason ? h('p',{class:'small'}, h('b',null,'In the owner\'s words: '), r.reason) : null,
@@ -157,7 +157,12 @@
         r ? h('button',{class:'linkbtn small',type:'button',onclick:() => { editing = null; A.route(); }},'Cancel') : null));
     f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), o = r || {id:'r'+uid(), at:new Date().toISOString(), by:A.me()};
       ['area','rule','you','store','reason','broken'].forEach(k => o[k] = String(d.get(k) || '').trim()); o.upd = new Date().toISOString();
-      if (!r) rules().push(o); editing = null; A.save(); toast('Saved. Everyone sees it under Store rules.'); A.route(); });
+      if (!r) rules().push(o); editing = null; A.save(); A.route(); toast('Saved. Everyone sees it under Store rules.');
+      // Wave 2 (zv269): after Save, focus lands on the saved rule (the message above is read out: it is a live region)
+      setTimeout(() => { const el = document.querySelector('main .rulecard[data-rid="'+o.id+'"] h2');
+        if (el){ el.setAttribute('tabindex','-1'); el.scrollIntoView({block:'center'}); el.focus({preventScroll:true}); } }, 80); });
+    // Wave 2 (zv269): "Change the words" opens with the rule's own box ready, not the bottom of the form
+    if (r) setTimeout(() => { const ta = f.querySelector('textarea[name="rule"]'); if (ta && ta.isConnected){ ta.scrollIntoView({block:'center'}); ta.focus({preventScroll:true}); } }, 80);
     return f;
   }
   function rulesView(v){
@@ -173,9 +178,9 @@
     if (left.length){
       const box = h('div',{class:'card'}, h('h2',null,'Suggested rules'), h('p',{class:'small muted'},'Common small-store rules with the reasons written for the person following them. Keep one as it is, change the words, or skip it.'));
       left.forEach(([sid, area, rule, you, store, broken]) => box.append(h('div',{class:'item'}, h('b',null, rule), h('p',{class:'small'}, 'Why it helps them: '+you),
-        h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { rules().push({id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}); A.save(); A.route(); }},'Keep'),
-          h('button',{class:'btn ghost sm',type:'button',onclick:() => { const o = {id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}; rules().push(o); editing = o.id; A.save(); A.route(); }},'Change the words'),
-          h('button',{class:'linkbtn small',type:'button',onclick:() => { HB().rulesSkip[sid] = true; A.save(); A.route(); }},'Skip')))));
+        h('div',{class:'row'}, h('button',{class:'btn sm',type:'button','aria-label':'Keep rule: '+rule,onclick:() => { rules().push({id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}); A.save(); A.route(); }},'Keep'),
+          h('button',{class:'btn ghost sm',type:'button','aria-label':'Change the words of rule: '+rule,onclick:() => { const o = {id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}; rules().push(o); editing = o.id; A.save(); A.route(); }},'Change the words'),
+          h('button',{class:'linkbtn small',type:'button','aria-label':'Skip rule: '+rule,onclick:() => { HB().rulesSkip[sid] = true; A.save(); A.route(); }},'Skip')))));
       v.append(box);
     }
     v.append(h('details',{class:'card'}, h('summary',null,'Write your own rule'), ruleForm(null)));

@@ -1628,7 +1628,11 @@
     const isReq = x => +x.paid > 0 || x.hold || !!x.needBy;
     // Council r54 (zv140): what I saved today, each with Remove, so a wrong save can be taken back after the toast is gone
     const mineToday = mineNow().slice(0, 10);
-    if (mineToday.length && !kiosk())
+    // Wave 2 (zv270): on a device that asks for PINs, this list opens with your PIN (shifts.js)
+    const mineGate =
+      !kiosk() && A.pinGate && (mineToday.length || A.param() === 'mine') ? A.pinGate('Saved by you today') : null;
+    if (mineGate) v.append(mineGate);
+    if (mineToday.length && !kiosk() && !mineGate)
       v.append(
         h(
           'div',
@@ -1711,7 +1715,7 @@
         ),
       );
     // council r80: the link from Today and from the save message lands here
-    if (A.param() === 'mine') {
+    if (A.param() === 'mine' && !mineGate) {
       const o = otherToday();
       if (!mineToday.length)
         v.append(

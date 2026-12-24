@@ -47,6 +47,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const pr = await page.evaluate(() => ['what is my PIN', 'I forgot my pin number', 'pin this to our pinterest board'].map(q => (SSApp.askLocal(q) || {}).href || 'none'));
   ok(pr[0] === '#/clock' && pr[1] === '#/clock' && pr[2] !== '#/clock', 'round 32: Ask sends "what is my PIN" to the clock, not Pinterest (' + pr.join(' ') + ')');
   await page.evaluate(() => { localStorage.setItem('shop-steady-shared', '1'); SSApp.state().tier = 'staff'; location.hash = '#/clock'; SSApp.route(); }); await page.waitForTimeout(1200);
+  await page.locator('main .nopinbtn').click(); await page.waitForTimeout(200); // wave 2 (zv270): "No PIN yet?" is a button now
   ok(await page.locator('main .pinson').count() === 1 && /Ask the owner or a manager to set one for you now/.test(await page.locator('main').innerText()), 'the PIN pad says PINs are on here and how to get a PIN');
   await page.evaluate(() => localStorage.removeItem('shop-steady-shared'));
   // hours and pay: a waiting time fix shows
