@@ -55,7 +55,7 @@ create policy "desk members can change" on public.desk_items for update to authe
 create policy "desk members can remove" on public.desk_items for delete to authenticated using (public.desk_can_see(data));
 
 -- Who may sign in. Replace with real lowercase addresses, then Run. Add people later with one more line.
--- If you turn on trial codes (trials.sql), add people here FIRST, then invite them, or the sign-up hook blocks them.
+-- Paying for the app (free trial, monthly fee) is separate: docs/BILLING.md.
 insert into public.desk_members (email) values
   ('owner@example.com'),
   ('manager@example.com')

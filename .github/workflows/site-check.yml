@@ -48,6 +48,10 @@ jobs:
           node shop-steady/tests/shopify-ext-test.mjs
           npm install --silent --no-save --prefix /tmp/posb esbuild preact @preact/signals @shopify/ui-extensions@2026.10
           node shop-steady/tools/bundle-pos.js /tmp/posb/node_modules
+      - name: Paying for the app (trial, plan, failed card, pause) with Stripe's library and a stand-in Stripe
+        run: |
+          npm install --silent --no-save --prefix /tmp/stripe stripe@23.4.0
+          STRIPE_DIR=/tmp/stripe node --experimental-strip-types --no-warnings shop-steady/tests/billing-fn-test.mjs
       - name: Emotes (6 cast x 6 faces)
         run: node shop-steady/tests/emote-test.js
       - name: Phone order line tests
@@ -55,7 +59,7 @@ jobs:
           node shop-steady/tests/phone-line-test.mjs
           node --experimental-strip-types --no-warnings shop-steady/tests/phone-line-fn-test.mjs
       - name: Database files apply cleanly (twice, on a throwaway Postgres)
-        run: sudo bash shop-steady/tests/sql-apply.sh
+        run: sudo EXTRA_SQL=billing bash shop-steady/tests/sql-apply.sh
       - name: New stores (two stores set up on throwaway databases, kept apart)
         run: sudo env "PATH=$PATH" node shop-steady/tests/new-store-test.mjs
       - name: Install checker
@@ -75,6 +79,6 @@ jobs:
       - name: Feature checks (bills, household money, compare, store facts, hand-over, hiring, keep in stock, papers, shelf count, comics, trends, why, guides, teach your store)
         run: |
           set -e
-          for t in stores-test bills-test compare-test credits-test facts-test handover-test hire-test keepstock-test papers-test shelf-test sitcom-test trends-test why-test why-notes-test guides-test knowhow-test backing-test receipt-test access-test usedin-test oneoff-test posguide-test household-test; do
+          for t in stores-test bills-test compare-test credits-test facts-test handover-test hire-test keepstock-test papers-test shelf-test sitcom-test trends-test why-test why-notes-test guides-test knowhow-test backing-test receipt-test access-test usedin-test oneoff-test posguide-test household-test billing-test; do
             echo "== $t"; NODE_PATH="$PWD/node_modules" node shop-steady/tests/$t.js
           done

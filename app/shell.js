@@ -229,7 +229,9 @@
     if (A.myRole && !simple() && (RANK[A.myRole]||1) > (RANK[S.tier]||1))
       view.append(h('div',{class:'viewbar',role:'note'}, h('span',null,'You are viewing as '+tier().name+'. Some '+tierName(A.myRole)+' tools are hidden.'),
         h('button',{class:'linkbtn',type:'button',onclick:()=>{ S.tier = A.myRole; save(true); A.fillSwitchers(); route(); }},'Back to '+tierName(A.myRole)+' view')));
-    if (blocked) cantOpen(view, blocked); else (R[current] || R.home)(view);
+    if (blocked) cantOpen(view, blocked);
+    else if (A.billing && A.billing.holds(current)) A.billing.pausedCard(view); // the store's plan is paused (billing.js)
+    else (R[current] || R.home)(view);
     // "?" explain-this on every title, and (guided mode) a first-time tip (ramp.js)
     if (!blocked && window.SSRamp && window.SSRamp.decorate) try { window.SSRamp.decorate(view, current); } catch(e){ console.error(e); }
     // optional "Learn this" strip on the everyday Front desk screens (counter.js)
