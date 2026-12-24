@@ -380,6 +380,11 @@
     const field = (label, val, save, btn) => { const i = h('input',{type:'number',min:'0',step:'0.01',inputmode:'decimal','aria-label':label,value:val != null ? String(val) : ''});
       box.replaceChildren(h('label',{class:'f'}, label, i), h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => save(i.value)}, btn), h('button',{class:'linkbtn',type:'button',onclick:act.redraw},'Cancel')));
       setTimeout(() => i.focus(), 30); };
+    // Wave 2 (zv266, council r120): "It's here" on a request nobody ordered took it off the owner's order list with no
+    // check. A hold is our own book, so it goes straight on; a request asks first.
+    const askFirst = go => x.hold ? go() : box.replaceChildren(h('p',null,h('b',null,'This was never ordered. Is the book really here?')),
+      h('p',{class:'small muted'},'Picked up, it comes off the owner\'s order list.'),
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:go},'Yes, mark picked up anyway'), h('button',{class:'linkbtn',type:'button',onclick:act.redraw},'No, keep it on the list')));
     // Round 19 (zv109, council r27): a duplicate or mistaken request had no way out. Remove keeps it for the owner
     // (marked removed, who and when), with undo; a deposit on it is named first so money isn't lost track of.
     const remove = () => { const was = x.status;
@@ -426,12 +431,12 @@
         h('button',{class:'btn ghost sm',type:'button',onclick:() => field('Deposit taken ($)', x.paid || '', v => {
           const was = x.paid; x.paid = Math.max(0, Math.round((+v || 0) * 100) / 100); A.save(); act.redraw();
           A.undoToast('Deposit is now '+money2(x.paid)+'.', () => { x.paid = was; A.save(); act.redraw(); }); }, 'Save deposit')}, x.paid ? 'Change deposit' : 'Add deposit'),
-        h('button',{class:'btn ghost sm',type:'button',onclick:() => field('Price on the register ($)', x.price || '', v => {
+        h('button',{class:'btn ghost sm',type:'button',onclick:() => askFirst(() => field('Price on the register ($)', x.price || '', v => {
           const price = Math.round((+v || 0) * 100) / 100; if (!(price > 0)) return toast('Type the price the register shows first');
           const was = {status:x.status, price:x.price, pickedAt:x.pickedAt, pickedBy:x.pickedBy};
           Object.assign(x, {price, status:'done', pickedUp:true, pickedAt:new Date().toISOString(), pickedBy:A.me()}); A.save();
           const d = due({price, paid:x.paid}); act.picked(x, d); act.redraw();
-          A.undoToast(d.collect+' on the register'+(d.note ? ' ('+d.note+')' : '')+'.', () => { Object.assign(x, was); delete x.pickedUp; act.picked(x, null); A.save(); act.redraw(); }); }, 'Picked up: show what to collect')}, 'It\'s here: picked up'),
+          A.undoToast(d.collect+' on the register'+(d.note ? ' ('+d.note+')' : '')+'.', () => { Object.assign(x, was); delete x.pickedUp; act.picked(x, null); A.save(); act.redraw(); }, 10000, 'Undo: picked up '+String(x.text || '').slice(0, 30)); }, 'Picked up: show what to collect'))}, 'It\'s here: picked up'),
         h('button',{class:'btn ghost sm reqeditbtn',type:'button',onclick:edit},'Fix name, phone or title'),
         h('button',{class:'linkbtn small',type:'button',onclick:remove},'Mistake or saved twice? Remove')),
       x.edits && x.edits.length ? (() => { const e = x.edits[x.edits.length - 1];
@@ -625,11 +630,11 @@
     q = String(q || '').trim(); if (!q) return false;
     // council r82 (zv181 asked twice): the same question already waiting isn't added again, unless it's now needed today
     const norm = x => String(x || '').replace(/^TODAY: /, '').trim().toLowerCase();
-    if (!urgent && A.knowMine && A.knowMine().some(a => !a.done && norm(a.q) === norm(q))){ toast('That one is already waiting on the owner\'s list. The answer shows up under My questions on I need the owner.'); return true; }
+    if (!urgent && A.knowMine && A.knowMine().some(a => !a.done && norm(a.q) === norm(q))){ toast('That one is already waiting under Asked of you. The answer shows up under My questions on I need the owner.'); return true; }
     if (A.knowAsk) A.knowAsk((urgent ? 'TODAY: ' : '') + q);
     if (A.runWeek && A.runWeek.logAsk) A.runWeek.logAsk(q, gap);
     if (A.pushOut) A.pushOut('ownerq', urgent ? 'Needed today' : 'A question for the owner', q.slice(0, 120), '#/teach');
-    toast('Sent. The owner sees it on their list' + (urgent ? ' and gets a ping now' : '') + '. The answer shows up under My questions on I need the owner.');
+    toast((A.askTest && A.askTest() ? 'Test sent. It goes out under your own login, marked "Test from View as" under Asked of you. ' : 'Sent. ') + 'The owner and managers see it under Asked of you at the top of Today' + (urgent ? '; the owner gets a ping now' : '') + '. The answer shows up under My questions on I need the owner.');
     return true;
   };
   // Round 28 (zv143, council r57): a late clock-in gets fixed by the owner (staff never edit punches). The message is
@@ -694,10 +699,20 @@
       h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.')));
     const mine = A.knowMine ? A.knowMine().slice(0, 10) : [];
     // Round 39 (zv181, zv184, zv190; council r82): answers are seen here, so the Home tile stops saying "answer for you"
-    if (mine.length){ seeAnswers(mine);
+    // Wave 2 (zv270): on a device that asks for PINs, your questions open with your PIN (shifts.js)
+    const gate = mine.length && A.pinGate ? A.pinGate('My questions ('+mine.length+')') : null;
+    if (gate) v.append(gate);
+    else if (mine.length){ seeAnswers(mine);
       v.append(h('section',{class:'card','aria-label':'My questions'}, h('h2',null,'My questions ('+mine.length+')'),
-      h('ul',{class:'list'}, mine.map(a => h('li',null, h('span',null,a.q), ' ', h('span',{class:'chip'+(a.done ? '' : ' amber')}, !a.done ? 'Waiting' : a.done === 'dismissed' ? 'Closed by the owner' : 'Answered'),
-        a.done && a.done !== 'dismissed' ? h('a',{class:'small',href:'#/know/'+a.done},' see the answer') : null))))); }
+      h('ul',{class:'list'}, mine.map(a => h('li',null, h('span',null,a.q), ' ', h('span',{class:'chip'+(a.done ? '' : ' amber')}, !a.done ? 'Waiting' : a.done === 'dismissed' ? 'Closed by the owner' : a.done === 'closed' ? 'Done' : 'Answered'),
+        a.done === 'reply' ? h('p',{class:'small askanswer'}, h('b',null,(a.repliedBy || 'The owner')+': '), a.reply) // wave 1: a reply from Asked of you
+          : a.done && !['dismissed','closed'].includes(a.done) ? h('a',{class:'small',href:'#/know/'+a.done},' see the answer') : null))))); }
+    // Wave 2 (zv267): a "Something's wrong" report from the checklist was sent, then nowhere to be found
+    const reps = A.myReports ? A.myReports().slice(0, 10) : [];
+    if (reps.length) v.append(h('section',{class:'card','aria-label':'My reports'}, h('h2',null,'My reports ('+reps.length+')'),
+      h('p',{class:'small muted'},'What you sent with "Something\'s wrong" on the checklist. Managers see it on the checklist page, the owner in their Inbox.'),
+      h('ul',{class:'list'}, reps.map(r => h('li',null, h('span',null, r.task+(r.note && r.note !== r.task ? ' · '+r.note : '')), ' ', h('span',{class:'small muted'}, A.fmtTime(r.at)), ' ',
+        r.status === 'open' ? (A.delivery ? A.delivery('shifts', r) : h('span',{class:'chip amber'},'Open')) : h('span',{class:'chip calm'},'Handled'))))));
   }
   A.register({id:'frontdesk', name:'Front desk', what:'The everyday counter jobs in a few taps: customer pickups, checking in deliveries, and telling managers what ran out.', tiers:['staff','lead','manager','owner'],
     views:{ringup:{t:'Ring up a sale', ic:'🧾', render:ringup}, pickup:{t:'Customer pickup', ic:'🛍️', render:pickup}, checkin:{t:'Check in a delivery', ic:'📦', render:checkin}, out:{t:'We\'re out of…', ic:'📝', render:out}, cwant:{t:'Customer wants…', ic:'🙋', render:cwant, hidden:true}, needowner:{t:'I need the owner', ic:'✋', render:needowner}}});

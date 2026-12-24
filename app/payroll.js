@@ -1393,7 +1393,7 @@
               null,
               'Is the store a sole proprietorship, a single-member LLC, or an LLC taxed as an S-corp (Form 2553 filed)? Your last return shows it: Schedule C means sole owner; Form 1120-S means S-corp.',
             ),
-            h('li', null, 'What should my four estimated payments be this year, federal and Wisconsin?'),
+            h('li', null, 'What should my four estimated payments be this year, ' + A.taxState().fedAnd + '?'),
             h(
               'li',
               null,
@@ -1484,6 +1484,9 @@
     v.append(box);
     const fill = c => {
       box.lastChild.remove();
+      const ts = A.taxState(),
+        // No sales typed or synced yet: the set-aside would read $0, which looks like "you owe nothing" (zv256)
+        noSales = !c || !(c.salesTotal > 0);
       const profit = c ? Math.max(0, c.profit) : 0,
         rate = c ? c.rate : 0.28,
         setAside = r2(profit * rate);
@@ -1496,39 +1499,52 @@
       const tot = r2(paid('fed') + paid('wi')),
         owe = r2(Math.max(0, setAside - tot));
       box.append(
-        sal
+        noSales
           ? h(
               'p',
-              null,
-              'Your salary paid so far: ' +
-                money(salYtd) +
-                ' (tax already withheld through payroll). Profit after salary ' +
-                money(profit) +
-                ' passes to your personal return with no self-employment tax: set aside about ' +
-                money(setAside) +
-                ' at ' +
-                Math.round(rate * 100) +
-                '% (Tax year rate).',
+              { class: 'nosales' },
+              h('b', null, 'Add your sales first. '),
+              "The set-aside is worked out from this year's profit, and no sales are in yet, so it can't say what to put away. ",
+              h('a', { href: '#/books' }, 'Type your sales by month on Tax year'),
             )
-          : h(
-              'p',
-              null,
-              'Profit so far ' +
-                money(profit) +
-                ' · set aside about ' +
-                money(setAside) +
-                ' at ' +
-                Math.round(rate * 100) +
-                '% (from Tax year) · of that, self-employment tax about ' +
-                money(se) +
-                '.',
-            ),
+          : sal
+            ? h(
+                'p',
+                null,
+                'Your salary paid so far: ' +
+                  money(salYtd) +
+                  ' (tax already withheld through payroll). Profit after salary ' +
+                  money(profit) +
+                  ' passes to your personal return with no self-employment tax: set aside about ' +
+                  money(setAside) +
+                  ' at ' +
+                  Math.round(rate * 100) +
+                  '% (Tax year rate).',
+              )
+            : h(
+                'p',
+                null,
+                'Profit so far ' +
+                  money(profit) +
+                  ' · set aside about ' +
+                  money(setAside) +
+                  ' at ' +
+                  Math.round(rate * 100) +
+                  '% (from Tax year) · of that, self-employment tax about ' +
+                  money(se) +
+                  '.',
+              ),
         h(
           'p',
           null,
           h('b', null, 'Paid so far: ' + money(tot)),
-          ' (federal ' + money(paid('fed')) + ', Wisconsin ' + money(paid('wi')) + ') · ',
-          h('b', null, 'still to cover about ' + money(owe)),
+          ' (federal ' +
+            money(paid('fed')) +
+            ', ' +
+            (ts.wi ? 'Wisconsin ' : 'state ') +
+            money(paid('wi')) +
+            (noSales ? ')' : ') · '),
+          noSales ? null : h('b', null, 'still to cover about ' + money(owe)),
         ),
         h(
           'ul',
@@ -1554,7 +1570,10 @@
         h(
           'p',
           { class: 'small muted' },
-          "Pay federal at irs.gov/payments (Direct Pay or EFTPS, Form 1040-ES) and Wisconsin at revenue.wi.gov (My Tax Account, Form 1-ES). Federal estimates are needed when you expect to owe $1,000 or more for the year; Wisconsin when $500 or more. To avoid an underpayment penalty, pay at least 90% of this year's tax or 100% of last year's (110% if your income was over $150,000), in four equal parts. Your accountant can give you the four amounts.",
+          ts.wi
+            ? "Pay federal at irs.gov/payments (Direct Pay or EFTPS, Form 1040-ES) and Wisconsin at revenue.wi.gov (My Tax Account, Form 1-ES). Federal estimates are needed when you expect to owe $1,000 or more for the year; Wisconsin when $500 or more. To avoid an underpayment penalty, pay at least 90% of this year's tax or 100% of last year's (110% if your income was over $150,000), in four equal parts. Your accountant can give you the four amounts."
+            : "Pay federal at irs.gov/payments (Direct Pay or EFTPS, Form 1040-ES). Federal estimates are needed when you expect to owe $1,000 or more for the year. To avoid an underpayment penalty, pay at least 90% of this year's tax or 100% of last year's (110% if your income was over $150,000), in four equal parts. Your accountant can give you the four amounts. " +
+                ts.check,
         ),
       );
       const ef = h(
@@ -1569,7 +1588,7 @@
             'select',
             { name: 'to' },
             h('option', { value: 'fed' }, 'IRS (1040-ES)'),
-            h('option', { value: 'wi' }, 'Wisconsin (1-ES)'),
+            h('option', { value: 'wi' }, ts.wi ? 'Wisconsin (1-ES)' : 'Your state'),
           ),
         ),
         h(
@@ -1620,7 +1639,7 @@
                   null,
                   A.fmtDate(x.date) +
                     ' · ' +
-                    (x.to === 'fed' ? 'IRS' : 'Wisconsin') +
+                    (x.to === 'fed' ? 'IRS' : ts.wi ? 'Wisconsin' : 'State') +
                     ' ' +
                     x.q +
                     ' · ' +
@@ -1674,7 +1693,7 @@
             h(
               'p',
               null,
-              'Next estimated tax payment (' + next[0] + '): ' + A.fmtDate(next[1]) + ', federal and Wisconsin. ',
+              'Next estimated tax payment (' + next[0] + '): ' + A.fmtDate(next[1]) + ', ' + A.taxState().fedAnd + '. ',
               h('a', { href: '#/ownerpay' }, 'Open'),
             ),
           ),

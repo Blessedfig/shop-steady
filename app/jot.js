@@ -224,6 +224,7 @@
             },
             20000,
             'Fix it',
+            { keep: true },
           ),
         60,
       );
@@ -489,24 +490,53 @@
   }
 
   function sayUndo(id, msg) {
+    // Wave 2 (zv270, council r120): the Undo names its request, and taking it back says what was removed, with a
+    // "Put it back" (it said "nothing was saved" after removing a real request with the customer's phone).
+    const x0 = W().find(x => x.id === id),
+      what = x =>
+        (x.hold ? 'hold on ' : 'request for ') +
+        String(x.text || '')
+          .replace(/^hold\s+(?=\S)/i, '')
+          .slice(0, 30) +
+        (x.name ? ' (for ' + x.name + ')' : '');
     const undo = () => {
       const L = W(),
         i = L.findIndex(x => x.id === id && x.status === 'new');
       if (i < 0) return toast('Already picked up by someone: find it under Customer pickup.');
-      const [gone] = L.splice(i, 1);
+      const gone = L[i],
+        out = [];
       // council r84: a hold and the order typed with it go back together
       for (let j = L.length - 1; j >= 0; j--)
-        if (L[j].status === 'new' && (L[j].pair === id || (gone.pair && L[j].id === gone.pair))) L.splice(j, 1);
+        if (j === i || (L[j].status === 'new' && (L[j].pair === id || (gone.pair && L[j].id === gone.pair))))
+          out.unshift([j, L.splice(j, 1)[0]]);
       A.save();
-      toast('Taken back: nothing was saved.');
       A.route();
+      const back = () => {
+        out.forEach(([j, x]) => W().splice(Math.min(j, W().length), 0, x));
+        A.save();
+        A.route();
+        toast('Put back: ' + out.map(([, x]) => what(x)).join(' and ') + '.');
+      };
+      if (A.undoToast)
+        A.undoToast(
+          'Taken back. Removed the ' + out.map(([, x]) => what(x)).join(' and ') + '.',
+          back,
+          20000,
+          'Put it back',
+        );
+      else toast('Taken back. Removed the ' + what(gone) + '.');
     };
     // Round 33 (zv163, council r72): one save showed two messages, each with its own Undo, and after one Undo the other
     // still said "Saved". One message per saved item: a newer one replaces the older. "More room page" named a page
     // nobody could find: the real place is said instead.
     document.querySelectorAll('.toast[data-saveid="' + id + '"]').forEach(t => t.remove());
     if (A.undoToast) {
-      const t = A.undoToast(msg + ' Wrong? Undo it, or find it later under', undo, 20000, 'Undo');
+      const t = A.undoToast(
+        msg + ' Wrong? Undo it, or find it later under',
+        undo,
+        20000,
+        x0 ? 'Undo: ' + what(x0).replace(/ \(for .*\)$/, '') : 'Undo',
+      );
       // Round 38 (zv179, zv185, zv186; council r80): "Saved by you today" was named but not a link, and hard to find.
       if (t && t.dataset) {
         t.dataset.saveid = id;
@@ -1628,7 +1658,11 @@
     const isReq = x => +x.paid > 0 || x.hold || !!x.needBy;
     // Council r54 (zv140): what I saved today, each with Remove, so a wrong save can be taken back after the toast is gone
     const mineToday = mineNow().slice(0, 10);
-    if (mineToday.length && !kiosk())
+    // Wave 2 (zv270): on a device that asks for PINs, this list opens with your PIN (shifts.js)
+    const mineGate =
+      !kiosk() && A.pinGate && (mineToday.length || A.param() === 'mine') ? A.pinGate('Saved by you today') : null;
+    if (mineGate) v.append(mineGate);
+    if (mineToday.length && !kiosk() && !mineGate)
       v.append(
         h(
           'div',
@@ -1711,7 +1745,7 @@
         ),
       );
     // council r80: the link from Today and from the save message lands here
-    if (A.param() === 'mine') {
+    if (A.param() === 'mine' && !mineGate) {
       const o = otherToday();
       if (!mineToday.length)
         v.append(

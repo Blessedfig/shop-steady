@@ -577,6 +577,7 @@
         } else if (a.every !== 'month') a.due = a.min ? a.due : '';
       }
       syncForecast();
+      acctOpen.add(a.id);
       A.save();
       toast('Logged. The app never pays for you; this just keeps your numbers true.');
       A.route();
@@ -631,6 +632,39 @@
           return Object.assign({}, ics, { date: d < today() ? today() : d });
         })()
       : null;
+    // zv263: "I paid this" left no mark on the card. Show the last payment, and offer to log it as an expense once.
+    const last = (a.history || [])[0];
+    const noExp = a.kind === 'card' || a.kind === 'loan' || a.kind === 'bank';
+    const logExp = () => {
+      const cat =
+        { utility: 'Utilities', credit: 'Inventory purchases', vendor: 'Inventory purchases' }[a.kind] || 'Other';
+      try {
+        sessionStorage.setItem(
+          'ss-exp-prefill',
+          JSON.stringify({
+            date: last.d,
+            amt: last.amt,
+            payee: a.who || a.name,
+            cat,
+            note: 'Paid ' + a.name,
+            bill: a.id,
+          }),
+        );
+      } catch (e) {}
+      A.go('expenses');
+    };
+    const paidLine = last
+      ? h(
+          'p',
+          { class: 'small billlast' },
+          h('b', null, 'Paid ' + A.fmtDate(last.d) + ' ' + whole(last.amt) + ' ✓'),
+          last.exp
+            ? ' · logged as an expense'
+            : noExp
+              ? ' · not a new expense: the purchases counted when you made them.'
+              : h('button', { class: 'linkbtn small', type: 'button', onclick: logExp }, ' Log it as an expense'),
+        )
+      : null;
     const bits = [
       a.balance != null ? ['Balance', whole(a.balance)] : null,
       a.min ? ['Due now', whole(a.min)] : null,
@@ -650,6 +684,7 @@
         ),
         h('span', { class: 'billstate' }, (s.cls === 'short' ? '✕ ' : s.cls === 'thin' ? '! ' : '') + s.t),
         bits.length ? h('span', { class: 'small' }, bits.map(b => b[0] + ' ' + b[1]).join(' · ')) : null,
+        last ? h('span', { class: 'small' }, 'Paid ' + A.fmtDate(last.d) + ' ' + whole(last.amt) + ' ✓') : null,
         h('span', { class: 'small muted' }, AUTOPAY[a.autopay || '?']),
       ),
       h(
@@ -701,6 +736,7 @@
           'You pay on their site; the app never stores a password or pays for you.' +
             (p.login ? ' Link checked ' + A.fmtDate(CHECKED) + '.' : ''),
         ),
+        paidLine,
         paid,
         ics
           ? h(
@@ -845,6 +881,51 @@
     return el;
   }
   const acctOpen = new Set();
+
+  // "+ Any other": a name, then the account (Change the details has the rest)
+  function anyOther(c) {
+    const f = h(
+      'form',
+      { class: 'row', hidden: true },
+      h(
+        'label',
+        { class: 'f' },
+        'Name of the account',
+        h('input', {
+          name: 'name',
+          type: 'text',
+          required: true,
+          maxlength: '80',
+          placeholder: 'e.g. Gas and electric',
+        }),
+      ),
+      h('button', { class: 'btn sm', type: 'submit' }, 'Add it'),
+    );
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const name = String(f.elements.name.value || '').trim();
+      if (!name) return toast('Type a name first.');
+      const a = {
+        id: uid(),
+        preset: 'other',
+        name,
+        who: '',
+        kind: 'other',
+        every: 'month',
+        login: '',
+        phone: '',
+        autopay: '?',
+        remind: 5,
+        history: [],
+        made: today(),
+      };
+      c.accounts.push(a);
+      acctOpen.add(a.id);
+      A.save();
+      A.route();
+    });
+    return f;
+  }
 
   // ---------- the screen ----------
   function view(v) {
@@ -1007,6 +1088,7 @@
     );
 
     // add an account
+    const otherForm = anyOther(c);
     const have = new Set(c.accounts.map(a => a.preset));
     v.append(
       h(
@@ -1044,30 +1126,18 @@
             {
               class: 'btn ghost sm',
               type: 'button',
-              onclick: () => {
-                const a = {
-                  id: uid(),
-                  preset: 'other',
-                  name: 'New account',
-                  who: '',
-                  kind: 'other',
-                  every: 'month',
-                  login: '',
-                  phone: '',
-                  autopay: '?',
-                  remind: 5,
-                  history: [],
-                  made: today(),
-                };
-                c.accounts.push(a);
-                acctOpen.add(a.id);
-                A.save();
-                A.route();
+              'aria-expanded': 'false',
+              onclick: e => {
+                // zv263: ask the name first; nothing is saved until it has one
+                e.currentTarget.setAttribute('aria-expanded', 'true');
+                otherForm.hidden = false;
+                otherForm.elements.name.focus();
               },
             },
             '+ Any other',
           ),
         ),
+        otherForm,
       ),
     );
 
@@ -1170,6 +1240,12 @@
     A.save(true);
   }
 
+  // Expenses (inventory.js): the bill payment was logged as an expense, so the card says so instead of offering it again.
+  A.billExpSaved = (pre, x) => {
+    const a = accounts().find(b => b.id === pre.bill),
+      p = a && (a.history || []).find(r => r.d === pre.date && +r.amt === +pre.amt && !r.exp);
+    if (p) p.exp = x.id;
+  };
   window.SSBills = { readBill, payoff, PRESETS, safeUrl, syncForecast, apply, state };
   A.register({
     id: 'bills',

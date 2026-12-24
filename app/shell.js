@@ -98,7 +98,11 @@
     let c = host.nextElementSibling; if (!c || !c.classList.contains('charleft')){ c = h('p',{class:'small muted charleft'}); host.after(c); }
     c.hidden = left > 100; c.textContent = left+' character'+(left === 1 ? '' : 's')+' left'; });
   // "Done · Undo" for a few seconds after something is removed or changed by one tap (playtest Dec 9: a slip had no way back).
-  function undoToast(text, fn, ms, label){
+  // Wave 2 (zv270, zv266; council r120): two saves showed two messages in one stack, each with an Undo, and a tap on
+  // the top Undo took back the older save. One message with an Undo at a time: a new one closes the older messages
+  // (o.keep: a second note about the same item, such as "check that phone", stays beside it).
+  function undoToast(text, fn, ms, label, o){
+    if (!(o && o.keep)) document.querySelectorAll('#toasttray .toast').forEach(x => x.remove());
     const t = h('div',{class:'toast long',role:'status'}, text+' ', h('button',{class:'linkbtn',type:'button',onclick:() => { t.remove(); try { fn(); } catch(e){ console.error(e); } }}, label || 'Undo'));
     // Round 33 (zv163, zv164; council r70): an Undo followed people to other pages, where a stray tap could undo a real
     // hold or a safety switch. It closes when the page changes (not in the first moment, so a save that opens its page keeps it).
@@ -106,14 +110,13 @@
     t.dataset.undo = '1'; tray(t); setTimeout(() => t.remove(), ms || 10000); return t;
   }
   // Round 34 (zv167, zv168; council r73): every message was drawn at the same spot, so two or three sat on top of each
-  // other. They stack in one column above the bottom bar, newest last; past two, the oldest plain message closes
-  // (a message with an Undo is never closed to make room).
+  // other. They stack in one column above the bottom bar, newest last. Wave 2 (zv266): old messages stuck to new ones,
+  // so a new plain message closes the older plain ones (a message with an Undo is never closed by a plain one).
   function tray(t){
     let c = document.getElementById('toasttray');
     if (!c){ c = h('div',{id:'toasttray'}); document.body.append(c); }
     c.append(t);
-    const all = [...c.children];
-    for (const x of all){ if (c.children.length <= 2) break; if (!x.dataset.undo && x !== t) x.remove(); }
+    if (!t.dataset.undo) [...c.children].forEach(x => { if (!x.dataset.undo && x !== t) x.remove(); });
   }
   const pageOf = () => (location.hash.split('/')[1] || 'home').split('?')[0];
   window.addEventListener('hashchange', () => { const pg = pageOf();
@@ -170,8 +173,11 @@
     return !full;
   }
   // Setup per location: the owner's name for it, its business type and any renamed tiers.
-  const setupOf = id => { const base = D.SITES.find(x => x.id === id) || D.SITES[0]; const o = S.setup[base.id] || {};
-    return {id:base.id, name:o.name || base.name, type:(D.BUSINESS_TYPES[o.type] ? o.type : base.type) || 'retail', tiers:o.tiers || {}}; };
+  // A real store the owner hasn't named yet gets a plain placeholder, never the demo's store names (zv255, zv257:
+  // a brand-new store opened as "The Blessed Fig Tree"). named:false until the owner types a name.
+  const unnamed = id => D.SITES[0].id === id ? 'Your store' : 'Second location';
+  const setupOf = id => { const base = D.SITES.find(x => x.id === id) || D.SITES[0]; const o = S.setup[base.id] || {}, named = !!o.name || demo;
+    return {id:base.id, name:o.name || (demo ? base.name : unnamed(base.id)), named, type:(D.BUSINESS_TYPES[o.type] ? o.type : base.type) || 'retail', tiers:o.tiers || {}}; };
   const site = () => setupOf(S.site);
   const btype = () => D.BUSINESS_TYPES[site().type] || Object.values(D.BUSINESS_TYPES)[0];
   const tierName = id => (site().tiers[id] || (btype().tiers||{})[id] || (D.TIERS.find(t => t.id === id)||{}).name || id);
@@ -241,10 +247,11 @@
     const me = em && team.find(p => String(p.email || '').toLowerCase() === em);
     return me ? ok(me.n) : '';
   }
-  const hello = () => { const hr = new Date().getHours(), n = firstName(); return (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening')+(n ? ', '+n : ''); };
+  // Before the store has a name, a plain welcome: no sign-in name, no time-of-day hello (council r119 #7).
+  const hello = () => { if (!site().named) return 'Welcome'; const hr = new Date().getHours(), n = firstName(); return (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening')+(n ? ', '+n : ''); };
   // No name yet (signed in as the owner): one small link to add it, right under the hello.
   function nameAsk(){
-    const A = window.SSApp; if (firstName() || A.demo || !A.sb || A.myRole !== 'owner' || !A.myEmail) return null;
+    const A = window.SSApp; if (!site().named || firstName() || A.demo || !A.sb || A.myRole !== 'owner' || !A.myEmail) return null;
     const box = h('span',{class:'nameask'});
     const open = () => { const inp = h('input',{type:'text',maxlength:'40',autocomplete:'given-name',placeholder:'Your first name','aria-label':'Your first name'});
       const save = async e => { e.preventDefault(); const n = inp.value.trim(); if (!n) return;
@@ -278,6 +285,8 @@
     const nextCard = () => window.SSJune ? SSJune.home() : window.SSRamp ? SSRamp.card() : null;
     const jot = () => A.quickJot ? A.quickJot() : null;
     const add = el => { if (el) v.append(el); };
+    // Wave 1 (zv260, council r119): the last shift's note leads Today, above the clock and the next step (handoff.js)
+    add(A.handoffCard ? A.handoffCard() : null);
     let mc = null;
     const starting = !!(cs && !cs.in && cs.shiftToday);
     if (starting){ mc = cs.card(true); add(mc); if (nx && nx.kind !== 'clear') add(nextCard()); }
@@ -285,7 +294,6 @@
     else add(jot());
     add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); // one slim line to ask anything (Dec 11)
     const below = starting ? null : A.myClock ? A.myClock() : null; if (below) mc = below;
-    const ho = A.handoffCard ? A.handoffCard() : null; if (ho) v.append(ho); // the last shift's note
     const aw = A.awayCard ? A.awayCard() : null; if (aw) v.append(aw); // the owner is away: who's in charge, ask the app first
     if (below) v.append(below); // clock out and breaks, under the main thing
     add(pwLine());
@@ -306,6 +314,7 @@
     const clock = VIEWS.clock && viewOn('kiosk');
     if (clock && (tablet || (window.SSApp.clockShared && window.SSApp.clockShared())) && !mc) tiles.unshift(tile('clock', '⏱️', 'Clock in or out', '#/clock'));
     v.append(h('div',{class:'bigtiles'}, tiles));
+    const sl = !mc && A.sharedClockLine ? A.sharedClockLine() : null; if (sl) v.append(sl); // PINs on: the time fix stays one tap from Home
     if (more.length) v.append(h('details',{class:'card later'}, h('summary',null, 'More: notes, training and your store\'s how-tos'), h('div',{class:'bigtiles'}, more)));
     if (waiting.length) v.append(h('details',{class:'card later'}, h('summary',null, waiting.length+' more buttons open up as your first days go'),
       h('div',{class:'bigtiles'}, waiting), h('button',{class:'linkbtn small',type:'button',onclick:()=>window.SSRamp.showAll()},'Show them all now')));
@@ -345,7 +354,9 @@
   function fillSwitchers(){ retitle();
     // The header names the store you're in, with the app's name small (bot playtests: "Downtown Stube" up top and
     // "Pine Street Books" on every page read as two different places).
-    const br = document.querySelector('header .brand'), sn = site() && site().name;
+    // Not named yet: just the app's name, so nothing reads as the store's name (zv255).
+    const br = document.querySelector('header .brand'), sn = site() && site().named && site().name;
+    if (br && !sn) br.replaceChildren(h('span',{class:'mark','aria-hidden':'true'}), 'Downtown Stube');
     if (br && sn) br.replaceChildren(h('span',{class:'mark','aria-hidden':'true'}), h('span',{class:'brand-txt'}, h('span',{class:'brand-store'}, sn), h('span',{class:'brand-app'}, 'Downtown Stube')));
     const ts = $('tierSel'), ss = $('siteSel'); ts.textContent = ''; ss.textContent = '';
     clampTier();
@@ -696,9 +707,13 @@
     v.append(head('Can\'t open this here', x.t, null));
     if (x.min && (RANK[S.tier]||1) < RANK[x.min]) v.append(needLevel(x.min, x.t));
     else if (st && !st.on){
-      if (S.tier === 'owner') v.append(whyCard(modName+' is switched off for this store', 'Turn it on under Modules and this screen opens.', [['Open Modules', '#/modules']]));
-      else v.append(h('div',{class:'card warn why'}, h('h2',null, modName+' is switched off for this store'), h('p',null,'The owner turns modules on under Modules.'),
-        myRank() >= 4 ? needLevel('owner', 'Changing modules', {inline:true}) : null));
+      // Say what it does and switch it on right here (owner only), not a trip to the long Modules page (zv268)
+      const m = D.MODULES[x.mod] || {}, card = h('div',{class:'card warn why',id:'modoff'}, h('h2',null, modName+' is switched off for this store'),
+        m.what ? h('p',null, h('b',null,'What it does: '), m.what) : null, D.PAUSED && D.PAUSED[x.mod] ? h('p',{class:'small muted'}, D.PAUSED[x.mod]) : null);
+      if (S.tier === 'owner') card.append(h('p',{class:'small'},'You can turn it off again any time.'), h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:()=>{
+        S.mods[S.site] = S.mods[S.site] || {}; S.mods[S.site][x.mod] = Object.assign({}, st, {on:true}); save(); renderNav(current); toast(modName+' is on'); route(); }},'Turn on '+modName)));
+      else card.append(h('p',null,'Ask the owner to turn this on.'));
+      v.append(card);
     } else if (st){
       const ok = D.TIERS.map(t => t.id).filter(t => st.tiers.includes(t)), reach = ok.filter(t => RANK[t] <= myRank()).sort((a,b) => RANK[b] - RANK[a])[0];
       const card = h('div',{class:'card warn why'}, h('h2',null, modName+' is on for '+(ok.map(tierName).join(', ') || 'nobody')+' only'));

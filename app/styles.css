@@ -125,6 +125,7 @@ button.chip[aria-pressed="true"]{background:var(--sky);color:#fff}
 .list{display:grid;gap:.6rem}
 .item{display:grid;gap:.35rem;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:.85rem 1rem}
 .item .meta{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;font-size:.8rem;color:var(--muted)}
+.item.gone{opacity:.62;background:var(--bg)} /* People > Team: someone who left (shifts.js) */
 button.item{text-align:left;cursor:pointer;width:100%}
 button.item:hover{border-color:var(--sky)}
 
@@ -404,7 +405,8 @@ div.why.small{background:var(--amber-soft);border-radius:12px;padding:.6rem .8re
 .whyfix{display:grid;gap:.5rem}
 code.sqlfix{display:block;font:600 .85rem/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px dashed var(--line-strong);border-radius:10px;padding:.55rem .7rem;overflow-wrap:anywhere;user-select:all}
 .viewbar{display:flex;flex-wrap:wrap;gap:.25rem .75rem;align-items:center;background:var(--amber-soft);color:var(--ink);border-radius:12px;padding:.5rem .8rem;font-size:.9rem;margin-bottom:.75rem}
-.toast.long{pointer-events:auto;font-weight:500}
+.toast.long{font-weight:500}
+.toast a,.toast button{pointer-events:auto}
 .toast.long a{color:#fff;text-decoration:underline;font-weight:700}
 
 /* ---------- Hand-over, "How this store runs", first-days plan, "Do this next" (takeover.js, ramp.js) ---------- */

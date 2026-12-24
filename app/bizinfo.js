@@ -93,10 +93,21 @@
     state: 'business.state',
     zip: 'business.zip',
     website: 'business.website',
+    phone: 'business.phone',
     store_type: 'business.store_type',
     year_started: 'business.year_started',
     square_feet: 'building.sales_floor_sqft',
   };
+  // Typing the store's name here names the store everywhere (Setup and Quick start read the same name)
+  function saveName(n) {
+    const st = A.state(),
+      cur = A.setupOf('main');
+    if (!n || (cur.named !== false && cur.name === n)) return;
+    const o = (st.setup.main = st.setup.main || {});
+    o.name = n.slice(0, 60);
+    A.save();
+    if (A.fillSwitchers) A.fillSwitchers();
+  }
   async function view(v) {
     v.append(
       head(
@@ -146,6 +157,14 @@
         if (!['missing', 'default'].includes(x.src)) p[k] = x.val;
       }
     }
+    // The store's name is one fact: the one typed in Quick start or Setup (zv255: it never reached this screen)
+    const here = A.setupOf('main');
+    if (here.named !== false) p = Object.assign({}, p, { dba: here.name });
+    const ts = A.taxState();
+    const helpOf = (k, help) =>
+      k === 'seller_permit' && !ts.wi
+        ? "The number on the seller's permit or sales tax license your state gave you. Vendors ask for it with your state's resale certificate."
+        : help;
     const f = h('form', { id: 'bizinfo', class: 'card grid', autocomplete: 'off' });
     GROUPS.forEach(([g, fields]) => {
       f.append(h('h2', null, g));
@@ -159,7 +178,7 @@
             k === 'notes'
               ? h('textarea', Object.assign({ name: k, rows: '3' }, attrs || {}), p[k] || '')
               : h('input', Object.assign({ name: k, type: 'text', value: p[k] ?? '' }, attrs || {})),
-            help ? h('span', { class: 'small muted' }, help) : null,
+            helpOf(k, help) ? h('span', { class: 'small muted' }, helpOf(k, help)) : null,
           ),
         ),
       );
@@ -196,7 +215,10 @@
         'div',
         { class: 'grid' },
         h('b', { class: 'small' }, 'Where to find these numbers'),
-        ...['ein', 'permit', 's211', 'san'].map(id => (A.guide ? A.guide(id, 'Where to find it') : null)),
+        ...(ts.wi ? ['ein', 'permit', 's211', 'san'] : ['ein', 'san']).map(id =>
+          A.guide ? A.guide(id, 'Where to find it') : null,
+        ),
+        ts.wi ? null : h('p', { class: 'small' }, "Seller's permit and resale certificate: " + ts.check),
       ),
       h(
         'p',
@@ -227,9 +249,14 @@
               }
             }
           }
+        saveName(out.dba);
         return toast('Demo: saved');
       }
+      saveName(out.dba);
       const r = await A.sb.rpc('business_profile_save', { p: out });
+      // the phone is a store fact too (Store facts showed it as not set, zv255); the database keeps the rest in step
+      if (!r.error && FX)
+        await FX.set('business.phone', out.phone || null, { site: 'main' }).catch(err => toast(err.message));
       toast(r.error ? r.error.message : 'Saved');
       if (!r.error && FX) FX.pull().catch(() => {});
     });
@@ -252,7 +279,7 @@
         h(
           'p',
           { class: 'small muted' },
-          '🔗 Your address, website, kind of store, year started and selling floor are shared with the rest of the app through ',
+          '🔗 Your store name, phone, address, website, kind of store, year started and selling floor are shared with the rest of the app through ',
           h('a', { href: '#/facts' }, 'Store facts'),
           ', so you type them once.',
         ),
@@ -274,7 +301,9 @@
           h(
             'p',
             { class: 'small' },
-            "The files vendor applications ask for: EIN letter, seller's permit, a signed S-211 per vendor, your signature, storefront photos and more, each with why vendors ask.",
+            "The files vendor applications ask for: EIN letter, seller's permit, a signed " +
+              (ts.wi ? 'S-211' : 'resale certificate') +
+              ' per vendor, your signature, storefront photos and more, each with why vendors ask.',
           ),
           h(
             'b',

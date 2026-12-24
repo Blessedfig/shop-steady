@@ -78,11 +78,11 @@
   function needsList(){
     const out = [];
     SSAreas.needs.forEach(f => { try { (f() || []).forEach(x => out.push(x)); } catch(e){ console.error(e); } });
-    return out.filter(x => !x.href || A.listed((x.href.match(/^#\/([a-z]+)/) || [])[1]));
+    return out.filter(x => { const k = x.href && (x.href.match(/^#\/([a-z]+)/) || [])[1]; return !x.href || A.listed(k) || (x.hiddenOk && A.viewOn(k)); }); // hiddenOk: a screen with no tile (e.g. Drawer counts)
   }
   // Today opens warm (Christian, Dec 6: "good news line, then next step"): a greeting and what went right lately,
   // never a count of problems. weekly.js swaps in yesterday's Shopify sales once they sync. The waiting list sits lower.
-  const greeting = () => { const hr = new Date().getHours(), n = A.firstName ? A.firstName() : ''; return (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening')+(n ? ', '+n : ''); };
+  const greeting = () => { if (A.site && A.site().named === false) return 'Welcome'; const hr = new Date().getHours(), n = A.firstName ? A.firstName() : ''; return (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening')+(n ? ', '+n : ''); };
   function wins(){
     const since = A.addDays(isoDay(new Date()), -7), out = [];
     const cust = ((S().people || {}).customers || {})[site()] || [];
@@ -100,7 +100,7 @@
       act:list.length ? null : {t:'Log an expense', href:'#/expenses'}}; };
   HEAD.people = () => { const x = S().shifts || {}, on = ((x.punches && x.punches[site()]) || []).filter(p => !p.out).length;
     let hrs = 0; try { const d = new Date(); const wk = addDays(isoDay(d), -d.getDay()); const by = window.SSShifts ? window.SSShifts.weekHours(site(), wk) : {}; hrs = Object.values(by).reduce((t,v) => t + (+v || 0), 0) / 60; } catch(e){} // weekHours gives minutes
-    const people = ((x.team && x.team[site()]) || []).filter(p => p.tier !== 'owner').length;
+    const people = ((x.team && x.team[site()]) || []).filter(p => p.tier !== 'owner' && !p.left).length;
     if (!people) return {n:'0', label:'people on the team yet', sub:'Add each person with a PIN for the store tablet, and their schedule and pay follow.', act:{t:'Add your team', href:'#/team'}};
     return {n:String(on), label: on === 1 ? 'person on the clock' : 'people on the clock', sub: Math.round(hrs*10)/10+' hours worked this week so far.'}; };
   HEAD.stock = () => { const low = inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length, val = inv().reduce((t,i) => t + (i.have||0) * (i.cost||0), 0);
@@ -176,6 +176,9 @@
     const card = () => window.SSJune ? SSJune.home() : window.SSRamp ? SSRamp.card() : null;
     const add = el => { if (el) v.append(el); };
     const later = () => { if (!window.SSRamp) return; add(SSRamp.askMode && SSRamp.askMode()); add(SSRamp.recap()); };
+    // Wave 1 (zv259, zv260; council r119 items 1, 2, 11): the last shift's note, then what the team asked of you, lead Today
+    const tops = () => { if (A.handoffCard) add(A.handoffCard()); if (A.askedCard) add(A.askedCard()); };
+    tops();
     // (the one-time technical setup clicks stay under it while any are left: Shopify can't connect without them)
     if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ add(card()); add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); if (A.goliveCard) A.goliveCard(v); if (A.ownerStart) A.ownerStart(v); add(A.pwLine && A.pwLine()); later(); return; }
     const cs = A.clockState ? A.clockState() : null, starting = !!(cs && !cs.in && cs.shiftToday);
@@ -184,7 +187,6 @@
     if (big) add(card());
     if (!big && !isOwner() && A.quickJot) add(A.quickJot()); // the counter: nothing waiting, so the customer box leads
     add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); // one slim line to ask anything (Dec 11)
-    if (A.handoffCard){ const ho = A.handoffCard(); if (ho) v.append(ho); } // the last shift's note (handoff.js)
     if (!starting && A.myClock){ const mc = A.myClock(); if (mc) v.append(mc); } // shift leads and managers: clock in from their own phone
     let list = needsList();
     if (nx && nx.kind === 'need' && big) list = list.slice(1); // already the big card above
@@ -218,7 +220,7 @@
     v.append(h('nav',{class:'areadoors','aria-label':'Areas'}, visibleAreas().filter(x => x.id !== 'home' && !x.owner).map(x => door(x))));
     const more = h('details',{class:'card todaymore'}), box = h('div',{class:'grid g2 glance'});
     const n = Object.values(rest).reduce((t, l) => t + l.length, 0);
-    more.append(h('summary',null, h('b',null,'More on Today'), h('span',{class:'small muted'},' '+n+' more tools, the team inbox, the drawer and who\'s working')),
+    more.append(h('summary',null, h('b',null,'More on Today'), h('span',{class:'small muted'},' '+n+' more tools, the drawer and who\'s working'+(isOwner() ? ', and the team\'s messages (Inbox)' : '')+(A.askedOpen && A.askedOpen().length ? '. Questions for you: Asked of you, at the top' : ''))),
       groupTiles(rest), box);
     A.homeHooks.forEach(f => { try { f(box); } catch(e){ console.error(e); } });
     if (isOwner()) A.ownerHooks.forEach(f => { const a = MOD_AREA[f.mod] || modArea(f.mod) || 'home'; if (a !== 'home') return; try { f(box); } catch(e){ console.error(e); } });
@@ -235,7 +237,7 @@
   const hidden = () => { try { return localStorage.getItem(HIDE) === S().site; } catch(e){ return false; } };
   let remote = null; // {shopify, logins} from the database, checked once per page load
   function setupSteps(){
-    const x = S().shifts || {}, team = ((x.team && x.team[site()]) || []).filter(p => p.tier !== 'owner');
+    const x = S().shifts || {}, team = ((x.team && x.team[site()]) || []).filter(p => p.tier !== 'owner' && !p.left);
     const st = S().setup && S().setup[site()];
     const hb = A.handbook ? A.handbook.HB() : {};
     return [

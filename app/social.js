@@ -157,7 +157,7 @@
         if (navigator.canShare({files:[file]})){ await navigator.share({files:[file], text}); A.copy(text); return true; } }
       if (navigator.share){ await navigator.share({text}); return true; }
     } catch(e){ if (e && e.name === 'AbortError') return false; }
-    toast('This device can\'t share straight to apps. Save the photo and copy the caption instead.'); return false;
+    toast('This device can\'t share straight to apps. '+(p.photo ? 'Save the photo and copy the caption instead.' : 'Copy the caption instead.')); return false;
   }
   function savePhoto(p){ if (!p.photo) return toast('No photo on this one'); const a = h('a',{href:p.photo, download:fileName(p)}); document.body.append(a); a.click(); a.remove(); }
   function markPosted(p, net, url){ p.posted = p.posted || {}; p.posted[net || 'other'] = {url:url || '', at:new Date().toISOString()};
@@ -181,8 +181,12 @@
       h('div',{class:'row'},
         isOwner() && live() && can.length ? h('button',{class:'btn sm',type:'button',onclick:e=>{ if (confirm('Post this now to '+can.map(n => NETS[n][0]).join(' and ')+'? It will be public.')) postNow(p, can, e.target); }},'Post now') : null,
         h('button',{class:'btn '+(isOwner() && live() && can.length ? 'ghost ' : '')+'sm',type:'button',onclick:()=>share(p)},'Share to an app'),
-        h('button',{class:'btn ghost sm',type:'button',onclick:()=>savePhoto(p)},'Save the photo'),
+        p.photo ? h('button',{class:'btn ghost sm',type:'button',onclick:()=>savePhoto(p)},'Save the photo') : null,
         h('button',{class:'btn ghost sm',type:'button',onclick:e=>A.copy(full(p), e.target)},'Copy the caption')),
+      // a typo spotted at the last look: fix it or drop it before it goes out (zv268)
+      h('div',{class:'row'}, h('a',{class:'btn ghost sm',href:'#/post/edit='+p.id},'Edit'),
+        h('button',{class:'linkbtn',type:'button',onclick:()=>{ if (!confirm('Delete this post? It has not gone out yet.')) return;
+          X().posts = X().posts.filter(y => y.id !== p.id); A.save(); toast('Post deleted'); A.route(); }},'Delete')),
       isOwner() && live() && !can.length && p.nets.length ? h('p',{class:'small muted'},'Connect your accounts under Accounts to post with one tap.') : null,
       h('div',{class:'row'}, link, h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ markPosted(p, null, link.value.trim()); A.save(); toast('Marked as posted'); A.route(); }},'Mark as posted')));
   }
@@ -201,7 +205,7 @@
   function accountsTab(outer){
     const body = h('div',{class:'grid'});
     outer.append(h('p',{class:'muted'},'The everyday way: the owner says OK, then "Share to an app" or "Copy the caption" on the Ready list. No setup needed.'),
-      h('details',{class:'card'}, h('summary',null,'Advanced: one-tap posting (needs a developer app on each network)'), body));
+      h('details',{class:'card'}, h('summary',null,'For whoever set up the app: one-tap posting (a one-time technical setup)'), body));
     if (!isOwner()){ body.append(A.needLevel('owner','Connecting the store\'s accounts'), h('p',{class:'small muted'},'Until then, use Share or Save the photo.')); return; }
     if (!live()){ body.append(h('div',{class:'card'}, h('p',null,'Connecting accounts works in the live app. In the meantime, "Share to an app" posts from a phone in two taps.'))); return; }
     const box = h('div',{class:'grid'}, h('p',{class:'muted'},'Loading…')); body.append(box);

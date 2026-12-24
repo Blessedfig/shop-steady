@@ -594,6 +594,7 @@
     );
   }
   function drawer(v) {
+    if (MGR.includes(S().tier)) seedDemo(); // wave 1: the sample store had worked shifts but no drawer counts
     const st = T(),
       me = actor(),
       o = openSession();
@@ -606,7 +607,8 @@
       h('p', { class: 'small' }, 'Ringing up a sale? ', h('a', { href: '#/ringup' }, 'Step by step on the register ›')),
       words(),
     );
-    if (!trained(me.n) && !(o && o.who === me.n)) {
+    // Round 56 (zv259, council r119 #12): managers and owners are not asked to take the cash training.
+    if (!trained(me.n) && !(o && o.who === me.n) && !isMgr()) {
       v.append(
         h(
           'div',
@@ -614,6 +616,63 @@
           h('h2', null, 'Cash training first'),
           h('p', null, 'Before you run the register, take the short cash training (about 5 minutes).'),
           h('a', { class: 'btn', href: '#/cashtrain' }, 'Start cash training'),
+          // Round 56 (zv262, council r119 #12): opening alone with no time for the training had no way forward. This
+          // only leads to the rest of the opening list and to the owner, never to handling cash untrained.
+          h(
+            'details',
+            { class: 'tillopen', open: new Date().getHours() < 14 || null },
+            h('summary', null, 'Opening up right now, with no time for the training?'),
+            h(
+              'ol',
+              { class: 'small' },
+              h(
+                'li',
+                null,
+                "Leave the cash drawer closed. Don't count it and don't take cash until you've done the training.",
+              ),
+              h(
+                'li',
+                null,
+                'Do the rest of the opening steps: ',
+                h('a', { href: '#/checklists' }, 'Opening checklist ›'),
+              ),
+              h(
+                'li',
+                null,
+                "Text the owner that you're open and haven't done the cash training yet. They tell you what to do about cash today: ",
+                A.viewOn && A.viewOn('needowner')
+                  ? h(
+                      'a',
+                      {
+                        href: '#/needowner',
+                        class: 'tillopen-ask',
+                        onclick: () => {
+                          try {
+                            localStorage.setItem(
+                              'ss-needowner-draft:' + A.me(),
+                              JSON.stringify({
+                                q: "I'm opening and haven't done the cash training yet, so I'm leaving the cash drawer closed. What should I do about cash today?",
+                                urg: true,
+                                at: Date.now(),
+                                app: true,
+                              }),
+                            );
+                          } catch (e) {}
+                        },
+                      },
+                      'I need the owner ›',
+                    )
+                  : 'call or text them',
+              ),
+              h(
+                'li',
+                null,
+                'Have 5 minutes later? ',
+                h('a', { href: '#/cashtrain' }, 'Take the cash training ›'),
+                ', then count the drawer in.',
+              ),
+            ),
+          ),
           // Round 25 (zv132, zv134, council r45): the lock landed at closing time with nothing else to do, and an
           // upset customer about change had no way in from here.
           h(
@@ -968,9 +1027,10 @@
                 ...(inNote.value.trim() ? { inNote: inNote.value.trim().slice(0, 200) } : {}),
               });
               inOffState = null;
+              // Wave 2 (zv267): a closing count (nobody counted in that day) is not an opening step done.
+              if (A.autoTick && !closingIn) A.autoTick('open', /drawer in|count .*\bin\b/i, me.n);
               closingIn = false;
               dropDraft(inDraft);
-              if (A.autoTick) A.autoTick('open', /drawer in|count .*\bin\b/i, me.n);
               A.save();
               toast(
                 late > 0 && Math.abs(tot - want - late) < 0.005
@@ -1563,6 +1623,9 @@
               ),
             )
           : h('p', { class: 'muted' }, 'No finished shifts yet.'),
+        isMgr()
+          ? h('p', { class: 'small' }, h('a', { href: '#/drawerlog' }, 'All drawer counts, by day and person ›'))
+          : null,
       ),
     );
     if (isMgr()) {
@@ -2028,7 +2091,7 @@
     if (MGR.includes(S().tier)) {
       const tr = (S().till && S().till.trained) || {};
       const names = teamHere()
-        .filter(p => p.tier !== 'owner')
+        .filter(p => p.tier !== 'owner' && !p.left)
         .map(p => p.n);
       v.append(
         h(
@@ -2059,6 +2122,42 @@
   A.tillLateSteps = () => {
     const ss = (T().sessions || []).filter(x => x.closeAt);
     return lateText(ss[ss.length - 1]);
+  };
+  // Round 56 (zv261, council r119 #12): the money steps came at closing. Right after clock-in the clock card says the next
+  // one: count the drawer in, with the cash training first when it isn't done (managers and owners skip the training).
+  A.tillNext = (who, tier) => {
+    const o = openSession(),
+      st = T();
+    if (o) return null;
+    // Wave 2 (zv267): after this person counted out today, the card says the drawer is done, with no second count-in.
+    const done = st.sessions
+      .filter(x => x.closeAt && x.closeAt >= dayStart() && (x.who === who || x.closedBy === who))
+      .slice(-1)[0];
+    if (done)
+      return h(
+        'p',
+        { class: 'tillnext' },
+        h(
+          'a',
+          { href: '#/till' },
+          h('b', null, 'Drawer done: '),
+          done.toSafe > 0 ? money(done.toSafe) + ' deposit' : money(done.left || 0) + ' left in the drawer',
+          ' ›',
+        ),
+      );
+    const href = trained(who) || trained(A.me()) || MGR.includes(tier) ? '#/till' : '#/cashtrain'; // team name or login name
+    return h(
+      'p',
+      { class: 'tillnext' },
+      h('b', null, 'Next: '),
+      h(
+        'a',
+        { href },
+        href === '#/till'
+          ? 'count your drawer in (' + money(st.float) + ') ›'
+          : 'take the cash training (about 5 minutes), then count your drawer in (' + money(st.float) + ') ›',
+      ),
+    );
   };
   A.tillCard = who => {
     const o = openSession(),
@@ -2095,6 +2194,240 @@
     );
   };
 
+  // ---------- Drawer counts, by day and person (wave 1: zv259; council r119 item 10) ----------
+  // A manager couldn't review overs and shorts: Cash drawer's Recent shifts said "No finished shifts yet" in the sample
+  // store (it had worked shifts but no drawer counts: a seed gap, not an app bug; seedDemo fills it). This list shows each
+  // shift's count-in and count-out, over or short, who counted, the notes, and corrections. Corrections are added, never
+  // edited or removed: each one keeps the number it replaced, who changed it, when and why (x.fixes).
+  function seedDemo() {
+    const st = T();
+    if (!A.demo || st.seeded || st.sessions.length) return;
+    const pun = (((S().shifts || {}).punches || {})[S().site] || []).filter(p => p.out).slice(-8);
+    if (!pun.length) return;
+    st.seeded = true;
+    const offs = [0, -3.5, 0, 1, 0, -12, 0, 0];
+    pun.forEach((p, i) => {
+      const sales = r2(120 + ((i * 37) % 90) + 0.4 * i),
+        exp = r2(st.float + sales),
+        d = offs[i % offs.length],
+        out = r2(exp + d);
+      st.sessions.push({
+        id: uid(),
+        site: S().site,
+        who: p.who,
+        inAt: p.in,
+        inTotal: st.float,
+        inWant: st.float,
+        events: [],
+        sales,
+        refunds: 0,
+        outTotal: out,
+        expected: exp,
+        diff: d,
+        closeAt: p.out,
+        closedBy: p.who,
+        left: Math.min(out, st.float),
+        toSafe: r2(out - Math.min(out, st.float)),
+        via: 'sample',
+        ...(d < -5 ? { outNote: 'Counted twice, same number. Not sure why.' } : {}),
+      });
+    });
+    A.save();
+  }
+  const fixesOf = x => (Array.isArray(x.fixes) ? x.fixes : []);
+  function addFix(x, field, now, why) {
+    const was = field === 'in' ? x.inTotal : x.outTotal;
+    x.fixes = fixesOf(x).concat([{ at: new Date().toISOString(), by: actor().n, field, was, now, why }]);
+    if (field === 'in') x.inTotal = now;
+    else x.outTotal = now;
+    x.expected = expected(x);
+    x.diff = r2(x.outTotal - x.expected);
+    x.left = Math.min(x.outTotal, T().float);
+    x.toSafe = r2(x.outTotal - x.left);
+    A.save();
+  }
+  const offChip = (x, allow) =>
+    h(
+      'span',
+      { class: 'chip ' + (Math.abs(x.diff) < 0.005 ? 'calm' : Math.abs(x.diff) > allow ? 'red' : 'amber') },
+      Math.abs(x.diff) < 0.005 ? 'Balanced' : money(Math.abs(x.diff)) + (x.diff > 0 ? ' over' : ' short'),
+    );
+  function fixForm(x) {
+    const field = h(
+        'select',
+        { 'aria-label': 'Which count' },
+        h('option', { value: 'out' }, 'Count-out'),
+        h('option', { value: 'in' }, 'Count-in'),
+      ),
+      amt = h('input', {
+        type: 'number',
+        step: '0.01',
+        min: '0',
+        inputmode: 'decimal',
+        'aria-label': 'The right amount ($)',
+      }),
+      why = h('input', {
+        type: 'text',
+        maxlength: '140',
+        'aria-label': 'Why it changed',
+        placeholder: 'Why (e.g. found a $10 bill under the tray)',
+      });
+    return h(
+      'details',
+      { class: 'drawerfix' },
+      h('summary', { class: 'small' }, 'Correct a count'),
+      h(
+        'form',
+        {
+          class: 'grid',
+          onsubmit: e => {
+            e.preventDefault();
+            const v = r2(+amt.value);
+            if (amt.value.trim() === '' || !(v >= 0)) return amt.focus();
+            if (!why.value.trim()) {
+              why.focus();
+              return toast('Say why in a few words. The first number stays on record.');
+            }
+            addFix(x, field.value, v, why.value.trim().slice(0, 140));
+            toast('Correction added. The first number stays on record, with your name.');
+            A.route();
+          },
+        },
+        h('label', { class: 'f' }, 'Which count', field),
+        h('label', { class: 'f' }, 'The right amount ($)', amt),
+        h('label', { class: 'f' }, 'Why', why),
+        h('button', { class: 'btn sm', type: 'submit' }, 'Add the correction'),
+      ),
+    );
+  }
+  function drawerLog(v) {
+    v.append(
+      head(
+        'Cash · ' + A.site().name,
+        'Drawer counts',
+        'Every shift: counted in, counted out, over or short, and who counted.',
+      ),
+    );
+    if (!MGR.includes(S().tier)) {
+      v.append(A.needLevel('manager', 'Drawer counts'));
+      return;
+    }
+    seedDemo();
+    const st = T(),
+      all = st.sessions.filter(x => x.closeAt).reverse(),
+      people = [...new Set(all.map(x => x.who))].sort(),
+      who = A.param() && people.includes(A.param()) ? A.param() : '',
+      list = all.filter(x => !who || x.who === who).slice(0, 60);
+    const pick = h(
+      'select',
+      {
+        'aria-label': 'Whose counts',
+        onchange: e =>
+          (location.hash = '#/drawerlog' + (e.target.value ? '/' + encodeURIComponent(e.target.value) : '')),
+      },
+      h('option', { value: '' }, 'Everyone'),
+      people.map(n => h('option', { value: n, selected: n === who || null }, n)),
+    );
+    const tot = list.reduce((a, x) => a + (x.diff || 0), 0),
+      offN = list.filter(x => Math.abs(x.diff || 0) > st.allow).length;
+    v.append(
+      h(
+        'div',
+        { class: 'card' },
+        h('label', { class: 'f' }, 'Show', pick),
+        list.length
+          ? h(
+              'p',
+              { class: 'small drawersum' },
+              list.length + ' shift' + (list.length > 1 ? 's' : '') + ' · net ',
+              h('b', null, Math.abs(tot) < 0.005 ? 'even' : money(Math.abs(tot)) + (tot > 0 ? ' over' : ' short')),
+              offN ? ' · ' + offN + ' past the ' + money(st.allow) + ' limit' : '',
+            )
+          : h('p', { class: 'muted' }, 'No drawer counted out yet. Each count-out on Cash drawer shows here.'),
+      ),
+    );
+    let day = '';
+    const box = h('div', { class: 'card drawerlog' });
+    list.forEach(x => {
+      const d = x.closeAt.slice(0, 10);
+      if (d !== day) {
+        day = d;
+        box.append(h('h3', null, A.fmtDate(d)));
+      }
+      const fx = fixesOf(x);
+      box.append(
+        h(
+          'div',
+          { class: 'item' },
+          h('b', null, x.who + ' · ' + A.fmtTime(x.inAt) + ' to ' + A.fmtTime(x.closeAt), ' ', offChip(x, st.allow)),
+          h(
+            'span',
+            { class: 'small' },
+            'Counted in ' +
+              money(x.inTotal) +
+              ' (by ' +
+              x.who +
+              ') · counted out ' +
+              money(x.outTotal) +
+              ' (by ' +
+              (x.closedBy || x.who) +
+              ') · should be ' +
+              money(x.expected),
+          ),
+          [
+            x.inNote && 'Count-in note: ' + x.inNote,
+            x.outNote && 'Count-out note: ' + x.outNote,
+            x.staffNote && x.who + ': ' + x.staffNote,
+            x.note,
+          ]
+            .filter(Boolean)
+            .map(t => h('p', { class: 'small' }, t)),
+          x.recountOut
+            ? h(
+                'p',
+                { class: 'small muted' },
+                'Recounted by ' + x.recountOut.by + ': first count-out was ' + money(x.recountOut.was) + '.',
+              )
+            : null,
+          fx.length
+            ? h(
+                'ul',
+                { class: 'small muted drawerfixes' },
+                fx.map(f =>
+                  h(
+                    'li',
+                    null,
+                    'Corrected ' +
+                      A.fmtTime(f.at) +
+                      ' by ' +
+                      f.by +
+                      ': count-' +
+                      f.field +
+                      ' ' +
+                      money(f.was) +
+                      ' → ' +
+                      money(f.now) +
+                      ' (' +
+                      f.why +
+                      ')',
+                  ),
+                ),
+              )
+            : null,
+          fixForm(x),
+        ),
+      );
+    });
+    if (list.length) v.append(box);
+    v.append(
+      h(
+        'p',
+        { class: 'small muted' },
+        'Corrections never erase: the first number, who changed it and why stay on every shift.',
+      ),
+    );
+  }
+  A.tillSeedDemo = seedDemo;
   A.register({
     id: 'till',
     name: 'Cash drawer and safe',
@@ -2104,8 +2437,61 @@
       till: { t: 'Cash drawer', ic: '💵', render: drawer },
       safe: { t: 'Safe log', ic: '🔐', render: safe, min: 'manager' },
       cashtrain: { t: 'Cash training', ic: '🎓', render: train, hidden: true },
+      drawerlog: { t: 'Drawer counts', ic: '🧾', render: drawerLog, hidden: true, min: 'manager' },
     },
   });
+  // Wave 2 (zv265, zv269; council r120 item 18): a day someone worked the store but nobody counted the drawer.
+  // Only the last 7 days before today, only staff clock-ins (the owner's own count is optional), and never sample
+  // punches. Quiet when every worked day has a count.
+  function missedCounts() {
+    if (!MGR.includes(S().tier) || !A.viewOn('till')) return [];
+    const st = T(),
+      today = A.isoDay(new Date()),
+      from = A.addDays(today, -7),
+      day = t => A.isoDay(new Date(t)),
+      counted = new Set(),
+      worked = {};
+    st.sessions.forEach(x => [x.inAt, x.closeAt].forEach(t => t && counted.add(day(t))));
+    const team = teamHere();
+    (((S().shifts || {}).punches || {})[S().site] || []).forEach(p => {
+      const d = p.in && day(p.in),
+        per = team.find(x => x.id === p.pid) || team.find(x => x.n === p.who);
+      if (!d || d < from || d >= today || p.via === 'sample' || counted.has(d)) return;
+      if (per && per.tier === 'owner') return;
+      (worked[d] = worked[d] || new Set()).add(p.who);
+    });
+    return Object.keys(worked)
+      .sort()
+      .reverse()
+      .map(d => ({ d, who: [...worked[d]] }));
+  }
+  A.tillMissedCounts = missedCounts;
+  if (window.SSAreas)
+    SSAreas.needs.push(() => {
+      const list = missedCounts();
+      if (!list.length) return [];
+      const x = list[0],
+        when = new Date(x.d + 'T12:00:00').toLocaleDateString(undefined, {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+        }),
+        names = x.who.length > 2 ? x.who.slice(0, 2).join(', ') + ' and others' : x.who.join(' and ');
+      const more = list.length - 1;
+      return [
+        {
+          t:
+            when.replace(',', '') +
+            ': ' +
+            names +
+            ' worked, no drawer count' +
+            (more ? ' (and ' + more + ' more day' + (more > 1 ? 's' : '') + ')' : ''),
+          href: '#/drawerlog',
+          hiddenOk: true,
+          area: 'home',
+        },
+      ];
+    });
   A.ownerHooks.push(v => {
     const st = T(),
       o = openSession(),

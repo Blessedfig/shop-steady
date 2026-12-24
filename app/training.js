@@ -51,11 +51,11 @@
       ['A customer wants to return something past the return window. What do you do?', ['Say no and walk away','Listen, then ask a manager','Give cash back from the drawer'], 1],
       ['A customer asks for something we don\'t carry. What helps most?', ['Say we don\'t have it','Offer to order it and log it in A customer asked','Send them to another store'], 1]]},
     {id:'openclose', ic:'🔑', t:'Opening and closing', for:'staff', min:3, lessons:[
-      ['Use the checklist', 'Opening and closing steps are in Today\'s checklist. Tick each step as you do it. If you cannot do one, tap "Report not done" and say why.', "A ticked step is on the record as done by you. If something goes wrong later, the checklist speaks for you.", "The same steps every day, whoever is working, without the owner having to be there."],
+      ['Use the checklist', 'Opening and closing steps are in Today\'s checklist. Tick each step as you do it. If you cannot do one, tap "Something\'s wrong" and say why.', "A ticked step is on the record as done by you. If something goes wrong later, the checklist speaks for you.", "The same steps every day, whoever is working, without the owner having to be there."],
       ['Clock in and out', 'Tap Clock in on Today on your own phone (once a manager links your login), or tap in on the store tablet with your PIN. Clock in when you start working, clock out before you leave, and count the cash drawer out first if you had it.', "The clock is your pay. Every minute you tap in is a minute you get paid for, with nobody's memory involved.", "Accurate hours keep payroll right and the store on the right side of wage rules."],
       ['Locking up', 'Check the back door, bathrooms and lights, and make sure no one is still in the store before you lock the front.', "If you're the last one out, an open door is on you. A one-minute walk-through means you can go home and stop thinking about it.", "Most break-ins and losses after hours start with a door or window someone forgot."]],
       quiz:[
-      ['You cannot finish a closing step. What do you do?', ['Skip it quietly','Tap "Report not done" and say why','Tick it anyway'], 1],
+      ['You cannot finish a closing step. What do you do?', ['Skip it quietly','Tap "Something\'s wrong" and say why','Tick it anyway'], 1],
       ['What comes before clocking out if you ran the register?', ['Count the cash drawer out','Nothing','Turn off the lights'], 0]]},
     {id:'safety', ic:'🛟', t:'Safety', for:'staff', min:5, lessons:[
       ['You come first', 'If anyone threatens you or demands money, do what they ask and stay safe. Call 911 when it is safe, then the manager.', "Money can be replaced and insured. You can't. Nobody will ever be upset that you handed it over.", "No amount in the drawer is worth an injury, a lawsuit or losing a good employee."],
@@ -180,7 +180,7 @@
   }
 
   function progress(all){
-    const names = teamHere().filter(p => p.tier !== 'owner');
+    const names = teamHere().filter(p => p.tier !== 'owner' && !p.left);
     if (!names.length) return h('div',{class:'card'}, h('h2',null,'Who has finished'), h('p',{class:'small muted'},'Add your team on the Team screen and their progress shows here.'));
     return h('div',{class:'card'}, h('h2',null,'Who has finished'), h('div',{style:'overflow-x:auto'}, h('table',{class:'tbl'},
       h('thead',null, h('tr',null, h('th',null,''), all.map(c => h('th',{class:'small'}, c.t)))),

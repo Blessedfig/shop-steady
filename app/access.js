@@ -332,6 +332,39 @@
 
   // ---------- someone's leaving ----------
   const WHY = { quit: 'Quit', fired: 'Let go', gone: "Passed away or can't work", other: 'Other' };
+  const LEFT = 'left'; // made by "This person left" on People > Team (shifts.js)
+  // Round 56 (zv258, council r119 item 9): the person on Team, to see if their app login is gone.
+  const teamPerson = n =>
+    (((S().shifts || {}).team || {})[S().site] || []).find(p => String(p.n || '').replace(/ \(sample\)$/, '') === n);
+  const loginGone = n => !!(teamPerson(n) || {}).loginOff;
+  // "This person left" on Team starts their checklist here, once.
+  function leftSweep() {
+    if (!isMgr()) return;
+    let changed = false;
+    (((S().shifts || {}).team || {})[S().site] || [])
+      .filter(p => (p.left || p.leaving) && !p.accessList)
+      .forEach(p => {
+        const n = String(p.n || '').replace(/ \(sample\)$/, '');
+        if (!X().leaving.some(L => L.who === n))
+          X().leaving.unshift({
+            id: uid(),
+            who: n,
+            why: LEFT,
+            started: p.left || today(),
+            done: {},
+            steps: stepsFor(n),
+          });
+        p.accessList = today();
+        changed = true;
+      });
+    if (changed) A.save();
+  }
+  // Wave 2 (zv264): Undo on Team ("did not leave") takes back the checklist it made.
+  function leftUndo(n) {
+    if (!isMgr()) return;
+    X().leaving = X().leaving.filter(L => !(L.who === n && L.why === LEFT));
+    A.save();
+  }
   function stepsFor(person) {
     const out = [];
     X()
@@ -372,20 +405,40 @@
       });
     out.push(
       { id: 'dev', t: "Collect the store's devices, badges and anything with the store's logins on it" },
+      ...codeAsk(),
       { id: 'app', t: 'Turn off their login in this app (Team logins)', href: '#/logins' },
       { id: 'pay', t: 'Final pay and their file', href: '#/payroll' },
       { id: 'list', t: "Look down the list once more for anything they could get into that isn't on it, and add it" },
     );
     return out;
   }
+  // No keys or codes on the list: still ask about the codes they knew (zv258: the lockbox code was never mentioned).
+  // The code itself is never asked for or kept.
+  function codeAsk() {
+    if (X().items.some(it => it.kind === 'key' || it.kind === 'code')) return [];
+    const o = ((S().shifts || {}).openNote || {})[S().site] || {},
+      how = [o.key, o.code].filter(Boolean).join(' · ');
+    return [
+      {
+        id: 'code',
+        t:
+          'Did they know a door, alarm or lockbox code? Change it today (never write the new code in the app)' +
+          (how ? '. Opening alone says: ' + how.slice(0, 120) : ''),
+      },
+    ];
+  }
   function leavingCard(L, redraw) {
     const steps = (L.steps = L.steps || stepsFor(L.who)),
       done = (L.done = L.done || {}); // fixed when made, so ticking can't hide a step
+    if (!done.app && steps.some(s => s.id === 'app') && loginGone(L.who)) {
+      done.app = 'auto'; // their login is already gone (This person left, or Team logins > Remove)
+      A.save();
+    }
     const left = steps.filter(s => !done[s.id]).length;
     const d = h(
       'div',
       { class: 'card grid' },
-      h('h3', null, '🚪 ' + L.who + ' · ' + (WHY[L.why] || '') + ' · started ' + L.started),
+      h('h3', null, '🚪 ' + L.who + ' · ' + (L.why === LEFT ? 'Left' : WHY[L.why] || '') + ' · started ' + L.started),
       L.why === 'fired'
         ? h(
             'p',
@@ -430,7 +483,15 @@
               redraw();
             },
           }),
-          h('span', null, s.t, s.href ? [' ', h('a', { href: s.href, class: 'small' }, 'Open')] : null),
+          h(
+            'span',
+            null,
+            s.t,
+            s.id === 'app' && done.app === 'auto'
+              ? [' ', h('span', { class: 'chip calm' }, 'Done: login is off')]
+              : null,
+            s.href ? [' ', h('a', { href: s.href, class: 'small' }, 'Open')] : null,
+          ),
         ),
       ),
     );
@@ -698,6 +759,7 @@
       }
     };
     const draw = () => {
+      leftSweep();
       const x = X(),
         out = [],
         expert = A.helpLevel && A.helpLevel() === 'expert';
@@ -835,12 +897,15 @@
   if (window.SSAreas)
     SSAreas.needs.push(() => {
       if (!isMgr()) return [];
+      leftSweep();
       const m = (S().handmoney || {})[S().site],
         x = m && m.access;
       const out = [];
       if (x)
         (x.leaving || []).forEach(L => {
-          const n = (L.steps || stepsFor(L.who)).filter(s => !(L.done || {})[s.id]).length;
+          const n = (L.steps || stepsFor(L.who)).filter(
+            s => !(L.done || {})[s.id] && !(s.id === 'app' && loginGone(L.who)),
+          ).length;
           if (n)
             out.push({
               t: L.who + ' left: ' + n + ' access step' + (n > 1 ? 's' : '') + ' to do',
@@ -862,5 +927,5 @@
       return out;
     });
 
-  window.SSAccess = { looksSecret, stepsFor, USUAL };
+  window.SSAccess = { looksSecret, stepsFor, USUAL, leftSweep, leftUndo };
 })();

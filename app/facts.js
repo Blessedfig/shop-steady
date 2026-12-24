@@ -145,7 +145,8 @@
   }
 
   // ---------- reading ----------
-  const siteName = s => (A.setupOf ? A.setupOf(s || site0()).name : '');
+  // A store not named yet has no name here (shell.js shows "Your store" as a placeholder only)
+  const siteName = s => { const o = A.setupOf ? A.setupOf(s || site0()) : null; return o && o.named !== false ? o.name : null; };
   const LINKED = {
     'business.name': s => siteName(s),
     'business.type': s => { const t = A.setupOf ? A.setupOf(s || site0()).type : ''; return ((A.D.BUSINESS_TYPES[t] || {}).name) || t; },
@@ -167,6 +168,15 @@
   }
   const get = (k, site) => info(k, site).val;
   const has = (k, site) => !['missing','default'].includes(info(k, site).src);
+  // The store's state for tax and permit wording (council r119 #6, zv255): Wisconsin text only for a Wisconsin store.
+  // No state typed yet keeps the Wisconsin text (the first store is there); any other state gets federal plus a neutral line.
+  function taxState(){
+    let s = ''; try { s = String(get('business.state') || '').trim(); } catch(e){}
+    const wi = !s || /^(wi|wis|wisc|wisconsin)$/i.test(s);
+    return {code:s.toUpperCase(), wi, name:wi ? 'Wisconsin' : 'your state', fedAnd:wi ? 'federal and Wisconsin' : 'federal and your state',
+      check:'Check your state\'s rules: your state\'s tax department sets its own forms, due dates and rates. Its website has them, or ask your accountant.'};
+  }
+  A.taxState = taxState;
 
   // ---------- writing ----------
   const errText = e => A.plain(String((e && e.message) || e || '')).replace(/^fact-(type|range|unknown): /, '');
