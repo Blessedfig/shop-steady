@@ -224,8 +224,6 @@ ok(
               { variant_id: 4, product_title: 'On A Draft', barcode: '9780000000902', available: 0, price: 20 },
             ],
             shopify_sync_log: [{ at }],
-            purchase_orders: [{ id: 'p1' }],
-            purchase_order_lines: [{ item_key: '9780000000902', qty: 4 }],
           };
         const row = (id, title, barcode, qty) => ({
           variant_id: id,
@@ -240,15 +238,16 @@ ok(
         });
         SSApp.demo = false;
         SSApp.sb = {
-          rpc: async () => ({
-            data: [
+          // the order tables are closed to every login: list_orders is the only way in (catalog.sql)
+          rpc: async fn => ({
+            data: fn === 'list_orders' ? [{ id: 'p1', status: 'draft', lines: [{ item_key: '9780000000902', qty: 4 }] }] : [
               row(1, 'Little Women', '9780000000101', 5),
               row(3, 'Harbor Lights', '9780000000901', 4),
               row(4, 'On A Draft', '9780000000902', 4),
             ],
           }),
           from: t => {
-            const r = { data: tables[t] || [], error: fail && t === fail ? { code: 'x', message: 'down' } : null },
+            const r = /^purchase_order/.test(t) ? { data: null, error: { code: '42501', message: 'permission denied' } } : { data: tables[t] || [], error: fail && t === fail ? { code: 'x', message: 'down' } : null },
               p = new Proxy({}, { get: (_, k) => (k === 'then' ? (f, g) => Promise.resolve(r).then(f, g) : () => p) });
             return p;
           },

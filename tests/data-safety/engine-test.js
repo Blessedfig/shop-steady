@@ -11,7 +11,7 @@ const has = (x, id) => JSON.stringify(x || null).includes('"' + id + '"');
   const dev = async (email, w) => { const ctx = await B.newDevice(br, ROOT, {viewport:w || {width:1280, height:900}}); const p = await ctx.newPage(); p.on('dialog', d => d.accept());
     p.on('pageerror', e => console.log('PAGEERR', email, e.message)); await B.signIn(p, email); return {ctx, p}; };
   const A = await dev('owner@test.local'), T = await dev('owner@test.local', {width:1024, height:768});
-  const add = (d, k, id, extra) => d.p.evaluate(([k, id, extra]) => { const S = SSApp.state(); if (Array.isArray(S[k])){ S[k].push(Object.assign({id, site:'main', date:'2026-12-08', cat:'Supplies', amt:1, t:'rec ' + id}, extra || {})); return SSApp.save(); } S[k] = S[k] && typeof S[k] === 'object' && !Array.isArray(S[k]) ? S[k] : {}; S[k].tst = S[k].tst || []; S[k].tst.push(Object.assign({id, t:'rec ' + id, at:Date.now()}, extra || {})); SSApp.save(); }, [k, id, extra]);
+  const add = (d, k, id, extra) => d.p.evaluate(([k, id, extra]) => { const S = SSApp.state(); if (k === 'receiving' && !Array.isArray(S[k])) S[k] = []; if (Array.isArray(S[k])){ S[k].push(Object.assign({id, site:'main', date:'2026-12-08', cat:'Supplies', amt:1, t:'rec ' + id}, extra || {})); return SSApp.save(); } S[k] = S[k] && typeof S[k] === 'object' && !Array.isArray(S[k]) ? S[k] : {}; S[k].tst = S[k].tst || []; S[k].tst.push(Object.assign({id, t:'rec ' + id, at:Date.now()}, extra || {})); SSApp.save(); }, [k, id, extra]);
   const idle = d => d.p.waitForFunction(() => !SSApp.sync.waiting() && !/Saving/.test((document.querySelector('.syncst')||{}).textContent), null, {timeout:15000}).catch(() => {});
   const local = (d, k) => d.p.evaluate(k => SSApp.state()[k], k);
 

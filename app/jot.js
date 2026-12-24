@@ -2244,7 +2244,8 @@
             act(
               "Can't get it",
               () => {
-                x.status = 'skip';
+                A.closeWant(x, 'skip', 'we could not get it');
+                if (x.owe) toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
                 x.doneBy = A.me();
                 x.doneAt = isoDay(new Date());
                 A.save();

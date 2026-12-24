@@ -467,7 +467,10 @@
   A.knowAsk = q => { if (KH().asks.some(a => a.site === site() && a.by === me() && !a.done && sameQ(a.q) === sameQ(q) && !/^TODAY: /.test(q))) return false;
     const a = {id:'q'+uid(), site:site(), q:String(q).slice(0, 1200), by:me(), at:now()};
     if (A.askTest()) a.test = S().tier; // wave 2 (zv269): sent from "View as", under your own login: a test, and labelled so
-    KH().asks.unshift(a); KH().asks.splice(50); A.save(); };
+    KH().asks.unshift(a);
+    // Dec 24 stress test: the list was cut at 50, answered or not, so waiting questions vanished. Only answered ones go.
+    { const L = KH().asks; for (let i = L.length - 1; i >= 0 && L.length > 50; i--) if (L[i].done) L.splice(i, 1); }
+    A.save(); };
   // Signed in and viewing below your own level ("View as"): what you send goes out under your own login.
   A.askTest = () => !!(A.myRole && RANK[A.myRole] > (RANK[S().tier] || 1));
   // For Today's checklist: the how-to behind a step with the same title.
