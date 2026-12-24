@@ -167,10 +167,23 @@
       restockPct: c.restockPct != null ? +c.restockPct : 55,
       payroll: typedPay ? +c.payroll : sched || (clock ? clock.amt : 0),
       payEvery: c.payEvery || '2weeks',
-      taxPct: c.taxPct != null ? +c.taxPct : 5.5,
+      taxPct: c.taxPct != null ? +c.taxPct : (A.salesTax && A.salesTax()) || 0,
       cushion: c.cushion != null ? +c.cushion : 1000,
     };
   };
+
+  A.billDates = (from, to) => {
+    // every bill due from `from` up to (not including) `to`: [{d, t, amt}], for the master calendar
+    const out = [];
+    C().bills.forEach(b => {
+      for (let d = b.next, n = 0; d && d < to && n < 200; d = next(d, b.every), n++) {
+        if (d >= from) out.push({ d, t: b.t, amt: +b.amt || 0 });
+        if (b.every === 'once') break;
+      }
+    });
+    return out;
+  };
+  A.loadShopSales = loadShopSales;
 
   // ---------- the forecast: day by day for 91 days ----------
   function forecast(o) {
@@ -815,6 +828,7 @@
   Object.values(A.D.BUSINESS_TYPES).forEach(t => {
     if (t.modules && !t.modules.includes('cashflow')) t.modules.push('cashflow');
   });
+  A.cashNumbers = () => settings(); // usual sales, restocking share and payroll, for the master calendar (plancal.js)
   if (window.SSAreas)
     SSAreas.needs.push(() => {
       if (!isMgr()) return [];

@@ -1393,6 +1393,119 @@ main{padding-bottom:max(7rem,calc(max(16px,env(safe-area-inset-bottom)) + 56px +
   body:not(.simple):not(.kiosk) main{padding-bottom:calc(76px + env(safe-area-inset-bottom) + 56px + 40px)}
   body.simple main,body.kiosk main{padding-bottom:calc(max(16px,env(safe-area-inset-bottom)) + 56px + 40px)}
 }
+
+/* Take a customer order (customer-order.js): title and price side by side */
+.orderline{display:grid;grid-template-columns:minmax(0,1fr) 6.5rem;gap:.5rem;align-items:end}
+/* Where is it? (trace.js) */
+.trace > *{margin:0}
+.traceorder{display:grid;gap:.6rem}
+.tracenow{font-size:1.05rem}
+.tracesteps{list-style:none;margin:.4rem 0 0;padding:0;display:grid;gap:.15rem;color:var(--muted)}
+.tracesteps .done{color:inherit;font-weight:600}
+
+/* Set it up for me (easysetup.js) */
+.plainlist{list-style:none;margin:0;padding:0;display:grid;gap:.9rem}
+.easyrule{font-weight:500;align-items:flex-start;padding:.35rem 0}
+.easyrule input{margin-top:.15rem}
+
+/* Team voice: hearing people out (heard.js) */
+.heardsaid{margin:.4rem 0;padding:.6rem .9rem;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.heardrule,.heardweigh,.heardanswer{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:.6rem .85rem}
+.heardweigh p,.heardweigh ul,.heardanswer p,.heardrule p{margin:.2rem 0}
+.heardtext{white-space:pre-wrap;overflow-wrap:anywhere}
+.item.heardserious{border-color:var(--red)}
+.item>.chip{justify-self:start}
+
+/* Meeting notes (meetings.js): while it listens, the card is outlined in red so nobody in the room can miss it. */
+.card.meet-on{border:3px solid var(--red)}
+.meet-state .chip{font-size:.95rem}
+.meet-words{white-space:pre-wrap;overflow-wrap:anywhere}
+/* master calendar (plancal.js) */
+.view.pcwide{max-width:1280px}
+.pc{display:grid;gap:1rem;min-width:0}
+.pctools{display:flex;flex-wrap:wrap;gap:.6rem 1.2rem;align-items:center}
+.pcbar{position:sticky;top:var(--pctop,6px);z-index:15;display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;justify-content:space-between;background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:.6rem 1rem;box-shadow:var(--shadow)}
+.pcbar[hidden]{display:none}
+.pcbar.trying{border-color:var(--mustard)}
+.pcsum{display:flex;flex-wrap:wrap;gap:.1rem .6rem;align-items:baseline}
+.pctotal{font:800 1.45rem/1.1 var(--display);font-variant-numeric:tabular-nums}
+.pcif{font-weight:700;color:var(--brandy)}
+.pcboard{min-width:0;display:grid;gap:.8rem}
+.pcgrid{border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}
+.pcrow{display:grid;grid-template-columns:112px repeat(7,minmax(0,1fr));border-top:1px solid var(--line)}
+.pcrow:first-child{border-top:0}
+.pcname{padding:.5rem .6rem;display:grid;gap:.15rem;align-content:start;font-size:.88rem;overflow-wrap:anywhere}
+.pcname small,.pcchip small{color:var(--muted);font-size:.78rem}
+.pcname .chip{white-space:normal;font-size:.7rem;border-radius:8px}
+.pccell{border-left:1px solid var(--line);padding:.3rem;display:grid;gap:.3rem;align-content:start;min-width:0;font-size:.88rem}
+.pccell.now{background:var(--sky-soft)}
+.pccell.past{background:var(--bg)}
+.pccell.shut{background:repeating-linear-gradient(135deg,var(--bg) 0 8px,transparent 8px 16px)}
+.pccell.pcover{outline:3px solid var(--calm);outline-offset:-3px;background:var(--calm-soft)}
+.pccell.pcno{outline:3px dashed var(--red);outline-offset:-3px}
+.pchead .pccell{display:block;padding:.5rem .3rem;text-align:center}
+.pcfoot .pccell{text-align:center;font-weight:700;font-variant-numeric:tabular-nums;padding:.5rem .1rem;font-size:.82rem}
+.pcchip{display:grid;gap:.05rem;width:100%;min-height:44px;align-content:center;text-align:left;font-size:.8rem;line-height:1.25;padding:.35rem .45rem;border-radius:10px;border:1px solid var(--sky-deep);background:var(--sky-soft);color:var(--ink);overflow-wrap:break-word;hyphens:auto}
+.pccell.now .pcshift:not(.mine){background:var(--surface)}
+button.pcchip{cursor:pointer}
+.pcshift.open{background:var(--surface);border:2px dashed var(--line-strong)}
+.pcshift.mine{background:var(--pine);border-color:var(--pine);color:#fff}
+.pcitem{display:flex;gap:.35rem;align-items:flex-start;align-content:start;background:var(--surface);border-color:var(--line);border-left:4px solid var(--line-strong)}
+.pcitem.box{border-left-color:var(--brandy)}
+.pcitem.customer{border-left-color:var(--calm)}
+.pcitem.event{border-left-color:var(--mustard)}
+.pcitem.bill{border-left-color:var(--red)}
+.pcitem{align-items:center}
+.pcitem .pct{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;min-width:0}
+.pcitem .pct small{display:block}
+.pcchip.changed{border-color:var(--amber);box-shadow:0 0 0 2px var(--mustard)}
+.pcdrag{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pclifted{opacity:.35}
+.pcghost{position:fixed;left:0;top:0;z-index:60;pointer-events:none;box-shadow:0 14px 30px -10px rgba(20,50,35,.6);opacity:.95}
+.pcplus{min-height:36px;border:1px dashed transparent;background:none;border-radius:10px;color:var(--muted);cursor:pointer;font-weight:700}
+.pcplus:hover,.pcplus:focus-visible{border-color:var(--line-strong);background:var(--surface)}
+.pcday{border:1px solid var(--line);border-radius:16px;padding:.7rem;background:var(--surface);gap:.4rem}
+.pcdays{display:grid;gap:.6rem}
+.pcday h3{display:flex;gap:.5rem;align-items:center}
+.pcdaycost{margin-left:auto;font-size:.92rem;font-variant-numeric:tabular-nums}
+.pcday .pcchip{font-size:.95rem;min-height:48px}
+.pcday .pcplus{min-height:44px;border-color:var(--line)}
+.pcnone{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.pcnone .pcchip{width:auto}
+.pcmonth{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface)}
+.pcmonth .pccell{border-top:1px solid var(--line);min-height:96px}
+.pcmonth .other{opacity:.55}
+.pcdow{text-align:center;font-weight:700;font-size:.8rem;padding:.4rem 0}
+.pcnum{justify-self:start;min-width:44px;min-height:36px;border:0;background:none;font-weight:700;cursor:pointer;text-decoration:underline}
+.pcon{color:var(--muted)}
+.pcsheet{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(620px,calc(100vw - 24px));max-height:min(80vh,640px);overflow:auto;z-index:2100;box-shadow:0 20px 60px -10px rgba(20,50,35,.6);border:2px solid var(--pine)}
+.pcsheet h2:focus{outline:none}
+.pc input[type=range]{width:100%;min-height:44px;accent-color:var(--pine)}
+.pctable{border-collapse:collapse;width:100%;max-width:560px}
+.pctable th,.pctable td{padding:.4rem .3rem;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+.pctable th[scope=row]{text-align:left;font-weight:600}
+.pctable th small{display:block;font-weight:400;color:var(--muted)}
+.pctable tfoot th,.pctable tfoot td{font-weight:800;border-bottom:0}
+.pccan{border:0;border-top:1px solid var(--line);padding:.5rem 0;margin:0;display:flex;flex-wrap:wrap;gap:0 1.2rem}
+.pccan legend{font-weight:700;float:left;width:100%}
+@media (max-width:1100px){.pcgrid .pcchip{padding:.3rem;font-size:.74rem}.pcrow{grid-template-columns:96px repeat(7,minmax(0,1fr))}}
+@media (max-width:760px){
+  .pcsheet .g3{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+  .pcmonth .pcitem .pct{display:none}
+  .pcmonth .pcitem{border-left-width:1px;justify-content:center;padding:.2rem;min-height:32px}
+  .pcmonth .pccell{min-height:76px;padding:.15rem}
+  .pcmonth .pcnum{min-width:0}
+  .pcsheet{bottom:8px}
+}
+
+/* Listen for an order (fastscreen.js): the words to say are read aloud across a counter */
+.fastout{display:grid;gap:1rem}
+.fastsay{font-size:1.2rem}
+.fastmic{width:100%;min-height:72px;font-size:1.25rem}
+.fastmic[aria-pressed="true"]{background:var(--red);color:#fff}
+.fastask{margin:0;padding-left:1.2rem;display:grid;gap:.35rem;font-size:1.05rem}
+.fastlive:empty{display:none}
+.fastout summary{cursor:pointer;min-height:44px}
 /* Council r123 #9 (zv292): the 🧠 Note and ? buttons sit in the top bar, not over the page. The store tablet has no
    top bar, so there they stay in the corner. */
 .topdock{display:flex;align-items:center;gap:.4rem}

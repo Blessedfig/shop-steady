@@ -643,7 +643,7 @@
   // Which screens offer which lessons: counter.js draws the optional "Learn this" strip from this (first = main lesson).
   B.learnAt = Object.assign(B.learnAt || {}, {aichats:['aichats'], phone:['dayoff','takeorder'], away:['dayoff'], wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'],
     mailwatch:['orderonce','allin'], orderlog:['orderonce','allin'], keepstock:['keepmin','orderonce'], whois:['regulars'], regular:['regulars'],
-    trends:['trends','keepmin'], bookmix:['bookmix','trends'], buybudget:['buybudget','keepmin'], reinvest:['buybudget','keepmin','bookmix'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage'], expenses:['records','writeoffs']});
+    trends:['trends','keepmin'], bookmix:['bookmix','trends'], buybudget:['buybudget','keepmin'], reinvest:['buybudget','keepmin','bookmix'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage'], trace:['takeorder','allin'], neworder:['takeorder','allin'], fast:['takeorder','wantbook'], desk:['takeorder'], restock:['orderonce','keepmin'], expenses:['records','writeoffs']});
 
   // The missing "?" one-liners (ramp.js loads later, so add them once it has).
   // allin.js, keepstock.js and shelf.js add theirs before ramp.js has loaded, so those lines were lost; they're repeated here.
@@ -653,6 +653,9 @@
     sell:'Scan or search, take the money, then Next customer. Card? Charge the reader first, then tap Paid.',
     receipts:'Open a receipt to return items or void a sale rung up by mistake.',
     needowner:'Write the question, tick Needed today if a customer is waiting. It lands under Asked of you on the owner\'s and managers\' Today, and the answer comes back under My questions on this page.',
+    restock:'Read the ticked list, untick what you don\'t want, tap OK. It goes on the order list; nothing is bought until you send each vendor\'s order.',
+    neworder:'One line per book, with a name, a way to reach them and the day they need it. Ring up the price before tax; the register adds the tax.',
+    trace:'Type a title, a name or a number. Read the one sentence, do the Next line, and tell the customer only what is in quotes.',
     allin:'Paste vendor emails (ship notices, confirmations, cancellations). The top line tells you if everything is in; below it, only what needs you, with claim dates.',
     expenses:'Take the receipt photo first: the app reads it and fills the form. Check the yellow fields, then Add expense.',
     keepstock:'Set how many of each series to keep. Reorders use these numbers.',
@@ -697,6 +700,7 @@
     // Newest screens (improvement pass, Dec 9): the "?" one-liner each was missing.
     modules:'Turn on only the parts this store uses. Off parts disappear from the menus; nothing is deleted.',
     whatittakes:'Pick a kind of business to see a normal day, the money and what trips new owners up.',
+    easysetup:'Answer the two questions, untick what you don\'t want, then tap Set it all up. Undo is on the same screen.',
     golive:'Ticks show what is already done. Do the top unticked step; each one says where to click.',
     rules:'Each store rule with its reason. Read the reason before you ask for an exception.',
     calls:'Pick the decision, write the reason and the numbers behind it, then share it the same way with everyone.',
@@ -705,7 +709,7 @@
     vendorbasics:'How wholesale accounts, terms and minimums work, before you fill in a vendor form.',
     govpath:'Pick your kind of business. Do the forms top to bottom; each says what it costs and where to file.',
     ownerexit:'Who owns what on paper. Fix the red lines now, while everyone is still friendly.',
-    okay:'Claude drafted these overnight. Check each one, change a number if it\'s off, then tap OK or No. Nothing happens until you do.',
+    okay:'These were drafted overnight. Check each one, change what\'s off, then tap OK or No. An email answer opens in your own email, and you press Send there. An ad idea becomes a free post; only you can pay for an ad.',
     connectai:'Connect your own Claude or ChatGPT. It reads at your level, and anything it wants to change waits for you.',
     post:'Take your own photo, write one sentence and one next step. The owner says OK before it goes out.',
     downstairs:'Tap before you go down and say how long. Tap again when you are back up.',

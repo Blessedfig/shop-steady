@@ -128,6 +128,7 @@
       p.photo ? h('img',{src:p.photo,alt:p.item || 'Post photo',class:'postthumb'}) : null,
       h('div',null, h('b',null, p.item || KINDS[p.kind] || 'Post'), h('span',{class:'small muted'}, (o.mine ? '' : p.by+' · ')+A.fmtDate(p.at)+' · '+p.nets.map(n => NETS[n] ? NETS[n][0] : n).join(', ')),
         h('p',{class:'small postcap'}, p.caption),
+        p.boost && !o.mine ? h('p',{class:'small muted'}, '📣 Ad idea: $'+p.boost.usd+' over '+p.boost.days+' days, shown to people near the store.'+(p.boost.need ? ' It needs '+p.boost.need+' extra sale'+(p.boost.need > 1 ? 's' : '')+' to pay for itself.' : '')+' Only you can start it: once the post is up, tap Boost on it in Facebook. You see the cost there before you pay.') : null,
         h('div',{class:'row'}, h('span',{class:'chip '+c}, t), p.status === 'changes' && o.mine ? h('a',{class:'btn sm',href:'#/post/edit='+p.id},'Fix it') : null,
           ...Object.entries(p.posted || {}).filter(([, r]) => r.url).map(([n, r]) => h('a',{class:'chip calm',href:r.url,target:'_blank',rel:'noopener'}, 'See it on '+(NETS[n] ? NETS[n][0] : n)))),
         p.note && p.status !== 'posted' ? h('span',{class:'small'}, 'Note: '+p.note) : null));

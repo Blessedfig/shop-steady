@@ -10,7 +10,7 @@
 (function(){
   const A = window.SSApp; if (!A) return;
   const {h, head, toast} = A;
-  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow','guideDone','guideReports','trends','compare','checkup','duties','upkeep','stays','aimport','bookmix','usedin','oneoff','intake','timing','staysafe','changeline','posguide','household','bizplan','building','loanready','register']; // 'catalog' is shared separately by count.js
+  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow','guideDone','guideReports','trends','compare','checkup','duties','upkeep','stays','aimport','bookmix','usedin','oneoff','intake','timing','staysafe','changeline','posguide','household','bizplan','building','loanready','register','posdesk','posopen']; // 'catalog' is shared separately by count.js
   // Dec 8: guideDone/guideReports (ticks and "this step changed" reports on the how-to guides), trends (what you
   // told What will sell) and the owner's compare/checkup answers used to stay on the device they were typed on.
   // Only a store manager or the owner can read or save these (supabase/private-areas.sql): staff phones never get them.
@@ -220,7 +220,7 @@
     [...SHARED, 'catalog', 'loanready'].forEach(k => { delete S[k]; });
     Object.assign(S, {inv:{}, exp:[], setup:{}, mods:{}}); // the empty shape a brand-new device starts with (shell.js fresh())
     ver = {}; base = {}; saveVer();
-    try { localStorage.removeItem('shop-steady-facts'); } catch(e){}
+    try { localStorage.removeItem('shop-steady-facts'); Object.keys(localStorage).filter(k => k.startsWith('shop-steady-meeting-draft')).forEach(k => localStorage.removeItem(k)); } catch(e){} // the draft: a talk not saved yet (meetings.js)
     try { if (IDB.db) (await IDB.db).close(); } catch(e){}
     IDB.db = null;
     await new Promise(ok => { try { const r = indexedDB.deleteDatabase('shop-steady-sync'); r.onsuccess = r.onerror = r.onblocked = () => ok(); } catch(e){ ok(); } });

@@ -22,14 +22,20 @@ function Modal() {
   const [i, setI] = useState(0);
   const [stuck, setStuck] = useState(false);
   const [miss, setMiss] = useState('');
+  const [guess, setGuess] = useState([]);
   const [tile, setTile] = useState('');
   const [run] = useState(() => 'p' + Date.now().toString(36));
   const token = () => shopify.session.getSessionToken();
   const log = (k, s) => { if (g || k === 'start') call(token, { action: 'guide-ev', g: (g && g.id) || s, s: k === 'start' ? '' : s, k, d: run }); };
   function open(id) {
     const m = typeof id === 'string' && P.guideById(id) ? { guide: P.guideById(id), tile: (P.guideById(id) || {}).tile || '' } : P.matchCommand(text);
-    if (!m) { setMiss('Didn\'t catch that. Try "gift card", "return", "check out", "look up" or "order a book", or tap one below.'); return; }
-    setMiss(''); setStuck(false); setI(0); setTile(m.tile || '');
+    if (!m) {
+      const gs = P.guessCommands(text, 3); setGuess(gs);
+      setMiss(gs.length ? 'Did you mean one of these?' : 'Didn\'t catch that. Say what the customer wants, like "ring them up", "money back" or "do we have it", or tap one below.');
+      call(token, { action: 'guide-ev', g: 'miss', s: String(text).slice(0, 80), k: 'miss', d: run });
+      return;
+    }
+    setMiss(''); setGuess([]); setStuck(false); setI(0); setTile(m.tile || '');
     if (m.guide) { setG(m.guide); call(token, { action: 'guide-ev', g: m.guide.id, s: '', k: 'start', d: run }); }
     else { setG(null); }
   }
@@ -44,6 +50,7 @@ function Modal() {
               <s-text-field label="Say it or type it" details="Tap here, then the 🎤 on the keyboard. Like: “order a book for a guest”, “gift card”, “check out”." value={text} onInput={e => setText(e.currentTarget.value)} />
               <s-button variant="primary" disabled={!text.trim()} onClick={() => open()}>Show me how</s-button>
               {miss ? <s-banner tone="warning" heading={miss} /> : null}
+              {guess.map(id => { const q = P.guideById(id); return q ? <s-button variant="primary" onClick={() => open(id)}>{q.ic + ' ' + q.t}</s-button> : null; })}
               {tile && !g ? <s-banner tone="info" heading={'Close this and tap the ' + tile + ' tile on the home screen.'} /> : null}
               {QUICK.map(id => { const q = P.guideById(id); return q ? <s-button onClick={() => open(id)}>{q.ic + ' ' + q.t}</s-button> : null; })}
               <s-text>Want it read out loud? Turn on Speak Screen once (iPad Settings › Accessibility › Spoken Content), then swipe down from the top with two fingers.</s-text>
@@ -53,6 +60,7 @@ function Modal() {
         {g && s ? (
           <s-section heading={'Step ' + (i + 1) + ' of ' + steps.length}>
             <s-stack direction="block" gap="base">
+              {(g.id === 'return' || g.id === 'exchange') && i === 0 ? <s-banner tone="info" heading="Faster with the real sale: close this, open the order (Orders), tap ••• and pick Return or exchange guide. It reads that sale and says exactly what to tap." /> : null}
               {tile && i === 0 ? <s-banner tone="info" heading={'This uses the ' + tile + ' tile. Close this (X) and tap it on the home screen.'} /> : null}
               <s-text>{'You see: ' + s.see}</s-text>
               {P.artFor(g, s) ? <s-image src={ART + P.artFor(g, s)} alt={'Where to tap: ' + s.do} /> : null}
