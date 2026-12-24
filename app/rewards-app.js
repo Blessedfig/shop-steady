@@ -535,11 +535,25 @@
           'p',
           { class: 'small', style: 'opacity:.92' },
           'At the counter, say ',
-          h('b', null, phone || m.email),
+          // phone_ok false: the store's register doesn't know the number yet. Older databases don't say, so nothing changes there.
+          h('b', null, m.phone_ok === false ? m.email : phone || m.email),
           ' so your points land on this card.',
         ),
       ),
     );
+    if (m.phone && m.phone_ok === false)
+      main.append(
+        h(
+          'div',
+          { class: 'card', role: 'note' },
+          h(
+            'p',
+            null,
+            h('b', null, 'One quick step: '),
+            'show this card at the counter once, so ' + phone + ' works at checkout. Until then, give your email.',
+          ),
+        ),
+      );
     if (!m.phone)
       main.append(
         h(

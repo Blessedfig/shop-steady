@@ -114,7 +114,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => SSApp.route()); await page.waitForTimeout(500);
   ok(await page.locator('main textarea[name=left]').inputValue() === 'Boxes still in the back', 'Note for the next shift: the first box keeps its text across a redraw');
   await page.locator('main form button[type=submit]').click(); await page.waitForTimeout(500);
-  ok(!(await page.evaluate(() => localStorage.getItem('ss-handoff-draft:' + SSApp.state().site))), 'passing the note on clears the kept draft');
+  ok(!(await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('ss-handoff-draft:')))), 'passing the note on clears the kept draft');
 
   // ---------- 7. shared device: clock out closes "Your schedule and pay" ----------
   await page.evaluate(() => { localStorage.setItem('shop-steady-shared', '1'); });

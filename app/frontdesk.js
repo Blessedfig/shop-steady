@@ -648,7 +648,8 @@
       h('a',{class:'btn ghost sm',href:'#/away/refund',onclick:() => { try { sessionStorage.setItem('ss-from-sale', String(Date.now())); } catch(e){} }},'↩️ Return or refund'),
       h('a',{class:'btn ghost sm',href:'#/ringup/giftcard'},'🎫 Sell a gift card'),
       h('a',{class:'btn ghost sm',href:'#/ringup/deposit'},'💰 Take a deposit'),
-      h('a',{class:'btn ghost sm',href:'#/ringup/discount'},'🏷️ Discount')));
+      h('a',{class:'btn ghost sm',href:'#/ringup/discount'},'🏷️ Discount'),
+      A.modOn('rewards') ? h('a',{class:'btn ghost sm',href:'#/cardcheck'},'📇 Rewards phone number') : null));
     // Round 37 (zv182, zv176; council r78): a cash sale after the drawer was counted out had no steps anywhere.
     if (A.afterCountOut && A.afterCountOut() && A.tillLateSteps) v.append(h('p',{class:'msg latesale',role:'note'}, h('b',null,'The drawer is already counted out today. '), 'Cash sale now? '+A.tillLateSteps()+' ', h('a',{href:'#/till/late'},'Add it to tonight\'s count ›')));
     const list = steps => h('ol',{class:'gsteps ringsteps'}, steps.map(t => h('li',null,A.ownWords(t)))); // Store-type words (Dec 24)

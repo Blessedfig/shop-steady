@@ -17,7 +17,12 @@
   const MGR = ['manager', 'owner'];
   // Round 23 (zv124): a wrong-change claim written down this shift, next to an over drawer, so the two agree.
   // Council r39: the advice only when the overage matches the claim; otherwise say they don't match.
+  // The database keeps other people's counts from a login below manager: those come without the money details, so there is no
+  // result to show. It must never read as "balanced" (Dec 24).
+  const known = x => !!x && x.diff != null && Number.isFinite(+x.diff);
+  const WITH_MGR = 'the result is with the manager';
   const claimNote = o => {
+    if (!known(o)) return null;
     const hb = (S().handbook || {})[S().site] || {},
       cs = (hb.awayLog || []).filter(
         x => x.sit === 'wrongchange' && x.by === o.who && !x.undone && x.at >= o.inAt && x.at <= o.closeAt,
@@ -231,7 +236,8 @@
       .split(' ')[0]
       .toLowerCase();
   const trained = n =>
-    !!T() && (!!S().till.trained[n] || Object.keys(S().till.trained).some(k => S().till.trained[k] && A.samePerson(k, n)));
+    !!T() &&
+    (!!S().till.trained[n] || Object.keys(S().till.trained).some(k => S().till.trained[k] && A.samePerson(k, n)));
   const openSession = () => T().sessions.find(x => !x.closeAt);
   // Wave 3 (#22): the owner marks the team name as trained; on your own login, your team name counts too.
   const trainedNow = n =>
@@ -264,7 +270,7 @@
   // Round 20 (zv113, zv108, council r31): Day 5's "share today's numbers" had nowhere to go. Right after count-out the
   // numbers are written out, ready to pass on to the owner and the next shift (Note for next shift), in one tap.
   function shareNums(x) {
-    if (!A.handoffAdd) return null;
+    if (!A.handoffAdd || !known(x)) return null;
     if (x.shared) {
       const n = (A.state().handoff || []).find(y => y.id === x.sharedId),
         seen = n ? Object.keys(n.seen || {}).filter(k => k !== n.by) : [];
@@ -446,6 +452,7 @@
           '. The owner sees both.',
       );
     if (
+      !known(o) ||
       o.closedBy !== actor().n ||
       Date.now() > end ||
       (o.late || []).length ||
@@ -851,9 +858,11 @@
             h(
               'h2',
               null,
-              Math.abs(prev.diff) < 0.005
-                ? '✅ Balanced' + (underF(prev) ? ' for your shift' : '')
-                : money(Math.abs(prev.diff)) +
+              !known(prev)
+                ? 'Drawer counted out. The result is with the manager.'
+                : Math.abs(prev.diff) < 0.005
+                  ? '✅ Balanced' + (underF(prev) ? ' for your shift' : '')
+                  : money(Math.abs(prev.diff)) +
                     (prev.diff > 0 ? ' over' : ' short') +
                     // round 26 (zv136, council r49): inside the store's limit reads as fine, not as a problem
                     (Math.abs(prev.diff) <= st.allow + 0.004
@@ -870,12 +879,16 @@
                     money(prev.left) +
                     ' in the drawer.',
                 )
-              : h('p', { class: 'big' }, 'Leave all ' + money(prev.left) + ' in the drawer for the next shift.'),
+              : !known(prev)
+                ? prev.left != null
+                  ? h('p', { class: 'big' }, money(prev.left) + ' stays in the drawer for the next shift.')
+                  : null
+                : h('p', { class: 'big' }, 'Leave all ' + money(prev.left) + ' in the drawer for the next shift.'),
             prev.toSafe > 0
               ? h('p', { class: 'small muted' }, 'Write the date, the amount and your initials on the envelope.')
               : null,
             underF(prev) ? h('p', { class: 'underfloat' }, underF(prev)) : '',
-            Math.abs(prev.diff) >= 0.005 ? offNote(prev) : null,
+            known(prev) && Math.abs(prev.diff) >= 0.005 ? offNote(prev) : null,
             clockOutNow(),
             recountOut(prev),
             claimNote(prev),
@@ -1712,33 +1725,26 @@
                   h(
                     'span',
                     { class: 'small' },
-                    'In ' +
-                      money(x.inTotal) +
-                      (x.inNote ? ' (note: ' + x.inNote + ')' : '') +
-                      ' · sales ' +
-                      money(x.sales) +
-                      (x.refunds ? ' · refunds ' + money(x.refunds) : '') +
-                      (sum(x, 'payout') ? ' · paid out ' + money(sum(x, 'payout')) : '') +
-                      (sum(x, 'drop') ? ' · drops ' + money(sum(x, 'drop')) : '') +
-                      ' · expected ' +
-                      money(x.expected) +
-                      ' · counted ' +
-                      money(x.outTotal),
+                    !known(x)
+                      ? 'Counted out' + (x.left != null ? ' · ' + money(x.left) + ' stayed in the drawer' : '')
+                      : 'In ' +
+                          money(x.inTotal) +
+                          (x.inNote ? ' (note: ' + x.inNote + ')' : '') +
+                          ' · sales ' +
+                          money(x.sales) +
+                          (x.refunds ? ' · refunds ' + money(x.refunds) : '') +
+                          (sum(x, 'payout') ? ' · paid out ' + money(sum(x, 'payout')) : '') +
+                          (sum(x, 'drop') ? ' · drops ' + money(sum(x, 'drop')) : '') +
+                          ' · expected ' +
+                          money(x.expected) +
+                          ' · counted ' +
+                          money(x.outTotal),
                   ),
                   x.outNote ? h('p', { class: 'small' }, 'Note: ' + x.outNote) : null,
                   h(
                     'span',
                     null,
-                    h(
-                      'span',
-                      {
-                        class:
-                          'chip ' + (Math.abs(x.diff) < 0.005 ? 'calm' : Math.abs(x.diff) > st.allow ? 'red' : 'amber'),
-                      },
-                      Math.abs(x.diff) < 0.005
-                        ? 'Balanced'
-                        : money(Math.abs(x.diff)) + (x.diff > 0 ? ' over' : ' short'),
-                    ),
+                    offChip(x, st.allow),
                     x.note ? h('span', { class: 'small muted' }, ' ' + x.note) : null,
                     x.staffNote ? h('span', { class: 'small muted' }, ' · ' + x.who + ': ' + x.staffNote) : null,
                     x.recount
@@ -1866,7 +1872,9 @@
       .sort((a, b) => a.at.localeCompare(b.at))
       .slice(-1)[0];
     const since = lastCount ? lastCount.at : '';
-    const inSince = drops.filter(d => d.at > since).reduce((a, d) => a + (sf.checked[d.id] ? sf.checked[d.id].amt : d.amt), 0), // what was really in the envelope
+    const inSince = drops
+        .filter(d => d.at > since)
+        .reduce((a, d) => a + (sf.checked[d.id] ? sf.checked[d.id].amt : d.amt), 0), // what was really in the envelope
       outSince = sf.log
         .filter(e => e.at > since && (e.k === 'deposit' || e.k === 'out'))
         .reduce((a, e) => a + e.amt, 0);
@@ -2413,9 +2421,11 @@
           'At ' +
             new Date(done.closeAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) +
             ': ' +
-            (Math.abs(done.diff || 0) < 0.005
-              ? 'balanced'
-              : money(Math.abs(done.diff)) + (done.diff > 0 ? ' over' : ' short')) +
+            (!known(done)
+              ? WITH_MGR
+              : Math.abs(done.diff) < 0.005
+                ? 'balanced'
+                : money(Math.abs(done.diff)) + (done.diff > 0 ? ' over' : ' short')) +
             (done.outNote ? ', note sent' : '') +
             '. ' +
             (done.toSafe > 0
@@ -2504,11 +2514,13 @@
     A.save();
   }
   const offChip = (x, allow) =>
-    h(
-      'span',
-      { class: 'chip ' + (Math.abs(x.diff) < 0.005 ? 'calm' : Math.abs(x.diff) > allow ? 'red' : 'amber') },
-      Math.abs(x.diff) < 0.005 ? 'Balanced' : money(Math.abs(x.diff)) + (x.diff > 0 ? ' over' : ' short'),
-    );
+    !known(x)
+      ? h('span', { class: 'chip grey' }, 'Result is with the manager')
+      : h(
+          'span',
+          { class: 'chip ' + (Math.abs(x.diff) < 0.005 ? 'calm' : Math.abs(x.diff) > allow ? 'red' : 'amber') },
+          Math.abs(x.diff) < 0.005 ? 'Balanced' : money(Math.abs(x.diff)) + (x.diff > 0 ? ' over' : ' short'),
+        );
   // Wave 5 (zv292, council r123): a typed $21,250.00 for $212.50 went in with no question. A typed count more than 10
   // times what was expected asks once, in the form: "Did you mean $212.50?" Returns true when it asked.
   function askOdd(form, amt, v, want, go) {
@@ -2842,9 +2854,10 @@
       h('option', { value: '' }, 'Everyone'),
       people.map(n => h('option', { value: n, selected: n === who || null }, n)),
     );
-    const known = lateList.filter(f => f.diff != null),
-      tot = list.reduce((a, x) => a + (x.diff || 0), 0) + known.reduce((a, f) => a + f.diff, 0),
-      offN = list.concat(known).filter(x => Math.abs(x.diff || 0) > st.allow).length,
+    const shown = list.filter(known),
+      knownLate = lateList.filter(f => f.diff != null),
+      tot = shown.reduce((a, x) => a + x.diff, 0) + knownLate.reduce((a, f) => a + f.diff, 0),
+      offN = shown.concat(knownLate).filter(x => Math.abs(x.diff || 0) > st.allow).length,
       n = list.length + lateList.length;
     v.append(
       h(
@@ -2862,19 +2875,19 @@
               h(
                 'b',
                 null,
-                !list.length && !known.length
+                !shown.length && !knownLate.length
                   ? 'unknown'
                   : Math.abs(tot) < 0.005
                     ? 'even'
                     : money(Math.abs(tot)) + (tot > 0 ? ' over' : ' short'),
               ),
-              !list.length && !known.length
+              !list.length && !knownLate.length
                 ? ' (no cash sales typed to compare)'
-                : known.length < lateList.length
+                : knownLate.length < lateList.length
                   ? ' (' +
-                    (lateList.length - known.length) +
+                    (lateList.length - knownLate.length) +
                     ' late count' +
-                    (lateList.length - known.length > 1 ? 's' : '') +
+                    (lateList.length - knownLate.length > 1 ? 's' : '') +
                     ' not known)'
                   : '',
               offN ? ' · ' + offN + ' past the ' + money(st.allow) + ' limit' : '',
@@ -2924,16 +2937,18 @@
           h(
             'span',
             { class: 'small' },
-            'Counted in ' +
-              money(x.inTotal) +
-              ' (by ' +
-              x.who +
-              ') · counted out ' +
-              money(x.outTotal) +
-              ' (by ' +
-              (x.closedBy || x.who) +
-              ') · should be ' +
-              money(x.expected),
+            !known(x)
+              ? 'The numbers are with the manager.'
+              : 'Counted in ' +
+                  money(x.inTotal) +
+                  ' (by ' +
+                  x.who +
+                  ') · counted out ' +
+                  money(x.outTotal) +
+                  ' (by ' +
+                  (x.closedBy || x.who) +
+                  ') · should be ' +
+                  money(x.expected),
           ),
           [
             x.inNote && 'Count-in note: ' + x.inNote,

@@ -223,6 +223,7 @@
     whois:['Find anyone from the one thing you remember, so a regular never has to explain themselves twice.', 'regulars'],
     regular:['Everything one customer is waiting for, likes and owes, so you can tell them before they ask.', 'regulars'],
     rewards:['Points give regulars a reason to come back to you instead of clicking buy.', 'regulars'],
+    cardcheck:['One quick check means points land on the right person\'s card, and nobody can collect on someone else\'s phone number.', 'regulars'],
     phone:['Orders by phone get taken even when everyone is busy, and the deposit comes first.', 'regulars'],
     events:['Events are why people come in person. Logging them builds your impact report.', 'community'],
     impact:['Proof that the store matters to the town, for grants, the city and the paper.', 'community'],

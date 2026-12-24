@@ -180,13 +180,18 @@
     const f = h('form', { class: 'card grid' }, h('p', { class: 'small muted' }, why));
     // Wave 4 (zv284): the first box typed came back empty after a redraw. What is typed is kept on this device until
     // Pass it on, and put back when the page draws again.
-    const dk = 'ss-handoff-draft:' + S().site;
+    // Dec 24: one draft per person. On the store tablet the next person saw the last one's half note. With nobody tapped in
+    // there is no telling whose it is, so nothing is kept.
+    const old = 'ss-handoff-draft:' + S().site,
+      dk = A.sharedTablet() && !A.whoNow() ? null : old + ':' + who();
     let draft = {};
     try {
-      draft = JSON.parse(localStorage.getItem(dk) || '{}') || {};
+      localStorage.removeItem(old); // from before, when everyone shared one
+      draft = (dk && JSON.parse(localStorage.getItem(dk) || '{}')) || {};
     } catch (e) {}
     if (!(Date.now() - (draft._at || 0) < 12 * 36e5)) draft = {}; // a half note from an earlier day is not put back
     const keep = () => {
+      if (!dk) return;
       const d = {};
       f.querySelectorAll('textarea').forEach(t => t.value.trim() && (d[t.name] = t.value));
       try {

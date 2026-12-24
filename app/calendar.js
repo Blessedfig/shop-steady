@@ -178,6 +178,11 @@
         }),
       ),
       h(
+        'p',
+        { class: 'small muted' },
+        'Everyone on the team sees the calendar, notes too. Keep a private talk (pay, HR, one on one) out of it and write it in Meeting notes.',
+      ),
+      h(
         'label',
         { class: 'checkrow' },
         h('input', { type: 'checkbox', name: 'promote', checked: !!x.promote }),

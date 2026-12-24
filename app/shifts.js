@@ -73,12 +73,19 @@
     return null;
   }
   const tapIn = (p, lvl) => { S().kioskWho = {n:p.n, id:p.id, at:Date.now(), since:Date.now()}; if (lvl !== undefined) S().kioskWho.lvl = lvl; };
-  async function findByPin(pin){ // {p, lvl} or {msg}
+  // pick: the person whose name was tapped first. The database then counts wrong PINs against that name, so one person's
+  // typing (or someone guessing) doesn't lock the clock for everybody. An older database has only the check without a name.
+  async function askPin(pin, pick){
+    if (pick){ const r = await A.sb.rpc('check_pin', {p_site:S().site, p_pin:pin, p_person:pick.id});
+      if (!r.error || !(r.error.code === 'PGRST202' || /could not find the function|schema cache/i.test(r.error.message || ''))) return r; }
+    return A.sb.rpc('check_pin', {p_site:S().site, p_pin:pin});
+  }
+  async function findByPin(pin, pick){ // {p, lvl} or {msg}
     if (!onServer()){ const hsh = await hashPin(S().site, pin), p = team().find(x => x.pinHash === hsh && !over(x)); return p ? {p} : {msg:'That PIN did not match. Try again.'}; }
-    let r; try { r = await A.sb.rpc('check_pin', {p_site:S().site, p_pin:pin}); } catch(e){ r = {error:e}; }
+    let r; try { r = await askPin(pin, pick); } catch(e){ r = {error:e}; }
     if (r.error) return {msg:'Could not check the PIN. The store tablet needs internet.'};
     const d = r.data || {};
-    if (d.locked) return {msg:'Too many wrong PINs. Try again in '+Math.ceil(d.locked/60)+' min, or a manager can unlock it on the Team screen.'};
+    if (d.locked) return {msg:'Too many wrong PINs'+(pick ? ' for '+pick.n.replace(' (sample)','').split(' ')[0] : '')+'. Try again in '+Math.ceil(d.locked/60)+' min, or a manager can unlock it on the Team screen.'};
     const p = d.id && team().find(x => x.id === d.id && !over(x));
     return p ? {p, lvl:await serverLevel(p.id)} : {msg:'That PIN did not match.'+(d.left && d.left < 3 ? ' '+d.left+' tries left before a short lockout.' : ' Try again.')};
   }
@@ -165,7 +172,7 @@
   // The signed-in person's own name on the team list (linked on the Team screen), else the sample person for this level.
   // Wave 6 (zv293): on a shared device, the person tapped in on "Who's working?" (their name and PIN).
   const activeP = () => { if (!sharedDevice()) return null; const k = A.whoNow(); return k ? team().find(x => x.id === k.id) || person(k.n) || null : null; };
-  const meName = () => { const a = activeP(); if (a) return a.n; const me = A.myRole && A.myPay && team().find(p => p.id === A.myPay.id); return me ? me.n : whoAmI(); };
+  const meName = () => { const a = activeP(); if (a) return a.n; if (A.myRole && sharedDevice()) return A.me(); /* nobody tapped in: not the login's name */ const me = A.myRole && A.myPay && team().find(p => p.id === A.myPay.id); return me ? me.n : whoAmI(); };
   // Wave 4 (zv286): previewing a lower level ("View as") shows a sample person's shift: say it's an example, not yours.
   const exampleShift = () => !!(A.previewFrom && A.previewFrom() && !(A.myRole && A.myPay && team().some(p => p.id === A.myPay.id)));
   const shiftLabel = () => exampleShift() ? 'Example: a '+String(A.tierName(S().tier)).toLowerCase()+' person\'s shift: ' : null;
@@ -1009,7 +1016,7 @@
         if (L.trouble && A.showInviteTrouble) A.showInviteTrouble(L.trouble.email, L.trouble.name); });
       v.append(f);
       if (onServer()) v.append(h('div',{class:'card'}, h('h2',null,'Store tablet locked?'),
-        h('p',{class:'small muted'},'After 5 wrong PINs the tablet waits a few minutes, longer each time. PINs are checked by the server and nobody can read them, not even you.'),
+        h('p',{class:'small muted'},'After 5 wrong PINs for one name, that name waits a few minutes, longer each time. Everyone else can still tap in. After 15 in all, or 5 typed with no name picked, the whole tablet waits. PINs are checked by the server and nobody can read them, not even you.'),
         h('button',{class:'btn quiet sm',type:'button',onclick:async()=>{ const r = await A.sb.rpc('clear_pin_locks'); toast(r.error ? r.error.message : 'Unlocked'); }},'Unlock PIN entry')));
     });
   }
@@ -1291,7 +1298,7 @@
         // schedule first), then Someone else. Tap your name, then your PIN; the pad below takes any PIN too.
         let pick = null;
         const pad = pinPad(async pin => {
-          const {p, msg, lvl} = await findByPin(pin);
+          const {p, msg, lvl} = await findByPin(pin, pick);
           if (!p) return toast(msg);
           if (pick && p.id !== pick.id) return toast('That PIN is not '+pick.n.replace(' (sample)','').split(' ')[0]+'\'s. Try again.');
           tapIn(p, lvl); A.save(); A.route();

@@ -167,7 +167,7 @@
   function drawerStats(p) {
     const t = S().till; if (!t || !t.sites) return null;
     const st = t.sites[S().site] || {}, allow = st.allow == null ? 5 : st.allow;
-    const mine = (st.sessions || []).filter(x => x.closeAt && A.samePerson(x.who, p.who) && x.closeAt.slice(0, 10) >= p.start);
+    const mine = (st.sessions || []).filter(x => x.closeAt && x.diff != null /* a count this login may not see is no pass and no fail */ && A.samePerson(x.who, p.who) && x.closeAt.slice(0, 10) >= p.start);
     // Round 35 (zv174, council r75): an honest over or short count with a note written is a pass (the training says to
     // record it honestly; scoring it a fail teaches people to fudge).
     // Council r75: a real reason (15+ characters), and only up to 4x the limit; shown apart from "within", never merged.
@@ -334,7 +334,7 @@
       h('div', { class: 'row' }, h('button', { class: 'btn sm', type: 'button', onclick: () => save(true) }, 'Passed'), h('button', { class: 'btn quiet sm', type: 'button', onclick: () => save(false) }, 'Not yet')));
   }
   function soloCard(p) {
-    const w = wk(p), s = w.solo || {}, dr = drawerStats(p), lastDiff = dr && dr.n ? (() => { const t = S().till.sites[S().site].sessions.filter(x => x.closeAt && A.samePerson(x.who, p.who)); return t[t.length - 1].diff; })() : null;
+    const w = wk(p), s = w.solo || {}, dr = drawerStats(p), lastDiff = dr && dr.n ? (() => { const t = S().till.sites[S().site].sessions.filter(x => x.closeAt && x.diff != null && A.samePerson(x.who, p.who)); return t[t.length - 1].diff; })() : null;
     const callsToday = w.asks.filter(a => a.day === DAYS.length - 1).length;
     const calls = h('input', { type: 'number', min: '0', value: String(s.calls != null ? s.calls : callsToday) });
     const diff = h('input', { type: 'number', step: '0.01', value: s.diff != null ? String(s.diff) : lastDiff != null ? String(lastDiff) : '' });

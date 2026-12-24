@@ -7559,6 +7559,8 @@ create policy "social photos: owner lists" on storage.objects for select to auth
 --                       nobody can guess, unlock and guess again. The owner can unlock their own login 3 times a day, and
 --                       its next lock is still a longer one.
 --   check_pin_level() : what level the server says a person on the team list has, for the shared tablet.
+--   check_pin()       : with a name tapped first (the tablet's normal way in), wrong PINs lock that name only, not everyone.
+--                       The tablet as a whole still stops after 15 of them. A PIN typed with no name counts as before.
 --   pins_who()        : who has a PIN, for any team member (ids only), so the tablet can show the names.
 
 
@@ -7594,6 +7596,9 @@ create table if not exists public.desk_pin_sets (
   n     int not null default 0,
   since timestamptz not null default now()
 );
+-- Misses are counted per login (who = the email, as before), and since Dec 24 also per tapped name on that login and for all
+-- names on it together. Those two kinds of row say which login they belong to here; on the older rows it is null.
+alter table public.desk_pin_fails add column if not exists login text;
 alter table public.desk_pin_sets enable row level security;
 revoke all on public.desk_pin_sets from anon, authenticated;
 
@@ -7655,6 +7660,89 @@ end $$;
 revoke all on function public.set_pin(text, text, text) from public, anon;
 grant execute on function public.set_pin(text, text, text) to authenticated;
 
+-- One more miss on a counter. every: how many misses between locks. Each lock is twice as long as the one before (5, 10, 20...
+-- minutes, up to a day), and the count starts over a day after its first miss. Returns the seconds it is locked for, or 0.
+create or replace function public.pin_miss(p_who text, p_login text, p_every int) returns int
+language plpgsql security definer set search_path = public as $$
+declare f public.desk_pin_fails;
+begin
+  insert into public.desk_pin_fails as x (who, login, fails, since) values (p_who, p_login, 1, now())
+  on conflict (who) do update set
+    fails = case when x.since < now() - interval '24 hours' then 1 else x.fails + 1 end,
+    since = case when x.since < now() - interval '24 hours' then now() else x.since end
+  returning * into f;
+  if f.fails % p_every <> 0 then return 0; end if;
+  update public.desk_pin_fails set locked_until = now() + least(interval '24 hours', interval '5 minutes' * power(2, least(f.fails / p_every - 1, 12)))
+   where who = p_who returning * into f;
+  return ceil(extract(epoch from f.locked_until - now()));
+end $$;
+revoke all on function public.pin_miss(text, text, int) from public, anon, authenticated;
+
+-- Seconds left on a lock, or 0.
+create or replace function public.pin_wait(p_who text[]) returns int
+language sql stable security definer set search_path = public as $$
+  select coalesce(ceil(extract(epoch from max(locked_until) - now())), 0)::int from public.desk_pin_fails where who = any(p_who) and locked_until > now() $$;
+revoke all on function public.pin_wait(text[]) from public, anon, authenticated;
+
+-- A PIN with no name tapped: which person has it? {id} on a match, {id:null} on a miss, {locked:seconds} when locked.
+-- Nobody can say whose misses these are, so 5 of them make the whole login wait, as before.
+create or replace function public.check_pin(p_site text, p_pin text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare me text := lower(coalesce(auth.jwt() ->> 'email', '')); hit public.desk_pins; w int; n int;
+begin
+  if not public.is_desk_member() then raise exception 'not-member'; end if;
+  perform pg_advisory_xact_lock(hashtext('desk-pin:' || me)); -- one guess at a time: many sent at once can't slip in before the lock
+  w := public.pin_wait(array[me, me || ' names']);
+  if w > 0 then return jsonb_build_object('locked', w); end if;
+  if coalesce(p_pin, '') ~ '^\d{4,6}$' then
+    select * into hit from public.desk_pins d where d.site = p_site and public.pin_matches(d.pin_hash, d.legacy, d.site, p_pin) limit 1;
+  end if;
+  if hit.person_id is not null then
+    -- a right PIN does not wipe earlier misses: otherwise someone could mix in their own PIN and keep guessing
+    if hit.legacy then
+      update public.desk_pins set pin_hash = crypt(p_pin, gen_salt('bf', 8)), legacy = false, updated_at = now()
+      where site = hit.site and person_id = hit.person_id;
+    end if;
+    return jsonb_build_object('id', hit.person_id);
+  end if;
+  w := public.pin_miss(me, null, 5);
+  if w > 0 then return jsonb_build_object('id', null, 'locked', w); end if;
+  select fails into n from public.desk_pin_fails where who = me;
+  return jsonb_build_object('id', null, 'left', 5 - n % 5);
+end $$;
+revoke all on function public.check_pin(text, text) from public, anon;
+grant execute on function public.check_pin(text, text) to authenticated;
+
+-- A PIN after a name was tapped: is it this person's? Same answers, and someone else's PIN is just a miss. 5 misses lock this
+-- name on this login; everyone else taps in as usual. 15 misses over all names make the whole login wait. So a guesser gets
+-- about 40 tries a day at one name and about 105 at all of them, out of 10,000 PINs.
+create or replace function public.check_pin(p_site text, p_pin text, p_person text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare me text := lower(coalesce(auth.jwt() ->> 'email', '')); whole text := me || ' names'; mine text := me || ' ' || p_site || ' ' || p_person;
+        d public.desk_pins; w int; w2 int; n int;
+begin
+  if not public.is_desk_member() then raise exception 'not-member'; end if;
+  perform pg_advisory_xact_lock(hashtext('desk-pin:' || me));
+  select * into d from public.desk_pins x where x.site = p_site and x.person_id = p_person;
+  if d.person_id is null then return public.check_pin(p_site, p_pin); end if; -- a name with no PIN: nothing to count on
+  w := public.pin_wait(array[me, whole, mine]);
+  if w > 0 then return jsonb_build_object('locked', w); end if;
+  if coalesce(p_pin, '') ~ '^\d{4,6}$' and public.pin_matches(d.pin_hash, d.legacy, d.site, p_pin) then
+    if d.legacy then update public.desk_pins set pin_hash = crypt(p_pin, gen_salt('bf', 8)), legacy = false, updated_at = now() where site = d.site and person_id = d.person_id; end if;
+    -- the right PIN for this name: the misses on it were their own typing, so they stop counting. A guesser who knows only
+    -- their own PIN can wipe only the misses on their own name, which were no guesses at anyone.
+    delete from public.desk_pin_fails where who = mine and since > now() - interval '24 hours' returning fails into n;
+    update public.desk_pin_fails set fails = greatest(0, fails - coalesce(n, 0)) where who = whole;
+    return jsonb_build_object('id', d.person_id);
+  end if;
+  w := public.pin_miss(mine, me, 5); w2 := public.pin_miss(whole, me, 15);
+  if greatest(w, w2) > 0 then return jsonb_build_object('id', null, 'locked', greatest(w, w2)); end if;
+  select fails into n from public.desk_pin_fails where who = mine;
+  return jsonb_build_object('id', null, 'left', 5 - n % 5);
+end $$;
+revoke all on function public.check_pin(text, text, text) from public, anon;
+grant execute on function public.check_pin(text, text, text) to authenticated;
+
 -- unlock after too many wrong PINs. Returns how many logins it unlocked.
 create or replace function public.clear_pin_locks() returns int
 language plpgsql security definer set search_path = public as $$
@@ -7665,11 +7753,11 @@ begin
   update public.desk_pin_fails f set locked_until = null, clears = ok.used + 1,
          clears_since = case when ok.used = 0 then now() else f.clears_since end,
          -- someone else's misses start over; your own keep counting, so the next lock is longer
-         fails = case when f.who = me then f.fails else 0 end
-    from ok where ok.who = f.who and (f.locked_until > now() or (f.fails > 0 and f.who <> me))
-      and (case when f.who = me then own and ok.used < 3 else own or ok.used < 3 end);
+         fails = case when coalesce(f.login, f.who) = me then f.fails else 0 end
+    from ok where ok.who = f.who and (f.locked_until > now() or (f.fails > 0 and coalesce(f.login, f.who) <> me))
+      and (case when coalesce(f.login, f.who) = me then own and ok.used < 3 else own or ok.used < 3 end);
   get diagnostics n = row_count;
-  if n = 0 and exists (select 1 from public.desk_pin_fails where who = me and locked_until > now()) then
+  if n = 0 and exists (select 1 from public.desk_pin_fails where coalesce(login, who) = me and locked_until > now()) then
     raise exception 'You can''t unlock your own login. Wait a few minutes, or ask % to do it.', case when own then 'a store manager' else 'the owner or another manager' end; end if;
   if n = 0 and exists (select 1 from public.desk_pin_fails where locked_until > now()) then
     raise exception 'It was already unlocked 3 times today. Wait a few minutes, or ask the owner.'; end if;
