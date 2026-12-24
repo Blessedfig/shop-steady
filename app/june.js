@@ -41,6 +41,7 @@
   // ---------- what June knows ----------
   const STOP = new Set('a an the to of and or for in on at is are do does did i me my we our you your it this that how what when where who why can could should would will with be am was get got have has there here about from up out please just any some need want know tell'.split(' '));
   const words = s => String(s || '').toLowerCase().replace(/[^a-z0-9' ]/g,' ').split(/\s+/).map(w => w.replace(/'s$/,'').replace(/s$/,'')).filter(w => w.length > 2 && !STOP.has(w));
+  const wordsOf = words; // answer() has its own "words" (a count)
   function corpus(){
     const out = [], VI = A.VIEWS;
     const add = (t, body, href, label, lesson) => out.push({t, body:body || '', href, label, lesson, w:new Set(words(t+' '+(body||''))), tw:new Set(words(t))});
@@ -124,6 +125,29 @@
       const n = A.handoffNotes ? A.handoffNotes()[0] : null;
       return {t:n ? 'The newest note is from '+n.by+', '+A.fmtTime(n.at)+'. A new note also shows at the top of Today until you tap Got it.'
         : 'No notes yet. When someone leaves one, it shows at the top of Today until you tap Got it.', acts:[['🔁 Read or leave a note','#/handoff']]}; }
+    // Wave 6 (zv302 #2, council r124 B12): "time fix" and "what did staff ask" mean Asked of you (a manager's list).
+    if (/\btime[- ]?fix(es)?\b|\b(staff|team|clerks?|employees?|someone|anyone|anybody|people)\b[^?.!]{0,20}\b(asked|ask|sent|requests?|questions?)\b|\basked (of )?(me|you)\b|\b(fix|change)(es)? (to|in|on) (their|his|her|the) (hours|times?|punch\w*|clock\w*)\b/.test(s)){
+      if (A.askedOpen && A.RANK[S().tier] >= A.RANK.manager){ const n = A.askedOpen().length;
+        return {t:'✋ Asked of you: '+n+' waiting.\nStaff questions and time fixes land there, at the top of Today. '+(n ? 'Reply to each, or tap Done.' : 'Nothing is waiting right now.'), acts:[['✋ Asked of you','#/asked']]}; }
+      if (/\btime[- ]?fix|\bclock/.test(s) && A.viewOn('needowner')) return {t:'Forgot to clock in or out? Open I need the owner and tap "Ask the owner to fix my start time". The owner fixes it; you never change punches yourself.', acts:[['I need the owner','#/needowner']]}; }
+    // Wave 6 (zv295 #2, council r124 B13): "what is my pay" goes to the person's own pay, never to a money guide.
+    if (/\bmy (pay|paycheck|pay ?check|wages?|hours|check|pay ?stub|pay rate)\b|\bhow much (do|did|will|have) i (get paid|make|made|earn|earned)\b|\bwhen (do|will) i get paid\b/.test(s) && !/\b(sales tax|bills?)\b/.test(s)){
+      const t = S().tier;
+      if (t === 'owner') return {t:'Your own pay as the owner is on Owner pay. I won\'t guess a number.', acts:A.viewOn('ownerpay') ? [['Owner pay','#/ownerpay']] : []};
+      if (A.RANK[t] >= A.RANK.manager) return {t:'Your hours and pay this week are on Timesheets, on your own line. I won\'t guess a number.', acts:A.viewOn('timesheets') ? [['⏱️ Timesheets','#/timesheets']] : []};
+      return {t:'Your hours and pay this week are on Schedule, at the bottom: "Your hours and pay". Only you, managers and the owner see it. Pay day or your rate: ask the owner.', acts:[['📅 Your hours and pay','#/schedule']].concat(A.viewOn('needowner') ? [['I need the owner','#/needowner']] : [])}; }
+    // Wave 6 (zv303 #5, council r124 B13): "how much sales tax do I owe" never gets "not sure". It names the screen with
+    // the app's own total (Tax year), and says the due date comes from the state. No number is said here: a figure from
+    // typed days only could be short when sales also come from the register (council r124: never guess on money).
+    if (/\bsales tax\b/.test(s) && /\b(owe|owed|due|pay|file|how much|when)\b/.test(s)){
+      if (!A.viewOn('books')) return {t:'Sales tax is the owner\'s job. I won\'t guess a number.', acts:A.viewOn('needowner') ? [['I need the owner','#/needowner']] : []};
+      return {t:'Tax year and Tax summary show the sales tax collected this year. That is the state\'s money, not yours: keep it aside.\n'
+        +'What you owe for each period, and when it is due, is on your state sales tax account (the filing schedule the state gave you). I won\'t guess it.', acts:[['🧮 Tax year','#/books']].concat(A.viewOn('taxsum') ? [['📒 Tax summary','#/taxsum']] : [])}; }
+    // Wave 6 (zv298 #3): a return with no receipt gets the short rule right here, and a button with "No receipt" picked.
+    if (A.noReceipt && A.viewOn('away') && /\b(no|without( a| the)?|lost( the| their| her| his)?|forgot( the| their| her| his)?|didn'?t keep( the)?) receipts?\b/.test(s) && !/\b(we|you|the store|store) (buy|trade)\b/.test(s)){
+      const r = A.noReceipt();
+      return {t:'↩️ A return with no receipt\n'+r.rule+(r.starter ? ' ('+A.STARTER_SAY.replace(/^It's /, 'This is ')+')' : '')+'\n'+r.steps.map((x, k) => (k + 1)+'. '+x).join('\n'),
+        acts:[['Open it with "No receipt" picked', r.go]].concat(A.viewOn('needowner') ? [['I need the owner','#/needowner']] : [])}; }
     if (A.VIEWS.rules && A.viewOn('rules') && (/\b(change|edit|write|add|update|set|make|fix|remove|delete)\b[^?.!]{0,30}\b(rules?|polic(y|ies))\b/.test(s) || /\b(store|shop) rules?\b|\b(where|find|see|read|list)\b[^?.!]{0,20}\brules\b/.test(s))){
       const mgr = A.RANK[S().tier] >= A.RANK.manager;
       return {t:mgr ? 'Store rules has every rule with its why.\n1. To change one, tap Edit under it.\n2. To add one, use Write your own rule at the bottom.'
@@ -142,11 +166,19 @@
       // manager), or to asking the owner, with the topic filled in (staff).
       const ownRule = sit => { const st = (window.SSReferee.SITUATIONS || []).find(x => x[0] === sit.id), key = st && (st[4] || st[0]);
         if (A.RANK[S().tier] >= A.RANK.manager) return A.viewOn('rules') ? [['✍️ Write the store\'s own rule','#/rules/'+key]] : [];
-        return A.needOwnerDraft ? [['Ask the owner', () => A.needOwnerDraft('What is our store rule for "'+sit.t+'"?', true)]] : []; };
+        return A.needOwnerDraft ? [askOwnerAct(sit)] : []; };
+      // Wave 6 (zv298 #1, #4): a question about one customer's card asks for the facts, not the store's rule. When the
+      // question itself says "ask the owner" (or the owner's name), Ask the owner leads.
+      const DRAFT = {giftcard:'A customer is asking what\'s left on their gift card: name / last 4 / amount / when bought'};
+      const askOwnerAct = sit => ['Ask the owner', () => A.needOwnerDraft(DRAFT[sit.id] || 'What is our store rule for "'+sit.t+'"?', true)];
+      const bossNames = (A.teamNow ? A.teamNow() : []).filter(p => p.tier === 'owner').map(p => String(p.n || '').split(' ')[0].toLowerCase()).filter(n => /^[a-z]{2,}$/.test(n));
+      const wantsOwner = new RegExp('\\b(ask|text|call|tell|check with|message)\\b[^?.!]{0,12}\\b(owner|boss'+bossNames.map(n => '|'+n).join('')+')\\b').test(s);
+      const leadOwner = (r, sit) => { if (!r || !wantsOwner || !A.needOwnerDraft) return r;
+        return Object.assign({}, r, {acts:[askOwnerAct(sit)].concat(r.acts.filter(a => a[0] !== 'Ask the owner'))}); };
       const ruleReply = sit => { const r = sit && A.situationRule(sit.id); if (!r) return null; const st = A.splitSteps(r.t);
         return {t:sit.ic+' '+sit.t+(r.starter ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+(st.steps.length ? (st.intro ? st.intro.replace(/:$/, '')+':\n' : '')+st.steps.map((x, k) => (k + 1)+'. '+x).join('\n') : r.t),
           acts:[['Open the full answer','#/away/'+sit.id]].concat(r.starter ? ownRule(sit) : [])}; };
-      const rr = sure && ruleReply(top);
+      const rr = sure && leadOwner(ruleReply(top), top);
       if (rr) return rr;
       // Round 19 (zv109): the app's own how-to answers (card reader down, big bill...) beat a loose situation guess.
       // One that points at a store rule is shown the same way as above, starter mark included (council r28).
@@ -161,8 +193,12 @@
         // Only everyday words matched a situation ("small" in "grow or stay small"): the handbook answers instead.
         if (!(top.strong >= 1) && hits.length) return {t:hits.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:hits};
         // Wave 5 (council r123 B12): a weak guess is never the answer. Say "not sure" and link the closest screens first.
+        // Wave 6 (zv298 #2, council r124 B13): I need the owner comes first, and guides that share no real word with the
+        // question (damaged shipment, keep in stock) are left out, so the way to the owner stays on the screen.
         const close = screenHits(q).concat(all.filter(fits).map(x => [x.ic+' '+x.t, '#/away/'+x.id])).slice(0, 3);
-        return {t:'Not sure. I don\'t want to guess.'+(close.length ? ' Closest screens:' : ' The owner can answer it.'), acts:close.length ? close : [['I need the owner','#/needowner']], list:hits}; }
+        const need = A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : [];
+        const COMMON = new Set('keep track find make take give need want know tell show help work much many like time today thing'.split(' ')), qw = wordsOf(q).filter(w => w.length > 3 && !COMMON.has(w)), rel = hits.filter(x => wordsOf(x.t).some(w => qw.includes(w)));
+        return {t:'Not sure. I don\'t want to guess.'+(need.length ? ' The owner can answer it.' : '')+(close.length ? ' Closest screens:' : ''), acts:need.concat(close).slice(0, 4), list:rel}; }
     }
     if (/\b(broke|broken|leak|alarm|lock|power|internet|wifi|wi-fi|flood|emergency)\b/.test(s)) return brokenReply(q);
     if (/^a customer (is asking|wants)/.test(s)) return customerReply();

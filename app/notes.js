@@ -337,7 +337,10 @@
     v.append(f);
 
     const me = A.me();
+    // Wave 6 (council r124 B12): a note to the owner (handoff.js) is for the owner and its author only. It shows on
+    // Note for next shift and in the owner's Inbox, never here.
     let list = [...N(), ...(canStaff() ? SN() : [])]
+      .filter(x => x.kind !== 'owner')
       .filter(x => x.site === S().site && (PRIVATE.includes(x.kind) ? canStaff() : isMgr() || x.by === me))
       .sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const filt = h('input', { type: 'search', 'aria-label': 'Search notes', placeholder: 'Search notes or a name' });

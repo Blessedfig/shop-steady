@@ -10,3 +10,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 - Drawer counts: "Correct a count" is now "Correct this count" (also on late counts).
 - Settings: new Store rules tile (Store rules is still under Today too).
 - Money home: new This month / Last month switch.
+
+## Dec 24 (wave 6)
+- Asked of you (managers and owner): the "nothing waiting" line moved from inside "More on Today" to near the top of Today, and now reads "Asked of you: 0 waiting".
