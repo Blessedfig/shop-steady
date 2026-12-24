@@ -2134,7 +2134,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
   }
   function custFor(x) {
     const list = customers();
-    let c = list.find(y => norm(y.n) === norm(x.cust));
+    let c = A.custMatch(list, x.cust, x.contact);
     if (!c && A.peopleData) {
       c = {
         id: uid(),
@@ -2144,7 +2144,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
         bday: '',
         likes: '',
         consent: false,
-        notes: '',
+        notes: A.custTwinNote(list, x.cust),
         orders: [],
         since: today(),
       };
@@ -2695,7 +2695,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
       if (!rows.length) return toast('No books found in that sheet');
       const have = new Set(
         Q()
-          .filter(x => !x.gone)
+          .filter(x => !x.gone && !x.placed) // already ordered is not "already here": a new sheet may want it again
           .map(x => (x.isbn || x.title) + '|' + (x.forWho || '') + '|' + (x.src || '')),
       );
       let n = 0;
@@ -6052,7 +6052,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
                 class: 'btn ghost sm',
                 type: 'button',
                 onclick: () => {
-                  x.status = 'declined';
+                  A.closeWant(x, 'declined', 'they changed their mind');
+                  if (x.owe) toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
                   x.why = x.why || 'other';
                   x.doneBy = A.me();
                   x.doneAt = today();
@@ -6068,7 +6069,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
                 class: 'btn ghost sm',
                 type: 'button',
                 onclick: () => {
-                  x.status = 'skip';
+                  A.closeWant(x, 'skip', 'we did not order it');
+                  if (x.owe) toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
                   x.doneBy = A.me();
                   x.doneAt = today();
                   A.save();
