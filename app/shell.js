@@ -203,7 +203,10 @@
   }
   // A module starts on when the location's business type lists it (or lists no modules at all); the owner can change it.
   // A kind's `hide` list (biztypes-data.js) starts those tools off, e.g. ISBN search for a café; the owner can still turn them on.
-  const modState = m => ((S.mods[S.site]||{})[m]) || {on:(!btype().modules || btype().modules.includes(m)) && !(btype().hide || []).includes(m), tiers:(D.MODULES[m]||{}).tiers || D.TIERS.map(t=>t.id)};
+  // Wave 8: a rental tool hidden for the kind stays on once this location has a unit or a stay in (D.BIZ.NO_RENT).
+  const hasRent = () => { const u = (S.upkeep || {})[S.site] || {}, st = (S.stays || {})[S.site] || {}; return !!((u.units || []).length || (st.inc || []).length); };
+  const kindHides = m => (btype().hide || []).includes(m) && !(D.BIZ && (D.BIZ.NO_RENT || []).includes(m) && hasRent());
+  const modState = m => ((S.mods[S.site]||{})[m]) || {on:(!btype().modules || btype().modules.includes(m)) && !kindHides(m), tiers:(D.MODULES[m]||{}).tiers || D.TIERS.map(t=>t.id)};
   // The kind's words: word('things') is "books" in a bookstore and "cleanings" for a cleaning business.
   const WORDS = {thing:'item', things:'items', place:'store', ready:'your order is ready', job:'order'};
   const word = k => (btype().words || {})[k] || WORDS[k] || k;
@@ -236,7 +239,9 @@
     if (w.who !== 'customer') s = s.replace(/\bcustomers\b/g, w.whos).replace(/\bcustomer\b/g, w.who).replace(/\bCustomers\b/g, w.Who + 's').replace(/\bCustomer\b/g, w.Who);
     return s.replace(/\ba book\b/g, w.a).replace(/\bbooks\b/g, w.things).replace(/\bbook\b/g, w.thing).replace(/\btitles\b/g, w.name+'s').replace(/\btitle\b/g, w.name); };
   // Screen names in the kind's words (titles in biztypes-data.js); the screen's own name comes back for other kinds.
-  const retitle = () => { const t = btype().titles || {}; for (const v in VIEWS){ const x = VIEWS[v]; if (x.t0 == null) x.t0 = x.t; x.t = t[v] || x.t0; } };
+  // Wave 8 (zv316): a book icon (Inventory, Keep in stock) reads as a box for any other kind.
+  const retitle = () => { const t = btype().titles || {}, book = words().isBook; for (const v in VIEWS){ const x = VIEWS[v]; if (x.t0 == null) x.t0 = x.t; x.t = t[v] || x.t0;
+    if (x.ic0 == null) x.ic0 = x.ic; x.ic = !book && x.ic0 === '📚' ? '📦' : x.ic0; } };
   // Painted icons (critique Dec 6) in the comic style, art/icons/<id>.webp, keyed by view or area id
   // (list: art/icons/icons.json). Used on the tabs, the area doors and the Front desk buttons, where a whole row
   // can be painted; screen grids keep emoji so one row never mixes the two. Anything without one keeps its emoji.
@@ -405,10 +410,11 @@
   function fillSwitchers(){ retitle();
     // The header names the store you're in, with the app's name small (bot playtests: "Downtown Stube" up top and
     // "Pine Street Books" on every page read as two different places).
-    // Not named yet: just the app's name, so nothing reads as the store's name (zv255).
+    // Not named yet: just the app's name, so nothing reads as the store's name (zv255). Wave 8 (zv316, zv318): under
+    // the store's name it says "app", so owners don't read it as someone else's store.
     const br = document.querySelector('header .brand'), sn = site() && site().named && site().name;
     if (br && !sn) br.replaceChildren(h('span',{class:'mark','aria-hidden':'true'}), 'Downtown Stube');
-    if (br && sn) br.replaceChildren(h('span',{class:'mark','aria-hidden':'true'}), h('span',{class:'brand-txt'}, h('span',{class:'brand-store'}, sn), h('span',{class:'brand-app'}, 'Downtown Stube')));
+    if (br && sn) br.replaceChildren(h('span',{class:'mark','aria-hidden':'true'}), h('span',{class:'brand-txt'}, h('span',{class:'brand-store'}, sn), h('span',{class:'brand-app'}, 'Downtown Stube app')));
     const ts = $('tierSel'), ss = $('siteSel'); ts.textContent = ''; ss.textContent = '';
     clampTier();
     D.TIERS.forEach(t => ts.append(h('option',{value:t.id,selected:t.id===S.tier,hidden:RANK[t.id] > myRank(),disabled:RANK[t.id] > myRank()},tierName(t.id))));

@@ -60,6 +60,8 @@
         h('p',{class:'small muted'},'This picks the words the app uses, today\'s checklist and which tools start switched on. You can change it later under Setup.'),
         h('h2',null,'Which state is it in?'), stPick, rateBox,
         h('p',{class:'small muted'},'For sales tax and tax dates.'),
+        // Wave 8 (zv317, zv318): say what "Starter version" means
+        h('p',{class:'small muted'}, h('b',null,'Starter version: '), 'the words, checklists and tools fit this kind. Its money numbers and deeper guides are still being written.'),
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => {
           const st = S().setup[here.id] = S().setup[here.id] || {};
           const code = stPick.value, r = rate.value.trim();
@@ -130,7 +132,7 @@
       card.append(h('h2',null,'🎉 Your '+A.word('place')+' is running'),
         A.easySetupLeft && A.easySetupLeft() ? h('p',null, h('b',null,'One tap more: '), 'store rules with the reasons, your hours, sales tax and what your team can decide alone. ', h('a',{class:'btn sm',href:'#/easysetup'},'Set it up for me')) : '',
         h('ol',{class:'qsnext'},
-          h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for '+(/^[aeiou]/i.test(A.btype().name || 's') ? 'an ' : 'a ')+(A.btype().name || 'shop').toLowerCase()+'. Change any checklist step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),
+          h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for '+(A.aKind ? A.aKind(here.type) : 'your '+A.word('place'))+'. Change any checklist step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),
           h('li',null, h('b',null,'Set up the store tablet. '), 'Open this link on it, sign in, and tap Store mode. Everyone clocks in there with their PIN. ',
             h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy(url, e.target)},'Copy the link')),
           h('li',null, h('b',null,'Tell your team about the link at the bottom of every screen. '), '"Something here confusing?" sends you a note, so you find out what to explain or fix.')),

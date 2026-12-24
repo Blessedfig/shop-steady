@@ -30,7 +30,7 @@
     // ---------- business ----------
     'business.name':        {g:'business', t:'Store name', kind:'text', see:'staff', linked:'#/setup', help:'The name customers know. Change it under Store setup.'},
     'business.type':        {g:'business', t:'Kind of business', kind:'text', see:'staff', linked:'#/setup', help:'Sets the role names and which parts of the app start on.'},
-    'business.store_type':  {g:'business', t:'Kind of store, in your words', kind:'text', see:'staff', help:'For example: Independent bookstore with manga and local history', say:['kind of store','store type']},
+    'business.store_type':  {g:'business', t:'Kind of store, in your words', kind:'text', see:'staff', help:'For example: Independent bookstore with manga and local history', helpAny:'For example: Fabric and quilting shop with classes', say:['kind of store','store type']},
     'business.year_started':{g:'business', t:'Year you started', kind:'number', see:'staff', min:1800, max:2100, say:['started in','opened in','year started']},
     'business.phone':       {g:'business', t:'Store phone', kind:'text', see:'staff', say:['phone','number is']},
     'business.website':     {g:'business', t:'Website', kind:'text', see:'staff', say:['website','site is']},
@@ -40,7 +40,7 @@
     'business.zip':         {g:'business', t:'ZIP', kind:'text', see:'staff', say:['zip']},
     'business.county':      {g:'business', t:'County', kind:'text', see:'staff', say:['county']},
     'business.downtown':    {g:'business', t:'Inside the downtown district?', kind:'choice', opts:YN, see:'staff', def:'unsure', say:['downtown']},
-    'business.legal':       {g:'business', t:'Legal name, EIN, seller\'s permit, SAN', kind:'text', see:'owner', linked:'#/bizinfo', secret:true, help:'Kept in Business details, owner only, for vendor forms.'},
+    'business.legal':       {g:'business', t:'Legal name, EIN, seller\'s permit, SAN', tAny:'Legal name, EIN, seller\'s permit', kind:'text', see:'owner', linked:'#/bizinfo', secret:true, help:'Kept in Business details, owner only, for vendor forms.'},
 
     // ---------- building ----------
     'building.ownership':   {g:'building', t:'Do you own or rent the building?', kind:'choice', opts:[['own','We own it'],['rent','We rent or lease it'],['unsure','Not sure']], see:'owner', def:'unsure', say:['own the building','rent the building','lease']},

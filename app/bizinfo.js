@@ -185,20 +185,24 @@
     GROUPS.forEach(([g, fields]) => {
       f.append(h('h2', null, g));
       const grid = h('div', { class: 'grid g2' });
-      fields.forEach(([k, t, help, attrs]) =>
-        grid.append(
-          h(
-            'label',
-            { class: 'f' },
-            t,
-            many && PER.includes(k) ? h('span', { class: 'chip grey small' }, 'this store') : null,
-            k === 'notes'
-              ? h('textarea', Object.assign({ name: k, rows: '3' }, attrs || {}), p[k] || '')
-              : h('input', Object.assign({ name: k, type: 'text', value: p[k] ?? '' }, attrs || {})),
-            helpOf(k, help) ? h('span', { class: 'small muted' }, helpOf(k, help)) : null,
+      // Wave 8 (zv317): the SAN is a book-trade number; other kinds see it only if one is already saved
+      const book = A.words().isBook;
+      fields
+        .filter(([k]) => k !== 'san' || book || p.san)
+        .forEach(([k, t, help, attrs]) =>
+          grid.append(
+            h(
+              'label',
+              { class: 'f' },
+              t,
+              many && PER.includes(k) ? h('span', { class: 'chip grey small' }, 'this store') : null,
+              k === 'notes'
+                ? h('textarea', Object.assign({ name: k, rows: '3' }, attrs || {}), p[k] || '')
+                : h('input', Object.assign({ name: k, type: 'text', value: p[k] ?? '' }, attrs || {})),
+              helpOf(k, help) ? h('span', { class: 'small muted' }, helpOf(k, help)) : null,
+            ),
           ),
-        ),
-      );
+        );
       f.append(grid);
       if (g === 'Address') {
         const ship = h(
@@ -232,9 +236,9 @@
         'div',
         { class: 'grid' },
         h('b', { class: 'small' }, 'Where to find these numbers'),
-        ...(ts.wi ? ['ein', 'permit', 's211', 'san'] : ['ein', 'san']).map(id =>
-          A.guide ? A.guide(id, 'Where to find it') : null,
-        ),
+        ...(ts.wi ? ['ein', 'permit', 's211', 'san'] : ['ein', 'san'])
+          .filter(id => id !== 'san' || A.words().isBook)
+          .map(id => (A.guide ? A.guide(id, 'Where to find it') : null)),
         ts.wi ? null : h('p', { class: 'small' }, "Seller's permit and resale certificate: " + ts.check),
       ),
       h(
