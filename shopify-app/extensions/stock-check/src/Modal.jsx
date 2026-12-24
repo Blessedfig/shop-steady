@@ -5,7 +5,7 @@
 import '@shopify/ui-extensions/preact';
 import { render } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { call, money, stockRows, hereWords, isbn13 } from '../../../shared/api.js';
+import { call, money, stockRows, hereWords, isbn13, onScan } from '../../../shared/api.js';
 
 export default async () => { render(<Modal />, document.body); };
 
@@ -40,8 +40,7 @@ function Modal() {
     catch (e) { selling.current = false; setErr('Couldn\'t add it. Scan it on the main screen instead.'); }
   }
   useEffect(() => {
-    const off = shopify.scanner && shopify.scanner.scannerData && shopify.scanner.scannerData.current.subscribe(d => { if (d && d.data){ setQ(String(d.data)); look(String(d.data)); } });
-    return () => { if (typeof off === 'function') off(); };
+    return onScan(shopify.scanner, code => { setQ(code); look(code); });
   }, []);
   return (
     <s-page heading="Stock check">

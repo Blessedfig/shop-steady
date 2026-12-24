@@ -55,6 +55,8 @@ export const WORDS = {
   'no-title': 'Say or type what they want first.',
   plan: 'Your Downtown Stube plan doesn\'t include this button. The owner can change the plan in Shopify admin > Apps > Downtown Stube.',
   'not-found': 'That order isn\'t on the list any more. Close this and open it again.',
+  'moved-on': 'Something newer happened to that order, so this can\'t be undone here. Fix it in the Downtown Stube app.',
+  'bad-code': 'That barcode didn\'t read right. Scan the one on the back cover again.',
   'bad-move': 'That step doesn\'t fit where this order is. Close this and open it again.',
 };
 
@@ -149,6 +151,79 @@ export const NEXT = {
   here: [['told', 'I told them'], ['picked', 'Picked up']],
   told: [['picked', 'Picked up']],
 };
+// What a tap did, for the undo line: "Dune for Heidi: picked up"
+const DID = { ordered: 'ordered', here: 'came in', told: 'told them', picked: 'picked up', paid: 'deposit paid' };
+export const didLine = m => m.title + (m.name ? ' for ' + m.name : '') + ': ' + (DID[m.to] || m.to);
+
+// ---------- Scan a book that came in ----------
+// POS can hand over the last scan from earlier the moment a screen starts listening (Shopify's scanner page says so);
+// that one is not a new scan, so it is skipped. Returns the function that stops listening.
+export function onScan(scanner, fn) {
+  const s = scanner && scanner.scannerData && scanner.scannerData.current;
+  if (!s || !s.subscribe) return () => {};
+  let live = false;
+  const off = s.subscribe(d => { if (live && d && d.data) fn(String(d.data)); });
+  live = true;
+  return () => { if (typeof off === 'function') off(); };
+}
+// The code on the back cover. Some scanners add the small 5-digit price code to the end of the ISBN.
+export function bookCode(t) {
+  const c = String(t || '').replace(/[\s-]/g, '');
+  return isbn13(/^97[89]\d{15}$/.test(c) ? c.slice(0, 13) : c);
+}
+const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const bare = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase().replace(/&/g, ' and ')
+  .replace(/\b(?:volume|vol|book|number|no|part)\b\.?\s*(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/g, (_, n) => ' #' + (NUM[n] || +n) + ' ');
+const words = t => bare(t).replace(/[^\p{L}\p{N}#]+/gu, ' ').split(' ').filter(w => w && !/^(the|a|an|and|of)$/.test(w));
+const near = (a, b) => { // one letter off, in a word long enough that it can't be another word
+  if (a === b) return true;
+  if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0; while (a[i] === b[i] && i < a.length) i++;
+  return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
+};
+// Same book by title? 2 = yes, 1 = could be, 0 = no. Different volume numbers are never the same book.
+export function sameTitle(a, b) {
+  const split = t => { const w = words(t), num = w.filter(x => /^#?\d+$/.test(x)).map(x => x.replace('#', '')); return [w.filter(x => !/^#?\d+$/.test(x)), [...new Set(num)].sort()]; };
+  const [wa, na] = split(a), [wb, nb] = split(b);
+  if (na.length && nb.length && !na.some(n => nb.includes(n))) return 0;
+  if (!wa.length || !wb.length) { // the title is a number: "1984"
+    const [ma, xa] = split(String(a).split(/[:(]/)[0]), [mb, xb] = split(String(b).split(/[:(]/)[0]);
+    return xa.length && xa.join() === xb.join() && !ma.length && !mb.length ? 2 : 0;
+  }
+  const same = na.join() === nb.join(), eq = (x, y) => x.length === y.length && x.every((w, i) => near(w, y[i]));
+  const main = t => split(String(t).split(/[:(]/)[0])[0];
+  if (same && (eq(wa, wb) || (main(a).length > 1 && eq(main(a), wb)) || (main(b).length > 1 && eq(main(b), wa)))) return 2;
+  const [s, l] = wa.length <= wb.length ? [wa, wb] : [wb, wa];
+  return s.every(w => l.some(x => near(w, x))) && (s.length > 1 || near(s[0], l[0])) ? 1 : 0;
+}
+// Whose book is this? open = the board, book = {isbn, title}. Each hit: {o, how}: isbn = that exact book; title = same
+// title, no ISBN on the order; edition = same title, another ISBN; maybe = the titles are close. Nothing found: the orders
+// that have no ISBN and are still waited for (how: 'check'), since one of those may be it.
+const WAITED = ['request', 'buying', 'ordered'];
+export function scanHits(open, book) {
+  const hits = [], b = book || {}, rank = { isbn: 0, title: 1, edition: 2, maybe: 3, check: 4 };
+  (open || []).forEach(o => {
+    const oi = o.isbn ? isbn13(o.isbn) : '';
+    if (b.isbn && oi === b.isbn) { hits.push({ o, how: 'isbn' }); return; }
+    const t = b.title ? sameTitle(o.title, b.title) : 0;
+    if (t === 2) hits.push({ o, how: oi && b.isbn ? 'edition' : 'title' });
+    else if (t === 1 && !oi) hits.push({ o, how: 'maybe' });
+  });
+  if (!hits.length) (open || []).forEach(o => { if (!o.isbn && WAITED.includes(o.stage)) hits.push({ o, how: 'check' }); });
+  // still waited for first, then the surest match, paid, needed soonest, asked first
+  const key = h => [WAITED.includes(h.o.stage) ? 0 : 1, rank[h.how], h.o.paid ? 0 : 1, h.o.needBy || '9', h.o.at || ''];
+  return hits.sort((x, y) => { const a = key(x), c = key(y); for (let i = 0; i < a.length; i++) if (a[i] !== c[i]) return a[i] < c[i] ? -1 : 1; return 0; }).slice(0, 6);
+}
+export const HOW = { title: 'Same title. This order has no ISBN, so check it\'s the right one.', edition: 'Same title, but a different edition than ordered. Check with them.', maybe: 'Could be this one. Check the title.', check: '' };
+// The rest of what this customer is waiting for: "Heidi has 2 more on the way, 1 already here"
+export function matesLine(open, o) {
+  const m = (open || []).filter(x => x.id !== o.id && ((o.group && x.group === o.group) || (o.contact && x.contact === o.contact)));
+  const way = m.filter(x => WAITED.includes(x.stage)).length, here = m.length - way;
+  return !m.length ? '' : (o.name || 'They') + (o.name ? ' has ' : ' have ') + [way ? way + ' more on the way' : '', here ? here + ' already here' : ''].filter(Boolean).join(' and ') + '.';
+}
+// The buttons on a scanned order: the book is in your hand, so "It came in" whatever the board thought.
+export const nextFor = (o, scanned) => (scanned && WAITED.includes(o.stage) ? [['here', o.qty > 1 ? 'All ' + o.qty + ' came in' : 'It came in']] : (NEXT[o.stage] || []).filter(([to]) => !(to === 'paid' && (o.paid || !o.deposit))));
+
 // One line under the title: who, price, where it's coming from and when.
 export function orderLine(o) {
   const bits = [];

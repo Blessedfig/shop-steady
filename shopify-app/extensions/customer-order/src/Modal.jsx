@@ -12,7 +12,7 @@
 import '@shopify/ui-extensions/preact';
 import { render } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { call, money, optionLine, day, coverUrl, customerChoices, lineView, cartPlan, fillCart, liveCounts, bookCount, newRid } from '../../../shared/api.js';
+import { call, money, optionLine, day, coverUrl, customerChoices, lineView, cartPlan, fillCart, liveCounts, bookCount, newRid, onScan } from '../../../shared/api.js';
 
 export default async () => { render(<Modal />, document.body); };
 
@@ -72,8 +72,8 @@ function Modal() {
   const scanRef = useRef(null);
   scanRef.current = code => { if (step !== 'ask') return; const t = (now.current.text.trim() + '\n' + code).trim(); setText(t); look({ text: t }); };
   useEffect(() => {
-    const off = shopify.scanner && shopify.scanner.scannerData && shopify.scanner.scannerData.current.subscribe(d => { if (d && d.data) scanRef.current(String(d.data)); });
-    return () => { clearTimeout(timer.current); if (typeof off === 'function') off(); };
+    const off = onScan(shopify.scanner, code => scanRef.current(code)); // not the last customer's scan
+    return () => { clearTimeout(timer.current); off(); };
   }, []);
 
   const t = ans && ans.totals;

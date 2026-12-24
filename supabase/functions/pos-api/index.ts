@@ -28,6 +28,8 @@
 //   {action:"desk-ask", kind, text, ref?, device?}  -> sends a question from the counter to the desk station (shared area
 //        'posdesk'; phone numbers and emails are taken out; first name only). Returns {id}.
 //   {action:"desk-check", ids:[...]}  -> the desk's answers to those asks (only those). Read-only.
+//   {action:"scan", code}  -> the title of a book that just arrived, and the board, so the button can find its customer.
+//   {action:"undo", id, m}  -> puts back one tap (m = that tap's rid), unless the order has moved on since.
 //   {action:"move", id (or ids), to:"cart"|"paid"|"ordered"|"here"|"told"|"picked"|"cancel", ref?, why?}  -> moves one order along.
 // Billing: Shopify bills App Store plans (Managed Pricing, plan names "Special orders" / "Pro"). POS_BILLING=on makes
 // the server read the store's active subscription; off (our own store, the default) means everything is unlocked.
@@ -130,7 +132,7 @@ async function handle(req: Request): Promise<Response> {
       return WB.planOf(subs, "free");
     } catch (_) { return "free"; }
   }
-  const NEEDS: Record<string, string> = { "desk-ask": "stock", "desk-check": "stock", "guide-ev": "stock", order: "quote", opened: "stock", fast: "quote", saveall: "quote", quote: "quote", save: "quote", track: "track", move: "track", stock: "stock", summary: "stock", plan: "stock" };
+  const NEEDS: Record<string, string> = { "desk-ask": "stock", "desk-check": "stock", "guide-ev": "stock", order: "quote", opened: "stock", fast: "quote", saveall: "quote", quote: "quote", save: "quote", track: "track", move: "track", scan: "track", undo: "track", stock: "stock", summary: "stock", plan: "stock" };
   const myPlan = await plan();
   if (NEEDS[action] && !WB.allows(myPlan, NEEDS[action])) return json({ error: "plan", plan: myPlan, needs: NEEDS[action] === "quote" ? "pro" : "orders" }, 402);
   if (action === "plan") return json({ plan: myPlan, t: WB.PLANS[myPlan].t, has: WB.PLANS[myPlan].has, plans: WB.PLANS });
@@ -155,7 +157,7 @@ async function handle(req: Request): Promise<Response> {
   }
   // deno-lint-ignore no-explicit-any
   const card = (r: any) => ({ id: r.x.id, stage: r.stage, stageT: WB.STAGES[r.stage], title: (r.x.title || r.x.text) + (r.x.qty > 1 ? " (" + r.x.qty + " copies)" : ""), name: r.x.name || "", contact: r.x.contact || "", price: r.x.price || 0,
-    deposit: r.x.deposit || 0, paid: !!r.x.paid, needBy: r.x.needBy || "", due: r.x.pick?.at || "", from: r.x.pick?.t || "", ref: r.x.ref || "", at: r.x.at, alarms: r.alarms });
+    deposit: r.x.deposit || 0, paid: !!r.x.paid, needBy: r.x.needBy || "", due: r.x.pick?.at || "", from: r.x.pick?.t || "", ref: r.x.ref || "", at: r.x.at, isbn: r.x.isbn || "", group: r.x.group || "", qty: r.x.qty || 1, alarms: r.alarms });
   const clip = (x: unknown, n: number) => String(x ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 
   if (action === "stock") {
@@ -364,12 +366,41 @@ async function handle(req: Request): Promise<Response> {
     return json({ error: "busy" }, 409);
   }
 
-  if (action === "track") {
+  async function boardNow() {
     const { site, set } = await settings();
     const { data: row } = await must(admin.from("app_docs").select("data").eq("key", "wants").maybeSingle());
     // deno-lint-ignore no-explicit-any
-    const board = WB.track(((row?.data as any)?.list ?? []), Date.now(), set, site);
-    return json({ open: board.open.slice(0, 200).map(card), count: board.count, red: board.red, amber: board.amber, stages: WB.STAGES });
+    const list = (row?.data as any)?.list ?? [], board = WB.track(list, Date.now(), set, site);
+    return { open: board.open.slice(0, 200).map(card), count: board.count, red: board.red, amber: board.amber, stages: WB.STAGES,
+      // deno-lint-ignore no-explicit-any
+      recent: WB.recentMoves(list, Date.now(), site).map((r: any) => ({ id: r.x.id, m: r.m, to: r.to, at: r.at, title: r.x.title || r.x.text || "", name: r.x.name || "" })) };
+  }
+  if (action === "track") return json(await boardNow());
+
+  // A book in someone's hand: what is it called? Our own Shopify list first, then the vendors' lists, then Open Library.
+  if (action === "scan") {
+    const raw = clip(body.code, 40).replace(/[\s-]/g, "");
+    if (!/^[A-Za-z0-9._]{4,40}$/.test(raw)) return json({ error: "bad-code" }, 400);
+    const isbn = LO.isbn13(raw) || "", code = isbn || raw;
+    const [board, shop, cat] = await Promise.all([boardNow(),
+      must(admin.from("shopify_variants").select("product_title,variant_title").or(`barcode.eq.${code},sku.eq.${code},barcode.eq.${raw},sku.eq.${raw}`).limit(1)),
+      isbn ? must(admin.from("catalog_titles").select("title").eq("item_key", isbn).limit(1)) : Promise.resolve({ data: [] })]);
+    const s = (shop.data ?? [])[0];
+    let title = s ? s.product_title + (s.variant_title && s.variant_title !== "Default Title" ? " " + s.variant_title : "") : (cat.data ?? [])[0]?.title ?? "";
+    // deno-lint-ignore no-explicit-any
+    if (!title && isbn) title = ((await bookList("https://openlibrary.org/search.json?limit=1&fields=title&q=isbn:" + isbn)) as any)?.docs?.[0]?.title ?? "";
+    return json({ ...board, isbn, title: clip(title, 200) });
+  }
+
+  if (action === "undo") {
+    const out = await editWants((doc) => {
+      const x = doc.list.find((w) => w && w.id === clip(body.id, 40));
+      const r = x ? WB.undoMove(x, clip(body.m, 24), new Date().toISOString(), "POS staff " + clip(who.sub, 30)) : "gone";
+      return r === "ok" ? { ok: true, stage: WB.stageOf(x) } : { error: r === "gone" ? "not-found" : "moved-on" };
+    });
+    // deno-lint-ignore no-explicit-any
+    const o = out as any;
+    return o.error ? json(o, o.error === "busy" ? 409 : 400) : json(o);
   }
 
   // the alert for a new question: push-send does the sending, called with the same server key as the database's timers
@@ -419,10 +450,12 @@ async function handle(req: Request): Promise<Response> {
       for (const [i, id] of ids.entries()) {
         const x = doc.list.find((w) => w && w.id === id);
         if (!x) return { error: "not-found" };
+        // this very tap was already saved (and maybe undone since): never do it again
+        if (rid && Array.isArray(x.log) && x.log.some((l: { m?: string }) => l && l.m === rid)) continue;
         // already there: a repeat after a lost answer, or the other iPad got to it first
         if (to === "cart" && x.paid) continue;
         if (to === "paid" ? x.paid && (!body.full || x.paidFull) : THERE[to] && WB.stageOf(x) === THERE[to]) continue;
-        const ch = WB.move(x, to, when, { ref: clip(body.ref, 60), why: clip(body.why, 20), title: Array.isArray(body.titles) ? clip(body.titles[i], 300) : "" });
+        const ch = WB.move(x, to, when, { ref: clip(body.ref, 60), why: clip(body.why, 20), scan: !!body.scan, isbn: clip(body.isbn, 20), title: Array.isArray(body.titles) ? clip(body.titles[i], 300) : "" });
         if (!ch) return { error: "bad-move" };
         if (to === "paid" && body.full) Object.assign(ch, { paidFull: true });
         moves.push([x, ch]);
@@ -430,7 +463,7 @@ async function handle(req: Request): Promise<Response> {
       if (!moves.length) return { ok: true, stage: WB.stageOf(doc.list.find((w) => w && w.id === ids[0])) };
       let stage = "";
       for (const [x, ch] of moves) {
-        Object.assign(x, ch, { log: [...(Array.isArray(x.log) ? x.log : []), { to, at: when, by: "POS staff " + clip(who.sub, 30) }].slice(-20) });
+        WB.applyMove(x, ch, { to, at: when, by: "POS staff " + clip(who.sub, 30), ...(rid ? { m: rid } : {}) });
         stage = WB.stageOf(x);
       }
       return { ok: true, stage };
