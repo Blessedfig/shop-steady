@@ -93,14 +93,15 @@ function Modal() {
     setBusy(true); setErr('');
     let ids = saved;
     if (!ids && t.get) { ids = await save({ agreedBy }); if (!ids) { setBusy(false); return; } setSaved(ids); }
-    const r = await fillCart(shopify.cart, cartPlan(ans, full));
+    const plan = cartPlan(ans, full, ids), r = await fillCart(shopify.cart, plan);
     if (!r.ok) {
       setBusy(false); setStep('stuck');
       setErr('"' + r.failed + '" wouldn\'t go in the cart, so ' + (r.left ? 'some items may still be there. Check the cart.' : 'nothing was added.'));
       return;
     }
-    // on the Special orders board as paid, so the alarm rings if nobody places the order
-    if (ids && ids.length) await call(token, { action: 'move', ids, to: 'paid', full }, undefined, 4000);
+    // In the cart isn't paid. The finished sale marks it paid by itself (shopify-sync, within about 5 minutes); this only
+    // notes that it was rung up, so the board can say so when no payment follows.
+    if (ids && ids.length) await call(token, { action: 'move', ids, to: 'cart', titles: plan.filter(x => /^Special order/.test(x.title)).map(x => x.title) }, undefined, 4000);
     shopify.toast.show(bookCount(t) + ' in the cart. Tap Checkout.');
     setBusy(false);
     try { window.close(); } catch (e) { setStep('done'); }

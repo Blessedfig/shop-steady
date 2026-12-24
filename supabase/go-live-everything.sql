@@ -5333,7 +5333,7 @@ create table if not exists public.push_subs (
 -- phone alerts with every box ticked was refused.)
 alter table public.push_subs drop constraint if exists push_subs_kinds_check;
 alter table public.push_subs add constraint push_subs_kinds_check
-  check (kinds <@ array['pickup','reports','team','ownerq','orders']::text[]);
+  check (kinds <@ array['pickup','reports','team','ownerq','orders','desk']::text[]);
 alter table public.push_subs enable row level security;
 revoke all on public.push_subs from anon;
 grant select, insert, update, delete on public.push_subs to authenticated;

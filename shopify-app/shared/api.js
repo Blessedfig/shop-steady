@@ -97,12 +97,15 @@ export function lineView(l) {
 }
 // What goes in the cart. Shelf books go in as the real product (so Shopify takes them off the count); each ordered book
 // is a custom sale with its full title and ISBN, so a paid order can always be matched to a book later.
-export function cartPlan(ans, full) {
-  const out = [];
+// ids = the saved orders, in the same order as the books to order; each goes on its cart line as a hidden tag, so the
+// finished sale can mark the right order paid (WB.paidFromSales).
+export function cartPlan(ans, full, ids) {
+  const out = [], toOrder = ans.lines.filter(l => l.order && l.state === 'ok');
   ans.lines.filter(l => l.state === 'ok').forEach(l => {
     const t = l.title || l.ask;
     if (l.shelf) out.push(l.variantId ? { variantId: l.variantId, qty: l.shelf, title: t } : { title: t, price: l.price, qty: l.shelf, taxable: true });
-    if (l.order) out.push({ title: (full ? 'Special order (paid in full): ' : 'Special order deposit: ') + t + (l.isbn ? ' (' + l.isbn + ')' : '') + ', about ' + day(l.pick.at), price: full ? l.price : l.deposit, qty: l.order, taxable: !!full });
+    const id = ids && ids.length === toOrder.length ? ids[toOrder.indexOf(l)] : '';
+    if (l.order) out.push({ ...(id ? { tag: id + (full ? ':full' : '') } : {}), title: (full ? 'Special order (paid in full): ' : 'Special order deposit: ') + t + (l.isbn ? ' (' + l.isbn + ')' : '') + ', about ' + day(l.pick.at), price: full ? l.price : l.deposit, qty: l.order, taxable: !!full });
   });
   return out.filter(x => x.variantId || x.price > 0);
 }
@@ -111,17 +114,19 @@ export function cartPlan(ans, full) {
 // itself is read: anything that wasn't there before comes out too, and a second try can't charge a deposit twice.
 export async function fillCart(cart, plan) {
   const inCart = () => ((cart.current && cart.current.value && cart.current.value.lineItems) || []).map(l => l.uuid).filter(Boolean);
-  const added = [], before = inCart();
+  const added = [], tags = [], before = inCart();
   for (const x of plan) {
     let uuid = '';
     try { uuid = x.variantId ? await cart.addLineItem(x.variantId, x.qty) : await cart.addCustomSale({ title: x.title, price: (+x.price).toFixed(2), quantity: x.qty, taxable: x.taxable }); } catch (e) { uuid = ''; }
-    if (uuid) { added.push(uuid); continue; }
+    if (uuid) { added.push(uuid); if (x.tag) tags.push({ lineItemUuid: uuid, properties: { _order: x.tag } }); continue; }
     await new Promise(res => setTimeout(res, 300));
     inCart().forEach(id => { if (!before.includes(id) && !added.includes(id)) added.push(id); });
     let left = 0;
     for (const id of added) { try { await cart.removeLineItem(id); } catch (e) { left++; } }
     return { ok: false, failed: x.title, left };
   }
+  // no tag? the title still matches the sale to its order, so this never stops a sale
+  if (tags.length && cart.bulkAddLineItemProperties) { try { await within(cart.bulkAddLineItemProperties(tags), 3000); } catch (e) { /* matched by title */ } }
   return { ok: true, added: added.length };
 }
 // Shopify's own counts, read on the iPad this second. Returns {variantId: n} only for counts that differ from the answer's.

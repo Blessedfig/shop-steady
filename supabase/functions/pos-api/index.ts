@@ -28,7 +28,7 @@
 //   {action:"desk-ask", kind, text, ref?, device?}  -> sends a question from the counter to the desk station (shared area
 //        'posdesk'; phone numbers and emails are taken out; first name only). Returns {id}.
 //   {action:"desk-check", ids:[...]}  -> the desk's answers to those asks (only those). Read-only.
-//   {action:"move", id (or ids), to:"paid"|"ordered"|"here"|"told"|"picked"|"cancel", ref?, why?}  -> moves one order along.
+//   {action:"move", id (or ids), to:"cart"|"paid"|"ordered"|"here"|"told"|"picked"|"cancel", ref?, why?}  -> moves one order along.
 // Billing: Shopify bills App Store plans (Managed Pricing, plan names "Special orders" / "Pro"). POS_BILLING=on makes
 // the server read the store's active subscription; off (our own store, the default) means everything is unlocked.
 // Rules: supabase/functions/_shared/orderrules.js, generated from app/listorder.js + app/wantbook.js.
@@ -38,6 +38,8 @@ import { FO, LO, WB } from "../_shared/orderrules.js";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
+// A new question also goes to the phones of the owner and managers who ticked "A question from the counter" on the Alerts
+// screen (push-send). The clerk never waits on it for more than 2.5 seconds, and a failed alert never fails the question.
 // ---------- Shopify session token ----------
 const b64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
 async function verify(token: string, secret: string, clientId: string): Promise<{ shop: string; sub: string } | null> {
@@ -370,13 +372,24 @@ async function handle(req: Request): Promise<Response> {
     return json({ open: board.open.slice(0, 200).map(card), count: board.count, red: board.red, amber: board.amber, stages: WB.STAGES });
   }
 
+  // the alert for a new question: push-send does the sending, called with the same server key as the database's timers
+  async function buzz(ask: { id: string; kind: string; text: string }) {
+    try {
+      const { data: c } = await admin.from("shopify_conn").select("cron_key").eq("id", 1).maybeSingle();
+      if (!c?.cron_key) return;
+      await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/push-send", { method: "POST", headers: { "Content-Type": "application/json", "x-sync-key": c.cron_key },
+        body: JSON.stringify({ action: "desk", id: ask.id, kind: ask.kind, text: ask.text }), signal: AbortSignal.timeout(2500) });
+    } catch (_) { /* the question is on the Desk screen either way */ }
+  }
+
   if (action === "desk-ask") {
-    let saved: unknown = null;
+    let saved: unknown = null, isNew = false;
     // deno-lint-ignore no-explicit-any
     const out = await editDoc("posdesk", (doc: any) => {
       const id = rid ? "d" + rid : undefined;
       // deno-lint-ignore no-explicit-any
       saved = id && Array.isArray(doc?.list) && doc.list.find((a: any) => a && a.id === id);
+      isNew = !saved;
       if (saved) return { ok: true };
       saved = WB.deskAsk(doc, { kind: clip(body.kind, 10), text: body.text, ref: body.ref, staff: clip(who.sub, 30), device: body.device }, Date.now(), id);
       return { ok: true };
@@ -384,7 +397,9 @@ async function handle(req: Request): Promise<Response> {
     // deno-lint-ignore no-explicit-any
     if ((out as any).error) return json(out, 409);
     // deno-lint-ignore no-explicit-any
-    return json({ ok: true, id: (saved as any).id });
+    const ask = saved as any;
+    if (isNew) await buzz(ask);
+    return json({ ok: true, id: ask.id });
   }
 
   if (action === "desk-check") {
@@ -401,12 +416,13 @@ async function handle(req: Request): Promise<Response> {
       // all of them, or none: every move is checked before any is made
       // deno-lint-ignore no-explicit-any
       const moves: any[][] = [];
-      for (const id of ids) {
+      for (const [i, id] of ids.entries()) {
         const x = doc.list.find((w) => w && w.id === id);
         if (!x) return { error: "not-found" };
         // already there: a repeat after a lost answer, or the other iPad got to it first
+        if (to === "cart" && x.paid) continue;
         if (to === "paid" ? x.paid && (!body.full || x.paidFull) : THERE[to] && WB.stageOf(x) === THERE[to]) continue;
-        const ch = WB.move(x, to, when, { ref: clip(body.ref, 60), why: clip(body.why, 20) });
+        const ch = WB.move(x, to, when, { ref: clip(body.ref, 60), why: clip(body.why, 20), title: Array.isArray(body.titles) ? clip(body.titles[i], 300) : "" });
         if (!ch) return { error: "bad-move" };
         if (to === "paid" && body.full) Object.assign(ch, { paidFull: true });
         moves.push([x, ch]);

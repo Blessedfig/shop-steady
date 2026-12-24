@@ -2,7 +2,7 @@
 --   push_subs : one row per device a person turned alerts on for. Each person sees and changes only their own rows.
 --               kinds = which alerts that device wants: pickup (a special order is on the hold shelf),
 --               reports (a checklist step reported not done), team (a new team post), ownerq (someone needs the
---               owner), orders (each morning: customer orders in trouble).
+--               owner), orders (each morning: customer orders in trouble), desk (Send to desk in Shopify POS).
 --   orders_morning_tick : the morning timer. It asks the push-send function to look at every customer order, so a
 --               paid order nobody placed reaches a phone even on a day nobody opens the app (Dec 24).
 --   push_keys : the store's Web Push key pair. Made by the push-send function the first time it runs, so nobody
@@ -24,7 +24,7 @@ create table if not exists public.push_subs (
 -- phone alerts with every box ticked was refused.)
 alter table public.push_subs drop constraint if exists push_subs_kinds_check;
 alter table public.push_subs add constraint push_subs_kinds_check
-  check (kinds <@ array['pickup','reports','team','ownerq','orders']::text[]);
+  check (kinds <@ array['pickup','reports','team','ownerq','orders','desk']::text[]);
 alter table public.push_subs enable row level security;
 revoke all on public.push_subs from anon;
 grant select, insert, update, delete on public.push_subs to authenticated;

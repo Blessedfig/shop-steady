@@ -3822,6 +3822,13 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
         level: 'amber',
         t: 'Waiting ' + Math.floor(since(x.at) / DAY) + " days for the owner's OK" + who + '.',
       });
+    // rung up, but no finished sale has come back from Shopify: they backed out, or it was paid some other way
+    if (x.cartAt && !x.paid && ['request', 'buying', 'ordered'].includes(st) && since(x.cartAt) > HOUR)
+      out.push({
+        k: 'cart',
+        level: 'amber',
+        t: 'Rung up' + who + ', but no payment seen. Check the receipts before ordering it.',
+      });
     const due = x.pick && x.pick.at;
     if (st === 'ordered' && /^\d{4}-\d\d-\d\d$/.test(due || '') && LO.addDays(due, 3) < todayIso)
       out.push({
@@ -3871,6 +3878,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
   }
   // Moving an order along (from the POS button or the app). Returns the fields to set, or null if that move isn't allowed.
   const MOVES = {
+    cart: ['request', 'buying', 'ordered'],
     paid: ['request', 'buying', 'ordered'],
     ordered: ['request', 'buying'],
     here: ['ordered', 'buying'],
@@ -3882,6 +3890,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     const st = stageOf(x),
       e = extra || {};
     if (!MOVES[to] || !MOVES[to].includes(st)) return null;
+    // in the cart is not paid: the finished sale says that (paidFromSales), or a person does
+    if (to === 'cart') return { cartAt: whenIso, cartTitle: String(e.title || '').slice(0, 200) };
     if (to === 'paid') return { paid: true, paidAt: whenIso };
     if (to === 'ordered')
       return { status: 'special', orderedAt: whenIso, ref: String(e.ref || x.ref || '').slice(0, 60) };
@@ -3890,6 +3900,34 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     if (to === 'picked') return { pickedAt: whenIso };
     if (to === 'cancel') return { cancelledAt: whenIso, why: String(e.why || 'other').slice(0, 20) };
     return null;
+  }
+  // Finished register sales -> the orders they paid for. lines = [{title, qty, at, order, cancelled, status, tag}]; tag is
+  // the hidden order id the Customer order button put on the line ("id" or "id:full"). A line that lost its tag is matched by
+  // its exact title, and only when one order fits. Marks those orders paid and returns how many; the same sale twice is fine.
+  function paidFromSales(list, lines) {
+    let n = 0;
+    (lines || []).forEach(l => {
+      if (!l || l.cancelled || !(l.qty > 0) || l.status !== 'PAID') return;
+      const [id, full] = String(l.tag || '').split(':'),
+        title = String(l.title || '').slice(0, 200);
+      const open = (list || []).filter(x => x && !x.paid && !['done', 'closed'].includes(stageOf(x)));
+      let x = id ? open.find(o => o.id === id) : null;
+      if (!id && /^Special order/.test(title)) {
+        const near = open.filter(o => {
+          const gap = Date.parse(l.at) - Date.parse(o.cartAt);
+          return o.cartAt && o.cartTitle === title && gap > -5 * 60000 && gap < 12 * HOUR;
+        });
+        if (near.length === 1) x = near[0];
+      }
+      if (!x) return;
+      Object.assign(x, { paid: true, paidAt: l.at, sale: String(l.order || '').slice(0, 30) });
+      if (full === 'full' || (!id && /^Special order \(paid in full\)/.test(title))) x.paidFull = true;
+      x.log = (Array.isArray(x.log) ? x.log : [])
+        .concat({ to: 'paid', at: l.at, by: 'Sale ' + (l.order || '') })
+        .slice(-20);
+      n++;
+    });
+    return n;
   }
   // ---------- plans (the Shopify App Store listing) ----------
   // Christian approved Dec 19: Stock check free in every plan; Special orders $14 = tracker + alarm; Pro $29 adds the
@@ -4107,6 +4145,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     alarmsFor,
     track,
     MOVES,
+    paidFromSales,
     move,
     PLANS,
     planOf,

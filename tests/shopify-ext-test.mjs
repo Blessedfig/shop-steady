@@ -101,4 +101,9 @@ ok(isbn13('0-441-01359-7') === '9780441013593' && isbn13('978-0-441-01359-3') ==
   ok(ids.length === 2 && ids[0] && ids[0] === ids[1], 'a retry carries the same id, so the server can tell it\'s a repeat');
   ok((await call(async () => 't', {}, async () => ({ ok: true, status: 200, json: () => new Promise(() => {}) }), 60)).retry && (await call(() => new Promise(() => {}), {}, null, 60)).retry, 'an answer or a sign-in that never finishes still ends with words on the screen'); }
 
+{ const set = [], c = { async addLineItem() { return 'L'; }, async addCustomSale() { return 'S'; }, async bulkAddLineItemProperties(x) { set.push(...x); } };
+  const tagged = cartPlan(FA, true, ['p1']), none = cartPlan(FA, true, ['p1', 'p2']);
+  await fillCart(c, tagged);
+  ok(set.length === 1 && set[0].lineItemUuid === 'S' && set[0].properties._order === 'p1:full' && !none.some(x => x.tag), 'cart: the ordered book carries its order\'s id, hidden; ids that don\'t line up are left off');
+  ok((await fillCart({ ...c, async bulkAddLineItemProperties() { throw new Error('no'); } }, tagged)).ok, 'cart: a tag that won\'t stick never stops the sale'); }
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);
