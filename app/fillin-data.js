@@ -18,6 +18,10 @@
       how:['On a computer, open the app as the owner (View as: Owner).', 'Money > Shopify, type your .myshopify.com address, tap Connect Shopify.',
         'Shopify asks you to approve: tap Install. You come back here and the first sync starts.', 'After that, sales come in by themselves about every 15 minutes.'],
       fix:'Item costs come from Shopify too (each product\'s "Cost per item"). Lines with no cost are left out of the margin and flagged.'},
+    sales: {ic:'💵', name:'Sales', what:'What came in each day: from Shopify when it is connected, or typed or brought in from another register.',
+      act:{t:'Connect Shopify', href:'#/shopify'}, alt:{t:'Type your sales instead', href:'#/sales'}, owner:true,
+      how:['No Shopify? Money > Today\'s sales: type the day\'s total from your register, a minute at closing.', 'Or bring in many days at once: export sales by day from Square, Clover, Lightspeed or a spreadsheet and paste it there.',
+        'With Shopify: Money > Shopify > Connect Shopify (owner, once). Days Shopify has are never counted twice.']},
     history: {ic:'🗂️', name:'Older months from Shopify', what:'Months from before the connection, from Shopify\'s own "Sales over time" report.',
       act:{t:'Import Sales over time', href:'#/books'}, owner:true, optional:true,
       how:['In Shopify admin: Analytics > Reports > "Sales over time".', 'Set the dates to the whole year and group by month, then Export (.csv).',
@@ -42,7 +46,7 @@
   };
 
   const SECTIONS = {
-    week: {t:'the weekly summary', sources:[['shopify','Sales, orders, cost of items sold, gross profit and margin'], ['clock','Labor and labor as a % of sales'], ['expenses','Other costs']],
+    week: {t:'the weekly summary', sources:[['sales','Sales, orders, cost of items sold, gross profit and margin'], ['clock','Labor and labor as a % of sales'], ['expenses','Other costs']],
       tip:'One look a week at what came in, what it cost and what was left, so a bad month never sneaks up on you.',
       short:['Money in a store moves faster than a monthly statement. If margin slips because of a pile of discounts, or labor creeps up because of a slow month, the weekly numbers show it while you can still change the schedule or the order.',
         'Two numbers matter most here. Gross margin is what you keep from each sale after paying for the item. Labor as a % of sales is how much of every dollar goes to pay. Watch both next to the week before, not against perfection.'],
@@ -65,7 +69,7 @@
       deep:['Typing sales into a second system is the first habit that dies on a busy week. A live link means the weekly summary, reorders and the tax year never fall behind.'],
       theme:'counts'},
 
-    books: {t:'the tax year', sources:[['shopify','Sales by month and cost of goods sold'], ['history','Months from before the connection'], ['expenses','Each purchase on its tax line']],
+    books: {t:'the tax year', sources:[['sales','Sales by month (and cost of goods sold with Shopify)'], ['history','Months from before the connection'], ['expenses','Each purchase on its tax line']],
       tip:'The books built as you go, so tax time is a download instead of a shoebox.',
       short:['Every purchase you log lands on its tax line the day you log it, with the receipt beside it. Sales come in from Shopify. By January the accountant\'s file is mostly done.',
         'It also tells you during the year what a purchase really costs after the write-off, so you decide with the true number.'],
@@ -73,7 +77,7 @@
       deep:['A write-off you can\'t prove is a write-off you may lose. A record made the same day, with the receipt, is the strongest proof you can have.'],
       theme:'records'},
 
-    cashflow: {t:'Can I pay my bills?', sources:[['bank','Where the line starts'], ['shopify','Money expected in'], ['expenses','Bills and money going out']],
+    cashflow: {t:'Can I pay my bills?', sources:[['bank','Where the line starts'], ['sales','Money expected in'], ['expenses','Bills and money going out']],
       tip:'Profit on paper doesn\'t pay rent. This shows the lowest your bank will get in the next weeks, before it happens.',
       short:['Sales and bills don\'t land on the same days. A good month can still have a week where rent, a big order and sales tax all leave at once.',
         'Type the bank balance, list the regular bills, and the line shows the lowest point ahead. If it dips, you move a bill or an order now, not after.'],
@@ -81,7 +85,7 @@
       deep:['Most small businesses that close were not losing money every month; they ran out of cash in one bad stretch. A simple forecast is the cheapest insurance there is.'],
       theme:'cash'},
 
-    taxsum: {t:'the tax summary', sources:[['expenses','Write-offs'], ['shopify','Sales and sales tax collected']],
+    taxsum: {t:'the tax summary', sources:[['expenses','Write-offs'], ['sales','Sales and sales tax collected']],
       tip:'What you owe and when, so quarterly payments and sales tax are never a surprise.',
       short:['Sales tax you collect is the state\'s money, held by you. Income tax is due quarterly when you run the store yourself. This keeps both in view all year.'],
       good:[['Sales tax', 'Set aside each week, paid on time'], ['Quarterly estimates', 'Paid by each due date']],

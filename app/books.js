@@ -615,6 +615,8 @@
     },
     async sales(y) {
       // Demo: made-up monthly sales (shell.js demoSales) so the tax year reads like a real store. Signed in with no server: none.
+      // A demo told "no Shopify" in Quick start has none either, so the typed days are the only sales.
+      if (A.demo && ((S().setup || {})[S().site] || {}).pos === 'none') return [];
       if (A.demo)
         return Array.from({ length: 12 }, (_, i) => {
           const m = y + '-' + String(i + 1).padStart(2, '0'),
@@ -733,7 +735,8 @@
       if (a.exp_id) Y.linked[a.exp_id] = a.id;
     });
     const rows = exp.map(x => Object.assign({ x }, treat(x, Y)));
-    // sales by month: typed/imported wins over synced (synced may start mid-year)
+    // sales by month: days typed on Today's sales (daysales.js) that Shopify doesn't have, added to synced; with no such
+    // days, a month's own typed/imported total wins over synced (synced may start mid-year)
     const byM = {};
     sales.forEach(r => (byM[r.month] = r));
     const firstM = sales.length ? sales[0].month : null;
@@ -741,6 +744,10 @@
       const k = ys + '-' + String(i + 1).padStart(2, '0'),
         s = byM[k],
         typed = (Y.salesTyped || {})[k];
+      // typed days count only before Shopify's first synced day, so no day is counted twice
+      const cut = s ? (s.first_day > k + '-01' ? s.first_day : k + '-01') : null,
+        days = A.daySales ? A.daySales.typed(k + '-01', k + '-32', site).filter(x => !cut || x.d < cut) : [],
+        dayNet = Math.round(days.reduce((a, x) => a + x.net, 0) * 100) / 100;
       const spent = exp.filter(x => x.date.startsWith(k)),
         invBuy = spent.filter(x => rule(x.cat).how === 'cogs').reduce((a, x) => a + +x.amt, 0);
       const draws = spent.filter(x => x.cat === 'Owner draw or personal').reduce((a, x) => a + +x.amt, 0);
@@ -755,7 +762,8 @@
         synced: s ? +s.net : null,
         partial: s && k === firstM && s.first_day > k + '-01' ? s.first_day : null,
         typed: typed != null ? +typed : null,
-        sales: typed != null ? +typed : s ? +s.net : null,
+        days: days.length ? { n: days.length, net: dayNet } : null,
+        sales: days.length ? (s ? +s.net : 0) + dayNet : typed != null ? +typed : s ? +s.net : null,
         cost: s ? +s.cost : 0,
         netWithCost: s ? +s.net_with_cost : 0,
         noCost: s ? s.lines_no_cost : 0,
@@ -1068,7 +1076,7 @@
               { class: 'msg' },
               'No sales are in the app for ' +
                 y +
-                ' yet, so "profit" below is only your costs, shown as a loss. Connect Shopify (or import Sales over time below) and it becomes real.',
+                ' yet, so "profit" below is only your costs, shown as a loss. Connect Shopify, or type your sales on Today\'s sales (or import them below), and it becomes real.',
             )
           : c.profit < 0 && !noShelf
             ? h(
@@ -1193,7 +1201,23 @@
             m.synced != null ? money(m.synced) : '—',
             m.partial ? h('div', { class: 'small muted' }, 'from ' + A.fmtDate(m.partial)) : null,
           ),
-          h('td', null, inp),
+          h(
+            'td',
+            null,
+            m.days
+              ? [
+                  h('a', { href: '#/sales' }, money(m.days.net)),
+                  h(
+                    'div',
+                    { class: 'small muted' },
+                    m.days.n +
+                      (m.days.n === 1 ? ' day' : ' days') +
+                      ' typed' +
+                      (m.synced != null ? ', added to synced' : ''),
+                  ),
+                ]
+              : inp,
+          ),
           h('td', null, money(m.invBuy)),
           h('td', null, money(m.other)),
           h('td', null, money(m.loanPaid)),
@@ -1224,7 +1248,7 @@
         h(
           'p',
           { class: 'small muted' },
-          'Synced: Shopify sales after discounts, before sales tax, since the sync started. Typed: your own number for a month, which wins. For months before the sync, or to match Shopify exactly with returns, use Shopify Analytics > Reports > "Sales over time" by month, export it, and import it here.',
+          'Synced: Shopify sales after discounts, before sales tax, since the sync started. Typed: your own number for a month, which wins. Days typed on Today\'s sales add up here by themselves (they count only for days Shopify does not have). For months before the sync, or to match Shopify exactly with returns, use Shopify Analytics > Reports > "Sales over time" by month, export it, and import it here.',
         ),
         tbl(['Month', 'Synced', 'Typed (wins)', 'Stock bought', 'Other costs', 'Loan payments', 'Cash left'], rows),
         h('div', { class: 'row' }, h('label', { class: 'f' }, 'Import Shopify "Sales over time" (.csv)', fi)),
@@ -2905,7 +2929,9 @@
                 money(c.deductions + c.cogs) +
                 '. ',
               h('a', { href: '#/shopify' }, 'Connect Shopify'),
-              ' and sales fill in by themselves.',
+              ' and sales fill in by themselves, or ',
+              h('a', { href: '#/sales' }, 'type your sales instead'),
+              '.',
             ),
           );
         c0.append(
