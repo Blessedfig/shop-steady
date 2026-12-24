@@ -6160,7 +6160,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
               (x.payOrder ? ' (order ' + x.payOrder + ')' : '') +
               (x.payCheck.amt != null
                 ? ', but only ' + money(x.payCheck.amt) + ' of ' + money(x.price || 0) + '.'
-                : ", but not how much was paid. Look at the order in Shopify.") +
+                : ', but not how much was paid. Look at the order in Shopify.') +
               ' It was not ordered by itself.',
           ),
         );
@@ -6273,7 +6273,9 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     let paid = {};
     if (A.demo || open.every(x => x.pay.demo)) {
       if (!now) return; // the demo pretends they paid only when someone taps Check now
-      open.forEach(x => (paid[x.pay.id || x.id] = { order: '#1001', at: new Date().toISOString(), paid: +x.price || 0 }));
+      open.forEach(
+        x => (paid[x.pay.id || x.id] = { order: '#1001', at: new Date().toISOString(), paid: +x.price || 0 }),
+      );
     } else if (A.sb) {
       try {
         const { data } = await A.sb.functions.invoke('shopify-sync', {
@@ -6346,7 +6348,10 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
           [
             x.name ? ' for ' + x.name : '',
             x.payOrder ? ' · Shopify order ' + x.payOrder : '',
-            ' · ' + money(x.paid != null ? x.paid : x.price || 0) + ' paid' + (x.price && +x.paid < +x.price ? ' (deposit)' : ''),
+            ' · ' +
+              money(x.paid != null ? x.paid : x.price || 0) +
+              ' paid' +
+              (x.price && +x.paid < +x.price ? ' (deposit)' : ''),
             x.waitMin ? ' · ' + x.waitMin : x.status === 'special' ? ' · on the order list' : '',
           ].join(''),
         ),

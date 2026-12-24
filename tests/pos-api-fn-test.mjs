@@ -236,7 +236,7 @@ ok((await call({ action: 'save', req: { title: 'One more' } }, tok({ sub: '61' }
   await call({ action: 'move', ids: a.j.ids, to: 'paid' });
   await call(same);
   ok(L().length === n0 + 2 && L().filter(x => x.rid === 'r1abc').every(x => x.paid && x.name === 'Anna'), 'repeat: a late one can\'t undo a paid order');
-  L().find(y => y.id === a.j.ids[0]).status = 'approved'; // the owner OK'd it in the app
+  L().find(y => y.id === a.j.ids[0]).status = 'buying'; // the owner OK'd it in the app
   await call({ action: 'move', id: a.j.ids[0], to: 'ordered', ref: 'A1' });
   const again = await call({ action: 'move', id: a.j.ids[0], to: 'ordered', ref: 'A1' }), x = L().find(y => y.id === a.j.ids[0]);
   ok(again.j.ok && x.log.length === 2, 'repeat: a move that already happened answers OK and is logged once');
