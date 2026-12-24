@@ -2456,6 +2456,19 @@
       ),
     );
   };
+  // Wave 9 (zv327 #2, council r126): an untrained closer met "Cash training first" at the drawer, mid-close. At clock-in
+  // for a closing shift (or after 3 PM) the clock card says it now, in one line with one link. Only while someone else
+  // has the drawer: with no drawer open, the "Running the register?" card (tillCard) and tillNext already say it.
+  A.tillTrainFirst = (who, tier) => {
+    const o = A.drawerOn() && openSession();
+    if (!o || isWho(o.who, who, true) || MGR.includes(tier) || trained(who)) return null;
+    return h(
+      'p',
+      { class: 'tillnext traincloser', role: 'status' },
+      h('b', null, 'You may count the drawer at close. '),
+      h('a', { href: '#/cashtrain' }, 'Take the cash training now (about 5 minutes) ›'),
+    );
+  };
   // Wave 3 (zv274): clocked out with the drawer still counted in: the clock card says so until it is counted out.
   A.tillStillOpen = who => {
     if (!A.drawerOn()) return null;

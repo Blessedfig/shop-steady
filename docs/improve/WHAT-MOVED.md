@@ -26,3 +26,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 - Fitness, auto repair, child care, lawn and contractor stores only: Today no longer shows Your units, Turnover between guests or Rental money until the store has a unit or a stay. Settings › Modules turns them back on.
 - Store rules (shops, cafés and services, not bookstores): book-only suggestions, and Wisconsin ones outside Wisconsin, sit in a closed "Rules written for bookstores or for Wisconsin" box under Suggested rules. Rules already kept don't move.
 - Day's sales: "Of which cash" and "Of which card" now read "Cash taken in, tips included" and "Card taken in, tips included".
+
+## Dec 24 (wave 9)
+- Store tablet: the "Switch" button at the top (next to your name) now reads "Lock / switch person". Same place, same job.

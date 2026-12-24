@@ -88,15 +88,21 @@
   const tapIn = (p, lvl) => { S().kioskWho = {n:p.n, id:p.id, at:Date.now(), since:Date.now()}; if (lvl !== undefined) S().kioskWho.lvl = lvl; };
   // pick: the person whose name was tapped first. The database then counts wrong PINs against that name, so one person's
   // typing (or someone guessing) doesn't lock the clock for everybody. An older database has only the check without a name.
+  // Wave 9 (zv327 #1, zv330 #1, council r126 F): a database without the check with a name (or with another shape of it)
+  // answers with more than PGRST202, and every name tile said "needs internet". Now any answer from the server falls
+  // back to the same check as "Someone else"; only a request that never reached the server stops here.
+  const netFail = r => (typeof navigator !== 'undefined' && navigator.onLine === false) || r.status === 0 || r.error instanceof TypeError ||
+    /failed to fetch|fetch failed|networkerror|network request|load failed|timed? ?out|aborted/i.test((r.error && r.error.message) || '');
   async function askPin(pin, pick){
-    if (pick){ const r = await A.sb.rpc('check_pin', {p_site:S().site, p_pin:pin, p_person:pick.id});
-      if (!r.error || !(r.error.code === 'PGRST202' || /could not find the function|schema cache/i.test(r.error.message || ''))) return r; }
+    if (pick){ let r; try { r = await A.sb.rpc('check_pin', {p_site:S().site, p_pin:pin, p_person:pick.id}); } catch(e){ r = {error:e}; }
+      if (!r.error || netFail(r)) return r; }
     return A.sb.rpc('check_pin', {p_site:S().site, p_pin:pin});
   }
   async function findByPin(pin, pick){ // {p, lvl} or {msg}
     if (!onServer()){ const hsh = await hashPin(S().site, pin), p = team().find(x => x.pinHash === hsh && !over(x)); return p ? {p} : {msg:'That PIN did not match. Try again.'}; }
     let r; try { r = await askPin(pin, pick); } catch(e){ r = {error:e}; }
-    if (r.error) return {msg:'Could not check the PIN. The store tablet needs internet.'};
+    if (r.error && netFail(r)) return {msg:'Could not check the PIN. The store tablet needs internet.'};
+    if (r.error) return {msg:'Could not check the PIN: '+String(r.error.message || r.error.code || 'the store\'s database said no').slice(0, 80)+'. '+(pick ? 'Use Someone else, or ask a manager.' : 'Ask a manager.')};
     const d = r.data || {};
     if (d.locked) return {msg:'Too many wrong PINs'+(pick ? ' for '+pick.n.replace(' (sample)','').split(' ')[0] : '')+'. Try again in '+Math.ceil(d.locked/60)+' min, or a manager can unlock it on the Team screen.'};
     const p = d.id && team().find(x => x.id === d.id && !over(x));
@@ -233,8 +239,12 @@
   // The thank-you message has "Undo clock out" for 10 seconds; it opens the same punch again.
   function byeUndo(per, msg){
     const pu = punches().filter(x => mine(x, per) && x.out).sort((a, b) => a.out.localeCompare(b.out)).slice(-1)[0];
-    if (!pu || !A.undoToast || Date.now() - Date.parse(pu.out) > 5000) return toast(msg);
+    // Wave 9 (zv327 #8): on the store tablet the clock out locks the screen, and the Undo stayed on "Who's working?" for
+    // anyone walking up. No Undo once it is locked; the person taps in again and clocks in.
+    const locked = () => sharedDevice() && !(A.whoNow() && A.whoNow().id === per.id);
+    if (!pu || !A.undoToast || locked() || Date.now() - Date.parse(pu.out) > 5000) return toast(msg);
     A.undoToast(msg+' Tapped by mistake?', () => { if (openPunch(per)) return;
+      if (locked()) return toast('The tablet is locked. Tap your name and PIN, then Clock in.');
       pu.out = null; delete pu.outVia; delete pu.outBy; A.save();
       toast('Undone. You are still clocked in since '+clockT(pu.in)+'.'); A.route(); }, 10000, 'Undo clock out');
   }
@@ -293,6 +303,10 @@
       noShift ? h('b',null, first+' has no shift today. ') : null, 'Using the app as '+first+'. Not you? ', out);
   }
   const justTapped = k => !!(k && k.since && Date.now() - k.since < 120000);
+  // Wave 9 (zv327 #2): this person has today's last shift, or it is 3 PM or later: they may close and count the drawer.
+  const closesNow = per => { const d = sched().filter(s => s.date === today()), last = d.reduce((m, s) => s.end > m ? s.end : m, '');
+    return new Date().getHours() >= 15 || (!!last && d.some(s => s.who === per.n && s.end === last)); };
+  const trainLine = (per, tier) => A.tillTrainFirst && closesNow(per) ? A.tillTrainFirst(per.n, tier) : null;
   // The card: where you stand and one big button. big = the Clock screen; otherwise the compact card on Today.
   function myClockCard(big){
     if (!myClockOn()) return null;
@@ -318,6 +332,7 @@
     // Round 56 (zv261, council r119 #12): right after clock-in, the next money step (count in, training first if needed).
     // Wave 3 (zv274): clocked out with the drawer still counted in, the card says so until it is counted out.
     const nxt = open ? (!br && A.tillNext ? A.tillNext(per.n, per.tier) : null) : A.tillStillOpen ? A.tillStillOpen(per.n) : null; if (nxt) card.append(nxt);
+    const tl = open && !nxt ? trainLine(per, per.tier) : null; if (tl) card.append(tl);
     // Round 29 (zv148): noticed at lunch she never clocked in at 9, and the clock card gave no way to get it fixed.
     // The fix goes to the owner (staff never edit punches); one waiting shows here so the hours don't look lost.
     const waitFix = fixesWaiting(per), self = MGR.includes(per.tier);
@@ -361,10 +376,11 @@
     return box;
   };
   // Quick start (start.js): add a person in one step, PIN and own-phone link included. Returns 'ok' or what to fix.
-  A.teamAdd = async ({n, tier, pin, email, rate, login, under16}) => {
+  A.teamAdd = async ({n, tier, pin, email, rate, login, under16, teen}) => {
     await ensure();
     const np = {id:uid(), n:String(n || '').trim().slice(0, 40), tier:tier || 'staff'}, em = String(email || '').trim().toLowerCase();
     if (under16 && np.tier !== 'owner') np.under16 = true; // wave 8 (zv322 #5)
+    else if (teen && np.tier !== 'owner') np.band = '16-17'; // wave 9 (zv330 #2)
     if (!np.n) return 'Type a name';
     if (nameTaken(np.n)) return 'There is already a '+np.n+' on the team. Add a last initial, like "'+np.n+' B"';
     if (em && !EMAIL.test(em)) return 'That email does not look right';
@@ -439,6 +455,9 @@
   // Outside 7 AM to 7 PM (9 PM from June 1 to Labor Day); at most 3 hours on a school day and 18 in a school week;
   // at most 8 hours on other days and 40 in other weeks. School days are taken as Monday to Friday, September to May.
   // The schedule refuses shifts that break these; the person is marked "Under 16" on the Team screen.
+  // Wave 9 (zv330 #2): "16 or 17" is kept as an age band (p.band). The app has no rules for that age yet, in any state,
+  // so it only says to check the state's rules (TEENNOTE) and checks nothing.
+  const TEENNOTE = 'Check your state\'s rules for 16 and 17 year olds (hours, late nights, breaks). The schedule does not check them.';
   const toMin = t => { const [a,b] = String(t||'0:0').split(':').map(Number); return a*60 + (b||0); };
   function laborDay(y){ const d = new Date(y, 8, 1); while (d.getDay() !== 1) d.setDate(d.getDate()+1); return isoDay(d); }
   const schoolDay = d => { const x = new Date(d+'T12:00:00'), m = x.getMonth(), w = x.getDay(); return w >= 1 && w <= 5 && (m >= 8 || m <= 4); };
@@ -1034,6 +1053,7 @@
         p.leaving ? h('p',{class:'small'}, 'Works through '+fmtDay(p.leaving)+'. Their login, phone clock-in and PIN end after that day. ', h('button',{class:'linkbtn',type:'button',onclick:() => undoLeft(p)},'Not leaving after all'),
           ' · ', h('a',{href:'#/access/leave-'+leaveSlug(p.n)},'Keys and access')) : null,
         p.leaving ? goneShifts(p) : null,
+        p.band === '16-17' && p.tier !== 'owner' ? h('p',{class:'small teenband'}, h('span',{class:'chip calm'},'Age 16 or 17'), ' '+TEENNOTE) : null,
         p.start && p.start > today() ? h('span',{class:'chip calm'},'First day '+fmtDay(p.start)) : null,
         p.tier !== 'owner' ? loginLine(p, logins) : null,
         // Wave 3 (zv271): Set a PIN used a browser pop-up, and the list never said who has one. Same PIN box as Add someone.
@@ -1047,7 +1067,10 @@
             row.append(b); b.querySelector('input').focus(); }}, hasPin(p, pins) === false ? 'Set a PIN' : 'Change PIN'),
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.under16),onclick:()=>{ // wave 7 (zv305 #5): a mis-tap could turn it on unseen; turning it on asks first
             if (!p.under16 && !confirm('Mark '+p.n.replace(' (sample)','')+' as under 16? The schedule then keeps to the hour limits for young workers.')) return;
-            p.under16 = !p.under16; A.save(); toast(p.under16 ? p.n+' is marked under 16: the schedule keeps to the federal hour limits. We assume school runs September to May. If the local school is in session in June, July or August, keep to 3 hours on a school day and 18 that week. Some states also limit days a week, or hours at 16 and 17: check yours.' : 'Under-16 limits off for '+p.n); A.route(); }}, p.under16 ? 'Under 16: yes' : 'Under 16: no') : null,
+            p.under16 = !p.under16; if (p.under16) delete p.band; A.save(); toast(p.under16 ? p.n+' is marked under 16: the schedule keeps to the federal hour limits. We assume school runs September to May. If the local school is in session in June, July or August, keep to 3 hours on a school day and 18 that week. Some states also limit days a week, or hours at 16 and 17: check yours.' : 'Under-16 limits off for '+p.n); A.route(); }}, p.under16 ? 'Under 16: yes' : 'Under 16: no') : null,
+          p.tier !== 'owner' ? h('button',{class:'btn quiet sm teenbtn',type:'button','aria-pressed':String(p.band === '16-17'),onclick:()=>{
+            if (p.band === '16-17') delete p.band; else { p.band = '16-17'; delete p.under16; } A.save();
+            toast(p.band ? p.n+' is marked 16 or 17. '+TEENNOTE : 'Age 16 or 17 off for '+p.n); A.route(); }}, p.band === '16-17' ? '16 or 17: yes' : '16 or 17: no') : null,
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.photoProof),onclick:()=>{ p.photoProof = !p.photoProof; A.save(); toast(p.photoProof ? 'Photo proof is on for '+p.n : 'Photo proof is off'); A.route(); }}, p.photoProof ? 'Photo proof: on' : 'Photo proof: off') : null,
           // Wave 5 (zv294): pay was a browser pop-up and the card never said who has none. An inline box, like the PIN.
           p.tier !== 'owner' && !rateOf(p) ? h('span',{class:'chip amber nopay'},'No pay yet') : null,
@@ -1077,7 +1100,8 @@
         // Wave 6 (zv296): nobody adds someone above their own level.
         h('label',{class:'f'},'Role', kept(h('select',{name:'tier'}, A.D.TIERS.filter(t => (A.RANK[t.id] || 1) <= (A.RANK[S().tier] || 1)).map(t => h('option',{value:t.id},A.tierName(t.id)))))),
         // Wave 8 (zv322 #5): "Under 16" was only on the row after adding.
-        h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'u16'})), 'Under 16 (the schedule keeps to the hour limits for young workers)'),
+        h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'u16',onchange:e => { if (e.target.checked && f.elements.a1617.checked){ f.elements.a1617.checked = false; f.elements.a1617.dispatchEvent(new Event('change')); } }})), 'Under 16 (the schedule keeps to the hour limits for young workers)'),
+        h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'a1617',onchange:e => { if (e.target.checked && f.elements.u16.checked){ f.elements.u16.checked = false; f.elements.u16.dispatchEvent(new Event('change')); } }})), '16 or 17 (we note it; check your state\'s rules for that age)'),
         h('label',{class:'f'},'Hourly pay ($)', kept(h('input',{type:'number',name:'rate',step:'0.25',min:'0'}))),
         h('label',{class:'f'},'First day (optional)', kept(h('input',{type:'date',name:'start'}))),
         h('label',{class:'f'},'Their email (the app makes their login and emails them an invite, so they clock in with one tap on their own phone and see their own hours and pay)', kept(h('input',{type:'email',name:'em',maxlength:'120',autocomplete:'off',list:'teamLogins'}))),
@@ -1097,6 +1121,7 @@
         if (!np.n) return bad('Type their name.');
         if (nameTaken(np.n)) return bad('There is already a '+np.n+' on the team. Add a last initial, like "'+np.n+' B", so their hours and pay stay apart.');
         if (d.get('u16') && np.tier !== 'owner') np.under16 = true;
+        else if (d.get('a1617') && np.tier !== 'owner') np.band = '16-17';
         if (/^\d{4}-\d\d-\d\d$/.test(String(d.get('start') || ''))) np.start = String(d.get('start'));
         const em = String(d.get('em')||'').trim().toLowerCase();
         if (em && !EMAIL.test(em)) return bad('That email does not look right. Fix it, or leave it empty.');
@@ -1465,21 +1490,26 @@
         h('p',{class:'small muted'},'This week so far: '+hrs(hoursOf(weekHours(S().site, weekStart(today())), tp))+' h · ', h('a',{class:'myhourslink',href:'#/myhours'},'My hours and pay ›')),
         sch.length ? h('p',{class:'small muted'},'Scheduled today: '+sch.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ')) : null,
         h('div',{class:'row'},
-          open ? h('button',{class:'btn kioskmain',type:'button',onclick:e=>{ if (!tapOnce()) return; const row = e.currentTarget.parentNode, err = clockOut(p, 'tablet'), bye = undo => { clockNote = null; S().kioskWho = null; A.save(); once ? A.go('home') : A.route();
-              const t = 'Clocked out at '+clockT(new Date().toISOString())+'. Thanks!'; undo ? byeUndo(p, t) : toast(t); };
+          open ? h('button',{class:'btn kioskmain',type:'button',onclick:e=>{ if (!tapOnce()) return; const row = e.currentTarget.parentNode, err = clockOut(p, 'tablet'), bye = undo => { clockNote = null;
+              const t = 'Clocked out at '+clockT(new Date().toISOString())+'. Thanks!';
+              // Wave 9 (zv327 #8): the Undo is for this person only. They stay tapped in for 10 seconds with it, then it
+              // locks (Done locks now). The locked "Who's working?" never shows it.
+              if (undo && !once){ A.route(); byeUndo(p, t); setTimeout(() => { const kw = S().kioskWho; if (kw && kw.id === p.id && !openPunch(p)) A.lockNow(); }, 10000); return; }
+              S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); undo ? byeUndo(p, t) : toast(t); };
             if (err === DRAWER) return drawerAsk(row, p, 'tablet', () => bye(false)); if (err) return toast(err); bye(true); }},'Clock out')
                : h('button',{class:'btn kioskin kioskmain',type:'button',onclick:e => { const b = e.currentTarget; if (b.disabled || !tapOnce()) return;
                    b.disabled = true; b.textContent = 'Clocking in…'; const err = clockIn(p, 'tablet');
                    if (err){ b.disabled = false; b.textContent = 'Clock in'; return toast(err); }
                    const pu = openPunch(p); clockNote = {id:p.id, at:Date.now(), t:'Clocked in. Saving…'}; toast('Clocked in'); A.route(); savedCheck(p, pu); }},'Clock in'),
-          h('button',{class:'btn quiet',type:'button',onclick:()=>{ S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); }},'Done')),
+          h('button',{class:'btn quiet',type:'button',onclick:()=>{ S().kioskWho = null; A.save(); document.querySelectorAll('#toasttray .toast[data-undo]').forEach(x => x.remove()); once ? A.go('home') : A.route(); }},'Done')),
         // Wave 5 (zv293 #1): a PIN typed by the wrong person, or a name left tapped in. The way out: back to the PIN pad.
         // Under the buttons, so Clock in and Done don't move when it goes away (wave 4).
         // Wave 8 (zv317 #5, council r125): the owner stayed tapped in on the tablet and did not know how it locks.
-        MGR.includes(p.tier) && !once && sharedDevice() ? h('p',{class:'small lockhow'}, '🔓 Money, pay and team screens are open for you now. They lock again when you tap Done or Switch, after '+(+opts().lockMin || 5)+' minutes with no tap, or when the app is closed.') : null,
+        MGR.includes(p.tier) && !once && sharedDevice() ? h('p',{class:'small lockhow'}, '🔓 Money, pay and team screens are open for you now. They lock again when you tap Done or Lock / switch person, after '+(+opts().lockMin || 5)+' minutes with no tap, or when the app is closed.') : null,
         open || !justTapped(tapped) ? null : notYou(p, h('button',{class:'linkbtn notyou',type:'button',onclick:() => { S().kioskWho = null; clockNote = null; A.save(); A.route(); }},'Enter my own PIN')),
         // the "Clocked in" message goes under the buttons, so it doesn't push them down under a finger (wave 4)
         note ? h('p',{class:'msg big clocknote'+(note.bad ? ' err' : ''),role:note.bad ? 'alert' : 'status'}, note.t) : null,
+        open ? trainLine(p, A.levelOf(tapped)) : null,
         // Wave 4 (zv279): after Clock in, the break button took Done's place, so a second tap started a break. Done stays
         // second in the row; the break button sits on its own row below, and a tap in the first seconds after clocking in
         // only asks.
@@ -1487,7 +1517,7 @@
           if (!onBreak(open) && Date.now() - Date.parse(open.in) < 5000) return toast('You just clocked in. Tap Start meal break again in a moment if you really want a break.');
           toast(breakToggle(p)); A.route(); }}, onBreak(open) ? 'End break' : 'Start meal break')) : null);
       v.append(card); if (A.tillCard) v.append(A.tillCard(who)); v.append(checklistCard(who));
-      if (A.quickLog) v.append(A.quickLog());
+      const ql = A.quickLog && A.quickLog(); if (ql) v.append(ql);
       // Wave 6: the auto-lock time is the owner's (or a manager's) setting, here on the tablet.
       const lockSel = h('select',{'aria-label':'Lock after',onchange:e => { opts().lockMin = +e.target.value; A.save(); toast('Saved. It goes back to Who\'s working after '+e.target.value+' minutes without a tap.'); }},
         [2, 5, 10, 15].map(m => h('option',{value:m,selected:(+opts().lockMin || 5) === m || null}, m+' minutes')));
