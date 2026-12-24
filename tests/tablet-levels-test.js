@@ -64,6 +64,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     ok(!mine.errs.length && !own.errs.length, tier + ': no page errors ' + mine.errs.concat(own.errs).slice(0, 3).join(' | '));
   }
   const none = await walk('owner', null);
+  // Security review, Dec 24 2026: the owner's own buttons and views stood open on the counter until someone tapped in.
+  const desk = await walk('staff', null), lock = /opens this one/;
+  const more = Object.keys(desk.res).filter(id => id !== 'upkeep' && !lock.test(none.res[id]) && none.res[id] !== desk.res[id]); // upkeep: on purpose, as above
+  ok(!more.length, 'nobody tapped in: the owner\'s tablet shows only what a Front desk tablet shows' + (more.length ? '; different: ' + more.join(', ') : ''));
+  for (const id of more.slice(0, 20)) console.log('   ' + id + '\n      ' + none.res[id].slice(0, 300) + '\n      ' + desk.res[id].slice(0, 300));
   const open = Object.keys(none.res).filter(id => none.RANK[none.min[id]] >= 2 && !/opens? this one|PIN|Can't open/i.test(none.res[id]));
   ok(!open.length, 'nobody tapped in: no lead, manager or owner screen is open' + (open.length ? ': ' + open.join(', ') : ''));
   await b.close();

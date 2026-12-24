@@ -14,7 +14,7 @@ const session = (email, secs) => { const exp = nowS() + (secs == null ? 3600 : s
   return {access_token:b64({alg:'HS256', typ:'JWT'}) + '.' + b64({sub, email, role:'authenticated', aal:'aal1', exp, aud:'authenticated'}) + '.sig', token_type:'bearer', expires_in:3600, expires_at:exp, refresh_token:'r-' + email,
     user:{id:sub, email, aud:'authenticated', role:'authenticated', app_metadata:{}, user_metadata:{}, factors:[]}}; };
 
-// db: {roles:{email:level}, docs:{key:{data, version}}, pins:{pin:personId}, who:[ids], old:[missing functions], mode:'ok'|'net'|'500'|'revoked', saves:[], calls:[], rpc:{name:fn}}
+// db: {roles:{email:level}, docs:{key:{data, version}}, pins:{pin:personId}, who:[ids], old:[missing functions], mode:'ok'|'net'|'500'|'revoked', saves:[], calls:[], rpc:{name:fn}, fn:{edgeFunction:fn}}
 async function open(db, o){
   o = o || {}; const b = await chromium.launch(), errs = [];
   Object.assign(db, {mode:db.mode || 'ok', saves:[], calls:[], deletes:[], rpc:db.rpc || {}, old:db.old || []});
@@ -35,6 +35,7 @@ async function open(db, o){
     if (u.pathname === '/auth/v1/logout') return r.fulfill({status:204, headers:cors, body:''});
     if (u.pathname === '/auth/v1/user') return j(session((me || {}).email || '').user);
     if (u.pathname.startsWith('/auth/v1/')) return j([]);
+    const fn = u.pathname.match(/\/functions\/v1\/([\w-]+)/); if (fn && db.fn && db.fn[fn[1]]) return j(db.fn[fn[1]](JSON.parse(q.postData() || '{}')));
     const m = u.pathname.match(/\/rest\/v1\/rpc\/(\w+)/);
     if (!m){ if (q.method() === 'DELETE') db.deletes.push(u.pathname + decodeURIComponent(u.search)); return j([]); }
     const f = m[1]; let a = {}; try { a = JSON.parse(q.postData() || '{}'); } catch(e){}

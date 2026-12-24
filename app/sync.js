@@ -211,8 +211,8 @@
 
   // roles
   function applyRole(){
-    const S = A.state(), mine = RANK[A.myRole] || 1;
-    if ((RANK[S.tier] || 1) > mine) S.tier = A.myRole;
+    const S = A.state(), mine = RANK[A.myRole] || 1, own = A.loginRole || A.myRole;
+    if ((RANK[S.tier] || 1) > (RANK[own] || 1)) S.tier = own; // on the store tablet shell.js (tapSync) lowers it further
     const ts = document.getElementById('tierSel'); if (!ts) return;
     [...ts.options].forEach(o => { o.hidden = o.disabled = (RANK[o.value] || 1) > mine; });
   }

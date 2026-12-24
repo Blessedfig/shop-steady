@@ -251,7 +251,8 @@
   // Signed in, "View as" offers only your own level and below (the database says which level you have).
   // Wave 6 (zv296, council r124 A1): on the shared tablet the person tapped in with their PIN acts with their own level,
   // never the login's (a manager tapped in on the owner's login could make themselves Owner and saw the owner's to-dos).
-  const tapTier = () => { if (!sharedTablet()) return null; const kw = whoNow(); return kw ? levelOf(kw) : null; };
+  // Nobody tapped in there is Front desk: anyone at the counter may be standing at it, whoever's login it is signed in with.
+  const tapTier = () => sharedTablet() ? levelOf(whoNow()) : null;
   // The level of the person who typed their PIN. The Team list says it, but that list is a shared record a Front desk
   // login can write to, so when the database can say too (kw.lvl, from check_pin_level) it is never more than that.
   // Asked and the database knows of no level for them: manager and owner screens stay shut. Never asked (an older
@@ -263,8 +264,9 @@
   const roleNow = () => { const t = tapTier(); return t && loginRole && (RANK[t] || 1) < (RANK[loginRole] || 1) ? t : loginRole; };
   const myRank = () => { const t = tapTier(), r = window.SSApp && window.SSApp.myRole ? (RANK[window.SSApp.myRole] || 1) : 4; return t ? Math.min(r, RANK[t] || 1) : r; };
   const rankTier = n => Object.keys(RANK).find(k => RANK[k] === n) || 'staff';
-  // Tapped in: the screens use that person's level; after Switch or the auto-lock the tablet's own level comes back.
-  function tapSync(){ if (!sharedTablet()) return; const kw = whoNow(), id = kw ? kw.id : '';
+  // Tapped in: the screens use that person's level; after Switch or the auto-lock they read as Front desk ('-'). The
+  // login's own level comes back when the device is no longer the store tablet.
+  function tapSync(){ const kw = sharedTablet() && whoNow(), id = kw ? kw.id : sharedTablet() ? '-' : '';
     if (id === (S.tapId || '')) return;
     if (id){ if (!S.tapId) S.ownTier = S.tier; S.tapId = id; S.tier = rankTier(myRank()); }
     else { if (S.ownTier) S.tier = S.ownTier; delete S.tapId; delete S.ownTier; }
@@ -471,12 +473,13 @@
   function tierHere(){ if (!sharedTablet()) return S.tier;
     const kw = whoNow(), t = kw ? levelOf(kw) : 'staff';
     return (RANK[t] || 1) < (RANK[S.tier] || 1) ? t : S.tier; }
+  const highLogin = () => (RANK[S.ownTier] || 1) > 1; // the tablet is signed in above Front desk
   function storeLocked(v){
     if (!sharedTablet() || !VIEWS[v] || v === 'kiosk' || v === 'clock') return false;
     if (storeOpenFor()) return false;
     // Wave 4 (zv279, zv283): Today and the area pages carry the owner's cards (tax due, money left, labor, missed drawer
     // counts) when the tablet is signed in above Front desk. They wait for a manager's or the owner's PIN too.
-    if ((v === 'home' || (window.SSAreas && SSAreas.AREAS.some(a => a.id === v))) && S.tier !== 'staff') return true;
+    if ((v === 'home' || (window.SSAreas && SSAreas.AREAS.some(a => a.id === v))) && (S.tier !== 'staff' || (!whoNow() && highLogin()))) return true;
     const t = S.tier; let ok; S.tier = 'staff'; try { ok = viewOn(v); } finally { S.tier = t; }
     // Wave 3 (zv271): the Money page showed "spent this month" and totals by category to anyone at the counter.
     // Sign-in safety and Connect your AI are open to every level on your own phone, but on the shared tablet they act on
@@ -588,7 +591,7 @@
     if (wn) view.append(h('div',{class:'viewbar storeopen whobar',role:'status'}, h('b',null, String(wn.n).replace(' (sample)','')), h('span',{'aria-hidden':'true'},' · '),
       h('button',{class:'linkbtn whoswitch',type:'button','aria-label':'Switch person',onclick:lockNow},'Switch')));
     // Wave 6: a clerk tapped in gets the lock card (with the way to a manager's PIN), not "not on for your level".
-    if (blocked ? wn && storeLocked(blocked) : storeLocked(current)){ view.append(h('div',{class:'card soft',role:'note'}, h('h2',null,'🔒 A manager opens this one'),
+    if (blocked ? (wn || highLogin()) && storeLocked(blocked) : storeLocked(current)){ view.append(h('div',{class:'card soft',role:'note'}, h('h2',null,'🔒 A manager opens this one'),
         h('p',null, current === 'safety' || current === 'connectai' ? 'This tablet is the store tablet, so screens about its sign-in open only after a manager or the owner taps in with their PIN. For your own login, use your own phone.' : 'This tablet is the store tablet, so money, pay and team screens open only after a manager or the owner taps in with their PIN.'),
         h('a',{class:'btn',href:'#/kiosk'},'Tap in with a PIN'),
         // Marked as shared by mistake (not store mode): the way out stays here, behind a manager's PIN (shifts.js pinOff)
