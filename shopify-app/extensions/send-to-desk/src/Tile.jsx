@@ -1,16 +1,17 @@
 // "Send to desk" tile. Shows how many answers are waiting. It only asks the server while this iPad is waiting on the
-// desk (every 15 seconds), so it costs nothing the rest of the day.
+// desk (every 15 seconds). With nothing waiting it just glances at this iPad's own list once a minute, so it costs
+// next to nothing the rest of the day (Christian, Dec 24: the buttons slowed POS down).
 import '@shopify/ui-extensions/preact';
 import { render } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
 import { call, deskMerge, deskWaiting, deskAnswered } from '../../../shared/api.js';
 
 export default async () => { render(<Tile />, document.body); };
-const EVERY = 15000;
+const WAITING = 15000, IDLE = 60000;
 function Tile() {
   const [p, setP] = useState([]);
   useEffect(() => {
-    let alive = true, busy = false;
+    let alive = true, busy = false, last = [];
     const tick = async () => {
       if (busy) return; busy = true;
       try {
@@ -23,12 +24,15 @@ function Tile() {
             if (m.fresh.length) { next = m.pending; await shopify.storage.set('desk', next); shopify.toast.show('The desk answered: ' + m.fresh[0].answer); }
           }
         }
+        last = next;
         if (alive) setP(next);
       } catch (e) { /* the next tick tries again */ }
       busy = false;
     };
-    tick(); const t = setInterval(tick, EVERY);
-    return () => { alive = false; clearInterval(t); };
+    let t = null;
+    const loop = async () => { await tick(); if (alive) t = setTimeout(loop, deskWaiting(last) ? WAITING : IDLE); };
+    t = setTimeout(loop, 5000);
+    return () => { alive = false; clearTimeout(t); };
   }, []);
   const got = deskAnswered(p).length, wait = deskWaiting(p);
   const sub = got ? got + ' answer' + (got === 1 ? '' : 's') + ' from the desk' : wait ? 'Waiting on the desk…' : 'Ask the owner or manager';

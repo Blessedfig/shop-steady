@@ -106,6 +106,11 @@ export function orderLine(o) {
   return bits.join(' · ');
 }
 // Tile words: the alarms count, or how many are open.
+// A saved tile count is fresh for `every` ms; anything else (nothing saved, a clock that jumped back) asks again.
+export function tileFresh(saved, now, every) {
+  return !!(saved && saved.at && now >= saved.at && now - saved.at < every);
+}
+
 export function tileLine(t) {
   if (!t || t.error) return 'Every customer order, start to pickup';
   if (t.red) return t.red + ' need' + (t.red === 1 ? 's' : '') + ' you now' + (t.amber ? ', ' + t.amber + ' to check' : '');
