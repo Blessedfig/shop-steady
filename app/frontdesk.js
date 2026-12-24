@@ -380,6 +380,11 @@
     const field = (label, val, save, btn) => { const i = h('input',{type:'number',min:'0',step:'0.01',inputmode:'decimal','aria-label':label,value:val != null ? String(val) : ''});
       box.replaceChildren(h('label',{class:'f'}, label, i), h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => save(i.value)}, btn), h('button',{class:'linkbtn',type:'button',onclick:act.redraw},'Cancel')));
       setTimeout(() => i.focus(), 30); };
+    // Wave 2 (zv266, council r120): "It's here" on a request nobody ordered took it off the owner's order list with no
+    // check. A hold is our own book, so it goes straight on; a request asks first.
+    const askFirst = go => x.hold ? go() : box.replaceChildren(h('p',null,h('b',null,'This was never ordered. Is the book really here?')),
+      h('p',{class:'small muted'},'Picked up, it comes off the owner\'s order list.'),
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:go},'Yes, mark picked up anyway'), h('button',{class:'linkbtn',type:'button',onclick:act.redraw},'No, keep it on the list')));
     // Round 19 (zv109, council r27): a duplicate or mistaken request had no way out. Remove keeps it for the owner
     // (marked removed, who and when), with undo; a deposit on it is named first so money isn't lost track of.
     const remove = () => { const was = x.status;
@@ -426,12 +431,12 @@
         h('button',{class:'btn ghost sm',type:'button',onclick:() => field('Deposit taken ($)', x.paid || '', v => {
           const was = x.paid; x.paid = Math.max(0, Math.round((+v || 0) * 100) / 100); A.save(); act.redraw();
           A.undoToast('Deposit is now '+money2(x.paid)+'.', () => { x.paid = was; A.save(); act.redraw(); }); }, 'Save deposit')}, x.paid ? 'Change deposit' : 'Add deposit'),
-        h('button',{class:'btn ghost sm',type:'button',onclick:() => field('Price on the register ($)', x.price || '', v => {
+        h('button',{class:'btn ghost sm',type:'button',onclick:() => askFirst(() => field('Price on the register ($)', x.price || '', v => {
           const price = Math.round((+v || 0) * 100) / 100; if (!(price > 0)) return toast('Type the price the register shows first');
           const was = {status:x.status, price:x.price, pickedAt:x.pickedAt, pickedBy:x.pickedBy};
           Object.assign(x, {price, status:'done', pickedUp:true, pickedAt:new Date().toISOString(), pickedBy:A.me()}); A.save();
           const d = due({price, paid:x.paid}); act.picked(x, d); act.redraw();
-          A.undoToast(d.collect+' on the register'+(d.note ? ' ('+d.note+')' : '')+'.', () => { Object.assign(x, was); delete x.pickedUp; act.picked(x, null); A.save(); act.redraw(); }); }, 'Picked up: show what to collect')}, 'It\'s here: picked up'),
+          A.undoToast(d.collect+' on the register'+(d.note ? ' ('+d.note+')' : '')+'.', () => { Object.assign(x, was); delete x.pickedUp; act.picked(x, null); A.save(); act.redraw(); }, 10000, 'Undo: picked up '+String(x.text || '').slice(0, 30)); }, 'Picked up: show what to collect'))}, 'It\'s here: picked up'),
         h('button',{class:'btn ghost sm reqeditbtn',type:'button',onclick:edit},'Fix name, phone or title'),
         h('button',{class:'linkbtn small',type:'button',onclick:remove},'Mistake or saved twice? Remove')),
       x.edits && x.edits.length ? (() => { const e = x.edits[x.edits.length - 1];
@@ -697,6 +702,12 @@
       h('ul',{class:'list'}, mine.map(a => h('li',null, h('span',null,a.q), ' ', h('span',{class:'chip'+(a.done ? '' : ' amber')}, !a.done ? 'Waiting' : a.done === 'dismissed' ? 'Closed by the owner' : a.done === 'closed' ? 'Done' : 'Answered'),
         a.done === 'reply' ? h('p',{class:'small askanswer'}, h('b',null,(a.repliedBy || 'The owner')+': '), a.reply) // wave 1: a reply from Asked of you
           : a.done && !['dismissed','closed'].includes(a.done) ? h('a',{class:'small',href:'#/know/'+a.done},' see the answer') : null))))); }
+    // Wave 2 (zv267): a "Something's wrong" report from the checklist was sent, then nowhere to be found
+    const reps = A.myReports ? A.myReports().slice(0, 10) : [];
+    if (reps.length) v.append(h('section',{class:'card','aria-label':'My reports'}, h('h2',null,'My reports ('+reps.length+')'),
+      h('p',{class:'small muted'},'What you sent with "Something\'s wrong" on the checklist. Managers see it on the checklist page, the owner in their Inbox.'),
+      h('ul',{class:'list'}, reps.map(r => h('li',null, h('span',null, r.task+(r.note && r.note !== r.task ? ' · '+r.note : '')), ' ', h('span',{class:'small muted'}, A.fmtTime(r.at)), ' ',
+        r.status === 'open' ? (A.delivery ? A.delivery('shifts', r) : h('span',{class:'chip amber'},'Open')) : h('span',{class:'chip calm'},'Handled'))))));
   }
   A.register({id:'frontdesk', name:'Front desk', what:'The everyday counter jobs in a few taps: customer pickups, checking in deliveries, and telling managers what ran out.', tiers:['staff','lead','manager','owner'],
     views:{ringup:{t:'Ring up a sale', ic:'🧾', render:ringup}, pickup:{t:'Customer pickup', ic:'🛍️', render:pickup}, checkin:{t:'Check in a delivery', ic:'📦', render:checkin}, out:{t:'We\'re out of…', ic:'📝', render:out}, cwant:{t:'Customer wants…', ic:'🙋', render:cwant, hidden:true}, needowner:{t:'I need the owner', ic:'✋', render:needowner}}});

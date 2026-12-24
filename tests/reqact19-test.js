@@ -42,6 +42,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('button', { hasText: 'Add deposit' }).click();
   await page.fill('input[aria-label="Deposit taken ($)"]', '5'); await page.locator('button', { hasText: 'Save deposit' }).click(); await page.waitForTimeout(300);
   await page.locator('button', { hasText: "It's here: picked up" }).click();
+  // wave 2 (zv266): a request nobody ordered asks first
+  await page.locator('button', { hasText: 'Yes, mark picked up anyway' }).click();
   await page.locator('button', { hasText: 'Picked up: show what to collect' }).click(); await page.waitForTimeout(200);
   ok(await page.evaluate(() => SSApp.state().wants.list.find(x => x.id === 'ra1').status) === 'new', 'no price typed: nothing is marked (asks for the price first)');
   await page.fill('input[aria-label="Price on the register ($)"]', '28'); await page.locator('button', { hasText: 'Picked up: show what to collect' }).click(); await page.waitForTimeout(300);
