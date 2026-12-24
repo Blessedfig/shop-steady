@@ -9,5 +9,5 @@ export default async () => { render(<Tile />, document.body); };
 function Tile() {
   const [t, setT] = useState(null);
   useEffect(() => { call(() => shopify.session.getSessionToken(), { action: 'track' }).then(setT); }, []);
-  return <s-tile heading="Special orders" subheading={tileLine(t)} itemCount={t && (t.red + t.amber) ? t.red + t.amber : undefined} tone={t && t.red ? 'accent' : 'neutral'} onClick={() => shopify.action.presentModal()} />;
+  return <s-tile heading="Special orders" subheading={tileLine(t)} itemCount={t && (t.red + t.amber) ? t.red + t.amber : undefined} tone={t && t.red ? 'accent' : 'neutral'} onClick={() => { try { shopify.action.presentModal(); } catch (e) { shopify.toast.show("Couldn't open: " + ((e && e.message) || e)); } }} />;
 }

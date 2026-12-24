@@ -13,15 +13,17 @@ export async function call(getToken, body, fetchFn) {
   catch (e) { return { error: 'No internet right now. Write it down and try again in a minute.' }; }
   let j = {};
   try { j = await r.json(); } catch (e) { j = {}; }
+  if (r.status === 404 && !j.error) return { error: WORDS.off, off: true };
   if (!r.ok || j.error) return { error: WORDS[j.error] || ('Something went wrong (' + (j.error || r.status) + '). Write it down and tell the owner.') };
   return j;
 }
 export const WORDS = {
+  off: 'This button\'s server isn\'t switched on yet. Tell the owner (Downtown Stube setup: the two GitHub secrets).',
   'not-configured': 'The store\'s server isn\'t set up for the POS buttons yet. Tell the owner.',
   signin: 'Shopify\'s sign-in for this button didn\'t check out. Close it and open it again.',
   'wrong-store': 'This button is connected to a different store. Tell the owner.',
   busy: 'Someone saved at the same moment. Tap Save again.',
-  'no-title': 'Type what they want first.',
+  'no-title': 'Say or type what they want first.',
   plan: 'Your Downtown Stube plan doesn\'t include this button. The owner can change the plan in Shopify admin > Apps > Downtown Stube.',
   'not-found': 'That order isn\'t on the list any more. Close this and open it again.',
   'bad-move': 'That step doesn\'t fit where this order is. Close this and open it again.',
@@ -43,22 +45,61 @@ export function optionLine(o) {
   return bits.join(' · ');
 }
 
-// The quote screen, worked out from the backend's answer: what to show first and what to say.
-export function quoteView(q, chosenId) {
-  if (!q) return null;
-  const opts = q.options || [];
-  const chosen = opts.find(o => o.id === (chosenId || q.pick)) || null;
-  const charge = chosen ? chosen.charge : q.price;
-  const shelf = q.shelf && q.shelf.here > 0 ? q.shelf.here + ' on the shelf now. Walk them to it before ordering.' : '';
-  const warn = q.noneInTime && q.needBy ? 'Nothing gets here by ' + day(q.needBy) + '. Tell them the soonest date, or offer something on the shelf.'
-    : q.noneOk ? 'Nothing keeps a 50% margin at the cover price. The price shown is raised to keep it; the owner can OK less.' : '';
-  const tags = [q.needBy ? 'Needs it by ' + day(q.needBy) : 'No rush', q.usedOk ? 'Used is OK' : 'New only'];
-  const say = chosen ? 'It\'s ' + money(charge) + (chosen.used ? ' for a used copy' : ' new') + ', and it should be here about ' + day(chosen.at) + '.' : '';
-  return { chosen, charge, shelf, warn, tags, say, others: opts.filter(o => o !== chosen), raised: chosen && q.list && charge > q.list + 0.001 };
-}
-
 // Deposit: the store's share of the price, rounded to whole dollars (easy to ring), never more than the price.
 export const depositFor = (price, share) => Math.min(+price || 0, Math.ceil((+price || 0) * (share == null ? 0.5 : share)));
+
+// ---------- Fast order: a whole spoken order on one screen (Christian, Dec 22 2026) ----------
+// "A talk to order in thing, and then I could click to checkout. But it populates from that." The server (pos-api "fast",
+// rules in app/fastorder.js) sends every book back worked out; these turn it into what the screen shows and what goes in
+// the cart.
+const many = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+// One book: [heading, detail]. Staff side only (it shows what the book costs us).
+export function lineView(l) {
+  const name = (l.title || l.ask) + (l.qty > 1 ? ' × ' + l.qty : ''), bits = [];
+  if (l.shelf) bits.push(l.order ? l.shelf + ' on the shelf' : 'On the shelf (' + l.have + ' here)');
+  if (l.order) {
+    const p = l.pick;
+    if (l.state === 'price') bits.push('Needs the cover price: tap to add it');
+    else if (l.state === 'cost') bits.push('Needs our cost: tap to add it');
+    else bits.push((l.shelf ? 'order ' + l.order : 'Order') + ' from ' + p.t + ' · costs us ' + money(p.cost) + ' (' + pct(p.margin) + ' at cover price) · here about ' + day(p.at) + (p.fit === 'late' ? ' · TOO LATE' : ''));
+  } else if (l.lastCost) bits.push('cost us ' + money(l.lastCost));
+  if (l.raised) bits.push(money(l.raised) + ' over the cover price to keep the margin');
+  return { name, price: l.state === 'ok' ? money(l.price) : '?', detail: bits.concat(l.notes || []).join(' · '), alert: l.state !== 'ok' || !!(l.pick && l.order && l.pick.fit === 'late') };
+}
+// What goes in the cart. Shelf books go in as the real product (so Shopify takes them off the count); each ordered book
+// is a custom sale with its full title and ISBN, so a paid order can always be matched to a book later.
+export function cartPlan(ans, full) {
+  const out = [];
+  ans.lines.filter(l => l.state === 'ok').forEach(l => {
+    const t = l.title || l.ask;
+    if (l.shelf) out.push(l.variantId ? { variantId: l.variantId, qty: l.shelf, title: t } : { title: t, price: l.price, qty: l.shelf, taxable: true });
+    if (l.order) out.push({ title: (full ? 'Special order (paid in full): ' : 'Special order deposit: ') + t + (l.isbn ? ' (' + l.isbn + ')' : '') + ', about ' + day(l.pick.at), price: full ? l.price : l.deposit, qty: l.order, taxable: !!full });
+  });
+  return out.filter(x => x.variantId || x.price > 0);
+}
+// Puts the plan in the cart. All or nothing: if one item won't go in, the ones before it come back out.
+export async function fillCart(cart, plan) {
+  const added = [];
+  for (const x of plan) {
+    let uuid = '';
+    try { uuid = x.variantId ? await cart.addLineItem(x.variantId, x.qty) : await cart.addCustomSale({ title: x.title, price: (+x.price).toFixed(2), quantity: x.qty, taxable: x.taxable }); } catch (e) { uuid = ''; }
+    if (uuid) { added.push(uuid); continue; }
+    let left = 0;
+    for (const id of added) { try { await cart.removeLineItem(id); } catch (e) { left++; } }
+    return { ok: false, failed: x.title, left };
+  }
+  return { ok: true, added: added.length };
+}
+// Shopify's own counts, read on the iPad this second. Returns {variantId: n} only for counts that differ from the answer's.
+export function liveCounts(variants, lines) {
+  const out = {};
+  (variants || []).forEach(v => {
+    const l = (lines || []).find(x => +x.variantId === +v.id), n = v.inventoryIsTracked === false ? null : v.inventoryAtLocation;
+    if (l && n != null && Math.max(0, n) !== l.have) out[l.variantId] = n;
+  });
+  return out;
+}
+export const bookCount = t => many(t.pull + t.get, 'book');
 
 // ---------- Special orders board ----------
 // The next step for an order at each stage: [move, button words]. Money never moves here: the deposit is rung in POS.
@@ -150,8 +191,62 @@ export function stockRows(products, q) {
     title: p.title + (v.title && v.title !== 'Default Title' && !p.hasOnlyDefaultVariant ? ' · ' + v.title : ''),
     price: +v.price, here: v.inventoryIsTracked === false ? null : (v.inventoryAtLocation != null ? v.inventoryAtLocation : null),
     all: v.inventoryAtAllLocations != null ? v.inventoryAtAllLocations : null, code: v.barcode || v.sku || '',
+    id: v.id, img: (typeof v.image === 'string' && v.image) || (typeof p.featuredImage === 'string' && p.featuredImage) || '',
     exact: !!code && [v.barcode, v.sku].some(x => x && String(x).replace(/[\s-]/g, '').toLowerCase() === code) })));
   rows.sort((a, b) => (b.exact - a.exact) || ((b.here > 0) - (a.here > 0)));
   return rows.slice(0, 8);
 }
 export const hereWords = it => it.here == null ? 'not counted' : it.here > 0 ? it.here + ' here' : 'none here' + (it.all > 0 ? ' (' + it.all + ' at other locations)' : '');
+
+// ---------- Send to desk (Christian, Dec 20 2026: "most of the front desk people would be communicating through that") ----------
+// The counter iPad keeps the asks it sent (POS storage, key 'desk') until the person taps "Got it" on the answer.
+// pending = [{id, kind, text, at, answer?, by?}]. Answers come from pos-api desk-check.
+export const DESK_KINDS = [['ok', 'OK needed', 'A price, an order or a discount the owner has to OK'], ['stuck', 'I\'m stuck', 'A screen or a step in POS'],
+  ['return', 'Return or refund', 'Past the return days, no receipt, or looks read'], ['price', 'Price question', 'No sticker, or the price looks wrong'], ['other', 'Something else', '']];
+export const DESK_MAX_PENDING = 12;
+export function deskAdd(pending, ask) {
+  const p = (pending || []).filter(x => x && x.id !== ask.id);
+  p.push({ id: ask.id, kind: ask.kind, text: ask.text, at: ask.at || new Date().toISOString() });
+  return p.slice(-DESK_MAX_PENDING);
+}
+// merge the server's replies into what this iPad is waiting on; fresh = answers that just arrived
+export function deskMerge(pending, replies) {
+  const by = {}; (replies || []).forEach(r => { by[r.id] = r; });
+  const fresh = [];
+  const next = (pending || []).map(x => {
+    const r = by[x.id];
+    if (r && r.status === 'answered' && !x.answer) { const y = Object.assign({}, x, { answer: r.answer, by: r.by }); fresh.push(y); return y; }
+    return x;
+  });
+  return { pending: next, fresh };
+}
+export const deskWaiting = pending => (pending || []).filter(x => !x.answer).length;
+export const deskAnswered = pending => (pending || []).filter(x => x.answer);
+export const deskDrop = (pending, id) => (pending || []).filter(x => x.id !== id);
+// what to do after an answer, in one line
+export function deskNext(x) {
+  const a = String(x.answer || '').toLowerCase();
+  if (/call me/.test(a)) return 'Call the owner now.';
+  if (/coming over/.test(a)) return 'Help is on the way. Keep the customer company.';
+  if (/help me/.test(a)) return 'Open the Help me button and pick the job.';
+  if (x.kind === 'ok' && /^(yes|ok)/.test(a)) return 'Go ahead. For a customer order, finish it in the Customer order button.';
+  if (/store credit/.test(a)) return 'Open the order > Return > refund to store credit. The Return guide on the order shows each tap.';
+  if (/^no/.test(a)) return 'Tell them kindly it\'s a no this time. Offer something else if you can.';
+  return '';
+}
+
+// ---------- the customer's screen (Christian, Dec 22 2026) ----------
+// "Pull up a picture of the book cover ... new or used ... they can say yes or no right there on the screen ... check out
+// ... that doesn't need to go back to the actual register." Shopify lets an app put things in the cart but not take the
+// payment, so the customer's yes puts the charge in the cart and closes the screen: the next tap is Shopify's Checkout.
+// Covers come from Open Library by ISBN (free, no key); no cover = no picture, never a wrong one.
+export const coverUrl = isbn => { const d = String(isbn || '').replace(/[^0-9Xx]/g, ''); return d.length === 13 || d.length === 10 ? 'https://covers.openlibrary.org/b/isbn/' + d + '-M.jpg?default=false' : ''; };
+// the two choices a customer sees: the recommended new copy and, if used is OK and priced, the best used copy
+export function customerChoices(q, pickId) {
+  if (!q) return [];
+  const priced = (q.options || []).filter(o => o && o.charge > 0 && o.cost != null);
+  const pick = priced.find(o => o.id === (pickId || q.pick));
+  const neu = pick && !pick.used ? pick : priced.filter(o => !o.used).sort((a, b) => (a.fit === 'late') - (b.fit === 'late') || a.charge - b.charge)[0];
+  const used = q.usedOk ? (pick && pick.used ? pick : priced.filter(o => o.used).sort((a, b) => a.charge - b.charge)[0]) : null;
+  return [neu && { id: neu.id, k: 'new', t: 'New copy', charge: neu.charge, at: neu.at }, used && { id: used.id, k: 'used', t: 'Used copy', charge: used.charge, at: used.at }].filter(Boolean);
+}
