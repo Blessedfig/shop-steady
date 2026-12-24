@@ -37,6 +37,7 @@ Deno.serve(async (req) => {
 
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const { data: role } = await asUser.rpc("my_role");
+  if (!role) return json({ error: "not-on-team" }, 403); // left the team: a social team row left behind doesn't count
   const { data: team } = await admin.from("social_team").select("active, can_reply").eq("site", p.site).eq("email", email).maybeSingle();
   if (!allowed(role, team, p.action)) return json({ error: p.action === "reply" ? "no-reply" : "not-on-team" }, 403);
 

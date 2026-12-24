@@ -37,9 +37,12 @@ Stores never bring their own Claude key. Every AI feature (Ask, reading photos a
 helper, records sorting, old-book research, the phone line, the store-email reader and these nightly drafts) uses the
 one `ANTHROPIC_API_KEY` secret and goes through `supabase/functions/_shared/aimeter.mjs`:
 
-- Before each call it checks `ok_budget()`. Under $0.02 left this month, no call goes out and the function answers
-  `ai-cap`; the app remembers that for the month and every screen uses its by-hand way (the same one "No AI" uses).
-- After each call it records model, tokens, web searches and dollars in `ai_spend`.
+- Before each call it holds the most that call could cost (`ai_reserve()`, `ai-budget.sql`), so many calls at once can't
+  run past the month. Nothing left: no call goes out and the function answers `ai-cap`; the app remembers that for the
+  month and every screen uses its by-hand way (the same one "No AI" uses).
+- A login below store manager can use a quarter of the month (`ai_person_share()`); past that it gets `ai-share`, and
+  everyone else carries on.
+- After each call the hold becomes the real cost in `ai_spend`: model, tokens, web searches and dollars, and the login.
 - `ok_settings.plan_usd` is what the store's plan pays for each month (default $15, the $49 plan; Christian Dec 20). Only we set it (SQL or the server
   key); the owner's limit on this screen can be the same or lower, never higher.
 

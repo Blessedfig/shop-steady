@@ -12,7 +12,8 @@
 //                     orders in trouble with the app's own rules (app/customer-order.js) and tells the people who
 //                     turned on the "orders" alert (shift lead and up). A count only, never a name or a title.
 // Apart from the timer, only signed-in people on the staff list can call it. Text is cut short and never includes customer details
-// beyond what the caller sends (the app sends a book title, not a customer's name).
+// beyond what the caller sends (the app sends a book title, not a customer's name). A front desk login picks from the app's
+// own titles and can't put a link in the words.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { ordersInTrouble, salesToName } from "../_shared/orderwatch.js";
@@ -35,6 +36,27 @@ const sameText = (a: string, b: string) => {
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return d === 0;
 };
+// The push services phones and browsers really use: Google, Mozilla, Apple, Microsoft. A device row can hold any https
+// address, and this server must not be sent to knock on others.
+const PUSH_HOST = /^(fcm\.googleapis\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)+notify\.windows\.com)$/;
+function pushHost(endpoint: string) {
+  try {
+    const u = new URL(endpoint);
+    return u.protocol === "https:" && !u.port && !u.username && !u.password && PUSH_HOST.test(u.hostname);
+  } catch {
+    return false;
+  }
+}
+// What a front desk login may put in big letters on a manager's phone: the titles the app itself uses. Anything else
+// becomes the first one for that kind, so an alert can't pretend to be from the bank.
+const TITLES: Record<string, string[]> = {
+  pickup: ["A special order arrived"],
+  orders: ["A customer order needs you"],
+  reports: ["Step not done", "Something broke"],
+  team: ["New in Team voice", "Someone needs you to read this today"],
+  ownerq: ["A question for the owner", "Needed today"],
+};
+const noLinks = (s: string) => s.replace(/(https?:\/\/|www\.)\S*/gi, "").replace(/\s+/g, " ").trim();
 type Admin = ReturnType<typeof createClient>;
 
 async function pushKeys(admin: Admin) {
@@ -54,7 +76,7 @@ async function sendAll(admin: Admin, keys: { public_key: string; private_key: st
   const { data: subs } = await admin.from("push_subs").select("id, email, endpoint, p256dh, auth, kinds").contains("kinds", [kind]);
   webpush.setVapidDetails(Deno.env.get("PUSH_CONTACT") ?? "mailto:alerts@example.com", keys.public_key, keys.private_key);
   let sent = 0;
-  for (const s of (subs ?? []).filter((s) => ok.has(s.email))) {
+  for (const s of (subs ?? []).filter((s) => ok.has(s.email) && pushHost(s.endpoint))) {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 6 * 3600, urgency: "normal" });
       sent++;
@@ -129,9 +151,12 @@ Deno.serve(async (req) => {
 
   const kind = String(body.kind ?? "");
   if (!(kind in MIN)) return json({ error: "kind" }, 400);
+  const { data: role } = await asUser.rpc("my_role");
+  const desk = (RANK[role] ?? 1) < 2;
+  const title = cut(body.title, 60);
   const payload = JSON.stringify({
-    title: cut(body.title, 60) || "Downtown Stube",
-    body: cut(body.body, 140),
+    title: (desk && !TITLES[kind].includes(title) ? TITLES[kind][0] : title) || "Downtown Stube",
+    body: desk ? noLinks(cut(body.body, 140)) : cut(body.body, 140),
     href: /^#\/[a-z]+(\/[\w-]*)?$/.test(String(body.href ?? "")) ? body.href : "#/home",
     tag: kind,
   });

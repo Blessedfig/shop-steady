@@ -2,6 +2,8 @@
 // Brings every store's database up to date with supabase/go-live-everything.sql (safe to run again).
 //   node tools/update-stores.mjs                     lists the stores
 //   node tools/update-stores.mjs --apply [--code x]  does it, one store at a time; stops at the first problem
+//                                                    add --details on your own computer to see the database's own words;
+//                                                    without it only the error code shows, because GitHub's log is public
 //   node tools/update-stores.mjs --refs              prints the project ids (used by the Go live workflow)
 // The home store is not in app/stores/, so it is never included; the Go live workflow updates it. Needs SUPABASE_ACCESS_TOKEN.
 import { stores, api, sql } from './lib/stores.mjs';
@@ -13,5 +15,5 @@ if (!process.env.SUPABASE_ACCESS_TOKEN){ console.error('SUPABASE_ACCESS_TOKEN is
 const sb = api(process.env.SUPABASE_ACCESS_TOKEN);
 for (const s of list){
   try { await sb.query(s.ref, sql('go-live-everything')); console.log('ok ' + s.code); }
-  catch(e){ console.error('Stopped at ' + s.code + ': ' + e.message + '\nStores after it were not changed.'); process.exit(1); }
+  catch(e){ console.error('Stopped at ' + s.code + ': ' + (a.includes('--details') ? e.message : e.status ? 'HTTP ' + e.status + (e.state ? ', SQLSTATE ' + e.state : '') : 'no answer from Supabase') + '\nStores after it were not changed.'); process.exit(1); }
 }

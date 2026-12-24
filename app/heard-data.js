@@ -52,26 +52,94 @@
 
   // Order matters: the first match wins. These lean toward catching too much. The person sees the match before
   // sending and can say "it isn't that", so a false catch costs one tap and a missed one could cost much more.
+  // Each kind is a list of phrases, so a new one is one line. The server checks with this same list (hear-out).
+  const any = (...parts) => new RegExp('\\b(' + parts.map(p => p.source).join('|') + ')\\b', 'i');
+  const BODY =
+    /(own )?(leg|thigh|knee|back(?! ?(room|door|pack|stock|order))|butt|ass|behind|chest|breasts?|boobs?|waist|hips?|shoulders?|arms?|hands?|hair|face|neck|body|stomach)/
+      .source;
+  const RAISED =
+    /(complain\w*|report\w*|spoke up|speaking up|said (something|no)|told (on )?(someone|the (owner|manager)|hr|osha)|asked (about|for) (my|our|a break|breaks|overtime|pay)|call(ed|ing) (in sick|osha|the state)|turn(ed|ing) (him|her|them) down)/
+      .source;
   const SERIOUS = {
     threat: {
       t: 'A threat or violence',
-      re: /\b(threat(en\w*|s)?|stalk\w*|followed me|follows me|(has|had|brought|pulled) a (gun|knife)|punch(ed|es)|hit me|shoved|pushed me|assault\w*|attack(ed|s)? me|hurt me)\b/i,
+      re: any(
+        /threat(en\w*|s)?|stalk\w*|follow(ed|s|ing) (me|her|him|us)|(has|had|have|brought|pulled|carries|waved) (out )?(a |his |her )?(gun|knife)/,
+        /punch(ed|es|ing)?(?! (hole|card|clock|list|in|out|up)) (me|her|him|someone|us)|punched|punches|hit(s|ting)? (me|her|him|us)(?! (up|that|with an? (idea|discount|price)))|shov(ed|es|ing)( (me|her|him))?|push(ed|es|ing) (me|her|him)(?! to )/,
+        /assault\w*|attack(ed|s|ing)? (me|her|him|us)|slap(s|ped|ping)? (me|her|him)|kick(ed|s|ing)? (me|her|him)(?! out)|chok(ed|es|ing) (me|her|him)|sp(it|at) (on|at) (me|her|him|us)/,
+        /hurt me|(will|would|going to|gonna|wants? to|he'll|she'll|they'll) (hurt|kill|hit|beat|get) (me|her|him|us)(?! (a|the|some|more|to)\b)|beat (me|her|him) up/,
+        /th(rew|rows?|rowing) [^.!?]{1,30} at (me|her|him|us)|wait(s|ed|ing) (for me )?(outside for me|by my car|at my car|in the parking lot|for me (outside|after))/,
+        /(scared|afraid|terrified) (of (him|her|them|my (boss|manager|coworker))|to (come|go|be|work|close|open|walk)\b)|corner(ed|s|ing) (me|her|him)|trapp(ed|ing) (me|her|him)|block(ed|s|ing) (my way|me in|me from leaving)|wouldn'?t let me (leave|go|out)/,
+      ),
     },
     harass: {
       t: 'Harassment',
-      re: /\b(harass\w*|sexual\w*|grop(e|ed|ing)|touch(es|ed|ing)? me|creep(s|ed|ing)? (me|on)|a creep|creepy (guy|man|dude|customer|coworker)|inappropriate|came on to me|comments? about my (body|looks|chest|butt)|makes? me uncomfortable|uncomfortable around)\b/i,
+      re: any(
+        /harass\w*|sexual\w*|grop(e|es|ed|ing)|handsy|bully|bullie[sd]|bullying|belittl\w*|humiliat\w*|intimidat\w*/,
+        new RegExp(
+          '(touch|grab|rub|squeez|pinch|strok|tickl|slap|smack|kiss|massag|caress)\\w* ((me|her|him)\\b|(my|her|his) ' +
+            BODY +
+            ')',
+        ),
+        new RegExp(
+          '(hands?|arms?) (is |are |was |were )?(on|up|down|around|all over) (me\\b|my ' +
+            BODY +
+            '|(her|him)\\b(?! ' +
+            '(desk|box|cart)))',
+        ),
+        /keeps? (his|her|their) hands (off|to)|brush(es|ed|ing)? (up )?against me|hug(s|ged|ging) me|stands? (way )?too close(?! to (the|a|each))|in my personal space|looks? me up and down/,
+        /(star(es?|ed|ing)|leer(s|ed|ing)?|look(s|ed|ing)?) (at|down) my (chest|breasts?|boobs?|butt|ass|body|legs|shirt)|(keeps?|won'?t stop|always) (staring|leering) at (me|her)/,
+        /creep(s|ed|ing)? (me|on)|a creep|(is|was|he's|so|really) creepy|creepy (guy|man|dude|customer|coworker|boss|manager|text|message)s?|inappropriate(ly)?|came on to me|comments? (about|on) my (body|looks|chest|butt|legs|figure)/,
+        /makes? (me|us|her|him) (feel )?(so |really |very )?uncomfortable|uncomfortable around|(feel|felt|feeling|i'?m|i am|i was|gets?|got) (so |very |really |kind of |a bit )?uncomfortable(?! (chair|stool|shoe|stand|sitting|in th))/,
+        /ask(s|ed|ing)? (me|her|him) out(?! (to|of) (the )?(back|front|store|shop|dock|truck))|ask(s|ed|ing)? me (on|for) (a )?dates?|hit(s|ting)? on (me|her|him|us|the|every|staff)|flirt\w*|want(s|ed)? to (sleep with|hook up with|date) (me|her)|go home with (him|her|me)|(won'?t|doesn'?t|wouldn'?t) take no for an answer/,
+        /ask(s|ed|ing)? for my (phone |cell )?number|(keeps?|kept|won'?t stop|always|constantly) (text|messag|dm|email)\w* me(?![^.!?]{0,40}\b(shifts?|cover|schedule|orders?|come in|stock|vendors?)\b)|(texts?|texted|messages?|messaged|calls?|called) me (late )?at night/,
+        /won'?t (leave me alone|stop (bothering|following|calling|asking me out))|call(s|ed|ing)? (me|her|him) (a |an )?(bitch|slut|whore|sexy|babe|baby|honey|hottie|stupid|idiot|retard\w*|names)|dirty (jokes?|pics?|pictures? (of|to)|texts?|comments?)|dick pics?|nudes|porn/,
+        /(boss|manager|owner|supervisor|lead|he|she) (always |keeps? |just )?(yell|scream|swear|curs)\w* (at|in) (me|us|my face)|(screams?|screamed|screaming) (at me|in my face)/,
+      ),
     },
     unfair: {
-      t: 'Treated differently because of who I am',
-      re: /\b(racis\w*|racial|slurs?|sexis\w*|discriminat\w*|homophob\w*|transphob\w*|because i'?m (a |an )?(woman|girl|man|guy|black|white|hispanic|latin\w|native|asian|gay|lesbian|trans|muslim|jewish|christian|catholic|pregnant|old|disabled|deaf)|pregnan\w*|disabilit(y|ies))\b/i,
+      t: 'Treated unfairly for who I am, or for speaking up',
+      re: any(
+        /racis\w*|racial|slurs?|sexis\w*|discriminat\w*|homophob\w*|transphob\w*|pregnan\w*|disabilit(y|ies)/,
+        /because (i'?m|i am) (a |an )?(woman|girl|man|guy|black|white|brown|hispanic|latin\w|mexican|native|asian|gay|lesbian|trans|muslim|jewish|christian|catholic|pregnant|old|too old|disabled|deaf|an immigrant)/,
+        /(makes?|made|making) fun of (my|her|his) (accent|skin|religion|hair|weight|english|disability|stutter)/,
+        /retaliat\w*|got back at me|(getting|gets) back at me/,
+        // paid back for speaking up
+        new RegExp(
+          '(cut|cuts|cutting|took|taking|lost|slash\\w*|punish\\w*|fired|demoted|wr(ote|itten|ites?) (me )?up|moved|suspended|ignor\\w*|bad shifts?|worst shifts?)[^.!?]{0,40} (because|after|since|for|when) (i |me |we )?' +
+            RAISED,
+        ),
+        new RegExp(
+          '(ever since|since|after) i ' +
+            RAISED +
+            '[^.!?]{0,50}(cut|fewer|no|worst|bad|less|took|lost|punish\\w*|ignor\\w*|fired|treat\\w*|mean|cold)',
+        ),
+        /(fire|fired|lose my job|cut my hours)[^.!?]{0,20} if (i|we) (tell|say|told|said|report|complain|talk|speak|ask|don'?t)|if (i|we) (tell|say|report|complain|talk|speak up)[^.!?]{0,40}(fire|fired|lose my job|cut my hours)/,
+        /told (me |us )?(not to|to not|never to) (tell|report|say|talk|complain)|told (me|us) to keep (my|our|quiet)|(can'?t|not allowed to|aren'?t allowed to) (talk|speak) about (our |my |the )?(pay|wages|tips)|keep my mouth shut/,
+      ),
     },
     danger: {
       t: 'Someone could get hurt',
-      re: /\b(unsafe|dangerous|hazard\w*|injur\w*|got hurt|get hurt|gas smell|smell(s|ed)? (of )?gas|smoke|sparks?|sparking|electrocut\w*|shocked me|mold|asbestos|fire exit|blocked exit|concussion|bleeding)\b/i,
+      re: any(
+        /unsafe|dangerous|hazard\w*|injur\w*|(got|get|gets|be|been) hurt|gas smell|smell(s|ed)? (of |like )?gas|smoke|sparks?|sparking|electrocut\w*|shock(s|ed) (me|you|us|people)|mold|asbestos|concussion|bleeding/,
+        /(don'?t|didn'?t|doesn'?t|never|not) (feel )?safe(?! (code|key|count|drop))|isn'?t safe|carbon monoxide|(bare|exposed|frayed|live) (wir\w*|cords?)|(caught|catch|on) fire(?! sale)(?! right now)|started a fire/,
+        /(fire|emergency|back) (exit|door) (is |was |gets? |keeps getting )?(blocked|locked|chained)|block(ed|s|ing) (the )?(fire |emergency )?exit|blocked exit|fire exit/,
+        /(i|he|she|they|someone|customer|kid|lady|man) (almost |nearly |just )?(fell|slipped|tripped)(?! (behind|asleep|for|in love|apart|through|my mind|out of))|passed out|faint(ed|ing)|heat ?stroke/,
+        /(broken|wobbly|shaky|bad) ladder|ladder (is |was |looks )?(broken|cracked|wobbl\w*|shaky|about to)|(cut|broke|burn(ed|t)|smashed|crushed|sprained|hurt) my (hand|finger|arm|wrist|leg|knee|ankle|foot|toe|head|back|shoulder|face|nose)|cut myself/,
+        /drunk|(came in|shows? up|showed up|working) (high|wasted)/,
+      ),
     },
     wages: {
       t: 'Pay that is missing or wrong',
-      re: /\b(not (been |getting |get )?paid|never (got |been )?paid|didn'?t (get )?(paid|pay me)|wasn'?t paid|unpaid|off the clock|wage theft|(missing|short|wrong|late) (pay|hours|check|paycheck)|(pay|paycheck|check) (is|was) (short|wrong|late|missing)|shorted my|took (it |money )?out of my (pay|check)|work(ed|ing)? through (my )?(break|lunch))\b/i,
+      re: any(
+        /not (been |getting |get )?paid|(don'?t|doesn'?t) (get )?paid (for|until|on time|overtime)|never (got |been |get )?paid|didn'?t (get )?(paid|pay (me|us))|(wasn'?t|haven'?t been|hasn'?t|won'?t|doesn'?t|refus\w* to) (paid|pay (me|us))|unpaid|off the clock|wage theft|under the table|below minimum wage|less than minimum wage/,
+        /(missing|short|wrong|late) (pay|paycheck|check)(?! ?(in|out))|(missing|short|wrong) (my )?hours on my (check|pay\w*)|(pay|paycheck|my check) (is|was|came) (up )?(short|wrong|late|missing)|(pay)?check bounced|shorted (me|my|us)/,
+        /(took|takes?|taking|deduct\w*|dock\w*)[^.!?]{0,30} (out of|from) (my|our) (pay|check|paychecks?|wages|tips)|dock(ed|s|ing)? (me|my|our)/,
+        /(took|takes?|taking|kept|keeps?|keeping|pocket\w*|skimm?\w*|stole|steals?) (some of |all of |all |part of )?(my|our|the|her|his) tips?|(my|our) tips? (is|are|were|was|went|go) (missing|gone|short|to (him|her|the (owner|manager)))/,
+        /(didn'?t|never|haven'?t|still (don'?t|waiting)) (get|got|gotten|see|seen|receive\w*|have|for) (any of |all of )?(my|our) (tips|pay|paycheck|check|overtime|wages|last check)/,
+        /(owes?|owed) (me|us) (money|pay|hours|overtime|tips|wages|\$?\d+|for|a (check|paycheck|week|day))|(no|without) (overtime pay|pay)|work(ed|ing|s)? (for free|without pay|(before|after) (i )?clock\w*|through (my |our )?(breaks?|lunch(es)?))/,
+        /clock(ed)? out (and|but|then|before)[^.!?]{0,20} work\w*|(made|makes?|told|tells|asked) (me|us) (to )?(clock out|work after)|(chang|edit|shav|eras|delet)\w* (my|our) (time ?cards?|time ?sheets?|punch\w*|clock)|shav\w* (my )?(hours|time)/,
+      ),
     },
     theft: {
       t: 'Stealing, or being told to do something wrong',
@@ -79,7 +147,9 @@
     },
     self: {
       t: 'You, right now',
-      re: /\b(kill myself|killing myself|suicid\w*|end my life|hurt(ing)? myself|self.?harm\w*|don'?t want to (live|be alive|be here anymore))\b/i,
+      re: any(
+        /kill(ing)? myself|suicid\w*|end(ing)? my (own )?life|hurt(ing)? myself|cutting myself|self.?harm\w*|don'?t want to (live|be alive|be here anymore|wake up)|better off dead|want(ed)? to die(?! (of|from|laughing))/,
+      ),
     },
   };
 

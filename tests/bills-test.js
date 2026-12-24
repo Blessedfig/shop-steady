@@ -78,14 +78,14 @@ r = B.readBill(fx('faire-overdue.txt'), '2026-12-04');
 ok(r[0] && r[0].set.pastDue === 846.6 && r[0].set.status === 'paused', 'Faire overdue: $846.60, ordering paused');
 r = B.readBill(fx('amazon-invoice.txt'), REF);
 ok(
-  r[0] && r[0].acct === 'amazon-credit' && r[0].set.invoice === '166L-JWCJ-M3CM' && r[0].set.due === '2026-12-14',
+  r[0] && r[0].acct === 'amazon-credit' && r[0].set.invoice === '100A-AAAA-B2CD' && r[0].set.due === '2026-12-14',
   'Amazon invoice: number and Dec 14 due date go to the Business Credit Account',
 );
 r = B.readBill(fx('amazon-declined.txt'), REF);
 ok(
   r[0] &&
     r[0].problem &&
-    /114-8880544-7288203/.test(r[0].problem.t) &&
+    /114-0000002-0000002/.test(r[0].problem.t) &&
     /\$23\.76/.test(r[0].problem.t) &&
     /Huggetts/.test(r[0].problem.t),
   'Amazon declined: order, total and item become a payment problem, not a bill (' +
@@ -198,7 +198,7 @@ ok(!state.cashflow.s1.bills.some(b => b.id.startsWith('acct-')), 'Nothing due: t
   await page.fill('textarea[aria-label^="Paste the email"]', fx('amazon-invoice.txt'));
   await page.click('button:has-text("Read it")');
   await page.waitForTimeout(150);
-  ok(/166L-JWCJ-M3CM/.test(await txt()), 'Pasted Amazon invoice is read before it is used');
+  ok(/100A-AAAA-B2CD/.test(await txt()), 'Pasted Amazon invoice is read before it is used');
   await page.click('button:has-text("Use this")');
   await page.waitForTimeout(300);
   ok(

@@ -1,6 +1,6 @@
 // Run: node tests/damage-test.js [screenshot folder]
 // "Report a damaged shipment", in the demo served from disk, using the store's real Dec 4 2026 case
-// (2 dirty Screwtape Letters from HarperCollins via Faire, order R8TBBUURDN, UPS ref K4Q9ZJDCA3):
+// (2 dirty Screwtape Letters from HarperCollins via Faire, order TESTORD456, UPS ref TESTREF123):
 //   A. reading the Faire order email and the UPS "delivered" email fills one shipment (vendor, order, items, delivered day)
 //   B. the claim screen shows Faire's 14-day window, its steps, and claim text with the order and carton notes
 //   C. marking it sent, then the replacement arriving, closes it; staff only see "set it aside"
@@ -74,12 +74,12 @@ const ok = (c, m) => {
   await go('#/damage');
   const e1 = await page.evaluate(t => window.SSApp.readOrderEmail(t), FX('faire-ship-date.html'));
   ok(
-    e1.ref === 'R8TBBUURDN' && e1.token === 'K4Q9ZJDCA3' && e1.ven === 'Faire: HarperCollins' && e1.items.length === 3,
+    e1.ref === 'TESTORD456' && e1.token === 'TESTREF123' && e1.ven === 'Faire: HarperCollins' && e1.items.length === 3,
     'Faire email: order, token, maker and 3 items',
   );
   const e2 = await page.evaluate(t => window.SSApp.readOrderEmail(t), FX('ups-delivered.html'));
   ok(
-    e2.token === 'K4Q9ZJDCA3' && e2.delivered === '2026-12-04' && e2.tracking === '1Z100R760396514504',
+    e2.token === 'TESTREF123' && e2.delivered === '2026-12-04' && e2.tracking === '1Z0000000000000004',
     'UPS email: reference, delivered day, tracking',
   );
   await page.click('summary:has-text("Paste the order")');
@@ -87,7 +87,7 @@ const ok = (c, m) => {
   await page.click('button:has-text("Read it")');
   await page.fill('textarea[aria-label="Order or delivery email"]', FX('ups-delivered.html'));
   await page.click('button:has-text("Read it")');
-  const ships = await page.evaluate(() => window.SSApp.state().receiving.filter(x => x.token === 'K4Q9ZJDCA3'));
+  const ships = await page.evaluate(() => window.SSApp.state().receiving.filter(x => x.token === 'TESTREF123'));
   ok(
     ships.length === 1 &&
       ships[0].arrivedAt === '2026-12-04' &&
@@ -115,7 +115,7 @@ const ok = (c, m) => {
   const pre = await page.innerText('pre');
   ok(
     /^2 copies of The Screwtape Letters arrived dirty or stained/.test(pre) &&
-      /order R8TBBUURDN \(invoice 1605541, carton 1 of 2\)/.test(pre) &&
+      /order TESTORD456 \(invoice 1605541, carton 1 of 2\)/.test(pre) &&
       /send 2 replacement copies/.test(pre),
     'claim text: what, order, carton, ask',
   );
@@ -132,7 +132,7 @@ const ok = (c, m) => {
   ok(/maker has 10 days/.test(await page.innerText('main')), 'after sending: what happens next');
   await page.click('button:has-text("Replacement arrived")');
   await page.waitForTimeout(250);
-  const c = await page.evaluate(() => window.SSApp.state().receiving.find(x => x.token === 'K4Q9ZJDCA3').claims[0]);
+  const c = await page.evaluate(() => window.SSApp.state().receiving.find(x => x.token === 'TESTREF123').claims[0]);
   ok(c.sent && c.outcome && c.outcome.k === 'replaced', 'claim tracked to the end');
   await page.screenshot({ path: path.join(OUT, 'damage-3-done.png'), fullPage: true });
   await go('#/damage', 'staff');

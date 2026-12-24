@@ -446,13 +446,19 @@ Deno.serve(async req => {
   if (!text.trim() && !img) return json({ error: "no-input" }, 400);
   if (text.length > 200000) return json({ error: "too-long", hint: "Split the document and send it in parts." }, 413);
   // daily limit per person (supabase/secure.sql): a stolen or runaway login can't run up the AI bill
+  // Front desk may photograph a customer's stack or a new item, but on its own small allowance ("counter-photo", 20 a
+  // day in ai_take); the shelf count's big one is for shift leads and up.
+  const counterPhoto = body.mode === "stack" || body.mode === "newitem";
+  const { data: level } = counterPhoto ? await db.rpc("my_role") : { data: null };
   const { data: take, error: takeErr } = await db.rpc("ai_take", {
     p_kind:
-      body.mode === "shelf" || body.mode === "stack" || body.mode === "newitem"
-        ? "shelf"
-        : body.mode === "receipt"
-          ? "receipt"
-          : "doc-import",
+      counterPhoto && !["owner", "manager", "lead"].includes(String(level))
+        ? "counter-photo"
+        : body.mode === "shelf" || counterPhoto
+          ? "shelf"
+          : body.mode === "receipt"
+            ? "receipt"
+            : "doc-import",
   });
   if (takeErr) return json({ error: "not-set-up", hint: "Run supabase/secure.sql in Supabase once." }, 503);
   if (!take?.ok)
@@ -469,6 +475,7 @@ Deno.serve(async req => {
       auth: { persistSession: false },
     }),
     "doc-import",
+    u.user.email,
   );
   if (body.mode === "searchshot") {
     if (!img) return json({ error: "no-input" }, 400);
@@ -522,7 +529,7 @@ Deno.serve(async req => {
       return json({ books, note: clip(out.note, 300) });
     } catch (e) {
       if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
-      if (e instanceof AiCapError) return json({ error: "ai-cap" }, 402);
+      if (e instanceof AiCapError) return json({ error: e.code }, e.status);
       if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
       if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
       if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);
@@ -600,7 +607,7 @@ Deno.serve(async req => {
       return json({ spines, unread, note: clip(out.note, 300) });
     } catch (e) {
       if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
-      if (e instanceof AiCapError) return json({ error: "ai-cap" }, 402);
+      if (e instanceof AiCapError) return json({ error: e.code }, e.status);
       if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
       if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
       if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);
@@ -679,7 +686,7 @@ Deno.serve(async req => {
       });
     } catch (e) {
       if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
-      if (e instanceof AiCapError) return json({ error: "ai-cap" }, 402);
+      if (e instanceof AiCapError) return json({ error: e.code }, e.status);
       if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
       if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
       if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);
@@ -816,7 +823,7 @@ Deno.serve(async req => {
       return json({ vendors });
     } catch (e) {
       if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
-      if (e instanceof AiCapError) return json({ error: "ai-cap" }, 402);
+      if (e instanceof AiCapError) return json({ error: e.code }, e.status);
       if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
       if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
       if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);
@@ -865,7 +872,7 @@ Deno.serve(async req => {
     });
   } catch (e) {
     if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
-    if (e instanceof AiCapError) return json({ error: "ai-cap" }, 402);
+    if (e instanceof AiCapError) return json({ error: e.code }, e.status);
     if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
     if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
     if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);

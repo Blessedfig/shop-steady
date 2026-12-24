@@ -36,7 +36,7 @@ export async function call(getToken, body, fetchFn, waitMs) {
       try { token = (await getToken()) || token; } catch (e) { /* keep the old one */ }
       last = { error: WORDS.signin }; continue;
     }
-    if (!r.ok || j.error) return { error: WORDS[j.error] || ('Something went wrong (' + (j.error || r.status) + '). Write it down and tell the owner.') };
+    if (!r.ok || j.error) return { error: WORDS[j.code] || WORDS[j.error] || ('Something went wrong (' + (j.error || r.status) + '). Write it down and tell the owner.') };
     return j;
   }
   return last;
@@ -51,6 +51,9 @@ export const WORDS = {
   plan: 'Your Downtown Stube plan doesn\'t include this button. The owner can change the plan in Shopify admin > Apps > Downtown Stube.',
   'not-found': 'That order isn\'t on the list any more. Close this and open it again.',
   'bad-move': 'That step doesn\'t fit where this order is. Close this and open it again.',
+  'needs-ok': 'The owner hasn\'t said OK to this order yet. Once they OK it in the app, you can mark it ordered.',
+  'bad-price': 'That price or deposit doesn\'t look right. Check it and save again.',
+  limit: 'That\'s a lot of saves in one hour. Wait a bit, then save again.',
 };
 
 export const money = n => n == null || isNaN(n) ? '?' : '$' + (+n).toFixed(2);
@@ -128,7 +131,7 @@ export const bookCount = t => many(t.pull + t.get, 'book');
 // ---------- Special orders board ----------
 // The next step for an order at each stage: [move, button words]. Money never moves here: the deposit is rung in POS.
 export const NEXT = {
-  request: [['ordered', 'I ordered it'], ['paid', 'Deposit paid']],
+  request: [['paid', 'Deposit paid']], // ordering waits for the owner's OK in the app
   buying: [['ordered', 'I ordered it'], ['paid', 'Deposit paid']],
   ordered: [['here', 'It came in']],
   here: [['told', 'I told them'], ['picked', 'Picked up']],
@@ -138,7 +141,7 @@ export const NEXT = {
 export function orderLine(o) {
   const bits = [];
   if (o.name) bits.push(o.name);
-  if (o.price) bits.push(money(o.price) + (o.deposit ? (o.paid ? ', ' + money(o.deposit) + ' paid' : ', deposit ' + money(o.deposit) + ' not paid') : ''));
+  if (o.price) bits.push(money(o.price) + (o.deposit ? (o.paid ? ', ' + money(o.deposit) + ' paid' + (o.paidSaid ? ' (staff said so)' : '') : ', deposit ' + money(o.deposit) + ' not paid') : ''));
   if (o.from) bits.push(o.from + (o.ref ? ' #' + o.ref : ''));
   if (o.due && (o.stage === 'ordered' || o.stage === 'buying')) bits.push('due ' + day(o.due));
   if (o.needBy) bits.push('needs it by ' + day(o.needBy));

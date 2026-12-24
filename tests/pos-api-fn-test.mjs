@@ -18,6 +18,7 @@ function q(table) {
   let rows = (DB[table] || []).slice(); const st = { table, write: null };
   const api = {
     select() { return api; }, eq(k, v) { rows = rows.filter(r => r[k] === v); st.eq = st.eq || []; st.eq.push([k, v]); return api; },
+    gte(k, v) { rows = rows.filter(r => r[k] >= v); return api; },
     or(expr) { if (/\.in\.\(/.test(expr)) { const sets = [...expr.matchAll(/(\w+)\.in\.\(([^)]*)\)/g)]; rows = rows.filter(r => sets.some(m => m[2].split(',').includes(String(r[m[1]])))); return api; }
       const alts = expr.split(',').map(x => x.split('.eq.')); rows = rows.filter(r => alts.some(([k, v]) => String(r[k]) === v)); return api; },
     ilike(k, pat) { const re = new RegExp(pat.replace(/%/g, '').replace(/_/g, '.'), 'i'); rows = rows.filter(r => re.test(String(r[k]))); return api; },
@@ -112,6 +113,9 @@ ok(first.id === saved.id && first.alarms.some(a => a.k === 'paid' && a.level ===
 ok((await call({ action: 'move', id: saved.id, to: 'told' })).status === 400, 'can\'t mark "told" before it is here');
 ok((await call({ action: 'move', id: 'nope', to: 'here' })).status === 400, 'unknown order: 400');
 r = await call({ action: 'move', id: saved.id, to: 'ordered', ref: 'Faire YV9' });
+ok(r.status === 400 && r.j.code === 'needs-ok' && /owner's OK/.test(r.j.error) && saved.status === 'request' && !saved.orderedAt, 'waiting for the owner\'s OK: a register can\'t mark it ordered');
+saved.status = 'buying'; // the owner says OK in the app
+r = await call({ action: 'move', id: saved.id, to: 'ordered', ref: 'Faire YV9' });
 ok(r.j.stage === 'ordered' && saved.status === 'special' && saved.ref === 'Faire YV9', 'marked ordered with the order number: same status the app uses');
 r = await call({ action: 'track' });
 ok(!r.j.open[0].alarms.some(a => a.k === 'paid') && r.j.red === 0, 'alarm clears once ordered');
@@ -154,11 +158,11 @@ r = await call({ action: 'save', req: { title: 'Dune Messiah', declined: true, w
 ok(DB.app_docs.find(d => d.key === 'wants').data.list.find(x => x.id === r.j.id).why === 'other', 'No thanks: unknown reason becomes other');
 
 // desk station: the counter asks, the desk answers, the counter gets only its own answers back
-r = await call({ action: 'desk-ask', kind: 'ok', text: 'Heidi (715) 610-4558 wants The Wandering Inn, $24.99 at 46%', device: 'Counter iPad' });
+r = await call({ action: 'desk-ask', kind: 'ok', text: 'Heidi (715) 555-0142 wants The Wandering Inn, $24.99 at 46%', device: 'Counter iPad' });
 ok(r.status === 200 && r.j.id, 'desk-ask saves a question and returns its id');
 const deskDoc = () => DB.app_docs.find(d => d.key === 'posdesk').data;
 const asked = deskDoc().list.find(a => a.id === r.j.id);
-ok(asked && !/610/.test(asked.text) && /\[phone\]/.test(asked.text) && asked.staff === '42', 'desk-ask takes the phone number out and keeps the POS staff id');
+ok(asked && !/555/.test(asked.text) && /\[phone\]/.test(asked.text) && asked.staff === '42', 'desk-ask takes the phone number out and keeps the POS staff id');
 await call({ action: 'desk-ask', kind: 'stuck', text: 'gift card' });
 let rc = await call({ action: 'desk-check', ids: [r.j.id] });
 ok(rc.status === 200 && rc.j.replies.length === 1 && rc.j.replies[0].status === 'open', 'desk-check: only the asked id, still open');
@@ -195,5 +199,32 @@ r = await call({ action: 'saveall', lines: F.lines, name: 'Pat', contact: '715-5
   ok((await call({ action: 'move', ids: [r.j.ids[0], 'nope'], to: 'ordered' })).status === 400 && !mine[0].orderedAt && mine[0].status === 'request', 'move: one unknown order stops all of it'); }
 r = await call({ action: 'saveall', lines: F.lines, name: 'Pat', declined: true, why: 'slow' });
 ok(DB.app_docs.find(d => d.key === 'wants').data.list.filter(x => r.j.ids.includes(x.id)).every(x => x.status === 'declined' && x.why === 'slow' && !x.agreed && x.deposit === 0), 'saveall: No thanks keeps the reason');
+
+// ---------- prices, how often, and who says it's paid ----------
+const wantsNow = () => DB.app_docs.find(d => d.key === 'wants').data.list;
+const n0 = wantsNow().length;
+for (const bad of [{ price: -5 }, { price: 24, deposit: -500 }, { price: 99999 }, { price: '1e999' }, { price: 'abc' }, { price: 10, deposit: 11 }, { price: 10, pick: { id: 'x', cost: -1 } }])
+  ok((await call({ action: 'save', req: { title: 'T', ...bad } })).j.code === 'bad-price', 'save refused: ' + JSON.stringify(bad));
+ok((await call({ action: 'saveall', lines: [F.lines[1], { ...F.lines[2], price: -1 }], name: 'Pat' })).status === 400 && wantsNow().length === n0, 'saveall: one bad price stops it, and nothing was saved');
+ok((await call({ action: 'save', req: { title: 'No price yet' } })).status === 200, 'save with no price still works');
+
+const said = (await call({ action: 'saveall', lines: F.lines, name: 'Ann' }, tok({ sub: '50' }))).j.ids;
+const row = id => wantsNow().find(x => x.id === id);
+await call({ action: 'move', ids: said, to: 'paid' }, tok({ sub: '50' }));
+ok(said.every(id => row(id).paid && row(id).paidSaid === 'POS staff 50' && !row(id).paidOrder), 'paid before checkout: kept as said by staff');
+const later = new Date(Date.now() + 1000).toISOString(), sale = (title, net, name) => ({ order_name: name, title, net, qty: 1, at: later, day: later.slice(0, 10), cancelled: false });
+DB.shopify_order_lines = [sale('Special order deposit: ' + F.lines[1].title + ' (' + F.lines[1].isbn + '), about Tue', 6, '#2001'), sale('Special order deposit: ' + F.lines[2].title + ' (' + F.lines[2].isbn + '), about Tue', 0.01, '#2002')];
+r = await call({ action: 'track' });
+const onBoard = id => r.j.open.find(x => x.id === id);
+ok(onBoard(said[0]).paidOrder === '#2001' && !onBoard(said[0]).paidSaid && onBoard(said[1]).paidSaid && !onBoard(said[1]).paidOrder, 'board: the sale that covers the deposit confirms it; a 1 cent sale doesn\'t');
+await call({ action: 'move', id: said[0], to: 'paid' });
+ok(row(said[0]).paidOrder === '#2001' && !row(said[0]).paidSaid, 'Deposit paid tapped after the sale came in: the Shopify order is written down');
+Object.assign(row(said[1]), { paid: 12.5 }); await call({ action: 'move', id: said[1], to: 'paid' });
+ok(row(said[1]).paid === 12.5, 'an amount the app wrote down is kept');
+
+for (let i = 0; i < 60; i++) wantsNow().push({ id: 'r' + i, by: 'POS staff 60', via: 'Shopify POS', at: new Date().toISOString() });
+r = await call({ action: 'save', req: { title: 'One more' } }, tok({ sub: '60' }));
+ok(r.status === 429 && r.j.code === 'limit' && (await call({ action: 'saveall', lines: F.lines }, tok({ sub: '60' }))).status === 429, '60 saves in an hour: that person waits');
+ok((await call({ action: 'save', req: { title: 'One more' } }, tok({ sub: '61' }))).status === 200, 'and nobody else has to');
 
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

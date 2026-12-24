@@ -29,6 +29,8 @@
 //        'posdesk'; phone numbers and emails are taken out; first name only). Returns {id}.
 //   {action:"desk-check", ids:[...]}  -> the desk's answers to those asks (only those). Read-only.
 //   {action:"move", id (or ids), to:"paid"|"ordered"|"here"|"told"|"picked"|"cancel", ref?, why?}  -> moves one order along.
+//        "ordered" waits for the owner's OK. "paid" is kept as said by staff (paidSaid) until a Shopify sale matches it (paidOrder).
+// A refusal is {error: words, code}: the buttons already on the store iPad show the words as they are.
 // Billing: Shopify bills App Store plans (Managed Pricing, plan names "Special orders" / "Pro"). POS_BILLING=on makes
 // the server read the store's active subscription; off (our own store, the default) means everything is unlocked.
 // Rules: supabase/functions/_shared/orderrules.js, generated from app/listorder.js + app/wantbook.js.
@@ -73,6 +75,19 @@ async function bookList(url: string): Promise<unknown> {
     BOOKS.set(url, j);
     return j;
   } catch (_) { return null; }
+}
+// A price or deposit someone could really charge for one book. Not sent = 0, like before.
+const MOST = 5000;
+const okMoney = (v: unknown) => v == null || v === "" || (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= MOST);
+const BAD_PRICE = { error: "the price looks wrong", code: "bad-price" };
+const NEEDS_OK = { error: "waiting for the owner's OK", code: "needs-ok" };
+// Far more than one busy person at a counter needs in an hour; it only stops a runaway button or someone filling the list.
+const SAVES_AN_HOUR = 60, BOOKS_AN_HOUR = 600;
+// deno-lint-ignore no-explicit-any
+function tooMany(list: any[], by: string, now: number) {
+  const mine = list.filter((x) => x && x.by === by && x.via === "Shopify POS" && now - Date.parse(x.at) < 3600000);
+  const saves = new Set(mine.map((x) => x.group || x.id)).size;
+  return saves >= SAVES_AN_HOUR || mine.length >= BOOKS_AN_HOUR ? { error: "too many saves this hour", code: "limit" } : null;
 }
 const PLAN_CACHE = new Map<string, { plan: string; until: number }>();
 
@@ -146,7 +161,26 @@ Deno.serve(async (req) => {
   }
   // deno-lint-ignore no-explicit-any
   const card = (r: any) => ({ id: r.x.id, stage: r.stage, stageT: WB.STAGES[r.stage], title: (r.x.title || r.x.text) + (r.x.qty > 1 ? " (" + r.x.qty + " copies)" : ""), name: r.x.name || "", contact: r.x.contact || "", price: r.x.price || 0,
-    deposit: r.x.deposit || 0, paid: !!r.x.paid, needBy: r.x.needBy || "", due: r.x.pick?.at || "", from: r.x.pick?.t || "", ref: r.x.ref || "", at: r.x.at, alarms: r.alarms });
+    deposit: r.x.deposit || 0, paid: !!r.x.paid, needBy: r.x.needBy || "", due: r.x.pick?.at || "", from: r.x.pick?.t || "", ref: r.x.ref || "", at: r.x.at, alarms: r.alarms,
+    paidSaid: !!r.x.paidSaid, paidOrder: r.x.paidOrder || r.x.payOrder || "" });
+  // Shopify sales that pay for these orders: {request id: "#1234"}. The Customer order button rings each book as "Special
+  // order deposit: <title> (<isbn>), ..." or "Special order (paid in full): ...". One sale line pays for one order.
+  // deno-lint-ignore no-explicit-any
+  async function salesFor(rows: any[]): Promise<Record<string, string>> {
+    const hit: Record<string, string> = {}, want = rows.filter((x) => x && x.id && Date.parse(x.at));
+    if (!want.length) return hit;
+    const from = new Date(Math.min(...want.map((x) => Date.parse(x.at)))).toISOString();
+    const { data } = await admin.from("shopify_order_lines").select("order_name,title,net,qty,at").ilike("title", "Special order%").eq("cancelled", false)
+      .gte("day", from.slice(0, 10)).gte("at", from).limit(500);
+    const lines = (data ?? []).slice(), plain = (s: unknown) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    for (const x of want) {
+      const need = (Number(x.paidFull ? x.price * (x.qty || 1) : x.deposit) || 0) - 0.01, name = plain(x.title);
+      const i = lines.findIndex((l) => Number(l.qty) > 0 && need > 0 && Date.parse(l.at) >= Date.parse(x.at) && Number(l.net) >= need &&
+        (x.isbn ? String(l.title).includes(x.isbn) : name.length > 3 && plain(l.title).includes(name)));
+      if (i >= 0) { hit[x.id] = String(lines[i].order_name || "yes"); lines.splice(i, 1); }
+    }
+    return hit;
+  }
   const clip = (x: unknown, n: number) => String(x ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 
   if (action === "stock") {
@@ -190,7 +224,10 @@ Deno.serve(async (req) => {
   if (action === "saveall") {
     const { site, set } = await settings(), share = set.deposit != null ? Number(set.deposit) : 0.5;
     // deno-lint-ignore no-explicit-any
-    const lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, FO.MAX_BOOKS).map((l: any) => ({ said: clip(l?.said, 300), ask: clip(l?.ask, 200), title: clip(l?.title, 200), author: clip(l?.author, 120), isbn: LO.isbn13(clip(l?.isbn, 20)) || "", pub: clip(l?.pub, 80),
+    const sent = (Array.isArray(body.lines) ? body.lines : []).slice(0, FO.MAX_BOOKS) as any[];
+    if (sent.some((l) => ![l?.list, l?.price, l?.pick?.cost].every(okMoney))) return json(BAD_PRICE, 400);
+    // deno-lint-ignore no-explicit-any
+    const lines = sent.map((l: any) => ({ said: clip(l?.said, 300), ask: clip(l?.ask, 200), title: clip(l?.title, 200), author: clip(l?.author, 120), isbn: LO.isbn13(clip(l?.isbn, 20)) || "", pub: clip(l?.pub, 80),
       list: Number(l?.list) || 0, price: Number(l?.price) || 0, order: Math.min(99, Math.max(0, Math.round(Number(l?.order) || 0))),
       pick: l?.pick ? { id: clip(l.pick.id, 30), t: clip(l.pick.t, 80), cost: Number(l.pick.cost) || null, margin: Number(l.pick.margin) || null, at: clip(l.pick.at, 10), used: !!l.pick.used } : null })).filter((l: { title: string; ask: string }) => l.title || l.ask);
     const when = new Date().toISOString(), declined = !!body.declined, why = String(body.why);
@@ -199,9 +236,9 @@ Deno.serve(async (req) => {
       // deno-lint-ignore no-explicit-any
       .map((x: any) => ({ ...x, deposit: declined ? 0 : FO.depositOf(x.price, share) * x.qty, ...(declined ? { status: "declined", why: ["slow", "price", "used", "elsewhere", "browsing", "other"].includes(why) ? why : "other" } : {}) }));
     if (!list.length) return json({ error: "no-title" }, 400);
-    const out = await editWants((doc) => { doc.list.unshift(...list); return { ok: true, ids: list.map((x: { id: string }) => x.id) }; });
+    const out = await editWants((doc) => { const full = tooMany(doc.list, base.by, Date.now()); if (full) return full; doc.list.unshift(...list); return { ok: true, ids: list.map((x: { id: string }) => x.id) }; });
     // deno-lint-ignore no-explicit-any
-    return (out as any).error ? json(out, 409) : json(out);
+    return (out as any).error ? json(out, (out as any).code === "limit" ? 429 : 409) : json(out);
   }
 
   if (action === "quote") {
@@ -275,6 +312,7 @@ Deno.serve(async (req) => {
     const r = body.req ?? {};
     const title = clip(r.title, 200);
     if (!title) return json({ error: "no-title" }, 400);
+    if (![r.list, r.price, r.deposit, r.pick?.cost].every(okMoney) || (Number(r.price) > 0 && Number(r.deposit) > Number(r.price))) return json(BAD_PRICE, 400);
     const { site } = await settings();
     // deno-lint-ignore no-explicit-any
     const pick = r.pick && typeof r.pick === "object" ? { id: clip(r.pick.id, 30), t: clip(r.pick.t, 80), cost: Number(r.pick.cost) || null, margin: Number(r.pick.margin) || null, at: clip(r.pick.at, 10), used: !!r.pick.used, cond: clip(r.pick.cond, 30) } : null;
@@ -282,9 +320,9 @@ Deno.serve(async (req) => {
       name: clip(r.name, 80), contact: clip(r.contact, 120), status: r.declined ? "declined" : "request", title, author: clip(r.author, 120), isbn: LO.isbn13(clip(r.isbn, 20)) || "", pub: clip(r.pub, 80),
       list: Number(r.list) || 0, price: Number(r.price) || 0, deposit: Number(r.deposit) || 0, needBy: clip(r.needBy, 10),
       why: r.declined ? (["slow", "price", "used", "elsewhere", "browsing", "other"].includes(String(r.why)) ? String(r.why) : "other") : "", pick, seen: [], said: clip(r.said, 2000), agreed: !!r.agreed, agreedBy: clip(r.agreedBy, 40), agreedAt: r.agreed ? new Date().toISOString() : "" };
-    const out = await editWants((doc) => { doc.list.unshift(x); return { ok: true, id: x.id }; });
+    const out = await editWants((doc) => { const full = tooMany(doc.list, x.by, Date.now()); if (full) return full; doc.list.unshift(x); return { ok: true, id: x.id }; });
     // deno-lint-ignore no-explicit-any
-    return (out as any).error ? json(out, 409) : json(out);
+    return (out as any).error ? json(out, (out as any).code === "limit" ? 429 : 409) : json(out);
   }
   if (action === "order") {
     const id = String(body.id ?? "").replace(/\D/g, "").slice(0, 20);
@@ -350,7 +388,12 @@ Deno.serve(async (req) => {
     const { data: row } = await admin.from("app_docs").select("data").eq("key", "wants").maybeSingle();
     // deno-lint-ignore no-explicit-any
     const board = WB.track(((row?.data as any)?.list ?? []), Date.now(), set, site);
-    return json({ open: board.open.slice(0, 80).map(card), count: board.count, red: board.red, amber: board.amber, stages: WB.STAGES });
+    const open = board.open.slice(0, 80);
+    // staff said paid: does a Shopify sale say so too? (only asked when there is one to check)
+    // deno-lint-ignore no-explicit-any
+    const said = open.filter((r: any) => r.x.paidSaid).map((r: any) => r.x), sales = said.length ? await salesFor(said) : {};
+    // deno-lint-ignore no-explicit-any
+    return json({ open: open.map((r: any) => { const c = card(r); return sales[c.id] ? { ...c, paidSaid: false, paidOrder: sales[c.id] } : c; }), count: board.count, red: board.red, amber: board.amber, stages: WB.STAGES });
   }
 
   if (action === "desk-ask") {
@@ -374,7 +417,16 @@ Deno.serve(async (req) => {
   }
 
   if (action === "move") {
-    const ids = (Array.isArray(body.ids) ? body.ids.slice(0, 80) : [body.id]).map((i: unknown) => clip(i, 40)), to = clip(body.to, 10), when = new Date().toISOString();
+    const ids = (Array.isArray(body.ids) ? body.ids.slice(0, 80) : [body.id]).map((i: unknown) => clip(i, 40)), to = clip(body.to, 10), when = new Date().toISOString(), by = "POS staff " + clip(who.sub, 30);
+    // One order marked paid by hand: the sale may be in already. A whole order (ids) is marked before Checkout, so there is
+    // nothing to look for yet; "track" looks later.
+    let sales: Record<string, string> = {};
+    if (to === "paid" && ids.length === 1) {
+      const { data: row } = await admin.from("app_docs").select("data").eq("key", "wants").maybeSingle();
+      // deno-lint-ignore no-explicit-any
+      const x = ((row?.data as any)?.list ?? []).find((w: any) => w && w.id === ids[0]);
+      if (x) sales = await salesFor([{ ...x, paidFull: !!body.full }]);
+    }
     const out = await editWants((doc) => {
       // all of them, or none: every move is checked before any is made
       // deno-lint-ignore no-explicit-any
@@ -382,14 +434,20 @@ Deno.serve(async (req) => {
       for (const id of ids) {
         const x = doc.list.find((w) => w && w.id === id);
         if (!x) return { error: "not-found" };
+        if (to === "ordered" && WB.stageOf(x) === "request") return NEEDS_OK;
         const ch = WB.move(x, to, when, { ref: clip(body.ref, 60), why: clip(body.why, 20) });
         if (!ch) return { error: "bad-move" };
-        if (to === "paid" && body.full) Object.assign(ch, { paidFull: true });
+        if (to === "paid") {
+          if (body.full) Object.assign(ch, { paidFull: true });
+          if (typeof x.paid === "number" && x.paid > 0) Object.assign(ch, { paid: x.paid }); // the app wrote how much: keep it
+          if (sales[id]) Object.assign(ch, { paidOrder: sales[id], paidSaid: "" });
+          else if (!x.payOrder) Object.assign(ch, { paidSaid: by });
+        }
         moves.push([x, ch]);
       }
       let stage = "";
       for (const [x, ch] of moves) {
-        Object.assign(x, ch, { log: [...(Array.isArray(x.log) ? x.log : []), { to, at: when, by: "POS staff " + clip(who.sub, 30) }].slice(-20) });
+        Object.assign(x, ch, { log: [...(Array.isArray(x.log) ? x.log : []), { to, at: when, by }].slice(-20) });
         stage = WB.stageOf(x);
       }
       return { ok: true, stage };

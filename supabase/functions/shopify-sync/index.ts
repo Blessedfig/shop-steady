@@ -294,7 +294,8 @@ Deno.serve(async req => {
   }
 
   // ---------- were these pay links paid? (anyone at the desk; the app asks when the order screen opens) ----------
-  // body: { action:"paylink-check", ids:["gid://shopify/DraftOrder/..."] }  ->  { paid: { id: { order:"#1234", at } } }
+  // body: { action:"paylink-check", ids:["gid://shopify/DraftOrder/..."] }  ->  { paid: { id: { order:"#1234", at, paid: 21.10 } } }
+  // paid = the dollars that really came in (tax included, refunds taken off), so a tiny link can't pass as paid in full.
   // Christian, Dec 11 2026: "Tell him you will automatically order it when he purchases it." A paid link turns the
   // draft into a real Shopify order; the app then puts the book on the order list by itself.
   if (action === "paylink-check") {
@@ -305,15 +306,20 @@ Deno.serve(async req => {
     if (!ids.length) return json({ paid: {} });
     try {
       const d = await gql(
-        `query($ids: [ID!]!) { nodes(ids: $ids) { ... on DraftOrder { id status order { name createdAt displayFinancialStatus } } } }`,
+        `query($ids: [ID!]!) { nodes(ids: $ids) { ... on DraftOrder { id status order { name createdAt displayFinancialStatus netPaymentSet { shopMoney { amount } } } } } }`,
         { ids },
       );
-      const paid: Record<string, { order: string; at: string; status: string }> = {};
+      const paid: Record<string, { order: string; at: string; status: string; paid: number }> = {};
       for (const n of d?.nodes ?? []) {
         if (!n?.order) continue;
         const st = String(n.order.displayFinancialStatus ?? "");
         if (!/^(PAID|PARTIALLY_PAID|PARTIALLY_REFUNDED)$/.test(st)) continue;
-        paid[n.id] = { order: n.order.name, at: n.order.createdAt, status: st };
+        paid[n.id] = {
+          order: n.order.name,
+          at: n.order.createdAt,
+          status: st,
+          paid: Math.round(Number(n.order.netPaymentSet?.shopMoney?.amount ?? 0) * 100) / 100 || 0,
+        };
         await admin
           .from("pay_links")
           .update({ paid_at: n.order.createdAt, order_name: n.order.name })

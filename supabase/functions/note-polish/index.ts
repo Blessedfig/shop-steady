@@ -111,6 +111,7 @@ Deno.serve(async req => {
       auth: { persistSession: false },
     }),
     "note-polish",
+    u.user.email,
   );
   try {
     // deno-lint-ignore no-explicit-any
@@ -134,7 +135,7 @@ Deno.serve(async req => {
     return json({ note: String(out.note ?? ""), missing: (out.missing ?? []).slice(0, 4).map(String) });
   } catch (e) {
     if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
-    if (e instanceof AiCapError) return json({ error: "ai-cap" }, 402);
+    if (e instanceof AiCapError) return json({ error: e.code }, e.status);
     if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
     if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
     if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);

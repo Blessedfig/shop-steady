@@ -9,7 +9,7 @@ const cats = ['Supplies', 'Inventory purchases', 'Other'];
 const now = new Date('2026-12-20T12:00:00Z');
 
 assert.ok(looksLikeReceipt('auto-confirm@amazon.com', 'Your Amazon.com order #113-555 has been placed'));
-assert.ok(looksLikeReceipt('orders@faire.com', 'Receipt for order R8TBBUURDN'));
+assert.ok(looksLikeReceipt('orders@faire.com', 'Receipt for order TESTORD456'));
 assert.ok(!looksLikeReceipt('ship-confirm@amazon.com', 'Your package has shipped'));
 assert.ok(!looksLikeReceipt('deals@x.com', '40% off everything, sale ends tonight'));
 assert.ok(!looksLikeReceipt('x@y.com', 'Your security code'));
