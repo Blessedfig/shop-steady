@@ -19,7 +19,7 @@
     { let marked = false; try { marked = localStorage.getItem('shop-steady-shared') === '1' && !localStorage.getItem('shop-steady-kiosk'); } catch(e){}
       if (marked){ const c = h('div',{class:'card sharedcard'}, h('h2',null,'This device asks for a PIN'),
         h('p',null,'It was marked as a shared tablet, so clocking in or out needs a PIN.'),
-        h('p',{class:'small muted'},'Turning it off takes a manager\'s or the owner\'s PIN, so nobody can quietly clock in as someone else.'),
+        h('p',{class:'small muted'},'Turning it off takes a manager\'s or the owner\'s PIN (or a manager or the owner signed in here), so nobody can quietly clock in as someone else.'),
         // round 31 (council r66): the page redraws so the Stay signed in card agrees; round 32 (council r69): manager or owner PIN
         h('button',{class:'btn ghost sm sharedoff',type:'button',onclick:() => A.pinOff ? A.pinOff() : null}, 'Stop asking for a PIN on this device'));
         v.append(c); } }

@@ -54,6 +54,12 @@ const ok = (c, m) => {
     page.on('dialog', d => d.accept());
     await page.goto('https://shop.test/shop-steady/app/?demo#/home');
     await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
+    // The in-home steps are for service store types (wave 2, zv264); tests/people-w2-test.js checks a bookstore.
+    await page.evaluate(() => {
+      const S = window.SSApp.state();
+      S.setup[S.site] = Object.assign(S.setup[S.site] || {}, { type: 'cleaning' });
+      window.SSApp.save(true);
+    });
     const txt = () => page.locator('main').innerText();
     const view = async (tier, hash) => {
       await page.evaluate(

@@ -115,7 +115,7 @@
       min: 3,
       who: 'staff',
       now: 'The checklist is what lets you go home and stop thinking about whether you locked up. A ticked step is on the record as done by you.',
-      tip: 'Tick each step as you do it, not all at the end. Can\'t do one? Tap "Report not done" and say why.',
+      tip: 'Tick each step as you do it, not all at the end. Can\'t do one? Tap "Something\'s wrong" at the bottom and say why.',
       short: [
         "Checklists aren't for beginners. They're for busy people. When the store is slammed, anyone can forget the one step that matters: the back door, the deposit, the special-order shelf.",
         'Surgeons, pilots and nuclear plants use them for the same reason. A short list at the right moment catches the obvious thing a tired expert skips. It only works when it is short and fits how the store really runs: when hospitals were simply ordered to use one, nothing improved.',
@@ -123,7 +123,7 @@
       steps: [
         "Open the checklist at the start, not after you're done.",
         'Do the step, then tick it. One at a time, in order.',
-        "Can't do a step? Tap \"Report not done\" and say why. That's not a failure; it's the list working.",
+        "Can't do a step? Tap \"Something's wrong\" at the bottom of the list and say why. That's not a failure; it's the list working.",
         "See a step that's always missing, or never needed? Tell the lead. The list should match the real store.",
       ],
       body: [
@@ -559,7 +559,7 @@
       exec: [
         "Checklists catch what busy people skip, not what they don't know.",
         'Tick each step as you do it, in order.',
-        "Can't do one? Report not done, and say why.",
+        "Can't do one? Tap Something's wrong, and say why.",
         "Tell a lead if the list doesn't match the store.",
       ],
       simple: [
@@ -567,7 +567,7 @@
         { t: 'Do one step.' },
         { t: 'Tick that step.' },
         { t: 'Do the next step.' },
-        { t: 'If you cannot do a step, tap Report not done.' },
+        { t: "If you cannot do a step, tap Something's wrong." },
         { t: 'Write why you could not do it.' },
       ],
     },

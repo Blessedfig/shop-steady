@@ -30,10 +30,21 @@
     return t;
   };
   const RANKL = { light: 1, standard: 2, full: 3 };
+  // Wave 2 (zv264): in-home steps and house-cleaning costs only for service store types; shops get shop words.
+  const svc = () => ((A.btype && A.btype()) || {}).base === 'services';
+  const inHome = () => svc() && !!T().home;
+  const qsFor = () =>
+    D.QUESTIONS.filter(q => q[0] !== 'home' || inHome()).map(q =>
+      svc() || !/clean a kitchen/.test(q[1])
+        ? q
+        : ['work', "Walk me through how you'd open the store from start to finish.", q[2]],
+    );
   const expert = () => !!(A.helpLevel && A.helpLevel() === 'expert');
   const shown = () => {
     const t = T();
-    return D.STEPS.filter(s => RANKL[s.lv] <= RANKL[t.level] && (!s.home || t.home));
+    return D.STEPS.filter(s => RANKL[s.lv] <= RANKL[t.level] && (!s.home || inHome())).map(s =>
+      svc() ? s : Object.assign({}, s, D.RETAIL[s.id] || {}),
+    );
   };
   const stepDone = s => s.steps.every((_, i) => T().ticks[s.id + ':' + i]);
   const esc = s =>
@@ -100,6 +111,58 @@
   }
 
   // ---------- the tools inside each step ----------
+  // A shop's insurance: the policies to ask about, no house-cleaning prices (zv264).
+  function insureShop() {
+    return h(
+      'div',
+      null,
+      h(
+        'div',
+        { style: 'overflow-x:auto' },
+        h(
+          'table',
+          { class: 'tbl small' },
+          h(
+            'thead',
+            null,
+            h(
+              'tr',
+              null,
+              ['Policy', 'Covers', "Doesn't cover, or the catch"].map(c => h('th', null, c)),
+            ),
+          ),
+          h(
+            'tbody',
+            null,
+            D.INSURANCE_RETAIL.map(r =>
+              h('tr', null, h('td', null, h('b', null, r[0])), h('td', null, r[1]), h('td', null, r[2])),
+            ),
+          ),
+        ),
+      ),
+      h(
+        'p',
+        null,
+        h('b', null, 'Before the first shift: '),
+        "workers' comp, and general liability if you don't have it yet. Price depends on your building, sales and payroll, so get two or three quotes, through an independent agent if you can.",
+      ),
+      h('h3', null, 'Ask your agent, in writing'),
+      h(
+        'ol',
+        { class: 'small' },
+        D.AGENT_QS_RETAIL.map(q => h('li', null, q)),
+      ),
+      h(
+        'button',
+        {
+          class: 'btn quiet sm',
+          type: 'button',
+          onclick: e => A.copy(D.AGENT_QS_RETAIL.map((q, i) => i + 1 + '. ' + q).join('\n'), e.target),
+        },
+        'Copy the questions for an email',
+      ),
+    );
+  }
   const TOOLS = {
     job() {
       const j = T().job;
@@ -164,7 +227,9 @@
       const t1 =
           "We're hiring at " +
           store() +
-          "! Looking for someone dependable and honest for part-time work. If you know someone you'd trust in your own home, please send them our way.",
+          '! Looking for someone dependable and honest for part-time work. If you know someone ' +
+          (svc() ? "you'd trust in your own home" : "you'd trust with the register and the keys") +
+          ', please send them our way.',
         t2 =
           "Hi! I'm looking to hire someone I can really trust and thought of asking you first. Do you know anyone reliable who might want part-time work? It means a lot coming from you.";
       const one = (lab, t) =>
@@ -178,7 +243,7 @@
       return h('div', null, one('Post for a local group', t1), one('Text to someone you trust', t2));
     },
     interview() {
-      const qs = D.QUESTIONS.filter(q => q[0] !== 'home' || T().home);
+      const qs = qsFor();
       return h(
         'div',
         null,
@@ -279,7 +344,7 @@
         h(
           'ol',
           { class: 'small' },
-          D.WEIGH.map(w => h('li', null, w[1])),
+          (svc() ? D.WEIGH : D.WEIGH_RETAIL).map(w => h('li', null, w[1])),
         ),
         h(
           'p',
@@ -289,7 +354,8 @@
       );
     },
     insure() {
-      const total = D.INSURANCE.slice(0, T().home ? 3 : 1).reduce((a, r) => a + r[1], 0) + (T().home ? 0 : 1204);
+      if (!svc()) return insureShop();
+      const total = D.INSURANCE.slice(0, inHome() ? 3 : 1).reduce((a, r) => a + r[1], 0) + (inHome() ? 0 : 1204);
       return h(
         'div',
         null,
@@ -329,7 +395,7 @@
           null,
           h('b', null, 'Your likely starting cost: about $' + total.toLocaleString() + ' a year'),
           ' (' +
-            (T().home
+            (inHome()
               ? "general liability, janitorial bond and workers' comp"
               : "general liability and workers' comp") +
             '), or about $' +
@@ -419,12 +485,12 @@
         'Every candidate gets the same interview questions, scored 1 to 5 right after.',
         'Two references from people who supervised them.',
         'Background check: ' +
-          (T().home ? 'for every in-home job' : 'when the job handles money or keys') +
+          (inHome() ? 'for every in-home job' : 'when the job handles money or keys') +
           '. Stand-alone notice and permission first; the Wisconsin test if anything comes up; "before we decide" letter, a fair wait, then the final notice.',
         "Never ask about arrests that didn't lead to a conviction.",
       ]
         .concat(
-          T().home
+          inHome()
             ? [
                 'Paid trial ladder: beside the owner, then a low-risk home, then regular clients.',
                 'In-home rules signed on day one; photo proof and clock-in at every home; found-it log.',
@@ -694,16 +760,18 @@
           k => (t.level = k),
         ),
         h('p', { class: 'small' }, D.LEVELS.find(l => l[0] === t.level)[2]),
-        h('h2', null, "Will they work inside clients' homes?"),
-        seg(
-          [
-            [true, '🏠 Yes'],
-            [false, '🏪 No, at our place'],
-          ].map(([k, l]) => [k, l]),
-          !!t.home,
-          k => (t.home = k),
-        ),
-        t.home
+        svc() ? h('h2', null, "Will they work inside clients' homes?") : null,
+        svc()
+          ? seg(
+              [
+                [true, '🏠 Yes'],
+                [false, '🏪 No, at our place'],
+              ].map(([k, l]) => [k, l]),
+              !!t.home,
+              k => (t.home = k),
+            )
+          : null,
+        inHome()
           ? h(
               'p',
               { class: 'small' },
@@ -861,7 +929,7 @@
       );
 
     // interview
-    const qs = D.QUESTIONS.filter(q => q[0] !== 'home' || t.home);
+    const qs = qsFor();
     v.append(
       h(
         'div',
@@ -995,7 +1063,7 @@
           : null,
         ck.type ? date('report', 'Report received') : null,
         h('h3', null, 'If something came up: the Wisconsin test'),
-        D.WEIGH.map(([k, q]) => area(c.weigh, k, q)),
+        (svc() ? D.WEIGH : D.WEIGH_RETAIL).map(([k, q]) => area(c.weigh, k, q)),
         ck.type === 'cra'
           ? date(
               'pre',
@@ -1028,7 +1096,7 @@
     );
 
     // trial
-    if (t.home || c.trial.length) {
+    if (inHome() || c.trial.length) {
       const f = h(
         'form',
         { class: 'grid' },
