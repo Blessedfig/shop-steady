@@ -6,7 +6,7 @@ Started Dec 4 2026 (Christian: "Can we do that within these tutorials as Midwest
 - `app/region-data.js` holds the regions. A region can replace any field of a basics lesson (`now`, `tip`, `short`, `steps`, `roles`, ...), add paragraphs to a deep-dive section by its title (`addP`), replace a learn entry's `exec`/`simple`, and replace the balloons and takeaway of any sitcom scene.
 - Anything a region leaves out shows the plain version. Switching back needs no reload.
 - Choosing a region: `?region=neutral|midwest` in the address, else the saved choice (`localStorage ss_region`), else Midwest. A tuned lesson shows "Tuned for Antigo and rural Wisconsin · Show the plain version" under its title.
-- Check: `node tools/scene-lint.js --region` (also runs in `--before`). Rules live in `app/art/sets/scene-rules.json` under `region`.
+- Check: `node tools/scene-lint.js --region` (also runs in `--before`). Rules live in `_art/sets/scene-rules.json` under `region`.
 
 ## Writing rules for any region
 1. Everything local comes from research or from a local person. Each region lists its sources (`src`).

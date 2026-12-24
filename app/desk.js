@@ -37,7 +37,7 @@
   function answer(a, text){
     const d = D(), got = WB.deskAnswer(d, a.id, {text, by:(A.me && A.me()) || 'The desk'}, Date.now());
     if (!got){ const now = d.list.find(x => x.id === a.id); toast(now && now.status === 'answered' ? 'Already answered' + (now.by ? ' by ' + now.by : '') + ': ' + now.answer : 'That question is gone.'); A.route(); return; }
-    A.save(); if (A.sync && A.sync.push) A.sync.push().catch(() => {});
+    A.save(); if (!A.demo && A.sync && A.sync.push) A.sync.push().catch(() => {});
     toast('Sent to the counter: ' + got.answer, {who:'june', mood:'happy'}); A.route();
   }
 
@@ -92,7 +92,7 @@
     if (timer) clearInterval(timer);
     timer = setInterval(() => {
       if (location.hash.indexOf('#/desk') !== 0){ clearInterval(timer); timer = null; return; }
-      if (document.visibilityState !== 'visible' || !A.sync || !A.sync.pull) return;
+      if (document.visibilityState !== 'visible' || A.demo || !A.sync || !A.sync.pull) return;
       A.sync.pull().then(() => {
         const now = stamp(); if (now === sig) return;
         const typing = document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.closest('#view, main');
@@ -102,7 +102,7 @@
   }
 
   function render(v){
-    head(v, 'Desk', 'Answer the counter, and fix what only you can fix. Works on a computer or your phone.');
+    v.append(head('Run the shift', 'Desk', 'Answer the counter, and fix what only you can fix. Works on a computer or your phone.'));
     if (!isMgr()){ v.append(h('p',{class:'card soft'}, 'The desk is for the owner and managers. At the counter, use the Send to desk button in Shopify POS.')); return; }
     const d = D(); WB.deskTidy(d, Date.now());
     const board = WB.deskBoard(d, Date.now()), al = alarmCards(), op = lastOpen();

@@ -504,10 +504,28 @@
     return ls;
   }
 
-  // The whole answer. ctx = {today, set, fix, live, needBy?, usedOk?, find?: get, key?}. With find, books we've never
+  // One decision for the owner, from the priced lines: bring it in, or what stands in the way. "best" is the best we can do
+  // on a book that misses the margin at its cover price: the price that holds the margin, or what we make at cover.
+  function decide(ans, set) {
+    const target = LO.marginOf({}, set || { target: 0.5 }).target,
+      out = { go: 'yes', target, under: [], late: [], unknown: [], used: [], get: ans.totals.get };
+    ans.lines.forEach(l => {
+      const t = l.title || l.ask;
+      if (l.state !== 'ok') { out.unknown.push({ key: l.key, title: t, needs: l.state }); return; }
+      if (!l.order || !l.pick) return;
+      const made = l.price ? (l.price - l.pick.cost) / l.price : 0, atCover = l.list ? (l.list - l.pick.cost) / l.list : 0;
+      if (atCover < target - 0.005) out.under.push({ key: l.key, title: t, from: l.pick.t, cost: l.pick.cost, list: l.list, cover: atCover, holds: WB.chargeFor(l.pick, l.list, target), price: l.price, made });
+      if (l.pick.fit === 'late') out.late.push({ key: l.key, title: t, at: l.pick.at });
+      if (l.pick.used) out.used.push({ key: l.key, title: t, from: l.pick.t });
+    });
+    out.go = out.unknown.length ? 'wait' : !out.get ? 'shelf' : out.late.length || out.under.length ? 'choose' : 'yes';
+    return out;
+  }
+
+  // The whole answer. text = what was said, or asks already picked out of a conversation (listen.js asks()). ctx = {today, set, fix, live, needBy?, usedOk?, find?: get, key?}. With find, books we've never
   // carried are looked up outside too (slower); without it they come back marked look:true.
   async function answer(text, io, ctx) {
-    const asks = parse(text, ctx.today);
+    const asks = text && typeof text === 'object' ? Object.assign({}, text, { books: text.books.map(b => Object.assign({}, b)) }) : parse(text, ctx.today);
     if (ctx.needBy != null) asks.needBy = ctx.needBy;
     if (ctx.usedOk != null) asks.usedOk = !!ctx.usedOk;
     // an ISBN typed onto a line stands in for that line's words
@@ -526,7 +544,7 @@
       list: l.list, price: l.price, needBy: ans.needBy || '', why: '', seen: [], pick: l.pick ? { id: l.pick.id, t: l.pick.t, cost: l.pick.cost, margin: l.pick.margin, at: l.pick.at, used: l.pick.used, cond: '' } : null }));
   }
 
-  const api = { parse, answer, dbReader, listReader, price, totals, words, wants, volOf, fit, depositOf, MAX_BOOKS };
+  const api = { parse, answer, decide, dbReader, listReader, price, totals, words, wants, volOf, fit, depositOf, MAX_BOOKS };
   if (inNode) { module.exports = api; return; }
   if (typeof window === 'undefined') return;
   window.SSFastOrder = api;

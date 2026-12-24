@@ -1,121 +1,835 @@
-// Fast order (#/fast): talk or type a customer's whole order, and every book fills in: on the shelf or where to order it,
-// our cost, the price, the day it gets here, one total and the words to say. Christian, Dec 22 2026: "a faster version of
-// this in the app, set up just to do this as a specialty tool." Rules: app/fastorder.js, the same ones behind the Customer
-// order button in Shopify. No AI and no waiting: the store's own data answers first, books never carried are looked up after.
-// Signed in, it reads Shopify's synced counts and costs. Demo, or no internet: the inventory list kept on this device.
-(function(){
+// Listen for an order (#/fast): one button. Christian, Dec 24 2026: he opens it when an order looks likely, talks with the
+// customer the way he always does, and it fills in: what they want, stock, cheapest source, margin, the best we can do if
+// the margin can't be met, the day it gets here, the customer's OK on a used copy, and one decision. "All in one little go."
+//   app/listen.js        picks the order out of the talk (a fixed list of things to catch; the rest is dropped)
+//   app/fastorder.js     prices it from the store's own data: the same rules as the Customer order button in Shopify
+//   app/customer-order.js  takes it from the customer's yes until it is in their hands
+// Rules only: works with no AI. When the store has AI built in, supabase/functions/order-listen reads the same talk again
+// after Stop and fills gaps. The rules' answer is on the screen first either way.
+// Privacy: no sound is kept and the words are never saved: they live in this variable until the order is saved or cleared.
+// Typing works too: a short list ("after god 1 through 5, two of dune, by Friday, for Pat").
+(function () {
   'use strict';
-  const A = window.SSApp, FO = window.SSFastOrder, WB = window.SSWantBook, LO = window.SSListOrder;
-  if (!A || !FO || !WB) return;
-  const {h, head, toast, money, isoDay, uid} = A;
-  const S = () => A.state(), today = () => isoDay(new Date());
+  const A = window.SSApp,
+    FO = window.SSFastOrder,
+    WB = window.SSWantBook,
+    LO = window.SSListOrder,
+    L = window.SSListen;
+  if (!A || !FO || !WB || !L) return;
+  const { h, head, toast, money, isoDay, uid } = A;
+  const S = () => A.state(),
+    today = () => isoDay(new Date());
   const isMgr = () => /^(manager|owner)$/.test(S().tier);
-  const site = () => ((S().listorders || {})[S().site] || {}).set || {target:0.5, channels:{}};
+  const site = () => ((S().listorders || {})[S().site] || {}).set || { target: 0.5, channels: {} };
   const offline = () => !A.sb || A.demo || navigator.onLine === false;
+  const kind = () => (A.words().isBook ? 'book' : 'any');
   const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const PAUSE = 500;
+  const PAUSE = 500,
+    QUIET = 3 * 60e3, // nobody has said anything for this long: stop listening
+    LONGEST = 20 * 60e3;
+  const COND = ['Like new', 'Very good', 'Good', 'Acceptable'];
 
-  const blank = () => ({text:'', fix:{}, used:null, open:'', name:'', contact:'', no:false});
-  let d = blank(), ans = null, seq = 0, timer = null, rec = null;
-  const getBook = async url => { try { const r = await Promise.race([fetch(url), new Promise(z => setTimeout(() => z(null), 5000))]); return r && r.ok ? await r.json() : null; } catch(e){ return null; } };
-  const ask = find => FO.answer(d.text, offline() ? FO.listReader((S().inv || {})[S().site]) : FO.dbReader(A.sb),
-    {today:today(), set:site(), fix:d.fix, usedOk:d.used, find:find ? getBook : null});
+  // over: what a person typed or tapped, which always wins over what was heard. pick: {item: true|false} added or left out.
+  const blank = () => ({
+    text: '',
+    spoken: false,
+    fix: {},
+    over: {},
+    pick: {},
+    ai: null,
+    open: '',
+    cond: '',
+    condOk: false,
+    no: false,
+  });
+  let d = blank(),
+    r = null,
+    ans = null,
+    seq = 0,
+    timer = null,
+    mic = null;
 
-  function view(v){
-    v.append(head('Customers · ' + A.site().name, 'Fast order', 'Say or type everything they want. It fills in: shelf or order, our cost, price, and the day it gets here.'));
-    const ta = h('textarea',{rows:'4',maxlength:'1500','aria-label':'What do they want',placeholder:'after god 1 through 5, death note all in one, two of dune, by Friday, for Pat'}); ta.value = d.text;
-    const status = h('p',{class:'small muted','aria-live':'polite'}), out = h('div',{class:'fastout'}), cam = h('div',{class:'camwrap'});
+  const getBook = async url => {
+    try {
+      const x = await Promise.race([fetch(url), new Promise(z => setTimeout(() => z(null), 5000))]);
+      return x && x.ok ? await x.json() : null;
+    } catch (e) {
+      return null;
+    }
+  };
+  // The order so far: what was heard, then the AI's reading of it if there is one, then what a person changed
+  function reading() {
+    if (!d.text.trim()) return null;
+    let x = L.read(d.text, { today: today(), kind: kind(), spoken: d.spoken });
+    if (d.ai && d.ai.text === d.text) x = L.merge(x, d.ai.out);
+    const o = d.over;
+    x.items.forEach(i => {
+      const p = d.pick[L.keyOf(i)];
+      if (p != null) i.sure = p;
+    });
+    x.who = { name: o.name != null ? o.name : x.who.name, phone: x.who.phone, email: x.who.email };
+    x.contact = o.contact != null ? o.contact : x.who.phone || x.who.email;
+    if (o.needBy != null) Object.assign(x, { needBy: o.needBy, norush: false });
+    if (o.norush) Object.assign(x, { needBy: '', norush: true });
+    if (o.usedOk != null) x.usedOk = o.usedOk;
+    if (o.paid != null) x.paid = o.paid;
+    return x;
+  }
+  const price = find =>
+    FO.answer(L.asks(r), offline() ? FO.listReader((S().inv || {})[S().site]) : FO.dbReader(A.sb), {
+      today: today(),
+      set: site(),
+      fix: d.fix,
+      find: find && kind() === 'book' ? getBook : null,
+    });
+
+  // ---------- listening ----------
+  // The browser stops by itself after a pause, so it is started again until Stop, a long silence, or leaving the screen.
+  // One line per pause: that is where one person stops talking and the other starts.
+  function listenTo(onWords, onState) {
+    const kept = [],
+      began = Date.now();
+    let on = true,
+      heard = Date.now(),
+      quick = 0,
+      rec = null;
+    const stop = why => {
+      if (!on) return;
+      on = false;
+      clearInterval(clock);
+      document.removeEventListener('visibilitychange', hide);
+      window.removeEventListener('hashchange', left);
+      try {
+        rec.stop();
+      } catch (e) {}
+      onState(why || '');
+    };
+    const hide = () => document.hidden && stop('Stopped, because the app went to the background.');
+    const left = () => stop('');
+    const clock = setInterval(() => {
+      if (Date.now() - heard > QUIET) stop('Stopped, because it went quiet.');
+      else if (Date.now() - began > LONGEST) stop('Stopped after 20 minutes.');
+    }, 5000);
+    document.addEventListener('visibilitychange', hide);
+    window.addEventListener('hashchange', left);
+    const begin = () => {
+      const t0 = Date.now();
+      let mine = 0;
+      rec = new Rec();
+      rec.lang = 'en-US';
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.onresult = e => {
+        heard = Date.now();
+        const live = [];
+        Array.from(e.results).forEach((x, i) => {
+          const t = x[0].transcript.trim();
+          if (!x.isFinal) live.push(t);
+          else if (i >= mine) {
+            mine = i + 1;
+            if (t) kept.push(t);
+          }
+        });
+        onWords(kept.join('\n'), live.join(' '));
+      };
+      rec.onerror = e => {
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed')
+          stop('The microphone is blocked. Allow it for this site, or use the 🎤 on the keyboard.');
+        else if (e.error === 'network')
+          stop('Listening needs the internet here. Type it, or use the 🎤 on the keyboard.');
+      };
+      rec.onend = () => {
+        if (!on) return;
+        quick = Date.now() - t0 < 400 ? quick + 1 : 0;
+        if (quick > 4) return stop('The microphone keeps stopping. Use the 🎤 on the keyboard instead.');
+        setTimeout(() => on && begin(), 150);
+      };
+      try {
+        rec.start();
+      } catch (e) {
+        stop('The microphone would not start. Use the 🎤 on the keyboard instead.');
+      }
+    };
+    begin();
+    return { stop: () => stop('') };
+  }
+
+  // The optional second reading, after Stop. Nothing waits for it, and any problem leaves the rules' answer as it is.
+  async function askAi(done) {
+    if (offline() || !A.ai || !A.ai.ready() || d.text.trim().split(/\s+/).length < 12) return;
+    const text = d.text;
+    try {
+      const { data, error } = await A.sb.functions.invoke('order-listen', {
+        body: { text, today: today(), kind: kind(), site: S().site },
+      });
+      if (error) {
+        const code = await error.context.json().then(
+          x => x.error,
+          () => '',
+        );
+        if (code === 'ai-cap') A.ai.noteCap();
+        return;
+      }
+      if (text !== d.text || !data || !Array.isArray(data.items)) return;
+      d.ai = { text, out: data };
+      done();
+    } catch (e) {}
+  }
+
+  // ---------- the screen ----------
+  function view(v) {
+    if (mic) mic.stop();
+    mic = null;
+    v.append(
+      head(
+        'Customers · ' + A.site().name,
+        'Listen for an order',
+        'Tap it when an order looks likely, then talk like you always do. It picks out the order and leaves the rest.',
+      ),
+    );
+    const ta = h('textarea', {
+      rows: '3',
+      maxlength: '20000',
+      'aria-label': 'What do they want',
+      placeholder:
+        kind() === 'book'
+          ? 'Or type it: after god 1 through 5, two of dune, by Friday, for Pat'
+          : 'Or type it: two blue rain jackets in a medium, by Friday, for Pat',
+    });
+    ta.value = d.text;
+    const status = h('p', { class: 'small muted', 'aria-live': 'polite' }),
+      live = h('p', { class: 'small muted fastlive' }),
+      out = h('div', { class: 'fastout' }),
+      cam = h('div', { class: 'camwrap' });
     // a late answer must not take the cursor out of the name box
-    const paint = () => { const on = out.contains(document.activeElement) && document.activeElement.getAttribute('aria-label'); out.replaceChildren(...answerCards(redo)); const el = on && out.querySelector('[aria-label="' + on + '"]'); if (el) el.focus(); };
-    // our own data first; books we never carried after, with the answer already on the screen
+    const paint = () => {
+      const on = out.contains(document.activeElement) && document.activeElement.getAttribute('aria-label');
+      out.replaceChildren(...cards(redo));
+      const el = on && out.querySelector('[aria-label="' + on + '"]');
+      if (el) el.focus();
+    };
+    // our own data first; things we never carried after, with the answer already on the screen
     const look = async () => {
-      clearTimeout(timer); const mine = ++seq;
-      if (!d.text.trim()){ ans = null; status.textContent = ''; return paint(); }
-      status.textContent = 'Looking…';
-      const show = a => { ans = a; if (a.name && !d.name) d.name = a.name; paint(); };
-      let a = await ask(false); if (mine !== seq) return;
-      a.finding = a.looking && !offline(); show(a);
-      status.textContent = a.finding ? 'Looking up the ones we\'ve never carried…' : offline() && !A.demo ? 'No internet: using the counts saved on this device. Check the shelf.' : '';
+      clearTimeout(timer);
+      const mine = ++seq;
+      r = reading();
+      if (!r || !r.items.some(i => i.sure)) {
+        ans = null;
+        status.textContent = '';
+        return paint();
+      }
+      status.textContent = 'Checking stock and prices…';
+      let a = await price(false);
+      if (mine !== seq) return;
+      a.finding = a.looking && !offline() && kind() === 'book';
+      ans = a;
+      paint();
+      status.textContent = a.finding
+        ? 'Looking up the ones we’ve never carried…'
+        : offline() && !A.demo
+          ? 'No internet: using the counts saved on this device. Check the shelf.'
+          : '';
       if (!a.finding) return;
-      a = await ask(true); if (mine !== seq) return;
-      show(a); status.textContent = '';
+      a = await price(true);
+      if (mine !== seq) return;
+      ans = a;
+      status.textContent = '';
+      paint();
     };
     const redo = () => look();
-    const set = t => { d.text = t; ta.value = t; look(); };
-    ta.addEventListener('input', () => { d.text = ta.value; clearTimeout(timer); timer = setTimeout(look, PAUSE); });
-    const mic = Rec ? h('button',{class:'btn',type:'button','aria-pressed':'false',onclick:() => {
-      if (rec){ rec.stop(); return; }
-      const before = d.text.trim(); rec = new Rec(); rec.lang = 'en-US'; rec.continuous = true; rec.interimResults = true;
-      const end = () => { rec = null; mic.textContent = '🎤 Talk it in'; mic.setAttribute('aria-pressed', 'false'); };
-      rec.onresult = e => { d.text = ta.value = (before ? before + '\n' : '') + Array.from(e.results).map(r => r[0].transcript.trim()).join(' '); clearTimeout(timer); timer = setTimeout(look, PAUSE); };
-      rec.onerror = e => { if (e.error === 'not-allowed') toast('The microphone is blocked. Allow it for this site, or use the 🎤 on the keyboard.'); };
-      rec.onend = end; rec.start(); mic.textContent = '■ Stop'; mic.setAttribute('aria-pressed', 'true'); }}, '🎤 Talk it in') : null;
-    v.append(h('div',{class:'card grid'}, ta, h('div',{class:'row'}, mic,
-      A.scanner ? A.scanner.camButton(code => { const i = LO.isbn13(code); if (i) set((d.text.trim() + '\n' + i).trim()); }, cam, {camText:'Scan a barcode'}) : null,
-      h('button',{class:'btn ghost',type:'button',onclick:() => { if (rec) rec.stop(); seq++; d = blank(); ans = null; A.route(); }},'Start over')), cam,
-      Rec ? null : h('p',{class:'small muted'},'To talk, tap the 🎤 on your keyboard.'), status), out);
-    paint(); if (d.text) look();
+    const soon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(look, PAUSE);
+    };
+    ta.addEventListener('input', () => {
+      d.text = ta.value;
+      d.spoken = false;
+      soon();
+    });
+    const button = Rec
+      ? h(
+          'button',
+          {
+            class: 'btn fastmic',
+            type: 'button',
+            'aria-pressed': 'false',
+            onclick: () => (mic ? mic.stop() : start()),
+          },
+          '🎤 Listen for an order',
+        )
+      : null;
+    const start = () => {
+      const before = d.text.trim();
+      button.textContent = '■ Stop listening';
+      button.setAttribute('aria-pressed', 'true');
+      status.textContent = 'Listening. Talk like you always do.';
+      mic = listenTo(
+        (said, now) => {
+          const t = [before, said].filter(Boolean).join('\n');
+          live.textContent = now ? '… ' + now.slice(-90) : '';
+          if (t === d.text) return;
+          d.text = ta.value = t;
+          d.spoken = true;
+          soon();
+        },
+        why => {
+          mic = null;
+          live.textContent = '';
+          button.textContent = '🎤 Listen for an order';
+          button.setAttribute('aria-pressed', 'false');
+          if (!button.isConnected) return;
+          status.textContent = '';
+          if (why) toast(why);
+          look();
+          askAi(look);
+        },
+      );
+    };
+    v.append(
+      h(
+        'div',
+        { class: 'card grid' },
+        button,
+        Rec ? null : h('p', { class: 'small muted' }, 'To talk, tap the 🎤 on your keyboard.'),
+        live,
+        ta,
+        h(
+          'div',
+          { class: 'row' },
+          A.scanner
+            ? A.scanner.camButton(
+                code => {
+                  const i = LO.isbn13(code);
+                  if (!i) return;
+                  d.text = ta.value = (d.text.trim() + '\n' + i).trim();
+                  look();
+                },
+                cam,
+                { camText: 'Scan a barcode' },
+              )
+            : null,
+          h(
+            'button',
+            {
+              class: 'btn ghost',
+              type: 'button',
+              onclick: () => {
+                clear();
+                A.route();
+              },
+            },
+            'Start over',
+          ),
+        ),
+        cam,
+        h('p', { class: 'small muted' }, 'No sound is saved. The words are dropped when you save or start over.'),
+        status,
+      ),
+      out,
+    );
+    paint();
+    if (d.text) look();
+  }
+  function clear() {
+    if (mic) mic.stop();
+    seq++;
+    d = blank();
+    r = ans = null;
   }
 
   const day = i => A.fmtDate(i);
-  function answerCards(redo){
-    if (!ans) return [];
-    if (!ans.lines.length) return [h('div',{class:'card'}, h('p',null,'No book in that yet. Say a title, or put each book on its own line.'))];
-    const t = ans.totals, list = h('div',{class:'card'}, h('h2',null, ans.needBy ? 'Needs it by ' + day(ans.needBy) : 'Ask when they need it'));
-    const used = h('input',{type:'checkbox',checked:!!ans.usedOk}); used.addEventListener('change', () => { d.used = used.checked; redo(); });
-    list.append(h('div',{class:'list'}, ans.lines.map(l => row(l, redo))), h('label',{class:'checkrow'}, used, 'Used copies are fine (only if they said so)'));
-    const say = h('div',{class:'card soft'});
-    if (ans.say) say.append(h('h2',null, money(t.total) + ' plus tax'), h('p',{class:'fastsay'}, '“' + ans.say + '”'));
-    if (t.late) say.append(h('p',{class:'small'}, h('b',null,'Something here arrives after ' + day(ans.needBy) + '. '), 'Tell them before they say yes.'));
-    if (isMgr() && t.margin != null) say.append(h('p',{class:'small muted'}, 'Costs us ' + money(t.cost) + ', ' + Math.round(t.margin * 100) + '% margin.'));
-    if (t.pull) say.append(h('p',{class:'small'}, 'Pull ' + t.pull + ' from the shelf and ring ' + (t.pull === 1 ? 'it' : 'them') + ' up now.' + (t.get ? ' Take the ' + money(t.deposit) + ' deposit for the rest in Shopify.' : '')));
-    if (t.get){
-      const name = h('input',{type:'text',maxlength:'80',value:d.name,placeholder:'Their name','aria-label':'Customer name'}), contact = h('input',{type:'text',maxlength:'120',value:d.contact,placeholder:'Phone or email','aria-label':'Phone or email'});
-      name.addEventListener('input', () => { d.name = name.value; }); contact.addEventListener('input', () => { d.contact = contact.value; });
-      const wait = !!t.unknown || !!ans.finding;
-      say.append(h('p',{class:'small'}, WB.STATEMENT.all), h('div',{class:'grid g2'}, name, contact),
-        h('div',{class:'row'}, h('button',{class:'btn',type:'button',disabled:wait,onclick:() => save(false)}, 'They want ' + (t.get === 1 ? 'it' : 'them') + ': save the order'),
-          h('button',{class:'btn ghost',type:'button',disabled:wait,onclick:() => { d.no = !d.no; redo(); }},'They said no')));
-      if (d.no) say.append(h('div',{class:'seg',role:'group','aria-label':'Why they said no'}, Object.entries(WB.REASONS).map(([k, r]) => h('button',{type:'button',onclick:() => save(true, k)}, r))));
-    }
-    return [list, say];
-  }
-  function row(l, redo){
-    const f = d.fix[l.key] || {}, put = x => { d.fix[l.key] = Object.assign({}, d.fix[l.key], x); redo(); }, p = l.pick;
-    const bits = [];
-    if (l.shelf) bits.push(l.order ? l.shelf + ' on the shelf' : 'On the shelf (' + l.have + ' here)');
-    if (l.order) bits.push(l.state === 'price' ? 'Needs the cover price' : l.state === 'cost' ? 'Needs our cost' : 'Order ' + (l.shelf ? l.order + ' ' : '') + 'from ' + p.t + ', costs us ' + money(p.cost) + ' (' + Math.round(p.margin * 100) + '% at cover price), here about ' + day(p.at) + (p.fit === 'late' ? ', TOO LATE' : ''));
-    else if (l.lastCost) bits.push('cost us ' + money(l.lastCost));
-    if (l.raised) bits.push(money(l.raised) + ' over the cover price to keep the margin');
-    const box = h('details',{class:'item', open:d.open === l.key || l.state !== 'ok'}, h('summary',null, h('b',null, (l.state === 'ok' ? money(l.price) : '?') + ' · ' + (l.title || l.ask) + (l.qty > 1 ? ' × ' + l.qty : '')), h('br'), h('span',{class:'small'}, bits.concat(l.notes).join(' · '))));
-    box.addEventListener('toggle', () => { if (box.open) d.open = l.key; else if (d.open === l.key) d.open = ''; });
-    const num = (label, val, on, step) => { const i = h('input',{type:'number',min:'0',step:step || '0.01',value:val || '',style:'max-width:8rem'}); i.addEventListener('change', () => on(+i.value || 0)); return h('label',{class:'f small'}, label, i); };
-    const edit = h('div',{class:'row'}, num('How many', l.qty, n => put({qty:n}), '1'), l.shelf && l.list ? null : num('Cover price', l.list, n => put({list:n})));
-    if (l.order && l.options.length){
-      const pick = h('select',null, l.options.map(o => h('option',{value:o.id,selected:p && p.id === o.id}, o.t + (o.cost != null ? ': ' + money(o.cost) + ', ' : ', ') + 'about ' + day(o.at))));
-      pick.addEventListener('change', () => put({pick:pick.value})); edit.append(h('label',{class:'f small'},'Get it from', pick));
-      if (p && p.typeIt) edit.append(num('Our cost with shipping', (f.typed || {})[p.id], n => put({pick:p.id, typed:Object.assign({}, f.typed, {[p.id]:n})})));
-    }
-    if (!l.isbn){ const i = h('input',{type:'text',inputmode:'numeric',maxlength:'20',style:'max-width:11rem'}); i.addEventListener('change', () => LO.isbn13(i.value) ? put({isbn:i.value}) : toast('That ISBN doesn\'t check out. Look at the numbers again.')); edit.append(h('label',{class:'f small'},'ISBN', i)); }
-    const btn = (t, on) => h('button',{class:'btn quiet sm',type:'button',onclick:on}, t);
-    box.append(edit, h('div',{class:'row'}, l.shelf ? btn('It isn\'t on the shelf: order it', () => put({orderAll:true})) : null, !l.shelf && l.have ? btn('Found it on the shelf', () => put({orderAll:false})) : null,
-      l.raised ? btn('Charge the cover price, ' + money(l.list), () => put({cover:true})) : null, btn('Take it off', () => put({off:true}))));
-    return box;
-  }
-  function save(no, why){
-    if (!no && !d.name.trim()) return toast('Add their name first, so you know who it\'s for');
-    const s = S(); if (!s.wants || !Array.isArray(s.wants.list)) s.wants = {list:[]};
-    const base = {site:s.site, at:new Date().toISOString(), by:A.me(), via:'fast order', said:ans.say, group:uid()};
-    const add = FO.wants(ans, {name:d.name.trim(), contact:d.contact.trim()}, base, uid);
-    if (no) add.forEach(x => { x.status = 'declined'; x.why = why; });
-    s.wants.list.unshift(...add); A.save();
-    if (rec) rec.stop();
-    seq++; d = blank(); ans = null;
-    toast(no ? 'Noted: ' + WB.REASONS[why] : isMgr() ? 'Saved. Approve it here to order.' : 'Sent to the owner for an OK', {mood:no ? 'worried' : 'happy'});
-    if (no) A.route(); else A.go('wantbook');
+  const btn = (t, on, cls) => h('button', { class: cls || 'btn quiet sm', type: 'button', onclick: on }, t);
+  // One choice out of a few, as big buttons
+  const choice = (label, list, now, on) =>
+    h(
+      'div',
+      { class: 'f' },
+      h('span', { class: 'small' }, label),
+      h(
+        'div',
+        { class: 'seg', role: 'group', 'aria-label': label },
+        list.map(([v, t]) =>
+          h('button', { type: 'button', 'aria-pressed': String(now === v), onclick: () => on(v) }, t),
+        ),
+      ),
+    );
+
+  function cards(redo) {
+    if (!r) return [];
+    const out = [checklist(redo)];
+    if (ans && ans.lines.length) out.push(itemCard(redo), decision(redo));
+    return out;
   }
 
-  A.register({id:'fast', name:'Fast order', what:'Talk or type a customer\'s whole order: every book fills in with shelf or order, our cost, the price and the day it gets here, one total and the words to say. No AI.', tiers:['staff','lead','manager','owner'],
-    views:{fast:{t:'Fast order', ic:'🎤', render:view, area:'stock', group:'Ordering'}}});
-  if (A.addScreenTips) A.addScreenTips({fast:'Talk the way they talk: titles, "one through five", "two of", when they need it, their name. Tap a book to change it. Read them the words, then save.'});
+  // What to ask before they leave, then everything that was caught, each one fixable
+  function checklist(redo) {
+    const put = x => {
+        Object.assign(d.over, x);
+        redo();
+      },
+      books = kind() === 'book',
+      ask = L.missing(r, { contact: r.contact }).filter(x => x.k !== 'yes' || (ans && ans.totals.get)),
+      maybe = r.items.filter(i => !i.sure),
+      card = h('div', { class: 'card grid' });
+    if (ask.length)
+      card.append(
+        h('h2', null, 'Ask before they leave'),
+        h(
+          'ul',
+          { class: 'fastask' },
+          ask.map(x => h('li', null, x.must ? h('b', null, x.ask) : x.ask)),
+        ),
+      );
+    else card.append(h('h2', null, 'Got everything'));
+    if (maybe.length)
+      card.append(
+        h('p', { class: 'small' }, 'Also heard. Tap one if they want it:'),
+        h(
+          'div',
+          { class: 'chips' },
+          maybe.slice(0, 8).map(i =>
+            h(
+              'button',
+              {
+                class: 'chip',
+                type: 'button',
+                onclick: () => {
+                  d.pick[L.keyOf(i)] = true;
+                  redo();
+                },
+              },
+              '+ ' + i.title,
+            ),
+          ),
+        ),
+      );
+    const name = h('input', {
+        type: 'text',
+        maxlength: '80',
+        value: r.who.name,
+        placeholder: 'Their name',
+        'aria-label': 'Customer name',
+      }),
+      contact = h('input', {
+        type: 'text',
+        maxlength: '120',
+        value: r.contact || '',
+        placeholder: 'Phone or email',
+        'aria-label': 'Phone or email',
+      }),
+      date = h('input', { type: 'date', value: r.needBy || '', min: today(), 'aria-label': 'Needed by' });
+    name.addEventListener('change', () => put({ name: name.value.trim() }));
+    contact.addEventListener('change', () => put({ contact: contact.value.trim() }));
+    date.addEventListener('change', () => put({ needBy: date.value, norush: false }));
+    card.append(
+      h('div', { class: 'grid g2' }, name, contact),
+      h(
+        'div',
+        { class: 'row' },
+        h('label', { class: 'f small' }, 'Needed by', date),
+        h(
+          'button',
+          {
+            class: 'btn quiet sm',
+            type: 'button',
+            'aria-pressed': String(!!r.norush),
+            onclick: () => put({ needBy: '', norush: !r.norush }),
+          },
+          r.norush ? '✓ No rush' : 'No rush',
+        ),
+      ),
+      books
+        ? choice(
+            'Used copy',
+            [
+              [true, 'Used is fine'],
+              [false, 'New only'],
+            ],
+            r.usedOk,
+            x => put({ usedOk: x }),
+          )
+        : null,
+      choice(
+        'Paid',
+        [
+          ['later', 'Not yet'],
+          ['part', 'Deposit'],
+          ['full', 'Paid in full'],
+        ],
+        r.paid,
+        x => put({ paid: x }),
+      ),
+    );
+    const also = [
+      r.price ? 'You said ' + money(r.price) : '',
+      r.why ? cap(r.why) : '',
+      r.how === 'mail' ? 'They want it mailed' : '',
+    ].filter(Boolean);
+    if (also.length) card.append(h('p', { class: 'small muted' }, also.join(' · ')));
+    return card;
+  }
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+
+  function itemCard(redo) {
+    return h(
+      'div',
+      { class: 'card' },
+      h('h2', null, ans.needBy ? 'Needs it by ' + day(ans.needBy) : 'What they want'),
+      h(
+        'div',
+        { class: 'list' },
+        ans.lines.map(l => row(l, redo)),
+      ),
+    );
+  }
+
+  // Stock, price, margin and date boiled down to one decision
+  function decision(redo) {
+    const t = ans.totals,
+      v = FO.decide(ans, site()),
+      pct = x => Math.round(x * 100) + '%',
+      say = h('div', { class: 'card soft grid' }),
+      it = t.get === 1 ? 'it' : 'them',
+      fix = (k, x) => {
+        d.fix[k] = Object.assign({}, d.fix[k], x);
+        redo();
+      };
+    say.append(
+      h(
+        'h2',
+        null,
+        v.go === 'wait'
+          ? 'Still needs a price'
+          : v.go === 'shelf'
+            ? 'It’s all here'
+            : v.go === 'yes'
+              ? 'Yes, bring ' + it + ' in'
+              : 'Your call',
+        t.total ? ': ' + money(t.total) + ' plus tax' : '',
+      ),
+    );
+    v.unknown.forEach(x =>
+      say.append(
+        h(
+          'p',
+          { class: 'small' },
+          h('b', null, x.title + ': '),
+          x.needs === 'price' ? 'type its price above.' : 'type what it would cost us above.',
+        ),
+      ),
+    );
+    if (isMgr()) {
+      v.under.forEach(x => {
+        const at = d.fix[x.key] && d.fix[x.key].cover;
+        say.append(
+          h(
+            'div',
+            null,
+            h(
+              'p',
+              null,
+              h('b', null, x.title + ': '),
+              'misses ' + pct(v.target) + '. The best we can do is ' + money(x.cost) + ' from ' + x.from + '.',
+            ),
+            h(
+              'div',
+              { class: 'seg', role: 'group', 'aria-label': 'What to charge for ' + x.title },
+              h(
+                'button',
+                { type: 'button', 'aria-pressed': String(!at), onclick: () => fix(x.key, { cover: false }) },
+                'Charge ' + money(x.holds) + ', keep ' + pct(v.target),
+              ),
+              h(
+                'button',
+                { type: 'button', 'aria-pressed': String(!!at), onclick: () => fix(x.key, { cover: true }) },
+                'Charge ' + money(x.list) + ', keep ' + pct(x.cover),
+              ),
+              h('button', { type: 'button', onclick: () => fix(x.key, { off: true }) }, 'Don’t bring it in'),
+            ),
+          ),
+        );
+      });
+      if (v.under.length && r.usedOk == null && kind() === 'book')
+        say.append(h('p', { class: 'small' }, 'A used copy may cost less. Ask if they would take one.'));
+      if (t.margin != null)
+        say.append(
+          h(
+            'p',
+            { class: 'small muted' },
+            'Costs us ' +
+              money(t.cost) +
+              ', ' +
+              pct(t.margin) +
+              ' margin' +
+              (v.under.length ? '.' : ', which meets your ' + pct(v.target) + '.'),
+          ),
+        );
+    }
+    v.late.forEach(x =>
+      say.append(
+        h(
+          'p',
+          null,
+          h('b', null, x.title),
+          ' gets here about ' + day(x.at) + ', after they need it. Tell them before they say yes.',
+        ),
+      ),
+    );
+    if (t.pull)
+      say.append(
+        h(
+          'p',
+          { class: 'small' },
+          'Pull ' + t.pull + ' from the shelf and ring ' + (t.pull === 1 ? 'it' : 'them') + ' up now.',
+        ),
+      );
+    if (ans.say) say.append(h('p', { class: 'fastsay' }, '“' + ans.say + '”'));
+    if (!t.get) return say;
+    // The customer's OK on a used copy: which condition, and that they said yes to it
+    if (v.used.length) {
+      const ok = h('input', { type: 'checkbox', checked: d.condOk });
+      ok.addEventListener('change', () => {
+        d.condOk = ok.checked;
+        redo();
+      });
+      say.append(
+        choice(
+          'Condition of the used copy',
+          COND.map(c => [c, c]),
+          d.cond,
+          c => {
+            d.cond = c;
+            redo();
+          },
+        ),
+        h('label', { class: 'checkrow' }, ok, 'They said this condition is OK'),
+      );
+    }
+    const wait = v.go === 'wait' || !!ans.finding || (v.used.length > 0 && !(d.condOk && d.cond));
+    say.append(
+      h('p', { class: 'small' }, WB.STATEMENT.all),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          { class: 'btn', type: 'button', disabled: wait, onclick: () => yes() },
+          'They want ' + it + ': save the order',
+        ),
+        btn(
+          'They said no',
+          () => {
+            d.no = !d.no;
+            redo();
+          },
+          'btn ghost',
+        ),
+      ),
+    );
+    if (v.used.length && wait && v.go !== 'wait')
+      say.append(h('p', { class: 'small muted' }, 'Pick the condition and get their OK first.'));
+    if (d.no)
+      say.append(
+        h(
+          'div',
+          { class: 'seg', role: 'group', 'aria-label': 'Why they said no' },
+          Object.entries(WB.REASONS).map(([k, t]) => h('button', { type: 'button', onclick: () => keep(k) }, t)),
+        ),
+      );
+    return say;
+  }
+
+  function row(l, redo) {
+    const f = d.fix[l.key] || {},
+      put = x => {
+        d.fix[l.key] = Object.assign({}, d.fix[l.key], x);
+        redo();
+      },
+      p = l.pick;
+    const bits = [];
+    if (l.shelf) bits.push(l.order ? l.shelf + ' on the shelf' : 'On the shelf (' + l.have + ' here)');
+    if (l.order)
+      bits.push(
+        l.state === 'price'
+          ? 'Needs the ' + (kind() === 'book' ? 'cover ' : '') + 'price'
+          : l.state === 'cost'
+            ? 'Needs our cost'
+            : 'Order ' +
+              (l.shelf ? l.order + ' ' : '') +
+              'from ' +
+              p.t +
+              ', costs us ' +
+              money(p.cost) +
+              ' (' +
+              Math.round(p.margin * 100) +
+              '% at cover price), here about ' +
+              day(p.at) +
+              (p.fit === 'late' ? ', TOO LATE' : ''),
+      );
+    else if (l.lastCost) bits.push('cost us ' + money(l.lastCost));
+    if (l.raised) bits.push(money(l.raised) + ' over the cover price to keep the margin');
+    const box = h(
+      'details',
+      { class: 'item', open: d.open === l.key || l.state !== 'ok' },
+      h(
+        'summary',
+        null,
+        h(
+          'b',
+          null,
+          (l.state === 'ok' ? money(l.price) : '?') + ' · ' + (l.title || l.ask) + (l.qty > 1 ? ' × ' + l.qty : ''),
+        ),
+        h('br'),
+        h('span', { class: 'small' }, bits.concat(l.notes).join(' · ')),
+      ),
+    );
+    box.addEventListener('toggle', () => {
+      if (box.open) d.open = l.key;
+      else if (d.open === l.key) d.open = '';
+    });
+    const num = (label, val, on, step) => {
+      const i = h('input', {
+        type: 'number',
+        min: '0',
+        step: step || '0.01',
+        value: val || '',
+        style: 'max-width:8rem',
+      });
+      i.addEventListener('change', () => on(+i.value || 0));
+      return h('label', { class: 'f small' }, label, i);
+    };
+    const edit = h(
+      'div',
+      { class: 'row' },
+      num('How many', l.qty, n => put({ qty: n }), '1'),
+      l.shelf && l.list ? null : num(kind() === 'book' ? 'Cover price' : 'Price', l.list, n => put({ list: n })),
+    );
+    if (l.order && l.options.length) {
+      const pick = h(
+        'select',
+        null,
+        l.options.map(o =>
+          h(
+            'option',
+            { value: o.id, selected: p && p.id === o.id },
+            o.t + (o.cost != null ? ': ' + money(o.cost) + ', ' : ', ') + 'about ' + day(o.at),
+          ),
+        ),
+      );
+      pick.addEventListener('change', () => put({ pick: pick.value }));
+      edit.append(h('label', { class: 'f small' }, 'Get it from', pick));
+      if (p && p.typeIt)
+        edit.append(
+          num('Our cost with shipping', (f.typed || {})[p.id], n =>
+            put({ pick: p.id, typed: Object.assign({}, f.typed, { [p.id]: n }) }),
+          ),
+        );
+    }
+    if (!l.isbn && kind() === 'book') {
+      const i = h('input', { type: 'text', inputmode: 'numeric', maxlength: '20', style: 'max-width:11rem' });
+      i.addEventListener('change', () =>
+        LO.isbn13(i.value) ? put({ isbn: i.value }) : toast('That ISBN doesn’t check out. Look at the numbers again.'),
+      );
+      edit.append(h('label', { class: 'f small' }, 'ISBN', i));
+    }
+    box.append(
+      edit,
+      h(
+        'div',
+        { class: 'row' },
+        l.shelf ? btn('It isn’t on the shelf: order it', () => put({ orderAll: true })) : null,
+        !l.shelf && l.have ? btn('Found it on the shelf', () => put({ orderAll: false })) : null,
+        l.raised ? btn('Charge the cover price, ' + money(l.list), () => put({ cover: true })) : null,
+        btn('Take it off', () => put({ off: true })),
+      ),
+    );
+    return box;
+  }
+
+  // ---------- their yes, or their no ----------
+  // The order as "Take a customer order" (#/neworder, customer-order.js) wants it: filled in there, read back, then saved.
+  function draft() {
+    const items = ans.lines
+      .filter(l => l.state === 'ok')
+      .flatMap(l => {
+        const used = !!(l.pick && l.pick.used),
+          one = {
+            item: (l.title || l.ask) + (l.isbn ? ' (' + l.isbn + ')' : '') + (used ? ', used' : ''),
+            price: l.price,
+          };
+        return [
+          l.order
+            ? Object.assign(
+                {
+                  qty: l.order,
+                  ven: l.pick.t,
+                  cost: l.pick.cost,
+                  ship: l.pick.ship || 0,
+                  due: l.pick.at,
+                  cond: used ? d.cond : 'New',
+                  shelf: false,
+                },
+                one,
+              )
+            : null,
+          l.shelf ? Object.assign({ qty: l.shelf, shelf: true }, one) : null,
+        ].filter(Boolean);
+      });
+    return {
+      n: r.who.name,
+      contact: r.contact || '',
+      needBy: r.needBy || '',
+      norush: !!r.norush,
+      usedOk: r.usedOk === true,
+      why: r.why,
+      pay: r.paid === 'later' ? '' : r.paid,
+      dep: r.dep || 0,
+      items,
+      collects: r.items.filter(i => i.sure && (i.have || []).length).map(i => ({ s: i.title, have: i.have })),
+    };
+  }
+  function yes() {
+    if (!r.who.name) return toast('Add their name first, so you know who it’s for');
+    if (!r.contact) return toast('Add a phone or email first, so you can tell them it’s in');
+    if (!r.needBy && !r.norush) return toast('Ask when they need it, or tap No rush');
+    if (window.SSCustomerOrder && window.SSCustomerOrder.start) {
+      const x = draft();
+      clear();
+      return window.SSCustomerOrder.start(x);
+    }
+    keep('');
+  }
+  // Without that screen, or when they said no: the shared list the owner approves and orders from
+  function keep(why) {
+    const s = S();
+    if (!s.wants || !Array.isArray(s.wants.list)) s.wants = { list: [] };
+    const base = { site: s.site, at: new Date().toISOString(), by: A.me(), via: 'listen', said: ans.say, group: uid() };
+    const add = FO.wants(ans, { name: r.who.name, contact: r.contact }, base, uid);
+    add.forEach(x => {
+      if (x.pick && x.pick.used) x.pick.cond = d.cond;
+      if (r.why) x.note = r.why;
+      if (why) Object.assign(x, { status: 'declined', why });
+    });
+    s.wants.list.unshift(...add);
+    A.save();
+    clear();
+    toast(
+      why ? 'Noted: ' + WB.REASONS[why] : isMgr() ? 'Saved. Approve it here to order.' : 'Sent to the owner for an OK',
+      { mood: why ? 'worried' : 'happy' },
+    );
+    if (why) A.route();
+    else A.go('wantbook');
+  }
+
+  A.register({
+    id: 'fast',
+    name: 'Listen for an order',
+    what: 'One button at the counter: it listens while a customer talks, picks out the order, and checks stock, the cheapest source, your margin and the arrival day in one go. Tells you what to ask before they leave. Works without AI.',
+    tiers: ['staff', 'lead', 'manager', 'owner'],
+    views: { fast: { t: 'Listen for an order', ic: '🎤', render: view, area: 'stock', group: 'Ordering' } },
+  });
+  if (A.addScreenTips)
+    A.addScreenTips({
+      fast: 'Tap Listen when an order looks likely and talk like you always do. Bold questions still need an answer before they leave. Only things they asked for are added; the rest wait under “Also heard” for a tap.',
+    });
 })();

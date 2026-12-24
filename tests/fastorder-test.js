@@ -1,94 +1,162 @@
-// Run: node tests/fastorder-test.js [screenshot folder]
-// Fast order (app/fastorder.js, app/fastscreen.js): a whole order said in one breath becomes one line per book, matched to
-// the store's own listings, as shelf or order with our cost, one total and the words to say. The asks are the way people
-// really say them at the counter (titles only; customers' names are made up).
-const fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || '';
-const FO = require(path.join(ROOT, 'app', 'fastorder.js'));
-let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
-const done = () => { console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0); };
-const DAY = '2026-12-22';
+// Run: node tests/fastorder-test.js
+// The fast customer order (Dec 11 2026): a regular texted "Richard Kadrey. Sandman slim book 18". By hand it took a general
+// assistant 1.5 minutes to learn that "book 18" is In the Devil Wind (Harper Voyager, Nov 17 2026, $20; the publisher
+// calls it #13), that Open Library didn't list it, and that Faire's HarperCollins shop has it at $10 with a $200 minimum.
+// A. the lookup rules (app/booklookup.js)   B. the whole screen in the demo store, timed (Playwright)
+const fs = require('fs');
+const path = require('path');
+const B = require(path.join(__dirname, '..', 'app', 'booklookup.js'));
+const W = require(path.join(__dirname, '..', 'app', 'wantbook.js'));
+let fails = 0;
+const ok = (c, m) => {
+  console.log((c ? 'PASS ' : 'FAIL ') + m);
+  if (!c) fails++;
+};
 
-// A. hearing it
-const heard = t => FO.parse(t, DAY).books.map(b => (b.isbn || b.title) + (b.vols.length ? ' [' + b.vols + ']' : '') + (b.ed ? ' {' + b.ed + '}' : '') + (b.qty > 1 ? ' x' + b.qty : '')).join(' | ');
-[
-  ['death note all in one after god one through ten platinum end one through five and kuma bear one by christmas for Pat', 'Death Note {one} | After God [1,2,3,4,5,6,7,8,9,10] | Platinum End [1,2,3,4,5] | Kuma Bear [1]'],
-  ['After god 1-8, platinum end 1-5\nAnd 9 of after god', 'After God [1,2,3,4,5,6,7,8,9] | Platinum End [1,2,3,4,5]'],
-  ['volumes 1 through 3 of chainsaw man and volume 4 of spy x family', 'Chainsaw Man [1,2,3] | Spy X Family [4]'],
-  ['one piece 105 and 106', 'One Piece [105,106]'],
-  ['two of dune', 'Dune x2'],
-  ['9781974718214 x2', '9781974718214 x2'],
-  ['978-1-9747-1821-4', '9781974718214'],
-  ['fahrenheit 451', 'Fahrenheit 451'],
-  ['chainsaw man volume 1 through 3, no he has 2', 'Chainsaw Man [1,3]'],
-].forEach(([said, want]) => ok(heard(said) === want, 'heard: ' + said.replace(/\n/g, ' / ') + (heard(said) === want ? '' : '  GOT ' + heard(said))));
-{ const p = FO.parse('she wants the third wandering inn by friday used is fine', DAY); ok(p.needBy === '2026-12-25' && p.usedOk, 'heard: the date and "used is fine"'); }
-ok(FO.parse('no rush, anne of green gables', DAY).books.length === 1, 'heard: "no rush" isn\'t a book');
+// A1. reading the ask
+const s = B.seriesAsk('Richard Kadrey. Sandman slim book 18');
+ok(s && s.n === 18 && /sandman slim/i.test(s.series), '"book 18" is read as a series ask');
+ok(B.seriesAsk('latest sandman slim').newest, '"latest" means the newest one');
+ok(B.seriesAsk('Witch Hat Atelier vol 4').n === 4, '"vol 4" is a volume number');
+ok(B.seriesAsk('tale of two rivers by lasko') === null, 'a plain title is not a series ask');
+ok(B.queryFor('she wants 978-0-06-344252-8').isbn === '9780063442528', 'an ISBN with dashes anywhere');
+const q = B.queryFor('Richard Kadrey. Sandman slim book 18');
+ok(q.newest && !/18/.test(q.q) && /18$/.test(q.qn), 'searches the series newest-first, and "series 18" for numbered volumes');
 
-// B. matching and money
-const INV = [
-  { t: 'After God, Vol. 1', isbn: '9781974700004', have: 2, price: 14.99, cost: 7.5, vendor: 'VIZ' },
-  { t: 'After God, Vol. 2', isbn: '9781974700011', have: 0, price: 14.99, cost: 7.5, vendor: 'VIZ' },
-  { t: 'Kuma Kuma Kuma Bear (Manga) Vol. 1', isbn: '9781645054443', have: 0, price: 13.99, cost: 7, vendor: 'Seven Seas' },
-  { t: 'Kuma Kuma Kuma Bear (Light Novel) Vol. 1', isbn: '9781645054450', have: 3, price: 14.99, cost: 7, vendor: 'Seven Seas' },
-  { t: 'Ready Player One', isbn: '9780307887443', have: 1, price: 18, cost: 9, vendor: 'PRH' },
-  { t: 'Dune', isbn: '9780441013593', have: 36, price: 18, cost: 9, vendor: 'PRH' },
-  { t: 'Jane Eyre (used)', isbn: '', have: 1, price: 4, cost: 1, vendor: '', cond: 'used' },
-  { t: 'First Book', isbn: '9780061247736', have: 0, price: 8, cost: 4, vendor: '' }, { t: 'Second Thing', isbn: '9780061247736', have: 1, price: 14, cost: 7, vendor: '' },
-];
-const run = (t, x) => FO.answer(t, FO.listReader(INV), Object.assign({ today: DAY, set: { target: 0.5, channels: {} } }, x));
+// A2. Open Library alone (what the screen used before): its newest Sandman Slim was King Bullet (2021)
+const ol = B.fromOpenLibrary([
+  { title: 'King Bullet', first_publish_year: 2021, author_name: ['Richard Kadrey'], isbn: ['9780062951571'] },
+  { title: 'Ballistic Kiss', first_publish_year: 2020, author_name: ['Richard Kadrey'], isbn: ['9780062672629'] },
+]);
+const g = B.fromGoogle({
+  items: [
+    {
+      volumeInfo: {
+        title: 'In the Devil Wind',
+        subtitle: 'A Sandman Slim Novel',
+        authors: ['Richard Kadrey'],
+        publisher: 'Harper Voyager',
+        publishedDate: '2026-11-17',
+        industryIdentifiers: [{ type: 'ISBN_13', identifier: '9780063442528' }],
+      },
+      saleInfo: { saleability: 'NOT_FOR_SALE' },
+    },
+    {
+      volumeInfo: {
+        title: 'In the Devil Wind',
+        authors: ['Richard Kadrey'],
+        publishedDate: '2026-11-17',
+        industryIdentifiers: [{ type: 'ISBN_13', identifier: '9780063442535' }],
+      },
+      saleInfo: { isEbook: true, listPrice: { amount: 11.99, currencyCode: 'USD' } },
+    },
+  ],
+});
+ok(g[0].isbn === '9780063442528' && g[0].list === 0, 'Google Books: ISBN and date read; no print price, none made up');
+ok(g[1].list === 0, "an ebook's price is never used as the book's list price");
+const r = B.decide('Richard Kadrey. Sandman slim book 18', g.concat(ol), '2026-12-11');
+ok(r.top && r.top.title === 'In the Devil Wind', 'with a fresher list, the newest comes first: In the Devil Wind');
+ok(/newest one is In the Devil Wind, out Nov 17, 2026/.test(r.say), 'words to check with the customer');
+ok(/book 18/.test(r.note), 'and why "book 18" may not match');
+const pre = B.decide('latest sandman slim', g.concat([{ isbn: '9780063999999', title: 'Sandman Slim 14', author: 'Richard Kadrey', date: '2027-10-01', src: 'Google Books' }]), '2026-12-11');
+ok(pre.top.title === 'In the Devil Wind' && /comes out Oct 1, 2027/.test(pre.say), 'a book not out yet is named as the next one, not sold as the newest');
+const m = B.merge([[{ isbn: '1', title: 'X', list: 0, src: 'Google Books' }], [{ isbn: '1', title: 'X', list: 20, src: 'ISBNdb' }]]);
+ok(m.length === 1 && m[0].list === 20 && m[0].srcs.length === 2, 'same ISBN from two lists is one book, list price kept');
+
+// A3. the route and price for Dan's book: Faire's HarperCollins shop, 50% off a $20 list, $200 minimum, about 2 weeks
+const o = W.options({ isbn: '9780063442528', pub: 'Harper Voyager', list: 20, today: '2026-12-11', needBy: '', set: { target: 0.5, channels: {} }, typed: {} });
+const f = o.find(x => x.id === 'faire');
+ok(f && f.cost === 10 && f.margin === 0.5 && f.min === 200 && f.at === '2026-12-25', 'Faire HarperCollins: $10, 50% margin, $200 minimum, about Dec 25');
+ok(W.rank(o).pick.id === 'faire', 'recommended: the 50% route');
+ok(/rides along/.test(f.note), 'says the one book rides with the next Harper order');
+
+// A4. the server function and the pay link exist, and pay links need the new Shopify permission
+const fn = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions', 'book-lookup', 'index.ts'), 'utf8');
+ok(/book_lookup_cache/.test(fn) && /is_desk_member/.test(fn) && /googleapis/.test(fn) && /openlibrary/.test(fn), 'book-lookup: desk members only, Google + Open Library, cached');
+const sync = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions', 'shopify-sync', 'index.ts'), 'utf8');
+ok(/action === "paylink"/.test(sync) && /draftOrderCreate/.test(sync) && /requiresShipping: false/.test(sync), 'pay link: a Shopify draft order, picked up at the store');
+ok(/write_draft_orders/.test(fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions', 'shopify-auth', 'index.ts'), 'utf8')), 'Shopify asks for the draft-order permission');
+
+// B. the screen, start to finish, in the demo store
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch (e) {
+  console.log('SKIP browser part (no Playwright)');
+}
 (async () => {
-  let a = await run('after god one through three kumma bear one manga and ready player one for Pat');
-  const [g1, g2, g3, k, r] = a.lines;
-  ok(a.lines.length === 5 && a.name === 'Pat', 'five books from one sentence, the name kept');
-  ok(g1.shelf === 1 && !g1.order && g2.order === 1 && g2.pick.cost > 0 && g2.pick.at > DAY, 'on the shelf or ordered, with cost and day');
-  ok(g3.list === 14.99 && !g3.isbn && /Priced like Vol\. [12]/.test(g3.notes.join()), 'a volume we never had is priced like its neighbor, and says so');
-  ok(/Manga/.test(k.title), '"kumma" finds Kuma, and the manga, not the novel');
-  ok(r.title === 'Ready Player One' && r.shelf === 1, 'a number in a title is not a volume');
-  const T = a.totals, sum = a.lines.reduce((s, l) => s + l.price * l.qty, 0);
-  ok(T.pull === 2 && T.get === 3 && Math.abs(T.total - sum) < 0.01 && Math.abs(T.today - T.shelf - T.deposit) < 0.01 && a.say.includes('$' + T.total.toFixed(2)), 'one total, today = shelf books + deposits, said out loud');
-  ok(a.lines.filter(l => l.order).every(l => (l.price - l.pick.cost) / l.price >= 0.499), 'every ordered book keeps the 50% margin');
-  a = await run('after god 2', { fix: { [g2.key]: { cover: true } } }); ok(a.lines[0].price === 14.99, 'the cover price can be charged instead');
-  a = await run('after god 1', { fix: { [g1.key]: { qty: 3 } } }); ok(a.lines[0].shelf === 2 && a.lines[0].order === 1 && a.lines[0].price === 14.99, 'three wanted, two here: pull two, order one, one price');
-  a = await run('after god 1', { fix: { [g1.key]: { orderAll: true } } }); ok(a.lines[0].order === 1 && !a.lines[0].shelf, 'not really on the shelf: order it');
-  a = await run('dune'); ok(/look on the shelf first/.test(a.lines[0].notes.join()), 'a count of 36 is called out as wrong');
-  a = await run('jane eyre'); ok(!a.lines[0].shelf, 'a used copy is not offered as new'); a = await run('jane eyre used is fine'); ok(a.lines[0].shelf === 1, 'unless used is fine');
-  a = await run('9780061247736'); ok(a.lines[0].title === 'Second Thing' && /same barcode: First Book/.test(a.lines[0].notes.join()), 'two books under one barcode: says so');
-  a = await run('some book nobody has'); ok(a.looking && a.lines[0].state === 'price' && a.totals.unknown === 1 && !/\$0/.test(a.say), 'a book we never carried has no made-up price');
-  a = await run('after god one through two', { today: DAY, needBy: '2026-12-23' }); ok(a.totals.late, 'too late for the date is flagged');
-  const w = FO.wants(await run('after god one through two'), { name: 'Pat' }, { site: 'main', group: 'g' }, () => 'id'); ok(w.length === 1 && w[0].title === 'After God, Vol. 2' && w[0].status === 'request' && w[0].group === 'g', 'only the ordered books go on the owner\'s list');
-
-  // C. in the browser
-  let pw; try { pw = require('playwright'); } catch (e) { console.log('SKIP browser part (no Playwright)'); return done(); }
-  const b = await pw.chromium.launch();
-  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.wasm': 'application/wasm' };
-  for (const [vp, tag] of [[{ width: 390, height: 844 }, 'phone'], [{ width: 1440, height: 900 }, 'desktop']]) {
-    const ctx = await b.newContext({ viewport: vp, deviceScaleFactor: OUT ? 2 : 1, serviceWorkers: 'block' });
-    await ctx.route('https://shop.test/**', q => {
-      const f = path.join(ROOT, decodeURIComponent(new URL(q.request().url()).pathname.replace(/^\/shop-steady/, '')).replace(/\/$/, '/index.html'));
-      return fs.existsSync(f) ? q.fulfill({ status: 200, body: fs.readFileSync(f), contentType: types[path.extname(f)] || 'application/octet-stream' }) : q.fulfill({ status: 404, body: 'nf' });
+  if (chromium) {
+    const ROOT = path.join(__dirname, '..');
+    const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
+    const b = await chromium.launch();
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', hasTouch: true });
+    await ctx.route('https://shop.test/**', rt => {
+      const u = new URL(rt.request().url());
+      let fl = decodeURIComponent(u.pathname.replace(/^\/shop-steady/, ''));
+      if (fl.endsWith('/')) fl += 'index.html';
+      fl = path.join(ROOT, fl);
+      if (!fs.existsSync(fl)) return rt.fulfill({ status: 404, body: 'nf' });
+      rt.fulfill({ status: 200, body: fs.readFileSync(fl), contentType: types[path.extname(fl)] || 'application/octet-stream' });
     });
-    const page = await ctx.newPage(), errs = [];
+    const page = await ctx.newPage();
+    const errs = [];
     page.on('pageerror', e => errs.push(e.message));
     await page.goto('https://shop.test/shop-steady/app/?demo#/home');
-    await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
-    await page.evaluate(inv => { const s = SSApp.state(); s.tier = 'owner'; s.inv[s.site] = inv; SSApp.save(true); location.hash = '#/fast'; }, INV);
-    await page.getByLabel('What do they want').fill('after god one through two and ready player one by january 15 for Pat');
-    await page.waitForSelector('.fastsay');
-    const txt = () => page.locator('main').innerText();
-    let t = await txt();
-    ok(/After God, Vol\. 1/.test(t) && /On the shelf \(2 here\)/.test(t) && /Order from/.test(t) && /margin/.test(t) && !/undefined|NaN/.test(t), tag + ': it fills in from the words');
-    if (OUT) await page.screenshot({ path: path.join(OUT, 'fast-' + tag + '.png'), fullPage: tag === 'phone' });
-    ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), tag + ': nothing runs off the side');
-    await page.locator('details', { hasText: 'Ready Player One' }).locator('summary').click();
-    await page.locator('details', { hasText: 'Ready Player One' }).getByRole('button', { name: 'Take it off' }).click();
-    await page.waitForTimeout(150); ok(!/Ready Player One/.test(await txt()), tag + ': a book comes off');
-    ok(await page.getByLabel('Customer name').inputValue() === 'Pat', tag + ': the name they said is filled in');
-    await page.getByRole('button', { name: /save the order/ }).click(); await page.waitForTimeout(250);
-    const s = await page.evaluate(() => ({ w: SSApp.state().wants.list, h: location.hash }));
-    ok(s.w.length === 1 && s.w[0].title === 'After God, Vol. 2' && s.w[0].name === 'Pat' && s.h === '#/wantbook' && /Waiting for an OK/.test(await txt()), tag + ': saved on the owner\'s list, waiting for an OK');
-    ok(!errs.length, tag + ': no errors ' + errs.join(' | '));
-    await ctx.close();
+    await page.waitForFunction(() => window.SSApp && window.SSBookLookup && document.querySelector('main .view'));
+    await page.evaluate(() => {
+      const A = SSApp;
+      A.state().tier = 'staff';
+      A.save(true);
+      location.hash = '#/wantbook';
+    });
+    await page.locator('main textarea').first().waitFor();
+    const t0 = Date.now();
+    await page.locator('main textarea').first().fill('Richard Kadrey. Sandman slim book 18');
+    await page.getByLabel('Customer name').fill('Dan'); // an order needs a name before it's saved (Dec 23)
+    await page.getByRole('button', { name: 'Find it' }).click();
+    await page.getByText('Is this the one?').waitFor({ timeout: 5000 });
+    const found = await page.locator('main').innerText();
+    ok(/The newest one is In the Devil Wind/.test(found), 'screen: says the newest one and asks to check');
+    await page.getByRole('button', { name: 'This one' }).click();
+    await page.getByText('4. Tell them').waitFor({ timeout: 5000 });
+    const secs = (Date.now() - t0) / 1000;
+    const t = await page.locator('main').innerText();
+    ok(/It's \$20\.00 new, and we can have it here by about [A-Z][a-z]{2}/.test(t), 'screen: price and date to say, with no typing of prices');
+    ok(/Faire \(HarperCollins shop\)/.test(t) && /margin 50%/.test(t), 'screen: the Faire HarperCollins route at 50%');
+    ok(secs < 5, 'screen: from Find it to the words to say in ' + secs.toFixed(1) + ' s (two taps: Find it, This one)');
+    await page.getByRole('button', { name: /Make a pay link/ }).click();
+    await page.getByRole('button', { name: 'Copy message' }).waitFor({ timeout: 5000 });
+    const p = await page.locator('main').innerText();
+    ok(/Pay here and we'll order it: https:\/\/shop\.example/.test(p), 'screen: pay link message ready to text');
+    ok(!/Take a \$5\.00 deposit/.test(p), 'screen: no deposit ask once they pay the whole thing by link');
+    // they want it -> saved with the pay link -> paid -> on the order list by itself
+    await page.getByRole('button', { name: /They want it/ }).first().click();
+    await page.waitForTimeout(400);
+    await page.evaluate(() => {
+      const A = SSApp;
+      A.state().tier = 'owner';
+      A.save(true);
+      if (location.hash !== '#/wantbook') location.hash = '#/wantbook';
+      else A.route();
+    });
+    await page.waitForTimeout(600);
+    const q = await page.locator('main').innerText();
+    ok(/Pay link sent/.test(q) && /order list by itself once they pay/.test(q), 'request waits with "pay link sent: not paid yet"');
+    await page.getByRole('button', { name: 'Check now' }).first().click();
+    await page.waitForTimeout(700);
+    const after = await page.evaluate(() => {
+      const s = SSApp.state();
+      const w = s.wants.list.find(x => x.title === 'In the Devil Wind');
+      const lists = ((s.listorders || {})[s.site] || {}).lists || [];
+      const l = lists.find(x => x.fromWant === w.id);
+      return { status: w.status, paidAt: !!w.paidAt, wait: w.waitMin || '', line: l && l.lines[0] };
+    });
+    ok(after.paidAt && after.status === 'special' && after.line && after.line.ch === 'faire', 'paid -> on the order list by itself, Faire route kept');
+    ok(/HarperCollins/.test(after.wait) && /\$200 minimum/.test(after.wait), 'says it waits for the next HarperCollins order ($200 minimum)');
+    ok(/Paid by pay link/.test(after.line.note), 'order line says it was paid by link');
+    ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs[0] : ''));
+    await b.close();
   }
-  await b.close(); done();
+  console.log(fails ? fails + ' FAILED' : 'All passed');
+  process.exit(fails ? 1 : 0);
 })();

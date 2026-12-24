@@ -1,0 +1,42 @@
+NEW BOOKING CONFIRMED! PAT ARRIVES DEC 18.
+
+Send a message to confirm check-in details or welcome Pat.
+
+https://www.airbnb.com/hosting/reservations/details/HMTEST1234?isPending=true   Pat Example
+
+   Identity verified
+
+https://www.airbnb.com/rooms/1000000000000000001?src_section=BOOKING_EMAIL_HERO_IMAGE
+
+THE CLERMONT: ABOVE YOUR BOOKSTORE, SLEEPS 2
+
+Entire home/apt
+
+Check-in      Checkout
+
+Fri, Dec 18   Mon, Dec 21
+
+3:00 PM       11:00 AM
+
+GUESTS
+
+2 adults
+
+CONFIRMATION CODE
+HMTEST1234
+
+GUEST PAID
+
+$100.00 x 3 nights   $300.00
+
+Cleaning fee   $50.00
+
+HOST PAYOUT
+
+3 nights room fee   $300.00
+
+Cleaning fee   $50.00
+
+Host service fee (15.5%)   -$54.25
+
+YOU EARN   $295.75

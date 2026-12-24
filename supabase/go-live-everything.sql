@@ -1,4 +1,5 @@
 -- ONE PASTE FOR EVERYTHING (built by tools/build-one-paste.sh; do not edit by hand, edit the part files and rebuild).
+-- GitHub applies this by itself on every merge to main (.github/workflows/go-live.yml). By hand, if ever needed:
 -- Supabase > SQL Editor > New query > paste this whole file > Run. All or nothing: if any part fails, nothing changes.
 -- Running it again is safe. It assumes the base files are already live: setup, sync, private-areas, staff-safety,
 -- ask, morning-run. (They have been since November. If this is a brand-new Supabase project, run those six first.)
@@ -13,13 +14,28 @@
 --   customers.sql customer memory (manager and owner only)
 --   papers.sql    business papers kit (owner only, private file storage)
 --   facts.sql     store facts: rooms, hours, routines and settings every feature reads (Dec 5)
+--   setup-status.sql what the owner's Finish setup screen reads (database version, Shopify connected, scopes)
+--   push.sql      phone alerts with the app closed: each person's devices, the store's push key (Dec 6)
+--   ai-connect.sql connect your own Claude or ChatGPT: owner switch, level cap, suggested changes, log (Dec 6)
+--   safekeep.sql  change log, delete and empty-table guards, 14-day undo, backup record (Dec 6)
+--   photos.sql    photos taken in the app kept in the shared copy, not only on one phone (Dec 8)
+--   rentals.sql   rental money per unit is manager and owner only (Dec 6)
+--   bookmix.sql   your book mix: what is on the shelf, for the category / age / viewpoint view (Dec 6)
+--   book-intake.sql  old and rare books: private photo storage and the owner's knowledge file (Dec 9)
+--   duties.sql    owner duties and the owner's own to-dos: owner only (Dec 9)
+--   till-cash.sql the cash Shopify POS took during a drawer shift, one total, for the count-out (Dec 9)
+--   buybudget.sql what sold in the last N days with cost and what's left, for the Buying budget (Dec 10)
+--   booklookup.sql fast book lookup cache + customer pay links for special orders (Dec 11)
+--   okay.sql      "Waiting for your OK": Claude's nightly drafts, action log, undo, monthly AI cap (Dec 20)
 --   household.sql the owner's own money area, owner only (Dec 20)
 begin;
 
 -- ######################################################################
 -- go-live.sql
 -- ######################################################################
--- GO-LIVE RUN (updated Dec 1 2026): everything the merged app needs that is not in the live database yet, in one paste.
+-- GO-LIVE RUN (built by tools/build-go-live.sh; do not edit by hand, edit the part files and rebuild).
+-- Everything the merged app needs that was not in the live database on Dec 1 2026, in one paste. It is also the
+-- first part of go-live-everything.sql, which is the one to run today.
 -- Supabase > SQL Editor > New query > paste this whole file > Run. All or nothing: if any part fails, nothing changes.
 -- Running it again is safe. Already live before this (do not need to run again): setup, sync, private-areas,
 -- staff-safety, ask, morning-run (hr), books.
@@ -43,6 +59,10 @@ begin;
 --  16. checkout.sql      Checkout screen: every Shopify sale as a receipt
 --  17. receipts.sql      receipt photos for Expenses (store manager and owner)
 --  18. server-access.sql the server functions (Shopify connect/sync, invites, Ask) can read and write the app's tables
+--  19. arrivals.sql      each vendor's claim window for short or damaged boxes ("Are my orders all in?")
+--  20. vendor-feeds.sql  feed inbox: vendor files that arrive on their own (PRH ONIX and stock files)
+--  21. order-watch.sql   order and bill emails read automatically; received stock reaches Shopify after a person confirms
+--  22. shelf.sql         shelf count from photos, set in Shopify only after a manager or the owner confirms
 -- Timers it sets (pg_cron): shopify-sync every 5 min, catalog-from-shopify hourly, auto-receive every 15 min,
 -- mailbox every 30 min, product-fix hourly, phone-line every 5 min (only when texts are waiting). They do nothing until Shopify is connected.
 
@@ -67,6 +87,27 @@ begin;
 
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
+
+-- ======================================================================
+-- Where this database lives. The timers below call this project's own server functions, so they need its web address.
+-- It used to be typed into each timer, which would have made every new store's timers call the first store.
+-- An older database already has its address inside its Shopify timer: it is carried over here, nothing to type.
+-- A new store's address is set by tools/new-store.mjs. Until there is an address, the timers do nothing.
+create table if not exists public.project_home (
+  id  int primary key default 1 check (id = 1),
+  url text not null check (url ~ '^https://[a-z0-9]{20}\.supabase\.co$')
+);
+alter table public.project_home enable row level security;
+revoke all on public.project_home from public, anon, authenticated;
+do $$ declare u text; begin
+  if to_regprocedure('public.shopify_tick()') is not null and not exists (select 1 from public.project_home) then
+    u := substring(pg_get_functiondef('public.shopify_tick()'::regprocedure) from 'https://[a-z0-9]{20}\.supabase\.co');
+    if u is not null then insert into public.project_home (id, url) values (1, u); end if;
+  end if;
+end $$;
+create or replace function public.fn_url(p_name text) returns text language sql stable security definer set search_path = public as $$
+  select url || '/functions/v1/' || p_name from public.project_home where id = 1 $$;
+revoke all on function public.fn_url(text) from public, anon, authenticated;
 
 create table if not exists public.shopify_conn (
   id           int primary key default 1 check (id = 1),
@@ -214,9 +255,9 @@ language plpgsql security definer set search_path = public as $$
 declare k text; s text;
 begin
   select cron_key, access_token into k, s from public.shopify_conn where id = 1;
-  if s is null then return; end if;
+  if s is null or public.fn_url('') is null then return; end if;
   perform net.http_post(
-    url := 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/shopify-sync',
+    url := public.fn_url('shopify-sync'),
     headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
     body := '{"action":"tick"}'::jsonb, timeout_milliseconds := 120000);
 end $$;
@@ -1545,9 +1586,9 @@ language plpgsql security definer set search_path = public as $$
 declare k text;
 begin
   select cron_key into k from public.shopify_conn where id = 1;
-  if k is null then return; end if;
+  if k is null or public.fn_url('') is null then return; end if;
   perform net.http_post(
-    url := 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/mailbox',
+    url := public.fn_url('mailbox'),
     headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
     body := '{"action":"tick"}'::jsonb, timeout_milliseconds := 120000);
 end $$;
@@ -1872,9 +1913,9 @@ language plpgsql security definer set search_path = public as $$
 declare k text; s text;
 begin
   select cron_key, access_token into k, s from public.shopify_conn where id = 1;
-  if s is null then return; end if;
+  if s is null or public.fn_url('') is null then return; end if;
   perform net.http_post(
-    url := 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/product-fix',
+    url := public.fn_url('product-fix'),
     headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
     body := '{"action":"tick"}'::jsonb, timeout_milliseconds := 120000);
 end $$;
@@ -2133,7 +2174,7 @@ select public.is_owner() as you_are_owner, (select files_left from public.record
 -- ever saved where staff could read it.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 drop policy if exists "members read app data" on public.app_docs;
@@ -2177,11 +2218,11 @@ select public.private_doc('hr') as hr_private, public.private_doc('decisions') a
 -- owner's device.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 create or replace function public.owner_doc(k text) returns boolean language sql immutable as $$
-  select k in ('payroll','household') $$;
+  select k in ('payroll','duties','household','bizplan','building','loanready') $$;
 grant execute on function public.owner_doc(text) to authenticated;
 
 drop policy if exists "members read app data" on public.app_docs;
@@ -2225,7 +2266,7 @@ select public.owner_doc('payroll') as payroll_owner_only;
 -- The app keeps 'opps' on the device until this has run (it asks private_doc('opps') first).
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 select public.private_doc('opps') as opps_private, public.private_doc('decisions') as decisions_private;
@@ -2737,6 +2778,10 @@ revoke all on function public.rewards_claim_pending(uuid) from public, anon, aut
 --                    new (owner looks) > quoted > waiting on deposit > paid > ordered > arrived > picked up.
 --   phone_outbox   : texts and robo-calls waiting to go out ("your deposit link", "it's here!"). Sent by the
 --                    phone-line function every 5 minutes.
+-- Day-off mode (Dec 7 2026): phone_settings says when the owner is off (a switch with an end date, or regular days
+-- off), what the robot tells callers (back when, who's at the counter, store hours), whether sales calls are turned
+-- away, and who may ring the owner's cell (emergencies, and callers marked "always ring"). Messages, sales calls and
+-- orders taken on a day off are phone_requests marked while_away, for the owner's "While you were away" list.
 -- Nobody can read these tables from the web directly. The phone-line function (server key) and the functions below
 -- (owner or store manager only) are the only ways in.
 --
@@ -2860,6 +2905,30 @@ alter table public.phone_calls    enable row level security;
 alter table public.phone_requests enable row level security;
 alter table public.phone_outbox   enable row level security;
 revoke all on public.phone_settings, public.phone_callers, public.phone_calls, public.phone_requests, public.phone_outbox from anon, authenticated;
+
+-- ---------- day-off mode (added Dec 7 2026; safe to run again) ----------
+alter table public.phone_settings
+  add column if not exists dayoff_on      boolean not null default false,           -- "I'm off" switch
+  add column if not exists dayoff_until   date,                                      -- last day off (null: until switched back)
+  add column if not exists dayoff_days    int[] not null default '{}' check (dayoff_days <@ array[0,1,2,3,4,5,6]), -- regular days off, 0 = Sunday
+  add column if not exists back_note      text check (length(back_note) <= 80),      -- "Tuesday at 10" (else worked out from the dates)
+  add column if not exists on_shift_note  text check (length(on_shift_note) <= 160), -- "Sam is at the counter until 5"
+  add column if not exists hours_note     text check (length(hours_note) <= 200),    -- store hours, as the robot says them
+  add column if not exists ring_number    text check (ring_number ~ '^\+1[0-9]{10}$'), -- the owner's cell (owner only)
+  add column if not exists ring_for       text not null default 'emergency_vip' check (ring_for in ('emergency_vip','emergency','nothing')),
+  add column if not exists filter_pitches boolean not null default true,             -- turn sales calls away politely
+  add column if not exists tz             text not null default 'America/Chicago' check (length(tz) <= 40);
+alter table public.phone_callers add column if not exists vip boolean not null default false; -- always ring the owner, even on a day off
+alter table public.phone_requests
+  add column if not exists while_away boolean not null default false,
+  add column if not exists urgent     boolean not null default false,
+  add column if not exists seen_at    timestamptz;
+alter table public.phone_requests drop constraint if exists phone_requests_kind_check;
+alter table public.phone_requests add constraint phone_requests_kind_check check (kind in ('order','voicemail','message','pitch'));
+alter table public.phone_calls drop constraint if exists phone_calls_outcome_check;
+alter table public.phone_calls add constraint phone_calls_outcome_check
+  check (outcome in ('request','voicemail','hangup','no-speech','test','error','message','pitch','rang-owner'));
+create index if not exists phone_requests_away on public.phone_requests (site, created_at desc) where while_away and seen_at is null;
 
 -- ---------- money ----------
 -- Price each: the same margin tiers as special orders (special_order_price), without the sign-in check so the
@@ -3038,6 +3107,7 @@ begin
   if public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if;
   select * into s from public.phone_settings where site = p_site;
   if s.site is null then return jsonb_build_object('site', p_site, 'new', true); end if;
+  if public.my_role() is distinct from 'owner' then return to_jsonb(s) - 'ring_number'; end if; -- the owner's cell stays theirs
   return to_jsonb(s);
 end $$;
 
@@ -3047,6 +3117,7 @@ begin
   if public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if;
   if coalesce(p_site,'') !~ '^[a-z0-9_-]{1,30}$' then raise exception 'bad-site'; end if;
   if (p ? 'auto_order' or p ? 'auto_limit') and public.my_role() is distinct from 'owner' then raise exception 'owner-only: auto-order'; end if;
+  if (p ? 'ring_number' or p ? 'ring_for') and public.my_role() is distinct from 'owner' then raise exception 'owner-only: who rings your cell'; end if;
   insert into public.phone_settings (site) values (p_site) on conflict (site) do nothing;
   update public.phone_settings set
     line_on       = coalesce((p->>'line_on')::boolean, line_on),
@@ -3065,6 +3136,15 @@ begin
     texts_on      = coalesce((p->>'texts_on')::boolean, texts_on),
     callback_when = coalesce(nullif(trim(p->>'callback_when'), ''), callback_when),
     pickup_note   = coalesce(nullif(trim(p->>'pickup_note'), ''), pickup_note),
+    dayoff_on     = coalesce((p->>'dayoff_on')::boolean, dayoff_on),
+    dayoff_until  = case when p ? 'dayoff_until' then nullif(p->>'dayoff_until', '')::date else dayoff_until end,
+    dayoff_days   = case when p ? 'dayoff_days' then coalesce((select array_agg(distinct x::int order by x::int) from jsonb_array_elements_text(p->'dayoff_days') x), '{}') else dayoff_days end,
+    back_note     = case when p ? 'back_note' then nullif(trim(p->>'back_note'), '') else back_note end,
+    on_shift_note = case when p ? 'on_shift_note' then nullif(trim(p->>'on_shift_note'), '') else on_shift_note end,
+    hours_note    = case when p ? 'hours_note' then nullif(trim(p->>'hours_note'), '') else hours_note end,
+    ring_number   = case when p ? 'ring_number' then public.phone_e164(p->>'ring_number') else ring_number end,
+    ring_for      = coalesce(p->>'ring_for', ring_for),
+    filter_pitches = coalesce((p->>'filter_pitches')::boolean, filter_pitches),
     updated_at = now(), updated_by = lower(coalesce(auth.jwt() ->> 'email', ''))
   where site = p_site;
 end $$;
@@ -3153,12 +3233,35 @@ begin
   elsif p_action = 'reopen' then
     update public.phone_requests set status = case when po_line_id is not null then 'ordered' when paid_at is not null then 'paid' when price is not null then 'quoted' else 'new' end,
       done_at = null, updated_at = now() where id = p_id;
+  elsif p_action = 'seen' then
+    update public.phone_requests set seen_at = coalesce(seen_at, now()) where id = p_id;
   elsif p_action = 'note' then
     update public.phone_requests set owner_note = left(nullif(trim(p->>'note'),''), 400), updated_at = now() where id = p_id;
   else raise exception 'unknown action';
   end if;
   return (select to_jsonb(x) from public.phone_requests x where id = p_id);
 end $$;
+
+-- Day off: the owner marks a caller "always ring me" (family, the alarm company, a key vendor). Owner only.
+create or replace function public.phone_caller_vip(p_id uuid, p_vip boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.my_role() is distinct from 'owner' then raise exception 'owner-only: always-ring list'; end if;
+  update public.phone_callers set vip = coalesce(p_vip, false) where id = p_id;
+end $$;
+
+-- "While you were away": mark everything from the day off as looked over, in one tap.
+create or replace function public.phone_away_seen(p_site text) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if;
+  update public.phone_requests set seen_at = now() where site = p_site and while_away and seen_at is null;
+  get diagnostics n = row_count; return n;
+end $$;
+
+revoke all on function public.phone_caller_vip(uuid, boolean), public.phone_away_seen(text) from public, anon;
+grant execute on function public.phone_caller_vip(uuid, boolean), public.phone_away_seen(text) to authenticated;
 
 revoke all on function public.phone_settings_get(text), public.phone_settings_save(text, jsonb), public.phone_requests_list(text),
   public.phone_calls_list(text), public.phone_callers_list(text), public.phone_caller_save(uuid, text, text, text, boolean),
@@ -3174,9 +3277,9 @@ declare k text;
 begin
   if not exists (select 1 from public.phone_outbox where sent_at is null and tries < 3) then return; end if;
   select cron_key into k from public.shopify_conn where id = 1;
-  if k is null then return; end if;
+  if k is null or public.fn_url('') is null then return; end if;
   perform net.http_post(
-    url := 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/phone-line?step=tick',
+    url := public.fn_url('phone-line?step=tick'),
     headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
     body := '{}'::jsonb, timeout_milliseconds := 60000);
 end $$;
@@ -3187,7 +3290,6 @@ do $$ begin
     perform cron.schedule('phone-line', '*/5 * * * *', 'select public.phone_tick()');
   end if;
 end $$;
-
 
 -- ======================================================================
 -- extension.sql
@@ -3815,10 +3917,11 @@ on conflict (id) do nothing;
 -- Every file that defines private_doc lists 'handmoney' too, so running an older file again keeps it private.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 select public.private_doc('handmoney') as handmoney_private;
+
 -- ======================================================================
 -- checkout.sql
 -- ======================================================================
@@ -3872,7 +3975,6 @@ alter table public.shopify_conn add column if not exists checkout_from timestamp
 select cron.unschedule(jobid) from cron.job where jobname = 'shopify-sync';
 select cron.schedule('shopify-sync', '*/5 * * * *', 'select public.shopify_tick()');
 
-
 -- ======================================================================
 -- receipts.sql
 -- ======================================================================
@@ -3917,8 +4019,9 @@ grant all on all sequences in schema public to service_role;
 alter default privileges in schema public grant all on tables to service_role;
 alter default privileges in schema public grant all on sequences to service_role;
 
--- ==========================================================================
+-- ======================================================================
 -- arrivals.sql
+-- ======================================================================
 -- "Are my orders all in?": each vendor's claim window, so the app can say "claim by <date>" for anything short or damaged.
 -- Run after catalog.sql (it is also inside go-live.sql). Supabase > SQL Editor > New query > paste > Run. Running it again is safe.
 --   claim_days : days the vendor gives you to report short or damaged books (counted from claim_from).
@@ -3958,8 +4061,9 @@ create view public.vendor_directory as
   from public.vendors where public.is_desk_member();
 grant select on public.vendor_directory to authenticated;
 
--- ==========================================================================
+-- ======================================================================
 -- vendor-feeds.sql
+-- ======================================================================
 -- Feed inbox: vendor files that arrive on their own (Penguin Random House's daily ONIX title file and in-stock file).
 -- Run after catalog.sql (it is also inside go-live.sql). Supabase > SQL Editor > New query > paste > Run. Running it again is safe.
 --
@@ -3998,7 +4102,9 @@ end $$;
 revoke all on function public.mark_feed_import(uuid, text) from public, anon;
 grant execute on function public.mark_feed_import(uuid, text) to authenticated;
 
+-- ======================================================================
 -- order-watch.sql
+-- ======================================================================
 -- Order and bill emails read automatically, and received stock added to Shopify only after someone confirms the box.
 -- Run after catalog.sql, shopify.sql and arrivals.sql (it is also inside go-live.sql). Supabase > SQL Editor > New query >
 -- paste > Run. Running it again is safe.
@@ -4082,7 +4188,9 @@ grant select on public.stock_adds to authenticated;
 drop policy if exists "managers read stock adds" on public.stock_adds;
 create policy "managers read stock adds" on public.stock_adds for select to authenticated using (public.role_rank(public.my_role()) >= 3);
 
+-- ======================================================================
 -- shelf.sql
+-- ======================================================================
 -- Shelf count (app/shelf.js): counts read from shelf photos, set in Shopify only after a manager or the owner confirms.
 -- Run after order-watch.sql (it is also inside go-live.sql). Supabase > SQL Editor > New query > paste > Run.
 -- Running it again is safe. Also run secure.sql again once, so the shelf reader gets its own daily limit (250 photos).
@@ -4340,7 +4448,7 @@ select public.is_owner() as you_are_owner, (select count(*) from cron.job where 
 -- Every file that defines private_doc lists 'handmoney' too, so running an older file again keeps it private.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 select public.private_doc('handmoney') as handmoney_private;
@@ -4547,15 +4655,16 @@ grant execute on function public.security_status() to authenticated;
 -- custmem   : customer memory (Dec 4 2026, app/custmem.js): notes, likes, notify-me and not-paid lists, manager and owner only.
 --   exp        : expenses are store manager and owner only (like pay and the safe). So is the cash forecast (cashflow).
 --   inv, receiving : a Front desk login reads them without "cost" (what the store pays). Its saves keep the costs.
+--   usedin, oneoff, intake : the same for used books, one-off items and old and rare books (Dec 9, Dec 17): no "cost" for Front desk; saves keep it.
 --   shifts     : a Front desk login sees its own clock punches and who is clocked in right now, not other people's
 --                finished hours. Its saves keep everyone else's punches.
 -- Shift leads, managers and the owner see everything as before. The app reads through read_docs(), which does the
 -- hiding; Front desk logins can't read those three areas straight from the table any more.
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 create or replace function public.masked_doc(k text) returns boolean language sql immutable as $$
-  select k in ('inv','receiving','shifts') $$;
+  select k in ('inv','receiving','shifts','usedin','oneoff','intake') $$;
 grant execute on function public.masked_doc(text) to authenticated;
 
 -- removes these keys from every object, at any depth
@@ -4604,10 +4713,17 @@ create or replace function public.mask_doc(k text, d jsonb) returns jsonb langua
 declare ids text[]; names text[]; out jsonb; s record;
 begin
   if public.role_rank(public.my_role()) >= 2 or not public.masked_doc(k) or d is null then return d; end if;
-  if k in ('inv','receiving') then return public.strip_keys(d, array['cost','unitCost','margin']); end if;
+  if k in ('inv','receiving','usedin','oneoff','intake') then return public.strip_keys(d, array['cost','unitCost','margin']); end if;
   -- shifts: keep my own punches and anyone still clocked in; drop other people's finished punches
   ids := public.my_people();
-  select coalesce(array_agg(t ->> 'n'), '{}') into names from jsonb_array_elements(coalesce(d -> 'team', '[]'::jsonb)) t where t ->> 'id' = any(ids);
+  -- the team list is kept per location ({"main":[...]}); older copies had one flat list (Dec 8 fix: reading the
+  -- per-location list as a flat one made every Front desk read fail, so staff devices could not sync at all)
+  select coalesce(array_agg(t ->> 'n'), '{}') into names from (
+      select t from jsonb_each(case when jsonb_typeof(d -> 'team') = 'object' then d -> 'team' else '{}'::jsonb end) e,
+                    jsonb_array_elements(case when jsonb_typeof(e.value) = 'array' then e.value else '[]'::jsonb end) t
+      union all
+      select t from jsonb_array_elements(case when jsonb_typeof(d -> 'team') = 'array' then d -> 'team' else '[]'::jsonb end) t) z
+    where t ->> 'id' = any(ids);
   out := '{}'::jsonb;
   for s in select * from jsonb_each(coalesce(d -> 'punches', '{}'::jsonb)) loop
     out := out || jsonb_build_object(s.key, (select coalesce(jsonb_agg(p order by i), '[]'::jsonb) from jsonb_array_elements(case when jsonb_typeof(s.value) = 'array' then s.value else '[]'::jsonb end) with ordinality x(p, i)
@@ -4639,7 +4755,7 @@ create or replace function public.app_docs_unmask() returns trigger language plp
 declare s record; keep jsonb;
 begin
   if public.role_rank(public.my_role()) <> 1 or not public.masked_doc(new.key) or old.data is null then return new; end if;
-  if new.key in ('inv','receiving') then new.data := public.restore_keys(old.data, new.data, array['cost','unitCost','margin']); end if;
+  if new.key in ('inv','receiving','usedin','oneoff','intake') then new.data := public.restore_keys(old.data, new.data, array['cost','unitCost','margin']); end if;
   if new.key = 'shifts' and old.data ? 'punches' then
     keep := coalesce(new.data -> 'punches', '{}'::jsonb);
     for s in select * from jsonb_each(old.data -> 'punches') where jsonb_typeof(value) = 'array' loop
@@ -4677,7 +4793,7 @@ select require_mfa as two_step_required, exists (select 1 from pg_trigger where 
 
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 create table if not exists public.shopify_customers (
@@ -4814,7 +4930,8 @@ insert into public.store_fact_keys (key, kind, see, label, opts, min_v, max_v) v
   ('building.shelf_ft', 'number', 'staff', 'Feet of shelf', null, null, null),
   ('hours.week', 'hours', 'staff', 'Open hours', null, null, null),
   ('money.margin_target', 'percent', 'lead', 'Margin you aim for on orders', null, 0, 0.95),
-  ('owner.hours_per_week', 'number', 'owner', 'Hours you work in the business in a usual week', null, 0, 120)
+  ('owner.hours_per_week', 'number', 'owner', 'Hours you work in the business in a usual week', null, 0, 120),
+  ('ai.help', 'choice', 'staff', 'How the app uses AI', array['built','off','own'], null, null)
 on conflict (key) do update set kind = excluded.kind, see = excluded.see, label = excluded.label, opts = excluded.opts, min_v = excluded.min_v, max_v = excluded.max_v;
 -- END FACT KEYS
 
@@ -5126,6 +5243,1303 @@ do $$ begin
   $f$;
 end $$;
 
+-- AI help (Dec 18 2026): the store's one switch for the app's own AI. The Edge Functions that call an AI model
+-- (ask, doc-import, note-polish, records-import, page-assist, phone-line, mailbox) ask this first and refuse when
+-- it isn't 'built'. Returns only the mode word, so any signed-in member (and the server key) may read it.
+create or replace function public.ai_help_mode(p_site text default 'main') returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce((select f.val #>> '{}' from public.store_facts f where f.site = coalesce(p_site, 'main') and f.key = 'ai.help'),
+                  (select f.val #>> '{}' from public.store_facts f where f.site = 'main' and f.key = 'ai.help'),
+                  'built');
+$$;
+revoke all on function public.ai_help_mode(text) from public, anon;
+grant execute on function public.ai_help_mode(text) to authenticated, service_role;
+
+
+-- ######################################################################
+-- setup-status.sql
+-- ######################################################################
+-- Setup status (Dec 6 2026): what the owner's "Finish setup" screen (app/golive.js, #/golive) reads, so it can show
+-- what is already done and only ask for the clicks nobody else can make.
+-- Part of go-live-everything.sql, which GitHub applies by itself on every merge (.github/workflows/go-live.yml).
+-- Running it again is safe.
+--
+-- db_version: bump it here AND in app/golive.js (DB_VERSION) whenever a database change ships. If the app expects a
+--             newer version than the database has, the screen says the database update hasn't run yet.
+
+create table if not exists public.setup_applied (
+  id         int primary key default 1 check (id = 1),
+  db_version text not null,
+  applied_at timestamptz not null default now()
+);
+alter table public.setup_applied enable row level security;
+revoke all on public.setup_applied from anon, authenticated;
+insert into public.setup_applied (id, db_version, applied_at) values (1, '2026-12-09', now())
+  on conflict (id) do update set db_version = excluded.db_version, applied_at = excluded.applied_at;
+
+-- Owner only. Says yes/no for each step; never returns a token, key or address book entry.
+create or replace function public.setup_status() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  c record;
+  need text[] := array['read_customers','write_customers','read_discounts','write_discounts','read_publications','write_draft_orders'];
+  missing text[];
+begin
+  if coalesce(public.my_role(), '') <> 'owner' then raise exception 'owner-only'; end if;
+  select shop, scope, (access_token is not null and access_token <> '') as has_token, installed_at into c
+    from public.shopify_conn where id = 1;
+  select coalesce(array_agg(s), '{}') into missing from unnest(need) s
+    where not (coalesce(c.scope, '') ~ ('(^|,)' || s || '(,|$)'));
+  return jsonb_build_object(
+    'db_version', (select db_version from public.setup_applied where id = 1),
+    'applied_at', (select applied_at from public.setup_applied where id = 1),
+    'shopify', jsonb_build_object('connected', coalesce(c.has_token, false), 'shop', c.shop,
+                                  'connected_at', c.installed_at, 'missing_scopes', to_jsonb(missing)),
+    'two_step_required', coalesce((select require_mfa from public.security_settings where id = 1), false),
+    'owners', (select count(*) from public.desk_members where role = 'owner'),
+    'members', (select count(*) from public.desk_members)
+  );
+end $$;
+revoke all on function public.setup_status() from public, anon;
+grant execute on function public.setup_status() to authenticated;
+
+-- ######################################################################
+-- push.sql
+-- ######################################################################
+-- Phone alerts that arrive with the app closed (Web Push), Dec 6 2026. Running it again is safe.
+--   push_subs : one row per device a person turned alerts on for. Each person sees and changes only their own rows.
+--               kinds = which alerts that device wants: pickup (a special order is on the hold shelf),
+--               reports (a checklist step reported not done), team (a new team post).
+--   push_keys : the store's Web Push key pair. Made by the push-send function the first time it runs, so nobody
+--               has to paste a key. No one signed in can read it; only the server (service role) can.
+
+create table if not exists public.push_subs (
+  id         uuid primary key default gen_random_uuid(),
+  email      text not null default lower(coalesce(auth.jwt() ->> 'email','')) check (email = lower(email)),
+  endpoint   text not null unique check (endpoint ~ '^https://' and length(endpoint) <= 1000),
+  p256dh     text not null check (length(p256dh) <= 200),
+  auth       text not null check (length(auth) <= 100),
+  kinds      text[] not null default array['pickup','reports','team']::text[]
+             check (kinds <@ array['pickup','reports','team']::text[]),
+  device     text check (length(device) <= 80),
+  created_at timestamptz not null default now(),
+  last_ok    timestamptz
+);
+alter table public.push_subs enable row level security;
+revoke all on public.push_subs from anon;
+grant select, insert, update, delete on public.push_subs to authenticated;
+drop policy if exists "own push devices" on public.push_subs;
+create policy "own push devices" on public.push_subs for all to authenticated
+  using (email = lower(coalesce(auth.jwt() ->> 'email','')) and public.is_desk_member())
+  with check (email = lower(coalesce(auth.jwt() ->> 'email','')) and public.is_desk_member());
+
+create table if not exists public.push_keys (
+  id          int primary key default 1 check (id = 1),
+  public_key  text not null,
+  private_key text not null,
+  made_at     timestamptz not null default now()
+);
+alter table public.push_keys enable row level security;
+revoke all on public.push_keys from anon, authenticated;
+grant select, insert on public.push_keys to service_role;
+grant select, update, delete on public.push_subs to service_role;
+
+
+-- ######################################################################
+-- ai-connect.sql
+-- ######################################################################
+-- Connect your own AI (Claude, ChatGPT) to the store, for Downtown Stube (Supabase project "shop-steady").
+-- Run after facts.sql (it is the last part of go-live-everything.sql). Running it again is safe.
+--
+-- How it fits together (setup: supabase/AI-CONNECT-SETUP.md):
+--   - The store-mcp Edge Function is a remote MCP server. Claude or ChatGPT signs in through Supabase Auth's
+--     OAuth 2.1 server, as the person who connects it, and every read uses that person's own sign-in: it sees only
+--     what their level sees in the app, through the same database rules (RLS) the app uses.
+--   - The owner turns it on, and can cap the level an AI connection acts at (for example "never more than Shift
+--     lead", so costs, pay and expenses never go to an AI), and can switch "suggest changes" off.
+--   - Christian's data rule (Dec 5 2026): an AI never writes into the store's records. It can only SUGGEST three
+--     fixed kinds of change (a customer note, a line for the order list, an expense), each into typed columns here.
+--     A person taps Accept in the app (Connect your AI > Waiting for you) before anything lands in the real lists.
+--   - Every tool call is logged (who, which AI, which tool, ok or not); the owner sees the last 200.
+--
+--   ai_connect_settings : one row. on, cap (highest level an AI may act at), suggest (may it suggest changes).
+--   ai_drafts           : suggested changes, one typed row each, waiting for a person.
+--   ai_tool_log         : what each AI connection did, without the questions or answers.
+--
+-- Functions (called by the store-mcp function with the person's own token, or by the app):
+--   ai_check()                 start of every call: on? the person's level after the owner's cap, their name
+--   ai_draft_add(kind, p)      suggest one change (fields checked here, 60 a day per person)
+--   ai_drafts_list(site)       what's waiting (shift lead and up; expenses only for manager and up)
+--   ai_draft_decide(id, ok)    accept or dismiss; returns the row so the app can apply it
+--   ai_log(tool, ok, client)   one line in the log; ai_log_list() for the owner
+--   ai_connect_get(), ai_connect_set(p) : the settings (anyone signed in reads; the owner changes)
+--   ai_facts()                 store facts, rooms and routines at the AI's level
+
+create table if not exists public.ai_connect_settings (
+  id         int primary key default 1 check (id = 1),
+  on_        boolean not null default false,
+  cap        text not null default 'owner' check (cap in ('staff','lead','manager','owner')),
+  suggest    boolean not null default true,
+  updated_at timestamptz not null default now(),
+  updated_by text
+);
+insert into public.ai_connect_settings (id) values (1) on conflict (id) do nothing;
+alter table public.ai_connect_settings enable row level security;
+revoke all on public.ai_connect_settings from anon, authenticated;
+
+create table if not exists public.ai_drafts (
+  id          bigint generated always as identity primary key,
+  site        text not null check (site ~ '^[a-z0-9_-]{1,30}$'),
+  kind        text not null check (kind in ('note','order_line','expense')),
+  -- note: a customer wants something (lands in the Quick notes list, like the counter's "A customer wants")
+  note_text   text check (length(note_text) <= 400),
+  cust_name   text check (length(cust_name) <= 80),
+  cust_contact text check (length(cust_contact) <= 120),
+  -- order_line: one item for the next order to a vendor (lands in Orders to vendors as a draft line)
+  item        text check (length(item) <= 200),
+  isbn        text check (isbn ~ '^[0-9]{9}[0-9X]$|^[0-9]{13}$'),
+  qty         int check (qty between 1 and 500),
+  vendor_name text check (length(vendor_name) <= 120),
+  -- expense: one receipt (lands in Expenses)
+  exp_date    date,
+  exp_amount  numeric(10,2) check (exp_amount > 0 and exp_amount < 100000),
+  exp_cat     text,
+  exp_payee   text check (length(exp_payee) <= 120),
+  -- any kind
+  why         text check (length(why) <= 300),
+  by_email    text not null default lower(coalesce(auth.jwt() ->> 'email', '')),
+  by_name     text,
+  client_id   text,
+  made_at     timestamptz not null default now(),
+  status      text not null default 'waiting' check (status in ('waiting','accepted','dismissed')),
+  decided_by  text,
+  decided_at  timestamptz
+);
+create index if not exists ai_drafts_waiting on public.ai_drafts (site, status, made_at desc);
+alter table public.ai_drafts enable row level security;
+revoke all on public.ai_drafts from anon, authenticated;
+
+create table if not exists public.ai_tool_log (
+  id        bigint generated always as identity primary key,
+  at        timestamptz not null default now(),
+  email     text,
+  client_id text,
+  tool      text not null check (length(tool) <= 60),
+  ok        boolean not null
+);
+create index if not exists ai_tool_log_at on public.ai_tool_log (at desc);
+alter table public.ai_tool_log enable row level security;
+revoke all on public.ai_tool_log from anon, authenticated;
+
+-- the expense categories the app offers (app/data.js EXP_CATS); an AI can't invent new ones
+create or replace function public.ai_exp_cats() returns text[] language sql immutable as $$
+  select array['Inventory purchases','Supplies','Shipping and postage','Rent or mortgage','Utilities','Phone and internet',
+    'Payroll','Payroll taxes','Insurance','Licenses and permits','Card processing fees','Software and subscriptions',
+    'Marketing and events','Meals (business)','Travel','Vehicle (actual costs)','Professional fees','Education and training',
+    'Repairs','Other'] $$;
+
+-- the level an AI connection acts at: the person's level, never above the owner's cap
+create or replace function public.ai_rank() returns int language sql stable security definer set search_path = public as $$
+  select least(public.role_rank(public.my_role()),
+               public.role_rank(coalesce((select cap from public.ai_connect_settings where id = 1), 'owner')))
+  where public.is_desk_member() $$;
+
+create or replace function public.ai_check() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case
+    when not public.is_desk_member() then jsonb_build_object('ok', false, 'why', 'not-member')
+    when not coalesce(s.on_, false) then jsonb_build_object('ok', false, 'why', 'off', 'listed_role', public.my_role())
+    else jsonb_build_object('ok', true, 'rank', public.ai_rank(),
+      'role', (array['staff','lead','manager','owner'])[public.ai_rank()],
+      'listed_role', public.my_role(), 'name', public.my_name(), 'suggest', s.suggest, 'cap', s.cap) end
+  from (select 1) one left join public.ai_connect_settings s on s.id = 1 $$;
+
+create or replace function public.ai_connect_get() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('on', s.on_, 'cap', s.cap, 'suggest', s.suggest, 'updated_at', s.updated_at,
+    'my_rank', public.ai_rank(), 'waiting', (select count(*) from public.ai_drafts d where d.status = 'waiting'))
+  from public.ai_connect_settings s where s.id = 1 and public.is_desk_member() $$;
+
+create or replace function public.ai_connect_set(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.my_role() is distinct from 'owner' then raise exception 'owner-only'; end if;
+  if p ? 'cap' and coalesce(p ->> 'cap', '') not in ('staff','lead','manager','owner') then raise exception 'bad-cap'; end if;
+  update public.ai_connect_settings set
+    on_ = coalesce((p ->> 'on')::boolean, on_),
+    cap = coalesce(p ->> 'cap', cap),
+    suggest = coalesce((p ->> 'suggest')::boolean, suggest),
+    updated_at = now(), updated_by = lower(coalesce(auth.jwt() ->> 'email', ''))
+  where id = 1;
+  return public.ai_connect_get();
+end $$;
+
+-- one plain-text field: no control characters, trimmed, capped
+create or replace function public.ai_clean(t text, n int) returns text language sql immutable as $$
+  select nullif(left(trim(regexp_replace(coalesce(t, ''), '[[:cntrl:]]+', ' ', 'g')), n), '') $$;
+
+create or replace function public.ai_draft_add(p_kind text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare c jsonb := public.ai_check(); r int; d public.ai_drafts; isbn text; n int;
+        st text := lower(coalesce(p ->> 'site', 'main'));
+begin
+  if not coalesce((c ->> 'ok')::boolean, false) then raise exception '%', c ->> 'why'; end if;
+  if not coalesce((c ->> 'suggest')::boolean, false) then raise exception 'suggest-off'; end if;
+  r := (c ->> 'rank')::int;
+  if p_kind = 'order_line' and r < 2 then raise exception 'lead-only'; end if;
+  if p_kind = 'expense' and r < 3 then raise exception 'manager-only'; end if;
+  select count(*) into n from public.ai_drafts where by_email = lower(coalesce(auth.jwt() ->> 'email', '')) and made_at > now() - interval '1 day';
+  if n >= 60 then raise exception 'daily-limit'; end if;
+  isbn := nullif(upper(regexp_replace(coalesce(p ->> 'isbn', ''), '[^0-9Xx]', '', 'g')), '');
+  if isbn is not null and isbn !~ '^[0-9]{9}[0-9X]$|^[0-9]{13}$' then raise exception 'bad-isbn'; end if;
+  if st !~ '^[a-z0-9_-]{1,30}$' then raise exception 'bad-site'; end if;
+
+  if p_kind = 'note' then
+    if public.ai_clean(p ->> 'text', 400) is null then raise exception 'note-empty'; end if;
+    insert into public.ai_drafts (site, kind, note_text, cust_name, cust_contact, why, by_name, client_id)
+    values (st, 'note', public.ai_clean(p ->> 'text', 400), public.ai_clean(p ->> 'customer', 80), public.ai_clean(p ->> 'contact', 120),
+            public.ai_clean(p ->> 'why', 300), c ->> 'name', auth.jwt() ->> 'client_id') returning * into d;
+  elsif p_kind = 'order_line' then
+    if public.ai_clean(p ->> 'item', 200) is null and isbn is null then raise exception 'item-empty'; end if;
+    insert into public.ai_drafts (site, kind, item, isbn, qty, vendor_name, cust_name, why, by_name, client_id)
+    values (st, 'order_line', public.ai_clean(p ->> 'item', 200), isbn, greatest(1, least(500, coalesce((p ->> 'qty')::int, 1))),
+            public.ai_clean(p ->> 'vendor', 120), public.ai_clean(p ->> 'customer', 80), public.ai_clean(p ->> 'why', 300),
+            c ->> 'name', auth.jwt() ->> 'client_id') returning * into d;
+  elsif p_kind = 'expense' then
+    if coalesce((p ->> 'amount')::numeric, 0) <= 0 then raise exception 'amount-missing'; end if;
+    if not (coalesce(p ->> 'category', 'Other') = any (public.ai_exp_cats())) then raise exception 'bad-category'; end if;
+    if (p ->> 'date')::date > current_date + 1 or (p ->> 'date')::date < current_date - 400 then raise exception 'bad-date'; end if;
+    insert into public.ai_drafts (site, kind, exp_date, exp_amount, exp_cat, exp_payee, why, by_name, client_id)
+    values (st, 'expense', coalesce((p ->> 'date')::date, current_date), round((p ->> 'amount')::numeric, 2), coalesce(p ->> 'category', 'Other'),
+            public.ai_clean(p ->> 'payee', 120), public.ai_clean(p ->> 'note', 300), c ->> 'name', auth.jwt() ->> 'client_id') returning * into d;
+  else
+    raise exception 'bad-kind';
+  end if;
+  return jsonb_build_object('id', d.id, 'kind', d.kind, 'status', d.status);
+end $$;
+
+-- what's waiting: shift lead and up see notes and order lines; manager and up see expenses too.
+-- The person's own level, not the AI cap: this is the app, where a person decides.
+create or replace function public.ai_drafts_list(p_site text default null, p_all boolean default false) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(to_jsonb(d) order by d.made_at desc), '[]'::jsonb) from (
+    select * from public.ai_drafts d
+    where public.is_desk_member() and public.role_rank(public.my_role()) >= 2
+      and (d.kind <> 'expense' or public.role_rank(public.my_role()) >= 3)
+      and (p_site is null or d.site = p_site)
+      and (p_all or d.status = 'waiting')
+    order by d.made_at desc limit 100) d $$;
+
+create or replace function public.ai_draft_decide(p_id bigint, p_accept boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare d public.ai_drafts; r int := public.role_rank(public.my_role());
+begin
+  if not public.is_desk_member() or r < 2 then raise exception 'lead-only'; end if;
+  select * into d from public.ai_drafts where id = p_id for update;
+  if d.id is null then raise exception 'not-found'; end if;
+  if d.kind in ('expense') and r < 3 then raise exception 'manager-only'; end if;
+  if d.status <> 'waiting' then raise exception 'already-%', d.status; end if;
+  update public.ai_drafts set status = case when p_accept then 'accepted' else 'dismissed' end,
+    decided_by = lower(coalesce(auth.jwt() ->> 'email', '')), decided_at = now() where id = p_id returning * into d;
+  return to_jsonb(d);
+end $$;
+
+create or replace function public.ai_log(p_tool text, p_ok boolean) returns void
+language sql security definer set search_path = public as $$
+  insert into public.ai_tool_log (email, client_id, tool, ok)
+  select lower(coalesce(auth.jwt() ->> 'email', '')), auth.jwt() ->> 'client_id', left(coalesce(p_tool, '?'), 60), coalesce(p_ok, false)
+  where public.is_desk_member();
+  delete from public.ai_tool_log where at < now() - interval '180 days' $$;
+
+create or replace function public.ai_log_list() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(to_jsonb(l) - 'id' order by l.id desc), '[]'::jsonb)
+  from (select id, at, email, client_id, tool, ok from public.ai_tool_log order by id desc limit 200) l
+  where public.my_role() = 'owner' $$;
+
+-- store facts at the AI's level (facts_read uses the person's own level; this one also respects the owner's cap)
+create or replace function public.ai_facts() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare r int := coalesce(public.ai_rank(), 0); mgr boolean := r >= 3;
+begin
+  if r < 1 then raise exception 'members-only'; end if;
+  return jsonb_build_object(
+    'facts', coalesce((select jsonb_agg(jsonb_build_object('site', f.site, 'fact', k.label, 'key', f.key, 'value', f.val) order by f.site, f.key)
+             from public.store_facts f join public.store_fact_keys k using (key) where public.role_rank(k.see) <= r), '[]'::jsonb),
+    'rooms', coalesce((select jsonb_agg(to_jsonb(s) - 'updated_by' - 'id' - case when mgr then '' else 'notes' end order by s.site, s.sort, s.name)
+             from public.store_spaces s), '[]'::jsonb),
+    'routines', coalesce((select jsonb_agg(to_jsonb(x) - 'updated_by' - 'id' order by x.site, x.when_kind, x.sort, x.title)
+             from public.store_routines x where x.active), '[]'::jsonb));
+end $$;
+
+revoke all on function public.ai_facts() from public, anon;
+grant execute on function public.ai_facts() to authenticated;
+revoke all on function public.ai_exp_cats() from public, anon;
+revoke all on function public.ai_rank() from public, anon;
+revoke all on function public.ai_check() from public, anon;
+revoke all on function public.ai_connect_get() from public, anon;
+revoke all on function public.ai_connect_set(jsonb) from public, anon;
+revoke all on function public.ai_clean(text, int) from public, anon;
+revoke all on function public.ai_draft_add(text, jsonb) from public, anon;
+revoke all on function public.ai_drafts_list(text, boolean) from public, anon;
+revoke all on function public.ai_draft_decide(bigint, boolean) from public, anon;
+revoke all on function public.ai_log(text, boolean) from public, anon;
+revoke all on function public.ai_log_list() from public, anon;
+grant execute on function public.ai_exp_cats() to authenticated;
+grant execute on function public.ai_rank() to authenticated;
+grant execute on function public.ai_check() to authenticated;
+grant execute on function public.ai_connect_get() to authenticated;
+grant execute on function public.ai_connect_set(jsonb) to authenticated;
+grant execute on function public.ai_clean(text, int) to authenticated;
+grant execute on function public.ai_draft_add(text, jsonb) to authenticated;
+grant execute on function public.ai_drafts_list(text, boolean) to authenticated;
+grant execute on function public.ai_draft_decide(bigint, boolean) to authenticated;
+grant execute on function public.ai_log(text, boolean) to authenticated;
+grant execute on function public.ai_log_list() to authenticated;
+
+-- ######################################################################
+-- safekeep.sql
+-- ######################################################################
+-- Safekeeping for the store's core records (Dec 6 2026). Part of go-live-everything.sql (tools/build-one-paste.sh).
+-- Running it again is safe. Nothing here changes what anyone can see or save in the app.
+--
+-- What it adds on top of lockdown.sql (undo copies) and secure.sql (no wipe-outs by staff):
+--   1. A change log (audit_log) of who changed what and when: every shared-area save, every login or level change,
+--      every change to store facts, books, papers, vendors, receipts and connections. It records WHICH record and
+--      WHICH fields changed, never the contents (no pay amounts, notes or tokens are copied into it).
+--      Nobody can edit or remove log rows from the app; only the owner can read it (audit_recent()).
+--   2. Delete and empty-table guards: shared areas, their undo copies and the change log can't be deleted, and the
+--      core tables can't be emptied (TRUNCATE), not even with the server key or from the SQL Editor by accident.
+--      On purpose, in the SQL Editor:  select set_config('stube.allow_delete', 'on', false);  then do it.
+--   3. Longer undo: the newest 15 copies of each area as before, plus the last copy of each day for 14 days, plus any
+--      copy that a big removal replaced (kept 60 days), so a wipe found days later can still be undone.
+--   4. backup_runs: the nightly backup job records each run here, so the app can say when the last good backup was.
+--   5. safekeep_status(): what of the above is on, and the last backup (owner only, shown on Sign-in safety).
+
+-- 0. Who did it: the signed-in email, or 'server' for Edge Functions and timers, or the database user (SQL Editor).
+create or replace function public.actor() returns text language sql stable set search_path = public as $$
+  select coalesce(nullif(lower(auth.jwt() ->> 'email'), ''),
+                  case when auth.role() = 'service_role' then 'server' end,
+                  'db:' || current_user) $$;
+revoke all on function public.actor() from public, anon;
+
+-- 1. Change log ------------------------------------------------------------------------------------------------------
+create table if not exists public.audit_log (
+  id      bigint generated always as identity primary key,
+  at      timestamptz not null default now(),
+  actor   text not null,
+  role    text,
+  tbl     text not null,
+  op      text not null check (op in ('insert','update','delete','restore')),
+  ref     text,               -- which record: area name, id, email or site:key
+  fields  text[],             -- which fields changed (update only); never their values
+  size_before int,            -- shared areas: size before and after, so a big removal stands out
+  size_after  int,
+  note    text
+);
+create index if not exists audit_log_at on public.audit_log (at desc);
+create index if not exists audit_log_tbl on public.audit_log (tbl, at desc);
+alter table public.audit_log enable row level security;
+revoke all on public.audit_log from anon, authenticated;
+-- no policies, no grants: written only by the triggers below, read only through audit_recent()
+
+create or replace function public.audit_write(p_tbl text, p_op text, p_ref text, p_fields text[], p_before int, p_after int, p_note text)
+returns void language plpgsql security definer set search_path = public as $$
+declare was text := coalesce(current_setting('stube.allow_delete', true), '');
+begin
+  insert into public.audit_log (actor, role, tbl, op, ref, fields, size_before, size_after, note)
+  values (public.actor(), public.my_role(), p_tbl, p_op, left(p_ref, 200), p_fields, p_before, p_after, left(p_note, 200));
+  -- keep about 13 months; tidy up now and then rather than on every write
+  if random() < 0.002 then
+    perform set_config('stube.allow_delete', 'on', true);
+    delete from public.audit_log where at < now() - interval '400 days';
+    perform set_config('stube.allow_delete', was, true);
+  end if;
+end $$;
+revoke all on function public.audit_write(text,text,text,text[],int,int,text) from public, anon, authenticated;
+
+-- shared areas (app_docs): one line per save, with the size before and after
+create or replace function public.audit_app_docs() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare b int; a int; why text;
+begin
+  if tg_op = 'UPDATE' and old.data is not distinct from new.data then return null; end if;
+  b := case when tg_op = 'INSERT' then null else length(old.data::text) end;
+  a := length(new.data::text);
+  if b > 4000 and a < b / 2 then why := 'big removal'; end if;
+  if current_setting('stube.restoring', true) = 'on' then
+    perform public.audit_write('app_docs', 'restore', new.key, null, b, a, 'put back an earlier copy');
+  else
+    perform public.audit_write('app_docs', lower(tg_op), new.key, null, b, a, why);
+  end if;
+  return null;
+end $$;
+drop trigger if exists zz_audit on public.app_docs;
+create trigger zz_audit after insert or update on public.app_docs for each row execute function public.audit_app_docs();
+
+-- any other table: which record, which fields. Secrets tables log only that something changed.
+create or replace function public.audit_row() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare o jsonb; n jsonb; j jsonb; ref text; f text[];
+begin
+  o := case when tg_op <> 'INSERT' then to_jsonb(old) end;
+  n := case when tg_op <> 'DELETE' then to_jsonb(new) end;
+  j := coalesce(n, o);
+  ref := coalesce(j ->> 'id', nullif(concat_ws(':', j ->> 'site', j ->> 'key'), ''), j ->> 'email', j ->> 'paper', j ->> 'shop', j ->> 'name');
+  if tg_table_name in ('desk_members') then ref := j ->> 'email'; end if;
+  if tg_op = 'UPDATE' then
+    select array_agg(k order by k) into f from jsonb_object_keys(n) k
+     where k not in ('updated_at','updated_by','version','last_sync','synced_at') and (o -> k) is distinct from (n -> k);
+    if f is null then return null; end if;   -- only timestamps moved
+  end if;
+  perform public.audit_write(tg_table_name, lower(tg_op), ref, f, null, null,
+    case when tg_table_name = 'desk_members' and tg_op <> 'DELETE' and (o ->> 'role') is distinct from (n ->> 'role')
+         then coalesce(o ->> 'role', 'new') || ' -> ' || (n ->> 'role') end);
+  return null;
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array[
+    'desk_members','desk_pins','security_settings',                                     -- who can get in
+    'store_facts','store_spaces','store_routines','business_profile','business_papers',  -- the store's own facts
+    'books_years','books_assets','books_inventory','books_loans','books_loan_payments',  -- the books
+    'receipts','owner_records','shopify_capital_txns',
+    'vendors','vendor_discounts','vendor_aliases','vendor_docs','purchase_orders',       -- buying
+    'online_rules','product_fix_rules','rewards_program','jot_links',                    -- settings that act on their own
+    'shopify_conn','social_accounts','phone_settings']                                   -- connections (values never logged)
+  loop
+    if to_regclass('public.' || t) is not null then
+      execute format('drop trigger if exists zz_audit on public.%I', t);
+      execute format('create trigger zz_audit after insert or update or delete on public.%I for each row execute function public.audit_row()', t);
+    end if;
+  end loop;
+end $$;
+
+-- The owner reads the log (newest first), optionally for one table or area.
+create or replace function public.audit_recent(p_limit int default 100, p_tbl text default null, p_ref text default null)
+returns table (at timestamptz, actor text, role text, tbl text, op text, ref text, fields text[], size_before int, size_after int, note text)
+language sql stable security definer set search_path = public as $$
+  select l.at, l.actor, l.role, l.tbl, l.op, l.ref, l.fields, l.size_before, l.size_after, l.note
+    from public.audit_log l
+   where public.my_role() = 'owner'
+     and (p_tbl is null or l.tbl = p_tbl) and (p_ref is null or l.ref = p_ref)
+   order by l.id desc
+   limit least(greatest(coalesce(p_limit, 100), 1), 500) $$;
+revoke all on function public.audit_recent(int,text,text) from public, anon;
+grant execute on function public.audit_recent(int,text,text) to authenticated;
+
+-- 2. Delete and empty-table guards -----------------------------------------------------------------------------------
+create or replace function public.no_delete() returns trigger language plpgsql set search_path = public as $$
+begin
+  if current_setting('stube.allow_delete', true) = 'on' then return coalesce(old, new); end if;
+  raise exception 'protected: % rows are not deleted. To do it on purpose in the SQL Editor, first run: select set_config(''stube.allow_delete'', ''on'', false);', tg_table_name;
+end $$;
+
+do $$
+declare t text;
+begin
+  -- rows that are never removed one by one
+  foreach t in array array['app_docs','app_docs_history','audit_log','backup_runs'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('drop trigger if exists a_no_delete on public.%I', t);
+      execute format('create trigger a_no_delete before delete on public.%I for each row execute function public.no_delete()', t);
+    end if;
+  end loop;
+  -- tables that are never emptied in one go
+  foreach t in array array['app_docs','app_docs_history','audit_log','desk_members','desk_pins','security_settings',
+    'store_facts','store_spaces','store_routines','business_profile','business_papers',
+    'books_years','books_assets','books_inventory','books_loans','books_loan_payments','receipts','owner_records',
+    'vendors','vendor_discounts','purchase_orders','purchase_order_lines','catalog_titles',
+    'rewards_members','rewards_ledger','shopify_customers','shopify_orders','shopify_order_lines','shopify_costs'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('drop trigger if exists a_no_truncate on public.%I', t);
+      execute format('create trigger a_no_truncate before truncate on public.%I for each statement execute function public.no_delete()', t);
+    end if;
+  end loop;
+end $$;
+
+-- 3. Longer undo -----------------------------------------------------------------------------------------------------
+alter table public.app_docs_history add column if not exists pinned boolean not null default false;
+
+create or replace function public.app_docs_keep()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare big boolean; was text := coalesce(current_setting('stube.allow_delete', true), '');
+begin
+  if old.data is distinct from new.data then
+    big := length(old.data::text) > 4000 and length(new.data::text) < length(old.data::text) / 2;
+    insert into public.app_docs_history (key, version, data, saved_at, saved_by, replaced_by, pinned)
+    values (old.key, old.version, old.data, old.updated_at, old.updated_by, public.actor(), big);
+    -- keep: the newest 15; the last copy of each of the past 14 days; big-removal copies for 60 days
+    perform set_config('stube.allow_delete', 'on', true);
+    delete from public.app_docs_history h
+     where h.key = old.key
+       and h.id not in (select id from public.app_docs_history where key = old.key order by id desc limit 15)
+       and not (h.pinned and h.replaced_at > now() - interval '60 days')
+       and not (h.replaced_at > now() - interval '14 days'
+                and h.id = (select max(x.id) from public.app_docs_history x
+                             where x.key = h.key and x.replaced_at::date = h.replaced_at::date));
+    perform set_config('stube.allow_delete', was, true);
+  end if;
+  return new;
+end $$;
+
+-- the owner's list of copies, also saying which ones a big removal replaced (doc_history() stays as it was)
+create or replace function public.doc_copies(p_key text)
+returns table (id bigint, version bigint, saved_at timestamptz, saved_by text, replaced_at timestamptz, replaced_by text, size int, pinned boolean)
+language sql stable security definer set search_path = public as $$
+  select h.id, h.version, h.saved_at, h.saved_by, h.replaced_at, h.replaced_by, pg_column_size(h.data), h.pinned
+    from public.app_docs_history h
+   where h.key = p_key and public.my_role() = 'owner'
+   order by h.id desc $$;
+revoke all on function public.doc_copies(text) from public, anon;
+grant execute on function public.doc_copies(text) to authenticated;
+
+-- which areas have copies (for the owner's Undo picker)
+create or replace function public.doc_history_keys()
+returns table (key text, copies int, newest timestamptz)
+language sql stable security definer set search_path = public as $$
+  select h.key, count(*)::int, max(h.replaced_at) from public.app_docs_history h
+   where public.my_role() = 'owner' group by h.key order by h.key $$;
+revoke all on function public.doc_history_keys() from public, anon;
+grant execute on function public.doc_history_keys() to authenticated;
+
+-- restore marks itself in the change log; the copy it replaces is kept, so a restore can be undone too
+create or replace function public.restore_doc(p_id bigint) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare h public.app_docs_history; v bigint;
+begin
+  if public.my_role() is distinct from 'owner' then raise exception 'owner-only'; end if;
+  select * into h from public.app_docs_history where id = p_id;
+  if not found then raise exception 'not-found'; end if;
+  perform set_config('stube.restoring', 'on', true);
+  update public.app_docs set data = h.data, version = version + 1, updated_at = now(), updated_by = public.actor()
+   where key = h.key returning version into v;
+  perform set_config('stube.restoring', '', true);
+  return v;
+end $$;
+revoke all on function public.restore_doc(bigint) from public, anon;
+grant execute on function public.restore_doc(bigint) to authenticated;
+
+-- 4. Backup runs -----------------------------------------------------------------------------------------------------
+create table if not exists public.backup_runs (
+  id      bigint generated always as identity primary key,
+  at      timestamptz not null default now(),
+  tables  int,
+  rows_n  bigint,
+  files   int,
+  ok      boolean not null default true,
+  note    text check (note is null or length(note) <= 500)
+);
+alter table public.backup_runs enable row level security;
+revoke all on public.backup_runs from anon, authenticated;
+grant insert, select on public.backup_runs to service_role;
+do $$ begin
+  if to_regclass('public.backup_runs') is not null then
+    execute 'drop trigger if exists a_no_delete on public.backup_runs';
+    execute 'create trigger a_no_delete before delete on public.backup_runs for each row execute function public.no_delete()';
+  end if;
+end $$;
+
+-- 5. Status for the owner's Sign-in safety screen ------------------------------------------------------------------
+create or replace function public.safekeep_status() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when public.my_role() is distinct from 'owner' then null else jsonb_build_object(
+    'audit',        exists (select 1 from pg_trigger where tgname = 'zz_audit' and tgrelid = 'public.app_docs'::regclass),
+    'audit_rows',   (select count(*) from public.audit_log),
+    'no_delete',    exists (select 1 from pg_trigger where tgname = 'a_no_delete' and tgrelid = 'public.app_docs'::regclass),
+    'no_truncate',  exists (select 1 from pg_trigger where tgname = 'a_no_truncate' and tgrelid = 'public.app_docs'::regclass),
+    'undo_days',    14,
+    'last_backup',  (select to_jsonb(b) - 'id' from public.backup_runs b where b.ok order by b.id desc limit 1),
+    'last_failed',  (select to_jsonb(b) - 'id' from public.backup_runs b where not b.ok and b.id > coalesce((select max(id) from public.backup_runs where ok), 0) order by b.id desc limit 1),
+    'role_changes_30d', (select count(*) from public.audit_log where tbl = 'desk_members' and at > now() - interval '30 days'),
+    'big_removals_30d', (select count(*) from public.audit_log where tbl = 'app_docs' and note = 'big removal' and at > now() - interval '30 days')
+  ) end $$;
+revoke all on function public.safekeep_status() from public, anon;
+grant execute on function public.safekeep_status() to authenticated;
+
+select public.safekeep_status() is null as owner_only_ok;
+
+-- ######################################################################
+-- photos.sql
+-- ######################################################################
+-- Photos taken in the app (receipts on Tax records, damaged-shipment photos, checklist proof, imported paper scans)
+-- also kept in the shared database, so they are not only on the phone that took them (Dec 8 2026).
+-- Before this file they lived only in that device's browser storage: a lost phone, a cleared browser or a new tablet
+-- meant the photo was gone. The app keeps its own copy too and sends any photo still waiting when it is back online.
+-- Who can do what:
+--   anyone on the team adds the photos they take (staff photograph damage and checklist proof);
+--   a store manager or the owner sees every photo; others see the ones they took;
+--   only the owner removes one, and safekeep.sql's change log notes it.
+-- Running it again is safe.
+create table if not exists public.app_photos (
+  id         text primary key check (length(id) between 1 and 80),
+  data       text not null check (data like 'data:image/%' and length(data) < 3000000),
+  taken_by   text not null default lower(coalesce(auth.jwt() ->> 'email', '')),
+  created_at timestamptz not null default now()
+);
+alter table public.app_photos enable row level security;
+revoke all on public.app_photos from anon;
+grant select, insert, delete on public.app_photos to authenticated;
+
+drop policy if exists "team adds photos" on public.app_photos;
+create policy "team adds photos" on public.app_photos for insert to authenticated
+  with check (public.is_desk_member() and taken_by = lower(coalesce(auth.jwt() ->> 'email', '')));
+drop policy if exists "managers see all photos, others their own" on public.app_photos;
+create policy "managers see all photos, others their own" on public.app_photos for select to authenticated
+  using (public.is_desk_member() and (public.role_rank(public.my_role()) >= 3 or taken_by = lower(coalesce(auth.jwt() ->> 'email', ''))));
+drop policy if exists "owner removes photos" on public.app_photos;
+create policy "owner removes photos" on public.app_photos for delete to authenticated
+  using (public.is_desk_member() and public.my_role() = 'owner');
+
+-- Two owner screens whose answers used to stay on one device now go to the shared copy, readable by a store
+-- manager and the owner only: 'compare' (your own numbers on How you compare) and 'checkup' (What am I missing?).
+-- This is the full list of manager-and-owner areas (the one in customers.sql plus these two); a later file that
+-- redefines private_doc must keep them.
+create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
+grant execute on function public.private_doc(text) to authenticated;
+
+-- Area names may have capitals now (guideDone, guideReports); the old check (lowercase only) turned them away.
+alter table public.app_docs drop constraint if exists app_docs_key_check;
+alter table public.app_docs add constraint app_docs_key_check check (key ~ '^[A-Za-z]{2,24}$');
+
+select count(*) as photos_saved from public.app_photos;
+
+-- ######################################################################
+-- rentals.sql
+-- ######################################################################
+-- Rental money (app/staymoney.js), Dec 6 2026. Run once: Supabase > SQL Editor > New query > paste > Run. Safe to run again.
+-- (Also part of go-live-everything.sql.)
+--
+-- Airbnb and Vrbo income per unit (guest names, payouts, what each unit earned) is kept in the shared area 'stays'.
+-- Only a store manager or the owner can read or save it, like expenses and the cash forecast, so staff phones never get
+-- it. The app shares rental money only after this has run; until then it stays on the device where it was brought in.
+-- Every other file that lists the private areas (secure.sql, customers.sql...) lists 'stays' too, so running an older
+-- file again never makes it readable by staff.
+create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
+grant execute on function public.private_doc(text) to authenticated;
+
+-- ######################################################################
+-- bookmix.sql
+-- ######################################################################
+-- Your book mix (Dec 6 2026): what is on the shelf right now, with what the app needs to sort it by category, book age
+-- and viewpoint, and new editions for the reorder and reinvest list. Read by the "Your book mix" screen (app/bookmix.js) for its "On the shelf" column.
+-- Managers and the owner only (staff see no stock lists here). Read-only: changes nothing. Running it again is safe.
+-- The store's aim (percent by category, age, viewpoint) and its book tags are typed fields in the synced 'bookmix' area
+-- (app_docs, supabase/sync.sql), worked out by code; no table is needed for them.
+
+create or replace function public.book_mix_stock() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('k', s.k, 'title', s.title, 'ptype', s.ptype, 'qty', s.qty,
+             'pub', c.pub_date, 'subjects', c.subjects, 'series', c.series, 'cls', c.product_class))
+    from (
+      select public.shopify_item_key(sv.barcode, sv.sku) as k, max(sv.product_title) as title, max(sv.product_type) as ptype,
+             sum(greatest(coalesce(sv.on_hand, 0), 0))::int as qty
+      from public.shopify_variants sv
+      where coalesce(sv.status, 'ACTIVE') = 'ACTIVE'
+      group by 1
+    ) s
+    left join public.catalog_titles c on c.item_key = s.k
+    where s.k is not null and s.qty > 0), '[]'::jsonb);
+end $$;
+revoke all on function public.book_mix_stock() from public, anon;
+grant execute on function public.book_mix_stock() to authenticated;
+
+-- Reorder and reinvest (Dec 6 2026): new and coming editions from the vendors' title lists (catalog_titles, filled by
+-- publisher feeds and catalog imports) in a date window, with the best cost an active vendor offers and what is on hand.
+-- The app keeps only those in series the store already carries. Managers and the owner only. Read-only.
+create or replace function public.series_releases(p_from date, p_to date) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if;
+  if p_from is null or p_to is null or p_from > p_to or p_to - p_from > 400 then raise exception 'pick up to 400 days'; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('k', c.item_key, 'title', c.title, 'series', c.series, 'publisher', coalesce(c.imprint, c.publisher),
+             'pub', c.pub_date, 'list', c.list_price, 'cls', c.product_class, 'cost', best.cost, 'vendor', best.vendor,
+             'have', coalesce(st.qty, 0)) order by c.pub_date, c.title)
+    from public.catalog_titles c
+    left join lateral (
+      select oc.cost, v.name as vendor from public.vendor_offers o join public.vendors v on v.id = o.vendor_id
+      cross join lateral (select public.offer_cost(o, c, v, 1) as cost) oc
+      where o.item_key = c.item_key and v.status = 'Active' and oc.cost is not null
+      order by oc.cost limit 1) best on true
+    left join lateral (
+      select sum(greatest(coalesce(sv.on_hand, 0), 0))::int as qty from public.shopify_variants sv
+      where public.shopify_item_key(sv.barcode, sv.sku) = c.item_key) st on true
+    where c.pub_date between p_from and p_to and c.item_key ~ '^97[89]'
+    limit 5000), '[]'::jsonb);
+end $$;
+revoke all on function public.series_releases(date, date) from public, anon;
+grant execute on function public.series_releases(date, date) to authenticated;
+
+
+-- ######################################################################
+-- book-intake.sql
+-- ######################################################################
+-- Old and rare books (Book Intake, app/intake.js). Run after go-live.sql (needs is_desk_member(), is_owner(), my_role()).
+-- Running it again is safe.
+--   storage bucket book-intake : PRIVATE.
+--     photos/<book id>/<slot>-<time>.jpg  the photos staff take of a book (cover, spine, title page, copyright page,
+--                                         signature...). Anyone on the team can add and look at them; only the person who
+--                                         added one, a manager or the owner can remove it. The app opens a photo with a
+--                                         10-minute signed link, never a public address. Shopify gets its copy the same
+--                                         way, through shopify-sync (action intake-draft), when the owner sends the book.
+--     reference/book-reference.json       the store's knowledge database packed for the optional AI (tools/build-book-intake.py).
+--                                         Owner only: it is the store's own research and stays out of the public repo.
+--                                         The book-ai function reads it with the service key.
+-- The book records themselves live in the app's shared data (app_docs area 'intake'), like the other screens.
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('book-intake', 'book-intake', false, 8388608, array['image/jpeg','image/png','image/webp','application/json'])
+on conflict (id) do update set public = false, file_size_limit = 8388608, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "book intake: team reads photos" on storage.objects;
+create policy "book intake: team reads photos" on storage.objects for select to authenticated
+  using (bucket_id = 'book-intake' and name like 'photos/%' and public.is_desk_member());
+drop policy if exists "book intake: team adds photos" on storage.objects;
+create policy "book intake: team adds photos" on storage.objects for insert to authenticated
+  with check (bucket_id = 'book-intake' and name ~ '^photos/[A-Za-z0-9_-]{1,40}/[A-Za-z0-9._-]{1,80}$' and public.is_desk_member());
+drop policy if exists "book intake: remove own photos, managers any" on storage.objects;
+create policy "book intake: remove own photos, managers any" on storage.objects for delete to authenticated
+  using (bucket_id = 'book-intake' and name like 'photos/%' and (owner = auth.uid() or public.my_role() in ('manager','owner')));
+
+drop policy if exists "book intake: owner reads reference" on storage.objects;
+create policy "book intake: owner reads reference" on storage.objects for select to authenticated
+  using (bucket_id = 'book-intake' and name like 'reference/%' and public.is_owner());
+drop policy if exists "book intake: owner adds reference" on storage.objects;
+create policy "book intake: owner adds reference" on storage.objects for insert to authenticated
+  with check (bucket_id = 'book-intake' and name = 'reference/book-reference.json' and public.is_owner());
+drop policy if exists "book intake: owner replaces reference" on storage.objects;
+create policy "book intake: owner replaces reference" on storage.objects for update to authenticated
+  using (bucket_id = 'book-intake' and name = 'reference/book-reference.json' and public.is_owner())
+  with check (bucket_id = 'book-intake' and name = 'reference/book-reference.json' and public.is_owner());
+
+
+-- ######################################################################
+-- duties.sql
+-- ######################################################################
+-- Owner duties (app/duties.js, #/duties): the owner's standing checklist, its ticks and dates, and the owner's own
+-- to-dos live in the shared area 'duties'. OWNER ONLY: store managers and staff can't read or save it.
+-- The app keeps it on the owner's device until this has run (it asks owner_doc('duties') first).
+-- Running it again is safe. payroll.sql defines the same list; keep both in step.
+create or replace function public.owner_doc(k text) returns boolean language sql immutable as $$
+  select k in ('payroll','duties','household','bizplan','building','loanready') $$;
+grant execute on function public.owner_doc(text) to authenticated;
+
+select public.owner_doc('duties') as duties_owner_only;
+
+-- ######################################################################
+-- till-cash.sql
+-- ######################################################################
+-- Cash drawer: the cash Shopify POS took in during one person's shift, so the count-out box fills itself (Dec 9 2026).
+-- Christian asked "How does the app do this? Is it synced with Shopify?" about "The app does the math".
+-- Staff can't read shopify_orders (manager and owner only), so this hands back only one total for a time window:
+-- cash taken minus change given and cash refunds on POS orders in that window. No orders, names or items.
+create or replace function public.till_cash(p_from timestamptz, p_to timestamptz default now())
+returns json language sql stable security definer set search_path = public as $$
+  select case when public.my_role() is null then null else json_build_object(
+    'cash', coalesce(sum((p->>'amount')::numeric), 0),
+    'orders', count(distinct o.order_id),
+    'synced_to', (select max(at) from public.shopify_orders))
+  end
+  from public.shopify_orders o, jsonb_array_elements(o.payments) p
+  where o.at >= p_from and o.at <= coalesce(p_to, now()) and not o.cancelled
+    and coalesce(o.source, '') = 'pos' and p->>'method' = 'Cash'
+    and p_to - p_from <= interval '2 days';
+$$;
+revoke all on function public.till_cash(timestamptz, timestamptz) from public, anon;
+grant execute on function public.till_cash(timestamptz, timestamptz) to authenticated;
+
+-- ######################################################################
+-- buybudget.sql
+-- ######################################################################
+-- Buying budget (Dec 10 2026): what sold at the register in the last N days, per item, with its cost and what is left,
+-- so the app can hand back a reorder list from what got scanned out and work out the month's buying money.
+-- Christian: "give me back a reorder list based on what gets scanned out or a budget for rebuying".
+-- Manager and owner only (sales and costs are private); everyone else gets no rows. Running it again is safe.
+create or replace function public.buying_sold(p_days int default 30)
+returns table (variant_id bigint, title text, barcode text, sku text, vendor text, product_type text,
+               qty bigint, net numeric, available int, cost numeric, price numeric, last_sold date)
+language sql stable security definer set search_path = public as $$
+  select l.variant_id, max(coalesce(nullif(v.product_title, ''), l.title)) as title, max(v.barcode), max(v.sku), max(v.vendor),
+         max(v.product_type), sum(l.qty)::bigint, round(sum(l.net), 2), max(v.available), max(c.cost), max(v.price), max(l.day)
+  from public.shopify_order_lines l
+  left join public.shopify_variants v on v.variant_id = l.variant_id
+  left join public.shopify_costs c on c.inventory_item_id = v.inventory_item_id
+  where public.role_rank(public.my_role()) >= 3
+    and l.day >= current_date - least(greatest(coalesce(p_days, 30), 1), 120)
+    and not l.cancelled and l.variant_id is not null and l.qty > 0
+  group by l.variant_id
+$$;
+revoke all on function public.buying_sold(int) from public, anon;
+grant execute on function public.buying_sold(int) to authenticated;
+
+-- ######################################################################
+-- booklookup.sql
+-- ######################################################################
+-- Fast book lookup + customer pay links (Dec 11 2026). Christian: "This needs to be something we can offer easy and cheap"
+-- and "can the app do it faster and specialized?"
+--   book_lookup_cache: what the book-lookup function got back from Google Books / Open Library / ISBNdb for one search,
+--     kept 3 days, so the same ask (or the same ISBN) answers instantly and the free daily limits last. Book facts only,
+--     no customer data. Only the function (service role) reads or writes it.
+--   pay_links: every Shopify checkout link made for a customer's special order (who made it, book, price, Shopify draft
+--     number), so the owner can see them. Desk members read their store's list; only the function writes.
+-- Running it again is safe.
+create table if not exists public.book_lookup_cache (
+  key text primary key,
+  data jsonb not null,
+  at timestamptz not null default now()
+);
+alter table public.book_lookup_cache enable row level security;
+revoke all on public.book_lookup_cache from anon, authenticated;
+
+create table if not exists public.pay_links (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  by_email text not null,
+  title text not null,
+  isbn text,
+  price numeric(10,2) not null check (price > 0 and price < 1000),
+  draft_name text,
+  draft_id text,
+  url text,
+  note text,
+  paid_at timestamptz,
+  order_name text
+);
+alter table public.pay_links add column if not exists paid_at timestamptz;
+alter table public.pay_links add column if not exists order_name text;
+alter table public.pay_links enable row level security;
+drop policy if exists pay_links_read on public.pay_links;
+create policy pay_links_read on public.pay_links for select to authenticated using (public.is_desk_member());
+revoke all on public.pay_links from anon, authenticated;
+grant select on public.pay_links to authenticated;
+
+-- ######################################################################
+-- okay.sql
+-- ######################################################################
+-- "Waiting for your OK": Claude does the legwork overnight, a person taps OK. For Downtown Stube (Supabase project
+-- "shop-steady"). Run after ai-connect.sql (it is the last part of go-live-everything.sql). Running it again is safe.
+--
+-- Why (AI council, Dec 20 2026, all 8 AIs; Christian said "ok" to building it): the app's AI should do the day-to-day
+-- legwork as DRAFTS that land in one list, and a person taps OK before anything reaches the store's orders, expenses
+-- or Shopify. It never touches refunds, payments, tax settings or hiring. Every action is logged, can be undone, and
+-- the AI's spending has a monthly cap the owner sets. Setup and the plain-words version: supabase/OK-LIST-SETUP.md.
+--
+-- What fills the list
+--   arrivals  (free, every night) a vendor order that was sent, has a shipping notice, and shipped 3+ days ago:
+--             "this box has likely arrived, check it in", with who is waiting on a special order in it.
+--   reorder   (free, every night) one draft per vendor: titles that sold in the last 30 days, are down to 1 or less,
+--             and aren't on order. OK puts the lines on that vendor's draft order (the same as Add to order by hand).
+--   receipts  (Claude Haiku, every night, inside the cap) receipt and order-confirmation emails the mailbox kept turn
+--             into expense drafts. OK puts the expense in Expenses (the app does that, like Connect your AI's Accept).
+--   Shopify data flags come from the product fixer that already runs every hour (product-fix.sql). The OK list shows
+--   its surest fixes and sends OK/No through approve_fixes / dismiss_fixes, so there is one list of fixes, not two.
+--   Suggestions from someone's own AI (ai-connect.sql) are counted and linked, not copied.
+--
+--   ok_settings : one row. the monthly AI cap in dollars, and which nightly jobs run.
+--   ok_items    : one row per thing waiting (or decided), typed by job, with what OK would do in payload.
+--   ok_log      : every step: made, ok, fix (OK with changes), no, undo, run, cap (a job skipped for the cap).
+--   ai_spend    : every AI call the nightly job made: model, tokens, dollars. The cap reads this.
+--
+-- Functions
+--   ok_list(all)             what's waiting at my level (+ counts from the product fixer and Connect your AI)
+--   ok_decide(id, ok, fix, result)  OK / No. A reorder OK adds the lines here; other kinds return the row for the app.
+--   ok_undo(id)              take back an OK within 7 days (a reorder only while its order is still a draft)
+--   ok_log_list()            the last 200 steps (managers and the owner)
+--   ok_settings_get(), ok_settings_set(p)   anyone at manager+ reads; the owner sets the cap and the jobs
+--   ok_run_now()             the owner runs tonight's free checks right away
+--   ok_item_add(p), ok_spend_add(...), ok_budget(), ok_run_jobs()   the nightly job (server key only)
+
+create table if not exists public.ok_settings (
+  id         int primary key default 1 check (id = 1),
+  cap_usd    numeric(8,2) not null default 15 check (cap_usd between 0 and 500),
+  jobs       jsonb not null default '{"arrivals":true,"reorder":true,"receipts":true}'::jsonb,
+  updated_at timestamptz not null default now(),
+  updated_by text
+);
+insert into public.ok_settings (id) values (1) on conflict (id) do nothing;
+-- The AI this store's plan pays for each month (Dec 20 2026: we supply Claude, priced into the subscription, so stores
+-- never need their own key). Set by us with the server key or SQL, never from the app; the owner's cap_usd can only be
+-- the same or lower. Every AI call in every Edge Function checks it (supabase/functions/_shared/aimeter.mjs).
+alter table public.ok_settings add column if not exists plan_usd numeric(8,2) not null default 15 check (plan_usd between 0 and 500);
+alter table public.ok_settings enable row level security;
+revoke all on public.ok_settings from anon, authenticated;
+
+create table if not exists public.ok_items (
+  id          bigint generated always as identity primary key,
+  site        text not null default 'main' check (site ~ '^[a-z0-9_-]{1,30}$'),
+  job         text not null check (job in ('arrivals','reorder','receipts')),
+  ref         text not null unique check (length(ref) <= 120),     -- one item per thing found, so a rerun never repeats it
+  title       text not null check (length(title) <= 200),
+  detail      text check (length(detail) <= 1500),
+  why         text check (length(why) <= 400),
+  sources     jsonb not null default '[]'::jsonb,                  -- [{t, href}] where it came from
+  confidence  text not null default 'medium' check (confidence in ('high','medium','low')),
+  payload     jsonb not null default '{}'::jsonb,                  -- what OK would do, typed per job
+  min_rank    int not null default 3 check (min_rank between 2 and 4),
+  status      text not null default 'waiting' check (status in ('waiting','ok','no')),
+  made_at     timestamptz not null default now(),
+  decided_by  text,
+  decided_at  timestamptz,
+  result      jsonb                                                -- what OK did, for undo
+);
+create index if not exists ok_items_waiting on public.ok_items (status, made_at desc);
+alter table public.ok_items enable row level security;
+revoke all on public.ok_items from anon, authenticated;
+
+create table if not exists public.ok_log (
+  id      bigint generated always as identity primary key,
+  at      timestamptz not null default now(),
+  who     text,
+  item_id bigint,
+  action  text not null check (action in ('made','ok','fix','no','undo','run','cap')),
+  note    text check (length(note) <= 300)
+);
+create index if not exists ok_log_at on public.ok_log (at desc);
+alter table public.ok_log enable row level security;
+revoke all on public.ok_log from anon, authenticated;
+
+create table if not exists public.ai_spend (
+  id      bigint generated always as identity primary key,
+  at      timestamptz not null default now(),
+  job     text not null check (length(job) <= 40),
+  model   text check (length(model) <= 60),
+  in_tok  int not null default 0 check (in_tok >= 0),
+  out_tok int not null default 0 check (out_tok >= 0),
+  usd     numeric(10,4) not null default 0 check (usd >= 0)
+);
+create index if not exists ai_spend_at on public.ai_spend (at desc);
+alter table public.ai_spend enable row level security;
+revoke all on public.ai_spend from anon, authenticated;
+
+-- emails the nightly function read and found nothing to draft (not a receipt), so it never pays to read them twice
+create table if not exists public.ok_seen (
+  ref text primary key check (length(ref) <= 120),
+  at  timestamptz not null default now()
+);
+alter table public.ok_seen enable row level security;
+revoke all on public.ok_seen from anon, authenticated;
+
+create or replace function public.ok_me() returns text language sql stable as $$
+  select coalesce(nullif(lower(auth.jwt() ->> 'email'), ''), 'nightly') $$;
+
+-- this month (store time) so far, against the owner's cap
+create or replace function public.ok_budget() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('cap', least(s.cap_usd, s.plan_usd), 'plan', s.plan_usd, 'spent', round(coalesce(m.usd, 0), 2),
+    'left', greatest(0, round(least(s.cap_usd, s.plan_usd) - coalesce(m.usd, 0), 2)),
+    'calls', coalesce(m.n, 0), 'month', to_char(now() at time zone 'America/Chicago', 'YYYY-MM'))
+  from public.ok_settings s
+  left join (select sum(usd) as usd, count(*) as n from public.ai_spend
+             where date_trunc('month', at at time zone 'America/Chicago') = date_trunc('month', now() at time zone 'America/Chicago')) m on true
+  where s.id = 1 and (coalesce(auth.jwt() ->> 'role', '') = 'service_role' or public.role_rank(public.my_role()) >= 3) $$;
+
+create or replace function public.ok_settings_get() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('cap', least(s.cap_usd, s.plan_usd), 'plan', s.plan_usd, 'jobs', s.jobs, 'updated_at', s.updated_at, 'updated_by', s.updated_by, 'budget', public.ok_budget())
+  from public.ok_settings s where s.id = 1 and public.role_rank(public.my_role()) >= 3 $$;
+
+create or replace function public.ok_settings_set(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare j jsonb;
+begin
+  if public.my_role() is distinct from 'owner' then raise exception 'owner-only'; end if;
+  if p ? 'cap' and (p ->> 'cap')::numeric not between 0 and 500 then raise exception 'bad-cap'; end if;
+  if p ? 'cap' and (p ->> 'cap')::numeric > (select plan_usd from public.ok_settings where id = 1) then raise exception 'over-plan'; end if;
+  select jobs into j from public.ok_settings where id = 1;
+  if jsonb_typeof(p -> 'jobs') = 'object' then
+    select j || coalesce(jsonb_object_agg(k, to_jsonb((p -> 'jobs' ->> k)::boolean)), '{}'::jsonb) into j
+    from jsonb_object_keys(p -> 'jobs') k where k in ('arrivals','reorder','receipts');
+  end if;
+  update public.ok_settings set cap_usd = coalesce((p ->> 'cap')::numeric, cap_usd), jobs = j,
+    updated_at = now(), updated_by = public.ok_me() where id = 1;
+  return public.ok_settings_get();
+end $$;
+
+-- one AI call's cost (server key only)
+create or replace function public.ok_spend_add(p_job text, p_model text, p_in int, p_out int, p_usd numeric) returns jsonb
+language sql security definer set search_path = public as $$
+  insert into public.ai_spend (job, model, in_tok, out_tok, usd)
+  values (left(p_job, 40), left(p_model, 60), greatest(0, coalesce(p_in, 0)), greatest(0, coalesce(p_out, 0)), greatest(0, coalesce(p_usd, 0)));
+  select public.ok_budget() $$;
+
+-- one line in the log from the nightly function (server key only): a run's summary, or a job skipped for the cap
+create or replace function public.ok_note(p_action text, p_note text) returns void
+language sql security definer set search_path = public as $$
+  insert into public.ok_log (who, action, note) select 'nightly', p_action, left(p_note, 300) where p_action in ('run','cap') $$;
+
+-- one thing for the list (server key only). Texts are cleaned and capped; a ref already used is skipped.
+create or replace function public.ok_item_add(p jsonb) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare i bigint; r text := public.ai_clean(p ->> 'ref', 120);
+begin
+  if r is null or coalesce(p ->> 'job', '') not in ('arrivals','reorder','receipts') then raise exception 'bad-item'; end if;
+  insert into public.ok_items (site, job, ref, title, detail, why, sources, confidence, payload, min_rank)
+  values (coalesce(nullif(lower(p ->> 'site'), ''), 'main'), p ->> 'job', r,
+          coalesce(public.ai_clean(p ->> 'title', 200), '(no title)'), left(nullif(trim(p ->> 'detail'), ''), 1500), public.ai_clean(p ->> 'why', 400),
+          case when jsonb_typeof(p -> 'sources') = 'array' then p -> 'sources' else '[]'::jsonb end,
+          case when p ->> 'confidence' in ('high','medium','low') then p ->> 'confidence' else 'medium' end,
+          coalesce(p -> 'payload', '{}'::jsonb), greatest(2, least(4, coalesce((p ->> 'min_rank')::int, 3))))
+  on conflict (ref) do nothing returning id into i;
+  if i is not null then insert into public.ok_log (who, item_id, action, note) values ('nightly', i, 'made', left(p ->> 'title', 300)); end if;
+  return i;
+end $$;
+
+-- Nightly check 1: boxes that have likely arrived. Plain SQL, no AI.
+create or replace function public.ok_job_arrivals() returns int
+language plpgsql security definer set search_path = public as $$
+declare r record; n int := 0; who text;
+begin
+  for r in
+    select po.id, po.po_number, v.name as vendor, max(sn.ship_date) as shipped, max(sn.carrier) as carrier,
+           (array_agg(sn.tracking[1] order by sn.ship_date desc))[1] as tracking
+    from public.purchase_orders po
+    join public.vendors v on v.id = po.vendor_id
+    join public.shipment_notices sn on po.id = any(sn.po_ids)
+    where po.status in ('sent','confirmed') and sn.ship_date is not null
+    group by po.id, po.po_number, v.name
+    having max(sn.ship_date) <= current_date - 3 and max(sn.ship_date) >= current_date - 45
+  loop
+    select string_agg(distinct l.customer, ', ') into who from public.purchase_order_lines l where l.po_id = r.id and l.customer is not null;
+    if public.ok_item_add(jsonb_build_object('job', 'arrivals', 'ref', 'arr:' || r.id, 'min_rank', 2, 'confidence', 'medium',
+      'title', 'Box from ' || r.vendor || ' (' || r.po_number || ') has likely arrived',
+      'detail', 'Shipped ' || to_char(r.shipped, 'Mon DD') || coalesce(' by ' || r.carrier, '') || coalesce(', tracking ' || r.tracking, '') ||
+                '. Check it in when it''s here.' || coalesce(' Special order for: ' || who || '. Tell them once it''s checked in.', ''),
+      'why', 'It shipped 3 or more days ago and the order isn''t checked in yet.',
+      'sources', jsonb_build_array(jsonb_build_object('t', 'Shipping notice from ' || r.vendor, 'href', '#/allin')),
+      'payload', jsonb_build_object('po_id', r.id, 'po_number', r.po_number, 'vendor', r.vendor, 'customers', who, 'href', '#/receiving')))
+      is not null then n := n + 1; end if;
+  end loop;
+  return n;
+end $$;
+
+-- Nightly check 2: one reorder draft per vendor. Plain SQL, no AI. Same rule as "Restock what sold"
+-- (reorder_suggestions): sold in 30 days, down to 1 or less, nothing on order. A vendor that already has a draft
+-- waiting gets it refreshed instead of a second one.
+create or replace function public.ok_job_reorder() returns int
+language plpgsql security definer set search_path = public as $$
+declare r record; n int := 0; wk text := to_char(now() at time zone 'America/Chicago', 'IYYY-IW'); lines jsonb; copies int; d text;
+begin
+  for r in
+    select vid, vname, jsonb_agg(jsonb_build_object('item_key', k, 'title', title, 'available', avail, 'sold30', sold,
+             'qty', greatest(1, least(sold, 6) - greatest(avail, 0))) order by sold desc) as items
+    from (
+      select s.*,
+        (select coalesce(sum(l.qty), 0) from public.shopify_order_lines l where l.variant_id = any(s.variants) and l.day >= current_date - 30 and not l.cancelled) as sold,
+        (select coalesce(sum(pl.qty), 0) from public.purchase_order_lines pl join public.purchase_orders po on po.id = pl.po_id
+          where pl.item_key = s.k and po.status in ('draft','sent','confirmed')) as on_order
+      from (
+        select public.shopify_item_key(sv.barcode, sv.sku) as k, max(sv.product_title) as title, sum(sv.available) as avail,
+               a.vendor_id as vid, max(v.name) as vname, array_agg(sv.variant_id) as variants
+        from public.shopify_variants sv
+        join public.vendor_aliases a on lower(a.shopify_vendor) = lower(trim(sv.vendor))
+        join public.vendors v on v.id = a.vendor_id
+        where coalesce(sv.tracked, true) and coalesce(sv.status, 'ACTIVE') = 'ACTIVE'
+        group by 1, a.vendor_id) s
+      where s.k is not null and s.avail <= 1 and exists (select 1 from public.catalog_titles c where c.item_key = s.k)) t
+    where sold > 0 and on_order = 0
+    group by vid, vname
+  loop
+    lines := (select jsonb_agg(x) from (select x from jsonb_array_elements(r.items) x limit 40) q);
+    copies := (select sum((x ->> 'qty')::int) from jsonb_array_elements(lines) x);
+    d := (select string_agg((x ->> 'qty') || ' × ' || (x ->> 'title') || ' (' || (x ->> 'sold30') || ' sold, ' || (x ->> 'available') || ' left)', E'\n')
+          from (select x from jsonb_array_elements(lines) x limit 8) q);
+    if jsonb_array_length(lines) > 8 then d := d || E'\n…and ' || (jsonb_array_length(lines) - 8) || ' more'; end if;
+    update public.ok_items set payload = jsonb_build_object('vendor_id', r.vid, 'vendor', r.vname, 'lines', lines),
+        title = 'Reorder draft for ' || r.vname || ': ' || jsonb_array_length(lines) || ' titles, ' || copies || ' copies', detail = d, made_at = now()
+      where job = 'reorder' and status = 'waiting' and payload ->> 'vendor_id' = r.vid::text;
+    if found then continue; end if;
+    if public.ok_item_add(jsonb_build_object('job', 'reorder', 'ref', 'reo:' || r.vid || ':' || wk, 'min_rank', 3, 'confidence', 'high',
+      'title', 'Reorder draft for ' || r.vname || ': ' || jsonb_array_length(lines) || ' titles, ' || copies || ' copies',
+      'detail', d,
+      'why', 'Each sold in the last 30 days, is down to 1 or less in Shopify, and isn''t on any order yet. Copies = what sold (up to 6) minus what''s left.',
+      'sources', jsonb_build_array(jsonb_build_object('t', 'Live Shopify stock and sales', 'href', '#/orders')),
+      'payload', jsonb_build_object('vendor_id', r.vid, 'vendor', r.vname, 'lines', lines))) is not null then n := n + 1; end if;
+  end loop;
+  return n;
+end $$;
+
+-- the free nightly checks, as the owner set them (server key or the owner's "Run now")
+create or replace function public.ok_run_jobs() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare j jsonb; a int := 0; r int := 0;
+begin
+  select jobs into j from public.ok_settings where id = 1;
+  if coalesce((j ->> 'arrivals')::boolean, true) then a := public.ok_job_arrivals(); end if;
+  if coalesce((j ->> 'reorder')::boolean, true) then r := public.ok_job_reorder(); end if;
+  insert into public.ok_log (who, action, note) values (public.ok_me(), 'run', 'Free checks: ' || a || ' arrivals, ' || r || ' reorder drafts');
+  return jsonb_build_object('arrivals', a, 'reorder', r);
+end $$;
+
+create or replace function public.ok_run_now() returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.my_role() is distinct from 'owner' then raise exception 'owner-only'; end if;
+  return public.ok_run_jobs();
+end $$;
+
+-- what's waiting at my level, newest first; p_all adds the last 7 days of decided ones (for Undo)
+create or replace function public.ok_list(p_all boolean default false) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare r int := public.role_rank(public.my_role()); fixes int := 0; drafts int := 0;
+begin
+  if not public.is_desk_member() or r < 2 then raise exception 'lead-only'; end if;
+  if r >= 3 then begin
+    select count(*) into fixes from public.product_fixes where status in ('open','failed') and kind <> 'check';
+  exception when undefined_table then fixes := 0; end; end if;
+  begin
+    select count(*) into drafts from public.ai_drafts where status = 'waiting' and (kind <> 'expense' or r >= 3);
+  exception when undefined_table then drafts := 0; end;
+  return jsonb_build_object(
+    'items', coalesce((select jsonb_agg(to_jsonb(i) order by i.status = 'waiting' desc, i.made_at desc) from (
+      select * from public.ok_items i where i.min_rank <= r
+        and (i.status = 'waiting' or (p_all and i.decided_at > now() - interval '7 days'))
+      order by i.made_at desc limit 200) i), '[]'::jsonb),
+    'fixes', fixes, 'drafts', drafts, 'rank', r);
+end $$;
+
+-- OK or No. p_fix: the person's changes (reorder: {"lines":[{item_key, qty}]}; receipts: the fields they edited).
+-- p_result: what the app did for kinds it applies itself (receipts: {"exp_id": "..."}), kept for undo.
+create or replace function public.ok_decide(p_id bigint, p_ok boolean, p_fix jsonb default null, p_result jsonb default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare i public.ok_items; r int := public.role_rank(public.my_role()); ln jsonb; q int; po uuid; done jsonb := '[]'::jsonb; skipped int := 0; v uuid;
+begin
+  if not public.is_desk_member() or r < 2 then raise exception 'lead-only'; end if;
+  select * into i from public.ok_items where id = p_id for update;
+  if i.id is null then raise exception 'not-found'; end if;
+  if i.min_rank > r then raise exception 'manager-only'; end if;
+  if i.status <> 'waiting' then raise exception 'already-%', i.status; end if;
+  if p_result is not null and length(p_result::text) > 2000 then raise exception 'result-too-big'; end if;
+
+  if not p_ok then
+    update public.ok_items set status = 'no', decided_by = public.ok_me(), decided_at = now() where id = p_id returning * into i;
+    insert into public.ok_log (who, item_id, action, note) values (public.ok_me(), p_id, 'no', left(i.title, 300));
+    return to_jsonb(i);
+  end if;
+
+  if i.job = 'reorder' then
+    v := (i.payload ->> 'vendor_id')::uuid;
+    for ln in select x from jsonb_array_elements(coalesce(p_fix -> 'lines', i.payload -> 'lines')) x loop
+      q := coalesce((ln ->> 'qty')::int, 0);
+      if q < 1 then continue; end if;
+      if q > 99 then raise exception 'qty-too-big'; end if;
+      -- only titles that were in Claude's draft: a fix can change how many, never add something new
+      if not exists (select 1 from jsonb_array_elements(i.payload -> 'lines') o where o ->> 'item_key' = ln ->> 'item_key') then raise exception 'not-in-draft'; end if;
+      if not exists (select 1 from public.catalog_titles c where c.item_key = ln ->> 'item_key') then skipped := skipped + 1; continue; end if;
+      po := public.add_to_order(v, ln ->> 'item_key', q, 'Reorder draft, OK by ' || coalesce(public.my_name(), public.ok_me()));
+      done := done || jsonb_build_object('item_key', ln ->> 'item_key', 'qty', q);
+    end loop;
+    if jsonb_array_length(done) = 0 then raise exception 'nothing-to-add'; end if;
+    p_result := jsonb_build_object('po_id', po, 'lines', done, 'skipped', skipped);
+  end if;
+
+  update public.ok_items set status = 'ok', decided_by = public.ok_me(), decided_at = now(), result = p_result where id = p_id returning * into i;
+  insert into public.ok_log (who, item_id, action, note)
+    values (public.ok_me(), p_id, case when p_fix is null then 'ok' else 'fix' end, left(i.title, 300));
+  return to_jsonb(i);
+end $$;
+
+-- Take back an OK within 7 days. A reorder comes off its vendor's order while that order is still a draft; for the
+-- kinds the app applied (an expense) the app removes its entry first, then calls this. The item waits again.
+create or replace function public.ok_undo(p_id bigint) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare i public.ok_items; r int := public.role_rank(public.my_role()); ln jsonb; st text;
+begin
+  if not public.is_desk_member() or r < 2 then raise exception 'lead-only'; end if;
+  select * into i from public.ok_items where id = p_id for update;
+  if i.id is null then raise exception 'not-found'; end if;
+  if i.min_rank > r then raise exception 'manager-only'; end if;
+  if i.status <> 'ok' then raise exception 'not-ok'; end if;
+  if i.decided_at < now() - interval '7 days' then raise exception 'too-old'; end if;
+  if i.job = 'reorder' and i.result ? 'po_id' then
+    select status into st from public.purchase_orders where id = (i.result ->> 'po_id')::uuid for update;
+    if st is distinct from 'draft' then raise exception 'already-sent'; end if;
+    for ln in select x from jsonb_array_elements(i.result -> 'lines') x loop
+      -- the line may also hold copies someone added by hand: take off only what this OK added
+      delete from public.purchase_order_lines
+        where po_id = (i.result ->> 'po_id')::uuid and item_key = ln ->> 'item_key' and qty <= (ln ->> 'qty')::int;
+      update public.purchase_order_lines set qty = qty - (ln ->> 'qty')::int
+        where po_id = (i.result ->> 'po_id')::uuid and item_key = ln ->> 'item_key';
+    end loop;
+  end if;
+  update public.ok_items set status = 'waiting', decided_by = null, decided_at = null, result = null where id = p_id returning * into i;
+  insert into public.ok_log (who, item_id, action, note) values (public.ok_me(), p_id, 'undo', left(i.title, 300));
+  return to_jsonb(i);
+end $$;
+
+create or replace function public.ok_log_list() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('at', l.at, 'who', l.who, 'action', l.action, 'note', l.note, 'item_id', l.item_id) order by l.at desc, l.id desc), '[]'::jsonb)
+  from (select * from public.ok_log order by at desc, id desc limit 200) l
+  where public.role_rank(public.my_role()) >= 3 $$;
+
+-- Timer: free checks at 1:10 AM Central, then the nightly function (receipts, inside the cap) at 1:15 AM.
+-- The function reads the same key as the mailbox timer; with no Shopify connection yet, it does nothing.
+create or replace function public.ok_nightly_tick() returns void
+language plpgsql security definer set search_path = public as $$
+declare k text;
+begin
+  select cron_key into k from public.shopify_conn where id = 1;
+  if k is null or public.fn_url('') is null then return; end if;
+  perform net.http_post(
+    url := public.fn_url('claude-nightly'),
+    headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
+    body := '{"action":"nightly"}'::jsonb, timeout_milliseconds := 120000);
+end $$;
+revoke all on function public.ok_nightly_tick() from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.unschedule(jobid) from cron.job where jobname in ('ok-free-checks', 'claude-nightly');
+    perform cron.schedule('ok-free-checks', '10 7 * * *', 'select public.ok_run_jobs()');
+    perform cron.schedule('claude-nightly', '15 7 * * *', 'select public.ok_nightly_tick()');
+  end if;
+end $$;
+
+revoke all on function public.ok_me() from public, anon;
+revoke all on function public.ok_budget() from public, anon;
+revoke all on function public.ok_settings_get() from public, anon;
+revoke all on function public.ok_settings_set(jsonb) from public, anon;
+revoke all on function public.ok_spend_add(text, text, int, int, numeric) from public, anon, authenticated;
+revoke all on function public.ok_item_add(jsonb) from public, anon, authenticated;
+revoke all on function public.ok_note(text, text) from public, anon, authenticated;
+revoke all on function public.ok_job_arrivals() from public, anon, authenticated;
+revoke all on function public.ok_job_reorder() from public, anon, authenticated;
+revoke all on function public.ok_run_jobs() from public, anon, authenticated;
+revoke all on function public.ok_run_now() from public, anon;
+revoke all on function public.ok_list(boolean) from public, anon;
+revoke all on function public.ok_decide(bigint, boolean, jsonb, jsonb) from public, anon;
+revoke all on function public.ok_undo(bigint) from public, anon;
+revoke all on function public.ok_log_list() from public, anon;
+grant execute on function public.ok_me() to authenticated;
+grant execute on function public.ok_budget() to authenticated;
+grant execute on function public.ok_settings_get() to authenticated;
+grant execute on function public.ok_settings_set(jsonb) to authenticated;
+grant execute on function public.ok_run_now() to authenticated;
+grant execute on function public.ok_list(boolean) to authenticated;
+grant execute on function public.ok_decide(bigint, boolean, jsonb, jsonb) to authenticated;
+grant execute on function public.ok_undo(bigint) to authenticated;
+grant execute on function public.ok_log_list() to authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.ok_budget() to service_role;
+    grant execute on function public.ok_spend_add(text, text, int, int, numeric) to service_role;
+    grant execute on function public.ok_item_add(jsonb) to service_role;
+    grant execute on function public.ok_note(text, text) to service_role;
+    grant execute on function public.ok_run_jobs() to service_role;
+    grant select, update on public.ok_items to service_role;
+    grant select on public.ok_settings to service_role;
+    grant select, insert, update on public.ok_seen to service_role;
+  end if;
+end $$;
+
+select public.ok_budget() is not null as ok_list_ready;
 
 -- ######################################################################
 -- household.sql
@@ -5135,17 +6549,124 @@ end $$;
 --
 --   household : the owner's own money: bare-minimum costs, income, a partner's side, life events.
 --               OWNER ONLY: store managers and staff can never read or save it.
--- The app only shares this area once this file has run (it asks the database first); until then it stays on the
+--   bizplan, building, loanready : the Business plan, Your building and Get loan-ready answers (Dec 20, round 54:
+--               owners lost them on a new device). OWNER ONLY, like household.
+--   compare, checkup : back in the list (rentals.sql had dropped them, so they never left the device).
+-- The app only shares these areas once this file has run (it asks the database first); until then it stays on the
 -- owner's device. The read policy and save_doc already check these two lists, so nothing else changes.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 create or replace function public.owner_doc(k text) returns boolean language sql immutable as $$
-  select k in ('payroll','household') $$;
+  select k in ('payroll','duties','household','bizplan','building','loanready') $$;
 grant execute on function public.owner_doc(text) to authenticated;
 
 select public.owner_doc('household') as household_owner_only;
+
+-- ######################################################################
+-- social-hub.sql
+-- ######################################################################
+-- Social hub (app/socialhub.js, Dec 20 2026): the owner picks who runs the store's social media, so that person can use
+-- the hub on their own phone or the store tablet without being a manager.
+-- Run after social.sql: Supabase > SQL Editor > New query > paste > Run. Running it again is safe.
+--
+--   social_team : one row per store and sign-in email the owner added. on = may see the hub's live numbers and
+--                 comments; can_reply = may answer comments as the store. The owner and store managers can always see
+--                 the hub; nobody but the owner can change this list. The social-feed function reads it with the
+--                 server key. Tokens stay in social_accounts and never reach a phone.
+
+create table if not exists public.social_team (
+  site       text not null check (site ~ '^[a-z0-9_-]{1,30}$'),
+  email      text not null check (email = lower(email) and length(email) between 3 and 200),
+  active     boolean not null default true,
+  can_reply  boolean not null default false,
+  added_at   timestamptz not null default now(),
+  added_by   text not null default '',
+  primary key (site, email)
+);
+alter table public.social_team enable row level security;
+revoke all on public.social_team from public, anon, authenticated;
+
+-- The list, for the owner and store managers.
+create or replace function public.social_team_list(p_site text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('email', email, 'active', active, 'can_reply', can_reply, 'added_at', added_at) order by email), '[]'::jsonb)
+  from public.social_team
+  where site = p_site and public.is_desk_member() and public.role_rank(public.my_role()) >= 3 $$;
+
+-- Add, change or take someone off. Owner only. p_on = false removes the row.
+create or replace function public.social_team_set(p_site text, p_email text, p_on boolean, p_can_reply boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_desk_member() or public.my_role() is distinct from 'owner' then raise exception 'owner-only'; end if;
+  if coalesce(p_site,'') !~ '^[a-z0-9_-]{1,30}$' then raise exception 'bad-site'; end if;
+  if not coalesce(p_on, false) then
+    delete from public.social_team where site = p_site and email = lower(trim(p_email));
+  else
+    insert into public.social_team (site, email, active, can_reply, added_by)
+    values (p_site, lower(trim(p_email)), true, coalesce(p_can_reply, false), lower(coalesce(auth.jwt() ->> 'email','')))
+    on conflict (site, email) do update set active = true, can_reply = excluded.can_reply;
+  end if;
+end $$;
+
+revoke all on function public.social_team_list(text), public.social_team_set(text, text, boolean, boolean) from public, anon;
+grant execute on function public.social_team_list(text), public.social_team_set(text, text, boolean, boolean) to authenticated;
+
+-- ---------- the store website (app/website.js, Dec 20 2026) ----------
+-- can_site: the owner lets this person change the website's home page (section order, hidden sections, top notice).
+alter table public.social_team add column if not exists can_site boolean not null default false;
+
+create or replace function public.social_team_list(p_site text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('email', email, 'active', active, 'can_reply', can_reply, 'can_site', can_site, 'added_at', added_at) order by email), '[]'::jsonb)
+  from public.social_team
+  where site = p_site and public.is_desk_member() and public.role_rank(public.my_role()) >= 3 $$;
+
+create or replace function public.social_team_site(p_site text, p_email text, p_can_site boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_desk_member() or public.my_role() is distinct from 'owner' then raise exception 'owner-only'; end if;
+  update public.social_team set can_site = coalesce(p_can_site, false) where site = p_site and email = lower(trim(p_email));
+end $$;
+
+-- Where the website lives (a GitHub repository served by GitHub Pages) and the token that may save site.json.
+-- Nobody reads this table from the web; only the site-publish function (server key) reads the token.
+create table if not exists public.site_settings (
+  site       text primary key check (site ~ '^[a-z0-9_-]{1,30}$'),
+  repo       text not null check (repo ~ '^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$'),
+  branch     text not null default 'main' check (branch ~ '^[A-Za-z0-9_./-]{1,100}$'),
+  token      text not null check (length(token) between 20 and 400),
+  saved_at   timestamptz not null default now(),
+  saved_by   text not null default ''
+);
+alter table public.site_settings enable row level security;
+revoke all on public.site_settings from public, anon, authenticated;
+
+-- Is publishing set up (never the token)? Owner and store managers.
+create or replace function public.site_settings_get(p_site text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('repo', repo, 'branch', branch, 'saved_at', saved_at)
+  from public.site_settings where site = p_site and public.is_desk_member() and public.role_rank(public.my_role()) >= 3 $$;
+
+-- Save or take out. Owner only. A null token keeps the saved one; an empty repo removes the row.
+create or replace function public.site_settings_save(p_site text, p_repo text, p_branch text, p_token text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_desk_member() or public.my_role() is distinct from 'owner' then raise exception 'owner-only'; end if;
+  if coalesce(trim(p_repo), '') = '' then delete from public.site_settings where site = p_site; return; end if;
+  if p_token is null then
+    update public.site_settings set repo = trim(p_repo), branch = coalesce(nullif(trim(p_branch), ''), 'main') where site = p_site;
+    if not found then raise exception 'paste the GitHub token to connect'; end if;
+  else
+    insert into public.site_settings (site, repo, branch, token, saved_by)
+    values (p_site, trim(p_repo), coalesce(nullif(trim(p_branch), ''), 'main'), trim(p_token), lower(coalesce(auth.jwt() ->> 'email','')))
+    on conflict (site) do update set repo = excluded.repo, branch = excluded.branch, token = excluded.token, saved_at = now(), saved_by = excluded.saved_by;
+  end if;
+end $$;
+
+revoke all on function public.social_team_site(text, text, boolean), public.site_settings_get(text), public.site_settings_save(text, text, text, text) from public, anon;
+grant execute on function public.social_team_site(text, text, boolean), public.site_settings_get(text), public.site_settings_save(text, text, text, text) to authenticated;
 
 commit;
