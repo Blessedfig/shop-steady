@@ -214,8 +214,9 @@ const ok = (c, m) => {
       .innerText()
       .catch(() => '');
     // the demo owner still has the quick start on Today, which comes before the list: check the list itself
-    const top = await page.evaluate(() => (SSAreas.needsList()[0] || {}).t || '');
-    ok(/Payday today/.test(tier === 'owner' ? top : first), 'payday leads Today for the ' + tier);
+    // the owner's tax-due line (money-w3) may sit beside it at the top: payday is in the first two
+    const top = await page.evaluate(() => SSAreas.needsList().slice(0, 2).map(x => x.t).join(' | '));
+    ok(/Payday today/.test(tier === 'owner' ? top : first), 'payday is at the top of Today for the ' + tier);
   }
   await go('#/home', 'staff');
   ok(!/Payday today/.test(await text()), 'staff do not see payday');
