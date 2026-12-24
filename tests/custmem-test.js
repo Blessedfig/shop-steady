@@ -141,6 +141,19 @@ ok(
   'Contact preference words',
 );
 
+// Dec 18: a VIP's order that has waited 3+ days is on the owner's list; others' are not
+{
+  const old = new Date(Date.now() - 4 * 864e5).toISOString().slice(0, 10);
+  J.orders = [{ id: 'o1', at: old, item: 'Siege of Terra VII', status: 'To order' }];
+  P.orders = [{ id: 'o2', at: old, item: 'Other', status: 'Ordered' }];
+  ok(C.vipWaiting().length === 0, 'No VIP, no VIP alarm');
+  C.card(J.id).vip = true;
+  ok(C.vipWaiting().length === 1 && C.vipWaiting()[0].c === J, "A VIP's order waiting 3+ days is flagged");
+  C.card(J.id).vip = false;
+  J.orders = [];
+  P.orders = [];
+}
+
 // ---------- B ----------
 (async () => {
   let chromium;

@@ -120,7 +120,7 @@ try {
     await page.getByText('4. Tell them').waitFor({ timeout: 5000 });
     const secs = (Date.now() - t0) / 1000;
     const t = await page.locator('main').innerText();
-    ok(/It's \$20\.00 new, and we can have it here by about Dec/.test(t), 'screen: price and date to say, with no typing of prices');
+    ok(/It's \$20\.00 new, and we can have it here by about [A-Z][a-z]{2}/.test(t), 'screen: price and date to say, with no typing of prices');
     ok(/Faire \(HarperCollins shop\)/.test(t) && /margin 50%/.test(t), 'screen: the Faire HarperCollins route at 50%');
     ok(secs < 5, 'screen: from Find it to the words to say in ' + secs.toFixed(1) + ' s (two taps: Find it, This one)');
     await page.getByRole('button', { name: /Make a pay link/ }).click();

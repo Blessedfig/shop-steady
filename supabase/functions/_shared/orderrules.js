@@ -327,12 +327,24 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
     ss: ['ssd', 'faire', 'amazon'],
     scholastic: ['scholastic', 'faire', 'amazon'],
     harper: ['faire', 'amazon', 'ebay'],
-    macmillan: ['amazon'],
+    macmillan: ['faire', 'amazon'], // Macmillan's Faire shop until the direct account is signed (Dec 6 2026)
     sourcebooks: ['amazon'],
     other: ['bookazine', 'amazon', 'ebay'],
   };
   // How Faire ships, per publisher (real Faire orders, Nov 2026): Harper and stalled S&S took about 2 weeks.
   const FAIRE_LEAD = { harper: 14, viz: 14, ss: 14, scholastic: 10, yen: 7, hachette: 7 };
+  // Each publisher's Faire shop: wholesale as a share off list, and the brand's order minimum (Faire search, Dec 11
+  // 2026: In the Devil Wind $10 of $20 MSRP, HarperCollins $200 min; S&S, Hachette, Scholastic $150; Macmillan $100).
+  // A one-book customer order rides along with the next order from that shop unless the owner fills it up now.
+  const FAIRE_SHOP = {
+    harper: { off: 0.5, min: 200, shop: 'HarperCollins' },
+    viz: { off: 0.5, min: 150, shop: 'Simon & Schuster' },
+    ss: { off: 0.5, min: 150, shop: 'Simon & Schuster' },
+    yen: { off: 0.5, min: 150, shop: 'Hachette Book Group' },
+    hachette: { off: 0.5, min: 150, shop: 'Hachette Book Group' },
+    scholastic: { off: 0.5, min: 150, shop: 'Scholastic' },
+    macmillan: { off: 0.5, min: 100, shop: 'Macmillan Publishers' },
+  };
   // Never: Ingram (store rule), and remainder/overstock sellers (customer orders are new copies only).
   const BLOCK = [
     [/ingram/i, "The store doesn't buy from Ingram."],
@@ -421,6 +433,16 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
       F = SA && SA.facts && SA.facts.ready() ? SA.facts : null;
     return F ? +F.get('money.margin_target') || 0.5 : (set && set.target) || 0.5;
   };
+  // A lower target for game books (Warhammer, D&D and the like) when the owner sets one: tabletop books carry thinner trade
+  // discounts, and a store may take 40% there to keep its players (Christian, Dec 6 2026). Plain matching on the publisher,
+  // imprint or title; empty setting = one target for everything.
+  const GAME_RE =
+    /black library|games workshop|warhammer|horus heresy|siege of terra|wizards of the coast|dungeons (&|and) dragons|\bd&d\b|paizo|pathfinder|catalyst game|critical role/i;
+  const isGameBook = x => GAME_RE.test([x && x.pub, x && x.title, x && x.ask, x && x.author].filter(Boolean).join(' '));
+  const targetFor = (x, set) => {
+    const g = set && +set.gameTarget;
+    return g > 0 && g < 0.9 && isGameBook(x) ? g : targetOf(set);
+  };
   const priceFor = (cost, target) => Math.ceil((cost / (1 - target)) * 100 - 1e-6) / 100;
   function costOf(line, set) {
     if (line.costTyped != null && line.costTyped !== '') return { cost: +line.costTyped, src: 'typed' };
@@ -432,7 +454,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
     return { cost: null, src: '' };
   }
   function marginOf(line, set) {
-    const target = targetOf(set),
+    const target = targetFor(line, set),
       k = costOf(line, set),
       price = +line.price || +line.list || 0;
     if (k.cost == null || !price)
@@ -565,7 +587,43 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
     const s = String(text || '');
     const sheet = /^[^\n]*(isbn|title|pick)[^\n]*[,\t]/i.test(s) ? fromSheet(s) : null;
     if (sheet && sheet.length) return sheet;
-    return s.split(/\n|;/).map(parseLine).filter(Boolean);
+    return s.split(/\n|;/).flatMap(expandSeries).map(parseLine).filter(Boolean);
+  }
+  // "Siege of Terra 1-4, 7" or "Ajin vol 1, 3, 4 (has 2)" is one line per volume, so each gets its own edition, stock check
+  // and vendor (Dec 18 2026 counter lesson: "I have 5, 6 and 8, I want 7 and the 4 before it"). A single number ("Dog Man 15",
+  // "Fahrenheit 451") stays one book. Volumes they already have, in "(has ...)" or "(have ...)", are left out.
+  function expandSeries(line) {
+    const raw = String(line || '');
+    if (/97[89][\d-]{10}/.test(raw)) return [raw];
+    const hasM = /\(\s*(?:has|have|owns?|already has)\s+([\d,\s&and-]+)\)/i.exec(raw);
+    const t = raw.replace(/\(\s*(?:has|have|owns?|already has)\s+[\d,\s&and-]+\)/i, '').trim();
+    const NUM = '\\d{1,3}(?:\\s*(?:-|–|to)\\s*\\d{1,3})?';
+    const m = new RegExp(
+      '^(.*?[A-Za-z][^\\d]*?)\\s+(?:vols?\\.?\\s*|volumes?\\s*|v\\.?\\s*|#\\s*)?(' +
+        NUM +
+        '(?:\\s*(?:,|&|and)\\s*' +
+        NUM +
+        ')*)\\s*$',
+      'i',
+    ).exec(t);
+    if (!m || !/[,&]|\band\b|-|–|\bto\b/i.test(m[2])) return [raw];
+    const nums = list => {
+      const out = [];
+      String(list)
+        .split(/\s*(?:,|&|\band\b)\s*/i)
+        .forEach(part => {
+          const r = /^(\d{1,3})\s*(?:-|–|to)\s*(\d{1,3})$/i.exec(part.trim());
+          if (r) {
+            for (let i = +r[1]; i <= +r[2] && out.length < 40; i++) out.push(i);
+          } else if (/^\d{1,3}$/.test(part.trim())) out.push(+part.trim());
+        });
+      return out;
+    };
+    const want = nums(m[2]),
+      have = hasM ? nums(hasM[1]) : [];
+    if (want.length < 2 || want.length > 30) return [raw];
+    const lead = m[1].replace(/[\s,:-]+$/, '');
+    return [...new Set(want)].filter(n => !have.includes(n)).map(n => lead + ' vol ' + n);
   }
   // Same book twice (two kids want To All the Boys) is one order line with both copies.
   function sheets(lines, set) {
@@ -641,11 +699,26 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
       });
     return { cost: r2(cost), sales: r2(sales), margin: sales ? (sales - cost) / sales : null, unknown };
   }
+  // A line that names no book yet ("two more", "dad book", "something for my niece"). Dec 19 2026 counter lesson: a paid
+  // list ended with "two more + dad book" that nobody pinned down before the customer left, so it could not be ordered.
+  const VAGUE_RE =
+    /^(?:and\s+|plus\s+|\+\s*)?(?:(?:one|two|three|four|five|a few|a couple|couple|some|\d+)\s+more(?:\s+(?:books?|copies|of\s+(?:those|these|them)|for\b.*))?$|another\s+(?:one|book)$|(?:and\s+)?(?:the\s+|one\s+)?(?:other|third|last|next)\s+one\b|(?:something|anything)(?:\s+(?:for|like|about|else|similar)\b.*)?$|(?:a\s+)?(?:book|gift|present)\s+for\b|(?:a\s+|the\s+)?(?:dad|mom|grandpa|grandma|kid|kids|son|daughter|wife|husband|niece|nephew)(?:'s)?\s+(?:book|gift|one)\b|tbd\b|\?+$)/i;
+  function isVague(l) {
+    if (!l || l.isbn) return false;
+    const t = String(l.ask || l.title || '').trim();
+    return !t || VAGUE_RE.test(t);
+  }
   // What has to be true before the owner can place a vendor's order.
   function problems(l, set) {
     const out = [],
       c = chan(set, l.ch),
       mg = marginOf(l, set);
+    if (isVague(l))
+      out.push(
+        '"' +
+          (l.ask || l.title || l.raw || '') +
+          '" is not a book yet: ask the customer which title before they leave.',
+      );
     if (blocked(c.t)) out.push(blocked(c.t));
     else if (!c.open)
       out.push(
@@ -787,9 +860,13 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
     costOf,
     marginOf,
     priceFor,
+    targetFor,
+    isGameBook,
     arrival,
     parseList,
     parseLine,
+    expandSeries,
+    isVague,
     fromSheet,
     sheets,
     totals,
@@ -798,6 +875,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
     GROUPS,
     CHANNELS,
     ROUTES,
+    FAIRE_SHOP,
     addDays,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -2675,9 +2753,31 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
         A.route();
       }
     });
+    const gIn = h('input', {
+      type: 'number',
+      min: '0',
+      max: '90',
+      step: '1',
+      value: st.gameTarget ? String(Math.round(st.gameTarget * 100)) : '',
+      placeholder: 'same',
+      style: 'max-width:6rem',
+      'aria-label': 'Margin target for game books',
+    });
+    gIn.addEventListener('change', () => {
+      const v = String(gIn.value).trim();
+      st.gameTarget = v === '' ? null : Math.min(0.9, Math.max(0, (+v || 0) / 100));
+      A.save();
+      A.route();
+    });
     box.append(
       h('label', { class: 'f' }, 'Margin target for customer orders (%)', tIn),
       A.facts ? A.facts.usedLine('money.margin_target', 'listorder') : '',
+      h(
+        'label',
+        { class: 'f' },
+        'Game books (Warhammer, D&D, Pathfinder) can go lower (%), or leave empty for the same target',
+        gIn,
+      ),
     );
     box.append(
       h(
@@ -2981,7 +3081,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
   // Each option: {id, t, cost, src, margin, ok (meets target), at (arrives), fit (ok/tight/late), open, why, min, note}
   function options(inp) {
     const set = inp.set || { target: 0.5, channels: {} },
-      target = set.target || 0.5,
+      target = LO.targetFor ? LO.targetFor(inp, set) : set.target || 0.5,
       list = +inp.list || 0,
       typed = inp.typed || {};
     const g = LO.groupOf(inp.isbn, inp.pub).g,
@@ -3022,8 +3122,14 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     const route = (set.routes && set.routes[g]) || LO.ROUTES[g] || LO.ROUTES.other;
     route.forEach(id => {
       if (id === 'amazon' || id === 'ebay' || id === 'abebooks') return; // added below, with their own rules
-      const c = LO.chan(set, id);
-      if (LO.blocked(c.t)) return;
+      const c0 = LO.chan(set, id);
+      if (LO.blocked(c0.t)) return;
+      // Faire: that publisher's own Faire shop (discount and order minimum differ by shop), unless the owner set Faire's.
+      const fs = id === 'faire' && LO.FAIRE_SHOP ? LO.FAIRE_SHOP[g] : null,
+        ownOff = ((set.channels || {}).faire || {}).off != null;
+      const c = fs
+        ? Object.assign({}, c0, { off: ownOff ? c0.off : fs.off, min: fs.min, t: 'Faire (' + fs.shop + ' shop)' })
+        : c0;
       const cost =
         typed[id] != null ? typed[id] : c.off != null && list ? Math.round(list * (1 - c.off) * 100) / 100 : null;
       mk(
@@ -3032,7 +3138,18 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
         cost,
         typed[id] != null ? 'typed' : c.off != null ? Math.round(c.off * 100) + '% off list' : '',
         LO.leadFor(set, id, g),
-        { open: !!c.open, why: c.open ? '' : c.why || 'account not open', min: +c.min || 0, note: c.note || '' },
+        {
+          open: !!c.open,
+          why: c.open ? '' : c.why || 'account not open',
+          min: +c.min || 0,
+          note: fs
+            ? 'One book rides along with the next ' +
+              fs.shop +
+              ' order on Faire ($' +
+              fs.min +
+              ' minimum), unless you fill the order now.'
+            : c.note || '',
+        },
       );
     });
     if (press) {
@@ -3091,7 +3208,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
           typeIt: typed['u_' + id] == null,
           cond: typed['u_' + id + 'Cond'] || '',
           site: u.site(inp.isbn || inp.title || ''),
-          note: u.note,
+          note:
+            u.note + ' Often the only copy: buy it the day they pay (a basket or saved-for-later does not hold it).',
         });
       });
     return out;
@@ -3781,6 +3899,60 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     return !x || x[2] === '' ? '' : LO.addDays(today, x[2]);
   };
 
+  // ---------- "heard as": the store's own nicknames and misheard titles (Dec 18 2026 counter lesson) ----------
+  // A customer says "Kirby" and means Kiki's Delivery Service; "the Warped and the Wicked" is The Infinite and the Divine.
+  // Every time an ask is saved with a book that doesn't share the ask's words, the pair is kept, so the next person who hears
+  // it gets "Heard this before: ..." No AI, no guessing beyond the store's own past orders. list: [{heard, title, isbn, n}]
+  const hw = t =>
+    String(t || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9 ]/g, ' ')
+      .split(/\s+/)
+      .filter(
+        w =>
+          w.length > 1 &&
+          !/^(the|a|an|of|and|book|books|she|he|they|wants|want|needs|for|by|one|that|this|it)$/.test(w),
+      );
+  function learnHeard(list, ask, title, isbn) {
+    const a = hw(ask),
+      t = hw(title);
+    if (!a.length || !t.length || a.length > 8) return list;
+    const shared = a.filter(w => t.includes(w)).length;
+    if (shared >= Math.min(2, t.length) && shared / a.length >= 0.5) return list; // they said the title: nothing to learn
+    const key = a.join(' '),
+      have = list.find(x => x.heard === key);
+    if (have) {
+      have.title = title;
+      have.isbn = isbn || have.isbn;
+      have.n = (have.n || 1) + 1;
+    } else list.unshift({ heard: key, title, isbn: isbn || '', n: 1 });
+    if (list.length > 300) list.length = 300;
+    return list;
+  }
+  function heardAs(list, ask) {
+    const a = hw(ask);
+    if (!a.length) return null;
+    let best = null,
+      bestScore = 0;
+    (list || []).forEach(x => {
+      const k = x.heard.split(' '),
+        hit = k.filter(w => a.includes(w)).length;
+      const score =
+        hit === k.length && hit === a.length
+          ? 2
+          : hit >= 2 && hit / Math.max(k.length, a.length) >= 0.6
+            ? hit / Math.max(k.length, a.length)
+            : 0;
+      if (score > bestScore) {
+        bestScore = score;
+        best = x;
+      }
+    });
+    return best;
+  }
+
   const api = {
     STAGES,
     stageOf,
@@ -3817,6 +3989,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     declineStats,
     needDate,
     NEED,
+    learnHeard,
+    heardAs,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window === 'undefined') return;
@@ -3833,6 +4007,40 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
   const pct = m => (m == null ? '?' : Math.round(m * 100) + '%');
   const newMode = () => !A.helpLevel || A.helpLevel() !== 'expert';
   const hint = t => (newMode() ? h('p', { class: 'small muted' }, t) : '');
+  // "Heard this before": the store's own past nicknames for a book (learned when an ask was saved as a different title).
+  const heardLine = (d, ta, redraw) => {
+    const box = h('p', { class: 'small', 'aria-live': 'polite' });
+    const fill = () => {
+      box.textContent = '';
+      const m = d.ask && !d.isbn ? heardAs((S().wants || {}).heard, d.ask) : null;
+      if (!m) return;
+      box.append(
+        'Heard this before: last time "' + d.ask.trim() + '" meant ',
+        h('b', null, m.title),
+        '. ',
+        h(
+          'button',
+          {
+            class: 'linkbtn small',
+            type: 'button',
+            onclick: () => {
+              d.ask = m.isbn ? m.title + ' ' + m.isbn : m.title;
+              ta.value = d.ask;
+              redraw();
+            },
+          },
+          'Use that',
+        ),
+        ' (check with the customer first)',
+      );
+    };
+    ta.addEventListener('input', () => {
+      clearTimeout(box._t);
+      box._t = setTimeout(fill, 250);
+    });
+    fill();
+    return box;
+  };
   const W = () => {
     const s = S();
     if (!s.wants || !Array.isArray(s.wants.list)) s.wants = { list: [] };
@@ -4232,7 +4440,53 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       if (!d.ask) return toast('Type or paste what they asked for');
       const p = parseAsk(d.ask);
       d.parsed = p;
+      if (!d.slow)
+        Object.assign(d, {
+          isbn: '',
+          list: 0,
+          shelf: null,
+          typed: {},
+          choice: null,
+          price: null,
+          pay: null,
+          quick: null,
+        });
+      if (p.isbn && !window.SSBookLookup) {
+        d.isbn = p.isbn;
+        d.cands = null;
+        await fill(d);
+        return redraw();
+      }
+      status.textContent = 'Looking it up…';
+      // Fast lookup first (app/booklookup.js, Dec 11 2026): our catalog + Google Books + Open Library at once, newest
+      // first for "book 18" / "the newest one" asks. One clear answer goes straight to prices; "Not it?" opens the full
+      // edition search below.
+      const BL = window.SSBookLookup;
+      if (BL && !d.slow) {
+        const t0 = Date.now();
+        const mine0 = A.demo ? {} : await storeHits(p.title || d.ask);
+        const extra = Object.entries(mine0).map(([i, m]) => ({
+          isbn: i,
+          title: m.title,
+          pub: m.pub,
+          list: m.price,
+          fmt: m.fmt || '',
+          date: m.year ? String(m.year) : '',
+        }));
+        const r = await BL.find(d.ask, extra);
+        d.mine = mine0;
+        d.quick = r;
+        d.quickMs = Date.now() - t0;
+        status.textContent = '';
+        if (r.items.length) {
+          d.cands = null;
+          d.scrollTo = 'wb-quick';
+          return redraw();
+        }
+      }
+      d.quick = null;
       if (p.isbn) {
+        // A scanned or typed ISBN the lists don't know yet: go straight to the ways to get it (type the list price).
         d.isbn = p.isbn;
         d.cands = null;
         await fill(d);
@@ -4325,6 +4579,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
           A.scanner ? A.scanner.camButton(scanAdd, cam, { camText: 'Scan the barcode' }) : null,
         ),
         cam,
+        heardLine(d, ta, redraw),
         (() => {
           // council r94: say what this customer already has while typing, before anything is saved
           const g = h('div', { class: 'grid g2' }, name, contact);
@@ -4337,12 +4592,108 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       ),
     );
     // 3. which book, then which edition
+    if (d.quick && d.quick.items.length && !d.isbn) v.append(quickCard(d, redraw, find));
     if (d.cands && !d.isbn) v.append(pickCard(d, redraw, status));
     if (d.isbn) v.append(compareCard(d, redraw));
-    [placeCard(), queueCard()].filter(Boolean).forEach(c => v.append(c));
+    [placeCard(), queueCard(), paidCard()].filter(Boolean).forEach(c => v.append(c));
+    checkPaid(false);
     const dc = declinesCard();
     if (dc) v.append(dc);
     if (S().tier === 'owner') v.append(permsCard());
+    // Bring the answer into view (Dec 11: on a phone it landed below the fold and looked like nothing happened).
+    if (d.scrollTo) {
+      const id = d.scrollTo;
+      d.scrollTo = null;
+      setTimeout(() => {
+        const el = document.getElementById(id);
+        if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }, 60);
+    }
+  }
+  // The fast lookup's answer: the likely book big, a few others small, and "Not it?" for the full edition search.
+  function quickCard(d, redraw, findAll) {
+    const r = d.quick,
+      BL = window.SSBookLookup;
+    const box = h('div', { class: 'card grid', id: 'wb-quick' }, h('h2', null, '3. Is this the one?'));
+    if (r.say)
+      box.append(h('p', { class: 'wb-say', style: 'font-size:1.1rem' }, h('b', null, 'Ask them: '), '“' + r.say + '”'));
+    if (r.note) box.append(hint(r.note));
+    const take = x => {
+      d.isbn = x.isbn;
+      d.title = x.title;
+      d.author = x.author || '';
+      d.pub = x.pub || '';
+      d.fmt = x.fmt || '';
+      d.cover = x.cover || '';
+      d.out = x.day || '';
+      d.soon = !!x.soon;
+      if (x.list) d.list = +x.list;
+      const m = d.mine && d.mine[x.isbn];
+      if (m && m.onhand > 0) d.shelf = m.onhand;
+      d.scrollTo = 'wb-tell'; // the price and the words, not the vendor list, are what they need next
+      fill(d).then(redraw);
+    };
+    r.items.forEach((x, n) => {
+      const top = x === r.top;
+      const img = x.cover
+        ? h('img', { class: 'wb-cover', src: x.cover, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })
+        : null;
+      const mine = d.mine && d.mine[x.isbn];
+      box.append(
+        h(
+          'div',
+          { class: 'item' + (top ? ' wb-top' : ''), style: top ? '' : 'opacity:.92' },
+          img,
+          h(
+            'div',
+            null,
+            h('b', null, x.title),
+            x.author ? ', ' + x.author : '',
+            h(
+              'div',
+              { class: 'small muted' },
+              [
+                x.pub,
+                x.fmt,
+                x.day ? (x.soon ? 'comes out ' : 'out ') + BL.fmt(x.day) : '',
+                x.list ? 'list ' + money(x.list) : '',
+                mine && mine.onhand > 0 ? '📚 ' + mine.onhand + ' on our shelf' : '',
+              ]
+                .filter(Boolean)
+                .join(' · '),
+            ),
+            top && r.series ? h('span', { class: 'chip' }, x.soon ? 'Next one (preorder)' : 'Newest') : null,
+          ),
+          h(
+            'button',
+            { class: 'btn' + (top ? '' : ' quiet sm'), type: 'button', onclick: () => take(x) },
+            top ? 'This one' : 'This',
+          ),
+        ),
+      );
+      if (n === 0 && r.items.length > 1) box.append(h('p', { class: 'small muted' }, 'Or one of these:'));
+    });
+    box.append(
+      h(
+        'p',
+        { class: 'small' },
+        h(
+          'button',
+          {
+            class: 'linkbtn',
+            type: 'button',
+            onclick: () => {
+              d.slow = true;
+              d.quick = null;
+              findAll().then(() => (d.slow = false));
+            },
+          },
+          'Not it? Search every edition',
+        ),
+        d.quickMs ? h('span', { class: 'muted' }, ' · looked up in ' + (d.quickMs / 1000).toFixed(1) + ' s') : null,
+      ),
+    );
+    return box;
   }
   async function openWork(d, w, status) {
     d.work = w;
@@ -4695,6 +5046,24 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
         'Give a trusted person a limit. Inside it they order themselves; anything over it comes to you with the reason. Use their name exactly as it shows when they sign in.',
       ),
     );
+    // Paid by pay link -> on the order list by itself (on unless the owner turns it off).
+    const auto = h('input', { type: 'checkbox', checked: autoOn() });
+    auto.addEventListener('change', () => {
+      const s = S();
+      s.listorders = s.listorders || {};
+      const m = (s.listorders[s.site] = s.listorders[s.site] || { lists: [], set: { target: 0.5, channels: {} } });
+      m.set = m.set || { target: 0.5, channels: {} };
+      m.set.autoPaid = auto.checked;
+      A.save();
+    });
+    box.append(
+      h(
+        'label',
+        { class: 'checkrow' },
+        auto,
+        'When a customer pays a pay link, put the book on the order list by itself (no OK needed: they already paid)',
+      ),
+    );
     const vend = ['prh', 'faire', 'amazon', 'direct', 'ebay', 'abebooks', 'thriftbooks', 'biblio', 'alibris'];
     buyers().forEach(b => {
       const num = (k, lbl) => {
@@ -5033,7 +5402,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       card.append(
         h(
           'div',
-          { class: 'card soft' },
+          { class: 'card soft', id: 'wb-tell' },
           h('h3', null, '4. Tell them'),
           h(
             'div',
@@ -5044,7 +5413,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
           price
             ? h('p', { style: 'font-size:1.15rem' }, '“' + quoteText(choice, price, A.fmtDate) + '”')
             : hint('Add the list price to get the words to say.'),
-          price && A.depositFor ? depositBox(d, price, choice) : null,
+          price ? payBox(d, choice, price, redraw) : null,
+          price && A.depositFor && !(d.pay && d.pay.url) ? depositBox(d, price, choice) : null,
           r.fastest && r.fastest !== choice
             ? h(
                 'p',
@@ -5135,6 +5505,160 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
         );
     }
     return card;
+  }
+  // Pay link (Dec 11 2026, Christian: "order it for him with a payment receipt he needs to fill"): a Shopify checkout
+  // link for this one book at the quoted price, picked up at the store, made in one tap and sent by text or email.
+  // The customer pays on their phone; Shopify adds the tax. Shopify not connected (or not allowed yet): the same thing by
+  // hand in Shopify, step by step.
+  function payBox(d, o, price, redraw) {
+    const p = d.pay || null;
+    const when = o && o.at ? A.fmtDate(o.at) : '';
+    const msg = url =>
+      'Hi' +
+      (d.name ? ' ' + String(d.name).split(' ')[0] : '') +
+      '! ' +
+      (d.title || 'Your book') +
+      ' is ' +
+      money(price) +
+      ' + tax' +
+      (when ? ', here about ' + when : '') +
+      '. ' +
+      (url ? "Pay here and we'll order it: " + url : 'Want me to order it?') +
+      ' (' +
+      A.site().name +
+      ')';
+    const box = h('div', { class: 'card soft', role: 'group', 'aria-label': 'Pay link' });
+    box.append(h('h3', null, '💳 Pay link (optional)'));
+    if (!p) {
+      box.append(
+        hint(
+          "For a customer who isn't at the counter: they pay on their phone, then you order. At the counter, ring it up instead.",
+        ),
+        h(
+          'button',
+          {
+            class: 'btn',
+            type: 'button',
+            onclick: async e => {
+              e.target.disabled = true;
+              d.pay = await makePayLink(d, price, when);
+              redraw();
+            },
+          },
+          'Make a pay link for ' + money(price) + ' + tax',
+        ),
+      );
+      return box;
+    }
+    if (p.url) {
+      const text = msg(p.url);
+      const phone = String(d.contact || '').replace(/[^0-9+]/g, '');
+      const email = /@/.test(d.contact || '') ? d.contact.trim() : '';
+      box.append(
+        h(
+          'p',
+          { class: 'small' },
+          h('b', null, p.demo ? 'Sample link (demo): ' : 'Ready' + (p.name ? ' (Shopify ' + p.name + ')' : '') + ': '),
+          h('a', { href: p.url, target: '_blank', rel: 'noopener' }, p.url),
+        ),
+        h('p', { class: 'small muted' }, '“' + text + '”'),
+        h(
+          'div',
+          { class: 'row' },
+          h(
+            'button',
+            {
+              class: 'btn',
+              type: 'button',
+              onclick: () => {
+                (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
+                  .then(() => toast('Copied. Paste it in a text or message.'))
+                  .catch(() => toast('Press and hold the words above to copy them.'));
+              },
+            },
+            'Copy message',
+          ),
+          phone.length >= 10
+            ? h('a', { class: 'btn quiet', href: 'sms:' + phone + '?&body=' + encodeURIComponent(text) }, 'Text it')
+            : null,
+          email
+            ? h(
+                'a',
+                {
+                  class: 'btn quiet',
+                  href:
+                    'mailto:' +
+                    email +
+                    '?subject=' +
+                    encodeURIComponent('Your book: ' + (d.title || '')) +
+                    '&body=' +
+                    encodeURIComponent(text),
+                },
+                'Email it',
+              )
+            : null,
+        ),
+        hint(
+          'Now tap "They want it" below so the request is saved. Once they pay, it goes on the order list by itself.',
+        ),
+      );
+      return box;
+    }
+    // No link: say why, and the steps to make it in Shopify by hand (about a minute).
+    box.append(
+      h('p', { class: 'small' }, h('b', null, 'No link from here: '), p.why || "Shopify isn't connected."),
+      h(
+        'ol',
+        { class: 'small' },
+        h('li', null, 'Shopify admin > Orders > Drafts > Create order.'),
+        h(
+          'li',
+          null,
+          'Custom item: "' + (d.title || 'the book') + '", price ' + (+price).toFixed(2) + ', taxable. Add item.',
+        ),
+        h('li', null, 'Save. Then Share > Copy link.'),
+        h('li', null, 'Paste it in a text to them with the price and the date.'),
+      ),
+      h('p', { class: 'small muted' }, '“' + msg('') + '”'),
+    );
+    return box;
+  }
+  async function makePayLink(d, price, when) {
+    if (A.demo)
+      return {
+        url: 'https://shop.example/invoices/demo-' + String(d.isbn || '').slice(-6),
+        name: '#D-demo',
+        demo: true,
+      };
+    if (!A.sb) return { why: 'Not signed in to the store.' };
+    try {
+      const { data, error } = await A.sb.functions.invoke('shopify-sync', {
+        body: {
+          action: 'paylink',
+          title: d.title || d.isbn,
+          author: d.author || '',
+          isbn: d.isbn || '',
+          price,
+          note:
+            'Special order' +
+            (d.name ? ' for ' + d.name : '') +
+            (d.contact ? ' (' + d.contact + ')' : '') +
+            (when ? ', due about ' + when : ''),
+        },
+      });
+      if (data && data.url) return { url: data.url, name: data.name, id: data.id || '' };
+      const code = (data && data.error) || (error && error.context && error.context.status) || '';
+      return {
+        why:
+          code === 'scope'
+            ? 'Shopify needs one more permission for pay links. The owner taps Connect again once in Settings > Shopify.'
+            : code === 'not-connected'
+              ? "Shopify isn't connected to the app yet."
+              : (data && data.hint) || "Shopify didn't answer.",
+      };
+    } catch (e) {
+      return { why: "Shopify didn't answer (" + (e.message || e) + ').' };
+    }
   }
   // The deposit, by the store's rule (people.js depositFor): what to take, and a box for what was taken. Ringing it up
   // happens on the register like any sale; this only records it on the order.
@@ -5237,6 +5761,10 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     (+x.paid > 0 ? money(+x.paid) + ' taken' : 'none') +
     '.';
   function save(d, o, opts, status) {
+    // Dec 23 2026 counter lesson: a book was OK'd to order with no name on it, and an earlier one arrived rung up under a
+    // nickname, so nobody knew who it was for. An order needs a name; a decline doesn't.
+    if (status !== 'declined' && !String(d.name || '').trim())
+      return toast("Add their name first (back on step 1), so we know who it's for when it comes in.");
     const price = +d.price || +d.list || 0;
     // Round 23 (zv125, council r38): a deposit needs someone to give it back to.
     const okC = c => /@/.test(c) || String(c || '').replace(/\D/g, '').length >= 7;
@@ -5275,10 +5803,13 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       paid: status === 'declined' ? 0 : +d.paid || 0,
       ...(d.noContact ? { noContact: true } : {}),
       why: status === 'declined' ? d.why || 'other' : '',
+      pay:
+        d.pay && d.pay.url ? { url: d.pay.url, name: d.pay.name || '', id: d.pay.id || '', demo: !!d.pay.demo } : null,
       pick: o
         ? {
             id: o.id,
             t: o.t,
+            min: +o.min || 0,
             cost: o.cost,
             margin: o.margin,
             at: o.at,
@@ -5297,6 +5828,10 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       dropDraft();
       approve(x, true);
       return;
+    }
+    if (x.title && x.text && x.text !== x.title) {
+      const ws = S().wants;
+      ws.heard = learnHeard(ws.heard || [], x.text, x.title, x.isbn);
     }
     W().unshift(x);
     A.timing && A.timing.unit(1);
@@ -5344,6 +5879,22 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
             .join(' · '),
         ),
       );
+      if (x.pay && x.pay.url)
+        row.append(
+          h(
+            'div',
+            { class: 'row small' },
+            h(
+              'span',
+              null,
+              '💳 Pay link sent' +
+                (x.pay.name ? ' (' + x.pay.name + ')' : '') +
+                ': not paid yet. ' +
+                (autoOn() ? 'It goes on the order list by itself once they pay.' : ''),
+            ),
+            h('button', { class: 'btn quiet sm', type: 'button', onclick: () => checkPaid(true) }, 'Check now'),
+          ),
+        );
       if (isMgr())
         row.append(
           h(
@@ -5400,6 +5951,90 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     );
     return 'mailto:' + e.to + '?subject=' + encodeURIComponent(e.subject) + '&body=' + encodeURIComponent(e.body);
   }
+  // ---------- paid pay links order themselves ----------
+  // Christian, Dec 11 2026, after texting a regular a pay link: "Tell him you will automatically order it when he
+  // purchases it." So when a link's Shopify order shows paid, the request is approved on its own and goes on the order
+  // list (the same as Approve and order), marked paid. If its vendor has an order minimum (Faire's HarperCollins shop:
+  // $200), it says so: it waits for that order. The owner can switch this off (Settings below, owner only).
+  const autoOn = () => {
+    const m = (S().listorders || {})[S().site];
+    return !(m && m.set && m.set.autoPaid === false);
+  };
+  let lastCheck = 0;
+  async function checkPaid(now) {
+    if (!A.state || !S()) return;
+    const open = here().filter(x => x.status === 'request' && x.pay && x.pay.url && !x.paidAt);
+    if (!open.length) {
+      if (now) toast('Nothing waiting on a pay link.');
+      return;
+    }
+    if (!now && Date.now() - lastCheck < 5 * 60e3) return;
+    lastCheck = Date.now();
+    let paid = {};
+    if (A.demo || open.every(x => x.pay.demo)) {
+      if (!now) return; // the demo pretends they paid only when someone taps Check now
+      open.forEach(x => (paid[x.pay.id || x.id] = { order: '#1001', at: new Date().toISOString() }));
+    } else if (A.sb) {
+      try {
+        const { data } = await A.sb.functions.invoke('shopify-sync', {
+          body: { action: 'paylink-check', ids: open.map(x => x.pay.id).filter(Boolean) },
+        });
+        paid = (data && data.paid) || {};
+      } catch (e) {
+        if (now) toast("Couldn't reach Shopify. Try again in a minute.");
+        return;
+      }
+    }
+    let n = 0;
+    open.forEach(x => {
+      const hit = paid[x.pay.id || x.id];
+      if (!hit) return;
+      n++;
+      x.paidAt = hit.at;
+      x.payOrder = hit.order;
+      x.paid = +x.price || x.paid || 0;
+      if (autoOn()) {
+        approve(x, false, true);
+        const p = x.pick || {};
+        x.waitMin = p.min ? 'Waits for the next ' + (p.t || 'vendor') + ' order ($' + p.min + ' minimum)' : '';
+      }
+    });
+    if (n) {
+      A.save();
+      toast(
+        n === 1
+          ? 'Paid' +
+              (open[0].name ? ' by ' + open[0].name : '') +
+              (autoOn() ? ': on the order list now.' : '. Approve it to order.')
+          : n + ' pay links paid' + (autoOn() ? ': on the order list now.' : '.'),
+        { mood: 'celebrating' },
+      );
+      if (location.hash.indexOf('wantbook') >= 0) A.route();
+    } else if (now) toast('Not paid yet.');
+  }
+  // Paid, and on the order list by itself: shown so nobody wonders where it went.
+  function paidCard() {
+    const recent = here().filter(x => x.paidAt && x.doneAt && x.doneAt >= LO.addDays(today(), -14));
+    if (!recent.length) return null;
+    return h(
+      'div',
+      { class: 'card soft' },
+      h('h2', null, 'Paid by link, ordered by itself'),
+      recent.map(x =>
+        h(
+          'p',
+          { class: 'small' },
+          h('b', null, x.title || x.text),
+          [
+            x.name ? ' for ' + x.name : '',
+            x.payOrder ? ' · Shopify order ' + x.payOrder : '',
+            ' · ' + money(x.price || 0) + ' paid',
+            x.waitMin ? ' · ' + x.waitMin : x.status === 'special' ? ' · on the order list' : '',
+          ].join(''),
+        ),
+      ),
+    );
+  }
   // Approved -> a one-book customer list on "Order a customer's list", with the vendor and prices filled in.
   function approve(x, self, quiet) {
     const s = S();
@@ -5426,7 +6061,9 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       costTyped: p.cost != null ? p.cost : null,
       usedOk: !!p.used,
       cond: p.used ? p.cond || 'used' : '',
-      note: p.t ? 'Picked at the counter: ' + p.t : '',
+      note:
+        (p.t ? 'Picked at the counter: ' + p.t : '') +
+        (x.paidAt ? (p.t ? '. ' : '') + 'Paid by pay link' + (x.payOrder ? ' (Shopify ' + x.payOrder + ')' : '') : ''),
     };
     const list = {
       id: uid(),
@@ -5488,6 +6125,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     );
   }
 
+  window.SSWantBook.checkPaid = checkPaid;
+  setTimeout(() => checkPaid(false), 8000); // shortly after the app opens, any device at the store
   window.SSWantBook.approve = approve; // talkorder.js: "Talk it through" puts approved books on the order list the same way
   A.register({
     id: 'wantbook',

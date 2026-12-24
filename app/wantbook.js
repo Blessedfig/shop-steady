@@ -147,7 +147,7 @@
   // Each option: {id, t, cost, src, margin, ok (meets target), at (arrives), fit (ok/tight/late), open, why, min, note}
   function options(inp) {
     const set = inp.set || { target: 0.5, channels: {} },
-      target = set.target || 0.5,
+      target = LO.targetFor ? LO.targetFor(inp, set) : set.target || 0.5,
       list = +inp.list || 0,
       typed = inp.typed || {};
     const g = LO.groupOf(inp.isbn, inp.pub).g,
@@ -274,7 +274,8 @@
           typeIt: typed['u_' + id] == null,
           cond: typed['u_' + id + 'Cond'] || '',
           site: u.site(inp.isbn || inp.title || ''),
-          note: u.note,
+          note:
+            u.note + ' Often the only copy: buy it the day they pay (a basket or saved-for-later does not hold it).',
         });
       });
     return out;
@@ -964,6 +965,60 @@
     return !x || x[2] === '' ? '' : LO.addDays(today, x[2]);
   };
 
+  // ---------- "heard as": the store's own nicknames and misheard titles (Dec 18 2026 counter lesson) ----------
+  // A customer says "Kirby" and means Kiki's Delivery Service; "the Warped and the Wicked" is The Infinite and the Divine.
+  // Every time an ask is saved with a book that doesn't share the ask's words, the pair is kept, so the next person who hears
+  // it gets "Heard this before: ..." No AI, no guessing beyond the store's own past orders. list: [{heard, title, isbn, n}]
+  const hw = t =>
+    String(t || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9 ]/g, ' ')
+      .split(/\s+/)
+      .filter(
+        w =>
+          w.length > 1 &&
+          !/^(the|a|an|of|and|book|books|she|he|they|wants|want|needs|for|by|one|that|this|it)$/.test(w),
+      );
+  function learnHeard(list, ask, title, isbn) {
+    const a = hw(ask),
+      t = hw(title);
+    if (!a.length || !t.length || a.length > 8) return list;
+    const shared = a.filter(w => t.includes(w)).length;
+    if (shared >= Math.min(2, t.length) && shared / a.length >= 0.5) return list; // they said the title: nothing to learn
+    const key = a.join(' '),
+      have = list.find(x => x.heard === key);
+    if (have) {
+      have.title = title;
+      have.isbn = isbn || have.isbn;
+      have.n = (have.n || 1) + 1;
+    } else list.unshift({ heard: key, title, isbn: isbn || '', n: 1 });
+    if (list.length > 300) list.length = 300;
+    return list;
+  }
+  function heardAs(list, ask) {
+    const a = hw(ask);
+    if (!a.length) return null;
+    let best = null,
+      bestScore = 0;
+    (list || []).forEach(x => {
+      const k = x.heard.split(' '),
+        hit = k.filter(w => a.includes(w)).length;
+      const score =
+        hit === k.length && hit === a.length
+          ? 2
+          : hit >= 2 && hit / Math.max(k.length, a.length) >= 0.6
+            ? hit / Math.max(k.length, a.length)
+            : 0;
+      if (score > bestScore) {
+        bestScore = score;
+        best = x;
+      }
+    });
+    return best;
+  }
+
   const api = {
     STAGES,
     stageOf,
@@ -1000,6 +1055,8 @@
     declineStats,
     needDate,
     NEED,
+    learnHeard,
+    heardAs,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window === 'undefined') return;
@@ -1016,6 +1073,40 @@
   const pct = m => (m == null ? '?' : Math.round(m * 100) + '%');
   const newMode = () => !A.helpLevel || A.helpLevel() !== 'expert';
   const hint = t => (newMode() ? h('p', { class: 'small muted' }, t) : '');
+  // "Heard this before": the store's own past nicknames for a book (learned when an ask was saved as a different title).
+  const heardLine = (d, ta, redraw) => {
+    const box = h('p', { class: 'small', 'aria-live': 'polite' });
+    const fill = () => {
+      box.textContent = '';
+      const m = d.ask && !d.isbn ? heardAs((S().wants || {}).heard, d.ask) : null;
+      if (!m) return;
+      box.append(
+        'Heard this before: last time "' + d.ask.trim() + '" meant ',
+        h('b', null, m.title),
+        '. ',
+        h(
+          'button',
+          {
+            class: 'linkbtn small',
+            type: 'button',
+            onclick: () => {
+              d.ask = m.isbn ? m.title + ' ' + m.isbn : m.title;
+              ta.value = d.ask;
+              redraw();
+            },
+          },
+          'Use that',
+        ),
+        ' (check with the customer first)',
+      );
+    };
+    ta.addEventListener('input', () => {
+      clearTimeout(box._t);
+      box._t = setTimeout(fill, 250);
+    });
+    fill();
+    return box;
+  };
   const W = () => {
     const s = S();
     if (!s.wants || !Array.isArray(s.wants.list)) s.wants = { list: [] };
@@ -1554,6 +1645,7 @@
           A.scanner ? A.scanner.camButton(scanAdd, cam, { camText: 'Scan the barcode' }) : null,
         ),
         cam,
+        heardLine(d, ta, redraw),
         (() => {
           // council r94: say what this customer already has while typing, before anything is saved
           const g = h('div', { class: 'grid g2' }, name, contact);
@@ -2735,6 +2827,10 @@
     (+x.paid > 0 ? money(+x.paid) + ' taken' : 'none') +
     '.';
   function save(d, o, opts, status) {
+    // Dec 23 2026 counter lesson: a book was OK'd to order with no name on it, and an earlier one arrived rung up under a
+    // nickname, so nobody knew who it was for. An order needs a name; a decline doesn't.
+    if (status !== 'declined' && !String(d.name || '').trim())
+      return toast("Add their name first (back on step 1), so we know who it's for when it comes in.");
     const price = +d.price || +d.list || 0;
     // Round 23 (zv125, council r38): a deposit needs someone to give it back to.
     const okC = c => /@/.test(c) || String(c || '').replace(/\D/g, '').length >= 7;
@@ -2798,6 +2894,10 @@
       dropDraft();
       approve(x, true);
       return;
+    }
+    if (x.title && x.text && x.text !== x.title) {
+      const ws = S().wants;
+      ws.heard = learnHeard(ws.heard || [], x.text, x.title, x.isbn);
     }
     W().unshift(x);
     A.timing && A.timing.unit(1);
