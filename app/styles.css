@@ -1381,3 +1381,9 @@ main{padding-bottom:max(7rem,calc(max(16px,env(safe-area-inset-bottom)) + 56px +
   body:not(.simple):not(.kiosk) main{padding-bottom:calc(76px + env(safe-area-inset-bottom) + 56px + 40px)}
   body.simple main,body.kiosk main{padding-bottom:calc(max(16px,env(safe-area-inset-bottom)) + 56px + 40px)}
 }
+
+/* Where is it? (trace.js) */
+.trace > *{margin:0}
+.tracenow{font-size:1.05rem}
+.tracesteps{list-style:none;margin:.4rem 0 0;padding:0;display:grid;gap:.15rem;color:var(--muted)}
+.tracesteps .done{color:inherit;font-weight:600}

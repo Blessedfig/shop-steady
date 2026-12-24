@@ -166,6 +166,8 @@
     shelf:['Counting from photos takes minutes instead of an afternoon of scanning, so you can check a section every month and catch miscounts before they turn into double orders or empty shelves.', 'counts'],
     inventory:['What\'s really on the shelves, so you order what sold and not what\'s sitting.', 'counts'],
     receiving:['Checking each box against the slip is the only chance to get credit for what\'s short or damaged.', 'counts'],
+    restock:['The slow part of restocking is not the ordering, it is checking: is it really out, is it already on its way, does it earn enough, can we pay for it this month. With those checks done on every line, you spend two minutes deciding instead of an hour looking, and you stop buying the same book twice.', 'outofstock'],
+    trace:['A customer who paid and hears "it\'s coming" when it isn\'t will remember that longer than any late book. One search that shows what is really known lets you give a straight answer while they stand there, and catch the stuck order before they have to ask.'],
     allin:['Every box you paid for, matched to what came in, so nothing slips past the claim date.', 'counts'],
     orderlog:['Ordering a book you already ordered ties up cash in copies that sit; one list of what is coming from every vendor stops the double order before it happens.', 'counts'],
     talk:['You stay with the customer instead of walking off to a screen, or you step away on purpose while they keep browsing. Either way they get one honest number: list price, postage only if it\'s mailed and only what it costs, and a date. A clear, quick answer while they are still in the store is when people say yes.', 'speed'],
