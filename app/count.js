@@ -119,7 +119,7 @@
       if (s.count.inv) CAT.inv = s.count.inv;
       if (s.count.location) CAT.location = s.count.location;
       const old = s.count;
-      s.count = { raw: {}, zeroMissing: old.zeroMissing !== false, src: old.src || {}, merged: [] };
+      s.count = { raw: {}, zeroMissing: false, src: old.src || {}, merged: [] };
       Object.entries(old.counts || {}).forEach(([k, n]) => {
         const it = CAT.items[k],
           code = (it && (it.codes || [])[0]) || (it && it.sku);
@@ -138,7 +138,7 @@
 
   function C() {
     const s = S();
-    s.count = s.count || { raw: {}, zeroMissing: true, src: {}, merged: [] };
+    s.count = s.count || { raw: {}, zeroMissing: false, src: {}, merged: [] };
     const c = s.count;
     c.raw = c.raw || {};
     c.merged = c.merged || [];
@@ -397,6 +397,20 @@
     if (!CAT || !CAT.inv) return toast('Load the Shopify inventory export first');
     const { counts } = resolve(),
       c = C();
+    // A few scans against a full store wrote thousands of zeros (stress test, Dec 24): say how many before it happens.
+    if (c.zeroMissing) {
+      const h0 = CAT.inv.hdr,
+        n = CAT.inv.rows.filter(
+          r =>
+            r[col(h0, 'Location')] === CAT.location &&
+            counts[keyOf(r[col(h0, 'Handle')], col(h0, 'SKU') >= 0 ? r[col(h0, 'SKU')] : '')] == null,
+        ).length;
+      if (
+        n &&
+        !confirm(n.toLocaleString() + ' items nobody scanned will be set to 0 in Shopify. Is the whole store counted?')
+      )
+        return;
+    }
     const { hdr, rows } = CAT.inv,
       iH = col(hdr, 'Handle'),
       iS = col(hdr, 'SKU'),

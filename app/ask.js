@@ -305,6 +305,19 @@
     chat.push({ role: 'user', content: q });
     draft = '';
     if (live && live.input) live.input.value = '';
+    // Someone hurt, a fire, a threat, or a known scam: that answer comes first, AI or not (stress test, Dec 24).
+    const urgent = A.emergency && A.emergency(q);
+    if (urgent) {
+      const [a, b] = urgent.acts;
+      chat.push({
+        role: 'assistant',
+        content: urgent.t,
+        link: a ? { t: a[0], href: a[1] } : null,
+        link2: b ? { t: b[0], href: b[1] } : null,
+      });
+      draw();
+      return;
+    }
     const local = howto(q);
     if (local && !local.maybe) {
       const g = guideFor(q, local);

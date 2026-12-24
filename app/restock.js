@@ -177,20 +177,17 @@
       }));
   // Orders kept in the catalog (drafts and sent ones), so a book on one of those is not listed again
   async function onDrafts() {
+    // The tables are closed to every login on purpose (catalog.sql); list_orders is the way in. Reading them directly
+    // was refused, so this screen never opened (stress test, Dec 24).
     const out = {},
-      o = await A.sb.from('purchase_orders').select('id').in('status', ['draft', 'sent', 'confirmed']).limit(500);
-    if (o.error && !/42P01|PGRST205/.test(o.error.code || '')) throw o.error; // no such table: this store has no catalog orders
-    if (o.error || !(o.data || []).length) return out;
-    const l = await A.sb
-      .from('purchase_order_lines')
-      .select('item_key,qty')
-      .in(
-        'po_id',
-        o.data.map(x => x.id),
-      )
-      .limit(5000);
-    if (l.error) throw l.error;
-    (l.data || []).forEach(x => (out[x.item_key] = (out[x.item_key] || 0) + (+x.qty || 0)));
+      o = await A.sb.rpc('list_orders', { p_status: null });
+    if (o.error) {
+      if (/42P01|42883|PGRST202|PGRST205/.test(o.error.code || '')) return out; // this store has no catalog orders
+      throw o.error;
+    }
+    (o.data || [])
+      .filter(x => ['draft', 'sent', 'confirmed'].includes(x.status))
+      .forEach(x => (x.lines || []).forEach(l => (out[l.item_key] = (out[l.item_key] || 0) + (+l.qty || 0))));
     return out;
   }
   async function load() {

@@ -211,7 +211,7 @@
   function pickupText(c, o){
     const store = A.site().name, due = Math.max(0, +(o.price - (o.paid||0)).toFixed(2));
     return (A.storeWay ? A.storeWay.greet(c.n) : 'Hi '+c.n.split(' ')[0])+', good news from '+store+': '+o.item+' is in and waiting for you at the counter. '+
-      (due > 0 ? 'The balance is '+money(due)+'. ' : 'It is already paid for. ')+'We\'ll hold it for '+HOLD_DAYS+' days. Thank you!';
+      (due > 0 ? 'The balance is '+money(due)+'. ' : +o.price > 0 ? 'It is already paid for. ' : o.paid ? 'We have your '+money(o.paid)+' deposit and will go over the balance with you. ' : '')+'We\'ll hold it for '+HOLD_DAYS+' days. Thank you!';
   }
   function contactRow(c, o){
     const t = pickupText(c, o), mail = c.email ? 'mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('Your order is in')+'&body='+encodeURIComponent(t) : null,
@@ -233,9 +233,13 @@
     const st = statusOf(o), w = waited(o), due = Math.max(0, +(o.price - (o.paid||0)).toFixed(2));
     const flag = HOLD.includes(st) && w >= HOLD_DAYS ? h('span',{class:'chip red'},'Held '+w+' days: last reminder, then shelve')
       : HOLD.includes(st) && w >= 7 ? h('span',{class:'chip amber'},'Waiting '+w+' days: remind them') : null;
-    const setStatus = s2 => { o.status = s2; (o.when = o.when || {})[s2] = isoDay(new Date()); A.save(); A.route(); };
+    const setStatus = s2 => { o.status = s2;
+      // Stopped with money taken on it: owed back until Refund given (Where is it). Moving it on again clears it.
+      if ((s2 === 'Not coming' || s2 === 'Back to stock') && +o.paid > 0 && !o.owe) o.owe = {amt:+o.paid, why:'the order was stopped', at:isoDay(new Date())};
+      else if (o.owe && !o.owe.doneAt && s2 !== 'Not coming' && s2 !== 'Back to stock') delete o.owe;
+      (o.when = o.when || {})[s2] = isoDay(new Date()); A.save(); A.route(); };
     return h('div',{class:'item'}, h('b',null,o.item),
-      h('span',{class:'small muted'}, o.ven+' · '+money(o.price)+' · '+(o.paid ? 'paid '+money(o.paid)+(due > 0 ? ', '+money(due)+' due' : ', paid in full') : 'nothing paid yet')+' · ordered '+A.fmtDate(o.at)+(o.noret ? ' · non-returnable' : '')),
+      h('span',{class:'small muted'}, o.ven+' · '+money(o.price)+' · '+(o.paid ? 'paid '+money(o.paid)+(due > 0 ? ', '+money(due)+' due' : +o.price > 0 ? ', paid in full' : ', price not set yet') : 'nothing paid yet')+' · ordered '+A.fmtDate(o.at)+(o.noret ? ' · non-returnable' : '')),
       flag,
       h('div',{class:'row'}, STEPS.map(s2 => h('button',{class:'btn sm '+(st===s2?'':'quiet'),type:'button','aria-pressed':String(st===s2),onclick:()=>setStatus(s2)}, s2))),
       OPEN.includes(st) ? h('label',{class:'f small'},'Their order number (so "Are my orders all in?" can follow it)', h('input',{type:'text',maxlength:'40',value:o.orderRef||'',placeholder:'From the order email',

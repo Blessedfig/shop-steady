@@ -109,7 +109,7 @@
       'People come back to a store that makes giving easy.',
       'Not a discipline rule.'],
     // Round 9 (Dec 12) surprises with no answer; starters the owner should confirm (council check run-2026-12-12-loop).
-    ['faint', 'Safety', 'A customer feels faint, dizzy or sick: 1. Stay with them. 2. Help them sit or lie down. Don\'t make them stand up. 3. Water only if they are fully awake. 4. Call 911 if they pass out, have chest pain, trouble breathing, can\'t speak clearly, or you\'re not sure. 5. Text the owner.',
+    ['faint', 'Safety', 'A customer feels faint, dizzy or sick: 1. Not awake, or not breathing normally? Call 911 on speaker now and do what they say. Otherwise stay with them. 2. Help them sit or lie down. Don\'t make them stand up. 3. Water only if they are fully awake. 4. Call 911 if they pass out, have chest pain, trouble breathing, can\'t speak clearly, or you\'re not sure. 5. Text the owner.',
       'You don\'t have to judge how sick someone is. Staying with them and calling when unsure is always right.',
       'Fast help for a sick customer matters more than any sale.',
       'Not a discipline rule.'],

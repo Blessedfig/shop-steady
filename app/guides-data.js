@@ -160,7 +160,7 @@
     unsure:['Fields, minimums and terms on the Hub application were not visible without starting it.','Our checker could not open The Hub (Dec 2026), so step 1 and 2 are from NAIBA\'s list, not HarperCollins\' own page. Pubnet says to email HarperIndieTeam instead; either route works, try the form first.'],
     checked:CHECKED, sources:['https://www.naiba.com/publisher-and-wholesaler-accounts','https://info.pubnet.org/support/for-booksellers/getting-started-with-pubnet/create-or-convert-accounts'], tags:'harper collins hub'},
 
-  macmillan: {group:'books', ic:'📙', name:'Macmillan (MPS)', types:['bookstore'], match:'macmillan|\\bmps\\b|tor\\b|seven seas',
+  macmillan: {group:'books', ic:'📙', name:'Macmillan (MPS)', types:['bookstore'], match:'macmillan|\\bmps\\b|\\btor\\b|seven seas',
     what:'Big 5 publisher. Accounts are run by MPS (Macmillan Publishing Services) in Virginia. The application is a PDF that needs a real (wet) signature.',
     site:{url:'https://info.pubnet.org/assets/downloads/MPS-Account-Application.pdf', t:'Download the MPS account application (PDF)'},
     email:{to:'AcctInfo@mpsvirginia.com'},

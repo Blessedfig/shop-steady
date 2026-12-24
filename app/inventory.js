@@ -151,7 +151,8 @@
       form.insertBefore(h('p',{class:'small rrtip'}, h('b',null,'Quickest: '), 'take the receipt photo first. Check what it fills in, then press Add expense. The photo is kept as your proof for the IRS.'), form.firstChild);
       form.insertBefore(rr.box, form.lastChild); }
     photo.addEventListener('change', async () => { shot = photo.files[0] ? await shrink(photo.files[0], 1500) : null; if (!shot && photo.files[0]) return toast('That photo could not be opened.'); if (rr) rr.read(shot); });
-    form.addEventListener('submit', async e => { e.preventDefault(); const f = new FormData(form), isMeal = f.get('cat') === 'Meals (business)';
+    let saving = false; // Dec 24 stress test: on slow internet each extra tap while the photo uploaded made another expense
+    form.addEventListener('submit', async e => { e.preventDefault(); if (saving) return; const f = new FormData(form), isMeal = f.get('cat') === 'Meals (business)';
       const x = {id:A.uid(), site:S().site, date:f.get('date'), cat:f.get('cat'), amt:+f.get('amt'), payee:String(f.get('payee')||'').trim(), note:String(f.get('note')||'')};
       if (isMeal){ x.meal = String(f.get('meal')||''); x.who = String(f.get('who')||'').trim(); x.why = String(f.get('why')||'').trim(); }
       // Slips during a rush (playtest Dec 9: $0 and $99,999,999 saved silently; a 2019 date vanished from the list).
@@ -161,6 +162,7 @@
       const sig = x.amt+'|'+x.date;
       if (odd && form.dataset.sure !== sig){ form.dataset.sure = sig; return toast(odd+' If it\'s right, tap Add expense again.'); }
       delete form.dataset.sure;
+      saving = true; const go = form.querySelector('button[type=submit]'); go.disabled = true; go.textContent = 'Saving…';
       if (f.get('unit')) x.unit = String(f.get('unit'));
       if (rr){ rr.extras(x); rr.record(x); }
       if (A.expSaved) A.expSaved(x);

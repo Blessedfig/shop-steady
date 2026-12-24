@@ -2690,7 +2690,7 @@
       if (!rows.length) return toast('No books found in that sheet');
       const have = new Set(
         Q()
-          .filter(x => !x.gone)
+          .filter(x => !x.gone && !x.placed) // already ordered is not "already here": a new sheet may want it again
           .map(x => (x.isbn || x.title) + '|' + (x.forWho || '') + '|' + (x.src || '')),
       );
       let n = 0;

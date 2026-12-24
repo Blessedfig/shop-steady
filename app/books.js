@@ -2789,6 +2789,9 @@
         );
         f.addEventListener('submit', async e => {
           e.preventDefault();
+          const go = f.querySelector('button[type=submit]');
+          if (go && go.disabled) return; // a double tap saved the same equipment twice
+          if (go) go.disabled = true;
           const d = new FormData(f);
           const a = {
             name: String(d.get('name')).trim(),
@@ -2816,6 +2819,7 @@
             if (from) A.go('equipment');
             else A.route();
           } catch (err) {
+            if (go) go.disabled = false;
             toast(err.message || String(err));
           }
         });

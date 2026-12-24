@@ -348,7 +348,11 @@
   function debtYear(x, m, sales){
     const t = m.pay[x.l.id]; if (t != null && t !== '') return +t * 12;
     const since = A.addDays(A.isoDay(new Date()), -365), recent = x.pays.filter(p => p.paid_on >= since);
-    if (recent.length){ const first = recent.reduce((a, p) => p.paid_on < a ? p.paid_on : a, recent[0].paid_on), days = Math.max(30, (Date.now() - new Date(first)) / 864e5); return recent.reduce((a, p) => a + +p.amount, 0) * 365 / days; }
+    // The payments' own rhythm: n payments span n - 1 gaps. Dividing by the days since the first one counted a payment too
+    // many (two $415 payments a month apart read $9,835 a year, not $4,980).
+    if (recent.length){ const on = [...new Set(recent.map(p => String(p.paid_on).slice(0, 10)))].sort(), sum = recent.reduce((a, p) => a + +p.amount, 0);
+      const gap = on.length > 1 ? (new Date(on[on.length - 1]) - new Date(on[0])) / 864e5 / (on.length - 1) : 365 / 12;
+      return sum / on.length * (365 / Math.max(1, gap)); }
     if (x.l.kind === 'capital' && x.l.holdback && sales) return Math.min(x.owed, sales * x.l.holdback / 100);
     // No payments logged and none typed: never count a real debt as $0. Estimate 5 years at its rate (or 9%).
     return x.owed > 0 ? pmt(x.owed, +x.l.rate || 9, 5) * 12 : 0;

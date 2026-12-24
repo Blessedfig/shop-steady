@@ -116,6 +116,9 @@
     const weeks = workweeks(per),
       open = [],
       rows = [];
+    // Paid sick time and time off, the way Pay period adds it (payperiod.js): it was missing here and in the files.
+    const T = window.SSShifts || {},
+      offIn = weeks.map(wk => (T.awayIn ? T.awayIn(wk) : []));
     const mins = weeks.map(wk => {
       const x = weekMinutes(wk);
       open.push(...x.open);
@@ -127,15 +130,17 @@
           .map((wk, i) => {
             const m = mins[i][p.n] || 0,
               reg = Math.min(m, 2400),
-              ot = Math.max(0, m - 2400);
-            return { wk, reg, ot, gross: r2((rate * reg) / 60 + (rate * 1.5 * ot) / 60) };
+              ot = Math.max(0, m - 2400),
+              off = offIn[i].filter(o => o.who === p.n).reduce((t, o) => t + (+o.hours || 0) * 60, 0);
+            return { wk, reg, ot, off, gross: r2((rate * (reg + off)) / 60 + (rate * 1.5 * ot) / 60) };
           })
-          .filter(w => w.reg || w.ot);
+          .filter(w => w.reg || w.ot || w.off);
       if (!wks.length) return;
       const reg = wks.reduce((a, w) => a + w.reg, 0),
         ot = wks.reduce((a, w) => a + w.ot, 0),
+        off = wks.reduce((a, w) => a + w.off, 0),
         gross = r2(wks.reduce((a, w) => a + w.gross, 0));
-      rows.push({ id: p.id, n: p.n, name: payName(p), rate, reg, ot, gross, weeks: wks });
+      rows.push(Object.assign({ id: p.id, n: p.n, name: payName(p), rate, reg, ot, gross, weeks: wks }, off ? { off } : {}));
     });
     // Quest bonuses the owner OK'd (quests.js) are paid in the period they were OK'd, on top of the hours.
     (P().bonuses || [])
@@ -212,17 +217,19 @@
 
   // ---------- files for the payroll service ----------
   const wkLabel = wk => wk + ' to ' + addDays(wk, 6);
+  const hasOff = run => run.rows.some(x => x.off);
+  const offCol = (run, m) => (hasOff(run) ? [m ? hrs(m) : ''] : []); // only when someone has paid time off
   function byWeekCsv(run) {
     // Gusto reads a workweek column to check overtime per week
     return toCsv([
-      ['Employee', 'Workweek', 'Regular hours', 'Overtime hours', 'Hourly rate', 'Gross pay'],
+      ['Employee', 'Workweek', 'Regular hours', 'Overtime hours', ...(hasOff(run) ? ['Paid time off hours'] : []), 'Hourly rate', 'Gross pay'],
       ...run.rows.flatMap(x =>
         x.salaried
-          ? [[x.name, 'Salary ' + run.start + ' to ' + run.end, '', '', '', x.gross.toFixed(2)]]
+          ? [[x.name, 'Salary ' + run.start + ' to ' + run.end, '', '', ...offCol(run), '', x.gross.toFixed(2)]]
           : x.weeks
-              .map(w => [x.name, wkLabel(w.wk), hrs(w.reg), hrs(w.ot), x.rate.toFixed(2), w.gross.toFixed(2)])
+              .map(w => [x.name, wkLabel(w.wk), hrs(w.reg), hrs(w.ot), ...offCol(run, w.off), x.rate.toFixed(2), w.gross.toFixed(2)])
               .concat(
-                x.bonus ? [[x.name, 'Bonus ' + run.start + ' to ' + run.end, '', '', '', x.bonus.toFixed(2)]] : [],
+                x.bonus ? [[x.name, 'Bonus ' + run.start + ' to ' + run.end, '', '', ...offCol(run), '', x.bonus.toFixed(2)]] : [],
               ),
       ),
     ]);
@@ -236,6 +243,7 @@
         'Pay date',
         'Regular hours',
         'Overtime hours',
+        ...(hasOff(run) ? ['Paid time off hours'] : []),
         'Hourly rate',
         'Bonus',
         'Gross pay',
@@ -247,6 +255,7 @@
         run.payday,
         x.salaried ? 'salary' : hrs(x.reg),
         x.salaried ? '' : hrs(x.ot),
+        ...offCol(run, x.off),
         x.salaried ? '' : x.rate.toFixed(2),
         (x.bonus || 0).toFixed(2),
         x.gross.toFixed(2),
@@ -321,6 +330,22 @@
         ),
       );
       if (done) return runCard(v, done);
+      // A changed pay schedule offered days that were already paid (stress test, Dec 24).
+      const clash = P().runs.find(r => r.site === site() && r.start <= per.end && per.start <= r.end);
+      if (clash)
+        v.append(
+          h(
+            'div',
+            { class: 'msg err', role: 'alert' },
+            h('b', null, 'Some of these days are already in a pay run. '),
+            A.fmtDate(clash.start) +
+              ' to ' +
+              A.fmtDate(clash.end) +
+              ' is ' +
+              (clash.status === 'paid' ? 'paid' : 'saved') +
+              '. Saving this one would pay those days twice, so it is switched off. Set the first day of the new schedule to the day after that run ends.',
+          ),
+        );
       const f = figure(per),
         run = { start: per.start, end: per.end, payday: pd, rows: f.rows };
       if (per.end >= today())
@@ -370,10 +395,11 @@
           {
             class: 'btn',
             type: 'button',
-            disabled: !f.rows.length || !!f.open.length || per.end >= today(),
+            disabled: !!clash || !f.rows.length || !!f.open.length || per.end >= today(),
             onclick: () => {
               P().runs.push({
-                id: uid(),
+                // the same period saved on two devices is one run, not two
+                id: 'run-' + site() + '-' + per.start + '-' + per.end,
                 site: site(),
                 start: per.start,
                 end: per.end,
@@ -424,7 +450,7 @@
           'tr',
           null,
           h('td', null, x.name),
-          h('td', null, hrs(x.reg) + ' h'),
+          h('td', null, hrs(x.reg) + ' h', x.off ? h('span', { class: 'small muted' }, ' + ' + hrs(x.off) + ' h paid time off') : null),
           h('td', null, x.ot ? h('span', { class: 'chip amber' }, hrs(x.ot) + ' h') : '0'),
           h('td', null, x.salaried ? 'Salary' : money(x.rate)),
           h(
@@ -672,7 +698,7 @@
       const ex = (S().exp = S().exp || []),
         note = 'Payroll ' + run.start + ' to ' + run.end + ' (' + providerName() + ')';
       ex.push({
-        id: uid(),
+        id: 'pay-' + run.id + '-wages',
         site: site(),
         date: run.payday,
         cat: 'Payroll',
@@ -684,7 +710,7 @@
       });
       if (run.paid.tax)
         ex.push({
-          id: uid(),
+          id: 'pay-' + run.id + '-tax',
           site: site(),
           date: run.payday,
           cat: 'Payroll taxes',
@@ -696,7 +722,7 @@
         });
       if (run.paid.fee)
         ex.push({
-          id: uid(),
+          id: 'pay-' + run.id + '-fee',
           site: site(),
           date: run.payday,
           cat: 'Software and subscriptions',

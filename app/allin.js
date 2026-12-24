@@ -407,7 +407,7 @@
     const first = String(sp.c.n||'').split(' ')[0], what = sp.line.t || sp.o.item || 'Your order',
       due = Math.max(0, +((+sp.o.price||0) - (+sp.o.paid||0)).toFixed(2));
     return 'Hi'+(first ? ' '+first : '')+', good news from '+((A.site()||{}).name || 'the store')+': '+what+' is in and waiting for you at the counter. '+
-      (sp.o.price > 0 && due > 0 ? 'The balance is $'+due.toFixed(2)+'. ' : 'It is already paid for. ')+'See you soon!';
+      (sp.o.price > 0 && due > 0 ? 'The balance is $'+due.toFixed(2)+'. ' : sp.o.price > 0 ? 'It is already paid for. ' : '')+'See you soon!';
   }
   function tellSpecial(sp){
     const first = String(sp.c.n||'').split(' ')[0] || 'them', t = specialText(sp),
