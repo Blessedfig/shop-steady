@@ -6182,7 +6182,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
                 type: 'button',
                 onclick: () => {
                   A.closeWant(x, 'declined', 'they changed their mind');
-                  if (x.owe) toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
+                  if (x.owe)
+                    toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
                   x.why = x.why || 'other';
                   x.doneBy = A.me();
                   x.doneAt = today();
@@ -6199,7 +6200,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
                 type: 'button',
                 onclick: () => {
                   A.closeWant(x, 'skip', 'we did not order it');
-                  if (x.owe) toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
+                  if (x.owe)
+                    toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
                   x.doneBy = A.me();
                   x.doneAt = today();
                   A.save();

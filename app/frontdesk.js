@@ -27,10 +27,15 @@
   // would charge twice). One helper for the card, the done note and the toast, so they never disagree.
   function due(o){
     const price = Math.round((+o.price || 0) * 100), paid = Math.round((+o.paid || 0) * 100), m = c => A.money(c / 100);
+    // Prices are before tax and deposits are rung with tax off, so the tax on the whole price is still to come (a $64 part
+    // said "Collect $64.00", Dec 24). Paid in full already had its tax.
+    const pct = A.salesTax ? A.salesTax() : null, tax = Math.round(price * (pct || 0) / 100);
+    const plus = pct === 0 ? '' : ' + tax', about = left => pct ? ', about '+m(left + tax)+' with '+pct+'% tax' : '';
     if (!price) return {collect:'Price not set yet', note:paid ? 'they paid a '+m(paid)+' deposit: take it off the price' : 'no deposit'};
-    if (!paid) return {collect:'Collect '+m(price), note:'no deposit'};
+    if (!paid) return {collect:'Collect '+m(price)+plus, note:'no deposit'+about(price)};
+    if (paid === price || (tax && paid > price && paid <= price + tax + 1)) return {collect:'Collect $0.00', note:'paid in full: '+m(paid)};
     if (paid > price) return {collect:'Collect $0.00', note:'they paid '+m(paid)+' already, overpaid '+m(paid - price)+': refund '+m(paid - price)};
-    return {collect:'Collect '+m(price - paid), note:'they paid a '+m(paid)+' deposit, total '+m(price)};
+    return {collect:'Collect '+m(price - paid)+plus, note:'they paid a '+m(paid)+' deposit, total '+m(price)+about(price - paid)};
   }
   A.pickupDue = due;
   function pickup(v){
@@ -56,6 +61,7 @@
           orders.length ? h('div',{class:'list'}, orders.map(o => h('div',{class:'item'}, h('b',null,o.item), ' ', h('span',{class:'chip '+(HERE.includes(o.status) ? 'calm' : 'grey')}, TOLD(o) ? 'Here, on hold' : HERE.includes(o.status) ? 'Here, not told yet' : o.status === 'Ordered' ? 'On its way' : 'Not ordered yet'),
             o.price || o.paid ? h('div',{class:'small pickpay'}, h('b',null,due(o).collect), due(o).note ? ' · '+due(o).note : '') : null,
             o.needBy ? h('div',{class:'small'}, 'Needed by '+A.fmtDate(o.needBy)) : null,
+            o.note ? h('div',{class:'small muted'}, 'Staff note: '+o.note) : null,
             h('div',{class:'row'},
               !TOLD(o) ? big('It\'s here, told them', () => { o.status = 'Arrived, customer told'; o.toldAt = new Date().toISOString(); o.toldBy = A.me(); A.save(); toast('Marked as here'); draw(); }, 'quiet') : null,
               big('Picked up', () => { o.status = 'Picked up'; (o.when = o.when || {})['Picked up'] = isoDay(new Date()); o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); done = {who:c.n, item:o.item, d:o.price || o.paid ? due(o) : null};

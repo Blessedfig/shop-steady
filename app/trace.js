@@ -209,7 +209,8 @@
   function closeWant(x, status, why) {
     x.status = status;
     const paid = wantPaid(x);
-    if (paid > 0 && !x.owe) x.owe = { amt: paid, why: why || 'the order was stopped', at: new Date().toISOString().slice(0, 10) };
+    if (paid > 0 && !x.owe)
+      x.owe = { amt: paid, why: why || 'the order was stopped', at: new Date().toISOString().slice(0, 10) };
   }
   function fromWants(wants) {
     return (wants || []).map(x => ({
@@ -763,6 +764,7 @@
             'Refund given',
           )
         : null,
+      it.o && it.o.note ? h('p', { class: 'small muted' }, 'Staff note: ' + it.o.note) : null,
       W.SSCustomerOrder && W.SSCustomerOrder.actions ? W.SSCustomerOrder.actions(it) : null,
     );
   }

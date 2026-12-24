@@ -1158,7 +1158,12 @@
       // A manager could close a complaint about themselves, and the owner never knew (stress test, Dec 24). These go to
       // the owner to answer (the database checks it too: voice_answer in team-voice.sql).
       ownerOnly(x)
-        ? h('p', { class: 'msg small' }, h('b', null, 'The owner answers this one. '), 'It is on their list already. Keep the person safe, change nothing about their hours, and add a note below if it helps.')
+        ? h(
+            'p',
+            { class: 'msg small' },
+            h('b', null, 'The owner answers this one. '),
+            'It is on their list already. Keep the person safe, change nothing about their hours, and add a note below if it helps.',
+          )
         : fold(h('b', null, 'Answer'), answerForm(x, w)),
     );
     if (!isOwner() && !x.passed) {
