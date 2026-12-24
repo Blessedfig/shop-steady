@@ -630,7 +630,15 @@
             )
           : btn('Stop the order', () => stop('Order stopped')),
       ),
-      back > 0 ? h('p', { class: 'small muted' }, full ? money(o.paid) + ' paid plus ' + taxPct() + '% tax.' : 'Their ' + money(o.paid) + ' deposit (no tax was charged on it).') : null,
+      back > 0
+        ? h(
+            'p',
+            { class: 'small muted' },
+            full
+              ? money(o.paid) + ' paid plus ' + taxPct() + '% tax.'
+              : 'Their ' + money(o.paid) + ' deposit (no tax was charged on it).',
+          )
+        : null,
     );
   }
 

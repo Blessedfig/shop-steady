@@ -634,7 +634,15 @@ const window = {};
             )
           : btn('Stop the order', () => stop('Order stopped')),
       ),
-      back > 0 ? h('p', { class: 'small muted' }, full ? money(o.paid) + ' paid plus ' + taxPct() + '% tax.' : 'Their ' + money(o.paid) + ' deposit (no tax was charged on it).') : null,
+      back > 0
+        ? h(
+            'p',
+            { class: 'small muted' },
+            full
+              ? money(o.paid) + ' paid plus ' + taxPct() + '% tax.'
+              : 'Their ' + money(o.paid) + ' deposit (no tax was charged on it).',
+          )
+        : null,
     );
   }
 
@@ -1539,7 +1547,8 @@ const window = {};
   function closeWant(x, status, why) {
     x.status = status;
     const paid = wantPaid(x);
-    if (paid > 0 && !x.owe) x.owe = { amt: paid, why: why || 'the order was stopped', at: new Date().toISOString().slice(0, 10) };
+    if (paid > 0 && !x.owe)
+      x.owe = { amt: paid, why: why || 'the order was stopped', at: new Date().toISOString().slice(0, 10) };
   }
   function fromWants(wants) {
     return (wants || []).map(x => ({

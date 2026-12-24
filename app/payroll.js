@@ -133,7 +133,9 @@
             const m = mins[i][T.keyOf ? T.keyOf(p) : p.n] || 0,
               reg = Math.min(m, 2400),
               ot = Math.max(0, m - 2400),
-              off = offIn[i].filter(o => (T.awayFor ? T.awayFor(o, p) : o.who === p.n)).reduce((t, o) => t + (+o.hours || 0) * 60, 0);
+              off = offIn[i]
+                .filter(o => (T.awayFor ? T.awayFor(o, p) : o.who === p.n))
+                .reduce((t, o) => t + (+o.hours || 0) * 60, 0);
             return { wk, reg, ot, off, gross: r2((rate * (reg + off)) / 60 + (rate * 1.5 * ot) / 60) };
           })
           .filter(w => w.reg || w.ot || w.off);
@@ -142,7 +144,9 @@
         ot = wks.reduce((a, w) => a + w.ot, 0),
         off = wks.reduce((a, w) => a + w.off, 0),
         gross = r2(wks.reduce((a, w) => a + w.gross, 0));
-      rows.push(Object.assign({ id: p.id, n: p.n, name: payName(p), rate, reg, ot, gross, weeks: wks }, off ? { off } : {}));
+      rows.push(
+        Object.assign({ id: p.id, n: p.n, name: payName(p), rate, reg, ot, gross, weeks: wks }, off ? { off } : {}),
+      );
     });
     // Quest bonuses the owner OK'd (quests.js) are paid in the period they were OK'd, on top of the hours.
     (P().bonuses || [])
@@ -176,7 +180,10 @@
             salaried: true,
           });
       });
-    const unclear = T.unclear && weeks.length ? T.unclear(weeks[0], addDays(weeks[weeks.length - 1], 6)).filter(x => x.kind !== 'shift') : [];
+    const unclear =
+      T.unclear && weeks.length
+        ? T.unclear(weeks[0], addDays(weeks[weeks.length - 1], 6)).filter(x => x.kind !== 'shift')
+        : [];
     return { weeks, rows, open, unclear };
   }
 
@@ -225,14 +232,32 @@
   function byWeekCsv(run) {
     // Gusto reads a workweek column to check overtime per week
     return toCsv([
-      ['Employee', 'Workweek', 'Regular hours', 'Overtime hours', ...(hasOff(run) ? ['Paid time off hours'] : []), 'Hourly rate', 'Gross pay'],
+      [
+        'Employee',
+        'Workweek',
+        'Regular hours',
+        'Overtime hours',
+        ...(hasOff(run) ? ['Paid time off hours'] : []),
+        'Hourly rate',
+        'Gross pay',
+      ],
       ...run.rows.flatMap(x =>
         x.salaried
           ? [[x.name, 'Salary ' + run.start + ' to ' + run.end, '', '', ...offCol(run), '', x.gross.toFixed(2)]]
           : x.weeks
-              .map(w => [x.name, wkLabel(w.wk), hrs(w.reg), hrs(w.ot), ...offCol(run, w.off), x.rate.toFixed(2), w.gross.toFixed(2)])
+              .map(w => [
+                x.name,
+                wkLabel(w.wk),
+                hrs(w.reg),
+                hrs(w.ot),
+                ...offCol(run, w.off),
+                x.rate.toFixed(2),
+                w.gross.toFixed(2),
+              ])
               .concat(
-                x.bonus ? [[x.name, 'Bonus ' + run.start + ' to ' + run.end, '', '', ...offCol(run), '', x.bonus.toFixed(2)]] : [],
+                x.bonus
+                  ? [[x.name, 'Bonus ' + run.start + ' to ' + run.end, '', '', ...offCol(run), '', x.bonus.toFixed(2)]]
+                  : [],
               ),
       ),
     ]);
@@ -366,7 +391,9 @@
               'p',
               null,
               'Still clocked in, or a break left running, so their hours are not right yet: ' +
-                f.open.map(p => p.who + (p.out ? ', a break that never ended on ' : ' since ') + A.fmtTime(p.in)).join('; ') +
+                f.open
+                  .map(p => p.who + (p.out ? ', a break that never ended on ' : ' since ') + A.fmtTime(p.in))
+                  .join('; ') +
                 '. Fix it on the ',
               h('a', { href: '#/timesheets' }, 'Timesheets'),
               ' screen.',
@@ -454,7 +481,12 @@
           'tr',
           null,
           h('td', null, x.name),
-          h('td', null, hrs(x.reg) + ' h', x.off ? h('span', { class: 'small muted' }, ' + ' + hrs(x.off) + ' h paid time off') : null),
+          h(
+            'td',
+            null,
+            hrs(x.reg) + ' h',
+            x.off ? h('span', { class: 'small muted' }, ' + ' + hrs(x.off) + ' h paid time off') : null,
+          ),
           h('td', null, x.ot ? h('span', { class: 'chip amber' }, hrs(x.ot) + ' h') : '0'),
           h('td', null, x.salaried ? 'Salary' : money(x.rate)),
           h(
