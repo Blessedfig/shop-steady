@@ -29,6 +29,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { SSApp.state().tier = 'staff'; location.hash = '#/home'; SSApp.route(); }); await page.waitForTimeout(400);
   const go = await page.evaluate(() => [...document.querySelectorAll('main a.nextgo')].map(a => a.textContent));
   ok(go.length && go.every(n => /^Go: ./.test(n)), 'every "Go" link says where it goes: ' + go.join(' | '));
+  // Today has its own ask line instead of the round ? button, so open the sheet from another screen
+  await page.evaluate(() => { location.hash = '#/pickup'; SSApp.route(); }); await page.waitForTimeout(300);
   await page.locator('.junefab').click(); await page.waitForTimeout(300);
   await page.locator('.junesheet input').fill('a customer spilled coffee'); await page.locator('.junesheet input').press('Enter'); await page.waitForTimeout(900);
   const st = await page.evaluate(() => { const s = document.querySelector('.junesheet [role=status].sr'); return s ? s.textContent : ''; });
