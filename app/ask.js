@@ -179,7 +179,8 @@
     },
     // Bot playtest round 2 (Dec 10): returns and a short drawer were answered nowhere a new person looked.
     {
-      re: /\b(return|refund|exchange|no receipt|store credit|money back)\b/i,
+      // "do we buy used comics for store credit?" is about buying from people, not about returns
+      re: /^(?!.*\b(we|you|the store|store) (buy|trade)\b).*\b(return|refund|exchange|no receipt|store credit|money back)\b/i,
       href: '#/away/refund',
       t: 'Need a decision?',
       guide: q => (/\b(exchange|swap)\b/i.test(q) ? 'exchange' : 'return'),
