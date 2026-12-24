@@ -92,6 +92,7 @@
   schedule: {ch:'shift', ic:'📅', t:'A steady schedule: same shifts, posted early', min:3, who:'manager',
     now:'People who know their shifts ahead plan their lives around the store instead of around your texts. In one big test, steadier schedules sold more.',
     tip:'Keep each person\'s shifts the same week to week where you can, and post the week early. Use open shifts for the gaps instead of a group text.',
+    tipStaff:'Your shifts show here. No shifts? Ask the owner or a manager.', // wave 3 (zv275): staff got the manager tip
     short:['Staff see their own shifts on their phones the moment you add them. The more the week looks like last week, the fewer swaps, no-shows and "I didn\'t know" you get.',
       'An open shift is one anyone can pick up. Post it once here, and it\'s on everyone\'s phone.'],
     steps:['Start from last week: keep the shifts that worked.',
