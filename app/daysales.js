@@ -837,13 +837,24 @@
         ask = (box(site).importTax = box(site).importTax || {}),
         pct = ask.pct != null ? +ask.pct : storeTaxPct(site);
       if (!ta.value.trim()) return;
+      // zv303 #6: days across the top (Square's Sales summary turned around) gets a line on which report to export
+      const across = ta.value.split('\n').some(l => (l.match(/\d{1,4}[/-]\d{1,2}[/-]\d{1,4}/g) || []).length > 1);
+      const sqHelp = across || (A.registerKind && A.registerKind() === 'square');
       if (!ds.length)
         return pv.replaceChildren(
           h(
             'p',
             { class: 'msg err' },
-            'No days found. Each line needs a date (like 2026-12-01 or 12/1/2026) and a total.',
+            'No days found. Each line needs a date (like 2026-12-01 or 12/1/2026) and a total.' +
+              (across ? ' This looks like the days go across the top. Each day needs its own line.' : ''),
           ),
+          sqHelp
+            ? h(
+                'p',
+                { class: 'small' },
+                'From Square: 1. Open Reports, then Sales summary. 2. Pick your dates. 3. Set it to show each day on its own line (by day). 4. Export it, then paste it here.',
+              )
+            : '',
         );
       const sh = await shopDays(ds[0], addDays(ds[ds.length - 1], 1)),
         have = daysOf(S().site);
