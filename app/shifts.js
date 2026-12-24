@@ -496,10 +496,11 @@
         v.append(nav);
         const wkList = sched().filter(s => s.who === mine && s.date >= wk && s.date < addDays(wk,7)).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start));
         v.append(h('div',{class:'card'}, wkList.length ? h('div',{class:'list'}, wkList.map(s => h('div',{class:'item'}, h('b',null, dayName(s.date)),
-          h('span',{class:'small muted'}, tShort(s.start)+' to '+tShort(s.end)+' · '+hrs(shiftMin(s))+' h')))) : h('p',{class:'muted'},'No shifts this week.')));
+          h('span',{class:'small muted'}, tShort(s.start)+' to '+tShort(s.end)+' · '+hrs(shiftMin(s))+' h'+(s.pos ? ' · '+s.pos : ''))))) : h('p',{class:'muted'},'No shifts this week.')));
         v.append(myWeek(wk)); return;
       }
       v.append(nav);
+      if (isMgr() && A.masterCalendar && A.viewOn('calendar')) v.append(h('p',{class:'small'}, h('a',{href:'#/calendar'},'Drag shifts around and see what the week costs: Master calendar ›')));
       if (isMgr()){ const c = coveredLine(days); if (c) v.append(c); }
       const grid = h('div',{class:'grid g3'});
       days.forEach(d => {
@@ -508,7 +509,7 @@
         grid.append(h('div',{class:'card'+(isClosed(d) ? ' closedday' : '')}, h('h3',null, DOW[day.getDay()]+' '+A.fmtDate(d)),
           isClosed(d) ? h('p',null, h('span',{class:'chip grey'},'Closed'), list.length ? h('span',{class:'small muted'},' Shifts here still count. Remove them if nobody works.') : null) : null,
           list.length ? h('div',{class:'list'}, list.map(s => h('div',{class:'item'},
-            h('b',null, s.who || 'Open shift'+(s.out ? ' ('+outText(s.out)+')' : '')), !s.who && s.gone ? h('span',{class:'chip amber'},'Uncovered: '+s.gone+' left') : null, h('span',{class:'small muted'}, tShort(s.start)+' to '+tShort(s.end)+' · '+hrs(shiftMin(s))+' h'),
+            h('b',null, s.who || 'Open shift'+(s.out ? ' ('+outText(s.out)+')' : '')), !s.who && s.gone ? h('span',{class:'chip amber'},'Uncovered: '+s.gone+' left') : null, h('span',{class:'small muted'}, tShort(s.start)+' to '+tShort(s.end)+' · '+hrs(shiftMin(s))+' h'+(s.pos ? ' · '+s.pos : '')),
             isMgr() ? h('div',{class:'row'}, h('button',{class:'linkbtn',type:'button',onclick:()=>{ X().sched[S().site] = sched().filter(x => x.id !== s.id); A.save(); A.route(); }},'Remove'),
               s.who && s.date >= today() ? h('button',{class:'linkbtn outsick',type:'button',onclick:() => markOut(s, 'sick')},'Mark out sick') : null,
               s.who && s.date >= today() ? h('button',{class:'linkbtn outoff',type:'button',onclick:() => markOut(s, 'off')},'Time off') : null) : null)))
@@ -1340,6 +1341,9 @@
     onClock:() => punches().filter(p => !p.out).map(p => team().find(t => t.id === p.pid) || person(p.who)).filter(Boolean)}; // who is on the clock now (upkeep.js)
   window.SSShifts.fixText = fixText; // each fix on a punch, before and after (payperiod.js)
   window.SSShifts.awayIn = awayIn; // out sick and time off for a week, both sources, one per person and day (payperiod.js)
+
+  // What the master calendar (plancal.js) plans with: the saved schedule, the team, and the same rules as above.
+  window.SSShifts.plan = {sched, team, active, person, punches, rateOf, minorProblem, restProblem, overlapOf, pastLast, isClosed, openDays};
 
   // Front desk tiles: checklist progress, the next shift, who is on the clock (shell.js badges).
   const ready2 = () => S().shifts && S().shifts.v === 1;
