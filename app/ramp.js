@@ -1,5 +1,6 @@
 // First days: a day-by-day plan for whoever takes over, and "Do this next" on Today and the Front desk home.
 // Plans (shared area 'ramp'): ramp[site] = [{id, who, tier, track, start, done:{task id: ISO time}}].
+// Per-person help choice (round 56): ramp.modes = {<team id, email fingerprint, or name in the demo>: {m:'new'|'expert', at}}.
 // Tracks: owner (5 days, someone taking over a running store), manager (4), staff (3, a new hire), and founder
 // (6 stages for a first-time owner opening a new store, each step with the plain-words "why").
 // A task ticks itself off when the app can see it is done (a course passed, a checklist finished, a screen visited,
@@ -339,8 +340,25 @@
   // A plan carries its person's choice; otherwise this device remembers it. Switch any time (top menu, or the plan).
   const MODEKEY = 'shop-steady-mode';
   const devMode = () => { try { return localStorage.getItem(MODEKEY); } catch(e){ return null; } };
-  function mode(){ const p = myPlan(); return (p && p.mode) || devMode() || (p ? 'new' : 'expert'); }
-  function setMode(m){ const p = myPlan(); if (p){ p.mode = m; A.save(); } try { localStorage.setItem(MODEKEY, m); } catch(e){} A.route(); }
+  // Round 56 (zv261, zv259, council r119 #15): the choice stayed on one device, so a second device asked again. It is
+  // kept on the person's login now (in the synced 'ramp' area, by sign-in email, or by name in the demo and for whoever
+  // tapped in on the store tablet). A shared device never falls back to the last person's choice on this device.
+  // The key is the team id when the login is linked, else a short fingerprint of the email (never the email itself:
+  // this area is shared with every staff phone).
+  const fp = t => { let x = 5381; for (const c of t) x = (x * 33 + c.charCodeAt(0)) >>> 0; return 'e' + x.toString(36); };
+  const whoKey = () => { const k = S().kioskWho, tapped = k && Date.now() - k.at < 120000 ? k : null;
+    if (tapped) return tapped.id ? 'p' + tapped.id : String(tapped.n || '').trim().toLowerCase();
+    if (!A.demo && A.myPay && A.myPay.id) return 'p' + A.myPay.id;
+    if (!A.demo && A.myEmail) return fp(String(A.myEmail).trim().toLowerCase());
+    return String(A.me() || '').trim().toLowerCase(); };
+  const modes = () => { const s = S(); s.ramp = s.ramp || {}; return (s.ramp.modes = s.ramp.modes || {}); };
+  const myMode = () => { const k = whoKey(), m = k && ((S().ramp || {}).modes || {})[k]; return m && m.m || null; };
+  const shared = () => !!(A.clockShared && A.clockShared()) || !!((S().kioskWho || {}).at && Date.now() - S().kioskWho.at < 120000);
+  const localMode = () => shared() ? null : devMode();
+  const chosen = () => !!(myMode() || myPlan() || localMode());
+  function mode(){ const p = myPlan(); return myMode() || (p && p.mode) || localMode() || (p ? 'new' : 'expert'); }
+  function setMode(m){ const p = myPlan(); if (p) p.mode = m; const k = whoKey(); if (k) modes()[k] = {m, at:new Date().toISOString()}; A.save();
+    if (!shared()) try { localStorage.setItem(MODEKEY, m); } catch(e){} A.route(); }
   // One line per screen: what it is for and the first thing to do. "?" shows it; guided mode shows it once by itself.
   const HELP = Object.assign({}, ...Object.entries(TIPS).map(([k, v]) => ({[k.slice(2)]:v})), {
     home:'The one thing to do next is at the top. Below it are the everyday jobs.',
@@ -423,7 +441,7 @@
       h1.append(' ', q); }
     const hs = document.getElementById('helpSel'); if (hs){
       // Until someone picks, the menu says so instead of showing a choice they never made.
-      const unset = !devMode() && !myPlan(); let o0 = hs.querySelector('option[value=""]');
+      const unset = !chosen(); let o0 = hs.querySelector('option[value=""]');
       if (unset && !o0){ o0 = document.createElement('option'); o0.value = ''; o0.disabled = true; o0.textContent = 'Not chosen yet'; hs.prepend(o0); }
       if (!unset && o0) o0.remove();
       hs.value = unset ? '' : mode(); if (!hs.dataset.on){ hs.dataset.on = '1'; hs.addEventListener('change', e => setMode(e.target.value)); } }
@@ -444,7 +462,7 @@
   }
   // The first time Today opens on a device with no choice yet: pick how much help, like a game's first menu. One tap.
   function askMode(){
-    if (devMode() || myPlan()) return null;
+    if (chosen()) return null;
     return h('section',{class:'card modeask','aria-label':'How much help do you want?'}, h('h2',null,'How much help would you like?'),
       h('p',{class:'small muted'},'You can change this any time in the menu at the top.'),
       h('div',{class:'grid g2'},

@@ -360,35 +360,42 @@
       ),
     );
 
-    // connect a mailbox
+    // connect a mailbox: API keys and tokens, so owners only, under "For whoever set up the app" (zv258, zv259)
+    if (S().tier !== 'owner') {
+      v.append(h('p', { class: 'small muted' }, 'The owner connects the store mailbox (technical steps, owner only).'));
+      return;
+    }
     v.append(
-      h(
-        'details',
-        { class: 'card' },
-        h('summary', null, h('b', null, 'Connect a mailbox')),
+      (A.devFold || (x => x))(
         h(
-          'p',
-          { class: 'small' },
-          "The app reads with a read-only key from Zoho or Google. It never sees your password, and it can't send, move or delete mail. It only keeps emails from these senders: Faire, Penguin Random House, Amazon, eBay, AbeBooks, U.S. Bank, CoVantage, Shopify and the city utility.",
+          'div',
+          null,
+          h('h3', null, 'Connect a mailbox'),
+          h(
+            'p',
+            { class: 'small' },
+            "The app reads with a read-only key from Zoho or Google. It never sees your password, and it can't send, move or delete mail. It only keeps emails from these senders: Faire, Penguin Random House, Amazon, eBay, AbeBooks, U.S. Bank, CoVantage, Shopify and the city utility.",
+          ),
+          h('h3', null, 'Zoho Mail (the store inbox)'),
+          h(
+            'p',
+            { class: 'small' },
+            'This is the same connection that reads PRH ship notices. If shipments already show up on their own, it is connected. If not: the steps are in supabase/CATALOG.md under "Connecting the store mailbox" (a Zoho "Self Client" with read-only mail access; three Supabase secrets).',
+          ),
+          h('h3', null, 'Gmail'),
+          h(
+            'p',
+            { class: 'small' },
+            'Easiest: if some vendor email goes to a Gmail address, have Gmail pass it on to the store inbox. In Gmail: Settings, See all settings, Forwarding and POP/IMAP, Add a forwarding address (your store address; Gmail sends a code there, type it in). Then make a filter: From "faire.com OR amazon.com OR ebay.com OR abebooks.com OR prh.com", Forward it to the store address. Now one inbox has everything.',
+          ),
+          h(
+            'p',
+            { class: 'small' },
+            'Or read Gmail directly (for a Google Workspace address): in Google Cloud, make a project, turn on the Gmail API, set the consent screen to Internal, and make an OAuth client. Get a refresh token with only the gmail.readonly scope, then add GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET and GMAIL_REFRESH_TOKEN as Supabase secrets. A personal @gmail.com address works too, but Google makes the token expire every 7 days until the app is verified, so forwarding is the better way there.',
+          ),
+          h('p', { class: 'small muted' }, 'Last checked Dec 4, 2026.'),
         ),
-        h('h3', null, 'Zoho Mail (the store inbox)'),
-        h(
-          'p',
-          { class: 'small' },
-          'This is the same connection that reads PRH ship notices. If shipments already show up on their own, it is connected. If not: the steps are in supabase/CATALOG.md under "Connecting the store mailbox" (a Zoho "Self Client" with read-only mail access; three Supabase secrets).',
-        ),
-        h('h3', null, 'Gmail'),
-        h(
-          'p',
-          { class: 'small' },
-          'Easiest: if some vendor email goes to a Gmail address, have Gmail pass it on to the store inbox. In Gmail: Settings, See all settings, Forwarding and POP/IMAP, Add a forwarding address (your store address; Gmail sends a code there, type it in). Then make a filter: From "faire.com OR amazon.com OR ebay.com OR abebooks.com OR prh.com", Forward it to the store address. Now one inbox has everything.',
-        ),
-        h(
-          'p',
-          { class: 'small' },
-          'Or read Gmail directly (for a Google Workspace address): in Google Cloud, make a project, turn on the Gmail API, set the consent screen to Internal, and make an OAuth client. Get a refresh token with only the gmail.readonly scope, then add GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET and GMAIL_REFRESH_TOKEN as Supabase secrets. A personal @gmail.com address works too, but Google makes the token expire every 7 days until the app is verified, so forwarding is the better way there.',
-        ),
-        h('p', { class: 'small muted' }, 'Last checked Dec 4, 2026.'),
+        'Connect a mailbox (owner only)',
       ),
     );
   }
