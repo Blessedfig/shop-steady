@@ -185,7 +185,12 @@
   A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep')) return null; const all = dueList();
     const n = isMgr() ? all.length : all.filter(o => mineTo(o.t)).length;
     const doneOthers = part === 'close' && !isMgr() ? tasks().filter(t => !mineTo(t) && doneText(peek(), t) && !all.some(o => o.t.id === t.id)).map(t => ({t})) : [];
-    const others = all.filter(o => !isMgr() && !mineTo(o.t)).concat(doneOthers), rest = others.length;
+    // Wave 4 (zv284, council r122 #16): a 9 pm closer saw yearly and book-a-pro jobs every night. Pro jobs go to the
+    // owner, never the closing list; a job done every 3 months or less often shows only on the night it falls due.
+    // Rows keep the schedule's order, so a row marked Done stays where it was.
+    const tonight = o => o.t.who !== 'pro' && (U.everyOf(o.t, today(), (peek().every || {})[o.t.id]) < 90 || (((peek().done || {})[o.t.id] || {}).d && o.s.late === 0));
+    const order = tasks().map(t => t.id), others = all.filter(o => !isMgr() && !mineTo(o.t) && (part !== 'close' || tonight(o))).concat(doneOthers)
+      .sort((a, b) => order.indexOf(a.t.id) - order.indexOf(b.t.id)), rest = others.length;
     if (!n && !rest) return null;
     const s = k => k + ' thing' + (k > 1 ? 's' : ''), above = rank() >= RANK.lead ? 'the owner' : 'the shift lead or owner';
     const line = h('div', {class:'small up-dueline'}, n ? h('a', {href:rest ? '#/upkeep/mine' : '#/upkeep'}, '🧹 Cleaning and upkeep: ' + s(n) + ' due' + (rest ? ' for you' : '') + ' →')
@@ -193,7 +198,10 @@
     if (!rest) return line;
     const act = part === 'close' && !higherOn();
     const marked = o => doneText(peek(), o.t) || leftText(peek(), o.t);
-    const sum = () => act && others.every(marked) ? 'All ' + rest + ' marked ✓. Nothing more before you leave.'
+    // Wave 4 (zv284): "Nothing more before you leave" while the drawer, doors and clock out were still open. It counts the
+    // closing steps left first.
+    const stepsLeft = () => { const c = window.SSShifts && SSShifts.checkCount ? SSShifts.checkCount('close') : {done:0, total:0}; return Math.max(0, c.total - c.done); };
+    const sum = () => act && others.every(marked) ? (stepsLeft() ? 'Lead jobs all marked; ' + stepsLeft() + ' closing step' + (stepsLeft() > 1 ? 's' : '') + ' left.' : 'All ' + rest + ' marked ✓. Nothing more before you leave.')
       : (n ? rest + ' more for ' + above + '. ' : 'See them. ') + (!act ? 'Not yours: nothing to do before you leave.' : 'Nobody above you is clocked in: tap to mark each one.');
     const head = h('summary', {class:'muted'}, sum()), box = h('details', {class:'up-notyours', open:othersOpen || null}, head);
     box.addEventListener('toggle', () => { othersOpen = box.open; });
@@ -205,6 +213,7 @@
         return h('li', null, h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + (WHO[o.t.who] || '')),
           act ? h('div', {class:'row'}, o.t.who !== 'pro' ? h('button', {type:'button', class:'btn sm', 'aria-label':'Done: ' + o.t.t, onclick:() => { markDone(o.t); draw(); }}, 'Done') : null,
             h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Left for the owner: ' + o.t.t, onclick:() => { markLeft(o.t); draw(); }}, 'Left for the owner')) : null); }))); };
+    box.refresh = () => { head.textContent = sum(); }; // shifts.js calls it when a closing step is ticked
     draw(); line.append(box); return line; };
 
   if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr() || !A.viewOn || !A.viewOn('upkeep')) return [];

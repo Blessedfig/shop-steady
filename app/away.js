@@ -74,17 +74,22 @@
   const fmtLim = (k, v) => k === 'discount' ? v+'%' : money(+v || 0);
   // Round 42 (zv200, council r87): Saved by you today showed a 12% discount as "$12.00". One way to show a decision's amount.
   A.fmtSitAmt = (sit, v) => fmtLim((R.SITUATIONS.find(s => s[0] === sit) || [])[4], v);
-  let pick = null, jump = false;
+  let pick = null, jump = false, retKeep = null;
 
   // A return asks about the real case first: condition, how long ago, receipt (round 4 bots: the refund answer only
   // checked the dollar limit and said "Yes" to a read paperback with no receipt). Uses the store's returns rule, or the
   // starter rule until the owner writes one.
   // st.v tells the amount check below what this answered, so the screen never says two different things (round 10:
   // helper said store credit, the amount box said "Yes, go ahead", read as a cash refund for a book bought on Amazon).
+  // Wave 4 (zv282, council r122): the picks lived only in this card, so any redraw of the screen (a sync, a module
+  // loading) wiped them and the Check button said "answer the questions first". They are kept (retKeep) until another
+  // situation is opened, 2 hours at most. Once all four are answered, a short answer line shows by the questions and the
+  // full answer scrolls into view. We're already on Need a decision?, so the rule doesn't send people here again.
   function returnHelp(r, st){
     st = st || {};
-    const start = (R.RULES.find(x => x[0] === 'returns') || [])[2] || '';
-    const q = {here:null, cond:null, when:null, rec:null}, out = h('div',{role:'status'});
+    const start = ((R.RULES.find(x => x[0] === 'returns') || [])[2] || '').replace(/ Not sure\? Use Need a decision\? or ask the owner\./, ' Not sure? Ask the owner.');
+    if (!retKeep || Date.now() - retKeep.at > 2 * 36e5) retKeep = {q:{here:null, cond:null, when:null, rec:null}, at:Date.now()};
+    const q = retKeep.q, out = h('div',{role:'status',tabindex:'-1',class:'retout'}), pin = h('p',{class:'msg retpin',hidden:true});
     const Q = [['here','Did they buy it here?',[['yes','Yes'],['unsure','Not sure'],['else','Somewhere else (Amazon, another store)']]],
       ['cond','How is it?',[['new','Like new or unopened'],['used','Looks read or used']]],
       ['when','When did they buy it?',[['in','In the last 30 days'],['old','Longer ago, or not sure']]],
@@ -92,6 +97,9 @@
     // How to actually do it on the register (round 5: "it says store credit but not how").
     const how = h('p',{class:'small'}, h('b',null,'On the register: '), 'Orders → find the sale (name, date or receipt number) → Return → pick the item → refund it to store credit or a gift card, or the way they paid. No sale to find? Sell them a gift card for the amount, and write why in the note below.');
     const say = () => {
+      const res = q.here === 'else' ? 'No refund: it wasn\'t bought here.' : !q.here || !q.cond || !q.when || !q.rec ? ''
+        : q.here === 'yes' && q.cond === 'new' && q.when === 'in' && q.rec === 'yes' ? 'Full refund, the way they paid.' : 'Store credit, not cash.';
+      pin.hidden = !res; pin.replaceChildren(...(res ? [h('b',null,'→ '+res), (st.lim && q.here !== 'else' ? ' Up to '+fmtLim('refund', st.lim)+'.' : '')+' The steps are just below.'] : []));
       if (q.here === 'else'){ st.v = 'elsewhere'; return out.replaceChildren(h('div',{class:'msg err'}, h('b',null,'No refund: it wasn\'t bought here. '),
         'Say kindly: "I\'m sorry, we can only take back things bought here. The place you got it from can help with the return." Don\'t give money or store credit for it unless the owner\'s rule says so.')); }
       st.v = null;
@@ -107,10 +115,14 @@
           : 'Say it kindly: "I can give you store credit for it today." If they push back, take their name and number and the owner gets back to them.'), how,
         h('p',{class:'small'}, 'They don\'t want store credit? Stay kind: "I understand. Let me get the owner to look at it." Then tap ', h('a',{href:'#/needowner'},'I need the owner'), '.'));
     };
-    return h('div',{class:'card soft'}, h('p',{class:'small'}, h('b',null, r ? 'Store rule: ' : 'Starter rule (the owner can change it in Store rules): '), r ? r.rule : start),
+    const card = h('div',{class:'card soft'}, h('p',{class:'small'}, h('b',null, r ? 'Store rule: ' : 'Starter rule (the owner can change it in Store rules): '), r ? r.rule : start),
       ...Q.map(([k, t, opts]) => h('div',{class:'seg',role:'group','aria-label':t}, h('span',{class:'small'}, t+' '),
-        opts.map(([v, lab]) => h('button',{type:'button','aria-pressed':'false',onclick:e => { q[k] = v; e.currentTarget.parentNode.querySelectorAll('button').forEach(b => { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); say(); }}, lab)))),
-      out);
+        opts.map(([v, lab]) => h('button',{type:'button','aria-pressed':String(q[k] === v),class:q[k] === v ? 'on' : null,onclick:e => { const was = !pin.hidden; q[k] = v; retKeep.at = Date.now();
+          e.currentTarget.parentNode.querySelectorAll('button').forEach(b => { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); say();
+          if (!was && !pin.hidden) setTimeout(() => { out.scrollIntoView({block:'nearest', behavior:'smooth'}); out.focus({preventScroll:true}); }, 30); }}, lab)))),
+      pin, out);
+    say();
+    return card;
   }
 
   // ---------- staff: tap the situation ----------
@@ -312,11 +324,11 @@
   function view(v){
     const a = AW();
     // #/away/<situation> opens that answer directly (links from Customer pickup and Ask)
-    const prm = A.param(); if (prm && prm !== lastParam && R.SITUATIONS.some(x => x[0] === prm)){ pick = prm; jump = true; } lastParam = prm;
+    const prm = A.param(); if (prm && prm !== lastParam && R.SITUATIONS.some(x => x[0] === prm)){ pick = prm; jump = true; retKeep = null; } lastParam = prm;
     v.append(head('Today', 'Need a decision?', awayNow() ? owner()+' is away'+(a.until ? ' until '+A.fmtDate(a.until) : '')+'. '+(a.charge ? a.charge+' is in charge. ' : '')+'Tap what\'s going on; the app answers the way the owner set it up.'
       : 'Tap what\'s going on. The app answers the way the owner set it up, so you don\'t have to wait for anyone.'));
     // 33 situations by round 8: a word box narrows them (the grid stays whole when it is empty)
-    const grid = h('div',{class:'sit-grid',role:'group','aria-label':'What\'s going on'}, R.SITUATIONS.map(s => h('button',{type:'button','data-sit':s[0],'aria-pressed':String(pick === s[0]),onclick:() => { pick = pick === s[0] ? null : s[0]; jump = !!pick; A.route(); }}, h('span',{'aria-hidden':'true'}, s[1]), s[2])));
+    const grid = h('div',{class:'sit-grid',role:'group','aria-label':'What\'s going on'}, R.SITUATIONS.map(s => h('button',{type:'button','data-sit':s[0],'aria-pressed':String(pick === s[0]),onclick:() => { pick = pick === s[0] ? null : s[0]; jump = !!pick; retKeep = null; A.route(); }}, h('span',{'aria-hidden':'true'}, s[1]), s[2])));
     const find = h('input',{type:'search',placeholder:'Type a word: card, child, tax, hold…',autocomplete:'off'});
     // Everyday words for each button, and never an empty result (round 9: "dizzy" and "gift card" found nothing).
 
