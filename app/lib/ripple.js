@@ -3004,7 +3004,11 @@
               1,
               st.margin
                 ? 'From your Shopify sales and costs.'
-                : 'Sales minus what the goods cost you. Bookstores often run 38 to 46%.',
+                : 'Sales minus what the goods cost you.' +
+                    // wave 9 (zv328 #5): the bookstore range only for a bookstore
+                    (window.SSApp && window.SSApp.words && !window.SSApp.words().isBook
+                      ? ''
+                      : ' Bookstores often run 38 to 46%.'),
             ),
             numIn('Average sale ($)', 'avgSale', 1, 500, 1, st.avgSale ? 'From your Shopify sales.' : null),
             numIn("Workers' comp ($ per $100 of pay)", 'wc', 0, 10, 0.05, "On your policy's declarations page."),

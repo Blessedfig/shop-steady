@@ -66,6 +66,7 @@
     };
     const t = s.tax;
     ['trips', 'writeoffs', 'notes', 'places'].forEach(k => (t[k] = t[k] || []));
+    t.office = t.office || { sqft: 0, method: 'simplified' }; // wave 9: a saved opening day alone made tax {opened}
     s.writeoffs = s.writeoffs || [];
     if (t.writeoffs.length) {
       s.writeoffs.push(...t.writeoffs);
