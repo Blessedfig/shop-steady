@@ -1107,8 +1107,9 @@
             Math.round(c.rate * 100) +
             '% for ' +
             (A.payroll && A.payroll.mode() === 'salary'
-              ? 'federal and Wisconsin income tax on the profit after your salary (you are paid through payroll, so no self-employment tax)'
-              : 'self-employment, federal and Wisconsin tax together') +
+              ? A.taxState().fedAnd +
+                ' income tax on the profit after your salary (you are paid through payroll, so no self-employment tax)'
+              : 'self-employment, ' + A.taxState().fedAnd + ' tax together') +
             '. Ask your accountant for your own rate and change it here:',
         ),
         h(
@@ -1154,7 +1155,9 @@
             y +
             ' are due Apr 15, Jun 15 and Sep 15, and Jan 15 ' +
             (y + 1) +
-            ' (federal and Wisconsin).',
+            ' (' +
+            A.taxState().fedAnd +
+            ').',
         ),
       ),
     );
@@ -1228,7 +1231,9 @@
         h(
           'p',
           { class: 'small muted' },
-          'Sales tax you collect is not your income: Shopify keeps it out of these numbers, and you pay it to the Wisconsin Department of Revenue. Shipping you charge customers is income; add it if it is not in your Net sales.',
+          'Sales tax you collect is not your income: Shopify keeps it out of these numbers, and you pay it to ' +
+            (A.taxState().wi ? 'the Wisconsin Department of Revenue' : "your state's tax department") +
+            '. Shipping you charge customers is income; add it if it is not in your Net sales.',
         ),
       ),
     );

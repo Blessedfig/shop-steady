@@ -538,41 +538,55 @@
         { class: 'small' },
         'Each Amazon batch on the list has a "Fill my Amazon cart" button. It opens Amazon (signed in as you) with those books in your cart. You check prices, place the order on Amazon yourself, then type the order number here and tap "I placed this order". No password is stored and no robot touches your account.',
       ),
-      h('h3', null, 'Amazon Business later: one tap'),
-      h(
-        'ol',
-        { class: 'small' },
-        h(
-          'li',
-          null,
-          "Apply as a developer in Amazon Business's Solution Provider Portal and ask for the AmazonBusinessOrderPlacement role. Amazon reviews each request and doesn't publish how long it takes.",
-        ),
-        h(
-          'li',
-          null,
-          'In your Amazon Business account: make a group, turn on a purchasing system for it (that gives the group ID), set order safeguards (price limits) and the payment method Amazon should charge, and add yourself as a buyer.',
-        ),
-        h(
-          'li',
-          null,
-          "Approve the app on your Amazon account (Login with Amazon). The store's Supabase gets AMAZON_LWA_CLIENT_ID, AMAZON_LWA_CLIENT_SECRET, AMAZON_REFRESH_TOKEN, AMAZON_GROUP_ID and AMAZON_BUYER_EMAIL.",
-        ),
-        h(
-          'li',
-          null,
-          'Do a "Trial run" on the Amazon group above. When it passes, switch the purchasing system from test to active.',
-        ),
-      ),
-      h(
-        'p',
-        { class: 'small muted' },
-        'Amazon charges the payment method on your Amazon Business account. This app never sees or keeps a card number. Source: ',
-        h(
-          'a',
-          { href: 'https://docs.business.amazon.com/docs/ordering-api-overview', target: '_blank', rel: 'noopener' },
-          'Amazon Business Ordering API',
-        ),
-      ),
+      // The developer part (Amazon's API role, Supabase keys) is for whoever set up the app: owners only, folded (zv258, zv259)
+      S().tier !== 'owner'
+        ? null
+        : (A.devFold || (x => x))(
+            h(
+              'div',
+              null,
+              h('h3', null, 'Amazon Business later: one tap'),
+              h(
+                'ol',
+                { class: 'small' },
+                h(
+                  'li',
+                  null,
+                  "Apply as a developer in Amazon Business's Solution Provider Portal and ask for the AmazonBusinessOrderPlacement role. Amazon reviews each request and doesn't publish how long it takes.",
+                ),
+                h(
+                  'li',
+                  null,
+                  'In your Amazon Business account: make a group, turn on a purchasing system for it (that gives the group ID), set order safeguards (price limits) and the payment method Amazon should charge, and add yourself as a buyer.',
+                ),
+                h(
+                  'li',
+                  null,
+                  "Approve the app on your Amazon account (Login with Amazon). The store's Supabase gets AMAZON_LWA_CLIENT_ID, AMAZON_LWA_CLIENT_SECRET, AMAZON_REFRESH_TOKEN, AMAZON_GROUP_ID and AMAZON_BUYER_EMAIL.",
+                ),
+                h(
+                  'li',
+                  null,
+                  'Do a "Trial run" on the Amazon group above. When it passes, switch the purchasing system from test to active.',
+                ),
+              ),
+              h(
+                'p',
+                { class: 'small muted' },
+                'Amazon charges the payment method on your Amazon Business account. This app never sees or keeps a card number. Source: ',
+                h(
+                  'a',
+                  {
+                    href: 'https://docs.business.amazon.com/docs/ordering-api-overview',
+                    target: '_blank',
+                    rel: 'noopener',
+                  },
+                  'Amazon Business Ordering API',
+                ),
+              ),
+            ),
+            'Amazon Business one-tap ordering (owner only)',
+          ),
       h('h3', null, 'Penguin Random House'),
       h(
         'p',

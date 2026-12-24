@@ -24,6 +24,39 @@
   Object.values(A.D.BUSINESS_TYPES).forEach(t => {
     if (t.modules && !t.modules.includes('yearend')) t.modules.push('yearend');
   });
+  // Wisconsin wording only for a Wisconsin store (A.taxState, facts.js; council r119 #6). Other states get the
+  // federal part and "your state", never a Wisconsin form or office.
+  const NONWI = [
+    [/ Wisconsin follows the federal election\./, ' Ask whether your state follows it.'],
+    [
+      /Wisconsin withholding \(Form BTR-101 registration\), unemployment account, W-4 and WT-4/,
+      "state withholding and unemployment accounts, W-4 and your state's form",
+    ],
+    [/ and Wisconsin Form 5S/, ' and your state return'],
+    [
+      /Get the Wisconsin withholding number and unemployment account \([^)]*\)/,
+      "Get your state's withholding number and unemployment account",
+    ],
+    [/ and Wisconsin WT-4/, " and your state's withholding form, if it has one"],
+    [
+      /Report the new hire to Wisconsin within 20 days \([^)]*\)/,
+      'Report the new hire to your state (most give you 20 days)',
+    ],
+    [/, WT-6 deposits,/, ', state deposits,'],
+    [/ \(and Wisconsin Form 3\)/, ' (and your state return)'],
+    [/with Wisconsin DFI/, "with your state's business office"],
+    [/; Wisconsin still \$600\)/, "; check your state's rules)"],
+    [/with the Wisconsin DWD/, "with your state's workforce agency"],
+    [/Wisconsin My Tax Account/, "your state's tax website"],
+    [
+      /Required in Wisconsin once you have 3 or more employees, or pay \$500 or more in wages in a calendar quarter\./,
+      "Required by most states once you have employees: check your state's rules.",
+    ],
+    [/Wisconsin child-labor/, "Your state's child-labor"],
+    [/[Ff]ederal and Wisconsin/g, m => (m[0] === 'F' ? 'F' : 'f') + 'ederal and state'],
+    [/Wisconsin income tax/g, 'State income tax (a rough guess)'],
+  ];
+  const stw = x => (A.taxState().wi || typeof x !== 'string' ? x : NONWI.reduce((t, [re, to]) => t.replace(re, to), x));
 
   // ---------- yearly tax figures (IRS IR-2025-103, IR-2025-111, Rev. Proc. 2025-19; Wisconsin 2026 Form 1-ES) ----------
   const TAX = {
@@ -410,6 +443,14 @@
     const pace = withSales && thisYear && withSales < 12 ? (c.profit * 12) / Math.max(withSales, 1) : c.profit;
     const out = h('div', { class: 'grid' });
     box.append(settings(), out);
+    if (!A.taxState().wi)
+      box.prepend(
+        h(
+          'p',
+          { class: 'card small statecheck' },
+          'Federal figures here; the state part is a rough guess. ' + A.taxState().check,
+        ),
+      );
 
     function settings() {
       const f = h(
@@ -620,7 +661,7 @@
                 ),
                 h('td', null, usd(now.fed)),
               ),
-              h('tr', null, h('td', null, 'Wisconsin income tax'), h('td', null, usd(now.wi))),
+              h('tr', null, h('td', null, stw('Wisconsin income tax')), h('td', null, usd(now.wi))),
             ],
           ),
           owe > 0
@@ -707,8 +748,8 @@
                 h('b', null, t1),
                 ' ',
                 h('span', { class: 'chip ' + RISK[r][1] }, RISK[r][0]),
-                h('div', { class: 'small' }, why),
-                h('div', { class: 'small muted' }, 'How: ' + how),
+                h('div', { class: 'small' }, stw(why)),
+                h('div', { class: 'small muted' }, 'How: ' + stw(how)),
               ),
             ),
           ),
@@ -865,7 +906,9 @@
         'Insurance: what a shop like yours should have',
         tbl(
           ['Policy', 'Covers', 'Do you need it?'],
-          I.map(([a, b, cc]) => h('tr', null, h('td', null, h('b', null, a)), h('td', null, b), h('td', null, cc))),
+          I.map(([a, b, cc]) =>
+            h('tr', null, h('td', null, h('b', null, a)), h('td', null, b), h('td', null, stw(cc))),
+          ),
         ),
         h(
           'p',
@@ -931,7 +974,7 @@
               h(
                 'tr',
                 null,
-                h('td', null, 'Federal and Wisconsin income tax'),
+                h('td', null, stw('Federal and Wisconsin income tax')),
                 h('td', null, usd(now.fed + now.wi)),
                 h('td', null, usd(sc.fed + sc.wi)),
               ),
@@ -1082,7 +1125,7 @@
             h(
               'ol',
               { class: 'small' },
-              steps.map(x => h('li', null, x)),
+              steps.map(x => h('li', null, stw(x))),
             ),
           ),
         ),
@@ -1219,10 +1262,10 @@
                 'details',
                 { class: 'small' },
                 h('summary', null, 'Why, deadline and proof'),
-                h('p', null, m.why),
+                h('p', null, stw(m.why)),
                 h('p', null, h('b', null, 'Payback: '), m.ret),
                 h('p', null, h('b', null, 'Deadline: '), m.when),
-                h('p', null, h('b', null, 'Proof to keep: '), m.proof),
+                h('p', null, h('b', null, 'Proof to keep: '), stw(m.proof)),
               ),
             ),
             h(
