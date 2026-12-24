@@ -6,6 +6,9 @@
 //   GET  ?code&state&hmac&shop    Shopify's answer after the owner approves: we check the signature and the
 //                                 one-time state, swap the code for an access token, and store it in
 //                                 shopify_conn (no one can read that table from the web).
+// The shop being connected waits inside the one-time state until Shopify hands over its token; until then the store that
+// is connected now stays as it is. Changing to a different shop only works when the owner started it in the app, and
+// a signed link older than 10 minutes is refused, so an old install link can't move the store somewhere else.
 // Secrets (Supabase > Edge Functions > Secrets, added by the owner): SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET.
 // "Verify JWT with legacy secret" must be OFF: Shopify's redirects carry no sign-in; this code checks everything.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -60,6 +63,18 @@ async function signedByShopify(u: URL, secret: string) {
     .join("&");
   return hmac.length === 64 && sameText(await hmacHex(secret, parts), hmac.toLowerCase());
 }
+// Shopify stamps every link it signs with the time, in seconds.
+const freshLink = (u: URL) => {
+  const age = Date.now() / 1000 - Number(u.searchParams.get("timestamp") || NaN);
+  return age < 10 * 60 && age > -5 * 60;
+};
+// oauth_state holds "<random>|<shop>|<owner or link>": who asked for which shop.
+type Pending = { state: string; shop: string; byOwner: boolean };
+const readPending = (c: { oauth_state?: string; state_at?: string } | null): Pending | null => {
+  const [state, shop, from] = String(c?.oauth_state ?? "").split("|");
+  const live = c?.state_at && Date.now() - new Date(c.state_at).getTime() < 15 * 60 * 1000;
+  return state && shop && live ? { state, shop, byOwner: from === "owner" } : null;
+};
 const randomState = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(24)))
     .map(b => b.toString(16).padStart(2, "0"))
@@ -74,11 +89,11 @@ Deno.serve(async req => {
   const self = url + "/functions/v1/shopify-auth";
   const approveUrl = (shop: string, state: string) =>
     `https://${shop}/admin/oauth/authorize?client_id=${encodeURIComponent(clientId!)}&scope=${encodeURIComponent(SCOPES)}&redirect_uri=${encodeURIComponent(self)}&state=${state}`;
-  const newState = async (shop: string) => {
+  const newState = async (shop: string, byOwner: boolean) => {
     const state = randomState();
     await admin
       .from("shopify_conn")
-      .update({ oauth_state: state, state_at: new Date().toISOString(), shop })
+      .update({ oauth_state: [state, shop, byOwner ? "owner" : "link"].join("|"), state_at: new Date().toISOString() })
       .eq("id", 1);
     return state;
   };
@@ -106,7 +121,7 @@ Deno.serve(async req => {
       .replace(/\/.*$/, "");
     if (!SHOP_RE.test(shop)) return json({ error: "bad-shop", hint: "Use the store's .myshopify.com address." }, 400);
     await admin.from("shopify_conn").update({ installed_by: u.user.email.toLowerCase() }).eq("id", 1);
-    return json({ url: approveUrl(shop, await newState(shop)) });
+    return json({ url: approveUrl(shop, await newState(shop, true)) });
   }
   if (req.method !== "GET") return json({ error: "method" }, 405);
   if (!clientId || !secret) return back("not-configured");
@@ -114,17 +129,20 @@ Deno.serve(async req => {
   const u = new URL(req.url),
     shop = (u.searchParams.get("shop") ?? "").toLowerCase();
   if (!SHOP_RE.test(shop) || !(await signedByShopify(u, secret))) return back("bad-signature");
+  if (!freshLink(u)) return back("expired");
+  const { data: conn } = await admin
+    .from("shopify_conn")
+    .select("oauth_state,state_at,shop,access_token")
+    .eq("id", 1)
+    .single();
+  const pending = readPending(conn);
+  const ownerAsked = !!pending?.byOwner && pending.shop === shop;
+  // connected already: only the same shop again, unless the owner asked for this one
+  if (conn?.access_token && conn.shop && conn.shop !== shop && !ownerAsked) return back("different-shop");
   const code = u.searchParams.get("code");
-  if (!code) return Response.redirect(approveUrl(shop, await newState(shop)), 302); // opened from the install link
+  if (!code) return Response.redirect(approveUrl(shop, await newState(shop, ownerAsked)), 302); // opened from the install link
 
-  const { data: conn } = await admin.from("shopify_conn").select("oauth_state,state_at,shop").eq("id", 1).single();
-  const fresh = conn?.state_at && Date.now() - new Date(conn.state_at).getTime() < 15 * 60 * 1000;
-  if (
-    !conn?.oauth_state ||
-    !fresh ||
-    !sameText(conn.oauth_state, u.searchParams.get("state") ?? "") ||
-    conn.shop !== shop
-  )
+  if (!pending || pending.shop !== shop || !sameText(pending.state, u.searchParams.get("state") ?? ""))
     return back("expired");
   const r = await fetch(`https://${shop}/admin/oauth/access_token`, {
     method: "POST",
@@ -137,6 +155,7 @@ Deno.serve(async req => {
   await admin
     .from("shopify_conn")
     .update({
+      shop,
       access_token: t.access_token,
       scope: t.scope ?? "",
       installed_at: new Date().toISOString(),
