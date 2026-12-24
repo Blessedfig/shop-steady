@@ -926,7 +926,7 @@
           ),
           !off && isOwner() && ERR.test(e.message || '') && A.viewOn('golive')
             ? h('a', { class: 'btn sm voiceon', href: '#/golive' }, 'Turn it on: Finish setup ›')
-            : null,
+            : '',
         );
       });
   }

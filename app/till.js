@@ -3288,40 +3288,30 @@
         ? h(
             'ul',
             { class: 'small muted missdone' },
-            done.map(d =>
-              fixesFor(d)
-                .filter(f => f.kind !== 'late')
-                .map(f =>
-                  h(
-                    'li',
-                    null,
-                    ownChip(f),
-                    S().tier === 'owner' && f.own && !f.seen ? seenBtn(f) : null,
-                    dayName(d) +
-                      ': ' +
-                      (f.kind === 'late' ? 'late count ' + money(f.amt) + ' (' + f.why + ')' : 'reason: ' + f.why) +
-                      ' · by ' +
-                      String(f.by).replace(/ \(sample\)$/, '') +
-                      ', ' +
-                      A.fmtTime(f.at),
-                  ),
-                )
-                .concat(
-                  // Wave 7 (zv306 #5): the reason stays "count pending" until someone adds a late count
-                  fixesFor(d).some(f => f.kind === 'late')
-                    ? []
-                    : [
-                        h(
-                          'li',
-                          { class: 'pending', 'data-day': d },
-                          h('span', { class: 'chip amber' }, 'Count pending'),
-                          ' ',
-                          remindBtn(d),
-                          missForm(d, 'late'),
-                        ),
-                      ],
+            done.map(d => {
+              // Wave 7 (zv306 #5): the reason stays "count pending" until someone adds a late count.
+              // It sits on the reason's own row, so a fixed day is still one line in the list.
+              const pending = !fixesFor(d).some(f => f.kind === 'late'),
+                rs = fixesFor(d).filter(f => f.kind !== 'late');
+              return rs.map((f, i) =>
+                h(
+                  'li',
+                  pending && i === rs.length - 1 ? { class: 'pending', 'data-day': d } : null,
+                  ownChip(f),
+                  S().tier === 'owner' && f.own && !f.seen ? seenBtn(f) : null,
+                  dayName(d) +
+                    ': ' +
+                    (f.kind === 'late' ? 'late count ' + money(f.amt) + ' (' + f.why + ')' : 'reason: ' + f.why) +
+                    ' · by ' +
+                    String(f.by).replace(/ \(sample\)$/, '') +
+                    ', ' +
+                    A.fmtTime(f.at),
+                  pending && i === rs.length - 1
+                    ? [' ', h('span', { class: 'chip amber' }, 'Count pending'), ' ', remindBtn(d), missForm(d, 'late')]
+                    : '',
                 ),
-            ),
+              );
+            }),
           )
         : null,
     );

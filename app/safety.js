@@ -162,7 +162,7 @@
       if (data.last_failed) card.append(h('p',{class:'msg err'},'The newest backup didn\'t work ('+when(data.last_failed.at)+'). Ask your tech helper to look.'));
       card.append(techFold(
         hrs < 36 ? h('p',{class:'small'},'Last backup: '+last.tables+' tables, '+(last.rows_n || 0).toLocaleString()+' records, '+(last.files || 0)+' files, locked with the passphrase. Putting one back: docs/BACKUPS.md.')
-          : h('p',{class:'small'},'No nightly backup has run. Supabase\'s free plan keeps none. Set it up once (about 5 minutes): add 3 secrets in GitHub, then run it. Steps: docs/BACKUPS.md.'),
+          : h('p',{class:'small'},(last ? 'No nightly backup has run since '+when(last.at)+'.' : 'No backup has run yet.')+' Supabase\'s free plan keeps none. Set it up once (about 5 minutes): add 3 secrets in GitHub, then run it. Steps: docs/BACKUPS.md.'),
         data.last_failed && data.last_failed.note ? h('p',{class:'small'},'Last error: '+data.last_failed.note) : null,
         hrs < 36 ? null : h('div',{class:'row'}, h('a',{class:'btn sm',href:'https://github.com/Blessedfig/shop-steady/settings/secrets/actions',target:'_blank',rel:'noopener'},'Open GitHub secrets'),
           h('a',{class:'btn ghost sm',href:'https://github.com/Blessedfig/shop-steady/blob/main/docs/BACKUPS.md',target:'_blank',rel:'noopener'},'Read the steps'))));

@@ -503,7 +503,7 @@
           ),
           d.noSales
             ? h('a', { class: 'btn sm', href: '#/books', onclick: A.books.toMonths }, 'Add sales by month')
-            : null,
+            : '',
           h(
             'label',
             { class: 'small' },
@@ -1241,20 +1241,24 @@
     }
     c.append(h('p', { class: 'small muted' }, 'Checking where sales come from…'));
     Promise.all([shopOn(), monthsTyped(y)]).then(([on, p]) => {
-      if (p) return c.lastChild.replaceWith(p);
-      if (on) return c.remove();
-      c.lastChild.remove();
-      c.append(
-        h('p', null, 'No sales are in the app for ' + y + ' yet.'),
+      // wave 7: month totals typed on Tax year count as sales; with no Shopify, still offer typing day by day
+      const offer = () =>
         h(
           'div',
           { class: 'row' },
           h('a', { class: 'btn sm', href: '#/sales' }, 'Type your sales instead'),
           A.usesShopify && !A.usesShopify()
-            ? null
+            ? ''
             : h('a', { class: 'btn sm ghost', href: '#/shopify' }, 'Connect Shopify'),
-        ),
-      );
+        );
+      if (p) {
+        c.lastChild.replaceWith(p);
+        if (!on) c.append(offer());
+        return;
+      }
+      if (on) return c.remove();
+      c.lastChild.remove();
+      c.append(h('p', null, 'No sales are in the app for ' + y + ' yet.'), offer());
     });
     return c;
   }
