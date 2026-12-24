@@ -53,8 +53,19 @@
   // Signed in, PINs are kept and checked by the database (supabase/staff-safety.sql): the shared schedule never
   // holds them, and wrong guesses lock out. The demo keeps salted fingerprints in this browser.
   const onServer = () => !A.demo && !!A.sb;
+  // Wave 7 (zv305 #1): a manager reset the owner's PIN, then tapped in as the owner. Only the owner sets the owner's
+  // PIN; a manager sets PINs below manager level, or their own. The owner hears of any manager's or owner's PIN change.
+  function canPin(p){ const t = S().tier, me = activeP() || mePerson();
+    if (t === 'owner') return true; if (!MGR.includes(t)) return false;
+    return !MGR.includes(p.tier) || !!(me && me.id === p.id); }
   async function setPin(p, pin){ // 'ok', 'taken' or an error message
     if (!/^\d{4,6}$/.test(pin)) return 'Use 4 to 6 digits';
+    const known = team().includes(p); if (known && !canPin(p)) return 'Only the owner can change this PIN.';
+    const r = await savePin(p, pin);
+    if (r === 'ok' && known && MGR.includes(p.tier) && S().tier !== 'owner') teamNote('The PIN for '+p.n.replace(' (sample)','')+' ('+A.tierName(p.tier)+') was changed.');
+    return r;
+  }
+  async function savePin(p, pin){
     if (!onServer()){ const hsh = await hashPin(S().site, pin); if (team().some(x => x !== p && x.pinHash === hsh)) return 'taken'; p.pinHash = hsh; return 'ok'; }
     try { const {data, error} = await A.sb.rpc('set_pin', {p_site:S().site, p_person:p.id, p_pin:pin}); if (error) return error.message; return data === 'bad' ? 'Use 4 to 6 digits' : data; }
     catch(e){ return 'You need to be online to set a PIN'; }
@@ -621,9 +632,11 @@
   const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
   const linkedTo = em => em && team().find(p => (payOf(p).email || '').toLowerCase() === String(em).toLowerCase());
   const first = n => String(n || '').replace(' (sample)','').trim().split(/[\s@.]/)[0].toLowerCase();
-  function linkLogin(p, em){
+  function linkLogin(p, em, logins){
     em = String(em || '').trim().toLowerCase();
     if (em && !EMAIL.test(em)) return toast('That does not look like an email');
+    const L = em && (logins || []).find(m => String(m.email).toLowerCase() === em);
+    if (p.tier !== 'owner' && ((L && L.role === 'owner') || (em && A.myRole === 'owner' && em === String(A.myEmail || '').toLowerCase()))) return toast('That is the owner\'s login. Pick '+p.n.replace(' (sample)','')+'\'s own login.');
     const other = em && linkedTo(em); if (other && other !== p) return toast(em+' is already linked to '+other.n);
     setPay(p, 'email', em || null); if (em && !p.left) delete p.loginOff; A.save();
     toast(em ? p.n.split(' ')[0]+' is linked. They clock in with one tap on their phone after they sign in.' : 'Login unlinked'); A.route();
@@ -659,14 +672,15 @@
       h('button',{class:'linkbtn small',type:'button',onclick:()=>pickLogin(p, logins)}, guess.length === 1 ? 'Someone else' : 'Link their login'));
   }
   function pickLogin(p, logins){
-    const free = (logins || []).filter(m => !linkedTo(m.email) || linkedTo(m.email) === p);
+    // Wave 7 (zv305 #3): a manager linked their own row to the owner's login. The owner's login is never offered.
+    const free = (logins || []).filter(m => m.role !== 'owner' && (!linkedTo(m.email) || linkedTo(m.email) === p));
     const sel = free.length ? h('select',{'aria-label':'Login'}, h('option',{value:''},'Pick a login…'), free.map(m => h('option',{value:m.email, selected:m.email === payOf(p).email}, (m.name ? m.name+' · ' : '')+m.email+' ('+A.tierName(m.role)+')'))) : null;
     const typed = h('input',{type:'email',maxlength:'120',placeholder:'or type their email','aria-label':'Their login email',value:sel ? '' : payOf(p).email || ''});
     const box = h('div',{class:'card soft linkbox',role:'dialog','aria-label':'Link '+p.n+'\'s login'},
       h('h3',null,'Which login is '+p.n.replace(' (sample)','')+'?'),
       h('p',{class:'small muted'}, 'The email they sign in to this app with. ', logins ? 'Not listed? The owner adds it under Logins first.' : ''),
       sel, typed,
-      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:()=>linkLogin(p, typed.value.trim() || (sel && sel.value))},'Link'),
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:()=>linkLogin(p, typed.value.trim() || (sel && sel.value), logins)},'Link'),
         payOf(p).email ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>linkLogin(p, '')},'Unlink') : null,
         h('button',{class:'btn quiet sm',type:'button',onclick:()=>box.remove()},'Cancel')));
     document.querySelectorAll('.linkbox').forEach(x => x.remove());
@@ -809,7 +823,7 @@
     if (!ids){ toast('Could not check who has a PIN. Try again when the device is online.'); return false; }
     if (team().some(p => !p.left && MGR.includes(p.tier) && ids.includes(p.id))) return true;
     document.querySelectorAll('.mgrpin').forEach(x => x.remove());
-    const mgrs = team().filter(p => !p.left && MGR.includes(p.tier)), me = mePerson();
+    const mgrs = team().filter(p => !p.left && MGR.includes(p.tier) && canPin(p)), me = mePerson();
     const mine = (me && mgrs.includes(me) && me) || mgrs.find(p => p.tier === (A.myRole || S().tier)) || mgrs[0];
     const pick = mgrs.length > 1 ? h('select',{name:'who'}, mgrs.map(p => h('option',{value:p.id,selected:p === mine}, p.n.replace(' (sample)','')+' ('+A.tierName(p.tier)+')'))) : null;
     const nm = mgrs.length ? null : h('input',{type:'text',name:'n',maxlength:'40',required:true,value:A.myName || ''});
@@ -875,13 +889,15 @@
         // Wave 3 (zv271): Set a PIN used a browser pop-up, and the list never said who has one. Same PIN box as Add someone.
         h('div',{class:'row'},
           hasPin(p, pins) === false ? h('span',{class:'chip amber nopin'},'No PIN yet') : hasPin(p, pins) ? h('span',{class:'chip calm pinset'},'PIN set ✓') : null,
-          h('button',{class:'btn quiet sm',type:'button','aria-label':(hasPin(p, pins) === false ? 'Set a PIN for ' : 'Change PIN for ')+p.n,onclick:e => {
+          !canPin(p) ? null : h('button',{class:'btn quiet sm',type:'button','aria-label':(hasPin(p, pins) === false ? 'Set a PIN for ' : 'Change PIN for ')+p.n,onclick:e => {
             const row = e.currentTarget.closest('.item'); if (row.querySelector('.pinbox')) return row.querySelector('.pinbox input').focus();
             // Wave 4 (zv279): "PIN set" showed only after a reload. Mark it on the row at once, then redraw.
             const b = pinBox(p, hasPin(p, pins) === false ? 'PIN set for ' : 'PIN changed for ', () => { const c = row.querySelector('.chip.nopin');
               if (c) c.replaceWith(h('span',{class:'chip calm pinset'},'PIN set ✓')); b.remove(); if (pins && !pins.includes(p.id)) pins.push(p.id); A.route(); });
             row.append(b); b.querySelector('input').focus(); }}, hasPin(p, pins) === false ? 'Set a PIN' : 'Change PIN'),
-          p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.under16),onclick:()=>{ p.under16 = !p.under16; A.save(); toast(p.under16 ? p.n+' is marked under 16: the schedule keeps to the hour limits' : 'Under-16 limits off for '+p.n); A.route(); }}, p.under16 ? 'Under 16: yes' : 'Under 16: no') : null,
+          p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.under16),onclick:()=>{ // wave 7 (zv305 #5): a mis-tap could turn it on unseen; turning it on asks first
+            if (!p.under16 && !confirm('Mark '+p.n.replace(' (sample)','')+' as under 16? The schedule then keeps to the hour limits for young workers.')) return;
+            p.under16 = !p.under16; A.save(); toast(p.under16 ? p.n+' is marked under 16: the schedule keeps to the hour limits' : 'Under-16 limits off for '+p.n); A.route(); }}, p.under16 ? 'Under 16: yes' : 'Under 16: no') : null,
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.photoProof),onclick:()=>{ p.photoProof = !p.photoProof; A.save(); toast(p.photoProof ? 'Photo proof is on for '+p.n : 'Photo proof is off'); A.route(); }}, p.photoProof ? 'Photo proof: on' : 'Photo proof: off') : null,
           // Wave 5 (zv294): pay was a browser pop-up and the card never said who has none. An inline box, like the PIN.
           p.tier !== 'owner' && !rateOf(p) ? h('span',{class:'chip amber nopay'},'No pay yet') : null,
@@ -896,6 +912,11 @@
           h('span',{class:'small muted'}, p.loginOff ? 'Login, phone clock-in and PIN are off. Past hours and pay are kept.' : 'Phone clock-in and PIN are off. Past hours and pay are kept.'),
           !p.loginOff && payOf(p).wasEmail ? h('p',{class:'small'}, h('span',{class:'chip amber'},'Login still on'), ' ', h('a',{href:'#/logins'},'Remove '+payOf(p).wasEmail+' under Team logins')) : null,
           h('div',{class:'row'}, h('a',{class:'btn ghost sm',href:'#/access/leave-'+leaveSlug(p.n)},'Leaving checklist'), h('button',{class:'btn quiet sm undoleft',type:'button',onclick:() => undoLeft(p)},'Undo: '+p.n.replace(' (sample)','')+' did not leave')))))) : null));
+      const ferr = h('p',{class:'msg err small adderr',role:'alert',hidden:true});
+      // Wave 7: a manager sees who waits for the owner's OK.
+      const waits = teamAsks().filter(o => o.kind === 'add' && !o.done);
+      if (waits.length && S().tier !== 'owner') v.append(h('div',{class:'card soft teamwait'}, h('b',null,'Waiting for the owner\'s OK'),
+        h('ul',{class:'list'}, waits.map(o => h('li',null, o.t)))));
       const f = h('form',{class:'card grid'}, h('h2',null,'Add someone'),
         h('label',{class:'f'},'Name', h('input',{type:'text',name:'n',maxlength:'40',required:true})),
         // Wave 6 (zv296): nobody adds someone above their own level.
@@ -905,16 +926,29 @@
         h('label',{class:'f'},'Their email (the app makes their login and emails them an invite, so they clock in with one tap on their own phone and see their own hours and pay)', h('input',{type:'email',name:'em',maxlength:'120',autocomplete:'off',list:'teamLogins'})),
         logins && logins.length ? h('datalist',{id:'teamLogins'}, logins.filter(m => !linkedTo(m.email)).map(m => h('option',{value:m.email}, m.name || ''))) : null,
         h('label',{class:'f'},'PIN (4 to 6 digits)', h('input',{type:'password',name:'pin',inputmode:'numeric',pattern:'\\d{4,6}',autocomplete:'off',required:true})),
-        h('button',{class:'btn',type:'submit'},'Add to team'));
-      f.addEventListener('submit', async e => { e.preventDefault(); const d = new FormData(f);
+        ferr, h('button',{class:'btn',type:'submit'},'Add to team'));
+      // Wave 7 (zv305 #6): a bad email stopped Add to team with no word. Say which box is wrong.
+      const bad = t => { ferr.textContent = t; ferr.hidden = false; toast(t); };
+      let said = false;
+      f.addEventListener('invalid', e => { if (said) return; said = true; setTimeout(() => { said = false; });
+        const n = e.target.name; bad(n === 'em' ? 'That email does not look right. Fix it, or leave it empty.' : n === 'pin' ? 'The PIN needs 4 to 6 digits.' : n === 'n' ? 'Type their name.' : 'Check the '+(n === 'rate' ? 'pay' : 'first day')+' box.'); }, true);
+      f.addEventListener('submit', async e => { e.preventDefault(); ferr.hidden = true; const d = new FormData(f);
         const np = {id:uid(), n:String(d.get('n')).trim(), tier:d.get('tier')};
         if (/^\d{4}-\d\d-\d\d$/.test(String(d.get('start') || ''))) np.start = String(d.get('start'));
         const em = String(d.get('em')||'').trim().toLowerCase();
-        if (em && !EMAIL.test(em)) return toast('That login email does not look right');
-        if (em && linkedTo(em)) return toast(em+' is already linked to '+linkedTo(em).n);
-        const r = await setPin(np, String(d.get('pin'))); if (r !== 'ok') return toast(r === 'taken' ? 'That PIN is in use. Pick another one.' : r);
+        if (em && !EMAIL.test(em)) return bad('That email does not look right. Fix it, or leave it empty.');
+        if (em && linkedTo(em)) return bad(em+' is already linked to '+linkedTo(em).n);
+        const r = await setPin(np, String(d.get('pin'))); if (r !== 'ok') return bad(r === 'taken' ? 'That PIN is in use. Pick another one.' : r);
+        // Wave 7 (zv305 #2): a manager added a copy of themselves at $40/h. A new manager, or pay above the top staff
+        // rate, waits for the owner's OK; the owner hears about anyone a manager adds.
+        const rate = +d.get('rate') || 0, nm = np.n.replace(' (sample)',''), what = nm+' as '+A.tierName(np.tier)+(rate ? ' at '+money(rate)+'/h' : '');
+        if (S().tier !== 'owner' && (MGR.includes(np.tier) || rate > topRate())){
+          teamNote('Add '+what+'? Asked by '+(A.me ? A.me() : 'a manager').replace(' (sample)','')+'.', {kind:'add', np, rate, em});
+          A.save(); A.route(); return toast('Sent to the owner. '+nm+' joins the team once the owner OKs it (a manager, or pay above the top staff rate).'); }
         team().push(np);
-        setPay(np, 'rate', +d.get('rate')||0); if (em) setPay(np, 'email', em); A.save();
+        setPay(np, 'rate', rate); if (em) setPay(np, 'email', em);
+        if (S().tier !== 'owner') teamNote(what+' was added to the team.');
+        A.save();
         const L = await loginFor(np, em, logins); A.route(); toast('Added.'+L.msg);
         if (L.trouble && A.showInviteTrouble) A.showInviteTrouble(L.trouble.email, L.trouble.name); });
       v.append(f);
@@ -1345,6 +1379,35 @@
       : h('span',{class:'chip amber'},'Waiting for the owner\'s OK'));
   // For Asked of you (knowhow.js): the owner's rows to OK.
   A.okRows = () => S().tier === 'owner' && S().shifts && S().shifts.v === 1 ? okWaiting().map(okRow) : [];
+  // Wave 7 (zv305 #1, #2): team changes for the owner, kept with pay (managers and the owner only). A note (a PIN change
+  // for a manager or the owner, anyone a manager added) has Seen. A new manager, or pay above the top staff rate, added
+  // by a manager waits for the owner's OK and is not on the team until then.
+  // {id, kind:'note'|'add', t, by, at, np?, rate?, em?, done?:'seen'|'ok'|'no', doneAt?}
+  const teamAsks = () => { const s = PAY(); s.teamOK = s.teamOK || {}; return (s.teamOK[S().site] = s.teamOK[S().site] || []); };
+  function teamNote(t, more){
+    const o = Object.assign({id:uid(), kind:'note', t, by:(A.me && A.me()) || 'Someone', at:new Date().toISOString()}, more);
+    const L = teamAsks(); L.unshift(o); if (L.length > 60) L.splice(60);
+    if (A.pushOut) A.pushOut('ownerq', 'Team change', t.slice(0, 120), '#/asked');
+    return o;
+  }
+  const topRate = () => Math.max(0, ...active().filter(p => !MGR.includes(p.tier)).map(rateOf));
+  async function teamDecide(o, yes){
+    if (S().tier !== 'owner') return toast('Only the owner OKs this.');
+    if (o.kind === 'add' && yes && !team().some(p => p.id === o.np.id)){
+      team().push(o.np); setPay(o.np, 'rate', o.rate || 0); if (o.em) setPay(o.np, 'email', o.em); }
+    Object.assign(o, {done:o.kind === 'note' ? 'seen' : yes ? 'ok' : 'no', doneAt:new Date().toISOString()});
+    A.save(); A.route();
+    if (o.kind === 'note') return toast('Marked seen.');
+    const nm = o.np.n.replace(' (sample)','');
+    if (!yes) return toast('Turned down. '+nm+' is not on the team.');
+    const L = o.em ? await loginFor(o.np, o.em, null) : {msg:''}; toast('OK\'d. '+nm+' is on the team now.'+L.msg);
+  }
+  const teamRow = o => h('li',{class:'okrow teamok'}, h('span',{class:'small muted'}, String(o.by || '').replace(/ \(sample\)$/, '')+' · '+A.fmtTime(o.at)),
+    h('p',null, o.t),
+    o.kind === 'add' ? h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => teamDecide(o, true)},'OK it'), h('button',{class:'btn ghost sm',type:'button',onclick:() => teamDecide(o, false)},'Turn down'))
+      : h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:() => teamDecide(o, true)},'Seen'), h('a',{class:'small',href:'#/team'},'Team ›')));
+  // For Asked of you (knowhow.js): the owner's team changes to OK or see.
+  A.teamOKRows = () => S().tier === 'owner' && S().shifts && S().shifts.v === 1 ? teamAsks().filter(o => !o.done).map(teamRow) : [];
   // Wave 5 (zv291 #2, council r123 #4): someone worked and never tapped in. The owner or a manager adds the punch
   // (who, day, in, out, why); it is marked as added, with who added it and why, and counts like any other.
   function addMissed(){
