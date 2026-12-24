@@ -696,6 +696,8 @@
     toast((A.askTest && A.askTest() ? 'Test sent. It goes out under your own login, marked "Test from View as" under Asked of you. ' : 'Sent. ') + 'The owner and managers see it under Asked of you at the top of Today' + (urgent ? '; the owner gets a ping now' : '') + '. The answer shows up under My questions on I need the owner.');
     return true;
   };
+  // Wave 5 (zv289 #3): another screen hands I need the owner a question to check and send (app: the app wrote it).
+  A.needOwnerDraft = (q, app) => { try { localStorage.setItem('ss-needowner-draft:'+A.me(), JSON.stringify({q:String(q || ''), urg:false, at:Date.now(), app:!!app})); } catch(e){} location.hash = '#/needowner'; };
   // Round 28 (zv143, council r57): a late clock-in gets fixed by the owner (staff never edit punches). The message is
   // written for them, with the date and the app's clock-in time; they pick the real start time, and it can't go with a blank.
   A.startFixText = at => 'TIME FIX: I forgot to clock in on '+new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})+'. I started at __'+(at ? ' (the app clocked me in at '+at+')' : '')+'. Please fix my start time.';
@@ -720,7 +722,7 @@
     const startAt = h('input',{type:'time','aria-label':'Your real start time',class:'bigtime'});
     const startLab = h('span',null,'Your real start time'), startRow = h('label',{class:'f startfix',hidden:true}, startLab, startAt);
     const fixShown = () => { const stop = /I stopped at/.test(q.value); startLab.textContent = stop ? 'The time you stopped working' : 'Your real start time'; startAt.setAttribute('aria-label', startLab.textContent);
-      startRow.hidden = !/I (started|stopped) at __/.test(q.value) && !startAt.value; };
+      startRow.hidden = !/^\s*TIME FIX:/.test(q.value); }; // wave 5 (zv289 #4): only for a clock fix, never for other words
     startAt.addEventListener('input', () => { if (!startAt.value) return; const [hh, mm] = startAt.value.split(':').map(Number), t = ((hh + 11) % 12 + 1)+':'+String(mm).padStart(2,'0')+(hh < 12 ? ' AM' : ' PM');
       q.value = q.value.replace(/I (started|stopped) at (__|\d{1,2}:\d{2} [AP]M)/, 'I $1 at '+t); keep(); });
     q.addEventListener('input', fixShown);
@@ -738,6 +740,10 @@
     q.addEventListener('input', () => { keep(); clearTimeout(rt); rt = setTimeout(showReady, 700); });
     if (q.value) showReady();
     fixShown(); if (!startRow.hidden) setTimeout(() => startAt.focus({preventScroll:false}), 50);
+    // Wave 5 (zv289 #4, council r123: show failed sends): a send that didn't go says so right under the button.
+    const sendMsg = h('p',{class:'msg err sendfail',role:'alert',hidden:true});
+    const notSent = why => { sendMsg.textContent = 'Not sent. '+why; sendMsg.hidden = false; };
+    q.addEventListener('input', () => { sendMsg.hidden = true; });
     const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
     if (on.text) v.append(h('p',{class:'card soft'}, h('b',null,'Can\'t wait? Text: '), on.text, h('span',{class:'small muted'},' · For staff only: never give this number to customers.'))); // round 6: locked out at 6:45 with no number
     // Round 28 (zv144, zv140 three rounds running): the "back" line and its Clear it sat between the box and the tick,
@@ -745,17 +751,19 @@
     v.append(h('div',{class:'card'}, h('label',{class:'f'},'What do you need the owner for?', q),
       startRow,
       h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)')),
-      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (/I (started|stopped) at __/.test(q.value)){ fixShown(); startRow.hidden = false; startAt.focus(); return toast(/stopped/.test(q.value) ? 'Pick the time you stopped first.' : 'Pick your real start time first.'); }
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (/I (started|stopped) at __/.test(q.value)){ fixShown(); startRow.hidden = false; startAt.focus(); return notSent(/stopped/.test(q.value) ? 'Pick the time you stopped first.' : 'Pick your real start time first.'); }
         const fix = /^TIME FIX:/.test(q.value.trim());
-        if (!A.ownerAsk(q.value, urg.checked)) return toast('Write the question first.'); try { localStorage.removeItem(DK); } catch(e){} A.route();
+        let ok = false; try { ok = A.ownerAsk(q.value, urg.checked); } catch(e){ console.error(e); return notSent('Something went wrong. Try again, or text the owner.'); }
+        if (!ok) return notSent('Write the question first.'); try { localStorage.removeItem(DK); } catch(e){} A.route();
         // Round 35 (zv174, zv170; council r76): after the fix nothing said what to do next, so people made a 0-minute punch.
         const cs = A.clockState ? A.clockState() : null;
         if (fix && cs && !cs.in && /I started at/.test(q.value)) A.undoToast('Sent. Still working? Clock in now: the owner moves your start back to the time you picked.', () => { const err = A.clockInNow ? A.clockInNow() : 'x'; location.hash = '#/clock'; setTimeout(() => A.toast(err ? 'You are NOT clocked in yet. '+(/already/i.test(err) ? err : 'Tap Clock in on this page.') : 'Clocked in at '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'. The owner moves your start back to the time you picked.'), 300); }, 60000, 'Clock in now'); // Round 36 (zv175, council r77): clocks in for real
         else if (fix) toast('Sent. The owner fixes your time; until then it shows as waiting on your hours.'); }},'Send to the owner')),
+      sendMsg,
       restored,
-      ready,
       h('p',{class:'small'}, 'Forgot to clock in? ', h('button',{class:'linkbtn startfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.startFixText('') + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); startAt.focus(); }},'Ask the owner to fix my start time')),
-      h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.')));
+      h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.'),
+      ready)); // wave 5 (zv289 #4): suggestions go last, so nothing you tap moves while you type
     if (A.brokeCard) v.append(A.brokeCard(A.param() === 'broke')); // wave 3 (zv274): a repair is not a question
     const mine = A.knowMine ? A.knowMine().slice(0, 10) : [];
     // Round 39 (zv181, zv184, zv190; council r82): answers are seen here, so the Home tile stops saying "answer for you"

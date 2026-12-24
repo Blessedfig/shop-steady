@@ -409,11 +409,13 @@
       v,
       'Year-end tax plan',
       'An estimate of what you will owe, a savings goal for it, and which moves before Dec 31 really pay off. Built from your Tax year numbers.',
-      (box, c) => draw(box, c),
+      // zv287: one tax figure. Tax is the owner's, not one store's, so the plan always adds up all stores (the payment
+      // line at the top did, the rest used the picked store: $13,594 against $13,648).
+      async (box, c) => draw(box, c.site === 'all' ? c : await B.compute(c.y, 'all'), c.site !== 'all'),
     );
   }
 
-  function draw(box, c) {
+  function draw(box, c, allNote) {
     const y = c.y,
       P = Object.assign(
         {
@@ -444,6 +446,10 @@
       thisYear = y === new Date().getFullYear();
     const out = h('div', { class: 'grid' });
     box.append(settings(), out);
+    if (allNote && A.D.SITES.length > 1)
+      box.prepend(
+        h('p', { class: 'small muted' }, "Tax is yours, not one store's: this plan adds up all your stores."),
+      );
     if (!A.taxState().wi)
       box.prepend(
         h(
@@ -604,18 +610,23 @@
       // paid: what is recorded on Owner pay or typed here, plus wages withheld (B.taxPaid, the same for every screen)
       const paid = B.taxPaid(Object.assign({}, c, { Y: Object.assign({}, c.Y, { plan: P }) })),
         owe = Math.max(0, setAside - paid);
-      // savings goal: to the Jan 15 last estimate, and to the April filing date
-      const jan = new Date(y + 1, 0, 15),
-        apr = new Date(y + 1, 3, 15),
+      // savings goal (zv287): to the next estimated payment, the same amount and date as the line at the top; for a
+      // past year, to the April filing date
+      const cP = Object.assign({}, c, { Y: Object.assign({}, c.Y, { plan: P }) }),
+        nx = B.nextTaxDate(A.isoDay(new Date())),
+        due = nx.y === y ? B.taxDueFor(cP, nx) : null,
+        goal = due ? due.amount || 0 : owe,
+        goalBy = due ? new Date(due.date + 'T12:00:00') : new Date(y + 1, 3, 15),
         today = new Date();
       const weeksTo = d => Math.max(1, Math.ceil((d - today) / (7 * 864e5))),
-        monthsTo = d => Math.max(1, Math.ceil((d - today) / (30.4 * 864e5)));
+        monthsTo = d => Math.max(1, Math.ceil((d - today) / (30.4 * 864e5))),
+        soon = goalBy - today < 62 * 864e5;
       const safe =
         P.lastTax !== '' && P.lastTax != null ? +P.lastTax * (profit + (+P.other || 0) > 150000 ? 1.1 : 1) : null;
       out.append(
         card(
           'Where you stand for ' + y,
-          B.taxHeadFor(Object.assign({}, c, { Y: Object.assign({}, c.Y, { plan: P }) })),
+          B.taxHeadFor(cP),
           // Dec 10 check run: no sales in the app made this read as a loss year and "0¢ saved per $1".
           !withSales
             ? h(
@@ -681,24 +692,24 @@
                   '%), which keeps a cushion for state tax and a better year. Plan with the set-aside.',
               )
             : null,
-          owe > 0
+          goal > 0
             ? h(
                 'p',
                 null,
                 h('b', null, 'Savings goal: '),
-                usd(owe / monthsTo(apr)) +
-                  ' a month (' +
-                  usd(owe / weeksTo(apr)) +
-                  ' a week) into a separate tax savings account gets you to ' +
-                  usd(owe) +
-                  ' by Apr 15, ' +
-                  (y + 1) +
-                  '. ',
-                today < jan
-                  ? 'Pay about ' + usd(owe) + ' of it by Jan 15 (the last estimated payment for ' + y + ').'
-                  : '',
+                (soon
+                  ? usd(goal / weeksTo(goalBy)) + ' a week'
+                  : usd(goal / monthsTo(goalBy)) + ' a month (' + usd(goal / weeksTo(goalBy)) + ' a week)') +
+                  ' into a separate tax savings account gets you to ' +
+                  usd(goal) +
+                  ' by ' +
+                  A.fmtDate(A.isoDay(goalBy)) +
+                  (due ? ', when the payment is due. ' : ', when the return is due. ') +
+                  (owe - goal >= 1 ? 'The rest, about ' + usd(owe - goal) + ', is due in the later payments.' : ''),
               )
-            : h('p', null, 'What is paid already covers the estimate.'),
+            : owe > 0
+              ? h('p', null, 'What is paid covers the next payment. About ' + usd(owe) + ' is due in later payments.')
+              : h('p', null, 'What is paid already covers the estimate.'),
           safe != null
             ? h(
                 'p',

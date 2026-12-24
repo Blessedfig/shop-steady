@@ -12,6 +12,9 @@
   const A = window.SSApp, D = window.SSFillIn; if (!A || !D) return;
   const {h, isoDay, addDays} = A;
   const S = () => A.state();
+  // Wave 5 (zv287): a store with another register is not asked to connect Shopify or bring in Shopify's old months
+  const shopReg = () => !A.usesShopify || A.usesShopify();
+  const SHOP_ONLY = ['shopify', 'history'];
   const site = () => S().site;
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const isOwner = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
@@ -61,8 +64,8 @@
   async function sales(){
     const sh = await shopify(); if (A.daySales ? await A.daySales.shopOn() : sh.state === 'ok') return sh;
     const n = A.daySales ? A.daySales.recent(45) : 0;
-    return n ? {state:'ok', note:(A.registerKind && A.registerKind() === 'none' ? 'Rung up here, typed or brought in: ' : 'Typed or brought in: ')+n+' day'+(n > 1 ? 's' : '')+' in the last six weeks. Connect Shopify any time; it takes over the days it has.'}
-      : {state:'missing', note:'Shopify isn\'t connected and no sales are typed yet.'};
+    return n ? {state:'ok', note:(A.registerKind && A.registerKind() === 'none' ? 'Rung up here, typed or brought in: ' : 'Typed or brought in: ')+n+' day'+(n > 1 ? 's' : '')+' in the last six weeks.'+(shopReg() ? ' Connect Shopify any time; it takes over the days it has.' : '')}
+      : {state:'missing', note:shopReg() ? 'Shopify isn\'t connected and no sales are typed yet.' : 'No sales are typed yet.'};
   }
   const CHECK = {shopify, sales, clock, team:teamSt, expenses, stays,
     history:() => ({state:'optional', note:'Only for months before Shopify was connected.'}),
@@ -70,7 +73,7 @@
 
   async function status(id){
     const sec = D.sections[id]; if (!sec) return [];
-    return Promise.all(sec.sources.map(async ([src, fills]) => {
+    return Promise.all(sec.sources.filter(([src]) => shopReg() || !SHOP_ONLY.includes(src)).map(async ([src, fills]) => {
       const s = D.sources[src]; let st;
       try { st = await CHECK[src](); } catch(e){ st = {state:'missing', note:''}; }
       return Object.assign({id:src, fills, src:s}, st); }));
@@ -79,7 +82,8 @@
   // ---------- drawing ----------
   const CHIP = {ok:['✓ In', 'calm'], missing:['Not yet', 'amber'], na:['Not needed', 'grey'], optional:['Optional', 'grey']};
   function srcRow(x, here){
-    const [t, cls] = CHIP[x.state] || CHIP.missing, s = x.src;
+    const [t, cls] = CHIP[x.state] || CHIP.missing, s0 = x.src;
+    const s = !shopReg() && s0.alt && s0.act && /shopify/.test(s0.act.href) ? Object.assign({}, s0, {act:s0.alt, alt:null, how:s0.how.filter(l => !/Shopify/.test(l))}) : s0;
     const canAct = s.act && x.state !== 'ok' && x.state !== 'na' && !(s.act.href === '#/'+here);
     const ownerOnly = s.owner && !isOwner();
     return h('div',{class:'item fillrow'},
@@ -111,7 +115,7 @@
     const th = sec.theme && A.whyDeep ? A.whyDeep(sec.theme, 'The research behind it') : null;
     const good = sec.goodOther && A.words && !A.words().isBook ? sec.goodOther : sec.good; // Store-type words (Dec 24)
     const body = [
-      ...sec.short.map(p => h('p',{class:'small'}, p)),
+      ...(!shopReg() && sec.shortOther ? sec.shortOther : sec.short).map(p => h('p',{class:'small'}, p)),
       good && good.length ? h('div',null, h('h3',{class:'whyh'},'What good looks like'),
         h('table',{class:'tbl small'}, h('tbody',null, good.map(([k, v]) => h('tr',null, h('td',null, h('b',null,k)), h('td',null,v)))))) : null,
       h('details',{class:'whydeep'}, h('summary',{class:'small'}, h('b',null,'Go deeper')),

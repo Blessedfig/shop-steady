@@ -118,16 +118,34 @@
       return {t:w ? w.why : 'Today\'s cash sales are on Cash drawer when you count out.', acts:A.viewOn('till') ? [['Cash drawer','#/till']] : []}; }
     if (A.VIEWS.away && A.viewOn('away') && (/\b(owner|boss)('?s)?\b.*\b(away|gone|out|off|not here)\b|^need a decision|\bcan i (give|do|refund|discount|close|comp)\b(?!.*\b(number|phone|cell|address)\b)|\b(close early|called in sick)\b/.test(s)))
       return {t:(A.awayNow && A.awayNow() ? 'The owner is away, and already decided a lot of this. ' : '')+'Tap what\'s going on: inside the owner\'s limits the answer is yes, and over them I\'ll tell you who to ask.', acts:[['Need a decision?','#/away'], ['Store rules','#/rules']]};
+    // Wave 5 (zv290, zv292, zv294; council r123 B12): handoff notes and store rules got a customer answer from one word
+    // ("coworker", "leave", "change"). They are app screens, so they are answered here first.
+    if (A.VIEWS.handoff && A.viewOn('handoff') && /\b(notes?|hand-?offs?)\b/.test(s) && /\b(shift|coworkers?|co-workers?|anyone|anybody|someone|somebody|left me|for me|next person|last person|hand-?offs?)\b/.test(s)){
+      const n = A.handoffNotes ? A.handoffNotes()[0] : null;
+      return {t:n ? 'The newest note is from '+n.by+', '+A.fmtTime(n.at)+'. A new note also shows at the top of Today until you tap Got it.'
+        : 'No notes yet. When someone leaves one, it shows at the top of Today until you tap Got it.', acts:[['🔁 Read or leave a note','#/handoff']]}; }
+    if (A.VIEWS.rules && A.viewOn('rules') && (/\b(change|edit|write|add|update|set|make|fix|remove|delete)\b[^?.!]{0,30}\b(rules?|polic(y|ies))\b/.test(s) || /\b(store|shop) rules?\b|\b(where|find|see|read|list)\b[^?.!]{0,20}\brules\b/.test(s))){
+      const mgr = A.RANK[S().tier] >= A.RANK.manager;
+      return {t:mgr ? 'Store rules has every rule with its why.\n1. To change one, tap Edit under it.\n2. To add one, use Write your own rule at the bottom.'
+        : 'Store rules has every rule with its why. Only the owner or a manager can change one: ask them.', acts:[['⚖️ Store rules','#/rules']].concat(mgr ? [] : [['I need the owner','#/needowner']])}; }
     // The store's own know-how (Teach your store) answers first when it matches: "where are the cleaning supplies"
     // is the owner's written answer, not the "ran out of supplies" limit.
     { const own = search(q).filter(x => x.own); if (own.length && /\b(where|how do (i|we)|how to)\b/.test(s)) return {t:own.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:own.slice(0, 3)}; }
     if (!/^something'?s broken$/.test(s) && A.findSituations && A.viewOn('away')){
       const all = A.findSituations(q, 2).sort((a, b) => b.strong - a.strong || b.sc - a.sc), top = all[0], next = all[1];
-      const sure = top && top.strong >= 1 && top.sc >= 2 && (!next || next.strong < top.strong);
+      // Wave 5 (council r123 B12): one specific word in a long question ("keep" in "keep track of what I owe my
+      // consignors") is a weak match, not an answer. At least a third of the question's words must hit.
+      const fits = x => x.strong >= 2 || x.strong * 3 >= x.n;
+      const sure = top && top.strong >= 1 && top.sc >= 2 && fits(top) && (!next || next.strong < top.strong);
       if (sure && top.kind === 'limit') return {t:top.ic+' '+top.t+'\nThis one has a limit the owner set. Open it to check the amount: it says what you can do on your own and what to say.', acts:[['Open it','#/away/'+top.id]]};
+      // Wave 5 (zv294, council r123 B14): "the owner hasn't written their own rule" now links to writing it (owner or
+      // manager), or to asking the owner, with the topic filled in (staff).
+      const ownRule = sit => { const st = (window.SSReferee.SITUATIONS || []).find(x => x[0] === sit.id), key = st && (st[4] || st[0]);
+        if (A.RANK[S().tier] >= A.RANK.manager) return A.viewOn('rules') ? [['✍️ Write the store\'s own rule','#/rules/'+key]] : [];
+        return A.needOwnerDraft ? [['Ask the owner', () => A.needOwnerDraft('What is our store rule for "'+sit.t+'"?', true)]] : []; };
       const ruleReply = sit => { const r = sit && A.situationRule(sit.id); if (!r) return null; const st = A.splitSteps(r.t);
         return {t:sit.ic+' '+sit.t+(r.starter ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+(st.steps.length ? (st.intro ? st.intro.replace(/:$/, '')+':\n' : '')+st.steps.map((x, k) => (k + 1)+'. '+x).join('\n') : r.t),
-          acts:[['Open the full answer','#/away/'+sit.id]]}; };
+          acts:[['Open the full answer','#/away/'+sit.id]].concat(r.starter ? ownRule(sit) : [])}; };
       const rr = sure && ruleReply(top);
       if (rr) return rr;
       // Round 19 (zv109): the app's own how-to answers (card reader down, big bill...) beat a loose situation guess.
@@ -142,7 +160,9 @@
       if (all.length && !sure){ const hits = search(q).slice(0, 3);
         // Only everyday words matched a situation ("small" in "grow or stay small"): the handbook answers instead.
         if (!(top.strong >= 1) && hits.length) return {t:hits.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:hits};
-        return {t:'Not sure which one you mean. Closest answers:', acts:all.slice(0, 3).map(x => [x.ic+' '+x.t, '#/away/'+x.id]), list:hits}; }
+        // Wave 5 (council r123 B12): a weak guess is never the answer. Say "not sure" and link the closest screens first.
+        const close = screenHits(q).concat(all.filter(fits).map(x => [x.ic+' '+x.t, '#/away/'+x.id])).slice(0, 3);
+        return {t:'Not sure. I don\'t want to guess.'+(close.length ? ' Closest screens:' : ' The owner can answer it.'), acts:close.length ? close : [['I need the owner','#/needowner']], list:hits}; }
     }
     if (/\b(broke|broken|leak|alarm|lock|power|internet|wifi|wi-fi|flood|emergency)\b/.test(s)) return brokenReply(q);
     if (/^a customer (is asking|wants)/.test(s)) return customerReply();
@@ -155,6 +175,14 @@
     return {t:'I don\'t know that one yet. '+(A.demo ? 'Once you\'re signed in, I can look it up in the store\'s own records.' : 'A manager will, and if it\'s something people ask a lot, it belongs in "How this store runs".'),
       acts:A.knowAsk && A.viewOn('knowhow') ? [['Ask the owner to write it down', () => { A.knowAsk(q); toast('Sent. The owner sees it under Asked of you on Today, and the answer lands in How we do it here.'); }], ['How this store runs','#/handbook']]
         : [['I need the owner','#/needowner'], ['How this store runs','#/handbook']]};
+  }
+  // Wave 5 (council r123 B12): screens whose name or how-to line shares words with the question, best first.
+  function screenHits(q){
+    const qw = words(q); if (!qw.length) return [];
+    const help = (window.SSRamp && SSRamp.helpLines && SSRamp.helpLines()) || {};
+    return Object.keys(A.VIEWS).filter(k => k !== 'home' && A.listed(k)).map(k => { const VI = A.VIEWS[k], x = help[k], tw = words(VI.t), bw = words(typeof x === 'string' ? x : x && x.t);
+      return {k, s:qw.filter(w => tw.includes(w)).length * 2 + qw.filter(w => !tw.includes(w) && bw.includes(w)).length}; })
+      .filter(r => r.s >= 2).sort((a, b) => b.s - a.s).slice(0, 3).map(r => [A.VIEWS[r.k].ic+' '+A.VIEWS[r.k].t, '#/'+r.k]);
   }
   function nextReply(){ const R = window.SSRamp, x = R && R.nextUp(); if (!x) return {t:'Nothing waiting. Nice.'};
     return {t:(x.kicker ? x.kicker+': ' : '')+x.t+(x.why ? '\n'+x.why : ''), acts:x.href && x.href !== '#/home' ? [['Go', x.href]] : []}; }
@@ -282,7 +310,10 @@
   }
   function closeSheet(){ if (sheet) sheet.hidden = true; placeFab(); if (fab && !fab.hidden) fab.focus(); }
   function placeFab(){
-    if (!fab){ fab = h('button',{class:'btn fab junefab',type:'button','aria-label':'Ask a question',title:'Ask a question',onclick:openSheet}, h('span',{'aria-hidden':'true'},'?')); document.body.append(fab); }
+    if (!fab){ fab = h('button',{class:'btn fab junefab',type:'button','aria-label':'Ask a question',title:'Ask a question',onclick:openSheet}, h('span',{'aria-hidden':'true'},'?')); }
+    // In the top bar, so it never sits on the page (council r123 #9); the store tablet has no top bar, so the corner there.
+    const dock = (!document.body.classList.contains('kiosk') && document.getElementById('topDock')) || document.body;
+    if (fab.parentNode !== dock) dock.append(fab);
     const app = document.getElementById('app');
     fab.hidden = !app || app.hidden || !!(sheet && !sheet.hidden) || !!document.querySelector('main form.askline'); // Today has its own ask line
   }

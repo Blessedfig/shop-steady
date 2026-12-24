@@ -637,8 +637,10 @@
   function placeFab(){
     if (typeof document === 'undefined') return;
     const want = isMgr() && A.viewOn && A.viewOn('whois') && !(document.getElementById('app') || {}).hidden;
-    if (want && !fab){ fab = h('button',{class:'btn notefab roundfab noprint',type:'button','aria-label':'Quick customer note',title:'Quick customer note',onclick:openSheet},'🧠'); document.body.append(fab); }
+    if (want && !fab){ fab = h('button',{class:'btn notefab roundfab noprint',type:'button','aria-label':'Quick customer note',title:'Quick customer note',onclick:openSheet},'🧠'); }
     if (!want && fab){ fab.remove(); fab = null; if (sheet){ sheet.remove(); sheet = null; } }
+    const dock = (!document.body.classList.contains('kiosk') && document.getElementById('topDock')) || document.body; // top bar, not over the page
+    if (fab && fab.parentNode !== dock) dock.prepend(fab);
   }
   if (window.addEventListener) window.addEventListener('hashchange', () => setTimeout(placeFab, 0));
   setTimeout(placeFab, 500);

@@ -370,14 +370,14 @@
   // The key is the team id when the login is linked, else a short fingerprint of the email (never the email itself:
   // this area is shared with every staff phone).
   const fp = t => { let x = 5381; for (const c of t) x = (x * 33 + c.charCodeAt(0)) >>> 0; return 'e' + x.toString(36); };
-  const whoKey = () => { const k = S().kioskWho, tapped = k && Date.now() - k.at < 120000 ? k : null;
+  const whoKey = () => { const tapped = A.whoNow();
     if (tapped) return tapped.id ? 'p' + tapped.id : String(tapped.n || '').trim().toLowerCase();
     if (!A.demo && A.myPay && A.myPay.id) return 'p' + A.myPay.id;
     if (!A.demo && A.myEmail) return fp(String(A.myEmail).trim().toLowerCase());
     return String(A.me() || '').trim().toLowerCase(); };
   const modes = () => { const s = S(); s.ramp = s.ramp || {}; return (s.ramp.modes = s.ramp.modes || {}); };
   const myMode = () => { const k = whoKey(), m = k && ((S().ramp || {}).modes || {})[k]; return m && m.m || null; };
-  const shared = () => !!(A.clockShared && A.clockShared()) || !!((S().kioskWho || {}).at && Date.now() - S().kioskWho.at < 120000);
+  const shared = () => !!(A.clockShared && A.clockShared()) || !!A.whoNow();
   const localMode = () => shared() ? null : devMode();
   const chosen = () => !!(myMode() || myPlan() || localMode());
   function mode(){ const p = myPlan(); return myMode() || (p && p.mode) || localMode() || (p ? 'new' : 'expert'); }

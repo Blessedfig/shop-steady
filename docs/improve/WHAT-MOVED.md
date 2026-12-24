@@ -1,0 +1,12 @@
+# What moved (for the big update note)
+
+Everyday buttons that moved or were renamed, and why. Keep this list short; only move a button when testing shows a real problem.
+
+## Dec 24 (wave 5 + Who's working)
+- 🧠 Note and ? buttons: moved from floating circles at the bottom corner into the top bar (they covered "5 more", "Add today's sales" and other buttons in three test waves). On the store tablet they stay in the corner.
+- Note for next shift (staff): now a main tile right after Today's checklist, no longer inside "More".
+- Menu: Password, Sign-in safety and Sign out are real buttons; Sign out sits apart.
+- Store tablet: the bar's "Lock now" is now "<Name> · Switch", and the tablet opens on "Who's working?" (tap your name, then your PIN). Auto-lock after 5 minutes goes back there.
+- Drawer counts: "Correct a count" is now "Correct this count" (also on late counts).
+- Settings: new Store rules tile (Store rules is still under Today too).
+- Money home: new This month / Last month switch.

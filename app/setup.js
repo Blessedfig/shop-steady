@@ -35,7 +35,7 @@
     ['pets', /\bpets?\b|pet (store|shop|supply)/],
     ['boutique', /boutique|cloth|apparel|fashion/],
     ['gift', /\bgifts?\b/],
-    ['salon', /salon|barber|hair|nails?\b/],
+    ['salon', /salon|barber|hair|nails?\b|\bspa\b|massage|esthetic|lash|brow|tattoo/],
     ['fitness', /fitness|\bgym\b|yoga|pilates/],
     ['autorepair', /auto repair|car repair|mechanic|garage/],
     ['daycare', /child ?care|day ?care|preschool/],
