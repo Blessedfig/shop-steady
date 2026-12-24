@@ -168,11 +168,25 @@
     if (partNow() === 'open' || !(lists().close || []).length) autoTick('open', /\bclock in\b/i, per.n);
     A.save(); return '';
   }
-  function clockOut(per, via){
+  // Wave 3 (zv274, council r121 #2): with your drawer still counted in, Clock out asks first (DRAWER) instead of
+  // blocking; "Clock out anyway" (anyway) goes ahead and marks the drawer, so Today says it is still open.
+  function clockOut(per, via, anyway){
     const open = openPunch(per); if (!open) return 'You are not clocked in.';
-    if (A.tillHolds && A.tillHolds(per.n) && per.tier !== 'owner') return 'Count the cash drawer out first, then clock out.';
+    const self = via === 'phone', holds = A.tillHolds && A.tillHolds(per.n, self) && per.tier !== 'owner';
+    if (holds && !anyway) return DRAWER;
+    if (holds) A.tillLeftOpen(per.n, self);
     const now = new Date().toISOString(), b = onBreak(open); if (b) b.e = now;
     open.out = now; open.outVia = via; if (!A.demo && A.myEmail) open.outBy = A.myEmail; autoTick('close', /\bclock out\b/i, per.n); A.save(); return '';
+  }
+  const DRAWER = 'DRAWER';
+  // The question right under the Clock out button (or checklist row): count out now, or clock out anyway.
+  // after(): what Clock out does next.
+  function drawerAsk(where, per, via, after){
+    document.querySelectorAll('.drawerask').forEach(x => x.remove());
+    const box = h('div',{class:'msg warn drawerask',role:'alert'}, h('p',null, h('b',null,'Your drawer is still open. Count it out first?')),
+      h('div',{class:'row'}, h('a',{class:'btn',href:'#/till'},'Count out now'),
+        h('button',{class:'btn ghost',type:'button',onclick:() => { const err = clockOut(per, via, true); if (err) return toast(err); after(); }},'Clock out anyway')));
+    where.after(box); setTimeout(() => box.scrollIntoView && box.scrollIntoView({block:'nearest'}), 30);
   }
   function breakToggle(per){ // returns the message to show
     const open = openPunch(per); if (!open) return '';
@@ -215,7 +229,8 @@
     const status = open ? (br ? 'On break since '+clockT(br.s) : 'Clocked in since '+clockT(open.in)) : 'You are clocked out';
     const sub = [todayMin ? hrs(todayMin)+' h today' : '', sch.length ? 'Your shift: '+sch.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ') : ''].filter(Boolean).join(' · ');
     const btns = h('div',{class:'row myclock-btns'},
-      open ? h('button',{class:'btn'+(big ? ' big' : ''),type:'button',onclick:act(() => clockOut(per, 'phone'), 'Clocked out. Thanks, '+per.n.split(' ')[0]+'!')},'Clock out')
+      open ? h('button',{class:'btn'+(big ? ' big' : ''),type:'button',onclick:() => { if (!tapOnce()) return; const bye = 'Clocked out. Thanks, '+per.n.split(' ')[0]+'!', err = clockOut(per, 'phone');
+               if (err === DRAWER) return drawerAsk(btns, per, 'phone', () => { toast(bye); A.route(); }); if (err) return toast(err); toast(bye); A.route(); }},'Clock out')
            : h('button',{class:'btn'+(big ? ' big' : ''),type:'button',onclick:act(() => clockIn(per, 'phone'), 'Clocked in at '+clockT(new Date().toISOString()))},'Clock in'),
       open ? h('button',{class:'btn ghost',type:'button',onclick:()=>{ toast(breakToggle(per)); A.route(); }}, br ? 'End break' : 'Start meal break') : null);
     const card = h('section',{class:'card myclock'+(open ? ' on' : ''),'aria-label':'Your time clock'},
@@ -223,7 +238,8 @@
         h('div',null, h('b',null, status), h('div',{class:'small muted'}, sub || per.n.replace(' (sample)','')+' · signed in as you'))),
       btns);
     // Round 56 (zv261, council r119 #12): right after clock-in, the next money step (count in, training first if needed).
-    const nxt = open && !br && A.tillNext ? A.tillNext(per.n, per.tier) : null; if (nxt) card.append(nxt);
+    // Wave 3 (zv274): clocked out with the drawer still counted in, the card says so until it is counted out.
+    const nxt = open ? (!br && A.tillNext ? A.tillNext(per.n, per.tier) : null) : A.tillStillOpen ? A.tillStillOpen(per.n) : null; if (nxt) card.append(nxt);
     // Round 29 (zv148): noticed at lunch she never clocked in at 9, and the clock card gave no way to get it fixed.
     // The fix goes to the owner (staff never edit punches); one waiting shows here so the hours don't look lost.
     const waitFix = (A.knowMine ? A.knowMine() : []).filter(a => /^TIME FIX:/.test(a.q || '') && !a.done);
@@ -827,7 +843,9 @@
           if (!per){ const on = onClockAs(who), free = S().tier === 'owner' && !on;
             if (!free && (ck === 'in' ? !on : on)){ e.target.checked = false; paint(); return toast(ck === 'in' ? 'Not ticked: you are not clocked in yet. Clock in with your PIN on the Time clock, and this step ticks itself.' : 'Not ticked: you are still clocked in. Clock out with your PIN on the Time clock, and this step ticks itself.'); } }
           else if (ck === 'in' && !isIn){ const err = clockIn(per, 'phone'); if (err){ e.target.checked = false; return toast(err); } toast('Clocked in at '+clockT(new Date().toISOString())); }
-          else if (ck === 'out' && isIn){ const err = clockOut(per, 'phone'); if (err){ e.target.checked = false; return toast(err); } toast('Clocked out. Thanks, '+per.n.split(' ')[0]+'!'); } }
+          else if (ck === 'out' && isIn){ const err = clockOut(per, 'phone');
+            if (err === DRAWER){ e.target.checked = false; return drawerAsk(row, per, 'phone', () => { saved(); toast('Clocked out. Thanks, '+per.n.split(' ')[0]+'!'); A.route(); }); }
+            if (err){ e.target.checked = false; return toast(err); } toast('Clocked out. Thanks, '+per.n.split(' ')[0]+'!'); } }
         // The drawer steps tick themselves from a real count (round 4 bots ticked "count out" without counting).
         if (/count the (cash )?drawer (in|out)/i.test(task) && A.VIEWS.till && !isMgr()){ e.target.checked = false; toast('This one ticks itself when you count the drawer. Opening Cash drawer…'); location.hash = '#/till'; return; }
         let photo = null;
@@ -887,7 +905,7 @@
       // Your own phone, linked to your name: no PIN, straight to your clock (the Clock in or out screen only).
       if (once && myClockOn()){
         const me = mePerson();
-        v.append(myClockCard(true)); if (A.tillCard) v.append(A.tillCard(me.n)); v.append(checklistCard(me.n));
+        v.append(myClockCard(true)); if (A.tillCard) v.append(A.tillCard(me.n, true)); v.append(checklistCard(me.n));
         return;
       }
       const tapped = S().kioskWho && Date.now() - S().kioskWho.at < 120000 ? S().kioskWho : null; // a tapped-in person stays for 2 minutes
@@ -938,8 +956,8 @@
         h('p',{class:'small muted'},'This week so far: '+hrs(weekHours(S().site, weekStart(today()))[who] || 0)+' h'),
         sch.length ? h('p',{class:'small muted'},'Scheduled today: '+sch.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ')) : null,
         h('div',{class:'row'},
-          open ? h('button',{class:'btn',type:'button',onclick:()=>{ if (!tapOnce()) return; const err = clockOut(p, 'tablet'); if (err) return toast(err);
-            toast('Clocked out. Thanks!'); S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); }},'Clock out')
+          open ? h('button',{class:'btn',type:'button',onclick:e=>{ if (!tapOnce()) return; const row = e.currentTarget.parentNode, err = clockOut(p, 'tablet'), bye = () => { toast('Clocked out. Thanks!'); S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); };
+            if (err === DRAWER) return drawerAsk(row, p, 'tablet', bye); if (err) return toast(err); bye(); }},'Clock out')
                : h('button',{class:'btn',type:'button',onclick:()=>{ if (!tapOnce()) return; const err = clockIn(p, 'tablet'); if (err) return toast(err); toast('Clocked in'); A.route(); }},'Clock in'),
           open ? h('button',{class:'btn ghost',type:'button',onclick:()=>{ toast(breakToggle(p)); A.route(); }}, onBreak(open) ? 'End break' : 'Start meal break') : null,
           h('button',{class:'btn quiet',type:'button',onclick:()=>{ S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); }},'Done')));
@@ -1060,7 +1078,7 @@
   A.checklistAdd = (part, t) => { if (A.checklistHas(part, t)) return; const next = curList(part).concat(String(t).trim());
     if (A.facts && A.facts.setChecklist) return A.facts.setChecklist(part, next);
     const L = lists(); X().lists[S().site] = {open:(L.open || []).slice(), close:(L.close || []).slice()}; X().lists[S().site][part] = next; A.save(); };
-  window.SSShifts = {openNote:() => Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}), openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; const f = x => String(x || '').split(' ')[0].toLowerCase(); return punches().some(p => !p.out && (whoOf(S().site, p) === name || f(whoOf(S().site, p)) === f(name))); }, weekHours, payFor, hashPin, minutesOf, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow()),
+  window.SSShifts = {meName:() => meName(), openNote:() => Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}), openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; const f = x => String(x || '').split(' ')[0].toLowerCase(); return punches().some(p => !p.out && (whoOf(S().site, p) === name || f(whoOf(S().site, p)) === f(name))); }, weekHours, payFor, hashPin, minutesOf, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow()),
     onClock:() => punches().filter(p => !p.out).map(p => team().find(t => t.id === p.pid) || person(p.who)).filter(Boolean)}; // who is on the clock now (upkeep.js)
 
   // Front desk tiles: checklist progress, the next shift, who is on the clock (shell.js badges).

@@ -90,7 +90,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(d && d.by && d.at, 'Done on a lead job logs the name and time: ' + JSON.stringify(d));
   } else ok(true, 'last job is for a pro: no Done button (skipped)');
   for (let i = 0; i < 20; i++) { const bt = page.locator('main .up-notyours button:has-text("Left for the owner")').first(); if (!await bt.count()) break; await bt.click(); await page.waitForTimeout(80); }
-  ok(/All marked\. Nothing more before you leave/.test(await page.locator('main .up-notyours summary').innerText()), 'all marked: "Nothing more before you leave"');
+  ok(/All \d+ marked ✓\. Nothing more before you leave/.test(await page.locator('main .up-notyours summary').innerText()), 'all marked: "All N marked ✓. Nothing more before you leave"');
   // a lead on the clock: read only, "Not yours"
   await page.evaluate(() => { const S = SSApp.state(), lead = S.shifts.team[S.site].find(p => p.tier === 'manager' || p.tier === 'owner' || p.tier === 'lead');
     S.shifts.punches[S.site].push({ id: 'lead', pid: lead.id, who: lead.n, in: new Date().toISOString(), out: null, brk: 0 }); SSApp.save(true); });
