@@ -432,6 +432,11 @@
   function storeOpenFor(){ const kw = whoNow(); if (!kw) return null;
     const p = ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
     return p && (p.tier === 'manager' || p.tier === 'owner') ? p : null; }
+  // The level of the person at this device. On a shared tablet the login may be the owner's while a clerk is tapped in, so
+  // a screen everyone can open, but that shows more to a manager, asks this and not the login. Nobody tapped in = staff.
+  function tierHere(){ if (!sharedTablet()) return S.tier;
+    const kw = whoNow(), p = kw && ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id), t = (p && p.tier) || 'staff';
+    return (RANK[t] || 1) < (RANK[S.tier] || 1) ? t : S.tier; }
   function storeLocked(v){
     if (!sharedTablet() || !VIEWS[v] || v === 'kiosk' || v === 'clock') return false;
     if (storeOpenFor()) return false;
@@ -455,7 +460,8 @@
     if (!rendered || !sharedTablet() || !S.kioskWho || whoNow()) return;
     const kw = S.kioskWho, main = $('main');
     const typed = main && [...main.querySelectorAll(TYPED)].some(el => el.value.trim() && el.value !== dflt(el));
-    try { if (typed) localStorage.setItem(LOCKDRAFT, JSON.stringify({id:kw.id, hash:location.hash, vals:typedNow(main), at:Date.now()})); } catch(e){}
+    // Private words stay off the device's storage: those two screens look after their own drafts.
+    try { if (typed && !/^#\/(teamvoice|meetings)/.test(location.hash)) localStorage.setItem(LOCKDRAFT, JSON.stringify({id:kw.id, hash:location.hash, vals:typedNow(main), at:Date.now()})); } catch(e){}
     S.kioskWho = null; save(true); location.hash = '#/kiosk'; route();
   }
   function lockDraft(main){ let d = null; try { d = JSON.parse(localStorage.getItem(LOCKDRAFT) || 'null'); } catch(e){}
@@ -861,7 +867,7 @@
   const me = () => (whoNow() || {}).n || (window.SSApp && window.SSApp.myName) || tier().name;
   window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
-    storeLink, whoNow, whoMs, lockNow:() => lockNow(), sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
+    storeLink, whoNow, whoMs, tierHere, lockNow:() => lockNow(), sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------
   function gate(msg, err){ $('app').hidden = true; $('gate').hidden = false; const m = $('gateMsg'); m.textContent = msg||''; m.hidden = !msg; m.className = 'msg'+(err?' err':''); }

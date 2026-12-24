@@ -23,8 +23,8 @@
   const { h, head, toast, isoDay, addDays, uid } = A;
   const S = () => A.state();
   const RANK = { staff: 1, lead: 2, manager: 3, owner: 4 };
-  const isMgr = () => RANK[S().tier] >= 3 && (A.demo || !A.sb || RANK[A.myRole] >= 3);
-  const isOwner = () => S().tier === 'owner' && (A.demo || !A.sb || A.myRole === 'owner');
+  const isMgr = () => RANK[A.tierHere()] >= 3 && (A.demo || !A.sb || RANK[A.myRole] >= 3);
+  const isOwner = () => A.tierHere() === 'owner' && (A.demo || !A.sb || A.myRole === 'owner');
   const today = () => isoDay(new Date());
   const clock = at => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   const kindOf = id => D.KINDS[id] || D.KINDS.team;
@@ -77,12 +77,13 @@
   // ---------- the talk in progress ----------
   const DRAFT = 'shop-steady-meeting-draft';
   let cur = null;
-  const person = () => A.myEmail || A.me();
+  const person = () => (A.sharedTablet() ? A.me() : A.myEmail || A.me());
+  // One draft per person: on a shared tablet two managers can each have a talk under way.
+  const slotOf = who => DRAFT + ':' + who;
   function keepDraft() {
     try {
-      if (cur)
-        localStorage.setItem(DRAFT, JSON.stringify(Object.assign({}, cur, { owner: person(), saved: Date.now() })));
-      else localStorage.removeItem(DRAFT);
+      if (cur) localStorage.setItem(slotOf(cur.owner), JSON.stringify(Object.assign({}, cur, { saved: Date.now() })));
+      else localStorage.removeItem(slotOf(person()));
     } catch (e) {
       // a full device: the talk is still on the screen
     }
@@ -90,19 +91,28 @@
   // After a reload the same person gets their talk back, paused. Nobody else on a shared tablet does, and after a day
   // it is gone.
   function loadDraft() {
-    if (cur) return;
+    if (cur && cur.owner !== person()) {
+      // someone else tapped in: the talk waits for the person who started it
+      if (stopListening()) cur.pauses++;
+      keepDraft();
+      cur = null;
+    }
     try {
-      const d = JSON.parse(localStorage.getItem(DRAFT) || 'null');
-      if (!d) return;
-      if (Date.now() - d.saved > 864e5) localStorage.removeItem(DRAFT);
-      else if (d.owner === person() && d.site === S().site) cur = d;
+      Object.keys(localStorage)
+        .filter(k => k.startsWith(DRAFT))
+        .forEach(k => {
+          const d = JSON.parse(localStorage.getItem(k) || 'null');
+          if (!d || Date.now() - d.saved > 864e5) localStorage.removeItem(k);
+          else if (!cur && k === slotOf(person()) && d.site === S().site) cur = d;
+        });
     } catch (e) {
-      localStorage.removeItem(DRAFT);
+      localStorage.removeItem(slotOf(person()));
     }
   }
   function begin(kind) {
     cur = {
       id: uid(),
+      owner: person(),
       site: S().site,
       step: 'who',
       kind,

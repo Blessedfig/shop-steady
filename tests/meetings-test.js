@@ -192,7 +192,7 @@ async function screens() {
   );
   ok(!list[0].words, 'the word-for-word text is not kept unless asked');
   ok(
-    !(await page.evaluate(() => localStorage.getItem('shop-steady-meeting-draft'))),
+    !(await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('shop-steady-meeting-draft')))),
     'the draft is gone from the device',
   );
   await shot('5-saved');

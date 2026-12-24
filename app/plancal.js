@@ -19,9 +19,9 @@
   if (!A || !PC) return;
   const { h, head, toast, money, isoDay, addDays, uid } = A;
   const S = () => A.state();
-  const isMgr = () => A.RANK[S().tier] >= A.RANK.manager;
-  const isLead = () => A.RANK[S().tier] >= A.RANK.lead;
-  const isOwner = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
+  const isMgr = () => A.RANK[A.tierHere()] >= A.RANK.manager;
+  const isLead = () => A.RANK[A.tierHere()] >= A.RANK.lead;
+  const isOwner = () => A.tierHere() === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
   const today = () => isoDay(new Date());
   const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const dow = d => new Date(d + 'T12:00:00').getDay();
@@ -454,7 +454,7 @@
   let ytdFor = '',
     ytd = {};
   function cost(wk, shifts, up) {
-    const key = wk + S().site + S().tier;
+    const key = wk + S().site + A.tierHere();
     if (ytdFor !== key) {
       ytd = earnedBefore(wk);
       ytdFor = key;

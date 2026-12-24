@@ -17,21 +17,11 @@
   const S = () => A.state();
   const today = () => isoDay(new Date());
   const live = () => !A.demo && !!A.sb;
-  const isMgr = () => A.RANK[S().tier] >= A.RANK.manager;
-  const isOwner = () => S().tier === 'owner';
+  const isMgr = () => A.RANK[A.tierHere()] >= A.RANK.manager;
+  const isOwner = () => A.tierHere() === 'owner';
   // The store tablet has one sign-in for everybody, so there a post belongs to whoever tapped in with a PIN.
-  const tapped = () => {
-    const k = S().kioskWho;
-    return !!k && Date.now() - k.at < 120000;
-  };
-  const kioskDevice = () => {
-    try {
-      return !!localStorage.getItem('shop-steady-kiosk');
-    } catch (e) {
-      return false;
-    }
-  };
-  const shared = () => kioskDevice() || tapped();
+  const tapped = () => !!A.whoNow();
+  const shared = () => A.sharedTablet() || tapped();
   const nobody = () => shared() && !tapped(); // nobody tapped in: nothing on this tablet is "yours"
   const KIND = {
     gripe: 'A rant (let it out)',
@@ -199,7 +189,9 @@
     },
     async list() {
       if (!isMgr()) return [];
-      if (live()) store = (await call('voice_list', { p_site: S().site })) || [];
+      // the server goes by the login; on the owner's shared tablet a manager may be the one tapped in
+      if (live())
+        store = ((await call('voice_list', { p_site: S().site })) || []).filter(x => isOwner() || x.to !== 'owner');
       else store = demoList().filter(x => x.site === S().site && (isOwner() || x.to === 'both'));
       storeAt = S().site;
       return store;
@@ -907,7 +899,7 @@
       i => i.value !== i.defaultValue,
     );
   function lists(box, slot, load, paint) {
-    const id = slot + ':' + S().site + ':' + A.me() + ':' + S().tier,
+    const id = slot + ':' + S().site + ':' + A.me() + ':' + A.tierHere(),
       had = last[id];
     if (had) paint(box, had.data);
     load()

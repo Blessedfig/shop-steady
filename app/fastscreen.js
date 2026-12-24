@@ -452,7 +452,7 @@
             r.usedOk,
             x => put({ usedOk: x }),
           )
-        : null,
+        : '',
       choice(
         'Paid',
         [
