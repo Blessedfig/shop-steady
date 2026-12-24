@@ -107,7 +107,7 @@
       Q().done = true; A.save(true);
       const url = A.storeLink();
       card.append(h('h2',null,'🎉 Your '+A.word('place')+' is running'),
-        A.easySetupLeft && A.easySetupLeft() ? h('p',null, h('b',null,'One tap more: '), 'store rules with the reasons, your hours, sales tax and what your team can decide alone. ', h('a',{class:'btn sm',href:'#/easysetup'},'Set it up for me')) : null,
+        A.easySetupLeft && A.easySetupLeft() ? h('p',null, h('b',null,'One tap more: '), 'store rules with the reasons, your hours, sales tax and what your team can decide alone. ', h('a',{class:'btn sm',href:'#/easysetup'},'Set it up for me')) : '',
         h('ol',{class:'qsnext'},
           h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for '+(/^[aeiou]/i.test(A.btype().name || 's') ? 'an ' : 'a ')+(A.btype().name || 'shop').toLowerCase()+'. Change any checklist step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),
           h('li',null, h('b',null,'Set up the store tablet. '), 'Open this link on it, sign in, and tap Store mode. Everyone clocks in there with their PIN. ',
