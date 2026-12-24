@@ -98,12 +98,22 @@
     year_started: 'business.year_started',
     square_feet: 'building.sales_floor_sqft',
   };
+  // Wave 4 (zv285; council r122 #11): with two stores, these are kept per store. Legal name, EIN, permits and the
+  // contact are the business's (shared); the store name, kind, address, phone, website, year and floor are the store's.
+  const PER = ['dba'].concat(Object.keys(SHARED));
+  let dirty = false;
+  window.addEventListener('beforeunload', e => {
+    if (dirty && location.hash.startsWith('#/bizinfo')) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
   // Typing the store's name here names the store everywhere (Setup and Quick start read the same name)
-  function saveName(n) {
+  function saveName(n, id) {
     const st = A.state(),
-      cur = A.setupOf('main');
+      cur = A.setupOf(id);
     if (!n || (cur.named !== false && cur.name === n)) return;
-    const o = (st.setup.main = st.setup.main || {});
+    const o = (st.setup[cur.id] = st.setup[cur.id] || {});
     o.name = n.slice(0, 60);
     A.save();
     if (A.fillSwitchers) A.fillSwitchers();
@@ -147,19 +157,25 @@
       log = (l.data || []).filter(x => x.site !== 'app');
     }
     body.replaceChildren();
+    dirty = false;
+    const sid = A.state().site,
+      here = A.setupOf(sid),
+      first = sid === A.D.SITES[0].id,
+      many = A.D.SITES.length > 1,
+      raw = Object.assign({}, p);
     // Address, website, kind of store, year started and selling floor are store facts (facts.js, supabase/facts.sql):
     // typed once here or on Store facts, read by every screen that needs them.
     const FX = A.facts && A.facts.ready() ? A.facts : null;
     if (FX) {
       p = Object.assign({}, p);
       for (const k in SHARED) {
-        const x = FX.info(SHARED[k]);
+        const x = FX.info(SHARED[k], sid);
         if (!['missing', 'default'].includes(x.src)) p[k] = x.val;
+        else if (!first) p[k] = ''; // another store never shows the first store's address or kind
       }
-    }
+    } else if (!first) PER.forEach(k => (p = Object.assign({}, p, { [k]: '' })));
     // The store's name is one fact: the one typed in Quick start or Setup (zv255: it never reached this screen)
-    const here = A.setupOf('main');
-    if (here.named !== false) p = Object.assign({}, p, { dba: here.name });
+    p = Object.assign({}, p, { dba: here.named !== false ? here.name : '' });
     const ts = A.taxState();
     const helpOf = (k, help) =>
       k === 'seller_permit' && !ts.wi
@@ -175,6 +191,7 @@
             'label',
             { class: 'f' },
             t,
+            many && PER.includes(k) ? h('span', { class: 'chip grey small' }, 'this store') : null,
             k === 'notes'
               ? h('textarea', Object.assign({ name: k, rows: '3' }, attrs || {}), p[k] || '')
               : h('input', Object.assign({ name: k, type: 'text', value: p[k] ?? '' }, attrs || {})),
@@ -225,8 +242,57 @@
         { class: 'small muted' },
         'Never put passwords, bank or card numbers, or Social Security numbers here. The helper never fills those boxes.',
       ),
-      h('button', { class: 'btn', type: 'submit' }, 'Save'),
     );
+    // One Save that stays on screen while you scroll, and says plainly whether what's typed is saved (zv285)
+    const status = h('span', { class: 'small savestate', 'aria-live': 'polite' }, 'Nothing changed yet');
+    f.append(
+      h(
+        'div',
+        { class: 'stickybar bizsave' },
+        h('button', { class: 'btn', type: 'submit' }, many ? 'Save for ' + here.name : 'Save'),
+        status,
+      ),
+    );
+    f.addEventListener('input', () => {
+      dirty = true;
+      status.textContent = 'Not saved yet. Tap Save.';
+    });
+    // Kind of store, in your words: offer the app's matching kind when it isn't the one set (zv280: "Hardware store"
+    // typed here left the whole app a bookstore)
+    const kindIn = f.querySelector('input[name=store_type]'),
+      offer = h('div', { class: 'kindoffer' });
+    const kindCheck = () => {
+      const id = A.typeFromWords ? A.typeFromWords(kindIn.value) : null,
+        cur = A.setupOf(sid).type;
+      offer.replaceChildren();
+      if (!id || id === cur || !A.setSiteType) return;
+      const T = A.D.BUSINESS_TYPES;
+      offer.append(
+        h(
+          'p',
+          { class: 'msg small' },
+          'That sounds like: ' + T[id].name + '. The app is set up as: ' + T[cur].name + '. ',
+          h(
+            'button',
+            {
+              class: 'btn sm',
+              type: 'button',
+              onclick: () => {
+                A.setSiteType(sid, id);
+                toast('Done. ' + here.name + ' is set up as: ' + T[id].name + '. Words and tools follow it.');
+                kindCheck();
+              },
+            },
+            'Make it ' + T[id].name,
+          ),
+        ),
+      );
+    };
+    if (kindIn) {
+      kindIn.parentNode.append(offer);
+      kindIn.addEventListener('input', kindCheck);
+      kindCheck();
+    }
     f.addEventListener('submit', async e => {
       e.preventDefault();
       const d = new FormData(f),
@@ -237,32 +303,55 @@
       if (out.ein && !/^\d{2}-?\d{7}$/.test(out.ein)) return toast('EIN: 9 digits, like 12-3456789');
       if (out.san && !/^[0-9-]{7,12}$/.test(out.san)) return toast('SAN: digits only, like 123-4567');
       if (out.year_started && !/^\d{4}$/.test(out.year_started)) return toast('Year started: 4 digits');
-      if (!live()) {
+      status.textContent = 'Saving…';
+      const done = msg => {
+        dirty = false;
+        status.textContent = '✓ Saved ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        toast(msg);
+      };
+      // this store's own facts (another store's: always; the first store's in the demo, where nothing keeps them in step)
+      const putFacts = async () => {
         if (FX)
           for (const k in SHARED) {
-            if (k in out && !(k === 'square_feet' && FX.info(SHARED[k]).src === 'rooms')) {
+            if (k in out && !(k === 'square_feet' && FX.info(SHARED[k], sid).src === 'rooms')) {
               const v = String(out[k] || '').trim();
-              try {
-                await FX.set(SHARED[k], v === '' ? null : /year_started|square_feet/.test(k) ? +v : v);
-              } catch (err) {
-                return toast(err.message);
-              }
+              await FX.set(SHARED[k], v === '' ? null : /year_started|square_feet/.test(k) ? +v : v, { site: sid });
             }
           }
-        saveName(out.dba);
-        return toast('Demo: saved');
+      };
+      if (!live()) {
+        try {
+          await putFacts();
+        } catch (err) {
+          status.textContent = 'Not saved: ' + err.message;
+          return toast(err.message);
+        }
+        saveName(out.dba, sid);
+        return done('Demo: saved' + (many ? ' for ' + here.name : ''));
       }
-      saveName(out.dba);
-      const r = await A.sb.rpc('business_profile_save', { p: out });
-      // the phone is a store fact too (Store facts showed it as not set, zv255); the database keeps the rest in step
-      if (!r.error && FX)
-        await FX.set('business.phone', out.phone || null, { site: 'main' }).catch(err => toast(err.message));
-      toast(r.error ? r.error.message : 'Saved');
-      if (!r.error && FX) FX.pull().catch(() => {});
+      saveName(out.dba, sid);
+      // the shared record keeps the first store's own details; another store's go to its own facts only
+      const send = Object.assign({}, out);
+      if (!first) PER.forEach(k => (send[k] = raw[k] ?? ''));
+      const r = await A.sb.rpc('business_profile_save', { p: send });
+      if (r.error) {
+        status.textContent = 'Not saved: ' + r.error.message;
+        return toast(r.error.message);
+      }
+      try {
+        // the phone is a store fact too (Store facts showed it as not set, zv255); the database keeps the rest in step
+        if (first && FX) await FX.set('business.phone', out.phone || null, { site: sid });
+        else await putFacts();
+      } catch (err) {
+        status.textContent = 'Not saved: ' + err.message;
+        return toast(err.message);
+      }
+      done(many ? 'Saved for ' + here.name : 'Saved');
+      if (FX) FX.pull().catch(() => {});
     });
     if (FX) {
       const sq = f.querySelector('input[name=square_feet]'),
-        x = FX.info('building.sales_floor_sqft');
+        x = FX.info('building.sales_floor_sqft', sid);
       if (sq && x.src === 'rooms') {
         sq.readOnly = true;
         sq.after(
@@ -285,6 +374,15 @@
         ),
       );
     }
+    if (many)
+      f.prepend(
+        h(
+          'p',
+          { class: 'msg bizwhich' },
+          h('b', null, 'You are editing: ' + here.name + '. '),
+          'Boxes marked "this store" are for this store only. The legal name, EIN, permits and contact are shared by all your stores. Pick another store at the top to edit its own boxes.',
+        ),
+      );
     body.append(f);
 
     // the papers kit (papers.js): the files vendors ask for, kept beside the numbers

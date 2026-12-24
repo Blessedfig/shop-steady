@@ -176,9 +176,10 @@
   // A real store the owner hasn't named yet gets a plain placeholder, never the demo's store names (zv255, zv257:
   // a brand-new store opened as "The Blessed Fig Tree"). named:false until the owner types a name.
   const unnamed = id => D.SITES[0].id === id ? 'Your store' : 'Second location';
-  const setupOf = id => { const base = D.SITES.find(x => x.id === id) || D.SITES[0]; const o = S.setup[base.id] || {}, named = !!o.name || demo;
+  // (The demo can mark a location as never named with name:'' to show the "not set up yet" banner, wave 4.)
+  const setupOf = id => { const base = D.SITES.find(x => x.id === id) || D.SITES[0]; const o = S.setup[base.id] || {}, named = !!o.name || (demo && o.name !== '');
     // A saved kind the app no longer knows reads as a plain shop, never as a bookstore (Store-type words, Dec 24).
-    return {id:base.id, name:o.name || (demo ? base.name : unnamed(base.id)), named, type:(D.BUSINESS_TYPES[o.type] ? o.type : o.type ? 'retail' : base.type) || 'retail', tiers:o.tiers || {}}; };
+    return {id:base.id, name:o.name || (named ? base.name : unnamed(base.id)), named, type:(D.BUSINESS_TYPES[o.type] ? o.type : o.type ? 'retail' : base.type) || 'retail', tiers:o.tiers || {}}; };
   const site = () => setupOf(S.site);
   const btype = () => D.BUSINESS_TYPES[site().type] || D.BUSINESS_TYPES.retail || Object.values(D.BUSINESS_TYPES)[0];
   const tierName = id => (site().tiers[id] || (btype().tiers||{})[id] || (D.TIERS.find(t => t.id === id)||{}).name || id);
@@ -390,7 +391,18 @@
     D.TIERS.forEach(t => ts.append(h('option',{value:t.id,selected:t.id===S.tier,hidden:RANK[t.id] > myRank(),disabled:RANK[t.id] > myRank()},tierName(t.id))));
     D.SITES.forEach(s => ss.append(h('option',{value:s.id,selected:s.id===S.site},setupOf(s.id).name)));
   }
-  $('tierSel').addEventListener('change', e => { S.tier = e.target.value; clampTier(); save(true); fillSwitchers(); go('home'); });
+  // Wave 4 (zv286; council r122 #20): picking a lower level in "View as" is a preview. Signed in, your login says so;
+  // in the demo this device remembers the level you came from (this tab only), so "Back to Owner" knows the way.
+  const PREVKEY = 'ss-preview-from';
+  const previewFrom = () => { const A = window.SSApp;
+    if (A.myRole) return (RANK[A.myRole] || 1) > (RANK[S.tier] || 1) ? A.myRole : null;
+    let f = null; try { f = sessionStorage.getItem(PREVKEY); } catch(e){}
+    return f && (RANK[f] || 0) > (RANK[S.tier] || 1) ? f : null; };
+  const sharedTablet = () => { try { return !!localStorage.getItem('shop-steady-kiosk') || localStorage.getItem('shop-steady-shared') === '1'; } catch(e){ return false; } };
+  $('tierSel').addEventListener('change', e => { const was = S.tier; S.tier = e.target.value; clampTier();
+    try { if ((RANK[S.tier] || 1) < (RANK[was] || 1)){ if (!sessionStorage.getItem(PREVKEY) || (RANK[sessionStorage.getItem(PREVKEY)] || 0) < (RANK[was] || 1)) sessionStorage.setItem(PREVKEY, was); }
+      else if ((RANK[S.tier] || 1) >= (RANK[sessionStorage.getItem(PREVKEY)] || 0)) sessionStorage.removeItem(PREVKEY); } catch(err){}
+    save(true); fillSwitchers(); go('home'); });
   $('siteSel').addEventListener('change', e => { S.site = e.target.value; save(); fillSwitchers(); route(); });
   let current = 'home', param = '';
   function go(v){ if (location.hash === '#/'+v) route(); else location.hash = '#/'+v; }
@@ -477,10 +489,12 @@
     else if (window.SSAreas) window.SSAreas.crumb(view, current);
     // Viewing below your own level ("View as")? Say so on every screen, with the way back.
     const A = window.SSApp;
-    // (Not on the Front desk screens: a shared store tablet may be signed in as the owner on purpose.)
-    if (A.myRole && !simple() && (RANK[A.myRole]||1) > (RANK[S.tier]||1))
-      view.append(h('div',{class:'viewbar',role:'note'}, h('span',null,'You are viewing as '+tier().name+'. Some '+tierName(A.myRole)+' tools are hidden.'),
-        h('button',{class:'linkbtn',type:'button',onclick:()=>{ S.tier = A.myRole; save(true); A.fillSwitchers(); route(); }},'Back to '+tierName(A.myRole)+' view')));
+    // (Not on a shared store tablet: it may be signed in as the owner on purpose.)
+    // Wave 4 (zv286): the Front desk screens say "Previewing" too, so another person's shift never reads as yours.
+    const pf = previewFrom();
+    if (pf && !(simple() && sharedTablet()))
+      view.append(h('div',{class:'viewbar'+(simple() ? ' previewbar' : ''),role:'note'}, h('span',null, simple() ? '👀 Previewing as '+tier().name+' (example). This is what they see.' : 'You are viewing as '+tier().name+'. Some '+tierName(pf)+' tools are hidden.'),
+        h('button',{class:'linkbtn',type:'button',onclick:()=>{ S.tier = pf; try { sessionStorage.removeItem(PREVKEY); } catch(e){} save(true); A.fillSwitchers(); route(); }},'Back to '+tierName(pf)+' view')));
     // Store mode (the shared counter tablet): screens above Front desk wait for a manager's PIN (playtest Dec 9: one tap
     // on a menu opened Money and pay on the counter tablet).
     if (!blocked && storeLocked(current)){ view.append(h('div',{class:'card soft',role:'note'}, h('h2',null,'🔒 A manager opens this one'),
@@ -784,7 +798,7 @@
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
   window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
-    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
+    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
     storeLink, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------

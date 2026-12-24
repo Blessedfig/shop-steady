@@ -778,6 +778,7 @@ body.fabsaway .fab,body.fabsaway .notefab{transform:translateY(140%);opacity:0;p
 .qs .qsdots{display:flex;flex-direction:row;gap:.4rem;list-style:none;padding:0;margin:0 0 .6rem}
 .qs .qsdots li{flex:1;display:block;height:6px;border-radius:3px;background:#E4DCCD}
 .qsdots li.done{background:#1B4332}.qsdots li.here{background:#D9A43A}
+.qsdots .qsdot{display:block;width:100%;height:28px;margin-top:-11px;padding:0;border:0;background:none;cursor:pointer}
 .qs h2{margin-top:1rem}.qs input,.qs select{width:100%}
 .qstypes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem;margin:.5rem 0}
 .qstype{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;text-align:left;padding:.85rem 1rem;min-height:64px;border:2px solid #E4DCCD;border-radius:14px;background:#fff;font:inherit;font-weight:600;color:inherit;cursor:pointer}
