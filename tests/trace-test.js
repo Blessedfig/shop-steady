@@ -379,11 +379,14 @@ ok(Date.now() - t0 < 1500, '3,000 orders answer in ' + (Date.now() - t0) + ' ms'
   await page.click('main button:has-text("Kiki")');
   t = await txt();
   ok(/One order fits/.test(t) && /Pat Sample/.test(t), 'tapping the suggestion opens the right order');
-  await page.click('button:has-text("Open their order")');
+  ok(
+    (await page.locator('main button:has-text("Can’t get it")').count()) === 1,
+    'the next step is a button on the order itself',
+  );
+  await page.evaluate(() => (location.hash = '#/pickup'));
   await page.waitForFunction(
     () => location.hash === '#/pickup' && /Pat Sample/.test(document.querySelector('main').innerText),
   );
-  ok(true, 'Open their order goes to Customer pickup with the name filled in');
   await page.goBack();
   await page.waitForFunction(() => location.hash === '#/trace' && document.querySelector('main input[type=search]'));
   ok(/Kiki/.test(await page.inputValue('main input[type=search]')), 'going back keeps the search');
@@ -395,7 +398,8 @@ ok(Date.now() - t0 < 1500, '3,000 orders answer in ' + (Date.now() - t0) + ' ms'
     SSApp.save(true);
   });
   const need = await page.evaluate(() => SSAreas.needs.flatMap(f => f()).find(x => x.href === '#/trace'));
-  ok(need && /1 customer order in trouble/.test(need.t), 'the owner is told on Today without searching');
+  // Pat's vendor stopped the order; Robin's paid order was marked ordered with no order number
+  ok(need && /2 customer orders in trouble/.test(need.t), 'the owner is told on Today without searching');
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   ok(wide <= 0, 'nothing runs off a phone screen');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

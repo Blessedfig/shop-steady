@@ -2146,9 +2146,26 @@
       list.push(c);
     }
     if (c) c.orders = c.orders || [];
+    // the phone or email from the counter request, so there is a way to tell them it's in
+    if (c && x.contact && !c.phone && !c.email) c[/@/.test(x.contact) ? 'email' : 'phone'] = x.contact;
     return c;
   }
   const itemText = l => (l.title || l.ask) + (l.isbn ? ' (' + l.isbn + ')' : '') + (l.forWho ? ' for ' + l.forWho : '');
+  // Money taken on the list follows its books, or pickup would charge for them again (Dec 24). The books share what the
+  // customer paid, up to each price; what is left waits for the lines not placed yet.
+  function paidOnto(x, c) {
+    if (!c || !(+x.paid > 0)) return;
+    const mine = c.orders.filter(o => String(o.fromList || '').startsWith(x.id + ':'));
+    let left = Math.round((+x.paid - mine.reduce((a, o) => a + (+o.paid || 0), 0)) * 100);
+    mine
+      .filter(o => !o.paid && !['Picked up', 'Not coming'].includes(o.status))
+      .forEach(o => {
+        const part = Math.min(left, Math.round((+o.price || 0) * 100));
+        if (part <= 0) return;
+        o.paid = part / 100;
+        left -= part;
+      });
+  }
   function placed(x, k, lines, ref, quiet) {
     if (
       !quiet &&
@@ -2182,7 +2199,8 @@
             price: mg.price || 0,
             status: 'Ordered',
             noret: false,
-            paid: 0,
+            paid: 0, // filled in below from what they paid on the list
+            needBy: x.needBy || '',
             when: { 'To order': x.at, Ordered: d },
             contacts: [],
             orderRef: ref,
@@ -2190,6 +2208,7 @@
             expect: arrival(d, leadFor(st, k, l.g), '').at,
           });
     });
+    paidOnto(x, c);
     if (quiet) return;
     // one order in the order log, so the already-ordered guard, ship emails and "Tell the customer" all see it
     if (window.SSAllIn && SSAllIn.addNotices) {
@@ -2245,6 +2264,7 @@
           fromList: x.id + ':' + l.id,
         });
     });
+    paidOnto(x, c);
     A.save();
     toast(shelf.length + ' on the hold shelf for ' + x.cust);
     A.route();

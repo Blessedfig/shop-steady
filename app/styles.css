@@ -1382,6 +1382,8 @@ main{padding-bottom:max(7rem,calc(max(16px,env(safe-area-inset-bottom)) + 56px +
   body.simple main,body.kiosk main{padding-bottom:calc(max(16px,env(safe-area-inset-bottom)) + 56px + 40px)}
 }
 
+/* Take a customer order (customer-order.js): title and price side by side */
+.orderline{display:grid;grid-template-columns:minmax(0,1fr) 6.5rem;gap:.5rem;align-items:end}
 /* Where is it? (trace.js) */
 .trace > *{margin:0}
 .tracenow{font-size:1.05rem}

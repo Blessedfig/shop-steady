@@ -211,6 +211,7 @@
     ringup:['Ringing it up the same way every time means the drawer balances and the customer leaves with the right change.', 'regulars'],
     asked:['Every question the team is waiting on, in one list, so nobody has to ask twice or text you.', 'decisions'],
     needowner:['One place for what only the owner can answer, so a question never sits in your head or in a group text.', 'decisions'],
+    neworder:['Writing down who, which books, what they paid and when they need it takes one minute. Without it, a week later nobody can say what was bought, and the customer hears that.', 'regulars'],
     pickup:['Closing out pickups keeps the hold shelf honest, and nobody calls a customer twice.', 'regulars'],
     jot:['A request written down is a sale waiting to happen, and a customer who feels remembered.', 'regulars'],
     wants:['Everything customers asked for, in one list, so it turns into orders.', 'regulars'],

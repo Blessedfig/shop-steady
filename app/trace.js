@@ -6,6 +6,7 @@
 // vendor emails (allin.js) and check-ins (receive.js). It only reads. Each answer says what the store knows, what it
 // does not know, and what is safe to tell the customer. No AI, and it works offline; the shelf count and register
 // sales are added when there is a connection.
+// Taking an order, the next-step buttons and the promises that must not break live in customer-order.js.
 // The first part has no page code, so tests/trace-test.js can run it on its own.
 (function () {
   const W = window;
@@ -170,11 +171,16 @@
           paid: +o.paid || 0,
           asked: day(o.at),
           orderedOn: day(w.Ordered),
-          hereOn: day(w.Arrived),
+          hereOn: day(w.Arrived || o.arrivedAt),
           toldOn: day(w['Customer told'] || o.toldAt),
           doneOn: day(w['Picked up'] || o.pickedAt),
           needBy: o.needBy || '',
-          due: o.expected || '',
+          due: o.expected || o.expect || '',
+          phoned: o.phoned || '',
+          lateTold: o.lateTold || null,
+          owe: o.owe || null,
+          c,
+          o,
         };
       }),
     );
@@ -210,6 +216,38 @@
     }));
   }
 
+  // Lines of a customer's list (listorder.js) nobody has bought yet. An approved request waits here too, so it must not
+  // read as ordered: once a line is placed, listorder.js makes it a special order and it leaves this list.
+  function fromLists(lists) {
+    return (lists || [])
+      .filter(x => !x.done)
+      .flatMap(x => {
+        const left = (x.lines || []).filter(l => l.do === 'order' && !l.placed);
+        const share = W.SSCustomerOrder
+          ? W.SSCustomerOrder.spread(
+              left.map(l => (+l.price || +l.list || 0) * (+l.qty || 1)),
+              +x.paid || 0,
+            )
+          : [];
+        return left.map((l, i) => ({
+          kind: 'list',
+          id: x.id + ':' + l.id,
+          list: x.id,
+          want: x.fromWant || '',
+          who: x.cust || '',
+          contact: x.contact || '',
+          what: String(l.title || l.ask || l.isbn || ''),
+          isbn: l.isbn || '',
+          stage: 'asked',
+          ven: '',
+          ref: '',
+          paid: share[i] || 0,
+          asked: day(x.at),
+          needBy: x.needBy || '',
+        }));
+      });
+  }
+
   // Ties a customer's order to a vendor's row. The order number is proof; the title alone is a good guess and says so.
   function link(it, rows) {
     const mine = it.ref ? rows.filter(r => r.order && plainCode(r.order) === plainCode(it.ref)) : [];
@@ -230,14 +268,16 @@
     return { row: row || null, sure: false };
   }
 
-  // Everything, joined. data: {customers, wants, groups, receiving, today}
+  // Everything, joined. data: {customers, wants, lists, groups, receiving, today}
   function gather(data) {
     const today = data.today || new Date().toISOString().slice(0, 10);
     const rows = boxLines(data.groups, data.receiving, today);
-    const special = fromPeople(data.customers);
+    const special = fromPeople(data.customers),
+      lists = fromLists(data.lists);
     // a want that became a special order is one order, not two
     const wants = fromWants(data.wants).filter(
       w =>
+        !lists.some(l => l.want === w.id) &&
         !(
           w.who &&
           special.some(
@@ -249,7 +289,7 @@
           )
         ),
     );
-    const items = special.concat(wants).filter(x => x.what);
+    const items = special.concat(lists, wants).filter(x => x.what);
     items.forEach(it => {
       const l = link(it, rows);
       it.row = l.row;
@@ -258,7 +298,11 @@
     rows.forEach(r => {
       r.people = items.filter(it => it.row === r && !['done', 'closed'].includes(it.stage));
     });
-    items.forEach(it => (it.verdict = verdict(it, today)));
+    const keep = W.SSCustomerOrder && W.SSCustomerOrder.keepPromise;
+    items.forEach(it => {
+      it.verdict = verdict(it, today);
+      if (keep) it.verdict = keep(it, it.verdict, today);
+    });
     return { items, rows, today };
   }
 
@@ -509,7 +553,8 @@
     return { items, rows, maybe };
   }
 
-  const isOpen = it => !['done', 'closed'].includes(it.stage) && !!(it.who || it.contact || it.paid);
+  const isOpen = it =>
+    it.verdict.code === 'owed' || (!['done', 'closed'].includes(it.stage) && !!(it.who || it.contact || it.paid));
   const ORDER = { red: 0, amber: 1, good: 2, grey: 3 };
   const waiting = all =>
     all.items
@@ -540,6 +585,7 @@
     gather({
       customers: ((S().people || {}).customers || {})[S().site],
       wants: ((S().wants || {}).list || []).filter(x => x.site === S().site),
+      lists: ((S().listorders || {})[S().site] || {}).lists,
       groups: W.SSAllIn ? SSAllIn.check().groups : [],
       receiving: (S().receiving || []).filter(x => x.site === S().site),
       today: isoDay(new Date()),
@@ -591,7 +637,7 @@
       h(
         'div',
         { class: 'row' },
-        it.stage === 'done' || it.stage === 'closed'
+        it.kind === 'special' || it.stage === 'done' || it.stage === 'closed'
           ? null
           : h(
               'button',
@@ -599,17 +645,19 @@
                 class: 'btn sm',
                 type: 'button',
                 onclick: () => {
+                  if (it.kind === 'list' && A.viewOn && A.viewOn('listorder')) return A.go('listorder/' + it.list);
                   A.pickupFind = it.who || it.what;
                   A.go('pickup');
                 },
               },
               'Open their order',
             ),
-        it.stage === 'asked' && A.viewOn && A.viewOn('wantbook')
+        it.kind === 'want' && it.stage === 'asked' && A.viewOn && A.viewOn('wantbook')
           ? h('a', { class: 'btn ghost sm', href: '#/wantbook' }, 'Order it')
           : null,
         trackLink(it.row),
       ),
+      W.SSCustomerOrder && W.SSCustomerOrder.actions ? W.SSCustomerOrder.actions(it) : null,
     );
   }
   function rowCard(r) {
@@ -760,6 +808,7 @@
         'Type any scrap: a title, a name, a phone or order number. A misspelling is fine.',
       ),
     );
+    v.append(h('p', null, h('a', { class: 'btn', href: '#/neworder' }, '+ Take a customer order')));
     const data = all(),
       open = waiting(data),
       out = h('div', { class: 'grid', 'aria-live': 'polite' }),
@@ -930,18 +979,32 @@
     name: 'Where is it?',
     what: 'One search for any customer order: who it is for, whether it was paid, ordered, shipped, in, and told, and what is safe to tell the customer.',
     tiers: ['staff', 'lead', 'manager', 'owner'],
-    views: { trace: { t: 'Where is it?', ic: '🔎', render: view, area: 'stock', group: 'Ordering' } },
+    views: {
+      trace: { t: 'Where is it?', ic: '🔎', render: view, area: 'stock', group: 'Ordering' },
+      neworder: {
+        t: 'Take a customer order',
+        ic: '📝',
+        render: v => W.SSCustomerOrder.form(v),
+        area: 'stock',
+        group: 'Ordering',
+      },
+    },
   });
   if (A.addScreenTips)
     A.addScreenTips({
       trace:
         'Type a title, a name or a number. Read the one sentence, do the Next line, and tell the customer only what is in quotes.',
+      neworder:
+        'One line per book, with a name, a way to reach them and the day they need it. Ring up the price before tax; the register adds the tax.',
     });
-  // Customer wants already warns about its own paid orders, so this adds what nothing else ties to a person.
+  // "Orders all in?" already warns about paid-not-ordered and cancelled orders, so this adds the other broken promises.
+  const elsewhere = x => ['paid', 'cancelled'].includes(x.verdict.code);
+  const trouble = () => waiting(all()).filter(x => x.verdict.level === 'red');
+  W.SSTrace.trouble = trouble; // notify.js: an alert on this device
   if (W.SSAreas && SSAreas.needs)
     SSAreas.needs.push(() => {
       if (!isMgr()) return [];
-      const n = waiting(all()).filter(x => x.verdict.level === 'red' && (x.kind === 'special' || x.row)).length;
+      const n = trouble().filter(x => !elsewhere(x) && (x.kind === 'special' || x.row)).length;
       return n
         ? [
             {
@@ -949,7 +1012,7 @@
                 n +
                 ' customer order' +
                 (n === 1 ? '' : 's') +
-                ' in trouble: paid and not ordered, or stopped by the vendor',
+                ' in trouble: late, stopped, owed money or nobody told them',
               href: '#/trace',
               area: 'stock',
             },

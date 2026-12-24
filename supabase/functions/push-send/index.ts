@@ -6,60 +6,50 @@
 //                       pickup  (a special order is on the hold shelf)  shift lead and up
 //                       reports (a checklist step reported not done)    manager and owner
 //                       team    (a new team post)                       manager and owner
-// Only signed-in people on the staff list can call it. Text is cut short and never includes customer details
+//                       ownerq  (someone needs the owner)               manager and owner
+//   {action:"orders"}  -> {sent}  the database's morning timer (header x-sync-key, see push.sql): counts the customer
+//                     orders in trouble with the app's own rules (app/customer-order.js) and tells the people who
+//                     turned on the "orders" alert (shift lead and up). A count only, never a name or a title.
+// Apart from the timer, only signed-in people on the staff list can call it. Text is cut short and never includes customer details
 // beyond what the caller sends (the app sends a book title, not a customer's name).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+import { ordersInTrouble } from "../_shared/orderwatch.js";
 
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "https://blessedfig.github.io";
 const cors = {
   "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-sync-key",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const RANK: Record<string, number> = { staff: 1, lead: 2, manager: 3, owner: 4 };
-const MIN: Record<string, number> = { pickup: 2, reports: 3, team: 3 };
+const MIN: Record<string, number> = { pickup: 2, orders: 2, reports: 3, team: 3, ownerq: 3 };
 const cut = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return json({ error: "method" }, 405);
-  const url = Deno.env.get("SUPABASE_URL")!;
-  const asUser = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
-    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
-  });
-  const { data: u } = await asUser.auth.getUser();
-  const me = u?.user?.email?.toLowerCase();
-  if (!me) return json({ error: "signin" }, 401);
-  const { data: member } = await asUser.rpc("is_desk_member");
-  if (!member) return json({ error: "not-staff" }, 403);
-  // deno-lint-ignore no-explicit-any
-  let body: any;
-  try { body = await req.json(); } catch { return json({ error: "bad-json" }, 400); }
+const sameText = (a: string, b: string) => {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+};
+type Admin = ReturnType<typeof createClient>;
 
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+async function pushKeys(admin: Admin) {
   let { data: keys } = await admin.from("push_keys").select("public_key, private_key").eq("id", 1).maybeSingle();
   if (!keys) {
     const k = webpush.generateVAPIDKeys();
     await admin.from("push_keys").insert({ id: 1, public_key: k.publicKey, private_key: k.privateKey });
     ({ data: keys } = await admin.from("push_keys").select("public_key, private_key").eq("id", 1).maybeSingle());
-    if (!keys) return json({ error: "no-keys", detail: "Run the one-paste SQL (push.sql part) first." }, 500);
   }
-  if (body.action === "key") return json({ key: keys.public_key });
-  if (body.action !== "send") return json({ error: "action" }, 400);
+  return keys as { public_key: string; private_key: string } | null;
+}
 
-  const kind = String(body.kind ?? "");
-  if (!(kind in MIN)) return json({ error: "kind" }, 400);
-  const payload = JSON.stringify({
-    title: cut(body.title, 60) || "Downtown Stube",
-    body: cut(body.body, 140),
-    href: /^#\/[a-z]+(\/[\w-]*)?$/.test(String(body.href ?? "")) ? body.href : "#/home",
-    tag: kind,
-  });
+// To everyone whose level gets this kind and who turned it on, except the person who caused it.
+async function sendAll(admin: Admin, keys: { public_key: string; private_key: string }, kind: string, payload: string, except = "") {
   const { data: people } = await admin.from("desk_members").select("email, role");
-  const ok = new Set((people ?? []).filter((p) => (RANK[p.role] ?? 1) >= MIN[kind] && p.email !== me).map((p) => p.email));
+  const ok = new Set((people ?? []).filter((p) => (RANK[p.role] ?? 1) >= MIN[kind] && p.email !== except).map((p) => p.email));
   const { data: subs } = await admin.from("push_subs").select("id, email, endpoint, p256dh, auth, kinds").contains("kinds", [kind]);
   webpush.setVapidDetails(Deno.env.get("PUSH_CONTACT") ?? "mailto:alerts@example.com", keys.public_key, keys.private_key);
   let sent = 0;
@@ -75,5 +65,59 @@ Deno.serve(async (req) => {
       if (code === 404 || code === 410) await admin.from("push_subs").delete().eq("id", s.id);
     }
   }
-  return json({ sent });
+  return sent;
+}
+
+// The morning look at every customer order, for the days nobody opens the app.
+async function ordersMorning(admin: Admin, key: string) {
+  const { data: conn } = await admin.from("shopify_conn").select("cron_key").eq("id", 1).maybeSingle();
+  if (!conn?.cron_key || !sameText(key, conn.cron_key)) return json({ error: "bad-key" }, 401);
+  const { data: docs, error } = await admin.from("app_docs").select("key, data").in("key", ["people", "wants", "listorders"]);
+  if (error) return json({ error: "read" }, 500);
+  const n = ordersInTrouble(Object.fromEntries((docs ?? []).map((d) => [d.key, d.data])), new Date().toISOString().slice(0, 10));
+  if (!n) return json({ sent: 0, trouble: 0 });
+  const keys = await pushKeys(admin);
+  if (!keys) return json({ error: "no-keys" }, 500);
+  const payload = JSON.stringify({
+    title: n === 1 ? "1 customer order needs you" : `${n} customer orders need you`,
+    body: "Someone is counting on it. Open the app to see the next step.",
+    href: "#/trace",
+    tag: "orders",
+  });
+  return json({ sent: await sendAll(admin, keys, "orders", payload), trouble: n });
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "method" }, 405);
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const timer = req.headers.get("x-sync-key");
+  if (timer) return ordersMorning(admin, timer);
+  const asUser = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+  });
+  const { data: u } = await asUser.auth.getUser();
+  const me = u?.user?.email?.toLowerCase();
+  if (!me) return json({ error: "signin" }, 401);
+  const { data: member } = await asUser.rpc("is_desk_member");
+  if (!member) return json({ error: "not-staff" }, 403);
+  // deno-lint-ignore no-explicit-any
+  let body: any;
+  try { body = await req.json(); } catch { return json({ error: "bad-json" }, 400); }
+
+  const keys = await pushKeys(admin);
+  if (!keys) return json({ error: "no-keys", detail: "Run the one-paste SQL (push.sql part) first." }, 500);
+  if (body.action === "key") return json({ key: keys.public_key });
+  if (body.action !== "send") return json({ error: "action" }, 400);
+
+  const kind = String(body.kind ?? "");
+  if (!(kind in MIN)) return json({ error: "kind" }, 400);
+  const payload = JSON.stringify({
+    title: cut(body.title, 60) || "Downtown Stube",
+    body: cut(body.body, 140),
+    href: /^#\/[a-z]+(\/[\w-]*)?$/.test(String(body.href ?? "")) ? body.href : "#/home",
+    tag: kind,
+  });
+  return json({ sent: await sendAll(admin, keys, kind, payload, me) });
 });

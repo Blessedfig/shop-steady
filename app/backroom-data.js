@@ -643,7 +643,7 @@
   // Which screens offer which lessons: counter.js draws the optional "Learn this" strip from this (first = main lesson).
   B.learnAt = Object.assign(B.learnAt || {}, {aichats:['aichats'], phone:['dayoff','takeorder'], away:['dayoff'], wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'],
     mailwatch:['orderonce','allin'], orderlog:['orderonce','allin'], keepstock:['keepmin','orderonce'], whois:['regulars'], regular:['regulars'],
-    trends:['trends','keepmin'], bookmix:['bookmix','trends'], buybudget:['buybudget','keepmin'], reinvest:['buybudget','keepmin','bookmix'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage'], trace:['takeorder','allin'], restock:['orderonce','keepmin'], expenses:['records','writeoffs']});
+    trends:['trends','keepmin'], bookmix:['bookmix','trends'], buybudget:['buybudget','keepmin'], reinvest:['buybudget','keepmin','bookmix'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage'], trace:['takeorder','allin'], neworder:['takeorder','allin'], restock:['orderonce','keepmin'], expenses:['records','writeoffs']});
 
   // The missing "?" one-liners (ramp.js loads later, so add them once it has).
   // allin.js, keepstock.js and shelf.js add theirs before ramp.js has loaded, so those lines were lost; they're repeated here.
@@ -654,6 +654,7 @@
     receipts:'Open a receipt to return items or void a sale rung up by mistake.',
     needowner:'Write the question, tick Needed today if a customer is waiting. It lands under Asked of you on the owner\'s and managers\' Today, and the answer comes back under My questions on this page.',
     restock:'Read the ticked list, untick what you don\'t want, tap OK. It goes on the order list; nothing is bought until you send each vendor\'s order.',
+    neworder:'One line per book, with a name, a way to reach them and the day they need it. Ring up the price before tax; the register adds the tax.',
     trace:'Type a title, a name or a number. Read the one sentence, do the Next line, and tell the customer only what is in quotes.',
     allin:'Paste vendor emails (ship notices, confirmations, cancellations). The top line tells you if everything is in; below it, only what needs you, with claim dates.',
     expenses:'Take the receipt photo first: the app reads it and fills the form. Check the yellow fields, then Add expense.',

@@ -3136,6 +3136,7 @@
       at: today(),
       by: A.me(),
       cust: x.name || 'Counter customer',
+      contact: x.contact || '',
       needBy: x.needBy || '',
       paid: +x.paid || 0,
       lines: [line],
