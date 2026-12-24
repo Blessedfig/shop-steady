@@ -36,7 +36,7 @@
   const BOOK_VIEWS = ['titles', 'catalogs'];
   // Shelf tools a business without a shop floor doesn't need on day one.
   const NO_SHELF = ['count', 'keepstock', 'receiving'];
-  const NO_COUNTER = ['till', 'shopify'];
+  const NO_COUNTER = ['till', 'register', 'shopify'];
   const TOAST = 'https://pos.toasttab.com/blog/on-the-line/how-much-do-coffee-shops-make';
   const DATCP_FM = 'https://datcp.wi.gov/Pages/Programs_Services/foodmanager.aspx';
   const FDA_CODE = 'https://www.fda.gov/food/fda-food-code/food-code-2022';

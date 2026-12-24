@@ -4406,7 +4406,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       type: 'text',
       maxlength: '80',
       value: d.name,
-      placeholder: 'Their name (needed if they pay a deposit)',
+      placeholder: 'Their name (needed to save the order)',
       'aria-label': 'Customer name',
     });
     const contact = h('input', {

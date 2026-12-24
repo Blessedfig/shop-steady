@@ -577,6 +577,8 @@
   }
   function ringup(v){
     v.append(head('Front desk', 'Ring up a sale', 'On the store\'s register, step by step. This app doesn\'t take the payment; the register does.'));
+    // A store with no register rings up in this app (register.js); links to these steps still land somewhere useful.
+    if (A.registerKind && A.registerKind() === 'none' && A.viewOn('sell')) v.append(h('p',{class:'msg'}, h('b',null,'This store rings up sales in this app. '), h('a',{href:'#/sell'},'Ring up a sale here ›')));
     // Round 34 (zv169, zv165, zv164; council r74): returns, gift cards and deposits were far down or behind "Stuck?".
     // One compact row of shortcuts; the sale itself is on the register, so leaving this page loses nothing (Back returns).
     v.append(h('nav',{class:'row ringjump','aria-label':'Other counter jobs'},

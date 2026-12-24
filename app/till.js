@@ -1176,6 +1176,10 @@
           .trim();
         return t === '' ? 0 : /^\d*\.?\d+$|^\d+\.$/.test(t) ? r2(+t) : NaN;
       };
+      // Which system rings up sales here (register.js): Shopify POS unless the owner picked another.
+      const regKind = A.registerKind ? A.registerKind() : 'shopify',
+        own = regKind === 'none' && !!A.registerCash,
+        regName = { square: 'Square', other: 'your register' }[regKind] || 'Shopify POS';
       const typed = new Set();
       [sales, refunds].forEach(i => ['input', 'keydown'].forEach(ev => i.addEventListener(ev, () => typed.add(i))));
       let posCash = null,
@@ -1188,7 +1192,11 @@
         h(
           'p',
           { class: 'small muted' },
-          'From the register (Shopify POS): the cash taken in and cash refunds given during your shift, exactly as the register shows them. Then count everything in the drawer.',
+          own
+            ? 'Cash sales and refunds rung up in this app during your shift are filled in. Count everything in the drawer.'
+            : 'From the register (' +
+                regName +
+                '): the cash taken in and cash refunds given during your shift, exactly as the register shows them. Then count everything in the drawer.',
         ),
         // Round 17 (council r20): the Day 1 rule points here for the limit (zv102), and cash taken without the register
         // made a count look over (zv101).
@@ -1217,19 +1225,27 @@
       // it against Shopify POS before finishing. Christian, Dec 9 2026: "Is it synced with Shopify?"
       const fromPos = h('p', { class: 'small muted', 'aria-live': 'polite' }, '');
       outCard.insertBefore(fromPos, sales.closest('label'));
-      if (!A.demo && A.sb)
+      // a closing count (nobody counted in) takes the whole day's register cash, from midnight
+      // council r48: from midnight, or from the last shift counted out today, so nothing is counted twice
+      const cashFrom = o.closingIn
+        ? st.sessions
+            .filter(x => x.closeAt && x.closeAt >= dayStart())
+            .map(x => x.closeAt)
+            .concat(dayStart())
+            .sort()
+            .pop()
+        : o.inAt;
+      if (own) {
+        // Sales rung up in this app (register.js, "No register") fill both boxes in by themselves.
+        const c = A.registerCash(cashFrom);
+        if (sales.value.trim() === '') sales.value = c.sales.toFixed(2);
+        if (refunds.value.trim() === '' || amt(refunds) === 0) refunds.value = c.refunds.toFixed(2);
+        posCash = c.sales;
+        fromPos.textContent = 'Filled from the sales rung up in this app. Check them, then count.';
+      } else if (!A.demo && A.sb && regKind === 'shopify')
         A.sb
-          // a closing count (nobody counted in) takes the whole day's register cash, from midnight
-          // council r48: from midnight, or from the last shift counted out today, so nothing is counted twice
           .rpc('till_cash', {
-            p_from: o.closingIn
-              ? st.sessions
-                  .filter(x => x.closeAt && x.closeAt >= dayStart())
-                  .map(x => x.closeAt)
-                  .concat(dayStart())
-                  .sort()
-                  .pop()
-              : o.inAt,
+            p_from: cashFrom,
             p_to: new Date().toISOString(),
           })
           .then(r => {

@@ -31,6 +31,7 @@
     'lib/fixrules.js',
     'fix.js',
     'checkout.js',
+    'register.js',
     'ask.js',
     'hr.js',
     'hiretrust-data.js',

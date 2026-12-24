@@ -112,6 +112,7 @@ try {
     await page.locator('main textarea').first().waitFor();
     const t0 = Date.now();
     await page.locator('main textarea').first().fill('Richard Kadrey. Sandman slim book 18');
+    await page.getByLabel('Customer name').fill('Dan'); // an order needs a name before it's saved (Dec 23)
     await page.getByRole('button', { name: 'Find it' }).click();
     await page.getByText('Is this the one?').waitFor({ timeout: 5000 });
     const found = await page.locator('main').innerText();
