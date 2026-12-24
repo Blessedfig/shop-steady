@@ -96,6 +96,7 @@ mobile/ios/
 !supabase/functions/mailbox/index.ts
 !supabase/functions/mailbox/prh.js
 !supabase/functions/note-polish/index.ts
+!supabase/functions/order-listen/index.ts
 !supabase/functions/page-assist/index.ts
 !supabase/functions/phone-line/index.ts
 !supabase/functions/phone-line/persona.js

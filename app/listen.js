@@ -77,6 +77,8 @@
     dozen: 12,
   };
   const NUMW = '(?:\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)';
+  // "two orange ones", "three copies", "two of those"
+  const COUNT = new RegExp('\\b(' + NUMW + ') (?:(?:\\w+ )?(?:ones|copies)\\b|of (?:those|them|each)\\b)', 'i');
   const num = w => (/^\d+$/.test(w || '') ? +w : NUM[String(w || '').toLowerCase()] || 0);
   const plain = s =>
     String(s || '')
@@ -287,8 +289,15 @@
     /\b(?:i|im|you|we|they|he|she|it|them|that|this|those|these|him|her|us|me|something|anything|stuff|things?|know|think|going|gonna|wanna|figure|check|help|see|look|sit|go|come|talk|money|bag|receipt|card|water|coffee|time|minute|second|day|week|here|there|home|work|price|phone|number|name|color|kind|lot|bit|more|less|much|many|other|one|ones|rest|everything|what|how|where|who|when|out|up|down|back|over|ready|done|sure|okay|yeah)\b/i;
 
   // After a plain ask ("do you have ready player one") only a pronoun, or nothing but talk words, rules a phrase out
-  const PRONOUN = /\b(?:i|im|you|we|they|he|she|it|them|that|this|those|these|him|her|us|me|something|anything|stuff|things?)\b/i;
-  const talky = (t, strong) => (strong ? PRONOUN.test(plain(t)) || plain(t).split(' ').every(w => TALK.test(w) || SMALL.test(w)) : TALK.test(plain(t)));
+  const PRONOUN =
+    /\b(?:i|im|you|we|they|he|she|it|them|that|this|those|these|him|her|us|me|something|anything|stuff|things?)\b/i;
+  const talky = (t, strong) =>
+    strong
+      ? PRONOUN.test(plain(t)) ||
+        plain(t)
+          .split(' ')
+          .every(w => TALK.test(w) || SMALL.test(w))
+      : TALK.test(plain(t));
 
   // volume numbers near a title: "volumes 1 to 5", "1-8", "part 1", "Book 7", "the first 5", "3rd and 4th books"
   const ORD = {
@@ -392,7 +401,7 @@
         5,
       ],
       [new RegExp('\\b(?:order(?:ed)?|bring|get|hold|set|put|need)\\b[^.?!]{0,80}\\bfor ' + NAMEY + '\\s*[,.?!]?$'), 4],
-      [new RegExp("^(?:[Aa]nd )?(?:[Tt]his is|[Ii]t'?s|[Tt]hat'?s)?\\s*[Ff]or " + NAMEY + '\\b'), 4],
+      [new RegExp("^(?:[Aa]nd )?(?:[Tt]his is|[Ii]t(?:'?s| is)|[Tt]hat(?:'?s| is))?\\s*[Ff]or " + NAMEY + '\\b'), 4],
       [new RegExp('^' + NAMEY + ' (?:wants|needs|is looking for|would like|asked for|wanted)\\b'), 4],
     ];
     ss.forEach((s, i) => {
@@ -638,15 +647,17 @@
     ss.forEach((said, i) => {
       const s = /\d{3}/.test(said) ? said : figures(said);
       const p =
-        /\$\s?(\d{1,4}(?:\.\d\d)?)/.exec(s) ||
-        /\b(\d{1,4}(?:\.\d\d)?) (?:dollars|bucks)\b/i.exec(s) ||
-        /\b(?:set|book|copy|one|it|that|they|total)(?:'s| is|'re| are)\s+(\d{2,3}(?:\.\d\d)?)[.?!]?$/i.exec(s);
+          /\$\s?(\d{1,4}(?:\.\d\d)?)/.exec(s) ||
+          /\b(\d{1,4}(?:\.\d\d)?) (?:dollars|bucks)\b/i.exec(s) ||
+          /\b(?:set|book|copy|one|it|that|they|total)(?:'s| is|'re| are)\s+(\d{2,3}(?:\.\d\d)?)[.?!]?$/i.exec(s),
+        plainPrice = p && !/^\$|dollars|bucks/i.test(p[0]);
       // a price about the order, not the register, a jar or another store
       if (
         p &&
-        /\b(?:it'?s|it is|that'?s|that is|comes to|about|around|bucks|be|cost|costs|for|price|each|total|charge)\b/i.test(
-          s,
-        ) &&
+        (plainPrice ||
+          /\b(?:it'?s|it is|that'?s|that is|comes to|about|around|bucks|be|cost|costs|for|price|each|total|charge)\b/i.test(
+            s,
+          )) &&
         !/\b(?:jar|donat|target|amazon|barnes|budget|on there|left|spent|change|charge|bedroom|night|sell|making|paid off|store|months?|worth|my cost|costs? (?:me|us))\b/i.test(
           s,
         )
@@ -692,11 +703,11 @@
         text,
       );
     const w =
-      /\b(?:my|our) ((?:grand)?(?:son|daughter|kids?)|mom|dad|wife|husband|sister|brother|niece|nephew|friend) (?:wants|needs|loves|is (?:really )?into|asked for|a few things|something)\b|\b(?:my|our) (husband|wife|mom|dad|son|daughter|sister|brother|niece|nephew|friend|grandson|granddaughter)'?s birthday\b/i.exec(
+      /\b(?:my|our) ((?:grand)?(?:son|daughter|kids?)|mom|dad|wife|husband|sister|brother|niece|nephew|friend) (?:wants|needs|loves|(?:is|he'?s|she'?s) (?:really )?into|asked for|a few things|something)\b|\b(?:my|our) (husband|wife|mom|dad|son|daughter|sister|brother|niece|nephew|friend|grandson|granddaughter)'?s birthday\b/i.exec(
         text,
       );
     const bits = [];
-    text = text.replace(/[^.?!\n]*\?/g, ' ').replace(/[^.!\n]*\bfor christmas\n(?:no|nope)\b/gi, ' ');
+    text = text.replace(/[^.?!\n]*\?/g, ' ').replace(/[^.!\n]*\bfor christmas[.?!]?\s+(?:no|nope)\b/gi, ' ');
     if (!m && w) bits.push('for their ' + (w[1] || w[2]).toLowerCase() + (w[2] ? ' birthday' : ''));
     if (m) bits.push('for their ' + m[1].toLowerCase() + (m[2] || ''));
     else if (/\bbirthday (?:gift|present)|\bfor (?:a|his|her|their) birthday\b/i.test(text)) bits.push('birthday gift');
@@ -770,6 +781,9 @@
       if (
         !plain(t) ||
         /[$%]|\ban? hour\b/i.test(t) ||
+        /^(?:before|by|after|until|till|around)\b.*\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d+(?:st|nd|rd|th))/i.test(
+          t,
+        ) ||
         pack.loose.test(t) ||
         SHOP.test(plain(t)) ||
         /^(?:names?|under|by)\b/i.test(plain(t))
@@ -1002,8 +1016,20 @@
                   : vs.length && (strong || weak)
                     ? 2
                     : 1,
-            it = put(by ? by[1] : r.t, i, cue);
+            // a thing with no title is its whole phrase: "a Carhartt beanie", not "Carhartt"
+            whole = !books && point && (strong || weak) ? afterCue(s.replace(/,.*$/, '')) : '',
+            it = put(
+              whole && plain(whole).includes(plain(r.t)) && !talky(whole, strong) && plain(whole).split(' ').length <= 7
+                ? whole.replace(new RegExp('^' + NUMW + '\\s+(?=\\S)', 'i'), '')
+                : by
+                  ? by[1]
+                  : r.t,
+              i,
+              cue,
+            ),
+            many = whole && new RegExp('^(' + NUMW + ')\\s+(?=\\S)', 'i').exec(afterCueRaw(s));
           if (!it) return;
+          if (many && num(many[1]) > 1) it.qty = num(many[1]);
           it.author = it.author || (by ? by[2] : author);
           author = '';
           mine.push(it);
@@ -1096,12 +1122,8 @@
         addVols(last, volumes('volumes ' + bare[1]).concat(bare[1].split(/\W+/).map(num).filter(Boolean)));
         last.cue = 3;
         used.add(i);
-      } else if (
-        lone &&
-        near(last, i, 5) &&
-        new RegExp('\\b(' + NUMW + ') (?:\\w+ )?(?:ones|copies)\\b', 'i').test(s)
-      ) {
-        last.qty = num(new RegExp('\\b(' + NUMW + ') (?:\\w+ )?(?:ones|copies)\\b', 'i').exec(s)[1]);
+      } else if (lone && near(last, i, 5) && COUNT.test(s)) {
+        last.qty = num(COUNT.exec(s)[1]);
         fill(last, s);
         used.add(i);
       } else if (bare && !vs.length && num(bare[1])) {

@@ -322,7 +322,11 @@
           ),
         ),
         cam,
-        h('p', { class: 'small muted' }, 'No sound is saved. The words are dropped when you save or start over.'),
+        h(
+          'p',
+          { class: 'small muted' },
+          'We save no sound, and the words are dropped when you save or start over. Your browser may send the sound to its maker (Google or Apple) to turn it into words.',
+        ),
         status,
       ),
       out,

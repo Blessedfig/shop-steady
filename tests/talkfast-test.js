@@ -69,6 +69,12 @@ const run = (t, x) => FO.answer(t, FO.listReader(INV), Object.assign({ today: DA
       return fs.existsSync(f) ? q.fulfill({ status: 200, body: fs.readFileSync(f), contentType: types[path.extname(f)] || 'application/octet-stream' }) : q.fulfill({ status: 404, body: 'nf' });
     });
     const page = await ctx.newPage(), errs = [];
+    // a pretend microphone: __say(lines) is what the browser would hand over, one line per pause
+    await page.addInitScript(() => {
+      window.webkitSpeechRecognition = undefined;
+      window.SpeechRecognition = class { start() { window.__rec = this; } stop() { if (this.onend) this.onend(); } };
+      window.__say = lines => window.__rec.onresult({ results: lines.map(x => Object.assign([{ transcript: x }], { isFinal: true })) });
+    });
     page.on('pageerror', e => errs.push(e.message));
     await page.goto('https://shop.test/shop-steady/app/?demo#/home');
     await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
@@ -84,9 +90,44 @@ const run = (t, x) => FO.answer(t, FO.listReader(INV), Object.assign({ today: DA
     await page.locator('details', { hasText: 'Ready Player One' }).getByRole('button', { name: 'Take it off' }).click();
     await page.waitForTimeout(150); ok(!/Ready Player One/.test(await txt()), tag + ': a book comes off');
     ok(await page.getByLabel('Customer name').inputValue() === 'Pat', tag + ': the name they said is filled in');
+    await page.getByRole('button', { name: /save the order/ }).click();
+    ok(await page.evaluate(() => location.hash === '#/fast' && !((SSApp.state().wants || {}).list || []).length), tag + ': no order without a way to reach them');
+    await page.getByLabel('Phone or email').fill('555-0100'); await page.getByLabel('Phone or email').blur(); await page.waitForTimeout(250);
     await page.getByRole('button', { name: /save the order/ }).click(); await page.waitForTimeout(250);
     const s = await page.evaluate(() => ({ w: SSApp.state().wants.list, h: location.hash }));
     ok(s.w.length === 1 && s.w[0].title === 'After God, Vol. 2' && s.w[0].name === 'Pat' && s.h === '#/wantbook' && /Waiting for an OK/.test(await txt()), tag + ': saved on the owner\'s list, waiting for an OK');
+    // one button, a long talk, one decision
+    await page.evaluate(() => { SSApp.state().wants.list = []; window.SSCustomerOrder = { start: x => { window.__order = x; } }; location.hash = '#/fast'; });
+    const talk = async lines => {
+      await page.getByRole('button', { name: 'Start over' }).click();
+      await page.getByRole('button', { name: 'Listen for an order' }).click(); await page.evaluate(l => window.__say(l), lines); await page.waitForTimeout(900);
+      await page.getByRole('button', { name: 'Stop listening' }).click(); await page.waitForTimeout(400);
+    };
+    await talk(['Hi there, how was the drive?', 'Oh it was awful, all ice. We stopped at the gas station twice.', 'Can you order After God volume two for me?', 'Sure can. Is a used copy okay?', 'Yeah, used is fine.', 'My sister was telling me about Ready Player One too.', "What's your name?", "It's Dana.", 'We went to Duluth for the weekend and the kids loved it.']);
+    t = await txt();
+    ok(/After God, Vol\. 2/.test(t) && !/Duluth|gas station/i.test(t.replace(await page.getByLabel('What do they want').inputValue(), '')), tag + ': the order comes out of the talk, the small talk does not');
+    ok(/Ask before they leave/.test(t) && /best number/i.test(t) && /When do you need/i.test(t), tag + ': asks what was not said');
+    ok(await page.getByLabel('Customer name').inputValue() === 'Dana', tag + ': the name is caught');
+    await page.getByLabel('Phone or email').fill('555-0100'); await page.getByLabel('Phone or email').blur(); await page.waitForTimeout(250);
+    await page.getByRole('button', { name: 'No rush' }).click(); await page.waitForTimeout(250);
+    const box = () => page.locator('details', { hasText: 'After God' });
+    if (!(await box().evaluate(x => x.open))) await box().locator('summary').click();
+    // a used copy needs its condition and their yes to it
+    const used = await box().locator('select option').evaluateAll(o => (o.find(x => /abe|used/i.test(x.value + x.textContent)) || {}).value);
+    ok(!!used, tag + ': used sellers are offered once they say used is fine');
+    await box().locator('select').selectOption(used); await page.waitForTimeout(250);
+    if (!(await box().evaluate(x => x.open))) await box().locator('summary').click();
+    await box().getByLabel('Our cost with shipping').fill('11'); await box().getByLabel('Our cost with shipping').blur(); await page.waitForTimeout(300);
+    t = await txt();
+    ok(/Your call/.test(t) && /misses 50%/.test(t) && /best we can do is \$11/.test(t), tag + ': misses the margin: the best we can do, and his call');
+    ok(await page.getByRole('button', { name: /save the order/ }).isDisabled(), tag + ': a used copy waits for their OK');
+    if (OUT) await page.screenshot({ path: path.join(OUT, 'listen-' + tag + '.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Very good' }).click(); await page.waitForTimeout(250);
+    await page.getByLabel('They said this condition is OK').check(); await page.waitForTimeout(250);
+    await page.getByRole('button', { name: /save the order/ }).click(); await page.waitForTimeout(200);
+    const o = await page.evaluate(() => ({ x: window.__order, w: ((SSApp.state().wants || {}).list || []).length, left: SSApp.state() && JSON.stringify(SSApp.state()).includes('Duluth') }));
+    ok(o.x && o.x.n === 'Dana' && o.x.contact === '555-0100' && o.x.norush && o.x.items.length === 1 && o.x.items[0].cond === 'Very good' && o.x.items[0].cost === 11 && !o.w, tag + ': handed to the customer order screen once, filled in');
+    ok(!o.left, tag + ': the talk itself is not saved');
     ok(!errs.length, tag + ': no errors ' + errs.join(' | '));
     await ctx.close();
   }
