@@ -70,7 +70,8 @@ const session = (email, sub) => ({access_token:jwt(email, sub), token_type:'bear
   // 2. Owner screens on Sign-in safety
   await p.evaluate(() => { location.hash = '#/safety'; }); await p.waitForTimeout(900);
   let t = await p.evaluate(() => document.querySelector('main').textContent);
-  for (const w of ['Backups', 'No backup has run yet', 'Open GitHub secrets', 'Undo a wipe', 'Recent changes', 'big removal', 'staff -> manager', 'This device\'s copy']) if (!t.includes(w)) bad('Sign-in safety missing "' + w + '"');
+  // wave 7 (zv314 #7): the "big removal" note now reads in plain words for the owner: "a lot was taken out of <area>"
+  for (const w of ['Backups', 'No backup has run yet', 'Open GitHub secrets', 'Undo a wipe', 'Recent changes', 'a lot was taken out of', 'staff -> manager', 'This device\'s copy']) if (!t.includes(w)) bad('Sign-in safety missing "' + w + '"');
   ok('Sign-in safety shows Backups (warning), Undo a wipe, Recent changes, This device\'s copy');
   await p.selectOption('select[aria-label="Area to look at"]', 'shifts'); await p.waitForTimeout(500);
   t = await p.evaluate(() => document.querySelector('main').textContent);

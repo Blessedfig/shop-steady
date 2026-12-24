@@ -15,3 +15,7 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 - Store tablet: a person tapped in with a PIN now sees the app at their own level (a clerk sees the Front desk buttons, a manager the manager screens), not the level of the login the tablet is signed in with. A new "My hours and pay" link sits on the "Hi, <name>" card.
 - Asked of you (managers and owner): the "nothing waiting" line moved from inside "More on Today" to near the top of Today, and now reads "Asked of you: 0 waiting".
 - Salon, barber or spa stores only: Today no longer shows Going downstairs, Your units, Turnover between guests or Check in a delivery (they fit shops and rentals). Opening one by a link lets the owner turn it back on.
+- Cash drawer: new "Customer wants a refund? Do it on the register first" link next to "Step by step on the register". On the cash-training lock, "Closing up right now?" opens by itself after 2 PM and has a new "The drawer is in the safe, not counted" button.
+- Cash drawer (owner only): a "Check the drawer counts" card and the drawer days now come first; counting the drawer yourself is further down the same page.
+- Sign-in safety > Backups (owner): the GitHub buttons moved inside a "For your tech helper" fold; a "Download a copy now" button takes their place.
+- Today (owner): new "From your team" line and, after 2+ days away, "Changes while you were away" at the top. "Close the store" goes to the end of Needs you on a day nobody clocked in.

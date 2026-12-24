@@ -5,6 +5,34 @@
   if (!A) return;
   const { h, head, D, toast } = A;
   const S = () => A.state();
+  // Your data is yours: one file with everything this device holds for every location (a backup you control,
+  // and the way to leave at any time). Settings for this device only (which role you're viewing as) are left out.
+  // Wave 7 (zv314 #1): also the Download button on Sign-in safety > Backups.
+  const LOCAL_ONLY = [
+    'tier',
+    'site',
+    'kioskWho',
+    'tapId',
+    'ownTier',
+    'schedWeek',
+    'tsWeek',
+    'impactRange',
+    'cover',
+    'lastExport',
+  ];
+  A.downloadAll = () => {
+    const out = {};
+    Object.keys(S())
+      .filter(k => !LOCAL_ONLY.includes(k))
+      .forEach(k => (out[k] = S()[k]));
+    A.download(
+      'downtown-stube-data-' + A.isoDay(new Date()) + '.json',
+      'application/json',
+      JSON.stringify({ app: 'Downtown Stube', exported: new Date().toISOString(), by: A.me(), data: out }, null, 1),
+    );
+    S().lastExport = new Date().toISOString();
+    A.save(true);
+  };
 
   // Wave 4 (zv279, zv285; council r122 #10-11): what was typed here is kept until Save, even when the screen redraws
   // (a pick of business type was lost when the name was typed after it). The type itself saves the moment it's picked.
@@ -221,20 +249,7 @@
     });
     v.append(form);
 
-    // Your data is yours: one file with everything this device holds for every location (a backup you control,
-    // and the way to leave at any time). Settings for this device only (which role you're viewing as) are left out.
-    const LOCAL_ONLY = [
-      'tier',
-      'site',
-      'kioskWho',
-      'tapId',
-      'ownTier',
-      'schedWeek',
-      'tsWeek',
-      'impactRange',
-      'cover',
-      'lastExport',
-    ];
+    // Your data is yours (A.downloadAll, above).
     v.append(
       h(
         'div',
@@ -259,21 +274,7 @@
               class: 'btn ghost',
               type: 'button',
               onclick: () => {
-                const out = {};
-                Object.keys(S())
-                  .filter(k => !LOCAL_ONLY.includes(k))
-                  .forEach(k => (out[k] = S()[k]));
-                A.download(
-                  'downtown-stube-data-' + A.isoDay(new Date()) + '.json',
-                  'application/json',
-                  JSON.stringify(
-                    { app: 'Downtown Stube', exported: new Date().toISOString(), by: A.me(), data: out },
-                    null,
-                    1,
-                  ),
-                );
-                S().lastExport = new Date().toISOString();
-                A.save(true);
+                A.downloadAll();
                 A.route();
               },
             },

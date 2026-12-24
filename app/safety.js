@@ -132,32 +132,47 @@
     return hrs < 1 ? 'less than an hour ago' : hrs < 36 ? Math.round(hrs)+' hours ago' : Math.round(hrs / 24)+' days ago'; };
   const stamp = t => new Date(t).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
   const AREA = k => ({shifts:'Schedule and clock', pay:'Pay', payroll:'Payroll', exp:'Expenses', inv:'Inventory', people:'Customers', notes:'Notes', hr:'People files', custmem:'Customer memory', setup:'Store setup', mods:'Modules', tax:'Tax records', safe:'Safe', till:'Till', receiving:'Receiving', handbook:'Handbook', training:'Training'}[k] || k);
+  // Wave 7 (zv314 #2, #7): plain words for the owner; the file name and SQL link are for a tech helper.
   const safekeepMissing = (card, title) => card.replaceChildren(h('h2',null,title),
-    A.whyCard('Turns on with the next database update', 'This appears after supabase/safekeep.sql has run (it is part of go-live-everything.sql).', [['Open the SQL Editor', A.SUPA.sql()]], {inline:true}));
+    h('p',null,'Not on yet. It turns on with one setup step that your tech helper (or you, under Finish setup) can do.'),
+    techFold(h('p',{class:'small'},'Run supabase/safekeep.sql (part of go-live-everything.sql).'), h('a',{class:'btn ghost sm',href:A.SUPA.sql(),target:'_blank',rel:'noopener'},'Open the SQL Editor')));
+  // "main:money.margin_target" -> "Money: margin target"; "db:postgres" -> "a setup step"
+  const plainRef = ref => { const parts = String(ref || '').replace(/^[\w-]+:/, '').split('.');
+    const first = AREA(parts[0]); return (first.charAt(0).toUpperCase() + first.slice(1)).replace(/_/g, ' ') + (parts.length > 1 ? ': '+parts.slice(1).join(' ').replace(/_/g, ' ') : ''); };
+  const plainWho = a => a === 'server' ? 'the app\'s server' : /^db:|^postgres$|^supabase/.test(String(a || '')) ? 'a setup step' : String(a || 'someone');
+  A.changeWords = {plainRef, plainWho};
 
   // ---- backups: when the last good one was ----
+  // Wave 7 (zv314 #1): the owner reads one plain line and a Download button. Tool names, secrets and file paths
+  // sit folded under "For your tech helper".
+  const dlBtn = () => A.downloadAll ? h('button',{class:'btn sm',type:'button',onclick:() => { A.downloadAll(); toast('Downloaded. Keep the file somewhere private, with your records.'); }},'Download a copy now') : null;
+  const techFold = (...kids) => h('details',{class:'techfold'}, h('summary',{class:'small'},'For your tech helper'), ...kids);
   function backupCard(sb){
     const card = h('div',{class:'card'}, h('h2',null,'Backups'), h('p',{class:'muted'},'Checking…'));
     sb.rpc('safekeep_status').then(({data, error}) => {
-      if (error || !data) return safekeepMissing(card, 'Backups');
+      const off = (lead) => [h('div',{class:'card warn',role:'alert'}, h('p',null, lead),
+        h('p',null,'Until they run, download a copy of your records now and keep it with your papers.'), h('div',{class:'row'}, dlBtn()))];
+      if (error || !data){ card.replaceChildren(h('h2',null,'Backups'), ...off('Backups aren\'t running yet.'),
+        techFold(h('p',{class:'small'},'The backup check turns on with supabase/safekeep.sql (part of go-live-everything.sql).'), h('a',{class:'btn ghost sm',href:A.SUPA.sql(),target:'_blank',rel:'noopener'},'Open the SQL Editor'))); return; }
       const last = data.last_backup, hrs = last ? (Date.now() - new Date(last.at)) / 36e5 : Infinity;
       card.replaceChildren(h('h2',null,'Backups'));
-      if (hrs < 36) card.append(h('p',null, h('span',{class:'chip'},'✓ Working'), ' Last backup '+when(last.at)+': '+last.tables+' tables, '+(last.rows_n || 0).toLocaleString()+' records, '+(last.files || 0)+' files. Locked with your passphrase.'));
-      else card.append(h('div',{class:'card warn',role:'alert'}, h('p',null, last ? 'The last backup was '+when(last.at)+'. Backups have stopped.' : 'No backup has run yet. Supabase\'s free plan keeps none, so if the database were lost or wiped, the records would be gone.'),
-        h('p',{class:'small'},'Set up the nightly backup once (about 5 minutes): add 3 secrets in GitHub, then run it. Steps: docs/BACKUPS.md.'),
-        h('div',{class:'row'}, h('a',{class:'btn sm',href:'https://github.com/Blessedfig/shop-steady/settings/secrets/actions',target:'_blank',rel:'noopener'},'Open GitHub secrets'),
+      if (hrs < 36) card.append(h('p',{class:'backupok'}, 'Backed up '+(hrs < 24 && (new Date(last.at).getDate() !== new Date().getDate() || new Date(last.at).getHours() < 6) ? 'last night' : when(last.at))+' ✓'),
+        h('p',{class:'small muted'},'A locked copy of everything is made each night and kept for 35 days.'));
+      else card.append(...off(last ? 'Backups stopped. The last one was '+when(last.at)+'.' : 'Backups aren\'t running yet.'));
+      if (data.last_failed) card.append(h('p',{class:'msg err'},'The newest backup didn\'t work ('+when(data.last_failed.at)+'). Ask your tech helper to look.'));
+      card.append(techFold(
+        hrs < 36 ? h('p',{class:'small'},'Last backup: '+last.tables+' tables, '+(last.rows_n || 0).toLocaleString()+' records, '+(last.files || 0)+' files, locked with the passphrase. Putting one back: docs/BACKUPS.md.')
+          : h('p',{class:'small'},(last ? 'No nightly backup has run since '+when(last.at)+'.' : 'No backup has run yet.')+' Supabase\'s free plan keeps none. Set it up once (about 5 minutes): add 3 secrets in GitHub, then run it. Steps: docs/BACKUPS.md.'),
+        data.last_failed && data.last_failed.note ? h('p',{class:'small'},'Last error: '+data.last_failed.note) : null,
+        hrs < 36 ? null : h('div',{class:'row'}, h('a',{class:'btn sm',href:'https://github.com/Blessedfig/shop-steady/settings/secrets/actions',target:'_blank',rel:'noopener'},'Open GitHub secrets'),
           h('a',{class:'btn ghost sm',href:'https://github.com/Blessedfig/shop-steady/blob/main/docs/BACKUPS.md',target:'_blank',rel:'noopener'},'Read the steps'))));
-      if (data.last_failed) card.append(h('p',{class:'msg err'},'The newest try failed '+when(data.last_failed.at)+(data.last_failed.note ? ': '+data.last_failed.note : '.')));
-      // Wave 3 (zv272): this line read as if backups ran, right under "No backup has run yet".
-      if (helpNew()) card.append(h('p',{class:'small muted'}, hrs < 36 ? 'Each night a locked copy of every table and uploaded file is kept for 35 days. Putting one back: docs/BACKUPS.md.'
-        : 'Once it is set up, each night a locked copy of every table and uploaded file is kept for 35 days. Until then, download a copy under Settings > Setup.'));
     });
     return card;
   }
 
   // ---- undo a wipe: earlier copies of each shared area ----
   function undoCard(sb){
-    const card = h('div',{class:'card'}, h('h2',null,'Undo a wipe'));
+    const card = h('div',{class:'card undowipe'}, h('h2',null,'Undo a wipe'));
     const pick = h('select',{'aria-label':'Area to look at'}, h('option',{value:''},'Choose an area…'));
     const list = h('div',{class:'list'});
     card.append(h('p',null,'If a schedule, list or record area was wiped or messed up, put back an earlier copy. The copy it replaces is kept too, so this can be undone.'), pick, list);
@@ -193,13 +208,18 @@
       if (error) return safekeepMissing(card, 'Recent changes');
       const rows = (data || []).filter(r => !onlyBig || r.note || r.tbl !== 'app_docs');
       const flag = r => r.note === 'big removal' || r.tbl === 'desk_members' || r.tbl === 'security_settings' || r.op === 'delete';
+      const what = r => TBL[r.tbl] !== undefined ? (TBL[r.tbl] || plainRef(r.ref)) : String(r.tbl || '').replace(/_/g, ' ');
+      const toUndo = () => { const u = document.querySelector('main .undowipe'); if (u) u.scrollIntoView({block:'start'}); };
       card.replaceChildren(h('h2',null,'Recent changes'),
         h('p',{class:'small muted'},'Who changed what, newest first. Contents are never copied here. Logins, removals and big wipes are marked.'),
         h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:onlyBig,onchange:e => draw(e.target.checked)}), 'Only the important ones'),
         rows.length ? h('ul',{class:'setuplist'}, rows.map(r => h('li',{class:flag(r) ? 'warn' : ''},
-          h('b',null, (flag(r) ? '⚠ ' : '')+(TBL[r.tbl] !== undefined ? (TBL[r.tbl] || AREA(r.ref)) : r.tbl)+' '+(OP[r.op] || r.op)),
-          h('span',{class:'small muted'}, ' · '+stamp(r.at)+' · '+(r.actor === 'server' ? 'the app\'s server' : r.actor)
-            +(r.tbl !== 'app_docs' && r.ref ? ' · '+r.ref : '')+(r.note ? ' · '+r.note : '')+(r.fields && r.fields.length ? ' · '+r.fields.join(', ') : ''))))) : h('p',{class:'small muted'},'Nothing yet.'));
+          h('b',null, (flag(r) ? '⚠ ' : '')+what(r)+' '+(OP[r.op] || r.op)),
+          h('span',{class:'small muted'}, ' · '+stamp(r.at)+' · '+plainWho(r.actor)
+            +(r.tbl !== 'app_docs' && r.ref ? ' · '+plainRef(r.ref) : '')
+            +(r.note === 'big removal' ? ' · a lot was taken out of '+what(r) : r.note ? ' · '+r.note : '')
+            +(r.fields && r.fields.length ? ' · '+r.fields.map(f => String(f).replace(/_/g, ' ')).join(', ') : '')),
+          r.note === 'big removal' ? h('button',{class:'linkbtn small',type:'button',onclick:toUndo},'See it and put it back ›') : null))) : h('p',{class:'small muted'},'Nothing yet.'));
     };
     draw(true);
     return card;

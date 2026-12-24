@@ -422,7 +422,9 @@
     let f = null; try { f = sessionStorage.getItem(PREVKEY); } catch(e){}
     return f && (RANK[f] || 0) > (RANK[S.tier] || 1) && (RANK[f] || 0) <= myRank() ? f : null; };
   const sharedTablet = () => { try { return !!localStorage.getItem('shop-steady-kiosk') || localStorage.getItem('shop-steady-shared') === '1'; } catch(e){ return false; } };
-  $('tierSel').addEventListener('change', e => { const was = S.tier; S.tier = e.target.value; clampTier();
+  // Wave 7 (zv311 #4): a level above yours (Owner for a tapped-in manager) is hidden; if it is picked anyway, say why.
+  $('tierSel').addEventListener('change', e => { const was = S.tier, want = e.target.value; S.tier = want; clampTier();
+    if (S.tier !== want) toast('You can view the app as '+tierName(S.tier)+' or below. That is your level here.');
     try { if ((RANK[S.tier] || 1) < (RANK[was] || 1)){ if (!sessionStorage.getItem(PREVKEY) || (RANK[sessionStorage.getItem(PREVKEY)] || 0) < (RANK[was] || 1)) sessionStorage.setItem(PREVKEY, was); }
       else if ((RANK[S.tier] || 1) >= (RANK[sessionStorage.getItem(PREVKEY)] || 0)) sessionStorage.removeItem(PREVKEY); } catch(err){}
     save(true); fillSwitchers(); go('home'); });
@@ -454,6 +456,9 @@
   function tierHere(){ if (!sharedTablet()) return S.tier;
     const kw = whoNow(), p = kw && ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id), t = (p && p.tier) || 'staff';
     return (RANK[t] || 1) < (RANK[S.tier] || 1) ? t : S.tier; }
+  // Wave 7 (zv305 #4): screens a manager's PIN never opens (Settings, Team logins) say "Only the owner".
+  function ownerOnly(v){ const a = window.SSAreas && SSAreas.AREAS.find(x => x.id === v); if (a) return !!a.owner;
+    if (!VIEWS[v]) return false; const t = S.tier; let ok; S.tier = 'manager'; try { ok = viewOn(v); } finally { S.tier = t; } return !ok; }
   function storeLocked(v){
     if (!sharedTablet() || !VIEWS[v] || v === 'kiosk' || v === 'clock') return false;
     if (storeOpenFor()) return false;
@@ -569,8 +574,9 @@
     if (wn) view.append(h('div',{class:'viewbar storeopen whobar',role:'status'}, h('b',null, String(wn.n).replace(' (sample)','')), h('span',{'aria-hidden':'true'},' · '),
       h('button',{class:'linkbtn whoswitch',type:'button','aria-label':'Switch person',onclick:lockNow},'Switch')));
     // Wave 6: a clerk tapped in gets the lock card (with the way to a manager's PIN), not "not on for your level".
-    if (blocked ? wn && storeLocked(blocked) : storeLocked(current)){ view.append(h('div',{class:'card soft',role:'note'}, h('h2',null,'🔒 A manager opens this one'),
-        h('p',null,'This tablet is the store tablet, so money, pay and team screens open only after a manager or the owner taps in with their PIN.'),
+    if (blocked ? wn && storeLocked(blocked) : storeLocked(current)){ const own = ownerOnly(blocked || current); // wave 7 (zv305 #4)
+      view.append(h('div',{class:'card soft',role:'note'}, h('h2',null, own ? '🔒 Only the owner opens this one' : '🔒 A manager opens this one'),
+        h('p',null, own ? 'This tablet is the store tablet. This screen opens only after the owner taps in with their PIN. A manager\'s PIN does not open it.' : 'This tablet is the store tablet, so money, pay and team screens open only after a manager or the owner taps in with their PIN.'),
         h('a',{class:'btn',href:'#/kiosk'},'Tap in with a PIN'))); main.append(view); lastHash = location.hash; window.scrollTo(0,0); return; }
     let drawn = null; if (blocked) cantOpen(view, blocked); else drawn = (R[current] || R.home)(view);
     // "?" explain-this on every title, and (guided mode) a first-time tip (ramp.js)
@@ -960,6 +966,7 @@
     }
     // council r93: half-typed customer requests (names, phones) don't stay on a shared device after sign-out
     try { Object.keys(localStorage).filter(k => k.startsWith('ss-jot-page-')).forEach(k => localStorage.removeItem(k)); } catch(e){}
+    try { sessionStorage.setItem('ss-signed-out', '1'); } catch(e){} // wave 7 (zv314 #7): say so on the sign-in screen
     sb.auth.signOut();
   });
   $('pwChange').addEventListener('click', () => { if (window.SSPw && user) SSPw.change(sb, user); });
@@ -968,7 +975,8 @@
       // signed out some other way (timed out, or 'sign out other devices' from another phone): wipe the copy if nothing is waiting to send
       const sy = window.SSApp.sync;
       if (user && sy && sy.waiting && !sy.waiting()) try { await sy.forget(); sy.clearWho(); } catch(e){}
-      user = null; mfaStep(false); gate(''); return; }
+      let bye = false; try { bye = sessionStorage.getItem('ss-signed-out') === '1'; sessionStorage.removeItem('ss-signed-out'); } catch(e){}
+      user = null; mfaStep(false); gate(bye ? 'You\'re signed out. Sign in again below when you need to.' : ''); return; }
     if (user && user.id === session.user.id) return;
     const r = await sb.rpc('is_desk_member');
     // No connection (a reload on bad wifi): the same person who used this device last opens their copy and works
