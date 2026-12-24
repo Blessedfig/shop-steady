@@ -104,7 +104,6 @@ mobile/ios/
 !supabase/functions/shopify-sync/index.ts
 !supabase/functions/social-post/index.ts
 !supabase/functions/social-post/networks.js
-!supabase/functions/stripe-webhook/index.ts
 !tests/access-test.js
 !tests/allin-test.js
 !tests/bills-test.js

@@ -23,7 +23,7 @@ quietly cost you the records.
   switch, no-wipe guard, 15-copy undo, AI limits, owner-only papers, store facts.
 - Not live: **no database backups have ever run** (the nightly job has no secrets yet; Supabase's free plan keeps none).
   Functions don't auto-deploy either (same missing secrets). Unknown from here: whether two-step sign-in is on and required.
-- Not needed: `hardening.sql`, `trials.sql` (older Owner Desk / trial-code parts).
+- Not needed: `hardening.sql` (older Owner Desk part).
 
 ## What this change adds (supabase/safekeep.sql + app)
 1. **Change log**: who changed which area, login, level, store fact, paper, vendor, connection, and when. Never the contents. Owner reads it on Sign-in safety > Recent changes. Nobody can edit or remove it from the app.

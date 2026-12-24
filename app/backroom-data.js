@@ -641,7 +641,7 @@
   });
 
   // Which screens offer which lessons: counter.js draws the optional "Learn this" strip from this (first = main lesson).
-  B.learnAt = Object.assign(B.learnAt || {}, {aichats:['aichats'], phone:['dayoff','takeorder'], away:['dayoff'], wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'],
+  B.learnAt = Object.assign(B.learnAt || {}, {billing:['bills'], aichats:['aichats'], phone:['dayoff','takeorder'], away:['dayoff'], wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'],
     mailwatch:['orderonce','allin'], orderlog:['orderonce','allin'], keepstock:['keepmin','orderonce'], whois:['regulars'], regular:['regulars'],
     trends:['trends','keepmin'], bookmix:['bookmix','trends'], buybudget:['buybudget','keepmin'], reinvest:['buybudget','keepmin','bookmix'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage'], expenses:['records','writeoffs']});
 
@@ -685,6 +685,7 @@
     ownerpay:'Pay yourself on a schedule and set aside the tax first.',
     payrollsetup:'Set up payroll once: the provider, pay schedule and each person\'s pay.',
     yearend:'What to do before Dec 31 to lower this year\'s taxes, in order.',
+    billing:'What this app costs your store, the next charge, your receipts, and how to change the card or cancel.',
     household:'Your own bare minimum, what you really bring home after tax, a partner\'s side, and how marriage or a child changes it.',
     socialhub:'Every social account and the website in one spot: what to post, comments to answer, and who on the team may post or answer.',
     website:'Your store page for customers: hours, address and links from Store facts. No website yet? Start a simple one here.',

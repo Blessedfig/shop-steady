@@ -263,6 +263,7 @@
     payroll:['Pay comes straight from the time clock, and the payroll service handles the tax that can never be late.', 'payrolltax'],
     ownerpay:['Pay yourself on a schedule, and set aside the tax, before the month eats it.', 'cash'],
     week:['Last week in five numbers. Watching weekly beats a surprise at year end.', 'cash'],
+    billing:['One flat fee you can see, change or stop yourself, so the bill never surprises you and a new hire never raises it.', 'cash'],
     household:['The store is how you live: knowing your bare minimum and real take-home turns "is it enough?" into a number you can plan around, and shows when the debts end.', 'cash'],
     sales:['One line a day from your register adds up to the month, so Money, taxes and "Can I pay my bills?" use your real sales, with or without Shopify.', 'cash'],
     cashflow:['Can the bank account cover what\'s coming? Know before the bill arrives.', 'cash'],

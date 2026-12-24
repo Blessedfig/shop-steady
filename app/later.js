@@ -151,6 +151,7 @@
     'posguide-data.js',
     'posguide.js',
     'household.js',
+    'billing.js',
     'intake-data.js',
     'intake.js',
     'stack.js',

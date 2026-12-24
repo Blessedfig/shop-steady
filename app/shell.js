@@ -518,7 +518,9 @@
     if (!blocked && storeLocked(current)){ view.append(h('div',{class:'card soft',role:'note'}, h('h2',null,'🔒 A manager opens this one'),
         h('p',null,'This tablet is the store tablet, so money, pay and team screens open only after a manager or the owner taps in with their PIN.'),
         h('a',{class:'btn',href:'#/kiosk'},'Tap in with a PIN'))); main.append(view); lastHash = location.hash; window.scrollTo(0,0); return; }
-    let drawn = null; if (blocked) cantOpen(view, blocked); else drawn = (R[current] || R.home)(view);
+    let drawn = null; if (blocked) cantOpen(view, blocked);
+    else if (A.billing && A.billing.holds(current)) A.billing.pausedCard(view); // the store's plan is paused (billing.js)
+    else drawn = (R[current] || R.home)(view);
     // "?" explain-this on every title, and (guided mode) a first-time tip (ramp.js)
     if (!blocked && window.SSRamp && window.SSRamp.decorate) try { window.SSRamp.decorate(view, current); } catch(e){ console.error(e); }
     // optional "Learn this" strip on the everyday Front desk screens (counter.js)
