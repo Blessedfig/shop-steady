@@ -44,7 +44,8 @@ const got = await call(async () => 'tok', {action:'stock'}, async (url, o) => ({
 ok(got.auth === 'Bearer tok', 'sends Shopify\'s token as Bearer');
 ok(tileLine({ red: 1, amber: 2, open: [1, 2, 3] }) === '1 needs you now, 2 to check' && tileLine({ red: 0, amber: 0, open: [1] }) === '1 open, all on track' && /start to pickup/.test(tileLine({ error: 'x' })), 'tile words: alarms first, else open count');
 ok(/deposit \$10\.00 not paid/.test(orderLine({ name: 'Heidi', price: 20, deposit: 10, paid: false, stage: 'request' })) && /Faire #A1/.test(orderLine({ from: 'Faire', ref: 'A1', stage: 'ordered', due: '2026-12-22' })), 'order line: who, price, deposit paid or not, seller and order number');
-ok(NEXT.ordered[0][0] === 'here' && NEXT.here.some(n => n[0] === 'told') && !NEXT.done, 'next steps per stage; nothing after pickup');
+ok(NEXT.ordered[0][0] === 'here' && NEXT.here.some(n => n[0] === 'told') && !NEXT.done && !NEXT.request.some(n => n[0] === 'ordered'), 'next steps per stage; nothing after pickup; ordering waits for the owner');
+ok((await call(async () => 't', {}, fake(400, {error:'waiting for the owner\'s OK', code:'needs-ok'}))).error.includes('OK it in the app'), 'a refusal with a code gets its own words');
 // return guide
 const ord = { name: '#1050', createdAt: '2026-10-01T10:00:00Z', openReturns: 0, paid: [{ gateway: 'gift_card', amount: 15 }, { gateway: 'shopify_payments', amount: 10 }],
   lines: [{ title: 'Dune', qty: 2, left: 2, price: 10 }, { title: 'Map', qty: 1, left: 0, price: 5 }, { title: 'Bookmark', qty: 1, left: 1, price: 5 }] };
