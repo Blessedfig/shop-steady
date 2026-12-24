@@ -90,7 +90,10 @@ function Modal() {
     setAdded(true);
     const v = quoteView(q, pick), dep = full ? v.charge : depositFor(v.charge, share());
     // a deposit isn't taxed until the sale is finished; paid in full is the sale, so it's taxed now
-    try { await shopify.cart.addCustomSale({ title: (full ? 'Special order (paid in full): ' : 'Special order deposit: ') + q.ask + ' (about ' + day(v.chosen.at) + ')', price: (+dep).toFixed(2), quantity: 1, taxable: !!full }); shopify.toast.show(full ? 'Added to the cart, paid in full' : 'Deposit added to the cart');
+    try { const uuid = await shopify.cart.addCustomSale({ title: (full ? 'Special order (paid in full): ' : 'Special order deposit: ') + q.ask + ' (about ' + day(v.chosen.at) + ')', price: (+dep).toFixed(2), quantity: 1, taxable: !!full });
+      // tag the line with the order's id so the sale can be matched to this order exactly (order tracker, sales sync)
+      if (uuid && savedId) { try { await shopify.cart.addLineItemProperties(uuid, { 'Special order': savedId }); } catch (e) { /* matching falls back to amount + date */ } }
+      shopify.toast.show(full ? 'Added to the cart, paid in full' : 'Deposit added to the cart');
       // mark it paid on the Special orders board, so the alarm rings if nobody orders it
       if (savedId) call(token, { action: 'move', id: savedId, to: 'paid', full });
       return true; }
