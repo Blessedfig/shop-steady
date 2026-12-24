@@ -1,5 +1,6 @@
 // Plan and billing (#/billing), OWNER ONLY: what this app costs the store, the next charge, and one tap to Stripe's own
 // pages to start paying, change the card, see receipts or cancel. Card numbers are only ever typed on Stripe's pages.
+// A store that Shopify bills picks the plan on Shopify's page instead and pays it on its Shopify bill (b.via === 'shopify').
 // One flat fee per store, never per person. The amount comes from Stripe, so no price is written in the app.
 //   - Trial ending, a failed card or a cancellation shows at the top of the owner's Today. Staff never see money.
 //   - Paused (trial over or unpaid past the grace days, or canceled): screens show a "paused" card, but the time clock,
@@ -28,8 +29,8 @@
     if (!r.ok) throw Object.assign(new Error(j.error || 'try-again'), {code:j.error});
     return j;
   }
-  const WORDS = {'has-plan':'This store already has a plan. Reload this screen to see it.', 'billed-elsewhere':'This store isn\'t billed through Stripe.', 'cancel-first':'This store has a plan running in Stripe. Cancel that first, or it would keep being charged.',
-    'no-plan':'There\'s no plan to change yet.', 'owner-only':'Only the owner can do this.', signin:'Your sign-in ran out. Sign in again, then try once more.'};
+  const WORDS = {'has-plan':'This store already has a plan. Reload this screen to see it.', 'billed-elsewhere':'This store isn\'t billed through Stripe.', 'cancel-first':'This store has a plan running. It has to end first, or the store would be charged twice.',
+    'link-first':'Connect your Shopify first, under Stock, Shopify. Then come back here.', 'no-plan':'There\'s no plan to change yet.', 'owner-only':'Only the owner can do this.', signin:'Your sign-in ran out. Sign in again, then try once more.'};
   const say = e => toast(WORDS[e.code] || 'Couldn\'t reach billing. Nothing was charged or changed. Try again in a minute.');
 
   // ---------- is the app open? ----------
@@ -55,7 +56,7 @@
   // At the top of the owner's Today (areas.js), never folded into a list: missing this could close the store's app.
   function todayCard(){
     if (!isOwner() || !B || !B.on) return null;
-    const t = B.state === 'unpaid' ? 'The app\'s payment didn\'t go through. Fix the card by ' + day(B.pause_on) + '.'
+    const t = B.state === 'unpaid' ? (B.via ? 'Shopify shows no plan for this app. Fix it by ' : 'The app\'s payment didn\'t go through. Fix the card by ') + day(B.pause_on) + '.'
       : B.state === 'trial' && daysTo(B.trial_ends) <= 5 ? 'Your free trial ends ' + day(B.trial_ends) + '.'
       : B.state === 'trial-over' ? 'Your free trial is over. The app pauses ' + day(B.pause_on) + '.'
       : B.state === 'ending' ? 'Your plan is canceled. The app stays open until ' + day(B.cancel_at) + '.' : '';
@@ -70,10 +71,29 @@
   const start = t => h('button',{class:'btn',type:'button',onclick:leave('checkout')}, t);
   const manage = (t, quiet) => h('button',{class:'btn' + (quiet ? ' ghost' : ''),type:'button',onclick:leave('portal')}, t);
 
+  function cancelShop(){ return h('button',{class:'btn ghost',type:'button',onclick:async e => {
+    const btn = e.currentTarget;
+    if (!btn.dataset.sure){ btn.dataset.sure = '1'; btn.textContent = 'Yes, cancel at the end of the days I paid for'; return; }
+    btn.disabled = true;
+    try { await call('cancel'); toast('Canceled. You won\'t be charged again.'); A.route(); } catch(err){ say(err); btn.disabled = false; }
+  }},'Cancel the plan'); }
+  // Shopify shows the price and takes the charge, so before there is a plan we don't know the amount.
+  function shopPlan(b, card){
+    const stop = b.pause_on ? day(b.pause_on) : '', left = daysTo(b.trial_ends), again = b.restart || b.state === 'ending';
+    const pick = b.linked ? [start(again ? 'Start the plan again on Shopify' : 'Pick the plan on Shopify')] : [h('a',{class:'btn',href:'#/shopify'},'Connect your Shopify')];
+    const how = b.linked ? 'Shopify shows the price before you agree, and adds it to your Shopify bill.' : 'Connect your Shopify first. The plan is paid on your Shopify bill.';
+    if (b.state === 'paid') return card('soft', 'Your plan is on', [(b.amount ? usd(b.amount, b.currency) + ', on your Shopify bill.' : 'It\'s on your Shopify bill.') + (b.renews_at ? ' Next charge: ' + day(b.renews_at) + '.' : '')], b.linked ? [cancelShop()] : []);
+    if (b.state === 'ending') return card('warn', 'Your plan ends ' + day(b.cancel_at), ['You won\'t be charged again. Changed your mind? Pick the plan again. Shopify starts a new month that day and credits the days left.'], pick);
+    if (b.state === 'unpaid') return card('warn', b.paused ? 'Paused: Shopify shows no plan for this store' : 'Shopify shows no plan for this store', ['This can happen when a Shopify bill isn\'t paid. Check your bill in Shopify first, then pick the plan again if it\'s gone.', b.paused ? 'Nothing was deleted.' : 'Everything keeps working until ' + stop + '.'], pick);
+    if (b.state === 'trial') return card('soft', plural(Math.max(1, left), 'day') + ' left in your free trial', ['Free until ' + day(b.trial_ends) + '. The charge starts the day you pick the plan, so there\'s no need to do it early.', how], pick);
+    return card('warn', b.paused ? 'The app is paused' : b.state === 'ended' ? 'Your plan has ended' : 'Your free trial is over', [b.paused ? 'Nothing was deleted. Pick the plan and every screen opens again.' : 'Everything keeps working until ' + stop + '.', how], pick);
+  }
+
   function plan(b){
-    const fee = usd(b.amount, b.currency) + ' a month', stop = b.pause_on ? day(b.pause_on) : '';
+    const fee = b.amount ? usd(b.amount, b.currency) + ' a month' : '', stop = b.pause_on ? day(b.pause_on) : '';
     const firstLine = b.first_charge ? 'Your first charge is ' + fee + ' on ' + day(b.first_charge) + ', when the trial ends. Nothing today.' : 'Your first charge is ' + fee + ' today.';
     const card = (cls, title, lines, buttons) => h('div',{class:'card' + (cls ? ' ' + cls : '')}, h('h2',null,title), lines.filter(Boolean).map(l => h('p',null,l)), h('div',{class:'row'}, buttons));
+    if (b.via === 'shopify') return shopPlan(b, card);
     if (b.state === 'free') return card('soft', 'Your store uses the app free', ['There\'s nothing to pay and nothing to set up.'], []);
     if (b.state === 'shopify') return card('', 'Shopify bills you for this app', ['The charge is on your Shopify bill. Change or cancel it in Shopify, under Settings, then Apps.'], []);
     if (b.state === 'paid') return card('soft', 'Your plan is on', [b.renews_at ? 'Next charge: ' + (b.next_amount != null ? usd(b.next_amount, b.currency) + ' ' : '') + 'on ' + day(b.renews_at) + '.' : null], [manage('Change card, receipts or cancel')]);
@@ -98,16 +118,16 @@
     const wasPaused = !!(B && B.paused); if (OTHER) B = b;
     if (wasPaused && !b.paused) A.renderNav();
     box.replaceChildren(...[
-      b.test ? h('p',{class:'why small',role:'note'},'Test mode: no real money moves. Use Stripe\'s test card, 4242 4242 4242 4242.') : null,
+      b.test ? h('p',{class:'why small',role:'note'},'Test mode: no real money moves.' + (b.via ? '' : ' Use Stripe\'s test card, 4242 4242 4242 4242.')) : null,
       paid && b.state === 'paid' ? h('p',{role:'status'}, h('b',null,'Thank you! '), 'Your plan is set up. Stripe emails your receipts.') : null,
       paid && b.state !== 'paid' ? h('p',{class:'why small',role:'status'},'Stripe hasn\'t confirmed the plan yet. This can take a minute. Reload before trying again, so you don\'t set it up twice.') : null,
       plan(b),
       ['free', 'shopify'].includes(b.state) ? null : h('div',{class:'card'}, h('h2',null,'How it works'), h('ul',null,
-        h('li',null, h('b',null, usd(b.amount, b.currency) + ' a month for this store'), ', plus sales tax where it applies. Hiring someone never raises it.'),
+        h('li',null, h('b',null, b.via ? 'One fee for this store' : usd(b.amount, b.currency) + ' a month for this store'), ', plus sales tax where it applies. Hiring someone never raises it.'),
         h('li',null,'Month to month. Cancel here any time, and the app stays open for the days you paid for.'),
-        h('li',null,'If a card fails, we don\'t shut you out: you have 14 days to fix it.'),
+        h('li',null, b.via ? 'If Shopify stops the plan over an unpaid bill, we don\'t shut you out: you have 14 days to fix it.' : 'If a card fails, we don\'t shut you out: you have 14 days to fix it.'),
         h('li',null,'Your records are yours. ', h('a',{href:'#/setup'},'Download them all'), ' whenever you like, even if the app is paused.'),
-        h('li',null,'You pay on Stripe\'s page. We never see your card number.')))].filter(Boolean));
+        h('li',null, b.via ? 'You pay on your Shopify bill. We never see your card number.' : 'You pay on Stripe\'s page. We never see your card number.')))].filter(Boolean));
   }
 
   // ---------- the home store's owner: every store ----------
@@ -119,9 +139,9 @@
     const paying = b.stores.filter(r => r.state === 'paid').length;
     return h('div',{class:'card'}, h('h2',null,'Stores using the app'),
       b.test ? h('p',{class:'why small',role:'note'},'Test mode: no real money moves.') : null,
-      h('p',null,'Your own store never pays. New stores pay ' + usd(b.amount, b.currency) + ' a month after a 14-day free trial, which starts the first time their owner opens the app.' + (b.stores.length ? ' ' + paying + ' of ' + plural(b.stores.length, 'store') + ' paying.' : '')),
+      h('p',null,'Your own store never pays. New stores pay ' + (b.amount ? usd(b.amount, b.currency) + ' a month' : 'on their Shopify bill') + ' after a 14-day free trial, which starts the first time their owner opens the app.' + (b.stores.length ? ' ' + paying + ' of ' + plural(b.stores.length, 'store') + ' paying.' : '')),
       b.stores.length ? null : h('p',{class:'muted'},'No other stores yet. Each one shows up here when its owner first opens the app.'),
-      b.stores.map(r => h('div',{class:'item'}, h('div',null, h('b',null, r.code), ' · ' + (WORD[r.state] || r.state) + (when(r) ? ', ' + when(r) : '')),
+      b.stores.map(r => h('div',{class:'item'}, h('div',null, h('b',null, r.code), ' · ' + (WORD[r.state] || r.state) + (when(r) ? ', ' + when(r) : '') + (r.billed_by === 'shopify' && r.state !== 'shopify' ? ' · through Shopify' : '')),
         h('div',{class:'row'}, ['trial', 'trial-over'].includes(r.state) ? h('button',{class:'btn ghost sm',type:'button',onclick:set(r, {trial_days:14})},'14 more free days') : null,
           r.billed_by !== 'stripe' ? h('button',{class:'btn ghost sm',type:'button',onclick:set(r, {billed_by:'stripe'})}, r.billed_by === 'free' ? 'Stop being free' : 'Bill it here instead')
             : ['trial', 'trial-over', 'ended'].includes(r.state) ? [h('button',{class:'btn ghost sm',type:'button',onclick:set(r, {billed_by:'free'})},'Make it free'),

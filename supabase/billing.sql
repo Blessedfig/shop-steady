@@ -12,13 +12,15 @@ create table if not exists public.store_billing (
   trial_ends   timestamptz not null default now() + interval '14 days',
   customer     text unique,         -- Stripe's id for the store (cus_...)
   subscription text,                -- and for its plan (sub_...)
-  status       text,                -- Stripe's word for the subscription: active, trialing, past_due, unpaid, canceled
+  status       text,                -- Stripe's word for the subscription: active, trialing, past_due, unpaid, canceled (Shopify: active or canceled)
   renews_at    timestamptz,         -- the next charge
   cancel_at    timestamptz,         -- the owner canceled; the app stays open until then
   ended_at     timestamptz,
   unpaid_since timestamptz,         -- the first failed payment that is still open
   created_at   timestamptz not null default now(),
-  synced_at    timestamptz          -- last time this was read from Stripe
+  synced_at    timestamptz,         -- last time this was read from Stripe or Shopify
+  shop         text,                -- only for a store Shopify bills: its shop address and Shopify's id for it,
+  shop_id      text                 -- as our shopify-hub told us, never as the store did
 );
 alter table public.store_billing enable row level security;
 revoke all on public.store_billing from public, anon, authenticated;

@@ -19,7 +19,7 @@ globalThis.__db = () => { const f = []; let op = 'select', val, one = false, dup
     then(res){ if (dbDown) return res({ data:null, error:{ message:'db down' } });
       const hit = ROWS.filter(r => f.every(([k, v]) => r[k] === v));
       if (op === 'update') hit.forEach(r => Object.assign(r, val));
-      if (op === 'upsert' && !ROWS.some(r => r.code === val.code)) ROWS.push({ billed_by:'stripe', trial_ends:new Date(clock + 14 * DAY).toISOString(), customer:null, subscription:null, status:null, renews_at:null, cancel_at:null, ended_at:null, unpaid_since:null, synced_at:null, ...val });
+      if (op === 'upsert' && !ROWS.some(r => r.code === val.code)) ROWS.push({ billed_by:'stripe', trial_ends:new Date(clock + 14 * DAY).toISOString(), customer:null, subscription:null, status:null, renews_at:null, cancel_at:null, ended_at:null, unpaid_since:null, synced_at:null, shop:null, shop_id:null, ...val });
       return res({ data:one ? (hit[0] ? { ...hit[0] } : null) : hit.map(r => ({ ...r })), error:null }); } }; return q; };
 const HOME = 'https://' + 'h'.repeat(20) + '.supabase.co', A = 'https://' + 'a'.repeat(20) + '.supabase.co', B = 'https://' + 'b'.repeat(20) + '.supabase.co';
 const LIST = { 'maple-42':{ code:'maple-42', url:A, key:'sb_publishable_maple' }, 'cedar-7':{ code:'cedar-7', url:B, key:'sb_publishable_cedar' }, 'evil-1':{ code:'evil-1', url:'https://evil.example.com', key:'x' }, 'sneaky-1':{ code:'sneaky-1', url:HOME, key:'x' } };
@@ -27,6 +27,8 @@ const PEOPLE = { [HOME]:{ chris:['chris@home.test', 'owner'], helper:['helper@ho
 const S = { customers:[], subs:[], sessions:[], price:null, portal:[] }, calls = [], refused = []; let stripeDown = false, n = 0;
 const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers:{ 'content-type':'application/json' } }), listOf = data => J({ object:'list', data, has_more:false });
 const parse = s => { const o = {}; for (const [k, v] of new URLSearchParams(s)){ const p = k.split(/[[\]]+/).filter(Boolean); let c = o; p.slice(0, -1).forEach(x => c = c[x] = c[x] || {}); c[p.at(-1)] = v; } return o; };
+const HUB = 'https://' + 'c'.repeat(20) + '.supabase.co', LINKS = {}, SHOPS = {}, asked = []; let shopifyDown = false; // Shopify: the hub's list, and each shop's plan
+const planOf = (o = {}) => ({ cancelAtEndOfCycle:false, trialEndsAt:null, currentBillingCycle:{ endTime:new Date(clock + 30 * DAY).toISOString() }, items:[{ handle:'downtown-stube', price:{ amount:'79.00' } }], pendingUpdate:null, ...o });
 const real = globalThis.fetch;
 globalThis.fetch = async (url, init = {}) => {
   const u = new URL(String(url)), m = (init.method || 'GET').toUpperCase(), H = new Headers(init.headers);
@@ -44,6 +46,12 @@ globalThis.fetch = async (url, init = {}) => {
     if (u.pathname === '/v1/billing_portal/sessions') return J({ url:'https://billing.stripe.com/p/' + body.customer + '/' + (body.configuration || 'default') });
     throw new Error('unexpected Stripe call ' + u.pathname);
   }
+  if (u.origin === HUB){ const q = JSON.parse(init.body); asked.push('hub'); return u.pathname === '/functions/v1/shopify-hub/billing' && H.get('x-billing-key') === 'hubkey' ? J(LINKS[q.code] || { linked:false }) : J({ error:'bad-key' }, 401); }
+  if (u.host === 'partners.shopify.com'){ const q = JSON.parse(init.body), v = q.variables; asked.push('shopify');
+    if (shopifyDown) return J({ errors:[{ message:'Shop not found' }] });
+    if (u.pathname !== '/4242/api/2026-10/graphql.json' || H.get('x-shopify-access-token') !== 'prtapi_x' || v.app !== 'gid://shopify/App/77') return J({ errors:'wrong' }, 401);
+    if (/^mutation/.test(q.query)){ SHOPS[v.shop].cancelAtEndOfCycle = true; return J({ data:{ appSubscriptionCancel:{ userErrors:[] } } }); }
+    return J({ data:{ activeSubscription:SHOPS[v.shop] || null } }); }
   const s = u.pathname.match(/\/app\/stores\/(.+)\.json$/); if (s) return LIST[s[1]] ? J(LIST[s[1]]) : new Response('nf', { status:404 });
   const p = PEOPLE[u.origin]; if (!p) throw new Error('called a server it must not: ' + u.origin);
   const who = p[(H.get('authorization') || '').replace('Bearer ', '')];
@@ -130,7 +138,33 @@ S.customers.length = 0; r = await maple('ann', 'status', { fresh:true }); ok(r.s
 await load({ ...ENV, STRIPE_TAX:'on' }); await maple('ann', 'checkout'); ok(S.sessions.at(-1).automatic_tax.enabled === 'true', 'with STRIPE_TAX=on, Stripe works out sales tax');
 if (process.env.STRIPE_MOCK) ok(!refused.length, 'Stripe\'s own checker accepts every call' + (refused.length ? ':\n  ' + [...new Set(refused)].join('\n  ') : ''));
 
-// 10. the setup tool refuses the wrong key and changes nothing by default
+// 10. a store that Shopify bills
+const SHOPENV = { SHOPIFY_PARTNER_ID:'4242', SHOPIFY_PARTNER_TOKEN:'prtapi_x', SHOPIFY_APP_ID:'77', SHOPIFY_APP_HANDLE:'downtown-stube-app', HUB_URL:HUB, HUB_BILLING_KEY:'hubkey' }, cedar = (action, more) => ask('bob', { store:'cedar-7', action, ...more }), crow = () => ROWS.find(x => x.code === 'cedar-7'), GID = 'gid://shopify/Shop/5';
+await home('chris', 'set', { code:'cedar-7', billed_by:'shopify' }); r = await cedar('status', { fresh:true }); ok(r.state === 'shopify' && !r.paused && !asked.length, 'Shopify: marked but not set up: never pauses, asks nobody');
+await load({ ...ENV, ...SHOPENV, SHOPIFY_PARTNER_TOKEN:'' }); r = await cedar('status', { fresh:true }); ok(r.state === 'shopify' && !asked.length, 'Shopify: one setting missing keeps it off');
+await load({ ...ENV, ...SHOPENV }); await home('chris', 'set', { code:'cedar-7', trial_days:14 });
+r = await cedar('status', { fresh:true }); ok(r.state === 'trial' && r.via === 'shopify' && r.linked === false, 'Shopify: on, no shop linked: the free trial runs'); ok((await cedar('checkout')).error === 'link-first', 'Shopify: connect the shop before picking a plan');
+LINKS['cedar-7'] = { linked:true, shop:'evil.example.com/x', shop_id:GID }; ok((await cedar('checkout')).s === 500, 'Shopify: a shop address that isn\'t one is refused');
+LINKS['cedar-7'] = { linked:true, shop:'cedar.myshopify.com', shop_id:GID }; r = await cedar('checkout'); ok(r.url === 'https://admin.shopify.com/store/cedar/charges/downtown-stube-app/pricing_plans', 'Shopify: the button opens Shopify\'s own plan page');
+SHOPS[GID] = planOf({ items:[{ handle:'special-orders', price:{ amount:'14.00' } }] }); r = await cedar('status', { fresh:true }); ok(r.state === 'trial', 'Shopify: a smaller plan doesn\'t open the whole app');
+SHOPS[GID] = planOf(); r = await cedar('status', { fresh:true }); ok(r.state === 'paid' && r.amount === 7900 && r.renews_at === new Date(clock + 30 * DAY).toISOString() && !r.test, 'Shopify: the whole-app plan is on, with its price and next charge');
+ok((await cedar('checkout')).error === 'has-plan' && (await cedar('portal')).s === 400, 'Shopify: no second plan, and no Stripe page');
+ok((await home('chris', 'set', { code:'cedar-7', billed_by:'stripe' })).error === 'cancel-first', 'Shopify: can\'t move to Stripe while Shopify is charging');
+pass(20); ok((await cedar('cancel')).state === 'ending', 'Shopify: canceling keeps the days paid for'); r = await cedar('status'); ok(!r.paused && r.cancel_at === crow().cancel_at, 'Shopify: and says until when');
+LINKS['cedar-7'].linked = false; r = await cedar('status', { fresh:true }); ok(r.state === 'ending' && !r.paused, 'Shopify: removing the app doesn\'t cut the paid days short');
+delete LINKS['cedar-7']; pass(10.1); SHOPS[GID] = null; r = await cedar('status', { fresh:true }); ok(r.state === 'ended' && r.paused && crow().ended_at < new Date().toISOString(), 'Shopify: then it pauses, even after the hub forgot the shop'); ok(crow().shop === null && crow().shop_id === null, 'Shopify: and then we forget the shop too');
+LINKS['cedar-7'] = { linked:true, shop:'cedar.myshopify.com', shop_id:null }; ok((await cedar('status')).s === 500, 'Shopify: a shop whose id isn\'t known yet is "ask later", not "no plan"');
+LINKS['cedar-7'] = { linked:true, shop:'cedar.myshopify.com', shop_id:GID }; SHOPS[GID] = planOf(); r = await cedar('status'); ok(r.state === 'paid' && !r.paused, 'Shopify: picking the plan again opens it');
+SHOPS[GID] = null; r = await cedar('status', { fresh:true }); ok(r.state === 'unpaid' && !r.paused, 'Shopify: a plan that vanishes (an unpaid Shopify bill) gives 14 days'); pass(5); await cedar('status', { fresh:true }); pass(9.1); ok((await cedar('status')).paused, 'Shopify: then it pauses, and asking again doesn\'t restart the clock');
+SHOPS[GID] = planOf({ pendingUpdate:{ items:[{ handle:'special-orders' }] } }); r = await cedar('status'); ok(r.state === 'ending', 'Shopify: moving to a smaller plan ends this one when the month does');
+shopifyDown = true; ok((await cedar('status', { fresh:true })).s === 500, 'Shopify: no answer is an error, which the app treats as "stay open"'); shopifyDown = false;
+r = await home('chris', 'stores'); ok(r.stores.find(x => x.code === 'cedar-7').state === 'ending' && r.stores.find(x => x.code === 'maple-42').billed_by === 'stripe', 'Shopify: the home list shows both kinds');
+SHOPS[GID] = null; await cedar('status', { fresh:true }); r = await home('chris', 'set', { code:'cedar-7', billed_by:'stripe' }); ok(!r.error && (await cedar('checkout')).url.startsWith('https://checkout.stripe.com/'), 'Shopify: once that plan is over, the store can pay by Stripe');
+r = await home('chris', 'set', { code:'cedar-7', billed_by:'shopify' }); ok(!r.error && !S.sessions.some(x => x.customer === crow().customer && x.status === 'open'), 'Shopify: moving over closes a Stripe page left open');
+S.subs.push({ ...sub, id:'sub_z', customer:crow().customer, status:'active' }); const was = JSON.stringify(crow()); await hook(crow().customer); ok(JSON.stringify(crow()) === was, 'Shopify: a late message from Stripe changes nothing');
+await load({ ...SHOPENV, SUPABASE_URL:HOME, SUPABASE_ANON_KEY:'anon', SUPABASE_SERVICE_ROLE_KEY:'service' }); SHOPS[GID] = planOf(); r = await cedar('status', { fresh:true }); ok(r.state === 'paid', 'Shopify: works with no Stripe account at all'); ok((await maple('ann', 'status')).on === false && (await home('chris', 'stores')).amount === null, 'Shopify: stores not marked for it stay free then');
+
+// 11. the setup tool refuses the wrong key and changes nothing by default
 globalThis.Date = RealDate; const tool = (env, ...a) => { try { return execFileSync('node', [path.join(ROOT, 'tools/stripe-setup.mjs'), ...a], { env:{ PATH:process.env.PATH, ...env }, encoding:'utf8', stdio:'pipe' }); } catch(e){ return 'STOP ' + e.stderr; } };
 ok(/live key/.test(tool({ STRIPE_SECRET_KEY:'sk_live_x' }, '--price', '79', '--apply')), 'setup tool: a live key is refused without --live');
 ok(/STOP --price/.test(tool({ STRIPE_SECRET_KEY:'sk_test_x' }, '--price', '7,9')) && /Unknown/.test(tool({ STRIPE_SECRET_KEY:'sk_test_x' }, '--price', '79', '--aply')), 'setup tool: typos are refused');

@@ -3,7 +3,7 @@
 One flat monthly fee per store, never per person. Each store code pays once, however many people work there.
 The Blessed Fig Tree (the home store) never pays.
 
-**Nothing is switched on.** Until there is a Stripe key and a price, billing answers "off", the app is free, and no trial starts.
+**Nothing is switched on.** Until there is a Stripe key and a price, or the Shopify settings below, billing answers "off", the app is free, and no trial starts.
 
 ## What a store's owner sees
 1. The first time they open the app, a 14-day free trial starts. No card needed.
@@ -51,9 +51,29 @@ As the home store's owner, **Settings > Plan and billing** lists every store. Th
 - **A discount** (founding stores, for example): make a coupon and promotion code in Stripe. The payment page accepts codes.
 - **A refund:** give it in Stripe. To close the store too, cancel its plan there "immediately".
 - **Stores that use the public Shopify app** (listed or by install link) must pay through Shopify, not Stripe, when Shopify brought them to us. Shopify staff [say so](https://community.shopify.dev/t/unlisted-public-app-is-shopify-billing-api-mandatory-or-can-we-use-stripe/32021), and say customers we already bill directly can stay (read Dec 24, 2026). Not clear: a store we sign up ourselves that then connects the app. Ask Shopify before charging one by Stripe. Stores that don't connect the public app aren't affected.
-- **A store Shopify bills:** in the home store, press **Shopify bills it** next to it under Plan and billing, so it isn't charged twice. The Shopify charge itself isn't built here.
+- **A store Shopify bills:** see the next part.
 - **Paid extras** (like records import) aren't built. They'd be a second price in Stripe.
+
+## Stores that pay through Shopify
+Built and off. The owner picks one plan on Shopify's own page and it goes on their Shopify bill. Needs PR 187, the public Shopify app and its hub.
+Who asks what: `billing` asks `shopify-hub` which shop the store linked, then asks Shopify whether that shop has our plan. Shopify never sees a card from us, and the store can't name a shop itself.
+
+| | Stripe | Shopify |
+| --- | --- | --- |
+| Paying early | Keeps the free days | The charge starts that day, and the screen says so |
+| Payment trouble | 14 days | 14 days from when Shopify drops the plan |
+| Canceling | Stripe's page | A button on the billing screen, or removing the app |
+| What it costs us | 2.9% + 30¢, plus Stripe's subscription fee | [2.9%](https://shopify.dev/docs/apps/launch/distribution/revenue-share), and a 15% share only above $1 million in lifetime sales |
+
+To turn it on, after Shopify approves the app (each step needs Christian's OK):
+1. In Shopify's Partner Dashboard, under the app's pricing: choose Shopify App Pricing and add **one** plan, $79 monthly, **no free trial** (ours already runs, and two would add up). Its handle must be `downtown-stube`, or save the real one as `SHOPIFY_PLAN`. Shopify's guide doesn't say where the handle is set, so check it there.
+2. In Shopify's Dev Dashboard, make a Partner API client with **Manage apps** (to see plans) and **View financials** (Shopify requires it to cancel one).
+3. In the hub's project, save the secret `HUB_BILLING_KEY`: 32 characters or more, random.
+4. In the project that runs `billing`, save `HUB_BILLING_KEY` (the same), `HUB_URL`, `SHOPIFY_PARTNER_ID` (the number in the Partner Dashboard's address), `SHOPIFY_PARTNER_TOKEN`, `SHOPIFY_APP_ID` (numbers) and `SHOPIFY_APP_HANDLE`. With any one missing it stays off. Stripe isn't needed.
+5. In the home store, **Settings > Plan and billing**, press **Shopify bills it** next to the store. A store with a plan running can't be moved until that plan ends, so nobody pays twice.
+
+A smaller Shopify plan (the $14 and $29 register plans once planned) doesn't open the whole app.
 
 ## Tests
 `tests/billing-fn-test.mjs` (the function, with Stripe's own library and a stand-in Stripe) and `tests/billing-test.js` (the screens).
-Every call was also checked with Stripe's `stripe-mock`. Nothing has run against a real Stripe account yet.
+Every call was also checked with Stripe's `stripe-mock`. Nothing has run against a real Stripe account yet, or the real Shopify: its plan checks follow Shopify's guide of Dec 24, 2026 and a stand-in.

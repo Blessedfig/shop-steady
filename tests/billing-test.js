@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || '', APP = 'https://shop.test/shop-steady/app/';
 const types = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json', '.webmanifest':'application/json', '.png':'image/png', '.webp':'image/webp' };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
-const inDays = n => new Date(Date.now() + n * 86400000).toISOString(), base = { on:true, test:true, paused:false, amount:7900, currency:'usd', trial_ends:inDays(9), next_amount:null, first_charge:null, restart:false };
+const inDays = n => new Date(Date.now() + n * 86400000).toISOString(), base = { on:true, test:true, paused:false, amount:7900, currency:'usd', trial_ends:inDays(9), next_amount:null, first_charge:null, restart:false }, shop = { via:'shopify', test:false, amount:null, linked:true };
 
 (async () => {
   const b = await chromium.launch(), errs = [];
@@ -41,10 +41,19 @@ const inDays = n => new Date(Date.now() + n * 86400000).toISOString(), base = { 
     ['ending', { state:'ending', cancel_at:inDays(6) }, /Your plan ends[\s\S]*won't be charged again/, 'Turn it back on'],
     ['unpaid', { state:'unpaid', pause_on:inDays(11) }, /payment didn't go through[\s\S]*Fix it by/, 'Fix the card'],
     ['unpaid-canceled', { state:'unpaid', pause_on:inDays(3), restart:true }, /payment didn't go through/, 'Start the plan again'],
-    ['free', { state:'free' }, /uses the app free/, null], ['shopify', { state:'shopify' }, /Shopify bills you/, null]]){
+    ['free', { state:'free' }, /uses the app free/, null], ['shopify', { state:'shopify' }, /Shopify bills you/, null],
+    ['shop-trial', { ...shop, state:'trial' }, /9 days left[\s\S]*no need to do it early[\s\S]*Shopify shows the price/, 'Pick the plan on Shopify'],
+    ['shop-over', { ...shop, state:'trial-over', trial_ends:inDays(-1), pause_on:inDays(6) }, /free trial is over[\s\S]*keeps working until/, 'Pick the plan on Shopify'],
+    ['shop-paid', { ...shop, state:'paid', amount:7900, renews_at:inDays(20) }, /plan is on[\s\S]*\$79, on your Shopify bill\. Next charge/, 'Cancel the plan'],
+    ['shop-ending', { ...shop, state:'ending', cancel_at:inDays(6) }, /Your plan ends/, 'Start the plan again on Shopify'],
+    ['shop-unpaid', { ...shop, state:'unpaid', restart:true, pause_on:inDays(11) }, /Shopify shows no plan[\s\S]*Check your bill/, 'Start the plan again on Shopify']]){
     s = { ...base, ...more }; x = await t.go('#/billing'); await shot(t.page, 'billing-' + name);
+    if (/^shop-/.test(name)) ok(!/Stripe/.test(x), 'A. ' + name + ' never mentions Stripe');
     ok(want.test(x) && !/undefined|null|NaN|Invalid/.test(x) && (btn ? await t.page.getByRole('button', { name:btn, exact:true }).count() === 1 : true), 'A. ' + name);
     if (['trial-ending', 'trial-over', 'ending', 'unpaid'].includes(name)) { const x2 = await t.go('#/home'); await shot(t.page, 'today-' + name); ok(/free trial|plan is canceled|payment didn't go through/.test(x2), 'A. ' + name + ' shows on Today'); } }
+  s = { ...base, ...shop, linked:false, state:'trial' }; ok(/Connect your Shopify first/.test(await t.go('#/billing')) && await t.page.getByRole('link', { name:'Connect your Shopify' }).count() === 1, 'A. shop not linked: connect it first');
+  s = { ...base, ...shop, state:'paid', amount:7900, renews_at:inDays(20) }; await t.go('#/billing'); const n0 = t.sent.filter(q => q.action === 'cancel').length; await t.page.getByRole('button', { name:'Cancel the plan' }).click();
+  ok(t.sent.filter(q => q.action === 'cancel').length === n0, 'A. canceling asks once more'); await t.page.getByRole('button', { name:/Yes, cancel/ }).click(); await t.page.waitForTimeout(250); ok(t.sent.some(q => q.action === 'cancel'), 'A. then cancels');
   s = { ...base, state:'paid', renews_at:inDays(20) }; ok(/Thank you!/.test(await t.go('#/billing/paid')), 'A. back from Stripe: thanks');
   s = { ...base, state:'trial' }; ok(/hasn't confirmed/.test(await t.go('#/billing/paid')), 'A. back before Stripe confirms: says so, no thanks yet');
   t.st.reply = q => q.action === 'status' ? s : { error:'has-plan' }; await t.go('#/billing'); await t.page.getByRole('button', { name:'Set up payment' }).click(); await t.page.waitForTimeout(200);
