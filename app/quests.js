@@ -15,7 +15,8 @@
   const S = () => A.state();
   const MGR = ['manager','owner'];
   const isMgr = () => MGR.includes(S().tier), isOwner = () => S().tier === 'owner';
-  Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('quests')) t.modules.push('quests'); });
+  // Off for new stores: workplace games help only when people opt in (Mollick & Rothbard, "Mandatory Fun"). The owner switches it on under Modules.
+  if (A.D.PAUSED) A.D.PAUSED.quests = 'Off until you turn it on: small jobs with points and an optional thank-you bonus. Games at work help only when the team wants them, so ask first. Progress stays private to each person unless you show the team board.';
 
   const CATS = {social:['📣','Social media posts'], display:['🪴','Displays and the shop floor'], customer:['🤝','Customers'], learn:['🎓','Learning'], other:['⭐','Other']};
   const PER = {day:'a day', week:'a week', month:'a month', any:'no limit'};
@@ -31,7 +32,7 @@
 
   function Q(){ const s = S(); s.quests = s.quests || {}; const q = s.quests; q.list = q.list || []; q.done = q.done || []; q.settings = q.settings || {}; return q; }
   const site = () => S().site;
-  const st = () => { const q = Q(); return q.settings[site()] || (q.settings[site()] = {board:true, cap:0}); };
+  const st = () => { const q = Q(); return q.settings[site()] || (q.settings[site()] = {board:false, cap:0}); };
   function seed(){ const q = Q(); if (st().seeded) return;
     STARTERS.forEach(x => { const id = 'qs-'+site()+'-'+x.k; if (!q.list.some(y => y.id === id)) q.list.push({id, site:site(), cat:x.cat, t:x.t, what:x.what, pts:x.pts, bonus:x.bonus, per:x.per, max:x.max, photo:x.photo, on:true}); });
     st().seeded = true; A.save(); }
@@ -68,7 +69,7 @@
   const inPay = rec => !!(S().payroll && (S().payroll.bonuses || []).some(b => b.src === 'quest:'+rec.id));
   const toPay = () => isOwner() ? done().filter(x => x.status === 'ok' && x.bonus > 0 && !x.bonusSkip && !inPay(x)) : [];
   const first = s => String(s || '').toLowerCase().split(/[ @(]/)[0];
-  const matchPerson = who => team().find(p => p.n === who) || team().find(p => first(p.n) && first(p.n) === first(who));
+  const matchPerson = who => team().find(p => p.n === who) || team().find(p => A.samePerson(p.n, who));
   const bonusMonth = (pid, m) => PAY().filter(b => b.site === site() && b.pid === pid && monthOf(b.date) === m).reduce((t,b) => t + b.amt, 0);
   function payBox(rec, after){
     const q = byId(rec.qid) || {t:'Quest'}, p0 = matchPerson(rec.by), cap = +st().cap || 0;
@@ -145,7 +146,7 @@
     done().filter(x => x.status === 'ok' && monthOf(x.date) === m).forEach(x => { by[x.by] = (by[x.by] || 0) + (x.pts || 0); });
     const rows = Object.entries(by).sort((a,b) => b[1] - a[1]);
     v.append(h('div',{class:'card'}, h('h2',null,'This month\'s board'), rows.length ? h('ol',null, rows.slice(0, 10).map(([n, p]) => h('li',null, n+': '+p+' points')))
-      : h('p',{class:'muted small'},'No quests checked off yet this month. First one on the board gets bragging rights.')));
+      : h('p',{class:'muted small'},'No quests checked off yet this month.')));
   }
   function suggested(){
     const social = quests().find(q => q.on && q.id === 'qs-'+site()+'-event') || quests().find(q => q.on && q.cat === 'social');
@@ -179,7 +180,7 @@
   function ownerCard(v){
     const s = st();
     const set = h('form',{class:'grid g2'},
-      h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'board',checked:!!s.board}),'Show the team board (points this month, by name)'),
+      h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'board',checked:!!s.board}),'Show a team board (points this month, by name). Off by default: some people like it, some would rather keep it to themselves. Ask the team first.'),
       h('label',{class:'f'},'Bonus limit per person per month ($, 0 for none)', h('input',{type:'number',name:'cap',min:'0',step:'5',value:s.cap || 0})),
       h('button',{class:'btn sm',type:'submit'},'Save'));
     set.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(set); s.board = !!d.get('board'); s.cap = Math.max(0, +d.get('cap') || 0); A.save(); toast('Saved'); A.route(); });

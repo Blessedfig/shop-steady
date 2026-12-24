@@ -89,9 +89,9 @@
   ];
 
   const CAST = {
-    margot:{name:'Margot Vance', role:'The MBA', ic:'📈'},
-    augustus:{name:'Augustus Harlan', role:'The old entrepreneur', ic:'🧭'},
-    roscoe:{name:'Roscoe Pell', role:'The lawyer', ic:'⚖️'},
+    margot:{name:'Margot Vance', role:'The MBA, in your corner', ic:'📈'},
+    augustus:{name:'Augustus Harlan', role:'Old entrepreneur, investing in downtown', ic:'🧭'},
+    roscoe:{name:'Roscoe Pell', role:'The lawyer who knows the lines', ic:'⚖️'},
     june:{name:'June', role:'Gets people using the tools', ic:'📱'},
     sam:{name:'Sam', role:'The new hire', ic:'🙋'}
   };
@@ -107,6 +107,7 @@
     ['work','Tell me about a customer who was hard to please. What did you do?'],
     ['home','Tell me about a time you were trusted with someone\'s keys, home or money. How did it go?'],
     ['home','A client leaves cash on the counter you need to wipe. What do you do?','Good: clean around it, don\'t touch, mention it. Moving it "to be safe" is the wrong habit.'],
+    ['fit','Why here, of all places? What do you picture doing on a good day?','Listen for the work itself (helping someone find a book, a tidy shelf), not only wanting to be seen as part of the place or to impress the owner. Both are fine to have; only the first lasts once the newness wears off.'],
     ['fit','What would make this the best job you\'ve had?'],
     ['fit','Is there anything about the schedule or the work that would be hard for you?']
   ];
@@ -153,5 +154,29 @@
     'No guests, no one else\'s keys, no borrowing anything, ever.',
     'If something breaks: photo, tell the office the same day. Accidents are forgiven; hiding them is not.'];
 
-  window.SSHireData = {CHECKED, SRC, LEVELS, STEPS, CAST, QUESTIONS, REFS, INSURANCE, AGENT_QS, WEIGH, VALUABLES};
+  // Wave 2 (zv264): a bookstore owner got janitorial bonds, commercial auto and house-cleaning medians. Shops and cafes
+  // (any store type whose base isn't 'services') get these words instead: same number of tick-offs, so ticks keep.
+  const RETAIL = {
+    job:{steps:['Write the job in three lines: what they do, when, and which tasks (register, shelves, opening, closing)','Pick three must-haves (for example: weekends, can lift 30 lb, good with customers)','Set the pay range and see the true cost per hour'],
+      more:'The true cost of a helper is more than the wage: employer payroll taxes and workers\' comp. The sliders below add those up. Check local pay with the BLS wage tables for your state.'},
+    check:{more:STEPS.find(x => x.id === 'check').more.replace('a job alone in homes with cash lying around', 'a job alone with the cash drawer')},
+    insure:{steps:['Call your agent before the first shift: workers\' comp starts on day one','Ask about employee theft cover (often called crime cover) for cash and stock','Ask the agent the questions below and keep the answers in writing']}
+  };
+  const WEIGH_RETAIL = WEIGH.map(w => w[0] === 'overlap' ? ['overlap', 'Do the circumstances of the offense overlap with this job? (Theft and closing alone with the cash drawer: likely yes. An old traffic offense and stocking shelves: likely no.)'] : w);
+  // For a shop: the policies an agent usually talks through, with no house-cleaning prices (yours depend on your building, sales and payroll).
+  const INSURANCE_RETAIL = [
+    ['General liability (often in a business owner\'s policy, BOP)', 'Someone else\'s injury in the store (a slip on a wet floor) or property you damage.', 'Your own employees\' injuries, and theft by your employees.'],
+    ['Workers\' comp', 'Your employee\'s work injury: medical bills and lost wages.', 'Required in Wisconsin once you have employees (some exceptions). Price depends on payroll and job type.'],
+    ['Employee theft (crime cover)', 'Pays you back when an employee takes cash or stock.', 'Most want proof first, often a police report. Ask what it needs before it pays.'],
+    ['Umbrella', 'Extra on top of the others for a big claim.', 'Only kicks in after the others pay their limit.']
+  ];
+  const AGENT_QS_RETAIL = [
+    'What does each policy not cover? Please send the exclusions in writing.',
+    'Does my policy cover employee theft of cash or stock? What proof do you need before it pays?',
+    'How is workers\' comp priced for this job code, and what will the year-end audit look like?',
+    'What changes in price when I add a second or third person?',
+    'Are there fees, minimums or a cancellation charge not on this quote?'
+  ];
+
+  window.SSHireData = {CHECKED, SRC, LEVELS, STEPS, CAST, QUESTIONS, REFS, INSURANCE, AGENT_QS, WEIGH, VALUABLES, RETAIL, INSURANCE_RETAIL, AGENT_QS_RETAIL, WEIGH_RETAIL};
 })();

@@ -3,52 +3,540 @@
 // The person who sent it sees checkmarks next to their own posts:
 //   ✓  Sent       the shared copy on the server has it (other devices can see it)
 //   ✓✓ Seen       the owner marked it seen, with the time
-(function(){
-  const A = window.SSApp; if (!A) return;
-  const {h, toast} = A;
+(function () {
+  const A = window.SSApp;
+  if (!A) return;
+  const { h, toast } = A;
   const S = () => A.state();
-  const STAFF = {idea:'Idea', concern:'Concern', want:'Needs or wants', gripe:'Gripe', question:'Question', praise:'Shout-out'};
-  const NOTE = {update:'Shift log', customer:'Customer note', incident:'Incident', staff:'Employee file', task:'Task not done', vendor:'Vendor note'};
-  const CUST = {asked:'Customer asked for', passed:'Customer passed on', disliked:'Customer disliked', praised:'Customer praised', question:'Customer question'};
+  const STAFF = {
+    idea: 'Idea',
+    concern: 'Concern',
+    want: 'Needs or wants',
+    gripe: 'Gripe',
+    question: 'Question',
+    praise: 'Shout-out',
+  };
+  const NOTE = {
+    update: 'Shift log',
+    customer: 'Customer note',
+    incident: 'Incident',
+    staff: 'Employee file',
+    task: 'Task not done',
+    vendor: 'Vendor note',
+    owner: 'Note to the owner',
+  };
+  const CUST = {
+    asked: 'Customer asked for',
+    passed: 'Customer passed on',
+    disliked: 'Customer disliked',
+    praised: 'Customer praised',
+    question: 'Customer question',
+  };
   const DAYS = 45;
 
   // every message, with where it lives (shared area) so the sender's checkmarks can tell if it reached the server
-  function items(){
-    const s = S(), site = s.site, since = new Date(Date.now() - DAYS*864e5).toISOString().slice(0,10), out = [];
+  function items() {
+    const s = S(),
+      site = s.site,
+      since = new Date(Date.now() - DAYS * 864e5).toISOString().slice(0, 10),
+      out = [];
     const vo = s.voice || {};
-    (vo.staff || []).forEach(x => out.push({key:'voice', x, at:x.at, kind:STAFF[x.kind] || 'Team voice', text:x.what, by:x.anon ? 'Anonymous' : x.by, href:'#/teamvoice'}));
-    (vo.checkins || []).forEach(x => out.push({key:'voice', x, at:x.at, kind:'Check-in', text:(x.score ? 'Score '+x.score+'/5. ' : '')+(x.a || []).filter(Boolean).join(' · '), by:x.by || 'Anonymous', href:'#/teamvoice'}));
-    (vo.cust || []).forEach(x => out.push({key:'voice', x, at:x.at, kind:CUST[x.kind] || 'Customer note', text:x.what, by:x.by, href:'#/custvoice'}));
-    (Array.isArray(s.staffnotes) ? s.staffnotes : []).forEach(x => out.push({key:'staffnotes', x, at:x.at, kind:NOTE[x.kind] || 'Note', text:(x.about ? x.about+': ' : '')+x.text, by:x.by, href:'#/notes'}));
-    (s.notes || []).forEach(x => out.push({key:'notes', x, at:x.at, kind:NOTE[x.kind] || 'Note', text:(x.about ? x.about+': ' : '')+x.text, by:x.by, href:'#/notes'}));
-    ((s.shifts && s.shifts.reports) || []).forEach(x => out.push({key:'shifts', x, at:x.at || x.date, kind:'Not done', text:x.task+(x.note ? ' · '+x.note : ''), by:x.by, href:'#/checklists'}));
-    return out.filter(i => i.x && i.x.site === site && String(i.at||'') >= since).sort((a,b) => String(b.at).localeCompare(String(a.at)));
+    (vo.staff || []).forEach(x =>
+      out.push({
+        key: 'voice',
+        x,
+        at: x.at,
+        kind: STAFF[x.kind] || 'Team voice',
+        text: x.what,
+        by: x.anon ? 'Anonymous' : x.by,
+        href: '#/teamvoice',
+      }),
+    );
+    (vo.checkins || []).forEach(x =>
+      out.push({
+        key: 'voice',
+        x,
+        at: x.at,
+        kind: 'Check-in',
+        text: (x.score ? 'Score ' + x.score + '/5. ' : '') + (x.a || []).filter(Boolean).join(' · '),
+        by: x.by || 'Anonymous',
+        href: '#/teamvoice',
+      }),
+    );
+    (vo.cust || []).forEach(x =>
+      out.push({
+        key: 'voice',
+        x,
+        at: x.at,
+        kind: CUST[x.kind] || 'Customer note',
+        text: x.what,
+        by: x.by,
+        href: '#/custvoice',
+      }),
+    );
+    (Array.isArray(s.staffnotes) ? s.staffnotes : []).forEach(x =>
+      out.push({
+        key: 'staffnotes',
+        x,
+        at: x.at,
+        kind: NOTE[x.kind] || 'Note',
+        text: (x.about ? x.about + ': ' : '') + x.text,
+        by: x.by,
+        href: '#/notes',
+      }),
+    );
+    (s.notes || []).forEach(x =>
+      out.push({
+        key: 'notes',
+        x,
+        at: x.at,
+        kind: NOTE[x.kind] || 'Note',
+        text: (x.about ? x.about + ': ' : '') + x.text,
+        by: x.by,
+        href: '#/notes',
+      }),
+    );
+    ((s.shifts && s.shifts.reports) || []).forEach(x =>
+      out.push({
+        key: 'shifts',
+        x,
+        at: x.at || x.date,
+        kind: x.kind === 'repair' ? 'Repair' : 'Not done',
+        text: x.task + (x.note ? ' · ' + x.note : ''),
+        by: x.by,
+        href: '#/checklists',
+      }),
+    );
+    return out
+      .filter(i => i.x && i.x.site === site && String(i.at || '') >= since)
+      .sort((a, b) => String(b.at).localeCompare(String(a.at)));
   }
-  const when = at => /T/.test(at || '') ? A.fmtTime(at) : A.fmtDate(at);
-  const markSeen = list => { const t = new Date().toISOString(), by = A.me(); list.forEach(i => { i.x.seen = {at:t, by}; }); A.save(); };
+  const when = at => (/T/.test(at || '') ? A.fmtTime(at) : A.fmtDate(at));
+  const markSeen = list => {
+    const t = new Date().toISOString(),
+      by = A.me();
+    list.forEach(i => {
+      i.x.seen = { at: t, by };
+    });
+    A.save();
+  };
 
   // sender side: checkmarks for one record in a shared area
   A.delivery = (key, x) => {
     const sent = A.demo || !A.sync || !A.sync.onServer ? true : A.sync.onServer(key, x.id);
-    return h('span',{class:'small muted delivery'},
-      x.seen ? h('span',{class:'chip calm',title:'Seen by the owner'}, '✓✓ Seen '+A.fmtTime(x.seen.at))
-        : sent ? h('span',{class:'chip grey',title:'Sent: on the shared copy'}, '✓ Sent')
-        : h('span',{class:'chip amber',title:'Saved on this device, sends when online'}, 'Sending…'));
+    return h(
+      'span',
+      { class: 'small muted delivery' },
+      x.seen
+        ? h('span', { class: 'chip calm', title: 'Seen by the owner' }, '✓✓ Seen ' + A.fmtTime(x.seen.at))
+        : sent
+          ? h('span', { class: 'chip grey', title: 'Sent: on the shared copy' }, '✓ Sent')
+          : h('span', { class: 'chip amber', title: 'Saved on this device, sends when online' }, 'Sending…'),
+    );
   };
 
   A.ownerHooks.unshift(v => {
-    const all = items(), unseen = all.filter(i => !i.x.seen), shown = (S().inboxAll ? all : unseen).slice(0, 40);
-    const card = h('div',{class:'card'}, h('h2',null,'Inbox', unseen.length ? h('span',{class:'chip amber',style:'margin-left:.5rem'}, unseen.length+' new') : null),
-      h('p',{class:'small muted'},'Every message from the team. Mark each one seen; the person who sent it sees ✓✓.'));
-    card.append(shown.length ? h('div',{class:'list'}, shown.map(i => h('div',{class:'item'},
-      h('span',{class:'small muted'}, h('b',null,i.kind), ' · '+(i.by || 'Someone')+' · '+when(i.at)),
-      h('p',null, i.text),
-      h('div',{class:'row'}, h('a',{class:'small',href:i.href},'Open'),
-        i.x.seen ? h('span',{class:'chip calm'},'✓✓ Seen') : h('button',{class:'btn sm',type:'button',onclick:()=>{ markSeen([i]); A.route(); }},'✓ Seen'))))) :
-      h('p',{class:'muted'}, all.length ? 'All caught up.' : 'No messages yet.'));
-    card.append(h('div',{class:'row'},
-      unseen.length > 1 ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ markSeen(unseen); toast('All marked seen'); A.route(); }},'Mark all seen') : null,
-      h('button',{class:'linkbtn small',type:'button',onclick:()=>{ S().inboxAll = !S().inboxAll; A.save(true); A.route(); }}, S().inboxAll ? 'Show only new' : 'Show seen ones too')));
+    const all = items(),
+      unseen = all.filter(i => !i.x.seen),
+      shown = (S().inboxAll ? all : unseen).slice(0, 40);
+    const card = h(
+      'div',
+      { class: 'card' },
+      h(
+        'h2',
+        null,
+        'Inbox',
+        unseen.length ? h('span', { class: 'chip amber', style: 'margin-left:.5rem' }, unseen.length + ' new') : null,
+      ),
+      h(
+        'p',
+        { class: 'small muted' },
+        'Every message from the team. Mark each one seen; the person who sent it sees ✓✓.',
+      ),
+    );
+    card.append(
+      shown.length
+        ? h(
+            'div',
+            { class: 'list' },
+            shown.map(i =>
+              h(
+                'div',
+                { class: 'item' },
+                h(
+                  'span',
+                  { class: 'small muted' },
+                  h('b', null, i.kind),
+                  ' · ' + (i.by || 'Someone') + ' · ' + when(i.at),
+                ),
+                h('p', null, i.text),
+                h(
+                  'div',
+                  { class: 'row' },
+                  h('a', { class: 'small', href: i.href }, 'Open'),
+                  i.x.seen
+                    ? h('span', { class: 'chip calm' }, '✓✓ Seen')
+                    : h(
+                        'button',
+                        {
+                          class: 'btn sm',
+                          type: 'button',
+                          onclick: () => {
+                            markSeen([i]);
+                            A.route();
+                          },
+                        },
+                        '✓ Seen',
+                      ),
+                ),
+              ),
+            ),
+          )
+        : h('p', { class: 'muted' }, all.length ? 'All caught up.' : 'No messages yet.'),
+    );
+    card.append(
+      h(
+        'div',
+        { class: 'row' },
+        unseen.length > 1
+          ? h(
+              'button',
+              {
+                class: 'btn quiet sm',
+                type: 'button',
+                onclick: () => {
+                  markSeen(unseen);
+                  toast('All marked seen');
+                  A.route();
+                },
+              },
+              'Mark all seen',
+            )
+          : null,
+        h(
+          'button',
+          {
+            class: 'linkbtn small',
+            type: 'button',
+            onclick: () => {
+              S().inboxAll = !S().inboxAll;
+              A.save(true);
+              A.route();
+            },
+          },
+          S().inboxAll ? 'Show only new' : 'Show seen ones too',
+        ),
+      ),
+    );
     v.append(card);
   });
+
+  // ---------- Changes (wave 7: zv306 #1, zv314 #3) ----------
+  // "While you were away": one list of who changed what, newest first, from records the app already keeps: time fixes
+  // and added clock-ins (punch edits), pay and PIN changes, people added, private notes, drawer reasons and corrections,
+  // store rules, and (signed in) logins and settings from the server's change log. Owner and managers; a private note
+  // to the owner shows to the owner only. Never the contents of pay or PINs beyond the rate itself.
+  const bare = n => String(n || '').replace(/ \(sample\)$/, '');
+  const first = n => bare(n).split(/[ @]/)[0].toLowerCase();
+  const isMgr = () => A.RANK[S().tier] >= A.RANK.manager;
+  const dayOf = t => A.fmtDate(String(t).slice(0, 10));
+  const tm = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  function changes() {
+    const s = S(),
+      site = s.site,
+      out = [],
+      add = (at, by, t, href, kind) => at && out.push({ at, by: bare(by) || 'Someone', t, href, kind });
+    const x = s.shifts || {},
+      team = (x.team || {})[site] || [];
+    ((x.punches || {})[site] || []).forEach(p => {
+      (p.edits || []).forEach(e =>
+        add(
+          e.at,
+          e.by,
+          'Fixed the time for ' +
+            bare(p.who) +
+            ' on ' +
+            dayOf(p.in) +
+            ' (was ' +
+            tm(e.was.in) +
+            (e.was.out ? ' to ' + tm(e.was.out) : '') +
+            ')' +
+            (e.why ? ': ' + e.why : ''),
+          '#/timesheets',
+          'time',
+        ),
+      );
+      if (p.added)
+        add(
+          p.added.at,
+          p.added.by,
+          'Added a clock-in for ' + bare(p.who) + ' on ' + dayOf(p.in) + (p.added.why ? ': ' + p.added.why : ''),
+          '#/timesheets',
+          'time',
+        );
+    });
+    team.forEach(p => {
+      if (p.added) add(p.added.at, p.added.by, 'Added ' + bare(p.n) + ' to the team', '#/team', 'people');
+      if (p.pinSet && !(p.added && Math.abs(new Date(p.pinSet.at) - new Date(p.added.at)) < 6e4))
+        add(p.pinSet.at, p.pinSet.by, 'Set a new PIN for ' + bare(p.n), '#/team', 'people');
+      ((((s.pay || {}).people || {})[p.id] || {}).log || []).forEach(e =>
+        add(
+          e.at,
+          e.by,
+          'Changed pay for ' + bare(p.n) + ': ' + A.money(e.was) + ' to ' + A.money(e.now) + ' an hour',
+          '#/team',
+          'pay',
+        ),
+      );
+    });
+    (Array.isArray(s.staffnotes) ? s.staffnotes : [])
+      .filter(n => n.site === site)
+      .forEach(n => {
+        if (n.kind === 'owner') {
+          if (S().tier === 'owner')
+            add(n.at, n.by, 'Wrote you a private note' + (n.seen ? '' : ' (not read yet)'), '#/handoff', 'note');
+        } else add(n.at, n.by, 'Wrote an employee file note' + (n.about ? ' about ' + n.about : ''), '#/notes', 'note');
+      });
+    const st = s.till && s.till.sites && s.till.sites[site];
+    if (st) {
+      Object.keys(st.missFix || {}).forEach(d =>
+        (st.missFix[d] || [])
+          .filter(Boolean)
+          .forEach(f =>
+            add(
+              f.at,
+              f.by,
+              (f.kind === 'late'
+                ? 'Added a late drawer count for ' + dayOf(d) + ': ' + A.money(f.amt)
+                : 'Gave a reason for no drawer count on ' + dayOf(d)) +
+                ' (' +
+                f.why +
+                ')',
+              '#/drawerlog',
+              'drawer',
+            ),
+          ),
+      );
+      (st.sessions || []).forEach(z =>
+        (Array.isArray(z.fixes) ? z.fixes : []).forEach(f =>
+          add(
+            f.at,
+            f.by,
+            'Corrected the drawer count-' +
+              f.field +
+              ' for ' +
+              bare(z.who) +
+              ': ' +
+              A.money(f.was) +
+              ' to ' +
+              A.money(f.now) +
+              ' (' +
+              f.why +
+              ')',
+            '#/drawerlog',
+            'drawer',
+          ),
+        ),
+      );
+    }
+    (((s.handbook || {})[site] || {}).rules || []).forEach(
+      r => r && !r.draft && add(r.at, r.by, 'Wrote a store rule: ' + r.rule, '#/rules', 'rules'),
+    );
+    return out.filter(c => /T/.test(c.at)).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  }
+  A.changesList = changes;
+  // Server rows (signed in): logins, PINs, settings. Plain words from safety.js (A.changeWords).
+  const TBL = {
+    desk_members: 'a login',
+    desk_pins: 'a tablet PIN',
+    security_settings: 'a sign-in safety setting',
+    store_facts: 'store facts',
+    business_profile: 'business details',
+    shopify_conn: 'the Shopify connection',
+    phone_settings: 'the phone line',
+  };
+  const OP = { insert: 'Added', update: 'Changed', delete: 'Removed', restore: 'Put back' };
+  let server = null;
+  function loadServer() {
+    if (A.demo || !A.sb || A.myRole !== 'owner' || server) return;
+    server = [];
+    A.sb.rpc('audit_recent', { p_limit: 80, p_tbl: null, p_ref: null }).then(({ data, error }) => {
+      if (error) return;
+      const W = A.changeWords || { plainWho: a => a, plainRef: r => r };
+      server = (data || [])
+        .filter(r => TBL[r.tbl] || r.note)
+        .map(r => ({
+          at: r.at,
+          by: W.plainWho(r.actor),
+          t:
+            (OP[r.op] || r.op) +
+            ' ' +
+            (TBL[r.tbl] || W.plainRef(r.ref)) +
+            (r.note === 'big removal' ? ' (a lot was taken out)' : ''),
+          href: '#/safety',
+          kind: 'settings',
+        }));
+      if (/^#\/changes/.test(location.hash)) A.route();
+    });
+  }
+  const allChanges = () =>
+    changes()
+      .concat(server || [])
+      .sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  // When the owner last opened the app: two days or more away gives "Changes while you were away" on Today.
+  const LAST = 'shop-steady-last-open',
+    AWAY = 'ss-away-from';
+  A.awayFrom = () => {
+    try {
+      const had = sessionStorage.getItem(AWAY);
+      if (had !== null) return had || null;
+      const prev = +localStorage.getItem(LAST) || 0,
+        from = prev && Date.now() - prev >= 2 * 864e5 ? new Date(prev).toISOString() : '';
+      localStorage.setItem(LAST, String(Date.now()));
+      sessionStorage.setItem(AWAY, from);
+      return from || null;
+    } catch (e) {
+      return null;
+    }
+  };
+  const notMine = c => first(c.by) !== first(A.me());
+  A.changesLine = () => {
+    if (S().tier !== 'owner') return null;
+    const from = A.awayFrom();
+    if (!from) return null;
+    const n = allChanges().filter(c => c.at >= from && notMine(c)).length;
+    return h(
+      'p',
+      { class: 'card soft awayline' },
+      h('a', { href: '#/changes' }, h('b', null, 'Changes while you were away: ' + n), ' ›'),
+      n ? null : h('span', { class: 'small muted' }, ' Nothing was changed.'),
+    );
+  };
+  // "From your team": private notes and questions, one line on the owner's Today.
+  A.teamLine = () => {
+    if (S().tier !== 'owner') return null;
+    const notes = (Array.isArray(S().staffnotes) ? S().staffnotes : []).filter(
+        n => n.kind === 'owner' && n.site === S().site && !n.seen,
+      ),
+      qs = A.askedOpen ? A.askedOpen().length : 0,
+      from = [...new Set(notes.map(n => bare(n.by)))],
+      bits = [];
+    if (notes.length)
+      bits.push(
+        h(
+          'a',
+          { href: '#/handoff' },
+          notes.length + ' private note' + (notes.length > 1 ? 's' : '') + ' from ' + from.join(' and '),
+        ),
+      );
+    if (qs) bits.push(h('a', { href: '#/asked' }, qs + ' question' + (qs > 1 ? 's' : '')));
+    return h(
+      'p',
+      { class: 'small teamline' },
+      h('b', null, 'From your team: '),
+      bits.length ? bits.flatMap((b, i) => (i ? [', ', b] : [b])) : 'nothing new',
+    );
+  };
+  let days = 7;
+  function view(v) {
+    v.append(A.head('Today', 'Changes', 'Who changed what in the app, newest first. For the owner and managers.'));
+    if (!isMgr()) return v.append(A.needLevel('manager', 'Changes'));
+    loadServer();
+    const all = allChanges(),
+      people = [...new Set(all.map(c => c.by))].sort(),
+      who = A.param() ? decodeURIComponent(A.param()) : '',
+      from = S().tier === 'owner' ? A.awayFrom() : null,
+      since = new Date(Date.now() - days * 864e5).toISOString(),
+      list = all.filter(c => c.at >= since && (!who || first(c.by) === first(who)));
+    const daysPick = h(
+      'select',
+      {
+        'aria-label': 'How far back',
+        onchange: e => {
+          days = +e.target.value;
+          A.route();
+        },
+      },
+      [2, 7, 30, 90].map(d => h('option', { value: d, selected: d === days || null }, 'Last ' + d + ' days')),
+    );
+    const whoPick = h(
+      'select',
+      {
+        'aria-label': 'Who',
+        onchange: e => (location.hash = '#/changes' + (e.target.value ? '/' + encodeURIComponent(e.target.value) : '')),
+      },
+      h('option', { value: '' }, 'Everyone'),
+      people.map(n => h('option', { value: n, selected: first(n) === first(who) || null }, n)),
+    );
+    v.append(
+      h(
+        'div',
+        { class: 'card' },
+        h(
+          'div',
+          { class: 'row' },
+          h('label', { class: 'f' }, 'Show', daysPick),
+          h('label', { class: 'f' }, 'Who', whoPick),
+        ),
+        from
+          ? h('p', { class: 'small' }, 'You were last here ' + A.fmtTime(from) + '. Newer changes are marked New.')
+          : null,
+        list.length
+          ? h(
+              'ul',
+              { class: 'list changelist' },
+              list
+                .slice(0, 200)
+                .map(c =>
+                  h(
+                    'li',
+                    { class: 'item' },
+                    h(
+                      'span',
+                      { class: 'small muted' },
+                      (from && c.at >= from ? '🆕 New · ' : '') + c.by + ' · ' + A.fmtTime(c.at),
+                    ),
+                    h('p', null, c.t),
+                    h('a', { class: 'small', href: c.href }, 'Open ›'),
+                  ),
+                ),
+            )
+          : h(
+              'p',
+              { class: 'muted' },
+              (who ? who + ' made no changes' : 'No changes') + ' in the last ' + days + ' days.',
+            ),
+        h(
+          'p',
+          { class: 'small muted' },
+          'Fixes never erase: the old number, who changed it and why stay on each record.',
+        ),
+      ),
+    );
+  }
+  // Not on Today's top: a quiet line under More on Today.
+  A.ownerHooks.push(v => {
+    if (A.awayFrom()) return;
+    const n = allChanges().filter(c => c.at >= new Date(Date.now() - 7 * 864e5).toISOString() && notMine(c)).length;
+    v.append(
+      h(
+        'div',
+        { class: 'card' },
+        h('h2', null, 'Changes'),
+        h('p', null, n + ' change' + (n === 1 ? '' : 's') + ' by others in the last 7 days. '),
+        h('a', { href: '#/changes' }, 'See who changed what ›'),
+      ),
+    );
+  });
+  A.register({
+    id: 'changes',
+    name: 'Changes',
+    what: 'Who changed what, newest first: time fixes, pay and PINs, people, notes, drawer reasons and store rules.',
+    tiers: ['manager', 'owner'],
+    views: { changes: { t: 'Changes', ic: '🕘', render: view, area: 'home', group: 'Start here', min: 'manager' } },
+  });
+  Object.values(A.D.BUSINESS_TYPES || {}).forEach(t => {
+    if (Array.isArray(t.modules) && !t.modules.includes('changes')) t.modules.push('changes');
+  });
+  // Its "?" tip is in backroom-data.js (this file loads before the tips are ready).
 })();

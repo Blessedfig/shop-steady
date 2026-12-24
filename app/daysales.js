@@ -1,0 +1,1498 @@
+// Sales without Shopify (Christian, Dec 24 2026: "Sales without Shopify"; playtest zv263 F3, zv255 item 11).
+// Stores that ring up on Square, Clover, Lightspeed, a cash box or anything else type each day's sales here, or bring
+// in a day-by-day export. Every money screen then uses them:
+//   Today's sales  : one line per day (total taken in, cash, card, refunds, sales tax), editable, for manager and owner.
+//                    Kept in the private area 'cashflow' as cashflow[site].days = {'YYYY-MM-DD': {total, cash, card,
+//                    refunds, tax, at}}, so it syncs like the bills and the bank balance.
+//   Import         : paste or pick a .csv with a date and a total per line; a preview says how many days and dollars,
+//                    and a day that is already in is replaced only after asking.
+//   This month     : the card at the top of Money: sales in, spent (Expenses plus pay), what is left, and the owner's
+//                    tax set-aside, the same number as Tax year.
+// One source: Tax year adds the days up month by month (a month's own typed total still counts when it has no days),
+// the weekly summary and "Can I pay my bills?" read them too. Shopify stays first: a day Shopify has is never counted
+// twice. Stores that ring up in this app (register.js) type nothing: those days come from the receipts, and a total typed
+// for the same day replaces them. "For the books" = total - refunds - sales tax (sales tax is the state's money, not income).
+(function () {
+  const A = window.SSApp;
+  if (!A) return;
+  const { h, head, toast, money, isoDay, addDays } = A;
+  const S = () => A.state();
+  const isMgr = () => (A.RANK[S().tier] || 0) >= A.RANK.manager;
+  const isOwner = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
+  const today = () => isoDay(new Date());
+  const r2 = n => Math.round(n * 100) / 100;
+  const whole = n => money(Math.round(n)).replace(/\.\d\d$/, '');
+  const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+
+  // ---------- the days ----------
+  const box = site => {
+    const s = S();
+    s.cashflow = s.cashflow || {};
+    const c = (s.cashflow[site] = s.cashflow[site] || {});
+    c.days = c.days || {};
+    return c;
+  };
+  const daysOf = site => ((S().cashflow || {})[site] || {}).days || {};
+  const net = e => {
+    const n = r2((+e.total || 0) - (+e.refunds || 0) - (+e.tax || 0));
+    return e.rung ? n : Math.max(0, n); // a day of only returns, rung up here, takes away from the month
+  };
+  const rungOf = site => (A.registerDays ? A.registerDays(site) : {});
+  const ringsHere = () => !!A.registerKind && A.registerKind() === 'none';
+  const sitesOf = site =>
+    site === 'all'
+      ? [...new Set(Object.keys(S().cashflow || {}).concat(Object.keys((S().register || {}).sites || {})))]
+      : [site || S().site];
+  // Days typed or rung up here from `from` up to (not including) `to`, for one location or 'all', leaving out the days in `skip`.
+  function typed(from, to, site, skip) {
+    const out = [];
+    sitesOf(site).forEach(s =>
+      Object.entries(Object.assign(rungOf(s), daysOf(s))).forEach(([d, e]) => {
+        if (d >= from && d < to && !(skip && skip.has(d))) out.push(Object.assign({}, e, { d, site: s, net: net(e) }));
+      }),
+    );
+    return out.sort((a, b) => a.d.localeCompare(b.d));
+  }
+  const sum = list => r2(list.reduce((a, x) => a + x.net, 0));
+
+  // ---------- Shopify first ----------
+  // The demo is a Shopify store unless Quick start was told "Something else, or nothing yet".
+  const demoShop = () =>
+    ((S().setup || {})[S().site] || {}).pos !== 'none' && (!A.registerKind || A.registerKind() === 'shopify');
+  async function shopOn() {
+    if (A.demo) return demoShop();
+    if (!A.fillIn || !A.fillIn.shopify) return false;
+    try {
+      return (await A.fillIn.shopify()).state === 'ok';
+    } catch (e) {
+      return false;
+    }
+  }
+  const shopCache = {};
+  // The days Shopify has sales for, and their total, from `from` up to `to`.
+  async function shopDays(from, to) {
+    const out = { net: 0, days: new Set() };
+    if (A.demo) {
+      if (!demoShop()) return out;
+      for (let d = from; d < to; d = addDays(d, 1)) {
+        const n = A.demoSales(d, addDays(d, 1)).net;
+        if (n) {
+          out.days.add(d);
+          out.net += n;
+        }
+      }
+      out.net = r2(out.net);
+      return out;
+    }
+    if (!A.sb) return out;
+    const key = from + '|' + to,
+      hit = shopCache[key];
+    if (hit && Date.now() - hit.at < 120000) return hit.out; // Money's card and headline ask at the same moment
+    try {
+      const r = await A.sb
+        .from('shopify_order_lines')
+        .select('day,net')
+        .gte('day', from)
+        .lt('day', to)
+        .eq('cancelled', false)
+        .limit(20000);
+      if (r.error) return out;
+      (r.data || []).forEach(x => {
+        out.days.add(String(x.day).slice(0, 10));
+        out.net += +x.net || 0;
+      });
+      shopCache[key] = { at: Date.now(), out };
+    } catch (e) {}
+    out.net = r2(out.net);
+    return out;
+  }
+  // Adds the typed days Shopify doesn't have to a sales total ({net, cogs, lines, days, ...} or null; weekly.js).
+  function mix(s, from, to) {
+    const t = typed(from, to, S().site, new Set((s && s.days) || []));
+    if (!t.length) return s;
+    const b = s || { net: 0, cogs: 0, covered: 0, missing: 0, orders: 0, lines: 0 },
+      tn = sum(t);
+    return Object.assign({}, b, {
+      net: r2(b.net + tn),
+      typedNet: tn,
+      typedDays: t.length,
+      typedRet: r2(t.reduce((a, x) => a + (+x.refunds || 0) + (+x.returned || 0), 0)),
+      typedTips: r2(t.reduce((a, x) => a + (+x.tips || 0), 0)),
+      shopLines: b.lines,
+      lines: b.lines + t.length,
+    });
+  }
+  // A usual week from the last 4 weeks of typed days (for "Can I pay my bills?"). 0 when none.
+  function weekly() {
+    const t = today(),
+      list = typed(addDays(t, -27), addDays(t, 1), S().site);
+    if (!list.length) return 0;
+    const span = Math.max(7, Math.round((new Date(t + 'T12:00:00') - new Date(list[0].d + 'T12:00:00')) / 864e5) + 1);
+    return Math.round((sum(list) / span) * 7);
+  }
+  const recent = n => typed(addDays(today(), -n), addDays(today(), 1), S().site).length;
+
+  // ---------- this month: one set of numbers for the Money card and its headline ----------
+  // back = true: last month instead (zv288 #4: Money home can show last month too).
+  async function thisMonth(back) {
+    const t = today(),
+      first = t.slice(0, 8) + '01',
+      from = back ? addDays(first, -1).slice(0, 8) + '01' : first,
+      to = back ? first : addDays(t, 1),
+      end = back ? addDays(first, -1) : t,
+      site = S().site;
+    const sh = await shopDays(from, to),
+      ty = typed(from, to, site, sh.days),
+      tn = sum(ty);
+    const ex = (S().exp || []).filter(x => x.site === site && x.date >= from && x.date < to);
+    let spent = r2(ex.reduce((a, x) => a + (+x.amt || 0), 0)),
+      grid = 0;
+    const payExp = ex.some(x => x.cat === 'Payroll'),
+      ld = payExp || !A.laborDetail ? null : A.laborDetail(from, end),
+      pay = ld ? r2(ld.cost) : 0;
+    let sales = r2(sh.net + tn),
+      src = sh.days.size && ty.length ? 'both' : sh.days.size ? 'shopify' : ty.length ? 'typed' : null;
+    // zv297 #1, zv301 #3 (council r124 A4): with no days typed, a whole month typed on Tax year > Sales by month counts
+    // here too, the same way Tax year counts it (it wins over Shopify's synced total).
+    if (A.books && A.books.typedFor && A.books.isOwner && A.books.isOwner())
+      try {
+        const Y = await A.books.DB.year(+from.slice(0, 4)),
+          mt = ty.length ? null : A.books.typedFor(Y, from.slice(0, 7), site);
+        if (mt != null) {
+          sales = r2(+mt);
+          src = 'month';
+        }
+        // wave 8 (zv319 #1): stock bought typed for the month on Tax year counts here too, less the Inventory
+        // purchases already in Expenses (the same rule as Tax year), so nothing counts twice or drops out
+        grid = A.books.gridStock ? A.books.gridStock(Y, from.slice(0, 7), site) : 0;
+        spent = r2(spent + grid);
+      } catch (e) {}
+    return {
+      from,
+      sales,
+      src,
+      typedDays: ty.length,
+      rungDays: ty.filter(x => x.rung).length,
+      returns: r2(ty.reduce((a, x) => a + (+x.refunds || 0) + (+x.returned || 0), 0)),
+      tips: r2(ty.reduce((a, x) => a + (+x.tips || 0), 0)),
+      shopDays: sh.days.size,
+      spent,
+      grid,
+      nExp: ex.length,
+      pay,
+      payExp,
+      // wave 8 (zv322 #2): pay from the schedule for people with no clock-ins, and paid people with no hours at all
+      payEst: ld ? r2(ld.est) : 0,
+      estWho: ld ? ld.estWho : [],
+      noPay: ld ? ld.noPay : [],
+      left: r2(sales - spent - pay),
+    };
+  }
+  const srcLine = m =>
+    m.src === 'shopify'
+      ? 'Sales from Shopify.'
+      : m.src === 'typed'
+        ? m.rungDays
+          ? 'Sales rung up in this app: ' +
+            plural(m.rungDays, 'day') +
+            (m.typedDays > m.rungDays ? ', plus ' + plural(m.typedDays - m.rungDays, 'day') + ' typed' : '') +
+            '.'
+          : 'Sales you typed or brought in: ' + plural(m.typedDays, 'day') + '.'
+        : m.src === 'both'
+          ? 'Sales from Shopify, plus ' + plural(m.typedDays, 'typed day') + ' Shopify does not have.'
+          : m.src === 'month'
+            ? 'Sales typed as a month total on Tax year.'
+            : 'No sales in yet this month.';
+  const spentLine = m =>
+    'Spent: ' +
+    money(m.spent) +
+    (m.grid ? ', with ' + money(m.grid) + ' stock bought typed on Tax year and the rest' : '') +
+    ' in Expenses (bills you logged as expenses count here)' +
+    (m.pay ? ', plus about ' + money(m.pay) + ' pay from the time clock' : m.payExp ? '; pay is in Expenses' : '') +
+    '.' +
+    (payNote(m) ? ' ' + payNote(m) : '');
+  // wave 8 (zv322 #2, zv315 #2): the same note as the weekly summary when pay is a schedule estimate or missing
+  const names = l => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const payNote = m =>
+    (m.payEst
+      ? money(m.payEst) +
+        ' of the pay is an estimate from the schedule (' +
+        names(m.estWho) +
+        ': no clock-ins yet, hourly pay only, no commission). '
+      : '') +
+    (m.noPay && m.noPay.length
+      ? names(m.noPay) +
+        (m.noPay.length > 1 ? ' have' : ' has') +
+        ' hourly pay but no clock-ins or shifts, so that pay is not in yet.'
+      : '');
+  // One "spent" figure everywhere: expenses plus pay from the time clock, with the split said in words.
+  const spentSplit = m =>
+    money(r2(m.spent - (m.grid || 0))) +
+    ' expenses + ' +
+    (m.grid ? money(m.grid) + ' stock bought typed on Tax year + ' : '') +
+    money(m.pay) +
+    ' staff pay';
+  let monthBack = false; // "This month" or "Last month" on Money home (this device, until the page reloads)
+  function monthCard(v) {
+    if (!isMgr()) return;
+    const c = h('div', { class: 'card thismonth' });
+    v.append(c);
+    fillMonth(c);
+  }
+  function fillMonth(c) {
+    const first = today().slice(0, 8) + '01',
+      name = new Date((monthBack ? addDays(first, -1) : first) + 'T12:00:00').toLocaleString('en-US', {
+        month: 'long',
+      });
+    const pick = h(
+      'div',
+      { class: 'seg', role: 'group', 'aria-label': 'Which month' },
+      [
+        [false, 'This month'],
+        [true, 'Last month'],
+      ].map(([b, t]) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            'aria-pressed': String(b === monthBack),
+            class: b === monthBack ? 'on' : null,
+            onclick: () => {
+              if (monthBack === b) return;
+              monthBack = b;
+              fillMonth(c);
+            },
+          },
+          t,
+        ),
+      ),
+    );
+    c.replaceChildren(
+      h('h2', null, monthBack ? name : name + ' so far'),
+      pick,
+      h('p', { class: 'small muted' }, 'Adding it up…'),
+    );
+    // Label first, in the page and on screen, so a screen reader says "Sales in: $0", not a number then a word.
+    const stat = (val, label, cls) =>
+      h('div', { class: 'stat' + (cls ? ' ' + cls : '') }, h('span', null, label + ':'), h('b', null, val));
+    const back = monthBack;
+    thisMonth(back)
+      .then(async m => {
+        if (back !== monthBack) return; // switched again while adding up
+        c.lastChild.remove();
+        const out = m.sales - m.spent - m.pay;
+        // zv291 #7, zv292 #7, zv288 #4: with no sales in, "Short $1,043" in orange read like missing money.
+        // Say no sales are in yet, and keep the spending.
+        const none = noSalesTxt(back, name);
+        c.append(
+          h(
+            'div',
+            { class: 'grid g3' },
+            stat(money(m.sales), 'Sales in'),
+            stat(money(m.spent + m.pay), 'Spent'),
+            m.src
+              ? stat(money(Math.abs(out)), out >= 0 ? 'Left' : 'Short', out >= 0 ? 'good' : 'warnc')
+              : h(
+                  'p',
+                  { class: 'nosales' },
+                  none,
+                  ringsHere()
+                    ? ' Ring them up, and this shows what is left.'
+                    : ' Type them in, and this shows what is left.',
+                ),
+          ),
+          m.pay ? h('p', { class: 'small' }, spentSplit(m) + '.') : '',
+          // zv313 #3, zv310 #2: returns and tips shown on their own, never taken off twice or counted as sales
+          m.returns || m.tips
+            ? h(
+                'p',
+                { class: 'small monthret' },
+                (m.returns ? 'Refunds and returns: ' + money(m.returns) + ', already taken out of Sales in. ' : '') +
+                  (m.tips ? 'Tips passed to staff: ' + money(m.tips) + ', not in Sales in and not taxed.' : ''),
+              )
+            : '',
+          h('p', { class: 'small' }, m.src ? srcLine(m) + ' ' : '', spentLine(m)),
+        );
+        // zv301 #3, zv303 #10: the big number at the top follows the month picked
+        const hd = document.querySelector('main .head .headline'),
+          x = headFor(m, back, name);
+        if (hd)
+          hd.replaceChildren(
+            ...(x
+              ? [
+                  h('span', { class: 'bignum' }, x.n),
+                  h('span', { class: 'biglabel' }, x.label),
+                  h('p', { class: 'small muted' }, x.sub),
+                ]
+              : [h('span', { class: 'biglabel' }, 'Nothing in yet ' + (back ? 'for ' + name : 'this month'))]),
+          );
+        if (isOwner() && A.books && A.books.taxDue) {
+          const tx = h('div', { class: 'setaside' });
+          c.append(tx);
+          setAsideInto(tx, back, name);
+        }
+        c.append(
+          h(
+            'div',
+            { class: 'row' },
+            ringsHere() ? h('a', { class: 'btn sm', href: '#/receipts' }, 'Sales and returns') : null,
+            h(
+              'a',
+              { class: 'btn sm' + (ringsHere() ? ' ghost' : ''), href: '#/sales' },
+              m.src === 'shopify'
+                ? 'Type a day Shopify missed'
+                : ringsHere()
+                  ? 'Type a day not rung up here'
+                  : "Add today's sales",
+            ),
+            h('a', { class: 'btn sm ghost', href: '#/sales/import' }, 'Bring in from another register'),
+          ),
+        );
+      })
+      .catch(() => {
+        c.lastChild.remove();
+        c.append(h('p', { class: 'small muted' }, 'Could not add up this month.'));
+      });
+  }
+  A.areaTop = A.areaTop || {};
+  A.areaTop.money = monthCard;
+  // Money's headline says the same "left" as the card (it used to subtract item costs instead, and the two disagreed),
+  // for the month picked on the card.
+  const noSalesTxt = (back, name) =>
+    (ringsHere() ? 'No sales rung up ' : 'No sales typed in ') + (back ? 'for ' + name + '.' : 'yet this month.');
+  function headFor(m, back, name) {
+    const when = back ? 'in ' + name : 'so far this month';
+    return m.src
+      ? {
+          n: whole(m.left),
+          label: (m.left >= 0 ? 'left ' : 'short ') + when,
+          sub: ('Sales ' + whole(m.sales) + ' minus spending ' + whole(m.spent + m.pay) + '. ' + payNote(m)).trim(),
+        }
+      : m.spent || m.pay
+        ? {
+            n: whole(m.spent + m.pay),
+            label: 'spent ' + (back ? 'in ' + name : 'this month'),
+            sub: (m.pay ? spentSplit(m) + '. ' : '') + noSalesTxt(back, name),
+          }
+        : null;
+  }
+  if (window.SSAreas)
+    window.SSAreas.headline('money', () => {
+      if ((!A.demo && !A.sb) || !isMgr()) return null;
+      const back = monthBack,
+        name = new Date(addDays(today().slice(0, 8) + '01', -1) + 'T12:00:00').toLocaleString('en-US', {
+          month: 'long',
+        });
+      return thisMonth(back).then(m => headFor(m, back, name));
+    });
+
+  // ---------- set aside for tax: sales tax (not yours) + income tax, each with its due date ----------
+  // zv303 #1 (council r124 A5): Money's set-aside left out the sales tax collected, which is the state's money. The
+  // filing schedule is the owner's answer on Owner duties ("How often do you file sales tax?"), also set here.
+  // A period's sales tax is held until its due date; after that it is taken as paid.
+  const FREQ = [
+    ['month', 'Every month'],
+    ['quarter', 'Every quarter'],
+    ['year', 'Once a year'],
+  ];
+  const dutyA = () => {
+    const s = S();
+    s.duties = s.duties && typeof s.duties === 'object' ? s.duties : {};
+    const d = (s.duties[s.site] = s.duties[s.site] || {});
+    return (d.a = d.a || {});
+  };
+  const stFreq = () => {
+    const f = (((S().duties || {})[S().site] || {}).a || {}).salesTax;
+    return FREQ.some(x => x[0] === f) ? f : null;
+  };
+  const isoOf = d =>
+    d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const weekday = iso => {
+    while ([0, 6].includes(new Date(iso + 'T12:00:00').getDay())) iso = addDays(iso, 1);
+    return iso;
+  };
+  // The filing period that holds day t: from, to (the day after), due (last day of the next month; a weekend moves on).
+  function stPeriod(t, f) {
+    const y = +t.slice(0, 4),
+      m = +t.slice(5, 7) - 1,
+      len = f === 'month' ? 1 : f === 'year' ? 12 : 3,
+      sm = f === 'month' ? m : f === 'year' ? 0 : Math.floor(m / 3) * 3;
+    return {
+      from: isoOf(new Date(y, sm, 1)),
+      to: isoOf(new Date(y, sm + len, 1)),
+      due: weekday(isoOf(new Date(y, sm + len + 1, 0))),
+      name:
+        f === 'month'
+          ? new Date(y, sm, 1).toLocaleString('en-US', { month: 'long' })
+          : f === 'year'
+            ? String(y)
+            : 'Q' + (sm / 3 + 1),
+    };
+  }
+  // Sales tax collected and not yet due: {f, chosen, total, amt (the part due next), due, name}
+  function salesTaxHeld() {
+    const t = today(),
+      f = stFreq() || 'quarter',
+      cur = stPeriod(t, f),
+      prev = stPeriod(addDays(cur.from, -1), f);
+    let est = false,
+      unknown = false;
+    // wave 7 (zv308 F2): plus sales tax for months typed as a whole on Tax year (books.js keeps them)
+    const monthTax = p => {
+      let a = 0;
+      for (let d = p.from; d < p.to; d = isoOf(new Date(+d.slice(0, 4), +d.slice(5, 7), 1))) {
+        const m = A.books && A.books.typedTax ? A.books.typedTax(d.slice(0, 7)) : null;
+        if (m) {
+          a += m.amt;
+          if (m.est) est = true;
+          if (m.unknown) unknown = true;
+        }
+      }
+      return a;
+    };
+    // wave 8 (zv319 #2): a day saved with no sales tax and no rate to work it out: can't tell yet
+    const tax = p => {
+      const ds = typed(p.from, p.to, 'all');
+      if (ds.some(x => x.taxAsk)) unknown = true;
+      if (ds.some(x => x.taxEst)) est = true;
+      return r2(ds.reduce((a, x) => a + (+x.tax || 0), 0) + monthTax(p));
+    };
+    const pt = prev.due >= t ? tax(prev) : 0,
+      ct = tax(cur),
+      nx = pt > 0 ? prev : cur;
+    return {
+      f,
+      chosen: !!stFreq(),
+      total: r2(pt + ct),
+      amt: pt > 0 ? pt : ct,
+      due: nx.due,
+      name: nx.name,
+      est,
+      unknown,
+    };
+  }
+  // The rate question, where a sales tax figure can't be worked out (wave 8, council r125 B).
+  function rateAsk() {
+    const inp = h('input', {
+      type: 'number',
+      step: '0.01',
+      min: '0',
+      max: '20',
+      inputmode: 'decimal',
+      'aria-label': 'Your sales tax rate (%)',
+      placeholder: '6.25',
+      style: 'width:6rem',
+    });
+    return h(
+      'span',
+      { class: 'raterow' },
+      h('label', null, 'Your rate, state and local together (%) ', inp),
+      ' ',
+      h('button', { class: 'btn sm', type: 'button', onclick: () => saveRate(S().site, inp.value) }, 'Save'),
+    );
+  }
+  // Wave 8 (zv319 #1): "Add stock bought" opens Expenses with Inventory purchases picked, the one home for stock
+  // bought (Money, the Weekly summary and Tax year all count it from there).
+  function toStockExp() {
+    try {
+      sessionStorage.setItem('ss-exp-prefill', JSON.stringify({ cat: 'Inventory purchases', from: 'stock' }));
+    } catch (e) {}
+  }
+  // back, name: the month picked on the card. The set-aside is for every month still open, not just that one (zv313 #6).
+  function setAsideInto(tx, back, name) {
+    tx.replaceChildren(h('p', { class: 'small muted' }, 'Adding up the tax to set aside…'));
+    const ts = A.taxState ? A.taxState() : { wi: true, label: 'Wisconsin' },
+      state = ts.wi ? 'the Wisconsin Department of Revenue' : ts.picked ? ts.label + "'s tax department" : 'the state',
+      rate = storeTaxPct(S().site);
+    A.books
+      .taxDue()
+      .then(async d => {
+        // months typed on Tax year this year carry sales tax too (books.js keeps it once a year is added up)
+        const ty = +today().slice(0, 4);
+        if (ty !== d.y) await A.books.compute(ty, 'all').catch(() => null);
+        const st = salesTaxHeld(),
+          inc = r2(Math.max(0, d.set || 0)),
+          known = !d.noSales && !d.unsure;
+        const freq = h(
+          'select',
+          {
+            'aria-label': 'How often you file sales tax',
+            onchange: e => {
+              dutyA().salesTax = e.target.value;
+              A.save();
+              setAsideInto(tx, back, name);
+            },
+          },
+          st.chosen ? null : h('option', { value: '' }, 'Pick how often'),
+          FREQ.map(([k, l]) => h('option', { value: k, selected: st.chosen && st.f === k ? '' : null }, l)),
+        );
+        const whose = back ? ' (all months still open, not just ' + name + ')' : '';
+        tx.replaceChildren(
+          h(
+            'p',
+            null,
+            h(
+              'b',
+              null,
+              d.noSales
+                ? 'Set aside for tax: unknown until sales are in'
+                : d.unsure
+                  ? 'Set aside for tax: ' + A.books.SUPPLIERS.replace(/^C/, 'c')
+                  : st.unknown
+                    ? "Set aside for tax: can't tell yet: type your sales tax rate"
+                    : 'Set aside for tax' + whose + ': about ' + money(r2(st.total + inc)),
+            ),
+          ),
+          h(
+            'ul',
+            { class: 'small' },
+            st.unknown
+              ? h(
+                  'li',
+                  null,
+                  'Sales tax you collected (not yours, it goes to ' +
+                    state +
+                    "): can't tell yet. Some sales have no sales tax typed, and the app has no rate for " +
+                    (ts.picked ? ts.label : 'your state') +
+                    '. ',
+                  rateAsk(),
+                )
+              : h(
+                  'li',
+                  null,
+                  'Sales tax you collected (not yours, it goes to ' +
+                    state +
+                    '): ' +
+                    money(st.total) +
+                    (st.amt > 0
+                      ? ', ' + money(st.amt) + ' of it for ' + st.name + ' due ' + A.fmtDate(st.due)
+                      : st.chosen
+                        ? '. Next return for ' + st.name + ' due ' + A.fmtDate(st.due)
+                        : '') +
+                    '.' +
+                    (st.est ? " Days and months typed with no sales tax use your store's rate (estimate)." : ''),
+                ),
+            h(
+              'li',
+              null,
+              'Income tax for ' + d.y + ': ',
+              known
+                ? 'about ' +
+                    money(inc) +
+                    (d.paid ? ' (' + money(d.paid) + ' paid so far)' : '') +
+                    ', next payment due ' +
+                    A.fmtDate(d.date) +
+                    '. '
+                : d.unsure
+                  ? [
+                      A.books.SUPPLIERS + '. ',
+                      h('a', { href: '#/expenses', onclick: toStockExp }, 'Add stock bought ›'),
+                      ' Next payment due ' + A.fmtDate(d.date) + '. ',
+                    ]
+                  : 'unknown until sales are in. Next payment due ' + A.fmtDate(d.date) + '. ',
+              h('a', { href: '#/books' }, 'Tax year'),
+            ),
+          ),
+          d.noSales
+            ? h('a', { class: 'btn sm', href: '#/books', onclick: A.books.toMonths }, 'Add sales by month')
+            : '',
+          h(
+            'label',
+            { class: 'small' },
+            'You file sales tax ',
+            freq,
+            st.chosen ? '' : ' (until you pick, the dates are for every quarter)',
+          ),
+          // wave 8 (zv315 #5, zv318 #2): which state these taxes are for, and the rate used
+          h(
+            'p',
+            { class: 'small muted taxfor' },
+            'Taxes for ' +
+              (ts.wi || ts.picked ? ts.label : 'your state') +
+              (rate == null ? ', no sales tax rate yet' : ', sales tax ' + rate + '%') +
+              '. ',
+            h('a', { href: '#/bizinfo' }, 'Change the state'),
+          ),
+        );
+      })
+      .catch(() => tx.remove());
+  }
+  // Today, owner: the sales tax due date in Needs you once it is 10 days away or less.
+  if (window.SSAreas && SSAreas.needs)
+    SSAreas.needs.push(() => {
+      if (!isOwner()) return [];
+      const st = salesTaxHeld();
+      if (!(st.amt > 0) || st.due > addDays(today(), 10)) return [];
+      return [
+        {
+          t: 'Sales tax: send about ' + money(st.amt) + ' to the state by ' + A.fmtDate(st.due) + ' (not your money)',
+          href: '#/duties',
+          area: 'money',
+        },
+      ];
+    });
+
+  // ---------- Today's sales ----------
+  const FIELDS = [
+    ['total', 'Total taken in ($)', 'Everything customers paid that day, sales tax included. Leave tips out.'],
+    // Wave 8 (zv315, zv321; council F): one rule, said in the labels: cash and card include tips.
+    ['cash', 'Cash taken in, tips included ($)', ''],
+    ['card', 'Card taken in, tips included ($)', ''],
+    ['refunds', 'Refunds ($)', 'Money given back that day.'],
+    ['tax', 'Sales tax in the total ($)', 'Optional. Your register report shows it.'],
+    // Wave 7 (zv310 #2): tips go to staff. They are not sales: not for the books, no sales tax on them.
+    ['tips', 'Tips (passed to staff) ($)', 'Optional. Not sales: kept out of "for the books" and the tax.'],
+  ];
+  // Kept when a day is saved again on the form: the other register's returns, and that its total has them out already.
+  const KEEP = ['returned', 'netIn'];
+  const isNetDay = e => !!e && (e.netIn || e.returned != null);
+  function form(d) {
+    const e = daysOf(S().site)[d],
+      rung = rungOf(S().site)[d];
+    const inp = (k, label, help) =>
+      h(
+        'label',
+        { class: 'f' },
+        label,
+        h('input', {
+          type: 'number',
+          name: k,
+          step: '0.01',
+          min: '0',
+          inputmode: 'decimal',
+          // an estimated sales tax is worked out again from the total, so it is shown as the suggestion, not typed
+          value: e && e[k] != null && !(k === 'tax' && e.taxEst) ? String(e[k]) : '',
+        }),
+        help ? h('span', { class: 'small muted' }, help) : null,
+      );
+    // Wave 8 (zv319 #2; council r125 A): sales tax left empty is shown as an estimate at the store's rate, labelled,
+    // and saved that way unless the owner types their own or ticks "No sales tax on these". With no rate known
+    // (outside Wisconsin), it says "can't tell yet" and Money asks for the rate.
+    const taxSay = h('p', { class: 'small taxest', 'aria-live': 'polite' }),
+      noTax = h('input', { type: 'checkbox', name: 'noTax', checked: e && e.noTax ? '' : null });
+    const taxBox = h(
+      'div',
+      null,
+      taxSay,
+      h('label', { class: 'small' }, noTax, ' No sales tax on these (like food or services your state does not tax)'),
+    );
+    const taxUpd = () => {
+      const tb = f.querySelector('input[name=tax]'),
+        x = {
+          total: +f.querySelector('input[name=total]').value || 0,
+          refunds: +f.querySelector('input[name=refunds]').value || 0,
+        },
+        pct = storeTaxPct(S().site),
+        g = taxGuess(x, pct),
+        ts = A.taxState ? A.taxState() : { wi: true, label: 'Wisconsin' };
+      tb.placeholder = g ? g.toFixed(2) : '';
+      taxSay.textContent = noTax.checked
+        ? 'No sales tax taken out: all of it counts as sales.'
+        : tb.value !== '' || !(x.total > 0)
+          ? ''
+          : g != null
+            ? 'About ' +
+              money(g) +
+              ' of it is sales tax (estimate at ' +
+              pct +
+              '%, ' +
+              (ts.wi || ts.picked ? ts.label : 'your state') +
+              '). Saved that way unless you type your own.'
+            : "Sales tax: can't tell yet. Type it from your register report, or tick No sales tax. Money asks for your rate.";
+    };
+    const f = h(
+      'form',
+      {
+        class: 'card',
+        onsubmit: ev => {
+          ev.preventDefault();
+          const fd = new FormData(f),
+            day = String(fd.get('d') || '');
+          if (!/^\d{4}-\d\d-\d\d$/.test(day)) return toast('Pick the day first.');
+          if (day > today()) return toast('That day has not happened yet.');
+          const x = {};
+          for (const [k] of FIELDS) {
+            const v = String(fd.get(k) || '').trim();
+            if (v !== '') x[k] = r2(+v);
+          }
+          if (x.total == null || !(x.total >= 0)) return toast('Type the total taken in.');
+          if (fd.get('noTax')) {
+            delete x.tax;
+            x.noTax = true;
+          } else if (x.tax == null) {
+            const g = taxGuess(x, storeTaxPct(S().site));
+            if (g == null) x.taxAsk = true;
+            else {
+              x.tax = g;
+              x.taxEst = true;
+            }
+          }
+          x.at = new Date().toISOString();
+          const was = daysOf(S().site)[day];
+          // zv313 #2: a day from Square's Net Sales already has its returns out. Typing them in Refunds takes them off twice.
+          if (
+            x.refunds &&
+            isNetDay(was) &&
+            !confirm(
+              'Refunds are already out of this day: it came from Net Sales' +
+                (was.returned ? ', with ' + money(was.returned) + ' in returns' : '') +
+                '. Take ' +
+                money(x.refunds) +
+                ' off again? Only if these are other refunds.',
+            )
+          )
+            return toast('Not saved. Clear Refunds, then Save.');
+          if (was) KEEP.forEach(k => was[k] != null && (x[k] = was[k]));
+          box(S().site).days[day] = x;
+          A.save();
+          // zv313 #4: card and cash from the register have tips in them; the total doesn't. Wave 8 (zv321): cash and
+          // card that add up to the total without tips are fine too: say back how it was read. The total never changes.
+          const both = x.cash != null && x.card != null,
+            cc = both ? r2(x.cash + x.card) : 0,
+            apart = both && x.tips && Math.abs(cc - x.total) <= 0.01,
+            off = both && !apart && Math.abs(cc - x.total - (x.tips || 0)) > 0.01;
+          toast(
+            (was ? 'Changed. ' : 'Saved. ') +
+              money(net(x)) +
+              ' for the books on ' +
+              A.fmtDate(day) +
+              '.' +
+              (x.taxEst
+                ? ' About ' + money(x.tax) + ' sales tax taken out (estimate). Change it if you know it.'
+                : '') +
+              (x.taxAsk ? " Sales tax: can't tell yet. Type your rate on Money." : '') +
+              (apart
+                ? ' Cash and card add up to the total, ' +
+                  money(cc) +
+                  ', so the ' +
+                  money(x.tips) +
+                  ' in tips is on top of them.'
+                : off
+                  ? ' Cash and card add up to ' +
+                    money(cc) +
+                    (x.tips ? '. With the tips in them they would be ' : ', not the total ') +
+                    money(r2(x.total + (x.tips || 0))) +
+                    '. Check the numbers.'
+                  : ''),
+          );
+          location.hash = '#/sales';
+          A.route();
+        },
+      },
+      h('h2', null, e ? 'Change ' + A.fmtDate(d) : 'Sales for one day'),
+      rung
+        ? h(
+            'p',
+            { class: 'msg' },
+            'This app rang up ' + money(rung.total) + ' on ' + A.fmtDate(d) + '. ',
+            e
+              ? 'The total typed here is used instead. Take this day out to go back to the receipts.'
+              : 'It counts already. Type a total only to replace it, like when another register was used too. ',
+            e ? null : h('a', { href: '#/receipts/' + d }, 'See the receipts'),
+          )
+        : null,
+      h(
+        'label',
+        { class: 'f' },
+        'Day',
+        h('input', {
+          type: 'date',
+          name: 'd',
+          value: d,
+          max: today(),
+          onchange: ev => {
+            location.hash = '#/sales/' + ev.target.value;
+          },
+        }),
+      ),
+      FIELDS.map(([k, l, hp]) => (k === 'tax' ? [inp(k, l, hp), taxBox] : inp(k, l, hp))),
+      isNetDay(e)
+        ? h(
+            'p',
+            { class: 'msg warn netret' },
+            'This day came from Net Sales: ' +
+              (e.returned ? money(e.returned) + ' in returns are' : 'returns are') +
+              ' already out of the total. Leave Refunds empty unless there were other refunds.',
+          )
+        : null,
+      h(
+        'p',
+        { class: 'small muted' },
+        'For the books = total - refunds - sales tax. Tips are not in it. One line per day: saving the same day again changes it.',
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        h('button', { class: 'btn', type: 'submit' }, e ? 'Save changes' : 'Save'),
+        e
+          ? h(
+              'button',
+              {
+                class: 'btn ghost',
+                type: 'button',
+                onclick: () => {
+                  const site = S().site,
+                    old = daysOf(site)[d];
+                  delete box(site).days[d];
+                  A.save();
+                  location.hash = '#/sales';
+                  A.route();
+                  A.undoToast(A.fmtDate(d) + ' taken out.', () => {
+                    box(site).days[d] = old;
+                    A.save();
+                    A.route();
+                  });
+                },
+              },
+              'Take this day out',
+            )
+          : null,
+      ),
+    );
+    f.addEventListener('input', taxUpd);
+    taxUpd();
+    return f;
+  }
+  function list() {
+    const all = typed('0000', '9999', S().site),
+      t = today(),
+      rung = all.some(x => x.rung),
+      mo = typed(t.slice(0, 8) + '01', addDays(t, 1), S().site);
+    if (!all.length)
+      return h(
+        'div',
+        { class: 'card' },
+        h('h2', null, 'Days typed so far'),
+        h('p', { class: 'muted' }, 'None yet. Type today above, or bring in earlier days below.'),
+      );
+    const name = new Date(t + 'T12:00:00').toLocaleDateString('en-US', { month: 'long' }),
+      tipsOn = all.some(x => x.tips),
+      ret = r2(mo.reduce((a, x) => a + (+x.refunds || 0) + (+x.returned || 0), 0)),
+      tips = r2(mo.reduce((a, x) => a + (+x.tips || 0), 0));
+    return h(
+      'div',
+      { class: 'card' },
+      h('h2', null, rung ? 'Days so far' : 'Days typed so far'),
+      h(
+        'p',
+        null,
+        name + ' so far: ',
+        h('b', null, money(sum(mo))),
+        ' for the books, from ' + plural(mo.length, 'day') + '.',
+        // zv313 #3: returns are a number the owner watches, even when the other register already took them out
+        ret ? ' Refunds and returns: ' + money(ret) + ' (already taken off).' : '',
+        tips ? ' Tips passed to staff: ' + money(tips) + ' (not sales).' : '',
+      ),
+      h(
+        'div',
+        { class: 'tablewrap' },
+        h(
+          'table',
+          { class: 't' },
+          h(
+            'thead',
+            null,
+            h(
+              'tr',
+              null,
+              ['Day', 'Total', 'Refunds', 'Sales tax']
+                .concat(tipsOn ? ['Tips'] : [], ['For the books'])
+                .map(x => h('th', null, x)),
+            ),
+          ),
+          h(
+            'tbody',
+            null,
+            all
+              .slice(-40)
+              .reverse()
+              .map(x =>
+                h(
+                  'tr',
+                  null,
+                  h(
+                    'td',
+                    null,
+                    h('a', { href: (x.rung ? '#/receipts/' : '#/sales/') + x.d }, A.fmtDate(x.d)),
+                    x.rung ? h('span', { class: 'small muted' }, ' rung up here') : null,
+                  ),
+                  h('td', null, money(x.total)),
+                  h(
+                    'td',
+                    null,
+                    x.refunds || x.returned ? money(r2((+x.refunds || 0) + (+x.returned || 0))) : '—',
+                    x.returned ? h('span', { class: 'small muted' }, ' already out') : null,
+                  ),
+                  h('td', null, x.tax ? money(x.tax) : '—'),
+                  tipsOn ? h('td', null, x.tips ? money(x.tips) : '—') : null,
+                  h('td', null, h('b', null, money(x.net))),
+                ),
+              ),
+          ),
+        ),
+      ),
+      all.length > 40 ? h('p', { class: 'small muted' }, 'The last 40 days. Tax year has every month.') : null,
+    );
+  }
+
+  // ---------- import: paste or a .csv from another register ----------
+  function rowsOf(text) {
+    const lines = String(text || '')
+      .replace(/\r/g, '')
+      .split('\n')
+      .filter(l => l.trim());
+    if (!lines.length) return [];
+    const f = lines[0],
+      cnt = c => f.split(c).length - 1,
+      sep = cnt('\t') ? '\t' : cnt(';') > cnt(',') ? ';' : ',';
+    return lines.map(l => {
+      const out = [];
+      let cur = '',
+        q = false;
+      for (let i = 0; i < l.length; i++) {
+        const c = l[i];
+        if (q) {
+          if (c === '"' && l[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else if (c === '"') q = false;
+          else cur += c;
+        } else if (c === '"') q = true;
+        else if (c === sep) {
+          out.push(cur.trim());
+          cur = '';
+        } else cur += c;
+      }
+      out.push(cur.trim());
+      return out;
+    });
+  }
+  function dateOf(s) {
+    s = String(s || '').trim();
+    let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})\b/);
+    if (m) return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');
+    if (/[a-z]{3}/i.test(s) && /\d{4}/.test(s)) {
+      const d = new Date(s);
+      if (!isNaN(d)) return isoDay(d);
+    }
+    return null;
+  }
+  function amt(s) {
+    s = String(s == null ? '' : s).trim();
+    if (!s) return null;
+    const neg = /^\(.*\)$/.test(s) || /^-/.test(s),
+      n = parseFloat(s.replace(/[^\d.]/g, ''));
+    return isNaN(n) ? null : r2(neg ? -n : n);
+  }
+  // Which column is which: by the header names, or date, total, cash, card, refunds, tax in that order.
+  function parse(text) {
+    const rows = rowsOf(text);
+    const out = { days: {}, bad: 0, twice: 0, used: '' };
+    if (!rows.length) return out;
+    let c,
+      body = rows;
+    if (dateOf(rows[0][0])) c = { d: 0, total: 1, cash: 2, card: 3, refunds: 4, tax: 5, gross: -1, netc: -1, tips: -1 };
+    else {
+      const hd = rows[0].map(x =>
+          x
+            .toLowerCase()
+            .replace(/[^a-z ]/g, '')
+            .trim(),
+        ),
+        f = re => hd.findIndex(x => re.test(x));
+      c = {
+        d: f(/^(date|day|business date|sales date|business day)$/),
+        total: f(/^(total|total collected|net total|total sales|amount|amount collected|grand total|total taken in)$/),
+        gross: f(/^(gross sales|gross|sales)$/),
+        netc: f(/^net sales$/),
+        cash: f(/^cash( sales| payments)?$/),
+        card: f(/^(card|cards|card sales|card payments|credit card|credit cards|credit)$/),
+        refunds: f(/^(refunds?|returns?)$/),
+        tax: f(/^(sales tax|tax|taxes|tax collected|sales tax collected)$/),
+        tips: f(/^(tips?|tip amount|tips collected|gratuity|gratuities)$/),
+      };
+      if (c.d < 0) c.d = f(/date|day/);
+      body = rows.slice(1);
+      // Square's "Total Collected" / "Net Total" already has refunds out: never take them off twice.
+      // A "Net Sales" column wins over any total: it is the number Square calls sales.
+      if (c.netc >= 0) c.total = c.gross = -1;
+      else if (c.total >= 0 && /^(total collected|net total|amount collected)$/.test(hd[c.total])) c.isNet = true;
+      const nm = i => '"' + rows[0][i] + '"';
+      out.used =
+        c.netc >= 0
+          ? 'Sales from ' + nm(c.netc) + ' (refunds are already out of it).'
+          : c.total >= 0
+            ? 'Total from ' + nm(c.total) + (c.isNet ? ' (refunds are already out of it).' : '.')
+            : c.gross >= 0
+              ? 'Sales from ' + nm(c.gross) + (c.tax >= 0 ? ' plus tax from ' + nm(c.tax) : '') + '.'
+              : '';
+    }
+    const at = (r, i) => (i >= 0 && i < r.length ? amt(r[i]) : null);
+    body.forEach(r => {
+      const d = c.d >= 0 ? dateOf(r[c.d]) : null,
+        tax = at(r, c.tax);
+      let total = at(r, c.total),
+        refunds = c.isNet ? null : at(r, c.refunds),
+        // zv303 #3: Square's Returns column, already taken out of its Net Sales or Total Collected. Kept for the
+        // accountant (Tax summary), never taken off again.
+        returned = c.isNet ? at(r, c.refunds) : null;
+      if (total == null && at(r, c.gross) != null) total = r2(at(r, c.gross) + (tax || 0));
+      if (total == null && at(r, c.netc) != null) {
+        total = r2(at(r, c.netc) + (tax || 0));
+        returned = at(r, c.refunds);
+        refunds = null;
+      }
+      // Wave 7 (zv313 #4, zv310 #2): tips are staff money, not sales. Square's Total Collected has them in it, so
+      // they come out of that total; they are kept as their own number (cash and card still have them in).
+      const tips = at(r, c.tips);
+      if (tips && c.isNet && total != null) total = r2(total - Math.abs(tips));
+      if (!d || total == null || total < 0) {
+        if (/\d/.test(r.join(''))) out.bad++;
+        return;
+      }
+      if (out.days[d]) out.twice++;
+      const x = { total };
+      if (at(r, c.cash) != null) x.cash = at(r, c.cash);
+      if (at(r, c.card) != null) x.card = at(r, c.card);
+      if (refunds) x.refunds = Math.abs(refunds);
+      if (returned) x.returned = Math.abs(returned);
+      // zv313 #2: refunds are already out of this total (Net Sales, Total Collected): typing them again is warned about
+      if (c.isNet || c.netc >= 0) x.netIn = true;
+      if (tips) x.tips = Math.abs(tips);
+      if (tax) x.tax = tax;
+      out.days[d] = x;
+      if (at(r, c.netc) != null) (out.netSales = out.netSales || {})[d] = at(r, c.netc);
+    });
+    // zv288 #2: a total with no sales tax anywhere may still have tax in it (a "Sales" or "Net Sales" column does not)
+    const ds = Object.values(out.days);
+    out.askTax = !!ds.length && !ds.some(x => x.tax) && c.netc < 0 && !(c.total < 0 && c.gross >= 0);
+    return out;
+  }
+  // The store's sales tax rate: the one set for Ring up a sale, else the one on "Can I pay my bills?" (also typed in
+  // Quick start and on Money), else the one for special orders, else Wisconsin's 5.5% for a Wisconsin store.
+  // Wave 8 (council r125 B): outside Wisconsin with no rate typed, null ("can't tell yet"), never Wisconsin's.
+  function storeTaxPct(site) {
+    const r = ((((S().register || {}).sites || {})[site] || {}).set || {}).tax,
+      c = ((S().cashflow || {})[site] || {}).taxPct,
+      o = A.peopleData ? ((A.peopleData() || {}).margin || {}).taxPct : null,
+      num = x => x != null && x !== '' && isFinite(+x);
+    return num(r) ? +r : num(c) ? +c : num(o) ? +o : !A.taxState || A.taxState().wi ? 5.5 : null;
+  }
+  // A day's sales tax at the store's rate, when the box was left empty (null: no rate to work it out).
+  const taxGuess = (x, pct) => (pct == null ? null : r2((((x.total || 0) - (x.refunds || 0)) * pct) / (100 + pct)));
+  // Wave 8 (zv319 #2): days saved with no sales tax and no rate get it worked out once a rate is typed.
+  function fillAsked(site, pct) {
+    Object.values(daysOf(site)).forEach(x => {
+      if (!x.taxAsk) return;
+      delete x.taxAsk;
+      x.tax = taxGuess(x, pct);
+      x.taxEst = true;
+    });
+  }
+  function saveRate(site, v) {
+    const n = +v;
+    if (v === '' || !(n >= 0 && n <= 20)) return toast('Type the rate as a percent, like 6.25');
+    box(site).taxPct = n;
+    fillAsked(site, n);
+    A.save();
+    toast('Saved. Sales tax ' + n + '%.');
+    A.route();
+  }
+  // Takes the sales tax out of each day's total at the store's rate (the answer is kept per store: box(site).importTax).
+  function taxOut(p, pct) {
+    Object.values(p.days).forEach(x => {
+      if (!x.tax) x.tax = r2((((x.total || 0) - (x.refunds || 0)) * pct) / (100 + pct));
+    });
+    return p;
+  }
+  function importCard(open) {
+    const ta = h('textarea', {
+      rows: '6',
+      'aria-label': 'Paste the days here',
+      placeholder: 'Date, Total\n2026-12-01, 412.50\n2026-12-02, 388.00',
+    });
+    const fi = h('input', {
+      type: 'file',
+      accept: '.csv,.txt,text/csv,text/plain',
+      'aria-label': 'Sales by day file (.csv)',
+    });
+    const pv = h('div', { class: 'importpv', role: 'status' });
+    let ready = null,
+      turn = 0,
+      wait = null;
+    // One preview, however many input events a paste fires: wait a moment, and drop any older check still running.
+    const check = () => {
+      clearTimeout(wait);
+      wait = setTimeout(show, 150);
+    };
+    const show = async () => {
+      const me = ++turn;
+      ready = null;
+      pv.replaceChildren();
+      const p = parse(ta.value),
+        ds = Object.keys(p.days).sort(),
+        site = S().site,
+        ask = (box(site).importTax = box(site).importTax || {}),
+        pct = ask.pct != null ? +ask.pct : storeTaxPct(site);
+      if (!ta.value.trim()) return;
+      // zv303 #6: days across the top (Square's Sales summary turned around) gets a line on which report to export
+      const across = ta.value.split('\n').some(l => (l.match(/\d{1,4}[/-]\d{1,2}[/-]\d{1,4}/g) || []).length > 1);
+      const sqHelp = across || (A.registerKind && A.registerKind() === 'square');
+      if (!ds.length)
+        return pv.replaceChildren(
+          h(
+            'p',
+            { class: 'msg err' },
+            'No days found. Each line needs a date (like 2026-12-01 or 12/1/2026) and a total.' +
+              (across ? ' This looks like the days go across the top. Each day needs its own line.' : ''),
+          ),
+          sqHelp
+            ? h(
+                'p',
+                { class: 'small' },
+                'From Square: 1. Open Reports, then Sales summary. 2. Pick your dates. 3. Set it to show each day on its own line (by day). 4. Export it, then paste it here.',
+              )
+            : '',
+        );
+      const sh = await shopDays(ds[0], addDays(ds[ds.length - 1], 1)),
+        have = daysOf(S().site);
+      if (me !== turn) return;
+      const paid = r2(ds.filter(d => !sh.days.has(d)).reduce((a, d) => a + net(p.days[d]), 0));
+      if (p.askTax && ask.inc && pct != null) taxOut(p, pct);
+      else if (p.askTax && ask.inc) Object.values(p.days).forEach(x => !x.tax && (x.taxAsk = true));
+      const keep = ds.filter(d => !sh.days.has(d)),
+        again = keep.filter(d => have[d]),
+        skipped = ds.length - keep.length,
+        total = r2(keep.reduce((a, d) => a + net(p.days[d]), 0));
+      // Asked once per store, then remembered (and can be changed here): do these totals have sales tax in them?
+      const pick = inc => () => {
+        ask.inc = inc;
+        A.save();
+        show();
+      };
+      const rateBox = h('input', {
+        type: 'number',
+        step: '0.1',
+        min: '0',
+        max: '20',
+        value: pct == null ? '' : String(pct),
+        'aria-label': 'Sales tax rate (%)',
+        style: 'width:5rem',
+        onchange: e => {
+          const n = +e.target.value;
+          if (!(n >= 0 && n <= 20)) return toast('Type the rate as a percent, like 5.5');
+          ask.pct = n;
+          A.save();
+          show();
+        },
+      });
+      const taxAsk = p.askTax
+        ? h(
+            'div',
+            { class: 'taxask' },
+            h('p', { class: 'small' }, h('b', null, 'Do these totals include sales tax?'), ' There is no tax column.'),
+            h(
+              'div',
+              { class: 'row' },
+              h(
+                'button',
+                { type: 'button', class: 'btn sm' + (ask.inc === true ? '' : ' ghost'), onclick: pick(true) },
+                'Yes, take it out',
+              ),
+              h(
+                'button',
+                { type: 'button', class: 'btn sm' + (ask.inc === false ? '' : ' ghost'), onclick: pick(false) },
+                'No, sales only',
+              ),
+            ),
+            ask.inc && pct == null
+              ? h(
+                  'p',
+                  { class: 'small' },
+                  h('label', null, 'Rate (%) ', rateBox),
+                  ' Type your sales tax rate to take it out.',
+                )
+              : ask.inc
+                ? h(
+                    'p',
+                    { class: 'small' },
+                    h('label', null, 'Rate (%) ', rateBox),
+                    ' ' +
+                      money(paid) +
+                      ' ÷ ' +
+                      String(Math.round((1 + pct / 100) * 10000) / 10000) +
+                      ' = ' +
+                      money(total) +
+                      ' for the books, and ' +
+                      money(r2(paid - total)) +
+                      " sales tax (the state's money).",
+                  )
+                : ask.inc === false
+                  ? h('p', { class: 'small muted' }, 'The totals count as sales, with no tax taken out.')
+                  : null,
+          )
+        : null;
+      const clean = !again.length && !skipped && !p.twice;
+      const sq =
+        p.netSales && keep.every(d => p.netSales[d] != null) ? r2(keep.reduce((a, d) => a + p.netSales[d], 0)) : null;
+      ready = { p, keep, again };
+      pv.replaceChildren(
+        ...[
+          h(
+            'p',
+            { class: 'msg' },
+            h(
+              'b',
+              null,
+              plural(keep.length, 'day') +
+                ', ' +
+                money(total) +
+                ' for the books' +
+                (clean ? ', nothing doubled.' : '.'),
+            ),
+            ' ' + A.fmtDate(ds[0]) + (ds.length > 1 ? ' to ' + A.fmtDate(ds[ds.length - 1]) : '') + '.',
+          ),
+          p.used ? h('p', { class: 'small muted' }, p.used) : null,
+          taxAsk,
+          sq != null && keep.length
+            ? h(
+                'p',
+                { class: 'small' },
+                (sq === total ? '✓ Matches' : 'Compare with') + " Square's Net Sales: " + money(sq) + '.',
+              )
+            : null,
+          again.length
+            ? h(
+                'p',
+                { class: 'small' },
+                plural(again.length, 'day') +
+                  ' already in. Saving asks before it replaces them. Cash, card or tips the file has no column for are kept.',
+              )
+            : null,
+          skipped
+            ? h(
+                'p',
+                { class: 'small' },
+                plural(skipped, 'day') + ' Shopify already has are left out, so nothing counts twice.',
+              )
+            : null,
+          p.twice
+            ? h('p', { class: 'small' }, plural(p.twice, 'date') + ' came twice in the paste: the last line is used.')
+            : null,
+          p.bad
+            ? h('p', { class: 'small muted' }, plural(p.bad, 'line') + ' had no date or total and are skipped.')
+            : null,
+          keep.length && !(p.askTax && ask.inc == null)
+            ? h('button', { class: 'btn', type: 'button', onclick: save }, 'Save ' + plural(keep.length, 'day'))
+            : null,
+        ].filter(Boolean),
+      );
+    };
+    function save() {
+      if (!ready) return;
+      let { keep } = ready;
+      const { p, again } = ready;
+      if (
+        again.length &&
+        !confirm(plural(again.length, 'day') + ' already in will be replaced with the new numbers. Replace them?')
+      )
+        keep = keep.filter(d => !again.includes(d));
+      if (!keep.length) return toast('Nothing saved.');
+      const b = box(S().site),
+        at = new Date().toISOString();
+      // zv313 #5: a shorter file (no cash or card columns) keeps the split already typed for that day
+      keep.forEach(d => {
+        const old = b.days[d] || {},
+          was = {};
+        ['cash', 'card', 'tips'].forEach(k => p.days[d][k] == null && old[k] != null && (was[k] = old[k]));
+        // still from Net Sales, with no Returns column this time: the returns known from before stay shown
+        if (p.days[d].netIn && p.days[d].returned == null && old.returned != null) was.returned = old.returned;
+        b.days[d] = Object.assign(was, p.days[d], { at, via: 'import' });
+      });
+      A.save();
+      toast(plural(keep.length, 'day') + ' saved.');
+      location.hash = '#/sales';
+      A.route();
+    }
+    ta.addEventListener('input', check);
+    fi.addEventListener('change', async () => {
+      const f = fi.files[0];
+      if (!f) return;
+      ta.value = await f.text();
+      show();
+    });
+    return h(
+      'details',
+      { class: 'card', open: open ? '' : null, id: 'salesimport' },
+      h('summary', null, h('b', null, 'Bring in days from another register')),
+      h(
+        'ol',
+        { class: 'small' },
+        h('li', null, 'In Square, Clover, Lightspeed or your spreadsheet, export sales by day (.csv).'),
+        h('li', null, 'Pick the file, or copy the rows and paste them below.'),
+        h('li', null, 'Check the line that says how many days and dollars, then Save.'),
+      ),
+      h(
+        'p',
+        { class: 'small muted' },
+        'Each line needs a date and a total. Cash, card, refunds and sales tax are used when there is a column for them.',
+      ),
+      h('label', { class: 'f' }, 'Pick the file', fi),
+      h('label', { class: 'f' }, 'Or paste the rows', ta),
+      pv,
+    );
+  }
+
+  function view(v) {
+    v.append(
+      head(
+        // with more than one store, say which one these sales are for (they count for this store only)
+        'Store manager and owner' + (A.D.SITES.length > 1 ? ' · ' + A.site().name : ''),
+        "Today's sales",
+        'What the register took in, one line a day. Money, Tax year and the weekly summary add it up.',
+      ),
+    );
+    if (!isMgr()) return v.append(A.needLevel('manager', "Today's sales"));
+    const p = A.param() || '',
+      d = /^\d{4}-\d\d-\d\d$/.test(p) && p <= today() ? p : today();
+    const note = h('div');
+    if (ringsHere())
+      note.append(
+        h(
+          'p',
+          { class: 'msg' },
+          'Sales rung up in this app are already counted, so there is nothing to type for those days. ',
+          h('a', { href: '#/receipts' }, 'Sales and returns'),
+        ),
+      );
+    v.append(note, form(d), list(), importCard(p === 'import'));
+    shopOn().then(on => {
+      if (on)
+        note.append(
+          h(
+            'p',
+            { class: 'msg' },
+            'Shopify is connected: the days it has come from Shopify and never count twice. Type a day here only if Shopify missed it, like a second register or a day before you connected.',
+          ),
+        );
+    });
+    if (p === 'import')
+      setTimeout(() => (document.getElementById('salesimport') || { scrollIntoView() {} }).scrollIntoView(), 0);
+  }
+
+  // Wave 7 (zv308 F3): months typed as a whole on Tax year are sales too. A line for them, or null.
+  async function monthsTyped(y) {
+    if (!A.books || !A.books.compute || !A.books.isOwner || !A.books.isOwner()) return null;
+    try {
+      const ms = (await A.books.compute(y, 'all')).months.filter(m => m.typed != null && !m.days);
+      if (!ms.length) return null;
+      const tx = r2(ms.reduce((a, m) => a + (m.tax ? m.tax.amt : 0), 0));
+      return h(
+        'p',
+        null,
+        'Typed as month totals on Tax year for ' +
+          y +
+          ': ' +
+          money(r2(ms.reduce((a, m) => a + m.typed, 0))) +
+          ' (' +
+          plural(ms.length, 'month') +
+          '), sales tax ' +
+          money(tx) +
+          (ms.some(m => m.tax && m.tax.est) ? ' (some at your store rate)' : '') +
+          '. ',
+        h('a', { href: '#/books', onclick: A.books.toMonths }, 'Tax year'),
+      );
+    } catch (e) {
+      return null;
+    }
+  }
+  // ---------- Tax summary: what the typed days add up to for the year ----------
+  function yearCard(y) {
+    const c = h('div', { class: 'card' }, h('h2', null, 'Sales'));
+    const list = typed(y + '-01-01', y + 1 + '-01-01', 'all'),
+      add = k => r2(list.reduce((a, x) => a + (+x[k] || 0), 0));
+    if (list.length) {
+      c.append(
+        h(
+          'p',
+          null,
+          (list.some(x => x.rung) ? 'Rung up here, typed or brought in for ' : 'Typed or brought in for ') +
+            y +
+            ': ' +
+            money(sum(list)) +
+            ' for the books (' +
+            plural(list.length, 'day') +
+            '), sales tax collected ' +
+            money(add('tax')) +
+            ', refunds ' +
+            money(r2(add('refunds') + add('returned'))) +
+            (add('returned') ? ' (' + money(add('returned')) + ' already taken out by the other register)' : '') +
+            (add('tips') ? ', tips passed to staff ' + money(add('tips')) + ' (not sales)' : '') +
+            '. ',
+          h('a', { href: '#/sales' }, "Today's sales"),
+        ),
+      );
+      monthsTyped(y).then(p => p && c.append(p));
+      return c;
+    }
+    c.append(h('p', { class: 'small muted' }, 'Checking where sales come from…'));
+    Promise.all([shopOn(), monthsTyped(y)]).then(([on, p]) => {
+      // wave 7: month totals typed on Tax year count as sales; with no Shopify, still offer typing day by day
+      const offer = () =>
+        h(
+          'div',
+          { class: 'row' },
+          h('a', { class: 'btn sm', href: '#/sales' }, 'Type your sales instead'),
+          A.usesShopify && !A.usesShopify()
+            ? ''
+            : h('a', { class: 'btn sm ghost', href: '#/shopify' }, 'Connect Shopify'),
+        );
+      if (p) {
+        c.lastChild.replaceWith(p);
+        if (!on) c.append(offer());
+        return;
+      }
+      if (on) return c.remove();
+      c.lastChild.remove();
+      c.append(h('p', null, 'No sales are in the app for ' + y + ' yet.'), offer());
+    });
+    return c;
+  }
+
+  A.register({
+    id: 'daysales',
+    name: "Today's sales",
+    what: 'Type each day\'s sales, or bring them in from another register, so Money, Tax year and "Can I pay my bills?" work without Shopify.',
+    tiers: ['manager', 'owner'],
+    views: { sales: { t: "Today's sales", ic: '💵', render: view, min: 'manager' } },
+  });
+  Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => {
+    if (t.modules && !t.modules.includes('daysales')) t.modules.push('daysales');
+  });
+  A.afterAll(() => {
+    if (A.addScreenTips)
+      A.addScreenTips({
+        sales:
+          'Pick the day, type the total, then cash, card, refunds and sales tax if you have them. Save. Many days at once? Bring them in from another register below.',
+      });
+    const B = window.SSBasicsData;
+    if (B) B.learnAt = Object.assign(B.learnAt || {}, { sales: ['cash'] });
+  });
+  A.daySales = {
+    typed,
+    net,
+    mix,
+    weekly,
+    recent,
+    demoShop,
+    shopOn,
+    shopDays,
+    thisMonth,
+    yearCard,
+    parse,
+    salesTaxHeld,
+    storeTaxPct,
+  };
+})();

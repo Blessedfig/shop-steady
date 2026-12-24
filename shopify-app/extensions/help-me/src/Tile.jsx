@@ -4,5 +4,5 @@ import { render } from 'preact';
 
 export default async () => { render(<Tile />, document.body); };
 function Tile() {
-  return <s-tile heading="Help me" subheading="Say what you need: gift card, return, look up…" onClick={() => shopify.action.presentModal()} />;
+  return <s-tile heading="Help me" subheading="Say what you need: gift card, return, look up…" onClick={() => { try { shopify.action.presentModal(); } catch (e) { shopify.toast.show("Couldn't open: " + ((e && e.message) || e)); } }} />;
 }

@@ -92,6 +92,7 @@
   schedule: {ch:'shift', ic:'📅', t:'A steady schedule: same shifts, posted early', min:3, who:'manager',
     now:'People who know their shifts ahead plan their lives around the store instead of around your texts. In one big test, steadier schedules sold more.',
     tip:'Keep each person\'s shifts the same week to week where you can, and post the week early. Use open shifts for the gaps instead of a group text.',
+    tipStaff:'Your shifts show here. No shifts? Ask the owner or a manager.', // wave 3 (zv275): staff got the manager tip
     short:['Staff see their own shifts on their phones the moment you add them. The more the week looks like last week, the fewer swaps, no-shows and "I didn\'t know" you get.',
       'An open shift is one anyone can pick up. Post it once here, and it\'s on everyone\'s phone.'],
     steps:['Start from last week: keep the shifts that worked.',
@@ -174,9 +175,9 @@
       {at:'now', title:'Cold open', art:'sitcom-reviews-1',
         feel:{walt:'indignant: car keys held up in one hand, coat half on', june:'calm: tablet held out toward Walt, small patient smile'},
         say:[['walt','Somebody gave us one star. I\'m driving over there.', 28], ['june','Or answer it nicely, and ask happy people for reviews too.', 72]],
-        numbers:{head:'A star is worth real money to an independent.', unit:'%',
-          rows:[['good','Extra revenue per Yelp star, independent restaurants (high end)',9]],
-          note:'5% to 9% per star; chains were unaffected. Luca 2016, Seattle restaurants.',
+        numbers:{head:'A star is worth real money to an independent.', unit:'%', big:'+5% to 9%',
+          rows:[['good','more sales for each extra Yelp star, at independent restaurants',9]],
+          note:'Chains saw no change: people already know what they\'ll get. Luca 2016, Seattle restaurants.',
           src:[['HBS Working Knowledge: The Yelp factor','https://www.library.hbs.edu/working-knowledge/the-yelp-factor-are-consumer-reviews-good-for-business']]},
         learn:'June\'s rule: answer every review calmly and ask happy customers for one, because stars count most for independents.', step:4}]},
     'lesson:pivot': {ep:'The Puzzle Wall', trope:'Throwing good money after bad', scenes:[
@@ -210,7 +211,7 @@
     ]},
     'lesson:clockin': {ep:'Here Since Nine', trope:'The invisible man', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-clockin-1',
-        feel:{sam:'indignant: hand on his chest, the other hand holding the barcode scanner, coat still on', walt:'deadpan: behind the counter, reading glasses down, looking at the register tablet, mug in hand'},
+        feel:{sam:'indignant: at the back-room time clock, coat still on, blank time card held up, hand on his chest', walt:'deadpan: by the coat hooks, glasses down, mug in hand'},
         say:[['sam','I\'ve been here since nine!', 30], ['walt','The clock says you got here never.', 70], ['sam','...Can the clock say nine?', 30]],
         numbers:{head:'The time record is your paycheck.', unit:'hours',
           rows:[['good','Clocked in on arrival: hours paid for an 8-hour shift',8],['bad','Clocked in an hour late: hours on the record',7]],
@@ -242,7 +243,7 @@
 
   // Which screens offer which lessons: counter.js draws the optional "Learn this" strip from this (first = main lesson).
   B.learnAt = Object.assign(B.learnAt || {}, {checkin:['checkin','damage'], receiving:['checkin','allin'], out:['outlist','keepmin'],
-    clock:['clockin'], timesheets:['clockin','schedule'], schedule:['schedule','handoff'], handoff:['handoff','checklist']});
+    clock:['clockin'], timesheets:['clockin','schedule'], payperiod:['clockin','hiring'], schedule:['schedule','handoff'], handoff:['handoff','checklist']});
   B.learnAt.receiving = ['checkin', 'shrink', 'allin'];
   // ---------- "Growing the store": rewards, team voice, events, skills (same fields) ----------
   B.chapters.push(['store', 'Growing the store', 'Regulars, your team\'s ideas, events and new skills: what keeps a small store alive for years.']);
@@ -269,8 +270,8 @@
     now:'A problem everyone mentions to each other and nobody tells the owner stays broken for months. Here it reaches the person who can fix it.',
     tip:'When something gets in the way of your job, write one line here: what happened and, if you have one, an idea.',
     short:['Team voice is for the things you notice every shift: a sticking door, a confusing step, a customer request that keeps coming up.',
-      'The owner reads it and answers. You can see what was done about each one.'],
-    steps:['Open Team voice.','Write what happened in one or two lines.','Add an idea if you have one.','Check back: each one gets an answer.'],
+      'The store manager and the owner read it and answer. You can leave your name off, or send it to the owner only.'],
+    steps:['Open Team voice.','Say what happened, out loud or typed. Swearing is fine.','Add what would fix it, if you know.','Check what the app heard, then send it, or don\'t.','Check back: each one gets an answer with a reason. Say so if it doesn\'t settle it.'],
     numbers:[['Link between feeling safe to speak up and job performance (136 studies)','ρ = .43']],
     roles:{staff:'One line when something gets in your way.', manager:'Answer every one within a week, even if the answer is "not now, because...".', owner:'An answered idea is the cheapest raise you can give.'},
     deep:[{t:'Why answer even the no\'s', p:['People stop speaking up when ideas vanish. A clear "not now, because..." keeps them talking.']}],
@@ -366,7 +367,7 @@
   if (SC) Object.assign(SC.SCENES, {
     'lesson:rewards': {ep:'Forty Years', trope:'The unappreciated regular', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-rewards-1',
-        feel:{augustus:'customer, deadpan: leaning on his cane at the counter', walt:'sentimental: hand on his heart, mug in the other hand', june:'practical: holding her tablet up toward Augustus'},
+        feel:{augustus:'customer, deadpan: leaning on his cane at the counter', walt:'sentimental: hand on his heart, mug in the other hand', june:'practical: holding out a full stamp card and a wrapped free book'},
         say:[['augustus','Forty years I\'ve bought books here. What do I get?', 25], ['walt','Our deepest gratitude.', 55], ['june','And a free book. You\'re one visit away.', 80]],
         numbers:{head:'A rewards program nudges regulars to spend a little more here.', unit:'%',
           rows:[['good','Extra share of spending by program members (average)',5.3],['good','In a crowded market, a new program',1.7]],
@@ -386,7 +387,7 @@
     ]},
     'lesson:events': {ep:'Story Hour', trope:'The reluctant host', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-events-1',
-        feel:{walt:'skeptical: arms crossed around his mug', june:'excited: holding a stack of picture books against her chest'},
+        feel:{walt:'skeptical: arms crossed around his mug', june:'excited: picture books in one arm, showing the story-hour stools in the reading nook'},
         say:[['walt','An event? We\'ll lose a whole evening.', 30], ['june','Story hour brings twenty families through that door.', 70], ['walt','Twenty families... with wallets?', 30]],
         numbers:{head:'Money spent at local independents stays in town more.', unit:'%',
           rows:[['good','Revenue local independents recirculate locally',47.7],['bad','Revenue chains recirculate locally',13.6]],
@@ -396,7 +397,7 @@
     ]},
     'lesson:skills': {ep:'Almost Everything', trope:'Overconfidence', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-skills-1',
-        feel:{sam:'proud: thumbs up with both hands', june:'amused: tablet in hand, one eyebrow up'},
+        feel:{sam:'thumbs-up faltering at the open cash drawer at closing', june:'amused: tablet in hand, one eyebrow up'},
         say:[['sam','I can do everything in this store now!', 30], ['june','Can you count the drawer at closing?', 70], ['sam','...I can do almost everything.', 30]],
         numbers:{head:'People stay where they keep learning.', unit:'%',
           rows:[['good','Would stay longer if the company invested in their learning',94]],
@@ -420,7 +421,7 @@
   // The "How business works" lessons on the screens where that job happens (Dec 5 coverage audit: these screens only
   // had a one-time tip). The folded Learn this card replaces the tip there, so the same lesson never shows twice.
   const ONSCREEN = {loans:['loans','cash'], expenses:['writeoffs','records'], books:['writeoffs','records'], equipment:['writeoffs'],
-    taxlog:['theft','writeoffs'], yearend:['incometax','writeoffs'], ownerpay:['ownerpay','incometax'], payroll:['hiring'],
+    taxlog:['theft','writeoffs'], yearend:['incometax','writeoffs'], ownerpay:['ownerpay','incometax'], household:['ownerpay','incometax'], payroll:['hiring'],
     payrollsetup:['hiring'], team:['hiring'], hire:['hiring'], count:['shrink'], week:['cash'], cashflow:['cash','bills'], safe:['cash','drawer'],
     bizinfo:['structure','licenses'], records:['records'], importrec:['records'], vendorsetup:['contracts'], opps:['help'], decide:['cash'],
     taxsum:['salestax','incometax']};

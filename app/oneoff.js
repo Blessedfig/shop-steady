@@ -213,6 +213,8 @@
       if (A.demo){ await new Promise(ok => setTimeout(ok, 400)); r = JSON.parse(JSON.stringify(DEMO_FILL)); }
       else {
         if (!A.sb) throw new Error('Filling in from a photo needs you signed in. Type it in for now.');
+        // the owner's AI help switch (Settings) and daily cap: when off, say so and type it in
+        if (A.ai && !A.ai.ready()) throw new Error(A.ai.offLine('Filling in from a photo'));
         const {data, error} = await A.sb.functions.invoke('doc-import', {body:{mode:'newitem', image:d.photo, cats:M().set.cats}});
         if (error) await A.fnThrow('doc-import', error, null, {busy:'The photo reader is busy. Try again in a minute, or type it in.', limit:'That\'s today\'s photo-reading limit for this login. It resets tomorrow; type this one in.',
           'too-long':'That photo is too big. Take it again a little farther away.', 'not-configured':'The photo reader isn\'t set up yet (the owner adds the AI key in Supabase). Type it in for now.'});

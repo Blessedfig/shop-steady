@@ -1,0 +1,27 @@
+# What moved (for the big update note)
+
+Everyday buttons that moved or were renamed, and why. Keep this list short; only move a button when testing shows a real problem.
+
+## Dec 24 (wave 5 + Who's working)
+- 🧠 Note and ? buttons: moved from floating circles at the bottom corner into the top bar (they covered "5 more", "Add today's sales" and other buttons in three test waves). On the store tablet they stay in the corner.
+- Note for next shift (staff): now a main tile right after Today's checklist, no longer inside "More".
+- Menu: Password, Sign-in safety and Sign out are real buttons; Sign out sits apart.
+- Store tablet: the bar's "Lock now" is now "<Name> · Switch", and the tablet opens on "Who's working?" (tap your name, then your PIN). Auto-lock after 5 minutes goes back there.
+- Drawer counts: "Correct a count" is now "Correct this count" (also on late counts).
+- Settings: new Store rules tile (Store rules is still under Today too).
+- Money home: new This month / Last month switch.
+
+## Dec 24 (wave 6)
+- Store tablet: a person tapped in with a PIN now sees the app at their own level (a clerk sees the Front desk buttons, a manager the manager screens), not the level of the login the tablet is signed in with. A new "My hours and pay" link sits on the "Hi, <name>" card.
+- Asked of you (managers and owner): the "nothing waiting" line moved from inside "More on Today" to near the top of Today, and now reads "Asked of you: 0 waiting".
+- Salon, barber or spa stores only: Today no longer shows Going downstairs, Your units, Turnover between guests or Check in a delivery (they fit shops and rentals). Opening one by a link lets the owner turn it back on.
+- Cash drawer: new "Customer wants a refund? Do it on the register first" link next to "Step by step on the register". On the cash-training lock, "Closing up right now?" opens by itself after 2 PM and has a new "The drawer is in the safe, not counted" button.
+- Cash drawer (owner only): a "Check the drawer counts" card and the drawer days now come first; counting the drawer yourself is further down the same page.
+- Sign-in safety > Backups (owner): the GitHub buttons moved inside a "For your tech helper" fold; a "Download a copy now" button takes their place.
+- Today (owner): new "From your team" line and, after 2+ days away, "Changes while you were away" at the top. "Close the store" goes to the end of Needs you on a day nobody clocked in.
+
+## Dec 24 (wave 8)
+- Money: the "Add stock bought" link in the tax set-aside now opens Expenses with Inventory purchases picked (same place, same words). Tax year > Sales by month: the year to type for is now picked in the box heading.
+- Fitness, auto repair, child care, lawn and contractor stores only: Today no longer shows Your units, Turnover between guests or Rental money until the store has a unit or a stay. Settings › Modules turns them back on.
+- Store rules (shops, cafés and services, not bookstores): book-only suggestions, and Wisconsin ones outside Wisconsin, sit in a closed "Rules written for bookstores or for Wisconsin" box under Suggested rules. Rules already kept don't move.
+- Day's sales: "Of which cash" and "Of which card" now read "Cash taken in, tips included" and "Card taken in, tips included".
