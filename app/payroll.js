@@ -1470,7 +1470,11 @@
               { class: 'nosales' },
               h('b', null, 'Add your sales first. '),
               "The set-aside is worked out from this year's profit, and no sales are in yet, so it can't say what to put away. ",
-              h('a', { href: '#/books' }, 'Type your sales by month on Tax year'),
+              h(
+                'a',
+                { href: '#/books', onclick: e => A.books.toMonths && A.books.toMonths(e) },
+                'Type your sales by month on Tax year',
+              ),
             )
           : sal
             ? h(
@@ -1527,8 +1531,10 @@
                 (got.length
                   ? ': paid ' + money(got.reduce((a, x) => a + x.amt, 0))
                   : due < today()
-                    ? ': nothing recorded'
-                    : ''),
+                    ? ': no payment recorded yet' + (noSales ? '' : ', about ' + money(r2(setAside / 4)) + ' was due')
+                    : noSales
+                      ? ''
+                      : ': about ' + money(r2(setAside / 4))),
             );
           }),
         ),
@@ -1541,6 +1547,7 @@
                 ts.check,
         ),
       );
+      const nextQ = (dueDates(y).find(([, d]) => nextBizDay(d) >= today()) || dueDates(y)[3])[0];
       const ef = h(
         'form',
         { class: 'row' },
@@ -1563,7 +1570,14 @@
           h(
             'select',
             { name: 'q' },
-            dueDates(y).map(([q]) => h('option', { value: q }, q)),
+            // zv297 #5: starts on the next payment due, not Q1
+            dueDates(y).map(([q, d]) =>
+              h(
+                'option',
+                { value: q, selected: q === nextQ ? '' : null },
+                q + ' (due ' + A.fmtDate(nextBizDay(d)) + ')',
+              ),
+            ),
           ),
         ),
         h(

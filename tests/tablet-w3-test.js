@@ -72,7 +72,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const open1 = await page.evaluate(() => { const S = SSApp.state(); return (S.shifts.punches[S.site] || []).filter(p => !p.out).length; });
   ok(open1 === 1 && /Clocked in ✓/.test(await page.locator('main .clocknote').innerText().catch(() => '')), 'one tap right after the PIN clocks in, and the card says "Clocked in ✓"');
   await shot('tablet-w3-clockin');
-  await page.locator('main button', { hasText: /^Done$/ }).tap(); await page.waitForTimeout(300);
+  await page.locator('main .kioskcard button', { hasText: /^Done$/ }).tap(); await page.waitForTimeout(300);
   await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); });
 
   // ---------- 3. Set a PIN: a box on the page, and "PIN set" on the list ----------

@@ -69,6 +69,7 @@ window.SSRegion = (function(){
         {say:'Can you borrow me a pen?', note:'"borrow" meaning lend', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"},
         {say:'Ope.', note:'northern Wisconsin and Minnesota; a fit for Sam\'s fumbles', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"},
         {say:'bubbler', note:'drinking fountain', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"},
+        {say:'bakery', note:'donuts, rolls and other baked goods, not only the shop', src:'Wisconsin English Words, University Place, PBS Wisconsin (https://pbswisconsin.org/watch/university-place/university-place-wisconsin-english-words-ep-386/)', ok:true, by:"Christian, Dec 24 2026"},
         {say:'golden birthday', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"},
         {say:'sheepshead', note:'the card game', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"}
       ],
@@ -113,7 +114,14 @@ window.SSRegion = (function(){
           addP:{'Your region':['Small-town Midwest, as an example. A study of more than 1.5 million Americans put the north-central states in a group it called friendly and conventional (Rentfrow and others, 2013). That is an average, and it says nothing sure about the owner next door.',
             'Even here the states differ. On the 50-state list of strict customs, where 1 is the strictest, Indiana came 15th, Minnesota 28th and Wisconsin 30th (Harrington and Gelfand, 2014).',
             'Some small-town owners here describe a quiet back-and-forth of visits, small purchases and returned favors that nobody explains to a newcomer. We found no study that measured it, so check it in your own town.',
-            'Knowing people comes sooner than being trusted. Rural adults are likelier to know most of their neighbors than city adults (40% against 24%), but only about as likely as suburban ones to trust a neighbor with their keys (61% against 62%; Pew Research Center, 2018).']}
+            'Knowing people comes sooner than being trusted. Rural adults are likelier to know most of their neighbors than city adults (40% against 24%), but only about as likely as suburban ones to trust a neighbor with their keys (61% against 62%; Pew Research Center, 2018).',
+            // One town, from Christian (Dec 24 2026). Checked: the pronunciation (Wikipedia) and "bakery" (University Place).
+            'One town, as an example: Antigo, Wisconsin. These come from one store owner there, so they won\'t fit everyone in town.',
+            'Say the name right. Wikipedia gives it as AN-tig-oh, and in everyday talk the T can drop out, closer to "Anigo." Listen first, then say it the way people there do.',
+            'Learn the local words. "Bakery" can mean the donuts and rolls, not only the shop that sells them. A University of Wisconsin talk on the state\'s English links that to areas where Germans settled.',
+            'Enjoy the deal with them. When a customer tells you how little they paid for something nice, it\'s a good story, not a dig at your prices. Be glad for them, and have a good-value shelf of your own to point to.',
+            'Keep it humble. Acting like you know better, or showing off, can cost you. Ask people what they think and talk about the work.',
+            'Take price questions at face value. Being careful with money isn\'t an insult to your store. Say the price plainly, offer a lower-cost choice if you have one, and don\'t push.']}
         },
         property:{
           now:'Rent or a mortgage is usually your biggest fixed cost, and an old building adds repair bills on top. Most Fifth Avenue storefronts are brick from the 1890s to the 1910s, rebuilt after the fires. A roof, furnace or wall that old is a bill someone pays, and the lease or the deed decides who.'

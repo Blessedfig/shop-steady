@@ -10,3 +10,8 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 - Drawer counts: "Correct a count" is now "Correct this count" (also on late counts).
 - Settings: new Store rules tile (Store rules is still under Today too).
 - Money home: new This month / Last month switch.
+
+## Dec 24 (wave 6)
+- Store tablet: a person tapped in with a PIN now sees the app at their own level (a clerk sees the Front desk buttons, a manager the manager screens), not the level of the login the tablet is signed in with. A new "My hours and pay" link sits on the "Hi, <name>" card.
+- Asked of you (managers and owner): the "nothing waiting" line moved from inside "More on Today" to near the top of Today, and now reads "Asked of you: 0 waiting".
+- Salon, barber or spa stores only: Today no longer shows Going downstairs, Your units, Turnover between guests or Check in a delivery (they fit shops and rentals). Opening one by a link lets the owner turn it back on.

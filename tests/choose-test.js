@@ -74,7 +74,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const region = await page.evaluate(() => { const R = window.SSRegion, was = R.current();
     const read = id => { R.set(id); return JSON.stringify(window.SSBasicsData.lessons.neighbors.deep.find(d => d.t === 'Your region')); };
     const o = { mid: read('midwest'), plain: read('neutral') }; R.set(was); return o; });
-  ok(/Small-town Midwest, as an example/.test(region.mid) && !/Midwest/.test(region.plain), 'the Midwest example comes from the region layer only');
+  ok(/Small-town Midwest, as an example/.test(region.mid) && /Antigo, Wisconsin/.test(region.mid) && !/Midwest|Antigo/.test(region.plain), 'the Midwest example comes from the region layer only');
   await view('staff', '#/lesson/neighbors');
   t = await txt();
   ok(/name a local shop/.test(t) && !/Write down five local owners/.test(t), 'staff get their own part of the local businesses lesson, not the steps');

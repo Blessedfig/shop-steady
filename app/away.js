@@ -41,7 +41,11 @@
     return R.SITUATIONS.filter(s => s[0] !== 'other' && !(NEED[s[0]] && !NEED[s[0]].test(q))).map(s => {
       const rule = (R.RULES.find(x => x[0] === s[4]) || [])[2] || '', top = words(s[2] + ' ' + (SYN[s[0]] || '')), body = words(rule);
       const tops = qs.filter(w => starts(top, w)).length, sc = tops * 2 + qs.filter(w => !starts(top, w) && starts(body, w)).length;
-      const strong = qs.filter(w => !GENERIC.has(w) && starts(top, w)).length; // a specific word, not "left" or "number"
+      // Wave 6 (zv298, council r124 B13): two title words side by side ("gift card") count as one more specific word,
+      // so "how much is left on her gift card, can u ask..." finds Gift card balance.
+      const tw = words(s[2]).filter(w => w.length > 2 && !STOP.has(w)), qa = ' '+words(q).join(' ')+' ';
+      const pair = tw.slice(1).some((w, i) => qa.includes(' '+tw[i]+' '+w+' ')) ? 1 : 0;
+      const strong = qs.filter(w => !GENERIC.has(w) && starts(top, w)).length + pair; // a specific word, not "left" or "number"
       return {id:s[0], ic:s[1], t:s[2], kind:s[3], sc, tops, strong, n:qs.length}; // n: the question's words (june.js: a weak match)
     }).filter(x => x.sc >= (min || 1) && (!(min >= 2) || x.tops)).sort((a, b) => b.sc - a.sc); // strong = a title or everyday-word hit
   }
@@ -74,7 +78,15 @@
   const fmtLim = (k, v) => k === 'discount' ? v+'%' : money(+v || 0);
   // Round 42 (zv200, council r87): Saved by you today showed a 12% discount as "$12.00". One way to show a decision's amount.
   A.fmtSitAmt = (sit, v) => fmtLim((R.SITUATIONS.find(s => s[0] === sit) || [])[4], v);
-  let pick = null, jump = false, retKeep = null;
+  let pick = null, jump = false, retKeep = null, retPre = null;
+  // Wave 6 (zv298 #3, council r124 B13): Ask answers "no receipt return" with the short rule here, and its button opens
+  // the return questions with "No receipt" already picked. The limit is the owner's number, never a guess.
+  A.noReceipt = () => { const mine = A.storeRules && A.storeRules().find(x => x.sid === 'returns'), lim = AW().lim.refund;
+    return {rule:mine ? mine.rule : 'No receipt means store credit, not cash.', starter:!mine,
+      steps:['Look for the sale under their name or the date (Customer pickup, or Orders on the register). Found it? Then it is a return with a receipt.',
+        'Not found: store credit at today\'s price'+(+lim ? ', up to '+fmtLim('refund', lim)+' on your own (the limit the owner set)' : '')+'. Say kindly: "I can do store credit for it today."',
+        (+lim ? 'Over '+fmtLim('refund', lim)+', or they want cash: ' : 'They want cash: ')+'don\'t give it yet. Tap I need the owner.'],
+      go:Object.assign(() => { retPre = {q:{here:null, cond:null, when:null, rec:'no', paid:null}, at:Date.now()}; lastParam = ''; location.hash = '#/away/refund'; A.route(); }, {href:'#/away/refund'})}; };
 
   // A return asks about the real case first: condition, how long ago, receipt (round 4 bots: the refund answer only
   // checked the dollar limit and said "Yes" to a read paperback with no receipt). Uses the store's returns rule, or the
@@ -128,6 +140,11 @@
     return card;
   }
 
+  // Wave 6 (zv300 #6): the finished drawer count a logged cash refund went into (counted out later the same day), if any
+  const countedIn = x => { if (x.sit !== 'refund' || x.paid !== 'cash' || x.how !== 'full' || !x.ok) return null;
+    const ss = ((((S().till || {}).sites || {})[S().site]) || {}).sessions || [];
+    return ss.find(o => o.closeAt && o.closeAt > x.at && new Date(o.closeAt).toDateString() === new Date(x.at).toDateString() && (o.closingIn || !o.inAt || o.inAt <= x.at)) || null; };
+
   // ---------- staff: tap the situation ----------
   function answerFor(sit){
     const [id, ic, t, kind, key] = sit, a = AW(), lim = a.lim, box = h('div',{class:'card away',role:'status'}, h('h2',null, h('span',{'aria-hidden':'true'}, ic+' '), t));
@@ -143,10 +160,11 @@
       const out = h('div'), rh = {};
       // Round 19 (zv108, zv110, council r24): the over-limit result was wiped by the next redraw a few seconds later, so
       // "Send to the owner" vanished. The result is drawn from the saved entry, every time, until it's sent or undone.
-      const showRes = entry => { const v = entry.amt, ok = entry.ok, n = entry.note || '';
-        const undo = h('button',{class:'btn quiet sm',type:'button',onclick:e => { entry.undone = new Date().toISOString(); A.save(); e.currentTarget.replaceWith(h('span',{class:'small',role:'status'},'Undone. The owner sees it was taken back.')); }}, 'Not doing it? Undo this '+(entry.amt ? fmtLim(key, entry.amt)+' ' : '')+'('+hm(entry.at)+')');
+      const showRes = entry => { const v = entry.amt, ok = entry.ok, n = entry.note || '', cin = countedIn(entry);
+        // Wave 6 (zv300 #6): once a cash refund is in a finished drawer count, Undo would make that count wrong
+        const undo = cin ? h('span',{class:'small muted refundcounted'}, 'In the drawer count of '+hm(cin.closeAt)+', so it can\'t be undone here. A manager can correct the count on Drawer counts.') : h('button',{class:'btn quiet sm',type:'button',onclick:e => { entry.undone = new Date().toISOString(); A.save(); e.currentTarget.replaceWith(h('span',{class:'small',role:'status'},'Undone. The owner sees it was taken back.')); }}, 'Not doing it? Undo this '+(entry.amt ? fmtLim(key, entry.amt)+' ' : '')+'('+hm(entry.at)+')');
         if (key === 'refund' && entry.how === 'elsewhere') return out.replaceChildren(h('div',{class:'msg err'}, h('b',null,'No refund: it wasn\'t bought here. '), 'See the answer above for what to say. ', undo));
-        if (ok){ const yes = key !== 'refund' ? 'Yes, go ahead. ' : entry.how === 'full' ? (entry.paid === 'cash' ? 'Yes, refund it in cash. It fills Cash refunds given when the drawer is counted out. ' : 'Yes, refund it the way they paid. ') : entry.how === 'credit' ? 'Yes, as store credit (not cash). ' : 'Yes, up to the limit. Answer the questions above first: they say whether it\'s a refund or store credit. ';
+        if (ok){ const yes = key !== 'refund' ? 'Yes, go ahead. ' : entry.how === 'full' ? (entry.paid === 'cash' ? (cin || !(A.afterCountOut && A.afterCountOut()) ? 'Yes, refund it in cash. It fills Cash refunds given when the drawer is counted out. ' : 'Yes, refund it in cash. The drawer is already counted out today, so this refund is not in that count: tell the manager. ') : 'Yes, refund it the way they paid. ') : entry.how === 'credit' ? 'Yes, as store credit (not cash). ' : 'Yes, up to the limit. Answer the questions above first: they say whether it\'s a refund or store credit. ';
           // council r92: a "yes" to a discount says how to put it on the register, with the number she typed
           const reg = key === 'discount' && A.discountSteps ? h('div',{class:'discsteps'}, h('b',null,'On the register:'), h('ol',{class:'gsteps'}, A.discountSteps().map(t => h('li',null, t.replace('the number (for 10% off, type 10)', v)))), h('p',{class:'small muted'}, 'Checked against Shopify Help on '+A.fmtDate(A.discountChecked())+'.')) : '';
           return out.replaceChildren(h('div',{class:'msg',role:'status'}, h('b',null,yes), 'It\'s written down for the owner to see. Nobody needs to call anyone. ', reg, undo)); }
@@ -160,12 +178,17 @@
       { const e = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]); if (e && !e.undone && (Date.now() - Date.parse(e.at) < 2 * 36e5 || (e.ok === false && !e.sent && String(e.at).slice(0, 10) === new Date().toISOString().slice(0, 10)))) showRes(e); }
       box.append(h('p',null, L ? 'Up to '+fmtLim(key, L)+' is yours to decide. The owner set this so you don\'t have to wait.' : 'The owner hasn\'t set a limit for this, so it needs a yes from them or '+inCharge()+'.'),
         h('div',{class:'grid g2'}, h('label',{class:'f'}, key === 'discount' ? 'How much off (%)' : 'How much', amt), h('label',{class:'f'},'Note', note)),
-        h('button',{class:'btn',type:'button',onclick:e => { const v = +amt.value || 0; if (!v) return toast('Enter the amount');
+        h('button',{class:'btn',type:'button',onclick:e => { let v = +amt.value || 0;
+          // zv300 #5 empties the boxes after each log, so a second tap lands on an empty box: the case just written
+          // down (same person, 10 minutes) is the one it repeats, and the round 34 guard below still catches it
+          const last = !v && !note.value.trim() && lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id] && x.by === A.me() && !x.undone && x.amt && Date.now() - Date.parse(x.at) < 10 * 6e4);
+          if (last) v = last.amt;
+          if (!v) return toast('Enter the amount');
           // Round 34 (zv167, council r73): a second tap after the page grew recorded the same decision twice.
           // Round 36 (zv178, council r77): the guard lived in memory, so after a reload the same $20 went on the list twice.
           // It now reads the saved list: same situation, person and amount, same note (or, with no note, same answer), 10 minutes.
-          const nt = note.value.trim(), prev = HB().awayLog.find(x => x.sit === id && x.by === A.me() && !x.undone && x.amt === v && Date.now() - Date.parse(x.at) < 10 * 6e4 && (nt || x.note ? (x.note || '') === nt : (x.how || null) === (rh.v || null)));
-          const rec = again => { const entry = log(Object.assign({amt:v, note:nt, ok:v <= L, lim:L, how:rh.v || null, paid:rh.paid || null}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); };
+          const nt = last ? last.note || '' : note.value.trim(), prev = last || HB().awayLog.find(x => x.sit === id && x.by === A.me() && !x.undone && x.amt === v && Date.now() - Date.parse(x.at) < 10 * 6e4 && (nt || x.note ? (x.note || '') === nt : (x.how || null) === (rh.v || null)));
+          const rec = again => { const entry = log(Object.assign({amt:v, note:nt, ok:v <= L, lim:L, how:rh.v || null, paid:rh.paid || null}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); if (entry.how !== 'elsewhere'){ amt.value = ''; note.value = ''; } }; // zv300 #5: the next case starts empty
           if (prev){ lastRes[id] = prev.id; showRes(prev);
             return A.undoToast('This '+fmtLim(key, v)+' was already recorded at '+hm(prev.at)+', so it wasn\'t added twice. A second one (another item)?', () => rec(true), 12000, 'Record it again'); }
           rec(); const b = e.currentTarget; b.disabled = true; setTimeout(() => { b.disabled = false; }, 1500); }},'Check and tell the owner'), h('p',{class:'small muted'},'Tapping it checks the limit and writes your decision on the owner\'s list.'), out);
@@ -333,7 +356,7 @@
   function view(v){
     const a = AW();
     // #/away/<situation> opens that answer directly (links from Customer pickup and Ask)
-    const prm = A.param(); if (prm && prm !== lastParam && R.SITUATIONS.some(x => x[0] === prm)){ pick = prm; jump = true; retKeep = null; } lastParam = prm;
+    const prm = A.param(); if (prm && prm !== lastParam && R.SITUATIONS.some(x => x[0] === prm)){ pick = prm; jump = true; retKeep = prm === 'refund' && retPre ? retPre : null; retPre = null; } lastParam = prm;
     v.append(head('Today', 'Need a decision?', awayNow() ? owner()+' is away'+(a.until ? ' until '+A.fmtDate(a.until) : '')+'. '+(a.charge ? a.charge+' is in charge. ' : '')+'Tap what\'s going on; the app answers the way the owner set it up.'
       : 'Tap what\'s going on. The app answers the way the owner set it up, so you don\'t have to wait for anyone.'));
     // 33 situations by round 8: a word box narrows them (the grid stays whole when it is empty)
@@ -371,7 +394,7 @@
           h('span',{class:'chip'+(x.undone ? ' grey' : x.ok === false ? ' amber' : '')}, x.undone ? 'Taken back' : x.ok === false ? (x.sent ? 'Not given · asked the owner ✓' : 'Not given · over the limit') : x.seen ? 'Owner saw it' : x.asked ? 'Asked the owner' : 'Written down'),
           !x.undone && pick === x.sit && lastRes[x.sit] === x.id ? h('span',{class:'small muted'},' · shown above') : null,
           !x.undone && x.ok === false && !x.sent && !(pick === x.sit && lastRes[x.sit] === x.id) ? h('button',{class:'linkbtn small',type:'button',onclick:() => { lastRes[x.sit] = x.id; pick = x.sit; jump = true; A.route(); }},' Send to the owner') : null,
-          !x.undone && x.amt && !(pick === x.sit && lastRes[x.sit] === x.id) ? h('button',{class:'linkbtn small',type:'button',onclick:() => { x.undone = new Date().toISOString(); A.save(); A.route(); }},' Undo '+fmtLim(st[4], x.amt)+' ('+new Date(x.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+')', h('span',{class:'sr'},' '+(st[2] || x.sit))) : null); })),
+          !x.undone && x.amt && !(pick === x.sit && lastRes[x.sit] === x.id) ? countedIn(x) ? h('span',{class:'small muted'},' · in the drawer count') : h('button',{class:'linkbtn small',type:'button',onclick:() => { x.undone = new Date().toISOString(); A.save(); A.route(); }},' Undo '+fmtLim(st[4], x.amt)+' ('+new Date(x.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+')', h('span',{class:'sr'},' '+(st[2] || x.sit))) : null); })),
       h('p',{class:'small muted'},'The owner sees these too.')));
     if (isMgr()) ownerPart(v);
   }

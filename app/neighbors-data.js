@@ -100,11 +100,13 @@
           'Nobody can hand you a list for your town. Watch how people do these things, or ask someone who grew up there:',
         ],
         list: [
+          'Names and words: how do people say the name of the town, and which everyday words mean something else here?',
           'Visits: do people drop in, or call first? How long do they stay?',
           'Offers: does a first "no, thanks" mean no, or is it only polite?',
           'Asking: do people ask straight out, or hint and wait?',
           'Saying no: do they say it, or do they go quiet?',
           'Favors: how soon is one returned, and is money ever an insult?',
+          'Money: do people like to tell you what a good deal they got? Is it bad manners to talk about what you own?',
           'Introductions: whose good word opens doors, and which club, church, team or committee do owners belong to?',
         ],
       },

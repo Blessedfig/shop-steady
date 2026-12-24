@@ -195,7 +195,7 @@ const ok = (c, m) => {
     const m = document.querySelector('main details.todaymore');
     if (m) m.open = true;
   });
-  ok(/Asked of you: nothing waiting/.test(await text()), 'with nothing waiting, More on Today says where staff questions land');
+  ok(/Asked of you: 0 waiting/.test(await text()), 'with nothing waiting, Today says where staff questions land (wave 6: near the top, 0 too)');
   await go('#/needowner', 'staff');
   await page.evaluate(() => SSApp.ownerAsk('Can I give 10% off a scuffed cover?'));
   await go('#/home', 'manager');

@@ -93,7 +93,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const onBrk = await page.evaluate(() => { const S = SSApp.state(), p = (S.shifts.punches[S.site] || []).find(x => !x.out); return !!(p && (p.breaks || []).some(x => !x.e)); });
   ok(!onBrk && /just clocked in/.test(await page.locator('.toast').last().innerText()), 'a break tap in the first seconds after Clock in only asks');
   await shot('tablet-w4-clockin');
-  await page.locator('main button', { hasText: /^Done$/ }).tap(); await page.waitForTimeout(300);
+  await page.locator('main .kioskcard button', { hasText: /^Done$/ }).tap(); await page.waitForTimeout(300);
   await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); SSApp.state().kioskWho = null; SSApp.save(true); });
 
   // ---------- 4. Team: a PIN in use, and the badge ----------
