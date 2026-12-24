@@ -424,6 +424,10 @@ do $$ declare d jsonb; begin
   perform public.t_is((select string_agg(x ->> 'cost', ' ' order by i) from jsonb_array_elements(public.t_doc('inv') -> 'main') with ordinality z(x, i)), '10 2 5 3 1', 'each cost stays on its own row');
   perform public.t_save('inv', '{"main":[{"t":"New shirt","price":15},{"isbn":"978","t":"Dune","cond":"used","price":7},{"isbn":"9790","t":"Emma"},{"t":"Mug","price":10},{"t":"Pin"}]}');
   perform public.t_is((select string_agg(coalesce(x ->> 'cost', '-'), ' ' order by i) from jsonb_array_elements(public.t_doc('inv') -> 'main') with ordinality z(x, i)), '- 2 5 3 1', 'the new copy sold: the used one keeps its cost, a new row has none');
+  -- two rows alike but for the hidden cost: first stays first
+  perform set_config('request.jwt.claims', '', true); reset role; update public.app_docs set data = '{"main":[{"isbn":"978","t":"D","cost":10},{"isbn":"978","t":"D","cost":2},{"t":"Mug","cost":3},{"t":"Mug","cost":4}]}' where key = 'inv'; perform public.t_be('desk');
+  perform public.t_save('inv', '{"main":[{"isbn":"978","t":"D","price":1},{"isbn":"978","t":"D"},{"t":"Mug","price":1},{"t":"Mug"}]}');
+  perform public.t_is((select string_agg(x ->> 'cost', ' ' order by i) from jsonb_array_elements(public.t_doc('inv') -> 'main') with ordinality z(x, i)), '10 2 3 4', 'twins');
   -- emptied on purpose: nothing goes
   perform public.t_be('desk'); perform public.t_save('till', '{}'); perform public.t_save('voice', '{}'); perform public.t_save('staysafe', '{"main":{}}');
   reset role;

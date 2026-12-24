@@ -491,39 +491,46 @@ create or replace function public.rec_key(j jsonb) returns text language sql imm
   select case when jsonb_typeof(j) = 'object' then coalesce(j ->> 'id', nullif(j ->> 'isbn', ''), nullif(j ->> 'sku', ''), nullif(j ->> 'code', '')) end $$;
 
 -- puts back keys a masked save left out: walks n next to o and copies any of ks that o has and n doesn't
-create or replace function public.restore_keys(o jsonb, n jsonb, ks text[]) returns jsonb language plpgsql immutable as $$
-declare out jsonb; k text; e record; ov jsonb;
+create or replace function public.restore_keys(o jsonb, n jsonb, ks text[]) returns jsonb language plpgsql stable as $$
+declare out jsonb; k text; e record;
 begin
   if o is null or n is null or jsonb_typeof(o) <> jsonb_typeof(n) then return n; end if;
   if jsonb_typeof(n) = 'object' then
+    if o - ks = n then return o; end if; -- untouched, like nearly every row of a list
     out := '{}'::jsonb;
     for e in select * from jsonb_each(n) loop out := out || jsonb_build_object(e.key, public.restore_keys(o -> e.key, e.value, ks)); end loop;
     foreach k in array ks loop if o ? k and not n ? k then out := out || jsonb_build_object(k, o -> k); end if; end loop;
     return out;
   elsif jsonb_typeof(n) = 'array' then
-    -- which old row is this? The same one but for these keys (when an id or ISBN is on two rows, or there is none); else the
-    -- first, second... row with that id or ISBN; else, for a corrected ISBN, a left-over row with the same title.
-    with a as (select x.value v, x.i, public.rec_key(x.value) rk, coalesce(x.value ->> 't', x.value ->> 'title', x.value ->> 'n', x.value ->> 'name') ttl from jsonb_array_elements(o) with ordinality x(value, i) where jsonb_typeof(x.value) = 'object'),
-    b as (select x.value v, x.i, public.rec_key(x.value) rk, coalesce(x.value ->> 't', x.value ->> 'title', x.value ->> 'n', x.value ->> 'name') ttl from jsonb_array_elements(n) with ordinality x(value, i) where jsonb_typeof(x.value) = 'object'),
-    many as (select a.rk from a where a.rk is not null group by 1 having count(*) > 1),
-    a1 as (select v - ks c, i, row_number() over (partition by v - ks order by i) rn from a where rk is null or rk in (select many.rk from many)),
-    b1 as (select v - ks c, i, row_number() over (partition by v - ks order by i) rn from b where rk is null or rk in (select many.rk from many)),
-    m1 as (select a1.i ai, b1.i bi from a1 join b1 using (c, rn)),
-    a2 as (select rk, i, row_number() over (partition by rk order by i) rn from a where rk is not null and i not in (select ai from m1)),
-    b2 as (select rk, i, row_number() over (partition by rk order by i) rn from b where rk is not null and i not in (select bi from m1)),
-    m2 as (select * from m1 union all select a2.i, b2.i from a2 join b2 using (rk, rn)),
-    a3 as (select ttl, i from a where coalesce(trim(ttl), '') <> '' and i not in (select ai from m2)),
-    b3 as (select ttl, i from b where coalesce(trim(ttl), '') <> '' and i not in (select bi from m2)),
-    m3 as (select a3.i ai, b3.i bi from a3 join b3 using (ttl, i)),
-    a4 as (select ttl, i, row_number() over (partition by ttl order by i) rn from a3 where i not in (select ai from m3)),
-    b4 as (select ttl, i, row_number() over (partition by ttl order by i) rn from b3 where i not in (select bi from m3)),
-    m as (select * from m2 union all select * from m3 union all select a4.i, b4.i from a4 join b4 using (ttl, rn))
-    select coalesce(jsonb_agg(case when a.v is null then x.value else public.restore_keys(a.v, x.value, ks) end order by x.i), '[]'::jsonb) into out
-      from jsonb_array_elements(n) with ordinality x(value, i) left join m on m.bi = x.i left join a on a.i = m.ai;
-    return out;
+    return public.restore_rows(o, n, ks);
   end if;
   return n;
 end $$;
+
+-- The same for a list. Which old row is which new one? The one that is the same but for these keys, when an id or ISBN is on
+-- two rows (one of them may have been sold); else the first, second... row with that id or ISBN (or that title, when it has neither); else, for a
+-- corrected ISBN, a left-over row with the same title, in the same place first.
+-- (Planned without nested loops: a store's whole inventory is one list, and those took 20 seconds on 8,000 items.)
+create or replace function public.restore_rows(o jsonb, n jsonb, ks text[]) returns jsonb language sql stable set enable_nestloop = off as $$
+  with a as (select x.value v, x.i, coalesce(x.value ->> 't', x.value ->> 'title', x.value ->> 'n', x.value ->> 'name') ttl, coalesce(public.rec_key(x.value), 't:' || coalesce(x.value ->> 't', x.value ->> 'title', x.value ->> 'n', x.value ->> 'name'), 'c:' || (x.value - ks)::text) rk
+    from jsonb_array_elements(o) with ordinality x(value, i) where jsonb_typeof(x.value) = 'object'),
+  b as (select x.value v, x.i, coalesce(x.value ->> 't', x.value ->> 'title', x.value ->> 'n', x.value ->> 'name') ttl, coalesce(public.rec_key(x.value), 't:' || coalesce(x.value ->> 't', x.value ->> 'title', x.value ->> 'n', x.value ->> 'name'), 'c:' || (x.value - ks)::text) rk
+    from jsonb_array_elements(n) with ordinality x(value, i) where jsonb_typeof(x.value) = 'object'),
+  many as (select a.rk from a group by 1 having count(*) > 1),
+  a1 as (select v - ks c, min(i) i from a where rk in (select many.rk from many) group by 1 having count(*) = 1),
+  b1 as (select v - ks c, min(i) i from b where rk in (select many.rk from many) group by 1 having count(*) = 1),
+  m1 as (select a1.i ai, b1.i bi from a1 join b1 using (c)),
+  a2 as (select rk, i, row_number() over (partition by rk order by i) rn from a where i not in (select ai from m1)),
+  b2 as (select rk, i, row_number() over (partition by rk order by i) rn from b where i not in (select bi from m1)),
+  m2 as (select * from m1 union all select a2.i, b2.i from a2 join b2 using (rk, rn)),
+  a3 as (select ttl, i from a where coalesce(trim(ttl), '') <> '' and i not in (select ai from m2)),
+  b3 as (select ttl, i from b where coalesce(trim(ttl), '') <> '' and i not in (select bi from m2)),
+  m3 as (select a3.i ai, b3.i bi from a3 join b3 using (ttl, i)),
+  a4 as (select ttl, i, row_number() over (partition by ttl order by i) rn from a3 where i not in (select ai from m3)),
+  b4 as (select ttl, i, row_number() over (partition by ttl order by i) rn from b3 where i not in (select bi from m3)),
+  m as (select * from m2 union all select * from m3 union all select a4.i, b4.i from a4 join b4 using (ttl, rn))
+  select coalesce(jsonb_agg(case when a.v is null then x.value else public.restore_keys(a.v, x.value, ks) end order by x.i), '[]'::jsonb)
+    from jsonb_array_elements(n) with ordinality x(value, i) left join m on m.bi = x.i left join a on a.i = m.ai $$;
 
 -- the team ids and names that belong to the signed-in login (linked on Team: pay.people.<id>.email)
 create or replace function public.my_people() returns text[] language sql stable security definer set search_path = public as $$
