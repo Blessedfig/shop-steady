@@ -56,6 +56,7 @@ try {
   if (args.store){
     const st = stores().find(s => s.code === args.store); if (!st) stop('No store "' + args.store + '" in app/stores/. Make it with tools/new-store.mjs first.');
     console.log(`Store "${st.code}" (${st.ref}) and hub ${hub}: a new shared key${args.billing ? ', plans billed by Shopify' : ''}`);
+    if (args.billing) console.log(`  Shopify will charge this store, so our own billing must not: also set billed_by to "shopify" for "${st.code}" in the billing function, or it is charged twice.\n  Settle first what the Shopify plans include: our billing opens the whole app to a store marked "shopify".`);
     if (!args.apply){ console.log('\nNothing was changed. Add --apply to do it.'); process.exit(0); } need();
     const [has] = await sb.query(st.ref, `select to_regclass('public.privacy_requests') is not null as ok`); if (!has.ok) throw new Error('the store\'s database needs updating first: node tools/update-stores.mjs --apply --code ' + st.code);
     const [n] = await sb.query(st.ref, 'select store_name from public.rewards_program where id = 1'), key = crypto.randomBytes(32).toString('hex');
