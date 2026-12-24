@@ -3337,7 +3337,10 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     };
     let m;
     if ((m = cut(/\b(?:by|before|for|needs? it (?:by|for))\s+christmas(?:\s+eve)?\b/i))) {
-      out.needBy = ahead(11, /eve/i.test(m[0]) ? 23 : 22);
+      // the 22nd leaves room to wrap; once that has passed, the day itself, never next year's
+      const eve = /eve/i.test(m[0]),
+        t0 = iso(d0).slice(5);
+      out.needBy = ahead(11, eve ? (t0 > '12-23' ? 24 : 23) : t0 > '12-22' ? 25 : 22);
       out.needWords = 'before Christmas';
     } else if (
       (m = cut(
@@ -3799,7 +3802,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       st = stageOf(x),
       out = [];
     const since = t => (t ? now - Date.parse(t) : 0);
-    const todayIso = new Date(now).toISOString().slice(0, 10);
+    // the store's own date: by UTC a Midwest evening is already tomorrow
+    const todayIso = new Date(now).toLocaleDateString('en-CA', { timeZone: s.tz || 'America/Chicago' });
     const who = x.name ? ' for ' + x.name : '';
     if (x.paid && (st === 'request' || st === 'buying') && since(x.paidAt || x.at) > (+s.alarmHours || 24) * HOUR)
       out.push({
@@ -3819,7 +3823,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
         t: 'Waiting ' + Math.floor(since(x.at) / DAY) + " days for the owner's OK" + who + '.',
       });
     const due = x.pick && x.pick.at;
-    if (st === 'ordered' && due && LO.addDays(due, 3) < todayIso)
+    if (st === 'ordered' && /^\d{4}-\d\d-\d\d$/.test(due || '') && LO.addDays(due, 3) < todayIso)
       out.push({
         k: 'late',
         level: 'amber',
@@ -3931,10 +3935,12 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       .trim()
       .slice(0, n);
   // phone numbers and emails are taken out of anything the counter types (a first name is all the desk needs)
+  // (a 13-digit ISBN is not a phone number); scrubbed first, cut after, so half a number can't slip through
   const deskScrub = t =>
-    deskClip(t, 300)
+    deskClip(t, 2000)
       .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]')
-      .replace(/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, '[phone]');
+      .replace(/(^|\D)(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, '$1[phone]')
+      .slice(0, 300);
   function deskTidy(doc, now) {
     const d = doc && typeof doc === 'object' ? doc : {};
     d.list = Array.isArray(d.list) ? d.list : [];
@@ -6385,6 +6391,8 @@ const FO = (() => { const window = undefined; const module = {exports:{}}; const
   // ends a book too: "after god one through ten platinum end one" is two series.
   function readStretch(text, out, comma) {
     let t = ' ' + text.replace(/\s+/g, ' ').trim() + ' ';
+    // "volume twenty one" is 21, not 20 and 1
+    t = t.replace(/\b(twenty|thirty|forty|fifty)[ -](one|two|three|four|five|six|seven|eight|nine)\b/gi, (m, a, b) => numOf(a.toLowerCase()) + numOf(b.toLowerCase()));
     // "death note all in one after god 1": naming the edition ends that book. The words become a mark (\u0003one) so the "one"
     // in "all in one" isn't read as volume 1.
     for (const [k, re] of EDITIONS.slice(0, 2)) {
@@ -6430,6 +6438,8 @@ const FO = (() => { const window = undefined; const module = {exports:{}}; const
       // "2 copies of X", "two of X": how many, not which one
       if (n && !said && (/^cop(?:y|ies)$/.test(after) || (after === 'of' && bare && !isDigits(w)))) {
         if (lead) { flush(lead); lead = null; }
+        else if (!bare && !clean(at + 2)) { name.push('\u0001' + n); i = at + 1; continue; } // "Dune two copies"
+        else if (!bare) flush([]); // "the hobbit and one copy of emma": the book before is finished, keep it
         name = ['\u0001' + n];
         while (/^(?:copies|copy|of)$/.test(clean(i + 1))) i++;
         continue;

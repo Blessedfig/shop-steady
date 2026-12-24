@@ -72,5 +72,16 @@ ok(!T.autoOk({lane:'drop', cost:11.8, ok:false, floor:0.35}, 1, {}).ok, 'under i
 ok(!T.autoOk({lane:'store', cost:9, ok:true}, 1, {talk:{autoLimit:0}}).ok, 'limit 0 = always ask');
 ok(!T.autoOk({lane:'shelf'}, 1, {}).ok, 'shelf books are pulled, not ordered');
 
+// Dec 24 2026 button stress test: what a customer says out loud at the counter (fastorder.js, wantbook.js)
+{
+  const FO = require(path.join(__dirname, '..', 'app', 'fastorder.js')), WB = require(path.join(__dirname, '..', 'app', 'wantbook.js'));
+  const said = t => Object.values(FO.parse(t, '2026-12-24')).find(Array.isArray).map(b => (b.title || b.ask) + b.vols.map(v => ' ' + v).join('') + ' x' + b.qty).join(' | ');
+  ok(said('I need three copies of The Hobbit and one copy of Emma') === 'The Hobbit x3 | Emma x1', 'the book before "and one copy of" is kept');
+  ok(said('Dune two copies') === 'Dune x2', '"Dune two copies" is two of Dune');
+  ok(said('one piece volume twenty one') === 'One Piece 21 x1', '"volume twenty one" is 21, not 20 and 1');
+  const by = d => WB.parseSpoken('dune by christmas', d).needBy;
+  ok(by('2026-12-10') === '2026-12-22' && by('2026-12-23') === '2026-12-25' && by('2026-12-25') === '2026-12-25', '"by Christmas" in the last days is this Christmas, not next year\'s');
+}
+
 console.log(fails ? fails + ' FAILED' : 'All talk-it-through tests passed');
 process.exit(fails ? 1 : 0);

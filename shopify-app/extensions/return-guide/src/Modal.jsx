@@ -30,7 +30,7 @@ function Modal() {
           <s-section heading="What are they doing?">
             <s-stack direction="block" gap="base">
               {p.warn.map(w => <s-banner tone={w.level === 'red' ? 'critical' : 'warning'} heading={w.t} />)}
-              <s-text>{'Still returnable: ' + (p.taps.length ? p.taps.map(t => t.title + ' x' + t.n).join(', ') + ' (' + money(p.total) + ')' : 'nothing')}</s-text>
+              <s-text>{'Still returnable: ' + (p.taps.length ? p.taps.map(t => t.title + ' x' + t.n).join(', ') + '. Shopify shows the exact amount, with tax and discounts, before you tap Refund.' : 'nothing')}</s-text>
               <s-text>{'Paid with ' + (p.ways.length ? p.ways.map(w => WAYS[w]).join(' and ') : 'unknown') + '.'}</s-text>
               <s-button variant="primary" disabled={!p.can} onClick={() => setWant('all')}>Returning everything</s-button>
               <s-button disabled={!p.can} onClick={() => setWant('some')}>Returning some items</s-button>

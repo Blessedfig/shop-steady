@@ -76,7 +76,11 @@ async function bookList(url: string): Promise<unknown> {
 }
 const PLAN_CACHE = new Map<string, { plan: string; until: number }>();
 
-Deno.serve(async (req) => {
+// A read that failed is not "nothing there": stop, and let the button try again (a 5xx with no error word is retried).
+// deno-lint-ignore no-explicit-any
+const must = async (q: PromiseLike<any>): Promise<any> => { const r = await q; if (r?.error && r.error.code !== "PGRST116") throw new Error("db"); return r; };
+Deno.serve(async (req) => { try { return await handle(req); } catch (_) { return json({}, 503); } });
+async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const secret = Deno.env.get("SHOPIFY_CLIENT_SECRET"), clientId = Deno.env.get("SHOPIFY_CLIENT_ID");
@@ -84,16 +88,19 @@ Deno.serve(async (req) => {
   const who = await verify((req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, ""), secret, clientId);
   if (!who) return json({ error: "signin" }, 401);
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-  const { data: conn } = await admin.from("shopify_conn").select("shop").eq("id", 1).single();
+  const { data: conn } = await must(admin.from("shopify_conn").select("shop").eq("id", 1).single());
   if (!conn?.shop || conn.shop !== who.shop) return json({ error: "wrong-store" }, 403);
   // deno-lint-ignore no-explicit-any
   let body: any; try { body = await req.json(); } catch { return json({ error: "bad-json" }, 400); }
+  if (!body || typeof body !== "object") return json({ error: "bad-json" }, 400);
   const action = String(body.action ?? "");
+  // the button's id for this one save; the same id again is a repeat of it, not a new one
+  const rid = String(body.rid ?? "").replace(/[^A-Za-z0-9]/g, "").slice(0, 24);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" }); // YYYY-MM-DD, store time
 
   // the store's own ordering settings (vendors open, discounts, shipping, margin target, statement words) from the app
   async function settings() {
-    const { data } = await admin.from("app_docs").select("data").eq("key", "listorders").maybeSingle();
+    const { data } = await must(admin.from("app_docs").select("data").eq("key", "listorders").maybeSingle());
     const all = (data?.data ?? {}) as Record<string, { set?: Record<string, unknown> }>;
     const site = all.main ? "main" : Object.keys(all)[0] || "main";
     const set = Object.assign({ target: 0.5, channels: {} }, all[site]?.set ?? {});
@@ -132,7 +139,7 @@ Deno.serve(async (req) => {
   // deno-lint-ignore no-explicit-any
   async function editDoc(key: string, fn: (doc: any) => unknown): Promise<unknown> {
     for (let i = 0; i < 4; i++) {
-      const { data: row } = await admin.from("app_docs").select("data,version").eq("key", key).maybeSingle();
+      const { data: row } = await must(admin.from("app_docs").select("data,version").eq("key", key).maybeSingle());
       // deno-lint-ignore no-explicit-any
       const doc = (row?.data ?? { list: [] }) as { list: any[] };
       if (key === "wants" && !Array.isArray(doc.list)) doc.list = [];
@@ -157,14 +164,14 @@ Deno.serve(async (req) => {
     const cols = "product_title,variant_title,price,available,barcode,sku";
     if (/^[A-Za-z0-9._]{4,40}$/.test(code)) {
       const isbn = LO.isbn13(code) || code;
-      const r = await admin.from("shopify_variants").select(cols).or(`barcode.eq.${isbn},sku.eq.${isbn},barcode.eq.${code},sku.eq.${code}`).limit(8);
+      const r = await must(admin.from("shopify_variants").select(cols).or(`barcode.eq.${isbn},sku.eq.${isbn},barcode.eq.${code},sku.eq.${code}`).limit(8));
       rows = r.data ?? [];
     }
     if (!rows.length) {
       const words = q.replace(/[%_,()]/g, " ").split(/\s+/).filter((w) => w.length > 1).slice(0, 5);
       let r = admin.from("shopify_variants").select(cols).eq("status", "ACTIVE");
       for (const w of words) r = r.ilike("product_title", `%${w}%`);
-      rows = (await r.order("available", { ascending: false }).limit(8)).data ?? [];
+      rows = (await must(r.order("available", { ascending: false }).limit(8))).data ?? [];
     }
     return json({ items: rows.map((x) => ({ title: x.product_title + (x.variant_title && x.variant_title !== "Default Title" ? " · " + x.variant_title : ""), price: Number(x.price), here: Number(x.available ?? 0), code: x.barcode || x.sku || "" })) });
   }
@@ -195,11 +202,18 @@ Deno.serve(async (req) => {
       pick: l?.pick ? { id: clip(l.pick.id, 30), t: clip(l.pick.t, 80), cost: Number(l.pick.cost) || null, margin: Number(l.pick.margin) || null, at: clip(l.pick.at, 10), used: !!l.pick.used } : null })).filter((l: { title: string; ask: string }) => l.title || l.ask);
     const when = new Date().toISOString(), declined = !!body.declined, why = String(body.why);
     const base = { site, at: when, by: "POS staff " + clip(who.sub, 30), via: "Shopify POS", said: clip(body.said, 2000), agreed: !declined, agreedBy: clip(body.agreedBy, 40), agreedAt: declined ? "" : when, group: "g" + crypto.randomUUID().slice(0, 12) };
-    const list = FO.wants({ lines, needBy: clip(body.needBy, 10) }, { name: clip(body.name, 80), contact: clip(body.contact, 120) }, base, () => "p" + crypto.randomUUID().slice(0, 12))
+    let n = 0; // the ids come from rid, so a repeat of this save lands on the same orders
+    const list = FO.wants({ lines, needBy: clip(body.needBy, 10) }, { name: clip(body.name, 80), contact: clip(body.contact, 120) }, base, () => rid ? "p" + rid + "x" + n++ : "p" + crypto.randomUUID().slice(0, 12))
       // deno-lint-ignore no-explicit-any
       .map((x: any) => ({ ...x, deposit: declined ? 0 : FO.depositOf(x.price, share) * x.qty, ...(declined ? { status: "declined", why: ["slow", "price", "used", "elsewhere", "browsing", "other"].includes(why) ? why : "other" } : {}) }));
     if (!list.length) return json({ error: "no-title" }, 400);
-    const out = await editWants((doc) => { doc.list.unshift(...list); return { ok: true, ids: list.map((x: { id: string }) => x.id) }; });
+    const out = await editWants((doc) => {
+      const old = rid ? doc.list.filter((x) => x && x.rid === rid) : [];
+      // already saved and moved on (paid, ordered, declined): leave it. Still just a request: this is the newer version of it.
+      if (old.some((x) => x.paid || x.status !== "request")) return { ok: true, ids: old.map((x) => x.id) };
+      doc.list = [...list.map((x: object) => rid ? { ...x, rid } : x), ...doc.list.filter((x) => !old.includes(x))];
+      return { ok: true, ids: list.map((x: { id: string }) => x.id) };
+    });
     // deno-lint-ignore no-explicit-any
     return (out as any).error ? json(out, 409) : json(out);
   }
@@ -254,7 +268,7 @@ Deno.serve(async (req) => {
   // the page inside Shopify admin: what's waiting on the owner (customer orders from POS and the app), read-only
   if (action === "summary") {
     const { site } = await settings();
-    const { data: row } = await admin.from("app_docs").select("data").eq("key", "wants").maybeSingle();
+    const { data: row } = await must(admin.from("app_docs").select("data").eq("key", "wants").maybeSingle());
     // deno-lint-ignore no-explicit-any
     const list = ((row?.data as any)?.list ?? []).filter((x: any) => x && x.site === site);
     // deno-lint-ignore no-explicit-any
@@ -278,11 +292,11 @@ Deno.serve(async (req) => {
     const { site } = await settings();
     // deno-lint-ignore no-explicit-any
     const pick = r.pick && typeof r.pick === "object" ? { id: clip(r.pick.id, 30), t: clip(r.pick.t, 80), cost: Number(r.pick.cost) || null, margin: Number(r.pick.margin) || null, at: clip(r.pick.at, 10), used: !!r.pick.used, cond: clip(r.pick.cond, 30) } : null;
-    const x = { id: "p" + crypto.randomUUID().slice(0, 12), site, at: new Date().toISOString(), by: "POS staff " + clip(who.sub, 30), via: "Shopify POS", text: clip(r.text, 600),
+    const x = { id: "p" + (rid || crypto.randomUUID().slice(0, 12)), site, at: new Date().toISOString(), by: "POS staff " + clip(who.sub, 30), via: "Shopify POS", text: clip(r.text, 600),
       name: clip(r.name, 80), contact: clip(r.contact, 120), status: r.declined ? "declined" : "request", title, author: clip(r.author, 120), isbn: LO.isbn13(clip(r.isbn, 20)) || "", pub: clip(r.pub, 80),
       list: Number(r.list) || 0, price: Number(r.price) || 0, deposit: Number(r.deposit) || 0, needBy: clip(r.needBy, 10),
       why: r.declined ? (["slow", "price", "used", "elsewhere", "browsing", "other"].includes(String(r.why)) ? String(r.why) : "other") : "", pick, seen: [], said: clip(r.said, 2000), agreed: !!r.agreed, agreedBy: clip(r.agreedBy, 40), agreedAt: r.agreed ? new Date().toISOString() : "" };
-    const out = await editWants((doc) => { doc.list.unshift(x); return { ok: true, id: x.id }; });
+    const out = await editWants((doc) => { if (!doc.list.some((y) => y && y.id === x.id)) doc.list.unshift(x); return { ok: true, id: x.id }; });
     // deno-lint-ignore no-explicit-any
     return (out as any).error ? json(out, 409) : json(out);
   }
@@ -300,13 +314,15 @@ Deno.serve(async (req) => {
     let o: any = null;
     try {
       const r = await fetch(`https://${who.shop}/admin/api/2026-10/graphql.json`, { method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": c.access_token },
-        body: JSON.stringify({ query: Q, variables: { id: "gid://shopify/Order/" + id } }), signal: AbortSignal.timeout(10000) });
-      o = (await r.json())?.data?.order ?? null;
-    } catch (_) { o = null; }
+        body: JSON.stringify({ query: Q, variables: { id: "gid://shopify/Order/" + id } }), signal: AbortSignal.timeout(4000) });
+      const j = await r.json();
+      o = j?.data?.order ?? null;
+      if (!o && (!r.ok && r.status !== 404 || j?.errors)) return json({}, 503); // Shopify is busy, which isn't "no such order"
+    } catch (_) { return json({}, 503); }
     if (!o) return json({ error: "no-order" }, 404);
-    const { data: pg } = await admin.from("app_docs").select("data").eq("key", "posguide").maybeSingle();
+    const { data: pg } = await must(admin.from("app_docs").select("data").eq("key", "posguide").maybeSingle());
     // deno-lint-ignore no-explicit-any
-    const days = Number((pg?.data as any)?.set?.days) || 30;
+    const setDays = (pg?.data as any)?.set?.days, days = setDays == null || setDays === "" || isNaN(Number(setDays)) ? 30 : Number(setDays); // 0 = no limit
     // deno-lint-ignore no-explicit-any
     const amt = (x: any) => Number(x?.amountSet?.shopMoney?.amount ?? x?.originalUnitPriceSet?.shopMoney?.amount ?? 0);
     return json({ order: { name: o.name, createdAt: o.createdAt, status: o.displayFinancialStatus,
@@ -322,21 +338,22 @@ Deno.serve(async (req) => {
     const k = clip(body.k, 8);
     if (!["start", "step", "stuck", "ask", "done", "miss"].includes(k)) return json({ error: "bad-event" }, 400);
     // "miss" keeps what was said (80 chars, no names asked for) so the owner can see phrasings Help me didn't understand.
-    const e = { g: clip(body.g, 20), s: clip(body.s, k === "miss" ? 80 : 20), k, d: clip(body.d, 20), at: new Date().toISOString(), r: "pos" };
+    const e = { ...(rid ? { i: rid } : {}), g: clip(body.g, 20), s: clip(body.s, k === "miss" ? 80 : 20), k, d: clip(body.d, 20), at: new Date().toISOString(), r: "pos" };
     // deno-lint-ignore no-explicit-any
-    const out = await editDoc("posguide", (doc: any) => { doc.ev = Array.isArray(doc.ev) ? doc.ev : []; doc.ev.push(e); if (doc.ev.length > 3000) doc.ev.splice(0, doc.ev.length - 3000); return { ok: true }; });
+    const out = await editDoc("posguide", (doc: any) => { doc.ev = Array.isArray(doc.ev) ? doc.ev : []; if (rid && doc.ev.slice(-50).some((x: { i?: string }) => x && x.i === rid)) return { ok: true }; doc.ev.push(e); if (doc.ev.length > 3000) doc.ev.splice(0, doc.ev.length - 3000); return { ok: true }; });
     // deno-lint-ignore no-explicit-any
     return (out as any).error ? json(out, 409) : json(out);
   }
 
   if (action === "opened") {
     const ch = body.checks && typeof body.checks === "object" ? body.checks : {};
-    const rec = { at: new Date().toISOString(), by: "POS staff " + clip(who.sub, 30), device: clip(body.device, 60),
-      internet: !!ch.internet, printer: ch.printer == null ? null : !!ch.printer, scanner: ch.scanner == null ? null : !!ch.scanner, reader: ch.reader == null ? null : !!ch.reader, drawer: ch.drawer == null ? null : !!ch.drawer, note: clip(body.note, 200) };
+    const rec = { ...(rid ? { rid } : {}), at: new Date().toISOString(), by: "POS staff " + clip(who.sub, 30), device: clip(body.device, 60),
+      internet: ch.internet == null ? null : !!ch.internet, printer: ch.printer == null ? null : !!ch.printer, scanner: ch.scanner == null ? null : !!ch.scanner, reader: ch.reader == null ? null : !!ch.reader, drawer: ch.drawer == null ? null : !!ch.drawer, note: clip(body.note, 200) };
     for (let i = 0; i < 4; i++) {
-      const { data: row } = await admin.from("app_docs").select("data,version").eq("key", "posopen").maybeSingle();
+      const { data: row } = await must(admin.from("app_docs").select("data,version").eq("key", "posopen").maybeSingle());
       const doc = (row?.data ?? { list: [] }) as { list: unknown[] };
       if (!Array.isArray(doc.list)) doc.list = [];
+      if (rid && (doc.list as { rid?: string }[]).some((x) => x && x.rid === rid)) return json({ ok: true });
       doc.list = [rec, ...doc.list].slice(0, 60);
       if (!row) { const { error } = await admin.from("app_docs").insert({ key: "posopen", data: doc, version: 1, updated_by: "shopify-pos" }); if (!error) return json({ ok: true }); continue; }
       const { data: upd, error } = await admin.from("app_docs").update({ data: doc, version: row.version + 1, updated_at: new Date().toISOString(), updated_by: "shopify-pos" }).eq("key", "posopen").eq("version", row.version).select("version");
@@ -347,17 +364,21 @@ Deno.serve(async (req) => {
 
   if (action === "track") {
     const { site, set } = await settings();
-    const { data: row } = await admin.from("app_docs").select("data").eq("key", "wants").maybeSingle();
+    const { data: row } = await must(admin.from("app_docs").select("data").eq("key", "wants").maybeSingle());
     // deno-lint-ignore no-explicit-any
     const board = WB.track(((row?.data as any)?.list ?? []), Date.now(), set, site);
-    return json({ open: board.open.slice(0, 80).map(card), count: board.count, red: board.red, amber: board.amber, stages: WB.STAGES });
+    return json({ open: board.open.slice(0, 200).map(card), count: board.count, red: board.red, amber: board.amber, stages: WB.STAGES });
   }
 
   if (action === "desk-ask") {
     let saved: unknown = null;
     // deno-lint-ignore no-explicit-any
     const out = await editDoc("posdesk", (doc: any) => {
-      saved = WB.deskAsk(doc, { kind: clip(body.kind, 10), text: body.text, ref: body.ref, staff: clip(who.sub, 30), device: body.device }, Date.now());
+      const id = rid ? "d" + rid : undefined;
+      // deno-lint-ignore no-explicit-any
+      saved = id && Array.isArray(doc?.list) && doc.list.find((a: any) => a && a.id === id);
+      if (saved) return { ok: true };
+      saved = WB.deskAsk(doc, { kind: clip(body.kind, 10), text: body.text, ref: body.ref, staff: clip(who.sub, 30), device: body.device }, Date.now(), id);
       return { ok: true };
     });
     // deno-lint-ignore no-explicit-any
@@ -369,11 +390,12 @@ Deno.serve(async (req) => {
   if (action === "desk-check") {
     const ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, 20).map((x: unknown) => clip(x, 40));
     if (!ids.length) return json({ replies: [] });
-    const { data: row } = await admin.from("app_docs").select("data").eq("key", "posdesk").maybeSingle();
+    const { data: row } = await must(admin.from("app_docs").select("data").eq("key", "posdesk").maybeSingle());
     return json({ replies: WB.deskReplies(row?.data ?? {}, ids) });
   }
 
   if (action === "move") {
+    const THERE: Record<string, string> = { ordered: "ordered", here: "here", told: "told", picked: "done" };
     const ids = (Array.isArray(body.ids) ? body.ids.slice(0, 80) : [body.id]).map((i: unknown) => clip(i, 40)), to = clip(body.to, 10), when = new Date().toISOString();
     const out = await editWants((doc) => {
       // all of them, or none: every move is checked before any is made
@@ -382,11 +404,14 @@ Deno.serve(async (req) => {
       for (const id of ids) {
         const x = doc.list.find((w) => w && w.id === id);
         if (!x) return { error: "not-found" };
+        // already there: a repeat after a lost answer, or the other iPad got to it first
+        if (to === "paid" ? x.paid && (!body.full || x.paidFull) : THERE[to] && WB.stageOf(x) === THERE[to]) continue;
         const ch = WB.move(x, to, when, { ref: clip(body.ref, 60), why: clip(body.why, 20) });
         if (!ch) return { error: "bad-move" };
         if (to === "paid" && body.full) Object.assign(ch, { paidFull: true });
         moves.push([x, ch]);
       }
+      if (!moves.length) return { ok: true, stage: WB.stageOf(doc.list.find((w) => w && w.id === ids[0])) };
       let stage = "";
       for (const [x, ch] of moves) {
         Object.assign(x, ch, { log: [...(Array.isArray(x.log) ? x.log : []), { to, at: when, by: "POS staff " + clip(who.sub, 30) }].slice(-20) });
@@ -399,4 +424,4 @@ Deno.serve(async (req) => {
     return o.error ? json(o, o.error === "busy" ? 409 : 400) : json(o);
   }
   return json({ error: "unknown-action" }, 400);
-});
+}
