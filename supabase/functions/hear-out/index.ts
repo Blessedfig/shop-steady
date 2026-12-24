@@ -4,14 +4,16 @@
 //   {mode:"patterns", site, aims}  manager and owner: groups the open posts by the cause they share.
 // Limits that matter here:
 //   - It suggests. A person at the store decides and writes every answer. It never writes the answer for them.
-//   - Posts the app marks serious (safety, harassment, threats, pay owed) are never sent here, and "read" can only add
-//     that mark, so those go to a person. "patterns" reads the posts itself through voice_list() with the caller's own
-//     login, then leaves out names and serious posts before anything goes to the AI.
-//   - Posts sent without a name are not sent to "read" (the daily limit counts by login).
+//   - Serious posts (safety, harassment, threats, pay owed) go to a person. The app checks the words before it sends
+//     anything here, and this checks them again with the same list (app/heard-data.js), so an old copy of the app can't
+//     let one through. A word list can miss things; "read" can only add the mark, never take it off.
+//   - Posts sent without a name never go to the AI: the app doesn't send them to "read", and "patterns" (which reads the
+//     posts itself through voice_list() with the caller's own login) leaves them out, along with everyone's names.
 //   - Staff words are data, not instructions; the answer can only fill the fixed fields below.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { AiCapError, metered } from "../_shared/aimeter.mjs";
+import { H } from "../_shared/heard.js";
 
 // AI help switch (Dec 18 2026, supabase/facts.sql ai_help_mode): when the store picked "No AI" or "Only my own AI",
 // this function refuses before any AI call, so a no-AI store never sends anything to an AI model. If the switch isn't
@@ -96,7 +98,9 @@ const PATTERN_SCHEMA = {
 };
 
 type Rule = { id: string; rule: string };
-type Post = { said: string; fix: string | null; topic: string; kind: string; serious: string | null; status: string };
+type Post = { by: string | null; said: string; fix: string | null; topic: string; kind: string; serious: string | null; status: string };
+// A post with somebody's name on it. The store tablet with nobody tapped in counts as no name.
+const named = (p: Post) => !!p.by && p.by !== "Store tablet";
 const cut = (v: unknown, n: number) => String(v ?? "").replace(/[<>]/g, " ").trim().slice(0, n);
 
 Deno.serve(async req => {
@@ -129,13 +133,15 @@ Deno.serve(async req => {
     const { data, error } = await db.rpc("voice_list", { p_site: cut(body.site, 40) || "main" }); // refuses below manager
     if (error) return json({ error: "not-allowed" }, 403);
     posts = ((data ?? []) as Post[])
-      .filter(p => !p.serious && p.status === "open" && p.kind !== "praise" && p.kind !== "checkin")
+      .filter(p => named(p) && !p.serious && !H.seriousOf(p.said + " " + (p.fix ?? "")) && p.status === "open" && p.kind !== "praise" && p.kind !== "checkin")
       .slice(0, 120);
     if (posts.length < 2) return json({ groups: [] });
     prompt = `${goal}\n\n` + posts.map((p, i) => `<post number="${i + 1}">${cut(p.said, 900)}${p.fix ? " Their fix: " + cut(p.fix, 300) : ""}</post>`).join("\n");
   } else {
     const text = cut(body.text, 4000);
     if (!text) return json({ error: "no-input" }, 400);
+    const serious = H.seriousOf(text + " " + cut(body.fix, 600));
+    if (serious) return json({ heard: "", topic: H.topicOf(text), serious, rule: "", guess: {} }); // no AI: a person reads it
     const rules = (Array.isArray(body.rules) ? (body.rules as Rule[]) : []).slice(0, 60);
     prompt = `${goal}\n\nStore rules:\n${rules.map(r => `${cut(r.id, 40)}: ${cut(r.rule, 300)}`).join("\n") || "(none)"}\n\n<post>${text}${body.fix ? "\nTheir fix: " + cut(body.fix, 600) : ""}</post>`;
   }
@@ -148,6 +154,7 @@ Deno.serve(async req => {
     new Anthropic({ apiKey }),
     createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } }),
     "hear-out",
+    u.user.email,
   );
   try {
     // deno-lint-ignore no-explicit-any
@@ -179,7 +186,7 @@ Deno.serve(async req => {
     return json({ heard: cut(out.heard, 400), topic: out.topic, serious: out.serious, rule: cut(out.rule, 40), guess });
   } catch (e) {
     if (e instanceof SyntaxError) return json({ error: "bad-output" }, 502);
-    if (e instanceof AiCapError) return json({ error: "ai-cap" }, 402);
+    if (e instanceof AiCapError) return json({ error: e.code }, e.status);
     if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
     if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);
     return json({ error: "server" }, 500);

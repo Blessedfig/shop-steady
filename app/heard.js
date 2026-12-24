@@ -270,7 +270,7 @@
   }
   async function readBack(d) {
     const r = readByRules(d);
-    if (r.serious || d.anon || !live() || !A.ai || !A.ai.ready()) return r;
+    if (r.serious || d.anon || nobody() || !live() || !A.ai || !A.ai.ready()) return r;
     try {
       const { data, error } = await A.sb.functions.invoke('hear-out', {
         body: {
@@ -346,7 +346,7 @@
           ? h(
               'li',
               null,
-              "Claude (the app's AI) helps sort posts that have a name on them. It never sees the serious ones.",
+              "Claude (the app's AI) may read a post that has your name on it, to help sort it. It never gets a post without a name. The app looks for words about harm, harassment or missing pay first and keeps those posts from Claude too, but it can miss some. To be sure, leave your name off.",
             )
           : null,
       ),
@@ -1226,11 +1226,11 @@
   }
 
   // Claude reads the open posts together and groups what they have in common. Only when asked, only without names,
-  // never the serious ones (the server leaves both out, supabase/functions/hear-out).
+  // never posts sent without a name or ones with serious words (the server leaves those out, supabase/functions/hear-out).
   function aiPatterns(list) {
     if (!live() || !A.ai) return null;
     if (!A.ai.ready()) return h('p', { class: 'small muted' }, A.ai.offLine('Reading all the posts together'));
-    if (list.filter(x => !x.serious).length < 4) return null;
+    if (list.filter(x => x.by && !x.serious).length < 4) return null;
     const out = h('div');
     return h(
       'div',
