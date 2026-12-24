@@ -5,7 +5,8 @@
 //                     person whose level gets that kind and who turned it on gets it. Who gets what:
 //                       pickup  (a special order is on the hold shelf)  shift lead and up
 //                       reports (a checklist step reported not done)    manager and owner
-//                       team    (a new team post)                       manager and owner
+//                       team    (a new team post)                       manager and owner; with to:"owner", the
+//                                                                       owner alone (a post meant only for them)
 //                       ownerq  (someone needs the owner)               manager and owner
 //   {action:"orders"}  -> {sent}  the database's morning timer (header x-sync-key, see push.sql): counts the customer
 //                     orders in trouble with the app's own rules (app/customer-order.js) and tells the people who
@@ -47,9 +48,9 @@ async function pushKeys(admin: Admin) {
 }
 
 // To everyone whose level gets this kind and who turned it on, except the person who caused it.
-async function sendAll(admin: Admin, keys: { public_key: string; private_key: string }, kind: string, payload: string, except = "") {
+async function sendAll(admin: Admin, keys: { public_key: string; private_key: string }, kind: string, payload: string, except = "", min = MIN[kind]) {
   const { data: people } = await admin.from("desk_members").select("email, role");
-  const ok = new Set((people ?? []).filter((p) => (RANK[p.role] ?? 1) >= MIN[kind] && p.email !== except).map((p) => p.email));
+  const ok = new Set((people ?? []).filter((p) => (RANK[p.role] ?? 1) >= min && p.email !== except).map((p) => p.email));
   const { data: subs } = await admin.from("push_subs").select("id, email, endpoint, p256dh, auth, kinds").contains("kinds", [kind]);
   webpush.setVapidDetails(Deno.env.get("PUSH_CONTACT") ?? "mailto:alerts@example.com", keys.public_key, keys.private_key);
   let sent = 0;
@@ -134,5 +135,5 @@ Deno.serve(async (req) => {
     href: /^#\/[a-z]+(\/[\w-]*)?$/.test(String(body.href ?? "")) ? body.href : "#/home",
     tag: kind,
   });
-  return json({ sent: await sendAll(admin, keys, kind, payload, me) });
+  return json({ sent: await sendAll(admin, keys, kind, payload, me, body.to === "owner" ? 4 : MIN[kind]) });
 });

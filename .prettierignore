@@ -46,6 +46,8 @@ mobile/ios/
 !app/hiretrust.js
 !app/hr.js
 !app/inbox.js
+!app/heard-data.js
+!app/heard.js
 !app/independence.js
 !app/jot-link.js
 !app/jot.js
