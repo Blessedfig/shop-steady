@@ -1386,6 +1386,7 @@ main{padding-bottom:max(7rem,calc(max(16px,env(safe-area-inset-bottom)) + 56px +
 .orderline{display:grid;grid-template-columns:minmax(0,1fr) 6.5rem;gap:.5rem;align-items:end}
 /* Where is it? (trace.js) */
 .trace > *{margin:0}
+.traceorder{display:grid;gap:.6rem}
 .tracenow{font-size:1.05rem}
 .tracesteps{list-style:none;margin:.4rem 0 0;padding:0;display:grid;gap:.15rem;color:var(--muted)}
 .tracesteps .done{color:inherit;font-weight:600}

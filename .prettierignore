@@ -64,6 +64,7 @@ mobile/ios/
 !app/easysetup.js
 !tests/easysetup-test.js
 !app/customer-order.js
+!app/sale-ask.js
 !app/trace.js
 !app/phone.js
 !app/receiptread.js
@@ -131,6 +132,7 @@ mobile/ios/
 !tests/shelf-test.js
 !tests/restock-test.js
 !tests/customer-order-test.js
+!tests/sale-ask-test.js
 !tests/trace-test.js
 !tests/trends-test.js
 !tests/wantbook-test.js
