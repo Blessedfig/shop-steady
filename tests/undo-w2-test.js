@@ -32,7 +32,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.waitForTimeout(300);
   const box = () => page.locator('input[aria-label="A customer wants"]').first();
   const jot = async t => { if (!(await box().count())) await page.evaluate(() => document.querySelector('main').prepend(SSApp.quickJot()));
-    await box().fill(t); await box().press('Enter'); await page.waitForTimeout(500); };
+    const n = (await W()).length; await box().fill(t); await box().press('Enter');
+    for (let i = 0; i < 50 && (await W()).length === n; i++) await page.waitForTimeout(100); // a busy machine can take longer than a fixed wait
+    await page.waitForTimeout(500); };
   await jot('Night Garden new hardcover for Pat Example 715-555-0199');
   await jot('Moon Atlas for Sam Sample 715-555-0123');
   // 1. one message with an Undo at a time, and its Undo names its own request
