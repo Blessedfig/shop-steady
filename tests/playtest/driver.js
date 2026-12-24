@@ -10,12 +10,14 @@ const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '../..');
 const PERSONAS = require('./personas.js');
-const id = process.argv[2]; const P = PERSONAS[id];
+const id = process.argv[2]; let P = PERSONAS[id];
 if (!P) { console.error('unknown persona ' + id + '; one of: ' + Object.keys(PERSONAS).join(', ')); process.exit(1); }
 process.env.PGDATABASE = process.env.PGDATABASE || P.db || 'pt_' + id;
 const B = require('../data-safety/bridge.js');
 const OUT = path.join(__dirname, 'out', id); fs.mkdirSync(OUT, {recursive:true});
 const PORT = Number(process.env.PT_PORT || P.port);
+const DEVICES = {phone:{mobile:true, viewport:{width:390, height:844}}, tablet:{mobile:true, viewport:{width:820, height:1180}}, laptop:{mobile:false, viewport:{width:1366, height:800}}};
+const devs = {}; let cur = 'main';
 let br, ctx, page, n = 0, errs = [], shots = 0;
 const log = o => fs.appendFileSync(path.join(OUT, 'steps.jsonl'), JSON.stringify(Object.assign({t:new Date().toISOString(), n}, o)) + '\n');
 
@@ -124,6 +126,15 @@ async function run(cmd, args){
     case 'shot': return 'Saved picture: ' + (await shot(args.join(' ')));
     case 'note': { const [sev, ...rest] = args; const o = {sev, text:rest.join(' '), hash:await page.evaluate(() => location.hash), shot:await shot('note-' + sev)};
       fs.appendFileSync(path.join(OUT, 'notes.jsonl'), JSON.stringify(Object.assign({t:new Date().toISOString(), persona:id}, o)) + '\n'); return 'Noted, with a picture: ' + o.shot; }
+    case 'net': B.state.offline = args[0] === 'off'; await settle(); return 'Internet is ' + (B.state.offline ? 'OFF' : 'ON') + '. ' + (await look(false));
+    case 'slow': B.state.slow = Number(args[0] || 0); return 'Server delay ' + B.state.slow + ' ms';
+    case 'size': await page.setViewportSize({width:+args[0], height:+args[1]}); await settle(); return look(false);
+    case 'as': { // keep several people signed in at once: as owner | mgr | staff [phone|tablet|laptop]
+      devs[cur] = {ctx, page, P}; cur = args.join('-');
+      if (devs[cur]) ({ctx, page, P} = devs[cur]);
+      else { ctx = null; P = Object.assign({}, P, {email:args[0] + '@test.local', setupDevice:null, device:DEVICES[args[1] || 'phone']}); await open(true); }
+      return 'Now using the app as ' + cur + '. ' + (await look(false)); }
+    case 'js': { const r = await page.evaluate(c => (0, eval)('(async () => {' + c + '})()'), args.join(' ')); await settle(); return 'js: ' + JSON.stringify(r === undefined ? null : r).slice(0, 6000); }
     case 'quit': setTimeout(async () => { await br.close(); await B.pool.end(); process.exit(0); }, 100); return 'bye';
     default: throw new Error('Unknown command. Use: look, lookall, tap N|"words", type N text, choose N option, check N, upload N, key Enter, scroll [up], top, back, wait S, reload, newdevice, shot name, note <stuck|confused|deadend|nosave|feelsbad|bug|good> text');
   }
