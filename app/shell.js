@@ -389,7 +389,8 @@
     let on = false; try { on = !!localStorage.getItem('shop-steady-kiosk'); } catch(e){}
     if (!on || !VIEWS[v] || v === 'kiosk' || v === 'clock') return false;
     const t = S.tier; let ok; S.tier = 'staff'; try { ok = viewOn(v); } finally { S.tier = t; }
-    if (ok) return false;
+    // Wave 3 (zv271): the Money page showed "spent this month" and totals by category to anyone at the counter.
+    if (ok && v !== 'money') return false;
     const kw = S.kioskWho; if (kw && Date.now() - kw.at < 120000){
       const p = ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
       if (p && (p.tier === 'manager' || p.tier === 'owner')) return false; }
