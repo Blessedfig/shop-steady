@@ -1181,6 +1181,11 @@
       );
     v.append(rulesCard());
   }
+  // The order behind this list was scanned in at the counter before anyone marked the book bought.
+  const cameAlready = x =>
+    !!x.fromWant &&
+    x.lines.some(l => l.do === 'order' && !l.placed) &&
+    ((S().wants || {}).list || []).some(w => w && w.id === x.fromWant && w.arrivedAt);
   function startCard() {
     const names = customers().map(c => c.n);
     const ta = h('textarea', {
@@ -1282,6 +1287,14 @@
         'div',
         { class: 'card' },
         h('h2', null, 'The whole list'),
+        cameAlready(x)
+          ? h(
+              'p',
+              { class: 'soft' },
+              h('b', null, "This book already came in. Don't buy it again. "),
+              'Someone marked it here at the counter. You can mark this list finished.',
+            )
+          : null,
         h(
           'p',
           null,

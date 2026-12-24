@@ -55,6 +55,8 @@ jobs:
           node shop-steady/tools/build-shared.js --check
           node shop-steady/tools/posguide-art.js --check
           node --experimental-strip-types --no-warnings shop-steady/tests/pos-api-fn-test.mjs
+          node --experimental-strip-types --no-warnings shop-steady/tests/pos-paid-test.mjs
+          node --experimental-strip-types --no-warnings shop-steady/tests/pos-scan-undo-test.mjs
           node shop-steady/tests/shopify-ext-test.mjs
           npm install --silent --no-save --prefix /tmp/posb esbuild preact @preact/signals @shopify/ui-extensions@2026.10
           node shop-steady/tools/bundle-pos.js /tmp/posb/node_modules

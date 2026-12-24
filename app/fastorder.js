@@ -69,6 +69,8 @@
   // ends a book too: "after god one through ten platinum end one" is two series.
   function readStretch(text, out, comma) {
     let t = ' ' + text.replace(/\s+/g, ' ').trim() + ' ';
+    // "volume twenty one" is 21, not 20 and 1
+    t = t.replace(/\b(twenty|thirty|forty|fifty)[ -](one|two|three|four|five|six|seven|eight|nine)\b/gi, (m, a, b) => numOf(a.toLowerCase()) + numOf(b.toLowerCase()));
     // "death note all in one after god 1": naming the edition ends that book. The words become a mark (\u0003one) so the "one"
     // in "all in one" isn't read as volume 1.
     for (const [k, re] of EDITIONS.slice(0, 2)) {
@@ -114,6 +116,8 @@
       // "2 copies of X", "two of X": how many, not which one
       if (n && !said && (/^cop(?:y|ies)$/.test(after) || (after === 'of' && bare && !isDigits(w)))) {
         if (lead) { flush(lead); lead = null; }
+        else if (!bare && !clean(at + 2)) { name.push('\u0001' + n); i = at + 1; continue; } // "Dune two copies"
+        else if (!bare) flush([]); // "the hobbit and one copy of emma": the book before is finished, keep it
         name = ['\u0001' + n];
         while (/^(?:copies|copy|of)$/.test(clean(i + 1))) i++;
         continue;

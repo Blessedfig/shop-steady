@@ -313,7 +313,9 @@
     const today = data.today || new Date().toISOString().slice(0, 10);
     const rows = boxLines(data.groups, data.receiving, today);
     const special = fromPeople(data.customers),
-      lists = fromLists(data.lists);
+      came = fromWants(data.wants).filter(w => ['here', 'told', 'done'].includes(w.stage)),
+      // approved but never bought, and the book came anyway: it is here, not "never ordered"
+      lists = fromLists(data.lists).filter(l => !came.some(w => w.id === l.want));
     // a want that became a special order is one order, not two
     const wants = fromWants(data.wants).filter(
       w =>

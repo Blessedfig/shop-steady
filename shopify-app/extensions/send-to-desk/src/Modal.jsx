@@ -3,8 +3,8 @@
 // dictation works), Send. Phone numbers and emails are taken out on the server; a first name is all the desk needs.
 import '@shopify/ui-extensions/preact';
 import { render } from 'preact';
-import { useState, useEffect } from 'preact/hooks';
-import { call, DESK_KINDS, deskAdd, deskMerge, deskAnswered, deskDrop, deskNext } from '../../../shared/api.js';
+import { useState, useEffect, useRef } from 'preact/hooks';
+import { call, newRid, DESK_KINDS, deskAdd, deskMerge, deskAnswered, deskDrop, deskNext } from '../../../shared/api.js';
 
 export default async () => { render(<Modal />, document.body); };
 const EVERY = 5000;
@@ -14,6 +14,7 @@ function Modal() {
   const [p, setP] = useState([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const going = useRef(false), ask = useRef({ key: '', rid: '' });
   const token = () => shopify.session.getSessionToken();
   const keep = async next => { setP(next); try { await shopify.storage.set('desk', next); } catch (e) { /* storage full: still shown */ } };
   useEffect(() => {
@@ -26,7 +27,8 @@ function Modal() {
         const ids = cur.filter(x => !x.answer).map(x => x.id);
         if (ids.length) {
           const j = await call(token, { action: 'desk-check', ids });
-          if (!j.error) { const m = deskMerge(cur, j.replies); if (m.fresh.length) { cur = m.pending; await shopify.storage.set('desk', cur); } }
+          // read the list again: something may have been sent or cleared while the desk was being asked
+          if (!j.error) { cur = (await shopify.storage.get('desk')) || []; const m = deskMerge(cur, j.replies); if (m.fresh.length) { cur = m.pending; await shopify.storage.set('desk', cur); } }
         }
         if (alive) setP(cur);
       } catch (e) { /* next tick */ }
@@ -36,12 +38,14 @@ function Modal() {
     return () => { alive = false; clearInterval(t); };
   }, []);
   async function send() {
-    if (busy || !kind) return;
-    setBusy(true); setErr('');
-    const j = await call(token, { action: 'desk-ask', kind, text, device: shopify.device ? shopify.device.name : '' });
-    setBusy(false);
+    if (going.current || !kind) return;
+    going.current = true; setBusy(true); setErr('');
+    if (ask.current.key !== kind + text) ask.current = { key: kind + text, rid: newRid() }; // same question again = same id
+    const j = await call(token, { action: 'desk-ask', rid: ask.current.rid, kind, text, device: shopify.device ? shopify.device.name : '' });
+    going.current = false; setBusy(false);
     if (j.error) { setErr(j.error); return; }
-    const cur = (await shopify.storage.get('desk').catch(() => [])) || [];
+    ask.current = { key: '', rid: '' };
+    const cur = (await shopify.storage.get('desk').catch(() => p)) || [];
     await keep(deskAdd(cur, { id: j.id, kind, text: text || (DESK_KINDS.find(k => k[0] === kind) || [])[1] }));
     setText(''); setKind('');
     shopify.toast.show('Sent. The answer will show on this button.');

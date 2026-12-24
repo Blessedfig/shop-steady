@@ -26,6 +26,7 @@
 // The access token lives only in shopify_conn (see supabase/shopify.sql) and in this function's memory.
 // "Verify JWT with legacy secret" must be OFF: the timer has no sign-in; this code checks the key or the person.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { WB } from "../_shared/orderrules.js";
 
 const API = Deno.env.get("SHOPIFY_API_VERSION") ?? "2026-07";
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "https://blessedfig.github.io";
@@ -137,6 +138,68 @@ Deno.serve(async req => {
       throw new Error(JSON.stringify(j.errors).slice(0, 300));
     }
     return j.data;
+  }
+
+  // A finished register sale marks the customer orders it paid for (the Customer order button in POS puts them in the cart;
+  // WB.paidFromSales does the matching). Never stops the sync: an order missed here shows "no payment seen" on the board.
+  // deno-lint-ignore no-explicit-any
+  async function markPaid(orders: any[]): Promise<number> {
+    try {
+      const mine = orders.filter(o =>
+        o.lineItems.edges.some((e: { node: { title: string } }) => /^Special order/.test(e.node.title ?? "")),
+      );
+      if (!mine.length) return 0;
+      const lines: unknown[] = [];
+      for (const o of mine) {
+        // the hidden tags are asked for only here: on the big sales query they could pass Shopify's cost limit
+        const tags: Record<string, string> = {};
+        try {
+          const t = await gql(
+            `query($id: ID!) { order(id: $id) { lineItems(first: 50) { nodes { id customAttributes { key value } } } } }`,
+            { id: o.id },
+          );
+          for (const l of t?.order?.lineItems?.nodes ?? [])
+            for (const a of l.customAttributes ?? []) if (a.key === "_order") tags[l.id] = String(a.value ?? "");
+        } catch (_) {
+          /* matched by title instead */
+        }
+        for (const { node: l } of o.lineItems.edges)
+          lines.push({
+            title: l.title,
+            qty: l.currentQuantity ?? 0,
+            at: o.createdAt,
+            order: o.name,
+            cancelled: !!o.cancelledAt,
+            status: o.displayFinancialStatus,
+            tag: tags[l.id] ?? "",
+          });
+      }
+      for (let i = 0; i < 6; i++) {
+        const { data: row, error } = await admin
+          .from("app_docs")
+          .select("data,version")
+          .eq("key", "wants")
+          .maybeSingle();
+        if (error || !row) return 0;
+        const n = WB.paidFromSales(row.data?.list ?? [], lines);
+        if (!n) return 0;
+        const { data: ok } = await admin
+          .from("app_docs")
+          .update({
+            data: row.data,
+            version: row.version + 1,
+            updated_at: new Date().toISOString(),
+            updated_by: "shopify-sync",
+          })
+          .eq("key", "wants")
+          .eq("version", row.version)
+          .select("version");
+        if (ok?.length) return n;
+      }
+    } catch (e) {
+      console.error("markPaid", (e as Error).message);
+    }
+    return 0;
   }
 
   // ---------- read one order back after a return or exchange (app/posguide.js "Done right?"), anyone on the team ----------
@@ -1579,6 +1642,7 @@ Deno.serve(async req => {
       receipts = 0,
       newest = since,
       rewarded = 0,
+      paidOrders = 0,
       rewardsOn = true;
     let withCustomer = /read_customers/.test(conn.scope ?? ""),
       custIdOn = true;
@@ -1680,6 +1744,7 @@ Deno.serve(async req => {
         const { error } = await admin.from("shopify_order_lines").upsert(rows);
         if (error) throw new Error(error.message);
       }
+      paidOrders += await markPaid(d.orders.edges.map((e: { node: unknown }) => e.node));
       if (orders.length && receiptsOn) {
         let { error } = await admin.from("shopify_orders").upsert(orders);
         // customer_id comes with customers.sql; before that has run, save the receipts without it
@@ -1711,7 +1776,8 @@ Deno.serve(async req => {
       `${lines} sales lines` +
         (receiptsOn ? `, ${receipts} receipts` : "") +
         (after ? " (more next run)" : "") +
-        (rewarded ? `, ${rewarded} rewards orders` : ""),
+        (rewarded ? `, ${rewarded} rewards orders` : "") +
+        (paidOrders ? `, ${paidOrders} customer orders paid` : ""),
     );
 
     // 3. Shopify Capital repayments out of Shopify Payments (needs the payments scopes; reconnect to grant them).
