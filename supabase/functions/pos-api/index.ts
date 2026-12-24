@@ -515,6 +515,7 @@ async function handle(req: Request): Promise<Response> {
         const seen = () => { if (rid) same.push(x); };
         // already there: a repeat after a lost answer, or the other iPad got to it first
         if (to === "cart" && x.paid) { seen(); continue; }
+        if (to === "paid" && x.paid && x.paidSaid && sales[id]) { moves.push([x, { paidOrder: sales[id], paidSaid: "" }]); continue; } // paid before, and now the sale is in
         if (to === "paid" ? x.paid && (!body.full || x.paidFull) : THERE[to] && WB.stageOf(x) === THERE[to]) { seen(); continue; }
         if (to === "ordered" && WB.stageOf(x) === "request") return NEEDS_OK;
         const ch = WB.move(x, to, when, { ref: clip(body.ref, 60), why: clip(body.why, 20), scan: !!body.scan, isbn: clip(body.isbn, 20), title: Array.isArray(body.titles) ? clip(body.titles[i], 300) : "" });

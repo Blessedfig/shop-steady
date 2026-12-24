@@ -551,6 +551,8 @@
     ensure().then(() => {
       const me = activeP() || (A.myRole ? mePerson() : person(meName())), wk = weekStart(today());
       if (!me){ v.append(myWeek(wk)); return; }
+      const wait = okWaiting().filter(o => o.pid ? o.pid === me.id : o.who === me.n);
+      if (wait.length) v.append(h('div',{class:'card okcard'}, h('h2',null,'Times waiting for an OK'), h('p',{class:'small muted'},'These are not in your hours yet.'), h('ul',null, wait.map(okRow))));
       const up = sched().filter(s => s.who === me.n && s.date >= today()).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start)).slice(0, 5);
       v.append(h('div',{class:'card myshifts'}, h('h2',null,'Your next shifts'),
         up.length ? h('ul',null, up.map(s => h('li',null, shiftText(s)))) : h('p',{class:'muted'},'Nothing scheduled yet. Your manager adds shifts.')));
@@ -1567,30 +1569,33 @@
   const selfPunch = p => { if (S().tier === 'owner') return false; const me = meNow(); return !!me && mine(p, me); };
   // Wave 6 (zv296, zv302, council r124 A2): a manager may ask to fix their own time (a fix or a missed clock-in). It waits
   // for the owner's OK and does not count in pay until then. The owner OKs or turns it down on Asked of you or Timesheets.
-  // An ask: {id, kind:'fix'|'add', pu (the punch), pid, who, in, out, why, by, at, done?:'ok'|'no', doneBy?, doneAt?}
+  // An ask: {id, kind:'fix'|'add', pu (the punch), pid, who, in, out, why, by, at, done?:'ok'|'no', doneBy?, doneAt?, late?}
+  // late: the database made it from a clock time that came in too late or ran into another one (secure.sql). A manager may
+  // answer those too, except about their own time.
   const okList = () => { const x = X(); x.pendOK = x.pendOK || {}; return (x.pendOK[S().site] = x.pendOK[S().site] || []); };
   const okWaiting = () => okList().filter(o => !o.done);
   const okFor = pu => okWaiting().find(o => o.kind === 'fix' && o.pu === pu.id);
-  const okText = o => (o.kind === 'add' ? 'Add a missed clock-in: ' : 'Fix my times: ')+A.fmtTime(o.in)+' to '+(o.out ? A.fmtTime(o.out) : 'no clock-out')+(o.why ? '. Why: '+o.why : '');
+  const okText = o => (o.kind === 'add' ? (o.late ? 'Late clock-in: ' : 'Add a missed clock-in: ') : o.late ? 'Change the times: ' : 'Fix my times: ')+(o.late ? A.fmtDate(o.in).replace(/, \d{4}$/, '')+', ' : '')+A.fmtTime(o.in)+' to '+(o.out ? A.fmtTime(o.out) : 'no clock-out')+(o.why ? '. Why: '+o.why : '');
+  const canOK = o => S().tier === 'owner' || (!!o.late && isMgr() && !selfPunch(o));
   function okDecide(o, yes){
-    if (S().tier !== 'owner') return toast('Only the owner OKs a manager\'s own time.');
+    if (!canOK(o)) return toast('Only the owner OKs a manager\'s own time.');
     const by = (A.me && A.me()) || 'Owner', nm = String(o.who || '').replace(/ \(sample\)$/, '');
     if (yes && o.kind === 'fix'){ const pu = punches().find(x => x.id === o.pu); if (!pu) return toast('That clock-in is gone. Turn this down instead.');
-      (pu.edits = pu.edits || []).push({at:new Date().toISOString(), by, was:{in:pu.in, out:pu.out}, why:(o.why || '')+' (asked by '+nm+', OK by the owner)'});
+      (pu.edits = pu.edits || []).push({at:new Date().toISOString(), by, was:{in:pu.in, out:pu.out}, why:(o.why || '')+' ('+(o.late ? 'sent late, OK by '+by : 'asked by '+nm+', OK by the owner')+')'});
       pu.in = o.in; pu.out = o.out || null; }
-    if (yes && o.kind === 'add') punches().push({id:uid(), pid:o.pid, who:o.who, in:o.in, out:o.out, brk:0, via:'added', by:(!A.demo && A.myEmail) || null, added:{by:o.by, at:o.at, why:o.why, ok:by}});
+    if (yes && o.kind === 'add') punches().push({id:o.pu && !punches().some(x => x.id === o.pu) ? o.pu : uid(), pid:o.pid, who:o.who, in:o.in, out:o.out, brk:0, via:'added', by:(!A.demo && A.myEmail) || null, added:{by:o.by, at:o.at, why:o.why, ok:by}});
     Object.assign(o, {done:yes ? 'ok' : 'no', doneBy:by, doneAt:new Date().toISOString()});
-    if (yes && A.timeFixDone) A.timeFixDone(o.who, 'The owner OK\'d it.');
+    if (yes && A.timeFixDone) A.timeFixDone(o.who, S().tier === 'owner' ? 'The owner OK\'d it.' : by+' OK\'d it.');
     A.save(); toast(yes ? 'OK\'d. It counts in '+nm+'\'s hours and pay now.' : 'Turned down. '+nm+' sees that on Timesheets. Their hours stay as they were.'); A.route();
   }
   // One row per ask; the owner gets OK and Turn down, everyone else sees it waiting.
   const okRow = o => h('li',{class:'okrow'}, h('span',{class:'small muted'}, String(o.who || '').replace(/ \(sample\)$/, '')+' · asked '+A.fmtTime(o.at)),
     h('p',null, okText(o)),
-    o.done ? h('span',{class:'chip '+(o.done === 'ok' ? 'calm' : 'grey')}, o.done === 'ok' ? 'OK\'d by the owner' : 'Turned down by the owner')
-      : S().tier === 'owner' ? h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => okDecide(o, true)},'OK it'), h('button',{class:'btn ghost sm',type:'button',onclick:() => okDecide(o, false)},'Turn down'))
-      : h('span',{class:'chip amber'},'Waiting for the owner\'s OK'));
-  // For Asked of you (knowhow.js): the owner's rows to OK.
-  A.okRows = () => S().tier === 'owner' && S().shifts && S().shifts.v === 1 ? okWaiting().map(okRow) : [];
+    o.done ? h('span',{class:'chip '+(o.done === 'ok' ? 'calm' : 'grey')}, (o.done === 'ok' ? 'OK\'d by ' : 'Turned down by ')+(o.late && o.doneBy ? String(o.doneBy).replace(/ \(sample\)$/, '') : 'the owner'))
+      : canOK(o) ? h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => okDecide(o, true)},'OK it'), h('button',{class:'btn ghost sm',type:'button',onclick:() => okDecide(o, false)},'Turn down'))
+      : h('span',{class:'chip amber'}, o.late && !isMgr() ? 'Waiting for the owner or a manager to OK it' : 'Waiting for the owner\'s OK'));
+  // For Asked of you (knowhow.js): the rows this person can OK.
+  A.okRows = () => isMgr() && S().shifts && S().shifts.v === 1 ? okWaiting().filter(canOK).map(okRow) : [];
   // Wave 7 (zv305 #1, #2): team changes for the owner, kept with pay (managers and the owner only). A note (a PIN change
   // for a manager or the owner, anyone a manager added) has Seen. A new manager, or pay above the top staff rate, added
   // by a manager waits for the owner's OK and is not on the team until then.
@@ -1754,8 +1759,8 @@
       top.append(addMissed(tsPick, tsPickDay)); tsPick = tsPickDay = null;
       // Asks to fix a manager's own time: waiting, and those answered in the last week.
       const wk7 = new Date(Date.now() - 7*864e5).toISOString(), oks = okList().filter(o => !o.done || o.doneAt > wk7);
-      if (oks.length) top.append(h('div',{class:'card okcard'}, h('h2',null,'Waiting for the owner\'s OK ('+okWaiting().length+')'),
-        h('p',{class:'small muted'},'A manager\'s fix to their own time. It counts in pay only after the owner OKs it.'), h('ul',{class:'asklist'}, oks.map(okRow))));
+      if (oks.length) top.append(h('div',{class:'card okcard'}, h('h2',null,(oks.some(o => o.late) ? 'Waiting for an OK (' : 'Waiting for the owner\'s OK (')+okWaiting().length+')'),
+        h('p',{class:'small muted'},'These count in pay only after an OK. A manager\'s own time needs the owner. A late or doubled time from someone\'s device can be OK\'d by the owner or a manager: ask them first if it looks off.'), h('ul',{class:'asklist'}, oks.map(okRow))));
       top.append(h('div',{class:'card'}, h('h2',null, thisWk ? 'Clock-ins this week' : 'Clock-ins, week of '+A.fmtDate(wk)),
         recent.length ? h('div',{class:'list'}, recent.map(p => h('div',{class:'item','data-pu':p.id}, h('b',null,whoOf(S().site, p)), flagOf(p) ? h('span',{class:'chip amber'}, flagOf(p)) : null, p.added ? h('span',{class:'chip'},'Added') : null, h('span',{class:'small muted'}, A.fmtTime(p.in)+' to '+(p.out ? A.fmtTime(p.out) : 'still clocked in')+brkText(p)+viaText(p)),
           ...fixText(p).map(t => h('span',{class:'small fixline'}, 'Fixed: '+t)), fixForm(p)))) : h('p',{class:'muted'},(thisWk ? 'No one has clocked in yet this week.' : 'No one clocked in that week.')+' People clock in on Today on their own phone once their login is linked on Team, or with their PIN in Store mode.'),

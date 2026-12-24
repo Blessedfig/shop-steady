@@ -162,6 +162,19 @@
     if (changed && !first) refresh();
     return changed;
   }
+  // Dec 24: a clock time that is too old (a phone that was offline since yesterday) or runs into another one no longer stops
+  // the save. The database takes it out and puts it on the "waiting for an OK" list (secure.sql clock_keep). Show this device
+  // the same thing, and say so.
+  async function clockHeld(was, snap, mark){
+    const S = A.state(), {data:row, error} = await readOne('shifts'); if (error || mark !== epoch || !row.data) return;
+    const rows = (x, f) => Object.values((x && x[f]) || {}).flatMap(l => Array.isArray(l) ? l.filter(isObj) : []);
+    const old = new Set(rows(was, 'punches').map(p => JSON.stringify(p))), sent = rows(snap, 'punches').filter(p => p.id != null && !old.has(JSON.stringify(p)));
+    const known = new Set([...rows(was, 'pendOK'), ...rows(snap, 'pendOK')].map(o => o.id + '|' + o.in + '|' + o.out)), there = new Set(rows(row.data, 'punches').map(p => p.id));
+    const waits = rows(row.data, 'pendOK').some(o => !o.done && !known.has(o.id + '|' + o.in + '|' + o.out) && sent.some(p => p.id === o.pu));
+    if (!waits && !sent.some(p => !p.out && !there.has(p.id))) return; // everything went straight in
+    S.shifts = adopt(S.shifts, merge(snap, S.shifts, row.data)); base.shifts = clone(row.data); ver.shifts = row.version; IDB.put('shifts', base.shifts);
+    toast(waits ? 'punch-wait' : 'punch-time-device'); // not there and not waiting: a start time still to come
+  }
   async function push(){
     if (busy){ again = true; return busyDone; } busy = true;
     let sentAny = false, stuck = '', bad = '', release; busyDone = new Promise(r => release = r);
@@ -201,7 +214,9 @@
             bad = bad || (k + ': ' + error.message); break;
           }
           if (error) throw error;
-          if (nv > 0){ ver[k] = nv; base[k] = snap; IDB.put(k, snap); sentAny = true; break; }
+          if (nv > 0){ const was = base[k]; ver[k] = nv; base[k] = snap; IDB.put(k, snap); sentAny = true;
+            if (k === 'shifts' && !same((was || {}).punches, snap.punches)) await clockHeld(was || {}, snap, mark);
+            break; }
           // someone else saved first: get theirs, merge, try again
           const {data:row, error:e2} = await readOne(k);
           if (e2) throw e2;

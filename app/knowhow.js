@@ -525,7 +525,7 @@
     return h('section',{class:'card askedcard','aria-label':'Asked of you'},
       h('h2',null, '✋ Asked of you ('+(l.length + oks.length)+')'),
       // Wave 6 (council r124 A2): a manager's fix to their own time, for the owner's OK (shifts.js).
-      oks.length ? [h('p',{class:'small'}, h('b',null,'A manager\'s own time or drawer, and team changes, for you:'),' time counts in pay only after you OK it; a drawer entry or team change stays here until you tap Seen.'), h('ul',{class:'asklist okasks'}, oks)] : null,
+      oks.length ? [h('p',{class:'small'}, h('b',null,'A clock time, a drawer or a team change, for you:'),' time counts in pay only after you OK it; a drawer entry or team change stays here until you tap Seen.'), h('ul',{class:'asklist okasks'}, oks)] : null,
       l.length ? h('p',{class:'small muted'}, 'Staff questions and time fixes, sent with I need the owner. The owner and managers all see them. Reply and it goes back to them; Done when it\'s handled.') : oks.length ? null : h('p',{class:'small'}, 'Nothing waiting. New questions show here and at the top of Today.'),
       h('ul',{class:'asklist'}, shown.map(askRow)), ownFixLine(),
       !all && l.length > shown.length ? h('a',{class:'small',href:'#/asked'}, 'See all '+l.length+' ›') : null);

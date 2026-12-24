@@ -79,7 +79,8 @@ select set_config('request.jwt.claims', '', true); update public.online_rules se
 select public.t_be('owner'); select public.online_save_rules('{"min_available":3}');
 select public.social_team_set('main', 'lee@test.local', true, true); select public.remove_member('  Lee@test.local ');
 reset role; do $$ begin perform public.t_is((select count(*)::int from public.social_team where email = 'lee@test.local'), 0, 'someone removed stays on the social media list'); end $$;
-select public.t_be('owner'); select public.set_member('lee@test.local', 'staff', 'Lee');
+select public.t_be('owner'); do $$ begin perform public.t_is(public.t_try($q$select public.social_team_set('main', 'lee@test.local', true, true)$q$) like 'Give them a login%', true, 'someone with no login on the social media list'); end $$;
+select public.set_member('lee@test.local', 'staff', 'Lee');
 do $$ begin perform public.t_is(public.t_try($q$select public.set_member('  owner@test.local ', 'staff')$q$), 'Keep at least one owner', 'the only owner demoted by a space'); end $$;
 insert into public.t_said values (public.voice_send('{"said":"The back door sticks","kind":"concern"}')::text);
 select public.t_be('stranger');
@@ -98,6 +99,12 @@ select set_config('request.jwt.claims', '{"role":"service_role"}', true); select
 -- ---------- 2. paid hours ----------
 create function public.t_punch(p jsonb) returns text language plpgsql as $$ declare d jsonb := public.t_read('shifts'); begin
   return public.t_save('shifts', jsonb_set(d, '{punches,main}', (d #> '{punches,main}') || p)); end $$;
+create function public.t_n(i text) returns int language sql security definer as $$ select count(*)::int from public.app_docs, jsonb_array_elements(data #> '{punches,main}') p where key = 'shifts' and p ->> 'id' = i $$;
+create function public.t_asks(i text) returns int language sql security definer as $$ select count(*)::int from public.app_docs, jsonb_array_elements(coalesce(data #> '{pendOK,main}', '[]')) p where key = 'shifts' and (p ->> 'pu' = i or i is null) and p ->> 'done' is null $$;
+-- the save goes through, the punches stay as they were, and one more ask waits; sent again, it is not asked twice
+create function public.t_held(p jsonb, msg text) returns void language plpgsql as $$ declare was jsonb := public.t_doc('shifts') #> '{punches,main}'; n int := public.t_asks(null); begin
+  perform public.t_is(public.t_punch(p), 'ok', msg || ' stopped the whole save'); perform public.t_punch(p);
+  perform public.t_is(public.t_doc('shifts') #> '{punches,main}', was, msg); perform public.t_is(public.t_asks(null), n + 1, msg || ', asks'); end $$;
 select public.t_be('kay');
 do $$ declare d jsonb; begin
   -- honest: clock in, break, clock out; and a shift from an offline phone that arrives late
@@ -106,14 +113,27 @@ do $$ declare d jsonb; begin
   d := public.t_read('shifts');
   d := jsonb_set(d, '{punches,main}', (select jsonb_agg(case when p ->> 'id' = 'k2' then p || jsonb_build_object('out', public.t_ago(0), 'outVia', 'phone', 'breaks', '[]'::jsonb) else p end) from jsonb_array_elements(d #> '{punches,main}') p));
   perform public.t_is(public.t_save('shifts', d), 'ok', 'clock out');
-  -- the holes
-  perform public.t_is(public.t_punch(jsonb_build_object('id','a1','pid','p1','who','Kay','in',public.t_ago(200),'out',public.t_ago(185))), 'punch-changed', 'an old id added hours to a past day');
-  perform public.t_is(public.t_punch(jsonb_build_object('pid','p1','who','Kay','in',public.t_ago(3),'out',public.t_ago(1))), 'punch-changed', 'a punch with no id');
-  perform public.t_is(public.t_punch(jsonb_build_array(jsonb_build_object('id','x1','pid','p1','who','Kay','in',public.t_ago(3),'out',public.t_ago(2)), jsonb_build_object('id','x1','pid','p1','who','Kay','in',public.t_ago(2),'out',public.t_ago(1)))), 'punch-changed', 'one new id twice');
-  perform public.t_is(public.t_punch(jsonb_build_object('id','x2','pid','p1','who','Kay','in',public.t_ago(8),'out',public.t_ago(1))), 'punch-time', 'time on top of time');
-  perform public.t_is(public.t_punch(jsonb_build_object('id','x3','who','kay','in',public.t_ago(8),'out',public.t_ago(6))), 'punch-time', 'the same person by name only');
-  perform public.t_is(public.t_punch(jsonb_build_array(jsonb_build_object('id','x4','pid','p1','who','Kay','in',public.t_ago(0),'out',null), jsonb_build_object('id','x5','pid','p1','who','Kay','in',public.t_ago(0),'out',null))), 'punch-time', 'clocked in twice at once');
-  perform public.t_is(public.t_punch(jsonb_build_object('id','x6','pid','p1','who','Kay','in',public.t_ago(30),'out',public.t_ago(29))), 'punch-time', 'a past day');
+  -- the holes. The save goes through (good punches in it must not be lost), but no hours are added: the odd one waits for an OK
+  perform public.t_held(jsonb_build_object('id','a1','pid','p1','who','Kay','in',public.t_ago(200),'out',public.t_ago(185)), 'an old id added hours to a past day');
+  perform public.t_held(jsonb_build_object('pid','p1','who','Kay','in',public.t_ago(3),'out',public.t_ago(1)), 'a punch with no id');
+  perform public.t_held(jsonb_build_object('id','x2','pid','p1','who','Kay','in',public.t_ago(8),'out',public.t_ago(1)), 'time on top of time');
+  perform public.t_held(jsonb_build_object('id','x3','who','kay','in',public.t_ago(8),'out',public.t_ago(6)), 'the same person by name only');
+  perform public.t_held(jsonb_build_object('id','x6','pid','p1','who','Kay','in',public.t_ago(30),'out',public.t_ago(29)), 'a past day');
+  perform public.t_held(jsonb_build_object('id','x7','pid','p1','who','Kay','in',public.t_ago(3),'out',left(public.t_ago(2),19)), 'a time with no time zone');
+  perform public.t_held(jsonb_build_object('id','x8','pid','p1','who','Kay','in',public.t_ago(3),'out',public.t_ago(-3)), 'time that has not happened yet');
+  perform public.t_held(jsonb_build_object('id','x9','pid','p1','who','Kay','in',public.t_ago(4),'out',public.t_ago(1),'added','{"why":"x"}'::jsonb), 'marked as added by a manager');
+  d := public.t_doc('shifts') #> '{punches,main}';
+  perform public.t_is(public.t_punch('{"id":"y1","pid":"p1","who":"Kay","in":"yesterday-ish","out":null}'), 'ok', 'junk'); perform public.t_is(public.t_doc('shifts') #> '{punches,main}', d, 'junk was stored');
+  perform public.t_punch(jsonb_build_object('id','y2','pid','p1','who','Kay','in',public.t_ago(-2),'out',null)); perform public.t_is(public.t_doc('shifts') #> '{punches,main}', d, 'a start still to come was stored');
+  -- one new id twice, and clocked in twice at once: one of them counts
+  perform public.t_punch(jsonb_build_array(jsonb_build_object('id','x1','pid','p1','who','Kay','in',public.t_ago(3),'out',public.t_ago(2)), jsonb_build_object('id','x1','pid','p1','who','Kay','in',public.t_ago(1.9),'out',public.t_ago(1))));
+  perform public.t_is(public.t_n('x1'), 1, 'one new id twice');
+  perform public.t_punch(jsonb_build_array(jsonb_build_object('id','x4','pid','p1','who','Kay','in',public.t_ago(0),'out',null), jsonb_build_object('id','x5','pid','p1','who','Kay','in',public.t_ago(0),'out',null)));
+  perform public.t_is(public.t_n('x4') + public.t_n('x5'), 1, 'clocked in twice at once');
+  -- at another location at the same time; two people with one name, each on their own list, are two people
+  d := public.t_read('shifts');
+  perform public.t_save('shifts', jsonb_set(d, '{punches,stays}', jsonb_build_array(jsonb_build_object('id','s1','pid','p1','who','Kay','in',public.t_ago(8),'out',public.t_ago(6)))));
+  perform public.t_is(public.t_doc('shifts') #> '{punches,stays}', '[]'::jsonb, 'paid at two locations at once');
   -- somebody else working at the same time is fine
   perform public.t_is(public.t_punch(jsonb_build_object('id','l1','pid','p2','who','Lee','in',public.t_ago(8),'out',null)), 'ok', 'two people at once');
 end $$;
@@ -132,8 +152,52 @@ do $$ declare n int := jsonb_array_length(public.t_doc('shifts') #> '{punches,ma
 select public.t_be('lead');
 do $$ declare d jsonb := public.t_read('shifts'); begin
   d := jsonb_set(d, '{punches,main}', (select jsonb_agg(p) from jsonb_array_elements(d #> '{punches,main}') p where p ->> 'id' <> 'b1'));
-  perform public.t_is(public.t_save('shifts', d), 'punch-removed', 'a lead removed a finished punch');
+  perform public.t_is(public.t_save('shifts', d), 'ok', 'the save itself'); perform public.t_is(public.t_n('b1'), 1, 'a lead removed a finished punch');
 end $$;
+
+-- a tablet that was offline: yesterday's shift waits for an OK, a coworker's good punch in the same save is stored, and so is the tick
+select public.t_be('desk');
+do $$ declare d jsonb := public.t_read('shifts'); a jsonb; k text; begin
+  perform public.t_is(public.t_save('shifts', jsonb_set(d, '{punches,main}', (d #> '{punches,main}') || jsonb_build_array(
+    jsonb_build_object('id','late1','pid','p1','who','Kay','in',public.t_ago(26),'out',public.t_ago(18)), jsonb_build_object('id','good1','pid','l1','who','Lou','in',public.t_ago(2),'out',null))) || '{"checks":{"x":1}}'), 'ok', 'a late tablet');
+  perform public.t_is(public.t_n('good1') || ' ' || public.t_n('late1') || ' ' || public.t_asks('late1') || ' ' || (public.t_doc('shifts') #>> '{checks,x}'), '1 0 1 1', 'the good one stored, the late one waiting');
+  perform public.t_is((select count(*)::int from jsonb_array_elements(public.t_read('shifts') #> '{pendOK,main}') p where p ->> 'pu' = 'late1'), 1, 'the tablet that sent it can say so');
+  perform public.t_be('lee'); perform public.t_is(coalesce(public.t_read('shifts') #>> '{pendOK,main}', '') ~ 'late1', false, 'another clerk does not see it');
+  -- staff can't OK it; a manager can, for somebody else
+  perform public.t_be('kay'); d := public.t_read('shifts'); perform public.t_is(d #>> '{pendOK,main}' ~ 'late1', true, 'Kay sees her own');
+  perform public.t_save('shifts', jsonb_set(d, '{pendOK,main}', (select jsonb_agg(p || '{"done":"ok"}') from jsonb_array_elements(d #> '{pendOK,main}') p))); perform public.t_is(public.t_asks('late1'), 1, 'staff OK''d their own time');
+  perform public.t_be('mgr'); d := public.t_read('shifts'); a := (select p from jsonb_array_elements(d #> '{pendOK,main}') p where p ->> 'pu' = 'late1');
+  d := jsonb_set(d, '{pendOK,main}', (select jsonb_agg(case when p ->> 'pu' = 'late1' then p || '{"done":"ok","doneBy":"Olive"}' else p end order by i) from jsonb_array_elements(d #> '{pendOK,main}') with ordinality x(p, i)));
+  d := jsonb_set(d, '{punches,main}', (d #> '{punches,main}') || (jsonb_build_object('id','late1','brk',0,'via','added','added','{"by":"Max"}'::jsonb) || jsonb_build_object('pid', a -> 'pid', 'who', a -> 'who', 'in', a -> 'in', 'out', a -> 'out')));
+  perform public.t_is(public.t_save('shifts', d), 'ok', 'a manager OKs it'); perform public.t_is(public.t_n('late1') || ' ' || public.t_asks('late1'), '1 0', 'it counts now');
+  perform public.t_is((select p ->> 'doneBy' from jsonb_array_elements(public.t_doc('shifts') #> '{pendOK,main}') p where p ->> 'pu' = 'late1'), 'Max', 'and says who');
+  -- a manager's own late one only the owner answers
+  perform public.t_be('desk'); perform public.t_punch(jsonb_build_object('id','late2','pid','m1','who','Max','in',public.t_ago(40),'out',public.t_ago(32)));
+  perform public.t_be('mgr'); d := public.t_read('shifts');
+  perform public.t_save('shifts', jsonb_set(d, '{pendOK,main}', (select jsonb_agg(p || '{"done":"ok"}') from jsonb_array_elements(d #> '{pendOK,main}') p where p ->> 'pu' = 'late2'))); perform public.t_is(public.t_asks('late2'), 1, 'a manager OK''d their own late time');
+  -- a manager types a time with no time zone for somebody: not stored as it is
+  perform public.t_punch(jsonb_build_object('id','z1','pid','p2','who','Lee','in',left(public.t_ago(50),19),'out',left(public.t_ago(49),19))); perform public.t_is(public.t_n('z1') || ' ' || public.t_asks('z1'), '0 1', 'no time zone, by a manager');
+end $$;
+-- breaks: a finished one stays, a running one can only be ended, and clocking out ends it
+reset role; select set_config('request.jwt.claims', '', true);
+create function public.t_brk(b jsonb, o text) returns jsonb language plpgsql as $$ declare d jsonb := public.t_read('shifts'); begin
+  perform public.t_save('shifts', jsonb_set(d, '{punches,main}', (select jsonb_agg(case when p ->> 'id' = 'br' then case when b is null then p - 'breaks' else p || jsonb_build_object('breaks', b) end || jsonb_build_object('out', o) else p end order by i) from jsonb_array_elements(d #> '{punches,main}') with ordinality x(p, i))));
+  return (select p from jsonb_array_elements(public.t_doc('shifts') #> '{punches,main}') p where p ->> 'id' = 'br'); end $$;
+create table public.t_keep as select data from public.app_docs where key = 'shifts';
+select public.t_be('lee');
+do $$ declare b1 jsonb := jsonb_build_object('s', public.t_ago(5), 'e', public.t_ago(3)); b2 jsonb := jsonb_build_object('s', public.t_ago(1), 'e', null); o text := public.t_ago(0); begin
+  reset role; perform set_config('request.jwt.claims', '', true); update public.app_docs set data = jsonb_set(data, '{punches,main}', jsonb_build_array(jsonb_build_object('id','br','pid','p2','who','Lee','in',public.t_ago(9),'out',null,'breaks',jsonb_build_array(b1, b2)))) where key = 'shifts'; perform public.t_be('lee');
+  perform public.t_is(public.t_brk(jsonb_build_array(b1, b2 || jsonb_build_object('e', public.t_ago(0.5))), null) #>> '{breaks,1,e}', public.t_ago(0.5), 'a break is ended');
+  perform public.t_is(public.t_brk(jsonb_build_array(b1 || jsonb_build_object('e', public.t_ago(4.9))), null) -> 'breaks' @> jsonb_build_array(b1), true, 'a finished break made shorter');
+  perform public.t_is(public.t_brk('[]', o) -> 'breaks' @> jsonb_build_array(b1), true, 'an unpaid break wiped at clock out');
+  reset role; perform set_config('request.jwt.claims', '', true); update public.app_docs set data = jsonb_set(data, '{punches,main,0}', jsonb_build_object('id','br','pid','p2','who','Lee','in',public.t_ago(9),'out',null,'breaks',jsonb_build_array(b2))) where key = 'shifts'; perform public.t_be('lee');
+  perform public.t_is(public.t_brk(null, o) #>> '{breaks,0,e}', o, 'clocked out with a break still running');
+  -- an old open punch with no id, clocked out by the store tablet
+  reset role; perform set_config('request.jwt.claims', '', true); update public.app_docs set data = jsonb_set(data, '{punches,main}', jsonb_build_array(jsonb_build_object('pid','p2','who','Lee','in',public.t_ago(9),'out',null))) where key = 'shifts'; perform public.t_be('desk');
+  perform public.t_save('shifts', jsonb_set(public.t_read('shifts'), '{punches,main,0,out}', to_jsonb(o)));
+  perform public.t_is(public.t_doc('shifts') #> '{punches,main}', jsonb_build_array(jsonb_build_object('pid','p2','who','Lee','in',public.t_ago(9),'out',o)), 'an open punch with no id');
+end $$;
+reset role; select set_config('request.jwt.claims', '', true); update public.app_docs set data = (select data from public.t_keep), version = version + 1 where key = 'shifts'; drop table public.t_keep;
 
 -- ---------- 4. levels ----------
 reset role;
@@ -232,11 +296,11 @@ do $$ declare d jsonb; n int; begin
   perform public.t_is((select p ->> 'out' from jsonb_array_elements(d #> '{punches,main}') p where p ->> 'id' = 'b1'), public.t_ago(167), 'a clerk''s time is fixed');
   perform public.t_is((select p ->> 'out' from jsonb_array_elements(d #> '{punches,main}') p where p ->> 'id' = 'c1'), public.t_ago(92), 'a manager changed their own finished time');
   perform public.t_is((select count(*)::int from jsonb_array_elements(d #> '{punches,main}') p where p ->> 'id' = 'c9'), 0, 'a manager added time for themselves');
-  perform public.t_is((select string_agg(p ->> 'kind' || ':' || (p ->> 'why'), ', ' order by p ->> 'kind') from jsonb_array_elements(d #> '{pendOK,main}') p where p ->> 'done' is null), 'add:never tapped in, fix:stayed late', 'both wait for the owner');
+  perform public.t_is((select string_agg(p ->> 'kind' || ':' || (p ->> 'why'), ', ' order by p ->> 'kind') from jsonb_array_elements(d #> '{pendOK,main}') p where p ->> 'done' is null and not p ? 'late'), 'add:never tapped in, fix:stayed late', 'both wait for the owner');
   -- they can't OK it themselves
   d := public.t_read('shifts');
   perform public.t_save('shifts', jsonb_set(d, '{pendOK,main}', (select jsonb_agg(p || '{"done":"ok","doneBy":"Olive"}') from jsonb_array_elements(d #> '{pendOK,main}') p)));
-  perform public.t_is((select count(*)::int from jsonb_array_elements(public.t_doc('shifts') #> '{pendOK,main}') p where p ? 'done'), 0, 'a manager OK''d their own time');
+  perform public.t_is((select count(*)::int from jsonb_array_elements(public.t_doc('shifts') #> '{pendOK,main}') p where p ? 'done' and p ->> 'pid' = 'm1'), 0, 'a manager OK''d their own time');
   -- their own clock still works
   perform public.t_punch(jsonb_build_object('id','c2','pid','m1','who','Max','in',public.t_ago(2),'out',null));
   d := public.t_read('shifts');
@@ -252,6 +316,48 @@ do $$ declare d jsonb := public.t_read('shifts'); begin
   perform public.t_save('shifts', d);
   perform public.t_is((select p ->> 'out' from jsonb_array_elements(public.t_doc('shifts') #> '{punches,main}') p where p ->> 'id' = 'c1'), public.t_ago(90), 'the owner fixes a manager''s time');
 end $$;
+
+-- the very first save, an old flat team list, and a manager nobody linked yet
+reset role; select set_config('request.jwt.claims', '', true);
+create function public.t_put(k text, d jsonb) returns void language plpgsql security definer as $$ begin
+  perform set_config('stube.allow_delete', 'on', true); delete from public.app_docs where key = k; perform set_config('stube.allow_delete', '', true);
+  if d is not null then insert into public.app_docs (key, data) values (k, d); end if; end $$;
+create function public.t_first(k text, d jsonb) returns text language plpgsql as $$ begin perform public.save_doc(k, d, 0); return 'ok'; exception when others then return sqlerrm; end $$;
+create table public.t_keep as select key, data from public.app_docs where key in ('shifts','pay'); grant all on public.t_keep to public;
+do $$ declare me text; w text; fl jsonb := '[{"id":"o1","n":"Olive","tier":"owner"},{"id":"p1","n":"Kay","tier":"staff"}]'; boss jsonb := '[{"id":"p1","n":"Kay","tier":"owner","rate":99}]'; d jsonb; begin
+  foreach w in array array['kay','desk','lead'] loop
+    -- (put as the timer: no sign-in)
+    foreach me in array array['object','array'] loop
+      reset role; perform set_config('request.jwt.claims', '', true); perform public.t_put('shifts', jsonb_build_object('team', fl)); perform public.t_be(w);
+      perform public.t_is(public.t_save('shifts', jsonb_build_object('team', case me when 'object' then jsonb_build_object('main', boss) else boss end)), 'ok', 'a save over a flat list');
+      perform public.t_is((select jsonb_agg(p order by p ->> 'id') from jsonb_array_elements(public.t_doc('shifts') #> '{team,main}') p), fl, w || ' over a flat team list with an ' || me);
+      reset role; perform set_config('request.jwt.claims', '', true); perform public.t_put('shifts', null); perform public.t_be(w);
+      perform public.t_is(public.t_first('shifts', jsonb_build_object('opts', '{"main":{"phone":false}}'::jsonb, 'checks', '{"a":1}'::jsonb, 'team', case me when 'object' then jsonb_build_object('main', boss) else boss end,
+        'punches', jsonb_build_object('main', jsonb_build_array(jsonb_build_object('id','f1','pid','p1','who','Kay','in',public.t_ago(1),'out',null), jsonb_build_object('id','f2','pid','p1','who','Kay','in',public.t_ago(90),'out',public.t_ago(80)))))), 'ok', 'the first save');
+      d := public.t_doc('shifts'); perform public.t_is(d #> '{team,main,0}', '{"id":"p1","n":"Kay","tier":"staff"}'::jsonb, w || ' made an owner in the first save');
+      perform public.t_is(d ? 'opts', false, w || ' set the clock settings first'); perform public.t_is(d #>> '{checks,a}' || jsonb_array_length(d #> '{punches,main}') || jsonb_array_length(d #> '{pendOK,main}'), '111', 'the rest of the first save');
+    end loop;
+  end loop;
+  -- a new store set up by the owner, and by a manager
+  reset role; perform set_config('request.jwt.claims', '', true); perform public.t_put('shifts', null); perform public.t_put('pay', null); perform public.t_be('owner');
+  d := jsonb_build_object('v', 1, 'opts', '{"main":{"phone":true}}'::jsonb, 'team', jsonb_build_object('main', fl), 'punches', jsonb_build_object('main', jsonb_build_array(jsonb_build_object('id','h1','pid','p1','who','Kay','in',public.t_ago(90),'out',public.t_ago(80)))));
+  perform public.t_is(public.t_first('shifts', d), 'ok', 'the owner starts a store'); perform public.t_is(public.t_doc('shifts'), d, 'stored as it is');
+  perform public.t_first('pay', '{"people":{"p1":{"rate":15}}}'); perform public.t_is(public.t_doc('pay'), '{"people":{"p1":{"rate":15}}}'::jsonb, 'pay too');
+  reset role; perform set_config('request.jwt.claims', '', true); perform public.t_put('shifts', null); perform public.t_put('pay', null); perform public.t_be('mgr');
+  d := jsonb_build_object('v', 1, 'opts', '{"main":{"phone":true}}'::jsonb, 'team', '{"main":[{"id":"m1","n":"Max","tier":"manager"},{"id":"l1","n":"Lou","tier":"lead"}]}'::jsonb);
+  perform public.t_is(public.t_first('shifts', d), 'ok', 'a manager starts a store'); perform public.t_is(public.t_doc('shifts') - 'punches', d, 'stored as it is');
+  perform public.t_is(public.t_first('pay', '{"people":{"m1":{"rate":99},"l1":{"rate":17}}}'), 'ok', 'first pay by a manager'); perform public.t_is(public.t_doc('pay'), '{"people":{"m1":{},"l1":{"rate":17}}}'::jsonb, 'their own rate waits for the owner');
+  -- not linked yet: known by name, so that entry stays and keeps its name
+  reset role; perform set_config('request.jwt.claims', '', true); update public.app_docs set data = '{"people":{"m1":{"rate":20},"l1":{"rate":17}}}' where key = 'pay'; perform public.t_be('mgr');
+  perform public.t_save('shifts', jsonb_set(public.t_read('shifts'), '{team,main,0,n}', '"Maxx"')); perform public.t_is(public.t_doc('shifts') #>> '{team,main,0,n}', 'Max', 'a manager renamed themselves');
+  perform public.t_save('shifts', jsonb_set(public.t_read('shifts'), '{team,main}', '[{"id":"l1","n":"Louise","tier":"lead"}]')); perform public.t_is(public.t_doc('shifts') #> '{team,main}' @> '[{"id":"m1","n":"Max","tier":"manager"},{"id":"l1","n":"Louise"}]', true, 'a manager took themselves off');
+  perform public.t_save('pay', '{"people":{"m1":{"rate":50},"l1":{"rate":18,"email":"mgr@test.local"}}}'); perform public.t_is(public.t_doc('pay') -> 'people', '{"m1":{"rate":20},"l1":{"rate":18,"email":null}}'::jsonb, 'not linked: own rate, and someone else''s entry');
+  -- the owner's login on a clerk's entry
+  perform public.t_save('pay', '{"people":{"m1":{"rate":20,"email":"mgr@test.local"},"l1":{"rate":18,"email":" Owner@test.local"}}}'); perform public.t_is(public.t_doc('pay') #>> '{people,l1,email}', null::text, 'a clerk linked to the owner''s login');
+  perform public.t_is(public.t_doc('pay') #>> '{people,m1,email}', 'mgr@test.local', 'they can link themselves');
+  perform public.t_be('owner'); perform public.t_save('shifts', jsonb_set(public.t_read('shifts'), '{team,main}', '[{"id":"l1","n":"Lou","tier":"lead"}]')); perform public.t_is(jsonb_array_length(public.t_doc('shifts') #> '{team,main}'), 1, 'the owner takes a manager off');
+end $$;
+reset role; select set_config('request.jwt.claims', '', true); select public.t_put(key, data) from public.t_keep; drop table public.t_keep;
 
 -- ---------- 6. what staff read ----------
 reset role; select set_config('request.jwt.claims', '', true);
@@ -303,6 +409,25 @@ do $$ declare d jsonb; begin
   d := public.t_doc('till') #> '{sites,main,sessions}';
   perform public.t_is((select string_agg(x ->> 'id', ' ' order by i) from jsonb_array_elements(d) with ordinality z(x, i)), 't1 t2 t3 t4', 'drawer counts kept, in order');
   perform public.t_is(d #>> '{0,outNote}' || ' ' || (d #>> '{2,sales}') || ' ' || (d #>> '{2,left}') || ' ' || (d #>> '{2,late,0,amt}'), 'no idea 500 140 12', 'an old count kept, with the late sale added');
+  -- the tablet adds to the report it just sent (it can't read it back), and what it said first stays with it. Nobody else can.
+  perform public.t_be('desk'); d := public.t_read('staysafe'); perform public.t_is(d::text ~ 'new one', false, 'the tablet reads reports back');
+  perform public.t_save('staysafe', jsonb_set(d, '{main,reports}', '[{"id":"r3","by":"Front desk","what":"new one, and the customer hit me"}]'));
+  perform public.t_be('lead'); perform public.t_save('staysafe', jsonb_set(d, '{main,reports}', '[{"id":"r3","by":"Front desk","what":"nothing happened"}]'));
+  reset role; d := (select x from jsonb_array_elements(public.t_doc('staysafe') #> '{main,reports}') x where x ->> 'id' = 'r3');
+  perform public.t_is((d ->> 'what') || ' < ' || (d #>> '{was,0,what}'), 'new one, and the customer hit me < new one', 'added to a report'); perform public.t_is(d::text ~ 'desk@', false, 'the mark names nobody');
+  perform set_config('request.jwt.claims', '', true);
+  -- costs: two rows with one ISBN, a corrected ISBN, a row with no code at all, one sold out from the middle
+  update public.app_docs set data = '{"main":[{"isbn":"978","t":"Dune","cond":"new","cost":10,"price":20},{"isbn":"978","t":"Dune","cond":"used","cost":2,"price":8},{"isbn":"979","t":"Emma","cost":5},{"t":"Mug","cost":3,"price":9},{"t":"Pin","cost":1}]}' where key = 'inv';
+  if not found then insert into public.app_docs (key, data) values ('inv', '{"main":[{"isbn":"978","t":"Dune","cond":"new","cost":10,"price":20},{"isbn":"978","t":"Dune","cond":"used","cost":2,"price":8},{"isbn":"979","t":"Emma","cost":5},{"t":"Mug","cost":3,"price":9},{"t":"Pin","cost":1}]}'); end if;
+  perform public.t_be('desk'); perform public.t_is(public.t_read('inv')::text ~ 'cost', false, 'costs hidden');
+  perform public.t_save('inv', '{"main":[{"isbn":"978","t":"Dune","cond":"new","price":21},{"isbn":"978","t":"Dune","cond":"used","price":7},{"isbn":"9790","t":"Emma"},{"t":"Mug","price":10},{"t":"Pin"}]}');
+  perform public.t_is((select string_agg(x ->> 'cost', ' ' order by i) from jsonb_array_elements(public.t_doc('inv') -> 'main') with ordinality z(x, i)), '10 2 5 3 1', 'each cost stays on its own row');
+  perform public.t_save('inv', '{"main":[{"t":"New shirt","price":15},{"isbn":"978","t":"Dune","cond":"used","price":7},{"isbn":"9790","t":"Emma"},{"t":"Mug","price":10},{"t":"Pin"}]}');
+  perform public.t_is((select string_agg(coalesce(x ->> 'cost', '-'), ' ' order by i) from jsonb_array_elements(public.t_doc('inv') -> 'main') with ordinality z(x, i)), '- 2 5 3 1', 'the new copy sold: the used one keeps its cost, a new row has none');
+  -- two rows alike but for the hidden cost: first stays first
+  perform set_config('request.jwt.claims', '', true); reset role; update public.app_docs set data = '{"main":[{"isbn":"978","t":"D","cost":10},{"isbn":"978","t":"D","cost":2},{"t":"Mug","cost":3},{"t":"Mug","cost":4}]}' where key = 'inv'; perform public.t_be('desk');
+  perform public.t_save('inv', '{"main":[{"isbn":"978","t":"D","price":1},{"isbn":"978","t":"D"},{"t":"Mug","price":1},{"t":"Mug"}]}');
+  perform public.t_is((select string_agg(x ->> 'cost', ' ' order by i) from jsonb_array_elements(public.t_doc('inv') -> 'main') with ordinality z(x, i)), '10 2 3 4', 'twins');
   -- emptied on purpose: nothing goes
   perform public.t_be('desk'); perform public.t_save('till', '{}'); perform public.t_save('voice', '{}'); perform public.t_save('staysafe', '{"main":{}}');
   reset role;
@@ -377,6 +502,8 @@ do $$ declare p jsonb; begin
   perform public.t_is(public.t_try(format('select public.rewards_save_program(%L)', p)), 'ok', 'the program as it is');
   p := p || '{"rewards":[{"id":"x","points":1,"title":"Everything","kind":"amount","value":9999}]}';
   perform public.t_is(public.t_try(format('select public.rewards_save_program(%L)', p)) like 'A dollar reward can be at most $50%', true, 'a huge reward by a manager');
+  perform public.t_is(public.t_try(format('select public.rewards_save_program(%L)', p || '{"rewards":[{"id":"x","points":1,"value":9999}]}')) like 'Each reward needs%', true, 'a reward of no kind');
+  perform public.t_is(public.t_try(format('select public.rewards_save_program(%L)', p || '{"rewards":[{"id":"x","kind":"amount","value":5}]}')) like 'Each reward needs%', true, 'a reward for no points');
   perform public.t_be('owner'); perform public.t_is(public.t_try(format('select public.rewards_save_program(%L)', p)) like 'A dollar reward can be at most $500%', true, 'a huge reward by the owner');
 end $$;
 -- a clock with years of punches on it still saves quickly (a save over 8 seconds is cut off by Supabase, and then nothing syncs)
@@ -385,6 +512,7 @@ update public.app_docs set data = jsonb_set(data, '{punches,main}', (select json
   'in', public.t_ago(20 + i * 6), 'out', public.t_ago(16 + i * 6), 'brk', 0)) from generate_series(1, 12000) i)) where key = 'shifts';
 create function public.t_clock(who text, id text, n text) returns void language plpgsql as $$ declare t0 timestamptz := clock_timestamp(); begin
   perform public.t_be(who); perform public.t_is(public.t_punch(jsonb_build_object('id', 'y-' || id, 'pid', id, 'who', n, 'in', public.t_ago(0), 'out', null)), 'ok', 'clock in on a long record');
+  raise notice 'a clock in on 12,000 punches, %: %', who, clock_timestamp() - t0;
   perform public.t_is(clock_timestamp() - t0 < interval '5 seconds', true, 'a clock in on a long record was slow for ' || who); end $$;
 select public.t_clock('kay', 'p1', 'Kay'); select public.t_clock('mgr', 'm1', 'Max');
 do $$ begin perform public.t_is(jsonb_array_length(public.t_doc('shifts') #> '{punches,main}'), 12002, 'punches kept'); end $$;
