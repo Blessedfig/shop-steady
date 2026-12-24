@@ -958,6 +958,7 @@
           '.',
         ),
       );
+    if (A.daySales) v.append(A.daySales.yearCard(+y));
     const years = [
       ...new Set([new Date().getFullYear(), new Date().getFullYear() - 1, ...S().exp.map(x => +x.date.slice(0, 4))]),
     ].sort((a, b) => b - a);

@@ -260,6 +260,7 @@
     ownerpay:['Pay yourself on a schedule, and set aside the tax, before the month eats it.', 'cash'],
     week:['Last week in five numbers. Watching weekly beats a surprise at year end.', 'cash'],
     household:['The store is how you live: knowing your bare minimum and real take-home turns "is it enough?" into a number you can plan around, and shows when the debts end.', 'cash'],
+    sales:['One line a day from your register adds up to the month, so Money, taxes and "Can I pay my bills?" use your real sales, with or without Shopify.', 'cash'],
     cashflow:['Can the bank account cover what\'s coming? Know before the bill arrives.', 'cash'],
     stays:['Each unit\'s money in and money out on one line, so you know which rooms pay for themselves and what a booked night really leaves you.', 'cash'],
     lines:['The store, the rentals and anything else you run, side by side, so one doesn\'t quietly carry another.', 'cash'],
