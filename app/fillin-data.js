@@ -49,6 +49,10 @@
       good:[['Gross margin (books)', 'About 46.6% for a typical independent bookstore (ABACUS-18, 2018 data). This store aims for 50% on special orders.'],
         ['Payroll as a share of sales', 'About 24% for a typical independent bookstore (same study). Running it yourself, it stays near 0%, and that is normal, not missing.'],
         ['Left over', 'Positive most weeks. One short week is noise; three in a row is a pattern worth a look.']],
+      // Store-type words (Dec 24, zv256): the bookstore figures above are shown only to a bookstore; other kinds see these
+      goodOther:[['Gross margin', 'Steady or rising next to your own weeks before. There is no checked figure for your kind of store here yet; the bookstore one (46.6%, ABACUS-18) is not yours.'],
+        ['Payroll as a share of sales', 'Steady next to your own weeks before. Running it yourself, it stays near 0%, and that is normal, not missing.'],
+        ['Left over', 'Positive most weeks. One short week is noise; three in a row is a pattern worth a look.']],
       deep:['Why weekly and not monthly: a month is four chances to fix something you only see once. Weekly also matches how pay and schedules already run, Sunday to Saturday.',
         'Why gross margin before profit: profit has rent and insurance in it, which barely move. Margin moves with every discount, every vendor choice and every price, so it is the number your own decisions change.',
         'Why labor as a %: hours alone don\'t tell you much. Twenty hours in December and twenty hours in February cost the same, but February\'s sales are smaller, so the share is bigger. The % shows when the schedule has outgrown the sales.'],

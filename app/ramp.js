@@ -30,7 +30,8 @@
 
   // t: the job, why: one plain sentence on why it matters, href: where it is done, min: about how long,
   // auto: how the app knows it is done, visit: done once the screen is opened, guide: a step-by-step guide id (#/guide/x).
-  const T = (id, t, why, href, min, o) => Object.assign({id, t, why, href, min}, o || {});
+  // Store-type words (Dec 24): the why line reads in this store's words when it's drawn ("a $20 book" -> "a $20 item")
+  const T = (id, t, why, href, min, o) => Object.defineProperty(Object.assign({id, t, href, min}, o || {}), 'why', {get:() => A.ownWords ? A.ownWords(why) : why, enumerable:true});
   // A "How business works" lesson (basics.js): its own one-line "why it matters now" when it has one. Dropped if not in this build.
   const lessonDone = id => () => { try { const g = A.basicsProgress && A.basicsProgress(id); return !!(g && g.total && g.done >= g.total); } catch(e){ return false; } };
   const L = (id, t, why, min) => T('L'+id, t, why, '#/lesson/'+id, min, {lesson:id, basic:true, auto:lessonDone(id)});

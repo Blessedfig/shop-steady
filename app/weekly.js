@@ -85,13 +85,13 @@
         row('Gross profit', money(gross)), row('Gross margin', pct(gross, v['Sales'])), row('Labor (40 h)', money(v['Labor (40 h)'])),
         row('Labor as % of sales', pct(v['Labor (40 h)'], v['Sales']), true), row('Other costs (Expenses)', money(v['Other costs (Expenses)'])),
         row('Left over', money(left), true))),
-      h('p',{class:'small'}, 'Read it top to bottom: what came in, minus what the books cost you, is gross profit. Take out pay and the bills, and what\'s left is the week\'s real result.'));
+      h('p',{class:'small'}, A.ownWords('Read it top to bottom: what came in, minus what the books cost you, is gross profit. Take out pay and the bills, and what\'s left is the week\'s real result.')));
   }
   function notes(a){
     const out = [];
     if (a.s && a.s.missing) out.push(a.s.missing+' sales lines had no cost in Shopify, so cost and margin are only for the rest. Receiving fills costs in.');
     if (a.l.unknown.length) out.push('No pay rate for '+a.l.unknown.join(', ')+' (Team screen), so their hours count as $0.');
-    if (a.s && a.s.net && a.l.cost / a.s.net > 0.25) out.push('Labor is over 25% of sales. In the ABA\'s ABACUS study (2018 data) the typical independent bookstore\'s payroll was about 24% of sales.');
+    if (a.s && a.s.net && a.l.cost / a.s.net > 0.25) out.push('Labor is over 25% of sales. '+(A.words().isBook ? 'In the ABA\'s ABACUS study (2018 data) the typical independent bookstore\'s payroll was about 24% of sales.' : 'Check it next to your own weeks before (the app has no checked payroll figure for your kind of store yet).'));
     out.push('Rent, utilities and other monthly bills count only in the week you log them in Expenses.');
     return h('ul',{class:'small muted'}, out.map(x => h('li',null,x)));
   }

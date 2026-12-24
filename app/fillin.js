@@ -101,10 +101,11 @@
     const sec = D.sections[id]; if (!sec) return null;
     const expert = A.helpLevel && A.helpLevel() === 'expert', fold = folded()[id];
     const th = sec.theme && A.whyDeep ? A.whyDeep(sec.theme, 'The research behind it') : null;
+    const good = sec.goodOther && A.words && !A.words().isBook ? sec.goodOther : sec.good; // Store-type words (Dec 24)
     const body = [
       ...sec.short.map(p => h('p',{class:'small'}, p)),
-      sec.good && sec.good.length ? h('div',null, h('h3',{class:'whyh'},'What good looks like'),
-        h('table',{class:'tbl small'}, h('tbody',null, sec.good.map(([k, v]) => h('tr',null, h('td',null, h('b',null,k)), h('td',null,v)))))) : null,
+      good && good.length ? h('div',null, h('h3',{class:'whyh'},'What good looks like'),
+        h('table',{class:'tbl small'}, h('tbody',null, good.map(([k, v]) => h('tr',null, h('td',null, h('b',null,k)), h('td',null,v)))))) : null,
       h('details',{class:'whydeep'}, h('summary',{class:'small'}, h('b',null,'Go deeper')),
         ...sec.deep.map(p => h('p',{class:'small'}, p)),
         sec.ev ? h('ul',{class:'whyev'}, sec.ev.map(([f, label, url]) => h('li',{class:'small'}, f, ' ', h('span',{class:'muted'},'Source: '), h('a',{href:url, target:'_blank', rel:'noopener'}, label)))) : null,
