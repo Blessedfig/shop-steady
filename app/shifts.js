@@ -747,6 +747,37 @@
     return true;
   }
   A.myReports = () => (X().reports || []).filter(r => r.site === S().site && (r.me ? r.me === A.me() : r.by === A.me()));
+  // Wave 3 (zv274): a broken shelf had to go in as a "question" and then sat under My questions as Waiting. "Something
+  // broke" sends it as a repair (what, where, an optional photo) in the same report list: the owner sees it in the
+  // Inbox and on the checklist page, the sender under I need the owner > My reports with its status.
+  A.reportRepair = (what, where, photo) => {
+    what = String(what || '').trim().slice(0, 200); where = String(where || '').trim().slice(0, 100);
+    if (!what) return toast('Write what broke first.'), false;
+    X().reports = X().reports || [];
+    X().reports.unshift({id:uid(), site:S().site, date:today(), kind:'repair', task:'Repair: '+what, where, by:A.me(), me:A.me(), at:new Date().toISOString(), photo:photo || null, note:where ? 'Where: '+where : '', status:'open'});
+    if (A.pushOut) A.pushOut('reports', 'Something broke', what.slice(0, 120)+(where ? ' ('+where.slice(0, 40)+')' : ''), '#/checklists');
+    if (X().reports.length > 60) X().reports.length = 60;
+    A.save(); toast('Sent to the owner as a repair. Find it under I need the owner > My reports.'); A.route();
+    return true;
+  };
+  A.brokeCard = open => {
+    const what = h('input',{type:'text',maxlength:'200',placeholder:'e.g. The shelf by the door fell down'}),
+      where = h('input',{type:'text',maxlength:'100',placeholder:'e.g. Front, by the kids\' books'});
+    let photo = null;
+    const photoBtn = h('button',{class:'btn ghost sm',type:'button',onclick:async () => { const p = await takePhoto(); if (p){ photo = p; photoBtn.textContent = '📷 Photo added ✓ (tap to retake)'; } }},'📷 Add a photo (optional)');
+    return h('details',{class:'card brokecard',open:open || null}, h('summary',null, h('b',null,'🔧 Something broke')),
+      h('p',{class:'small muted'},'It goes to the owner as a repair. Unsafe? Keep people away from it first.'),
+      h('label',{class:'f'},'What broke?', what), h('label',{class:'f'},'Where?', where), h('div',{class:'row'}, photoBtn),
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => A.reportRepair(what.value, where.value, photo)},'Send the repair')));
+  };
+  // Wave 3 (zv275): the "Close the store" card is for whoever closes today: on the clock now, or a shift today that
+  // runs to within an hour of closing time (to closing time or later when the hours aren't written down).
+  A.closingToday = () => {
+    if (!(S().shifts && S().shifts.v === 1)) return true;
+    const per = mePerson(); if (per && openPunch(per)) return true;
+    const hr = A.handbook && A.handbook.todayHours && A.handbook.todayHours(), now = new Date(), m = now.getHours()*60 + now.getMinutes();
+    return sched().some(x => x.who === meName() && x.date === today() && (hr && hr.close != null ? tmin(x.end) >= hr.close - 60 : tmin(x.end) >= m));
+  };
   // Today's checklist, one part at a time: opening until 2 PM, then closing (the other part is one tap away).
   // Each step is one big row to tap. Anything wrong goes through one "Something's wrong" button, with a photo.
   const partNow = () => new Date().getHours() < 14 ? 'open' : 'close';
@@ -1030,7 +1061,7 @@
       // Ticking comes first, editing one tap below (bot playtest, Dec 9: the owner tapped "Open the store" and landed in an editor).
       v.append(checklistCard(meName()), h('details',{class:'card'}, h('summary',null, h('b',null,'Change the steps')), f));
       const reps = (X().reports || []).filter(r => r.site === S().site);
-      v.append(h('div',{class:'card'}, h('h2',null,'Reports of steps not done'),
+      v.append(h('div',{class:'card'}, h('h2',null,'Reports: steps not done and repairs'),
         h('p',{class:'small muted'},'A report with a photo is a record, not hearsay. Talk it through with the person before it goes in their file.'),
         reps.length ? h('div',{class:'list'}, reps.map(r => h('div',{class:'item'}, h('b',null, r.task), h('span',{class:'small muted'}, 'Reported by '+r.by.replace(' (sample)','')+' · '+A.fmtTime(r.at)+(r.note ? ' · '+r.note : '')),
           r.photo ? h('img',{src:r.photo,alt:'Photo for: '+r.task,class:'proof'}) : null,

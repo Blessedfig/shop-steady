@@ -699,6 +699,7 @@
       ready,
       h('p',{class:'small'}, 'Forgot to clock in? ', h('button',{class:'linkbtn startfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.startFixText('') + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); startAt.focus(); }},'Ask the owner to fix my start time')),
       h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.')));
+    if (A.brokeCard) v.append(A.brokeCard(A.param() === 'broke')); // wave 3 (zv274): a repair is not a question
     const mine = A.knowMine ? A.knowMine().slice(0, 10) : [];
     // Round 39 (zv181, zv184, zv190; council r82): answers are seen here, so the Home tile stops saying "answer for you"
     // Wave 2 (zv270): on a device that asks for PINs, your questions open with your PIN (shifts.js)
@@ -712,7 +713,7 @@
     // Wave 2 (zv267): a "Something's wrong" report from the checklist was sent, then nowhere to be found
     const reps = A.myReports ? A.myReports().slice(0, 10) : [];
     if (reps.length) v.append(h('section',{class:'card','aria-label':'My reports'}, h('h2',null,'My reports ('+reps.length+')'),
-      h('p',{class:'small muted'},'What you sent with "Something\'s wrong" on the checklist. Managers see it on the checklist page, the owner in their Inbox.'),
+      h('p',{class:'small muted'},'What you sent with "Something\'s wrong" on the checklist or "Something broke". Managers see it on the checklist page, the owner in their Inbox.'),
       h('ul',{class:'list'}, reps.map(r => h('li',null, h('span',null, r.task+(r.note && r.note !== r.task ? ' · '+r.note : '')), ' ', h('span',{class:'small muted'}, A.fmtTime(r.at)), ' ',
         r.status === 'open' ? (A.delivery ? A.delivery('shifts', r) : h('span',{class:'chip amber'},'Open')) : h('span',{class:'chip calm'},'Handled'))))));
   }

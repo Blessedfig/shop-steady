@@ -66,7 +66,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.fill('textarea[aria-label="Your question"]', 'Can a customer charge their phone behind the counter?');
   await askBtn().click(); await page.waitForTimeout(800);
   t = await text();
-  ok(/If a customer is waiting, say:/.test(t) && /I couldn't answer this/.test(t) && /switched the assistant on/.test(t), 'assistant off: hold line and why');
+  // Wave 3 (zv275): not on -> answered from the store's guides and Need a decision? (this one is the phone-charging favor)
+  ok(/From your guides and rules:/.test(t) && !/switched the assistant on/.test(t), 'assistant off: answered from guides and rules');
 
   // 3. The call fails outright (offline, blocked): still the hold line, no page error.
   await assistant('throw');
