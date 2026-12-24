@@ -161,6 +161,10 @@ try {
   soon(); shops[M].refresh = 'changed'; psql(db(A), "update shopify_conn set token_expires_at = now() - interval '1 minute'");
   r = await order(M); ok(r.j.error === 'not-connected' && /renew/.test(psql(db(A), 'select note from shopify_sync_log order by id desc limit 1')), 'Shopify refuses to renew: it says so instead of guessing');
   r = await shop(M, { action: 'hub-renew' }); ok(r.j.ok && (await order(M)).j.order, 'opening the app in Shopify puts it right');
+  const n1 = asked.length; r = await shop(M, { action: 'hub-renew' }); ok(r.j.ok && asked.length === n1, 'access that works is left alone');
+  psql(db(A), 'update shopify_conn set refreshing_at = now()'); r = await shop(M, { action: 'hub-renew', force: true });
+  ok(r.j.error === 'busy' && asked.length === n1, 'new access is never fetched while the store is renewing the old one'); psql(db(A), 'update shopify_conn set refreshing_at = null');
+  r = await shop(M, { action: 'hub-renew', force: true }); ok(r.j.ok && asked.length === n1 + 1 && psql(db(A), 'select refreshing_at is null from shopify_conn') === 't', 'one more permission allowed: new access, and the hold is over');
   r = await post(HUB, 'shopify-hub', '/store', { action: 'refresh', shop: C, refresh_token: 'x' }, { 'x-store': A, 'x-hub-key': conf[A].HUB_KEY }); ok(r.s === 409, 'a store can\'t renew another shop\'s access');
 
   // ---------- privacy: asking what is held ----------

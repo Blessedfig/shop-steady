@@ -6,7 +6,7 @@
   const WORDS = {'bad-code':'That code didn\'t work. Codes last 15 minutes and work once. Get a new one in Downtown Stube and type it here.',
     'slow-down':'Too many tries. Wait 15 minutes, then get a new code.', 'store-taken':'That store is already connected to a different Shopify shop. Remove the app there first.',
     'shop-taken':'This shop still belongs to another Downtown Stube store. Its data is deleted 48 hours after the app is removed; try again after that.',
-    'token-failed':'Shopify didn\'t give access. Close this page, open the app again and retry.', 'store-down':'Your store\'s server didn\'t answer. Try again in a minute.',
+    busy:'Your store is renewing its Shopify access right now. Try again in a minute.', 'token-failed':'Shopify didn\'t give access. Close this page, open the app again and retry.', 'store-down':'Your store\'s server didn\'t answer. Try again in a minute.',
     'not-linked':'This shop isn\'t connected yet.', signin:'Shopify\'s sign-in ran out. Reload this page.', 'not-configured':'The app isn\'t switched on yet.'};
   const words = e => WORDS[e] || 'Something went wrong (' + e + '). Try again in a minute.';
   // el('s-button', {variant:'primary', onclick:f}, 'text', child...). Text is always set as text, never as HTML.
@@ -48,9 +48,10 @@
   async function home(st){
     const open = (hash, text) => el('s-button', {href:new URL('./?store=' + encodeURIComponent(st.code) + '#/' + hash, location.href).href, target:'_blank'}, text);
     show(el('s-section', {heading:'Loading your orders…'}));
-    const j = await call({action:'summary'}), waiting = j.open || [], late = j.alarms || [];
+    // If the store's access to Shopify stopped working, opening this page puts it right.
+    const fix = await call({action:'hub-renew'}), bad = fix.error !== 'busy' && fix.error, j = await call({action:'summary'}), waiting = j.open || [], late = j.alarms || [];
     const row = (x, more) => el('s-list-item', null, el('s-text', {type:'strong'}, x.title), (x.name ? ' for ' + x.name : '') + more);
-    show(j.error && problem(j.error),
+    show((j.error || bad) && problem(j.error || bad),
       !j.error && late.length ? el('s-section', {heading:'Special orders that need someone (' + late.length + ')'}, el('s-unordered-list', null, late.map(x => row(x, ': ' + x.alarms.map(a => a.t).join(' '))))) : null,
       !j.error ? el('s-section', {heading:'Customer orders waiting for your OK (' + waiting.length + ')'},
         waiting.length ? el('s-unordered-list', null, waiting.map(x => row(x, ' · ' + money(x.price) + (x.needBy ? ' · needs it by ' + x.needBy : '')))) : p('Nothing waiting. Requests taken on the register show up here.'), open('wantbook', 'Open customer orders')) : null,

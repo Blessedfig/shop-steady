@@ -6,7 +6,8 @@
 //        {action:"hub-status"}               is this shop linked, and to which store?
 //        {action:"hub-link", code, yes?}     link it with the connect code from the store's app. Without yes it only says
 //                                            which store the code is for, so nobody links the wrong one.
-//        {action:"hub-renew"}                hand the store fresh access (after the owner allows one more permission)
+//        {action:"hub-renew", force?}        hand the store fresh access if what it has stopped working. The page asks each
+//                                            time it opens. force: always (the owner just allowed one more permission)
 //        anything else                       passed to that store's pos-api, and its answer passed back
 //   POST /shopify-hub/webhooks   Shopify's own messages: app removed, and the three privacy requests every public app
 //                                must answer. Signed by Shopify; a bad signature gets 401.
@@ -64,8 +65,8 @@ Deno.serve(async (req) => {
   const toStore = (st: Row, fn: string, headers: Record<string, string>, body: string, ms: number) =>
     fetch(`https://${st.ref}.supabase.co/functions/v1/${fn}`, { method: "POST", headers: { "Content-Type": "application/json", "x-hub-key": st.key, ...headers }, body, signal: AbortSignal.timeout(ms) });
   const tell = async (st: Row, body: Record<string, unknown>) => {
-    try { const r = await toStore(st, "shopify-link", {}, JSON.stringify(body), 25000); let j: Row = {}; try { j = await r.json(); } catch { /* no body */ } return { ok: r.ok && !j.error, error: String(j.error ?? r.status) }; }
-    catch { return { ok: false, error: "no-answer" }; }
+    try { const r = await toStore(st, "shopify-link", {}, JSON.stringify(body), 25000); let j: Row = {}; try { j = await r.json(); } catch { /* no body */ } return { ok: r.ok && !j.error, error: String(j.error ?? r.status), skip: j.skip === true }; }
+    catch { return { ok: false, error: "no-answer", skip: false }; }
   };
   // deno-lint-ignore no-explicit-any
   const askShopify = async (shop: string, body: Record<string, string>): Promise<any> => {
@@ -151,18 +152,23 @@ Deno.serve(async (req) => {
   const row = await shopRow(who.shop), st = row ? await storeRow(row.ref) : null, on = !!st && !st.stopped && !row.uninstalled_at;
 
   // Swap this person's session for the store's own lasting access and hand it to that store. The hub keeps no copy.
-  const deliver = async (store: Row) => {
+  const deliver = async (store: Row, force: boolean) => {
+    const wrong = (e: string) => e === "other-shop" ? "store-taken" : e === "busy" ? "busy" : "store-down";
+    let h = await tell(store, { do: "hold", shop: who.shop, force });
+    for (let i = 0; i < 3 && h.error === "busy"; i++) { await new Promise((r) => setTimeout(r, 700)); h = await tell(store, { do: "hold", shop: who.shop, force }); }
+    if (!h.ok) return wrong(h.error);
+    if (h.skip) return "";
     const t = await askShopify(who.shop, { grant_type: "urn:ietf:params:oauth:grant-type:token-exchange", subject_token: token, subject_token_type: "urn:ietf:params:oauth:token-type:id_token",
       requested_token_type: "urn:shopify:params:oauth:token-type:offline-access-token", expiring: "1" });
-    if (t.error) return "token-failed";
+    if (t.error) { await tell(store, { do: "release", shop: who.shop }); return "token-failed"; }
     const r = await tell(store, { do: "connect", shop: who.shop, token: t });
-    return r.ok ? "" : r.error === "other-shop" ? "store-taken" : "store-down";
+    return r.ok ? "" : wrong(r.error);
   };
 
   if (body.action === "hub-status") return json({ linked: on, store: on ? st.name : "", code: on ? st.code : "", again: !on && st && !st.stopped ? st.name : "" });
   if (body.action === "hub-renew") {
     if (!on) return json({ error: "not-linked" }, 409);
-    const e = await deliver(st);
+    const e = await deliver(st, body.force === true);
     return e ? json({ error: e }, 502) : json({ ok: true });
   }
   if (body.action === "hub-link") {
@@ -187,7 +193,7 @@ Deno.serve(async (req) => {
     }
     const { error } = await db.from("hub_shops").upsert({ shop: who.shop, ref: to.ref, linked_at: new Date().toISOString(), uninstalled_at: null });
     if (error) return json({ error: "store-taken" }, 409);
-    const e = await deliver(to);
+    const e = await deliver(to, true);
     if (e) { // not linked after all: put it back as it was
       if (row) await db.from("hub_shops").update({ linked_at: row.linked_at, uninstalled_at: row.uninstalled_at }).eq("shop", who.shop); else await db.from("hub_shops").delete().eq("shop", who.shop);
       return json({ error: e }, 502);

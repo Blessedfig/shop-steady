@@ -16,7 +16,9 @@ one public app. Shopify knows one address for it, `shopify-hub`, which finds the
 
 ## Access that runs out
 A public app's access lasts an hour. `_shared/shopify-token.ts` renews it through the hub before each use. If two calls need it at
-once, one renews and the other waits. If renewing fails, opening the app in Shopify admin and the owner's connection screen are the two places to look.
+once, one renews and the other waits. Fetching new
+access takes the same claim, because Shopify retires one of the two if both happen at once. If renewing fails, opening the app in Shopify admin fixes it.
+A store that goes 90 days without renewing has to be opened there too.
 Anything that calls Shopify must use `freshToken()`, not `shopify_conn.access_token`.
 
 ## Privacy requests

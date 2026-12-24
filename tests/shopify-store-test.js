@@ -30,7 +30,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await p.fill('input', 'abcd-efgh'); await press('Continue'); await see(/Only continue if/); await press('Yes, connect'); await see(/Connected to Maple/); await shot('linked');
   const t = await text(); ok(/Emma for Kim/.test(t) && /Paid, but nobody ordered it/.test(t) && /Dune <b>x<\/b> for Pat · \$12\.50/.test(t), 'connected: late orders first, then what waits for an OK');
   ok(/\?store=maple-42#\/wantbook$/.test(await p.locator('s-button', { hasText:'Open customer orders' }).getAttribute('href')) && sent.every(x => x[0] === 'Bearer tok'), 'links open that store; every call carries Shopify\'s token');
-  linked = true; await p.reload(); await see(/Connected to Maple/); ok(true, 'next time it goes straight in');
+  linked = true; await p.reload(); await see(/Connected to Maple/); ok(sent.at(-2)[1].action === 'hub-renew' && sent.at(-1)[1].action === 'summary', 'next time it goes straight in, and asks for its access to be repaired if it broke');
   answer = q => q.action === 'hub-status' ? { linked:false, again:'Maple' } : { error:'token-failed' };
   await p.reload(); await see(/Connect this shop to Maple/); await press('Yes, connect'); await see(/didn't give access/); ok(true, 'installed again: one tap, and a problem is explained');
 

@@ -1,14 +1,16 @@
 // Supabase Edge Function "shopify-link": a store's side of the public Shopify app (docs/SHOPIFY-HUB.md).
 //   From the app, owner only:  {action:"code"}     -> a connect code to type into Downtown Stube inside Shopify admin
 //   From shopify-hub only (it sends the key the two of them share):
-//     {do:"connect", shop, token}                  save the shop and its access
+//     {do:"hold", shop, force}                     the hub is about to get new access: don't renew the old one meanwhile
+//     {do:"connect", shop, token}                  save the shop and its access, and end the hold
+//     {do:"release", shop}                         it got none: end the hold
 //     {do:"uninstalled", shop, at}                 the app was removed: drop the access at once
 //     {do:"data", id, shop, customer, orders}      a customer asked what is held: gather it for the owner to answer
 //     {do:"erase", id, shop, customer, orders}     a customer asked to be deleted: do it now
 //     {do:"shop", id, shop, at}                    48 hours after removal: delete everything that came from Shopify
 // "Verify JWT" must be OFF: the hub has no sign-in here; this code checks its key, or the person.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { callHub, fromHub, tokenRow } from "../_shared/shopify-token.ts";
+import { callHub, fromHub, good, tokenRow } from "../_shared/shopify-token.ts";
 import { AREAS, find, forget, forgetPos } from "../_shared/forget.js";
 
 const cors = {
@@ -44,9 +46,21 @@ Deno.serve(async (req) => {
   const must = (r: { error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); };
 
   try {
+    // one store, one shop: never mix two shops' sales in one database
+    if (["hold", "release", "connect"].includes(body.do) && conn.shop && conn.shop !== body.shop) return json({ error: "other-shop" }, 409);
+    // Shopify retires the other result when new access is fetched and old access is renewed at the same moment, so the
+    // hub takes the same claim freshToken() uses. Access that still works is left alone unless the hub insists.
+    if (body.do === "hold") {
+      if (!body.force && conn.access_token && good(conn)) return json({ ok: true, skip: true });
+      const { data: mine, error } = await admin.from("shopify_conn").update({ refreshing_at: new Date().toISOString() }).eq("id", 1).or(`refreshing_at.is.null,refreshing_at.lt.${new Date(Date.now() - 30000).toISOString()}`).select("id");
+      if (error) throw new Error(error.message);
+      return mine?.length ? json({ ok: true }) : json({ error: "busy" }, 409);
+    }
+    if (body.do === "release") {
+      must(await admin.from("shopify_conn").update({ refreshing_at: null }).eq("id", 1));
+      return json({ ok: true });
+    }
     if (body.do === "connect") {
-      // one store, one shop: never mix two shops' sales in one database
-      if (conn.shop && conn.shop !== body.shop) return json({ error: "other-shop" }, 409);
       if (!body.token?.access_token) return json({ error: "no-token" }, 400);
       const fresh = conn.access_token && !conn.uninstalled_at ? {} : { installed_at: new Date().toISOString(), full_at: null, orders_at: null, bulk_id: null };
       must(await admin.from("shopify_conn").update({ shop: body.shop, ...tokenRow(body.token), ...fresh, refreshing_at: null, uninstalled_at: null, oauth_state: null, state_at: null }).eq("id", 1));

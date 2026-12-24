@@ -5,7 +5,7 @@
 // Pass the whole shopify_conn row (select "*"). null means the store has to be connected again.
 // deno-lint-ignore-file no-explicit-any
 const SOON = 5 * 60 * 1000;
-const good = (c: any) => c?.access_token && (!c.refresh_token || new Date(c.token_expires_at ?? 0).getTime() - Date.now() > SOON);
+export const good = (c: any) => c?.access_token && (!c.refresh_token || new Date(c.token_expires_at ?? 0).getTime() - Date.now() > SOON);
 const still = (c: any) => c?.access_token && new Date(c.token_expires_at ?? 0).getTime() > Date.now() + 10000;
 
 export async function freshToken(admin: any, conn: any): Promise<string | null> {
