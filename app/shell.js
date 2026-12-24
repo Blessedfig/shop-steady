@@ -403,17 +403,29 @@
     for (const site in S.mods) if (site !== '_basic2' && S.mods[site]) BASIC_OFF.forEach(m => { const st = S.mods[site][m]; if (st && st.tiers) st.tiers = st.tiers.filter(t => t !== 'staff'); });
     S.mods._basic2 = true; save();
   }
+  const kioskDev = () => { try { return !!localStorage.getItem('shop-steady-kiosk'); } catch(e){ return false; } };
+  // Store mode: the manager or owner who tapped in with their PIN, while it is still open (2 minutes since the last tap).
+  function storeOpenFor(){ const kw = S.kioskWho; if (!kw || Date.now() - kw.at >= 120000) return null;
+    const p = ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
+    return p && (p.tier === 'manager' || p.tier === 'owner') ? p : null; }
   function storeLocked(v){
-    let on = false; try { on = !!localStorage.getItem('shop-steady-kiosk'); } catch(e){}
-    if (!on || !VIEWS[v] || v === 'kiosk' || v === 'clock') return false;
+    if (!kioskDev() || !VIEWS[v] || v === 'kiosk' || v === 'clock') return false;
+    if (storeOpenFor()) return false;
+    // Wave 4 (zv279, zv283): Today and the area pages carry the owner's cards (tax due, money left, labor, missed drawer
+    // counts) when the tablet is signed in above Front desk. They wait for a manager's or the owner's PIN too.
+    if ((v === 'home' || (window.SSAreas && SSAreas.AREAS.some(a => a.id === v))) && S.tier !== 'staff') return true;
     const t = S.tier; let ok; S.tier = 'staff'; try { ok = viewOn(v); } finally { S.tier = t; }
     // Wave 3 (zv271): the Money page showed "spent this month" and totals by category to anyone at the counter.
-    if (ok && v !== 'money') return false;
-    const kw = S.kioskWho; if (kw && Date.now() - kw.at < 120000){
-      const p = ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
-      if (p && (p.tier === 'manager' || p.tier === 'owner')) return false; }
-    return true;
+    return !(ok && v !== 'money');
   }
+  // Wave 4 (zv283): an unlock stayed open until someone found Done. Each tap keeps it open; 2 minutes with no tap, a new
+  // PIN, Done or "Lock now" closes it, and the screen redraws locked.
+  let wasOpen = null, bumped = 0;
+  const bump = () => { const kw = S.kioskWho; if (!kioskDev() || !kw || Date.now() - kw.at >= 120000 || Date.now() - bumped < 5000) return;
+    bumped = Date.now(); kw.at = bumped; save(true); };
+  ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, bump, true));
+  setInterval(() => { if (!rendered || !kioskDev() || wasOpen === null) return; const open = !!storeOpenFor(); if (open !== wasOpen) route(); }, 5000);
+  function lockNow(){ S.kioskWho = null; save(true); location.hash = '#/kiosk'; route(); }
   let routeLater = 0, inCarry = false, changedEl = null, clearing = false; // keep-typing redraws (council r110, below)
   let lastHash = null; // re-drawing the same screen (a tick, an add) keeps your place; a new screen starts at the top
   // Coming back to the app after the phone closed it (switching apps can do that): the first draw puts back the
@@ -483,6 +495,12 @@
         h('button',{class:'linkbtn',type:'button',onclick:()=>{ S.tier = A.myRole; save(true); A.fillSwitchers(); route(); }},'Back to '+tierName(A.myRole)+' view')));
     // Store mode (the shared counter tablet): screens above Front desk wait for a manager's PIN (playtest Dec 9: one tap
     // on a menu opened Money and pay on the counter tablet).
+    wasOpen = kioskDev() ? !!storeOpenFor() : null;
+    // Store mode, Today while nobody with a manager's PIN is tapped in: the PIN pad instead.
+    if (!blocked && current === 'home' && storeLocked('home') && VIEWS.kiosk){ location.replace('#/kiosk'); return; }
+    const so = kioskDev() && storeOpenFor();
+    if (so) view.append(h('div',{class:'viewbar storeopen',role:'status'}, h('span',null,'Unlocked for '+String(so.n).replace(' (sample)','').split(' ')[0]+'.'),
+      h('button',{class:'linkbtn',type:'button',onclick:lockNow},'Lock now')));
     if (!blocked && storeLocked(current)){ view.append(h('div',{class:'card soft',role:'note'}, h('h2',null,'🔒 A manager opens this one'),
         h('p',null,'This tablet is the store tablet, so money, pay and team screens open only after a manager or the owner taps in with their PIN.'),
         h('a',{class:'btn',href:'#/kiosk'},'Tap in with a PIN'))); main.append(view); lastHash = location.hash; window.scrollTo(0,0); return; }
@@ -776,8 +794,10 @@
     if (!rendered || $('app').hidden) return;
     try { window.SSApp.fillSwitchers(); } catch(e){ console.error(e); }
     // Don't wipe what someone is typing: then only the menu refreshes.
-    const f = document.activeElement, typing = f && $('main').contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && f.value;
-    if (typing) renderNav(current); else route();
+    // Wave 4 (zv284): someone in an empty second box lost the first box they had typed. In a box at all: only the menu.
+    // Otherwise the redraw keeps what was typed and not yet saved, like a sync redraw.
+    const f = document.activeElement, typing = f && $('main').contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName);
+    if (typing) renderNav(current); else { window.SSApp.keepTyped = true; route(); }
   }
   // A page without later.js (all scripts listed in the HTML) is complete once it has loaded.
   window.addEventListener('load', () => { if (!window.SSLater) laterDone(); });

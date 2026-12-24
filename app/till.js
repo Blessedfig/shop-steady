@@ -1350,13 +1350,25 @@
             posCash = r2(+x.cash || 0);
             // Round 25 (zv134, council r43): the register answer can come late. Never write over what the person typed
             // (a "$86.50" a number box can't read counts as typed too); the register figure is shown beside it instead.
-            if (!typed.has(sales) && sales.value.trim() === '') sales.value = String(posCash);
+            // Wave 4 (zv284): a late "$0.00" still landed in an emptied box. A cash sales figure kept in this count's
+            // draft, or a box the person is in, counts as typed: put the typed number back, never the register's.
+            const kept = (loadDraft('ss-till-out-' + o.id) || {})['x:sales'];
+            if (!typed.has(sales) && sales.value.trim() === '' && kept) {
+              sales.value = kept;
+              typed.add(sales);
+            }
+            if (!typed.has(sales) && sales.value.trim() === '' && document.activeElement !== sales)
+              sales.value = String(posCash);
             if (!typed.has(refunds) && (refunds.value.trim() === '' || amt(refunds) === 0)) refunds.value = '0';
             const mine = !isNaN(amt(sales)) && Math.abs(amt(sales) - posCash) > 0.009;
             fromPos.textContent =
-              (mine
-                ? 'You typed ' + money(amt(sales)) + '; the register (Shopify POS) says '
-                : 'Filled from Shopify POS: ') +
+              (sales.value.trim() === ''
+                ? 'The register (Shopify POS) says '
+                : mine
+                  ? 'You typed ' + money(amt(sales)) + '; the register (Shopify POS) says '
+                  : typed.has(sales)
+                    ? 'The register (Shopify POS) agrees: '
+                    : 'Filled from Shopify POS: ') +
               money(+x.cash || 0) +
               ' cash on ' +
               (x.orders || 0) +

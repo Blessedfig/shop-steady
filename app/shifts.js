@@ -176,7 +176,10 @@
     if (holds && !anyway) return DRAWER;
     if (holds) A.tillLeftOpen(per.n, self);
     const now = new Date().toISOString(), b = onBreak(open); if (b) b.e = now;
-    open.out = now; open.outVia = via; if (!A.demo && A.myEmail) open.outBy = A.myEmail; autoTick('close', /\bclock out\b/i, per.n); A.save(); return '';
+    open.out = now; open.outVia = via; if (!A.demo && A.myEmail) open.outBy = A.myEmail; autoTick('close', /\bclock out\b/i, per.n); A.save();
+    // Wave 4 (zv284): on a shared device, My schedule and pay stayed open for the next person after a clock out.
+    if (sharedDevice()) mineUntil = 0;
+    return '';
   }
   const DRAWER = 'DRAWER';
   // The question right under the Clock out button (or checklist row): count out now, or clock out anyway.
@@ -277,6 +280,7 @@
         await ensure(); const {p, msg} = await findByPin(pin);
         if (!p) return toast(msg);
         const me = mePerson();
+        if (S().kioskWho && S().kioskWho.id !== p.id){ S().kioskWho = null; A.save(true); } // a new PIN ends the last unlock (wave 4)
         if (!MGR.includes(p.tier) && (!me || p.id !== me.id)) return toast('That PIN is someone else\'s. This shows the things of the person signed in here.');
         mineUntil = Date.now() + 120000; A.route();
       }, 'Enter your PIN')); }}, 'Show it (PIN)');
@@ -756,11 +760,14 @@
   // A PIN box under one person (Team), or for the person turning on Store mode. done() runs once it is saved.
   function pinBox(p, said, done){
     const inp = h('input',{type:'password',name:'pin',inputmode:'numeric',pattern:'\\d{4,6}',autocomplete:'off',required:true});
-    const f = h('form',{class:'card soft pinbox'}, h('label',{class:'f'},'PIN for '+p.n.replace(' (sample)','')+' (4 to 6 digits)', inp),
+    // Wave 4 (zv279): a PIN already in use only showed a passing toast, and the box just emptied. The reason stays in the box.
+    const err = h('p',{class:'msg err small pinerr',role:'alert',hidden:true});
+    const f = h('form',{class:'card soft pinbox'}, h('label',{class:'f'},'PIN for '+p.n.replace(' (sample)','')+' (4 to 6 digits)', inp), err,
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'},'Save PIN'), h('button',{class:'btn quiet sm',type:'button',onclick:() => f.remove()},'Cancel')));
     f.addEventListener('submit', async e => { e.preventDefault(); const btn = f.querySelector('[type=submit]'); btn.disabled = true;
       const r = await setPin(p, inp.value.trim()); btn.disabled = false;
-      if (r !== 'ok'){ inp.value = ''; inp.focus(); return toast(r === 'taken' ? 'That PIN is in use. Pick another one.' : r); }
+      if (r !== 'ok'){ const t = r === 'taken' ? 'That PIN is in use. Pick another one.' : r; err.textContent = t; err.hidden = false; inp.value = ''; inp.focus(); return toast(t); }
+      err.hidden = true;
       A.save(); toast(said+p.n.replace(' (sample)','')+'.'); done(); });
     return f;
   }
@@ -783,10 +790,13 @@
         p.tier !== 'owner' ? loginLine(p, logins) : null,
         // Wave 3 (zv271): Set a PIN used a browser pop-up, and the list never said who has one. Same PIN box as Add someone.
         h('div',{class:'row'},
-          hasPin(p, pins) === false ? h('span',{class:'chip amber'},'No PIN yet') : hasPin(p, pins) ? h('span',{class:'chip calm pinset'},'PIN set ✓') : null,
+          hasPin(p, pins) === false ? h('span',{class:'chip amber nopin'},'No PIN yet') : hasPin(p, pins) ? h('span',{class:'chip calm pinset'},'PIN set ✓') : null,
           h('button',{class:'btn quiet sm',type:'button','aria-label':(hasPin(p, pins) === false ? 'Set a PIN for ' : 'Change PIN for ')+p.n,onclick:e => {
             const row = e.currentTarget.closest('.item'); if (row.querySelector('.pinbox')) return row.querySelector('.pinbox input').focus();
-            const b = pinBox(p, hasPin(p, pins) === false ? 'PIN set for ' : 'PIN changed for ', () => A.route()); row.append(b); b.querySelector('input').focus(); }}, hasPin(p, pins) === false ? 'Set a PIN' : 'Change PIN'),
+            // Wave 4 (zv279): "PIN set" showed only after a reload. Mark it on the row at once, then redraw.
+            const b = pinBox(p, hasPin(p, pins) === false ? 'PIN set for ' : 'PIN changed for ', () => { const c = row.querySelector('.chip.nopin');
+              if (c) c.replaceWith(h('span',{class:'chip calm pinset'},'PIN set ✓')); b.remove(); if (pins && !pins.includes(p.id)) pins.push(p.id); A.route(); });
+            row.append(b); b.querySelector('input').focus(); }}, hasPin(p, pins) === false ? 'Set a PIN' : 'Change PIN'),
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.under16),onclick:()=>{ p.under16 = !p.under16; A.save(); toast(p.under16 ? p.n+' is marked under 16: the schedule keeps to the hour limits' : 'Under-16 limits off for '+p.n); A.route(); }}, p.under16 ? 'Under 16: yes' : 'Under 16: no') : null,
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.photoProof),onclick:()=>{ p.photoProof = !p.photoProof; A.save(); toast(p.photoProof ? 'Photo proof is on for '+p.n : 'Photo proof is off'); A.route(); }}, p.photoProof ? 'Photo proof: on' : 'Photo proof: off') : null,
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ const r = prompt('Hourly pay for '+p.n, String(rateOf(p)||'')); if (r == null) return; const n = parseFloat(r); if (!(n >= 0)) return toast('Type a number'); setPay(p, 'rate', n); A.save(); A.route(); }},'Change pay') : null,
@@ -812,7 +822,7 @@
         const em = String(d.get('em')||'').trim().toLowerCase();
         if (em && !EMAIL.test(em)) return toast('That login email does not look right');
         if (em && linkedTo(em)) return toast(em+' is already linked to '+linkedTo(em).n);
-        const r = await setPin(np, String(d.get('pin'))); if (r !== 'ok') return toast(r === 'taken' ? 'Someone already has that PIN' : r);
+        const r = await setPin(np, String(d.get('pin'))); if (r !== 'ok') return toast(r === 'taken' ? 'That PIN is in use. Pick another one.' : r);
         team().push(np);
         setPay(np, 'rate', +d.get('rate')||0); if (em) setPay(np, 'email', em); A.save();
         const L = await loginFor(np, em, logins); A.route(); toast('Added.'+L.msg);
@@ -1091,19 +1101,25 @@
       const sch = sched().filter(s => s.date === today() && s.who === who);
       const note = clockNote && clockNote.id === p.id && Date.now() - clockNote.at < 120000 ? clockNote : null;
       const card = h('div',{class:'card kioskcard'}, h('h2',null,'Hi, '+who.replace(' (sample)','')),
-        note ? h('p',{class:'msg big clocknote'+(note.bad ? ' err' : ''),role:note.bad ? 'alert' : 'status'}, note.t) : null,
         h('p',null, open ? (onBreak(open) ? 'On break since '+A.fmtTime(onBreak(open).s)+'.' : 'Clocked in since '+A.fmtTime(open.in)+'.') : 'You are clocked out.'),
         h('p',{class:'small muted'},'This week so far: '+hrs(weekHours(S().site, weekStart(today()))[who] || 0)+' h'),
         sch.length ? h('p',{class:'small muted'},'Scheduled today: '+sch.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ')) : null,
         h('div',{class:'row'},
-          open ? h('button',{class:'btn',type:'button',onclick:e=>{ if (!tapOnce()) return; const row = e.currentTarget.parentNode, err = clockOut(p, 'tablet'), bye = () => { toast('Clocked out. Thanks!'); clockNote = null; S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); };
+          open ? h('button',{class:'btn kioskmain',type:'button',onclick:e=>{ if (!tapOnce()) return; const row = e.currentTarget.parentNode, err = clockOut(p, 'tablet'), bye = () => { toast('Clocked out. Thanks!'); clockNote = null; S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); };
             if (err === DRAWER) return drawerAsk(row, p, 'tablet', bye); if (err) return toast(err); bye(); }},'Clock out')
-               : h('button',{class:'btn kioskin',type:'button',onclick:e => { const b = e.currentTarget; if (b.disabled || !tapOnce()) return;
+               : h('button',{class:'btn kioskin kioskmain',type:'button',onclick:e => { const b = e.currentTarget; if (b.disabled || !tapOnce()) return;
                    b.disabled = true; b.textContent = 'Clocking in…'; const err = clockIn(p, 'tablet');
                    if (err){ b.disabled = false; b.textContent = 'Clock in'; return toast(err); }
                    const pu = openPunch(p); clockNote = {id:p.id, at:Date.now(), t:'Clocked in. Saving…'}; toast('Clocked in'); A.route(); savedCheck(p, pu); }},'Clock in'),
-          open ? h('button',{class:'btn ghost',type:'button',onclick:()=>{ toast(breakToggle(p)); A.route(); }}, onBreak(open) ? 'End break' : 'Start meal break') : null,
-          h('button',{class:'btn quiet',type:'button',onclick:()=>{ S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); }},'Done')));
+          h('button',{class:'btn quiet',type:'button',onclick:()=>{ S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); }},'Done')),
+        // the "Clocked in" message goes under the buttons, so it doesn't push them down under a finger (wave 4)
+        note ? h('p',{class:'msg big clocknote'+(note.bad ? ' err' : ''),role:note.bad ? 'alert' : 'status'}, note.t) : null,
+        // Wave 4 (zv279): after Clock in, the break button took Done's place, so a second tap started a break. Done stays
+        // second in the row; the break button sits on its own row below, and a tap in the first seconds after clocking in
+        // only asks.
+        open ? h('div',{class:'row kioskbreak'}, h('button',{class:'btn ghost',type:'button',onclick:()=>{
+          if (!onBreak(open) && Date.now() - Date.parse(open.in) < 5000) return toast('You just clocked in. Tap Start meal break again in a moment if you really want a break.');
+          toast(breakToggle(p)); A.route(); }}, onBreak(open) ? 'End break' : 'Start meal break')) : null);
       v.append(card); if (A.tillCard) v.append(A.tillCard(who)); v.append(checklistCard(who));
       if (A.quickLog) v.append(A.quickLog());
       if (p && MGR.includes(p.tier) && !once) v.append(h('div',{class:'card soft'}, h('b',null,'Manager options'),
