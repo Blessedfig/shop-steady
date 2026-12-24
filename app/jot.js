@@ -1828,9 +1828,12 @@
         }
       }, 80);
     }
+    // Wave 3 (zv275): a note already under "Saved by you today" isn't listed again here (it read as saved twice)
+    const shownMine = new Set(mineToday.length && !kiosk() && !mineGate ? mineToday : []);
     const allNew = here().filter(x => x.status === 'new'),
       reqs = allNew.filter(isReq),
-      mine = allNew.filter(x => !isReq(x)).slice(0, 8);
+      others = allNew.filter(x => !isReq(x) && !shownMine.has(x)),
+      mine = others.slice(0, 8);
     if (reqs.length && !kiosk())
       v.append(
         h(
@@ -1847,7 +1850,8 @@
         h(
           'div',
           { class: 'card' },
-          h('h2', null, 'Notes waiting to be sorted (' + allNew.filter(x => !isReq(x)).length + ')'),
+          h('h2', null, 'Notes waiting to be sorted (' + others.length + ')'),
+          shownMine.size ? h('p', { class: 'small muted' }, 'Yours from today are in the list above.') : null,
           h(
             'ul',
             null,
@@ -2357,7 +2361,7 @@
     }
     const box = h('div', { class: 'list' }),
       made = h('div');
-    const base = location.origin + location.pathname.replace(/[^/]*$/, '') + 'jot.html#k=';
+    const base = A.storeLink('jot.html') + '#k=';
     const load = async () => {
       const r = await A.sb.rpc('jot_links_list', { p_site: S().site });
       if (r.error) {
@@ -2412,7 +2416,7 @@
     const label = h('input', {
       type: 'text',
       maxlength: '60',
-      placeholder: "Whose phone, e.g. Christian's phone",
+      placeholder: "Whose phone, e.g. Alex's phone",
       'aria-label': 'Link name',
     });
     card.append(

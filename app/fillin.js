@@ -61,7 +61,7 @@
   async function sales(){
     const sh = await shopify(); if (A.daySales ? await A.daySales.shopOn() : sh.state === 'ok') return sh;
     const n = A.daySales ? A.daySales.recent(45) : 0;
-    return n ? {state:'ok', note:'Typed or brought in: '+n+' day'+(n > 1 ? 's' : '')+' in the last six weeks. Connect Shopify any time; it takes over the days it has.'}
+    return n ? {state:'ok', note:(A.registerKind && A.registerKind() === 'none' ? 'Rung up here, typed or brought in: ' : 'Typed or brought in: ')+n+' day'+(n > 1 ? 's' : '')+' in the last six weeks. Connect Shopify any time; it takes over the days it has.'}
       : {state:'missing', note:'Shopify isn\'t connected and no sales are typed yet.'};
   }
   const CHECK = {shopify, sales, clock, team:teamSt, expenses, stays,

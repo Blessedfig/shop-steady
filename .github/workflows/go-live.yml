@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['supabase/**', '.github/workflows/go-live.yml']
+    paths: ['supabase/**', 'tools/deploy-functions.sh', '.github/workflows/go-live.yml']
 
 permissions:
   contents: read
@@ -54,6 +54,10 @@ jobs:
           echo "Database is up to date."
           curl -sS -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
             -H "Content-Type: application/json" -d '{"query":"select db_version, applied_at from public.setup_applied","read_only":true}'; echo
+      # Stores made with tools/new-store.mjs, one at a time; stops at the first problem. Prints store codes only.
+      - name: Apply them to every other store
+        if: steps.ready.outputs.ok == 'yes'
+        run: node tools/update-stores.mjs --apply
 
   functions:
     needs: database
@@ -68,16 +72,12 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: latest
+      # Which functions skip Supabase's own sign-in check, and why: tools/deploy-functions.sh.
       - name: Deploy
+        run: bash tools/deploy-functions.sh "$REF"
+      # Every store made with tools/new-store.mjs runs the same functions in its own project.
+      - name: Deploy to every other store
         run: |
-          NOVERIFY=" pos-api mailbox phone-line product-fix shopify-sync shopify-auth rewards stripe-webhook store-mcp claude-nightly "
-          # --yes: the CLI now asks to confirm and can't ask in a workflow (Dec 22 2026 run #6 stopped there).
-          # --remote=REF replaces --project-ref (deprecated, gone in CLI v4); it needs the "=", or the ref is read as a function name. One bad function no longer stops the rest.
           failed=""
-          for d in supabase/functions/*/; do
-            f=$(basename "$d"); [ -f "$d/index.ts" ] || continue
-            flag=""; case "$NOVERIFY" in *" $f "*) flag="--no-verify-jwt";; esac
-            echo "Deploying $f $flag"
-            supabase functions deploy "$f" --remote="$REF" --yes $flag || failed="$failed $f"
-          done
-          if [ -n "$failed" ]; then echo "::error::These functions didn't deploy:$failed"; exit 1; fi
+          for r in $(node tools/update-stores.mjs --refs); do bash tools/deploy-functions.sh "$r" || failed="$failed $r"; done
+          if [ -n "$failed" ]; then echo "::error::Stores that need another try:$failed"; exit 1; fi

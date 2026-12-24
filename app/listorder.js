@@ -322,12 +322,24 @@
     ss: ['ssd', 'faire', 'amazon'],
     scholastic: ['scholastic', 'faire', 'amazon'],
     harper: ['faire', 'amazon', 'ebay'],
-    macmillan: ['amazon'],
+    macmillan: ['faire', 'amazon'], // Macmillan's Faire shop until the direct account is signed (Dec 6 2026)
     sourcebooks: ['amazon'],
     other: ['bookazine', 'amazon', 'ebay'],
   };
   // How Faire ships, per publisher (real Faire orders, Nov 2026): Harper and stalled S&S took about 2 weeks.
   const FAIRE_LEAD = { harper: 14, viz: 14, ss: 14, scholastic: 10, yen: 7, hachette: 7 };
+  // Each publisher's Faire shop: wholesale as a share off list, and the brand's order minimum (Faire search, Dec 11
+  // 2026: In the Devil Wind $10 of $20 MSRP, HarperCollins $200 min; S&S, Hachette, Scholastic $150; Macmillan $100).
+  // A one-book customer order rides along with the next order from that shop unless the owner fills it up now.
+  const FAIRE_SHOP = {
+    harper: { off: 0.5, min: 200, shop: 'HarperCollins' },
+    viz: { off: 0.5, min: 150, shop: 'Simon & Schuster' },
+    ss: { off: 0.5, min: 150, shop: 'Simon & Schuster' },
+    yen: { off: 0.5, min: 150, shop: 'Hachette Book Group' },
+    hachette: { off: 0.5, min: 150, shop: 'Hachette Book Group' },
+    scholastic: { off: 0.5, min: 150, shop: 'Scholastic' },
+    macmillan: { off: 0.5, min: 100, shop: 'Macmillan Publishers' },
+  };
   // Never: Ingram (store rule), and remainder/overstock sellers (customer orders are new copies only).
   const BLOCK = [
     [/ingram/i, "The store doesn't buy from Ingram."],
@@ -416,6 +428,16 @@
       F = SA && SA.facts && SA.facts.ready() ? SA.facts : null;
     return F ? +F.get('money.margin_target') || 0.5 : (set && set.target) || 0.5;
   };
+  // A lower target for game books (Warhammer, D&D and the like) when the owner sets one: tabletop books carry thinner trade
+  // discounts, and a store may take 40% there to keep its players (Christian, Dec 6 2026). Plain matching on the publisher,
+  // imprint or title; empty setting = one target for everything.
+  const GAME_RE =
+    /black library|games workshop|warhammer|horus heresy|siege of terra|wizards of the coast|dungeons (&|and) dragons|\bd&d\b|paizo|pathfinder|catalyst game|critical role/i;
+  const isGameBook = x => GAME_RE.test([x && x.pub, x && x.title, x && x.ask, x && x.author].filter(Boolean).join(' '));
+  const targetFor = (x, set) => {
+    const g = set && +set.gameTarget;
+    return g > 0 && g < 0.9 && isGameBook(x) ? g : targetOf(set);
+  };
   const priceFor = (cost, target) => Math.ceil((cost / (1 - target)) * 100 - 1e-6) / 100;
   function costOf(line, set) {
     if (line.costTyped != null && line.costTyped !== '') return { cost: +line.costTyped, src: 'typed' };
@@ -427,7 +449,7 @@
     return { cost: null, src: '' };
   }
   function marginOf(line, set) {
-    const target = targetOf(set),
+    const target = targetFor(line, set),
       k = costOf(line, set),
       price = +line.price || +line.list || 0;
     if (k.cost == null || !price)
@@ -560,7 +582,43 @@
     const s = String(text || '');
     const sheet = /^[^\n]*(isbn|title|pick)[^\n]*[,\t]/i.test(s) ? fromSheet(s) : null;
     if (sheet && sheet.length) return sheet;
-    return s.split(/\n|;/).map(parseLine).filter(Boolean);
+    return s.split(/\n|;/).flatMap(expandSeries).map(parseLine).filter(Boolean);
+  }
+  // "Siege of Terra 1-4, 7" or "Ajin vol 1, 3, 4 (has 2)" is one line per volume, so each gets its own edition, stock check
+  // and vendor (Dec 18 2026 counter lesson: "I have 5, 6 and 8, I want 7 and the 4 before it"). A single number ("Dog Man 15",
+  // "Fahrenheit 451") stays one book. Volumes they already have, in "(has ...)" or "(have ...)", are left out.
+  function expandSeries(line) {
+    const raw = String(line || '');
+    if (/97[89][\d-]{10}/.test(raw)) return [raw];
+    const hasM = /\(\s*(?:has|have|owns?|already has)\s+([\d,\s&and-]+)\)/i.exec(raw);
+    const t = raw.replace(/\(\s*(?:has|have|owns?|already has)\s+[\d,\s&and-]+\)/i, '').trim();
+    const NUM = '\\d{1,3}(?:\\s*(?:-|–|to)\\s*\\d{1,3})?';
+    const m = new RegExp(
+      '^(.*?[A-Za-z][^\\d]*?)\\s+(?:vols?\\.?\\s*|volumes?\\s*|v\\.?\\s*|#\\s*)?(' +
+        NUM +
+        '(?:\\s*(?:,|&|and)\\s*' +
+        NUM +
+        ')*)\\s*$',
+      'i',
+    ).exec(t);
+    if (!m || !/[,&]|\band\b|-|–|\bto\b/i.test(m[2])) return [raw];
+    const nums = list => {
+      const out = [];
+      String(list)
+        .split(/\s*(?:,|&|\band\b)\s*/i)
+        .forEach(part => {
+          const r = /^(\d{1,3})\s*(?:-|–|to)\s*(\d{1,3})$/i.exec(part.trim());
+          if (r) {
+            for (let i = +r[1]; i <= +r[2] && out.length < 40; i++) out.push(i);
+          } else if (/^\d{1,3}$/.test(part.trim())) out.push(+part.trim());
+        });
+      return out;
+    };
+    const want = nums(m[2]),
+      have = hasM ? nums(hasM[1]) : [];
+    if (want.length < 2 || want.length > 30) return [raw];
+    const lead = m[1].replace(/[\s,:-]+$/, '');
+    return [...new Set(want)].filter(n => !have.includes(n)).map(n => lead + ' vol ' + n);
   }
   // Same book twice (two kids want To All the Boys) is one order line with both copies.
   function sheets(lines, set) {
@@ -636,11 +694,26 @@
       });
     return { cost: r2(cost), sales: r2(sales), margin: sales ? (sales - cost) / sales : null, unknown };
   }
+  // A line that names no book yet ("two more", "dad book", "something for my niece"). Dec 19 2026 counter lesson: a paid
+  // list ended with "two more + dad book" that nobody pinned down before the customer left, so it could not be ordered.
+  const VAGUE_RE =
+    /^(?:and\s+|plus\s+|\+\s*)?(?:(?:one|two|three|four|five|a few|a couple|couple|some|\d+)\s+more(?:\s+(?:books?|copies|of\s+(?:those|these|them)|for\b.*))?$|another\s+(?:one|book)$|(?:and\s+)?(?:the\s+|one\s+)?(?:other|third|last|next)\s+one\b|(?:something|anything)(?:\s+(?:for|like|about|else|similar)\b.*)?$|(?:a\s+)?(?:book|gift|present)\s+for\b|(?:a\s+|the\s+)?(?:dad|mom|grandpa|grandma|kid|kids|son|daughter|wife|husband|niece|nephew)(?:'s)?\s+(?:book|gift|one)\b|tbd\b|\?+$)/i;
+  function isVague(l) {
+    if (!l || l.isbn) return false;
+    const t = String(l.ask || l.title || '').trim();
+    return !t || VAGUE_RE.test(t);
+  }
   // What has to be true before the owner can place a vendor's order.
   function problems(l, set) {
     const out = [],
       c = chan(set, l.ch),
       mg = marginOf(l, set);
+    if (isVague(l))
+      out.push(
+        '"' +
+          (l.ask || l.title || l.raw || '') +
+          '" is not a book yet: ask the customer which title before they leave.',
+      );
     if (blocked(c.t)) out.push(blocked(c.t));
     else if (!c.open)
       out.push(
@@ -782,9 +855,13 @@
     costOf,
     marginOf,
     priceFor,
+    targetFor,
+    isGameBook,
     arrival,
     parseList,
     parseLine,
+    expandSeries,
+    isVague,
     fromSheet,
     sheets,
     totals,
@@ -793,6 +870,7 @@
     GROUPS,
     CHANNELS,
     ROUTES,
+    FAIRE_SHOP,
     addDays,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -2670,9 +2748,31 @@
         A.route();
       }
     });
+    const gIn = h('input', {
+      type: 'number',
+      min: '0',
+      max: '90',
+      step: '1',
+      value: st.gameTarget ? String(Math.round(st.gameTarget * 100)) : '',
+      placeholder: 'same',
+      style: 'max-width:6rem',
+      'aria-label': 'Margin target for game books',
+    });
+    gIn.addEventListener('change', () => {
+      const v = String(gIn.value).trim();
+      st.gameTarget = v === '' ? null : Math.min(0.9, Math.max(0, (+v || 0) / 100));
+      A.save();
+      A.route();
+    });
     box.append(
       h('label', { class: 'f' }, 'Margin target for customer orders (%)', tIn),
       A.facts ? A.facts.usedLine('money.margin_target', 'listorder') : '',
+      h(
+        'label',
+        { class: 'f' },
+        'Game books (Warhammer, D&D, Pathfinder) can go lower (%), or leave empty for the same target',
+        gIn,
+      ),
     );
     box.append(
       h(

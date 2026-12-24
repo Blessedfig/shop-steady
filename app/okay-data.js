@@ -58,7 +58,7 @@
   if (G && G.guides) G.guides.oklist = {group:'connect', ic:'✅', name:'Waiting for your OK (Claude\'s nightly drafts)',
     what:'Turns on the nightly drafts: boxes that have likely arrived and reorder drafts (free), and expenses read from receipt emails by Claude (inside the AI your plan includes).',
     steps:['In the SQL editor, run supabase/go-live-everything.sql again (it adds the OK list, the log and the cap; running it again is safe). GitHub does this by itself on a merge once its secrets are set.',
-      'Deploy the claude-nightly function: Actions > Deploy Supabase functions > Run workflow (it goes up with "Verify JWT" off; it checks the timer\'s key or the owner\'s sign-in itself).',
+      'Deploy the claude-nightly function: Actions > Go live > Run workflow (it goes up with "Verify JWT" off; it checks the timer\'s key or the owner\'s sign-in itself).',
       {t:'Check the Anthropic key is in Supabase secrets (the mailbox and receipt reader already use it).', path:['supabase.com','Your project','Edge Functions','Secrets','ANTHROPIC_API_KEY']},
       {t:'In the app, open Waiting for your OK, set your monthly cap and tap "Run tonight\'s checks now" once.', path:['Today','Waiting for your OK']}],
     expect:['Arrivals and reorder drafts need the Shopify connection and vendor orders in the app; they cost nothing.','Receipt drafts need the mailbox connected (Email watch). Each email read costs about a tenth of a cent with Claude Haiku.'],

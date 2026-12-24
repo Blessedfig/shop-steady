@@ -11,7 +11,7 @@
   const S = () => A.state();
   const RANK = { staff: 1, lead: 2, manager: 3, owner: 4 };
   const mgr = () => (RANK[S().tier] || 1) >= 3;
-  const link = () => new URL('rewards.html', location.href).href;
+  const link = () => A.storeLink('rewards.html');
   const rpc = async (fn, args) => {
     const { data, error } = await A.sb.rpc(fn, args || {});
     if (error) throw new Error(error.message);

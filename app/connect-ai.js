@@ -5,6 +5,7 @@
 // Nothing about the store is shown here; the AI reads through supabase/functions/store-mcp with the person's sign-in.
 // ?demo shows a sample (for tests and screenshots).
 (function(){
+  if (window.STUBE && window.STUBE.hold) return; // another store's page is opening (stores.js)
   const $ = id => document.getElementById(id);
   const box = $('box'), lede = $('lede');
   const LEVEL = {staff:'Front desk', lead:'Shift lead', manager:'Store manager', owner:'Owner'};

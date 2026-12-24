@@ -244,5 +244,28 @@ ok(
     W.allows('free', 'stock'),
   'plans: Free stock, $14 tracker, $29 Customer order',
 );
+// Dec 18 counter lesson: nicknames and misheard titles are learned from the store's own saved asks
+{
+  let L = [];
+  L = W.learnHeard(L, 'Kirby', "Kiki's Delivery Service", '9781984896698');
+  L = W.learnHeard(L, 'the warped and the wicked necron book', 'The Infinite and the Divine', '9781789998320');
+  L = W.learnHeard(L, 'stalking jack the ripper box set', 'Stalking Jack the Ripper', '');
+  ok(L.length === 2, 'a nickname is kept; an ask that already names the book is not');
+  ok(W.heardAs(L, 'kirby').title === "Kiki's Delivery Service", '"Kirby" next time suggests Kiki\'s');
+  ok(
+    W.heardAs(L, 'Warped and the Wicked').title === 'The Infinite and the Divine',
+    'the misheard Warhammer title is found from part of the words',
+  );
+  ok(W.heardAs(L, 'wicked') === null && W.heardAs(L, 'kirby air riders') === null, 'one shared word is not enough');
+  const G = require(path.join(__dirname, '..', 'app', 'listorder.js'));
+  const st = { target: 0.5, gameTarget: 0.4, channels: {} };
+  ok(
+    G.targetFor({ title: 'The Infinite and the Divine', pub: 'Black Library' }, st) === 0.4 &&
+      G.targetFor({ title: 'Dog Man 15' }, st) === 0.5 &&
+      G.targetFor({ pub: 'Black Library' }, { target: 0.5 }) === 0.5,
+    'game books use the lower target only when the owner set one',
+  );
+}
+
 console.log(fails ? fails + ' failed' : 'All passed');
 process.exit(fails ? 1 : 0);

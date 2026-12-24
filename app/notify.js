@@ -25,7 +25,7 @@
   const site = () => S().site;
   const WATCH = {
     reports: {who:MGR, items:() => (((S().shifts || {}).reports) || []).filter(r => r.site === site() && r.status === 'open')
-      .map(r => ({id:r.id, title:'Step not done', body:r.task+(r.by ? ' · reported by '+r.by.replace(' (sample)','') : ''), href:'#/checklists'}))},
+      .map(r => ({id:r.id, title:r.kind === 'repair' ? 'Something broke' : 'Step not done', body:r.task+(r.by ? ' · reported by '+r.by.replace(' (sample)','') : ''), href:'#/checklists'}))},
     team: {who:MGR, items:() => (((S().voice || {}).staff) || []).filter(x => x.site === site() && x.status === 'open')
       .map(x => ({id:x.id, title:'New team post', body:x.what, href:'#/teamvoice'}))},
     delivery: {who:MGR, items:() => (S().receiving || []).filter(x => x.site === site() && x.status !== 'done' && x.desk)

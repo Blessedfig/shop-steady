@@ -92,6 +92,7 @@
   schedule: {ch:'shift', ic:'📅', t:'A steady schedule: same shifts, posted early', min:3, who:'manager',
     now:'People who know their shifts ahead plan their lives around the store instead of around your texts. In one big test, steadier schedules sold more.',
     tip:'Keep each person\'s shifts the same week to week where you can, and post the week early. Use open shifts for the gaps instead of a group text.',
+    tipStaff:'Your shifts show here. No shifts? Ask the owner or a manager.', // wave 3 (zv275): staff got the manager tip
     short:['Staff see their own shifts on their phones the moment you add them. The more the week looks like last week, the fewer swaps, no-shows and "I didn\'t know" you get.',
       'An open shift is one anyone can pick up. Post it once here, and it\'s on everyone\'s phone.'],
     steps:['Start from last week: keep the shifts that worked.',
@@ -242,7 +243,7 @@
 
   // Which screens offer which lessons: counter.js draws the optional "Learn this" strip from this (first = main lesson).
   B.learnAt = Object.assign(B.learnAt || {}, {checkin:['checkin','damage'], receiving:['checkin','allin'], out:['outlist','keepmin'],
-    clock:['clockin'], timesheets:['clockin','schedule'], schedule:['schedule','handoff'], handoff:['handoff','checklist']});
+    clock:['clockin'], timesheets:['clockin','schedule'], payperiod:['clockin','hiring'], schedule:['schedule','handoff'], handoff:['handoff','checklist']});
   B.learnAt.receiving = ['checkin', 'shrink', 'allin'];
   // ---------- "Growing the store": rewards, team voice, events, skills (same fields) ----------
   B.chapters.push(['store', 'Growing the store', 'Regulars, your team\'s ideas, events and new skills: what keeps a small store alive for years.']);

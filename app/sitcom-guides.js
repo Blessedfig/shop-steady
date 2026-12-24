@@ -805,6 +805,35 @@
    }
   ]
  },
+ "guide:posgear": {
+  "ep": "Card reader, scanner or printer stopped",
+  "trope": "Using a sledgehammer on a thumbtack",
+  "scenes": [
+   {
+    "at": "now",
+    "title": "The smallest fix first",
+    "art": "sitcom-guide-posgear",
+    "say": [
+     [
+      "sam",
+      "The card reader died! I'm restarting everything!",
+      30
+     ],
+     [
+      "june",
+      "Press its button once. Most days that's all it takes.",
+      70
+     ],
+     [
+      "sam",
+      "...It's back. I was about to reboot the whole store.",
+      30
+     ]
+    ],
+    "learn": "Smallest fix first: the reader's button, then the connection icon, then forget it and pair it again. Write the total down before restarting anything, and check the sale didn't already go through before you charge again."
+   }
+  ]
+ },
  "guide:orderin": {
   "ep": "Ordering a book in for a customer",
   "trope": "Saying no too fast",

@@ -33,7 +33,7 @@
     home:   {'Start here':['okay','glance','duties','ramp','handbook','rules','handover'], 'Run the shift':['away','handoff','checklists','kiosk','till','pickup','checkin','out'], 'Coming up':['calendar'], 'Write it down':['notes','ask'], 'This device':['alerts']},
     money:  {'How it\'s going':['sales','week','compare','heading','cashflow','bills','yearend','household'], 'Books and taxes':['books','taxsum','taxlog','expenses','mileage','equipment','records','importrec'],
              'Loans and owner pay':['bizplan','loanready','loans','ownerpay'], 'Cash':['safe']},
-    people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payroll','payrollpaid','payrollsetup'],
+    people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payperiod','payroll','payrollpaid','payrollsetup'],
              'Hiring':['hire'], 'Training and files':['training','skills','independence','hr'], 'Fair and clear':['calls'], 'Quests and bonuses':['quests'], 'Hear from the team':['teamvoice','voicesum']},
     stock:  {'Shelves':['inventory','stack','usedin','oneoff','intake','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['titles','orders','catalogs','pricing','receiving','allin','talk','wantbook','listorder','tobuy','testbuys','orderlog','keepstock','trends','bookmix','buybudget','reinvest','mailwatch'],
              'Vendors':['vendors','vendorsetup'], 'Theft and cameras':['security']},
@@ -96,7 +96,7 @@
     return {n:'', label:greeting()+'.', sub: w.length ? w.join(', ')+'. Nice work.' : isOwner() && A.quickStartLeft && A.quickStartLeft() ? 'One step to get your store going. Everything else can wait.' : isOwner() ? 'Here\'s what needs you today. Yesterday\'s sales show here once Shopify sales come in.' : 'Here\'s the one next step. Everything else can wait a minute.'}; };
   // Money: weekly.js replaces this with "left over so far this month" once Shopify sales come in.
   HEAD.money = () => { const list = (S().exp || []).filter(x => x.site === site() && String(x.date).startsWith(thisMonth())), ex = list.reduce((t,x) => t + (+x.amt || 0), 0);
-    return {n:'$'+Math.round(ex).toLocaleString(), label:'spent this month', sub:list.length ? 'From the expenses logged for this store.' : 'Nothing logged this month yet.',
+    return {n:'$'+Math.round(ex).toLocaleString(), label:'spent this month', sub:list.length ? 'From the expenses logged for '+A.site().name+' (this store).' : 'Nothing logged this month yet.',
       act:list.length ? null : {t:'Log an expense', href:'#/expenses'}}; };
   HEAD.people = () => { const x = S().shifts || {}, on = ((x.punches && x.punches[site()]) || []).filter(p => !p.out).length;
     let hrs = 0; try { const d = new Date(); const wk = addDays(isoDay(d), -d.getDay()); const by = window.SSShifts ? window.SSShifts.weekHours(site(), wk) : {}; hrs = Object.values(by).reduce((t,v) => t + (+v || 0), 0) / 60; } catch(e){} // weekHours gives minutes
@@ -180,12 +180,13 @@
     const tops = () => { if (A.handoffCard) add(A.handoffCard()); if (A.askedCard) add(A.askedCard()); };
     tops();
     // (the one-time technical setup clicks stay under it while any are left: Shopify can't connect without them)
-    if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ add(card()); if (A.goliveCard) A.goliveCard(v); if (A.ownerStart) A.ownerStart(v); later(); return; }
+    if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ add(card()); add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); if (A.goliveCard) A.goliveCard(v); if (A.ownerStart) A.ownerStart(v); add(A.pwLine && A.pwLine()); later(); return; }
     const cs = A.clockState ? A.clockState() : null, starting = !!(cs && !cs.in && cs.shiftToday);
     if (starting) add(cs.card(true));
     const big = nx && (isOwner() ? ['start','plan'].includes(nx.kind) : nx.kind !== 'clear') ? nx : null; // the owner's checklist is a line in Needs you
     if (big) add(card());
     if (!big && !isOwner() && A.quickJot) add(A.quickJot()); // the counter: nothing waiting, so the customer box leads
+    add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); // one slim line to ask anything (Dec 11)
     if (!starting && A.myClock){ const mc = A.myClock(); if (mc) v.append(mc); } // shift leads and managers: clock in from their own phone
     let list = needsList();
     if (nx && nx.kind === 'need' && big) list = list.slice(1); // already the big card above
@@ -201,6 +202,7 @@
     if (list.length) v.append(focusing ? h('details',{class:'card needs'}, h('summary',null, h('b',null, list.length+' more thing'+(list.length > 1 ? 's' : '')+' waiting'), h('span',{class:'small muted'},' when you have a minute')), ul())
       : h('div',{class:'card needs'}, h('h2',null, isOwner() ? 'Needs you' : 'When you have a minute'), shortList()));
     if ((big || isOwner()) && A.quickJot) add(A.quickJot());
+    add(A.pwLine && A.pwLine()); // the password ask, as a line, never a pop-up over Today
     later(); // the one-time "how much help?" choice and the end-of-day recap come after the main thing
     if (A.glanceLine) A.glanceLine(v); // managers and the owner: everything the app watches, one tap (glance.js)
     if (isOwner() && !focusing && A.goliveCard) A.goliveCard(v); // one-time setup clicks still left (golive.js)

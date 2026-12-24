@@ -99,7 +99,7 @@
     steps:[{t:'In Supabase, turn on the OAuth server and dynamic client registration.', path:['supabase.com','Your project','Authentication','OAuth Server']},
       {t:'Set the authorization path so the consent page is the app\'s connect-ai.html page (see supabase/AI-CONNECT-SETUP.md for the exact value). Add this as a redirect address:', code:() => (location.origin + location.pathname).replace(/[^/]*$/, '') + 'connect-ai.html'},
       'In the SQL editor, run supabase/go-live-everything.sql again (it adds the AI connection tables; running it again is safe).',
-      'Deploy the store-mcp function: Actions > Deploy Supabase functions > Run workflow (it goes up with "Verify JWT" off; it checks every sign-in itself).',
+      'Deploy the store-mcp function: Actions > Go live > Run workflow (it goes up with "Verify JWT" off; it checks every sign-in itself).',
       {t:'In the app, open Connect your AI and turn it on. Pick the highest level an AI may act at.', path:['Settings','Connect your AI']},
       {t:'Connect your own Claude or ChatGPT with the steps on that screen. The address is:', code:() => window.SSConnectAI.SERVER()}],
     expect:['Signing in through an AI counts toward Supabase monthly active users like any sign-in. There is no other cost from the store\'s side.',

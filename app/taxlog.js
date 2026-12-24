@@ -948,6 +948,11 @@
         'Everything logged for the year, in one place for your accountant. Record keeping only, not tax advice.',
       ),
     );
+    // What you owe and when: the same next-payment line as Tax year, Year-end plan, Owner pay and Today.
+    if (A.books && A.books.taxHeadFor)
+      v.append(
+        h('div', { class: 'card' }, h('h2', null, 'Income tax: what you owe and when'), A.books.taxHeadFor(null)),
+      );
     if (A.VIEWS.books)
       v.append(
         h(

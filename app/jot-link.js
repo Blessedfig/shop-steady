@@ -2,6 +2,7 @@
 // which adds one note and answers ok, slow or no. The secret stays in the # part of the address, which browsers
 // never send to any server; it is kept on this device so the home-screen icon keeps working.
 (function () {
+  if (window.STUBE && window.STUBE.hold) return; // another store's page is opening (stores.js)
   const $ = id => document.getElementById(id);
   const cfg = window.DESK_CONFIG || {};
   const KEY = 'shop-steady-jot-link';

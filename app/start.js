@@ -89,17 +89,19 @@
     }
     else if (i === 3){
       const st = S().setup[here.id] = S().setup[here.id] || {};
+      const reg = k => { if (A.setRegister) A.setRegister(k); }; // register.js: turns the right Ring up a sale screen on
       card.append(h('h2',null,'What rings up your sales?'),
         h('div',{class:'qstypes'},
-          h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'shopify'; A.save(); location.hash = '#/shopify'; Q().step = 4; A.save(); }}, h('span',{class:'ic','aria-hidden':'true'},'🟢'), 'Shopify POS', h('span',{class:'small'},'Connect it now (2 minutes)')),
-          h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'shopify-later'; go(4); }}, h('span',{class:'ic','aria-hidden':'true'},'⏳'), 'Shopify, but later'),
-          h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'none'; go(4); }}, h('span',{class:'ic','aria-hidden':'true'},'🧾'), 'Something else, or nothing yet', h('span',{class:'small'},'Stube still runs the schedule, time clock, checklists and training'))),
-        h('p',{class:'small muted'},'Stube never takes payments: your register keeps doing that. With Shopify connected, sales and stock show up here by themselves.'));
+          h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'shopify'; reg('shopify'); A.save(); location.hash = '#/shopify'; Q().step = 4; A.save(); }}, h('span',{class:'ic','aria-hidden':'true'},'🟢'), 'Shopify POS', h('span',{class:'small'},'Connect it now (2 minutes)')),
+          h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'shopify-later'; reg('shopify'); go(4); }}, h('span',{class:'ic','aria-hidden':'true'},'⏳'), 'Shopify, but later'),
+          h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'none'; reg('none'); go(4); }}, h('span',{class:'ic','aria-hidden':'true'},'🧾'), 'No register yet', h('span',{class:'small'},'Ring up sales in this app, with any card reader')),
+          h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'none'; reg('other'); go(4); }}, h('span',{class:'ic','aria-hidden':'true'},'🧮'), 'Another register', h('span',{class:'small'},'Stube still runs the schedule, time clock, checklists and training'))),
+        h('p',{class:'small muted'},'Stube never handles card numbers: your register or card reader does that. With Shopify connected, sales and stock show up here by themselves.'));
     }
     else {
       if (A.trial) A.trial.setupDone();
       Q().done = true; A.save(true);
-      const url = location.origin + location.pathname.replace(/index\.html$/, '');
+      const url = A.storeLink();
       card.append(h('h2',null,'🎉 Your '+A.word('place')+' is running'),
         h('ol',{class:'qsnext'},
           h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for '+(/^[aeiou]/i.test(A.btype().name || 's') ? 'an ' : 'a ')+(A.btype().name || 'shop').toLowerCase()+'. Change any step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),

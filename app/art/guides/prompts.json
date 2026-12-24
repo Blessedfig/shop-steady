@@ -2238,6 +2238,26 @@
       ]
     },
     {
+      "id": "sitcom-guide-posgear",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "june"
+      ],
+      "where": "Card reader, scanner or printer stopped guide (top of page)",
+      "camera": "shop-C",
+      "storyboard": true,
+      "redraw_call": [
+        "shop-C",
+        [
+          "sam",
+          "june"
+        ],
+        "Winter afternoon. Camera C, the counter. Sam: behind the counter, both hands lifting the register tablet off its stand as if to restart it, a small card reader lying dark on the counter in front of him; panicked: eyes wide, mouth open. June: behind the counter at Sam's side, reaching past him to press the single button on the small card reader with one finger, her other hand calmly on Sam's arm; calm, amused: slight smile. A customer's wallet lies open on the customer side of the counter. Placement, left to right: Sam, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
+      ]
+    },
+    {
       "id": "sitcom-rewards-1",
       "size": "1536x1024",
       "setting": "shop",

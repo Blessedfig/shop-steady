@@ -7,6 +7,7 @@
 // Data comes from the rewards_* database functions (supabase/rewards.sql); a customer can only ever see their own.
 // Add ?demo to the address to see it with sample data and no sign-in.
 (function () {
+  if (window.STUBE && window.STUBE.hold) return; // another store's page is opening (stores.js)
   const cfg = window.DESK_CONFIG || {};
   const DEMO = /[?&]demo\b/.test(location.search) || !cfg.supabaseUrl || /YOUR-PROJECT/.test(cfg.supabaseUrl);
   const sb = DEMO

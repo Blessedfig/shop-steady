@@ -100,6 +100,7 @@ const ok = (c, m) => {
   // B
   await page.click('a:has-text("Report damage on this order")');
   await page.waitForTimeout(250);
+  // The window is fixed to the delivery day, so after Dec 18 the chip says it closed.
   ok(
     /Report to Faire by Dec 18|Faire's window closed Dec 18/.test(await page.innerText('main')),
     'Faire window: 14 days from Dec 4 = Dec 18',

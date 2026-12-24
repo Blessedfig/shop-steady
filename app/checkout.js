@@ -468,7 +468,7 @@
 
   // Owner home: today at the register in one line.
   A.ownerHooks.push(v => {
-    if (A.demo || !A.sb) return;
+    if (A.demo || !A.sb || (A.registerKind && A.registerKind() !== 'shopify')) return;
     const c = h(
       'div',
       { class: 'card' },

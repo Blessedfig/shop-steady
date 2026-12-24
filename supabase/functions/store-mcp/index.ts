@@ -8,7 +8,7 @@
 //   - Reads: today, reorder list, customer lookup, title search, vendor orders, store facts, expenses, sales.
 //     Changes are only ever SUGGESTED (customer note, order line, expense) and wait for a person's Accept in the app.
 //   - Transport: MCP Streamable HTTP, stateless, plain JSON answers (no server-sent events needed).
-//   - Deploy with "Verify JWT" off (.github/workflows/deploy-functions.yml): the function must answer 401 with the
+//   - Deploy with "Verify JWT" off (tools/deploy-functions.sh): the function must answer 401 with the
 //     sign-in pointer itself, and it checks every token with Supabase Auth before doing anything.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { call, listFor } from "./tools.ts";

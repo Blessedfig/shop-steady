@@ -347,6 +347,30 @@
     res.back.sort((a, b) => (b.age||0) - (a.age||0));
     return res;
   }
+  // ---------- order mistakes that cost a customer (Dec 18: a paid order that was never placed) ----------
+  // paid: money taken, nothing ordered yet (red from day one). late: not paid, not ordered for 3+ days.
+  // cancelled: the vendor cancelled the order a special order was on (by order number or by title), so it is not coming.
+  // noref: marked ordered 2+ days ago with no order number, so nothing can follow it.
+  function orderRisks(){
+    const sp = openSpecials(), cancels = here().filter(n => n.kind === 'cancel' && !n.done), out = {paid:[], late:[], cancelled:[], noref:[]};
+    sp.forEach(x => { const o = x.o, age = o.at ? days(o.at, today()) : 0;
+      if (o.status === 'To order'){ if ((+o.paid || 0) > 0) out.paid.push(Object.assign({age}, x)); else if (age >= 3) out.late.push(Object.assign({age}, x)); return; }
+      const ref = normRef(o.orderRef), at = (o.when && o.when.Ordered) || o.at || '';
+      const hit = cancels.find(n => (ref && (normRef(n.order) === ref || normRef(n.po) === ref)) ||
+        (!ref && (!at || !n.date || n.date >= at) && (n.lines||[]).some(l => matchSpecial(l, [x], null) === x)));
+      if (hit){ out.cancelled.push(Object.assign({n:hit, age}, x)); return; }
+      const oage = at ? days(String(at).slice(0, 10), today()) : age;
+      if (!ref && oage >= 2) out.noref.push(Object.assign({age:oage}, x)); });
+    // money taken on the Order-a-book screen (waiting for the owner's OK) or on a customer's list, with lines not placed
+    const wants = ((S().wants || {}).list || []).filter(w => w.site === site() && w.status === 'request' && (+w.paid || 0) > 0);
+    wants.forEach(w => out.paid.push({c:{n:w.name || 'Counter customer'}, o:{item:w.title || w.text || 'Book', paid:+w.paid, at:String(w.at||'').slice(0,10)}, age:w.at ? days(String(w.at).slice(0,10), today()) : 0, via:'wantbook'}));
+    const lo = ((S().listorders || {})[site()] || {}).lists || [];
+    lo.filter(x => (+x.paid || 0) > 0).forEach(x => { const left = (x.lines||[]).filter(l => l.do === 'order' && !l.placed);
+      if (left.length) out.paid.push({c:{n:x.cust || 'Customer'}, o:{item:left.map(l => l.title || l.ask || l.isbn).join(', '), paid:+x.paid, at:x.at || ''}, age:x.at ? days(String(x.at).slice(0,10), today()) : 0, via:'listorder'}); });
+    out.count = out.paid.length + out.cancelled.length; // the two that break a promise
+    return out;
+  }
+  const riskLine = k => ({paid:'Paid, never ordered', late:'Not ordered yet', cancelled:'Vendor cancelled it', noref:'No order number'})[k];
   const answer = r => { const n = r.after.length + r.tocheck.length + r.ontheway.length + r.back.length + r.cancelled.length + r.payments.length;
     if (!n) return here().length ? 'Yes. Everything the vendors said they sent is in.' : 'Nothing to check yet. Add your vendor emails below.';
     const units = a => a.reduce((s, x) => s + (x.qty || 0), 0);
@@ -441,6 +465,15 @@
             A.VIEWS.customers ? h('a',{class:'linkbtn small',href:'#/customers'},'One of these is a special order') : null)) : null,
         !x.specials.length ? null : h('button',{class:'linkbtn small',type:'button',onclick:()=>{ x.sh.followed = {at:new Date().toISOString(), by:A.me()}; A.save(); A.route(); }},'All done with this box'))))));
 
+    { // first: the mistakes that break a promise to a customer
+      const k = orderRisks(), rows = [...k.paid.map(x => ['paid', x]), ...k.cancelled.map(x => ['cancelled', x])];
+      if (rows.length) v.append(h('div',{class:'card warn','data-risk':'orders'}, h('h2',null,'Fix these first: a customer is counting on them'),
+        h('p',{class:'small'},'The customer paid or was promised a date, but the book is not on its way. Order it now (or tell them today), then mark it Ordered with the order number on Customers.'),
+        h('div',{class:'list'}, rows.map(([kind, x]) => h('div',{class:'item'}, h('b',null, x.o.item+' · for '+x.c.n),
+          h('span',{class:'small muted'}, kind === 'paid' ? 'Paid $'+(+x.o.paid).toFixed(2)+(x.age ? ' · '+x.age+' day'+(x.age>1?'s':'')+' ago' : ' · today')+' · nothing ordered'
+            : x.n.ven+' cancelled order '+(x.n.order || x.n.po || '')+(x.n.why ? ' ('+x.n.why+')' : '')),
+          chip(riskLine(kind), 'red'), h('a',{class:'linkbtn small',href:x.via === 'wantbook' ? '#/wantbook' : x.via === 'listorder' ? '#/listorder' : '#/customers'},'Open'))))));
+    }
     { // every special order, wherever it was bought, until it comes in and the customer is told
       const sp = openSpecials().filter(x => x.o.status === 'Ordered' || x.o.status === 'To order');
       if (sp.length) v.append(h('div',{class:'card'}, h('h2',null,'Special orders not in yet'),
@@ -448,7 +481,7 @@
         h('div',{class:'list'}, sp.map(({c, o}) => { const seen = o.orderRef && here().find(n => normRef(n.order) === normRef(o.orderRef) || normRef(n.po) === normRef(o.orderRef));
           const w = o.at ? days(o.at, today()) : null;
           return h('div',{class:'item'}, h('b',null, o.item+' · for '+c.n), h('span',{class:'small muted'}, (o.ven || 'Vendor?')+' · '+o.status+(w != null ? ' · '+w+' days' : '')),
-            o.status === 'To order' ? chip('Not ordered yet', w >= 3 ? 'amber' : '') : !o.orderRef ? chip('No order number', 'amber') : seen ? chip(seen.kind === 'ship' ? (seen.deliveredOn ? 'Delivered' : 'Shipped') : 'Vendor has it') : chip('No email added yet'),
+            o.status === 'To order' ? ((+o.paid||0) > 0 ? chip('Paid, never ordered', 'red') : chip('Not ordered yet', w >= 3 ? 'amber' : '')) : !o.orderRef ? chip('No order number', 'amber') : seen ? chip(seen.kind === 'ship' ? (seen.deliveredOn ? 'Delivered' : 'Shipped') : 'Vendor has it') : chip('No email added yet'),
             h('a',{class:'linkbtn small',href:'#/customers'},'Open')); }))));
     }
     if (r.ontheway.length) v.append(h('div',{class:'card'}, h('h2',null,'On the way'),
@@ -535,13 +568,20 @@
     views:{allin:{t:'Orders all in?', ic:'✅', render:view}}});
   if (A.addScreenTips) A.addScreenTips({allin:'Paste vendor emails (ship notices, confirmations, cancellations). The top line tells you if everything is in; below it, only what needs you, with claim dates.'});
   // Things that need you (owner areas) and the owner's home
-  if (window.SSAreas && window.SSAreas.needs) window.SSAreas.needs.push(() => { if (!here().length) return []; const r = check(), out = [];
+  if (window.SSAreas && window.SSAreas.needs) window.SSAreas.needs.push(() => { const k = orderRisks(), out = [];
+    if (k.paid.length) out.push({t:k.paid.length+' paid customer order'+(k.paid.length>1?'s':'')+' never ordered', href:'#/allin', area:'stock', urgent:true});
+    if (k.cancelled.length) out.push({t:k.cancelled.length+' customer order'+(k.cancelled.length>1?'s':'')+' cancelled by the vendor', href:'#/allin', area:'stock', urgent:true});
+    if (!here().length) return out; const r = check();
     if (r.tocheck.length) out.push({t:r.tocheck.length+' delivered box'+(r.tocheck.length>1?'es':'')+' to check, first claim date '+A.fmtDate(r.tocheck[0].by), href:'#/allin', area:'stock'});
     if (r.cancelled.length + r.payments.length) out.push({t:(r.cancelled.length + r.payments.length)+' vendor cancellation or payment problem'+(r.cancelled.length + r.payments.length > 1 ? 's' : ''), href:'#/allin', area:'stock'});
     return out; });
-  A.ownerHooks.push(v => { if (!here().length || !A.viewOn || !A.viewOn('allin')) return; const r = check();
+  A.ownerHooks.push(v => { if (!A.viewOn || !A.viewOn('allin')) return; const k = orderRisks();
+    if (k.count) v.append(h('div',{class:'card warn'}, h('h2',null,'A customer is counting on these'),
+      h('p',null, [k.paid.length ? k.paid.length+' paid order'+(k.paid.length>1?'s':'')+' never ordered' : '', k.cancelled.length ? k.cancelled.length+' cancelled by the vendor' : ''].filter(Boolean).join(' · ')+'. Order or tell the customer today.'),
+      h('a',{href:'#/allin'},'Fix it')));
+    if (!here().length) return; const r = check();
     if (!(r.tocheck.length + r.cancelled.length + r.payments.length)) return;
     v.append(h('div',{class:'card'}, h('h2',null,'Are my orders all in?'), h('p',null, answer(r)), h('a',{href:'#/allin'},'Open'))); });
 
-  window.SSAllIn = {countedLines, readNotices, faireMail, faireOrderPage, expected, linesFor, startCheckIn, bestLines, prhAsn, prhConfirm, prhCancel, prhPayment, amazonMail, ebayMail, abeMail, matchSpecial, openSpecials, check, claimDays, trackUrl, addNotices};
+  window.SSAllIn = {countedLines, readNotices, faireMail, faireOrderPage, expected, linesFor, startCheckIn, bestLines, prhAsn, prhConfirm, prhCancel, prhPayment, amazonMail, ebayMail, abeMail, matchSpecial, openSpecials, orderRisks, check, claimDays, trackUrl, addNotices};
 })();

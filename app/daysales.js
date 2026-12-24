@@ -10,7 +10,8 @@
 //                    tax set-aside, the same number as Tax year.
 // One source: Tax year adds the days up month by month (a month's own typed total still counts when it has no days),
 // the weekly summary and "Can I pay my bills?" read them too. Shopify stays first: a day Shopify has is never counted
-// twice. "For the books" = total - refunds - sales tax (sales tax is the state's money, not income).
+// twice. Stores that ring up in this app (register.js) type nothing: those days come from the receipts, and a total typed
+// for the same day replaces them. "For the books" = total - refunds - sales tax (sales tax is the state's money, not income).
 (function () {
   const A = window.SSApp;
   if (!A) return;
@@ -32,13 +33,21 @@
     return c;
   };
   const daysOf = site => ((S().cashflow || {})[site] || {}).days || {};
-  const net = e => Math.max(0, r2((+e.total || 0) - (+e.refunds || 0) - (+e.tax || 0)));
-  const sitesOf = site => (site === 'all' ? Object.keys(S().cashflow || {}) : [site || S().site]);
-  // Typed days from `from` up to (not including) `to`, for one location or 'all', leaving out the days in `skip`.
+  const net = e => {
+    const n = r2((+e.total || 0) - (+e.refunds || 0) - (+e.tax || 0));
+    return e.rung ? n : Math.max(0, n); // a day of only returns, rung up here, takes away from the month
+  };
+  const rungOf = site => (A.registerDays ? A.registerDays(site) : {});
+  const ringsHere = () => !!A.registerKind && A.registerKind() === 'none';
+  const sitesOf = site =>
+    site === 'all'
+      ? [...new Set(Object.keys(S().cashflow || {}).concat(Object.keys((S().register || {}).sites || {})))]
+      : [site || S().site];
+  // Days typed or rung up here from `from` up to (not including) `to`, for one location or 'all', leaving out the days in `skip`.
   function typed(from, to, site, skip) {
     const out = [];
     sitesOf(site).forEach(s =>
-      Object.entries(daysOf(s)).forEach(([d, e]) => {
+      Object.entries(Object.assign(rungOf(s), daysOf(s))).forEach(([d, e]) => {
         if (d >= from && d < to && !(skip && skip.has(d))) out.push(Object.assign({}, e, { d, site: s, net: net(e) }));
       }),
     );
@@ -48,7 +57,8 @@
 
   // ---------- Shopify first ----------
   // The demo is a Shopify store unless Quick start was told "Something else, or nothing yet".
-  const demoShop = () => ((S().setup || {})[S().site] || {}).pos !== 'none';
+  const demoShop = () =>
+    ((S().setup || {})[S().site] || {}).pos !== 'none' && (!A.registerKind || A.registerKind() === 'shopify');
   async function shopOn() {
     if (A.demo) return demoShop();
     if (!A.fillIn || !A.fillIn.shopify) return false;
@@ -140,6 +150,7 @@
       sales,
       src,
       typedDays: ty.length,
+      rungDays: ty.filter(x => x.rung).length,
       shopDays: sh.days.size,
       spent,
       nExp: ex.length,
@@ -152,7 +163,12 @@
     m.src === 'shopify'
       ? 'Sales from Shopify.'
       : m.src === 'typed'
-        ? 'Sales you typed or brought in: ' + plural(m.typedDays, 'day') + '.'
+        ? m.rungDays
+          ? 'Sales rung up in this app: ' +
+            plural(m.rungDays, 'day') +
+            (m.typedDays > m.rungDays ? ', plus ' + plural(m.typedDays - m.rungDays, 'day') + ' typed' : '') +
+            '.'
+          : 'Sales you typed or brought in: ' + plural(m.typedDays, 'day') + '.'
         : m.src === 'both'
           ? 'Sales from Shopify, plus ' + plural(m.typedDays, 'typed day') + ' Shopify does not have.'
           : 'No sales in yet this month.';
@@ -210,10 +226,15 @@
           h(
             'div',
             { class: 'row' },
+            ringsHere() ? h('a', { class: 'btn sm', href: '#/receipts' }, 'Sales and returns') : null,
             h(
               'a',
-              { class: 'btn sm', href: '#/sales' },
-              m.src === 'shopify' ? 'Type a day Shopify missed' : "Add today's sales",
+              { class: 'btn sm' + (ringsHere() ? ' ghost' : ''), href: '#/sales' },
+              m.src === 'shopify'
+                ? 'Type a day Shopify missed'
+                : ringsHere()
+                  ? 'Type a day not rung up here'
+                  : "Add today's sales",
             ),
             h('a', { class: 'btn sm ghost', href: '#/sales/import' }, 'Bring in from another register'),
           ),
@@ -250,7 +271,8 @@
     ['tax', 'Sales tax in the total ($)', 'Optional. Your register report shows it.'],
   ];
   function form(d) {
-    const e = daysOf(S().site)[d];
+    const e = daysOf(S().site)[d],
+      rung = rungOf(S().site)[d];
     const inp = (k, label, help) =>
       h(
         'label',
@@ -306,6 +328,17 @@
         },
       },
       h('h2', null, e ? 'Change ' + A.fmtDate(d) : 'Sales for one day'),
+      rung
+        ? h(
+            'p',
+            { class: 'msg' },
+            'This app rang up ' + money(rung.total) + ' on ' + A.fmtDate(d) + '. ',
+            e
+              ? 'The total typed here is used instead. Take this day out to go back to the receipts.'
+              : 'It counts already. Type a total only to replace it, like when another register was used too. ',
+            e ? null : h('a', { href: '#/receipts/' + d }, 'See the receipts'),
+          )
+        : null,
       h(
         'label',
         { class: 'f' },
@@ -360,6 +393,7 @@
   function list() {
     const all = typed('0000', '9999', S().site),
       t = today(),
+      rung = all.some(x => x.rung),
       mo = typed(t.slice(0, 8) + '01', addDays(t, 1), S().site);
     if (!all.length)
       return h(
@@ -372,7 +406,7 @@
     return h(
       'div',
       { class: 'card' },
-      h('h2', null, 'Days typed so far'),
+      h('h2', null, rung ? 'Days so far' : 'Days typed so far'),
       h(
         'p',
         null,
@@ -405,7 +439,12 @@
                 h(
                   'tr',
                   null,
-                  h('td', null, h('a', { href: '#/sales/' + x.d }, A.fmtDate(x.d))),
+                  h(
+                    'td',
+                    null,
+                    h('a', { href: (x.rung ? '#/receipts/' : '#/sales/') + x.d }, A.fmtDate(x.d)),
+                    x.rung ? h('span', { class: 'small muted' }, ' rung up here') : null,
+                  ),
                   h('td', null, money(x.total)),
                   h('td', null, x.refunds ? money(x.refunds) : '—'),
                   h('td', null, x.tax ? money(x.tax) : '—'),
@@ -569,40 +608,46 @@
       const clean = !again.length && !skipped && !p.twice;
       ready = { p, keep, again };
       pv.append(
-        h(
-          'p',
-          { class: 'msg' },
+        ...[
           h(
-            'b',
-            null,
-            plural(keep.length, 'day') + ', ' + money(total) + ' for the books' + (clean ? ', nothing doubled.' : '.'),
+            'p',
+            { class: 'msg' },
+            h(
+              'b',
+              null,
+              plural(keep.length, 'day') +
+                ', ' +
+                money(total) +
+                ' for the books' +
+                (clean ? ', nothing doubled.' : '.'),
+            ),
+            ' ' + A.fmtDate(ds[0]) + (ds.length > 1 ? ' to ' + A.fmtDate(ds[ds.length - 1]) : '') + '.',
           ),
-          ' ' + A.fmtDate(ds[0]) + (ds.length > 1 ? ' to ' + A.fmtDate(ds[ds.length - 1]) : '') + '.',
-        ),
-        p.used ? h('p', { class: 'small muted' }, p.used) : null,
-        again.length
-          ? h(
-              'p',
-              { class: 'small' },
-              plural(again.length, 'day') + ' already in. Saving asks before it replaces them.',
-            )
-          : null,
-        skipped
-          ? h(
-              'p',
-              { class: 'small' },
-              plural(skipped, 'day') + ' Shopify already has are left out, so nothing counts twice.',
-            )
-          : null,
-        p.twice
-          ? h('p', { class: 'small' }, plural(p.twice, 'date') + ' came twice in the paste: the last line is used.')
-          : null,
-        p.bad
-          ? h('p', { class: 'small muted' }, plural(p.bad, 'line') + ' had no date or total and are skipped.')
-          : null,
-        keep.length
-          ? h('button', { class: 'btn', type: 'button', onclick: save }, 'Save ' + plural(keep.length, 'day'))
-          : null,
+          p.used ? h('p', { class: 'small muted' }, p.used) : null,
+          again.length
+            ? h(
+                'p',
+                { class: 'small' },
+                plural(again.length, 'day') + ' already in. Saving asks before it replaces them.',
+              )
+            : null,
+          skipped
+            ? h(
+                'p',
+                { class: 'small' },
+                plural(skipped, 'day') + ' Shopify already has are left out, so nothing counts twice.',
+              )
+            : null,
+          p.twice
+            ? h('p', { class: 'small' }, plural(p.twice, 'date') + ' came twice in the paste: the last line is used.')
+            : null,
+          p.bad
+            ? h('p', { class: 'small muted' }, plural(p.bad, 'line') + ' had no date or total and are skipped.')
+            : null,
+          keep.length
+            ? h('button', { class: 'btn', type: 'button', onclick: save }, 'Save ' + plural(keep.length, 'day'))
+            : null,
+        ].filter(Boolean),
       );
     };
     function save() {
@@ -655,7 +700,8 @@
   function view(v) {
     v.append(
       head(
-        'Store manager and owner',
+        // with more than one store, say which one these sales are for (they count for this store only)
+        'Store manager and owner' + (A.D.SITES.length > 1 ? ' · ' + A.site().name : ''),
         "Today's sales",
         'What the register took in, one line a day. Money, Tax year and the weekly summary add it up.',
       ),
@@ -664,6 +710,15 @@
     const p = A.param() || '',
       d = /^\d{4}-\d\d-\d\d$/.test(p) && p <= today() ? p : today();
     const note = h('div');
+    if (ringsHere())
+      note.append(
+        h(
+          'p',
+          { class: 'msg' },
+          'Sales rung up in this app are already counted, so there is nothing to type for those days. ',
+          h('a', { href: '#/receipts' }, 'Sales and returns'),
+        ),
+      );
     v.append(note, form(d), list(), importCard(p === 'import'));
     shopOn().then(on => {
       if (on)
@@ -689,7 +744,7 @@
         h(
           'p',
           null,
-          'Typed or brought in for ' +
+          (list.some(x => x.rung) ? 'Rung up here, typed or brought in for ' : 'Typed or brought in for ') +
             y +
             ': ' +
             money(sum(list)) +
@@ -741,5 +796,5 @@
     const B = window.SSBasicsData;
     if (B) B.learnAt = Object.assign(B.learnAt || {}, { sales: ['cash'] });
   });
-  A.daySales = { typed, net, mix, weekly, recent, shopOn, shopDays, thisMonth, yearCard, parse };
+  A.daySales = { typed, net, mix, weekly, recent, demoShop, shopOn, shopDays, thisMonth, yearCard, parse };
 })();

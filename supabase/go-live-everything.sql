@@ -25,6 +25,7 @@
 --   duties.sql    owner duties and the owner's own to-dos: owner only (Dec 9)
 --   till-cash.sql the cash Shopify POS took during a drawer shift, one total, for the count-out (Dec 9)
 --   buybudget.sql what sold in the last N days with cost and what's left, for the Buying budget (Dec 10)
+--   booklookup.sql fast book lookup cache + customer pay links for special orders (Dec 11)
 --   okay.sql      "Waiting for your OK": Claude's nightly drafts, action log, undo, monthly AI cap (Dec 20)
 --   household.sql the owner's own money area, owner only (Dec 20)
 begin;
@@ -86,6 +87,27 @@ begin;
 
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
+
+-- ======================================================================
+-- Where this database lives. The timers below call this project's own server functions, so they need its web address.
+-- It used to be typed into each timer, which would have made every new store's timers call the first store.
+-- An older database already has its address inside its Shopify timer: it is carried over here, nothing to type.
+-- A new store's address is set by tools/new-store.mjs. Until there is an address, the timers do nothing.
+create table if not exists public.project_home (
+  id  int primary key default 1 check (id = 1),
+  url text not null check (url ~ '^https://[a-z0-9]{20}\.supabase\.co$')
+);
+alter table public.project_home enable row level security;
+revoke all on public.project_home from public, anon, authenticated;
+do $$ declare u text; begin
+  if to_regprocedure('public.shopify_tick()') is not null and not exists (select 1 from public.project_home) then
+    u := substring(pg_get_functiondef('public.shopify_tick()'::regprocedure) from 'https://[a-z0-9]{20}\.supabase\.co');
+    if u is not null then insert into public.project_home (id, url) values (1, u); end if;
+  end if;
+end $$;
+create or replace function public.fn_url(p_name text) returns text language sql stable security definer set search_path = public as $$
+  select url || '/functions/v1/' || p_name from public.project_home where id = 1 $$;
+revoke all on function public.fn_url(text) from public, anon, authenticated;
 
 create table if not exists public.shopify_conn (
   id           int primary key default 1 check (id = 1),
@@ -233,9 +255,9 @@ language plpgsql security definer set search_path = public as $$
 declare k text; s text;
 begin
   select cron_key, access_token into k, s from public.shopify_conn where id = 1;
-  if s is null then return; end if;
+  if s is null or public.fn_url('') is null then return; end if;
   perform net.http_post(
-    url := 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/shopify-sync',
+    url := public.fn_url('shopify-sync'),
     headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
     body := '{"action":"tick"}'::jsonb, timeout_milliseconds := 120000);
 end $$;
@@ -1564,9 +1586,9 @@ language plpgsql security definer set search_path = public as $$
 declare k text;
 begin
   select cron_key into k from public.shopify_conn where id = 1;
-  if k is null then return; end if;
+  if k is null or public.fn_url('') is null then return; end if;
   perform net.http_post(
-    url := 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/mailbox',
+    url := public.fn_url('mailbox'),
     headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
     body := '{"action":"tick"}'::jsonb, timeout_milliseconds := 120000);
 end $$;
@@ -1891,9 +1913,9 @@ language plpgsql security definer set search_path = public as $$
 declare k text; s text;
 begin
   select cron_key, access_token into k, s from public.shopify_conn where id = 1;
-  if s is null then return; end if;
+  if s is null or public.fn_url('') is null then return; end if;
   perform net.http_post(
-    url := 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/product-fix',
+    url := public.fn_url('product-fix'),
     headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
     body := '{"action":"tick"}'::jsonb, timeout_milliseconds := 120000);
 end $$;
@@ -3255,9 +3277,9 @@ declare k text;
 begin
   if not exists (select 1 from public.phone_outbox where sent_at is null and tries < 3) then return; end if;
   select cron_key into k from public.shopify_conn where id = 1;
-  if k is null then return; end if;
+  if k is null or public.fn_url('') is null then return; end if;
   perform net.http_post(
-    url := 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/phone-line?step=tick',
+    url := public.fn_url('phone-line?step=tick'),
     headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
     body := '{}'::jsonb, timeout_milliseconds := 60000);
 end $$;
@@ -5260,7 +5282,7 @@ create or replace function public.setup_status() returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare
   c record;
-  need text[] := array['read_customers','write_customers','read_discounts','write_discounts','read_publications'];
+  need text[] := array['read_customers','write_customers','read_discounts','write_discounts','read_publications','write_draft_orders'];
   missing text[];
 begin
   if coalesce(public.my_role(), '') <> 'owner' then raise exception 'owner-only'; end if;
@@ -6059,6 +6081,47 @@ revoke all on function public.buying_sold(int) from public, anon;
 grant execute on function public.buying_sold(int) to authenticated;
 
 -- ######################################################################
+-- booklookup.sql
+-- ######################################################################
+-- Fast book lookup + customer pay links (Dec 11 2026). Christian: "This needs to be something we can offer easy and cheap"
+-- and "can the app do it faster and specialized?"
+--   book_lookup_cache: what the book-lookup function got back from Google Books / Open Library / ISBNdb for one search,
+--     kept 3 days, so the same ask (or the same ISBN) answers instantly and the free daily limits last. Book facts only,
+--     no customer data. Only the function (service role) reads or writes it.
+--   pay_links: every Shopify checkout link made for a customer's special order (who made it, book, price, Shopify draft
+--     number), so the owner can see them. Desk members read their store's list; only the function writes.
+-- Running it again is safe.
+create table if not exists public.book_lookup_cache (
+  key text primary key,
+  data jsonb not null,
+  at timestamptz not null default now()
+);
+alter table public.book_lookup_cache enable row level security;
+revoke all on public.book_lookup_cache from anon, authenticated;
+
+create table if not exists public.pay_links (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  by_email text not null,
+  title text not null,
+  isbn text,
+  price numeric(10,2) not null check (price > 0 and price < 1000),
+  draft_name text,
+  draft_id text,
+  url text,
+  note text,
+  paid_at timestamptz,
+  order_name text
+);
+alter table public.pay_links add column if not exists paid_at timestamptz;
+alter table public.pay_links add column if not exists order_name text;
+alter table public.pay_links enable row level security;
+drop policy if exists pay_links_read on public.pay_links;
+create policy pay_links_read on public.pay_links for select to authenticated using (public.is_desk_member());
+revoke all on public.pay_links from anon, authenticated;
+grant select on public.pay_links to authenticated;
+
+-- ######################################################################
 -- okay.sql
 -- ######################################################################
 -- "Waiting for your OK": Claude does the legwork overnight, a person taps OK. For Downtown Stube (Supabase project
@@ -6424,9 +6487,9 @@ language plpgsql security definer set search_path = public as $$
 declare k text;
 begin
   select cron_key into k from public.shopify_conn where id = 1;
-  if k is null then return; end if;
+  if k is null or public.fn_url('') is null then return; end if;
   perform net.http_post(
-    url := 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/claude-nightly',
+    url := public.fn_url('claude-nightly'),
     headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
     body := '{"action":"nightly"}'::jsonb, timeout_milliseconds := 120000);
 end $$;

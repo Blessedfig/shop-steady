@@ -90,8 +90,8 @@ ok(
   'the reason Faire was skipped is kept',
 );
 ok(
-  L.routeOf('macmillan', open).pick === 'amazon' && L.routeOf('sourcebooks', open).pick === 'amazon',
-  'Macmillan and Sourcebooks: Amazon (no account)',
+  L.routeOf('macmillan', open).pick === 'faire' && L.routeOf('sourcebooks', open).pick === 'amazon',
+  'Macmillan: its Faire shop until the direct account is signed; Sourcebooks: Amazon (no account)',
 );
 ok(L.routeOf('other', open).pick === 'amazon', 'unknown publisher: Bookazine not open yet, so Amazon');
 ok(
@@ -321,6 +321,37 @@ ok(
     L.vendorOf('Amazon UK') === 'amazon',
   'vendor names map to the right account',
 );
+
+// Dec 18 counter lesson: a series ask becomes one line per volume, minus the ones they have
+{
+  const ex = L.parseList('Siege of Terra 1-4, 7\nAjin vol 1, 3, 4 (has 2)\nDog Man 15\nMia - Death Note 1 & 2');
+  ok(ex.length === 11, 'series asks expand to one line per volume (' + ex.length + ')');
+  ok(
+    ex.filter(l => /Ajin/.test(l.raw)).length === 3 && !ex.some(l => /Ajin vol 2/.test(l.raw)),
+    'volumes they have are left out',
+  );
+  ok(ex.filter(l => l.forWho === 'Mia').length === 2, 'the "for" name stays on each volume');
+  ok(
+    L.expandSeries('Fahrenheit 451').length === 1 && L.expandSeries('Catch-22').length === 1,
+    'a title ending in a number stays one book',
+  );
+}
+
+// Dec 19 counter lesson: a line that names no book must be pinned down before the customer leaves
+{
+  const v = L.parseList(
+    'Sweetest Fig\ntwo more\nthe third one\ndad book\nsomething for my niece\nThe Farmer\nOne More Thing\nAnother Country\nSomething Wicked This Way Comes\nAnything Is Possible',
+  );
+  const vague = v.filter(L.isVague).map(l => l.ask);
+  ok(
+    vague.length === 4 && vague.includes('two more') && vague.includes('dad book'),
+    'vague lines are caught (' + vague.join(' | ') + ')',
+  );
+  ok(
+    !v.some(l => /One More Thing|Another Country|Farmer|Wicked|Possible/.test(l.ask) && L.isVague(l)),
+    'real titles are not called vague',
+  );
+}
 
 console.log(fails ? fails + ' FAILED' : 'All passed');
 process.exit(fails ? 1 : 0);

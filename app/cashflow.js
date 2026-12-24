@@ -86,6 +86,43 @@
       });
     return Math.round(sum * 1.11);
   }
+  // No schedule for next week: a week of pay from the time clock (last full week's hours x pay rates, overtime at 1.5,
+  // plus about 11% employer taxes). noRate: people clocked in but have no pay rate, so pay can't be figured.
+  function clockPayroll() {
+    const x = S().shifts,
+      sh = window.SSShifts;
+    if (!x || !sh || !sh.weekHours) return { amt: 0, hrs: 0, noRate: [] };
+    const team = (x.team && x.team[S().site]) || [],
+      pay = (S().pay && S().pay.people) || {},
+      t0 = today(),
+      wk = addDays(t0, -new Date(t0 + 'T12:00:00').getDay() - 7);
+    let sum = 0,
+      mins = 0;
+    const noRate = [];
+    Object.entries(sh.weekHours(S().site, wk)).forEach(([n, m]) => {
+      const p = team.find(q => q.n === n);
+      if (!m || (p && p.tier === 'owner')) return;
+      const rate = (p && pay[p.id] && +pay[p.id].rate) || (p && +p.rate) || 0;
+      mins += m;
+      if (!rate) return noRate.push(n);
+      sum += sh.payFor ? sh.payFor(rate, m).pay : (rate * m) / 60;
+    });
+    return { amt: Math.round(sum * 1.11), hrs: Math.round(mins / 6) / 10, noRate };
+  }
+  // The next estimated income tax payment (owner only; the same figure as Tax year and Owner pay), loaded once a day.
+  let taxNext = null;
+  function loadTax() {
+    const t = today();
+    if (S().tier !== 'owner' || !A.books || !A.books.taxDue || (taxNext && taxNext.day === t)) return;
+    taxNext = { day: t };
+    A.books
+      .taxDue()
+      .then(d => {
+        taxNext.d = d;
+        if (d.amount > 0 && /cashflow/.test(location.hash)) A.route();
+      })
+      .catch(() => {});
+  }
   function suggestBills() {
     // monthly-looking costs from the last 60 days of Expenses
     const since = addDays(today(), -60),
@@ -107,8 +144,14 @@
   }
   const settings = () => {
     const c = C(),
-      typedWk = !shopSales && A.daySales ? A.daySales.weekly() : 0; // a usual week from the days typed on Today's sales
+      typedWk = !shopSales && A.daySales ? A.daySales.weekly() : 0, // a usual week from the days typed on Today's sales
+      typedPay = c.payroll != null && c.payroll !== '',
+      sched = typedPay ? 0 : scheduledPayroll(),
+      clock = typedPay || sched ? null : clockPayroll();
     return {
+      payFrom: typedPay ? 'you' : sched ? 'schedule' : clock && clock.amt ? 'clock' : 'none',
+      clock,
+      tax: taxNext && taxNext.d && taxNext.d.amount > 0 ? taxNext.d : null,
       bank: +c.bank || 0,
       sales: c.sales != null && c.sales !== '' ? +c.sales : shopSales || typedWk || (A.demo ? 3200 : 0),
       salesFrom:
@@ -122,7 +165,7 @@
                 ? 'sample'
                 : 'none',
       restockPct: c.restockPct != null ? +c.restockPct : 55,
-      payroll: c.payroll != null && c.payroll !== '' ? +c.payroll : scheduledPayroll(),
+      payroll: typedPay ? +c.payroll : sched || (clock ? clock.amt : 0),
       payEvery: c.payEvery || '2weeks',
       taxPct: c.taxPct != null ? +c.taxPct : 5.5,
       cushion: c.cushion != null ? +c.cushion : 1000,
@@ -185,6 +228,10 @@
           bal -= owed;
           events.push({ d, t: 'Sales tax', amt: owed });
         }
+      }
+      if (o.tax && d === o.tax.date) {
+        bal -= o.tax.amount;
+        events.push({ d, t: 'Estimated income tax (estimate)', amt: o.tax.amount });
       }
       if (o.buy && d === o.buyOn) {
         bal -= o.buy;
@@ -304,6 +351,9 @@
       return;
     }
     loadShopSales();
+    loadTax();
+    // accounts on Bills and accounts with a due date are bills here too (made fresh, in case they changed elsewhere)
+    if (window.SSBills && SSBills.syncForecast) SSBills.syncForecast();
     const c = C(),
       o = settings();
     // the one number to start from
@@ -388,6 +438,14 @@
               ? ' Below your ' + whole(o.cushion) + ' cushion.'
               : '',
         ),
+        o.tax && o.tax.date <= addDays(today(), 90)
+          ? h(
+              'p',
+              { class: 'small' },
+              'Counts the estimated income tax: ' + o.tax.text + '. ',
+              h('a', { href: '#/ownerpay' }, 'Owner pay'),
+            )
+          : null,
       );
       const tiles = h(
         'div',
@@ -549,7 +607,17 @@
           'payroll',
           'Payroll for a week, with employer taxes ($)',
           o.payroll,
-          c.payroll != null && c.payroll !== '' ? 'Your number.' : "From next week's schedule and pay rates.",
+          {
+            you: 'Your number.',
+            schedule: "From next week's schedule and pay rates.",
+            clock: 'From last week on the time clock (' + (o.clock && o.clock.hrs) + ' hours) and pay rates.',
+            none: 'Nothing on the schedule or the time clock yet. Type a usual week.',
+          }[o.payFrom] +
+            (o.clock && o.clock.noRate.length
+              ? ' ⚠ ' +
+                o.clock.noRate.join(', ') +
+                ' clocked in but has no pay rate, so their pay is left out. Add it on Team.'
+              : ''),
         ),
         h(
           'label',

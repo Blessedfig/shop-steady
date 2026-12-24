@@ -361,9 +361,9 @@ language plpgsql security definer set search_path = public as $$
 declare k text;
 begin
   select cron_key into k from public.shopify_conn where id = 1;
-  if k is null then return; end if;
+  if k is null or public.fn_url('') is null then return; end if;
   perform net.http_post(
-    url := 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/claude-nightly',
+    url := public.fn_url('claude-nightly'),
     headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
     body := '{"action":"nightly"}'::jsonb, timeout_milliseconds := 120000);
 end $$;

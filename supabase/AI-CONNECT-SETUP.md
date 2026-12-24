@@ -27,7 +27,7 @@ Pieces:
      Downtown Stube "Allow Claude?" page.
    - Optional, recommended by Supabase: switch JWT signing to an asymmetric key (RS256/ES256) under
      Project Settings > JWT Keys. Not required for this server, which checks every token with Supabase Auth.
-3. **Deploy the function.** GitHub > Actions > Deploy Supabase functions > Run workflow. `store-mcp` deploys with
+3. **Deploy the function.** GitHub > Actions > Go live > Run workflow. `store-mcp` deploys with
    "Verify JWT" off on purpose: it has to answer a signed-out request with a 401 that tells Claude where to sign in,
    and it checks every token itself (`auth.getUser`) before reading anything. No secrets to add.
    Optional secret `STORE_TZ` (default `America/Chicago`) sets what "today" means.

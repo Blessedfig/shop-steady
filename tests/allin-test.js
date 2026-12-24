@@ -346,5 +346,112 @@ ok(X.claimDays('Penguin Random House').days === 10, 'PRH reminds at 10 days');
 ok(X.claimDays('eBay').days === 30, 'eBay 30 days');
 ok(X.claimDays('Some Small Press').days === 5, 'unknown vendor: 5 days');
 
+// E (Dec 18 counter lesson: a paid order rung as a short custom sale was never placed, and its vendor order was cancelled)
+{
+  const t0 = iso(new Date()),
+    old = A.addDays(t0, -4),
+    arr = state.arrivals.slice();
+  state.people.customers.s1 = [
+    {
+      n: 'Paid Pat',
+      orders: [{ id: 'p1', at: t0, item: "Kiki's Delivery Service (9781984896698)", paid: 9.99, status: 'To order' }],
+    },
+    { n: 'Unpaid Una', orders: [{ id: 'u1', at: old, item: 'Some Book', paid: 0, status: 'To order' }] },
+    { n: 'Fresh Fay', orders: [{ id: 'f1', at: t0, item: 'Other Book', paid: 0, status: 'To order' }] },
+    {
+      n: 'Cancel Cal',
+      orders: [
+        { id: 'c1', at: old, item: 'The First Wall', status: 'Ordered', orderRef: '8724134', when: { Ordered: old } },
+      ],
+    },
+    {
+      n: 'Title Tia',
+      orders: [
+        {
+          id: 't1',
+          at: old,
+          item: 'Saturnine (9781800261136)',
+          status: 'Ordered',
+          orderRef: '',
+          when: { Ordered: old },
+        },
+      ],
+    },
+  ];
+  state.arrivals.push(
+    {
+      id: 'n1',
+      site: 's1',
+      kind: 'cancel',
+      ven: 'Penguin Random House',
+      order: '8724134',
+      date: t0,
+      lines: [{ code: '9999', t: 'X', qty: 1 }],
+    },
+    {
+      id: 'n2',
+      site: 's1',
+      kind: 'cancel',
+      ven: 'Faire',
+      order: 'R1',
+      date: t0,
+      lines: [{ code: '9781800261136', t: 'Saturnine', qty: 1 }],
+    },
+  );
+  state.wants = {
+    list: [
+      {
+        id: 'w1',
+        site: 's1',
+        status: 'request',
+        name: 'Wanda',
+        title: 'Echoes of Eternity',
+        paid: 10,
+        at: new Date().toISOString(),
+      },
+    ],
+  };
+  state.listorders = {
+    s1: {
+      lists: [
+        {
+          id: 'l1',
+          cust: 'Lena',
+          paid: 20,
+          at: t0,
+          lines: [
+            { do: 'order', title: 'A', placed: false },
+            { do: 'order', title: 'B', placed: true },
+          ],
+        },
+      ],
+    },
+  };
+  const k = X.orderRisks();
+  ok(
+    k.paid.some(x => x.c.n === 'Paid Pat') &&
+      k.paid.some(x => x.c.n === 'Wanda') &&
+      k.paid.some(x => x.c.n === 'Lena' && x.o.item === 'A'),
+    'paid but never ordered: a special order, an Order-a-book request and an unplaced customer-list line all flag',
+  );
+  ok(
+    k.late.some(x => x.c.n === 'Unpaid Una') &&
+      !k.late.some(x => x.c.n === 'Fresh Fay') &&
+      !k.paid.some(x => /Una|Fay/.test(x.c.n)),
+    'unpaid and not ordered: only after 3 days, and never as "paid"',
+  );
+  ok(
+    k.cancelled.some(x => x.c.n === 'Cancel Cal') && k.cancelled.some(x => x.c.n === 'Title Tia'),
+    'a vendor cancellation finds the customer order by order number, or by title when it has no number',
+  );
+  ok(k.count === k.paid.length + k.cancelled.length && k.count === 5, 'count = promises at risk (5)');
+  state.arrivals.length = 0;
+  arr.forEach(x => state.arrivals.push(x));
+  state.people.customers.s1 = [];
+  delete state.wants;
+  delete state.listorders;
+  ok(X.orderRisks().count === 0, 'nothing open: no alarm');
+}
+
 console.log(fails ? fails + ' failed' : 'All passed');
 process.exit(fails ? 1 : 0);

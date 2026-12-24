@@ -3,6 +3,7 @@
 // calendar/ICS/CSV/Teams/Google Chat helpers, and Supabase sign-in (password, emailed code, persistent session).
 // Feature modules (inventory.js, and later schedule.js, time.js...) plug in through window.SSApp.
 (function(){
+  if (window.STUBE && window.STUBE.hold) return; // leaving for another store's page (stores.js): touch nothing
   const D = window.APP_DATA;
   const $ = id => document.getElementById(id);
 
@@ -36,8 +37,8 @@
   // Round 14 (Dec 19, council r8): staff couldn't tell if a starter answer was the store's rule. One line, everywhere.
   const STARTER_SAY = 'It\'s the standard way to handle this. The owner hasn\'t written their own rule for it yet.';
   const READER = {
-    short: 'The card reader stops working? Mid-sale: check Orders first so you don\'t charge twice. 1. Restart it once (hold its power button, or unplug it 10 seconds). 2. Tell the customer it\'s the reader, not their card, and offer cash. 3. No cash? Write the sale on paper and hold the item. 4. Text the owner (no answer: a manager). Never write a card number on paper.',
-    full: 'Stopped in the middle of a sale? First look at Orders on the register: if the payment went through, don\'t charge again. 1. Restart the reader once (hold its power button, or unplug it for 10 seconds). 2. Still down? Tell the customer it\'s the reader, not their card. 3. Offer cash. 4. No cash: write the sale on paper (title, price, their name and number) and hold the item, then text the owner; if the owner doesn\'t answer, tell a manager. Never write a card number on paper. Keying a card in on the register: only if your store rules say so.',
+    short: 'The card reader stops working? Mid-sale: check Orders first so you don\'t charge twice. 1. Restart it once (hold its power button, or unplug it 10 seconds). 2. Tell the customer it\'s the reader, not their card, and offer cash. 3. No cash? Write the sale on paper and hold the item. 4. Text the owner (no answer: a manager). Never write a card number on paper. All steps: How-to guides > Card reader, scanner or printer stopped working.',
+    full: 'Stopped in the middle of a sale? First look at Orders on the register: if the payment went through, don\'t charge again. 1. Restart the reader once (hold its power button, or unplug it for 10 seconds). Still out: tap the connection icon at the top of the register and reconnect it. 2. Still down? Tell the customer it\'s the reader, not their card. 3. Offer cash. 4. No cash: write the sale on paper (title, price, their name and number) and hold the item, then text the owner; if the owner doesn\'t answer, tell a manager. Never write a card number on paper. Keying a card in on the register: only if your store rules say so. All steps: How-to guides > Card reader, scanner or printer stopped working.',
   };
   const pad = n => String(n).padStart(2,'0');
   const isoDay = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -133,6 +134,10 @@
   const cfg = window.DESK_CONFIG || {};
   let demo = /[?&]demo\b/.test(location.search); try { demo = demo || sessionStorage.getItem('shop-steady-demo') === '1'; } catch(e){}
   demo = demo || !cfg.supabaseUrl || !window.supabase || /YOUR-PROJECT-REF/.test(cfg.supabaseUrl);
+  // Any store but the home store (stores.js) starts as one unnamed shop; its owner names it in quick start.
+  if (!demo && window.STUBE && window.STUBE.other) D.SITES.splice(0, D.SITES.length, {id:'main', name:'Your store', type:'retail'});
+  // A link to an app page that opens this same store on any device.
+  const storeLink = p => window.STUBE ? window.STUBE.link(p) : new URL(p || './', location.href).href.split(/[?#]/)[0];
   const fresh = () => Object.assign(demo ? JSON.parse(JSON.stringify(D.SEED)) : {inv:{}, exp:[]}, {tier:'owner', site:D.SITES[0].id, mods:{}, setup:{}});
   let S; try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch(e){ S = fresh(); }
   S.setup = S.setup || {};
@@ -244,7 +249,7 @@
   // Six daily buttons; the rest wait under "More" (critique Dec 6: 17 tiles was too many for the counter).
   // "Customer wants…" is one door for books to order, quick notes, sold-out items and customer comments.
   // Round 15 (council r11): Ring up a sale moved up from More (zv92, zv94 hunted for it with a customer waiting).
-  const SIMPLE = [['checklists','✅','Today\'s checklist'],['ringup','🧾','Ring up a sale'],['cwant','🙋','Customer wants…'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
+  const SIMPLE = [['checklists','✅','Today\'s checklist'],['ringup','🧾','Ring up a sale'],['sell','🧾','Ring up a sale'],['cwant','🙋','Customer wants…'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
                   ['till','💵','Cash drawer'],['schedule','📅','My schedule and pay'],['needowner','✋','I need the owner'],['away','🧭','Need a decision?']];
   const SIMPLE_MORE = [['stack','📚','Price a stack'],['usedin','🏷️','Price used books'],['oneoff','🏺','Add a one-off item'],['socialhub','📣','Social media and website'],['posguide','🧭','Guide me in Shopify POS'],['turnover','🛏️','Turnover between guests'],['handoff','🔁','Note for next shift'],['teamvoice','💬','Ideas and gripes'],['ask','🙋','Ask a question'],['quests','⭐','Quests and bonuses'],
                   ['training','🎓','Training'],['knowhow','🏪','How we do it here'],['skills','🪜','What I can do'],['handbook','📖','How this store runs'],['rules','⚖️','Store rules']];
@@ -280,6 +285,14 @@
     box.append(h('button',{class:'linkbtn small',type:'button',onclick:open},'What should we call you?'));
     return box;
   }
+  // After an emailed-code sign-in with no password yet: one quiet line on Today, never a pop-up over it (Dec 10).
+  function pwLine(){
+    const n = window.SSApp.pwNudge; if (!n) return null;
+    const gone = () => { window.SSApp.pwNudge = null; route(); };
+    return h('p',{class:'pwline small'}, '🔑 Choose a password, so next time you can sign in without waiting for an email. ',
+      h('button',{class:'linkbtn',type:'button',onclick:() => n.open(gone)},'Choose one'), ' · ',
+      h('button',{class:'linkbtn',type:'button',onclick:() => { n.later(); gone(); }},'Not now'));
+  }
   function simpleHome(v){
     const owner = window.SSApp.myRole === 'owner' || (window.SSApp.demo && RANK[S.tier] >= RANK.owner);
     let line = badges._today ? (() => { try { return badges._today(); } catch(e){ return ''; } })() : '';
@@ -298,14 +311,18 @@
     const add = el => { if (el) v.append(el); };
     // Wave 1 (zv260, council r119): the last shift's note leads Today, above the clock and the next step (handoff.js)
     add(A.handoffCard ? A.handoffCard() : null);
+    // Wave 3 (zv275, council r121): a new clerk's three first steps, short and dismissible, at the top (ramp.js)
+    add(window.SSRamp && SSRamp.firstWeek ? SSRamp.firstWeek() : null);
     let mc = null;
     const starting = !!(cs && !cs.in && cs.shiftToday);
     if (starting){ mc = cs.card(true); add(mc); if (nx && nx.kind !== 'clear') add(nextCard()); }
     else if (nx && nx.kind !== 'clear'){ add(nextCard()); add(jot()); }
     else add(jot());
+    add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); // one slim line to ask anything (Dec 11)
     const below = starting ? null : A.myClock ? A.myClock() : null; if (below) mc = below;
     const aw = A.awayCard ? A.awayCard() : null; if (aw) v.append(aw); // the owner is away: who's in charge, ask the app first
     if (below) v.append(below); // clock out and breaks, under the main thing
+    add(pwLine());
     const tile = (k, ic, t, href, cls) => { const b = badgeOf(k);
       return h('a',{class:'tile big'+(cls ? ' '+cls : ''),href:href || '#/'+k,'aria-label':b ? t+', '+b.t : null}, icon(k, ic), h('b',null,t),
         b ? h('span',{class:'badge'+(b.hot ? ' hot' : ''),'aria-hidden':'true'}, b.t) : null); };
@@ -323,6 +340,7 @@
     const clock = VIEWS.clock && viewOn('kiosk');
     if (clock && (tablet || (window.SSApp.clockShared && window.SSApp.clockShared())) && !mc) tiles.unshift(tile('clock', '⏱️', 'Clock in or out', '#/clock'));
     v.append(h('div',{class:'bigtiles'}, tiles));
+    if (A.brokeCard) v.append(A.brokeCard()); // wave 3 (zv274): something broke goes to the owner as a repair (shifts.js)
     const sl = !mc && A.sharedClockLine ? A.sharedClockLine() : null; if (sl) v.append(sl); // PINs on: the time fix stays one tap from Home
     if (more.length) v.append(h('details',{class:'card later'}, h('summary',null, 'More: notes, training and your store\'s how-tos'), h('div',{class:'bigtiles'}, more)));
     if (waiting.length) v.append(h('details',{class:'card later'}, h('summary',null, waiting.length+' more buttons open up as your first days go'),
@@ -389,7 +407,8 @@
     let on = false; try { on = !!localStorage.getItem('shop-steady-kiosk'); } catch(e){}
     if (!on || !VIEWS[v] || v === 'kiosk' || v === 'clock') return false;
     const t = S.tier; let ok; S.tier = 'staff'; try { ok = viewOn(v); } finally { S.tier = t; }
-    if (ok) return false;
+    // Wave 3 (zv271): the Money page showed "spent this month" and totals by category to anyone at the counter.
+    if (ok && v !== 'money') return false;
     const kw = S.kioskWho; if (kw && Date.now() - kw.at < 120000){
       const p = ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
       if (p && (p.tier === 'manager' || p.tier === 'owner')) return false; }
@@ -578,7 +597,7 @@
 
   // ---------- calendar, spreadsheet and chat helpers (no customer details leave the app: title, role, link) ----------
   const TZ = D.TIMEZONE || 'America/Chicago';
-  const appUrl = e => location.origin + location.pathname + (e.link || '');
+  const appUrl = e => storeLink() + (e.link || '');
   const compact = (date, time) => date.replace(/-/g,'') + (time ? 'T'+time.replace(':','')+'00' : '');
   function addMin(time, m){ const [hh,mm] = time.split(':').map(Number); const t = hh*60+mm+m; return pad(Math.floor(t/60)%24)+':'+pad(t%60); }
   function gcalUrl(e){
@@ -765,8 +784,8 @@
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
   window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
-    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName,
-    needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
+    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
+    storeLink, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------
   function gate(msg, err){ $('app').hidden = true; $('gate').hidden = false; const m = $('gateMsg'); m.textContent = msg||''; m.hidden = !msg; m.className = 'msg'+(err?' err':''); }
@@ -785,6 +804,8 @@
   }
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {auth:{flowType:'implicit',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   window.SSApp.sb = sb;
+  const gs = $('gateStore'), T = window.STUBE;
+  if (gs && T) gs.append(T.other ? 'Store code: '+T.code+'. ' : 'This sign-in is for '+D.SITES[0].name+'. ', h('a',{href:'store.html'},'Not your store?'));
   let user = null, how = '';
   const emailVal = () => $('email').value.trim().toLowerCase();
   $('pwForm').addEventListener('submit', async e => {
@@ -794,7 +815,7 @@
   });
   $('sendBtn').addEventListener('click', async () => {
     const email = emailVal(); if (!email){ gate('Type your email above first.', true); return; }
-    const {error} = await sb.auth.signInWithOtp({email, options:{shouldCreateUser:false, emailRedirectTo:location.origin+location.pathname}});
+    const {error} = await sb.auth.signInWithOtp({email, options:{shouldCreateUser:false, emailRedirectTo:storeLink()}});
     if (error) return gate(/signups? not allowed|not found/i.test(error.message) ? 'That email is not set up yet. Ask the owner to add you.' : 'Could not send the email: '+error.message, true);
     gate('Check '+email+' for a sign-in email. Type the code below, or tap the link.'); $('codeForm').hidden = false; $('code').focus();
   });
@@ -848,12 +869,13 @@
       if (al && al.nextLevel === 'aal2' && al.currentLevel !== 'aal2'){ gate(''); mfaStep(true); return; } } catch(e){}
     mfaStep(false);
     user = session.user;
-    if (location.hash && /access_token|error/.test(location.hash)) history.replaceState(null,'',location.pathname+'#/home');
+    if (location.hash && /access_token|error/.test(location.hash)) history.replaceState(null,'',location.pathname+location.search+'#/home');
     window.SSApp.myEmail = (user.email || '').toLowerCase();
     $('whoEmail').textContent = user.email || ''; $('gate').hidden = true; $('app').hidden = false;
     if (window.SSApp.sync) try { await window.SSApp.sync.start(sb); } catch(e){ console.error(e); }
     fillSwitchers(); route();
-    if (window.SSPw) SSPw.afterSignIn(sb, user, how);
+    // No pop-up over the first screen: the password ask waits as one quiet line on Today (A.pwLine).
+    if (window.SSPw) SSPw.afterSignIn(sb, user, how, {nudge:(open, later) => { window.SSApp.pwNudge = {open, later}; if (!location.hash || /^#\/home\b/.test(location.hash)) route(); }});
   }
   // Start once every module script has run: a quick sign-in check could otherwise finish before sync.js loads,
   // leaving the device unsynced and at whatever level it last showed.
