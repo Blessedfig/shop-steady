@@ -526,6 +526,8 @@
     if (!el){ if ((n || 0) < 20 && view && view.isConnected) setTimeout(() => putTyping(main, c, view, (n || 0) + 1), 50); return; }
     if (el.tagName === 'SELECT') return;
     if (document.activeElement && document.activeElement !== document.body && document.activeElement !== el && main.contains(document.activeElement)) return; // they moved on
+    // The box showed up late and they are already typing in it: the older text must not go over the new.
+    if (n && document.activeElement === el && el.value && el.value !== el.defaultValue) return;
     // Text typed into the box after the last save (not the box that just saved) goes back in and still saves on leaving.
     if (c.mine && el.value !== c.v){ el.value = c.v; el.dataset.typing = '1'; el.dispatchEvent(new Event('input', {bubbles:true})); }
     try { el.focus({preventScroll:true}); if (c.a != null) el.setSelectionRange(c.a, c.b);
