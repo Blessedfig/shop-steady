@@ -457,6 +457,12 @@
   function storeOpenFor(){ const kw = whoNow(); if (!kw) return null;
     const p = ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
     return p && (p.tier === 'manager' || p.tier === 'owner') ? p : null; }
+  // Wave 8 (zv317 #5, council r125): the owner stayed tapped in on the store tablet after closing and opening the app
+  // again (inside the lock time). A fresh open (not a reload) starts at "Who's working?" when a manager or the owner
+  // was tapped in, or someone the team list doesn't know.
+  try { if (!sessionStorage.getItem('ss-opened')){ sessionStorage.setItem('ss-opened', '1');
+    const kw = S.kioskWho, p = kw && ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
+    if (kw && sharedTablet() && (!p || p.tier === 'manager' || p.tier === 'owner')){ S.kioskWho = null; save(true); } } } catch(e){}
   // The level of the person at this device. On a shared tablet the login may be the owner's while a clerk is tapped in, so
   // a screen everyone can open, but that shows more to a manager, asks this and not the login. Nobody tapped in = staff.
   function tierHere(){ if (!sharedTablet()) return S.tier;
