@@ -663,3 +663,10 @@ Newest first. One entry per run: date, item, what changed, tests run, anything u
 - Built: capital-data.js paperKey() (10 shared papers; tax returns now "last 3 years" on both lists), capital.js hasPaper() + loanready `have` (owner-only, synced), bizplan.js attach card and print read the same mark; each shared line says "also on the Business plan list" / "also on Get loan-ready's list"; old ticks on either list count until the shared mark is set. sw v308.
 - Test: tests/capital-test.js. Screenshot: improve-shots/fix117-one-mark-per-paper.png.
 - Open from round 55: add a repair on Your building; tax lines traceable; https:// on website address; store phone off the page; Ways to fund words; naming; help level to login; website online from a phone (direction). A new owner round is due.
+
+## Fix 118 (Dec 23 night): "Other repairs" on Your building (round 55)
+- Evidence: zv251 had a broken back-door lock and a cracked window with nowhere to put them, so the plan said nothing was coming due; zv248 (round 54) could only type an $8,400 repair as a big renovation. Reserve practice: set aside for every known repair.
+- Council (r118, fresh Claude subagent; other AIs not reached): yes-with-changes: safety/security says fix now; Done beside Remove; past-year repairs stay due now; blank cost = "get a quote", not $0, flagged; print only open ones.
+- Built: bizplan.js reserve() takes repairs (b.repairs in the owner-only building area): this year or past = due now, later = cost over the years left; "Other repairs" box (What, Year needed, Cost, Safety or security, Done, Remove, + Add a repair); Coming due, the set-aside, the cost line and the printed plan include open repairs; unpriced ones are named. sw v309.
+- Test: tests/bizplan-test.js. Screenshot: improve-shots/fix118-other-repairs.png.
+- Open from round 55: tax lines traceable; https:// on website address; store phone off the page; Ways to fund words; naming; help level to login; website online from a phone (direction). Next pass: a new owner round.

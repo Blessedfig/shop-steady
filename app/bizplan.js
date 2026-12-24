@@ -59,7 +59,7 @@
     let t = 0, p = +profit || 0; for (let i = 0; i < years; i++){ t += Math.max(0, p) * sharePct / 100; p *= 1 + (+growth || 0) / 100; } return r2(t);
   }
   // Building systems: when each is due and what to set aside. rows: [{id, done (year), cost}], sys: D().systems, year: now.
-  function reserve(rows, sys, year){
+  function reserve(rows, sys, year, repairs){
     const byId = {}; (rows || []).forEach(r => byId[r.id] = r);
     const list = sys.filter(s => s[2][1] > 1).map(([id, t, life]) => {
       const r = byId[id] || {}, done = isNum(r.done) ? +r.done : null, cost = isNum(r.cost) ? +r.cost : null, mid = (life[0] + life[1]) / 2;
@@ -71,9 +71,15 @@
       const monthly = cost == null ? null : r2(cost / Math.max(1, status === 'now' ? 1 : left) / 12);
       return {id, t, life, done, cost, due:dueMid, dueLo, left, status, monthly};
     });
+    // Other repairs (round 55: a broken lock or a cracked window had nowhere to go): open ones only; a past year stays due now.
+    (repairs || []).filter(x => !x.done && String(x.t || '').trim()).forEach(x => {
+      const due = isNum(x.year) ? +x.year : year, left = Math.max(0, due - year), cost = isNum(x.cost) ? +x.cost : null, status = left === 0 ? 'now' : left <= 3 ? 'soon' : 'later';
+      list.push({id:x.id, t:String(x.t).trim(), extra:true, urgent:!!x.urgent, done:null, cost, due, dueLo:due, left, status, monthly:cost == null ? null : r2(cost / Math.max(1, left) / 12)});
+    });
     const order = {now:0, soon:1, later:2, unknown:3};
     list.sort((a, b) => order[a.status] - order[b.status] || (a.due || 9e9) - (b.due || 9e9));
-    return {list, monthly:r2(list.reduce((a, x) => a + (x.monthly || 0), 0)), unknown:list.filter(x => x.status === 'unknown').length};
+    return {list, monthly:r2(list.reduce((a, x) => a + (x.monthly || 0), 0)), unknown:list.filter(x => x.status === 'unknown').length, unpriced:list.filter(x => x.extra && x.cost == null).length,
+      systems:list.filter(x => !x.extra).length};
   }
   // Which fields a reader needs filled, and how many are.
   function needed(aud, sections, get){
@@ -140,7 +146,7 @@
   // "From your app" lines for each section: [text, link] pairs. Each comes from one home; the link goes there to fix it.
   function auto(key, n, aud){
     const out = [], add = (t, href, lab) => out.push({t, href, lab});
-    const b = BLD(), r = reserve(Object.entries(b.sys).map(([id, x]) => Object.assign({id}, x)), D().systems, yearNow());
+    const b = BLD(), r = reserve(Object.entries(b.sys).map(([id, x]) => Object.assign({id}, x)), D().systems, yearNow(), b.repairs);
     if (key === 'headline'){
       if (n.sales != null) add('Sales ' + usd(n.sales) + (n.cogs != null && n.sales ? ', gross margin ' + pct(1 - n.cogs / n.sales) : '') + (n.profit != null ? ', profit ' + usd(n.profit) : '') + (n.src ? ' (' + n.src + ')' : n.typed ? ' (typed on Get loan-ready)' : ''), '#/books', 'Tax year');
       else add('No sales numbers yet. Fill Tax year, or type them under Your numbers on Get loan-ready.', '#/loanready', 'Get loan-ready');
@@ -169,7 +175,7 @@
       if (sq && sq !== '—') add('Size: ' + sq + (isNum(b.built) ? ', built about ' + b.built : '') + (isNum(b.units) && +b.units ? ', ' + b.units + ' rental ' + (+b.units === 1 ? 'unit' : 'units') + ' upstairs' : ''), '#/facts/rooms', 'Rooms');
       const due = r.list.filter(x => x.status === 'now' || x.status === 'soon');
       if (due.length) add('Coming due: ' + due.slice(0, 3).map(x => x.t.toLowerCase() + (x.status === 'now' ? ' (now' + (x.cost != null ? ', about ' + usd(x.cost) : '') + ')' : ' (about ' + x.due + ')')).join(', ') + (r.monthly ? '. Set aside ' + usd(r.monthly) + ' a month for all of it.' : ''), '#/building', 'Your building');
-      else if (r.unknown === r.list.length) add('The big systems (roof, heat, water heater...) aren\'t dated yet', '#/building', 'Your building');
+      else if (r.unknown === r.systems) add('The big systems (roof, heat, water heater...) aren\'t dated yet', '#/building', 'Your building');
       if (b.notes && String(b.notes).trim()) add('Notes: ' + String(b.notes).trim().slice(0, 400), '#/building', 'Your building');
       if (own === 'own' && isNum(b.value)) add('Worth about ' + usd(+b.value) + (isNum(b.owed) ? ', ' + usd(+b.owed) + ' owed on it' : ''), '#/building', 'Your building');
     }
@@ -412,14 +418,14 @@
         costLine());
     }
     function costLine(){
-      const own = fact('building.ownership'), r = reserve(Object.entries(b.sys).map(([id, x]) => Object.assign({id}, x)), D().systems, yr);
+      const own = fact('building.ownership'), r = reserve(Object.entries(b.sys).map(([id, x]) => Object.assign({id}, x)), D().systems, yr, b.repairs);
       const parts = [own === 'rent' && isNum(b.rent) ? +b.rent * 12 : 0, own !== 'rent' && isNum(b.mortgage) ? +b.mortgage * 12 : 0, +b.tax || 0, +b.ins || 0, +b.util || 0, r.monthly * 12];
       const tot = parts.reduce((a, x) => a + x, 0);
       return tot ? h('p', {class:'lr-answer'}, h('b', null, 'The building costs about ' + usd(tot / 12) + ' a month'), ' including ' + usd(r.monthly) + ' set aside for repairs coming due.' + (isNum(b.units) && +b.units ? ' Rentals upstairs help carry it: see Your units.' : '')) : null;
     }
 
     function drawSystems(){
-      const r = reserve(Object.entries(b.sys).map(([id, x]) => Object.assign({id}, x)), D().systems, yr);
+      const r = reserve(Object.entries(b.sys).map(([id, x]) => Object.assign({id}, x)), D().systems, yr, b.repairs);
       const row = ([id, t, life, note]) => { const x = b.sys[id] = b.sys[id] || {};
         const yrIn = h('input', {type:'number', min:'1850', max:String(yr), value:x.done != null ? x.done : '', placeholder:'Year', class:'lr-nin', 'aria-label':t + ': year last done'});
         yrIn.addEventListener('change', () => { const v2 = yrIn.value === '' ? null : Math.max(1850, Math.min(yr, Math.round(+yrIn.value))); x.done = v2; save(); after(drawSystems, drawBasics); });
@@ -439,10 +445,32 @@
         h('p', {class:'small'}, 'Type the year each was last replaced (a guess is fine; leave it blank if you don\'t know) and what a replacement would cost. The app works out when each comes due and what to set aside. ', chips(['nachi'])),
         h('div', {class:'lr-scroll'}, h('table', {class:'lr-collat-t bd-sys'}, h('thead', null, h('tr', null, h('th', null, 'System'), h('th', null, 'Last done'), h('th', null, 'Condition'), h('th', null, 'Cost to replace'))), h('tbody', null, ...D().systems.map(row)))),
         h('div', {class:'bd-due', role:'status'}, h('h3', null, 'Coming due'),
-          due.length ? h('ul', null, ...due.map(x => h('li', null, h('b', null, x.t), ': ' + (x.status === 'now' ? 'due now' : x.left <= 0 ? 'past its usual life (about ' + x.due + '): plan for it now' : 'about ' + x.due + ' (' + x.left + (x.left === 1 ? ' year' : ' years') + ' left)') + (x.monthly != null ? '; set aside ' + usd(x.monthly) + ' a month' : '; type a cost to see the monthly set-aside')))) :
-            h('p', {class:'small'}, r.unknown === r.list.length ? 'Nothing dated yet. Start with the roof and the heat: they cost the most.' : 'Nothing due in the next 3 years.'),
-          r.monthly ? h('p', null, h('b', null, 'Set aside about ' + usd(r.monthly) + ' a month'), ' for every dated system with a cost. ', h('a', {href:'#/cashflow'}, 'Add it to Can I pay my bills?')) : null,
-          r.unknown && r.unknown < r.list.length ? h('p', {class:'small muted'}, r.unknown + ' systems not dated yet: the set-aside leaves them out.') : null));
+          due.length ? h('ul', null, ...due.map(x => h('li', null, h('b', null, x.t), ': ' + (x.status === 'now' ? (x.urgent ? 'fix now: a safety or security problem shouldn\'t wait for savings' : 'due now') : x.left <= 0 ? 'past its usual life (about ' + x.due + '): plan for it now' : 'about ' + x.due + ' (' + x.left + (x.left === 1 ? ' year' : ' years') + ' left)') + (x.monthly != null ? (x.urgent && x.status === 'now' ? '; about ' + usd(x.cost) : '; set aside ' + usd(x.monthly) + ' a month') : x.extra ? '; no cost yet: get a quote' : '; type a cost to see the monthly set-aside')))) :
+            h('p', {class:'small'}, r.unknown === r.systems && !r.list.some(x => x.extra) ? 'Nothing dated yet. Start with the roof and the heat: they cost the most.' : 'Nothing due in the next 3 years.'),
+          r.monthly ? h('p', null, h('b', null, 'Set aside about ' + usd(r.monthly) + ' a month'), ' for every dated system and repair with a cost. ', h('a', {href:'#/cashflow'}, 'Add it to Can I pay my bills?')) : null,
+          r.unpriced ? h('p', {class:'small muted'}, r.unpriced + (r.unpriced === 1 ? ' repair has' : ' repairs have') + ' no cost yet, so the set-aside leaves ' + (r.unpriced === 1 ? 'it' : 'them') + ' out: get a quote.') : null,
+          r.unknown && r.unknown < r.systems ? h('p', {class:'small muted'}, r.unknown + ' systems not dated yet: the set-aside leaves them out.') : null),
+        repairsBox());
+    }
+
+    // Other repairs: what, the year it's needed (this year by default), cost (blank = get a quote), safety/security, Done, Remove.
+    function repairsBox(){
+      const list = b.repairs = b.repairs || [], open = list.filter(x => !x.done), done = list.filter(x => x.done);
+      const redo = () => { save(); after(drawSystems, drawBasics); };
+      const line = x => {
+        const t = h('input', {value:x.t || '', placeholder:'What needs fixing', 'aria-label':'Repair: what needs fixing'}); t.addEventListener('change', () => { x.t = t.value; redo(); });
+        const y = h('input', {type:'number', min:String(yr - 5), max:String(yr + 30), value:isNum(x.year) ? x.year : yr, class:'lr-nin', 'aria-label':'Repair: year needed'}); y.addEventListener('change', () => { x.year = y.value === '' ? yr : Math.round(+y.value); redo(); });
+        const c = h('input', {type:'number', min:'0', step:'50', value:isNum(x.cost) ? x.cost : '', placeholder:'Get a quote', class:'lr-nin', 'aria-label':'Repair: cost'}); c.addEventListener('change', () => { x.cost = c.value === '' ? null : Math.max(0, +c.value); redo(); });
+        const u = h('input', {type:'checkbox', checked:!!x.urgent}); u.onchange = () => { x.urgent = u.checked; redo(); };
+        return h('li', {class:'bd-repair'}, h('div', {class:'row'}, h('label', {class:'f'}, 'What', t), h('label', {class:'f'}, 'Year needed', y), h('label', {class:'f'}, 'Cost ($)', c)), h('div', {class:'row small'}, h('label', null, u, ' Safety or security (a lock, a step, wiring)'),
+          h('button', {class:'btn ghost', type:'button', onclick:() => { x.done = A.isoDay(new Date()); redo(); }}, 'Done'),
+          h('button', {class:'btn ghost', type:'button', onclick:() => { b.repairs = list.filter(z => z !== x); redo(); }}, 'Remove')));
+      };
+      return h('div', {class:'bd-repairs'}, h('h3', null, 'Other repairs'),
+        h('p', {class:'small muted'}, 'A broken lock, a cracked window, a leak: anything you know needs fixing. Each joins Coming due and the set-aside.'),
+        open.length ? h('ul', {class:'ticklist'}, ...open.map(line)) : null,
+        h('button', {class:'btn ghost', type:'button', onclick:() => { list.push({id:'rp' + Date.now().toString(36), t:'', year:yr, cost:null}); save(); after(drawSystems); }}, '+ Add a repair'),
+        done.length ? h('p', {class:'small muted'}, 'Done: ' + done.map(x => x.t + ' (' + A.fmtDate(x.done) + ')').join(', ') + '.') : null);
     }
 
     function drawUpkeep(){

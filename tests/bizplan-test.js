@@ -112,12 +112,27 @@ ok(!/Blessed|Antigo|Fig Tree/.test(fs.readFileSync(path.join(ROOT, 'app', 'bizpl
   t = await txt();
   ok(/Coming due/.test(t) && /Roof covering: about/.test(t) && /\$3,000 a month|\$2,000 a month|set aside \$/.test(t), 'a roof done 22 years ago comes due soon with a monthly set-aside');
   ok(/costs about \$[\d,]+ a month/.test(t), 'the building\'s monthly cost line includes the set-aside');
+  // Round 55 (Dec 23): other repairs join Coming due and the set-aside; no cost = get a quote; safety = fix now; Done leaves the list.
+  await page.getByRole('button', { name: '+ Add a repair' }).click(); await page.waitForTimeout(200);
+  const rWhat = page.locator('input[aria-label="Repair: what needs fixing"]').last();
+  await rWhat.fill('Back door lock'); await rWhat.dispatchEvent('change'); await page.waitForTimeout(250);
+  t = await txt(); ok(/Back door lock: due now; no cost yet: get a quote/.test(t) && /1 repair has no cost yet/.test(t), 'a repair with no cost is due now and flagged "get a quote", not $0');
+  await page.locator('.bd-repair').last().getByRole('checkbox').check(); await page.waitForTimeout(250);
+  ok(/Back door lock: fix now: a safety or security problem shouldn't wait for savings/.test(await txt()), 'a safety repair says fix now');
+  await page.getByRole('button', { name: '+ Add a repair' }).click(); await page.waitForTimeout(200);
+  const w2 = page.locator('input[aria-label="Repair: what needs fixing"]').last(); await w2.fill('Storefront window'); await w2.dispatchEvent('change'); await page.waitForTimeout(200);
+  const y2 = page.locator('input[aria-label="Repair: year needed"]').last(); await y2.fill(String(yr + 2)); await y2.dispatchEvent('change'); await page.waitForTimeout(200);
+  const c2 = page.locator('input[aria-label="Repair: cost"]').last(); await c2.fill('1800'); await c2.dispatchEvent('change'); await page.waitForTimeout(250);
+  t = await txt(); ok(/Storefront window: about \d+ \(2 years left\); set aside \$75 a month/.test(t), 'a repair two years out spreads its cost: $1,800 over 2 years is $75 a month');
+  if (OUT) { await page.locator('.bd-due').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(OUT, 'building-repairs.png') }); }
+  await page.locator('.bd-repair').first().getByRole('button', { name: 'Done' }).click(); await page.waitForTimeout(250);
+  t = await txt(); ok(!/Back door lock: fix now/.test(t) && /Done: Back door lock/.test(t), 'Done takes a repair off Coming due and lists it as done');
   await page.locator('#bd-lender summary').click(); await page.waitForTimeout(100); t = await txt();
   ok(/Environmental review/.test(t) && /51%/.test(t) && /An investor will ask/.test(t), 'what a lender and an investor ask about the building');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'building-phone.png'), fullPage: true });
   await page.evaluate(() => { location.hash = '#/bizplan'; }); await page.waitForSelector('text=Who is it for?');
   await openAll(); await page.waitForTimeout(100);
-  ok(/You own the building/.test(await txt()) && /Coming due: roof covering/.test(await txt()), 'the plan\'s building section fills from Your building');
+  ok(/You own the building/.test(await txt()) && /Coming due: [^.]*roof covering/.test(await txt()), 'the plan\'s building section fills from Your building');
 
   // print
   await page.evaluate(() => { location.hash = '#/bizplanprint'; }); await page.waitForSelector('text=Contents', { timeout: 8000 }); t = await txt();
