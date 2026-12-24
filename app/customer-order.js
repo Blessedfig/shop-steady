@@ -175,7 +175,10 @@
       .trim()
       .split(/\s+/)[0] || 'there';
   const list = xs => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
-  const what = o => String(o.item || '').replace(/\s*\(?97[89][\d-]{10,14}\)?\s*$/, '');
+  const what = o =>
+    String(o.item || '')
+      .replace(/\s*\(?97[89][\d-]{10,14}\)?/, '')
+      .trim();
   const statusOf = o => (o.status === 'Arrived, customer told' ? 'Customer told' : o.status);
   const isOut = o => ['To order', 'Ordered'].includes(statusOf(o)); // not here yet
   // The receipt: exactly which books, what was paid, and when. This is what settles "did they buy two or four?"
@@ -956,6 +959,7 @@
         ven: String(x.found.ven || ''),
         cost: +x.found.cost || 0,
         ship: +x.found.ship || 0,
+        cond: String(x.found.cond || '').slice(0, 30), // of a used copy, as the customer agreed to it
         expect: isDay(x.found.due) ? x.found.due : '',
         note: String(d0.why || '').slice(0, 200),
         price: x.price,

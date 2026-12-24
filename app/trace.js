@@ -685,6 +685,9 @@
         plain ? null : h('span', { class: 'chip ' + cls }, word),
         it.paid > 0 ? h('span', { class: 'chip grey' }, 'Paid ' + money(it.paid)) : null,
         it.needBy ? h('span', { class: 'chip grey' }, 'Needed by ' + A.fmtDate(it.needBy)) : null,
+        it.o && it.o.cond && !/^new$/i.test(it.o.cond)
+          ? h('span', { class: 'chip grey' }, 'They OK’d used: ' + it.o.cond.toLowerCase())
+          : null,
       ),
       h('b', null, it.what),
       h('div', { class: 'small' }, it.who ? 'For ' + it.who : 'No name written down'),

@@ -179,7 +179,10 @@ const window = {};
       .trim()
       .split(/\s+/)[0] || 'there';
   const list = xs => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
-  const what = o => String(o.item || '').replace(/\s*\(?97[89][\d-]{10,14}\)?\s*$/, '');
+  const what = o =>
+    String(o.item || '')
+      .replace(/\s*\(?97[89][\d-]{10,14}\)?/, '')
+      .trim();
   const statusOf = o => (o.status === 'Arrived, customer told' ? 'Customer told' : o.status);
   const isOut = o => ['To order', 'Ordered'].includes(statusOf(o)); // not here yet
   // The receipt: exactly which books, what was paid, and when. This is what settles "did they buy two or four?"
@@ -960,6 +963,7 @@ const window = {};
         ven: String(x.found.ven || ''),
         cost: +x.found.cost || 0,
         ship: +x.found.ship || 0,
+        cond: String(x.found.cond || '').slice(0, 30), // of a used copy, as the customer agreed to it
         expect: isDay(x.found.due) ? x.found.due : '',
         note: String(d0.why || '').slice(0, 200),
         price: x.price,
@@ -2001,6 +2005,9 @@ const window = {};
         plain ? null : h('span', { class: 'chip ' + cls }, word),
         it.paid > 0 ? h('span', { class: 'chip grey' }, 'Paid ' + money(it.paid)) : null,
         it.needBy ? h('span', { class: 'chip grey' }, 'Needed by ' + A.fmtDate(it.needBy)) : null,
+        it.o && it.o.cond && !/^new$/i.test(it.o.cond)
+          ? h('span', { class: 'chip grey' }, 'They OK’d used: ' + it.o.cond.toLowerCase())
+          : null,
       ),
       h('b', null, it.what),
       h('div', { class: 'small' }, it.who ? 'For ' + it.who : 'No name written down'),
