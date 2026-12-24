@@ -135,7 +135,10 @@
   // daysales.js uses it for Money's "This month" card and headline.
   A.laborBetween = (start, end) => {
     let lab = 0;
-    for (let wk = weekStart(start); wk <= end; wk = addDays(wk, 7)){ const share = wk < start ? (7 - Math.round((new Date(start+'T12:00:00') - new Date(wk+'T12:00:00'))/864e5))/7 : 1; lab += labor(wk).cost * share; }
+    // wave 7 (zv308 F6): a past month's last week counts only its days up to `end` (Nov 30 left out Dec's hours)
+    const days = (a, b) => Math.round((new Date(b+'T12:00:00') - new Date(a+'T12:00:00'))/864e5), past = end < isoDay(new Date());
+    for (let wk = weekStart(start); wk <= end; wk = addDays(wk, 7)){ const from = wk < start ? start : wk, to = past && addDays(wk, 6) > end ? end : addDays(wk, 6);
+      lab += labor(wk).cost * (days(from, to) + 1)/7; }
     return lab;
   };
   // Today's good-news line: yesterday's sales, once Shopify sales sync (managers and owners).

@@ -1449,7 +1449,9 @@
       box.lastChild.remove();
       const ts = A.taxState(),
         // No sales typed or synced yet: the set-aside would read $0, which looks like "you owe nothing" (zv256)
-        noSales = !c || !(c.salesTotal > 0);
+        noSales = !c || !(c.salesTotal > 0),
+        // wave 7 (zv308 F1): stock bought under a tenth of sales, so the profit is far too high to bill on
+        unsure = !noSales && A.books.cogsLow && A.books.cogsLow(c);
       const profit = c ? Math.max(0, c.profit) : 0,
         rate = c ? c.rate : A.books && A.books.defaultRate ? A.books.defaultRate() : 0.29,
         setAside = r2(profit * rate);
@@ -1464,45 +1466,53 @@
         owe = r2(Math.max(0, setAside - (c && A.books.taxPaid ? A.books.taxPaid(c) : tot)));
       box.append(
         ...(A.books && A.books.taxHeadFor ? [A.books.taxHeadFor(c, 'ownerpay')] : []),
-        noSales
+        unsure
           ? h(
               'p',
               { class: 'nosales' },
-              h('b', null, 'Add your sales first. '),
-              "The set-aside is worked out from this year's profit, and no sales are in yet, so it can't say what to put away. ",
-              h(
-                'a',
-                { href: '#/books', onclick: e => A.books.toMonths && A.books.toMonths(e) },
-                'Type your sales by month on Tax year',
-              ),
+              h('b', null, A.books.SUPPLIERS + '. '),
+              'Your stock bought is under a tenth of your sales, so profit shows far too high. ',
+              h('a', { href: '#/books', onclick: A.books.toStock }, 'Add stock bought by month on Tax year'),
             )
-          : sal
+          : noSales
             ? h(
                 'p',
-                null,
-                'Your salary paid so far: ' +
-                  money(salYtd) +
-                  ' (tax already withheld through payroll). Profit after salary ' +
-                  money(profit) +
-                  ' passes to your personal return with no self-employment tax: set aside about ' +
-                  money(setAside) +
-                  ' at ' +
-                  Math.round(rate * 100) +
-                  '% (Tax year rate).',
+                { class: 'nosales' },
+                h('b', null, 'Add your sales first. '),
+                "The set-aside is worked out from this year's profit, and no sales are in yet, so it can't say what to put away. ",
+                h(
+                  'a',
+                  { href: '#/books', onclick: e => A.books.toMonths && A.books.toMonths(e) },
+                  'Type your sales by month on Tax year',
+                ),
               )
-            : h(
-                'p',
-                null,
-                'Profit so far ' +
-                  money(profit) +
-                  ' · set aside about ' +
-                  money(setAside) +
-                  ' at ' +
-                  Math.round(rate * 100) +
-                  '% (from Tax year) · of that, self-employment tax about ' +
-                  money(se) +
-                  '.',
-              ),
+            : sal
+              ? h(
+                  'p',
+                  null,
+                  'Your salary paid so far: ' +
+                    money(salYtd) +
+                    ' (tax already withheld through payroll). Profit after salary ' +
+                    money(profit) +
+                    ' passes to your personal return with no self-employment tax: set aside about ' +
+                    money(setAside) +
+                    ' at ' +
+                    Math.round(rate * 100) +
+                    '% (Tax year rate).',
+                )
+              : h(
+                  'p',
+                  null,
+                  'Profit so far ' +
+                    money(profit) +
+                    ' · set aside about ' +
+                    money(setAside) +
+                    ' at ' +
+                    Math.round(rate * 100) +
+                    '% (from Tax year) · of that, self-employment tax about ' +
+                    money(se) +
+                    '.',
+                ),
         h(
           'p',
           null,
@@ -1512,15 +1522,18 @@
             ', ' +
             (ts.wi ? 'Wisconsin ' : 'state ') +
             money(paid('wi')) +
-            (noSales ? ')' : ') · '),
-          noSales ? null : h('b', null, 'still to cover about ' + money(owe)),
+            (noSales || unsure ? ')' : ') · '),
+          noSales || unsure ? null : h('b', null, 'still to cover about ' + money(owe)),
         ),
         h(
           'ul',
           null,
           dueDates(y).map(([q, d, span]) => {
             const due = nextBizDay(d),
-              got = est.filter(x => x.q === q);
+              got = est.filter(x => x.q === q),
+              gotAmt = r2(got.reduce((a, x) => a + x.amt, 0)),
+              share = r2(setAside / 4),
+              hide = noSales || unsure;
             return h(
               'li',
               null,
@@ -1529,12 +1542,17 @@
                 span +
                 ')' +
                 (got.length
-                  ? ': paid ' + money(got.reduce((a, x) => a + x.amt, 0))
+                  ? // zv308 F8: a short payment says so
+                    ': paid ' +
+                    money(gotAmt) +
+                    (!hide && due < today() && gotAmt < share - 1
+                      ? ' of about ' + money(share) + ', short about ' + money(r2(share - gotAmt))
+                      : '')
                   : due < today()
-                    ? ': no payment recorded yet' + (noSales ? '' : ', about ' + money(r2(setAside / 4)) + ' was due')
-                    : noSales
+                    ? ': no payment recorded yet' + (hide ? '' : ', about ' + money(share) + ' was due')
+                    : hide
                       ? ''
-                      : ': about ' + money(r2(setAside / 4))),
+                      : ': about ' + money(share)),
             );
           }),
         ),

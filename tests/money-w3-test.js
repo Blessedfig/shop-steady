@@ -71,7 +71,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { const S = SSApp.state(); S.booksLocal.years[2026].salesTypedBy = { main: { '2026-12': 8450.75 } }; SSApp.save(true); });
 
   // ---------- 7. one tax line everywhere ----------
-  await page.evaluate(() => { const S = SSApp.state(); S.booksLocal.years[2026].salesTypedBy = { main: { '2026-12': 45000 } }; SSApp.save(true); });
+  await page.evaluate(() => { const S = SSApp.state(); S.booksLocal.years[2026].salesTypedBy = { main: { '2026-12': 45000 } };
+    S.booksLocal.years[2026].stockTypedBy = { main: { '2026-12': 5000 } }; SSApp.save(true); }); // wave 7: stock bought too
   const line = async () => { const m = (await txt()).match(/Pay about (\$[\d,]+) by (Jan 15, 2027) \(estimate\)/); return m ? m[1] : null; };
   const due = await page.evaluate(async () => (await SSApp.books.taxDue()).text);
   ok(/^Pay about \$[\d,]+ by Jan 15, 2027 \(estimate\)$/.test(due), 'the shared line: ' + due);
