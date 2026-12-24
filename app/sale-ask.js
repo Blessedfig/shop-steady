@@ -253,7 +253,7 @@
         btn(
           'It was an order',
           () => {
-            W.SSCustomerOrder.start(s);
+            W.SSCustomerOrder.startFromSale(s);
             A.go('neworder');
           },
           'sm',

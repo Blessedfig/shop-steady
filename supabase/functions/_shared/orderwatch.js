@@ -538,7 +538,7 @@ const window = {};
         'label',
         { class: 'f' },
         'The latest day it should be here',
-        h('input', { type: 'date', name: 'due', value: o.expected || '', required: true }),
+        h('input', { type: 'date', name: 'due', value: o.expected || o.expect || '', required: true }),
       ),
       others.length
         ? h(
@@ -638,8 +638,19 @@ const window = {};
 
   // ---------- taking the order ----------
   let from = null; // the register sale this order was paid with (sale-ask.js), already rung up
-  function start(sale) {
+  function startFromSale(sale) {
     from = sale;
+    draft = null;
+  }
+  // An order another screen has already worked out (the counter listener). Opens the form filled in, not saved, so a
+  // person still reads it back. d: {n, contact, nocontact, needBy, norush, usedOk, why, pay, dep,
+  //   items: [{item, price, qty, ven, cost, ship, due, cond, shelf}]}
+  let draft = null;
+  function start(d) {
+    draft = d;
+    from = null;
+    if (location.hash === '#/neworder') A.route();
+    else A.go('neworder');
   }
   let saved = null; // {c, orders}: the order just saved, shown with its receipt text
   function form(v) {
@@ -676,11 +687,15 @@ const window = {};
         ),
       );
     }
-    const paidBy = from;
-    from = null;
+    const paidBy = from,
+      d0 = draft || {},
+      // a copy taken home from the shelf is a sale, not something to follow
+      heard = (d0.items || []).filter(x => x && x.item && !x.shelf),
+      taking = (d0.items || []).filter(x => x && x.item && x.shelf);
+    from = draft = null;
     const lines = h('div', { class: 'grid' }),
       sum = h('div', { class: 'card soft', 'aria-live': 'polite' });
-    const addLine = (title, price) => {
+    const addLine = (title, price, found) => {
       const n = lines.children.length + 1,
         r = h(
           'div',
@@ -705,6 +720,7 @@ const window = {};
             }),
           ),
         );
+      r.found = found || null; // where it is coming from, when that is already known
       lines.append(r);
       return r;
     };
@@ -716,7 +732,21 @@ const window = {};
         addLine(l.t.replace(/^special order[^:]*:\s*/i, ''), /deposit/i.test(l.t) ? '' : (l.net / l.qty).toFixed(2)),
       ),
     );
-    if (known.length < (paidBy ? paidBy.lines.length : 1)) addLine('');
+    heard.forEach(x =>
+      Array.from({ length: Math.min(Math.max(1, Math.round(+x.qty || 1)), 20) }, () =>
+        addLine(String(x.item).slice(0, 120), +x.price > 0 ? (+x.price).toFixed(2) : '', x),
+      ),
+    );
+    if (!heard.length && known.length < (paidBy ? paidBy.lines.length : 1)) addLine('');
+    if (taking.length)
+      v.append(
+        h(
+          'p',
+          { class: 'card soft' },
+          h('b', null, 'Taking home today: '),
+          list(taking.map(x => x.item)) + '. Ring ' + (taking.length > 1 ? 'those' : 'that') + ' up as usual.',
+        ),
+      );
     if (paidBy)
       v.append(
         h(
@@ -796,11 +826,12 @@ const window = {};
     );
     const val = k => String(new FormData(f).get(k) || '').trim();
     const rows = () => {
-      const d = new FormData(f),
-        p = d.getAll('price');
-      return d
-        .getAll('item')
-        .map((t, i) => ({ item: String(t).trim(), price: Math.max(0, cents(p[i]) / 100) }))
+      return [...lines.children]
+        .map(r => ({
+          item: r.querySelector('[name=item]').value.trim(),
+          price: Math.max(0, cents(r.querySelector('[name=price]').value) / 100),
+          found: r.found || {},
+        }))
         .filter(x => x.item);
     };
     // The register part is only drawn when the kind of payment changes, so typing in it is never interrupted.
@@ -814,6 +845,18 @@ const window = {};
       dep.value = paidBy.net.toFixed(2);
       if (paidBy.total) charged.value = paidBy.total.toFixed(2);
     }
+    const fill = (name, val) => {
+      const i = f.querySelector('[name=' + name + ']');
+      if (i && val) i[i.type === 'checkbox' ? 'checked' : 'value'] = val;
+    };
+    fill('n', d0.n);
+    fill('contact', d0.contact);
+    fill('nocontact', !!d0.nocontact);
+    if (isDay(d0.needBy)) fill('need', d0.needBy);
+    fill('norush', !!d0.norush);
+    fill('used', !!d0.usedOk);
+    fill('pay', d0.pay);
+    if (d0.pay === 'part' && +d0.dep > 0) dep.value = (+d0.dep).toFixed(2);
     let mode = null;
     function draw() {
       const prices = rows().map(x => x.price),
@@ -914,9 +957,11 @@ const window = {};
         at: paidBy ? paidBy.day : today(),
         by: A.me(),
         item: x.item,
-        ven: '',
-        cost: 0,
-        ship: 0,
+        ven: String(x.found.ven || ''),
+        cost: +x.found.cost || 0,
+        ship: +x.found.ship || 0,
+        expect: isDay(x.found.due) ? x.found.due : '',
+        note: String(d0.why || '').slice(0, 200),
         price: x.price,
         paid: paid[i],
         status: 'To order',
@@ -937,7 +982,7 @@ const window = {};
     v.append(f);
   }
 
-  Object.assign(W.SSCustomerOrder, { form, start, actions, taxPct });
+  Object.assign(W.SSCustomerOrder, { form, start, startFromSale, actions, taxPct });
 })();
 
 // "Was this an order?": a register sale typed in by hand (no product behind it) that matches no customer order.
@@ -1195,7 +1240,7 @@ const window = {};
         btn(
           'It was an order',
           () => {
-            W.SSCustomerOrder.start(s);
+            W.SSCustomerOrder.startFromSale(s);
             A.go('neworder');
           },
           'sm',

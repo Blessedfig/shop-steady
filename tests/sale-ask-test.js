@@ -318,6 +318,38 @@ ok(
   await shot('4-glance');
   await page.fill('input[type=search]', 'robin');
   ok(/Robin Example: 2 of 4 ordered/.test(await txt()), 'searching the name answers it in one line');
+  // the counter listener hands over an order it worked out
+  await page.evaluate(day => {
+    SSCustomerOrder.start({
+      n: 'Pat Sample',
+      contact: 'pat@example.com',
+      needBy: day,
+      usedOk: true,
+      pay: 'part',
+      dep: 6,
+      why: 'gift',
+      items: [
+        { item: 'Copper Lake', price: 12, qty: 2, ven: 'Used Seller', cost: 5.5, ship: 0 },
+        { item: 'Shelf Copy', price: 9, qty: 1, shelf: true },
+      ],
+    });
+  }, '2099-01-04');
+  await page.waitForSelector('text=Taking home today');
+  ok((await page.locator('input[name=item]').count()) === 2, 'two copies are two lines, and the shelf copy is not one');
+  await page.click('main button:has-text("Save the order")');
+  await page.waitForSelector('text=Saved for Pat Sample');
+  const pat = await page.evaluate(
+    () => SSApp.peopleData().customers[SSApp.state().site].find(x => x.n === 'Pat Sample').orders,
+  );
+  ok(
+    pat.length === 2 &&
+      pat.every(o => o.ven === 'Used Seller' && o.cost === 5.5 && o.paid === 3 && o.status === 'To order'),
+    'saved with the seller and cost it found, and the deposit split',
+  );
+  await page.evaluate(() => (location.hash = '#/trace'));
+  await page.evaluate(() => (location.hash = '#/neworder'));
+  await page.waitForSelector('input[name=n]');
+  ok(!(await page.inputValue('input[name=n]')), 'the next order starts empty');
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   ok(wide <= 0, 'nothing runs off a phone screen');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
