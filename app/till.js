@@ -162,8 +162,10 @@
   markDrafts();
   window.addEventListener('hashchange', e => {
     if (/#\/till/.test(e.oldURL || '') && !/#\/till/.test(location.hash)) markDrafts();
+    if (location.hash !== '#/till/out') outJumped = false;
   });
   let closingIn = false; // round 25 (council r45): a count-in made at closing because nobody counted in
+  let outJumped = false; // #/till/out jumps to the count-out once per visit
   let justFinished = null; // the shift just counted out: its result gets the focus once (round 23, zv124)
   const DENOMS = [
     ['b100', 100, '$100 bills'],
@@ -172,10 +174,11 @@
     ['b10', 10, '$10 bills'],
     ['b5', 5, '$5 bills'],
     ['b1', 1, '$1 bills'],
-    ['c25', 0.25, 'Quarters'],
-    ['c10', 0.1, 'Dimes'],
-    ['c5', 0.05, 'Nickels'],
-    ['c1', 0.01, 'Pennies'],
+    // Wave 4 (zv282): "2" typed in Quarters meant $2. Coin boxes say they take a count, and each row shows its dollars.
+    ['c25', 0.25, 'Quarters (how many)'],
+    ['c10', 0.1, 'Dimes (how many)'],
+    ['c5', 0.05, 'Nickels (how many)'],
+    ['c1', 0.01, 'Pennies (how many)'],
     ['roll', 1, 'Rolled coins ($ total)'],
   ];
   const r2 = n => Math.round(n * 100) / 100;
@@ -271,6 +274,12 @@
       'div',
       { class: 'sharenums' },
       h('p', null, h('b', null, "Today's numbers: "), line),
+      // Wave 4 (zv282): "Pass on" and "Last week" meant nothing to a new clerk. One line explains both.
+      h(
+        'p',
+        { class: 'small muted' },
+        'Optional. "Pass on" puts these numbers in the Note for the next shift, so the owner and the next person see them. Fill in last week only if a manager told you the number.',
+      ),
       h('label', { class: 'f' }, "Last week's same day (optional)", extra),
       h(
         'button',
@@ -295,6 +304,44 @@
           },
         },
         "Pass on today's numbers",
+      ),
+    );
+  }
+  // Wave 4 (zv282, council r122 #21): Count out now on Clock out comes here (#/till/out). Once the count is saved, one
+  // big button clocks out (own phone) or goes back to the clock (PIN tablet).
+  const tillBack = () => {
+    try {
+      const b = JSON.parse(sessionStorage.getItem('ss-till-back') || 'null');
+      return b && Date.now() - b.at < 2 * 36e5 ? b.h : null;
+    } catch (e) {
+      return null;
+    }
+  };
+  function clockOutNow() {
+    const back = tillBack(),
+      SH = window.SSShifts;
+    if (!back || !(SH && SH.clockedIn && SH.clockedIn(actor().n))) return null;
+    return h(
+      'p',
+      null,
+      h(
+        'button',
+        {
+          class: 'btn big clockoutnow',
+          type: 'button',
+          onclick: () => {
+            try {
+              sessionStorage.removeItem('ss-till-back');
+            } catch (e) {}
+            const r = A.clockOutNow ? A.clockOutNow() : 'PIN';
+            if (!r) {
+              toast('Clocked out. Thanks!');
+              location.hash = '#/home';
+            } else if (/PIN/.test(r)) location.hash = back;
+            else toast(r);
+          },
+        },
+        'Clock out now',
       ),
     );
   }
@@ -527,7 +574,12 @@
     const calc = () => {
       const d = new FormData(f);
       let t = 0;
-      DENOMS.forEach(([k, v]) => (t += (+d.get(k) || 0) * v));
+      DENOMS.forEach(([k, v]) => {
+        const n = +d.get(k) || 0,
+          o = f.querySelector('.rowsum[data-k="' + k + '"]');
+        t += n * v;
+        if (o) o.textContent = n ? '= ' + money(r2(n * v)) : '';
+      });
       total.textContent = money(r2(t));
       return r2(t);
     };
@@ -540,7 +592,7 @@
           h(
             'label',
             { class: 'f' },
-            l,
+            h('span', null, l, ' ', k === 'roll' ? '' : h('span', { class: 'small muted rowsum', 'data-k': k })),
             h('input', {
               type: 'number',
               name: k,
@@ -806,6 +858,7 @@
               : null,
             underF(prev) ? h('p', { class: 'underfloat' }, underF(prev)) : '',
             Math.abs(prev.diff) >= 0.005 ? offNote(prev) : null,
+            clockOutNow(),
             recountOut(prev),
             claimNote(prev),
             shareNums(prev),
@@ -1315,6 +1368,14 @@
       // Shopify connected: fill the cash sales from the POS orders since this drawer was counted in (one total,
       // through till_cash() in supabase/till-cash.sql, so staff never read the orders themselves). The person checks
       // it against Shopify POS before finishing. Christian, Dec 9 2026: "Is it synced with Shopify?"
+      if (A.param && A.param() === 'out' && !outJumped) {
+        outJumped = true;
+        setTimeout(() => {
+          outCard.setAttribute('tabindex', '-1');
+          outCard.scrollIntoView({ block: 'start' });
+          outCard.focus({ preventScroll: true });
+        }, 80);
+      }
       const fromPos = h('p', { class: 'small muted', 'aria-live': 'polite' }, '');
       outCard.insertBefore(fromPos, sales.closest('label'));
       // a closing count (nobody counted in) takes the whole day's register cash, from midnight

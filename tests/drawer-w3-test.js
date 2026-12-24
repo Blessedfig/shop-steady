@@ -83,7 +83,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const ask = page.locator('main .myclock .drawerask');
   ok(await ask.count() === 1 && /Your drawer is still open\. Count it out first\?/.test(await ask.innerText()), 'Clock out asks: "Your drawer is still open. Count it out first?"');
   ok(!!(await myPunch()), 'not clocked out yet');
-  ok(await ask.locator('a:text-is("Count out now")').getAttribute('href') === '#/till' && await ask.locator('button:text-is("Clock out anyway")').count() === 1, 'two choices: Count out now (Cash drawer) and Clock out anyway');
+  ok(await ask.locator('a:text-is("Count out now")').getAttribute('href') === '#/till/out' && await ask.locator('button:text-is("Clock out anyway")').count() === 1, 'two choices: Count out now (Cash drawer) and Clock out anyway');
   await clearToasts(); await shot('drawer-w3-clockout-ask');
   await ask.locator('button:text-is("Clock out anyway")').click(); await page.waitForTimeout(300);
   ss = await sessions();
@@ -149,9 +149,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await clearToasts(); await shot('drawer-w3-lead-jobs');
   for (let i = 0; i < 20; i++) { const bt = box.locator('button:text-is("Left for the owner")').first(); if (!await bt.count()) break; await bt.click(); await page.waitForTimeout(80); }
   const sm = await box.locator('summary').innerText();
-  ok(sm === 'All ' + N + ' marked ✓. Nothing more before you leave.', 'header: ' + sm);
+  // wave 4 (zv284): closing steps still open, so it says how many are left instead of "Nothing more"
+  ok(sm === 'All ' + N + ' marked ✓. Nothing more before you leave.' || /^Lead jobs all marked; \d+ closing steps? left\.$/.test(sm), 'header: ' + sm);
   await go('#/checklists'); await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(300);
-  ok((await page.locator('main .up-notyours summary').innerText()) === 'All ' + N + ' marked ✓. Nothing more before you leave.', 'after a redraw the count holds (done jobs stay counted)');
+  ok((await page.locator('main .up-notyours summary').innerText()) === sm && await page.locator('main .up-notyours li').count() === N, 'after a redraw the count holds (done jobs stay counted)');
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   await b.close(); done();

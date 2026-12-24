@@ -184,7 +184,7 @@
   function drawerAsk(where, per, via, after){
     document.querySelectorAll('.drawerask').forEach(x => x.remove());
     const box = h('div',{class:'msg warn drawerask',role:'alert'}, h('p',null, h('b',null,'Your drawer is still open. Count it out first?')),
-      h('div',{class:'row'}, h('a',{class:'btn',href:'#/till'},'Count out now'),
+      h('div',{class:'row'}, h('a',{class:'btn',href:'#/till/out',onclick:() => { try { sessionStorage.setItem('ss-till-back', JSON.stringify({h:location.hash || '#/home', at:Date.now()})); } catch(e){} }},'Count out now'),
         h('button',{class:'btn ghost',type:'button',onclick:() => { const err = clockOut(per, via, true); if (err) return toast(err); after(); }},'Clock out anyway')));
     where.after(box); setTimeout(() => box.scrollIntoView && box.scrollIntoView({block:'nearest'}), 30);
   }
@@ -304,6 +304,8 @@
   A.clockShared = () => sharedDevice();
   // Round 36 (zv175, council r77): a "Clock in now" button that only opened the clock page left a fast tapper clocked out.
   // One tap clocks in on the person's own phone; '' = done, else the reason it didn't.
+  // Wave 4 (zv282): the drawer's "Clock out now" after a count-out started from Clock out. '' = done.
+  A.clockOutNow = () => { if (!myClockOn()) return 'This device asks for a PIN. Clock out on the clock page.'; const per = mePerson(); if (!per) return 'No clock card for you yet.'; return clockOut(per, 'phone'); };
   A.clockInNow = () => { if (!myClockOn()) return 'This device asks for a PIN. Clock in on the clock page.'; const per = mePerson(); if (!per) return 'No clock card for you yet.'; return clockIn(per, 'phone'); };
   // Round 32 (zv162, zv160; council r69): anyone could turn a shared tablet's PINs off in one tap, and the switch said
   // "my own phone", which a store laptop isn't. Now it takes a manager's or the owner's PIN every time (a signed-in
@@ -940,7 +942,8 @@
     const metaText = x => ' · '+String(x.by || '').replace(' (sample)','')+' '+A.fmtTime(x.at)+(x.photo ? ' · photo' : '');
     const counts = () => { const k = checkCount(part); const b = card.querySelector('.cl-progress b'), bar = card.querySelector('.cl-progress .bar i');
       if (b) b.textContent = doneText(k); if (bar) bar.style.width = (k.total ? Math.round(100*k.done/k.total) : 0)+'%';
-      card.querySelectorAll('.seg button[data-part]').forEach(bt => { const n = checkCount(bt.dataset.part); bt.textContent = PARTS[bt.dataset.part]+' '+n.done+'/'+n.total; }); };
+      card.querySelectorAll('.seg button[data-part]').forEach(bt => { const n = checkCount(bt.dataset.part); bt.textContent = PARTS[bt.dataset.part]+' '+n.done+'/'+n.total; });
+      card.querySelectorAll('.up-notyours').forEach(bx => bx.refresh && bx.refresh()); };
     steps.forEach((task,i) => { const id = part+i, x = done[id];
       // Round 56 (zv262, council r119 #3): a tap on the next step right after a tick was lost, because the tick redrew the
       // whole screen between finger-down and finger-up. A tick now changes only its own row and the counts, and ticks
