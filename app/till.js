@@ -2485,10 +2485,6 @@
   // owner taps Seen (on Asked of you or Drawer counts).
   const sameP = (a, b) => !!a && !!b && String(a).replace(/ \(sample\)$/, '') === String(b).replace(/ \(sample\)$/, '');
   const ownOf = names => actor().tier !== 'owner' && names.some(n => sameP(n, actor().n));
-  const workedOn = d =>
-    (((S().shifts || {}).punches || {})[S().site] || [])
-      .filter(p => p.in && A.isoDay(new Date(p.in)) === d)
-      .map(p => p.who);
   function addFix(x, field, now, why) {
     const was = field === 'in' ? x.inTotal : x.outTotal,
       own = ownOf([x.who, x.closedBy]);
