@@ -675,6 +675,7 @@
     mileage:'One line per business trip: date, where, why, miles.',
     taxsum:'Everything logged for the books, totaled for tax time.',
     safe:'Log each safe drop with the amount and your name.',
+    changes:'Pick how many days and whose changes. Each line opens the screen where it was changed.',
     drawerlog:'Pick a person or Everyone. Each shift shows count-in, count-out, over or short and notes. Correct a count adds a line; the first number stays.',
     productfix:'Product data problems found in Shopify, with a fix for each. Nothing changes until you say OK.',
     checkout:'Every Shopify sale as it rings up. Payments stay in Shopify.',

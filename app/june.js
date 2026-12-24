@@ -125,6 +125,13 @@
       const n = A.handoffNotes ? A.handoffNotes()[0] : null;
       return {t:n ? 'The newest note is from '+n.by+', '+A.fmtTime(n.at)+'. A new note also shows at the top of Today until you tap Got it.'
         : 'No notes yet. When someone leaves one, it shows at the top of Today until you tap Got it.', acts:[['🔁 Read or leave a note','#/handoff']]}; }
+    // Wave 7 (zv306 #1): "what did Max change", "what changed while I was away" open the Changes list.
+    { const m = s.match(/\bwhat (?:did|has) ([a-z]+) (?:change|changed|do|done)\b|\bwhat(?:'s| has)? changed\b|\bwho changed\b|\bchanges? (?:while|since)\b|\bwhile i was (?:away|gone|out)\b/);
+      if (m && A.VIEWS.changes && A.RANK[S().tier] >= A.RANK.manager && A.changesList){
+        const who = m[1] && !/^(you|i|we|they|someone|anyone|anybody|staff|people|the)$/.test(m[1]) ? m[1] : '', n = A.changesList().filter(c => !who || c.by.split(' ')[0].toLowerCase() === who).length;
+        const nm = who ? who.charAt(0).toUpperCase() + who.slice(1) : '';
+        return {t:'🕘 Changes: '+(who ? nm+' made '+n+' change'+(n === 1 ? '' : 's')+' on record.' : n+' change'+(n === 1 ? '' : 's')+' on record.')+'\nTime fixes, pay and PINs, people added, notes, drawer reasons and store rules, with who and when, newest first.',
+          acts:[['🕘 Changes'+(who ? ' by '+nm : ''), '#/changes'+(who ? '/'+encodeURIComponent(nm) : '')]]}; } }
     // Wave 6 (zv302 #2, council r124 B12): "time fix" and "what did staff ask" mean Asked of you (a manager's list).
     if (/\btime[- ]?fix(es)?\b|\b(staff|team|clerks?|employees?|someone|anyone|anybody|people)\b[^?.!]{0,20}\b(asked|ask|sent|requests?|questions?)\b|\basked (of )?(me|you)\b|\b(fix|change)(es)? (to|in|on) (their|his|her|the) (hours|times?|punch\w*|clock\w*)\b/.test(s)){
       if (A.askedOpen && A.RANK[S().tier] >= A.RANK.manager){ const n = A.askedOpen().length;

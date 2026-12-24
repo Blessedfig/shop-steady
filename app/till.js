@@ -689,6 +689,22 @@
         'Cash drawer',
         'Count in at the start of your shift, count out at the end. One person per drawer per shift.',
       ),
+    );
+    // Wave 7 (zv306 #7): the owner comes here to check, not to count. The review (every count, by day) leads;
+    // counting the drawer yourself stays below. #/till/out and #/till/late still go straight to the count.
+    if (S().tier === 'owner' && !/^#\/till\/./.test(location.hash))
+      v.append(
+        h(
+          'div',
+          { class: 'card ownerreview' },
+          h('h2', null, 'Check the drawer counts'),
+          h('p', { class: 'small' }, 'Every count by day: who counted, and over or short.'),
+          h('a', { class: 'btn', href: '#/drawerlog' }, 'See all drawer counts ›'),
+          h('p', { class: 'small muted' }, 'Counting the drawer yourself? That is further down.'),
+        ),
+        weekCard(true),
+      );
+    v.append(
       h('p', { class: 'small' }, 'Ringing up a sale? ', h('a', { href: '#/ringup' }, 'Step by step on the register ›')),
       words(),
     );
@@ -3225,6 +3241,21 @@
                       ', ' +
                       A.fmtTime(f.at),
                   ),
+                )
+                .concat(
+                  // Wave 7 (zv306 #5): the reason stays "count pending" until someone adds a late count
+                  fixesFor(d).some(f => f.kind === 'late')
+                    ? []
+                    : [
+                        h(
+                          'li',
+                          { class: 'pending', 'data-day': d },
+                          h('span', { class: 'chip amber' }, 'Count pending'),
+                          ' ',
+                          remindBtn(d),
+                          missForm(d, 'late'),
+                        ),
+                      ],
                 ),
             ),
           )
@@ -3256,13 +3287,35 @@
   A.tillMissedCounts = missedCounts;
   // Wave 5 (zv291): yesterday was listed nowhere when nobody worked. One line for each of the last 7 days: counted,
   // missing, a reason or late count, or nobody clocked in.
-  function weekCard() {
+  function weekCard(away) {
     const st = T(),
       today = A.isoDay(new Date()),
       day = t => A.isoDay(new Date(t)),
       miss = new Set(missedCounts().map(x => x.d)),
       pun = ((S().shifts || {}).punches || {})[S().site] || [],
       rows = [];
+    // Wave 7 (zv314 #4): today first, then the 7 days before it.
+    const o = openSession(),
+      nowWho = [
+        ...new Set(pun.filter(p => p.in && day(p.in) === today).map(p => String(p.who).replace(/ \(sample\)$/, ''))),
+      ],
+      outsNow = st.sessions.filter(x => x.closeAt && day(x.closeAt) === today),
+      [tk, tc, tt] = outsNow.length
+        ? ['Counted', 'calm', outsNow.length + ' shift' + (outsNow.length > 1 ? 's' : '') + ' so far']
+        : o
+          ? ['Counted in', 'calm', String(o.who).replace(/ \(sample\)$/, '') + ' has the drawer now.']
+          : nowWho.length
+            ? ['Not counted yet', '', nowWho.join(', ') + ' clocked in. Count it in or out on Cash drawer.']
+            : ['Nobody clocked in yet', '', 'No drawer needed until someone works.'];
+    rows.push(
+      h(
+        'li',
+        { class: 'todayrow', 'data-day': today },
+        h('b', null, 'Today '),
+        h('span', { class: 'chip ' + tc }, tk),
+        h('span', { class: 'small' }, ' ' + tt),
+      ),
+    );
     for (let i = 1; i <= 7; i++) {
       const d = A.addDays(today, -i),
         outs = st.sessions.filter(x => x.closeAt && day(x.closeAt) === d),
@@ -3282,9 +3335,14 @@
           .filter(Boolean)
           .join(', ');
       } else if (why.length) {
-        [k, c, t] = ['Reason given', 'calm', why[why.length - 1].why];
+        // Wave 7 (zv306 #5, zv314 #6): a reason is not a count. It stays "count pending", off the Today list.
+        [k, c, t] = ['Reason given, count pending', 'amber', why[why.length - 1].why];
       } else if (miss.has(d)) {
-        [k, c, t] = ['Missing', 'amber', who.join(', ') + ' worked, nobody counted. Fix it above.'];
+        [k, c, t] = [
+          'Missing',
+          'amber',
+          who.join(', ') + ' worked, nobody counted. ' + (away ? 'Fix it on Drawer counts.' : 'Fix it above.'),
+        ];
       } else if (who.length) {
         [k, c, t] = ['No count', '', who.join(', ') + ' worked.'];
       } else {
@@ -3297,10 +3355,47 @@
           h('b', null, dayName(d) + ' '),
           h('span', { class: 'chip ' + c }, k),
           h('span', { class: 'small' }, ' ' + t),
+          why.length && !outs.length && !late.length ? remindBtn(d) : null,
         ),
       );
     }
-    return h('div', { class: 'card drawerweek' }, h('h2', null, 'Last 7 days'), h('ul', { class: 'list small' }, rows));
+    return h(
+      'div',
+      { class: 'card drawerweek' },
+      h('h2', null, 'Today and the last 7 days'),
+      h('ul', { class: 'list small' }, rows),
+    );
+  }
+  // Wave 7 (zv314 #6): "Remind me to count it" on a reason-only day. The reminder sits on this person's Cash drawer
+  // card under More on Today (never on the Needs you list) until a late count is added.
+  const reminders = () => {
+    const st = T(),
+      me = actor().n;
+    return Object.keys(st.countLater || {})
+      .filter(d => (st.countLater[d] || []).includes(me) && !fixesFor(d).some(f => f.kind === 'late'))
+      .sort();
+  };
+  function remindBtn(d) {
+    const st = T(),
+      me = actor().n,
+      on = ((st.countLater || {})[d] || []).includes(me);
+    return on
+      ? h('span', { class: 'chip grey remindon' }, 'Reminder set')
+      : h(
+          'button',
+          {
+            class: 'linkbtn small remindbtn',
+            type: 'button',
+            onclick: () => {
+              st.countLater = st.countLater || {};
+              st.countLater[d] = (st.countLater[d] || []).concat([me]);
+              A.save();
+              toast('Reminder set. It shows on the Cash drawer card under More on Today until a late count is added.');
+              A.route();
+            },
+          },
+          'Remind me to count it',
+        );
   }
   // Wave 3 (zv274): someone clocked out with the drawer still counted in (or it was counted in on an earlier day).
   // First on Today, for everyone, until someone counts it out.
@@ -3381,6 +3476,14 @@
         { class: 'card' },
         h('h2', null, 'Cash drawer'),
         h('p', null, o ? o.who + ' has the drawer since ' + A.fmtTime(o.inAt) + '.' : 'No drawer open.'),
+        reminders().map(d =>
+          h(
+            'p',
+            { class: 'small remindline' },
+            '⏰ Count ' + dayName(d) + ' (a reason was given, the count is pending). ',
+            h('a', { href: '#/drawerlog' }, 'Add a late count ›'),
+          ),
+        ),
         bad.length
           ? h(
               'p',

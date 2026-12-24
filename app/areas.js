@@ -30,7 +30,7 @@
   ];
   // Group order inside each area. Screens listed here that are not built yet (open pull requests) are simply skipped.
   const GROUPS = {
-    home:   {'Start here':['okay','glance','duties','ramp','handbook','rules','handover'], 'Run the shift':['away','handoff','checklists','kiosk','till','pickup','checkin','out'], 'Coming up':['calendar'], 'Write it down':['notes','ask'], 'This device':['alerts']},
+    home:   {'Start here':['okay','glance','changes','duties','ramp','handbook','rules','handover'], 'Run the shift':['away','handoff','checklists','kiosk','till','pickup','checkin','out'], 'Coming up':['calendar'], 'Write it down':['notes','ask'], 'This device':['alerts']},
     money:  {'How it\'s going':['sales','week','compare','heading','cashflow','bills','yearend','household'], 'Books and taxes':['books','taxsum','taxlog','expenses','mileage','equipment','records','importrec'],
              'Loans and owner pay':['bizplan','loanready','loans','ownerpay'], 'Cash':['safe']},
     people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payperiod','payroll','payrollpaid','payrollsetup'],
@@ -184,7 +184,9 @@
     const add = el => { if (el) v.append(el); };
     const later = () => { if (!window.SSRamp) return; add(SSRamp.askMode && SSRamp.askMode()); add(SSRamp.recap()); };
     // Wave 1 (zv259, zv260; council r119 items 1, 2, 11): the last shift's note, then what the team asked of you, lead Today
-    const tops = () => { if (A.handoffCard) add(A.handoffCard()); if (A.askedCard) add(A.askedCard()); };
+    // Wave 7 (zv306 #1, zv314 #3): the owner's "From your team" line and, back after 2+ days, "Changes while you were away"
+    const tops = () => { if (isOwner()){ add(A.teamLine && A.teamLine()); add(A.changesLine && A.changesLine()); }
+      if (A.handoffCard) add(A.handoffCard()); if (A.askedCard) add(A.askedCard()); };
     tops();
     if (isOwner() && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): a location with no name or kind yet
     // (the one-time technical setup clicks stay under it while any are left: Shopify can't connect without them)
@@ -198,14 +200,20 @@
     if (!starting && A.myClock){ const mc = A.myClock(); if (mc) v.append(mc); } // shift leads and managers: clock in from their own phone
     let list = needsList();
     if (nx && nx.kind === 'need' && big) list = list.slice(1); // already the big card above
-    if (nx && ['list','rhythm','gap'].includes(nx.kind) && !big) list.splice(list.filter(x => x.first).length, 0, {t:nx.t, href:nx.href || '#/checklists', area:'home'});
+    // Wave 7 (zv314 #5): "Close the store: 0 of 7" led Needs you on a day nobody clocked in; then it goes last.
+    const nobodyIn = () => { const d = isoDay(new Date()); return !(((S().shifts || {}).punches || {})[site()] || []).some(p => p.in && isoDay(new Date(p.in)) === d); };
+    if (nx && ['list','rhythm','gap'].includes(nx.kind) && !big) list.splice(nx.kind === 'list' && /^Close/.test(nx.t) && nobodyIn() ? list.length : list.filter(x => x.first).length, 0, {t:nx.t, href:nx.href || '#/checklists', area:'home'});
     // On someone's first days (guided), the plan leads: the rest of the list and the setup list fold away, one tap to open.
     const focusing = !!(window.SSRamp && SSRamp.focusing && SSRamp.focusing());
     // Calm opening (Christian, Dec 9: "a lot for opening the app"): the top three, the rest one tap away.
     const SHOW = 3;
     const li = x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)));
-    const shortList = () => [h('ul',{class:'needlist'}, list.slice(0, SHOW).map(li)),
-      list.length > SHOW ? h('details',{class:'needmore'}, h('summary',null, (list.length - SHOW)+' more'), h('ul',{class:'needlist'}, list.slice(SHOW).map(li))) : null];
+    // Wave 7 (zv314 #7): "5 more" says "Show fewer" while open, and stays open when you come back.
+    const moreList = () => { const sm = h('summary',null), d = h('details',{class:'needmore'}, sm, h('ul',{class:'needlist'}, list.slice(SHOW).map(li)));
+      const say = () => { sm.textContent = d.open ? 'Show fewer' : (list.length - SHOW)+' more'; };
+      try { d.open = sessionStorage.getItem(NEEDS_OPEN) === '1'; } catch(e){}
+      say(); d.addEventListener('toggle', () => { say(); try { sessionStorage.setItem(NEEDS_OPEN, d.open ? '1' : '0'); } catch(e){} }); return d; };
+    const shortList = () => [h('ul',{class:'needlist'}, list.slice(0, SHOW).map(li)), list.length > SHOW ? moreList() : null];
     const ul = () => h('ul',{class:'needlist'}, list.map(x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)))));
     if (list.length) v.append(focusing ? h('details',{class:'card needs'}, h('summary',null, h('b',null, list.length+' more thing'+(list.length > 1 ? 's' : '')+' waiting'), h('span',{class:'small muted'},' when you have a minute')), ul())
       : h('div',{class:'card needs'}, h('h2',null, isOwner() ? 'Needs you' : 'When you have a minute'), shortList()));
@@ -238,7 +246,7 @@
   }
   // The everyday buttons on Today for shift leads, managers and the owner, in order; the first six that this person can open show.
   const DAILY = ['checklists','till','pickup','checkin','handoff','calendar','notes','out'];
-  const MORE_OPEN = 'shop-steady-today-more';
+  const MORE_OPEN = 'shop-steady-today-more', NEEDS_OPEN = 'shop-steady-today-needs';
   // ---------- getting started (owner, Today) ----------
   // A short list for a new store, ticked off by itself as things get done. Hidden for good once done or dismissed.
   const HIDE = 'shop-steady-setup-hidden';
