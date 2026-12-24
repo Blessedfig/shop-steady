@@ -442,17 +442,19 @@
           r.norush ? '✓ No rush' : 'No rush',
         ),
       ),
-      books
-        ? choice(
-            'Used copy',
-            [
-              [true, 'Used is fine'],
-              [false, 'New only'],
-            ],
-            r.usedOk,
-            x => put({ usedOk: x }),
-          )
-        : null,
+      ...(books
+        ? [
+            choice(
+              'Used copy',
+              [
+                [true, 'Used is fine'],
+                [false, 'New only'],
+              ],
+              r.usedOk,
+              x => put({ usedOk: x }),
+            ),
+          ]
+        : []),
       choice(
         'Paid',
         [
