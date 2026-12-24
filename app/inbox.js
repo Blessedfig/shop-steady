@@ -23,6 +23,7 @@
     staff: 'Employee file',
     task: 'Task not done',
     vendor: 'Vendor note',
+    owner: 'Note to the owner',
   };
   const CUST = {
     asked: 'Customer asked for',
