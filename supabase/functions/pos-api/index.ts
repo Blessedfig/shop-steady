@@ -44,7 +44,9 @@ async function verify(token: string, secret: string, clientId: string): Promise<
     if (head.alg !== "HS256") return null;
     const p = JSON.parse(new TextDecoder().decode(b64u(parts[1])));
     const now = Math.floor(Date.now() / 1000);
-    if (!(p.exp > now - 5) || (p.nbf && p.nbf > now + 5)) return null;
+    // 60 s of slack each way: an older counter iPad's clock can drift, and a 5 s window made taps fail now and then
+    // (Christian, Dec 24 2026). The token is still signed for this app and this store, and lives only a minute.
+    if (!(p.exp > now - 60) || (p.nbf && p.nbf > now + 60)) return null;
     if (p.aud !== clientId) return null;
     const shop = String(p.dest ?? "").replace(/^https:\/\//, "").replace(/\/.*$/, "");
     if (!/^[a-z0-9-]+\.myshopify\.com$/.test(shop)) return null;
