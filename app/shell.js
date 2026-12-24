@@ -97,7 +97,11 @@
     let c = host.nextElementSibling; if (!c || !c.classList.contains('charleft')){ c = h('p',{class:'small muted charleft'}); host.after(c); }
     c.hidden = left > 100; c.textContent = left+' character'+(left === 1 ? '' : 's')+' left'; });
   // "Done · Undo" for a few seconds after something is removed or changed by one tap (playtest Dec 9: a slip had no way back).
-  function undoToast(text, fn, ms, label){
+  // Wave 2 (zv270, zv266; council r120): two saves showed two messages in one stack, each with an Undo, and a tap on
+  // the top Undo took back the older save. One message with an Undo at a time: a new one closes the older messages
+  // (o.keep: a second note about the same item, such as "check that phone", stays beside it).
+  function undoToast(text, fn, ms, label, o){
+    if (!(o && o.keep)) document.querySelectorAll('#toasttray .toast').forEach(x => x.remove());
     const t = h('div',{class:'toast long',role:'status'}, text+' ', h('button',{class:'linkbtn',type:'button',onclick:() => { t.remove(); try { fn(); } catch(e){ console.error(e); } }}, label || 'Undo'));
     // Round 33 (zv163, zv164; council r70): an Undo followed people to other pages, where a stray tap could undo a real
     // hold or a safety switch. It closes when the page changes (not in the first moment, so a save that opens its page keeps it).
@@ -105,14 +109,13 @@
     t.dataset.undo = '1'; tray(t); setTimeout(() => t.remove(), ms || 10000); return t;
   }
   // Round 34 (zv167, zv168; council r73): every message was drawn at the same spot, so two or three sat on top of each
-  // other. They stack in one column above the bottom bar, newest last; past two, the oldest plain message closes
-  // (a message with an Undo is never closed to make room).
+  // other. They stack in one column above the bottom bar, newest last. Wave 2 (zv266): old messages stuck to new ones,
+  // so a new plain message closes the older plain ones (a message with an Undo is never closed by a plain one).
   function tray(t){
     let c = document.getElementById('toasttray');
     if (!c){ c = h('div',{id:'toasttray'}); document.body.append(c); }
     c.append(t);
-    const all = [...c.children];
-    for (const x of all){ if (c.children.length <= 2) break; if (!x.dataset.undo && x !== t) x.remove(); }
+    if (!t.dataset.undo) [...c.children].forEach(x => { if (!x.dataset.undo && x !== t) x.remove(); });
   }
   const pageOf = () => (location.hash.split('/')[1] || 'home').split('?')[0];
   window.addEventListener('hashchange', () => { const pg = pageOf();

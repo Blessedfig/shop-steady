@@ -611,17 +611,21 @@
   // camera on a phone or tablet, photo picker on a computer; null if cancelled (scan.js)
   function takePhoto(){ return A.scanner.photo({max:900, quality:0.7}); }
   // A report that a step wasn't done: a photo keeps it from becoming one person's word against another's.
-  async function reportNotDone(task, who, note){
+  // Wave 2 (zv267): the camera opened by itself on Send, with no photo field to see, and after "Report sent" the report
+  // was nowhere to be found. The photo is its own button now, the message says where it went, and the sender's
+  // reports are listed with their status under I need the owner (A.myReports).
+  async function reportNotDone(task, who, note, photo){
     // A photo helps, but some problems have nothing to photograph (a missing key or code): round 4 bots were stuck.
-    const photo = await takePhoto();
-    if (!photo && !String(note || '').trim()) return toast('Add a photo, or write what happened, and send again');
+    if (!photo && !String(note || '').trim()) return toast('Add a photo, or write what happened, and send again'), false;
     note = String(note || '').slice(0,300);
     X().reports = X().reports || [];
-    X().reports.unshift({id:uid(), site:S().site, date:today(), task, by:who || A.me(), at:new Date().toISOString(), photo, note, status:'open'});
+    X().reports.unshift({id:uid(), site:S().site, date:today(), task, by:who || A.me(), me:A.me(), at:new Date().toISOString(), photo:photo || null, note, status:'open'});
     if (A.pushOut) A.pushOut('reports', 'Step not done', String(task).slice(0, 120), '#/checklists');
     if (X().reports.length > 60) X().reports.length = 60; // keeps this browser's storage small until photos move to the database
-    A.save(); toast('Report sent to managers'); A.route();
+    A.save(); toast('Sent. Managers see it on the checklist page, the owner in their Inbox. Find it again under I need the owner > My reports.'); A.route();
+    return true;
   }
+  A.myReports = () => (X().reports || []).filter(r => r.site === S().site && (r.me ? r.me === A.me() : r.by === A.me()));
   // Today's checklist, one part at a time: opening until 2 PM, then closing (the other part is one tap away).
   // Each step is one big row to tap. Anything wrong goes through one "Something's wrong" button, with a photo.
   const partNow = () => new Date().getHours() < 14 ? 'open' : 'close';
@@ -725,10 +729,12 @@
     const box = h('div',{class:'wrongbox',hidden:true});
     const pick = h('select',{'aria-label':'Which step'}, steps.map(t => h('option',{value:t},t)), h('option',{value:'Something else'},'Something else'));
     const note = h('input',{type:'text',maxlength:'300',placeholder:'What happened? (optional)','aria-label':'What happened (optional)'});
-    box.append(h('label',{class:'f'},'Which step?', pick), note,
-      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:()=>reportNotDone(pick.value === 'Something else' ? (note.value.trim() || 'Something else') : pick.value, who, note.value)},'Send (a photo helps)'),
+    let photo = null;
+    const photoBtn = h('button',{class:'btn ghost sm',type:'button',onclick:async () => { const p = await takePhoto(); if (p){ photo = p; photoBtn.textContent = '📷 Photo added ✓ (tap to retake)'; } }},'📷 Add a photo (it helps)');
+    box.append(h('label',{class:'f'},'Which step?', pick), note, h('div',{class:'row'}, photoBtn),
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:()=>reportNotDone(pick.value === 'Something else' ? (note.value.trim() || 'Something else') : pick.value, who, note.value, photo)},'Send'),
         h('button',{class:'btn quiet',type:'button',onclick:()=>{ box.hidden = true; wrong.hidden = false; }},'Cancel')),
-      h('p',{class:'small muted'},'Managers get it right away, with your note and the photo if you add one.'));
+      h('p',{class:'small muted'},'Managers and the owner get it right away, with your note and the photo if you add one. You see it again under I need the owner > My reports.'));
     const wrong = h('button',{class:'btn quiet',type:'button',onclick:()=>{ box.hidden = false; wrong.hidden = true; pick.focus(); }},'Something\'s wrong');
     card.append(wrong, box);
     return card;
@@ -894,9 +900,9 @@
       v.append(checklistCard(meName()), h('details',{class:'card'}, h('summary',null, h('b',null,'Change the steps')), f));
       const reps = (X().reports || []).filter(r => r.site === S().site);
       v.append(h('div',{class:'card'}, h('h2',null,'Reports of steps not done'),
-        h('p',{class:'small muted'},'Each report has a photo, so it is a record, not hearsay. Talk it through with the person before it goes in their file.'),
+        h('p',{class:'small muted'},'A report with a photo is a record, not hearsay. Talk it through with the person before it goes in their file.'),
         reps.length ? h('div',{class:'list'}, reps.map(r => h('div',{class:'item'}, h('b',null, r.task), h('span',{class:'small muted'}, 'Reported by '+r.by.replace(' (sample)','')+' · '+A.fmtTime(r.at)+(r.note ? ' · '+r.note : '')),
-          h('img',{src:r.photo,alt:'Photo for: '+r.task,class:'proof'}),
+          r.photo ? h('img',{src:r.photo,alt:'Photo for: '+r.task,class:'proof'}) : null,
           h('div',{class:'row'}, h('span',{class:'chip '+(r.status==='open'?'amber':'calm')}, r.status==='open'?'Open':'Handled'),
             r.status === 'open' ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ r.status = 'handled'; A.save(); A.route(); }},'Mark handled') : null)))) : h('p',{class:'muted'},'No reports.')));
     });

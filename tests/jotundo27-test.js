@@ -40,7 +40,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(await undo.count() === 1, 'the save message has an Undo button');
   await undo.click(); await page.waitForTimeout(300);
   ok((await page.evaluate(() => ((SSApp.state().wants || {}).list || []).length)) === n0, 'Undo takes it back: nothing saved');
-  ok(/Taken back: nothing was saved/.test(await page.locator('body').innerText()), 'and says so');
+  ok(/Taken back\. Removed the/.test(await page.locator('body').innerText()), 'and says so');
   // later: the More room page lists what I saved today, with Remove and Put it back
   await page.evaluate(() => { if (!document.querySelector('input[aria-label="A customer wants"]')) document.querySelector('main').prepend(SSApp.quickJot()); }); await page.waitForTimeout(300);
   await box.fill('likes cozy mysteries'); await box.press('Enter'); await page.waitForTimeout(400);
