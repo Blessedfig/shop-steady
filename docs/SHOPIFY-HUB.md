@@ -47,10 +47,14 @@ Each step needs Christian's OK: 1 and 2 cost money, 4 creates something public.
 3. `node tools/update-stores.mjs --apply` so each store has `shopify-link.sql`.
 4. A second app in the Shopify Dev Dashboard, set to public distribution.
 5. `node tools/shopify-hub.mjs --setup --hub <project> --client-id <id> --site https://<host>/app/ --apply`, then commit the three files.
-6. `node tools/shopify-hub.mjs --store <code> --apply` for each store. Add `--billing` when Shopify charges that store, and mark it
-   `shopify` in our own billing too (`billed_by`, PR 188), or it is charged twice. Not for a real store until Christian has settled what
-   the Shopify plans include.
+6. `node tools/shopify-hub.mjs --store <code> --apply` for each store.
 7. `cd shopify-app && npx shopify app deploy --config public`
+
+## When Shopify charges a store
+Our billing (PR 188) asks `shopify-hub/billing` which shop a store linked, then asks Shopify whether that shop has our plan. Off until the same random
+`HUB_BILLING_KEY` (32 letters or more) is set as a secret on the hub and on the billing side. 48 hours after the app is removed the link is deleted, and the answer becomes "never linked".
+Leave `POS_BILLING` off: it reads `activeSubscriptions`, which Shopify says not to rely on, because a cancelled plan
+disappears from it while its paid days still run.
 
 ## Tests
 `tests/shopify-hub-test.mjs` runs two shops and two stores on real throwaway databases with a stand-in for Shopify.

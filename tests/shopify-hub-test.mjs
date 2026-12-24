@@ -71,6 +71,7 @@ globalThis.fetch = async (url, o = {}) => {
       if (b.grant_type === 'refresh_token') { await new Promise(r => setTimeout(r, 60)); return b.refresh_token === s.refresh ? answer(grant(u.host)) : answer({ error: 'invalid_request' }, 400); }
       return b.expiring === '1' && b.subject_token ? answer(grant(u.host)) : answer({ error: 'invalid_subject_token' }, 400); }
     if (o.headers['X-Shopify-Access-Token'] !== s.access) return answer({ errors: 'bad token' }, 401);
+    if (/shop \{ id \}/.test(o.body)) return s.noId ? answer({ errors: 'later' }) : answer({ data: { shop: { id: 'gid://shopify/Shop/' + (Object.keys(shops).indexOf(u.host) + 1) } } });
     return answer({ data: { order: { name: s.order, createdAt: '2026-12-20T10:00:00Z', lineItems: { nodes: [] }, transactions: [], returns: { nodes: [] } } } });
   }
   return net(url, o);
@@ -167,6 +168,15 @@ try {
   r = await shop(M, { action: 'hub-renew', force: true }); ok(r.j.ok && asked.length === n1 + 1 && psql(db(A), 'select refreshing_at is null from shopify_conn') === 't', 'one more permission allowed: new access, and the hold is over');
   r = await post(HUB, 'shopify-hub', '/store', { action: 'refresh', shop: C, refresh_token: 'x' }, { 'x-store': A, 'x-hub-key': conf[A].HUB_KEY }); ok(r.s === 409, 'a store can\'t renew another shop\'s access');
 
+  // ---------- our own billing asks which shop a store linked ----------
+  const bill = (code, key) => post(HUB, 'shopify-hub', '/billing', { code }, { 'x-billing-key': key }), BK = 'k'.repeat(40), idOf = s => 'gid://shopify/Shop/' + (Object.keys(shops).indexOf(s) + 1);
+  ok((await bill('maple-42', '')).s === 503, 'billing is off until it has a key'); conf[HUB].HUB_BILLING_KEY = BK;
+  ok((await bill('maple-42', 'x'.repeat(40))).s === 401 && (await bill('maple-42', conf[A].HUB_KEY)).s === 401, 'a wrong key, or a store\'s own key, gets nothing');
+  r = await bill('maple-42', BK); ok(r.j.linked && r.j.shop === M && r.j.shop_id === idOf(M) && (await bill('cedar-7', BK)).j.shop_id === idOf(C), 'each store\'s own shop, with the id Shopify gave the hub');
+  r = await bill('nobody', BK); ok(r.j.linked === false && !r.j.shop, 'a store that never linked: no shop');
+  psql(db(HUB), `update hub_shops set shop_id = null where shop = '${M}'`); shops[M].noId = true; r = await shop(M, { action: 'hub-renew' }); ok(r.j.ok && (await bill('maple-42', BK)).j.shop_id === null, 'no id from Shopify: the store keeps working');
+  shops[M].noId = false; await shop(M, { action: 'hub-renew' }); ok((await bill('maple-42', BK)).j.shop_id === idOf(M), 'and opening the page fetches it later');
+
   // ---------- privacy: asking what is held ----------
   const PAT = { id: 77, email: 'pat@x.test', phone: '+1 715 555 0199' };
   for (const ref of [A, B]) psql(db(ref), `insert into shopify_customers (id, name, email, phone) values (77, 'Pat Doe', 'Pat@x.test', '+17155550199'), (78, 'Lee Roe', 'lee@x.test', null);
@@ -204,7 +214,7 @@ try {
   const long = new Date(Date.now() - 9e7).toISOString();
   await hook('app/uninstalled', M, {}, { at: long }); ok(conn(A).access_token, 'a late "removed" message from before the link changes nothing');
   await hook('app/uninstalled', M, {}); ok(!conn(A).access_token && conn(A).shop === M && (await shop(M, { action: 'stock', q: 'xx' })).j.error === 'not-linked', 'app removed: access gone at once, buttons stop');
-  r = await shop(M, { action: 'hub-status' }); ok(!r.j.linked && r.j.again === "Maple's Books", 'installed again: it remembers the store');
+  r = await shop(M, { action: 'hub-status' }); ok(!r.j.linked && r.j.again === "Maple's Books", 'installed again: it remembers the store'); r = await bill('maple-42', BK); ok(r.j.linked === false && r.j.shop === M && r.j.shop_id === idOf(M), 'removed, but paid days can run on: billing still sees which shop it was');
   r = await shop(M, { action: 'hub-link', yes: true }); ok(r.j.linked && conn(A).access_token, 'one tap, no new code');
   await hook('shop/redact', M, { shop_domain: M }); ok(count(A, 'shopify_customers') === 1 && conn(A).access_token, 'the 48-hour delete doesn\'t wipe a shop that came back');
   await shop(M, { action: 'save', req: { title: 'Emma', name: 'Kim', contact: 'kim@x.test' } });

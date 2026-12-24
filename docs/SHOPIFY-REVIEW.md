@@ -31,7 +31,7 @@ An open listing needs automatic store setup first: a stranger who installs has n
 | Newest App Bridge, loaded before other scripts (2.2.3); GraphQL only (2.2.4) | Done. |
 | Three privacy messages: 200s, 401 for a bad signature, done within 30 days | Done. Deletions run at once; data requests show the owner a 30-day date. |
 | Page header that limits who can frame the page | **Not done**, needs the host. |
-| All charges through Shopify (1.2.1); change plan without asking us (1.2.3) | **Partly.** The buttons follow the Shopify plan when `POS_BILLING=on`. The page still needs a *Change plan* button, once the plans exist. |
+| All charges through Shopify (1.2.1); change plan without asking us (1.2.3) | **Partly.** The hub can tell our billing which shop to look up (off for now). The page still needs a *Change plan* button, once the plans exist. |
 | No link to another register system (1.1.8) | Keep it that way: the public app and its listing must not offer Square or our own register mode. |
 | Only the permissions used (3.2) | Done, below. |
 | Outside servers declared (`network_access`) | Required for apps that touch the online store. Ours doesn't, so it isn't in the settings file. |

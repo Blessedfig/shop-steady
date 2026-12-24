@@ -3,16 +3,15 @@
 //
 //   node tools/shopify-hub.mjs --setup --hub <project id> --client-id <Shopify Client ID> --site https://<our host>/app/
 //        prepares the hub's own (empty) Supabase project and fills the addresses into the three public-app files
-//   node tools/shopify-hub.mjs --store maple-42 [--billing]
+//   node tools/shopify-hub.mjs --store maple-42
 //        lets a store use the app: gives the store and the hub a key only they share. Again = a new key.
-//        --billing: Shopify charges this store, so the buttons follow its Shopify plan
 //   node tools/shopify-hub.mjs --status            which shops are linked, and messages still waiting for a store
 // The first two only say what they would do until you add --apply.
 // Needs SUPABASE_ACCESS_TOKEN, and for --setup HUB_SHOPIFY_CLIENT_SECRET, in the environment. Never on the command line.
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { execFileSync } from 'node:child_process';
 import { ROOT, REF, HOME_REF, sql, quote, stores, api } from './lib/stores.mjs';
 
-const args = {}, argv = process.argv.slice(2), FLAGS = ['setup', 'status', 'apply', 'billing'], VALUES = ['hub', 'client-id', 'site', 'store'];
+const args = {}, argv = process.argv.slice(2), FLAGS = ['setup', 'status', 'apply'], VALUES = ['hub', 'client-id', 'site', 'store'];
 function stop(m){ console.error(m); process.exit(1); }
 for (let i = 0; i < argv.length; i++){ const k = argv[i].replace(/^--/, '');
   if (FLAGS.includes(k)) args[k] = true; else if (VALUES.includes(k) && argv[i + 1] && !argv[i + 1].startsWith('--')) args[k] = argv[++i]; else stop('Unknown or empty option: ' + argv[i]); }
@@ -55,13 +54,12 @@ try {
   }
   if (args.store){
     const st = stores().find(s => s.code === args.store); if (!st) stop('No store "' + args.store + '" in app/stores/. Make it with tools/new-store.mjs first.');
-    console.log(`Store "${st.code}" (${st.ref}) and hub ${hub}: a new shared key${args.billing ? ', plans billed by Shopify' : ''}`);
-    if (args.billing) console.log(`  Shopify will charge this store, so our own billing must not: also set billed_by to "shopify" for "${st.code}" in the billing function, or it is charged twice.\n  Settle first what the Shopify plans include: our billing opens the whole app to a store marked "shopify".`);
+    console.log(`Store "${st.code}" (${st.ref}) and hub ${hub}: a new shared key`);
     if (!args.apply){ console.log('\nNothing was changed. Add --apply to do it.'); process.exit(0); } need();
     const [has] = await sb.query(st.ref, `select to_regclass('public.privacy_requests') is not null as ok`); if (!has.ok) throw new Error('the store\'s database needs updating first: node tools/update-stores.mjs --apply --code ' + st.code);
     const [n] = await sb.query(st.ref, 'select store_name from public.rewards_program where id = 1'), key = crypto.randomBytes(32).toString('hex');
     await sb.query(hub, `insert into public.hub_stores (ref, code, name, key) values (${quote(st.ref)}, ${quote(st.code)}, ${quote(String(n.store_name).slice(0, 60))}, ${quote(key)}) on conflict (ref) do update set code = excluded.code, name = excluded.name, key = excluded.key, stopped = false`);
-    await sb.post(st.ref, '/secrets', [{name:'HUB_URL', value:HUB}, {name:'HUB_KEY', value:key}, {name:'STORE_REF', value:st.ref}, ...(args.billing ? [{name:'POS_BILLING', value:'on'}] : [])]);
+    await sb.post(st.ref, '/secrets', [{name:'HUB_URL', value:HUB}, {name:'HUB_KEY', value:key}, {name:'STORE_REF', value:st.ref}]);
     console.log('Done. The owner gets a connect code in Stock > Shopify.');
   }
 } catch(e){ stop('Stopped: ' + e.message + '\nThe home store was not touched. It is safe to run this again.'); }

@@ -30,8 +30,10 @@ create table if not exists public.hub_shops (
   shop           text primary key check (shop ~ '^[a-z0-9][a-z0-9-]*\.myshopify\.com$'),
   ref            text not null unique references public.hub_stores(ref) on delete cascade,
   linked_at      timestamptz not null default now(),
-  uninstalled_at timestamptz
+  uninstalled_at timestamptz,
+  shop_id        text  -- Shopify's own id for the shop, read by the hub; our billing looks up the shop's plan with it
 );
+alter table public.hub_shops add column if not exists shop_id text;
 create table if not exists public.hub_tries (
   id   bigint generated always as identity primary key,
   shop text not null,

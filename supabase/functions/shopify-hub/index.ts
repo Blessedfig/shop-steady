@@ -12,8 +12,9 @@
 //   POST /shopify-hub/webhooks   Shopify's own messages: app removed, and the three privacy requests every public app
 //                                must answer. Signed by Shopify; a bad signature gets 401.
 //   POST /shopify-hub/store      from a store's own functions, with that store's key: a connect code, or an access renewal
+//   POST /shopify-hub/billing    from our own billing (its key: HUB_BILLING_KEY): {code} -> which shop that store linked
 //   POST /shopify-hub/tick       the timer: hand over messages a store could not take earlier
-// Secrets: HUB_SHOPIFY_CLIENT_ID, HUB_SHOPIFY_CLIENT_SECRET. "Verify JWT" must be OFF; every path checks its own caller.
+// Secrets: HUB_SHOPIFY_CLIENT_ID, HUB_SHOPIFY_CLIENT_SECRET, and HUB_BILLING_KEY once Shopify charges stores. "Verify JWT" must be OFF; every path checks its own caller.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -125,6 +126,19 @@ Deno.serve(async (req) => {
     return json({ waiting: (wait ?? []).length, done: n });
   }
 
+  // ---------- our own billing ----------
+  // The shop's id comes from Shopify through the hub, never from a store, so no store can claim another shop's plan.
+  if (path === "/billing") {
+    const key = Deno.env.get("HUB_BILLING_KEY") ?? "";
+    if (key.length < 32) return json({ error: "not-configured" }, 503);
+    if (!sameText(req.headers.get("x-billing-key") ?? "", key)) return json({ error: "bad-key" }, 401);
+    const { data: st, error } = await db.from("hub_stores").select("*").eq("code", String(body.code ?? "")).maybeSingle();
+    const got = st ? await db.from("hub_shops").select("*").eq("ref", st.ref).maybeSingle() : { data: null, error: null };
+    if (error || got.error) return json({ error: "try-again" }, 500);
+    if (!got.data) return json({ linked: false });
+    return json({ linked: !st.stopped && !got.data.uninstalled_at, shop: got.data.shop, shop_id: got.data.shop_id ?? null });
+  }
+
   // ---------- a store's own functions ----------
   if (path === "/store") {
     const st = await storeRow(String(req.headers.get("x-store") ?? ""));
@@ -151,6 +165,13 @@ Deno.serve(async (req) => {
   if (!who) return json({ error: "signin" }, 401);
   const row = await shopRow(who.shop), st = row ? await storeRow(row.ref) : null, on = !!st && !st.stopped && !row.uninstalled_at;
 
+  const keepId = async (access: string) => { // only billing needs it, so a miss doesn't stop anything; the page asks again next time
+    try {
+      const r = await fetch(`https://${who.shop}/admin/api/2026-10/graphql.json`, { method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": access }, body: JSON.stringify({ query: "{ shop { id } }" }), signal: AbortSignal.timeout(8000) });
+      const id = String((await r.json())?.data?.shop?.id ?? "");
+      if (/^gid:\/\/shopify\/Shop\/\d+$/.test(id)) await db.from("hub_shops").update({ shop_id: id }).eq("shop", who.shop);
+    } catch { /* next time */ }
+  };
   // Swap this person's session for the store's own lasting access and hand it to that store. The hub keeps no copy.
   const deliver = async (store: Row, force: boolean) => {
     const wrong = (e: string) => e === "other-shop" ? "store-taken" : e === "busy" ? "busy" : "store-down";
@@ -162,13 +183,14 @@ Deno.serve(async (req) => {
       requested_token_type: "urn:shopify:params:oauth:token-type:offline-access-token", expiring: "1" });
     if (t.error) { await tell(store, { do: "release", shop: who.shop }); return "token-failed"; }
     const r = await tell(store, { do: "connect", shop: who.shop, token: t });
+    if (r.ok) await keepId(t.access_token);
     return r.ok ? "" : wrong(r.error);
   };
 
   if (body.action === "hub-status") return json({ linked: on, store: on ? st.name : "", code: on ? st.code : "", again: !on && st && !st.stopped ? st.name : "" });
   if (body.action === "hub-renew") {
     if (!on) return json({ error: "not-linked" }, 409);
-    const e = await deliver(st, body.force === true);
+    const e = await deliver(st, body.force === true || !row.shop_id);
     return e ? json({ error: e }, 502) : json({ ok: true });
   }
   if (body.action === "hub-link") {
