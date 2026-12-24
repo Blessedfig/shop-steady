@@ -42,7 +42,7 @@
       const rule = (R.RULES.find(x => x[0] === s[4]) || [])[2] || '', top = words(s[2] + ' ' + (SYN[s[0]] || '')), body = words(rule);
       const tops = qs.filter(w => starts(top, w)).length, sc = tops * 2 + qs.filter(w => !starts(top, w) && starts(body, w)).length;
       const strong = qs.filter(w => !GENERIC.has(w) && starts(top, w)).length; // a specific word, not "left" or "number"
-      return {id:s[0], ic:s[1], t:s[2], kind:s[3], sc, tops, strong};
+      return {id:s[0], ic:s[1], t:s[2], kind:s[3], sc, tops, strong, n:qs.length}; // n: the question's words (june.js: a weak match)
     }).filter(x => x.sc >= (min || 1) && (!(min >= 2) || x.tops)).sort((a, b) => b.sc - a.sc); // strong = a title or everyday-word hit
   }
   A.findSituations = findSituations;
@@ -133,6 +133,7 @@
     const [id, ic, t, kind, key] = sit, a = AW(), lim = a.lim, box = h('div',{class:'card away',role:'status'}, h('h2',null, h('span',{'aria-hidden':'true'}, ic+' '), t));
     const hm = s => new Date(s).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
     const log = (o) => { const e = Object.assign({id:'w'+uid(), at:new Date().toISOString(), by:A.me(), sit:id, seen:false}, o); HB().awayLog.unshift(e); HB().awayLog.splice(200); A.save(); return e; };
+    log.topic = t; // wave 5 (zv289): "Ask the owner" under a note carries the topic over
     const ownerLc = () => owner() === 'The owner' ? 'the owner' : owner();
     const escal = awayNow() ? 'Ask '+inCharge()+' (call or text). If they can\'t be reached, tell the customer: "I\'ll have '+owner()+' get back to you by '+(a.until ? A.fmtDate(a.until) : 'the next business day')+'." Take their name and number below.'
       : 'Ask '+ownerLc()+' or '+inCharge()+' before you say yes.';
@@ -178,7 +179,7 @@
       const r = A.storeRules && A.storeRules().find(x => x.sid === key);
       // No store rule yet: the app's starter, marked so nobody takes it for the owner's word (round 11, council item C).
       box.append(r ? h('div',null, h('p',null, h('b',null,'The store rule: '), r.rule), r.you ? h('p',{class:'small'}, h('b',null,'Why: '), r.you) : null)
-        : h('div',null, h('p',{class:'small muted starter-mark'}, h('b',null,'Follow this. '), A.STARTER_SAY, S().tier === 'owner' ? h('span',null,' Owner: confirm or change it in ', h('a',{href:'#/rules'},'Store rules'), '.') : null), A.stepsEl((R.RULES.find(x => x[0] === key) || [])[2] || '')),
+        : h('div',null, h('p',{class:'small muted starter-mark'}, h('b',null,'Follow this. '), A.STARTER_SAY, A.RANK[S().tier] >= A.RANK.manager ? h('span',null,' ', h('a',{href:'#/rules/'+(key || id)},'Write the store\'s own rule ›')) : null), A.stepsEl((R.RULES.find(x => x[0] === key) || [])[2] || '')),
         h('p',{class:'small muted'}, awayNow() ? inCharge()+' is in charge today.' : ''));
       // Round 37 (zv182, council r78): the money topic had nothing for a cash sale after the count-out.
       if (key === 'drawer' && A.tillLateSteps) box.append(h('p',{class:'small latesale'}, h('b',null,'A cash sale after the drawer is counted out? '), A.tillLateSteps()+' ', h('a',{href:'#/till/late'},'Add it to tonight\'s count ›')));
@@ -267,13 +268,18 @@
     inp.addEventListener('input', () => { try { if (inp.value.trim()) localStorage.setItem(K, JSON.stringify({t:inp.value, at:Date.now()})); else localStorage.removeItem(K); } catch(e){} });
     return () => { try { localStorage.removeItem(K); } catch(e){} };
   }
+  // Wave 5 (zv289 #3): the save redrew the screen, so "Ask the owner ›" was gone before the tap ("reset to Save note").
+  // What was just written is kept here, so a redraw shows the same line, and the link opens I need the owner filled in.
+  const noted = {};
   function noteForm(log, label){
-    const t = h('input',{maxlength:'300',placeholder:label,'aria-label':label}), drop = keepDraft(t, 'note:'+label);
+    const t = h('input',{maxlength:'300',placeholder:label,'aria-label':label}), drop = keepDraft(t, 'note:'+label), nk = (log.topic || '')+'|'+label;
     // Round 28 (zv143, zv145): "Written ✓" didn't say whether the owner would see it, so they sent it twice.
-    return h('div',null, h('div',{class:'row'}, t, h('button',{class:'btn quiet sm',type:'button',onclick:e => { if (!t.value.trim()) return toast('Write a few words first'); log.last = t.value.trim(); log({note:log.last, ok:null}); t.value = ''; drop(); e.target.textContent = 'Written ✓';
-      // Council r55: short, and one button that carries the words over to I need the owner, so nothing is typed twice.
-      const b = e.currentTarget, said = log.last || ''; if (!b.parentNode.nextSibling) b.parentNode.after(h('p',{class:'small notewhere',role:'status'}, 'Written down. The owner sees it on their list. ',
-        h('button',{class:'linkbtn',type:'button',onclick:() => { try { localStorage.setItem('ss-needowner-draft:'+A.me(), JSON.stringify({q:said, urg:false, at:Date.now()})); } catch(x){} location.hash = '#/needowner'; }},'Need an answer? Ask the owner ›'))); }},'Save note')));
+    // Council r55: short, and one button that carries the words over to I need the owner, so nothing is typed twice.
+    const where = said => h('p',{class:'small notewhere',role:'status'}, 'Written down. The owner sees it on their list. ',
+      h('button',{class:'linkbtn',type:'button',onclick:() => { delete noted[nk]; A.needOwnerDraft((log.topic ? log.topic+': ' : '')+said); }},'Need an answer? Ask the owner ›'));
+    const n = noted[nk] && Date.now() - noted[nk].at < 2 * 36e5 ? noted[nk] : null;
+    return h('div',null, h('div',{class:'row'}, t, h('button',{class:'btn quiet sm',type:'button',onclick:e => { if (!t.value.trim()) return toast('Write a few words first'); log.last = t.value.trim(); noted[nk] = {said:log.last, at:Date.now()}; log({note:log.last, ok:null}); t.value = ''; drop(); e.target.textContent = 'Written ✓';
+      const b = e.currentTarget; if (!b.parentNode.nextSibling) b.parentNode.after(where(log.last)); }}, n ? 'Written ✓' : 'Save note')), n ? where(n.said) : null);
   }
 
   // ---------- owner: limits, away switch, before you go, while you were away ----------

@@ -188,7 +188,17 @@
     });
     v.append(f);
     const past = here().slice(0, 10);
-    if (past.length)
+    // Wave 5 (zv290): with no notes the section was missing, so "no note" looked the same as "can't find it"
+    if (!past.length)
+      v.append(
+        h(
+          'div',
+          { class: 'card' },
+          h('h2', null, 'Recent notes'),
+          h('p', { class: 'muted handnone' }, 'No notes yet.'),
+        ),
+      );
+    else
       v.append(
         h(
           'div',
@@ -214,6 +224,7 @@
       );
   }
   A.handoffCard = card;
+  A.handoffNotes = here; // wave 5: the ? box answers "did anyone leave me a note?" from the same list
   // Round 20 (council r31): Cash drawer's count-out passes the day's numbers on in one tap.
   A.handoffAdd = fields => {
     const n = { id: A.uid(), site: S().site, at: new Date().toISOString(), by: who(), seen: {} };

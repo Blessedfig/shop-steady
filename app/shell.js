@@ -255,9 +255,10 @@
   // Six daily buttons; the rest wait under "More" (critique Dec 6: 17 tiles was too many for the counter).
   // "Customer wants…" is one door for books to order, quick notes, sold-out items and customer comments.
   // Round 15 (council r11): Ring up a sale moved up from More (zv92, zv94 hunted for it with a customer waiting).
-  const SIMPLE = [['checklists','✅','Today\'s checklist'],['ringup','🧾','Ring up a sale'],['sell','🧾','Ring up a sale'],['cwant','🙋','Customer wants…'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
+  // Wave 5 (zv290, council r123 B13): the note for the next shift moved up from More, next to the checklist.
+  const SIMPLE = [['checklists','✅','Today\'s checklist'],['ringup','🧾','Ring up a sale'],['sell','🧾','Ring up a sale'],['handoff','🔁','Note for next shift'],['cwant','🙋','Customer wants…'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
                   ['till','💵','Cash drawer'],['schedule','📅','My schedule and pay'],['needowner','✋','I need the owner'],['away','🧭','Need a decision?']];
-  const SIMPLE_MORE = [['stack','📚','Price a stack'],['usedin','🏷️','Price used books'],['oneoff','🏺','Add a one-off item'],['socialhub','📣','Social media and website'],['posguide','🧭','Guide me in Shopify POS'],['turnover','🛏️','Turnover between guests'],['handoff','🔁','Note for next shift'],['teamvoice','💬','Ideas and gripes'],['ask','🙋','Ask a question'],['quests','⭐','Quests and bonuses'],
+  const SIMPLE_MORE = [['stack','📚','Price a stack'],['usedin','🏷️','Price used books'],['oneoff','🏺','Add a one-off item'],['socialhub','📣','Social media and website'],['posguide','🧭','Guide me in Shopify POS'],['turnover','🛏️','Turnover between guests'],['teamvoice','💬','Ideas and gripes'],['ask','🙋','Ask a question'],['quests','⭐','Quests and bonuses'],
                   ['training','🎓','Training'],['knowhow','🏪','How we do it here'],['skills','🪜','What I can do'],['handbook','📖','How this store runs'],['rules','⚖️','Store rules']];
   const simple = () => S.tier === 'staff';
   // Front desk tiles show what is waiting behind them ("2 on hold", "3 of 5 done"). A module adds one with
@@ -348,7 +349,7 @@
     v.append(h('div',{class:'bigtiles'}, tiles));
     if (A.brokeCard) v.append(A.brokeCard()); // wave 3 (zv274): something broke goes to the owner as a repair (shifts.js)
     const sl = !mc && A.sharedClockLine ? A.sharedClockLine() : null; if (sl) v.append(sl); // PINs on: the time fix stays one tap from Home
-    if (more.length) v.append(h('details',{class:'card later'}, h('summary',null, 'More: notes, training and your store\'s how-tos'), h('div',{class:'bigtiles'}, more)));
+    if (more.length) v.append(h('details',{class:'card later'}, h('summary',null, 'More: training and your store\'s how-tos'), h('div',{class:'bigtiles'}, more)));
     if (waiting.length) v.append(h('details',{class:'card later'}, h('summary',null, waiting.length+' more buttons open up as your first days go'),
       h('div',{class:'bigtiles'}, waiting), h('button',{class:'linkbtn small',type:'button',onclick:()=>window.SSRamp.showAll()},'Show them all now')));
     const hint = clock && !tablet && !mc && window.SSApp.clockHint ? window.SSApp.clockHint() : null;
