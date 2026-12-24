@@ -98,7 +98,7 @@ const done = () => {
   ok((await page.locator('main a[href="#/sales"]').count()) > 0, '"Can I pay my bills?" links to typing sales');
   await go('#/money');
   t = await txt();
-  ok(/This month/.test(t) && /No sales in yet this month/.test(t), 'Money home: "This month" card says no sales yet');
+  ok(/This month/.test(t) && /No sales (typed )?in yet this month/.test(t), 'Money home: "This month" card says no sales yet');
   ok((await page.locator('main .thismonth a[href="#/sales"]').count()) === 1, 'the card links to add today\'s sales');
 
   // ---------- 2. Today's sales ----------

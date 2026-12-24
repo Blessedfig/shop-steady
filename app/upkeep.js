@@ -182,6 +182,10 @@
   // list (so the count holds), and the end reads "All N marked ✓". Done redraws the list in place (no page redraw).
   const doneText = (x, t) => { const d = ((x || {}).done || {})[t.id];
     return d && d.d === today() ? 'done by ' + who(d.by) + (d.at ? ' at ' + A.fmtTime(d.at) : '') : ''; };
+  // numbered lines, not a list inside the list (the closing list counts its rows)
+  const howBox = t => { const ol = h('div', {class:'small up-howsteps', hidden:true}, t.how.map((x, i) => h('p', null, (i + 1) + '. ' + x)));
+    return h('div', {class:'up-how'}, h('button', {type:'button', class:'linkbtn small', 'aria-expanded':'false', 'aria-label':'How to do it: ' + t.t,
+      onclick:e => { ol.hidden = !ol.hidden; e.currentTarget.setAttribute('aria-expanded', String(!ol.hidden)); }}, 'How to do it'), ol); };
   A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep')) return null; const all = dueList();
     const n = isMgr() ? all.length : all.filter(o => mineTo(o.t)).length;
     const doneOthers = part === 'close' && !isMgr() ? tasks().filter(t => !mineTo(t) && doneText(peek(), t) && !all.some(o => o.t.id === t.id)).map(t => ({t})) : [];
@@ -210,7 +214,9 @@
         : h('p', {class:'small muted'}, 'The shift lead or owner does these. Ask the owner if you are not sure they are yours.'),
       h('ul', {class:'up-others'}, others.map(o => { const mk = marked(o);
         if (mk) return h('li', {class:'up-marked'}, '✓ ', h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + mk));
+        // council r123 B17: the closer sees how to do it, what to see and hear, and what to do if it fails
         return h('li', null, h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + (WHO[o.t.who] || '')),
+          act && o.t.how ? howBox(o.t) : null,
           act ? h('div', {class:'row'}, o.t.who !== 'pro' ? h('button', {type:'button', class:'btn sm', 'aria-label':'Done: ' + o.t.t, onclick:() => { markDone(o.t); draw(); }}, 'Done') : null,
             h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Left for the owner: ' + o.t.t, onclick:() => { markLeft(o.t); draw(); }}, 'Left for the owner')) : null); }))); };
     box.refresh = () => { head.textContent = sum(); }; // shifts.js calls it when a closing step is ticked

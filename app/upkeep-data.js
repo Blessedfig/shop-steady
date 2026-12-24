@@ -285,7 +285,8 @@ window.SSUpkeepData = (function(){
     {id:'chemshelf', area:'clean', t:'Look over the cleaning shelf: labels on, lids tight, nothing mixed', every:90, who:'lead', guide:'chemicals', src:['cdcbleach']},
 
     {id:'smoke', area:'safety', t:'Test the smoke and CO alarms', every:30, who:'lead', src:['usfa'],
-      how:['Press and hold each alarm\'s test button until it sounds.', 'One that stays quiet: new battery, test again, and tell the owner if it still won\'t.']},
+      how:['Press and hold the test button on each alarm for a few seconds.', 'Look and listen: the light flashes and it beeps loudly. Can\'t hear it? Watch for the flashing light, or ask someone to listen.',
+        'No beep or no light: put in a new battery and test again.', 'Still nothing: tap Left for the owner, and say which alarm in the Note for the next shift. Don\'t take it down.']},
     {id:'smokebatt', area:'safety', t:'New alarm batteries, and check each alarm\'s date', every:365, who:'lead', src:['usfa'],
       how:['Replace the batteries (or the backup battery in wired alarms).', 'Read the date on the back. Ten years old or more: replace the whole alarm.', 'Sealed 10-year alarms: follow the maker\'s directions.']},
     {id:'extmonth', area:'safety', t:'Look over the fire extinguishers', every:30, who:'lead', src:['oshafire'],
