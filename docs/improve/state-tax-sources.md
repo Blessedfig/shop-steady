@@ -1,0 +1,62 @@
+# State sales tax base rates and tax-department links: sources
+
+Checked on 2026-12-24 against each state's own tax/revenue site. These are the `BASE` and `DOR` tables in `app/facts.js`.
+`BASE` is the statewide general rate on retail sales of goods (0 = no statewide sales tax). Local taxes often add to it.
+Pages were read with an automated fetcher. Some show a cached copy from an earlier date in 2026.
+
+| State | rate | official source URL | DOR link | status |
+|---|---|---|---|---|
+| AL | 4 | https://www.revenue.alabama.gov/sales-use/state-sales-use-tax-rates/ ("General: 4%") | https://www.revenue.alabama.gov | confirmed; DOR link added |
+| AK | 0 | https://www.commerce.alaska.gov/web/dcra/OfficeoftheStateAssessor/AlaskaSalesTaxInformation.aspx ("The State of Alaska does NOT levy a sales tax. Several local municipalities ... do") | — | rate confirmed (state assessor page, Dept. of Commerce). No DOR link: tax.alaska.gov blocks automated reading (robots), so the page could not be opened |
+| AZ | 5.6 | https://azdor.gov/sites/default/files/document/TPT_RATETABLE_07012026.pdf ("state's transaction privilege tax rate of 5.6%", tables effective July 1, 2026) | https://azdor.gov | confirmed (TPT, charged on the seller; county and city add to it) |
+| AR | 6.5 | https://www.dfa.arkansas.gov/office/taxes/excise-tax-administration/sales-use-tax/sales-use-tax-rates/state-sales-use-tax-rates/ (6.500%) | https://www.dfa.arkansas.gov | confirmed; DOR link added |
+| CA | 7.25 | https://cdtfa.ca.gov/taxes-and-fees/sut-rates-description.htm ("Total Statewide Base Sales and Use Tax Rate" 7.25%) | https://www.cdtfa.ca.gov | confirmed |
+| CO | 2.9 | https://tax.colorado.gov/sites/default/files/documents/Sales_Tax_Guide_May_2026.pdf ("imposed at a rate of 2.9%") | https://tax.colorado.gov | confirmed |
+| CT | 6.35 | https://portal.ct.gov/drs/sales-tax/tax-information ("general sales and use tax rate is 6.35%") | https://portal.ct.gov/drs | confirmed; DOR link added |
+| DE | 0 | https://revenue.delaware.gov/business-tax-forms/doing-business-in-delaware/step-4-gross-receipts-taxes/ ("does not impose a state or local sales tax"; gross receipts tax on the seller instead) | https://revenue.delaware.gov | confirmed; DOR link added |
+| DC | 6 | https://otr.cfo.dc.gov/release/notice-oct-1-2026-tax-changes ("will remain 6.0% through Sept. 30, 2027"; 7.0% from Oct. 1, 2027). Also the 2027 FR-800SE instructions | https://otr.cfo.dc.gov | confirmed; DOR link added. **Re-check before Oct 1, 2027** |
+| FL | 6 | https://floridarevenue.com/taxes/taxesfees/Pages/sales_tax.aspx ("general state sales tax rate is 6%") | https://floridarevenue.com | confirmed |
+| GA | 4 | https://dor.georgia.gov/taxes/business-taxes/sales-use-tax/tax-rates ("statewide rate of 4%") | https://dor.georgia.gov | confirmed |
+| HI | — | https://tax.hawaii.gov/geninfo/countysurcharge/ | https://tax.hawaii.gov | left out of BASE: General Excise Tax is on the business, not a sales tax, and all four counties add a 0.5% surcharge, so the 4% state rate is never the total anywhere. DOR link added |
+| ID | 6 | https://tax.idaho.gov/taxes/sales-use/online-guide/ ("Idaho's sales tax rate is 6%") | https://tax.idaho.gov | confirmed; DOR link added |
+| IL | 6.25 | https://tax.illinois.gov/research/taxinformation/sales/rot/pio-101.html ("rate for general merchandise is 6.25%") | https://tax.illinois.gov | confirmed |
+| IN | 7 | https://www.in.gov/dor/i-am-a/business-corp/sales-tax/ ("a seven percent sales tax") | https://www.in.gov/dor/ | confirmed |
+| IA | 6 | https://revenue.iowa.gov/taxes/tax-guidance/general/iowa-taxfee-descriptions-and-rates ("Tax Rate: 6%") | https://revenue.iowa.gov | confirmed; **DOR link moved**: tax.iowa.gov now redirects (302) to revenue.iowa.gov |
+| KS | 6.5 | https://www.ksrevenue.gov/bustaxtypessales.html ("6.5 percent ... state retailers' sales tax") | https://www.ksrevenue.gov | confirmed; DOR link added |
+| KY | 6 | https://revenue.ky.gov/Business/Sales-Use-Tax/pages/default.aspx ("rate of 6 percent"; no local sales taxes) | https://revenue.ky.gov | confirmed |
+| LA | 5 | https://revenue.louisiana.gov/tax-education-and-faqs/faqs/sales-tax-reform/what-is-the-state-sales-tax-rate/ (5% from Jan 1, 2025, "Until 12/31/2029"; was 4.45%) | https://revenue.louisiana.gov | **added** to BASE (one clear state rate); DOR link added. Re-check before 2030 |
+| ME | 5.5 | https://www.maine.gov/revenue/taxes/sales-use-service-provider-tax/rates-due-dates ("General Sales 5.5%") | https://www.maine.gov/revenue | confirmed; DOR link added |
+| MD | — | https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/legal-publications/tips/business/bustip8.pdf ("rate is 6% on taxable sales", but revised Feb 1, 2022) | https://www.marylandcomptroller.gov | not in BASE before, and still left out: the only official page that could be read is from 2022, and the current sales-tax page loads by script and could not be read. DOR link added (marylandtaxes.gov now redirects to marylandcomptroller.gov) |
+| MA | 6.25 | https://www.mass.gov/guides/sales-and-use-tax ("Massachusetts sales tax is 6.25%") | https://www.mass.gov/orgs/massachusetts-department-of-revenue | confirmed; DOR link added |
+| MI | 6 | https://www.michigan.gov/taxes/business-taxes/sales-use-tax ("a 6% sales tax") | https://www.michigan.gov/taxes | confirmed (Department of Treasury) |
+| MN | 6.875 | https://www.revenue.state.mn.us/guide/taxes-and-rates ("state general tax rate (6.875%)") | https://www.revenue.state.mn.us | confirmed |
+| MS | 7 | https://www.dor.ms.gov/business/sales-use-tax/sales-tax-rates ("7% of the gross proceeds") | https://www.dor.ms.gov | confirmed; DOR link added |
+| MO | 4.225 | https://dor.mo.gov/taxation/business/tax-types/sales-use/ ("The state sales tax rate is 4.225%") | https://dor.mo.gov | confirmed |
+| MT | 0 | https://revenue.mt.gov/taxes/general-sales-tax ("Montana does not have a general-use sales tax") | https://revenue.mt.gov | confirmed; DOR link added. (mtrevenue.gov lists a "Local Resort Tax" type, but the page gave no detail) |
+| NE | 5.5 | https://revenue.nebraska.gov/businesses/nebraska-sales-and-use-tax ("5.5% (.055)") | https://revenue.nebraska.gov | confirmed; DOR link added |
+| NV | 6.85 | https://tax.nv.gov/tax-types/sales-tax-use-tax/ ("The base State Sales Tax rate in Nevada is 6.85%") | https://tax.nv.gov | confirmed; DOR link added (6.85% is the statewide minimum and includes required local parts) |
+| NH | 0 | https://www.revenue.nh.gov/resource-center/frequently-asked-questions/general-information ("no general sales tax on goods") | https://www.revenue.nh.gov | confirmed; DOR link added |
+| NJ | 6.625 | https://www.nj.gov/treasury/taxation/salestax.shtml (6.625% from Jan 1, 2018; page updated Apr 2025, no later change) | https://www.nj.gov/treasury/taxation/ | confirmed; DOR link added |
+| NM | — | https://www.tax.newmexico.gov/businesses/gross-receipts-overview/ (rate "varies throughout the state"; GRT is on the business) | https://www.tax.newmexico.gov | left out of BASE: no single statewide rate on the official page. DOR link added |
+| NY | 4 | https://www.tax.ny.gov/bus/st/rates.htm ("state rate (currently 4%)") | https://www.tax.ny.gov | confirmed |
+| NC | 4.75 | https://www.ncdor.gov/taxes-forms/sales-and-use-tax/sales-and-use-tax-rates/historical-total-general-state-local-and-transit-sales-and-use-tax-rates (4.75%, "7/1/2011 – Current") | https://www.ncdor.gov | confirmed |
+| ND | 5 | https://www.tax.nd.gov/sales-and-use-tax ("5% for most retail sales") | https://www.tax.nd.gov | confirmed; DOR link added |
+| OH | 5.75 | https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/tax_analysis/tax_data_series/sales_and_use/Salestaxmap.pdf (Ohio Department of Taxation map, rates as of Oct 1, 2026: "The current state rate is 5.75%") | https://tax.ohio.gov | rate confirmed. tax.ohio.gov refused the automated fetcher. The address is the department's own, printed on that publication as "Tax.Ohio.gov", so the link is kept |
+| OK | 4.5 | https://oklahoma.gov/tax/businesses/sales-use-tax.html ("levied at 4.5%") | https://oklahoma.gov/tax.html | confirmed; DOR link added |
+| OR | 0 | https://www.oregon.gov/dor/programs/businesses/pages/sales-tax.aspx ("doesn't have a general sales or use/transaction tax") | https://www.oregon.gov/dor | confirmed; DOR link added |
+| PA | 6 | https://www.pa.gov/agencies/revenue/resources/tax-types-and-information/sales-use-and-hotel-occupancy-tax ("rate is 6 percent"; +1% Allegheny, +2% Philadelphia) | https://www.pa.gov/agencies/revenue | confirmed; **DOR link moved**: www.revenue.pa.gov now redirects (302) to pa.gov/agencies/revenue |
+| RI | 7 | https://tax.ri.gov/tax-sections/sales-excise-taxes/sales-use-tax ("rate of 7%") | https://tax.ri.gov | confirmed; DOR link added |
+| SC | 6 | https://dor.sc.gov/sales-use-tax-index/sales-tax ("statewide Sales & Use Tax rate is 6%") | https://dor.sc.gov | confirmed; DOR link added |
+| SD | 4.2 | https://dor.sd.gov/businesses/taxes/sales-use-tax/ ("The state sales and use tax rate is 4.2%") | https://dor.sd.gov | **added** to BASE (one clear state rate); DOR link added. The page read did not mention an end date for 4.2%, so re-check in mid-2027 |
+| TN | 7 | https://www.tn.gov/revenue/taxes/sales-and-use-tax/due-dates-and-tax-rates.html ("general sale tax rate ... is 7%") | https://www.tn.gov/revenue | confirmed |
+| TX | 6.25 | https://comptroller.texas.gov/taxes/sales/ ("6.25 percent state sales and use tax") | https://comptroller.texas.gov | confirmed |
+| UT | — | https://files.tax.utah.gov/tax/salestax/rate/26q4combined.pdf (state part 4.85%, but the lowest combined rate is 6.35% and no single statewide rate is given) | https://tax.utah.gov | left out of BASE: the state part alone is never the rate charged. DOR link added |
+| VT | 6 | https://tax.vermont.gov/business/sales-and-use-tax ("The sales tax rate is 6%") | https://tax.vermont.gov | confirmed; DOR link added |
+| VA | — | https://www.tax.virginia.gov/retail-sales-and-use-tax (5.3% "everywhere else", 6% / 6.3% / 7% in named regions) | https://www.tax.virginia.gov | left out of BASE: regional rates, not one statewide rate. DOR link confirmed |
+| WA | 6.5 | https://dor.wa.gov/taxes-rates/retail-sales-tax ("The state tax rate is 6.5%") | https://dor.wa.gov | confirmed |
+| WV | 6 | https://tax.wv.gov/Documents/TSD/tsd369.pdf (rev. Aug 2024: "a 6% tax"). Also the Jan 2025 tax expenditure study | https://tax.wv.gov | confirmed; DOR link added |
+| WI | 5 | https://revenue.wi.gov/Pages/FAQS/pcs-county.aspx ("State sales and use tax (5%)") | https://www.revenue.wi.gov | confirmed |
+| WY | 4 | https://excise-tax-div.wyo.gov/general-administrative/excise-tax-faqs ("mandatory statewide 4% rate") | https://revenue.wyo.gov | confirmed; DOR link added (its Excise Tax Division runs sales tax) |
+
+Totals: 46 entries in BASE (45 states + DC), all confirmed on official sites. No value changed. LA and SD were added. HI, NM, UT, VA and MD are still left out.
+DOR has 50 links (every state but AK, plus DC). Two existing links moved (IA, PA), 29 were added and none were removed.

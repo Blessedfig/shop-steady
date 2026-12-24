@@ -212,16 +212,24 @@
   };
   // A starting point for a store with no rate: the state's own base rate, for the owner to confirm (never used by
   // itself). Only rates we are sure of; local tax often adds to it. 0 = no state sales tax.
+  // Checked against each state's own tax site on 2026-12-24; see docs/improve/state-tax-sources.md
   const BASE = {AL:4, AK:0, AZ:5.6, AR:6.5, CA:7.25, CO:2.9, CT:6.35, DE:0, DC:6, FL:6, GA:4, ID:6, IL:6.25, IN:7, IA:6, KS:6.5,
-    KY:6, ME:5.5, MA:6.25, MI:6, MN:6.875, MS:7, MO:4.225, MT:0, NE:5.5, NV:6.85, NH:0, NJ:6.625, NY:4, NC:4.75, ND:5, OH:5.75,
-    OK:4.5, OR:0, PA:6, RI:7, SC:6, TN:7, TX:6.25, VT:6, WA:6.5, WV:6, WI:5, WY:4};
-  // Each state's tax department, for due dates and rates (only ones we know).
-  const DOR = {AZ:'https://azdor.gov', CA:'https://www.cdtfa.ca.gov', CO:'https://tax.colorado.gov', FL:'https://floridarevenue.com',
-    GA:'https://dor.georgia.gov', IL:'https://tax.illinois.gov', IN:'https://www.in.gov/dor/', IA:'https://tax.iowa.gov',
-    KY:'https://revenue.ky.gov', MI:'https://www.michigan.gov/taxes', MN:'https://www.revenue.state.mn.us', MO:'https://dor.mo.gov',
-    NY:'https://www.tax.ny.gov', NC:'https://www.ncdor.gov', OH:'https://tax.ohio.gov', PA:'https://www.revenue.pa.gov',
-    TN:'https://www.tn.gov/revenue', TX:'https://comptroller.texas.gov', VA:'https://www.tax.virginia.gov', WA:'https://dor.wa.gov',
-    WI:'https://www.revenue.wi.gov'};
+    KY:6, LA:5, ME:5.5, MA:6.25, MI:6, MN:6.875, MS:7, MO:4.225, MT:0, NE:5.5, NV:6.85, NH:0, NJ:6.625, NY:4, NC:4.75, ND:5, OH:5.75,
+    OK:4.5, OR:0, PA:6, RI:7, SC:6, SD:4.2, TN:7, TX:6.25, VT:6, WA:6.5, WV:6, WI:5, WY:4};
+  // Each state's tax department, for due dates and rates (only ones confirmed on the department's own site).
+  const DOR = {AL:'https://www.revenue.alabama.gov', AZ:'https://azdor.gov', AR:'https://www.dfa.arkansas.gov',
+    CA:'https://www.cdtfa.ca.gov', CO:'https://tax.colorado.gov', CT:'https://portal.ct.gov/drs', DE:'https://revenue.delaware.gov',
+    DC:'https://otr.cfo.dc.gov', FL:'https://floridarevenue.com', GA:'https://dor.georgia.gov', HI:'https://tax.hawaii.gov',
+    ID:'https://tax.idaho.gov', IL:'https://tax.illinois.gov', IN:'https://www.in.gov/dor/', IA:'https://revenue.iowa.gov',
+    KS:'https://www.ksrevenue.gov', KY:'https://revenue.ky.gov', LA:'https://revenue.louisiana.gov', ME:'https://www.maine.gov/revenue',
+    MA:'https://www.mass.gov/orgs/massachusetts-department-of-revenue', MD:'https://www.marylandcomptroller.gov', MI:'https://www.michigan.gov/taxes',
+    MN:'https://www.revenue.state.mn.us', MS:'https://www.dor.ms.gov', MO:'https://dor.mo.gov', MT:'https://revenue.mt.gov',
+    NE:'https://revenue.nebraska.gov', NV:'https://tax.nv.gov', NH:'https://www.revenue.nh.gov', NJ:'https://www.nj.gov/treasury/taxation/',
+    NM:'https://www.tax.newmexico.gov', NY:'https://www.tax.ny.gov', NC:'https://www.ncdor.gov', ND:'https://www.tax.nd.gov',
+    OH:'https://tax.ohio.gov', OK:'https://oklahoma.gov/tax.html', OR:'https://www.oregon.gov/dor', PA:'https://www.pa.gov/agencies/revenue',
+    RI:'https://tax.ri.gov', SC:'https://dor.sc.gov', SD:'https://dor.sd.gov', TN:'https://www.tn.gov/revenue',
+    TX:'https://comptroller.texas.gov', UT:'https://tax.utah.gov', VT:'https://tax.vermont.gov', VA:'https://www.tax.virginia.gov',
+    WA:'https://dor.wa.gov', WV:'https://tax.wv.gov', WI:'https://www.revenue.wi.gov', WY:'https://revenue.wyo.gov'};
   A.stateTaxHelp = code => { code = String(code || '').toUpperCase();
     return {base:BASE[code] != null ? BASE[code] : null, site:DOR[code] || null, label:US[code] || ''}; };
   // The suggestion line, for a store with no saved rate. use(rate) runs only when the owner taps the button.

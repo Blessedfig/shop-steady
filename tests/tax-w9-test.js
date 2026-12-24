@@ -101,7 +101,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.locator('.taxsuggest button').click();
   ok(await tin.inputValue() === '6.875' && (await rates()).one === null, 'the suggestion fills the box; saved only with Set it up');
   // Texas, no rate: suggestion; a state not in the table: none
-  await page.evaluate(() => SSApp.facts.set('business.state', 'LA'));
+  await page.evaluate(() => SSApp.facts.set('business.state', 'HI'));
   ok(await page.evaluate(() => SSApp.taxSuggest(() => {})) === null, 'a state whose rate we are not sure of gets no suggestion');
 
   // ---------- 4. due date line ----------
@@ -113,7 +113,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'tax-w9-money.png') });
   await page.locator('.setaside a:has-text("Pick the day on Owner duties")').click(); await page.waitForTimeout(1500);
   ok(/#\/duties\/answers/.test(await page.evaluate(() => location.hash)) && /What day of the next month is your sales tax due\?/.test(await txt()), 'the Owner duties link opens Your answers with the due-day question');
-  await page.evaluate(() => SSApp.facts.set('business.state', 'AL'));
+  await page.evaluate(() => SSApp.facts.set('business.state', 'AK'));
   await go('#/money', 2800);
   ok(/Due date: your state's tax department sets it\./.test(await page.locator('.setaside').innerText()), 'a state with no known site: "your state\'s tax department sets it"');
 
