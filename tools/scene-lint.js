@@ -174,7 +174,7 @@ function lintScripts() {
 function loadRegion() {
   const ctx = { window: {}, document: { addEventListener() {} }, location: { search: '?region=neutral', hash: '' }, localStorage: { getItem() { return null; }, setItem() {} }, URLSearchParams };
   vm.createContext(ctx);
-  for (const f of ['basics-data.js', 'learn-data.js', 'region-data.js']) {
+  for (const f of ['basics-data.js', 'neighbors-data.js', 'learn-data.js', 'region-data.js']) {
     const p = path.join(ROOT, 'app', f); if (fs.existsSync(p)) try { vm.runInContext(fs.readFileSync(p, 'utf8'), ctx, { filename: f }); } catch (e) { add('region ' + f, 'WARN', 'load', 'could not load: ' + e.message); }
   }
   return ctx.window;

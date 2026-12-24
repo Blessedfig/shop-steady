@@ -54,6 +54,7 @@ mobile/ios/
 !app/learnkit.js
 !app/listorder.js
 !app/mailwatch.js
+!app/neighbors-data.js
 !app/notes.js
 !app/opportunities.js
 !app/opps-data.js

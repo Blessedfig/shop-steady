@@ -107,6 +107,14 @@ window.SSRegion = (function(){
             'Set an automatic weekly transfer, even a small one. Raise it after the mid-November to mid-December rush, so it is there in March.',
             {t:'Check "left over this month" every week.', href:'#/week'}]
         },
+        // Dec 24 2026: the small-town Midwest as the first worked example of "learn your own town". Region-wide findings
+        // only; the visit-and-favor custom is labeled as owners' accounts, because no study measured it.
+        neighbors:{
+          addP:{'Your region':['Small-town Midwest, as an example. A study of more than 1.5 million Americans put the north-central states in a group it called friendly and conventional (Rentfrow and others, 2013). That is an average, and it says nothing sure about the owner next door.',
+            'Even here the states differ. On the 50-state list of strict customs, where 1 is the strictest, Indiana came 15th, Minnesota 28th and Wisconsin 30th (Harrington and Gelfand, 2014).',
+            'Some small-town owners here describe a quiet back-and-forth of visits, small purchases and returned favors that nobody explains to a newcomer. We found no study that measured it, so check it in your own town.',
+            'Knowing people comes sooner than being trusted. Rural adults are likelier to know most of their neighbors than city adults (40% against 24%), but only about as likely as suburban ones to trust a neighbor with their keys (61% against 62%; Pew Research Center, 2018).']}
+        },
         property:{
           now:'Rent or a mortgage is usually your biggest fixed cost, and an old building adds repair bills on top. Most Fifth Avenue storefronts are brick from the 1890s to the 1910s, rebuilt after the fires. A roof, furnace or wall that old is a bill someone pays, and the lease or the deed decides who.'
         }
