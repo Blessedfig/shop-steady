@@ -1318,7 +1318,7 @@
       counter: [
         [
           'You already have an advance and the debits are too much.',
-          'Turn down any new advance. Ask for a reconciliation in writing, then call WWBIC or the SBDC about a cheaper term loan.',
+          'Turn down any new advance. Ask for a reconciliation in writing, then call the SBDC or your credit union about a cheaper term loan.',
         ],
         [
           'They put the yearly rate in writing, and it looks okay.',
@@ -1326,7 +1326,7 @@
         ],
         [
           'You turned it down, but a bill is still due this week.',
-          'Call whoever you owe today and ask for a later date. Then call the SBDC or WWBIC about a loan.',
+          'Call whoever you owe today and ask for a later date. Then call the free SBDC about what to do next.',
         ],
       ],
     },

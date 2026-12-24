@@ -11,9 +11,9 @@
       'It only drafts. Nothing reaches an order, Expenses or Shopify until a person taps OK, every step is logged, and an OK can be undone for 7 days. It never sends, orders, pays, refunds or changes tax settings.'],
     steps:['Open Waiting for your OK in the morning (it\'s first under Today, Start here).',
       'For each draft, read the Why line and the numbers.',
-      'Change any count or amount that\'s off, then tap OK. Or tap No to set it aside.',
+      'Change any count or amount that\'s off, then tap OK. Or tap No to drop it for good. Not sure? Leave it; it waits.',
       'A reorder OK puts the lines on that vendor\'s draft order. You still send the order yourself.',
-      'Changed your mind? Show the last 7 days and tap Undo.'],
+      'Changed your mind about an OK? Show the last 7 days and tap Undo. A No can\'t be undone.'],
     numbers:[['What Claude changes by itself', 'Nothing: it drafts, a person taps OK'], ['Arrivals and reorder drafts', 'Free (plain checks, no AI)'],
       ['Reading one receipt email', 'About a tenth of a cent (Claude Haiku)'], ['Monthly AI included in the plan', '$15 (the owner can set lower); at the limit each helper switches to by hand until the 1st']],
     roles:{lead:'Check in the boxes Claude says have likely arrived, and tell the special-order customers.', manager:'OK the reorder drafts and the expenses from receipt emails; fix the numbers that are off.',
@@ -35,7 +35,7 @@
   B.learnAt = Object.assign(B.learnAt || {}, {okay:['okay']});
   window.SSBackroomLearn = Object.assign(window.SSBackroomLearn || {}, {'lesson:okay': {
     exec:['Claude drafts overnight: boxes that have likely arrived, reorder lists, expenses from receipt emails.','Nothing happens until a person taps OK; change a number first if it\'s off.','Every step is logged and an OK can be undone for 7 days.','The plan includes a monthly amount of AI (the owner can set it lower); arrivals and reorders are free.'],
-    simple:[{t:'Open Waiting for your OK.'},{t:'Read the Why line.'},{t:'Fix a number if it\'s wrong.'},{t:'Tap OK or No.'},{t:'Changed your mind? Undo.'}]}});
+    simple:[{t:'Open Waiting for your OK.'},{t:'Read the Why line.'},{t:'Fix a number if it\'s wrong.'},{t:'Tap OK or No.'},{t:'Not sure? Leave it. A No is final.'},{t:'OK by mistake? Tap Undo within 7 days.'}]}});
 
   // the owner's one-time setup, with the other connection guides
   // Cold open. Reuses the drawn, QA-checked still sitcom-guide-helper (Sam ready to run, June at the screen), as
