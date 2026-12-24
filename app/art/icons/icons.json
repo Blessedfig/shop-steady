@@ -1,0 +1,132 @@
+{
+  "note": "Painted icons (critique Dec 6, Christian chose ~30 in the comic art style). Two sheets of 15, 5 columns x 3 rows, read left to right. tools/icon-prompt.js builds the prompt, tools/icon-cut.py cuts the sheet. Key = the app id the icon replaces. erase_left: share of the icon width cleared on the left after cutting (a neighbor's corner that slipped in).",
+  "sheets": {
+    "a": [
+      [
+        "home",
+        "a small shop awning with the morning sun rising behind it"
+      ],
+      [
+        "money",
+        "a green metal cash box, lid open, a few coins and folded bills"
+      ],
+      [
+        "people",
+        "two friendly shop workers shoulder to shoulder, head and shoulders only"
+      ],
+      [
+        "stock",
+        "a short stack of three colorful hardcover books"
+      ],
+      [
+        "grow",
+        "a green sprout with two leaves in a small clay pot"
+      ],
+      [
+        "learn",
+        "an open book with a small desk lamp shining on it"
+      ],
+      [
+        "settings",
+        "a wrench crossed over a screwdriver"
+      ],
+      [
+        "checklists",
+        "a clipboard with three tick marks and blank lines"
+      ],
+      [
+        "cwant",
+        "a raised hand next to a small blank speech bubble"
+      ],
+      [
+        "pickup",
+        "a paper shopping bag with a ribbon on its handle"
+      ],
+      [
+        "checkin",
+        "an open cardboard delivery box with books peeking out"
+      ],
+      [
+        "till",
+        "a cash drawer pulled open with bills in its slots"
+      ],
+      [
+        "schedule",
+        "a wall calendar with a blank grid and one circled square"
+      ],
+      [
+        "clock",
+        "a round wall clock with hands but no numbers"
+      ],
+      [
+        "jot",
+        "a small notepad with a pencil resting on it"
+      ]
+    ],
+    "b": [
+      [
+        "ask",
+        "a rounded blank chat bubble with three dots"
+      ],
+      [
+        "handoff",
+        "one hand passing a folded note to another hand"
+      ],
+      [
+        "teamvoice",
+        "a sealed envelope with a small heart sticker"
+      ],
+      [
+        "quests",
+        "a gold star on a ribbon rosette"
+      ],
+      [
+        "training",
+        "a small chalkboard with a blank drawn line and chalk"
+      ],
+      [
+        "knowhow",
+        "a tiny shop front with a striped awning and open door"
+      ],
+      [
+        "skills",
+        "a short wooden step ladder"
+      ],
+      [
+        "handbook",
+        "a thick ring binder with a bookmark ribbon"
+      ],
+      [
+        "scan",
+        "a handheld barcode scanner with a red light beam"
+      ],
+      [
+        "orders",
+        "a small delivery truck"
+      ],
+      [
+        "vendors",
+        "two hands in a handshake"
+      ],
+      [
+        "custmem",
+        "a friendly customer card with a small portrait circle and blank lines"
+      ],
+      [
+        "bills",
+        "an envelope with a paper bill sticking out"
+      ],
+      [
+        "taxlog",
+        "a folder of receipts held with a paper clip"
+      ],
+      [
+        "safety",
+        "a brass padlock"
+      ]
+    ]
+  },
+  "erase_left": {
+    "till": 0.12
+  }
+}

@@ -44,7 +44,7 @@ const inDays = n => new Date(Date.now() + n * 86400000).toISOString(), base = { 
     ['free', { state:'free' }, /uses the app free/, null], ['shopify', { state:'shopify' }, /Shopify bills you/, null]]){
     s = { ...base, ...more }; x = await t.go('#/billing'); await shot(t.page, 'billing-' + name);
     ok(want.test(x) && !/undefined|null|NaN|Invalid/.test(x) && (btn ? await t.page.getByRole('button', { name:btn, exact:true }).count() === 1 : true), 'A. ' + name);
-    if (['trial-ending', 'trial-over', 'ending', 'unpaid'].includes(name)) ok(/free trial|plan is canceled|payment didn't go through/.test(await t.go('#/home')), 'A. ' + name + ' shows under Needs you'); }
+    if (['trial-ending', 'trial-over', 'ending', 'unpaid'].includes(name)) { const x2 = await t.go('#/home'); await shot(t.page, 'today-' + name); ok(/free trial|plan is canceled|payment didn't go through/.test(x2), 'A. ' + name + ' shows on Today'); } }
   s = { ...base, state:'paid', renews_at:inDays(20) }; ok(/Thank you!/.test(await t.go('#/billing/paid')), 'A. back from Stripe: thanks');
   s = { ...base, state:'trial' }; ok(/hasn't confirmed/.test(await t.go('#/billing/paid')), 'A. back before Stripe confirms: says so, no thanks yet');
   t.st.reply = q => q.action === 'status' ? s : { error:'has-plan' }; await t.go('#/billing'); await t.page.getByRole('button', { name:'Set up payment' }).click(); await t.page.waitForTimeout(200);

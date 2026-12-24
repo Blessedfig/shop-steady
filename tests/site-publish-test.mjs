@@ -31,4 +31,25 @@ assert.deepStrictEqual(await P.save(fake([[/contents/, bad]]), cfg, 'old', r, 'x
 calls.forEach(c => assert(!c.url.includes('SECRET'), 'token never in a URL'));
 assert.strictEqual(P.check({ site: 'Main!' }).error, 'bad-site');
 assert(P.allowed('owner', null) && !P.allowed('manager', null) && P.allowed('staff', { active: true, can_site: true }) && !P.allowed('staff', { active: true, can_site: false }), 'who may publish');
+
+// "Is it up?" look (council r113): server side, saved address only, never "down" unless it didn't answer twice
+assert.strictEqual(P.safeUrl('https://Shop.Example.com/'), 'https://shop.example.com');
+['http://example.com', 'https://127.0.0.1', 'https://localhost', 'https://printer.local', 'https://a:b@example.com', 'https://example.com:8443', 'javascript:alert(1)', ''].forEach(u => assert.strictEqual(P.safeUrl(u), null, 'refused: ' + u));
+assert(P.privateIp('10.0.0.1') && P.privateIp('192.168.1.5') && P.privateIp('169.254.169.254') && P.privateIp('::1') && P.privateIp('fd00::1') && !P.privateIp('93.184.216.34'), 'private addresses');
+const pub = async () => ['93.184.216.34'], priv = async () => ['10.0.0.5'];
+const page = (status, body, loc) => ({ status, ok: status < 300, headers: { get: k => (k === 'location' ? loc || null : null) }, text: async () => body || '' });
+const site = { sections: [{ id: 'visit', t: 'Visit', evil: 'x' }], order: ['visit', 'nope'], hidden: [], notice: { text: 'Closed Monday', link: 'javascript:x', until: '2026-12-28' }, secret: 'y' };
+let n = 0, L = await P.lookSite(async u => (n++, u.endsWith('/site.json') ? page(200, JSON.stringify(site)) : page(200, '<html>')), pub, 'https://shop.example.com');
+assert.strictEqual(L.status, 'up'); assert.deepStrictEqual(L.json.sections, [{ id: 'visit', t: 'Visit' }]); assert.deepStrictEqual(L.json.order, ['visit']);
+assert.strictEqual(L.json.notice.link, '', 'bad link dropped'); assert(!('secret' in L.json), 'only the fields the app shows');
+n = 0; L = await P.lookSite(async () => { n++; throw new Error('timeout'); }, pub, 'https://shop.example.com');
+assert.strictEqual(L.status, 'down'); assert.strictEqual(n, 2, 'checked twice before saying down');
+L = await P.lookSite(async () => page(403, 'cf challenge'), pub, 'https://shop.example.com'); assert.strictEqual(L.status, 'blocked', '403 is not "down"');
+L = await P.lookSite(async () => page(502, 'bad gateway'), pub, 'https://shop.example.com'); assert.strictEqual(L.status, 'error');
+L = await P.lookSite(async () => page(200, 'x'), priv, 'https://shop.example.com'); assert.strictEqual(L.status, 'unknown', 'a name that points at a private address is not fetched');
+let hops = 0; L = await P.lookSite(async u => (hops++, u.startsWith('https://shop.example.com') ? page(301, '', 'https://127.0.0.1/admin') : page(200, 'x')), pub, 'https://shop.example.com');
+assert.strictEqual(L.status, 'unknown', 'a redirect to a private address is refused'); assert.strictEqual(hops, 1);
+assert.strictEqual(P.savedAddress({ settings: { main: { hub: { web: { url: 'https://shop.example.com/' } } } } }, '', 'main'), 'https://shop.example.com');
+assert.strictEqual(P.savedAddress(null, 'https://fact.example.com', 'main'), 'https://fact.example.com');
+assert.strictEqual(P.savedAddress({ settings: { main: { hub: { web: { url: 'http://10.0.0.1' } } } } }, '', 'main'), null);
 console.log('site-publish: all passed');

@@ -27,14 +27,14 @@ functions live and `--invite` to email the owner. Then commit the three new file
 run it again with the `--ref` it prints. Run it on a private computer, not in a GitHub workflow: this repo's logs are public.
 
 ## Updates
-- Server functions: the deploy workflow puts them live in the home store, then in every store in `app/stores/`.
-- Database: `node tools/update-stores.mjs` lists the stores, `--apply` updates them one at a time and stops at the first problem. It never includes the home store.
+Every merge to main that touches `supabase/` runs the Go live workflow (`.github/workflows/go-live.yml`). It updates the
+home store's database and server functions first, then every store in `app/stores/`, one at a time, and stops at the first
+database problem. By hand: `node tools/update-stores.mjs` lists the other stores and `--apply` updates their databases.
 
 ## The home store's live database
-Merging changes nothing in it, and the app works with it as it is. When Christian OKs it, paste
-`supabase/go-live-everything.sql` in the SQL Editor and Run, like last time. It adds `project_home`, copies the address
-from the Shopify timer already there, and points the four timers at it. No records are touched. To check:
-`select url from project_home;` shows the project's own address.
+The first merge adds `project_home`, copies the address from the Shopify timer already there, and points the timers at it.
+No records are touched. To check: `select url from project_home;` shows the project's own address. Turn the nightly backup
+on first (`docs/BACKUPS.md`), because the merge changes the live database by itself.
 
 ## Not done yet
 - The Shopify POS buttons and the page inside Shopify admin still call the home store's `pos-api`. Before other stores can

@@ -52,7 +52,7 @@
     if (/^http:\/\//i.test(v)) return 'https://' + v.slice(7);
     if (/^(www\.)?[a-z0-9-]+\.[a-z]{2,}(\/\S*)?$/i.test(v)) return 'https://' + v;
     const n = NETS[net]; if (!n || !n.base) return '';
-    const handle = v.replace(/^@/, ''); if (!/^[\w.\-]{1,60}$/.test(handle)) return '';
+    const handle = v.replace(/^@/, ''); if (!/^[\w.-]{1,60}$/.test(handle)) return '';
     return n.base + handle + (net === 'instagram' || net === 'pinterest' ? '/' : '');
   }
 
@@ -329,7 +329,7 @@
         const l = (logins || []).find(z => (z.name || '').toLowerCase() === n.toLowerCase() || z.email === n.toLowerCase());
         if (x.team.some(t => t.who.toLowerCase() === (l ? l.name || l.email : n).toLowerCase())) return toast('Already on the list');
         const m = {who:l ? (l.name || l.email) : n, email:l ? l.email : (/@/.test(n) ? n.toLowerCase() : ''), reply:false, post:false, site:false}; x.team.push(m); save(m); A.route(); }},'Add')),
-      live() ? hint('For the store tablet, also add the tablet\'s own login, so the live numbers load there.') : null);
+      live() ? hint('For the store tablet, also add the tablet\'s own login, so the live numbers load there.') : '');
 
     // account addresses
     box.append(h('h3',null,'Your accounts'), hint('Paste the address of each page, or just the @name. Each gets an Open button.'));

@@ -84,14 +84,14 @@ A change that moves a whole body (making someone shorter) cannot be patched clea
 
 The world is a real, planned place with rules and consequences. Christian approved the furnished sets on Dec 4 2026, so they are **locked**: nothing about a set changes unless the continuity log (`docs/CONTINUITY.md`) records an in-story change. Anything that departs from the plan fails QA.
 
-The plans and empty sets live in `app/art/sets/`:
+The plans and empty sets live in `_art/sets/`:
 - `store-plan.png`: the store, Main Street at the top. Cameras **A** to the window (default), **B** to the nook, **C** at the counter, **D** the back room, **E** outside. The required labor-law posters board hangs in the center of the back-room back wall, beside the time clock and coat hooks, and never moves. So do the EXIT sign, extinguisher and first-aid kit. A narrow broom closet sits on the same back wall between the posters board and the metal shelving (added Dec 4 2026, see the continuity log).
 - `den-plan.png`: Augustus's den with every prop fixed (fieldstone fireplace, walnut shelves with the ladder on the left, the brass-ring floor globe on its three-legged stand by the lake window, two oxblood wingbacks, round walnut table with decanter and two glasses, brass bar cart by the green hall door). Cameras **A** to the fire, **B** to the lake, **C** to the door. Augustus sits in wingback R by the globe.
 - `places-plan.png`: Margot's office and Roscoe's office, one camera each.
 - `set-<place>-<camera>.webp`: the empty set picture for each camera. These are the look of record.
 
 Every picture is shot like a multi-camera sitcom:
-1. **Storyboard first.** Add the frame to `app/art/sets/storyboards.json`: set, camera, and for each person where they stand on the plan, which way they face, what they hold and do (and `screen` for where they appear in frame). Run `python3 app/art/sets/storyboard.py app/art/sets/storyboards.json <out>`: it draws the blocking on the plan next to a thumbnail on the empty set.
+1. **Storyboard first.** Add the frame to `_art/sets/storyboards.json`: set, camera, and for each person where they stand on the plan, which way they face, what they hold and do (and `screen` for where they appear in frame). Run `python3 _art/sets/storyboard.py _art/sets/storyboards.json <out>`: it draws the blocking on the plan next to a thumbnail on the empty set.
 2. **Attach the design to ChatGPT**, every time: the cast lineup, the empty set picture for that camera, and the storyboard frame, with the fixed set text. ChatGPT draws from the design; it never invents the room.
 3. **QA adds three checks:** the set matches the empty set picture (walls, doors, windows, furniture, props in their places); the blocking matches the storyboard (who is where, facing, holding); nothing contradicts the continuity log.
 
@@ -121,7 +121,7 @@ Baselines:
 Goal: characters you actually feel for, in a believable small team running a brick-and-mortar shop. Each source below is
 boiled down to scene guidelines, and every guideline that a machine can check is a lint rule. Run
 `node tools/scene-lint.js` before drawing (storyboards, art prompts, scripts) and after (finished pictures). Rules and
-their sources live in `app/art/sets/scene-rules.json`, so a new rule is a data change, not a code change.
+their sources live in `_art/sets/scene-rules.json`, so a new rule is a data change, not a code change.
 FAIL blocks drawing or shipping. WARN means look at it, and it may be fine when it is the joke (mark the frame `joke: true`).
 
 | Source | Scene guidelines | Lint rule (before / after) |
@@ -133,7 +133,7 @@ FAIL blocks drawing or shipping. WARN means look at it, and it may be fine when 
 | Gag and hook rules (Dec 3) | 2 or 3 balloons, punchline last, 80 characters or fewer, nothing trails off; every line pulls toward the lesson; each scene ends on a takeaway (`learn`) tied to the real step (the WHY rule). | `gag`, `why` |
 | Locked sets and plans | Only furniture on the plan. No closet, hallway, cash register, sofa or stairs in the store; no counter or desk in the den. "Behind the counter" and "customer side" must match the plan. Everyone in the storyboard stands where the camera can see them, and the thumbnail keeps the plan's left-to-right order. | `set-props`, `plan`, `camera`, `placement` |
 | Continuity log (`docs/CONTINUITY.md`) | A change stays changed (the sold reading lamp never returns to the display table). Whoever speaks in a scene is in its picture. | `continuity` |
-| Art QA (this file) | Two hands each; props built like the real thing; no words in the art; storyboard first for every store picture. | `hands`, `no-text`, `storyboard`; after: file size, `ART` list and a signed QA record in `app/art/sets/qa.json` with every check in `qa_checks` |
+| Art QA (this file) | Two hands each; props built like the real thing; no words in the art; storyboard first for every store picture. | `hands`, `no-text`, `storyboard`; after: file size, `ART` list and a signed QA record in `_art/sets/qa.json` with every check in `qa_checks` |
 | Antigo culture (the Antigo character bible from the JRPG project, the Midwest distill of six research reports, the town's own newspapers) | Humor is gentle, situational and deadpan, aimed at the situation or the software, never the town, its faiths or rural life. Warmth shows in actions, not speeches. Every disagreeing side gets a fair point. Struggles are weather, paired with a real local strength. Show the moral, never state it. No therapy-speak, no diagnoses, no current politics, no business as a villain. No invented church, fish-fry or supper-club names. No real townspeople without fresh written consent. Local phrases wait for Christian's OK. Full guide: docs/REGIONS.md. | FAIL: hype words, sales promises, therapy-speak, diagnoses, politics, rural slurs (Amish, hillbilly, flyover), herb health claims, real names without consent, region fields with nothing to show them, unsourced phrases. WARN: stated morals, local poverty/health/crime numbers, religious words in balloons, invented venues, beach/ski examples, unconfirmed phrases, cost not in the first two sentences |
 
 What stays human: whether a joke lands, whether a face reads as the feeling, and whether a picture is warm. The lint

@@ -1,5 +1,5 @@
 // Run: STRIPE_DIR=<folder with node_modules/stripe> node --experimental-strip-types tests/billing-fn-test.mjs
-//   (npm install --no-save --prefix /tmp/stripe stripe@23.4.0, then STRIPE_DIR=/tmp/stripe)
+//   (or just `npm install`, which brings it in: then STRIPE_DIR is not needed)
 // The "billing" Edge Function with Stripe's real library, a stand-in Stripe that remembers customers and plans, two made-up
 // stores and a fake clock. Nothing online is touched.
 // Optional: STRIPE_MOCK=http://127.0.0.1:12111 also sends every Stripe call to stripe-mock, Stripe's own checker, which

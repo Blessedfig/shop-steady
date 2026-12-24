@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Scene lint for the comic world (Christian, Dec 4 2026): every storyboard and script passes before a picture is
-// drawn, and every finished picture passes after. Rules live in app/art/sets/scene-rules.json, each with its source.
+// drawn, and every finished picture passes after. Rules live in _art/sets/scene-rules.json, each with its source.
 //
 //   node tools/scene-lint.js                 both passes, everything
-//   node tools/scene-lint.js --before [id]   storyboards (app/art/sets/storyboards.json), art prompts, scripts
+//   node tools/scene-lint.js --before [id]   storyboards (_art/sets/storyboards.json), art prompts, scripts
 //   node tools/scene-lint.js --after [id]    finished pictures: file, size, ART list, a signed-off QA record
 //   node tools/scene-lint.js --qa <id>       print the after-drawing checklist for one picture
 //   --strict  warnings fail too;  --quiet  only problems
@@ -13,7 +13,7 @@
 // "closed smile, no smirk" passes.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..');
-const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'app/art/sets/scene-rules.json'), 'utf8'));
+const R = JSON.parse(fs.readFileSync(path.join(ROOT, '_art/sets/scene-rules.json'), 'utf8'));
 const args = process.argv.slice(2), flag = f => args.includes(f);
 const only = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--qa') || null;
 const STRICT = flag('--strict'), QUIET = flag('--quiet');
@@ -28,7 +28,7 @@ const positive = t => String(t || '')
   .replace(/\b(?:no|not|never|instead of|rather than|without)\b[^.;:,]*/gi, ' ');
 
 // ---------- data ----------
-const SB = JSON.parse(fs.readFileSync(path.join(ROOT, 'app/art/sets/storyboards.json'), 'utf8')).frames;
+const SB = JSON.parse(fs.readFileSync(path.join(ROOT, '_art/sets/storyboards.json'), 'utf8')).frames;
 const PROMPTS = JSON.parse(fs.readFileSync(path.join(ROOT, 'app/art/guides/prompts.json'), 'utf8'));
 function loadScenes() {
   const ctx = { window: {}, document: { addEventListener() {} } }; vm.createContext(ctx);
@@ -233,7 +233,7 @@ function webpSize(p) {
   if (k === 'VP8L') { const n = b.readUInt32LE(21); return [1 + (n & 0x3fff), 1 + ((n >> 14) & 0x3fff)]; }
   return null;
 }
-const QA_PATH = path.join(ROOT, 'app/art/sets/qa.json');
+const QA_PATH = path.join(ROOT, '_art/sets/qa.json');
 const QA = fs.existsSync(QA_PATH) ? JSON.parse(fs.readFileSync(QA_PATH, 'utf8')) : {};
 function qaChecklist(id) {
   const f = SB.find(x => x.id === id); const lines = [`After-drawing check for ${id} (zoom to 100%, then crop each person and each hand):`];
@@ -248,7 +248,7 @@ function qaChecklist(id) {
     lines.push('- blocking + gaze + feel + no_pointing, per person:');
     for (const w of f.who) lines.push(`    ${w.name}: ${w.does}${w.feel ? ' | feel: ' + w.feel : ''}`);
   } else lines.push('- set, blocking, feel: no storyboard frame, so check against the scene line in prompts.json');
-  lines.push(`Record it in app/art/sets/qa.json as "${id}": {"date": "...", "by": "...", "passed": [${R.qa_checks.map(c => '"' + c + '"').join(', ')}]}`);
+  lines.push(`Record it in _art/sets/qa.json as "${id}": {"date": "...", "by": "...", "passed": [${R.qa_checks.map(c => '"' + c + '"').join(', ')}]}`);
   return lines.join('\n');
 }
 function lintAfter() {
@@ -261,7 +261,7 @@ function lintAfter() {
     const sz = webpSize(p); if (!sz || !((sz[0] === 720 && sz[1] === 480) || (sz[0] === 600 && sz[1] === 600))) add(W, 'FAIL', 'file', `size ${sz} (720x480 landscape or 600x600 square)`);
     if (/^sitcom-/.test(id) && !ART.includes(id)) add(W, 'WARN', 'file', 'not listed in ART in app/sitcom-data.js, so it shows as a script card');
     const q = QA[id];
-    if (!q) add(W, 'FAIL', 'qa', 'no QA sign-off in app/art/sets/qa.json. Run: node tools/scene-lint.js --qa ' + id);
+    if (!q) add(W, 'FAIL', 'qa', 'no QA sign-off in _art/sets/qa.json. Run: node tools/scene-lint.js --qa ' + id);
     else { const miss = R.qa_checks.filter(c => !(q.passed || []).includes(c)); if (miss.length) add(W, 'FAIL', 'qa', 'QA record missing checks: ' + miss.join(', ')); }
     const st = fs.statSync(p); if (q && q.date && new Date(q.date) < new Date(st.mtime.toISOString().slice(0, 10))) add(W, 'WARN', 'qa', 'picture changed after its QA date; check it again');
   }

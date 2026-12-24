@@ -1,7 +1,7 @@
 // Plan and billing (#/billing), OWNER ONLY: what this app costs the store, the next charge, and one tap to Stripe's own
 // pages to start paying, change the card, see receipts or cancel. Card numbers are only ever typed on Stripe's pages.
 // One flat fee per store, never per person. The amount comes from Stripe, so no price is written in the app.
-//   - Trial ending, a failed card or a cancellation shows under "Needs you" on the owner's Today. Staff never see money.
+//   - Trial ending, a failed card or a cancellation shows at the top of the owner's Today. Staff never see money.
 //   - Paused (trial over or unpaid past the grace days, or canceled): screens show a "paused" card, but the time clock,
 //     schedule, timesheets, sign-in safety, the full data download and this screen stay open. Nothing is deleted.
 //   - If the billing service can't be reached, the app stays open. A bad connection never locks a store out.
@@ -42,6 +42,7 @@
   }
   // sync.js says when sign-in is done; after that, look again every 6 hours the app is in use.
   document.addEventListener('ss-sync', () => { if (A.myRole && Date.now() - checkedAt > 6 * 3600000) check(); });
+  check(); // this file loads after sign-in may already be done
   const holds = v => !!(B && B.paused) && !OPEN.includes(v);
   function pausedCard(v){
     const own = A.myRole === 'owner';
@@ -51,15 +52,15 @@
         h('div',{class:'row'}, own ? [h('a',{class:'btn',href:'#/billing'},'Plan and billing'), h('a',{class:'btn ghost',href:'#/setup'},'Download your data')]
           : [A.VIEWS.clock ? h('a',{class:'btn',href:'#/clock'},'Clock in or out') : null, h('a',{class:'btn ghost',href:'#/schedule'},'Schedule')])));
   }
-  if (window.SSAreas) SSAreas.needs.push(() => {
-    if (!isOwner() || !B || !B.on) return [];
-    const one = t => [{t, href:'#/billing', area:'settings'}];
-    if (B.state === 'unpaid') return one('The app\'s payment didn\'t go through. Fix the card by ' + day(B.pause_on));
-    if (B.state === 'trial' && daysTo(B.trial_ends) <= 5) return one('Your free trial ends ' + day(B.trial_ends));
-    if (B.state === 'trial-over') return one('Your free trial is over. The app pauses ' + day(B.pause_on));
-    if (B.state === 'ending') return one('Your plan is canceled. The app stays open until ' + day(B.cancel_at));
-    return [];
-  });
+  // At the top of the owner's Today (areas.js), never folded into a list: missing this could close the store's app.
+  function todayCard(){
+    if (!isOwner() || !B || !B.on) return null;
+    const t = B.state === 'unpaid' ? 'The app\'s payment didn\'t go through. Fix the card by ' + day(B.pause_on) + '.'
+      : B.state === 'trial' && daysTo(B.trial_ends) <= 5 ? 'Your free trial ends ' + day(B.trial_ends) + '.'
+      : B.state === 'trial-over' ? 'Your free trial is over. The app pauses ' + day(B.pause_on) + '.'
+      : B.state === 'ending' ? 'Your plan is canceled. The app stays open until ' + day(B.cancel_at) + '.' : '';
+    return t ? h('div',{class:'why small',role:'note'}, h('p',null, t + ' ', h('a',{href:'#/billing'},'Plan and billing'))) : null;
+  }
 
   // ---------- the owner's screen ----------
   function leave(action){ return async e => {
@@ -128,5 +129,5 @@
 
   A.register({id:'billing', name:'Plan and billing', what:'Owner only. What the app costs your store, the next charge, receipts, and changing the card or canceling.', tiers:['owner'],
     views:{billing:{t:'Plan and billing', ic:'💳', render:v => { view(v); }, min:'owner'}}});
-  A.billing = {holds, pausedCard, check, now:() => B};
+  A.billing = {holds, pausedCard, todayCard, check, now:() => B};
 })();

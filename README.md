@@ -9,6 +9,10 @@ Built first for The Blessed Fig Tree (an independent bookstore with rooms upstai
 
 Live test version: https://blessedfig.github.io/shop-steady/app/ (made-up sample data, kept in your browser only).
 
+## Reading the code
+New here? Start with **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**, a fifteen-minute tour, then **[STYLE.md](STYLE.md)** for the house rules.
+`npm install` once, then `npm run lint` runs the same style checks as CI. What is being tidied next, and why, is in [docs/CLEANUP-PLAN.md](docs/CLEANUP-PLAN.md).
+
 ## What's here now
 - **Sign-in and roles:** invite-only sign-in (password or emailed code), stays signed in. Four role tiers (staff, shift lead, manager, owner); the owner switches each module on or off per role.
 - **Business types:** each location picks a type (bookstore, retail shop, café, services or rentals) under **Setup**. The type sets the role names and which modules start on. The owner can rename any role.
@@ -28,6 +32,7 @@ Live test version: https://blessedfig.github.io/shop-steady/app/ (made-up sample
 - **Store facts, told once (#/facts):** rooms and sizes, open hours, place, margin target, routines and the rest live in typed database tables (`supabase/facts.sql`), and every screen reads them through `A.facts` (`app/facts.js`, list in `app/facts-data.js`). Each fact shows where it is used. "Say it" turns a spoken or typed sentence into fields with plain rules, and nothing is saved until the owner ticks it.
 - **Many stores, kept apart:** every store has its own private database; a store code opens the right one (`app/stores.js`, `app/store.html`). Set one up with `tools/new-store.mjs`. How it works: `docs/STORES.md`.
 - **Paying for the app:** one flat fee per store through Stripe, with a free trial (`app/billing.js`, `supabase/functions/billing`). Off until a Stripe key and a price are set. How it works: `docs/BILLING.md`.
+- **Connect your AI (#/connectai):** each person can add the store to their own Claude or ChatGPT (a remote MCP server, `supabase/functions/store-mcp`, signed in through Supabase Auth's OAuth server as that person). It answers "what's on today?", "what needs reordering?", "who's this customer?" from the store's records at their level, and can only suggest a customer note, an order line or an expense, which waits for a person to tap Accept. The owner turns it on, caps its level and sees a log. Setup and the directory checklists: `supabase/AI-CONNECT-SETUP.md`.
 - Installable on phones (PWA), Android test build, accessibility and security checks on every change.
 
 ## Coming next
@@ -45,3 +50,4 @@ Live test version: https://blessedfig.github.io/shop-steady/app/ (made-up sample
 - Business and legal notes are best readings, not legal, tax or financial advice. Each links to the agency to confirm with.
 
 Built from the reusable parts of Steady Shift (github.com/Blessedfig/steady-shift).
+Standing on the shoulders of many: see [THANKS.md](THANKS.md).
