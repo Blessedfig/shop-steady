@@ -1475,7 +1475,15 @@
       on
         ? 'The month total you typed counts: ' + money(own) + '. '
         : 'You also typed ' + money(own) + ' for the whole month. Only the typed days count now. ',
-      h('button', { class: 'linkbtn small', type: 'button', onclick: () => pick().catch(e => toast('Not saved: ' + A.plain(e.message))) }, on ? 'Count the days instead' : 'Count the month total'),
+      h(
+        'button',
+        {
+          class: 'linkbtn small',
+          type: 'button',
+          onclick: () => pick().catch(e => toast('Not saved: ' + A.plain(e.message))),
+        },
+        on ? 'Count the days instead' : 'Count the month total',
+      ),
     );
   }
   function monthly(box, c) {
