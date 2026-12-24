@@ -170,6 +170,7 @@ try {
     insert into shopify_order_lines (line_id, order_id, day, at, title, qty, net) values (1, 501, current_date, now(), 'Atlas', 1, 30);
     insert into app_docs (key, data, version) values ('people', '{"staff":{"main":[{"id":"s1","n":"Pat Doe","email":"pat@x.test"}]},"customers":{"main":[{"id":"c1","n":"Pat Doe","email":"","phone":"(715) 555-0199","notes":"secret-note","orders":[{"id":"o1","item":"Food for Thought (9780345539786) for Tim","price":30}]},{"id":"c2","n":"Lee Roe","email":"lee@x.test"}]}}', 1),
       ('custmem', '{"main":{"cards":{"c1":{"notes":[{"t":"secret-note"}],"shopId":"77"},"c2":{"notes":[{"t":"lee-note"}]}}}}', 1);
+    insert into ai_drafts (site, kind, note_text, cust_name, cust_contact) values ('main', 'note', 'secret-note draft', 'Pat Doe', '715 555-0199');
     update app_docs set data = data || '{"x":1}', version = 2 where key in ('people','custmem');`);
   const raw = { shop_id: 1, shop_domain: M, customer: PAT, orders_requested: [501], data_request: { id: 9 } };
   ok((await hook('customers/data_request', M, raw, { sig: 'AAAA' })).s === 401 && !count(HUB, 'hub_events'), 'a message Shopify didn\'t sign: 401, nothing kept');

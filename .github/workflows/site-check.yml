@@ -24,10 +24,16 @@ jobs:
           node-version: 22
       - name: JavaScript syntax
         run: for f in shop-steady/app/*.js shop-steady/app/lib/*.js; do node --check "$f"; done
+      - name: Offline file list (every cached file exists)
+        run: node shop-steady/tests/sw-shell-test.js
+      - name: Kinds of business (every kind complete, every number sourced)
+        run: node shop-steady/tests/biztypes-test.js
       - name: Product fixer tests
         run: |
           node shop-steady/tests/fixrules-test.js
           node --experimental-strip-types --no-warnings shop-steady/tests/product-fix-fn-test.mjs
+      - name: Owner money math (health coverage, write-off, hiring)
+        run: node shop-steady/tests/owner-money-test.js
       - name: Catalog file readers
         run: node shop-steady/tests/catalog-test.js
       - name: Orders all in? (vendor emails, matching, follow-ups)
@@ -40,6 +46,10 @@ jobs:
         run: node shop-steady/tests/reorder-test.js
       - name: Order a book for a customer (needed-by, used, staff limits)
         run: node shop-steady/tests/wantbook-test.js
+      - name: Fast customer order (series asks, newest book, Faire shop prices, pay link)
+        run: node shop-steady/tests/fastorder-test.js
+      - name: Talk it through (counter conversation, lanes, postage at cost, auto-order limit)
+        run: node shop-steady/tests/talkorder-test.js
       - name: Shopify POS buttons (shared rules up to date, pos-api backend, button helpers, bundles)
         run: |
           node shop-steady/tools/build-shared.js --check
@@ -54,10 +64,18 @@ jobs:
         run: |
           node shop-steady/tests/phone-line-test.mjs
           node --experimental-strip-types --no-warnings shop-steady/tests/phone-line-fn-test.mjs
+      - name: Waiting for your OK list + the AI meter (every AI call inside the plan's monthly budget)
+        run: |
+          node shop-steady/tests/aimeter-test.mjs
+          node shop-steady/tests/claude-nightly-test.mjs
+      - name: Connect your AI server (store-mcp)
+        run: node --experimental-strip-types --no-warnings shop-steady/tests/store-mcp-test.mjs
       - name: Database files apply cleanly (twice, on a throwaway Postgres)
         run: sudo bash shop-steady/tests/sql-apply.sh
       - name: New stores (two stores set up on throwaway databases, kept apart)
         run: sudo env "PATH=$PATH" node shop-steady/tests/new-store-test.mjs
+      - name: Shopify for other stores (two shops, two stores, kept apart; privacy requests)
+        run: sudo env "PATH=$PATH" node --experimental-strip-types --no-warnings shop-steady/tests/shopify-hub-test.mjs
       - name: Install checker
         run: |
           npm init -y >/dev/null
@@ -70,11 +88,221 @@ jobs:
           NODE_PATH="$PWD/node_modules" node shop-steady/tests/a11y.js
       - name: Every screen, every level, phone and computer
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/e2e-smoke.js
+      - name: Waiting for your OK screen
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/okay-test.js
+      - name: Offline version of every screen (real service worker, network cut, all levels)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/offline-test.js
+      - name: Run the store in a week (checks, practice rooms, solo day, scorecard)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/runweek-test.js
+      - name: What-ifs answer keys and owner-needed count (round 11)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/whatifs11-test.js
+      - name: Store Sim game
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/storesim-test.js
       - name: Report a damaged shipment
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/damage-test.js
-      - name: Feature checks (bills, household money, compare, store facts, hand-over, hiring, keep in stock, papers, shelf count, comics, trends, why, guides, teach your store)
+      - name: Check in a delivery fills itself from vendor emails
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/checkin-auto-test.js
+      - name: Check-in line buttons (plain counts, no shifting undo, 0-copy warning, taps kept)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/surprisebox11-test.js
+      - name: Surprise box shows who it's from as text (round 12)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/fromline12-test.js
+      - name: Saved order names one place to find it (round 12)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/savedwhere12-test.js
+      - name: One mileage rate per year on every screen (owner round)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/milerate17-test.js
+      - name: Pickup shows deposit paid and amount to collect (Dec 17 owner round)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/pickupdue17-test.js
+      - name: No stray null/undefined/NaN on any screen, demo and empty store
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/nostraynull17-test.js
+      - name: Tax year says when stock bought counts as cost (no shelf value yet)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/noshelf18-test.js
+      - name: One card-reader answer on Ring up, Ask and Skills
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/reader18-test.js
+      - name: Deposit and needed-by carry from a saved request to the special order and pickup
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/depositcarry19-test.js
+      - name: Take a deposit steps on Ring up, linked from orders and Ask
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/depositsteps19-test.js
+      - name: Something else says when there is no rule; package-not-ours starter
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/nomatch19-test.js
+      - name: Saved requests on pickup take a late deposit and a hand-over, with undo
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/reqact19-test.js
+      - name: Two cards on one sale (round 14)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/twocards19-test.js
+      - name: A practice room counts without tapping Finish (round 14)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/roomkeep19-test.js
+      - name: Starter answers read as the way to do it; no $0 sales (round 14)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/starterwords19-test.js
+      - name: Spill starter (round 13)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/spill19-test.js
+      - name: Ready answers where it used to say not written down (round 15)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/readyans19-test.js
+      - name: Ring up a sale is a main Home tile (round 15)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/ringtile19-test.js
+      - name: Every week step can be said, signed or written (round 15)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/deafwords19-test.js
+      - name: Week page opens with what is left, by day (round 15)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/weekleft19-test.js
+      - name: Next What-if opens at the top; cash steps say or show (round 16)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/whatifscroll19-test.js
+      - name: Pets and service animals starter (round 16)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/pets19-test.js
+      - name: The ? help box answers from Need a decision? first (round 17)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/helpbox19-test.js
+      - name: Limit button tells the owner, with undo (round 17)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/limitundo19-test.js
+      - name: Cash drawer shows the over/short limit (round 17)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/drawlimit19-test.js
+      - name: What-ifs keep progress after a reload
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/whatifskeep19-test.js
+      - name: Screen reader names (help answers read out, Go links, labels)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/srnames19-test.js
+      - name: Over-limit result stays with a send box (round 19)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/overlimit19-test.js
+      - name: Help box understands long sentences and everyday words (round 19)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/helpwords19-test.js
+      - name: Today box asks before dropping a deposit or date (round 19)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/quickdeposit19-test.js
+      - name: A request saved twice is flagged and can be removed (round 19)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/dupreq19-test.js
+      - name: Owner's cell number starter, numbers staff only (round 19)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/ownerphone19-test.js
+      - name: Help box works out change (round 20)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/changeask19-test.js
+      - name: Count-out passes on today's numbers (round 20)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/sharenums19-test.js
+      - name: Cash quiz keeps answers and marks what to look at again (round 21)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/cashquiz19-test.js
+      - name: Asking boxes agree on deposits, discounts and stock questions (round 21)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/asksame19-test.js
+      - name: Holds are not orders and the store policies job has a way through (round 22)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/holdsave22-test.js
+      - name: Do we have it shows our count and says to check the shelf (round 22)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/havestock22-test.js
+      - name: Keyboard focus stays on the pressed button after a redraw (round 22)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/kbfocus22-test.js
+      - name: Do we have it reads Shopify stock and gives register steps (round 23)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/havelive23-test.js
+      - name: A deposit or hold needs a name and phone (round 23)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/depositname23-test.js
+      - name: Count-out result shows where you are (round 23)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/tillresult23-test.js
+      - name: I need the owner keeps the message and the Send button in place (round 23)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/needowner23-test.js
+      - name: Counter shorthand reads as a deposit and an unfinished order shows on Today (round 24)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/shorthand24-test.js
+      - name: Count-out never writes over a typed cash-sales number (round 25)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/tilltyped25-test.js
+      - name: Take an order ticks only once an order is saved (round 25)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/wantdone25-test.js
+      - name: Closing with no count-in or before cash training has a way through (round 25)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/closeup25-test.js
+      - name: Hold dates in shorthand, hold rule before saving, saved items named once (round 25)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/holdfri25-test.js
+      - name: Within-limit count-out is one tap and the make-it-right limit has a number (round 26)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/calmcount26-test.js
+      - name: Title carries to the order form and Waiting for an OK shows phone and deposit (round 26)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/titlecarry26-test.js
+      - name: Cash after count-out goes in an envelope and clocked-out ticks ask to clock in (round 27)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/aftercount27-test.js
+      - name: Today box saves can be undone or removed later (round 27)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/jotundo27-test.js
+      - name: Typed questions and notes are never lost (round 28)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/drafts28-test.js
+      - name: The hold box stays open through a sync redraw (round 28)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/holdopen28-test.js
+      - name: No stray null on screen and hold titles kept whole (round 29)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/null29-test.js
+      - name: Saved holds and requests can be fixed in place (round 29)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/reqedit29-test.js
+      - name: Clock card fixes a missed clock-in (round 29)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/clockfix29-test.js
+      - name: Policy questions with no rule are not answered from one word (round 30)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/askmaybe30-test.js
+      - name: Names and phones leave titles, odd phones marked to check (round 30)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/titleclean30-test.js
+      - name: Shared-tablet PINs can be turned off and pay shows a waiting time fix (round 30)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/sharedpay30-test.js
+      - name: Asking the owner shows it was sent and stays on screen (round 31)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/asksent31-test.js
+      - name: Selling a gift card has steps and holds keep clean titles (round 32)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/giftsell32-test.js
+      - name: No PIN can still send a stop time and Undo closes on a page change (round 33)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/nopin33-test.js
+      - name: The refund answer names the limit and is not recorded twice (rounds 33-34)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/refundlim33-test.js
+      - name: One save shows one Undo and messages stack (rounds 33-34)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/oneundo33-test.js
+      - name: Late cash sale after count-out (round 37)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/latesale37-test.js
+      - name: Count-in keeps a draft and names a late sale (round 38)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/drawerdraft38-test.js
+      - name: Saved by you today one tap away (round 38)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/mysaved38-test.js
+      - name: Titles keep The Book and holds read the name (round 39)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/holdname39-test.js
+      - name: Home shows waiting questions and answers (round 39)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/askhome39-test.js
+      - name: One copy of a waiting question and app-written messages (round 40)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/askdup40-test.js
+      - name: Hold and order in one line keeps both (round 40)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/holdorder40-test.js
+      - name: Saved by you today counts questions and decisions (round 41)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/mysaved41-test.js
+      - name: Real customer orders count for Day 4 (round 41)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/ordertick41-test.js
+      - name: Saved by you today percent (round 42)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/mysaved42-test.js
+      - name: Duplicate flag needs the same title (round 42)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/dupflag42-test.js
+      - name: Duplicate warning names the match (round 43)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/dupname43-test.js
+      - name: Off count-in stays on screen with a note (round 43)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/inoff43-test.js
+      - name: Redraw keeps the count-in warning (round 44)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/redraw44-test.js
+      - name: Discount register steps (round 44)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/discsteps44-test.js
+      - name: More room page keeps a half-typed request (round 45)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/jotkeep45-test.js
+      - name: Duplicate line before Save (round 45)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/duphint45-test.js
+      - name: Keep and start button after an off count (round 46)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/keepstart46-test.js
+      - name: Home box keeps a half-typed request (round 46)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/homekeep46-test.js
+      - name: Lowercase names (round 46)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/lowname46-test.js
+      - name: Order tick says why (round 47)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/ordersay47-test.js
+      - name: Under the float (round 47)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/underfloat47-test.js
+      - name: Fix on saved today (round 48)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/minefix48-test.js
+      - name: Volumes are not duplicates (round 48)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/volnum48-test.js
+      - name: Drawer off needs a note (round 49)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/offnote49-test.js
+      - name: Request to full order (round 50)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/fullorder50-test.js
+      - name: Stale name pop-up (round 51)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/stalename51-test.js
+      - name: Empty count-out (round 52)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/emptyout52-test.js
+      - name: Clock in from the drawer (round 53)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/clockfirst53-test.js
+      - name: Typed answers are never lost (next box, app hidden, reload, pause; round 54)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/keeptyping54-test.js
+      - name: Screens that draw after a wait keep open sections and typing (round 55)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/asyncredraw55-test.js
+      - name: Social feed and site publish functions
+        run: node shop-steady/tests/social-feed-test.mjs && node shop-steady/tests/site-publish-test.mjs
+      - name: Safekeeping (sign-out wipe, undo, backups, change log screens)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/safekeep-app-test.js
+      - name: Backup and restore tools
+        run: node shop-steady/tests/backup-tools-test.mjs
+      - name: Feature checks (everything at a glance, owner duties, household money, business paperwork, bills, compare, store facts, hand-over, hiring, keep in stock, buying budget, get loan-ready, business plan, papers, shelf count, comics, trends, why, guides, teach your store)
         run: |
           set -e
-          for t in stores-test bills-test compare-test credits-test facts-test handover-test hire-test keepstock-test papers-test shelf-test sitcom-test trends-test why-test why-notes-test guides-test knowhow-test backing-test receipt-test access-test usedin-test oneoff-test posguide-test household-test; do
+          for t in stores-test shopify-store-test bills-test compare-test credits-test facts-test handover-test hire-test keepstock-test papers-test shelf-test sitcom-test trends-test why-test why-notes-test guides-test knowhow-test backing-test receipt-test access-test usedin-test oneoff-test posguide-test household-test bookmix-test golive-test fade-refresh-test connectai-test social-learn-test govpath-test upkeep-test staymoney-test units-test aichats-test future-test intake-test referee-test timing-test staysafe-test emergency-test changeline-test glance-test duties-test security-test reinvest-test buybudget-test capital-test bizplan-test stay-signed-in-test scroll-keep-test fillin-test early-access-test stat-bars-test update-test knowtalk-test help-coverage-test beginner-fixes-test starters11-test askstate11-test aimode-test socialhub-test website-test first-screen-picks-test register-test; do
             echo "== $t"; NODE_PATH="$PWD/node_modules" node shop-steady/tests/$t.js
           done

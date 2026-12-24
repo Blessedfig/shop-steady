@@ -5,11 +5,12 @@
 # tests/sql-apply.sh checks that the built file matches its parts and applies cleanly, twice.
 set -euo pipefail
 SB="$(cd "$(dirname "$0")/.." && pwd)/supabase"
-PARTS=(go-live books handover secure customers shopify-link papers facts household)
+PARTS=(go-live books handover secure customers papers facts setup-status push ai-connect safekeep photos rentals bookmix book-intake duties till-cash buybudget booklookup okay shopify-link household social-hub)
 OUT="$SB/go-live-everything.sql"
 {
 cat <<'HEAD'
 -- ONE PASTE FOR EVERYTHING (built by tools/build-one-paste.sh; do not edit by hand, edit the part files and rebuild).
+-- GitHub applies this by itself on every merge to main (.github/workflows/go-live.yml). By hand, if ever needed:
 -- Supabase > SQL Editor > New query > paste this whole file > Run. All or nothing: if any part fails, nothing changes.
 -- Running it again is safe. It assumes the base files are already live: setup, sync, private-areas, staff-safety,
 -- ask, morning-run. (They have been since November. If this is a brand-new Supabase project, run those six first.)
@@ -22,9 +23,22 @@ cat <<'HEAD'
 --   handover.sql  hand-over areas
 --   secure.sql    two-step sign-in switch, protected clock times, no wipe-outs, AI limits, staff see no costs
 --   customers.sql customer memory (manager and owner only)
---   shopify-link.sql  public Shopify app: access renewal and privacy requests
 --   papers.sql    business papers kit (owner only, private file storage)
 --   facts.sql     store facts: rooms, hours, routines and settings every feature reads (Dec 5)
+--   setup-status.sql what the owner's Finish setup screen reads (database version, Shopify connected, scopes)
+--   push.sql      phone alerts with the app closed: each person's devices, the store's push key (Dec 6)
+--   ai-connect.sql connect your own Claude or ChatGPT: owner switch, level cap, suggested changes, log (Dec 6)
+--   safekeep.sql  change log, delete and empty-table guards, 14-day undo, backup record (Dec 6)
+--   photos.sql    photos taken in the app kept in the shared copy, not only on one phone (Dec 8)
+--   rentals.sql   rental money per unit is manager and owner only (Dec 6)
+--   bookmix.sql   your book mix: what is on the shelf, for the category / age / viewpoint view (Dec 6)
+--   book-intake.sql  old and rare books: private photo storage and the owner's knowledge file (Dec 9)
+--   duties.sql    owner duties and the owner's own to-dos: owner only (Dec 9)
+--   till-cash.sql the cash Shopify POS took during a drawer shift, one total, for the count-out (Dec 9)
+--   buybudget.sql what sold in the last N days with cost and what's left, for the Buying budget (Dec 10)
+--   booklookup.sql fast book lookup cache + customer pay links for special orders (Dec 11)
+--   okay.sql      "Waiting for your OK": Claude's nightly drafts, action log, undo, monthly AI cap (Dec 20)
+--   shopify-link.sql  public Shopify app: access renewal and privacy requests
 --   household.sql the owner's own money area, owner only (Dec 20)
 begin;
 HEAD

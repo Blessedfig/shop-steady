@@ -1,3 +1,4 @@
+/* global shopify */
 // Downtown Stube inside Shopify admin, for stores on the public app: connect this Shopify shop to its store, then see
 // what needs the owner. Shopify's App Bridge signs a token for this shop; shopify-hub checks it on every call.
 (function(){

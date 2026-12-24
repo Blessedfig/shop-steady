@@ -11,7 +11,7 @@ embedded = true
 # Only what the buttons use: counts and prices (Stock check), and orders with returns (Return guide). Shopify's review
 # turns down apps that ask for more than they show a use for. The rest is asked for later, by the feature that needs it.
 scopes = "read_products,read_inventory,read_locations,read_orders,read_returns"
-optional_scopes = [ "read_customers", "write_customers", "write_products", "write_inventory", "read_publications", "write_publications", "read_discounts", "write_discounts", "read_shopify_payments_accounts", "read_shopify_payments_payouts" ]
+optional_scopes = [ "read_customers", "write_customers", "write_products", "write_inventory", "read_publications", "write_publications", "read_discounts", "write_discounts", "write_draft_orders", "read_shopify_payments_accounts", "read_shopify_payments_payouts" ]
 use_legacy_install_flow = false
 
 [webhooks]

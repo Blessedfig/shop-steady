@@ -1,5 +1,5 @@
 -- Shopify for stores that install the public app (docs/SHOPIFY-HUB.md). Runs in every store's own database.
--- Run after customers.sql: Supabase > SQL Editor > New query > paste > Run. Running it again is safe.
+-- Run after booklookup.sql and ai-connect.sql: Supabase > SQL Editor > New query > paste > Run. Running it again is safe.
 --
 -- 1. The public app's access lasts one hour and is renewed by shopify-hub, which alone holds the app's secret. These
 --    columns keep what a renewal needs. A store connected through its own private app has them empty and works as before.
@@ -67,6 +67,9 @@ begin
   update public.shopify_orders set customer = null, customer_id = null where customer_id = p_id or order_id = any(coalesce(p_orders, '{}'));
   get diagnostics o = row_count;
   delete from public.rewards_pending where customer_id = p_id or email = em or right(phone, 10) = ph or order_id = any(coalesce(p_orders, '{}'));
+  update public.pay_links set note = null, url = null where order_name in (select name from public.shopify_orders where order_id = any(coalesce(p_orders, '{}')));
+  update public.ai_drafts set cust_name = null, cust_contact = null, note_text = case when note_text is not null then 'Removed at the customer''s request' end
+   where lower(trim(cust_contact)) = em or right(regexp_replace(coalesce(cust_contact, ''), '\D', '', 'g'), 10) = ph;
   -- a rewards account is the customer's own sign-in with the store, so the owner decides; it only stops pointing at Shopify
   select count(*) into r from public.rewards_members where shopify_customer_id = p_id or email = em or right(phone, 10) = ph;
   update public.rewards_members set shopify_customer_id = null where shopify_customer_id = p_id;
@@ -86,6 +89,7 @@ begin
   delete from public.online_changes where true;
   delete from public.product_fixes where true;
   delete from public.rewards_pending where true;
+  delete from public.pay_links where true;
   update public.rewards_members set shopify_customer_id = null where shopify_customer_id is not null;
   update public.shopify_conn set shop = null, access_token = null, refresh_token = null, scope = null, installed_at = null, installed_by = null,
     oauth_state = null, state_at = null, bulk_id = null, bulk_started = null, full_at = null, orders_at = null, checkout_from = null,

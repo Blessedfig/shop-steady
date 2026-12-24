@@ -16,12 +16,14 @@
   // New or Expert: everyone picks how much help they want, at any role. New = every step with pictures, open.
   // Expert = the short checklist and where each answer is; the full walkthrough stays one tap away.
   // The setting itself lives with each person's first-days plan (ramp.js: A.helpLevel / A.setHelpLevel); 'new' until it loads.
-  const level = () => A.helpLevel && A.helpLevel() === 'expert' ? 'expert' : 'new';
+  // A guide you have opened often enough fades to the short version by itself (ramp.js A.helpFaded).
+  const level = () => A.helpLevel && A.helpLevel() === 'expert' ? 'expert' : A.helpFaded && A.helpFaded() && /^#\/guide\//.test(location.hash) ? 'expert' : 'new';
   function levelSwitch(onChange){
     if (!A.setHelpLevel) return null;
     const mk = (l, t) => h('button',{type:'button', class:'gseg'+(level() === l ? ' on' : ''), 'aria-pressed':String(level() === l),
-      onclick:e => { e.preventDefault(); A.setHelpLevel(l); onChange && onChange(); }}, t);
-    return h('div',{class:'gsegs', role:'group', 'aria-label':'How much help'}, mk('new','🌱 New to this'), mk('expert','⚡ I know this'));
+      onclick:e => { e.preventDefault(); if (l === 'new' && A.helpFaded && A.helpFaded()) return A.keepHelp(null, true); A.setHelpLevel(l); onChange && onChange(); }}, t);
+    const seg = h('div',{class:'gsegs', role:'group', 'aria-label':'How much help'}, mk('new','🌱 New to this'), mk('expert','⚡ I know this'));
+    return A.helpFaded && A.helpFaded() && A.helpLevel() !== 'expert' && /^#\/guide\//.test(location.hash) ? h('div',null, seg, A.fadeNote()) : seg;
   }
   // A small "How-to" link to drop next to any button or heading anywhere in the app.
   A.guideLink = (id, label) => { const g = G[id] || (id === 'vendorbasics' ? {name:'How vendor accounts work'} : null); if (!g) return null;
@@ -152,7 +154,7 @@
       h('table',{class:'tbl small gfields'}, h('thead',null, h('tr',null, h('th',null,'The box asks for'), h('th',null,'Where to find it'))),
         h('tbody',null, g.fields.map(([f, w]) => h('tr',null, h('td',null, f), h('td',null, w))))));
     if (g.steps && g.steps.length) full.append(h('h3',null, expert ? 'Quick steps' : g.stepsTitle || 'Step by step'), stepList(g.steps, g, 's', expert));
-    (g.more || []).forEach((m, j) => full.append(h('h3',null, m.t), m.steps ? stepList(m.steps, g, 'm'+j+'-', expert) : null, m.p && !expert ? h('p',{class:'small'}, m.p) : null, expert ? null : pic(m)));
+    (g.more || []).forEach((m, j) => full.append(h('h3',null, m.t), m.steps ? stepList(m.steps, g, 'm'+j+'-', expert) : '', m.p && !expert ? h('p',{class:'small'}, m.p) : '', expert ? null : pic(m)));
     if (expert){ (g.steps || []).concat(...(g.more || []).map(m => m.steps || [])).forEach(st => { if (st && (st.path || st.form || st.svg)) more.append(h('p',{class:'small'}, st.t), pic(st)); });
       (g.more || []).forEach(m => { if (m.p) more.append(h('p',{class:'small'}, h('b',null, m.t+': '), m.p)); if (m.svg) more.append(pic(m)); }); }
     if (g.expect && g.expect.length) more.append(h('h3',null,'What to expect'), h('ul',{class:'small'}, g.expect.map(x => h('li',null, x))));
@@ -175,7 +177,7 @@
   A.guideProgress = id => G[id] ? {done:Math.min(doneCount(G[id]), stepCount(G[id])), total:stepCount(G[id])} : null; // for ramp plans and checklists
 
   // ---------- the list of every guide ----------
-  const GROUPS = [['customers','Helping customers'],['docs','Papers every vendor asks for'],['books','Book vendors'],['retail','Retail vendors and marketplaces'],['connect','Connect the app to your services']];
+  const GROUPS = [['customers','Helping customers'],['docs','Papers every vendor asks for'],['books','Book vendors'],['games','Game and hobby vendors (D&D, Warhammer, dice)'],['retail','Retail vendors and marketplaces'],['connect','Connect the app to your services']];
   const chipFor = g => { const n = stepCount(g), d = doneCount(g); return !n || !d ? null : d >= n ? h('span',{class:'chip calm'},' ✓ Done') : h('span',{class:'chip amber'},' '+d+' of '+n); };
   function listView(v){
     viewRole = null;

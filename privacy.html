@@ -5,9 +5,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'self'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Privacy | Downtown Stube</title>
-<link rel="icon" type="image/png" sizes="32x32" href="app/icons/favicon-32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="app/icons/favicon-16.png">
-<link rel="apple-touch-icon" href="app/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="app/icons/favicon-32.png?v=lit">
+<link rel="icon" type="image/png" sizes="16x16" href="app/icons/favicon-16.png?v=lit">
+<link rel="apple-touch-icon" href="app/icons/apple-touch-icon.png?v=lit">
 <meta name="description" content="Downtown Stube: a staff and owner app for small shops and service businesses.">
 <style>
 :root{--bg:#F2F5F0;--ink:#1A2A22;--muted:#56675E;--sky:#1B4332;--line:#D8E0DA}
@@ -52,6 +52,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
 <li><b>Anthropic (Claude)</b> powers the optional AI helpers: the Ask assistant, tidying a note, and reading a supplier invoice. When someone uses one, the question or document, plus the store data that person is allowed to see, is sent to Anthropic to get the answer. Anthropic's commercial terms say it does not train its models on this data. Questions and answers are not stored by the app. The owner can leave these helpers switched off.</li>
 <li><b>Twilio</b>, if the store turns on the phone order line, carries the calls and texts, turns callers' speech into text and keeps voicemail recordings. What callers say on the line is sent to Anthropic to work out the reply. <b>Stripe</b> takes deposit payments by card; the app never sees card numbers.</li>
 <li><b>Shopify</b>, if the owner connects the store, sends sales, stock and product data into the app, and the app can update products and stock there.</li>
+<li><b>Your own AI app (Claude by Anthropic, or ChatGPT by OpenAI)</b>, if the owner turns on AI connections and a team member connects their own account. That person signs in on the store's own page and chooses Allow. Their AI can then read the store data their level may see in the app, only when they ask it something, and it can only suggest changes, which wait for a person to accept. What they ask and what it reads are handled by that AI company under the person's own account and its privacy terms. The app keeps a short log (who, which AI, which tool, when; never the questions or answers) for 180 days, and anyone can disconnect their AI at any time under Settings &gt; Connect your AI.</li>
 </ul>
 <p>We don't use advertising or tracking cookies. The app keeps a copy of your store's data in your own browser so it works when the internet drops.</p>
 

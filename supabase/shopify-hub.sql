@@ -56,13 +56,14 @@ create table if not exists public.hub_home (
   key text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')
 );
 
-do $$ declare t text; begin
-  foreach t in array array['hub_stores','hub_codes','hub_shops','hub_tries','hub_events','hub_home'] loop
-    execute format('alter table public.%I enable row level security', t);
-    execute format('revoke all on public.%I from public, anon, authenticated', t);
-    execute format('grant all on public.%I to service_role', t);
-  end loop;
-end $$;
+alter table public.hub_stores enable row level security;
+alter table public.hub_codes enable row level security;
+alter table public.hub_shops enable row level security;
+alter table public.hub_tries enable row level security;
+alter table public.hub_events enable row level security;
+alter table public.hub_home enable row level security;
+revoke all on public.hub_stores, public.hub_codes, public.hub_shops, public.hub_tries, public.hub_events, public.hub_home from public, anon, authenticated;
+grant all on public.hub_stores, public.hub_codes, public.hub_shops, public.hub_tries, public.hub_events, public.hub_home to service_role;
 grant usage, select on all sequences in schema public to service_role;
 
 -- Every 10 minutes: try again to hand over messages a store could not take, and clear out what is no longer needed.
