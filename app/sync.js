@@ -336,6 +336,53 @@
 
   // ---------- owner: Team logins ----------
   const NAMES = () => ({staff:A.tierName('staff'), lead:A.tierName('lead'), manager:A.tierName('manager'), owner:A.tierName('owner')});
+  // Make a login and send the invite: used here and when People > Team gets an email (shifts.js), so a person is
+  // added in one place. Returns {ok, existed} or {error, step:'login'|'invite'}. Owner only (set_member checks).
+  async function makeLogin({email, role, name}){
+    email = String(email || '').trim().toLowerCase();
+    if (!sb) return {error:'offline', step:'login'};
+    const {error} = await sb.rpc('set_member', {p_email:email, p_role:role || 'staff', p_name:String(name || '')});
+    if (error) return {error:error.message, step:'login'};
+    try { const r = await sb.functions.invoke('invite-member', {body:{email}});
+      if (r.error) return {error:r.error.message || 'invite', step:'invite'};
+      return {ok:true, existed:!!(r.data && r.data.existed)}; }
+    catch(e){ return {error:String(e && e.message || e), step:'invite'}; }
+  }
+  // Round 56 (zv255, council r119 item 8): "send it from Supabase" meant nothing to an owner, and nobody could get in.
+  // Plain words, Try again, and a message the owner can text them. The Supabase pointer sits behind a small line.
+  const appUrl = () => location.origin + location.pathname;
+  const inviteText = (email, name) => 'Hi'+(name ? ' '+String(name).split(' ')[0] : '')+', I added you to our store app.\n'
+    +'1. Open this link: '+appUrl()+'\n2. Type this email: '+email+'\n3. Tap "Email me a sign-in code" and type the code from your email.\nSave the link on your home screen.';
+  function inviteTrouble(email, name, retry, onDone){
+    const card = h('section',{class:'card soft invitetrouble',role:'alert','aria-label':'Invite did not go out'},
+      h('h2',null,'The invite email did not go out'),
+      h('p',null, email+' is added, but the app could not send them the email. Nothing is lost.'),
+      h('ol',{class:'small'}, h('li',null,'Tap Try again.'), h('li',null,'Still stuck? Tap "Copy a message to send them" and text or email it yourself.')),
+      h('div',{class:'row'},
+        h('button',{class:'btn sm',type:'button',onclick:async e => { e.target.disabled = true; const r = await (retry ? retry() : sendInvite(email)); e.target.disabled = false;
+          if (r && r.ok){ card.remove(); toast(r.existed ? 'They already have a login and can sign in now.' : 'Invite sent to '+email); } else toast('It still did not go out. Copy the message below and send it yourself.'); }},'Try again'),
+        h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy(inviteText(email, name), e.target)},'Copy a message to send them'),
+        h('button',{class:'btn quiet sm',type:'button',onclick:() => { card.remove(); if (onDone) onDone(); }}, onDone ? 'Go on' : 'Close')),
+      h('details',{class:'small muted'}, h('summary',null,'For whoever set up the app'),
+        h('p',null,'The invite-member function did not answer. Check it is deployed, or invite the address under Authentication > Users. ', A.SUPA ? h('a',{href:A.SUPA.users(),target:'_blank',rel:'noopener'},'Open Users') : null)));
+    return card;
+  }
+  async function sendInvite(email){
+    try { const r = await sb.functions.invoke('invite-member', {body:{email}}); return r.error ? {error:r.error.message} : {ok:true, existed:!!(r.data && r.data.existed)}; }
+    catch(e){ return {error:String(e)}; }
+  }
+  // After the screen redraws: put the card at the top of the page, where it stays until closed.
+  function showInviteTrouble(email, name){
+    document.querySelectorAll('.invitetrouble').forEach(x => x.remove());
+    const at = document.querySelector('.view .head') || document.querySelector('.view h1');
+    const c = inviteTrouble(email, name); if (at) at.after(c); else document.body.append(c);
+    c.scrollIntoView({block:'nearest'}); return c;
+  }
+  // A removed login: mark the person it was linked to on Team, so their leaving checklist ticks "Turn off their login".
+  function loginOff(email){ try { const st = A.state(), pay = (st.pay && st.pay.people) || {}, em = String(email).toLowerCase(), d = A.isoDay(new Date());
+    Object.values((st.shifts && st.shifts.team) || {}).forEach(L => (L || []).forEach(p => { const e = pay[p.id] || {};
+      if (String(e.email || e.wasEmail || '').toLowerCase() === em) p.loginOff = d; })); A.save(); } catch(e){} }
+  A.makeLogin = makeLogin; A.inviteTrouble = inviteTrouble; A.showInviteTrouble = showInviteTrouble; A.inviteText = inviteText;
   function logins(v){
     v.append(head('Access · all locations', 'Team logins', 'Who can sign in, and at what level. Each person sees their own level and below. PINs for store mode are set under Team.'));
     if (A.demo || !sb){ v.append(h('div',{class:'card'}, h('p',null,'In the demo there are no real logins. Once you sign in, the owner adds people here and the app emails them an invite.'))); return; }
@@ -348,19 +395,21 @@
       h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'invite',checked:true}), 'Email them an invite now'),
       h('button',{class:'btn',type:'submit'},'Add'));
     f.addEventListener('submit', async e => { e.preventDefault(); const d = new FormData(f), email = String(d.get('email')).trim().toLowerCase();
-      const {error} = await sb.rpc('set_member', {p_email:email, p_role:String(d.get('role')), p_name:String(d.get('name')||'')});
-      if (error) return toast(error.message);
-      if (d.get('invite')){ const r = await sb.functions.invoke('invite-member', {body:{email}});
-        if (r.error) A.fixToast({msg:'Added. The invite email could not be sent from here; send it from Supabase > Authentication > Users (Invite user).', fix:A.SUPA.users(), fixText:'Open Users in Supabase'});
-        else toast(r.data && r.data.existed ? 'Added. They already have a login and can sign in now.' : 'Added and invited'); }
-      else toast('Added'); A.route(); });
+      const name = String(d.get('name')||'');
+      if (!d.get('invite')){ const {error} = await sb.rpc('set_member', {p_email:email, p_role:String(d.get('role')), p_name:name}); if (error) return toast(error.message); toast('Added'); return A.route(); }
+      const r = await makeLogin({email, role:String(d.get('role')), name});
+      if (r.step === 'login') return toast(r.error);
+      A.route();
+      if (r.ok) toast(r.existed ? 'Added. They already have a login and can sign in now.' : 'Added and invited');
+      else showInviteTrouble(email, name); });
     v.append(f, h('div',{class:'card'}, h('h2',null,'People with access'), list));
     sb.rpc('list_members').then(({data, error}) => {
       if (error) return list.replaceChildren(h('p',{class:'msg err'}, error.message));
       list.replaceChildren(...(data || []).map(m => h('div',{class:'item'}, h('b',null, m.name || m.email), m.name ? h('span',{class:'small muted'}, m.email) : null,
         h('div',{class:'row'}, h('select',{'aria-label':'Level for '+m.email,onchange:async e=>{ const {error} = await sb.rpc('set_member', {p_email:m.email, p_role:e.target.value, p_name:m.name}); toast(error ? error.message : 'Level changed'); A.route(); }},
             Object.entries(NAMES()).map(([k,t]) => h('option',{value:k,selected:k===m.role},t))),
-          h('button',{class:'btn quiet sm',type:'button',onclick:async()=>{ if (!confirm('Remove '+m.email+'? They will not be able to sign in.')) return; const {error} = await sb.rpc('remove_member', {p_email:m.email}); toast(error ? error.message : 'Removed'); A.route(); }},'Remove')))));
+          h('button',{class:'btn quiet sm',type:'button',onclick:async()=>{ if (m.role === 'owner' && data.filter(x => x.role === 'owner').length <= 1) return toast('The store always needs an owner. Make someone else the owner first.');
+            if (!confirm('Remove '+m.email+'? They will not be able to sign in.')) return; const {error} = await sb.rpc('remove_member', {p_email:m.email}); if (!error) loginOff(m.email); toast(error ? error.message : 'Removed'); A.route(); }},'Remove')))));
     });
   }
   A.register({id:'logins', name:'Team logins', what:'Who can sign in and at what level; invite people by email.', tiers:['owner'], views:{logins:{t:'Team logins', ic:'🔑', render:logins}}});

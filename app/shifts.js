@@ -59,12 +59,12 @@
     catch(e){ return 'You need to be online to set a PIN'; }
   }
   async function findByPin(pin){ // {p} or {msg}
-    if (!onServer()){ const hsh = await hashPin(S().site, pin), p = team().find(x => x.pinHash === hsh); return p ? {p} : {msg:'That PIN did not match. Try again.'}; }
+    if (!onServer()){ const hsh = await hashPin(S().site, pin), p = team().find(x => x.pinHash === hsh && !x.left); return p ? {p} : {msg:'That PIN did not match. Try again.'}; }
     let r; try { r = await A.sb.rpc('check_pin', {p_site:S().site, p_pin:pin}); } catch(e){ r = {error:e}; }
     if (r.error) return {msg:'Could not check the PIN. The store tablet needs internet.'};
     const d = r.data || {};
     if (d.locked) return {msg:'Too many wrong PINs. Try again in '+Math.ceil(d.locked/60)+' min, or a manager can unlock it on the Team screen.'};
-    const p = d.id && team().find(x => x.id === d.id);
+    const p = d.id && team().find(x => x.id === d.id && !x.left);
     return p ? {p} : {msg:'That PIN did not match.'+(d.left && d.left < 3 ? ' '+d.left+' tries left before a short lockout.' : ' Try again.')};
   }
   function seedShifts(site, team){
@@ -126,8 +126,11 @@
   const lists = () => { const f = A.facts && A.facts.checklist('open'); if (f && (f.length || (A.facts.checklist('close') || []).length)) return {open:f, close:A.facts.checklist('close') || []};
     return X().lists[S().site] || A.btype().checklists || CHECKLISTS[A.site().type] || CHECKLISTS[A.btype().base] || CHECKLISTS.retail; };
   const person = n => team().find(p => p.n === n);
+  // Round 56 (zv258, council r119 item 9): someone who left stays on the list (their punches and pay are history),
+  // greyed and marked "Left <date>", but out of every list of people working now.
+  const active = () => team().filter(p => !p.left);
   const whoAmI = () => { // in the test version, "View as" picks a sample person of that tier
-    const t = team().find(p => p.tier === S().tier) || team()[0]; return t ? t.n : '';
+    const t = active().find(p => p.tier === S().tier) || active()[0]; return t ? t.n : '';
   };
   // The signed-in person's own name on the team list (linked on the Team screen), else the sample person for this level.
   const meName = () => { const me = A.myRole && A.myPay && team().find(p => p.id === A.myPay.id); return me ? me.n : whoAmI(); };
@@ -179,7 +182,7 @@
   // the sample person for the "View as" level.
   function mePerson(){
     if (A.demo || !A.sb) return person(whoAmI()) || null;
-    const id = A.myPay && A.myPay.id; return id ? team().find(p => p.id === id) || null : null;
+    const id = A.myPay && A.myPay.id; return id ? team().find(p => p.id === id && !p.left) || null : null;
   }
   const myClockOn = () => !!(S().shifts && S().shifts.v === 1 && A.VIEWS.clock && A.viewOn('kiosk') && !sharedDevice() && phoneAllowed() && (mePerson() || {}).tier && mePerson().tier !== 'owner');
   // A double tap on Clock in must not clock you in and straight back out (playtest Dec 9): ignore taps 2.5 s apart or less.
@@ -221,16 +224,17 @@
     return card;
   }
   // Quick start (start.js): add a person in one step, PIN and own-phone link included. Returns 'ok' or what to fix.
-  A.teamAdd = async ({n, tier, pin, email, rate}) => {
+  A.teamAdd = async ({n, tier, pin, email, rate, login}) => {
     await ensure();
     const np = {id:uid(), n:String(n || '').trim().slice(0, 40), tier:tier || 'staff'}, em = String(email || '').trim().toLowerCase();
     if (!np.n) return 'Type a name';
     if (em && !EMAIL.test(em)) return 'That email does not look right';
     if (em && linkedTo(em)) return em+' is already on the team';
     const r = await setPin(np, String(pin || '')); if (r !== 'ok') return r === 'taken' ? 'Someone already has that PIN' : r;
-    team().push(np); setPay(np, 'rate', +rate || 0); if (em) setPay(np, 'email', em); A.save(); return 'ok';
+    team().push(np); setPay(np, 'rate', +rate || 0); if (em) setPay(np, 'email', em); A.save();
+    A.teamAdd.last = login && em ? await loginFor(np, em, null) : null; return 'ok';
   };
-  A.teamNow = () => (S().shifts && S().shifts.team && S().shifts.team[S().site]) || [];
+  A.teamNow = () => ((S().shifts && S().shifts.team && S().shifts.team[S().site]) || []).filter(p => !p.left);
   A.myClock = () => myClockCard(false);
   // Where this person is in their day, for Today's "what do I do right now" (shell.js): on their own phone's clock,
   // clocked in or not, and whether they have a shift today.
@@ -366,7 +370,7 @@
         const day = new Date(d+'T12:00:00');
         grid.append(h('div',{class:'card'}, h('h3',null, DOW[day.getDay()]+' '+A.fmtDate(d)),
           list.length ? h('div',{class:'list'}, list.map(s => h('div',{class:'item'},
-            h('b',null, s.who || 'Open shift'), h('span',{class:'small muted'}, tShort(s.start)+' to '+tShort(s.end)+' · '+hrs(shiftMin(s))+' h'),
+            h('b',null, s.who || 'Open shift'), !s.who && s.gone ? h('span',{class:'chip amber'},'Uncovered: '+s.gone+' left') : null, h('span',{class:'small muted'}, tShort(s.start)+' to '+tShort(s.end)+' · '+hrs(shiftMin(s))+' h'),
             isMgr() ? h('div',{class:'row'}, h('button',{class:'linkbtn',type:'button',onclick:()=>{ X().sched[S().site] = sched().filter(x => x.id !== s.id); A.save(); A.route(); }},'Remove')) : null)))
             : h('p',{class:'small muted'}, mine ? 'Not scheduled' : 'No shifts')));
       });
@@ -377,7 +381,7 @@
         h('label',{class:'f'},'Day', h('select',{name:'date'}, days.map(d => h('option',{value:d,selected:d === lastShift.date || null}, DOW[new Date(d+'T12:00:00').getDay()]+' '+A.fmtDate(d))))),
         h('label',{class:'f'},'Start', h('input',{type:'time',name:'start',value:lastShift.start || '10:00',required:true})),
         h('label',{class:'f'},'End', h('input',{type:'time',name:'end',value:lastShift.end || '15:00',required:true})),
-        h('label',{class:'f'},'Who', h('select',{name:'who'}, h('option',{value:''},'Open shift (anyone can pick it up)'), team().filter(p=>p.tier!=='owner').map(p => h('option',{value:p.n,selected:p.n === lastShift.who || null},p.n)))),
+        h('label',{class:'f'},'Who', h('select',{name:'who'}, h('option',{value:''},'Open shift (anyone can pick it up)'), active().filter(p=>p.tier!=='owner').map(p => h('option',{value:p.n,selected:p.n === lastShift.who || null},p.n)))),
         h('button',{class:'btn',type:'submit'},'Add shift'));
       f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f);
         const sh = {id:uid(), date:d.get('date'), start:d.get('start'), end:d.get('end'), who:d.get('who')||null};
@@ -401,7 +405,7 @@
             const prev = sched().filter(s => s.date >= addDays(wk,-7) && s.date < wk);
             if (!prev.length) return toast('Last week has no shifts to copy');
             const skipped = [];
-            prev.forEach(s => { const sh = Object.assign({}, s, {id:uid(), date:addDays(s.date,7)}), bad = sh.who && minorProblem(person(sh.who), sh, sched());
+            prev.forEach(s => { const sh = Object.assign({}, s, {id:uid(), date:addDays(s.date,7)}, s.who && (person(s.who) || {}).left ? {who:null, gone:s.who} : {}), bad = sh.who && minorProblem(person(sh.who), sh, sched());
               if (bad) skipped.push(bad); else sched().push(sh); });
             A.timing && A.timing.unit(prev.length - skipped.length); A.save(); toast('Copied '+(prev.length - skipped.length)+' shifts'+(skipped.length ? '. Skipped '+skipped.length+': '+skipped[0] : '')); A.route(); }},'Copy last week'),
           h('button',{class:'btn ghost sm',type:'button',onclick:()=>download('schedule-'+wk+'.ics','text/calendar', A.toIcs(sched().filter(s => s.date >= wk && s.date < addDays(wk,7)).map(s => ({id:s.id, date:s.date, time:s.start, dur:shiftMin(s), title:(s.who||'Open shift')+' · '+A.site().name, note:'Shift', link:'#/schedule'}))))},'Add week to calendars (.ics)'))));
@@ -449,7 +453,7 @@
   }
   // How people clock in at this store: one card, top of Team.
   function clockSetup(logins){
-    const ppl = team().filter(p => p.tier !== 'owner'), linked = ppl.filter(p => payOf(p).email).length, on = phoneAllowed();
+    const ppl = active().filter(p => p.tier !== 'owner'), linked = ppl.filter(p => payOf(p).email).length, on = phoneAllowed();
     const c = h('section',{class:'card clocksetup','aria-label':'How people clock in'}, h('h2',null,'How people clock in'),
       h('div',{class:'grid g2'},
         h('div',null, h('b',null,'📱 Their own phone'), h('p',{class:'small'}, on ? 'One tap on Today, no PIN. For anyone whose login is linked below.' : 'Off: everyone uses the store tablet.')),
@@ -460,6 +464,43 @@
     if (onServer() && logins === null) c.append(h('p',{class:'small muted'},'Could not load the login list right now. You can still type an email.'));
     return c;
   }
+  // Round 56 (zv255, council r119): an email on Team makes their login and sends the invite too, so a person is
+  // added in one place and "can clock in once they sign in" is true. {msg} for the toast; trouble = invite didn't go.
+  async function loginFor(np, em, logins){
+    if (!em) return {msg:''};
+    if (!onServer()) return {msg:' In the real app this also makes their login and emails them an invite.'};
+    if ((logins || []).some(m => m.email === em)) return {msg:' They already have a login, so they can clock in from their own phone.'};
+    if (A.myRole !== 'owner' || !A.makeLogin) return {msg:' Only the owner can make logins: ask them to add '+em+' under Team logins.'};
+    const r = await A.makeLogin({email:em, role:np.tier, name:np.n});
+    if (r.ok) return {msg:r.existed ? ' They already have a login and can clock in from their own phone now.' : ' An invite went to '+em+'. They can clock in from their own phone once they sign in.'};
+    if (r.step === 'login') return {msg:' Their login was not made: '+r.error+' Try again under Team logins.'};
+    return {msg:' Their login is made, but the invite email did not go out.', trouble:{email:em, name:np.n}};
+  }
+  // Round 56 (zv258, council r119 item 9): one "This person left" ends their login, phone clock-in and PIN, opens
+  // their coming shifts as uncovered, and keeps their past punches and pay. The last owner can never be removed.
+  async function personLeft(p, logins){
+    const em = String(payOf(p).email || '').toLowerCase(), login = em && (logins || []).find(m => m.email === em);
+    const lastOwner = (p.tier === 'owner' && active().filter(x => x.tier === 'owner').length <= 1) ||
+      (login && login.role === 'owner' && logins.filter(m => m.role === 'owner').length <= 1);
+    if (lastOwner) return toast('The store always needs an owner. Make someone else the owner first.');
+    if (em && A.myEmail && em === String(A.myEmail).toLowerCase()) return toast('That is your own login. Another owner has to do this for you.');
+    const d = today(), fut = sched().filter(s => s.who === p.n && s.date >= d), nm = p.n.replace(' (sample)','');
+    if (!confirm(nm+' left the store?\n\nToday this ends their login, phone clock-in and PIN'+(fut.length ? ', and '+fut.length+' coming shift'+(fut.length > 1 ? 's become' : ' becomes')+' uncovered' : '')+'.\nTheir past hours and pay are kept.')) return;
+    let still = '';
+    const maybe = !em && (logins || []).find(m => !linkedTo(m.email) && m.role !== 'owner' && first(m.name || m.email) === first(p.n));
+    if (!onServer() || (logins && !login && !maybe)) p.loginOff = d; // no real login to end
+    else if (maybe) still = ' A login that may be theirs ('+maybe.email+') is still on: check Team logins.';
+    else if (em && A.myRole === 'owner'){ const r = await A.sb.rpc('remove_member', {p_email:em}); if (r.error) still = ' Their login could not be ended ('+r.error.message+'): remove it under Team logins.'; else p.loginOff = d; }
+    else if (em) still = ' Only the owner can end their login: ask them to remove it under Team logins.';
+    if (em){ setPay(p, 'wasEmail', em); setPay(p, 'email', null); } // their phone no longer clocks in as them
+    if (onServer()){ for (let i = 0; i < 3; i++){ const pin = String(100000 + Math.floor(Math.random() * 900000)); if (await setPin(p, pin) === 'ok') break; } } // a PIN nobody knows
+    else delete p.pinHash;
+    fut.forEach(s => { s.gone = s.who; s.who = null; });
+    p.left = d; p.leftBy = A.me();
+    if (window.SSAccess && SSAccess.leftSweep) SSAccess.leftSweep();
+    A.save(); A.route();
+    toast(nm+' is marked as left.'+(fut.length ? ' '+fut.length+' coming shift'+(fut.length > 1 ? 's need' : ' needs')+' someone.' : '')+(openPunch(p) ? ' They are still clocked in: fix the time on Timesheets.' : '')+still+' Keys and access has their leaving checklist.');
+  }
   function teamView(v){
     v.append(head('People · '+A.site().name, 'Team, pay and PINs', 'Link each person to their login so they clock in with one tap on their own phone, and give them a 4 to 6 digit PIN for the store tablet. Only managers and owners see pay; each person sees their own. Photo proof stays off unless someone is not doing their checklist: then their ticks need a photo.'));
     if (!isMgr()){ v.append(A.needLevel('manager','Changing the team')); return; }
@@ -468,7 +509,8 @@
       if (onServer()) try { const r = await A.sb.rpc('pins_set', {p_site:S().site}); pins = r.error ? null : r.data || []; } catch(e){}
       if (onServer()) try { const r = await A.sb.rpc('list_members'); logins = r.error ? null : r.data || []; } catch(e){}
       v.append(clockSetup(logins));
-      v.append(h('div',{class:'card'}, h('h2',null,'Team'), h('div',{class:'list'}, team().map(p => h('div',{class:'item'},
+      const gone = team().filter(p => p.left);
+      v.append(h('div',{class:'card'}, h('h2',null,'Team'), h('div',{class:'list'}, active().map(p => h('div',{class:'item'},
         h('b',null,p.n), h('span',{class:'small muted'}, A.tierName(p.tier)+(rateOf(p) ? ' · '+money(rateOf(p))+'/h' : '')),
         p.tier !== 'owner' ? loginLine(p, logins) : null,
         h('div',{class:'row'},
@@ -478,12 +520,17 @@
           onServer() && pins && !pins.includes(p.id) ? h('span',{class:'chip amber'},'No PIN yet') : null,
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.under16),onclick:()=>{ p.under16 = !p.under16; A.save(); toast(p.under16 ? p.n+' is marked under 16: the schedule keeps to the hour limits' : 'Under-16 limits off for '+p.n); A.route(); }}, p.under16 ? 'Under 16: yes' : 'Under 16: no') : null,
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.photoProof),onclick:()=>{ p.photoProof = !p.photoProof; A.save(); toast(p.photoProof ? 'Photo proof is on for '+p.n : 'Photo proof is off'); A.route(); }}, p.photoProof ? 'Photo proof: on' : 'Photo proof: off') : null,
-          p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ const r = prompt('Hourly pay for '+p.n, String(rateOf(p)||'')); if (r == null) return; const n = parseFloat(r); if (!(n >= 0)) return toast('Type a number'); setPay(p, 'rate', n); A.save(); A.route(); }},'Change pay') : null))))));
+          p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ const r = prompt('Hourly pay for '+p.n, String(rateOf(p)||'')); if (r == null) return; const n = parseFloat(r); if (!(n >= 0)) return toast('Type a number'); setPay(p, 'rate', n); A.save(); A.route(); }},'Change pay') : null,
+          h('button',{class:'btn quiet sm leftbtn',type:'button',onclick:() => personLeft(p, logins)},'This person left'))))),
+        gone.length ? h('details',{class:'goneppl'}, h('summary',null,'People who left ('+gone.length+')'), h('div',{class:'list'}, gone.map(p => h('div',{class:'item gone'},
+          h('b',null,p.n), h('span',{class:'chip grey'},'Left '+A.fmtDate(p.left)),
+          h('span',{class:'small muted'}, p.loginOff ? 'Login, phone clock-in and PIN are off. Past hours and pay are kept.' : 'Phone clock-in and PIN are off. Past hours and pay are kept.'),
+          !p.loginOff && payOf(p).wasEmail ? h('p',{class:'small'}, h('span',{class:'chip amber'},'Login still on'), ' ', h('a',{href:'#/logins'},'Remove '+payOf(p).wasEmail+' under Team logins')) : null)))) : null));
       const f = h('form',{class:'card grid'}, h('h2',null,'Add someone'),
         h('label',{class:'f'},'Name', h('input',{type:'text',name:'n',maxlength:'40',required:true})),
         h('label',{class:'f'},'Role', h('select',{name:'tier'}, A.D.TIERS.map(t => h('option',{value:t.id},A.tierName(t.id))))),
         h('label',{class:'f'},'Hourly pay ($)', h('input',{type:'number',name:'rate',step:'0.25',min:'0'})),
-        h('label',{class:'f'},'Their login email (lets them clock in with one tap on their own phone, and see their own hours and pay)', h('input',{type:'email',name:'em',maxlength:'120',autocomplete:'off',list:'teamLogins'})),
+        h('label',{class:'f'},'Their email (the app makes their login and emails them an invite, so they clock in with one tap on their own phone and see their own hours and pay)', h('input',{type:'email',name:'em',maxlength:'120',autocomplete:'off',list:'teamLogins'})),
         logins && logins.length ? h('datalist',{id:'teamLogins'}, logins.filter(m => !linkedTo(m.email)).map(m => h('option',{value:m.email}, m.name || ''))) : null,
         h('label',{class:'f'},'PIN (4 to 6 digits)', h('input',{type:'password',name:'pin',inputmode:'numeric',pattern:'\\d{4,6}',autocomplete:'off',required:true})),
         h('button',{class:'btn',type:'submit'},'Add to team'));
@@ -495,7 +542,8 @@
         const r = await setPin(np, String(d.get('pin'))); if (r !== 'ok') return toast(r === 'taken' ? 'Someone already has that PIN' : r);
         team().push(np);
         setPay(np, 'rate', +d.get('rate')||0); if (em) setPay(np, 'email', em); A.save();
-        toast(em ? 'Added. '+np.n.split(' ')[0]+' can clock in from their own phone once they sign in.' : 'Added'); A.route(); });
+        const L = await loginFor(np, em, logins); A.route(); toast('Added.'+L.msg);
+        if (L.trouble && A.showInviteTrouble) A.showInviteTrouble(L.trouble.email, L.trouble.name); });
       v.append(f);
       if (onServer()) v.append(h('div',{class:'card'}, h('h2',null,'Store tablet locked?'),
         h('p',{class:'small muted'},'After 5 wrong PINs the tablet waits a few minutes, longer each time. PINs are checked by the server and nobody can read them, not even you.'),

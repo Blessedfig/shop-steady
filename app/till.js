@@ -2012,7 +2012,7 @@
     if (MGR.includes(S().tier)) {
       const tr = (S().till && S().till.trained) || {};
       const names = teamHere()
-        .filter(p => p.tier !== 'owner')
+        .filter(p => p.tier !== 'owner' && !p.left)
         .map(p => p.n);
       v.append(
         h(
