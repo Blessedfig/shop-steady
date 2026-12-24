@@ -172,9 +172,10 @@
   // a brand-new store opened as "The Blessed Fig Tree"). named:false until the owner types a name.
   const unnamed = id => D.SITES[0].id === id ? 'Your store' : 'Second location';
   const setupOf = id => { const base = D.SITES.find(x => x.id === id) || D.SITES[0]; const o = S.setup[base.id] || {}, named = !!o.name || demo;
-    return {id:base.id, name:o.name || (demo ? base.name : unnamed(base.id)), named, type:(D.BUSINESS_TYPES[o.type] ? o.type : base.type) || 'retail', tiers:o.tiers || {}}; };
+    // A saved kind the app no longer knows reads as a plain shop, never as a bookstore (Store-type words, Dec 24).
+    return {id:base.id, name:o.name || (demo ? base.name : unnamed(base.id)), named, type:(D.BUSINESS_TYPES[o.type] ? o.type : o.type ? 'retail' : base.type) || 'retail', tiers:o.tiers || {}}; };
   const site = () => setupOf(S.site);
-  const btype = () => D.BUSINESS_TYPES[site().type] || Object.values(D.BUSINESS_TYPES)[0];
+  const btype = () => D.BUSINESS_TYPES[site().type] || D.BUSINESS_TYPES.retail || Object.values(D.BUSINESS_TYPES)[0];
   const tierName = id => (site().tiers[id] || (btype().tiers||{})[id] || (D.TIERS.find(t => t.id === id)||{}).name || id);
   const tier = () => { const t = D.TIERS.find(t => t.id === S.tier) || D.TIERS[0]; return {id:t.id, name:tierName(t.id)}; };
 
@@ -199,6 +200,29 @@
   // The kind's words: word('things') is "books" in a bookstore and "cleanings" for a cleaning business.
   const WORDS = {thing:'item', things:'items', place:'store', ready:'your order is ready', job:'order'};
   const word = k => (btype().words || {})[k] || WORDS[k] || k;
+  // Store-type words (Christian's pick, Dec 24; zv255-257 and the Dec 17 owners saw book words in a hardware store,
+  // a cafe and a salon). words() is the counter's vocabulary for this store: what a customer asks for, what it's
+  // called, how to order one in. A bookstore reads exactly as before; any other kind, or one we don't know, gets plain
+  // shop words, never book words. kind: bookstore | retail | food | services (from the type's base).
+  const KW = {
+    bookstore:{thing:'book', things:'books', name:'title', find:'Title, author or ISBN', quick:'Title, author, their name and phone', caught:'Title, author, anything you caught.',
+      example:'e.g. Abby wants I Have No Mouth and I Must Scream, Harlan Ellison', orderFor:'special order a book', order:'Order a book', dontHave:'A book we don\'t have', so:'special order', sos:'special orders'},
+    retail:{find:'Item name, brand or barcode', quick:'What they want, their name and phone', caught:'What they want, anything you caught.',
+      example:'e.g. Abby wants the blue rain jacket in a medium', orderFor:'order something for a customer', order:'Order for a customer', so:'customer order', sos:'customer orders'},
+    food:{find:'Item name or barcode', quick:'What they want, their name and phone', caught:'What they want, how many, when they need it.',
+      example:'e.g. Abby wants two dozen scones for Friday at 9', orderFor:'take an order for a customer', order:'Take a customer order', so:'customer order', sos:'customer orders'},
+    services:{find:'Product name, brand or barcode', quick:'What they want, their name and phone', caught:'What they want, anything you caught.',
+      example:'e.g. Abby wants a bottle of the shampoo we use', orderFor:'order something for a customer', order:'Order for a customer', so:'customer order', sos:'customer orders'}
+  };
+  function words(){
+    const t = btype(), b0 = t.base || (t.usesIsbn ? 'bookstore' : ''), b = b0 === 'cafe' ? 'food' : KW[b0] ? b0 : 'retail', k = KW[b], tw = t.words || {};
+    // retail and food say the kind's own thing (game, dish); services sell products at the counter, so "item"
+    const thing = b === 'bookstore' ? 'book' : b !== 'services' && tw.thing ? tw.thing : 'item', things = b === 'bookstore' ? 'books' : b !== 'services' && tw.things ? tw.things : 'items';
+    return Object.assign({name:'item name', dontHave:'Something we don\'t have'}, k, {kind:b, isBook:b === 'bookstore', thing, things, a:(/^[aeiou]/.test(thing) ? 'an ' : 'a ')+thing, type:t.name || ''});
+  }
+  // Book words in a shared lesson line, swapped for this store's words (a bookstore gets the line untouched).
+  const ownWords = s => { const w = words(); if (w.isBook || typeof s !== 'string') return s;
+    return s.replace(/\ba book\b/g, w.a).replace(/\bbooks\b/g, w.things).replace(/\bbook\b/g, w.thing).replace(/\btitles\b/g, w.name+'s').replace(/\btitle\b/g, w.name); };
   // Screen names in the kind's words (titles in biztypes-data.js); the screen's own name comes back for other kinds.
   const retitle = () => { const t = btype().titles || {}; for (const v in VIEWS){ const x = VIEWS[v]; if (x.t0 == null) x.t0 = x.t; x.t = t[v] || x.t0; } };
   // Painted icons (critique Dec 6) in the comic style, art/icons/<id>.webp, keyed by view or area id
@@ -212,7 +236,7 @@
   // Signed in, "View as" offers only your own level and below (the database says which level you have).
   const myRank = () => window.SSApp && window.SSApp.myRole ? (RANK[window.SSApp.myRole] || 1) : 4;
   const clampTier = () => { if ((RANK[S.tier] || 1) > myRank()){ S.tier = window.SSApp.myRole; save(true); } };
-  const viewOn = v => { const m = VIEWS[v] && VIEWS[v].mod; if (!m) return true; if ((btype().hideViews || []).includes(v)) return false; if (VIEWS[v].min && (RANK[S.tier]||1) < RANK[VIEWS[v].min]) return false;
+  const viewOn = v => { const m = VIEWS[v] && VIEWS[v].mod; if (!m) return true; if ((btype().hideViews || []).includes(v) && !((S.mods[S.site] || {})['view:'+v] || {}).on) return false; if (VIEWS[v].min && (RANK[S.tier]||1) < RANK[VIEWS[v].min]) return false;
     const st = modState(m); return st.on && st.tiers.includes(S.tier); };
   const listed = v => viewOn(v) && !VIEWS[v].hidden;
 
@@ -690,11 +714,22 @@
   function cantOpen(v, id){
     const x = VIEWS[id], st = x.mod ? modState(x.mod) : null, modName = x.mod && D.MODULES[x.mod] ? D.MODULES[x.mod].name : x.t;
     v.append(head('Can\'t open this here', x.t, null));
+    // Store-type words (Dec 24): a book tool that starts off for this kind says so, and the owner can still turn it on.
+    const bookOff = (btype().hideViews || []).includes(id) && !((S.mods[S.site] || {})['view:'+id] || {}).on;
+    const forBooks = bookOff || (st && !st.on && ((D.BIZ && D.BIZ.BOOKISH) || []).includes(x.mod) && (btype().hide || []).includes(x.mod) && !words().isBook);
+    const why = forBooks ? h('p',null, h('b',null,'Why it\'s off: '), 'it\'s made for bookstores (titles, ISBNs, publishers). This store is set up as '+(/^[aeiou]/i.test(btype().name || '') ? 'an ' : 'a ')+(btype().name || 'shop').toLowerCase()+', so it starts off.') : null;
     if (x.min && (RANK[S.tier]||1) < RANK[x.min]) v.append(needLevel(x.min, x.t));
+    else if (bookOff){
+      const card = h('div',{class:'card warn why',id:'modoff'}, h('h2',null, x.t+' is switched off for this store'), why);
+      if (S.tier === 'owner') card.append(h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:()=>{
+        S.mods[S.site] = S.mods[S.site] || {}; S.mods[S.site]['view:'+id] = {on:true}; save(); renderNav(current); toast(x.t+' is on'); route(); }},'Turn on '+x.t)));
+      else card.append(h('p',null,'Ask the owner to turn this on.'));
+      v.append(card);
+    }
     else if (st && !st.on){
       // Say what it does and switch it on right here (owner only), not a trip to the long Modules page (zv268)
       const m = D.MODULES[x.mod] || {}, card = h('div',{class:'card warn why',id:'modoff'}, h('h2',null, modName+' is switched off for this store'),
-        m.what ? h('p',null, h('b',null,'What it does: '), m.what) : null, D.PAUSED && D.PAUSED[x.mod] ? h('p',{class:'small muted'}, D.PAUSED[x.mod]) : null);
+        m.what ? h('p',null, h('b',null,'What it does: '), m.what) : null, why, D.PAUSED && D.PAUSED[x.mod] ? h('p',{class:'small muted'}, D.PAUSED[x.mod]) : null);
       if (S.tier === 'owner') card.append(h('p',{class:'small'},'You can turn it off again any time.'), h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:()=>{
         S.mods[S.site] = S.mods[S.site] || {}; S.mods[S.site][x.mod] = Object.assign({}, st, {on:true}); save(); renderNav(current); toast(modName+' is on'); route(); }},'Turn on '+modName)));
       else card.append(h('p',null,'Ask the owner to turn this on.'));
@@ -729,7 +764,7 @@
   window.addEventListener('load', () => { if (!window.SSLater) laterDone(); });
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
   const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
-  window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName,
     needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
