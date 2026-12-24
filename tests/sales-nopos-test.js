@@ -93,7 +93,8 @@ const done = () => {
   ok(/Type your sales instead/.test(t), 'Weekly summary offers "Type your sales instead"');
   await go('#/taxsum');
   t = await txt();
-  ok(/No sales are in the app for 2026 yet/.test(t) && (await page.locator('main a:has-text("Type your sales instead")').count()) > 0, 'Tax summary offers "Type your sales instead"');
+  // wave 7 (zv308): month totals typed on Tax year now count as sales here, so the card names them instead of "No sales"
+  ok((/No sales are in the app for 2026 yet/.test(t) || /Typed as month totals on Tax year for 2026/.test(t)) && (await page.locator('main a:has-text("Type your sales instead")').count()) > 0, 'Tax summary offers "Type your sales instead"');
   await go('#/cashflow', 'manager');
   ok((await page.locator('main a[href="#/sales"]').count()) > 0, '"Can I pay my bills?" links to typing sales');
   await go('#/money');

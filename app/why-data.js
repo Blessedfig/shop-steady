@@ -322,6 +322,7 @@
     okay:['The AI does the looking-up and the typing while you sleep, and you spend a minute saying yes or no in the morning: the hours come back, and nothing reaches an order, an expense, a supplier or a customer without a person\'s OK.', 'aiagent'],
     connectai:['Ask your own AI and get answers from the store\'s real records instead of guesses, without giving it the keys: it reads at your level and every change waits for a person.', 'aiagent'],
     ownerexit:['Whose name is on the deed, the bank, the state filing and the logins is the store\'s real ownership. Set it up right once, and when someone leaves, take them off every one so nobody is left holding a key to your business.', 'access'],
+    changes:['Back from a few days away, you see in one list who fixed a time, changed pay or a PIN, or gave a drawer reason, so nothing changes behind your back.', 'records'],
     logins:['Everyone signs in as themselves, at their level: nobody sees more than they need.', 'signin'],
     alerts:['A notice when something needs you, instead of checking all day.', null],
     start:['The few things to set up first, in order. Everything else can wait.', null],

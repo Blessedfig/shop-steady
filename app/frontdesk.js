@@ -704,6 +704,9 @@
   // Round 33 (zv164, council r70): no PIN on the shared tablet meant no way to clock out. The stop time goes to the owner
   // the same way, picked, never blank.
   A.stopFixText = () => 'TIME FIX: I have no PIN for the shared tablet, so I could not clock out on '+new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})+'. I stopped at __. Please add my end time.';
+  // Wave 7 (zv311 #1): a send looked like it didn't go: suggestions could still pop up after the tap. Now a send stops
+  // them, and a "Sent ✓" line stays under the button for a minute.
+  let sentAt = 0;
   function needowner(v){
     v.append(head('Front desk', 'I need the owner', 'A question only the owner can answer, or a call they have to make.'));
     const q = h('textarea',{rows:'3',maxlength:'1000','data-count':'','aria-label':'What do you need the owner for?',placeholder:'e.g. Where is the key? Can I give 20% off a bent cover?'});
@@ -758,12 +761,13 @@
       h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (/I (started|stopped) at __/.test(q.value)){ fixShown(); startRow.hidden = false; startAt.focus(); return notSent(/stopped/.test(q.value) ? 'Pick the time you stopped first.' : 'Pick your real start time first.'); }
         const fix = /^TIME FIX:/.test(q.value.trim());
         let ok = false; try { ok = A.ownerAsk(q.value, urg.checked); } catch(e){ console.error(e); return notSent('Something went wrong. Try again, or text the owner.'); }
-        if (!ok) return notSent('Write the question first.'); try { localStorage.removeItem(DK); } catch(e){} A.route();
+        if (!ok) return notSent('Write the question first.'); clearTimeout(rt); sentAt = Date.now(); try { localStorage.removeItem(DK); } catch(e){} A.route();
         // Round 35 (zv174, zv170; council r76): after the fix nothing said what to do next, so people made a 0-minute punch.
         const cs = A.clockState ? A.clockState() : null;
         if (fix && cs && !cs.in && /I started at/.test(q.value)) A.undoToast('Sent. Still working? Clock in now: the owner moves your start back to the time you picked.', () => { const err = A.clockInNow ? A.clockInNow() : 'x'; location.hash = '#/clock'; setTimeout(() => A.toast(err ? 'You are NOT clocked in yet. '+(/already/i.test(err) ? err : 'Tap Clock in on this page.') : 'Clocked in at '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'. The owner moves your start back to the time you picked.'), 300); }, 60000, 'Clock in now'); // Round 36 (zv175, council r77): clocks in for real
         else if (fix) toast('Sent. The owner fixes your time; until then it shows as waiting on your hours.'); }},'Send to the owner')),
       sendMsg,
+      Date.now() - sentAt < 60000 ? h('p',{class:'chip calm sentok',role:'status'},'Sent to the owner ✓ It is under My questions below.') : null,
       restored,
       h('p',{class:'small'}, 'Forgot to clock in? ', h('button',{class:'linkbtn startfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.startFixText('') + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); startAt.focus(); }},'Ask the owner to fix my start time')),
       h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.'),

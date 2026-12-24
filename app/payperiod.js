@@ -54,6 +54,8 @@
       lag: Math.max(0, Math.min(31, +x.lag || 0)),
       by: A.me ? A.me() : '',
       at: today(),
+      // Wave 7 (zv311 #3): a manager's schedule is a guess until the owner confirms it; until then they can change it.
+      ok: isOwner(),
     };
     delete s.payPer;
     A.save();
@@ -224,12 +226,31 @@
   };
 
   // Wave 4 (zv281): a manager who set the schedule is told so, and who changes it now.
+  // Wave 7 (zv311 #3): whoever set it can change it until the owner confirms it. Then only the owner.
+  const plain = x => String(x || '').replace(/ \(sample\)$/, '');
+  const mineSet = st => !!st.by && !!A.me && plain(st.by) === plain(A.me());
+  const canChange = st => isOwner() || (st.ok === false && mineSet(st)); // saved before wave 7 (no ok): as before
   const setByLine = st => {
-    const by = String(st.by || '').replace(/ \(sample\)$/, ''),
-      me = A.me ? String(A.me()).replace(/ \(sample\)$/, '') : '',
+    const by = plain(st.by),
       on = st.at ? ' on ' + A.fmtDate(st.at) : '';
-    return (by ? 'Set by ' + (by === me ? 'you' : by) + on + '. ' : '') + 'To change it, ask the owner.';
+    return (
+      (by ? 'Set by ' + (mineSet(st) ? 'you' : by) + on + '. ' : '') +
+      (st.ok !== false
+        ? (st.ok ? 'The owner confirmed it. ' : '') + 'To change it, ask the owner.'
+        : canChange(st)
+          ? 'Not confirmed by the owner yet: you can still change it below.'
+          : 'Not confirmed by the owner yet. To change it, ask the owner.')
+    );
   };
+  function confirmSched() {
+    const p = S().pay && S().pay.period;
+    if (!p) return;
+    p.ok = true;
+    p.okBy = A.me ? A.me() : '';
+    A.save();
+    toast('Confirmed. Only you change the pay schedule now.');
+    A.route();
+  }
 
   // ---------- final pay for someone who left (wave 4, zv286; council r122 item 19) ----------
   // The leaving checklist's "Final pay and their file" opens this: last day, hours not paid yet, pay before taxes.
@@ -415,6 +436,32 @@
               h('a', { href: '#/timesheets' }, 'Timesheets'),
               ', or ask them to send a time fix.',
             ),
+            // Wave 7 (zv311 #3): on payday the period to pay was empty, and nothing said where this week's hours are.
+            per.end < today() && periodOf(today()).start !== per.start
+              ? h(
+                  'p',
+                  { class: 'small' },
+                  "This week's hours are in the next pay period, " +
+                    short(periodOf(today()).start) +
+                    ' to ' +
+                    short(periodOf(today()).end) +
+                    ' (payday ' +
+                    short(payday(periodOf(today()))) +
+                    '). ',
+                  h(
+                    'button',
+                    {
+                      class: 'linkbtn',
+                      type: 'button',
+                      onclick: () => {
+                        shown = periodOf(today());
+                        A.route();
+                      },
+                    },
+                    'See that period',
+                  ),
+                )
+              : null,
           ),
         );
       const open = f.rows.filter(r => r.open.length);
@@ -570,7 +617,8 @@
       box.append(
         h(
           'details',
-          { class: 'card' },
+          // Wave 7 (zv311 #3): open while the owner has yet to confirm the schedule, so the owner and the setter see it.
+          { class: 'card', open: sc.ok === false ? true : null },
           h('summary', null, 'How these numbers work, and the pay schedule'),
           h(
             'p',
@@ -582,7 +630,17 @@
               'Pay is before taxes; the payroll service takes out taxes.',
           ),
           h('p', { class: 'small' }, h('b', null, 'Pay schedule: '), schedLine()),
-          isOwner() ? schedForm() : h('p', { class: 'small muted' }, setByLine(sc)),
+          isOwner() && sc.ok === false && sc.by
+            ? h(
+                'p',
+                { class: 'small ppconfirm' },
+                h('span', { class: 'chip amber' }, 'Set by ' + plain(sc.by) + ': owner to confirm'),
+                ' ',
+                h('button', { class: 'btn sm', type: 'button', onclick: confirmSched }, 'Confirm this pay schedule'),
+              )
+            : null,
+          isOwner() ? null : h('p', { class: 'small muted' }, setByLine(sc)),
+          canChange(sc) ? schedForm() : null,
         ),
       );
     });
@@ -603,7 +661,15 @@
       if (!isMgr() || !isSet()) return [];
       let per = periodOf(today());
       for (let i = 0; i < 4 && payday(per) !== today(); i++) per = periodOf(addDays(per.start, -1));
-      return payday(per) === today()
+      // Wave 7 (zv311 #3): "Payday today" only when the period has hours to pay.
+      const hasHours = () => {
+        try {
+          return !!(S().shifts && S().shifts.v === 1) && figure(per).rows.some(r => r.reg || r.ot || r.off);
+        } catch (e) {
+          return false;
+        }
+      };
+      return payday(per) === today() && hasHours()
         ? [
             {
               t: 'Payday today: check hours and pay for ' + short(per.start) + ' to ' + short(per.end),

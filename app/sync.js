@@ -340,11 +340,15 @@
   const NAMES = () => ({staff:A.tierName('staff'), lead:A.tierName('lead'), manager:A.tierName('manager'), owner:A.tierName('owner')});
   // Make a login and send the invite: used here and when People > Team gets an email (shifts.js), so a person is
   // added in one place. Returns {ok, existed} or {error, step:'login'|'invite'}. Owner only (set_member checks).
+  // Wave 7 (zv306 #2): Team logins said nothing of who added a login or when. Kept with pay (managers and the owner).
+  const loginLog = () => { const s = A.state(); s.pay = s.pay || {}; return (s.pay.logins = s.pay.logins || {}); };
+  function addedBy(email){ const L = loginLog(); if (L[email]) return; L[email] = {by:(A.me && A.me()) || A.myEmail || 'The owner', at:new Date().toISOString()}; A.save(); }
   async function makeLogin({email, role, name}){
     email = String(email || '').trim().toLowerCase();
     if (!sb) return {error:'offline', step:'login'};
     const {error} = await sb.rpc('set_member', {p_email:email, p_role:role || 'staff', p_name:String(name || '')});
     if (error) return {error:error.message, step:'login'};
+    addedBy(email);
     try { const r = await sb.functions.invoke('invite-member', {body:{email}});
       if (r.error) return {error:r.error.message || 'invite', step:'invite'};
       return {ok:true, existed:!!(r.data && r.data.existed)}; }
@@ -396,8 +400,23 @@
       if (String(e.email || e.wasEmail || '').toLowerCase() === em){ p.loginOff = d;
         // Wave 3 (zv272): Team still said "Clocks in on own phone" after the login was removed here.
         if (String(e.email || '').toLowerCase() === em){ e.wasEmail = e.email; delete e.email; } } })); A.save(); } catch(e){} }
-  A.makeLogin = makeLogin; A.inviteTrouble = inviteTrouble; A.showInviteTrouble = showInviteTrouble; A.inviteText = inviteText;
+  A.loginFacts = loginFacts; A.makeLogin = makeLogin; A.inviteTrouble = inviteTrouble; A.showInviteTrouble = showInviteTrouble; A.inviteText = inviteText;
   A.sendInvite = email => sb ? sendInvite(email) : Promise.resolve({error:'offline'});
+  // Wave 7 (zv306 #2, zv305 #3): who added each login and when, its last clock-in from a phone, and a flag on a login
+  // that matches nobody on Team (the owner's own login is not on Team, so it is never flagged).
+  const day = t => A.fmtDate(String(t).slice(0, 10)).replace(/, \d{4}$/, '');
+  function loginFacts(m){
+    const S = A.state(), em = String(m.email || '').toLowerCase(), a = loginLog()[em];
+    let last = ''; Object.values((S.shifts && S.shifts.punches) || {}).forEach(L => (L || []).forEach(q => {
+      if (String(q.by || '').toLowerCase() === em && q.in > last) last = q.in;
+      if (String(q.outBy || '').toLowerCase() === em && q.out && q.out > last) last = q.out; }));
+    const onTeam = Object.values((S.pay && S.pay.people) || {}).some(e => [e.email, e.wasEmail].some(x => String(x || '').toLowerCase() === em));
+    const me = em === String(A.myEmail || '').toLowerCase();
+    return h('div',{class:'small loginfacts'},
+      m.role !== 'owner' && !onTeam ? h('p',null, h('span',{class:'chip amber nomatch'},'Not on Team'), ' This login matches nobody on Team. If nobody uses it, remove it. If someone does, link it to them on Team.') : null,
+      h('p',{class:'muted'}, (a ? 'Added by '+String(a.by).replace(' (sample)','')+' on '+day(a.at) : 'Added before the app kept track')+' · '+
+        (me ? 'That is you, signed in now' : last ? 'Last clock-in from their phone: '+day(last) : 'No clock-in from their phone yet')));
+  }
   function logins(v){
     v.append(head('Access · all locations', 'Team logins', 'Who can sign in, and at what level. Each person sees their own level and below. PINs for store mode are set under Team.'));
     if (A.demo || !sb){ v.append(h('div',{class:'card'}, h('p',null,'In the demo there are no real logins. Once you sign in, the owner adds people here and the app emails them an invite.'))); return; }
@@ -411,7 +430,7 @@
       h('button',{class:'btn',type:'submit'},'Add'));
     f.addEventListener('submit', async e => { e.preventDefault(); const d = new FormData(f), email = String(d.get('email')).trim().toLowerCase();
       const name = String(d.get('name')||'');
-      if (!d.get('invite')){ const {error} = await sb.rpc('set_member', {p_email:email, p_role:String(d.get('role')), p_name:name}); if (error) return toast(error.message); toast('Added'); return A.route(); }
+      if (!d.get('invite')){ const {error} = await sb.rpc('set_member', {p_email:email, p_role:String(d.get('role')), p_name:name}); if (error) return toast(error.message); addedBy(email); toast('Added'); return A.route(); }
       const r = await makeLogin({email, role:String(d.get('role')), name});
       if (r.step === 'login') return toast(r.error);
       A.route();
@@ -421,6 +440,7 @@
     sb.rpc('list_members').then(({data, error}) => {
       if (error) return list.replaceChildren(h('p',{class:'msg err'}, error.message));
       list.replaceChildren(...(data || []).map(m => h('div',{class:'item'}, h('b',null, m.name || m.email), m.name ? h('span',{class:'small muted'}, m.email) : null,
+        loginFacts(m),
         h('div',{class:'row'}, h('select',{'aria-label':'Level for '+m.email,onchange:async e=>{ const {error} = await sb.rpc('set_member', {p_email:m.email, p_role:e.target.value, p_name:m.name}); toast(error ? error.message : 'Level changed'); A.route(); }},
             Object.entries(NAMES()).map(([k,t]) => h('option',{value:k,selected:k===m.role},t))),
           h('button',{class:'btn quiet sm',type:'button','aria-label':'Remove '+(m.name ? m.name+' ('+m.email+')' : m.email),onclick:async e=>{ if (m.role === 'owner' && data.filter(x => x.role === 'owner').length <= 1) return toast('The store always needs an owner. Make someone else the owner first.');

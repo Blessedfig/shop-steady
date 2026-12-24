@@ -293,7 +293,8 @@
       const gm = Math.round(100 * (1 - cogs / sales));
       if (gm > u[1] + 15 || gm < u[0] - 15) warn.push('Gross margin shows ' + gm + '%. A ' + u[2] + ' usually keeps about ' + u[0] + '-' + u[1] + '% of each sale after the cost of the item.');
     }
-    if (cov != null && cov > 10) warn.push('Coverage shows ' + cov.toFixed(1) + 'x. Most stores that borrow show about 1.25x to 3x.');
+    // wave 7 (zv308 F5): with no other debt, high coverage is normal; it alone is no reason to warn
+    if (cov != null && cov > 10 && (N.loans || []).length) warn.push('Coverage shows ' + cov.toFixed(1) + 'x. Most stores that borrow show about 1.25x to 3x.');
     if (!warn.length) return null;
     const c = !typed && N.c;
     if (c && c.cogsSrc === 'purchases') first.push(['The Dec 31 shelf value (what the stock on hand cost you), on Tax year', '#/books']);

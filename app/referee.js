@@ -123,15 +123,37 @@
   }
 
   // ---------- store rules ----------
+  // Wave 7 (zv313 #1): the staff refund helper (Need a decision?) builds its "In the last N days" button from the
+  // owner's Returns rule. returnFit reads the day count and says where the helper can't follow the rule's words.
+  const NUMW = {a:1, one:1, two:2, three:3, four:4, six:6, seven:7, ten:10, fourteen:14, thirty:30, sixty:60, ninety:90};
+  function returnFit(text){
+    const t = String(text || '').toLowerCase(), n = w => NUMW[w] || +w;
+    const d = t.match(/\b(\d{1,3}|seven|ten|fourteen|thirty|sixty|ninety)[\s-]*(?:business )?days?\b/),
+      w = t.match(/\b(\d{1,2}|a|one|two|three|four|six)[\s-]*weeks?\b/), m = t.match(/\b(\d{1,2}|a|one|two|three)[\s-]*months?\b/);
+    const days = d ? n(d[1]) : w ? n(w[1]) * 7 : m ? n(m[1]) * 30 : null, off = [];
+    if (!days) off.push('It has no number of days, so the refund helper still asks staff "In the last 30 days?". Add one, like "within 14 days".');
+    const except = /\b(no (refunds?|returns?|cash)|final sale|non-?refundable|not refundable|store credit only|exchanges? only|only (store credit|exchanges?))\b/.test(t);
+    if (except) off.push('It names things with no refund or no cash. The helper can\'t tell those items apart and may still say "Full refund". Staff see your rule above its buttons: tell them about these items too.');
+    return {days:days && days > 0 && days <= 400 ? days : null, off, except};
+  }
+  A.returnFit = returnFit;
   function ruleCard(r, edit){
     const c = h('div',{class:'card rulecard','data-rid':r.id}, h('div',{class:'row'}, h('span',{class:'chip grey'}, r.area || 'Rule'), h('h2',{style:'margin:0'}, r.rule)),
       r.you ? h('p',null, h('b',null,'Why it helps you: '), r.you) : null,
       r.store && isMgr() ? h('p',{class:'small'}, h('b',null,'Why it helps the store: '), r.store) : r.store ? h('p',{class:'small'}, h('b',null,'Why the store needs it: '), r.store) : null,
       r.reason ? h('p',{class:'small'}, h('b',null,'In the owner\'s words: '), r.reason) : null,
       r.broken ? h('p',{class:'small muted'}, h('b',null,'If it\'s broken: '), r.broken) : null,
+      edit && r.sid === 'returns' ? fitNote(r) : null,
       h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:() => show(r)},'Show this'),
         edit ? h('button',{class:'linkbtn small',type:'button',onclick:() => { editing = r.id; A.route(); }},'Edit') : null));
     return c;
+  }
+  // What the staff refund helper does with this rule, and a warning where it can't follow it (owner and managers only)
+  function fitNote(r){
+    const f = returnFit(r.rule);
+    return h('div',{class:'small retfit '+(f.off.length ? 'msg warn' : 'muted')},
+      h('b',null,'Staff refund helper: '), f.days ? 'asks "In the last '+f.days+' days?" (from this rule).' : 'asks "In the last 30 days?".',
+      f.off.length ? h('ul',null, f.off.map(x => h('li',null,x))) : null);
   }
   // Big, calm card for showing a rule to someone on the phone or tablet: the rule does the talking.
   function show(r){

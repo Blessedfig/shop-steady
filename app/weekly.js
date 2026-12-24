@@ -100,6 +100,9 @@
     const out = [];
     if (a.s && a.s.typedNet) out.push(a.s.shopLines ? a.s.typedDays+' typed day'+(a.s.typedDays > 1 ? 's' : '')+' ('+money(a.s.typedNet)+') are added to Shopify\'s sales. They have no item costs, so margin is for the Shopify days.'
       : 'Sales are the '+a.s.typedDays+' day'+(a.s.typedDays > 1 ? 's' : '')+(A.registerKind && A.registerKind() === 'none' ? ' rung up in this app or typed' : ' typed on Today\'s sales')+'. With no item costs, the stock you bought that week (Expenses) stands in for them.');
+    // Wave 7 (zv313 #3, zv310 #2): returns and tips from the typed days, on their own (never taken off twice)
+    if (a.s && a.s.typedRet) out.push('Refunds and returns on the typed days: '+money(a.s.typedRet)+'. They are already taken out of the sales above.');
+    if (a.s && a.s.typedTips) out.push('Tips passed to staff: '+money(a.s.typedTips)+'. Not sales, so not in the numbers above.');
     if (a.s && a.s.missing) out.push(a.s.missing+' sales lines had no cost in Shopify, so cost and margin are only for the rest. Receiving fills costs in.');
     if (a.l.unknown.length) out.push('No pay rate for '+a.l.unknown.join(', ')+' (Team screen), so their hours count as $0.');
     if (a.s && a.s.net && a.l.cost / a.s.net > 0.25) out.push('Labor is over 25% of sales. '+(A.words().isBook ? 'In the ABA\'s ABACUS study (2018 data) the typical independent bookstore\'s payroll was about 24% of sales.' : 'Check it next to your own weeks before (the app has no checked payroll figure for your kind of store yet).'));
@@ -135,7 +138,10 @@
   // daysales.js uses it for Money's "This month" card and headline.
   A.laborBetween = (start, end) => {
     let lab = 0;
-    for (let wk = weekStart(start); wk <= end; wk = addDays(wk, 7)){ const share = wk < start ? (7 - Math.round((new Date(start+'T12:00:00') - new Date(wk+'T12:00:00'))/864e5))/7 : 1; lab += labor(wk).cost * share; }
+    // wave 7 (zv308 F6): a past month's last week counts only its days up to `end` (Nov 30 left out Dec's hours)
+    const days = (a, b) => Math.round((new Date(b+'T12:00:00') - new Date(a+'T12:00:00'))/864e5), past = end < isoDay(new Date());
+    for (let wk = weekStart(start); wk <= end; wk = addDays(wk, 7)){ const from = wk < start ? start : wk, to = past && addDays(wk, 6) > end ? end : addDays(wk, 6);
+      lab += labor(wk).cost * (days(from, to) + 1)/7; }
     return lab;
   };
   // Today's good-news line: yesterday's sales, once Shopify sales sync (managers and owners).
