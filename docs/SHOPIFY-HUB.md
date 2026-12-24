@@ -1,6 +1,6 @@
 # Shopify for stores other than ours
 
-The home store uses its own private Shopify app and calls its own server. Nothing here changes that. Other stores install
+The home store uses its own private Shopify app and calls its own server, and keeps doing so. Other stores install
 one public app. Shopify knows one address for it, `shopify-hub`, which finds the store and passes the call on.
 
     POS buttons and the page in Shopify admin ─┐
@@ -34,6 +34,11 @@ People are matched by Shopify id, email or phone, never by name alone.
 
 **Not covered:** a phone that was offline can send back an old copy of a record; backups keep a deleted customer until they age out; a
 name typed into free text (a note about an order, say) with no email or phone beside it is not found.
+
+## Merging this changes the live store
+`go-live.yml` runs by itself on every merge to main: it applies `shopify-link.sql` to the home store's database and deploys the changed
+`pos-api`, `rewards` and `shopify-sync`, plus the new `shopify-link`. The home store's Shopify access is used as before, but those
+functions are live from that minute. After merging, check Stock check on the register, a rewards sale and one Shopify sync. `shopify-hub` is not deployed.
 
 ## Turning it on
 Each step needs Christian's OK: 1 and 2 cost money, 4 creates something public.
